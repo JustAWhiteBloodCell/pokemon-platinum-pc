@@ -19,7 +19,6 @@ from a new game has played the first 24 places, to Eterna City.
 - A Pokémon that knows four moves learns no new one when it gains a level. Exp. Share and Lucky Egg do nothing.
 - Where a battle rule is not measured yet, mostly from Hearthome City on, the battle goes on by a simpler one than the
   game's: a move may do only its damage, and a trainer may choose otherwise.
-- Two trainers who battle you at once without a companion come one after the other, not together as in the game.
 - Water has no wild Pokémon.
 - The script of a Day Care that takes your last party member ends early.
 - A Super Contest does not start: you are put back where you entered it.

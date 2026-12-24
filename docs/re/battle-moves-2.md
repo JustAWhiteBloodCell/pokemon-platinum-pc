@@ -406,3 +406,262 @@ move's faint and battler 2 fainting from poison: Double battles, The end). In mu
 takes Absorb at Stunky, as the engine does: the harness read the choice after the battle had freed its memory, and now
 reads a battle's last choices as its first move draws. Three records (multi-real3, multi-jubilife1 and 2) end with
 battler 0 knocked out and its replacement sent in: the game stops after "Go!", so no turn follows (open item O106).
+
+## Flare Blitz and Head Smash
+
+**Effect 253** (Flare Blitz) deals damage as plain damage. After a hit the user loses a third of the HP the target
+lost, as Brave Bird, then the burn chance of [Burn and poison](battle.md#burn-and-poison) (10%) with its one draw; a
+frozen user thaws to use it (battle.md, Freeze). **Effect 269** (Head Smash) loses half instead, with no chance. Neither
+recoils with Rock Head or Magic Guard (`~/pt-explainer/out/story-batch4-league-225-227.txt`,
+`story-batch3-victory-road.txt`).
+
+Flag 2 has one block for effects 48, 198, 253, 262 and 269 (`~/pt-explainer/out/ai-flag2-part1.txt`, block 0x2056): at
+a target the move hurts half or less, nothing; otherwise +1 when the AI's own ability is Rock Head or Magic Guard, with
+no draw. The +1 is `likely`: no case has had it decide a choice. Flags 0, 1 and 7 have no block for them. The AI
+never estimates Head Smash's damage (`~/pt-explainer/out/ai-head-smash-269.txt`: overlay 14's list at 0x0222EE90), so
+it is never the strongest move and a weaker move beside it takes no -1.
+
+`confirmed` by `battle_turns.py`'s recoil2 cases, the trainer's Chimchar with Flare Blitz, Head Smash or Take Down
+beside Tackle under flags 0x07, at a plain Turtwig, one of a type that resists the move, and with the Chimchar made
+Rock Head: Flare Blitz 12 cases and Take Down 12, 103 turns played, all the same, with the burns and the recoils; Head
+Smash 34 cases, 136 of 136 turns the same, Head Smash used on 90 and Tackle on the rest by the pick draw of the tie.
+Head Smash estimated as Flare Blitz (Tackle at -1), 4 of 4 first turns differed.
+
+Reckless and recoil that knocks the user out: Recoil.
+
+## Brick Break
+
+**Effect 186** (Brick Break) is plain damage with the usual draws. Once its accuracy test passes at a standing
+target, before the damage, the target side's Reflect and Light Screen both end, with no draw; so the screens
+never lower its damage. A target of a type it cannot touch still loses them; a miss leaves them. `confirmed`:
+`battle_turns.py`'s brick cases, the trainer's Brick Break against the player's Reflect, forced or chosen
+under flags 0x01 and 0x07, at a Ghost player, at a player with evasion +6, and the player's against the
+trainer's Reflect: 24 cases, 144 of 144 turns the same. With a pass at the break, the generator 2 draws ahead
+at the break; with no break, 29 of 53; with a miss breaking them, 2 draws ahead after a miss; with a
+Ghost keeping them, 2 draws behind. The explainer's reading had a miss break them and a Ghost keep them
+(`guess`); the records show the reverse.
+
+**The AI's flag 2** adds 1 to Brick Break at a target side with Reflect or Light Screen up, with no draw.
+`confirmed`: the brick-strength cases, the trainer's Brick Break beside Strength under flags 0x07 against the
+player's Reflect: 6 cases, 36 of 36 turns the same; without the term, 10 of 16. Flags 0x01 and 0x07 have no
+other term for it. In a double battle with no screen up at the target's side it is plain damage: `confirmed` by
+Barry's Heracross and Floatzel in the barry cases (battle-doubles.md, Multi battles): the turns with it replay
+the same but for battler 0's friendship, which the engine does not raise at a level-up.
+Not measured, refused: Brick Break at a screen in a double battle.
+
+## Stat drops by chance
+
+**Effects 68-73** (Aurora Beam; Iron Tail; Bubble, Bubble Beam, Rock Tomb, Mud Shot; Mist Ball; Psychic, Acid, Shadow
+Ball; Mud-Slap, Muddy Water, Octazooka) deal damage as plain damage. After a hit, one draw from 0x022538B3, the
+paralysis chance's draw, even at chance 100: below the chance mod 100, with the target standing, its attack, defence,
+speed, special attack, special defence or accuracy stage (68 to 73 in that order) falls by 1. At stage 0, or with Keen
+Eye (51) against an accuracy drop, nothing changes and nothing shows. A move aimed at both foes (Bubble, Acid, Muddy
+Water) makes the draw for each foe after its damage draws, in the speed order (battle-doubles.md, Double battles: spread
+moves). The explainer reads Mist, Clear Body, White Smoke, Hyper Cutter (attack), Shield Dust and a substitute blocking
+it silently, Serene Grace doubling the chance, and no AI flag naming these effects except flag 2 with effect 70 (Icy
+Wind, Rock Tomb and Mud Shot), which draws when the target would move first.
+
+`confirmed`: `battle_turns.py`'s drop cases, Rock Tomb (chance 100), Acid (10) and Iron Tail (30) for the player
+against the wild Starly with Tackle in both slots, Mud-Slap (100) for the Starly beside Tackle, eight turns, to the
+player's accuracy stage 0, and Mud-Slap and Rock Tomb for the trainer's Pokémon beside Tackle (flags 0x23), 300 HP:
+32 cases, 204 of 204 turns the same, 81 drops. `battle_doubles.py`'s drop cases, Muddy Water (both foes, 30) and Rock
+Tomb for the player battlers against the foes with Tackle and Growl or Leer, and Mud-Slap and Bubble (both foes, 10)
+for the foes beside Tackle (flag 7): 12 cases, 60 of 60 turns the same, 38 drops, among them speed stages in a
+double battle's turn order. The synthetic tests cover Keen Eye and a fallen target.
+
+Flag 2's block for effect 70 (`~/pt-explainer/out/ai-flag2-part3.txt`): nothing at a target the move hurts half or
+less, and nothing for a move other than Icy Wind, Rock Tomb and Mud Shot; for those three, with the target moving
+first (the order test, operand 1, as Agility's) a draw for +2 at 70, else -3. `confirmed` by `battle_turns.py`'s slow2
+cases, each of the three and Bubble beside Tackle under flags 0x07, by the order: 34 cases, 102 of 102 turns the
+same; without the block, 48 of 66.
+
+**Not measured, refused by the engine:** Serene Grace on the user, Shield Dust, Clear Body, White Smoke and Hyper
+Cutter (attack) on the target.
+
+## Feint
+
+**Effect 223** (Feint 364, power 50, priority 2) deals damage only at a target that protected itself this turn (bit
+0x04 of the target's word at ctx+0x1D4 + 0x40 x target), lifting the protection, and then is plain damage. At any
+other target it fails: one draw at 0x0224F231, the accuracy draw, then the pass at the end. The AI scores it as plain
+damage: two loads under flag 0, its estimate under flags 1 and 7 (`~/pt-explainer/out/effect-223.txt`).
+
+`confirmed`: `battle_doubles.py`'s feint cases, Feint beside Tackle for the player battlers against Tackle and Growl or
+Leer, and for Magnemite and Ralts, six turns at 300 HP: 12 cases, 72 of 72 turns the same, every foe choice the game's.
+
+Feint at a protected target is measured with Protect (see battle-moves.md, Protect and Detect).
+
+**The trainer's AI under flag 2** (`~/pt-explainer/out/ai-198-148-223.txt`), in order:
+- unless the AI has seen the target use a move of Protect's effect, a draw: 64 or more ends the block;
+- when the AI's own battler wears a stalling mark (as for Protect: bad poison, Curse, infatuation, Leech Seed, Yawn),
+  a draw for +1 at 128;
+- then by the target's Protect uses in a row, counted only when its last move was Protect, Detect or Endure: 0 or 2
+  draw for +1 at 128; 1 draws for +1 at 192; 3 gives -2.
+- At a target below full HP the game first reads the item the AI has recorded for it (Leftovers and Black Sludge
+  take the draw at 128); the engine refuses a hurt target holding an item.
+
+`confirmed` by `battle_turns.py`'s feint cases, Feint beside Tackle under flags 0x07, at a player using Tackle or
+Protect, and with the trainer's Pokémon badly poisoned: 16 cases, 64 of 64 turns the same; without the block, 0 of
+16. With the stalling draw ending the block, as the explainer first read it, 63 of 69 in five-turn cases.
+
+Flag 5 makes no draw for Feint, which the AI estimates as a damaging move; for a status move, and for a damaging
+move the AI estimates at 0 (Magnitude, Sucker Punch, Self-Destruct, Low Kick, Grass Knot), it makes its one draw,
++2 at 100 or more (`~/pt-explainer/out/ai-flag5-and-232.txt`). `confirmed` by `battle_turns.py`'s chant5 cases, Mud
+Sport, Feint, Protect, Sandstorm or Magnitude beside Tackle under flags 0x21, Feint at a player using Tackle or Protect:
+36 cases, 144 of 144 turns the same; without flag 5's draw, 48 of 54 for Mud Sport and Feint; with Magnitude taken as
+estimated (no draw), 0 of its 6 cases. The same for Self-Destruct (its user at level 2, its copy sent in after),
+Low Kick and Grass Knot: 18 cases, 72 of 72 turns the same.
+
+**Not measured:** flag 3's draw for it (refused); the recorded item.
+
+## Slash
+
+**Effect 43** (Karate Chop 2, Razor Leaf 75, Crabhammer 152, Slash 163, Cross Chop 238 and nine more) deals damage as
+plain damage with the critical stage one higher. The stage (command 38, 0x0225AEE4) is a move field (ctx+0x214C) plus
+Focus Energy's 2 and, which the engine refuses, Super Luck, Scope Lens or Razor Claw, and the Stick and Lucky Punch; at
+most 4, it picks the odds from the table at 0x0226EBA0: 1 in 16, 8, 4, 3, 2. Effect 43 adds 1 to the move field each
+time its script runs, and the field is cleared only at the end of the action, so a move that reaches two foes has
+stage 1 at the first and stage 2 at the second (Razor Leaf: 1 in 8, then 1 in 4). Battle Armor and Shell Armor on the
+target, and Sniper on the user, are refused. The explainer's reading is `~/pt-explainer/out/crit-spread.txt`.
+
+`confirmed`: `battle_doubles.py`'s keen cases, Razor Leaf and Slash for the player battlers against Tackle and Growl or
+Leer, Karate Chop and Slash for Magnemite and Ralts, eight turns at 300 HP: 12 cases, 96 of 96 turns the same, 36
+critical hits. Three of the 96 turns differ with a stage of 1 at Razor Leaf's second target, and match with 2: its
+draws there were 12 mod 16.
+
+**The AI's flag 2** scores effect 43 by its effectiveness on the target: nothing when the target resists it or is
+immune; when it is super effective, a chance draw for +1 (low byte 128 or more); when neutral, a first draw that must
+pass at 128 before that one, so 1 or 2 draws. The explainer's reading (`~/pt-explainer/out/partner-pick-607.txt`).
+`confirmed` by count and choice in the barry cases (battle-doubles.md, Multi battles: the partner's replacement):
+Barry's Heracross, flags 0x07, with Night Slash against Glameow takes its two draws before flag 7's, and the turns
+replay with them; without the term, the partner's choice and the foes' targets differ.
+
+**Not measured:** a third target (the explainer reads stage 3); Super Luck, Sniper, Battle Armor, Shell Armor and the
+items, refused.
+
+## Cross Poison
+
+**Effect 209** (Cross Poison 440, Poison Tail 342) deals damage as plain damage with a critical hit one stage likelier,
+as Slash, and then a chance to poison, as Poison Sting: the move's 10% draw, after the hit. The explainer reads it
+in `~/pt-explainer/out/story-batch2-d.txt`. The trainer's AI scores it as plain damage under flags 0 and 1. Flag 2
+(`~/pt-explainer/out/places-near-batch1.txt` §5, block 0x10E8) gives nothing at a target it is not very effective
+on; at a target it is super effective on a draw at 128 for +1; at an even target a draw at 128, and only when it
+passes a second draw at 128 for +1.
+
+`confirmed`: `battle_turns.py`'s cross cases, the player's Cross Poison against the wild Starly using Tackle, four
+turns, and the trainer's beside Tackle under flags 0x07 at a Grass, Normal or Rock player: 32 cases, 104 of 104
+turns the same, 12 of them critical hits. With the critical stage not raised, 92 of 97; with a burn in place of the
+poison, 77 of 88; without flag 2's block, 16 cases differ.
+
+**Not measured:** Poison Tail itself (`likely` the same); the AI's term for a user that knows move 244 (`guess` from
+the explainer); Synchronize at a target, refused as for the other chances.
+
+## Super Fang
+
+**Super Fang** (162, effect 40) takes half the target's HP, rounded down, at least 1, as the fixed-damage moves do:
+one accuracy draw, no critical-hit or damage draws, and a pass after a hit
+(`~/pt-explainer/out/draws-208-215-sunyshore-tower.txt`). Flag 0 scores it with Bide's block, 0x450: the immune test,
+then the target's ability loaded for Wonder Guard (`~/pt-explainer/out/ai-flag2-part1.txt`, point 3). The engine
+refuses it at a type it cannot touch or at Wonder Guard, and under any flag past 0 and 2. `confirmed`:
+`battle_turns.py`'s fang cases, the player's Super Fang at a wild Pokemon at 200, 51 and 1 HP, and a trainer's
+Pokemon with Super Fang and Tackle under flags 0x01 against the player at 200 or 3 HP: 150 of 150 turns the same
+(with the cases the prefix also picks); a third of the HP instead, 119 of 127.
+
+Flag 2 (block 0x10C9, which Horn Drill's tail shares): −1 at a target at half its HP or less, and nothing else. Above
+half, a target badly poisoned (status 0x80), cursed (+0x70 0x10000000), infatuated (+0x70 0xF0000) or with +0x80
+0x20 gets a draw: 128 or more gives +1 (`~/pt-explainer/out/story-batch2-d.txt`, `likely`); the engine refuses that
+branch. `confirmed`: the fang2 cases, Super Fang and Tackle under flags 0x05 against the player at 200 and at 100 of
+200 HP: 28 of 28 turns the same; without the −1, 14 of 18.
+
+## Thief and Covet
+
+**Effect 105** (Thief 168, Covet 343) is a hit with no draw of its own: accuracy, critical hit and roll as for any
+hit. Then the user takes its target's held item, but never on the foes' side in a story battle: the steal command
+refuses a side-1 attacker unless the battle type has 0x04 or 0x80 (`likely`, from the explainer:
+`~/pt-explainer/out/thief-covet-105.txt`). On the player's side it takes nothing when the user holds an item or the
+target holds none, Mail, or the Griseous Orb, or has Sticky Hold or Multitype (the explainer's reading). The AI scores
+it as a hit under flags 0, 1 and 7; flag 2 has a block of its own (a draw at 50 for +1, or -2), refused.
+
+`confirmed` for the foes' side and the player's taking nothing: `battle_turns.py`'s thief cases, the wild Starly's
+Covet beside Tackle and the trainer's Thief beside Tackle under flag 0x01, the player holding Soothe Bell (at battler
++0x78) or nothing, and the player's Thief at the Starly, holding Soothe Bell: 20 cases, 80 of 80 turns the same. The
+singles record does not carry held items, so that nothing moved is the explainer's reading, not compared.
+
+**Not measured:** the player's side at a target with an item, where it would take it (refused); flag 2 (refused);
+the Frontier and link battles, where the foes' side steals.
+
+## Assist
+
+**Effect 180** (Assist 274, Normal, status, target 0x01) plays a move of another member of the user's own
+party (`~/pt-explainer/out/effects-28-127-181-9.txt`, part 3, `likely`). The game reads every party member
+except the user, fainted ones too, and lists each move slot's move. It leaves out 0, and the moves on the
+ROM's list that Metronome reads. With no move listed it fails with no draw and a pass. Else one draw (LR
+0x022462AD) picks entry r % count, and the move plays as if chosen. A move aimed at one chosen battler takes a
+foe drawn then, as Copycat's does, and the game writes that target into the user's chosen-target slot. The AI
+has no term for it under any flag.
+
+The engine keeps a double battle's party only as the battlers out, so it reads the partner's moves. This is
+the game's list only where the party is the two out and the partner's moves are its party entry's. A side with
+a member in reserve, a single battle, a multi battle and Gravity are refused.
+
+`confirmed`: `battle_doubles.py`'s assist cases in trainer 368's double, where each side's party is the two
+out: Assist beside Tackle for player battler 0 beside the second Turtwig's own moves, for Magnemite beside
+Ralts's own, and for Ralts beside Magnemite's own, six turns at 999 HP. 108 of 108 turns the same, with 72
+picks. With the user's own moves listed instead of the partner's, 56 of them are the same; without the drawn
+foe, 61; with the pick % (count + 1), 66.
+
+Assist plays in double battles only, so it is not counted among the moves the engine plays: a single
+battle's party, with members in reserve, is not in the battle state yet.
+
+**Not measured:** a partner with a move on Metronome's list, or with none to pick (the failure); a partner
+whose moves Mimic changed, where the engine reads the changed ones; the guess that 0x02256044 and 0x02256078
+bar more moves (Gravity's and Heal Block's); a side with a member in reserve, a single battle and a multi
+battle (refused).
+
+## Flag 2's raises
+
+The trainer's AI under flag 2 (Expert) for a move that raises its user's Attack one stage (effect 10: Meditate, Sharpen,
+Howl) or its Special Attack one stage (effect 13: Growth); the explainer read them first
+(`~/pt-explainer/out/ai-flag2-part4.txt`, A and E):
+
+- With the raised stage at 9 or more (+3), a draw, below 100 nothing, else -1. Otherwise, at its own HP exactly 100%, a
+  draw, below 128 nothing, else +2.
+- Then by its own HP: above 70%, nothing more; below 40%, -2; from 40% to 70%, a draw, below the move's odds nothing,
+  else -2. The odds are 40 for Attack and 70 for Special Attack.
+
+`confirmed` by `battle_turns.py`'s raise cases, Meditate (96) and Growth (74) beside Tackle under flags 0x07, at stage 6
+or 9 and HP 100%, 60% or 30%: 43 cases, 129 of 129 turns the same; without the ladder, 0 of 43.
+
+Attack up two stages (effect 50: Swords Dance) takes the same block as effect 10, with odds 40
+(`~/pt-explainer/out/flag2-stat.txt`, 0xCC6). `confirmed` by the swords2 cases, Swords Dance beside Tackle under flags
+0x07 at HP 100%, 70%, 60%, 55%, 45% and 30%, its Attack at +0 or +3: 40 cases, 120 of 120 turns the same; with the odds
+70, 108 of 113.
+
+### Defence raises, Agility and Reflect
+
+The explainer's reading (`~/pt-explainer/out/ai-flag2-part4.txt`, D, F and G); "the target's last move" is as in
+battle.md, The last move's class:
+
+- Defence up one or two stages (effects 11 and 51: Harden, Withdraw, Barrier, Acid Armor, Iron Defense): the stage
+  step above, with Defence. Then at its own HP 70% or more, a draw: below 200 nothing more. Then below 40%, -2. Else by
+  the target's last move: none or of power 0, a draw for -2 at 60; special, -2 with no draw; physical, a draw at 60 and,
+  when it passes, another for -2 at 60.
+- Calm Mind (effect 211) and Amnesia (effect 54, Sp. Def up two stages): as Defence up, with Sp. Def, and the last
+  move's branches swapped: physical, -2 with no draw; special, the two draws (`~/pt-explainer/out/flag2-stat.txt`,
+  the block for Sp. Def up).
+- Speed up two stages (effect 52: Agility, Rock Polish): with the target the faster, a draw for +3 at 70; else -3. At
+  equal speeds the order test draws once and takes the second branch (battle-moves.md, Recharge).
+- Reflect (effect 65): below half its own HP, -2 and nothing more; at 90% or more, a draw for +1 at 128; then with the
+  target's last move physical (or none), a draw for +1 at 64.
+- Light Screen (effect 35): as Reflect, with the target's last move special.
+
+`confirmed` by `battle_turns.py`'s guard cases beside Tackle under flags 0x07: Harden and Barrier at HP 100%, 80%,
+50% or 30% and Reflect at 100%, 70% or 40%, the player using Ember, Tackle or Growl; Agility with the trainer's
+Pokémon slower, faster and as fast: 84 cases, 252 of 252 turns the same. Each part switched off in turn: 128 of 171,
+203 of 220, 189 of 213; the Defence step's special and physical branches swapped, 232 of 243. Light Screen by the
+screen cases, the same HPs and player moves: 27 cases, 81 of 81 turns the same; without the special-move draw, 69 of
+75; without the high-HP draw, 54 of 63. Calm Mind by the guard-calm cases, the same HPs and player moves as Harden's: 22
+cases, 66 of 66 turns the same; with Defence up's branches instead, 55 of 61. Amnesia (133) by the guard-amnesia
+cases, the same way: 20 cases, 60 of 60 turns the same; with Defence up's branches instead, 50 of 56.
+
+**Not measured:** the other raises under flag 2 (Attack or Special Attack two stages and more, Special Defence one
+stage, accuracy, evasion, and moves that raise more than one stat), which the engine refuses.

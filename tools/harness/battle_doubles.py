@@ -30,6 +30,7 @@ STATE = "doubles-trainer-interp.dst"
 STATE3 = "doubles-three-interp.dst"   # the same with a third Turtwig, a copy of the second, in the party
 STATEM = "multi-trainer-interp.dst"   # a multi battle: the player and partner PARTNER against FOES (command 672)
 STATEF = "multi-forest-interp.dst"    # Eterna Forest's pair 201 and 204 beside the companion (229, flag 0x961)
+STATEP = "pair-forest-interp.dst"     # the same pair with no companion: two single trainers, three members in the party
 STATEB = "multi-barry-interp.dst"     # the multi battle beside BARRY, a partner with more than one Pokémon
 BARRY = 607                           # Spear Pillar's partner (the Turtwig variant), six Pokémon
 PARTNER, FOES = 613, (414, 415)        # Jubilife's script 4 picks its partner from 613-618
@@ -46,10 +47,11 @@ MOVE_SLOTS = 0x022C5AD0           # u16 by battler: the slot chosen
 FIRST_CHOICE = 0x0225705B         # the foe pick: each enemy's choice opens with it
 SETUP = 0x0221FC97                # the AI's four values per target
 # The switch-out check's draws (battle-doubles.md, Multi battles: the switch-out check), before an AI battler's choice.
-SWITCH_DRAWS = {0x02223CA7, 0x02223BC1, 0x02223C63}
+SWITCH_DRAWS = {0x02223CA7, 0x02223BC1, 0x02223C63, 0x02223DD3, 0x02224023}
 AI_DRAWS = {FIRST_CHOICE, SETUP, 0x022201A9, 0x0221FF5D, 0x0221FFE9, 0x02220F49} | SWITCH_DRAWS  # 0x02220F49: guess
 PASS_CALLS = (0x0224FFA2, 0x02250618, 0x0224BAAE)   # where the 0x0225B88F passes are called (battle.md, A whole turn)
 MAGNEMITE_BOX = (190, 45)         # the top-right box of the target menu, battler 1
+FIGHT_BUTTON, FIRST_MOVE = (128, 90), (60, 45)   # the command menu's Fight, and the move menu's top-left box
 THIRD_PANEL, SHIFT = (60, 75), (128, 100)   # the party screen's third member, then its Shift button
 MULTI_PANEL = (190, 28)   # the party screen's second member, top right: a multi battle's reserve
 WAIT = 600    # frames with no draw while a player battler is down: the game waits for the replacement
@@ -78,8 +80,16 @@ class Case(NamedTuple):
 	multi: bool = False   # from STATEM: battler 2 is the partner's, chosen by its AI
 	reserve_down: bool = False   # the player's second member at 0 HP, so battler 0's faint has no replacement
 	whole_hp: bool = False   # the player's party entries take the battlers' maximum HP too, not only their HP
+	full_level: bool = False   # battler 0 at level 100, in its party entry too: no level-up takes the case's stats away
 	forest: bool = False   # from STATEF: a multi battle whose foe 1 (trainer 201) has members to send in
 	barry: bool = False    # from STATEB: a multi battle whose partner has members to send in
+	pair: bool = False     # from STATEP: two single trainers with no partner; `three` goes with it
+	fight: tuple | None = None   # from fight_state(): the partner and the two foes of a multi battle; goes with `multi`
+	aim_first: bool = False   # both player battlers aim at battler 1 while it stands, by touches, not A
+
+
+def fight_state(fight: tuple) -> str:
+	return "multi-" + "-".join(map(str, fight)) + "-interp.dst"
 
 
 def u16(v: int) -> bytes:
@@ -1413,6 +1423,23 @@ CASES.update({
 	**{f"forest-own{k}": Case((0x76000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
 	                          {**moves(0, 33, 33), **SOLID}, multi=True, forest=True) for k in range(8)},
 })
+# Two single trainers with no partner (battle-doubles.md, Two single trainers): 201 with three Pokémon, 204 with one.
+# Plain turns; a foe of 1 HP on either side; a player battler of 1 HP, alone or beside foe 1; and a player that wins.
+TWO_BASE = {**moves(0, 33, 33), **moves(2, 33, 33), **moves(1, 33), **moves(3, 33), **SOLID}
+LAST = {(1, HP): u16(1), (1, LEVEL): bytes([2])}
+STRONG = {(b, ATTACK): u16(300) for b in (0, 2)}
+WEAK = {(b, HP): u16(20) for b in (1, 3)}
+for i, (name, turns, edits) in enumerate((
+		("plain", 5, {}), ("first", 6, LAST), ("second", 6, {(3, HP): u16(1), (3, LEVEL): bytes([2])}),
+		("mine", 5, {(2, HP): u16(1), (1, ATTACK): u16(60), (3, ATTACK): u16(60)}),
+		("both", 5, {**LAST, (0, HP): u16(1), (3, ATTACK): u16(60)}), ("win", 20, {**STRONG, **WEAK}))):
+	CASES.update({f"pair-{name}{k}": Case((0xC3000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, turns,
+	                                      {**TWO_BASE, **edits}, three=True, pair=True, whole_hp=name == "win")
+	              for k in range(4)})
+# Foe 1 falls beside a standing foe 3, twice over: its trainer sends its next; then trainer 204's only one falls, and
+# its place stays empty beside 201's.
+CASES.update({f"pair-next{k}": Case((0xC4000000 + 0x2F4051F * k) & 0xFFFFFFFF, 7, {**TWO_BASE, **LAST, **STRONG},
+                                    three=True, pair=True, aim_first=True, whole_hp=True) for k in range(4)})
 # Beat Up (251, effect 154; battle-doubles.md, Beat Up) in a multi battle: Eterna Forest's foe 1 (trainer 201, three
 # Pokémon) beside Tackle, so its own party strikes; and foe 3 (trainer 204, one) beside Tackle, so it strikes alone.
 BEAT_UP = 251
@@ -1448,6 +1475,59 @@ CASES.update({
 	                         {**moves(0, 33, 33), **{k: v for k, v in SOLID.items() if k[0] != 0}, (2, HP): u16(1)},
 	                         multi=True, barry=True) for k in range(4)},
 })
+# The story's multi battles with every battler's own moves (battle-doubles.md, Multi battles in the story): Veilstone's
+# pair and Spear Pillar's. The player's lead has the stats to stand, at level 100 so that they last, with an Attack
+# that leaves the foes some turns; `weak` has each trainer's lead at 1 HP.
+VEILSTONE, SPEAR_PILLAR = (624, 848, 849), (619, 528, 407)
+STURDY = {**moves(0, 33, 33), (0, HP): u16(700), (0, MAX_HP): u16(700),
+          **{(0, 0x02 + 2 * k): u16(120) for k in range(5)}, (0, ATTACK): u16(12)}
+for i, (name, fight) in enumerate((("veilstone", VEILSTONE), ("spear", SPEAR_PILLAR))):
+	CASES.update({f"{name}{k}": Case((0xC5000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 8, STURDY, multi=True,
+	                                 fight=fight, whole_hp=True, full_level=True) for k in range(6)})
+	CASES.update({f"{name}-weak{k}": Case((0xC6000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 6,
+	                                      {**STURDY, **{(b, HP): u16(1) for b in (1, 2, 3)}}, multi=True, fight=fight,
+	                                      whole_hp=True, full_level=True)
+	              for k in range(4)})
+# Ground moves in a double battle beside Levitate, and at what floats under Gravity (battle-doubles.md, Ground moves):
+# Earthquake (89), Magnitude (222) and Bone Club (125) by the player's first or by foe 1.
+EARTHQUAKE, MAGNITUDE, BONE_CLUB, GRAVITY, SURF = 89, 222, 125, 356, 57
+LEVITATE, FLYING = 26, 2
+STOUT = {(i, f): u16(300) for i in range(4) for f in (HP, MAX_HP)}
+TOUGH = {**PLAYER, **moves(1, 33), **moves(3, 33), **STOUT,
+         **{(b, 0x02 + 2 * k): u16(60) for b in range(4) for k in range(5)}}
+GROUND = {
+	"eq-foe": {**moves(0, EARTHQUAKE, 33), (3, ABILITY): bytes([LEVITATE])},
+	"eq-ally": {**moves(0, EARTHQUAKE, 33), (2, ABILITY): bytes([LEVITATE])},
+	"eq-first": {**moves(1, EARTHQUAKE), (3, ABILITY): bytes([LEVITATE])},
+	"eq-both": {**moves(1, EARTHQUAKE), (0, ABILITY): bytes([LEVITATE]), (2, ABILITY): bytes([LEVITATE])},
+	"mag": {**moves(0, MAGNITUDE, 33), (1, ABILITY): bytes([LEVITATE])},
+	"bone": {**moves(0, BONE_CLUB, 33), (3, ABILITY): bytes([LEVITATE])},
+	"bone-foe": {**moves(1, BONE_CLUB, 33), (0, ABILITY): bytes([LEVITATE])},
+	"down-eq": {**moves(0, EARTHQUAKE, 33), **moves(2, GRAVITY, 33), (2, 0x06): u16(90), (3, TYPES): bytes([FLYING, 0]),
+	            (1, ABILITY): bytes([LEVITATE])},
+	"down-bone": {**moves(0, BONE_CLUB, 33), **moves(2, GRAVITY, 33), (2, 0x06): u16(90),
+	              (3, TYPES): bytes([FLYING, FLYING])},
+	"down-foe": {**moves(1, EARTHQUAKE), **moves(2, GRAVITY, 33), (2, 0x06): u16(90), (0, TYPES): bytes([0, FLYING]),
+	             (3, ABILITY): bytes([LEVITATE])},
+	"surf": {**moves(0, SURF, 33)},
+	"surf-foe": {**moves(1, SURF), **moves(3, SURF, 33)},
+}
+for i, (name, edits) in enumerate(GROUND.items()):
+	CASES.update({f"ground-{name}-{k}": Case((0xC7000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 5,
+	                                         {**TOUGH, **edits}) for k in range(3)})
+# A multi battle's switch-out test against the last move at the battler (battle-doubles.md, The switch-out check):
+# Barry's lead struck by Mud-Slap (189), which some of his others resist, from Dark foes that act after it or before
+# it, and by the player's Earthquake.
+MUD_SLAP, DARK = 189, 17
+STRUCK = {**moves(0, 33, 33), **moves(1, MUD_SLAP), **moves(2, 33), **moves(3, MUD_SLAP), **STOUT,
+          (1, TYPES): bytes([DARK, DARK]), (3, TYPES): bytes([DARK, DARK]), (0, HP): u16(23), (0, MAX_HP): u16(23),
+          (0, 0x06): u16(300)}
+for i, (name, edits) in enumerate((
+		("after", {(1, 0x06): u16(1), (3, 0x06): u16(1)}), ("before", {(1, 0x06): u16(400), (3, 0x06): u16(400)}),
+		("ally", {**moves(0, EARTHQUAKE, 33), **moves(1, 33), **moves(3, 33), (0, 0x06): u16(1), (0, HP): u16(300),
+		          (0, MAX_HP): u16(300)}))):
+	CASES.update({f"barry-out-{name}{k}": Case((0xC8000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 6,
+	                                           {**STRUCK, **edits}, multi=True, barry=True) for k in range(8)})
 MONEY = BLOCK0 + 0x7C   # the player's money (saves.md): read at the case's start and end, for the prize
 
 MULTI = False   # the case being run is a multi battle's
@@ -1468,6 +1548,24 @@ def growth(n: Nds, i: int) -> list[int]:
 	a = ORDERS[(pid >> 13 & 31) % 24].index("A")
 	block = struct.pack("<16H", *halves[16 * a:16 * a + 16])
 	return [struct.unpack_from("<I", block, 8)[0], *block[16:22], struct.unpack_from("<I", block, 4)[0]]
+
+
+FULL_LEVEL, FULL_EXPERIENCE = 100, 1059860   # Turtwig's growth table's last row (species.md, Experience tables)
+
+
+def fill_level(n: Nds) -> None:
+	"""Battler 0 at level 100, in the battle and in its party entry with the experience of that level."""
+	n.write(BATTLERS + LEVEL, bytes([FULL_LEVEL]))
+	e = PLAYER_PARTY + 0xEC * SLOTS.setdefault(0, n.u8(CONTEXT + PARTY_SLOT))
+	pid, flags, check = struct.unpack("<IHH", n.read(e, 8))
+	halves = crypt(list(struct.unpack("<64H", n.read(e + 8, 128))), check)
+	a = 16 * ORDERS[(pid >> 13 & 31) % 24].index("A")
+	halves[a + 4], halves[a + 5] = FULL_EXPERIENCE & 0xFFFF, FULL_EXPERIENCE >> 16
+	check = sum(halves) & 0xFFFF
+	n.write(e, struct.pack("<IHH", pid, flags, check) + struct.pack("<64H", *crypt(halves, check)))
+	stats = crypt(list(struct.unpack("<50H", n.read(e + 0x88, 100))), pid)
+	stats[2] = stats[2] & 0xFF00 | FULL_LEVEL
+	n.write(e + 0x88, struct.pack("<50H", *crypt(stats, pid)))
 
 
 def party_match(n: Nds, i: int, slot: int | None = None, whole: bool = False) -> None:
@@ -1526,17 +1624,20 @@ def battler_line(n: Nds, i: int) -> str:
 	return " ".join(str(v) for v in fields)
 
 
-def start(n: Nds, three: bool, multi: bool = False, forest: bool = False, barry: bool = False) -> None:
+def start(n: Nds, three: bool, multi: bool = False, forest: bool = False, barry: bool = False,
+          pair: bool = False, fight: tuple | None = None) -> None:
 	"""From the house state, starts trainer 368's double battle with two-wild's party, and with `three` a copy of its
-	second member as a third (saves.md, Party count), or with `multi` a multi battle beside PARTNER against FOES; returns
-	at the battle's start."""
+	second member as a third (saves.md, Party count), or with `multi` a multi battle beside PARTNER against FOES, or
+	with `pair` FOREST_PAIR's battle with no companion, or with `fight` that partner and foes; returns at the battle's
+	start."""
 	from script_commands import patched, words
 	n.load(STATES / "two-wild-interp.dst")
 	party = bytearray(n.read(BLOCK0 + PARTY_SECTION, PARTY_BYTES))
 	if three:
 		party[4:8] = struct.pack("<I", 3)
 		party[8 + 2 * 0xEC:8 + 3 * 0xEC] = party[8 + 0xEC:8 + 2 * 0xEC]
-	command = (words(229, *FOREST_PAIR) if forest else words(672, BARRY, *FOES) if barry
+	command = (words(672, *fight) if fight else words(229, *FOREST_PAIR) if forest or pair
+	           else words(672, BARRY, *FOES) if barry
 	           else words(672, PARTNER, *FOES) if multi else words(229, TRAINER, 0, 2))
 
 	def before(m: Nds) -> None:
@@ -1546,12 +1647,16 @@ def start(n: Nds, three: bool, multi: bool = False, forest: bool = False, barry:
 			at, bit = flag(COMPANION_FLAG)
 			m.write(at, bytes([m.u8(at) | bit]))
 			m.w16(variable(COMPANION_VAR), CHERYL)
+		if pair:
+			at, bit = flag(COMPANION_FLAG)
+			m.write(at, bytes([m.u8(at) & ~bit & 0xFF]))
 	patched(n, command, before=before)
 
 
-def make_state(rom: str, three: bool, multi: bool = False, forest: bool = False, barry: bool = False) -> None:
+def make_state(rom: str, three: bool, multi: bool = False, forest: bool = False, barry: bool = False,
+               pair: bool = False, fight: tuple | None = None) -> None:
 	n = Nds(rom, jit=False, battery=ROOT / ".harness/battery/field_timing")
-	start(n, three, multi, forest, barry)
+	start(n, three or pair, multi, forest, barry, pair, fight)
 	begin = WORK / "doubles-begin.dst"
 	WORK.mkdir(parents=True, exist_ok=True)
 	n.save(begin)
@@ -1569,7 +1674,8 @@ def make_state(rom: str, three: bool, multi: bool = False, forest: bool = False,
 	species = [n.u16(BATTLERS + BATTLER_SIZE * i) for i in range(4)]
 	if 0 in species:
 		sys.exit(f"battle_doubles: battlers not set {LEAD} frames before the first choice: {species}")
-	name = STATEF if forest else STATEB if barry else STATEM if multi else STATE3 if three else STATE
+	name = fight_state(fight) if fight else STATEP if pair else STATEF if forest else STATEB if barry \
+		else STATEM if multi else STATE3 if three else STATE
 	n.save(STATES / name)
 	print(f"saved {name}: {first[0] - begun - LEAD} frames after the battle's script started; species {species}")
 	n.close()
@@ -1580,8 +1686,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]
 	MULTI = case.multi
 	n = Nds(rom, jit=False)
-	n.load(STATES / (STATEF if case.forest else STATEB if case.barry else STATEM if case.multi else STATE3 if case.three
-	                 else STATE))
+	n.load(STATES / (fight_state(case.fight) if case.fight else STATEP if case.pair else STATEF if case.forest
+	                 else STATEB if case.barry else STATEM if case.multi else STATE3 if case.three else STATE))
 	for (who, offset), data in case.edits.items():
 		if who == 2 and case.three and offset in (MOVES, PP):
 			n.write(BATTLERS + BATTLER_SIZE * who + offset, data)
@@ -1595,6 +1701,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		n.write(at, data)
 	for i in (0,) if case.multi else (0, 2):
 		party_match(n, i, whole=case.whole_hp)
+	if case.full_level:
+		fill_level(n)
 	if case.reserve_down:
 		party_hp(n, 1, 0)
 	n.w32(BATTLE_RNG, case.seed)
@@ -1661,6 +1769,13 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				n.touch(None)
 				n.run(60)
 			replaced = True
+			continue
+		if case.aim_first and n.u16(BATTLERS + BATTLER_SIZE + HP) != 0:
+			for spot in (FIGHT_BUTTON, FIRST_MOVE, MAGNEMITE_BOX):
+				n.touch(*spot)
+				n.run(4)
+				n.touch(None)
+				n.run(40)
 			continue
 		n.hold("a")
 		n.run(4)
@@ -1761,6 +1876,9 @@ def main() -> None:
 	s.add_argument("--multi", action="store_true", help=f"save {STATEM}, a multi battle")
 	s.add_argument("--forest", action="store_true", help=f"save {STATEF}, a multi battle beside the companion")
 	s.add_argument("--barry", action="store_true", help=f"save {STATEB}, a multi battle beside {BARRY}")
+	s.add_argument("--pair", action="store_true", help=f"save {STATEP}, two single trainers with no partner")
+	s.add_argument("--fight", type=int, nargs=3, metavar=("PARTNER", "FOE1", "FOE2"),
+	               help="save fight_state(), a multi battle of these trainers")
 	r = sub.add_parser("record")
 	r.add_argument("rom")
 	r.add_argument("--out", type=Path, default=WORK / "doubles.txt")
@@ -1773,7 +1891,8 @@ def main() -> None:
 	c.add_argument("out", type=Path)
 	a = p.parse_args()
 	if a.command == "state":
-		make_state(a.rom, a.three, a.multi or a.forest or a.barry, a.forest, a.barry)
+		make_state(a.rom, a.three, a.multi or a.forest or a.barry or a.fight is not None, a.forest, a.barry, a.pair,
+		           a.fight)
 	elif a.command == "companion":
 		companion(a.rom)
 	elif a.command == "case":

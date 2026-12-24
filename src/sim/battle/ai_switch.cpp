@@ -346,6 +346,15 @@ void see(BattleState &state, std::uint8_t target) {
 	}
 }
 
+// The members battler `b`'s trainer has left to send in; against two trainers each foe's own (battle-doubles.md, Two
+// single trainers).
+std::uint8_t reservesOf(const BattleState &state, std::uint8_t b) {
+	if (b % kSides == 0) {
+		return state.multi && b != 0 ? state.partnerReserves : state.playerReserves;
+	}
+	return twoFoes(state) && b != 1 ? state.secondReserves : state.reserves;
+}
+
 Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t target) {
 	return {.chanting = state.chant[self % 2] != 0, .targetLocked = state.locked[target] != 0,
 	        .foreseeing = state.foreseeing[0] || state.foreseeing[1], .selfSpeed = state.compared[self],
@@ -368,8 +377,8 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .targetProtects = state.protects[target], .targetSeen = state.seen[target],
 	        .nothingUsed = state.battleLast == 0, .stockpile = state.stockpile[self],
 	        .usedItem = state.usedItem[self], .usedMoves = usedCount(state.usedMoves[self]),
-	        .selfReserves = self % kSides == 0 ? state.playerReserves : state.reserves,
-	        .targetReserves = target % kSides == 0 ? state.playerReserves : state.reserves,
+	        .selfReserves = reservesOf(state, self),
+	        .targetReserves = reservesOf(state, target),
 	        .selfBench = self == 1 && state.count == 2 ? std::span<const Battler>(state.reserve.data(), state.reserves)
 	                                                   : std::span<const Battler>{}};
 }

@@ -352,6 +352,33 @@ void replacements() {
 	PT_CHECK(!step(both, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
 }
 
+// Two single trainers: the second player battler's move finds both foes down, foe 1 felled before it with a member
+// left. It takes its PP and fells nobody again (battle-doubles.md, Two single trainers).
+void noFoeLeft() {
+	const Data d = data();
+	bool fell = false;
+	for (std::uint32_t seed = 0; seed < 64 && !fell; ++seed) {
+		BattleState s = four(30, 20, 10, 5, seed);
+		s.twoTrainers = true;
+		s.secondFlags = 1;
+		s.battlers[3].hp = 0;
+		s.battlers[1].hp = 1;
+		s.reserve[0] = fighter(20);
+		s.reserveMember[0] = 1;
+		s.reserves = 1;
+		const std::uint8_t pp = s.battlers[2].pp[0];
+		auto turn = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		PT_CHECK(turn.has_value());
+		if (!turn || turn->actions.empty() || !turn->actions[0].hit) {
+			continue;
+		}
+		fell = true;
+		PT_CHECK(turn->gains.size() == 2 && s.battlers[2].pp[0] == pp - 1 && s.reserves == 0 && !s.over);
+		PT_CHECK(std::ranges::none_of(turn->actions, [](const Action &a) { return a.battler == 2 && a.hit; }));
+	}
+	PT_CHECK(fell);
+}
+
 // A move at every battler but the user hits each standing one in speed order, the ally too, with the 3/4 while at
 // least 2 battlers other than the target stand, the user counted (battle-doubles.md, Discharge).
 void allOthers() {
@@ -615,6 +642,7 @@ int main() {
 	turns();
 	statMoves();
 	replacements();
+	noFoeLeft();
 	multis();
 	allOthers();
 	menuChecks();

@@ -168,7 +168,10 @@ void gamesTurns() {
 		const bool forest = r.name.starts_with("forest");
 		const bool barry = r.name.starts_with("barry");
 		const bool multi = r.name.starts_with("multi") || forest || barry;
-		const auto foes = forest ? kForestFoes : kMultiFoes;
+		// Two single trainers, 201 and 204, with no partner; the party has a third member.
+		const bool pair = r.name.starts_with("pair");
+		const bool two = multi || pair;
+		const auto foes = forest || pair ? kForestFoes : kMultiFoes;
 		const std::uint16_t partner = forest ? kForestPartner : barry ? kBarryPartner : kMultiPartner;
 		// The partner's members after the first: its replacement comes from them.
 		std::vector<Battler> partnerParty;
@@ -178,14 +181,14 @@ void gamesTurns() {
 		}
 		// The foes' members after the first, from the ROM's parties: a foe's replacement comes from them.
 		std::array<std::vector<Battler>, 2> foeParties;
-		for (std::size_t f = 0; f < 2 && multi; ++f) {
+		for (std::size_t f = 0; f < 2 && two; ++f) {
 			if (auto p = trainerParty(foes[f], *d)) {
 				foeParties[f].assign(p->begin() + 1, p->end());
 			}
 		}
 		// The cases recorded from STATE3, with a third member (battle_doubles.py, `three`).
 		const bool three = r.name.starts_with("replace") || r.name.starts_with("rocks-foes") ||
-		                   r.name.starts_with("roar-three");
+		                   r.name.starts_with("roar-three") || pair;
 		std::uint8_t reserves = three || (multi && !r.name.starts_with("multi-lose")) ? 1 : 0;
 		// A roar-three case's third member, for Roar's pick: as it first comes in, found by its party's
 		// maximum HP where the battlers out have the case's (battle_doubles.py, BIG).
@@ -253,10 +256,11 @@ void gamesTurns() {
 			if (k == 0)
 				noteSpeeds(s);  // the sorts as the battle opens; the cases do not change a speed
 			s.rng.state = want.rng;
-			s.aiFlags = d->trainers[multi ? foes[0] : 368].aiFlags;
-			if (multi) {
-				s.multi = true;
-				s.partnerFlags = d->trainers[partner].aiFlags;
+			s.aiFlags = d->trainers[two ? foes[0] : 368].aiFlags;
+			if (two) {
+				s.multi = multi;
+				s.twoTrainers = pair;
+				s.partnerFlags = multi ? d->trainers[partner].aiFlags : 0;
 				s.secondFlags = d->trainers[foes[1]].aiFlags;
 				if (k == 0) {
 					for (std::size_t i = 0; i < foeParties[0].size() && i < s.reserve.size(); ++i) {
@@ -306,7 +310,8 @@ void gamesTurns() {
 			const std::array<std::uint16_t, 4> was{s.battlers[0].hp, s.battlers[1].hp, s.battlers[2].hp, s.battlers[3].hp};
 			// A foe's target is not compared in Bide's turns or recharging, where the game's record keeps an
 			// old one (battle-moves.md, Bide; Recharge), nor for Metronome, Copycat or Assist, which pick
-			// their own and write it there (battle-moves.md, Metronome; Copycat; Assist).
+			// their own and write it there (battle-moves.md, Metronome; Copycat; battle-moves-2.md,
+			// Assist).
 			const auto aimless = [&](std::uint8_t b) {
 				const std::uint16_t chosen = s.battlers[b].moves[want.slots[b] % 4];
 				const bool calls = chosen < d->moves.size() &&
@@ -357,12 +362,13 @@ void gamesTurns() {
 					}
 				}
 			}
-			if (multi && s.over && !(s.battlers[0].hp == 0) && r.money.size() == 2) {
+			const bool beaten = s.battlers[0].hp == 0 && (multi || s.battlers[2].hp == 0);
+			if (two && s.over && !beaten && r.money.size() == 2) {
 				// A win pays both foes' prizes (battle-doubles.md, Multi battles).
-				auto one = prize(kMultiFoes[0], *d), two = prize(kMultiFoes[1], *d);
-				if (!one || !two || r.money[1] - r.money[0] != *one + *two) {
+				auto one = prize(foes[0], *d), other = prize(foes[1], *d);
+				if (!one || !other || r.money[1] - r.money[0] != *one + *other) {
 					ok = false;
-					why += std::format(" prize {} for {};", one && two ? *one + *two : 0, r.money[1] - r.money[0]);
+					why += std::format(" prize {} for {};", one && other ? *one + *other : 0, r.money[1] - r.money[0]);
 				}
 			}
 			if (multi && was[2] > 0) {

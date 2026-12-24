@@ -348,7 +348,7 @@ const std::array<std::pair<Effect, AfterHit>, 10> kAfterHits{{
 	{Effect::DreamEater, drainAfter},  // battle-moves-2.md, Dream Eater
 	{Effect::Recoil, quarterRecoil},
 	{Effect::RecoilThird, thirdRecoil},
-	{Effect::FlareBlitz, thirdRecoil},  // battle-moves.md, Flare Blitz and Head Smash
+	{Effect::FlareBlitz, thirdRecoil},  // battle-moves-2.md, Flare Blitz and Head Smash
 	{Effect::HeadSmash, halfRecoil},
 	{Effect::LowerOwnDefences, lowerOwnDefences},
 	{Effect::HammerArm, lowerOwnSpeed},
@@ -535,7 +535,7 @@ bool spreadHit(const BattleState &s, std::uint8_t who, std::uint8_t target, cons
 // One target of a damaging move: the critical, random factor and accuracy draws, the damage, drain or recoil,
 // the chance, and a pass after a hit (battle.md, A move's draws; battle-doubles.md, Double battles: passes).
 // A single battle plays a hit on a target its type cannot touch, with no pass after.
-// Brick Break's break (battle-moves.md, Brick Break): after its accuracy test passes at a standing target, even
+// Brick Break's break (battle-moves-2.md, Brick Break): after its accuracy test passes at a standing target, even
 // one of a type it cannot touch, and before the damage, the target side's Reflect and Light Screen both end, with
 // no draw. A miss leaves them.
 void breakScreens(Context &c, std::uint8_t target, const Action &a) {
@@ -638,7 +638,7 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		return {};
 	}
 	if (m.effect == Effect::BrickBreak) {
-		// With no screen up at the target's side it is plain damage (battle-moves.md, Brick Break).
+		// With no screen up at the target's side it is plain damage (battle-moves-2.md, Brick Break).
 		const auto &screens = s.screens[target % kSides];
 		if (s.count == kDoubleCount && std::ranges::any_of(screens, [](auto left) { return left != 0; })) {
 			return fail("battle: Brick Break at a screen in a double battle is not measured");

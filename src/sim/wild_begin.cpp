@@ -246,22 +246,33 @@ Result<void> beginDouble(State &state, const World &world, std::uint16_t number,
 	return {};
 }
 
-// Command 672's battle: the player and a partner against two trainers, one Pokémon each side's battler (battle.md,
-// Multi battles).
-Result<void> beginMulti(State &state, const World &world, const TrainerStart &start) {
-	const auto fighter = lead(state);
-	if (!fighter) {
-		return fail("wild: a multi battle with nobody able to fight");
+// A battle against two trainers, one battler each (battle-doubles.md): with a partner, command 672's multi battle, the
+// player's first able member and the partner's first against them (Multi battles); without one, the player's first two
+// able members (Two single trainers).
+Result<void> beginTwoFoes(State &state, const World &world, const TrainerStart &start) {
+	const bool multi = start.partner != 0;
+	std::vector<std::uint8_t> members;
+	for (std::size_t i = 0; i < state.party.size() && members.size() < (multi ? 1u : 2u); ++i) {
+		if (battle::able(state.party[i])) {
+			members.push_back(static_cast<std::uint8_t>(i));
+		}
+	}
+	if (members.size() < (multi ? 1u : 2u)) {
+		return fail(multi ? "wild: a multi battle with nobody able to fight"
+		                  : "wild: two trainers against fewer than two able to fight are not played");
 	}
 	const std::array<std::uint16_t, 3> numbers{start.enemy1, start.partner, start.enemy2};
 	std::array<std::vector<battle::Battler>, 3> parties{};
 	for (std::size_t k = 0; k < numbers.size(); ++k) {
+		if (k == 1 && !multi) {
+			continue;
+		}
 		if (numbers[k] == 0 || numbers[k] >= world.battle.trainers.size()) {
 			return fail(std::format("wild: no trainer {}", numbers[k]));
 		}
 		if (numbers[k] != start.partner && hasItems(world.battle.trainers[numbers[k]])) {
 			if (auto r = unmeasured(world.battle,
-			    std::format("wild: trainer {}'s bag items in a multi battle are not played", numbers[k])); !r) {
+			    std::format("wild: trainer {}'s bag items beside a second trainer are not played", numbers[k])); !r) {
 				return r;
 			}
 		}
@@ -269,38 +280,42 @@ Result<void> beginMulti(State &state, const World &world, const TrainerStart &st
 		if (!party) {
 			return std::unexpected(party.error());
 		}
-		// Each side's members after the first come in as its battler falls (battle-doubles.md, Multi battles: a
-		// foe's replacement; the partner's replacement).
-		if (party->empty() || party->size() > 6) {
+		if (party->empty() || party->size() > partyLimit) {
 			return fail(std::format("wild: trainer {} has {} Pokémon", numbers[k], party->size()));
 		}
 		parties[k] = std::move(*party);
 	}
-	const std::array<battle::Battler, 3> first{parties[0].front(), parties[1].front(), parties[2].front()};
-	auto mine = fighterOf(state.party[*fighter], world);
-	if (!mine) {
-		return std::unexpected(mine.error());
-	}
 	battle::BattleState d{.kind = battle::Kind::Trainer, .count = 4};
-	d.battlers = {*mine, first[0], first[1], first[2]};
+	d.multi = multi;
+	d.twoTrainers = !multi;
+	d.battlers[1] = parties[0].front();
+	d.battlers[3] = parties[2].front();
+	if (multi) {
+		d.battlers[2] = parties[1].front();
+	}
+	for (std::size_t k = 0; k < members.size(); ++k) {
+		auto mine = fighterOf(state.party[members[k]], world);
+		if (!mine) {
+			return std::unexpected(mine.error());
+		}
+		d.battlers[2 * k] = *mine;
+	}
 	for (std::size_t i = 0; i < state.party.size(); ++i) {
-		d.playerReserves += battle::able(state.party[i]) && i != *fighter;
+		d.playerReserves += battle::able(state.party[i]) && !std::ranges::contains(members, i);
 	}
-	d.multi = true;
-	for (std::size_t i = 1; i < parties[0].size(); ++i) {
-		d.reserve[d.reserves] = parties[0][i];
-		d.reserveMember[d.reserves++] = static_cast<std::uint8_t>(i);
-	}
-	for (std::size_t i = 1; i < parties[2].size(); ++i) {
-		d.secondReserve[d.secondReserves] = parties[2][i];
-		d.secondReserveMember[d.secondReserves++] = static_cast<std::uint8_t>(i);
-	}
-	for (std::size_t i = 1; i < parties[1].size(); ++i) {
-		d.partnerReserve[d.partnerReserves] = parties[1][i];
-		d.partnerReserveMember[d.partnerReserves++] = static_cast<std::uint8_t>(i);
-	}
+	// Each trainer's members after the first come in as its battler falls (battle-doubles.md, Multi battles: a foe's
+	// replacement; the partner's replacement).
+	const auto keep = [](const std::vector<battle::Battler> &party, std::uint8_t &count, auto &reserve, auto &places) {
+		for (std::size_t i = 1; i < party.size(); ++i) {
+			reserve[count] = party[i];
+			places[count++] = static_cast<std::uint8_t>(i);
+		}
+	};
+	keep(parties[0], d.reserves, d.reserve, d.reserveMember);
+	keep(parties[1], d.partnerReserves, d.partnerReserve, d.partnerReserveMember);
+	keep(parties[2], d.secondReserves, d.secondReserve, d.secondReserveMember);
 	d.aiFlags = world.battle.trainers[start.enemy1].aiFlags;
-	d.partnerFlags = world.battle.trainers[start.partner].aiFlags;
+	d.partnerFlags = multi ? world.battle.trainers[start.partner].aiFlags : 0;
 	d.secondFlags = world.battle.trainers[start.enemy2].aiFlags;
 	d.criticals = true;  // as in trainer 368's double battle (battle-doubles.md, Double battles)
 	State next = state;
@@ -308,11 +323,11 @@ Result<void> beginMulti(State &state, const World &world, const TrainerStart &st
 	next.battleSeed.reset();
 	battle::noteSpeeds(d);
 	d.playerId = next.trainerId;
-	markDex(next.dexSeen, first[0].species);
-	markDex(next.dexSeen, first[2].species);
+	markDex(next.dexSeen, d.battlers[1].species);
+	markDex(next.dexSeen, d.battlers[3].species);
 	next.doubles = d;
-	next.doublesMembers = {*fighter, *fighter};
-	next.participants = static_cast<std::uint8_t>(1u << *fighter);
+	next.doublesMembers = {members.front(), members.back()};
+	next.participants = static_cast<std::uint8_t>(1u << members.front() | 1u << members.back());
 	next.trainer = start.enemy1;
 	next.secondTrainer = start.enemy2;
 	next.partner = start.partner;
@@ -341,14 +356,16 @@ Result<void> beginTrainerBattle(State &state, const World &world, const TrainerS
 	if (state.battle || state.doubles) {
 		return fail("wild: a battle is already on");
 	}
-	// A partner with one enemy (229 under the companion) is a single battle; a second enemy without a partner is
-	// refused (battle-doubles.md, Multi battles).
-	if (start.enemy2 != 0 && start.partner == 0) {
-		return fail(std::format("wild: trainers {} and {} without a partner are not played", start.enemy1,
-		                        start.enemy2));
-	}
-	if (start.partner != 0 && start.enemy2 != 0) {
-		return beginMulti(state, world, start);
+	// A partner with one enemy (229 under the companion) is a single battle (battle-doubles.md, Multi battles), and a
+	// double trainer named twice (229 T T) its own double battle.
+	const auto &trainers = world.battle.trainers;
+	const bool twice = start.partner == 0 && start.enemy1 == start.enemy2 && start.enemy1 < trainers.size() &&
+	                   trainers[start.enemy1].battleKind == 2;
+	if (start.enemy2 != 0 && !twice) {
+		if (start.enemy1 == start.enemy2) {
+			return fail(std::format("wild: single trainer {} named twice is not played", start.enemy1));
+		}
+		return beginTwoFoes(state, world, start);
 	}
 	if (start.enemy1 == 0 || start.enemy1 >= world.battle.trainers.size()) {
 		return fail(std::format("wild: no trainer {}", start.enemy1));

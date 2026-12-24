@@ -60,7 +60,7 @@ Result<void> playCopycat(Context &c) {
 	return playCalled(calledContext, m);
 }
 
-// Assist (battle-moves.md, Assist): the moves of the user's party but itself, a fainted member's too, one
+// Assist (battle-moves-2.md, Assist): the moves of the user's party but itself, a fainted member's too, one
 // entry a move slot, without 0 and Metronome's list; with none it fails, else one draw picks one, % the
 // count, and it is played as if chosen, a foe drawn as Metronome's is. The engine keeps a double battle's
 // party only when its members are the two out, so a side with a member in reserve, a single battle and a
@@ -68,7 +68,7 @@ Result<void> playCopycat(Context &c) {
 Result<void> playAssist(Context &c) {
 	BattleState &s = c.state;
 	const std::uint8_t reserves = c.who % kSides == 0 ? s.playerReserves : s.reserves;
-	if (s.count != kDoubleCount || s.multi || reserves != 0 || s.gravity != 0) {
+	if (s.count != kDoubleCount || twoFoes(s) || reserves != 0 || s.gravity != 0) {
 		return fail("battle: Assist with a party member not out, under Gravity, or in a single or multi battle is "
 		            "not measured");
 	}

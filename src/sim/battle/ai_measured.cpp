@@ -85,7 +85,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 104> kMeasuredFlags{{
 	{Effect::Poison, kMagnitudeFlags},
 	{Effect::FakeOut, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},
 	{Effect::Safeguard, kMagnitudeFlags},
-	// battle-moves.md, Flag 2's raises; battle.md, Flag 3
+	// battle-moves-2.md, Flag 2's raises; battle.md, Flag 3
 	{Effect::Reflect, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Setup)},
 	{Effect::LightScreen, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Setup)},
 	{Effect::Taunt, kChantExpertFlags},  // battle-moves.md, Taunt: no flag 2 or 5 block
@@ -98,7 +98,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 104> kMeasuredFlags{{
 	{Effect::Disable, kMagnitudeFlags},       // battle-moves.md, Disable
 	{Effect::RecoilThird, kChantExpertFlags},  // battle-moves.md, Brave Bird
 	{Effect::FutureSight, kChantExpertFlags},  // battle-moves.md, Future Sight: flag 2 has no block
-	{Effect::Feint, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Feint
+	{Effect::Feint, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves-2.md, Feint
 	{Effect::Mist, kChantExpertFlags},         // battle-moves.md, Mist: flags 1 and 2 have no block
 	{Effect::Selfdestruct, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},   // battle-moves.md, Self-Destruct
 	{Effect::MeanLook, kChantExpertFlags},     // battle-moves.md, Mean Look
@@ -367,7 +367,7 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	if (e == Effect::MetalBurst && (orderSpeed(self) == orderSpeed(target) || slow(self) || slow(target))) {
 		return fail("battle: the trainer AI with Metal Burst at equal speeds or beside hold effect 107 is not measured");
 	}
-	// Super Fang has Bide's flag 0 block and a flag 2 block; its other flags are not read (battle-moves.md, Super
+	// Super Fang has Bide's flag 0 block and a flag 2 block; its other flags are not read (battle-moves-2.md, Super
 	// Fang).
 	constexpr std::uint32_t kFangFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Expert);
 	if (e == Effect::SuperFang && ((flags & ~kFangFlags) != 0 ||
@@ -404,7 +404,7 @@ Result<void> measuredStatMove(const Battler &self, const Battler &target, const 
 	if (!change) {
 		return {};
 	}
-	// Defense Curl has no flag 2 block (battle-moves.md, Flag 2's simple blocks); the raises of battle-moves.md, Flag
+	// Defense Curl has no flag 2 block (battle-moves.md, Flag 2's simple blocks); the raises of battle-moves-2.md, Flag
 	// 2's raises, have theirs.
 	constexpr std::array kExpertRaises{Effect::DefenseCurl, Effect::RaiseAttack, Effect::SharplyRaiseAttack,
 	                                   Effect::RaiseSpAttack, Effect::RaiseDefence, Effect::SharplyRaiseDefence,

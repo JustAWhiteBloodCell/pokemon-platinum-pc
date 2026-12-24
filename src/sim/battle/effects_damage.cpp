@@ -294,14 +294,15 @@ Result<void> playMultiHit(Context &c) {
 
 // Beat Up's strikers in party order (battle-moves.md, Beat Up): the user at its own place, status or not, and
 // each other member standing with no status.
-constexpr std::uint8_t kSecondFoe = 3;  // a multi battle's second foe, battler 3
+constexpr std::uint8_t kSecondFoe = 3;  // the second trainer's battler
 
 std::vector<Striker> beatUpStrikers(const BattleState &s, std::uint8_t who) {
 	const Battler &self = s.battlers[who];
 	const bool mine = who % kSides == 0;
-	// In a multi battle a foe strikes with its own trainer's party, its lead at place 0 (battle-doubles.md, Beat Up).
-	const bool second = s.multi && who == kSecondFoe;
-	std::vector<Striker> out{{.place = s.multi ? std::uint8_t{0} : mine ? s.playerMember : s.enemyMember,
+	// Of two trainers a foe strikes with its own trainer's party, its lead at place 0 (battle-doubles.md, Beat Up).
+	const bool second = twoFoes(s) && who == kSecondFoe;
+	const bool leadFirst = s.multi || (twoFoes(s) && !mine);
+	std::vector<Striker> out{{.place = leadFirst ? std::uint8_t{0} : mine ? s.playerMember : s.enemyMember,
 	                          .species = self.species, .level = self.level}};
 	const std::size_t count = mine     ? s.playerReserves
 	                          : second ? s.secondReserves
@@ -324,7 +325,7 @@ std::vector<Striker> beatUpStrikers(const BattleState &s, std::uint8_t who) {
 // chart, STAB, items or abilities. A pass after each strike while the target stands, and one at the end.
 Result<void> playBeatUp(Context &c) {
 	BattleState &s = c.state;
-	if (s.count == kDoubleCount && (!s.multi || c.who % kSides == 0 || s.arrived[c.who] != 0)) {
+	if (s.count == kDoubleCount && (!twoFoes(s) || c.who % kSides == 0 || s.arrived[c.who] != 0)) {
 		return fail("battle: Beat Up in a double battle but by a multi battle's foe lead is not measured");
 	}
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);

@@ -93,6 +93,9 @@ struct BattleState {
 	// A multi battle (battle-doubles.md, Multi battles): battler 2 is an AI partner's and battler 3 a second
 	// trainer's, each with its own trainer's AI flags. Only battler 0's party gains experience.
 	bool multi = false;
+	// Two single trainers against both of the player's battlers (battle-doubles.md, Two single trainers): battler 3
+	// is a second trainer's as in a multi battle, and battler 2 the player's. Never with `multi`.
+	bool twoTrainers = false;
 	std::uint32_t partnerFlags = 0;
 	std::uint32_t secondFlags = 0;
 	// Whether a damaging move draws for a critical hit: bit 0 of the game's battle word +0x240C, clear. Set in the
@@ -225,8 +228,9 @@ struct BattleState {
 	// later slots (battle.md, The trainer's items).
 	std::array<std::uint16_t, 4> trainerItems{};
 	std::uint8_t trainerParty = 0;
-	// A multi battle's second foe (battler 3): the members its trainer has left to send in and their places in its
-	// party, as reserve and reserveMember are battler 1's (battle-doubles.md, Multi battles: a foe's replacement).
+	// The second of two foe trainers (battler 3; twoFoes): the members its trainer has left to send in and their places
+	// in its party, as reserve and reserveMember are battler 1's (battle-doubles.md, Multi battles: a foe's
+	// replacement).
 	std::uint8_t secondReserves = 0;
 	std::array<Battler, 5> secondReserve{};
 	std::array<std::uint8_t, 5> secondReserveMember{};
@@ -260,6 +264,11 @@ struct BattleState {
 	std::uint8_t place = 0;
 	bool operator==(const BattleState &) const = default;
 };
+
+// Whether battlers 1 and 3 are two trainers', each with its own party and AI flags.
+[[nodiscard]] inline bool twoFoes(const BattleState &state) {
+	return state.multi || state.twoTrainers;
+}
 
 // A battler's choice: its move slot and the battler it aims at. A move that takes no target ignores it.
 struct Choice {

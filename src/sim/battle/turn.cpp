@@ -595,10 +595,11 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 			choice[b].slot = playerSlot(state, b, choice[b].slot, data);
 		}
 	}
-	// In a multi battle every AI battler's switch-out check comes before the first choice (battle-doubles.md, Multi
+	// Against two trainers every AI battler's switch-out check comes before the first choice (battle-doubles.md, Multi
 	// battles: the switch-out check).
 	for (std::uint8_t e : {std::uint8_t{1}, std::uint8_t{2}, std::uint8_t{3}}) {
-		if (state.multi && standing(state, e) && !lockedSlot(state.battlers[e], data) && state.encored[e] == 0) {
+		const bool chosenByAi = state.multi || (state.twoTrainers && e != 2);
+		if (chosenByAi && standing(state, e) && !lockedSlot(state.battlers[e], data) && state.encored[e] == 0) {
 			const Lcg before = state.rng;
 			if (auto checked = multiSwitchCheck(state, e, data); !checked) {
 				if (!past(data, checked.error())) {
@@ -714,6 +715,10 @@ Result<void> replace(BattleState &state, std::uint8_t battler, const Battler &me
 	if (data.playOn && !state.multi && !standing(state, other) && state.playerReserves > 0) {
 		state.replacing = other;
 		return {};
+	}
+	if (twoFoes(state)) {
+		// The turn's second closing sort, with the newcomer (battle-doubles.md, Two single trainers).
+		(void)sortBySpeed(state);
 	}
 	pass(state);  // the turn's closing pass
 	(void)sortBySpeed(state);

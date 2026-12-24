@@ -570,7 +570,7 @@ void playersRom(Part &part) {
 	part.run(bagWay, *image, options);
 	part.run(canalaveLift, *image, options);
 	part.run(trainerSees, *image, options);
-	part.run(twoTrainersInTurn, *image, options);
+	part.run(twoTrainersTogether, *image, options);
 	part.run(spearPillarGrunts, *image, options);
 	part.run(cutAndSmash, *image, options);
 	part.run(companionPair, *image, options);

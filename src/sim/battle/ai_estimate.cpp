@@ -83,8 +83,8 @@ bool seedless(const Battler &b) {
 }
 
 // The damaging moves the AI estimates at 0 damage, so they are never its strongest (battle-moves.md, Sucker
-// Punch; Recharge; Magnitude; Self-Destruct; Stockpile, Spit Up and Swallow; Wring Out; Punishment; Flare Blitz and
-// Head Smash).
+// Punch; Recharge; Magnitude; Self-Destruct; Stockpile, Spit Up and Swallow; Wring Out; Punishment;
+// battle-moves-2.md, Flare Blitz and Head Smash).
 constexpr std::array kUnestimated{Effect::SuckerPunch, Effect::Recharge, Effect::Flail, Effect::Magnitude,
                                   Effect::Selfdestruct, Effect::SpitUp, Effect::WringOut, Effect::SolarBeam,
                                   Effect::Counter, Effect::MirrorCoat, Effect::Punishment, Effect::HeadSmash,

@@ -51,7 +51,7 @@ namespace pt::sim::battle {
 [[nodiscard]] Result<bool> chanceToConfuse(Lcg &rng, const Battler &user, Battler &target, const formats::move::Move &move);
 
 // A burn or poison chance's draw after a hit, and the status it gives (battle.md, Burn and poison).
-// A stat-drop chance after a hit (battle-moves.md, Stat drops by chance): one draw, then the stage falls by 1
+// A stat-drop chance after a hit (battle-moves-2.md, Stat drops by chance): one draw, then the stage falls by 1
 // unless the target is down, at stage 0, or kept by Keen Eye. Refused: the abilities that change or block it,
 // until measured.
 [[nodiscard]] Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target,

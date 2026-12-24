@@ -287,6 +287,13 @@ Move reckless(const Move &move, const Battler &user) {
 	return used;
 }
 
+// A move at one foe in a double battle, with both foes down before it: the retarget's draw, and the move does nothing,
+// with its closing pass alone (battle-doubles.md, Two single trainers).
+bool noFoeLeft(const BattleState &s, std::uint8_t who, const Move &m, std::uint8_t target) {
+	return s.count == kDoubleCount && m.target == Target::Chosen && !standing(s, target) &&
+	       std::ranges::none_of(foesOf(who), [&](std::uint8_t b) { return standing(s, b); });
+}
+
 }  // namespace
 
 Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data &data,
@@ -385,7 +392,13 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	          .turn = turn, .biding = biding, .id = id,
 	          .previous = previous};
 	const std::size_t before = turn.actions.size();
-	auto r = struggling ? playStruggle(c) : play(c, m);
+	Result<void> r;
+	if (!struggling && noFoeLeft(state, who, m, choice.target)) {
+		state.rng.next();
+		pass(state);
+	} else {
+		r = struggling ? playStruggle(c) : play(c, m);
+	}
 	noteMirrored(state, turn, before, data);
 	noteAimed(state, who, used, id, std::span(turn.actions).subspan(std::min(before, turn.actions.size())), data);
 	state.battleLast = id;  // after the move: Copycat reads the one before it (battle-moves.md, Copycat)

@@ -74,8 +74,8 @@ Result<void> roarOut(Context &c, Action &a, std::uint8_t target) {
 // refused.
 Result<void> playRoar(Context &c) {
 	BattleState &s = c.state;
-	if (s.multi || (s.kind == Kind::Wild && s.count == kDoubleCount)) {
-		return fail("battle: Roar in a multi battle or a wild double battle is not measured");
+	if (twoFoes(s) || (s.kind == Kind::Wild && s.count == kDoubleCount)) {
+		return fail("battle: Roar against two trainers or a wild double battle is not measured");
 	}
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
 	const Battler &foe = s.battlers[target];
@@ -184,7 +184,7 @@ Result<void> playBatonPass(Context &c) {
 	return {};
 }
 
-// Thief and Covet (battle-moves.md, Thief and Covet): a plain hit, no draw of its own. The foes' side never takes an
+// Thief and Covet (battle-moves-2.md, Thief and Covet): a plain hit, no draw of its own. The foes' side never takes an
 // item in a story battle; the player's side, holding none, would take its target's, which is refused.
 Result<void> playThief(Context &c) {
 	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);

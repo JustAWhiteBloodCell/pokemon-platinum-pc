@@ -248,7 +248,7 @@ CASES.update({f"drain-{name}-{mine}-{theirs}-{guard}-{k}": Case(
 	for name, move in (("toxic", TOXIC_MOVE), ("seed", LEECH_SEED)) for mine in (100, 40) for theirs in (100, 40)
 	for guard in (0, 1) for k in range(3)})
 
-# Flag 2's raises (battle-moves.md, Flag 2's raises): Meditate (96, Attack) and Growth (74, Special Attack) beside
+# Flag 2's raises (battle-moves-2.md, Flag 2's raises): Meditate (96, Attack) and Growth (74, Special Attack) beside
 # Tackle under flags 0x07, the trainer's Pokémon's stage 6 or 9 and its HP 100%, 60% or 30%.
 RAISES = {"meditate": (96, 0x19), "growth": (74, 0x1C)}
 CASES.update({f"raise-{name}-{stage}-{hp}-{k}": Case(
@@ -257,18 +257,18 @@ CASES.update({f"raise-{name}-{stage}-{hp}-{k}": Case(
 	 (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([20, 35])}, flags=0x07)
 	for name, (move, at) in RAISES.items() for stage in (6, 9) for hp in (100, 60, 30) for k in range(4)})
 
-# Flag 2's Defence raises, Agility and Reflect (battle-moves.md, Flag 2's raises), beside Tackle under flags 0x07:
+# Flag 2's Defence raises, Agility and Reflect (battle-moves-2.md, Flag 2's raises), beside Tackle under flags 0x07:
 # Harden (106) and Barrier (112) at the trainer's Pokémon's HP 100%, 80%, 50% or 30%, Reflect (115) at 100%, 70%
 # or 40%, the player using Ember, Tackle or Growl; Agility (97) with the trainer's Pokémon slower, faster or as fast.
 CASES.update({f"guard-{name}-{hp}-{u}-{k}": guard_case(move, hp, used, k, 0xAD000000)
               for name, move in (("harden", 106), ("barrier", 112)) for hp in (100, 80, 50, 30)
               for u, used in GUARD_USED.items() for k in range(2)})
 
-# Calm Mind (347) the same way, under flag 2's Sp. Def raise (battle-moves.md, Flag 2's raises).
+# Calm Mind (347) the same way, under flag 2's Sp. Def raise (battle-moves-2.md, Flag 2's raises).
 CASES.update({f"guard-calm-{hp}-{u}-{k}": guard_case(347, hp, used, k, 0xAC000000)
               for hp in (100, 80, 50, 30) for u, used in GUARD_USED.items() for k in range(2)})
 
-# Amnesia (133) the same way, under flag 2's Sp. Def raise (battle-moves.md, Flag 2's raises).
+# Amnesia (133) the same way, under flag 2's Sp. Def raise (battle-moves-2.md, Flag 2's raises).
 CASES.update({f"guard-amnesia-{hp}-{u}-{k}": guard_case(133, hp, used, k, 0xAB000000)
               for hp in (100, 80, 50, 30) for u, used in GUARD_USED.items() for k in range(2)})
 CASES.update({f"guard-reflect-{hp}-{u}-{k}": guard_case(115, hp, used, k, 0xAE000000)
@@ -433,7 +433,7 @@ CASES.update({f"confstat-{name}-{k}": Case(
 	{**LONG, (0, 0x6C): status, (0, 0x70): bytes([4])})
 	for i, (name, status) in enumerate(CONFUSED_STATUSES.items()) for k in range(6)})
 
-# Flag 2's Feint (battle-moves.md, Feint): Feint (364) beside Tackle under flags 0x07, at a player using Tackle or
+# Flag 2's Feint (battle-moves-2.md, Feint): Feint (364) beside Tackle under flags 0x07, at a player using Tackle or
 # Protect, or with the trainer's Pokémon badly poisoned.
 CASES.update({f"feint-{name}-{k}": Case(
 	TRAINER, (0xB8000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 4,
@@ -556,7 +556,7 @@ CASES.update({f"r210-{name}-{k}": Case(
 	{**LONG, (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([20, 35])}, flags=0x07)
 	for name, move in (("ingrain", 275), ("doublehit", 458)) for k in range(8)})
 
-# Cross Poison (440, effect 209; battle-moves.md, Cross Poison): the player's against the wild Starly using Tackle,
+# Cross Poison (440, effect 209; battle-moves-2.md, Cross Poison): the player's against the wild Starly using Tackle,
 # four turns; and the trainer's beside Tackle under flags 0x07 at a player of type Grass, Normal or Rock.
 CASES.update({f"cross-wild-{k}": Case(WILD, (0xB8000000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 4,
 	{**LONG, (0, 0x0C): u16(440), (0, 0x2C): bytes([20])}) for k in range(8)})
@@ -674,7 +674,7 @@ CASES.update({
 	# Brick Break (280, effect 186) against Reflect (115): the player's Reflect against the trainer's Brick Break
 	# beside Tackle, forced or chosen under flags 0x01 and 0x07; at a Ghost player, which it cannot touch; at a
 	# player with evasion +6, so it misses often; and the player's Brick Break against the trainer's forced
-	# Reflect. Both sides at 200 HP, six turns (battle-moves.md, Brick Break).
+	# Reflect. Both sides at 200 HP, six turns (battle-moves-2.md, Brick Break).
 	**{f"brick-{name}{k}": Case(TRAINER, (0x40000000 + 0x5D6E7F1 * k + i * 0x1000000) & 0xFFFFFFFF, forced, 6,
 	                            {(1, 0x0C): u16(mine[1]), (1, 0x0E): u16(33), (1, 0x2C): bytes([15]),
 	                             (1, 0x2D): bytes([35]), (1, HP): u16(200), (1, MAX_HP): u16(200),
@@ -689,7 +689,7 @@ CASES.update({
 	       ("mine", 0, 0, (280, 115), {})))
 	   for k in range(4)},
 	# The trainer's Brick Break beside Strength (70), which outscores it, under flags 0x07, against the player's
-	# Reflect: flag 2's term for a screen up (battle-moves.md, Brick Break).
+	# Reflect: flag 2's term for a screen up (battle-moves-2.md, Brick Break).
 	**{f"brick-strength{k}": Case(TRAINER, (0x46000000 + 0x5D6E7F1 * k) & 0xFFFFFFFF, None, 6,
 	                              {(1, 0x0C): u16(280) + u16(70), (1, 0x2C): bytes([15, 15]), (1, HP): u16(200),
 	                               (1, MAX_HP): u16(200), (0, 0x0C): u16(115), (0, 0x2C): bytes([20])},

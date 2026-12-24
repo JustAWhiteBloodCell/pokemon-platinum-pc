@@ -774,7 +774,7 @@ takes the same steps with stage 4 and the draw when that class is physical (the 
 Bubble, Tackle or Growl every turn: 39 cases, 156 of 156 turns the same, the first turn of each (no move used yet)
 among them; without the class step, Growl at Ember and Bubble differs from turn 2. Defence, special defence and
 evasion drops read no class. The engine refuses a speed drop at equal speeds. For flag 2's raises, see
-battle-moves.md, Flag 2's raises.
+battle-moves-2.md, Flag 2's raises.
 
 **Test.** `battle_ai.py prove ROM` runs each case above over 300 seeds, from a fixed Python generator, and passes
 when the model predicts every seed's slot and number of draws, and the slot counts pass a chi-square goodness-of-fit

@@ -74,7 +74,7 @@ inline constexpr std::size_t kUncallableMost = 64;  // more entries than this be
 
 [[nodiscard]] bool statLowering(const formats::move::Move &move);
 
-// A damaging move with a chance to lower one of the target's stages (battle-moves.md, Stat drops by chance).
+// A damaging move with a chance to lower one of the target's stages (battle-moves-2.md, Stat drops by chance).
 [[nodiscard]] bool lowersByChance(const formats::move::Move &move);
 
 // A move whose effect only changes one stage (battle.md, Stat-stage moves): which stage, by how much, and whose.

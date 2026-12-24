@@ -167,6 +167,7 @@ void multis() {
 		w.battle.parties[t] = {m};
 	}
 	w.battle.parties[3] = {m, m};
+	w.battle.trainers[3].aiFlags = 3;
 	wild::State s = walker(1);
 	s.party.push_back(member(200, 60));
 	s.battleSeed = 0x2468ACE0;
@@ -199,6 +200,36 @@ void multis() {
 	PT_CHECK(s.party[0].experience > experience && s.party[1].experience == before.party[1].experience);
 	auto one = battle::prize(4, w.battle);
 	PT_CHECK(one && s.money == 100 + 2 * *one);
+	// Two trainers with no partner (battle-doubles.md, Two single trainers): both of the player's battlers are asked,
+	// each foe is replaced from its own trainer's party, and both prizes are paid once both parties are out.
+	s = before;
+	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 4, .enemy2 = 4}) && s == before);  // a single trainer twice
+	PT_CHECK(wild::beginTrainer(s, w, {.enemy1 = 4, .enemy2 = 3}) && s.doubles && s.trainer == 4 &&
+	         s.secondTrainer == 3 && s.partner == 0);
+	if (!s.doubles)
+		return;
+	PT_CHECK(!s.doubles->multi && s.doubles->twoTrainers && s.doubles->aiFlags == 4 && s.doubles->secondFlags == 3);
+	PT_CHECK(s.doubles->reserves == 0 && s.doubles->secondReserves == 1 && s.doubles->playerReserves == 0);
+	PT_CHECK(s.doublesMembers[0] == 0 && s.doublesMembers[1] == 1 && s.participants == 3);
+	auto pair = wild::load(wild::save(s));
+	PT_CHECK(pair && *pair == s);
+	bool replaced = false, firstAloneOut = false;
+	for (int i = 0; i < 40 && s.doubles; ++i) {
+		const std::uint8_t foe = s.doubles->battlers[1].hp > 0 ? 1 : 3;
+		auto t = wild::chooseDouble(s, w, {battle::Choice{0, foe}, battle::Choice{0, foe}});
+		PT_CHECK(t.has_value() && !t->partner.has_value());
+		if (!t) {
+			std::printf("wild_kinds_test: two trainers: %s\n", t.error().message.c_str());
+			return;
+		}
+		if (s.doubles) {
+			replaced = replaced || s.doubles->secondReserves == 0;
+			firstAloneOut = firstAloneOut || s.doubles->battlers[1].hp == 0;
+		}
+	}
+	PT_CHECK(!s.doubles && s.last == wild::Outcome::Won && s.secondTrainer == 0 && replaced && firstAloneOut);
+	auto other = battle::prize(3, w.battle);
+	PT_CHECK(one && other && s.money == 100 + *one + *other);
 }
 
 // Command 701's wild battle (battle.md, A scripted wild battle): the wild Pokémon's draws from the field generator,

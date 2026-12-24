@@ -30,7 +30,7 @@ Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uin
                   std::uint8_t hour, Draw how, std::optional<std::uint16_t> marshBalls = std::nullopt);
 Result<void> beginDouble(State &state, const World &world, std::uint16_t number,
                          const formats::trainer::Trainer &trainer);
-Result<void> beginMulti(State &state, const World &world, const TrainerStart &start);
+Result<void> beginTwoFoes(State &state, const World &world, const TrainerStart &start);
 Result<battle::Turn> chooseMarsh(State &state, const World &world, const Choice &choice);
 void giveBack(battle::Battler &entry, const battle::Battler &out);
 

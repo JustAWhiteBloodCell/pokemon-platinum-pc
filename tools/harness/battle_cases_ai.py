@@ -360,7 +360,7 @@ CASES.update({f"lastclass-{foe}-{name}-{k}": Case(
 	{**LONG, **player_move(used), (1, 0x0C): u16(drop) + u16(33), (1, 0x2C): bytes([30, 35])}, flags=0x07)
 	for foe, drop in (("growl", 45), ("tailwhip", 39)) for name, used in LAST_CLASS.items() for k in range(5)})
 
-# Light Screen (113) the same way (battle-moves.md, Flag 2's raises).
+# Light Screen (113) the same way (battle-moves-2.md, Flag 2's raises).
 CASES.update({f"screen-{hp}-{u}-{k}": guard_case(113, hp, used, k, 0xBE000000)
               for hp in (100, 70, 40) for u, used in GUARD_USED.items() for k in range(3)})
 
@@ -493,9 +493,9 @@ CASES.update({f"f2hit-{name}-{setup}-{k}": Case(
 	for i, (setup, extra) in enumerate({"plain": {}, "resisted": {(0, TYPES): bytes([resist, resist])}}.items())
 	for k in range(4)})
 
-# Flag 2's recoil block (battle-moves.md, Flare Blitz and Head Smash): Flare Blitz (394), Head Smash (457) or Take Down
-# (36) beside Tackle under flags 0x07, at a plain player or one of a type that resists it (Water, Fighting, Rock), or
-# with the trainer's Pokémon's ability Rock Head, which flag 2 favours and which keeps the recoil off.
+# Flag 2's recoil block (battle-moves-2.md, Flare Blitz and Head Smash): Flare Blitz (394), Head Smash (457) or Take
+# Down (36) beside Tackle under flags 0x07, at a plain player or one of a type that resists it (Water, Fighting,
+# Rock), or with the trainer's Pokémon's ability Rock Head, which flag 2 favours and which keeps the recoil off.
 CASES.update({f"recoil2-{name}-{setup}-{k}": Case(
 	TRAINER, (0xB7400000 + 0x1D2E3F5 * k + move * 0x100 + i) & 0xFFFFFFFF, None, 4,
 	{**LONG, (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([10, 35]), **extra}, flags=0x07)
@@ -531,7 +531,7 @@ CASES.update({
 	   for k in range(6)},
 })
 
-# Flag 2's Swords Dance (14, effect 50; battle-moves.md, Flag 2's raises): beside Tackle under flags 0x07 at full HP,
+# Flag 2's Swords Dance (14, effect 50; battle-moves-2.md, Flag 2's raises): beside Tackle under flags 0x07 at full HP,
 # 60% and 30%, its Attack at +0 or +3.
 CASES.update({f"swords2-{hp}-{st}-{k}": Case(
 	TRAINER, (0xB9600000 + 0x1D2E3F5 * k + hp * 0x100 + st) & 0xFFFFFFFF, None, 3,
@@ -638,7 +638,7 @@ CASES.update({f"gyro2-{order}-{k}": Case(
 	{**LONG, (1, 0x0C): u16(360) + u16(33), (1, 0x2C): bytes([5, 35]), **extra}, flags=0x07, compared=True)
 	for i, (order, extra) in enumerate(ORDER.items()) for k in range(4)})
 
-# Flag 2's speed-drop chances (battle-moves.md, Stat drops by chance): Icy Wind (196), Rock Tomb (317), Mud Shot
+# Flag 2's speed-drop chances (battle-moves-2.md, Stat drops by chance): Icy Wind (196), Rock Tomb (317), Mud Shot
 # (341) or Bubble (145, not read by flag 2) beside Tackle under flags 0x07, by the order.
 CASES.update({f"slow2-{move}-{order}-{k}": Case(
 	TRAINER, (0xBE000000 + 0x1D2E3F5 * k + i * 0x100 + move) & 0xFFFFFFFF, None, 3,

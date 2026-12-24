@@ -303,7 +303,7 @@ void burnAndPoison() {
 	PT_CHECK(spread && *spread == base * 3 / 4 + 2 && burnedSpread && *burnedSpread == base / 2 * 3 / 4 + 2);
 }
 
-// Stat drops by chance (battle-moves.md, Stat drops by chance): one draw after a hit, below the chance lowers
+// Stat drops by chance (battle-moves-2.md, Stat drops by chance): one draw after a hit, below the chance lowers
 // the effect's stage by 1; none at stage 0, on a fallen target, or Keen Eye's accuracy; Clear Body is
 // refused.
 void dropsByChance() {

@@ -559,12 +559,10 @@ void cutAndSmash(const rom::Image &image, const apps::PlayOptions &base) {
 	}
 }
 
-// Two trainers at once without a companion (O258): on Route 207 (zone 353), trainers 34 and 35 stand at (320, 716)
-// and (320, 710), facing each other, and both see the tiles between. With two able members and neither beaten, the
-// step onto (320, 713) has the first fight alone; after that battle the second sees the player and fights. Each
-// battle sets its own trainer's beaten flag (0x550 + the id), so walking on past both, from 710 to 716 beside the
-// line (where they now stand, at 712 and 714), starts nothing again.
-void twoTrainersInTurn(const rom::Image &image, const apps::PlayOptions &base) {
+// Route 207's trainers 34 and 35 (zone 353) see the player on one line. With two able members both come up and fight
+// together (battle-doubles.md, Two single trainers): one battle, both beaten flags set by its win, and then a walk past
+// both starts nothing.
+void twoTrainersTogether(const rom::Image &image, const apps::PlayOptions &base) {
 	constexpr std::uint16_t kZone = 353, kFirst = 34, kSecond = 35;
 	constexpr std::int32_t kLineX = 320, kAside = kLineX + 1, kNorth = 710, kSouth = 716;
 	constexpr int kFrames = 12000, kWalkFrames = 600, kPressEvery = 8;
@@ -587,15 +585,16 @@ void twoTrainersInTurn(const rom::Image &image, const apps::PlayOptions &base) {
 		return;
 	}
 	apps::Game &g = **game;
-	int battles = 0, twoAtOnce = 0;
+	int battles = 0;
+	bool together = false;
 	bool inBattle = false;
 	const auto frame = [&](sim::FieldInput input, bool a) {
-		if (g.scripts().sightings[1]) {
-			++twoAtOnce;
-		}
-		if (g.battle()) {
+		if (g.doubles()) {
+			const sim::battle::BattleState &on = *g.doubles();
 			inBattle = true;
-			auto turn = g.choose({});
+			together = together || (on.twoTrainers && g.wild().trainer == kFirst && g.wild().secondTrainer == kSecond);
+			const std::uint8_t foe = on.battlers[1].hp > 0 ? 1 : 3;
+			auto turn = g.chooseDouble({sim::battle::Choice{0, foe}, sim::battle::Choice{0, foe}});
 			PT_CHECK(turn.has_value());
 			return turn.has_value();
 		}
@@ -610,7 +609,7 @@ void twoTrainersInTurn(const rom::Image &image, const apps::PlayOptions &base) {
 		}
 		return stepped.has_value();
 	};
-	for (int k = 0; k < kFrames && battles < 2; ++k) {
+	for (int k = 0; k < kFrames && battles < 1; ++k) {
 		const bool walking = g.state().x > kLineX;
 		if (!frame(walking ? sim::FieldInput{.dx = -1} : sim::FieldInput{}, !walking && k % kPressEvery == 0)) {
 			return;
@@ -619,14 +618,14 @@ void twoTrainersInTurn(const rom::Image &image, const apps::PlayOptions &base) {
 	// A step aside, then up to 710 and down to 716: past both.
 	int northmost = g.state().z, southmost = g.state().z;
 	for (int k = 0; k < kWalkFrames && g.state().x != kAside; ++k) {
-		const bool idle = g.scripts().contexts.empty() && !g.battle();
+		const bool idle = g.scripts().contexts.empty() && !g.battle() && !g.doubles();
 		if (!frame(idle ? sim::FieldInput{.dx = 1} : sim::FieldInput{}, !idle && k % kPressEvery == 0)) {
 			return;
 		}
 	}
 	for (const auto &[dz, end] : {std::pair<std::int8_t, std::int32_t>{-1, kNorth}, {1, kSouth}}) {
 		for (int k = 0; k < kWalkFrames && g.state().z != end; ++k) {
-			const bool idle = g.scripts().contexts.empty() && !g.battle();
+			const bool idle = g.scripts().contexts.empty() && !g.battle() && !g.doubles();
 			if (!frame(idle ? sim::FieldInput{.dz = dz} : sim::FieldInput{}, !idle && k % kPressEvery == 0)) {
 				return;
 			}
@@ -640,13 +639,13 @@ void twoTrainersInTurn(const rom::Image &image, const apps::PlayOptions &base) {
 	};
 	std::printf("play_test: Route 207's two trainers: %d battles, beaten %d %d, walked %d to %d\n", battles,
 				beaten(kFirst), beaten(kSecond), northmost, southmost);
-	PT_CHECK(battles == 2 && twoAtOnce == 0 && beaten(kFirst) && beaten(kSecond) && northmost == kNorth &&
+	PT_CHECK(battles == 1 && together && beaten(kFirst) && beaten(kSecond) && northmost == kNorth &&
 			 southmost == kSouth && g.state().x == kAside);
 }
 
-// Spear Pillar's two grunts (zone 220, script 3; O258): with 0x4098 at 0 and two able members, the step onto
-// (31, 48) starts the script, whose 229 asks for trainers 521 and 527 with no partner. Play's stopgap fights the
-// first alone; after the win the script sets 0x4098 to 1, and the way up is open.
+// Spear Pillar's two grunts (zone 220, script 3): with 0x4098 at 0 and two able members, the step onto (31, 48) starts
+// the script, whose 229 asks for trainers 521 and 527 with no partner: both fight together, and after the win the
+// script sets 0x4098 to 1, and the way up is open.
 void spearPillarGrunts(const rom::Image &image, const apps::PlayOptions &base) {
 	constexpr std::uint16_t kZone = 220, kGate = 0x4098, kOpen = 1;
 	constexpr std::int32_t kGateZ = 48;
@@ -677,9 +676,10 @@ void spearPillarGrunts(const rom::Image &image, const apps::PlayOptions &base) {
 	bool fought = false;
 	const auto gate = [&] { return script::variable(g.scripts(), kGate).value_or(0); };
 	for (int k = 0; k < kFrames && gate() != kOpen; ++k) {
-		if (g.battle()) {
-			fought = true;
-			auto turn = g.choose({});
+		if (g.doubles()) {
+			fought = fought || g.doubles()->twoTrainers;
+			const std::uint8_t foe = g.doubles()->battlers[1].hp > 0 ? 1 : 3;
+			auto turn = g.chooseDouble({sim::battle::Choice{0, foe}, sim::battle::Choice{0, foe}});
 			PT_CHECK(turn.has_value());
 			if (!turn) {
 				std::printf("play_test: zone 220 turn: %s\n", turn.error().message.c_str());

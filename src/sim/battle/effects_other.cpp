@@ -306,14 +306,14 @@ Result<void> playMissed(Context &c) {
 	return {};
 }
 
-// A move that fails after the accuracy draw, with the pass at the end (battle-moves.md, Feint).
+// A move that fails after the accuracy draw, with the pass at the end (battle-moves-2.md, Feint).
 Result<void> playFailed(Context &c) {
 	(void)c.state.rng.next();  // the accuracy draw; it fails either way
 	return playMissed(c);
 }
 
 // Feint works only at a target that protected itself this turn: it lifts the protection, then deals plain damage;
-// elsewhere it fails (battle-moves.md, Feint).
+// elsewhere it fails (battle-moves-2.md, Feint).
 Result<void> playFeint(Context &c) {
 	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
 	if (!c.turn.shielded[target]) {

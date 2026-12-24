@@ -699,8 +699,8 @@ public:
 	Result<std::optional<std::uint16_t>> trigger(const FieldState &state, const script::ScriptState &scripts);
 	// The trainer sight test (trainer-sight.md), on the player's tile, or the one a step began onto:
 	// the first person in order whose line reaches the player and whose trainer is not beaten; with `twoUsable` (two
-	// party members able to fight) or the companion, a double trainer with its partner; with the companion, a second
-	// single trainer (without it, the first alone: O258). None when no one sees the player, or a double trainer does
+	// party members able to fight) or the companion, a double trainer with its partner; a second single
+	// trainer when either holds, else the first alone. None when no one sees the player, or a double trainer does
 	// without two.
 	// Whether tile (x, z) stops a person going `way` onto it at height `y` (trainer-sight.md, The sight test): no
 	// tile, permission bit 15, behaviour 0xFF, a wall on the side entered, ground 0x14000 or more above or below, or

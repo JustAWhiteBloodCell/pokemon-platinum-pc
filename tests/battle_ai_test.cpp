@@ -326,7 +326,8 @@ void choices() {
 	s.battlers[1].moves = {kFakeOut, kSafeguard, 33, 0};
 	s.battlers[1].pp = {10, 25, 35, 0};
 	PT_CHECK(chooseEnemy(s, recoil).has_value());
-	// Growth, Harden, Agility and Swords Dance under flag 2 (battle-moves.md, Flag 2's raises); Tail Glow stays refused.
+	// Growth, Harden, Agility and Swords Dance under flag 2 (battle-moves-2.md, Flag 2's raises); Tail Glow stays
+	// refused.
 	constexpr std::uint16_t kGrowth = 74, kHarden = 106, kAgility = 97, kSwordsDance = 14, kTailGlow = 294;
 	recoil.moves[kGrowth] = mv(Effect::RaiseSpAttack, 2, 0, 0, 0);
 	recoil.moves[kHarden] = mv(Effect::RaiseDefence, 2, 0, 0, 0);

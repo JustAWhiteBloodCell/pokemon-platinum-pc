@@ -137,7 +137,7 @@ Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target, const
 	}
 	constexpr std::array<Stage, 6> stages{Attack, Defence, Speed, SpAttack, SpDefence, Accuracy};
 	const Stage stage = stages[static_cast<std::size_t>(move.effect - raw(Effect::LowerAttackChance))];
-	// The draw of a paralysis chance, before the target's HP is checked (battle-moves.md, Stat drops by
+	// The draw of a paralysis chance, before the target's HP is checked (battle-moves-2.md, Stat drops by
 	// chance).
 	if (rng.next() % kPercent >= move.effectChance || target.hp == 0 || misted) {
 		return false;  // Mist refuses it silently, after the draw (battle-moves.md, Mist)
@@ -365,8 +365,8 @@ Result<bool> inflict(Lcg &rng, Battler &target, const Move &move, const formats:
 // as Refresh when it cures. Not the player's side, whose bench the battle does not hold, nor a multi battle's.
 Result<void> playHealBell(Context &c) {
 	BattleState &s = c.state;
-	if (c.who % kSides == 0 || s.multi) {
-		return fail("battle: Heal Bell by the player's side or in a multi battle is not measured");
+	if (c.who % kSides == 0 || twoFoes(s)) {
+		return fail("battle: Heal Bell by the player's side or against two trainers is not measured");
 	}
 	const auto partner = static_cast<std::uint8_t>(c.who ^ kSides);
 	const bool beside = s.count == kDoubleCount && s.battlers[partner].hp != 0;

@@ -1,5 +1,5 @@
-// Trainer AI: flag 2's blocks for raises, protection, charging and turn order (battle-moves.md: Flag 2's raises;
-// Protect and Detect; Dig; Payback; Revenge and Avalanche; Flag 2's simple blocks).
+// Trainer AI: flag 2's blocks for raises, protection, charging and turn order (battle-moves-2.md:
+// Flag 2's raises; battle-moves.md: Protect and Detect; Dig; Payback; Revenge and Avalanche; Flag 2's simple blocks).
 
 #include "sim/battle/ai_internal.h"
 
@@ -15,10 +15,10 @@ std::unexpected<Error> fail(std::string message) {
 }
 
 constexpr std::uint16_t kPowerHerb = 271;
-// The recoil moves flag 2 shares one block for (battle-moves.md, Flare Blitz and Head Smash); Volt Tackle's is not
+// The recoil moves flag 2 shares one block for (battle-moves-2.md, Flare Blitz and Head Smash); Volt Tackle's is not
 // played.
 constexpr std::array kRecoilEffects{Effect::Recoil, Effect::RecoilThird, Effect::FlareBlitz, Effect::HeadSmash};
-// Flag 2's raises (battle-moves.md, Flag 2's raises): the stage each raises, and the odds of its middle-HP draw.
+// Flag 2's raises (battle-moves-2.md, Flag 2's raises): the stage each raises, and the odds of its middle-HP draw.
 struct Raise {
 	Effect effect;
 	Stage stage;
@@ -57,7 +57,7 @@ constexpr std::uint8_t kPaybackOdds = 64;
 // Disable (battle-moves.md, Disable): with the AI first, a draw for -1 at a target whose last move has no power,
 // else +1.
 constexpr std::uint8_t kDisableOdds = 100;
-// Super Fang (battle-moves.md, Super Fang): -1 at a target at half its HP or less; else a draw for +1 at a target
+// Super Fang (battle-moves-2.md, Super Fang): -1 at a target at half its HP or less; else a draw for +1 at a target
 // badly poisoned, cursed, infatuated or with the unnamed move-effect bit 0x20, which is not measured.
 constexpr std::uint32_t kFangHp = 50;
 // Punishment's flag 2 bands: from this raise sum, draws for +N, ... +1 (battle-moves.md, Punishment).
@@ -85,14 +85,14 @@ constexpr std::uint8_t kBiteArrivalOdds = 64, kBiteOdds = 128;
 constexpr int kSnoreFavour = 2;
 // Pain Split (battle-moves.md, Pain Split): the same shape as Endeavor's, with its own HP lines.
 constexpr std::uint32_t kPainTargetHp = 80, kPainSecondHp = 60, kPainFirstHp = 40;
-// Feint (battle-moves.md, Feint): a draw at 64 to go on unless the target was seen to protect; a draw at 128 for +1
+// Feint (battle-moves-2.md, Feint): a draw at 64 to go on unless the target was seen to protect; a draw at 128 for +1
 // when the AI is wearing down; then by the target's Protect uses in a row, a draw for +1 or -2.
 constexpr std::uint8_t kFeintGoOdds = 64, kFeintWearOdds = 128, kFeintChainOdds = 128, kFeintSecondOdds = 192;
 constexpr std::uint8_t kFeintLongChain = 3;
 constexpr int kFeintLongChange = -2;
 // Sucker Punch (battle-moves.md, Sucker Punch): a draw for +1 at a target it hurts more than half.
 constexpr std::uint8_t kSuckerFavourOdds = 64;
-// The speed-drop chances (battle-moves.md, Stat drops by chance): the moves flag 2 scores, Icy Wind, Rock Tomb and
+// The speed-drop chances (battle-moves-2.md, Stat drops by chance): the moves flag 2 scores, Icy Wind, Rock Tomb and
 // Mud Shot; with the target first a draw for +2 at 70, else -3.
 constexpr std::array<std::uint16_t, 3> kSlowingMoves{196, 317, 341};
 constexpr std::uint8_t kSlowingOdds = 70;
@@ -139,7 +139,7 @@ constexpr int kPassFavour = 2, kPassDisfavour = -2;
 // draw for -1.
 constexpr std::uint8_t kDanceOdds = 128, kDanceLowOdds = 70;
 constexpr std::uint32_t kDanceHp = 50;
-// Cross Poison (battle-moves.md, Cross Poison): at a target it is super effective on, a draw for +1; at a target it
+// Cross Poison (battle-moves-2.md, Cross Poison): at a target it is super effective on, a draw for +1; at a target it
 // hits evenly, a draw that leads to a second for +1; else nothing.
 constexpr std::uint8_t kCrossOdds = 128;
 
@@ -267,7 +267,7 @@ Result<void> scoreBlast(Scoring &c, std::size_t s, std::uint32_t own) {
 	return {};
 }
 
-// Flag 2's Feint (battle-moves.md, Feint).
+// Flag 2's Feint (battle-moves-2.md, Feint).
 Result<void> scoreFeint(Scoring &c, std::size_t s) {
 	const bool seenProtect = std::ranges::any_of(c.targetSeen, [&](std::uint16_t id) {
 		return id != 0 && id < c.data.moves.size() && c.data.moves[id].effect == raw(Effect::Protect);
@@ -326,7 +326,7 @@ Result<void> scoreProtect(Scoring &c, std::size_t s) {
 }
 
 // Flag 2's Defence raises, and its Sp. Def raises with `stage` Sp. Def, where a special last move draws and a
-// physical one takes the -2 at once (battle-moves.md, Flag 2's raises).
+// physical one takes the -2 at once (battle-moves-2.md, Flag 2's raises).
 void scoreGuard(Scoring &c, std::size_t s, std::uint32_t own, Stage stage) {
 	if (c.self.stages[stage] >= kRaiseHighStage) {
 		c.chance(s, kRaiseHighOdds, kRaiseHigh);
@@ -602,7 +602,7 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 			c.score[s] -= kAgilityChange;
 		}
 	}
-	// Reflect answers a physical last move, Light Screen a special one (battle-moves.md, Flag 2's raises)
+	// Reflect answers a physical last move, Light Screen a special one (battle-moves-2.md, Flag 2's raises)
 	const bool screen = m.effect == Effect::Reflect || m.effect == Effect::LightScreen;
 	if (screen) {
 		const MoveKind answers = m.effect == Effect::Reflect ? MoveKind::Physical : MoveKind::Special;
@@ -731,7 +731,7 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 		}
 	}
 	// The recoil moves: +1 with an ability that keeps the user from the recoil, unless the move hurts the target half
-	// or less (battle-moves.md, Flare Blitz and Head Smash).
+	// or less (battle-moves-2.md, Flare Blitz and Head Smash).
 	if (std::ranges::contains(kRecoilEffects, static_cast<Effect>(m.effect)) &&
 	    boostedScore(c.self, m, target, c.data) > kHalfScore &&
 	    (self.ability == raw(Ability::RockHead) || self.ability == raw(Ability::MagicGuard))) {

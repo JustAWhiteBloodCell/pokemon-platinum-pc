@@ -225,9 +225,9 @@ CASES.update({
 	   for k in range(5)},
 })
 
-# Thief (168) and Covet (343), effect 105 (battle-moves.md, Thief and Covet): the wild Starly's Covet beside Tackle and
-# the trainer's Thief beside Tackle under flag 0x01, the player holding Soothe Bell (218, at +0x78) or nothing; and the
-# player's Thief while holding Soothe Bell, which takes nothing.
+# Thief (168) and Covet (343), effect 105 (battle-moves-2.md, Thief and Covet): the wild Starly's Covet beside Tackle
+# and the trainer's Thief beside Tackle under flag 0x01, the player holding Soothe Bell (218, at +0x78) or
+# nothing; and the player's Thief while holding Soothe Bell, which takes nothing.
 CASES.update({
 	**{f"thief-wild-{held}-{k}": Case(
 		WILD, (0xBB000000 + 0x1D2E3F5 * k + held * 0x100) & 0xFFFFFFFF, None, 4,

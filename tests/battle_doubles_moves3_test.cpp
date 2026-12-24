@@ -88,7 +88,7 @@ void copycat() {
 	         !failed->actions.front().hit);
 }
 
-// Assist (battle-moves.md, Assist): one draw picks a move of the partner's, which plays as if chosen; with
+// Assist (battle-moves-2.md, Assist): one draw picks a move of the partner's, which plays as if chosen; with
 // none to pick it fails with no draw; a side with a member in reserve is refused.
 void assist() {
 	Data d = data();

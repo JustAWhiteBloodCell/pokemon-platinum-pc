@@ -123,7 +123,7 @@ const Family kAquaRingFamily{.handler = playMark, .user = true};
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
 const std::array<std::pair<Effect, const Family *>, 215> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
-	{Effect::Thief, &kThiefFamily},  // battle-moves.md, Thief and Covet
+	{Effect::Thief, &kThiefFamily},  // battle-moves-2.md, Thief and Covet
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
 	{Effect::VitalThrow, &kDamageFamily},
@@ -178,7 +178,7 @@ const std::array<std::pair<Effect, const Family *>, 215> kFamilies{{
 	{Effect::Psywave, &kFixedFamily},
 	{Effect::SonicBoom, &kFixedFamily},
 	{Effect::DragonRage, &kFixedFamily},
-	{Effect::SuperFang, &kFixedFamily},  // battle-moves.md, Super Fang
+	{Effect::SuperFang, &kFixedFamily},  // battle-moves-2.md, Super Fang
 	{Effect::Endeavor, &kFixedFamily},
 	{Effect::Counter, &kCounterFamily},
 	{Effect::MirrorCoat, &kCounterFamily},

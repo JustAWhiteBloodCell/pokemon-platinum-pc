@@ -31,10 +31,11 @@ walked:
 
 A trainer is refused for itself as well as for its Pokémon: bag items play does not use, items in a double or multi
 battle. A multi battle's foe or partner with more than one Pokémon is played: its members come in as it falls
-(battle-doubles.md, Multi battles: a foe's replacement; the partner's replacement). Two trainers who see
-the player beside the companion (a place whose script sets it, 353) fight a multi battle beside it, which play brings
-together (battle-doubles.md, Command 229 under the companion); the companion's places are counted whole, before it
-joins as well.
+(battle-doubles.md, Multi battles: a foe's replacement; the partner's replacement). Two trainers who see the player
+with no companion, or a script's 229 with two, fight two of the player's (battle-doubles.md, Two single trainers).
+Two who see the player beside the companion (a place whose script sets it, 353) fight a multi battle beside it, which
+play brings together (battle-doubles.md, Command 229 under the companion); the companion's places are counted whole,
+before it joins as well.
 
 **Pal Park.** Commands 597 and 598 (moving the six Pokémon into the boxes, and the catching game's score) are in the
 lobby's script 3 alone (zone 393, file 479), which its level script runs when variable 0x40F3 is 1. Only the catching

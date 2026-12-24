@@ -21,6 +21,8 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 namespace {
 
 constexpr std::uint32_t kVersion = 61;
+// The byte for who fights beside whom: BattleState::multi, BattleState::twoTrainers, else 0.
+constexpr std::uint8_t kMultiKind = 1, kTwoTrainersKind = 2;
 
 }  // namespace
 
@@ -177,7 +179,7 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	}
 	put(out, s.rng.state, 4);
 	put(out, s.aiFlags, 4);
-	put(out, s.multi ? 1 : 0, 1);
+	put(out, s.multi ? kMultiKind : s.twoTrainers ? kTwoTrainersKind : 0, 1);
 	put(out, s.partnerFlags, 4);
 	put(out, s.secondFlags, 4);
 	put(out, s.criticals ? 1 : 0, 1);
@@ -698,13 +700,15 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 	if (auto r = loadDouble(bytes, at, s); !r) {
 		return std::unexpected(r.error());
 	}
-	if (criticals > 1 || multi > 1 || (multi == 1 && s.count != 4) || over > 1 || ran > 1 || caught > 1 || unknown > 1 || (ran == 1 && over == 0) ||
+	if (criticals > 1 || multi > kTwoTrainersKind || (multi != 0 && s.count != 4) || over > 1 || ran > 1 ||
+	    caught > 1 || unknown > 1 || (ran == 1 && over == 0) ||
 	    (caught == 1 && (over == 0 || ran == 1))) {
 		return fail("the battle state has a damaged flag");
 	}
 	s.criticals = criticals == 1;
-	s.multi = multi == 1;
-	if ((s.secondReserves != 0 || s.partnerReserves != 0) && !s.multi) {
+	s.multi = multi == kMultiKind;
+	s.twoTrainers = multi == kTwoTrainersKind;
+	if ((s.secondReserves != 0 && !twoFoes(s)) || (s.partnerReserves != 0 && !s.multi)) {
 		return fail("the battle state has a second foe's or a partner's reserves outside a multi battle");
 	}
 	s.over = over == 1;

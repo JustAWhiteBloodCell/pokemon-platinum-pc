@@ -24,7 +24,7 @@ struct Context {
 	Turn &turn;
 	bool biding;       // a later turn of Bide
 	std::uint16_t id;  // the move's number: the chosen one's, or the move Metronome called
-	std::uint8_t reached = 0;  // the targets the move has struck before this one (battle-moves.md, Slash)
+	std::uint8_t reached = 0;  // the targets the move has struck before this one (battle-moves-2.md, Slash)
 	// the move the user last used before this one (battle-moves.md, Protect and Detect)
 	std::uint16_t previous = 0;
 };

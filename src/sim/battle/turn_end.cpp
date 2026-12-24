@@ -503,7 +503,8 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 	return {};
 }
 
-// A multi battle's fallen foe or partner with members left, replaced at the turn's end from its own trainer's party,
+// A fallen foe of two trainers, or a multi battle's partner, with members left, replaced at the turn's end from its
+// own trainer's party,
 // in battler order 1, 2, 3 (battle-doubles.md, Multi battles: a foe's replacement; the partner's replacement): one
 // draw picks the opponent the AI scores against, the other when that one is down; then the single battle's pick of
 // the next Pokémon; then the member comes in. Refused: hazards on its side.
@@ -576,7 +577,7 @@ bool sideOut(const BattleState &state) {
 	// The foes are out when both are down with no member left (battle-doubles.md, Multi battles: a foe's
 	// replacement).
 	const bool foes = !standing(state, 1) && !standing(state, 3) &&
-	                  (!state.multi || (state.reserves == 0 && state.secondReserves == 0));
+	                  (!twoFoes(state) || (state.reserves == 0 && state.secondReserves == 0));
 	return player || foes;
 }
 
@@ -600,12 +601,18 @@ Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
 	}
 	// A multi battle's replacements come before the second sort (battle-doubles.md, Multi battles: the partner's
 	// replacement).
-	if (state.multi) {
+	if (twoFoes(state)) {
 		if (auto r = replaceFoes(state, data); !r) {
 			return r;
 		}
 	}
-	(void)sortBySpeed(state);
+	// Against two trainers the player's member comes in before the second sort, as the foes' do: `replace` makes that
+	// sort (battle-doubles.md, Two single trainers).
+	const bool waits = twoFoes(state) && !sideOut(state) && state.playerReserves > 0 &&
+	                   (!standing(state, 0) || (!state.multi && !standing(state, 2)));
+	if (!waits) {
+		(void)sortBySpeed(state);
+	}
 	// A single battle's faint here ends it, or its side sends a member in, with no closing pair (battle.md, A faint at
 	// the turn's end).
 	if (state.count == kSides && (!standing(state, 0) || !standing(state, 1))) {
@@ -627,8 +634,8 @@ Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
 		if (b < state.count && replaceable && !standing(state, b) && state.playerReserves > 0) {
 			state.replacing = b;
 			// The game sorts twice more and waits for the member (battle-doubles.md, Double battles: a
-			// replacement); in a multi battle it waits at once (battle-doubles.md, Multi battles).
-			if (!state.multi) {
+			// replacement); against two trainers it waits at once.
+			if (!twoFoes(state)) {
 				(void)sortBySpeed(state);
 				(void)sortBySpeed(state);
 			}

@@ -36,10 +36,10 @@ Result<Aim> bestAgainst(BattleState &state, std::uint8_t battler, std::uint8_t i
 	const Battler &self = state.battlers[battler];
 	const std::uint8_t ally = battler ^ 2u;
 	// The second battler of a one-trainer double reads no flags of the trainer's (battle-doubles.md, Double
-	// battles: the AI); in a multi battle each AI battler reads its own trainer's (battle-doubles.md, Multi
+	// battles: the AI); against two trainers each AI battler reads its own trainer's (battle-doubles.md, Multi
 	// battles).
 	const std::array<std::uint32_t, 4> trainerFlags{0, state.aiFlags, state.partnerFlags,
-	                                                state.multi ? state.secondFlags : 0};
+	                                                twoFoes(state) ? state.secondFlags : 0};
 	const std::uint32_t flags = trainerFlags[battler] | kDoubleFlag;
 	auto scored = scoreMoves(state.rng, self, state.battlers[i], flags, state.turns, data,
 	                         standing(state, ally) ? &state.battlers[ally] : nullptr, &state.battlers[i ^ 2u],
@@ -115,7 +115,7 @@ Result<Aim> allyBest(BattleState &state, std::uint8_t battler) {
 		return Aim{.slot = 0, .score = score::kEmpty};
 	}
 	const std::array<std::uint32_t, 4> trainerFlags{0, state.aiFlags, state.partnerFlags,
-	                                                state.multi ? state.secondFlags : 0};
+	                                                twoFoes(state) ? state.secondFlags : 0};
 	if ((trainerFlags[battler] & ~aiFlag::mask(aiFlag::Bit::Basic)) != 0 || state.taunted[battler] != 0 ||
 	    state.disabled[battler] != 0) {
 		return fail("battle: the trainer AI at its partner is not measured past flags 0 and 7");

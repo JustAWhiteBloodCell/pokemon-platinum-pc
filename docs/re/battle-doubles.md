@@ -408,3 +408,34 @@ and the multi battle beside Cheryl is played to its end, and with 204 beaten 201
 (`tests/play_companion_test.cpp`). `confirmed`: the `forest-own` cases, the two foes and Cheryl with their own moves
 (Pachirisu's Bide, Quick Attack, Charm and Spark; Chansey's Soft-Boiled, Refresh and Egg Bomb): 8 cases, 48 of 48
 turns and 144 enemy choices the same.
+
+## Two single trainers
+
+Two trainers of battle kind 0 who see the player at once, or a script's 229 with two enemies, fight together when no
+companion walks along: battle type 0x13, the player's first two able members as battlers 0 and 2, the first trainer's
+Pokémon as battler 1 and the second's as 3. `battle_doubles.py state --pair` saves `pair-forest-interp.dst`: `229 201
+204` with flag 0x961 clear and three Turtwigs in the party. Its `pair-` cases are plain turns, a foe down on either
+side, a player's battler down alone or beside foe 1, foe 1's trainer sending its second and third members, and wins.
+
+- **A turn** is the double battle's: both player battlers are asked, and foes 1 and 3 choose with the double battle's
+  AI.
+- **Each foe is its own trainer's**, as in a multi battle: its flags with 0x80, its party and its replacement (Multi
+  battles: a foe's replacement). When a trainer's last Pokémon is down its place stays empty beside the other's.
+- **A player's replacement.** The turn's first closing sort is made with the battler down; then the foes' replacements'
+  draws, the wait for the pick, and the second sort, the closing pass and the last sort with the newcomer in. The one
+  trainer's double battle makes both sorts and two more before the wait (Double battles: a replacement).
+- **A move with both foes down.** When a trainer's last is down and the other's falls with a member left, a player's move
+  aimed at one foe later in the turn takes its PP and draws for the retarget once, then makes only its closing pass
+  (the `pair-win` cases, turn 3).
+- **Experience** is the double battle's: each standing player battler takes its share as a foe falls.
+- **The end.** The battle is won when both foes are down with no member left on either side. A win pays both trainers'
+  prizes.
+
+`confirmed`: 167 of 167 turns of the 28 `pair-` cases replay the same in `battle_doubles_test`, prizes and experience
+included.
+
+**The engine.** `BattleState::twoTrainers`; `twoFoes` is true for this battle and a multi battle. `sim::wild::
+beginTrainer` begins it for two different enemies with no partner, and refuses fewer than two able members. The sight
+test (trainer-sight.md) gives both trainers when the player has two able members, and play fights Route 207's trainers
+34 and 35 so (`tests/play_field_test.cpp`, `twoTrainersTogether`) and Spear Pillar's grunts 521 and 527 by their script
+(`spearPillarGrunts`). Not played: a trainer of the two with a bag item.

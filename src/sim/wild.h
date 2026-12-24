@@ -116,7 +116,7 @@ struct State {
 	std::optional<std::uint32_t> battleSeed;
 	std::optional<Outcome> last;  // how the last battle ended
 	std::uint16_t trainer = 0;    // the enemy trainer of the battle that is on, 0 in a wild battle
-	std::uint16_t secondTrainer = 0;  // a multi battle's second enemy trainer (battler 3), else 0
+	std::uint16_t secondTrainer = 0;  // the second of two enemy trainers (battler 3), else 0
 	std::uint16_t partner = 0;        // a multi battle's partner trainer (battler 2), else 0
 	std::uint8_t enemyMember = 0;  // the trainer's party member out (battle::trainerParty order)
 	std::uint32_t trainerId = 0;  // the player's (saves.md), against which a Pokémon is the player's own or traded
@@ -231,7 +231,9 @@ struct TrainerStart {
 // battler 0, the partner's first Pokémon as battler 2 and each enemy's first as battlers 1 and 3, each with
 // its own trainer's AI flags; the others able to fight in the party are battler 0's reserves, and the doubles
 // members are both the player's one out. A partner without a second enemy (229 under the companion)
-// gives a single battle, as the game's. Refused: a second enemy without a partner, a
+// gives a single battle, as the game's. A second enemy without a partner gives a double battle against both, each
+// foe from its own trainer's party (battle-doubles.md, Two single trainers); a double trainer named twice is its own
+// double battle. Refused: a single trainer named twice, a
 // multi battle's trainer with more than six (each one's members come in as its battler falls: battle-doubles.md,
 // Multi battles: a foe's replacement; the partner's replacement), a double battle's
 // trainer with other than two Pokémon (its replacements are not played) or a party with fewer than two able

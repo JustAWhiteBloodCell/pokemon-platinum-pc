@@ -211,7 +211,7 @@ std::set<std::uint16_t> trainersOf(const formats::Events &events, std::size_t tr
 // operand that is a variable, which the script sets as it runs (the rival by the starter), is counted apart.
 struct ScriptBattles {
 	std::set<std::uint16_t> trainers;
-	std::set<std::uint16_t> multi;     // 672's: the foes and the partner
+	std::set<std::uint16_t> multi;     // 672's foes and partner, and 229's two foes
 	std::set<std::uint16_t> partners;  // 672's first operand
 	std::size_t fromVariables = 0;
 	bool companion = false;  // 353 sets the companion: the place's trainers fight in pairs beside it
@@ -445,33 +445,29 @@ ScriptBattles scriptBattlesOf(rom::Bytes file, std::uint16_t fileNumber, std::si
 				out.companions.insert(value);
 			}
 		}
+		std::set<std::uint16_t> met;  // the trainers this command names
 		for (std::size_t i = 0; i < operands; ++i) {
 			const std::size_t o = at + 2 + 2 * i;
 			if (o + 2 > file.size()) {
 				break;
 			}
 			const auto v = static_cast<std::uint16_t>(file[o] | file[o + 1] << 8);
-			std::set<std::uint16_t> named;
-			if (v < kFirstVariable) {
-				named.insert(v);
-			} else {
-				named = namedBy(*script, file, fileNumber, v);
-				if (named.empty()) {
-					++out.fromVariables;
-				}
-			}
+			const auto named = v < kFirstVariable ? std::set{v} : namedBy(*script, file, fileNumber, v);
+			out.fromVariables += named.empty() ? 1u : 0u;
 			for (const std::uint16_t t : named) {
 				if (t == 0 || t >= trainerCount) {
 					continue;
 				}
 				out.trainers.insert(t);
-				if (operands == 3) {
-					out.multi.insert(t);
-					if (i == 0) {
-						out.partners.insert(t);
-					}
+				met.insert(t);
+				if (operands == 3 && i == 0) {
+					out.partners.insert(t);
 				}
 			}
+		}
+		// 672's fight together, and 229's when it names two (battle-doubles.md, Two single trainers).
+		if (operands == 3 || met.size() == 2) {
+			out.multi.insert(met.begin(), met.end());
 		}
 	}
 	return out;
