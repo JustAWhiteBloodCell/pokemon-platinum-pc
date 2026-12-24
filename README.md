@@ -6,15 +6,23 @@ gamepad, up to 10x speed with every frame drawn. Not an emulator, and it comes w
 ## Status
 
 You can start a new game or continue your save, walk the overworld, talk to people, choose a starter, fight wild and
-trainer battles, catch Pokémon, shop and save. In play, A starts Surf, Rock
-Climb, Waterfall and Strength, and the party screen uses Fly (by the town map), Flash, Defog, Teleport, Dig and Sweet Scent. The Pokédex, the trainer card and the options open from the menu, drawn as the game's; the bag registers items for Y,
-gives them to the party, uses medicine, repels, the Escape Rope, TMs and HMs, and throws them away. Move tutors teach on the game's screen, a contest plays with the keys, and
-the PC's boxes take, give back, move and compare Pokémon, move their held items and jump between boxes on a first screen of our own. At the Battle Frontier the scenes draw their rooms and print their text, and the Battle Tower's single battles are fought. Last
-updated 2026-12-23.
+trainer battles, catch Pokémon, shop, trade in the game, use field moves and save. The table says how far each part is.
+Last updated 2026-12-24.
 
-**Overall: 108 of 124 places in story order (87%) have nothing that play refuses** (trainers, their AI, wild Pokémon and
-the commands of their zones' script files, counted by `pt_story`; [story](docs/re/battle.md#coverage)). A scripted walk from a new game has played
-24 of them through, to Roark's badge, the double battle beside Dawn in Jubilife, Rock Smash through Ravaged Path, Mars in Valley Windworks and Eterna Forest beside Cheryl, to Eterna City.
+**Overall: 108 of 124 places in story order (87%) have no trainer, wild Pokémon or script command that play refuses**
+(`pt_story`; [story](docs/re/battle.md#coverage)). This does not mean that 87% can be played through: a scripted walk
+from a new game has played the first 24 places, to Eterna City.
+
+**Known problems, being fixed.** Save often: an error in play stops the game, and what is not saved is lost.
+
+- Surfing onto water with wild Pokémon stops the game, and so do two trainers who see you at once without a companion.
+- A battle with one of 13 species whose picture is not drawn, Shellos and Giratina among them, does not open.
+- A Super Contest does not start and leaves you in its arena, with no way out.
+- Pokémon do not evolve after a battle. In a trainer battle you cannot choose to switch, and RUN, balls and items are
+  often refused, for example while a Pokémon has a status.
+- People do not walk or look round by themselves.
+
+Most of these were found by reading the code and wait for a test.
 
 | | |
 |---|---|
@@ -31,15 +39,15 @@ the commands of their zones' script files, counted by `pt_story`; [story](docs/r
 |---|---|---|---|
 | 🟡 | Overworld | 20 of 22 [movement kinds](docs/re/movement-kinds.md) | Walking, running, the Bicycle, ice with its snowballs, deep snow, side walls, warps, doors with their walk out, lifts, step triggers and egg cycles with the game's timings; reflections and outlines ([view](docs/design/overworld-view.md), [play](docs/design/play.md), [bike](docs/re/field-movement.md), [ice](docs/re/ice-and-snow.md), [reflection](docs/design/field-moves.md)) |
 | 🟡 | People and scripts | 629 of 720 commands; 3,486 of 4,079 scripts run to their end | Scripts and level scripts run as the game runs them; trainers see the player, show the "!" and walk up, hidden ones pop out ([game-scripts](docs/re/game-scripts.md)) |
-| 🟡 | Battles | 866 of 927 trainers | Trainer battles, singles and multi, match the game turn by turn; what is played is counted in [battle](docs/re/battle.md#coverage) |
+| 🟡 | Battles | 866 of 927 trainers | The trainers' side matches the game turn by turn, singles and multi; no evolution, and the player's choices have gaps ([battle](docs/re/battle.md#coverage)) |
 | ✅ | Trades | 4 of 4 trades | In-game trades: pick, swap, save and the demo, its backdrops as the game draws them, with a lit ball ([trade](docs/design/trade.md)) |
 | 🟡 | Menus | 15 of 19 screens scripts open | Field, list and choice menus; party, bag, mart, save, naming and Town Map screens; hatching, tutors, Hall of Fame, credits ([field menus](docs/design/field-menus.md)) |
 | 🟡 | Title and new game | 6 of 7 screens | Title, main menu, Rowan's talk, naming screens and a new game's save; talk text, figure fades and the ball's Pokémon and closing shrink timed ([intro](docs/design/intro.md)) |
 | 🟡 | Saves | 38 of 38 sections | 30 read and written, each block from the copy the game loads; 8 that need link play or Wi-Fi kept as they are; play adds nothing to the journal or TV yet ([saves](docs/re/saves.md)) |
-| 🟡 | Sound | 25 of 27 kinds of sound | Music by day and night, surfing, sound effects and cries in the field, Rowan's talk, the starter choice and battles, moves' sounds included ([play audio](docs/design/play-audio.md)) |
+| 🟡 | Sound | 25 of 27 kinds of sound | Music by place, time and story, trainers' own and victory music, the low HP alarm, cries, field and move sounds ([play audio](docs/design/play-audio.md)) |
 | 🟡 | Field moves | 12 of 12 moves | Surf, Rock Climb, Waterfall, Strength, Cut and Rock Smash, every party screen move with its spins and fades, Fly by the town map ([field moves](docs/design/field-moves.md), [town map](docs/design/town-map.md)) |
 | 🟡 | Pokédex | 6 of 6 pages | Lists, records and unlocks as the game's; all six pages drawn, in play too; no lower screen ([screen](docs/design/pokedex-screen.md)) |
-| 🟡 | Contests | 4 of 5 parts played with the keys | Visual, Dance, Acting and the results score as the game's, on a first screen of our own; no dressing yet ([contest](docs/design/contest.md)) |
+| 🟡 | Contests | 4 of 5 parts played with the keys | Visual, Dance, Acting and the results score as the game's, on a screen of our own; the hall's script stops before the stage ([contest](docs/design/contest.md)) |
 | 🟡 | Trainer card | 3 of 3 views | Front and back from the player entry, built from the save, turned with A; Down shows the badge case ([card](docs/design/trainer-card.md)) |
 | ✅ | Options | 6 of 6 settings | The options screen as the game's, kept in the save; play uses every setting, timed as the game's ([options](docs/design/options.md)) |
 | ✅ | Controls | 7 of 7 lower-screen parts | Keyboard, gamepad and mouse in battle, the field's screens, its prompts and the Pokétch's 23 apps; F1 or View rebinds ([controls](docs/design/controls.md), [Pokétch](docs/design/poketch.md)) |
