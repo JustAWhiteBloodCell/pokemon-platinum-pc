@@ -155,6 +155,8 @@ void phraseServed(const rom::Image &image, const apps::PlayOptions &base);
 void autographServed(const rom::Image &image, const apps::PlayOptions &base);
 void moveLearnClosed(const rom::Image &image, const apps::PlayOptions &base);
 void boxesServed(const rom::Image &image, const apps::PlayOptions &base);
+void pcThroughBoxes(const rom::Image &image, const apps::PlayOptions &base);
+void wifiDesk(const rom::Image &image, const apps::PlayOptions &base);
 void dayCareServed(const rom::Image &image, const apps::PlayOptions &base);
 void orbReturned(const rom::Image &image, const apps::PlayOptions &base);
 void oreburghTradeSaved(const rom::Image &image, const apps::PlayOptions &base);

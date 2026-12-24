@@ -116,6 +116,57 @@ void flow5() {
 		PT_CHECK((counted(false, std::nullopt) == std::pair{5, 0} && counted(false, 3) == std::pair{5, 0}));
 		PT_CHECK((counted(true, 3) == std::pair{5, 3} && counted(true, std::nullopt).first == -1));
 	}
+	// The PC's commands (tools/harness/script_pc_paths.py): 436 gives the mailbox's mails, 683 the seal kinds held, 822
+	// 1 with no Hall of Fame record, each in its frame, and 436 and 683 are refused with no save given; 779 goes on;
+	// 177 and 435 open their screens and wait until they close.
+	{
+		constexpr std::uint16_t hallOfFame = 177, mailbox = 435, mailCount = 436, sealKinds = 683, afterBoxes = 779,
+								noFameRecord = 822;
+		Builder pb(1);
+		pb.entry(0);
+		pb.op(mailCount).u16(0x8000).op(sealKinds).u16(0x8001).op(noFameRecord).u16(0x8002).op(afterBoxes);
+		pb.op(cmd::end);
+		const Blob pf = pb.done();
+		const auto counts = [&](script::Input in) -> std::optional<std::array<std::uint16_t, 3>> {
+			script::ScriptState ps;
+			if (!script::start(ps, one(pf), {0, 0, 0}) || !script::step(ps, commands, one(pf), in) ||
+				!ps.contexts.empty()) {
+				return std::nullopt;
+			}
+			return std::array{*script::variable(ps, 0x8000), *script::variable(ps, 0x8001),
+							  *script::variable(ps, 0x8002)};
+		};
+		script::Input in;
+		in.mails = 2;
+		in.sealCase.emplace();
+		in.sealCase->stored[0] = 3;
+		in.sealCase->stored[79] = 1;
+		in.sealCase->held[5] = 4;
+		in.fameEntries = 0;
+		PT_CHECK((counts(in) == std::array<std::uint16_t, 3>{2, 2, 1}));
+		in.fameEntries = 12;
+		PT_CHECK((counts(in) == std::array<std::uint16_t, 3>{2, 2, 0}));
+		in.fameEntries.reset();
+		PT_CHECK((counts(in) == std::array<std::uint16_t, 3>{2, 2, 1}));
+		script::Input noMail = in;
+		noMail.mails.reset();
+		script::Input noSeals = in;
+		noSeals.sealCase.reset();
+		PT_CHECK(!counts(noMail) && !counts(noSeals));
+		for (const auto &[command, screen] : {std::pair{hallOfFame, script::Screen::HallOfFame},
+											 std::pair{mailbox, script::Screen::Mailbox}}) {
+			Builder sb(1);
+			sb.entry(0);
+			sb.op(command).op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+			const Blob sf = sb.done();
+			script::ScriptState ss;
+			PT_CHECK(script::start(ss, one(sf), {0, 0, 0}) && script::step(ss, commands, one(sf), {}));
+			PT_CHECK(ss.screen == screen && script::load(script::save(ss)) == ss);
+			ss.screen.reset();
+			PT_CHECK(script::step(ss, commands, one(sf), {}) && ss.contexts.empty() &&
+					 script::variable(ss, 0x4000) == 1);
+		}
+	}
 	// 596 gives 1 when all 6 entries of save section 32 hold a Pokémon, else 0, in the same frame; with no save given
 	// it is refused (tools/harness/script_transfer_full.py).
 	{

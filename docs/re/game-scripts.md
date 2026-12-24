@@ -274,8 +274,8 @@ number 3927), a 368 with no water level, a 527 or 528 with no tram, a 374 with n
 12-15, not looked at). With `PT_SCRIPT_STOPS` naming a file, the pass writes each entry's outcome there, a line each. The commands that stop the most entries:
 
 Of the 720 command ids the ROM's command files use (every entry walked as `tools/re/check_game_scripts.py` walks it,
-following each jump and call), 629 have a meaning in the engine (`src/script/command_ids.h` and the flow commands),
-2 more are in the table Link-only and out of scope, and 89 have none yet (counted 2026-12-18).
+following each jump and call), 654 have a meaning in the engine (`src/script/command_ids.h` and the flow commands),
+1 more is in the table Link-only and out of scope, and 65 have none yet (counted 2026-12-24).
 
 | Command | Entries stopped |
 |---|---|
@@ -323,7 +323,6 @@ explainer's reading of the handler (`likely`); none was run.
 
 | Command | Why |
 |---|---|
-| 163 | Runs the Wi-Fi task in its mode 2: the Wi-Fi menu and what it starts (file 213 entry 10, file 423) |
 | 246 | Starts the Colosseum's link battle from a work block the link set-up leaves in script slot 0x13 (file 213 entry 2, started by no script) |
 
 ## The link desks with no link
@@ -342,8 +341,11 @@ with neither would see it, so the desks end their talk and the commands past the
 | 179 | Nothing: its variable keeps its value, and the script goes on at once | `confirmed` by `tools/harness/script_wifi_menu.py`: on the house save it opens the Wi-Fi menu (overlay 65, the explainer's reading) and waits; B ends it, and the script goes on about 22 frames later with the variable as it was. Play opens no menu |
 | 339 | Nothing: no warp, and the desk's script goes on to its end | A choice of play's, not the game's: the game warps to the Union Room (zone 466), which with nobody else is empty; play does not enter it (O216) |
 
-With those answers 515 (9001's walk to the Colosseum, only after 242 or 243 gives 2) and 163 (9202, only with Wi-Fi
-friends; 676 gives 0 on any save play makes) are not reached; `pt_story` counts them as unreachable, not refused.
+With those answers 515 (9001's walk to the Colosseum, only after 242 or 243 gives 2) is not reached; `pt_story`
+counts it as unreachable, not refused. 163 (no operands; in the game it runs the Wi-Fi task in its mode 2, the Wi-Fi
+menu and what it starts, the explainer's reading) is reached: 9202's first choice and YES save, fade out, close the
+map and run 163 with no Wi-Fi profile (675 0) and no friends (676 0). Play goes straight on, to the 161 and the fade
+in after it (`tests/play_scripts_test.cpp`, wifiDesk).
 339 (9003's warp to the Union Room) is reached after a save with no link test; play stays at the desk instead.
 The Battle Tower's link messages, 481 and 482, are reached only past 242 or 243 giving 2 too, and `pt_story` counts
 them the same way ([400-499.md](script-commands/400-499.md), Commands 481 and 482).

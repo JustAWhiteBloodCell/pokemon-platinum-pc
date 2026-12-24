@@ -25,7 +25,7 @@ from a new game has played the first 24 places, to Eterna City.
 - Water has no wild Pokémon. In Canalave's gym you cannot talk to Byron, who stands at the wrong height (seen in play).
 - The boat from Canalave City to Iron Island does not leave, so the story stops at the library's door (seen in play).
 - A battle with one of 13 species whose picture is not drawn, Shellos and Giratina among them, is over as it begins.
-- The scripts of the PC's boxes, the Wi-Fi desk, and a Day Care that takes your last party member end early.
+- The script of a Day Care that takes your last party member ends early.
 - A Super Contest does not start: you are put back where you entered it.
 - After the League, the Battle Factory ends when its first battle starts.
 - Pokémon do not evolve after a battle. In a trainer battle you cannot choose to switch, and RUN, balls and items are
@@ -48,7 +48,7 @@ Most of the others were found by reading the code and wait for a test.
 | | Part | Progress | Now |
 |---|---|---|---|
 | 🟡 | Overworld | 20 of 22 [movement kinds](docs/re/movement-kinds.md) | Walking, running, the Bicycle, ice with its snowballs, deep snow, side walls, warps, doors with their walk out, lifts, step triggers and egg cycles with the game's timings; reflections and outlines ([view](docs/design/overworld-view.md), [play](docs/design/play.md), [bike](docs/re/field-movement.md), [ice](docs/re/ice-and-snow.md), [reflection](docs/design/field-moves.md)) |
-| 🟡 | People and scripts | 629 of 720 commands; 3,486 of 4,079 scripts run to their end | Scripts and level scripts run as the game runs them; trainers see the player, show the "!" and walk up, hidden ones pop out ([game-scripts](docs/re/game-scripts.md)) |
+| 🟡 | People and scripts | 654 of 720 commands; 3,486 of 4,079 scripts run to their end | Scripts and level scripts run as the game runs them; trainers see the player, show the "!" and walk up, hidden ones pop out ([game-scripts](docs/re/game-scripts.md)) |
 | 🟡 | Battles | 866 of 927 trainers | The trainers' side matches the game turn by turn, singles and multi; no evolution, and the player's choices have gaps ([battle](docs/re/battle.md#coverage)) |
 | ✅ | Trades | 4 of 4 trades | In-game trades: pick, swap, save and the demo, its backdrops as the game draws them, with a lit ball ([trade](docs/design/trade.md)) |
 | 🟡 | Menus | 16 of 19 screens scripts open | Field, list and choice menus; party, bag, mart, save, naming and Town Map screens; scratch cards, hatching, tutors, Hall of Fame, credits ([field menus](docs/design/field-menus.md)) |

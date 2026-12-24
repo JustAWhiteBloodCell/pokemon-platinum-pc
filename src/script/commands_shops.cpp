@@ -317,6 +317,60 @@ Result<Flow> onContestDrawing(Machine &) { return Flow::Continue; }
 
 }  // namespace
 
+// 436 (script-commands/400-499.md, Command 436): a variable, which gets how many mails the PC's mailbox holds.
+Result<Flow> onMailCount(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	if (!m.input().mails) {
+		return fail("436 counts the mailbox's mails, and no save gives them here");
+	}
+	if (auto set = setVariable(m.state(), *out, *m.input().mails); !set) {
+		return std::unexpected(set.error());
+	}
+	return Flow::Continue;
+}
+
+// 683 (script-commands/600-699.md, Command 683): a variable, which gets how many seal kinds the seal case holds one
+// or more of.
+Result<Flow> onSealKinds(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const auto &sealCase = m.input().sealCase;
+	if (!sealCase) {
+		return fail("683 counts the seal case, and no save gives it here");
+	}
+	const auto kinds = std::ranges::count_if(sealCase->stored, [](std::uint8_t n) { return n != 0; });
+	if (auto set = setVariable(m.state(), *out, static_cast<std::uint16_t>(kinds)); !set) {
+		return std::unexpected(set.error());
+	}
+	return Flow::Continue;
+}
+
+// 822 (script-commands/800-899.md, Command 822): a variable, which gets 1 when the Hall of Fame holds no record, else
+// 0. A Hall of Fame the save does not give, or whose ring the game stops at, counts as none.
+Result<Flow> onNoFameRecord(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const auto &entries = m.input().fameEntries;
+	const bool none = !entries || *entries == 0;
+	if (auto set = setVariable(m.state(), *out, none ? 1 : 0); !set) {
+		return std::unexpected(set.error());
+	}
+	return Flow::Continue;
+}
+
+// 779 (script-commands/700-799.md, Command 779): after box storage, the game may add a television record of the
+// party's first member (O251); the engine keeps no television, so nothing is written and the script goes on.
+Result<Flow> onAfterBoxes(Machine &) {
+	return Flow::Continue;
+}
+
 void addShopCommands(Commands &c) {
 	c.set(Command::OpenShop, onOpenShop);
 	c.set(Command::OpenBadgeShop, onOpenBadgeShop);
@@ -327,6 +381,12 @@ void addShopCommands(Commands &c) {
 	c.set(Command::BallCapsules, openScreen(Screen::BallCapsules));
 	c.set(Command::TownMapView, openScreen(Screen::TownMapView));
 	c.set(Command::Boxes, onBoxes);
+	c.set(Command::HallOfFame, openScreen(Screen::HallOfFame));
+	c.set(Command::Mailbox, openScreen(Screen::Mailbox));
+	c.set(Command::MailCount, onMailCount);
+	c.set(Command::SealKinds, onSealKinds);
+	c.set(Command::AfterBoxes, onAfterBoxes);
+	c.set(Command::NoFameRecord, onNoFameRecord);
 	c.set(Command::Overlay121, openScreen(Screen::Overlay121));
 	c.set(Command::PhraseScreen, onPhraseScreen);
 	c.set(Command::ContestRecord, openScreen(Screen::ContestRecord));

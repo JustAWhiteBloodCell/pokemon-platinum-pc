@@ -119,6 +119,10 @@ void giveUsedRecords(script::Input &input, const formats::Save *save) {
 	input.usedPhotos = save ? save->usedPhotos : 0;
 }
 
+void giveMails(script::Input &input, const formats::Save *save) {
+	input.mails = save ? static_cast<std::uint16_t>(std::ranges::count_if(save->mailbox, formats::holdsMail)) : 0;
+}
+
 void giveFameEntries(script::Input &input, const formats::Save *save) {
 	constexpr std::uint32_t kLow16 = 0xFFFF;
 	if (!save)
@@ -540,6 +544,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	giveDayCare(told);  // 447's egg and the Day Care's slots
 	giveUsedRecords(told, startSave_ ? &*startSave_ : nullptr);
 	giveFameEntries(told, startSave_ ? &*startSave_ : nullptr);
+	giveMails(told, startSave_ ? &*startSave_ : nullptr);
 	giveBoxMembers(told, startSave_ ? &*startSave_ : nullptr, wild_.boxes);
 	const auto saved = startSave_ ? std::span<const formats::PartyMember>(startSave_->party)
 								  : std::span<const formats::PartyMember>{};

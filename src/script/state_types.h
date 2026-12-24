@@ -106,8 +106,10 @@ enum class Screen : std::uint8_t {
 	ContestStage = 20,  // 257: the contest's stage (docs/design/contest.md); closing it writes `Contest::places`
 	Boxes = 21,  // 171: the PC's boxes in mode `screenWords[0]` (docs/design/boxes.md); nothing is written back
 	Reset = 22,  // 477 2: the game resets to the title; never left to the script
+	HallOfFame = 23,  // 177: the Hall of Fame's records, left with B
+	Mailbox = 24,  // 435: the PC's mailbox, a list over the field left with B
 };
-inline constexpr Screen kLastScreen = Screen::Reset;
+inline constexpr Screen kLastScreen = Screen::Mailbox;
 // What 548's screen leaves in `screenWords[1]` when the move was learnt, and what 549 gives otherwise
 // (script-commands/500-599.md, Commands 548 and 549).
 inline constexpr std::uint16_t kMoveLearnt = 0, kMoveNotLearnt = 0xFF;

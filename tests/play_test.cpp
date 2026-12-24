@@ -608,6 +608,8 @@ void playersRom(Part &part) {
 	part.run(autographServed, *image, options);
 	part.run(moveLearnClosed, *image, options);
 	part.run(boxesServed, *image, options);
+	part.run(pcThroughBoxes, *image, options);
+	part.run(wifiDesk, *image, options);
 	part.run(dayCareServed, *image, options);
 	part.run(orbReturned, *image, options);
 	part.run(eggHatched, *image);

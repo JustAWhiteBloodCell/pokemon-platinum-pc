@@ -29,6 +29,11 @@ formats::PartyMember member(std::uint16_t species, std::uint32_t personality) {
 	return m;
 }
 
+// Whether the picture shows: no fade, or the last one a fade in that has run its frames, and the screens not blank.
+bool pictureShown(const script::ScriptState &s) {
+	return !s.screensBlank && (!s.fade || (s.fade->in && s.fade->elapsed >= script::fadeFrames(*s.fade)));
+}
+
 }  // namespace
 
 void boxesServed(const rom::Image &image, const apps::PlayOptions &base) {
@@ -185,6 +190,47 @@ void boxesServed(const rom::Image &image, const apps::PlayOptions &base) {
 	const auto &left = menus->boxes() ? menus->boxes()->compared()[0] : std::nullopt;
 	PT_CHECK(errors.empty() && left && left->species == kTurtwig && left->compared.level == turtwig.level);
 	PT_CHECK(left && left->compared.stats[0] == turtwig.maxHp && left->compared.moves == turtwig.moves);
+}
+
+// The PC (script 2018; script-commands/700-799.md, Command 779), in zone 6 facing it: from its menu into the boxes, which fade the
+// picture out; the boxes closed, 779 lets the script on, its fade in shows the picture, and B logs off.
+void pcThroughBoxes(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kPcScript = 2018, kCenter = 6;
+	constexpr int kFrames = 3000, kPressEvery = 10;
+	apps::PlayOptions options = base;
+	options.zone = kCenter;  // a Pokémon Center, below its PC (tools/harness/script_pc_paths.py)
+	options.at = std::array<std::int32_t, 2>{12, 4};
+	options.facing = sim::Facing::Up;
+	sim::battle::Battler member;
+	member.species = 387;
+	member.level = 5;
+	member.hp = member.maxHp = 20;
+	member.moves = {33, 0, 0, 0};
+	options.party = {member};
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game)
+		return;
+	apps::Game &g = **game;
+	PT_CHECK(g.startScript(kPcScript).has_value());
+	bool boxes = false;
+	for (int k = 0; k < kFrames && !g.scripts().contexts.empty(); ++k) {
+		if (g.scripts().screen == script::Screen::Boxes) {
+			boxes = true;
+			PT_CHECK(g.closeBoxes().has_value());
+			continue;
+		}
+		const bool press = k % kPressEvery == 0;
+		// Before the boxes A picks each menu's first choice; after them B (pressed, as the input's run) backs out.
+		auto stepped = boxes ? g.step(press ? sim::FieldInput{.run = true, .shift = true} : sim::FieldInput{})
+							 : g.step({}, press);
+		PT_CHECK(stepped.has_value());
+		if (!stepped)
+			return;
+	}
+	std::printf("play_test: the PC: boxes %d, ended %d, error '%s'\n", boxes, g.scripts().contexts.empty(),
+				g.scriptError().c_str());
+	PT_CHECK(boxes && g.scripts().contexts.empty() && g.scriptError().empty() && pictureShown(g.scripts()));
 }
 
 }  // namespace pt::play_test

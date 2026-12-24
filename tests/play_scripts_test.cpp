@@ -633,4 +633,60 @@ void legendPlayed(const rom::Image &image, apps::PlayOptions options) {
 	}
 }
 
+// The Wi-Fi club desk with no link (game-scripts.md, The link desks with no link): script 9202 started below
+// the clerk in zone 474, with a save to write, its first choice and YES with A, saves, fades out, closes the map and reaches 163, which goes straight on to
+// the 161 and the fade in; the script ends with the picture shown.
+void wifiDesk(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kDeskScript = 9202, kCenter = 474;
+	constexpr int kFrames = 4000, kPressEvery = 10;
+	auto blank = formats::readSave(blankChip());
+	PT_CHECK(blank.has_value());
+	if (!blank) {
+		return;
+	}
+	formats::Save start = *blank;
+	start.zone = kCenter;
+	start.name.fill(0xFFFF);
+	auto file = formats::writeSave(blankChip(), start);
+	auto save = file ? formats::readSave(*file) : std::unexpected(file.error());
+	PT_CHECK(save.has_value());
+	if (!save) {
+		return;
+	}
+	apps::PlayOptions options = base;
+	options.startSave = *save;  // what the save writes into; the game is not loaded from it
+	options.saveFile = *file;
+	options.zone = kCenter;
+	options.at = std::array<std::int32_t, 2>{8, 6};  // below the desk's clerk at (8, 4), over the counter
+	options.facing = sim::Facing::Up;
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game)
+		return;
+	apps::Game &g = **game;
+	PT_CHECK(g.startScript(kDeskScript).has_value());
+	bool saved = false;
+	for (int k = 0; k < kFrames && !g.scripts().contexts.empty(); ++k) {
+		if (g.scripts().saveAsked) {
+			saved = true;
+			auto bytes = g.saveBytes();
+			PT_CHECK(bytes.has_value());
+			g.saveFinished(bytes ? std::optional(std::move(*bytes)) : std::nullopt);
+		}
+		auto stepped = g.step({}, k % kPressEvery == 0);
+		PT_CHECK(stepped.has_value());
+		if (!stepped)
+			return;
+	}
+	const script::ScriptState &s = g.scripts();
+	const bool shown = !s.screensBlank && (!s.fade || s.fade->in);
+	std::printf("play_test: the Wi-Fi desk: saved %d, ended %d, error '%s', shown %d\n", saved, s.contexts.empty(),
+				g.scriptError().c_str(), shown);
+	if (!s.contexts.empty()) {
+		std::printf("play_test: the Wi-Fi desk waits at %#x, until %d\n", s.contexts.back().position,
+					static_cast<int>(s.contexts.back().until));
+	}
+	PT_CHECK(saved && s.contexts.empty() && g.scriptError().empty() && shown);
+}
+
 }  // namespace pt::play_test

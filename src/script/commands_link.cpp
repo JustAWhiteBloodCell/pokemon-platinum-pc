@@ -71,6 +71,9 @@ void addLinkCommands(Commands &c) {
 	c.set(Command::WifiFeature, onWifiFeature);
 	c.set(Command::WifiMenu, onWifiMenu);
 	c.set(Command::WifiTerminal, onWifiTerminal);
+	// 163 (game-scripts.md, The link desks with no link): the Wi-Fi club, which needs Wi-Fi friends; play goes on at
+	// once, to the 161 and the fade in after it.
+	c.set(Command::WifiClub, [](Machine &) -> Result<Flow> { return Flow::Continue; });
 	// 339 (the same): the warp to the Union Room, which play does not enter (O216); the desk's script goes on.
 	c.set(Command::UnionRoom, [](Machine &) -> Result<Flow> { return Flow::Continue; });
 }
