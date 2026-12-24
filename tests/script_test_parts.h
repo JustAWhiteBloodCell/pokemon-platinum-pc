@@ -9,6 +9,7 @@ void flow3();
 void flow4();
 void flow5();
 void flow6();
+void linkAlone();
 void bag1();
 void bag2();
 void bag3();

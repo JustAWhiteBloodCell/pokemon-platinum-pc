@@ -16,6 +16,10 @@ constexpr std::uint16_t kRulesBackedOut = 2;
 constexpr std::uint16_t kSearchCancelled = 1;
 // 675's answer with no Wi-Fi profile saved (the same).
 constexpr std::uint16_t kNoProfile = 0;
+// The Union Room's people who stand for linked players, which 322 hides with nobody linked (300-399.md, Command 322).
+constexpr std::uint16_t kFirstLinkedPerson = 11, kLastLinkedPerson = 50;
+// 312's line with nobody in the Union Room (300-399.md, Command 312).
+constexpr std::uint16_t kNobodyLine = 166;
 
 // Each operand read, as the game reads it, and `answer` put in the last, a variable.
 template <std::size_t kValues> Commands::Meaning answers(Command command, std::uint16_t answer) {
@@ -61,6 +65,28 @@ Result<Flow> onWifiTerminal(Machine &m) {
 	return set ? Result<Flow>(Flow::Yield) : std::unexpected(set.error());
 }
 
+// 322 (300-399.md, Command 322): with nobody linked, the people with ids 11 to 50 are hidden.
+Result<Flow> onUnionPeople(Machine &m) {
+	auto &asked = m.state().peopleShown;
+	for (std::uint16_t id = kFirstLinkedPerson; id <= kLastLinkedPerson; ++id) {
+		if (asked.size() >= kPeopleShown) {
+			return fail(std::format("322: at most {} people are shown or hidden at once", kPeopleShown));
+		}
+		asked.push_back(PersonShown{id, false});
+	}
+	return Flow::Continue;
+}
+
+// 312 (300-399.md, Command 312): a variable, which gets the line that nobody is there.
+Result<Flow> onUnionLine(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto set = setVariable(m.state(), *out, kNobodyLine);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
 }  // namespace
 
 void addLinkCommands(Commands &c) {
@@ -76,6 +102,12 @@ void addLinkCommands(Commands &c) {
 	c.set(Command::WifiClub, [](Machine &) -> Result<Flow> { return Flow::Continue; });
 	// 339 (the same): the warp to the Union Room, which play does not enter (O216); the desk's script goes on.
 	c.set(Command::UnionRoom, [](Machine &) -> Result<Flow> { return Flow::Continue; });
+	c.set(Command::UnionPeople, onUnionPeople);
+	c.set(Command::UnionLine, onUnionLine);
+	// 314 and 315 (300-399.md, Commands 314 and 315): the talk with the desk person starts and ends; with nobody
+	// linked nothing changes that play keeps.
+	c.set(Command::UnionTalkStart, [](Machine &) -> Result<Flow> { return Flow::Continue; });
+	c.set(Command::UnionTalkEnd, [](Machine &) -> Result<Flow> { return Flow::Continue; });
 }
 
 }  // namespace pt::script

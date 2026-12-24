@@ -371,7 +371,7 @@ struct PersonShown {
 	bool shown = false;
 	bool operator==(const PersonShown &) const = default;
 };
-inline constexpr std::size_t kPeopleShown = 32;
+inline constexpr std::size_t kPeopleShown = 64;  // 322 hides 40 at once
 // A person 618 makes blink (script-commands/600-699.md, Command 618): shown, then hidden and shown in turn every
 // `phaseFrames`, `phasesLeft` more times; the script waits until the last phase is over.
 struct Blink {

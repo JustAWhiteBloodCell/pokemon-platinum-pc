@@ -771,6 +771,7 @@ Commands Commands::engine() {
 	addTvCommands(c);
 	addGroupCommands(c);
 	addLinkCommands(c);
+	addUndergroundCommands(c);
 	addDexCommands(c);
 	addTutorCommands(c);
 	addContestCommands(c);

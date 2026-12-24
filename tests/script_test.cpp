@@ -155,6 +155,7 @@ void flow() {
 	flow4();
 	flow5();
 	flow6();
+	linkAlone();
 }
 
 // Every way a script can stop with an error, each naming what went wrong.
