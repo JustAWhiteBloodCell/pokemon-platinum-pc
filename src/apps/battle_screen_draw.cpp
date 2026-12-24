@@ -203,7 +203,12 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 	if (screen.foeHidden) {
 		drawn.sprites[1] = {};
 	}
-	for (std::size_t side = 0; side < 2; ++side) {
+	// Behind the trainer beaten with it, the fallen foe is gone; one that comes next is drawn from its own beat.
+	const bool foeGone = screen.trainerOff && screen.shown.battlers[1].hp == 0 && screen.drainHp[1] == 0;
+	if (foeGone) {
+		drawn.sprites[1] = {};
+	}
+	for (std::size_t side = 0; side < (foeGone ? 1u : 2u); ++side) {
 		const Battler &b = screen.shown.battlers[side];
 		HpBoxShown shown;
 		shown.name = battlerName(b, text);
@@ -269,7 +274,7 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 }
 
 render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt &art, const assets::HpBoxArt &boxes,
-									const BattleText &text) {
+									const BattleText &text, const std::array<formats::Image, 2> &trainers) {
 	DoubleArt drawn{art.background, art.platforms, art.sprites, {}, text.box.frameColors[kMessageFrameFill], {}};
 	for (std::size_t b = 0; b < 4; ++b) {
 		const Battler &battler = screen.shown.battlers[b];
@@ -289,16 +294,26 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 	const formats::Message *message = nullptr;
 	if (screen.line) {
 		message = messageOf(text, screen.line->bank, screen.line->entry);
-		buffers[0] = battlerName(screen.shown.battlers[screen.line->side & 3], text);
-		buffers[1] = screen.line->item != 0 ? itemName(text, screen.line->item) : numberCodes(screen.line->number);
+		if (screen.line->side == kFoeTrainer) {
+			for (std::size_t k = 0; k < 4; ++k) {
+				buffers[k] = screen.trainerNames[k / 2][k % 2];
+			}
+		} else {
+			buffers[0] = screen.line->side == kPlayerSide ? screen.playerName
+						 : battlerName(screen.shown.battlers[screen.line->side & 3], text);
+			buffers[1] = screen.line->item != 0 ? itemName(text, screen.line->item) : numberCodes(screen.line->number);
+		}
 	} else if (screen.menu != BattleMenu::None) {
 		message = messageOf(text, kBattleBank, kWhatWill);
 		buffers[0] = battlerName(screen.shown.battlers[screen.asking & 3], text);
 	}
 	if (message != nullptr) {
-		drawn.message = messagePicture(*message, 0, text.font, text.box, buffers);
+		drawn.message = messagePicture(*message, screen.line ? screen.line->page : std::uint16_t{0}, text.font, text.box, buffers);
 	}
 	render::Picture out = doubleBattlePicture(drawn);
+	if (screen.trainerOff) {
+		drawTrainer(out, trainers[screen.trainerShown & 1], *screen.trainerOff);
+	}
 	const Pen pen{out, text.font, rgba(text.box.windowColors[1]), rgba(text.box.windowColors[2])};
 	const std::size_t k = screen.asking / 2u & 1u;
 	if (screen.menu == BattleMenu::Commands) {

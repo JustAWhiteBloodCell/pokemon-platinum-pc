@@ -441,7 +441,7 @@ void trainersWords() {
 	apps::BattleScreen s = apps::openBattle(state, d, t, pacing);
 	s.beats.clear();
 	apps::sayTrainer(s, 0, false, t, pacing);
-	PT_CHECK(s.beats.size() == 4 && s.beats[1].frames == 12 + pacing.waited && s.beats[2].page == 1 && s.beats[2].frames == 4 + 54);
+	PT_CHECK(s.beats.size() == 4 && s.beats[1].frames == 12 + 104 && s.beats[2].page == 1 && s.beats[2].frames == 4 + 54);
 	(void)apps::stepBattleScreen(s, {}, pacing);
 	PT_CHECK(s.trainerOff == pacing.trainerSlide - 1);
 	for (std::uint32_t k = 1; k < pacing.trainerSlide; ++k) {
@@ -462,6 +462,26 @@ void trainersWords() {
 	PT_CHECK(won.beats.size() == 5 && won.beats[0].entry == 839 && won.beats[4].entry == 33 && won.beats[4].number == 500);
 	(void)runBeats(won, pacing);
 	PT_CHECK(won.done && won.trainerOff == 0u);
+
+	// After a double battle a lone trainer says two lines; of two trainers the first slides out before the second.
+	using K = Beat::Kind;
+	const auto beatsOf = [&](std::uint16_t second, const std::array<std::vector<std::uint16_t>, 2> &entries) {
+		apps::DoubleScreen both = apps::openDouble(state, d);
+		both.trainerNames[0] = {std::vector<std::uint16_t>{0x12B}, {0x12B}};
+		both.trainerNames[1] = second != 0 ? both.trainerNames[0] : both.trainerNames[1];
+		apps::playBeaten(both, 500, entries, t, pacing);
+		std::vector<std::pair<K, std::uint16_t>> kinds;
+		for (const Beat &b : both.beats) {
+			kinds.emplace_back(b.kind, static_cast<std::uint16_t>(b.kind == K::Trainer ? 2 * b.side + b.number : b.entry));
+		}
+		return kinds;
+	};
+	t.trainerLines = {said(3, false), said(5, false)};
+	PT_CHECK(beatsOf(0, {{{0, 1}, {}}}) == (std::vector<std::pair<K, std::uint16_t>>{
+												{K::Line, 839}, {K::Trainer, 1}, {K::Line, 0}, {K::Line, 1}, {K::Line, 33}}));
+	PT_CHECK(beatsOf(2, {{{0}, {1}}}) == (std::vector<std::pair<K, std::uint16_t>>{
+											  {K::Line, 953}, {K::Trainer, 1}, {K::Line, 0}, {K::Trainer, 0}, {K::Trainer, 3},
+											  {K::Line, 1}, {K::Line, 33}}));
 
 	const char *path = std::getenv("PT_ROM");
 	if (auto image = path != nullptr ? rom::Image::load(path) : std::unexpected(rom::Error{"PT_ROM not set"})) {

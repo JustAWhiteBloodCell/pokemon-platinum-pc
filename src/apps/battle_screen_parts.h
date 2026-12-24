@@ -154,7 +154,7 @@ inline const formats::Message *messageOf(const BattleText &text, std::uint16_t b
 }
 
 // The letters a line shows with buffers of these lengths.
-inline std::uint32_t lettersOf(const BattleText &text, std::uint16_t bank, std::uint16_t entry, std::array<std::size_t, 3> lengths) {
+inline std::uint32_t lettersOf(const BattleText &text, std::uint16_t bank, std::uint16_t entry, std::array<std::size_t, 4> lengths) {
 	const formats::Message *m = messageOf(text, bank, entry);
 	if (m == nullptr) {
 		return 0;
@@ -245,6 +245,19 @@ bool heard(Screen &screen, const Beat &beat) {
 	default:
 		return false;
 	}
+}
+
+// One frame of a Trainer beat; whether it was the last.
+template <typename Screen>
+bool slideTrainer(Screen &screen, const Beat &beat, const Pacing &pacing) {
+	const std::uint32_t gone = std::min(++screen.beatFrame, pacing.trainerSlide);
+	const bool finished = gone == pacing.trainerSlide;
+	screen.trainerShown = beat.side;
+	screen.trainerOff = beat.number != 0 ? pacing.trainerSlide - gone : gone;
+	if (finished && beat.number == 0) {
+		screen.trainerOff.reset();
+	}
+	return finished;
 }
 
 // A Pokémon appears with a weak cry at half its HP or less (play-audio.md, Cries).

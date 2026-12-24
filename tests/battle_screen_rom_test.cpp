@@ -335,12 +335,16 @@ void multiFromScript(const rom::Image &image, const fs::Tree &tree) {
 	const std::uint32_t money = g.wild().money;
 	bool askedPartner = false;
 	int turns = 0, frames = 0;
+	std::vector<std::pair<std::uint16_t, std::uint16_t>> lines;
 	std::string refused;
 	for (; frames < 20000 && refused.empty() && play->active(g); ++frames) {
 		const auto &screen = play->doubleScreen();
 		askedPartner = askedPartner || (screen && screen->menu != apps::BattleMenu::None && screen->asking == 2);
 		const bool menu = screen && screen->menu != apps::BattleMenu::None;
 		turns += menu && screen->menu == apps::BattleMenu::Targets;
+		if (screen && screen->line && (lines.empty() || lines.back() != std::pair{screen->line->bank, screen->line->entry})) {
+			lines.emplace_back(screen->line->bank, screen->line->entry);
+		}
 		auto stepped = play->step(g, menu ? press({Action::Confirm}) : input::Actions{});
 		refused = stepped ? "" : stepped.error().message;
 	}
@@ -348,6 +352,13 @@ void multiFromScript(const rom::Image &image, const fs::Tree &tree) {
 	PT_CHECK(refused.empty() && !play->active(g) && !g.doubles());
 	PT_CHECK(g.wild().last == sim::wild::Outcome::Won && g.wild().money > money);
 	PT_CHECK(g.step({}).has_value());  // the field goes on
+	// Both are beaten, each says their line, and the prizes' line ends it (battle-view.md, Trainers' lines).
+	const auto beaten = [&](std::uint16_t trainer) {
+		return std::pair{apps::kTrainerLines, g.trainerLine(trainer, std::to_underlying(apps::TrainerSays::Beaten)).value_or(0)};
+	};
+	const std::vector<std::pair<std::uint16_t, std::uint16_t>> end{{apps::kBattleMessages, 953}, beaten(414), beaten(415),
+																   {apps::kBattleMessages, 33}};
+	PT_CHECK(lines.size() > end.size() && std::equal(end.rbegin(), end.rend(), lines.rbegin()));
 	std::printf("battle_screen_test: the multi battle in play, %d frames, %d menus, money %u to %u%s%s\n", frames,
 				turns, money, g.wild().money, refused.empty() ? "" : ", refused: ", refused.c_str());
 }

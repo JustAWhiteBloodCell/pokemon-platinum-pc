@@ -234,6 +234,8 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 		if (finished) {
 			screen.shown.battlers[b].hp = beat.hp;
 		}
+	} else if (beat.kind == Beat::Kind::Trainer) {
+		finished = slideTrainer(screen, beat, pacing);
 	} else if (beat.kind == Beat::Kind::Level) {
 		++screen.shown.battlers[beat.side & 3].level;
 		finished = true;
@@ -322,9 +324,6 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 	for (std::uint8_t b = 0; b < 4; ++b) {
 		eat(b);
 	}
-	if (won) {
-		screen.beats.push_back({Beat::Kind::Victory});
-	}
 	std::array<std::uint8_t, 4> level{};
 	for (std::size_t b = 0; b < 4; ++b) {
 		level[b] = screen.shown.battlers[b].level;
@@ -343,6 +342,9 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 			grew.number = ++level[b];
 			screen.beats.push_back(grew);
 		}
+	}
+	if (won) {
+		screen.beats.push_back({Beat::Kind::Victory});  // after the experience (play-audio.md, The battles' music)
 	}
 	if (after) {
 		// PP, stats and moves as the turn left them; HP and levels are drawn as the beats reach them.

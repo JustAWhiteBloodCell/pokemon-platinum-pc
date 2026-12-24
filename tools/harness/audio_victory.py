@@ -6,7 +6,7 @@ sequence started (0x02005748) are logged with their frame.
 Checked: the music starts after the line of the foe's faint (31 or 32) and its closing (1500), before any other line; with
 experience to give (a level 20 Pokémon), its line (1) comes after a wild Pokémon's music and before a trainer's;
 and for the catch, within 6 frames of its line (867).
-Interpreter, about 5 min. usage: run.sh tools/harness/audio_victory.py ROM"""
+Interpreter, about 7 min. usage: run.sh tools/harness/audio_victory.py ROM"""
 import sys
 from pathlib import Path
 
@@ -128,6 +128,8 @@ def main() -> int:
 							 ("trainer 14", won(bed, GIFT + words(229, 14, 0, 2), 6000), after_faint),
 							 ("a wild Pokémon, experience", won(bed, LOW_GIFT + words(701, 396, 5, 2), 4000), then_gain),
 							 ("trainer 1, experience", won(bed, LOW_GIFT + words(229, 1, 0, 2), 6000), after_gain),
+							 ("trainer 15's double battle, experience",
+							  won(bed, LOW_GIFT * 2 + words(229, 15, 0, 2), 9000), after_gain),
 							 ("a catch", caught(bed.nds), by_catch_line)):
 		ok = holds(log)
 		failed = failed or not ok

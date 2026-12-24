@@ -3,7 +3,9 @@
 audio_battle_music.py's state, the player's level 100 Pokémon using Splash or Dragon Rage (40 HP) and the foe Splash,
 the foe's HP set as the player picks its move. The routine that reads a trainer's line (0x020792F8: trainer, kind) is
 hooked; the trainer's bag items are cleared. Checked: the kinds read at each turn's end, by case; and the lines after
-a win, with no key pressed: the one that says who is beaten, the trainers' own, the prize's.
+a win, with no key pressed: the one that says who is beaten, the trainers' own, the prize's; and the trainers' lines
+before the win, none in a double battle where the same trainer alone says one; and how long a
+beaten trainer's line stays, with a key and without.
 Interpreter, about 15 min for all. usage: run.sh tools/harness/view_battle_lines.py ROM [CASE...]"""
 import sys
 from pathlib import Path
@@ -45,17 +47,31 @@ CASES = {
 
 
 BEATEN, BEATEN_DOUBLE, PRIZE = 839, 953, 33  # entries of bank 368
-# The trainers beaten, the battlers of a side, and what is read once the victory's music has started.
+# The trainers beaten, the battlers of a side, and what is read once the victory's music has started; then the
+# trainers' lines before it.
 WINS = {
-	"beaten": ((1, 0), 1, [BEATEN, (1, 1), PRIZE]),
-	"beaten double": ((15, 0), 2, [BEATEN, (15, 4), (15, 8), PRIZE]),
-	"beaten two": ((1, 2), 2, [BEATEN_DOUBLE, (1, 1), (2, 1), PRIZE]),
+	"beaten": ((1, 0), 1, [BEATEN, (1, 1), PRIZE], []),
+	"leader": ((246, 0), 1, [BEATEN, (246, 1), PRIZE], [(246, LAST)]),
+	"leader in a double": ((246, 14), 2, [BEATEN_DOUBLE, (246, 1), (14, 1), PRIZE], []),
+	"beaten double": ((15, 0), 2, [BEATEN, (15, 4), (15, 8), PRIZE], []),
+	"beaten two": ((1, 2), 2, [BEATEN_DOUBLE, (1, 1), (2, 1), PRIZE], []),
 }
+# The trainer beaten, when A is pressed (frames from the victory's music) and the frames from their line's reading to the
+# prize's: the letters are 4 frames each, a page's wait 104 and the last page's 54.
+TIMES = {
+	"one page": (1, None, 157),
+	"one page, a key in its wait": (1, 318, 113),
+	"two pages": (288, None, 311),
+	"two pages, a key in the first's wait": (288, 300, 275),
+	"four pages": (320, None, 975),
+}
+NEAR = 3
 
 
-def beaten(bed: Bed, trainers: tuple, each: int) -> list:
+def beaten(bed: Bed, trainers: tuple, each: int, press: int | None = None) -> tuple:
 	"""Wins against `trainers` and returns what is read after the victory's music starts, no key pressed: lines of
-	bank 368, and trainers' lines as (trainer, kind)."""
+	bank 368, and trainers' lines as (trainer, kind); and the trainers' lines read before it. A is pressed
+	for 4 frames from `press`, counted from the music's start."""
 	nds, started, read, music = bed.nds, [], [], None
 	nds.load(str(bed.state))
 	script = GIFT * each + words(229, *trainers, 2)
@@ -79,13 +95,15 @@ def beaten(bed: Bed, trainers: tuple, each: int) -> list:
 					nds.w16(at + BATTLER_SIZE + HP, 1)
 		if music is None and any(s in {CLASS_WON, *CLASSES_WON.values()} for s, _ in playing(nds)):
 			music = nds.frame
-		if music is not None and nds.frame > music + 1000:
+		if music is not None and nds.frame > music + 1200:
 			break
-		nds.hold(*(("a",) if music is None and k % 40 < 4 else ()))
+		pressed = k % 40 < 4 if music is None else press is not None and 0 <= nds.frame - music - press < 4
+		nds.hold(*(("a",) if pressed else ()))
 		nds.run(1)
 	for hook in (handler, FETCH, TRAINER_TEXT):
 		nds.hook("exec", hook, None)
-	return [(f - music, what) for f, what in read if music is not None and f >= music]
+	before = [what for f, what in read if isinstance(what, tuple) and (music is None or f < music)]
+	return [(f - music, what) for f, what in read if music is not None and f >= music], before
 
 
 class Battle:
@@ -154,13 +172,21 @@ class Battle:
 
 def main() -> int:
 	bed, failed = Bed(sys.argv[1]), False
-	for name in sys.argv[2:] or (*CASES, *WINS):
-		if name in WINS:
-			trainers, each, want = WINS[name]
-			got = beaten(bed, trainers, each)
-			ok = [what for _, what in got] == want
+	for name in sys.argv[2:] or (*CASES, *WINS, *TIMES):
+		if name in TIMES:
+			trainer, press, want = TIMES[name]
+			at = {what: f for f, what in beaten(bed, (trainer, 0), 1, press)[0]}
+			took = at.get(PRIZE, 0) - at.get((trainer, 1), 0)
+			ok = abs(took - want) <= NEAR
 			failed = failed or not ok
-			print("ok  " if ok else "FAIL", f"{name}: {got}, expected {want}", flush=True)
+			print("ok  " if ok else "FAIL", f"{name}: {took} frames, expected {want}", flush=True)
+			continue
+		if name in WINS:
+			trainers, each, want, inside = WINS[name]
+			got, before = beaten(bed, trainers, each)
+			ok = [what for _, what in got] == want and before == inside
+			failed = failed or not ok
+			print("ok  " if ok else "FAIL", f"{name}: {before}, then {got}, expected {inside}, then {want}", flush=True)
 			continue
 		trainer, turns, want = CASES[name]
 		battle = Battle(bed, trainer, turns)

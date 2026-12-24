@@ -197,21 +197,28 @@ trainer has is said (`apps::TrainerLines`):
 | 15 | no other member of the foe's party can fight | once for each Pokémon; 14 stops it |
 | 16 | as 15, and the HP is at half or less | once for each Pokémon |
 
-`confirmed` by `tools/harness/view_battle_lines.py` (trainers 850, 246, 320 and 261: each kind, the order, one line a pass,
-51 of 100 HP is not half), but for these, `likely` from the explainer's reading (`~/pt-explainer/out/trainer-battle-lines.txt`):
-14 and 15 stopping each other, 14 and 16 again for a new Pokémon, 15 before the first turn for a party of one, and no line in a
-double battle or a Frontier facility's. It draws nothing from the battle's generator (the same reading), so the
-screen keeps what was said and the simulation does not.
+`confirmed` by `tools/harness/view_battle_lines.py` (trainers 850, 246, 320 and 261: each kind, the order, one line a
+pass, 51 of 100 HP is not half; and none in a double battle, where 246 says kind 15 alone). From the explainer's
+reading, `likely`: none in a Frontier facility's battle, and the rows' limits no trainer of the ROM meets: 14 and 15
+stopping each other (none has both), 14 again for a new Pokémon (those with it have one), 15 before the first turn (none
+with it has only one). It draws nothing from the battle's generator (the same reading), so the screen keeps what was
+said and the simulation does not.
 
 After a win over a trainer come the last experience's line, the victory's music, entry 839 (the trainer's class and
-name), their line of kind 1 and the prize's (33); no key is waited for (`confirmed`, the same tool, trainer 1).
+name), their line of kind 1 and the prize's (33). No key is waited for, also where a page ends: it stays 104 frames
+more, give or take 2 (110 where it ends in a scroll), and the last page 54. A key ends either wait at once (`confirmed`,
+the same tool: trainers 1, 288, 82, 26, 129, 276 and 320, from the line's reading to the prize's).
 
 The trainer's front picture slides in before their line, 5 pixels every second frame, its 80 by 80 pixels to stand at
-(184, 10), and out again 54 frames after the last letter; after a win they stay (measured on pictures of trainer 246's
-line, matched to its picture in the ROM, and of trainer 1's end, `likely` for others). Where a line has more pages, our
-screen holds each as any line that waits. Not done: a double battle's end, where a trainer says kinds 4 and 8 in place
-of 1, and each of two trainers their own kind 1 after entry 953 (`confirmed`, trainer 15 and trainers 1 and 2; O256).
-`battle_screen_test` checks the rule and the beats on synthetic data, and with the ROM plays trainer 246 to the end.
+(184, 10), and out again 54 frames after the last letter; after a win they stay, the fallen foe and its HP box gone
+(measured on pictures of trainer 246's line, matched to its picture in the ROM, and of trainer 1's end, `likely` for
+others). Our screen turns a scroll's page as any other, after 104 frames.
+
+A lone trainer of a double battle says kinds 4 and 8 in place of 1, one after the other. Two trainers are beaten in one
+line, entry 953 with both classes and names; the first comes in, says kind 1 and slides out before the second does the
+same and stays. The prize's line is one (`confirmed`, trainer 15 and trainers 1 and 2; `likely` with a partner).
+`battle_screen_test` checks the rule and the beats on synthetic data, and with the ROM plays trainer 246 and a multi
+battle to their ends.
 
 **Catching** (`sim::wild`'s Item, [battle.md](../re/battle.md), Catching). Bag in the command menu opens the field's
 pocket screen over the whole screen ([pocket-screen.md](pocket-screen.md)), with its own kept cursor: our one-screen

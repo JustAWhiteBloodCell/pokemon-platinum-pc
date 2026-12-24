@@ -327,12 +327,7 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 		}
 		finished = screen.exp >= beat.number;
 	} else if (beat.kind == Beat::Kind::Trainer) {
-		const std::uint32_t gone = std::min(++screen.beatFrame, pacing.trainerSlide);
-		finished = gone == pacing.trainerSlide;
-		screen.trainerOff = beat.number != 0 ? pacing.trainerSlide - gone : gone;
-		if (finished && beat.number == 0) {
-			screen.trainerOff.reset();
-		}
+		finished = slideTrainer(screen, beat, pacing);
 	} else if (beat.kind == Beat::Kind::Level) {
 		++screen.shown.battlers[0].level;
 		finished = true;
@@ -362,7 +357,7 @@ void askSwitch(BattleScreen &screen, std::uint16_t trainer, const sim::battle::D
 	std::array<std::vector<std::uint16_t>, 2> names = trainerNames(trainer, data, text);
 	const std::uint32_t out =
 		lettersOf(text, kBattleBank, kSwitchQuestion,
-				  {names[0].size(), names[1].size(), battlerName(screen.shown.battlers[1], text).size()}) * pacing.letter;
+				  {names[0].size(), names[1].size(), battlerName(screen.shown.battlers[1], text).size(), 0}) * pacing.letter;
 	screen.beats.push_back({Beat::Kind::Foe, 0, 0, 0, 0, 0, 0, 0});
 	screen.beats.push_back({Beat::Kind::Line, kBattleBank, kSwitchQuestion, 1, 0, out, out});
 	screen.asking = std::move(names);

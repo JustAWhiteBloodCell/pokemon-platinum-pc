@@ -51,6 +51,21 @@ std::optional<sim::wild::Choice> BattlePlay::stepPockets(const Game &game, const
 	return std::nullopt;
 }
 
+Result<void> BattlePlay::loadTrainers(const std::array<std::uint16_t, 2> &trainers) {
+	for (std::size_t k = 0; k < trainers.size(); ++k) {
+		trainerPictures_[k] = {};
+		if (trainers[k] == 0 || trainers[k] >= data_.trainers.size()) {
+			continue;
+		}
+		auto picture = trainerFront(*tree_, data_.trainers[trainers[k]].trainerClass);
+		if (!picture) {
+			return std::unexpected(Error{"the battle's art: " + picture.error().message});
+		}
+		trainerPictures_[k] = std::move(*picture);
+	}
+	return {};
+}
+
 Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, const input::Pointer &pointer) {
 	if (!doubleScreen_) {
 		const sim::battle::BattleState &state = *game.doubles();
@@ -76,6 +91,14 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 			}
 			art.sprites[b] = std::move(*sprite);
 		}
+		opened.playerName = playerName_;
+		const std::array<std::uint16_t, 2> foes{game.wild().trainer, game.wild().secondTrainer};
+		for (std::size_t k = 0; k < foes.size(); ++k) {
+			opened.trainerNames[k] = foes[k] != 0 ? trainerNames(foes[k], data_, text_) : opened.trainerNames[k];
+		}
+		if (auto loaded = loadTrainers(foes); !loaded) {
+			return loaded;
+		}
 		doubleScreen_ = std::move(opened);
 		doubleArt_ = std::move(art);
 		for (std::size_t b = 0; b < 4; ++b) {
@@ -92,13 +115,32 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 	panned_ = doubleScreen_->panned;
 	stopped_ = doubleScreen_->stopped;
 	if (choices) {
+		const std::uint16_t first = game.wild().trainer, second = game.wild().secondTrainer;
 		auto turn = game.chooseDouble(*choices);
 		if (!turn) {
 			(void)ask(*doubleScreen_, 0);
 			return std::unexpected(Error{"the battle refused the choice: " + turn.error().message});
 		}
-		playDoubleTurn(*doubleScreen_, *turn, game.doubles(), data_, text_, pacing_, &moveSounds_,
-					   !game.doubles() && game.wild().last == sim::wild::Outcome::Won);
+		const bool won = !game.doubles() && game.wild().last == sim::wild::Outcome::Won;
+		playDoubleTurn(*doubleScreen_, *turn, game.doubles(), data_, text_, pacing_, &moveSounds_, won);
+		if (won && first != 0 && first != sim::wild::kFacilityTrainer) {
+			std::array<std::vector<std::uint16_t>, 2> entries;
+			const auto say = [&](std::size_t k, std::uint16_t trainer, TrainerSays kind) {
+				if (const auto entry = game.trainerLine(trainer, std::to_underlying(kind))) {
+					entries[k].push_back(*entry);
+				}
+			};
+			if (second == 0) {
+				say(0, first, TrainerSays::BeatenFirst);
+				say(0, first, TrainerSays::BeatenSecond);
+			} else {
+				say(1, second, TrainerSays::Beaten);
+			}
+			if (entries[0].empty()) {
+				say(0, first, TrainerSays::Beaten);
+			}
+			playBeaten(*doubleScreen_, turn->prize, entries, text_, pacing_);
+		}
 	}
 	if (const auto member = doubleScreen_->sending) {
 		if (auto sent = game.replaceDouble(*member); !sent || !game.doubles()) {
@@ -160,13 +202,8 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		}
 		const std::uint16_t foe = game.wild().trainer;
 		opened.trainerNames = trainerNames(foe, data_, text_);
-		trainerPicture_ = {};
-		if (foe != 0 && foe < data_.trainers.size()) {
-			auto picture = trainerFront(*tree_, data_.trainers[foe].trainerClass);
-			if (!picture) {
-				return std::unexpected(Error{"the battle's art: " + picture.error().message});
-			}
-			trainerPicture_ = std::move(*picture);
+		if (auto loaded = loadTrainers({foe, 0}); !loaded) {
+			return loaded;
 		}
 		opened.traded = state.battlers[0].trainerId != game.wild().trainerId;
 		screen_ = std::move(opened);
@@ -284,7 +321,7 @@ Result<render::Scene> BattlePlay::scene(render::Renderer &renderer, std::uint64_
 		render::Picture picture;
 		if (doubleScreen_) {
 			showDrain(*doubleScreen_, drain_);
-			picture = doubleScreenPicture(*doubleScreen_, doubleArt_, boxes_, text_);
+			picture = doubleScreenPicture(*doubleScreen_, doubleArt_, boxes_, text_, trainerPictures_);
 		} else if (pockets_) {
 			showDrain(*screen_, drain_);
 			const std::optional<std::uint16_t> item = shownItem(bag_, *pockets_);
@@ -296,7 +333,7 @@ Result<render::Scene> BattlePlay::scene(render::Renderer &renderer, std::uint64_
 			picture = pocketPicture(pocketArt_, bag_, *pockets_, icon->second ? &*icon->second : nullptr);
 		} else {
 			showDrain(*screen_, drain_);
-			picture = battleScreenPicture(*screen_, art_, boxes_, text_, trainerPicture_);
+			picture = battleScreenPicture(*screen_, art_, boxes_, text_, trainerPictures_[0]);
 		}
 		if (!texture_ || picture.rgba != drawn_.rgba) {
 			auto texture = renderer.makeTexture(picture, {render::Filter::Nearest, true});

@@ -12,7 +12,8 @@ namespace pt::apps {
 
 // The bank of the trainers' lines, and the kinds a battle shows (formats::trainerLine).
 inline constexpr std::uint16_t kTrainerLines = 0x269;
-enum class TrainerSays : std::uint16_t { Beaten = 1, HitOnce = 13, Half = 14, Last = 15, LastHalf = 16 };
+// BeatenFirst, then BeatenSecond, stand for Beaten where one trainer led a double battle.
+enum class TrainerSays : std::uint16_t { Beaten = 1, BeatenFirst = 4, BeatenSecond = 8, HitOnce = 13, Half = 14, Last = 15, LastHalf = 16 };
 
 // The entry of a kind of line in kTrainerLines for the battle's trainer, none when the trainer has none.
 using TrainerEntry = std::function<std::optional<std::uint16_t>(TrainerSays)>;
