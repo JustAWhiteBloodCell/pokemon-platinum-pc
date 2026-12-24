@@ -2,9 +2,10 @@
 """The battles' music (docs/design/play-audio.md, The battles' music), from the house state of script_commands.py: the
 script of the woman there is replaced by one that gives a level 100 Turtwig and starts a battle, a wild one by 701 (793
 for Giratina's Origin form) or a trainer's by 229, and the sequence players are read each few frames.
-Checked: each wild species' music and each trainer class's, by the first trainer of the class; then, with the enemy's HP
+Checked: each wild species' music and each trainer class's, by the first trainer of the class; each class with music of
+its own beside a second trainer, by 229 and by 672 with a partner; then, with the enemy's HP
 held at 1, the Turtwig's at its most, its first move made Surf and A pressed, the victory's music of a case of each kind, and that the field's comes back after it.
-Interpreter, about 6 min; `start` alone checks the battles' starts, `win` the victories; `all` every species (15 min).
+Interpreter, about 10 min; `start` alone checks the battles' starts, `win` the victories; `all` every species (15 min).
 Classes after `win` check only theirs.
 usage: run.sh tools/harness/audio_battle_music.py ROM [start|win|all] [CLASS...]"""
 import sys
@@ -32,6 +33,9 @@ CLASSES = {**dict.fromkeys((0x3E, 0x40, *range(0x4A, 0x50)), 1117), 0x3F: 1124, 
 		   0x45: 1122, **dict.fromkeys((0x48, 0x57, 0x58), 1134), **dict.fromkeys((0x49, 0x59), 1123), 0x56: 1120,
 		   **dict.fromkeys((0x61, *range(0x63, 0x67)), 1202)}
 CLASSES_WON = {0x3E: 1129, 0x41: 1133, 0x45: 1130, 0x48: 1131, 0x49: 1131, 0x56: 1132, 0x61: 1203, 0x3F: 1128, 0x02: 1128}
+# The classes that keep their music against two trainers; the first trainer's counts
+KEPT_WITH_TWO = (0x48, 0x49, 0x4F, 0x56, 0x57, 0x58, 0x59)
+PARTNER, SECOND = 613, 14
 GIFT = words(150, 387, 100, 0, 0x800D)  # level 100: no experience to show
 
 
@@ -117,6 +121,13 @@ def main() -> int:
 			want = CLASSES.get(number, CLASS)
 			got = bed.play(trainer(first), 300)
 			claim(got == [want], f"class {number:#x}, trainer {first}: {want}, heard {got}")
+		for number in sorted(CLASSES):
+			want = CLASSES[number] if number in KEPT_WITH_TWO else CLASS
+			for script in (words(229, trainers[number], SECOND, 2), words(672, PARTNER, trainers[number], SECOND, 2)):
+				got = bed.play(GIFT * 2 + script, 3000)
+				claim(got == [want], f"class {number:#x} first of two trainers: {want}, heard {got}")
+		got = bed.play(GIFT * 2 + words(229, SECOND, trainers[0x56], 2), 3000)
+		claim(got == [CLASS], f"class 0x56 second of two trainers: {CLASS}, heard {got}")
 	if what in ("", "win"):
 		for species in (396, 144, 377, 480, 483, 487, 493) if len(sys.argv) < 4 else ():
 			got = bed.play(wild(species), 6000, won=True)

@@ -84,6 +84,12 @@ std::uint16_t trainerBattleMusic(std::uint8_t c) {
 	return 0x45F;
 }
 
+std::uint16_t twoTrainersMusic(std::uint8_t first) {
+	constexpr std::array<std::uint8_t, 7> kKept{0x48, 0x49, 0x4F, 0x56, 0x57, 0x58, 0x59};
+	constexpr std::uint8_t kPlainClass = 2;
+	return trainerBattleMusic(std::ranges::contains(kKept, first) ? first : kPlainClass);
+}
+
 std::uint16_t trainerVictory(std::uint8_t c) {
 	if (c == 0x3E || c == 0x40 || in(c, 0x4A, 0x4F)) {
 		return 0x469;
@@ -164,7 +170,9 @@ void AudioCues::chooseField(const Game &game, AudioCue &cue) {
 void AudioCues::chooseHeld(const Game &game, BattleShown shown, AudioCue &cue) {
 	if (const auto &battle = game.battle() ? game.battle() : game.doubles()) {
 		const std::uint16_t trainer = game.wild().trainer;
-		battle_ = trainer == 0 ? wildBattleMusic(battle->battlers[1].species) : trainerBattleMusic(classOf(trainer));
+		battle_ = trainer == 0 ? wildBattleMusic(battle->battlers[1].species)
+				  : game.wild().secondTrainer != 0 ? twoTrainersMusic(classOf(trainer))
+												   : trainerBattleMusic(classOf(trainer));
 		victory_ = trainer == 0 ? kWildVictory : trainerVictory(classOf(trainer));
 		cue.battle = battle_;
 	} else if (shown != BattleShown::None) {

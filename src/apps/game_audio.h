@@ -101,6 +101,8 @@ inline constexpr std::uint16_t kPushSound = 0x627;
 [[nodiscard]] std::uint16_t wildBattleMusic(std::uint16_t species);
 // A trainer class's battle music and victory (play-audio.md, The battles' music).
 [[nodiscard]] std::uint16_t trainerBattleMusic(std::uint8_t trainerClass);
+// Against two trainers, by the first one's class: fewer classes have music of their own.
+[[nodiscard]] std::uint16_t twoTrainersMusic(std::uint8_t firstClass);
 [[nodiscard]] std::uint16_t trainerVictory(std::uint8_t trainerClass);
 // The options' Sound value for MONO; 0 is STEREO (options.md).
 inline constexpr std::uint8_t kSoundMono = 1;

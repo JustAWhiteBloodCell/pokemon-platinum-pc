@@ -270,6 +270,8 @@ void battles(const rom::Image &image, const Zones &zones, apps::PlayOptions opti
 	PT_CHECK(music({.wildSpecies = kDialga, .wildLevel = 47}) == apps::wildBattleMusic(kDialga));
 	PT_CHECK(data && music({.enemy1 = kDoubleTrainer}) ==
 						 apps::trainerBattleMusic(data->trainers[kDoubleTrainer].trainerClass));
+	// 247 is the rival: beside another trainer their own music does not play.
+	PT_CHECK(data && music({.enemy1 = 247, .partner = 613, .enemy2 = 415}) == apps::twoTrainersMusic(data->trainers[247].trainerClass));
 }
 
 // A trainer's own music plays from 234 until the battle's, in place of the field's (tools/harness/audio_sight_music.py).

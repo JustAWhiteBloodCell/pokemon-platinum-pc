@@ -28,6 +28,8 @@ void classes() {
 			 apps::trainerBattleMusic(0x58) == 0x46E && apps::trainerBattleMusic(0x59) == 0x463 &&
 			 apps::trainerBattleMusic(0x56) == 0x460 && apps::trainerBattleMusic(0x65) == 0x4B2 &&
 			 apps::trainerBattleMusic(2) == 0x45F && apps::trainerBattleMusic(0x62) == 0x45F);
+	PT_CHECK(apps::twoTrainersMusic(0x3E) == 0x45F && apps::twoTrainersMusic(0x45) == 0x45F && apps::twoTrainersMusic(2) == 0x45F &&
+			 apps::twoTrainersMusic(0x4F) == 0x45D && apps::twoTrainersMusic(0x59) == 0x463 && apps::twoTrainersMusic(0x56) == 0x460);
 	PT_CHECK(apps::trainerVictory(0x4F) == 0x469 && apps::trainerVictory(0x41) == 0x46D && apps::trainerVictory(0x45) == 0x46A &&
 			 apps::trainerVictory(0x49) == 0x46B && apps::trainerVictory(0x56) == 0x46C && apps::trainerVictory(0x61) == 0x4B3 &&
 			 apps::trainerVictory(2) == 0x468 && apps::trainerVictory(0x3F) == 0x468);

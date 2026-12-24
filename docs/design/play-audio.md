@@ -204,6 +204,7 @@ the first trainer of each class by 229.
 | Arceus (493) | 1125 |
 | Any other wild Pokémon | 1116 |
 | A trainer | by class, `apps::trainerBattleMusic` |
+| Two trainers, beside a partner or not | by the first one's class, `apps::twoTrainersMusic`: classes 0x48, 0x49, 0x4F and 0x56-0x59 keep theirs, any other plays 1119 |
 
 Once the last foe falls the victory's music starts in its place: 1127 for every wild Pokémon, a caught one too,
 `apps::trainerVictory` by class for a trainer; the field's music goes on after it, from where it was held. It starts as
@@ -211,8 +212,8 @@ the line of the last foe's faint is closed, before the experience's line for a w
 and 3 frames after the catch's line is asked for (`confirmed` by `tools/harness/audio_victory.py`: a wild Pokémon and a
 trainer, each with and without experience to give, and a Master Ball's catch). The battle screen's Victory beat stands there, for a battle is over in the game before its last lines are shown
 (`apps::BattleShown`). The run of `audio_battle_music.py` beat a wild Pokémon of each
-music above but 1201's Origin form, and one trainer of each victory. A multi battle's class (the engine takes the first
-enemy's) is not run.
+music above but 1201's Origin form, and one trainer of each victory. The victory of two trainers is the
+first one's class's too (run for classes 2, 0x3E, 0x48 and 0x49).
 
 ### Cries
 
