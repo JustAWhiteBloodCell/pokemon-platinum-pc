@@ -796,7 +796,7 @@ field's generator. On a frame that ends a step, the encounter's draws come first
 | 3, 4, 5 | Wander. The same wait, then the way, drawn wait - 1 updates after it. They turn, and walk a tile that way in 16 frames, unless it is out of their range or something is on it. The next wait is drawn 9 updates after the way, or 2 if they stayed |
 | 0x12, 0x13 | Spin, a quarter every 46 frames, with no draw |
 | 0x14 | There and back: the way they were placed facing, to the end of their range, and back home |
-| 0x15-0x2C | A round of four ways |
+| 0x15-0x2C | A round of four ways, but for the nine codes named under Patrols |
 | 0x32 | Behind a partner, the other person whose script names the same trainer: as the partner starts a step, they start theirs onto the tile it leaves |
 
 The ways, in the order the draw or the round counts them (U up, D down, L left, R right):
@@ -819,6 +819,11 @@ The ways, in the order the draw or the round counts them (U up, D down, L left, 
   the range, or when they are back on home's column (a way left or right) or row (up or down). A round starts from home
   with the first way of its list. Where something else is in the way they walk on the spot and try again every 18
   frames.
+- **Nine codes walk no closed round:** 0x16, 0x17, 0x19, 0x1A, 0x1B, 0x1E, 0x1F, 0x22 and 0x23, whose second way is the
+  first one back. They walk past home and go on along the edges of their range; what they choose there is not known.
+  The game's list is L R D U for both 0x19 and 0x1A (U L R D has no code), and the two still part after some steps. No
+  person on the ROM's events has one of the nine and no command 109 sets one. The engine does not walk them as the game
+  does: it lets them stand (O266).
 - **Trainers who look round on patrol**, by the event's sight kind, with codes 0x14-0x2C. Kinds 4 to 6 stop after as
   many steps as the event's u16 at 16 says (after each with 0), for four looks 16 frames apart, and walk on 14 frames
   after the last begins. Kind 4 looks to the two sides of its way in turn (left and right, or up and down), and each
@@ -846,13 +851,15 @@ into the player's step over the middle, as the blocks were read from the card, a
 
 `confirmed` by `tools/harness/field_own_movement.py`: every draw's frame, person and result for codes 2-0xD, 0x2D and
 0x2E over 1,200 frames in eight zones; every tile of twelve patrols over 700 frames; both codes that spin; the two
-tiles; the talk. By `tools/harness/field_rounds.py` for the lists of ways of codes 0x15-0x2C, and the rounds of every
-person on the ROM's events who has one. By `tools/harness/field_lookouts.py` for the trainers who look round on patrol
-and those who follow a partner. Kind 8, kind 7 the other way round, is on no event (`likely`, the explainer's reading). By `tools/harness/field_runner_turns.py` for the running player, with codes 7 and 0xB and the player to
-the right. `likely`, seen in harness runs that were not kept as a script: the first waits, the walk on the spot, the
-menu, and a trainer's sight mid-step. `likely`, the explainer's reading (`~/pt-explainer/out/people-own-movement.txt`),
-not run: that spinning trainers turn to a runner too, that 98 stops a person as 96 does, and that people placed by
-walking into a zone start as after a warp.
+tiles; the talk. By `tools/harness/field_rounds.py` for the lists of ways of codes 0x15-0x2C, the rounds of every
+person on the ROM's events who has one, and all 24 codes given to one person on open ground. By
+`tools/harness/field_lookouts.py` for the trainers who look round on patrol and those who follow a partner. Kind 8,
+kind 7 the other way round, is on no event (`likely`, the explainer's reading). By
+`tools/harness/field_runner_turns.py` for the running player, with codes 7 and 0xB and the player to the right.
+`likely`, seen in harness runs that were not kept as a script: the first waits, the walk on the spot, the menu, and a
+trainer's sight mid-step. `likely`, the explainer's reading (`~/pt-explainer/out/people-own-movement.txt`), not run:
+that spinning trainers turn to a runner too, that 98 stops a person as 96 does, and that people placed by walking into
+a zone start as after a warp.
 
 In the engine, `sim::moveOwn` (`src/sim/field_own_movement.cpp`), a handler for each kind, with the state in
 `sim::OwnMovement`. Those who look round draw the first wait at the first update, not when placed: the same draws in

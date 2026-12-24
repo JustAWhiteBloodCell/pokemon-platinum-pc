@@ -321,7 +321,7 @@ constexpr Kind look(std::uint16_t code, std::size_t count, std::array<Facing, 4>
 }
 constexpr Kind round(std::uint16_t code, std::array<Facing, 4> ways) { return {code, goRound, 4, ways}; }
 
-// The codes that move; no event uses the others.
+// The codes that move. No event uses the others; nine of them, from 0x16 to 0x23, walk no closed round (O266).
 constexpr std::array kKinds{
 	look(0x02, 4, {U, D, L, R}),
 	Kind{0x03, wander, 4, {U, D, L, R}},
@@ -339,20 +339,11 @@ constexpr std::array kKinds{
 	Kind{0x13, spin, kSpinWays, {U, R, D, L}, false, true},
 	Kind{0x14, thereAndBack},
 	round(0x15, {U, R, L, D}),
-	round(0x16, {R, L, D, U}),
-	round(0x17, {D, U, R, L}),
 	round(0x18, {L, D, U, R}),
-	round(0x19, {L, R, D, U}),
-	round(0x1A, {L, R, D, U}),
-	round(0x1B, {D, U, L, R}),
 	round(0x1C, {R, D, U, L}),
 	round(0x1D, {L, U, D, R}),
-	round(0x1E, {U, D, R, L}),
-	round(0x1F, {R, L, U, D}),
 	round(0x20, {D, R, L, U}),
 	round(0x21, {R, U, D, L}),
-	round(0x22, {U, D, L, R}),
-	round(0x23, {L, R, U, D}),
 	round(0x24, {D, L, R, U}),
 	round(0x25, {U, L, D, R}),
 	round(0x26, {D, R, U, L}),

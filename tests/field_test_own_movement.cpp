@@ -150,6 +150,11 @@ void patrols() {
 	// No room either way: they stand.
 	Crowd none({mover(0x29, 9, 9, 0, 0)});
 	PT_CHECK(tilesOf(none, 100).size() == 1 && none.who().motion == Motion::Stand);
+	// Nor do the codes whose walk is not known (O266).
+	for (const std::uint16_t code : std::to_array<std::uint16_t>({0x16, 0x17, 0x19, 0x1A, 0x1B, 0x1E, 0x1F, 0x22, 0x23})) {
+		Crowd unknown({mover(code, 9, 9, 2, 1)});
+		PT_CHECK(tilesOf(unknown, 100).size() == 1);
+	}
 }
 
 void spins() {
