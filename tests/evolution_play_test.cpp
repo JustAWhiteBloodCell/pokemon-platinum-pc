@@ -225,8 +225,9 @@ std::unique_ptr<apps::Game> won(const rom::Image &image, std::uint16_t species, 
 		return nullptr;
 	}
 	apps::Game &g = **made;
-	g.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
+	g.pin({.battleSeed = 0x310CFF19u, .steps = 5});
 	for (int f = 0; f < 60 && !g.battle(); ++f) {
+		g.pin({.field = 0x23C4E90Au});  // on each frame: the zone's people draw too as they walk
 		PT_CHECK(g.step({.dx = 1}));
 	}
 	PT_CHECK(g.battle().has_value());
