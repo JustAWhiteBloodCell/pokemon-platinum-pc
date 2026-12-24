@@ -15,7 +15,9 @@ from a new game has played the first 24 places, to Eterna City.
 
 **Known problems, being fixed.** Save often: an error in play stops the game, and what is not saved is lost.
 
-- Surfing onto water with wild Pokémon stops the game, and so do two trainers who see you at once without a companion.
+- The story cannot be finished: the two grunts at Spear Pillar stop the game. So do any two trainers who battle you at
+  once when you have no companion.
+- Surfing onto water with wild Pokémon stops the game.
 - A battle with one of 13 species whose picture is not drawn, Shellos and Giratina among them, does not open.
 - Leaving the PC's boxes leaves the picture black, in every Pokémon Center. So does the Wi-Fi desk there.
 - A Super Contest does not start and leaves you in its arena, with no way out.
