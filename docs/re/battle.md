@@ -453,6 +453,12 @@ follows. `confirmed` by the cases below.
 sleeps: no PP, and the one pair of a miss. At 0 it wakes and moves in the same turn. So a length of c sleeps c-1
 turns. `confirmed` by the cases below; the explainer reads the same (status-paralysis-sleep answer).
 
+With **Early Bird** (48) the counter falls by 2, to 0 at the lowest: from 2, 3, 4 and 5 the battler sleeps through 0, 1,
+1 and 2 of its moves, Rest's sleep included, with no draw more. It changes no other status. `confirmed`:
+`battle_turns.py`'s early cases, the player or the wild Starly with the ability asleep, poisoned, badly poisoned,
+burned, frozen or paralysed, a trainer's Pokémon that rests, and the same sleeps with another ability (earlyno): 43
+cases, 254 of 254 turns the same. Not measured: Early Bird in a double battle, and Sleep Talk or Snore with it.
+
 **The trainer's AI.** Under flag 0 either move scores -10 on a target with a status; flag 5's +2 applies as to other
 status moves (`confirmed`: the trainer cases, flags 0x23). The explainer reads more -10s for Insomnia (15) and Vital
 Spirit (72) against sleep, and for a Ground target, Limber (7), Volt Absorb (10), Motor Drive (78) or Magic Guard (98)
@@ -1650,8 +1656,8 @@ knowledge, a `guess` for each until a harness run plays it.
 
 Refused always: Color Change, Wonder Guard, Poison Point, Forecast, Tangled Feet, Download, Iron Fist, Poison Heal,
 Stall, Tinted Lens, Slow Start and Bad Dreams. Played below: Adaptability, Marvel Scale, Dry Skin, Filter and Solid Rock, Rough Skin, Speed Boost, Anger Point, Scrappy, Forewarn; Huge Power with Pure Power. Played in their own sections: Skill Link (Multi-hit
-moves), Compound Eyes and Truant (above); Lightning Rod in battle-doubles.md, Lightning Rod. Refused only where they
-act: Plus, Minus and Storm Drain in a double battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin and Early Bird with a status;
+moves), Compound Eyes and Truant (above); Early Bird (Sleep); Lightning Rod in battle-doubles.md, Lightning Rod. Refused only where they
+act: Plus, Minus and Storm Drain in a double battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin with a status;
 Aftermath as its battler faints; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch. Played or refused
 where they act, by the code that reads them: the rest, among them the pinch abilities, Levitate, Synchronize and the
 weather abilities. Stench, Illuminate, Pickup, Honey Gather, Anticipation and Frisk do nothing the battle reads

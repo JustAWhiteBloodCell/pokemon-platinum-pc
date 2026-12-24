@@ -82,7 +82,8 @@ bool sleeps(Battler &b) {
 	if ((b.status & kSleepTurns) == 0) {
 		return false;
 	}
-	b.status -= 1;
+	const std::uint32_t step = b.ability == raw(Ability::EarlyBird) ? 2 : 1;
+	b.status -= std::min(step, b.status & kSleepTurns);
 	return (b.status & kSleepTurns) != 0;
 }
 

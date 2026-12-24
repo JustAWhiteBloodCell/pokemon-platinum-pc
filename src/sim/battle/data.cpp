@@ -122,7 +122,7 @@ constexpr std::array kUnplayedAbilities{
 	Ability::TintedLens, Ability::SlowStart, Ability::BadDreams};
 constexpr std::array kPartnerAbilities{Ability::Plus, Ability::Minus};
 constexpr std::array kHeldItemAbilities{Ability::StickyHold, Ability::Gluttony, Ability::Unburden};
-constexpr std::array kStatusAbilities{Ability::ShedSkin, Ability::EarlyBird};
+constexpr std::array kStatusAbilities{Ability::ShedSkin};
 
 }  // namespace
 

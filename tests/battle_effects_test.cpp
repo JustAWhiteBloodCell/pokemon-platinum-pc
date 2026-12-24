@@ -226,6 +226,15 @@ void sleepAndWave() {
 		auto shocked = inflict(again, fresh, wave, d.types);
 		PT_CHECK(shocked && *shocked && fresh.status == kParalysed && again.state == seed);
 	}
+	// Early Bird's counter falls by 2: from 2, 3, 4 and 5 it sleeps through 0, 1, 1 and 2 moves (battle.md, Asleep).
+	for (const auto &[counter, asleep] : {std::pair{2u, 0}, {3u, 1}, {4u, 1}, {5u, 2}}) {
+		Battler b;
+		b.ability = raw(Ability::EarlyBird);
+		b.status = counter;
+		for (int i = 0; i < asleep; ++i)
+			PT_CHECK(sleeps(b));
+		PT_CHECK(!sleeps(b) && b.status == 0);
+	}
 	Battler insomniac;
 	insomniac.ability = 15;
 	Lcg r{1};

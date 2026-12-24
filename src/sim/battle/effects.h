@@ -15,8 +15,8 @@ namespace pt::sim::battle {
 // Synchronize paralyses `user` too. A target with a status, or knocked out, still takes the draw.
 [[nodiscard]] Result<bool> chanceToParalyse(Lcg &rng, Battler &user, Battler &target, const formats::move::Move &move);
 
-// Whether `battler` sleeps through its move: the counter falls by 1, with no draw, and at 0 it wakes and moves
-// (battle.md, Sleep).
+// Whether `battler` sleeps through its move: the counter falls by 1, or by up to 2 with Early Bird, with no draw, and at
+// 0 it wakes and moves (battle.md, Sleep).
 [[nodiscard]] bool sleeps(Battler &battler);
 
 // Whether a frozen `battler` stays frozen through its move `move` (battle.md, Freeze): one draw, 1 in 5 thaws, and

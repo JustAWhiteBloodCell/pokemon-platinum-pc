@@ -516,3 +516,18 @@ CASES.update({f"hover-{name}-{ability}-{k}": Case(TRAINER, (0xBE000000 + 0x4D5E6
 	switch="enemy", reserves=((92, (reserve,), 26),), player_hp=(200, 200), flags=1)
 	for i, (name, second, reserve) in enumerate((("scratch", 10, 33), ("ground", MUD_SLAP, 55), ("mud", 10, 341)))
 	for ability in (26, 65) for k in range(4)})
+
+# Early Bird (48; battle.md, Asleep) on the wild Starly or the player: asleep with a counter of 2 to 5, or with another
+# status; and a trainer's Pokemon with it that rests (156) at 60 of 200 HP. `earlyno`: the same sleep with ability 65.
+EARLY_BIRD, REST, PLAIN_ABILITY = 48, 156, 65
+EARLY = {**{f"sleep{c}": u16(c) for c in range(2, 6)}, "poison": u16(0x08), "toxic": u16(0x0180), "burn": u16(0x10),
+         "freeze": u16(0x20), "paralysis": u16(0x40)}
+CASES.update({
+	**{f"early-{who}-{name}-{k}": Case(WILD, (0xBF000000 + 0x3D4C5B7 * k + 0x51F2B3 * i + who) & 0xFFFFFFFF, None, 6,
+	                                   {**LONG, (who, 0x6C): status, (who, ABILITY): bytes([EARLY_BIRD])})
+	   for i, (name, status) in enumerate(EARLY.items()) for who in (0, 1) for k in range(2)},
+	**{f"earlyno-{c}": Case(WILD, 0xBF800000 + c, None, 6,
+	                        {**LONG, (1, 0x6C): u16(c), (1, ABILITY): bytes([PLAIN_ABILITY])}) for c in range(2, 6)},
+	**{f"early-rest-{k}": Case(TRAINER, (0xBFC00000 + 0x3D4C5B7 * k) & 0xFFFFFFFF, None, 6,
+	                           {**LONG, (1, HP): u16(60), (1, 0x0C): u16(REST) + u16(33), (1, 0x2C): bytes([10, 35]),
+	                            (1, ABILITY): bytes([EARLY_BIRD])}, flags=0x01) for k in range(4)}})
