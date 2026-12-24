@@ -392,7 +392,9 @@ Result<MoveSounds> readMoveSounds(const fs::Tree &tree) {
 		const Form form = side < kSecondForm ? Form::First : Form::Second;
 		for (std::size_t move = 0; move < scripts->size(); ++move) {
 			auto script = scripts->member(move);
-			auto sounds = script ? formats::move_animation::soundsOf(*script, side % kSecondForm == 1, form) : std::unexpected(script.error());
+			auto sounds = script ? formats::move_animation::soundsOf(*script, side % kSecondForm == 1, form,
+																	 formats::move_animation::pictureWaitsOf(move))
+								 : std::unexpected(script.error());
 			out[side].push_back(sounds ? std::move(*sounds) : std::vector<formats::move_animation::Sound>{});
 		}
 	}

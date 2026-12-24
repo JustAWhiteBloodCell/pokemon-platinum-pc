@@ -14,9 +14,9 @@ constexpr std::uint32_t kMaxCommands = 65536;
 constexpr std::size_t kDepth = 3;  // loops and calls each
 
 enum Command : std::uint32_t {
-	kWait = 0, kLoop = 2, kLoopEnd = 3, kEnd = 4, kPlay = 5, kCall = 10, kReturn = 11, kByForm = 13, kIfEqual = 14,
+	kWait = 0, kTaskWait = 1, kLoop = 2, kLoopEnd = 3, kEnd = 4, kPlay = 5, kCall = 10, kReturn = 11, kByForm = 13, kIfEqual = 14,
 	kJump = 15, kPlayPanned = 22, kPlaySwept = 24, kPlayAgain = 25, kPlayLater = 26, kStop = 44, kList = 45, kBlock = 55, kIfKind = 64, kCry = 65,
-	kCryWait = 66, kSwitch = 70, kIfTrue = 71, kIfSame = 72, kLongList = 78,
+	kCryWait = 66, kSwitch = 70, kIfTrue = 71, kIfSame = 72, kLongList = 78, kOtherTaskWait = 20, kPictureEnd = 53,
 };
 constexpr std::uint32_t kCommandCount = 85;
 constexpr std::uint8_t kNotReached = 0xFF;  // a command that does not move on, which no script may reach
@@ -32,9 +32,18 @@ constexpr std::array<std::uint8_t, kCommandCount> kOperands{
 constexpr std::uint32_t kFramesATick = 2, kMaxTicks = 65536;
 constexpr std::size_t kListCount = 2, kLongListCount = 9;  // the operand that holds 45's and 78's own count
 
+// Measured in the game (tools/harness/audio_move_waits.py): the waits of these moves that a sound follows, for an attacker on either side.
+struct Held {
+	std::size_t move = 0;
+	PictureWait wait{};
+};
+constexpr std::array<Held, 6> kHeld{
+	{{184, {11, 26}}, {207, {30, 22}}, {232, {30, 75}}, {259, {58, 40}}, {269, {98, 123}}, {288, {11, 26}}}};
+
 struct Walk {
 	Bytes script;
 	std::size_t words = 0;
+	std::span<const PictureWait> waits{};
 	std::size_t at = 0;  // in words
 	std::uint32_t frame = 0;
 	std::array<std::size_t, kDepth> calls{};
@@ -130,6 +139,13 @@ Result<bool> advance(Walk &w, std::uint32_t command, std::size_t operands, Form 
 	case kWait:
 		w.frame += kFramesATick * (ticks(w, a) + 2);
 		break;
+	case kTaskWait:
+	case kOtherTaskWait:
+	case kPictureEnd:
+		if (const auto held = std::ranges::find(w.waits, w.at, &PictureWait::word); held != w.waits.end()) {
+			w.frame += held->frames;
+		}
+		break;
 	case kLoop:
 		if (w.loopDepth == kDepth) {
 			return std::unexpected(at(w, "loops nested more than 3 deep"));
@@ -171,11 +187,16 @@ Result<bool> advance(Walk &w, std::uint32_t command, std::size_t operands, Form 
 
 }  // namespace
 
-Result<std::vector<Sound>> soundsOf(Bytes script, bool foe, Form form) {
+std::span<const PictureWait> pictureWaitsOf(std::size_t move) {
+	const auto held = std::ranges::find(kHeld, move, &Held::move);
+	return held == kHeld.end() ? std::span<const PictureWait>{} : std::span(&held->wait, 1);
+}
+
+Result<std::vector<Sound>> soundsOf(Bytes script, bool foe, Form form, std::span<const PictureWait> waits) {
 	if (script.size() % kWord != 0) {
 		return std::unexpected(Error{"move animation: " + std::to_string(script.size()) + " bytes, not whole words"});
 	}
-	Walk w{script, script.size() / kWord};
+	Walk w{script, script.size() / kWord, waits};
 	std::vector<Sound> out;
 	for (std::uint32_t n = 0; n < kMaxCommands; ++n) {
 		const auto command = w.word(w.at);

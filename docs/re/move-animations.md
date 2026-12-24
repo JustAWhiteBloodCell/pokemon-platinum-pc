@@ -85,16 +85,21 @@ Growl's second cry (mode 10) starts when the first ends, 28 frames later (its 66
 **The waits.** The 31 moves that hold a 73 or a 79, in the game against `soundsOf`, which gives the waits no time
 (`likely`: one run each with the hooks of `audio_move_sounds.py`). 14 agree within a frame of the first sound: 118,
 132, 137, 193, 199, 212, 252, 265, 266, 275, 306, 333, 337 and 338. Six have sounds that come later in the game: 184
-by 26 frames, 207 by 21, 232 by 76, 259 by 39 (its last two), 269 by 124 and 288 by 26. Not compared: 57, 81 and 330,
-which branch, and 90, 134, 155, 226, 270, 271, 274 and 415, which failed in that battle.
+by 26 frames, 207 by 21, 232 by 76, 259 by 39 (its last two), 269 by 124 and 288 by 26. In each of the six one wait of
+command 1 holds the script before a later sound: 184's at word 11 for 26 frames, 207's at 30 for 22, 232's at 30 for
+75, 259's at 58 for 40, 269's at 98 for 123 and 288's at 11 for 26, the same within a frame for the player's Pokémon
+and the foe's (`confirmed` by `audio_move_waits.py`, which times each command word the game fetches; one battle).
+Whether other Pokémon change a length is not measured. Not compared: 57, 81 and 330, which branch, and 90, 134, 155,
+226, 270, 271, 274 and 415, which failed in that battle.
 
 ## In the engine
 
 `formats::move_animation::soundsOf` walks a script for an attacker on either side and one form of the move, and gives
 its sounds by time: each sequence started (25's and 26's at their own times) or stopped, cry and cry wait, with the
-frame counted from the 0 waits before it and the pan, with its moves, turned for the side. A wait for a task (1, 20)
-counts no frames, so what comes after one in the script is early. Where the script branches on the battle it takes the
-first way, but 13 by the form. It refuses a command outside the table, operands, a block or a jump outside the script,
-nesting over three, and a script that runs 65,536 commands. `battledata_test` checks it on synthetic scripts and, with
-`PT_ROM`, reads every member for both sides: Tackle plays 1833 at pan 117, and the foe's Growl cries in mode 9 at 117,
-waits, and cries in mode 10.
+frame counted from the 0 waits before it and the pan, with its moves, turned for the side. A wait for a task (1, 20,
+53) counts the frames `pictureWaitsOf` has for the move, for the six above, and none in any other move, so what comes
+after one in the script is early there (O267). Where the script branches on the battle it takes the first way, but 13
+by the form. It refuses a command outside the table, operands, a block or a jump outside the script, nesting over
+three, and a script that runs 65,536 commands. `battledata_test` checks it on synthetic scripts and, with `PT_ROM`,
+reads every member for both sides: Tackle plays 1833 at pan 117, and the foe's Growl cries in mode 9 at 117, waits,
+and cries in mode 10.

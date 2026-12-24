@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <vector>
 
 #include "rom/bytes.h"
@@ -31,7 +32,7 @@ struct Sweep {
 };
 
 struct Sound {
-	std::uint32_t frame = 0;  // after the script's start, counting waits of command 0 only
+	std::uint32_t frame = 0;  // after the script's start, counting command 0's waits and the picture waits given
 	SoundKind kind = SoundKind::Sequence;
 	std::uint16_t number = 0;  // Sequence and Stop: the sequence
 	std::uint8_t mode = 0;     // Cry: its mode
@@ -44,9 +45,17 @@ struct Sound {
 // Which of a two-turn move's two forms its script plays (13): the user going away or charging, or its strike.
 enum class Form : std::uint8_t { First, Second };
 
+// A wait for the pictures (1, 20 or 53) that a sound follows: where in the script it is, and how long it holds it.
+struct PictureWait {
+	std::uint16_t word = 0, frames = 0;
+};
+// The measured ones of a move (move-animations.md, The waits); none for the others, whose sounds may come early (O267).
+[[nodiscard]] std::span<const PictureWait> pictureWaitsOf(std::size_t move);
+
 // The sounds of a script played for an attacker on the foe's side (`foe`) or the player's, in the order they
 // come. Where the script branches on the battle, the first way is taken (move-animations.md, Flow). An error for
 // a command outside the table, operands or a jump outside the script, or a script that runs 65,536 commands.
-[[nodiscard]] Result<std::vector<Sound>> soundsOf(Bytes script, bool foe, Form form = Form::First);
+[[nodiscard]] Result<std::vector<Sound>> soundsOf(Bytes script, bool foe, Form form = Form::First,
+												  std::span<const PictureWait> waits = {});
 
 }  // namespace pt::formats::move_animation

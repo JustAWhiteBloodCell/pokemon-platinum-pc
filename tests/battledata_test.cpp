@@ -268,6 +268,18 @@ void animationSounds() {
 		auto after = anim::soundsOf(words({command, 1, 2, 0, 0, 0, 0, 0, 0, 5, 1500, 4}), false);
 		PT_CHECK((after && *after == std::vector<anim::Sound>{{0, Kind::Sequence, 1500, 0, 0, 0, {}}}));
 	}
+	// A wait for the pictures holds what follows as long as it is given to, and no time where it is not.
+	for (const int command : {1, 20, 53}) {
+		const bool operand = command == 53;
+		const Blob held = operand ? words({5, 7, command, 0, 5, 8, 4}) : words({5, 7, command, 5, 8, 4});
+		const std::array<anim::PictureWait, 1> there{{{2, 26}}}, elsewhere{{{3, 26}}};
+		auto late = anim::soundsOf(held, false, anim::Form::First, there);
+		PT_CHECK(late && late->size() == 2 && (*late)[0].frame == 0 && (*late)[1].frame == 26);
+		for (const auto waits : {std::span<const anim::PictureWait>{}, std::span<const anim::PictureWait>{elsewhere}}) {
+			auto early = anim::soundsOf(held, false, anim::Form::First, waits);
+			PT_CHECK(early && early->size() == 2 && (*early)[1].frame == 0);
+		}
+	}
 	auto block = anim::soundsOf(words({55, 2, 7, 7, 5, 9, 4}), false);
 	PT_CHECK(block && block->size() == 1 && (*block)[0].number == 9);
 	// 13 takes its first way for a two-turn move's first turn and its second for the strike, on either side.
@@ -364,6 +376,15 @@ void playersRom() {
 	auto up = f ? anim::soundsOf(*f, false) : std::unexpected(f.error());
 	auto down = f ? anim::soundsOf(*f, false, anim::Form::Second) : std::unexpected(f.error());
 	PT_CHECK(up && up->size() == 2 && (*up)[0].pan == -117 && down && down->size() == 3 && (*down)[0].pan == 117);
+	// Two of the moves whose picture waits are measured: from the first sound to the last, as in the game
+	// (tools/harness/audio_move_waits.py).
+	for (const auto &[move, length] : {std::pair<std::size_t, std::uint32_t>{184, 46}, {207, 106}}) {
+		auto m = animations ? animations->member(move) : rom::Result<rom::Bytes>(std::unexpected(rom::Error{""}));
+		auto sounds = m ? anim::soundsOf(*m, false, anim::Form::First, anim::pictureWaitsOf(move))
+						: std::unexpected(m.error());
+		PT_CHECK(sounds && !sounds->empty() && sounds->back().frame - sounds->front().frame == length);
+	}
+	PT_CHECK(anim::pictureWaitsOf(tackle).empty());
 	auto t = animations ? animations->member(tackle) : rom::Result<rom::Bytes>(std::unexpected(rom::Error{""}));
 	auto g = animations ? animations->member(growl) : rom::Result<rom::Bytes>(std::unexpected(rom::Error{""}));
 	auto tackled = t ? anim::soundsOf(*t, false) : std::unexpected(t.error());
