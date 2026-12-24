@@ -29,6 +29,8 @@ inline constexpr std::size_t kTvItems = 4;
 inline constexpr std::uint16_t kNoTvSlot = 0xFFFF;
 // The main MT's draws play hands one step's scripts (Input::mainDraws).
 inline constexpr std::size_t kMainDraws = 4;
+// The field poison's step count's top: sim::poison::kStride less 1 (field-movement.md, Poison).
+inline constexpr std::uint16_t kPoisonStepsTop = 3;
 
 struct ScriptState {
 	std::array<std::uint16_t, savedCount> saved{};
@@ -251,6 +253,11 @@ struct ScriptState {
 	// The main MT's draws the scripts took in this step, from Input::mainDraws; whoever keeps the MT advances it by
 	// these and clears this.
 	std::uint8_t mainDraws = 0;
+	// Asked by 503 (script-commands/500-599.md, Command 503): whoever holds the party clears the whole status of each
+	// member whose bit is set, by party slot, and clears this.
+	std::uint8_t cures = 0;
+	// Poison in the field's step count, 0 to kPoisonStepsTop (field-movement.md, Poison); the save's field block.
+	std::uint16_t poisonSteps = 0;
 	// Asked by 808: whoever holds the party sets each Giratina's form so, and clears this (O130).
 	std::optional<GiratinaForms> giratinaForms;
 	// Asked by 611 (script-commands/600-699.md, Command 611): whoever holds the party sets every Deoxys's form to this

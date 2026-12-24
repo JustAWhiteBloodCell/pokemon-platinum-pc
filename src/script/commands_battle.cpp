@@ -154,8 +154,36 @@ Result<Flow> onOriginBattle(Machine &m) {
 	return begun;
 }
 
+// 503 (script-commands/500-599.md, Command 503): a variable, then a party slot (a value). A member poisoned (or badly)
+// with exactly 1 HP: its cure is asked (ScriptState::cures) and the variable gets 1; else 0 and nothing changes.
+Result<Flow> onCurePoison(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto slot = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!slot) {
+		return std::unexpected(slot.error());
+	}
+	const auto &ends = m.input().partyPoisonEnds;
+	if (!ends) {
+		return fail("503 asks for the party, and no party is given here");
+	}
+	if (*slot >= ends->size()) {
+		return fail(std::format("503 reads party slot {} of {}", *slot, ends->size()));
+	}
+	const bool cured = (*ends)[*slot] != 0 && (static_cast<unsigned>(m.state().cures) >> *slot & 1u) == 0;
+	if (cured) {
+		m.state().cures = static_cast<std::uint8_t>(m.state().cures | 1u << *slot);
+	}
+	if (auto set = setVariable(m.state(), *out, cured ? 1 : 0); !set) {
+		return fail(std::format("503: {}", set.error().message));
+	}
+	return Flow::Continue;
+}
+
 // 235 (script-commands/200-299.md, Command 235): after a lost scripted battle, the game's white-out, which replaces the
-// script.
+// script. 331 (300-399.md, Command 331), field poison's when nobody is left, is the same: no money is taken.
 Result<Flow> onWhiteOut(Machine &m) {
 	m.state().whiteOut = true;
 	return Flow::Yield;
@@ -372,6 +400,8 @@ void addBattleCommands(Commands &c) {
 	c.set(Command::PartnerBattle, battle(Battle::Partnered));
 	c.set(Command::FirstTrainerBattle, battle(Battle::First));
 	c.set(Command::WhiteOut, onWhiteOut);
+	c.set(Command::WhiteOutField, onWhiteOut);
+	c.set(Command::CurePoison, onCurePoison);
 	c.set(Command::NotLost, onNotLost);
 	c.set(Command::NotWonOrCaught, onNotWonOrCaught);
 	c.set(Command::NotCaught, onNotCaught);

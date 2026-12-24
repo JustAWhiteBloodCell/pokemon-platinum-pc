@@ -187,11 +187,14 @@ target_link_libraries(pt_boxes PUBLIC pt_battle)
 add_executable(boxes_test tests/boxes_test.cpp)
 target_link_libraries(boxes_test PRIVATE pt_boxes)
 add_test(NAME boxes COMMAND boxes_test)
-add_library(pt_eggs STATIC src/sim/eggs.cpp)
+add_library(pt_eggs STATIC src/sim/eggs.cpp src/sim/field_poison.cpp)
 target_link_libraries(pt_eggs PUBLIC pt_wild)
 add_executable(eggs_test tests/eggs_test.cpp)
 target_link_libraries(eggs_test PRIVATE pt_eggs)
 add_test(NAME eggs COMMAND eggs_test)
+add_executable(field_poison_test tests/field_test_poison.cpp)
+target_link_libraries(field_poison_test PRIVATE pt_eggs)
+add_test(NAME field_poison COMMAND field_poison_test)
 add_library(pt_watch STATIC src/script/watch.cpp src/script/watch_section.cpp)
 target_include_directories(pt_watch PUBLIC src)
 add_executable(watch_test tests/watch_test.cpp)
@@ -482,7 +485,7 @@ add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_zone_music.cpp s
 	src/apps/play_drawing.cpp src/apps/play_drawing_field.cpp src/apps/play_drawing_league.cpp src/apps/play_drawing_marks.cpp
 	src/apps/play_drawing_bags.cpp src/apps/play_message.cpp
 	src/apps/play_berries.cpp src/apps/play_party.cpp src/apps/play_contest.cpp
-	src/apps/play_save.cpp src/apps/play_watch.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp src/apps/play_tv.cpp src/apps/play_heard.cpp src/apps/play_mud.cpp src/apps/play_drop.cpp
+	src/apps/play_save.cpp src/apps/play_watch.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp src/apps/play_step_end.cpp src/apps/play_tv.cpp src/apps/play_heard.cpp src/apps/play_mud.cpp src/apps/play_drop.cpp
 	src/apps/play_day_care.cpp src/apps/evolution_game.cpp src/apps/play_boxes.cpp src/apps/box_screen.cpp
 	src/apps/play_distortion.cpp src/apps/play_map_block.cpp src/apps/play_frontier.cpp src/apps/play_facility.cpp)
 target_link_libraries(pt_play_core PUBLIC pt_frontier pt_contest pt_berries pt_sim pt_wild pt_eggs pt_day_care pt_mart pt_assets pt_render pt_save pt_text pt_player_options pt_new_game pt_trade)

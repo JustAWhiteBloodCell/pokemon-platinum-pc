@@ -684,6 +684,36 @@ before the repel's (`guess`: the order against the repel and the encounter), wit
 the save; 428's hatch is played at once, with no nickname (O108); a hatched egg's save entry is written as above.
 Run by `tests/play_test.cpp` (`eggHatched`) on Route 201, not against the game. Not done: the 230-step dates.
 
+## Poison
+
+`confirmed` by `tools/harness/field_poison.py` (from box_deposit.py's start, the members given with 150 and their
+status, HP and friendship set in the save's party, the player walking left and right in the house; each case from a
+fresh load):
+- Poison is the first link of the step chain: on every 4th finished step each member that is poisoned (status bit
+  0x08) or badly poisoned (0x80), is no egg and has HP loses 1 HP, and the party's routine (0x02054B04) runs on those
+  steps only. Over 12 steps a member at 20 HP is at 17, for both kinds. A member at 0 HP and an egg, both poisoned, are
+  not touched; a second member beside them is.
+- A member at 1 HP stays at 1. When a member is at 1 HP after the step (reached now, or there before it), script
+  2003 (file 211, entry 3) starts on that step; three members reaching 1 HP together start it once, and each leaves
+  it with status 0 and 1 HP. A party whose only member is at 1 HP is not whited out: 331 is not run and the player
+  stays where the script started.
+- The member at the end loses friendship by its band: 100 became 95, 200 became 190, and 3 became 0 (event 7, the
+  same numbers as a faint far above's, battle.md, Friendship).
+
+The explainer's reading, `likely`, not run:
+- The count is a saved u16 in the field block (0x0203A790, then 0x0203A78C), cut to 0-3 after each step; it counts
+  every step, poisoned or not, and nothing here clears it. No generator is drawn.
+- The step that starts 2003 runs nothing else of the chain: no Great Marsh step, egg step, repel step or encounter.
+  A step that only hurts goes on through the chain.
+- 2003 holds the people, calls 503 for each party place and shows message 213:66 with the member's name for each it
+  cures, each waiting for A or B, then counts the members able to fight (411 with 6); with none it would white out by
+  331, which a member left at 1 HP never allows.
+- The picture shakes on a hurting step: sound 1552, and the main screen's 3D layer moves sideways in bands of 10
+  lines, by 1, 2, 3, 2, 1 and 0 pixels over 6 frames; the field does not wait for it.
+
+Play keeps the count in the script state (`ScriptState::poisonSteps`) and runs the rule in `sim::poison::step`; the
+shake is not drawn and the count is not yet written to a save's field block (O200).
+
 ## Friendship by walking
 
 A u16 at save block 0 + 0x0E40 counts walking steps. Each counted step adds 1 (0xFFFF goes to 0); when that makes it

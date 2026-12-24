@@ -4,13 +4,11 @@
 
 #include <algorithm>
 #include <bit>
-#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <format>
 #include <map>
 #include <memory>
-#include <numbers>
 #include <numeric>
 #include <set>
 
@@ -25,6 +23,7 @@
 #include "script/score.h"
 #include "script/shop.h"
 #include "sim/eggs.h"
+#include "sim/field_poison.h"
 #include "sim/mart.h"
 #include "sim/medicine.h"
 #include "sim/new_game.h"
@@ -485,6 +484,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 		friendship.push_back(b.friendship);
 	}
 	told.partyFriendship = std::move(friendship);
+	told.partyPoisonEnds = sim::poison::ends(wild_.party);
 	std::vector<std::uint8_t> levels;
 	for (const sim::battle::Battler &b : wild_.party) {
 		levels.push_back(b.egg ? 0 : b.level);

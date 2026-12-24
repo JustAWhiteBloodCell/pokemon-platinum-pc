@@ -226,6 +226,9 @@ struct Input {
 	// Save section 12's word at + 0x88 (block 0 + 0x3CE8), asked by 586 (script-commands/500-599.md, Command 586); none
 	// where no save is given.
 	std::optional<std::uint32_t> section12Count = {};
+	// 1 for each party member poisoned (or badly) with exactly 1 HP, else 0, in party order, asked by 503; none where
+	// no party is given.
+	std::optional<std::vector<std::uint8_t>> partyPoisonEnds = {};
 	// Each party member's level, 0 for an egg, in party order, asked by 632; none where no party is given.
 	std::optional<std::vector<std::uint8_t>> partyLevels = {};
 	// Each party member's nature (its personality mod 25), 0 for an egg, in party order, asked by 530; none where no

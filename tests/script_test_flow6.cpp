@@ -47,6 +47,29 @@ void flow6() {
 		script::ScriptState none;
 		PT_CHECK(script::start(none, one(frf), {0, 0, 0}) && !script::step(none, commands, one(frf), {}));
 	}
+	// 503 cures a member poisoned at 1 HP and gives 1, else 0 (field-movement.md, Poison); a slot past the party is
+	// refused. 331 asks the white-out as 235 does.
+	{
+		Builder cp(1);
+		cp.entry(0);
+		cp.op(setNumber).u16(0x8000).u16(1);
+		cp.op(curePoison).u16(0x800C).u16(0x8000);
+		cp.op(curePoison).u16(0x800D).u16(0);
+		cp.op(curePoison).u16(0x800A).u16(0x8000);
+		cp.op(whiteOutField);
+		cp.op(cmd::end);
+		const Blob cpf = cp.done();
+		script::Input in;
+		in.partyPoisonEnds = std::vector<std::uint8_t>{0, 1};
+		script::ScriptState e;
+		PT_CHECK(script::start(e, one(cpf), {0, 0, 0}) && script::step(e, commands, one(cpf), in));
+		PT_CHECK(script::variable(e, 0x800C) == 1 && script::variable(e, 0x800D) == 0);
+		PT_CHECK(script::variable(e, 0x800A) == 0 && e.cures == 0b10 && e.whiteOut);  // asked once
+		PT_CHECK(script::load(script::save(e)) == e);
+		in.partyPoisonEnds = std::vector<std::uint8_t>{1};
+		script::ScriptState beyond;
+		PT_CHECK(script::start(beyond, one(cpf), {0, 0, 0}) && !script::step(beyond, commands, one(cpf), in));
+	}
 	// 641 gives a party member's condition, the slot and the condition values; a slot past the party or a condition
 	// past the five is refused (tools/harness/script_condition.py).
 	{

@@ -74,6 +74,8 @@ void saveScreens(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	}
 	put(out, s.tvWatched ? 1 : 0, 1);
 	put(out, s.mainDraws, 1);
+	put(out, s.cures, 1);
+	put(out, s.poisonSteps, 2);
 	put(out, s.playerChanges, 2);
 	put(out, s.playerChange ? 1 : 0, 1);
 	put(out, s.playerChange.value_or(0), 2);
@@ -257,6 +259,11 @@ Result<void> loadScreens(Reader &r, ScriptState &s) {
 		return fail("the script state has a bad TV slot or MT draw count");
 	}
 	s.tvWatched = watched == 1;
+	s.cures = static_cast<std::uint8_t>(r.get(1));
+	s.poisonSteps = static_cast<std::uint16_t>(r.get(2));
+	if (s.poisonSteps > kPoisonStepsTop) {
+		return fail("the script state has a poison step count past its top");
+	}
 	s.playerChanges = static_cast<std::uint16_t>(r.get(2));
 	const auto changing = r.get(1), change = r.get(2), machine = r.get(1), balls = r.get(1);
 	if (heal > 1 || changing > 1 || (changing == 0 && change != 0) || machine > 1 || (machine == 0 && balls != 0)) {
