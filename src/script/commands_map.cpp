@@ -367,9 +367,10 @@ Result<Flow> onDrawWeather(Machine &m) {
 }
 
 // 671 (script-commands/600-699.md, Command 671): a shake K (0 or 1) of the camera with sound 1749. The script waits the
-// shake's frames from kShakeFrames; nothing shakes the camera or plays the sound yet (O116).
+// shake's frames from kShakeFrames; nothing shakes the camera yet (O116).
 Result<Flow> onShake(Machine &m) {
 	constexpr std::array<std::uint16_t, 2> kShakeFrames{131, 297};
+	constexpr std::uint16_t kShakeSound = 1749;
 	auto read = values<1>(m);
 	if (!read) {
 		return std::unexpected(read.error());
@@ -377,6 +378,9 @@ Result<Flow> onShake(Machine &m) {
 	const std::uint16_t shake = (*read)[0];
 	if (shake >= kShakeFrames.size()) {
 		return fail(std::format("671: shake {} of {}", shake, kShakeFrames.size()));
+	}
+	if (auto asked = askSound(m, kShakeSound); !asked) {
+		return std::unexpected(asked.error());
 	}
 	m.context().until = Until::Frames;
 	m.context().wait = kShakeFrames[shake] - 1;

@@ -2,7 +2,7 @@
 state of
 script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to `671 V`, a cry
 and 2. Logged by frame: the 671, sound 1749 starting (the sound routine, r0) and the cry. Checked for V 0 and 1:
-- sound 1749 starts after the 671 and the cry comes later (the script waits for the shake);
+- sound 1749 starts once, after the 671, and the cry comes later (the script waits for the shake);
 - the frames from the 671 to the cry, printed for the engine's wait.
 The explainer named the routines. About 30 s. usage: run.sh script_shake.py ROM
 """
@@ -53,9 +53,11 @@ def main() -> int:
         for what, f in log:
             first.setdefault(what, f)
         ok = all(k in first for k in ("671", RUMBLE, "cry")) and first["671"] <= first[RUMBLE] < first["cry"]
+        rumbles = [f for what, f in log if what == RUMBLE]
+        ok = ok and len(rumbles) == 1
         failed += not ok
         wait = first["cry"] - first["671"] if ok else None
-        print(f"{'ok  ' if ok else 'FAIL'} 671 {v}: {first}, frames from the 671 to the cry {wait}", flush=True)
+        print(f"{'ok  ' if ok else 'FAIL'} 671 {v}: {first}, frames from the 671 to the cry {wait}, 1749 at {rumbles}", flush=True)
     return 1 if failed else 0
 
 

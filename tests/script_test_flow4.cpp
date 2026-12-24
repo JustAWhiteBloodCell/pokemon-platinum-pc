@@ -111,7 +111,7 @@ void flow4() {
 			PT_CHECK(script::start(bs, one(bad), {0, 0, 0}) && !script::step(bs, commands, one(bad), {}));
 		}
 	}
-	// 671 holds the script 131 frames for shake 0 and 297 for shake 1; shake 2 fails (tools/harness/script_shake.py).
+	// 671 sounds 1749 once and holds the script 131 frames for shake 0 and 297 for shake 1; shake 2 fails (tools/harness/script_shake.py).
 	{
 		const auto shakeFile = [](std::uint16_t kind) {
 			Builder kb(1);
@@ -130,7 +130,7 @@ void flow4() {
 			while (!ss.contexts.empty() && frames < 400 && script::step(ss, commands, one(shaken), {})) {
 				++frames;
 			}
-			return ss.contexts.empty() ? frames : -1;
+			return ss.contexts.empty() && ss.sounds == std::vector<std::uint16_t>{1749} ? frames : -1;
 		};
 		PT_CHECK(framesOf(0) == 132 && framesOf(1) == 298 && framesOf(2) == -1);
 	}
