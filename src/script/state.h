@@ -193,6 +193,9 @@ struct ScriptState {
 	std::array<Text, bufferCount> buffers{};
 	std::array<std::uint16_t, bufferCount> bufferValues{};  // the item each item buffer names
 	std::array<BufferNumber, bufferCount> bufferNumbers{};  // each PaddedNumber buffer's number
+	// Each Letters buffer's codes, without their end: the game copies the name into the word as the command runs, so
+	// a member taken away later keeps its name there (script-commands/400-499.md, Command 431).
+	std::array<std::vector<std::uint16_t>, bufferCount> bufferLetters{};
 	// The player's gender from the profile (0 or 1; the game's profile byte +0x18), for command 333. Set by whoever
 	// starts or loads the game.
 	std::uint8_t gender = 0;

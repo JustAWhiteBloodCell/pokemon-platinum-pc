@@ -68,6 +68,12 @@ void saveItems(std::vector<std::uint8_t> &out, const ScriptState &s) {
 		put(out, n.digits, 1);
 		put(out, static_cast<std::uint8_t>(n.pad), 1);
 	}
+	for (const std::vector<std::uint16_t> &letters : s.bufferLetters) {
+		put(out, letters.size(), 1);
+		for (const std::uint16_t code : letters) {
+			put(out, code, 2);
+		}
+	}
 	put(out, s.gender, 1);
 	put(out, s.number, 2);
 	put(out, s.calling ? 1 : 0, 1);
@@ -258,6 +264,16 @@ Result<void> loadItems(Reader &r, ScriptState &s) {
 			return fail("the script state has a number's padding out of range");
 		}
 		n.pad = static_cast<NumberPad>(pad);
+	}
+	for (std::vector<std::uint16_t> &letters : s.bufferLetters) {
+		const auto count = r.get(1);
+		if (count > kMostLetters) {
+			return fail("the script state has a word of more letters than a name holds");
+		}
+		letters.clear();
+		for (std::size_t i = 0; i < count; ++i) {
+			letters.push_back(static_cast<std::uint16_t>(r.get(2)));
+		}
 	}
 	const auto gender = r.get(1);
 	if (gender > 1) {

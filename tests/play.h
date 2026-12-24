@@ -172,6 +172,7 @@ void pcThroughBoxes(const rom::Image &image, const apps::PlayOptions &base);
 void canalaveShip(const rom::Image &image, const apps::PlayOptions &base);
 void wifiDesk(const rom::Image &image, const apps::PlayOptions &base);
 void dayCareServed(const rom::Image &image, const apps::PlayOptions &base);
+void dayCareLastSlot(const rom::Image &image, const apps::PlayOptions &base);
 void orbReturned(const rom::Image &image, const apps::PlayOptions &base);
 void oreburghTradeSaved(const rom::Image &image, const apps::PlayOptions &base);
 void friendshipChecker(const rom::Image &image, apps::PlayOptions options);

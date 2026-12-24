@@ -1,4 +1,5 @@
 // The Day Care in play (script-commands/400-499.md, The Day Care), on synthetic saves (play_test.cpp runs them).
+#include <algorithm>
 #include <cstdio>
 #include <optional>
 #include <vector>
@@ -85,6 +86,66 @@ void dayCareServed(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(party.size() == 1 && party[0].moves[2] == kAbsorb && party[0].hp == party[0].maxHp);
 	PT_CHECK(script::variable(back->first->scripts(), 0x8004) == kTurtwig && !back->first->dayCare().slots[0]);
 	PT_CHECK(back->second.party.size() == 1 && back->second.party[0].level() == 10 && !back->second.dayCare[0].pokemon);
+}
+
+// The Day Care's own script (9501: file 501, message bank 547) with the last of three members left. 431 keeps the
+// name's letters (tools/harness/day_care_word.py), so message 17, after 432, names a member the party no longer has.
+// Then 18 offers a second one, 34 refuses it, as two members are left (412), and the script ends by itself.
+void dayCareLastSlot(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kDayCareScript = 9501, kBank = 547, kLeft = 17, kSecond = 18, kTooFew = 34;
+	constexpr std::uint16_t kLastSpecies = 393;
+	constexpr std::uint8_t kLast = 2;
+	constexpr int kPressEvery = 12, kFrames = 6000;
+	const std::vector<std::uint16_t> name{0x12B, 0x12C, 0x12D};
+	apps::PlayOptions options = base;
+	options.party.clear();
+	for (const std::uint16_t species : {std::uint16_t{387}, std::uint16_t{390}, kLastSpecies}) {
+		sim::battle::Battler b;
+		b.species = species;
+		b.level = 10;
+		b.hp = b.maxHp = 30;
+		b.moves = {33, 0, 0, 0};
+		b.nickname.fill(script::kNameEnd);
+		b.nickname[0] = 0x12E;
+		options.party.push_back(b);
+	}
+	std::ranges::copy(name, options.party[kLast].nickname.begin());
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made) {
+		std::fprintf(stderr, "%s\n", made.error().message.c_str());
+		return;
+	}
+	apps::Game &g = **made;
+	PT_CHECK(g.startScript(kDayCareScript).has_value());
+	int picks = 0;
+	std::vector<std::uint16_t> after;  // the messages shown once the member is gone
+	bool named = false;
+	for (int k = 0; k < kFrames && !g.scripts().contexts.empty(); ++k) {
+		if (g.scripts().partyScreen) {
+			++picks;
+			PT_CHECK(g.choosePartyMember(kLast).has_value());
+		}
+		auto stepped = g.step({}, k % kPressEvery == 0);
+		PT_CHECK(stepped.has_value());
+		if (!stepped) {
+			std::fprintf(stderr, "%s\n", stepped.error().message.c_str());
+			return;
+		}
+		const auto &message = g.scripts().message;
+		if (g.wild().party.size() == kLast && message && message->bank == kBank &&
+			(after.empty() || after.back() != message->index)) {
+			after.push_back(message->index);
+			named |= message->index == kLeft && g.scripts().buffers[0] == script::Text::Letters &&
+					 g.scripts().bufferLetters[0] == name;
+		}
+	}
+	const auto &left = g.dayCare().slots[0];
+	std::printf("play_test: the Day Care's last slot: picks %d, party %zu, named %d, ended %d, error '%s'\n",
+				picks, g.wild().party.size(), named, g.scripts().contexts.empty(), g.scriptError().c_str());
+	PT_CHECK(g.scripts().contexts.empty() && g.scriptError().empty());
+	PT_CHECK(picks == 1 && g.wild().party.size() == kLast && left && left->pokemon.species == kLastSpecies);
+	PT_CHECK(named && (after == std::vector<std::uint16_t>{kLeft, kSecond, kTooFew}));
 }
 
 // 798's request served (script-commands/700-799.md, Command 798): a Giratina in its Origin form holding the Griseous

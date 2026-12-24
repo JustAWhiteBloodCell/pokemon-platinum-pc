@@ -475,6 +475,7 @@ void bag6() {
 		in.fighters = 1;
 		in.filledBoxSlots = 3;
 		in.partyHeldSpecies = std::vector<std::uint16_t>{387, 0};
+		in.partyNames = std::vector<std::vector<std::uint16_t>>{{0x13E, 0x16F, 0x16C}, {0x12B}};
 		in.dayCare = std::array<std::optional<script::DayCareMember>, script::kDayCareSlots>{
 			script::DayCareMember{387, 10, 5}, std::nullopt};
 		in.dayCareCompatibility = 50;
@@ -492,7 +493,9 @@ void bag6() {
 		PT_CHECK(script::variable(s, 0x8000) == 2 && script::variable(s, 0x8001) == 4);
 		PT_CHECK(script::variable(s, 0x8002) == 5 && script::variable(s, 0x8003) == 0 && script::variable(s, 0x8004) == 600);
 		PT_CHECK(script::variable(s, 0x8005) == 1 && script::variable(s, 0x8006) == 387);
-		PT_CHECK(s.buffers[0] == script::Text::MemberName && s.buffers[3] == script::Text::DayCareName);
+		// 431 copies the letters (tools/harness/day_care_word.py): 432's member taken away later keeps its name there.
+		PT_CHECK(s.buffers[0] == script::Text::Letters && s.buffers[3] == script::Text::DayCareName);
+		PT_CHECK((s.bufferLetters[0] == std::vector<std::uint16_t>{0x13E, 0x16F, 0x16C}));
 		PT_CHECK(s.buffers[4] == script::Text::Number && s.bufferValues[4] == 10);
 		PT_CHECK(s.records[0x28] == 1 && (s.dayCareAsk == script::DayCareAsk{script::DayCareAction::Leave, 1, 0}));
 		s.dayCareAsk.reset();

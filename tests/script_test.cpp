@@ -54,6 +54,8 @@ void saveAndLoad() {
 	s.turnToPlayer = true;
 	s.buffers[4] = script::Text::PlayerName;
 	s.buffers[1] = script::Text::RivalName;
+	s.buffers[2] = script::Text::Letters;
+	s.bufferLetters[2] = {0x13E, 0x16F, 0x16C};
 	s.gender = 1;
 	s.number = 3005;
 	s.calling = true;

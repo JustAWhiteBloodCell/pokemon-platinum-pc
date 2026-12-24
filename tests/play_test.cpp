@@ -665,6 +665,7 @@ void playersRom(Part &part) {
 	part.run(wifiDesk, *image, options);
 	part.run(dayCareServed, *image, options);
 	part.run(orbReturned, *image, options);
+	part.run(dayCareLastSlot, *image, options);
 	part.run(eggHatched, *image);
 	part.run(walkingFriendship, *image);
 	part.run(windworksDrifloon, *image, options);

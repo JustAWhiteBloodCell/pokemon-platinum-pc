@@ -499,6 +499,12 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	}
 	told.partyNatures = std::move(natures);
 	told.partyHeldSpecies = std::move(held);
+	std::vector<std::vector<std::uint16_t>> names;
+	for (const sim::battle::Battler &b : wild_.party) {
+		const auto end = std::ranges::find_if(b.nickname, [](std::uint16_t c) { return c == 0 || c == script::kNameEnd; });
+		names.emplace_back(b.nickname.begin(), end);
+	}
+	told.partyNames = std::move(names);
 	std::vector<std::uint16_t> items;
 	for (const sim::battle::Battler &b : wild_.party) {
 		items.push_back(b.item);

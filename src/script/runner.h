@@ -249,6 +249,9 @@ struct Input {
 	std::optional<std::vector<std::uint8_t>> partyNatures = {};
 	// Each party member's species as held, an egg's too, in party order, asked by 619; none where no party is given.
 	std::optional<std::vector<std::uint16_t>> partyHeldSpecies = {};
+	// Each party member's nickname, its codes without their end, in party order, copied by 431; none where no party
+	// is given.
+	std::optional<std::vector<std::vector<std::uint16_t>>> partyNames = {};
 	// How many of the bytes of section 12's lists (`StoreList`, in order) are 0, asked by 135 and 143; none where no
 	// save is given.
 	std::optional<std::array<std::uint8_t, 2>> storeListsFree = {};

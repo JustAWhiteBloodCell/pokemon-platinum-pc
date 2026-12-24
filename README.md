@@ -20,7 +20,6 @@ from a new game has played the first 24 places, to Eterna City.
 - Where a battle rule is not measured yet, mostly from Hearthome City on, the battle goes on by a simpler one than the
   game's: a move may do only its damage, and a trainer may choose otherwise.
 - Water has no wild Pokémon.
-- The script of a Day Care that takes the Pokémon in your last party slot ends early.
 - After the League, the Battle Factory ends when its first battle starts.
 - Pokémon evolve after a battle, but not yet by a stone, a Rare Candy or a trade.
 

@@ -659,8 +659,10 @@ enum class Text : std::uint8_t {
 	ContestName = 41,  // 253 and 254: a computer entrant's or its Pokémon's name, message bank 205, entry the value
 	StoneWordText = 42,  // 626: the stone's word (ScriptState::stoneWord)
 	FacilityTrainerName = 43,  // a Frontier scene's: a facility's trainer's name, message bank 21, entry the trainer
+	Letters = 44,  // 431: a name's letters as the command copied them (ScriptState::bufferLetters)
 };
-inline constexpr Text kLastText = Text::FacilityTrainerName;
+inline constexpr Text kLastText = Text::Letters;
+inline constexpr std::size_t kMostLetters = 10;  // a nickname's letters, its end not counted
 inline constexpr std::uint16_t kTrainerNames = 928;  // bank 618's entries
 inline constexpr std::uint16_t kBank624Entries = 18;
 inline constexpr std::uint16_t kNoPhraseWord = 0xFFFF;  // 581's empty word

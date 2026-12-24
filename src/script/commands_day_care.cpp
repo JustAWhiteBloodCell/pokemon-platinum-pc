@@ -125,8 +125,8 @@ Commands::Meaning levelsOrPrice(Command command) {
 	};
 }
 
-// 431: an operand read and dropped, a party slot (a value) and a variable: word 0 is the member's nickname and the
-// variable gets its species, an egg's too.
+// 431: an operand read and dropped, a party slot (a value) and a variable: word 0 gets the member's nickname, its
+// letters copied, and the variable its species, an egg's too.
 Result<Flow> onMemberSpecies(Machine &m) {
 	auto ignored = m.u16();
 	auto v = ignored ? values<1>(m) : std::unexpected(ignored.error());
@@ -138,7 +138,12 @@ Result<Flow> onMemberSpecies(Machine &m) {
 	if (!species || (*v)[0] >= species->size()) {
 		return fail(std::format("431: no party member {}", (*v)[0]));
 	}
-	word(m, kFirstWord, Text::MemberName, (*v)[0]);
+	const auto &names = m.input().partyNames;
+	if (!names || (*v)[0] >= names->size() || (*names)[(*v)[0]].size() > kMostLetters) {
+		return fail(std::format("431: no name of party member {}", (*v)[0]));
+	}
+	word(m, kFirstWord, Text::Letters, 0);
+	m.state().bufferLetters[kFirstWord] = (*names)[(*v)[0]];
 	auto set = setVariable(m.state(), *target, (*species)[(*v)[0]]);
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
