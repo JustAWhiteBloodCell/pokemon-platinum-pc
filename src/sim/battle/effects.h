@@ -116,15 +116,24 @@ void swapIn(BattleState &state, std::uint8_t battler, std::size_t index, const D
 // The weather whose effects hold: none while a standing battler has Cloud Nine or Air Lock (battle.md,
 // Sandstorm).
 [[nodiscard]] Weather weatherAt(const BattleState &state);
-// Whether `ability` works in `weather`: what each does there is not measured, so they are refused while it is
-// up (battle-moves.md, Sunny Day; Rain Dance and Hail).
+// Whether `ability` works in `weather` (battle-moves.md, Sunny Day; Rain Dance and Hail).
 [[nodiscard]] bool weatherAbility(Weather weather, std::uint8_t ability);
+// Whether a battler with `ability` is refused while `weather` is up: what the ability does there is not measured.
+[[nodiscard]] bool weatherRefused(Weather weather, std::uint8_t ability, bool doubles);
 // The weather a weather move sets, None for any other move (battle-moves.md, Sandstorm; Sunny Day; Rain Dance
 // and Hail).
 [[nodiscard]] Weather weatherSetBy(std::uint16_t effect);
-// `target` as a move's damage reads it: in sand, a Rock type's Special Defence x 15 / 10 (battle.md,
-// Sandstorm).
-[[nodiscard]] Battler braced(const BattleState &state, std::uint8_t target);
+// The weather an ability brings as its holder comes in, None for any other ability (battle.md, Abilities).
+[[nodiscard]] Weather weatherBroughtBy(std::uint8_t ability);
+// `user` as its own move's damage reads it in `weather`: a Flower Gift holder's Attack x 15 / 10 in sun
+// (battle-moves-2.md, Flower Gift).
+[[nodiscard]] Battler strikingIn(Weather weather, Battler user);
+// `target` as the damage of `user`'s move reads it in `weather`: a Rock type's Special Defence x 15 / 10 in sand
+// (battle.md, Sandstorm), and a Flower Gift holder's in sun, unless the user has Mold Breaker.
+[[nodiscard]] Battler bracedIn(Weather weather, const Battler &user, Battler target);
+// The same two in the weather that holds in `state`.
+[[nodiscard]] Battler striking(const BattleState &state, std::uint8_t user);
+[[nodiscard]] Battler braced(const BattleState &state, std::uint8_t user, std::uint8_t target);
 // Whether `target`'s Sand Veil cuts `user`'s accuracy: in sand, unless the user has Mold Breaker (battle.md,
 // Sandstorm).
 [[nodiscard]] bool veiled(const BattleState &state, std::uint8_t user, std::uint8_t target);

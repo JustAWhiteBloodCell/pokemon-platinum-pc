@@ -19,14 +19,16 @@ std::unexpected<Error> fail(std::string message) {
 
 // The trainer AI's damage estimate for flags 1 and 7: no critical hit, the highest random factor (battle.md, flags).
 // The target side's screens cut it as in the battle (battle-moves.md, Reflect and Light Screen), and in a
-// double battle a move at more than one battler takes the spread 3/4 (battle-moves.md, Earthquake).
+// double battle a move at more than one battler takes the spread 3/4 (battle-moves.md, Earthquake). The
+// weather counts as in the battle (battle-moves-2.md, Flower Gift).
 Result<std::uint16_t> estimate(const Battler &attacker, const Battler &defender, const Move &m, const Data &data,
-                               const Screens &screens, bool doubles) {
+                               const Screens &screens, Weather weather, bool doubles) {
 	const bool spread = doubles && (m.target == Target::BothFoes || m.target == Target::AllOthers);
 	const Screened screened = m.kind == MoveKind::Physical ? screens[kReflect]
 	                          : m.kind == MoveKind::Special ? screens[kLightScreen]
 	                                                        : Screened::None;
-	return damage(attacker, defender, m, data.types, false, kRandomTop, spread, screened, Weather::None,
+	return damage(strikingIn(weather, attacker), bracedIn(weather, attacker, defender), m, data.types, false, kRandomTop,
+	              spread, screened, weather,
 	              gendersOf(attacker, defender, data));
 }
 
@@ -97,7 +99,7 @@ constexpr std::array kSpeedPowered{Effect::GyroBall};
 
 Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defender, const Move &m, const Data &data,
                                  std::uint32_t attackerSpeed, std::uint32_t defenderSpeed, const Screens &screens,
-                                 bool doubles) {
+                                 Weather weather, bool doubles) {
 	if (lifted(m, defender) || unestimated(m)) {
 		return 0;
 	}
@@ -108,12 +110,12 @@ Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defende
 		}
 		Move powered = m;
 		powered.power = static_cast<std::uint8_t>(*power);
-		return estimate(attacker, defender, powered, data, screens, doubles);
+		return estimate(attacker, defender, powered, data, screens, weather, doubles);
 	}
 	if (m.effect == Effect::Return || m.effect == Effect::Frustration) {
 		Move powered = m;
 		powered.power = friendPower(attacker, m);
-		return estimate(attacker, defender, powered, data, screens, doubles);
+		return estimate(attacker, defender, powered, data, screens, weather, doubles);
 	}
 	if (m.effect == Effect::WeightPower) {
 		if (defender.species >= data.weights.size()) {
@@ -121,7 +123,7 @@ Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defende
 		}
 		Move powered = m;
 		powered.power = static_cast<std::uint8_t>(powerByWeight(data.weights[defender.species]));
-		return estimate(attacker, defender, powered, data, screens, doubles);
+		return estimate(attacker, defender, powered, data, screens, weather, doubles);
 	}
 	// A fixed value is 0 at a type the move cannot touch (battle.md, The enemy's choice: multi-hit and level damage).
 	if (fixedAmount(m) && untouched(m, defender, data.types)) {
@@ -135,7 +137,7 @@ Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defende
 			return amount;
 		}
 	}
-	return estimate(attacker, defender, m, data, screens, doubles);
+	return estimate(attacker, defender, m, data, screens, weather, doubles);
 }
 
 }  // namespace pt::sim::battle

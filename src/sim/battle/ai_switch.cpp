@@ -350,7 +350,7 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .guarded = state.safeguard[self % kSides] != 0, .targetGuarded = state.safeguard[target % kSides] != 0,
 	        .misted = state.mist[self % kSides] != 0,
 	        .winds = {state.tailwind[self % kSides] != 0, state.tailwind[target % kSides] != 0},
-	        .weather = state.weather, .targetRocks = state.rocks[target % kSides],
+	        .weather = state.weather, .acting = weatherAt(state), .targetRocks = state.rocks[target % kSides],
 	        .targetSpikes = state.toxicSpikes[target % kSides],
 	        .taunted = state.taunted[self] != 0, .disabled = state.disabled[self],
 	        .targetEncored = state.encoreLeft[target] != 0, .targetDisabled = state.disableLeft[target] != 0,

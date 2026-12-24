@@ -63,7 +63,7 @@ Result<void> drySkinStep(BattleState &state, Weather w, Turn &turn) {
 Result<void> weatherStep(BattleState &state, Turn &turn) {
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		const std::uint8_t ability = state.battlers[b].ability;
-		if (ability != Ability::DrySkin && ability != Ability::SwiftSwim && weatherAbility(state.weather, ability)) {
+		if (weatherRefused(state.weather, ability, state.count == kDoubleCount)) {
 			return fail(std::format("battle: ability {} in weather {} is not measured",
 			                        state.battlers[b].ability, static_cast<int>(state.weather)));
 		}

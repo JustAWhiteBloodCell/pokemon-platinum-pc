@@ -33,7 +33,7 @@ struct Scoring {
 	bool guarded, targetGuarded;
 	bool misted;
 	std::array<bool, 2> winds;
-	Weather weather;
+	Weather weather, acting;  // as Lasting has them
 	bool targetRocks;
 	std::uint8_t targetSpikes;
 	bool targetEncored;
@@ -97,7 +97,7 @@ struct Useless {
 
 // The parts the AI files share (each is described where it is defined).
 Result<std::uint16_t> estimate(const Battler &attacker, const Battler &defender, const Move &m,
-                               const Data &data, const Screens &screens, bool doubles);
+                               const Data &data, const Screens &screens, Weather weather, bool doubles);
 bool foresees(const Move &m);
 bool aiDamaging(const Move &m);
 bool fixedAmount(const Move &m);
@@ -107,7 +107,7 @@ bool seedless(const Battler &b);
 bool unestimated(const Move &m);
 Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defender, const Move &m,
                                  const Data &data, std::uint32_t attackerSpeed, std::uint32_t defenderSpeed,
-                                 const Screens &screens, bool doubles = false);
+                                 const Screens &screens, Weather weather, bool doubles = false);
 Result<void> switchMeasured(const Battler &self, const Battler &target, std::span<const Battler> reserves,
                             const Data &data);
 Result<std::array<bool, 4>> effectiveMoves(const Battler &self, const Battler &target, const Data &data);
@@ -172,7 +172,6 @@ Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m);
 Result<void> scoreFlag9(Scoring &c, std::size_t s, const Move &);
 Result<void> scoreSetupList(Scoring &c, std::size_t s, const Move &m);
 Result<void> scoreNothing(Scoring &, std::size_t, const Move &);
-Result<void> weatherEstimated(const Scoring &c, const Move &m);
 Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags);
 Result<Aim> bestAgainst(BattleState &state, std::uint8_t battler, std::uint8_t i, const Data &data);
 Result<int> helpTerm(Lcg &rng, const Battler &partner);

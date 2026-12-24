@@ -139,33 +139,14 @@ constexpr std::array<FlagUnit, 11> kFlagUnits{scoreBasic,   scoreAttack,  scoreE
                                              scoreRisky,   scoreStatus,  scoreNothing, scoreStrongest,
                                              scoreNothing, scoreFlag9,   scoreSetupList};
 
-// A special move's estimate at a Rock target in sand is refused, as is a Fire or Water move's in sun or rain:
-// whether the AI's estimate reads the weather is not measured (battle-moves.md, Sandstorm; Sunny Day).
-Result<void> weatherEstimated(const Scoring &c, const Move &m) {
-	const bool rock = std::ranges::find(c.target.types, raw(Type::Rock)) != c.target.types.end();
-	if (c.weather == Weather::Sand && m.kind == MoveKind::Special && rock) {
-		return fail("battle: the trainer AI's estimate of a special move at a Rock target in sand is not "
-		            "measured");
-	}
-	const bool sunOrRain = c.weather == Weather::Sun || c.weather == Weather::Rain;
-	if (sunOrRain && (m.type == raw(Type::Fire) || m.type == raw(Type::Water))) {
-		return fail("battle: the trainer AI's estimate of a Fire or Water move in sun or rain is not "
-		            "measured");
-	}
-	return {};
-}
-
 // The damage estimates of the moves, the best of them, and flag 7's strongest, which beats the partner's moves too
 // (battle.md, Flag 7 and Quick Attack).
 Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags) {
 	for (std::size_t s = 0; s < c.moves.size(); ++s) {
 		if (c.moves[s] != nullptr && aiDamaging(*c.moves[s])) {
 			const Move used = sported(charged(*c.moves[s], c.self), c.sports);
-			if (auto r = weatherEstimated(c, used); !r) {
-				return r;
-			}
 			auto d = aiEstimate(c.self, c.target, used, c.data, c.selfSpeed, c.targetSpeed, c.targetScreens,
-			                    c.targetPartner != nullptr);
+			                    c.acting, c.targetPartner != nullptr);
 			if (!d) {
 				return std::unexpected(d.error());
 			}
@@ -189,11 +170,8 @@ Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags
 		if ((*m)->effect == Effect::LevelDamage || ((*m)->power > 0 && (*m)->kind != MoveKind::Status)) {
 			// Natural Gift at its berry's power and type, as for the AI's own moves (battle-moves.md, Natural Gift).
 			const Move used = sported(charged(hidden(gifted(**m, *partner, c.data.gifts), *partner), *partner), c.sports);
-			if (auto r = weatherEstimated(c, used); !r) {
-				return r;
-			}
 			auto d = aiEstimate(*partner, c.target, used, c.data, c.partnerSpeed, c.targetSpeed, c.targetScreens,
-			                    c.targetPartner != nullptr);
+			                    c.acting, c.targetPartner != nullptr);
 			if (!d) {
 				return std::unexpected(d.error());
 			}
@@ -217,7 +195,8 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 	          .fallenPartner = lasting.fallenPartner, .turn = turn,
 	          .data = data, .chanting = lasting.chanting, .targetLocked = lasting.targetLocked,
 	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .targetTurnsIn = lasting.targetTurnsIn, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded,
-	          .misted = lasting.misted, .winds = lasting.winds, .weather = lasting.weather, .targetRocks = lasting.targetRocks,
+	          .misted = lasting.misted, .winds = lasting.winds, .weather = lasting.weather,
+	          .acting = lasting.acting, .targetRocks = lasting.targetRocks,
 	          .targetSpikes = lasting.targetSpikes, .targetEncored = lasting.targetEncored,
 	          .targetDisabled = lasting.targetDisabled,
 	          .targetTaunted = lasting.targetTaunted, .targetLast = lasting.targetLast,

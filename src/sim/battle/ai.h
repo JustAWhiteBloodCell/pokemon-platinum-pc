@@ -53,6 +53,7 @@ struct Lasting {
 	// Tailwind blows on self's side, and on the target's (battle-moves.md, Tailwind).
 	std::array<bool, 2> winds{};
 	Weather weather = Weather::None;  // the weather up, Cloud Nine or not (battle-moves.md, Sandstorm)
+	Weather acting = Weather::None;   // the weather that holds, which the estimates read (weatherAt)
 	// Stealth Rock's rocks lie on the target's side (battle-moves.md, Stealth Rock)
 	bool targetRocks = false;
 	// Toxic Spikes' layers on the target's side (battle-moves.md, Toxic Spikes)

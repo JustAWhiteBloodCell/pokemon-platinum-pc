@@ -240,7 +240,13 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	// Flag 0 alone with Rain Dance by a Swift Swim holder is measured (battle-moves.md, Rain Dance and Hail).
 	const bool rainSkip = m.effect == Effect::RainDance && self.ability == Ability::SwiftSwim &&
 	                      (flags & ~aiFlag::mask(aiFlag::Bit::Basic)) == 0;
-	if (const Weather w = weatherSetBy(m.effect); w != Weather::None && weatherAbility(w, self.ability) && !rainSkip) {
+	// Flower Gift's with Sunny Day and Snow Cloak's with Hail under flags 0 to 2 (battle-moves-2.md, Flower Gift; Snow
+	// Cloak).
+	const bool ownSkip = ((m.effect == Effect::SunnyDay && self.ability == Ability::FlowerGift) ||
+	                      (m.effect == Effect::Hail && self.ability == Ability::SnowCloak)) &&
+	                     (flags & ~kMagnitudeFlags) == 0;
+	if (const Weather w = weatherSetBy(m.effect);
+	    w != Weather::None && weatherAbility(w, self.ability) && !rainSkip && !ownSkip) {
 		return fail(std::format("battle: the trainer AI's move of effect {} with ability {} is not measured",
 		                        m.effect, self.ability));
 	}

@@ -675,7 +675,7 @@ inline constexpr std::uint8_t kWeatherEndless = 0xFF;
 // in sand, in tenths; Sand Veil's accuracy in sand, in hundredths; Morning Sun's heal in a weather other than
 // sun, as a share of the maximum HP, at least 1 (battle-moves.md, Sandstorm).
 inline constexpr std::uint16_t kSandShare = 16;
-inline constexpr std::uint32_t kSandDefenceTenths = 15;
+inline constexpr std::uint32_t kSandDefenceTenths = 15, kFlowerGiftTenths = 15;
 inline constexpr std::uint32_t kSandVeilPercent = 80;
 inline constexpr std::uint32_t kCompoundEyesPercent = 130;
 // Psywave's tenths of the user's level: the least, and how many values from it (battle-moves.md, Psywave).

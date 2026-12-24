@@ -682,9 +682,12 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	// Blizzard (battle-moves.md, Sunny Day; Rain Dance and Hail).
 	if (const Weather w = weatherSetBy(m.effect); w != Weather::None && m.effect != Effect::Sandstorm) {
 		const bool other = c.weather != Weather::None && c.weather != w;
+		// Flower Gift's own +1 for Sunny Day, not added to another weather's (battle-moves-2.md, Flower Gift).
+		const bool flower = w == Weather::Sun && self.ability == Ability::FlowerGift;
 		const bool blizzard = w == Weather::Hail && std::ranges::contains(self.moves, raw(MoveId::Blizzard));
 		c.score[s] += own < kWeatherHealthy ? -kWeatherChange
 		              : other                ? kWeatherChange + (blizzard ? score::kBlizzardKnown : 0)
+		              : flower               ? kWeatherChange
 		                                     : 0;
 	}
 	// Tickle lowers Attack, then Defense; flag 2 scores it as a Defense drop (battle-moves.md, Tickle).

@@ -370,18 +370,43 @@ void sandstorm() {
 	auto t = step(s, {.player = {Choice{0, 0}, Choice{0, 1}}}, d);
 	PT_CHECK(t && s.weather == Weather::Sand && s.weatherLeft == kWeatherTurns - 1 &&
 	         t->sanded[0] == 100 / kSandShare && t->sanded[1] == 0 && t->sanded[3] == 0);
-	PT_CHECK(braced(s, 1).spDefence == 15 && braced(s, 2).spDefence == 10 && veiled(s, 0, 3) &&
+	PT_CHECK(braced(s, 0, 1).spDefence == 15 && braced(s, 0, 2).spDefence == 10 && veiled(s, 0, 3) &&
 	         !veiled(s, 0, 1));
 	t = step(s, {.player = {Choice{0, 0}, Choice{0, 1}}}, d);  // again while up: it fails
 	const auto again = actionBy(t, 0);
 	PT_CHECK(again && !again->hit && s.weatherLeft == kWeatherTurns - 2);
+	s.battlers[1].ability = raw(Ability::SnowCloak);  // hail's, as Sand Veil in sand (battle-moves-2.md, Snow Cloak)
+	PT_CHECK(!veiled(s, 0, 1));
+	s.weather = Weather::Hail;
+	PT_CHECK(veiled(s, 0, 1) && !veiled(s, 0, 3));
+	s.weather = Weather::Sand;
 	s.battlers[2].ability = raw(Ability::CloudNine);
-	PT_CHECK(weatherAt(s) == Weather::None && braced(s, 1).spDefence == 10 && !veiled(s, 0, 3));
+	PT_CHECK(weatherAt(s) == Weather::None && braced(s, 0, 1).spDefence == 10 && !veiled(s, 0, 3));
 	s.battlers[2].ability = 0;
 	for (int turn = 0; turn < 3; ++turn) {
 		t = step(s, {.player = {Choice{1, 1}, Choice{0, 1}}}, d);
 	}
 	PT_CHECK(t && s.weather == Weather::None && s.weatherLeft == 0 && t->sanded[0] == 0);
+}
+
+// Flower Gift (battle-moves-2.md, Flower Gift): its holder's Attack and Special Defence x 15 / 10 in sun, but not the
+// second at Mold Breaker's move, nor either beside Cloud Nine. Refused in a double battle.
+void flowerGift() {
+	BattleState s = four(20, 10, 19, 9, 0x5A4D);
+	s.battlers[0].ability = raw(Ability::FlowerGift);
+	s.battlers[0].attack = 11;
+	s.battlers[0].spDefence = 21;
+	PT_CHECK(striking(s, 0).attack == 11 && braced(s, 1, 0).spDefence == 21);
+	s.weather = Weather::Sun;
+	PT_CHECK(striking(s, 0).attack == 16 && striking(s, 1).attack == s.battlers[1].attack);
+	PT_CHECK(braced(s, 1, 0).spDefence == 31 && braced(s, 0, 1).spDefence == s.battlers[1].spDefence);
+	s.battlers[1].ability = raw(Ability::MoldBreaker);
+	PT_CHECK(braced(s, 1, 0).spDefence == 21);
+	s.battlers[1].ability = raw(Ability::CloudNine);
+	PT_CHECK(striking(s, 0).attack == 11 && braced(s, 1, 0).spDefence == 21);
+	PT_CHECK(!weatherRefused(Weather::Sun, raw(Ability::FlowerGift), false) &&
+	         weatherRefused(Weather::Sun, raw(Ability::FlowerGift), true) &&
+	         weatherRefused(Weather::Sun, raw(Ability::SolarPower), false));
 }
 
 // Sunny Day (battle-moves.md, Sunny Day): five turn ends, failing while up, hurting nobody; Sandstorm puts

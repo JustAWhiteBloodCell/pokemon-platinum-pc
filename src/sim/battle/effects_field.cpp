@@ -49,6 +49,12 @@ bool weatherAbility(Weather weather, std::uint8_t ability) {
 	                           [&](const auto &p) { return p.first == weather && ability == p.second; });
 }
 
+bool weatherRefused(Weather weather, std::uint8_t ability, bool doubles) {
+	const bool played = ability == Ability::DrySkin || ability == Ability::SwiftSwim || ability == Ability::SnowCloak ||
+	                    (ability == Ability::FlowerGift && !doubles);
+	return weatherAbility(weather, ability) && !played;
+}
+
 Weather weatherSetBy(std::uint16_t effect) {
 	constexpr std::array<std::pair<Effect, Weather>, 4> kWeatherMoves{{{Effect::Sandstorm, Weather::Sand},
 	                                                                   {Effect::SunnyDay, Weather::Sun},
@@ -59,17 +65,45 @@ Weather weatherSetBy(std::uint16_t effect) {
 	return found == kWeatherMoves.end() ? Weather::None : found->second;
 }
 
-Battler braced(const BattleState &state, std::uint8_t target) {
-	Battler b = state.battlers[target];
-	const bool rock = b.types[0] == raw(Type::Rock) || b.types[1] == raw(Type::Rock);
-	if (weatherAt(state) == Weather::Sand && rock) {
-		b.spDefence = static_cast<std::uint16_t>(b.spDefence * kSandDefenceTenths / kTenths);
+Weather weatherBroughtBy(std::uint8_t ability) {
+	using Bringer = std::pair<Ability, Weather>;
+	constexpr std::array<Bringer, 4> kWeatherBringers{{{Ability::Drizzle, Weather::Rain},
+	                                                   {Ability::SandStream, Weather::Sand},
+	                                                   {Ability::Drought, Weather::Sun},
+	                                                   {Ability::SnowWarning, Weather::Hail}}};
+	const auto *found = std::ranges::find(kWeatherBringers, static_cast<Ability>(ability), &Bringer::first);
+	return found == kWeatherBringers.end() ? Weather::None : found->second;
+}
+
+Battler strikingIn(Weather weather, Battler user) {
+	if (weather == Weather::Sun && user.ability == Ability::FlowerGift) {
+		user.attack = static_cast<std::uint16_t>(user.attack * kFlowerGiftTenths / kTenths);
 	}
-	return b;
+	return user;
+}
+
+Battler bracedIn(Weather weather, const Battler &user, Battler target) {
+	if (weather == Weather::Sun && target.ability == Ability::FlowerGift && user.ability != Ability::MoldBreaker) {
+		target.spDefence = static_cast<std::uint16_t>(target.spDefence * kFlowerGiftTenths / kTenths);
+	}
+	if (weather == Weather::Sand && std::ranges::contains(target.types, raw(Type::Rock))) {
+		target.spDefence = static_cast<std::uint16_t>(target.spDefence * kSandDefenceTenths / kTenths);
+	}
+	return target;
+}
+
+Battler striking(const BattleState &state, std::uint8_t user) {
+	return strikingIn(weatherAt(state), state.battlers[user]);
+}
+
+Battler braced(const BattleState &state, std::uint8_t user, std::uint8_t target) {
+	return bracedIn(weatherAt(state), state.battlers[user], state.battlers[target]);
 }
 
 bool veiled(const BattleState &state, std::uint8_t user, std::uint8_t target) {
-	return weatherAt(state) == Weather::Sand && state.battlers[target].ability == Ability::SandVeil &&
+	const Weather w = weatherAt(state);
+	const std::uint8_t veil = state.battlers[target].ability;
+	return ((w == Weather::Sand && veil == Ability::SandVeil) || (w == Weather::Hail && veil == Ability::SnowCloak)) &&
 	       state.battlers[user].ability != Ability::MoldBreaker;
 }
 
@@ -250,17 +284,11 @@ Bench benchOf(BattleState &s, std::uint8_t battler) {
 // Drizzle, Sand Stream, Drought and Snow Warning as their holder comes in: their weather in place of any
 // other, without end; nothing if that weather is already up without end (battle.md, Abilities).
 void bringWeather(BattleState &state, std::uint8_t battler) {
-	using Bringer = std::pair<Ability, Weather>;
-	constexpr std::array<Bringer, 4> kWeatherBringers{{{Ability::Drizzle, Weather::Rain},
-	                                                   {Ability::SandStream, Weather::Sand},
-	                                                   {Ability::Drought, Weather::Sun},
-	                                                   {Ability::SnowWarning, Weather::Hail}}};
-	const auto held = static_cast<Ability>(state.battlers[battler].ability);
-	const auto *found = std::ranges::find(kWeatherBringers, held, &Bringer::first);
-	if (found == kWeatherBringers.end() || !standing(state, battler)) {
+	const Weather brought = weatherBroughtBy(state.battlers[battler].ability);
+	if (brought == Weather::None || !standing(state, battler)) {
 		return;
 	}
-	state.weather = found->second;
+	state.weather = brought;
 	state.weatherLeft = kWeatherEndless;
 }
 

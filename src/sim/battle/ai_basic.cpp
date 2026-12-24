@@ -208,7 +208,7 @@ const std::array<Useless, 81> kUselessWhen{{
 	// Sunny Day at a target with Hydration and a status, else with sun up (battle-moves.md, Sunny Day).
 	{Effect::SunnyDay,
 	 [](const Scoring &c, const Move &) {
-		 return c.target.ability == Ability::Hydration && c.target.status != 0;
+		 return c.self.ability != Ability::FlowerGift && c.target.ability == Ability::Hydration && c.target.status != 0;
 	 }},
 	{Effect::SunnyDay, [](const Scoring &c, const Move &) { return c.weather == Weather::Sun; },
 	 score::kWeatherUp},
@@ -431,7 +431,9 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 	} else if (m.effect == Effect::WillOWisp) {
 		loads[count++] = &kWispLoad;
 	} else if (m.effect == Effect::SunnyDay || (m.effect == Effect::RainDance && !rainAbility(c.self))) {
-		loads[count++] = &kRainLoad;
+		if (c.self.ability != Ability::FlowerGift) {  // it skips to the sun test (battle-moves-2.md, Flower Gift)
+			loads[count++] = &kRainLoad;
+		}
 	} else if (m.effect == Effect::Hail) {
 		// Only past the test for hail already up (battle-moves.md, Rain Dance and Hail).
 		if (c.weather != Weather::Hail) {

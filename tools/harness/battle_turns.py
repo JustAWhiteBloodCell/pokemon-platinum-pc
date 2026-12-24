@@ -940,6 +940,41 @@ CASES.update({
 	                                   (1, 0x06): u16(60), (1, ABILITY): bytes([CHLOROPHYLL])}, flags=flags)
 	   for flags in (0, 1) for k in range(8)},
 })
+# Flower Gift (122; battle-moves-2.md, Flower Gift) in sun, on Cherrim (421) so its form changes: the wild one's
+# Tackle (physical) and Swift (special) against the player's Sunny Day; the player's with Tackle or Swift against a
+# trainer's Sunny Day, Tackle and Swift; and the trainer's own beside Sunny Day under flags 0x01 and 0x07.
+FLOWER_GIFT, CHERRIM = 122, 421
+def flowering(who: int) -> dict:
+	return {(who, 0): u16(CHERRIM), (who, ABILITY): bytes([FLOWER_GIFT])}
+CASES.update({
+	**{f"flower-wild-{k}": Case(WILD, (0xF5000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 7,
+	                            {**LONG, **player_move(241, 20), **flowering(1), (1, 0x0C): u16(33) + u16(129),
+	                             (1, 0x2C): bytes([35, 20])}) for k in range(8)},
+	**{f"flower-player-{move}-{k}": Case(TRAINER, (0xF5400000 + 0x4D5E6F7 * k + move * 0x1000) & 0xFFFFFFFF, None, 6,
+	                                     {**LONG, **player_move(move, 35), **flowering(0),
+	                                      (1, 0x0C): u16(241) + u16(33) + u16(129),
+	                                      (1, 0x2C): bytes([5, 35, 20])}, flags=0x01)
+	   for move in (33, 129) for k in range(8)},
+	**{f"flower-ai{flags}-{k}": Case(TRAINER, (0xF5800000 + 0x4D5E6F7 * k + flags * 0x100000) & 0xFFFFFFFF, None, 7,
+	                                 {**LONG, **player_move(33, 35), **flowering(1),
+	                                  (1, 0x0C): u16(241) + u16(33) + u16(129),
+	                                  (1, 0x2C): bytes([5, 35, 20])}, flags=flags)
+	   for flags in (0x01, 0x07) for k in range(10)},
+	# Its confusion's own hit in sun, its Attack high; flag 0's load of the player's ability (a species with two,
+	# Bidoof); and flag 1's estimates, Tackle's below Swift's unless its Attack is read raised.
+	**{f"flower-dazed-{k}": Case(WILD, (0xF5C00000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 5,
+	                             {**LONG, **player_move(241, 20), **flowering(1), (1, 0x02): u16(200),
+	                              (1, 0x70): struct.pack("<I", 5), (1, 0x0C): u16(33)}) for k in range(10)},
+	**{f"flower-load-{k}": Case(TRAINER, (0xF5D00000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 4,
+	                            {**LONG, **player_move(33, 35), **flowering(1), (0, 0): u16(399),
+	                             (1, 0x0C): u16(241) + u16(33), (1, 0x2C): bytes([5, 35])}, flags=0x01)
+	   for k in range(6)},
+	**{f"flower-guess-{k}": Case(TRAINER, (0xF5E00000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 5,
+	                             {**LONG, **player_move(33, 35), **flowering(1),
+	                              (0, 0x04): u16(60), (0, 0x0A): u16(60), (1, 0x02): u16(400), (1, 0x08): u16(300),
+	                              (1, 0x0C): u16(241) + u16(33) + u16(129), (1, 0x2C): bytes([5, 35, 20])}, flags=0x03)
+	   for k in range(10)},
+})
 # Gravity (356, effect 215) under flags 0x7 (Veilstone's trainers 621-626): the trainer's Pokémon with Gravity and
 # Tackle against the player's Tackle, the player grounded or made Flying (2), as Bidoof (399, two abilities, so the
 # load draws), and the trainer's Pokémon at 100% or 50% of 200.
@@ -1397,6 +1432,27 @@ CASES.update({
 		WILD, (0xBE000000 + 0x1D2E3F5 * k + foe * 0x100) & 0xFFFFFFFF, None, 5,
 		{**LONG, **player_move(BLIZZARD, 5), (1, 0x0C): u16(foe) + u16(33), (1, 0x2C): bytes([10, 35])}, settle=500)
 	   for w, foe in (("hail", HAIL), ("none", 33)) for k in range(6)},
+})
+# Snow Cloak (81; battle-moves-2.md, Snow Cloak) in hail: the wild Starly's, using Hail beside Tackle, against the
+# player's Tackle and its Swift, which never misses; the player's against a trainer's Hail and Tackle; and the
+# trainer's own beside Hail under flags 0x07. Tackle's accuracy is 95, so 76 in hail.
+SNOW_CLOAK = 81
+CASES.update({
+	**{f"cloak-wild-{move}-{k}": Case(
+		WILD, (0xF6000000 + 0x1D2E3F5 * k + move * 0x100) & 0xFFFFFFFF, None, 6,
+		{**LONG, **player_move(move, 35), (1, ABILITY): bytes([SNOW_CLOAK]), (1, 0x0C): u16(HAIL) + u16(33),
+		 (1, 0x2C): bytes([10, 35])})
+	   for move, count in ((33, 14), (129, 2)) for k in range(count)},
+	**{f"cloak-player-{k}": Case(
+		TRAINER, (0xF6400000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 6,
+		{**LONG, **player_move(33, 35), (0, ABILITY): bytes([SNOW_CLOAK]), (1, 0x0C): u16(HAIL) + u16(33),
+		 (1, 0x2C): bytes([10, 35])}, flags=0x01)
+	   for k in range(12)},
+	**{f"cloak-ai-{k}": Case(
+		TRAINER, (0xF6800000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 6,
+		{**LONG, **player_move(33, 35), (1, ABILITY): bytes([SNOW_CLOAK]), (1, 0x0C): u16(HAIL) + u16(33),
+		 (1, 0x2C): bytes([10, 35])}, flags=0x07)
+	   for k in range(12)},
 })
 # Thunder (87, effect 152): the wild Starly's beside Tackle, the player using Rain Dance (240), Sunny Day (241) or
 # Tackle; the trainer's under flags 0x07 in rain or none.

@@ -1,8 +1,7 @@
 // Prints what play would refuse, place by place in the story's order (docs/re/story-order.md): for each
 // place, its zones' wild Pokémon (every slot, with either ability) and the trainers its people battle, and
-// for each the abilities, moves and held items the battle engine does not play. Then each refusal once, at
-// the first place it is met: the order to play them in. Ids and counts only; the names are the order file's.
-//
+// for each the abilities (a trainer's in its team's own weather too), moves and held items the battle engine does not
+// play. Then each refusal once, at the first place it is met: the order to play them in. Ids and counts only.
 // usage: pt_story ROM [ORDER]     ORDER: the order file, docs/re/story-order.md by default
 // Trainers: those a place's people battle, and those its zones' scripts battle by themselves (the rival, gym
 // leaders, Galactic bosses). Scripts: the commands its zones' script files reach, walked from every entry through
@@ -16,8 +15,9 @@
 #include <cstdio>
 #include <format>
 #include <functional>
-#include <optional>
 #include <fstream>
+#include <optional>
+#include <ranges>
 #include <map>
 #include <set>
 #include <sstream>
@@ -112,6 +112,24 @@ std::set<std::string> refusals(const sim::battle::Battler &b, const sim::battle:
 		out.insert(std::format("ability {}", b.ability));
 	} else if (doubles && !abilityActsInDoubles(b.ability)) {
 		out.insert(std::format("ability {} in a double battle", b.ability));
+	}
+	return out;
+}
+
+// The abilities of `team` refused in a weather that one of its own moves or abilities sets, as keys.
+std::set<std::string> weatherRefusals(const std::vector<sim::battle::Battler> &team, const sim::battle::Data &data,
+                                      bool doubles) {
+	using namespace sim::battle;
+	std::set<Weather> weathers;
+	for (const Battler &b : team) {
+		weathers.insert(weatherBroughtBy(b.ability));
+		std::ranges::for_each(b.moves, [&](auto m) { weathers.insert(weatherSetBy(data.moves[m].effect)); });
+	}
+	std::set<std::string> out;
+	for (const Weather w : weathers) {
+		for (const Battler &b : team | std::views::filter([&](auto &x) { return weatherRefused(w, x.ability, doubles); })) {
+			out.insert(std::format("ability {} in weather {}", b.ability, static_cast<int>(w)));
+		}
 	}
 	return out;
 }
@@ -693,9 +711,7 @@ int main(int argc, char **argv) {
 			std::set<std::string> refused = aiRefusals(t, true, data);
 			refused.merge(trainerRefusals(data.trainers[t], true, true, data));
 			if (auto party = sim::battle::trainerParty(t, data)) {
-				for (const auto &b : *party) {
-					refused.merge(refusals(b, data, true));
-				}
+				std::ranges::for_each(*party, [&](const auto &b) { refused.merge(refusals(b, data, true)); });
 			}
 			for (const std::string &k : refused) {
 				found[k].insert(std::format("companion {}", t));
@@ -707,12 +723,14 @@ int main(int argc, char **argv) {
 			storyTrainers.insert(t);
 			std::set<std::string> own = trainerRefusals(data.trainers[t], multi.contains(t), partners.contains(t), data);
 			own.merge(aiRefusals(t, partners.contains(t), data));
+			const bool doubles = multi.contains(t) || data.trainers[t].battleKind == kDoubleKind;
+			auto party = sim::battle::trainerParty(t, data);
+			own.merge(party ? weatherRefusals(*party, data, doubles) : std::set<std::string>{});
 			for (const std::string &k : own) {
 				found[k].insert(std::format("trainer {}", t));
 				early.insert(k);
 				storyRefused.insert(t);
 			}
-			auto party = sim::battle::trainerParty(t, data);
 			if (!party) {
 				storyRefused.insert(t);
 				const std::string k = "no party: " + party.error().message;
@@ -720,7 +738,6 @@ int main(int argc, char **argv) {
 				early.insert(k);
 				continue;
 			}
-			const bool doubles = multi.contains(t) || data.trainers[t].battleKind == kDoubleKind;
 			for (const auto &b : *party) {
 				for (const std::string &k : refusals(b, data, doubles)) {
 					found[k].insert(std::format("trainer {}", t));
@@ -762,6 +779,7 @@ int main(int argc, char **argv) {
 		++counted;
 		std::set<std::string> own = trainerRefusals(data.trainers[t], false, false, data);
 		own.merge(aiRefusals(t, false, data));
+		own.merge(weatherRefusals(*party, data, data.trainers[t].battleKind == kDoubleKind));
 		for (const auto &b : *party) {
 			own.merge(refusals(b, data, data.trainers[t].battleKind == kDoubleKind));
 		}

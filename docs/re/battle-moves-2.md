@@ -191,3 +191,43 @@ fighter's experience unchanged; with the member left waited for, it fails.
 
 **Not measured, refused by the engine:** both at 0 together in a trainer battle or with the player's last member
 (O238); and Perish Song in a double battle.
+
+## Flower Gift
+
+Ability 122, Cherrim's (421). While sun holds, its holder's own moves read its Attack x 15 / 10, and moves at it read
+its Special Defence x 15 / 10, both rounded down, before the stages. Mold Breaker's user passes over the second, and
+Cloud Nine or Air Lock stops both (`likely`, from the explainer: `~/pt-explainer/out/flower-gift-snow-cloak.txt`). Its
+own hit in confusion does not read the raised Attack (`confirmed`). No draw, nor for the form change.
+
+The form (`likely`, the same file): Cherrim shows its sunny form while sun holds, whatever its ability, tested as a
+battler comes in and after each move. The change writes no stat, type or ability, and the multiplier does not read it,
+so the engine keeps no form and draws none.
+
+The trainer's AI:
+- its damage estimate reads the weather as the battle does: Flower Gift (`confirmed`), and by the same routine sun and
+  rain on Fire and Water and sand's Special Defence for Rock (`likely`: the sun cases of battle_doubles.py play with
+  it, and none turns on it);
+- Sunny Day with its own Flower Gift: flag 0 skips Hydration's test and its load, and keeps -8 with sun up; flag 2 gives
+  +1 when no other term does (`confirmed`); flag 7 gives +2 beside a partner (`likely`), refused.
+
+`confirmed`: `battle_turns.py`'s flower cases, each battler made Cherrim with Flower Gift: the wild one's Tackle and
+Swift against the player's Sunny Day; the player's Tackle or Swift against a trainer's Sunny Day, Tackle and Swift;
+the trainer's own under flags 0x01 and 0x07; confused; against a player of a species with two abilities; and under
+flags 0x03 with Tackle estimated above Swift only in sun. 66 cases, 392 of 392 turns the same. Of the first 272 turns,
+without the Attack 166 are the same, without the Special Defence 231, without flag 2's +1 238. With the estimate blind
+to the weather, 17 of the last 50. With flag 0's load kept, none of the 20 at two abilities.
+
+**Not measured, refused by the engine:** a double battle, where the holder's partner has both (`likely`); Jump Kick's
+crash with it.
+
+## Snow Cloak
+
+Ability 81, Froslass's and others'. While hail holds, the accuracy of a move at its holder is x 80 / 100, rounded down,
+at Sand Veil's step, and Mold Breaker's user passes over it (`likely`, from the explainer:
+`~/pt-explainer/out/flower-gift-snow-cloak.txt`). Its holder takes no loss from hail. No draw of its own. The trainer's
+AI has no term for it with Hail under flags 0 to 2; flag 7 gives +2 beside a partner (`likely`), refused.
+
+`confirmed`: `battle_turns.py`'s cloak cases, Snow Cloak on the wild Starly using Hail beside Tackle, against the
+player's Tackle or Swift; on the player against a trainer's Hail and Tackle; and on the trainer's Pokémon with Hail
+beside Tackle under flags 0x07: 40 cases, 240 of 240 turns the same. With the accuracy kept, 163; with the hail's loss
+taken, 28.

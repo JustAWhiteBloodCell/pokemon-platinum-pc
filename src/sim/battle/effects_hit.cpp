@@ -471,8 +471,8 @@ Screened screenedAt(const BattleState &s, std::uint8_t target, const Move &m) {
 Result<void> crashed(Context &c, std::uint8_t target, Action &a, std::uint8_t random) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who], &foe = s.battlers[target];
-	if (self.ability == Ability::MagicGuard || self.ability == Ability::Reckless) {
-		return fail("battle: Jump Kick's crash with Magic Guard or Reckless is not measured");
+	if (self.ability == Ability::MagicGuard || self.ability == Ability::Reckless || self.ability == Ability::FlowerGift) {
+		return fail("battle: Jump Kick's crash with Magic Guard, Reckless or Flower Gift is not measured");
 	}
 	if (screenedAt(s, target, c.move) != Screened::None) {
 		return fail("battle: Jump Kick's crash at a side with a screen is not measured");
@@ -641,8 +641,8 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		if (!struck) {
 			return std::unexpected(struck.error());
 		}
-		const Battler hit = braced(s, target);
-		auto d = damage(self, hit, *struck, c.data.types, a.critical, random, spread,
+		const Battler hit = braced(s, c.who, target);
+		auto d = damage(striking(s, c.who), hit, *struck, c.data.types, a.critical, random, spread,
 		                screenedAt(s, target, *struck), weatherAt(s), gendersOf(self, hit, c.data));
 		if (!d) {
 			return std::unexpected(d.error());

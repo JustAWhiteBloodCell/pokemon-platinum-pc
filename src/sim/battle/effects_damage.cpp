@@ -267,8 +267,8 @@ Result<void> playMultiHit(Context &c) {
 				break;
 			}
 		}
-		const Battler hit = braced(c.state, target);
-		auto d = damage(self, hit, c.move, c.data.types, critical, random, false,
+		const Battler hit = braced(s, c.who, target);
+		auto d = damage(striking(s, c.who), hit, c.move, c.data.types, critical, random, false,
 		                screenedAt(c.state, target, c.move), weatherAt(c.state), gendersOf(self, hit, c.data));
 		if (!d) {
 			return std::unexpected(d.error());

@@ -2521,8 +2521,7 @@ The AI:
 - flags 2 and 3: no change;
 - flag 7: +2 when the AI is a Rock type or has Sand Veil, and +2 more when its partner is; Ground, Steel and
   Sand Stream count for nothing. With no partner standing it is refused;
-- a special move's estimate at a Rock target in sand is refused: whether the estimate reads the rise is not
-  measured.
+- a special move's estimate at a Rock target in sand reads the rise (`likely`; battle-moves-2.md, Flower Gift).
 
 `confirmed`: `battle_doubles.py`'s sand cases, each with every battler at 999 HP for eight turns, so the sand
 runs out and comes again: Sandstorm beside Tackle and Tackle beside Sandstorm for the player battlers against
@@ -2583,14 +2582,14 @@ The AI:
 `confirmed`: `battle_doubles.py`'s sun cases, each with every battler at 999 HP for eight turns, so the sun
 runs out and comes again. For the player battlers against Tackle and Growl or Leer, Sunny Day beside Water
 Gun, Sandstorm, Ember, and Morning Sun at 300 of 999 HP; for the foes against Tackle, Sunny Day beside Ember
-and Water Gun, and beside Growl. 36 cases: 244 of 288 turns the same. 41 are refused: the foes' estimates of
-Ember and Water Gun in sun. The other 3 follow a level gained, which resets the harness's 999 HP, as in the
+and Water Gun, and beside Growl. 36 cases: 285 of 288 turns the same, the foes' estimates of
+Ember and Water Gun in sun included. The other 3 follow a level gained, which resets the harness's 999 HP, as in the
 known differences. With Fire's x 15 / 10 removed, 206 of them are the same; with it after the 2 added, 207;
 with Water's / 2 removed, 204; with no failure while sun is up, 107; with a failure while any weather is up
 (so Sandstorm and Sunny Day do not replace each other), 197; with Morning Sun's half heal in sun, 238; without
 flag 0's -8, 233.
 
-**Not measured:** Dry Skin, Solar Power, Leaf Guard and Flower Gift; Cloud Nine and Air Lock; Heat Rock;
+**Not measured:** Dry Skin, Solar Power and Leaf Guard; Cloud Nine and Air Lock; Heat Rock;
 Drought's permanent sun; a freeze chance in sun; Hydration; flags 2 and 7; Solar Beam (no charge turn in sun),
 Thunder (accuracy 50 in sun) and Weather Ball, which the engine does not play.
 
@@ -2614,8 +2613,8 @@ While rain is up and no standing battler has Cloud Nine or Air Lock:
 
 Hail does nothing else to damage. Swift Swim doubles its holder's speed in the turn order while rain is up, as
 Chlorophyll in sun. The engine refuses, while the weather is up, the other abilities that work in it (`likely`): in
-rain Rain Dish (+ max/16), Dry Skin (+ max/8) and Hydration (a status cured); in hail Ice Body (+ max/16) and Snow
-Cloak (accuracy x 80 / 100 at it, no loss). Thunder in rain and
+rain Rain Dish (+ max/16), Dry Skin (+ max/8) and Hydration (a status cured); in hail Ice Body (+ max/16).
+Snow Cloak in hail: battle-moves-2.md. Thunder in rain and
 Blizzard in hail always hit; the engine does not play either move.
 
 The AI (`likely` where marked):
@@ -2632,7 +2631,7 @@ The AI (`likely` where marked):
 - flag 7: Rain Dance has terms only for Hydration and Dry Skin, which are refused; Hail gives +2 for the AI
   and +2 for its partner that knows Blizzard (`likely`). With no partner standing it is refused, as
   Sandstorm's;
-- a Fire or Water move's estimate in rain is refused, as in sun.
+- estimates read the weather, as in sun.
 
 `confirmed` for Swift Swim: `battle_turns.py`'s swim cases, the trainer's Pokémon with Swift Swim at speed 6,
 Rain Dance beside Tackle under flags 0x01: 12 cases, 60 of 60 turns the same, the order turning with the rain.
