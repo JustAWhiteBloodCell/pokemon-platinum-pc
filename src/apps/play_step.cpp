@@ -459,7 +459,7 @@ rom::Result<void> Game::takeScriptChanges(sim::FieldState &state, script::Script
 			return std::unexpected(Error{std::format("442: party slot {} is past the party", gain.slot)});
 		}
 		sim::battle::Battler &b = wild.party[gain.slot];
-		const std::uint8_t place = state.zone < wildWorld_->zonePlaces.size() ? wildWorld_->zonePlaces[state.zone] : 0;
+		const std::uint8_t place = wildWorld_->placeOf(state.zone);
 		b.friendship = friendshipAfter(b, gain.amount, memberOrigin(b, wild.caught, saved), place,
 									   wildWorld_->battle.holds);
 	}
@@ -762,6 +762,8 @@ rom::Result<void> Game::endStep(const sim::FieldState &state, sim::FieldState &n
 		}
 		scripts.number = sim::wild::repelEndScript;
 	} else if (stepped) {
+		// Before the encounter's draws (field-movement.md, Friendship by walking).
+		sim::eggs::befriend(wild, wildWorld_->placeOf(next.zone), wildWorld_->battle.holds);
 		auto permission = world_->permission(next.zone, next.x, next.z);
 		if (!permission) {
 			return std::unexpected(permission.error());

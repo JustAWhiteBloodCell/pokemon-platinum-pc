@@ -341,6 +341,7 @@ void eggs() {
 	}
 	PT_CHECK(s.caught.size() == 1 && s.caught[0] == (wild::Catch{0x84EA0B71u, 4, 0, 0, 0, 2011}));
 	PT_CHECK(s.dexCaught == wild::DexBits{} && s.dexSeen == wild::DexBits{});
+	s.friendshipSteps = 0x7F;
 	PT_CHECK(wild::load(wild::save(s)) == s);
 
 	wild::State full = s;

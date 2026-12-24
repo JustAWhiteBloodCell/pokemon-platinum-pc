@@ -48,6 +48,7 @@ constexpr std::size_t profileFlagsAt = 0x85;  // the profile's byte + 0x1D
 constexpr std::uint8_t profileMarkBit = 0x02, clearMarkBit = 0x01;
 constexpr std::size_t respawnAt = 0x12E8;  // where a lost battle wakes the player (docs/re/saves.md)
 constexpr std::size_t eggStepsAt = 0x1830;
+constexpr std::size_t friendshipStepsAt = 0xE40;  // field-movement.md, Friendship by walking
 // Save block 0x1F starts at block 0 + 0xB4C0 (the game's table of blocks, read in RAM); its first gift slot at + 0x100
 // holds a u16 type and u16 flags, then the data (script-commands/500-599.md, Command 574).
 constexpr std::size_t giftTypeAt = 0xB5C0, giftDataAt = 0xB5C4;  // the egg cycle's steps, section 8 + 0x1DC (field-movement.md, Egg cycles)
@@ -126,6 +127,7 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.look = b[lookAt];
 	s.respawn = le16(b, respawnAt);
 	s.eggSteps = b[eggStepsAt];
+	s.friendshipSteps = le16(b, friendshipStepsAt);
 	if (auto read = readDayCare(b, s); !read)
 		return std::unexpected(read.error());
 	if (auto read = readDaily(b, s).and_then([&] { return readWatch(b, s); }).and_then([&] { return readParts(b, s); }); !read)
@@ -595,6 +597,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	b[lookAt] = s.look;
 	put16(b + respawnAt, s.respawn);
 	b[eggStepsAt] = s.eggSteps;
+	put16(b + friendshipStepsAt, s.friendshipSteps);
 	writeDaily(b, s);
 	writeWatch(b, s);
 	if (auto parts = writeParts(state, s); !parts)

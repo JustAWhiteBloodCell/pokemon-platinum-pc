@@ -315,6 +315,7 @@ struct Save {
 	std::uint8_t look = 0;  // the player's look (the profile's +0x1B; new-game.md)
 	std::uint16_t respawn = 0;  // where a lost battle wakes the player: 1-20 (docs/re/battle.md, Losing)
 	std::uint8_t repel = 0;     // a repel's steps left (field-menus.md, Repel)
+	std::uint16_t friendshipSteps = 0;  // of the 128 to the next friendship by walking (field-movement.md)
 	std::uint8_t eggSteps = 0;  // the egg cycle's steps (field-movement.md, Egg cycles)
 	// The Day Care's waiting egg, section 8 + 0x1D8: not 0 while one waits (script-commands/400-499.md, Command 447).
 	std::uint32_t eggWaiting = 0;

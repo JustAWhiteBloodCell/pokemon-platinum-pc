@@ -1,7 +1,8 @@
 #pragma once
 
 // Eggs in the field (field-movement.md, Egg cycles): the walking steps that count their cycles down, and the hatch
-// command 428 makes (script-commands/400-499.md, Command 428).
+// command 428 makes (script-commands/400-499.md, Command 428). Also what walking does for the party's friendship
+// (field-movement.md, Friendship by walking).
 
 #include <array>
 #include <cstdint>
@@ -37,5 +38,14 @@ inline constexpr std::uint8_t kHatchedFriendship = 120;
 // The egg hatched: no longer an egg, its friendship kHatchedFriendship and its name the species' (no nickname); the
 // Pokédex has its species seen and caught (the explainer's reading; tools/harness/field_eggs.py).
 void hatch(battle::Battler &egg, wild::DexBits &caught, wild::DexBits &seen);
+
+// Friendship by walking (tools/harness/field_friendship.py, `confirmed`): every kFriendshipSteps steps each member, in
+// party order, draws once from the field's generator, an egg and a fainted one too. An even draw gives a member that
+// is no egg kWalkFriendship, with raised()'s bonuses at `place` (a zone's, wild::World::zonePlaces), then half as much
+// again for a held item of effect kSootheBell in `holds` (battle::Data::holds).
+inline constexpr std::uint16_t kFriendshipSteps = 128;
+inline constexpr std::array<int, 3> kWalkFriendship{1, 1, 1};
+inline constexpr std::uint8_t kSootheBell = 0x35;
+void befriend(wild::State &state, std::uint8_t place, std::span<const std::array<std::uint8_t, 2>> holds);
 
 }  // namespace pt::sim::eggs

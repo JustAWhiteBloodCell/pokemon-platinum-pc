@@ -54,6 +54,7 @@ struct World {
 	std::vector<std::uint8_t> itemPockets;  // by item: its bag pocket (sim::bag)
 	std::vector<formats::item::Item> items;  // by item: its record (items.md), price and party-use bytes among them
 	std::vector<std::uint8_t> zonePlaces;  // by zone: the place a catch there was met (the header's +0x12, saves.md)
+	[[nodiscard]] std::uint8_t placeOf(std::uint16_t zone) const { return zone < zonePlaces.size() ? zonePlaces[zone] : 0; }
 	std::vector<std::uint8_t> zoneBackgrounds;  // by zone: the battle background (the header's +0x16, bits 7-11)
 	std::array<std::uint8_t, 23> backgroundTerrains{};  // by background: a catch's terrain where the tile has none
 	std::array<std::uint16_t, formats::item::machineCount> machineMoves{};  // by item - formats::item::firstMachine
@@ -101,6 +102,7 @@ struct State {
 	std::uint8_t steps = 0;  // the game's step counter, see sim::grassStep
 	// A repel's steps left, 0 for none: save block 0x19's byte + 0x14F (field-menus.md, Repel).
 	std::uint8_t repel = 0;
+	std::uint16_t friendshipSteps = 0;  // the steps since the last friendship by walking (sim::eggs::befriend)
 	std::vector<battle::Battler> party;  // the player's, in order; battle fields that do not apply are as the save left them
 	std::optional<battle::BattleState> battle;
 	// A trainer's double battle, instead of `battle` (battle-doubles.md, Double battles), with the party

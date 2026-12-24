@@ -430,6 +430,38 @@ void artAndTables(const rom::Image &image, const fs::Tree &tree, apps::PlayOptio
 	PT_CHECK(models && models->contains("billboad") && models->at("billboad") == assets::kBillboardModel);
 }
 
+// Friendship by walking (field-movement.md, Friendship by walking): the 128th step on Route 201 draws for each member in
+// order before the encounter's draws, and the count starts again.
+void walkingFriendship(const rom::Image &image) {
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.facing = sim::Facing::Right;
+	options.fieldSeed = 0x12345678;
+	options.friendshipSteps = sim::eggs::kFriendshipSteps - 1;
+	sim::battle::Battler member;
+	member.species = 393;
+	member.level = 6;
+	member.hp = member.maxHp = 23;
+	member.friendship = 70;
+	options.party = {member, member, member};
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made)
+		return;
+	apps::Game &g = **made;
+	sim::Lcg field{};
+	for (int frames = 0; frames < 60 && g.wild().friendshipSteps != 0; ++frames) {
+		field = g.wild().field;
+		PT_CHECK(g.step({.dx = 1}));
+	}
+	PT_CHECK(g.wild().friendshipSteps == 0);
+	for (const sim::battle::Battler &b : g.wild().party) {
+		PT_CHECK(b.friendship == member.friendship + (field.next() % 2 == 0 ? 1 : 0));
+	}
+}
+
 void playersRom(Part &part) {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -525,6 +557,7 @@ void playersRom(Part &part) {
 	part.run(dayCareServed, *image, options);
 	part.run(orbReturned, *image, options);
 	part.run(eggHatched, *image);
+	part.run(walkingFriendship, *image);
 	part.run(windworksDrifloon, *image, options);
 	part.run(levelScripts, *image, options);
 	part.run(giratinaFormed, *image, options);

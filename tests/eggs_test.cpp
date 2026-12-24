@@ -78,6 +78,39 @@ void hatches() {
 	PT_CHECK(caught[48] == 4 && seen[48] == 4);
 }
 
+// Friendship by walking, as tools/harness/field_friendship.py checks it: a draw a member on the 128th step.
+void befriends() {
+	sim::wild::State s;
+	Battler fainted, luxury, full;
+	fainted.friendship = 99;
+	fainted.maxHp = 20;
+	luxury.friendship = 100;
+	constexpr std::uint16_t kLuxuryBall = 11, kBell = 1;
+	luxury.ball = kLuxuryBall;
+	full.friendship = 254;
+	Battler both = luxury;
+	both.item = kBell;
+	const std::vector<std::array<std::uint8_t, 2>> holds{{0, 0}, {eggs::kSootheBell, 0}};
+	bool rose = false, stayed = false;
+	for (std::uint32_t seed = 0; seed < 32; ++seed) {
+		s.party = {egg(20), fainted, luxury, both, full};
+		s.field.state = seed;
+		s.friendshipSteps = eggs::kFriendshipSteps - 2;
+		eggs::befriend(s, 0, holds);
+		PT_CHECK(s.friendshipSteps == eggs::kFriendshipSteps - 1 && s.field.state == seed);
+		eggs::befriend(s, 0, holds);
+		sim::Lcg r{seed};
+		const std::vector<int> before{20, 99, 100, 100, 254}, step{0, 1, 2, 3, 1};
+		for (std::size_t i = 0; i < s.party.size(); ++i) {
+			const bool even = r.next() % 2 == 0;
+			PT_CHECK(s.party[i].friendship == before[i] + (even ? step[i] : 0));
+			(even ? rose : stayed) = true;
+		}
+		PT_CHECK(s.friendshipSteps == 0 && s.field.state == r.state);
+	}
+	PT_CHECK(rose && stayed);
+}
+
 }  // namespace
 
 int main() {
@@ -85,5 +118,6 @@ int main() {
 	readies();
 	hastens();
 	hatches();
+	befriends();
 	return test::finish("eggs_test");
 }

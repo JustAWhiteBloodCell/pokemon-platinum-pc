@@ -18,7 +18,7 @@ std::unexpected<Error> fail(std::string message) {
 }  // namespace
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 34;
+constexpr std::uint32_t kVersion = 35;
 constexpr unsigned kShiftBit = 1, kOfferedBit = 2;  // the save's style byte
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
@@ -108,6 +108,7 @@ std::vector<std::uint8_t> save(const State &s) {
 	put(out, s.field.state, 4);
 	put(out, s.steps, 1);
 	put(out, s.repel, 1);
+	put(out, s.friendshipSteps, 2);
 	put(out, s.party.size(), 1);
 	for (const battle::Battler &b : s.party) {
 		battle::saveBattler(out, b);
@@ -209,6 +210,7 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	s.field.state = static_cast<std::uint32_t>(r.get(4));
 	s.steps = static_cast<std::uint8_t>(r.get(1));
 	s.repel = static_cast<std::uint8_t>(r.get(1));
+	s.friendshipSteps = static_cast<std::uint16_t>(r.get(2));
 	const auto members = r.get(1);
 	if (members > partyLimit) {
 		return fail("the wild state's party has more than six");

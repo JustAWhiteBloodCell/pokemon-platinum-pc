@@ -620,6 +620,22 @@ before the repel's (`guess`: the order against the repel and the encounter), wit
 the save; 428's hatch is played at once, with no nickname (O108); a hatched egg's save entry is written as above.
 Run by `tests/play_test.cpp` (`eggHatched`) on Route 201, not against the game. Not done: the 230-step dates.
 
+## Friendship by walking
+
+A u16 at save block 0 + 0x0E40 counts walking steps. Each counted step adds 1 (0xFFFF goes to 0); when that makes it
+128 or more it goes to 0 and each party member, in slot order, draws once from the field's generator. An egg and a
+fainted member draw too. An odd draw does nothing. An even one gives 1 friendship, up to 255: 2 in a Luxury Ball, and
+half as much again, rounded down, with a Soothe Bell held (3 with both). An egg's counter does not change.
+
+`confirmed` by `tools/harness/field_friendship.py` from the house state, an egg and four others in the party: the
+count set to 127 and the generator pinned on the step, six seeds, every member's friendship as the draws say; at 126 no
+draw; from 0x017F and 0x01FF the count goes to 0 with five draws. In grass these draws come on the step's frame just
+before the encounter's first. `likely`, the explainer's reading (`~/pt-explainer/out/field-code-gaps.txt`, part D;
+`friendship-rule.txt`), not run: 1 more at the place its egg was had; a step that starts a trigger's, an egg's or a
+repel's script, or a warp, is not counted.
+
+In the engine, `sim::eggs::befriend`, with the count in `sim::wild::State::friendshipSteps` and the save.
+
 ## Level scripts
 
 A zone's level script file (game-scripts.md, Level scripts) holds entries of four types. The game runs them so:

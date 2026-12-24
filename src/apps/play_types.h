@@ -70,6 +70,7 @@ struct PlayOptions {
 	bool infected = false;
 	std::uint16_t respawn = sim::wild::homeRespawn;         // where a lost battle wakes the player
 	std::uint8_t repel = 0;                                 // a repel's steps left
+	std::uint16_t friendshipSteps = 0;                      // sim::wild::State::friendshipSteps
 	std::uint8_t eggSteps = 0;                              // the egg cycle's steps (sim::eggs::step)
 	std::array<std::vector<formats::ItemSlot>, formats::pocketCount> bag{};
 	sim::boxes::Boxes boxes{};  // the PC's, from the save: each filled slot holds the save's entry

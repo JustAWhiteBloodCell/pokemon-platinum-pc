@@ -1,6 +1,9 @@
 #include "sim/eggs.h"
 
 #include <algorithm>
+#include <limits>
+
+#include "sim/battle/party.h"
 
 namespace pt::sim::eggs {
 
@@ -40,6 +43,29 @@ void hatch(battle::Battler &egg, wild::DexBits &caught, wild::DexBits &seen) {
 	egg.egg = false;
 	egg.friendship = kHatchedFriendship;
 	egg.nickname = {};
+}
+
+void befriend(wild::State &state, std::uint8_t place, std::span<const std::array<std::uint8_t, 2>> holds) {
+	if (++state.friendshipSteps < kFriendshipSteps) {
+		return;
+	}
+	state.friendshipSteps = 0;
+	constexpr int kSoothePercent = 150, kPercent = 100;
+	for (battle::Battler &b : state.party) {
+		const bool gains = state.field.next() % 2 == 0;
+		if (!gains || b.egg) {
+			continue;
+		}
+		// The bell raises the step, so the rise is read before the limit cuts it.
+		battle::Battler low = b;
+		low.friendship = 0;
+		int step = battle::raised(low, kWalkFriendship, place);
+		if (b.item < holds.size() && holds[b.item][0] == kSootheBell) {
+			step = step * kSoothePercent / kPercent;
+		}
+		constexpr int kTop = std::numeric_limits<std::uint8_t>::max();
+		b.friendship = static_cast<std::uint8_t>(std::min(b.friendship + step, kTop));
+	}
 }
 
 }  // namespace pt::sim::eggs
