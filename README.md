@@ -9,8 +9,8 @@ You can start a new game or continue your save, walk the overworld, talk to peop
 trainer battles, catch Pokémon, shop, trade in the game, use field moves and save. The table says how far each part is.
 Last updated 2026-12-24.
 
-**Overall: 108 of 124 places in story order (87%) have no trainer, wild Pokémon or script command that play refuses**
-(`pt_story`; [story](docs/re/battle.md#coverage)). This does not mean that 87% can be played through: a scripted walk
+**Overall: 106 of 124 places in story order (85%) have no trainer, wild Pokémon or script command that play refuses**
+(`pt_story`; [story](docs/re/battle.md#coverage)). This does not mean that 85% can be played through: a scripted walk
 from a new game has played the first 24 places, to Eterna City.
 
 **Known problems, being fixed.** Where something is not made yet, play drops it, says so and goes on.
@@ -19,6 +19,10 @@ from a new game has played the first 24 places, to Eterna City.
 - A Pokémon that knows four moves learns no new one when it gains a level. Exp. Share and Lucky Egg do nothing.
 - Where a battle rule is not measured yet, mostly from Hearthome City on, the battle goes on by a simpler one than the
   game's: a move may do only its damage, and a trainer may choose otherwise.
+- Two trainers who fight you together do not start their battle when one carries items (the Valor Lakefront
+  restaurant, the Pokémon Mansion).
+- On Iron Island, Riley does not join one of the battles he should (seen in play).
+- Planting a berry does nothing: the soil stays empty and you keep the berry (seen in play).
 - Water has no wild Pokémon.
 - The script of a Day Care that takes your last party member ends early.
 - A Super Contest does not start: you are put back where you entered it.
@@ -43,7 +47,7 @@ Most of the others were found by reading the code and wait for a test.
 | | Part | Progress | Now |
 |---|---|---|---|
 | 🟡 | Overworld | 20 of 22 [movement kinds](docs/re/movement-kinds.md) | Walking, running, the Bicycle, ice with its snowballs, deep snow, side walls, warps, doors with their walk out, lifts, step triggers and egg cycles with the game's timings; reflections and outlines ([view](docs/design/overworld-view.md), [play](docs/design/play.md), [bike](docs/re/field-movement.md), [ice](docs/re/ice-and-snow.md), [reflection](docs/design/field-moves.md)) |
-| 🟡 | People and scripts | 654 of 720 commands; 3,486 of 4,079 scripts run to their end | Scripts and level scripts run as the game runs them; trainers see the player, show the "!" and walk up, hidden ones pop out ([game-scripts](docs/re/game-scripts.md)) |
+| 🟡 | People and scripts | 668 of 720 commands; 3,493 of 4,079 scripts run to their end | Scripts and level scripts run as the game runs them; trainers see the player, show the "!" and walk up, hidden ones pop out ([game-scripts](docs/re/game-scripts.md)) |
 | 🟡 | Battles | 866 of 927 trainers | The trainers' side matches the game turn by turn, singles and multi; the player's choices have gaps ([battle](docs/re/battle.md#coverage)) |
 | ✅ | Trades | 4 of 4 trades | In-game trades: pick, swap, save and the demo, its backdrops as the game draws them, with a lit ball ([trade](docs/design/trade.md)) |
 | 🟡 | Menus | 16 of 19 screens scripts open | Field, list and choice menus; party, bag, mart, save, naming and Town Map screens; scratch cards, hatching, tutors, Hall of Fame, credits ([field menus](docs/design/field-menus.md)) |
