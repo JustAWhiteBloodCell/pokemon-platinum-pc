@@ -127,6 +127,9 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 		if (auto loaded = loadTrainers(foes); !loaded) {
 			return loaded;
 		}
+		if (std::exchange(resuming_, false)) {
+			opened.beats.clear();
+		}
 		doubleScreen_ = std::move(opened);
 		doubleArt_ = std::move(art);
 		for (std::size_t b = 0; b < 4; ++b) {
@@ -227,6 +230,14 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		}
 		opened.facility = game.wild().keptParty.has_value();
 		opened.traded = state.battlers[0].trainerId != game.wild().trainerId;
+		if (std::exchange(resuming_, false)) {
+			opened.beats.clear();
+			opened.mustSwitch = sim::wild::waiting(game.wild());
+			opened.trainerDue = false;
+			if (game.wild().switchOffered) {
+				askSwitch(opened, game.wild().trainer, data_, text_, pacing_);
+			}
+		}
 		screen_ = std::move(opened);
 		art_ = std::move(art);
 		for (std::uint8_t side = 0; side < 2; ++side) {
@@ -421,6 +432,14 @@ bool lowHp(const BattleScreen &screen) {
 bool lowHp(const DoubleScreen &screen) {
 	return !screen.won && (redBar(screen.drainHp[0], screen.shown.battlers[0].maxHp) ||
 							  redBar(screen.drainHp[2], screen.shown.battlers[2].maxHp));
+}
+
+bool BattlePlay::atChoice() const {
+	if (doubleScreen_) {
+		const std::uint8_t first = doubleScreen_->shown.battlers[0].hp > 0 ? 0 : 2;
+		return doubleScreen_->menu == BattleMenu::Commands && doubleScreen_->asking == first;
+	}
+	return screen_ && screen_->menu == BattleMenu::Commands;
 }
 
 bool BattlePlay::won() const { return doubleScreen_ ? doubleScreen_->won : screen_ && screen_->won; }

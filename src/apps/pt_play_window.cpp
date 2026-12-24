@@ -13,6 +13,7 @@
 #include "apps/play_frontier_view.h"
 #include "apps/play_parts.h"
 #include "apps/poketch_view.h"
+#include "apps/pt_play_hear.h"
 #include "apps/pt_play_notice.h"
 #include "apps/pt_play_parts.h"
 #include "apps/records_screen.h"
@@ -40,6 +41,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	input::Controls *controls = &in.controls;
 	Speaker &speaker = in.speaker;
 	const bool padding = in.padding;
+	apps::TimePlay &time = in.time;
 	apps::Tour tour;
 	auto &settings = args.settings;
 	auto &options = args.options;
@@ -111,7 +113,12 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	if (!notices) {
 		return failed(notices.error().message);
 	}
+	const struct LetGo {
+		apps::TimePlay &time;
+		~LetGo() { time.forget(); }  // its textures go before the renderer, however play ends
+	} letGo{time};
 	const auto makeDrawing = [&]() -> rom::Result<void> {
+		time.forget();
 		battle->forget();
 		menus->forget();
 		shop->forget();
@@ -170,6 +177,24 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		return {};
 	};
 
+	// What the scripts have the field's drawing show.
+	const auto showField = [&](const apps::Game &g) {
+		drawing->wearSavingLook(g.scripts().savingLook);
+		drawing->showDoors(g.scripts().doors);
+		drawing->showPropAnimation(g.scripts().propAnimation);
+		drawing->showLeagueProp(g.scripts().leagueProp);
+		drawing->showWalkways(g.scripts().walkways);
+		if (const auto level = g.scripts().waterLevel) {
+			drawing->showGymWater(script::waterHeight(*level, g.scripts().waterMove));
+		} else {
+			drawing->showGymWater(std::nullopt);
+		}
+		drawing->showGymModels(g.gymModels());
+		drawing->showFloating(g.floating());
+		drawing->showLift(g.state().lift);
+		drawing->showBreak(g.scripts().breakEffect);
+		drawing->showShake(g.scripts().personShake);
+	};
 	// The field with the scripts' menus over it; the board takes the message box's place.
 	const auto fieldScene = [&]() -> rom::Result<render::Scene> {
 		const apps::Game &g = game;
@@ -202,21 +227,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		if (trade->screen()) {
 			return trade->scene(*renderer);  // the trade demo has the whole screen (trade.md, In play)
 		}
-		drawing->wearSavingLook(g.scripts().savingLook);
-		drawing->showDoors(g.scripts().doors);
-		drawing->showPropAnimation(g.scripts().propAnimation);
-		drawing->showLeagueProp(g.scripts().leagueProp);
-		drawing->showWalkways(g.scripts().walkways);
-		if (const auto level = g.scripts().waterLevel) {
-			drawing->showGymWater(script::waterHeight(*level, g.scripts().waterMove));
-		} else {
-			drawing->showGymWater(std::nullopt);
-		}
-		drawing->showGymModels(g.gymModels());
-		drawing->showFloating(g.floating());
-		drawing->showLift(g.state().lift);
-		drawing->showBreak(g.scripts().breakEffect);
-		drawing->showShake(g.scripts().personShake);
+		showField(g);
 		if (records->open() || tower->open() || frontierRecord->open()) {
 			// The records screens draw their own pictures over the field.
 			auto overlays = records->open() ? records->overlays(*renderer, g)
@@ -336,7 +347,16 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		}
 	}
 	platform::Pacer pacer(platform::Window::now(), speed);
-	std::vector<std::uint8_t> saved = game.save();
+	// A state loaded in the middle of a battle: the screen opens at the player's choice.
+	const auto resumeBattle = [&] {
+		if (game.battle() || game.doubles()) {
+			battle->resume();
+		}
+	};
+	resumeBattle();
+	if (time.quick.empty()) {
+		time.quick = game.save();
+	}
 	auto files = seen(game.rules());
 	std::uint64_t lastLook = platform::Window::now(), steps = 0;
 	auto controlsView = apps::ControlsView::forPlayer(tree);
@@ -350,6 +370,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	std::uint64_t lastGoodStep = 0;
 	const auto goBack = [&](const std::string &error) {
 		notices->tell(error, WentOn::Back, platform::Window::now());
+		time.note(error);
 		battle->close();
 		if (lastGood.empty()) {
 			return;
@@ -365,6 +386,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		}
 		battle->close();
 		notices->tell(error, WentOn::LeftBattle, platform::Window::now());
+		time.note(error);
 	};
 	// A choice the battle refuses leaves the menu up, and the battle as it was. The battle is left only when it takes
 	// no other choice either.
@@ -375,10 +397,11 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			leaveBattle(error);
 		}
 	};
+	std::uint64_t battleClock = 0;
 	// The scene of this frame. One that cannot be made ends its battle, or puts the player back where it could.
 	const auto sceneNow = [&]() -> rom::Result<render::Scene> {
 		const bool fighting = battle->active(game) && battle->drawable();
-		auto scene = fighting ? battle->scene(*renderer, platform::Window::now()) : fieldScene();
+		auto scene = fighting ? battle->scene(*renderer, battleClock) : fieldScene();
 		if (scene || args.stopOnError) {
 			return scene;
 		}
@@ -389,12 +412,26 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		}
 		return render::Scene{};
 	};
+	// The moment the time machine's screen has chosen, with the screen's panel over it.
+	const auto timeScene = [&]() -> rom::Result<render::Scene> {
+		rom::Result<render::Scene> scene = render::Scene{};
+		if (auto fight = time.battleScene(*renderer)) {
+			scene = std::move(*fight);
+		} else if (const apps::Game *g = time.shown()) {
+			showField(*g);
+			scene = drawing->at(g->state(), kAspect, g->box());
+		}
+		return time.over(*renderer, scene ? *scene : render::Scene{});
+	};
 	bool fieldHadStep = true;  // the field had the last step: no screen covers it, so the Pokétch may step
 	bool confirm = false;  // pressed, for the next step: a picture with no step keeps it
 	apps::ScriptPointer scriptPointer;
 	std::string scriptError;
 	std::vector<std::string> menuErrors;
 	using input::Action;
+	std::string typed;  // the letters that went to it since the last step
+	// The battle's clock, for its fast HP drain: it goes with the steps, so that the same steps end a drain alike.
+	constexpr std::uint64_t kStepNs = 1'000'000'000 / apps::kPlayStepsPerSecond;
 	bool typing = false;  // 187's naming screen is open: typing goes to it, as in the opening's
 	bool menuShown = false, battleShown = false;
 	if (padding) {
@@ -426,6 +463,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 				for (const char c : event.key) {
 					if (const auto code = apps::typedCode(static_cast<unsigned char>(c))) {
 						menus->type(*code);
+						typed.push_back(c);
 					}
 				}
 			} else if (typing && key && (event.key.size() == 1 || event.key == "Space")) {
@@ -456,6 +494,16 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			std::printf("pt_play --pad: the controls screen %s at poll %llu\n", controlsWere ? "closes" : "opens",
 						static_cast<unsigned long long>(window->polls()));
 		}
+		// The time machine's screen, from anywhere in play: it has the presses, and the game waits.
+		if (!controlsView->open()) {
+			if (const auto did = time.step(game, pressed); did == apps::TimePlay::Did::Went) {
+				speed = pacer.speed();
+				hpDrain = battle->drain();
+				return Ended::WentBack;
+			} else if (did == apps::TimePlay::Did::Has) {
+				pressed &= input::Actions{}.set(static_cast<std::size_t>(Action::Quit)).set(static_cast<std::size_t>(Action::Fullscreen));
+			}
+		}
 		confirm = confirm || input::has(pressed, Action::Confirm);
 		if (input::has(pressed, Action::Quit)) {
 			running = false;
@@ -472,11 +520,15 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			battle->setDrain(battle->drain() == apps::HpDrain::Fast ? apps::HpDrain::Game : apps::HpDrain::Fast, drainMs * 1'000'000);
 		}
 		if (input::has(pressed, Action::Save)) {
-			saved = game.save();
+			time.quick = game.save();
 		}
 		if (input::has(pressed, Action::Load)) {
-			if (auto loaded = game.load(saved); !loaded) {
+			if (auto loaded = game.load(time.quick); !loaded) {
 				std::fprintf(stderr, "pt_play: the saved state: %s\n", loaded.error().message.c_str());
+			} else {
+				time.note("a saved state was loaded");
+				battle->close();
+				resumeBattle();
 			}
 		}
 		if (input::has(pressed, Action::Screens) || input::has(pressed, Action::Mode)) {
@@ -507,12 +559,15 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		}
 		// Every step is drawn, however many there are for this picture (R1).
 		std::uint64_t due = broken ? 0 : pacer.due(platform::Window::now());
-		if (controlsView->open()) {
-			due = 0;  // the steps due while it is open are dropped: the game waits
+		if (controlsView->open() || time.open()) {
+			due = 0;  // the steps due while one is open are dropped: the game waits
 		}
 		const sim::FieldInput input = input::fieldInput(controls->held());
 		input::Actions battlePressed = pressed;  // the menu takes a press once, on the picture's first step
 		for (std::uint64_t i = 0; i < due && running; ++i) {
+			time.record({controls->held(), i == 0 ? pressed : input::Actions{}, i == 0 ? pointer : input::Pointer{}, confirm,
+						 !fieldHadStep, static_cast<std::uint8_t>(pacer.speed()), std::exchange(typed, {})});
+			battleClock += kStepNs / static_cast<std::uint64_t>(pacer.speed());
 			game.countFrame();
 			// The Pokétch's panel steps with the field, and has the presses while it has focus: the field then stands
 			// (docs/design/poketch.md, The panel). Not while a screen over the field had the last step.
@@ -543,7 +598,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 				// The battle has the frame: the field waits (pc.md R2, R3).
 				confirm = false;
 				battleStepped = true;
-				if (auto stepped = battle->step(game, std::exchange(battlePressed, {}), platform::Window::now(),
+				if (auto stepped = battle->step(game, std::exchange(battlePressed, {}), battleClock,
 											  std::exchange(pointer, {})); !stepped) {
 					// A screen that cannot open would fail at every frame.
 					if (battle->drawable()) {
@@ -631,6 +686,9 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 					if (!written) {
 						std::fprintf(stderr, "pt_play: the game was not saved: %s\n", written.error().message.c_str());
 					}
+					if (written) {
+						time.saved();
+					}
 					game.saveFinished(written ? std::optional(std::move(*bytes)) : std::nullopt);
 				}
 			}
@@ -642,65 +700,10 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			}
 			const bool tradeShown = traded && *traded;
 			if (cues) {
-				const script::ScriptState &told = game.scripts();
-				const bool swirlSound = told.screen == script::Screen::Overlay121 &&
-										told.screenFrames == apps::kSwirlSoundFrame;
-				static constexpr std::array<std::uint16_t, 1> kSwirl{apps::kSwirlSound};
-				const auto more = tradeShown      ? std::span<const std::uint16_t>(trade->sounds())
-								  : starter       ? std::span<const std::uint16_t>(starter->sounds)
-								  : swirlSound    ? std::span<const std::uint16_t>(kSwirl)
-								  : menuStepped   ? std::span<const std::uint16_t>(menus->sounds())
-								  : battleStepped ? std::span<const std::uint16_t>(battle->sounds())
-								  : evolutionStepped ? std::span<const std::uint16_t>(evolution->sounds())
-								  : shopStepped   ? std::span<const std::uint16_t>(shop->sounds())
-								  : recordsStepped ? std::span<const std::uint16_t>(records->sounds())
-								  : towerStepped   ? std::span<const std::uint16_t>(tower->sounds())
-								  : frontierStepped ? std::span<const std::uint16_t>(frontierRecord->sounds())
-												  : std::span<const std::uint16_t>();
-				const auto shown = !battleStepped || !battle->active(game) ? apps::BattleShown::None
-								   : battle->won()                         ? apps::BattleShown::Won
-																		   : apps::BattleShown::Fighting;
-				apps::AudioCue cue = cues->next(game, fieldStepped, more, shown);
-				if (fieldStepped && told.legend) {
-					cue.panned = apps::legendSounds(*told.legend);
-				}
-				if (starter && starter->cry) {
-					cue.cries.push_back(*starter->cry);
-				}
-				if (menuStepped && menus->hatchCry()) {
-					cue.cries.push_back(*menus->hatchCry());
-				}
-				if (menus->credits()) {
-					cue.battle = apps::kCreditsMusic;
-				}
-				if (menus->clearSave()) {
-					cue.paused = true;  // no music between the Hall of Fame's and the credits'
-				}
-				if (menus->fame()) {
-					// The Hall of Fame's music holds the field's (field-menus.md, The Hall of Fame).
-					cue.battle = apps::kFameMusic;
-					if (menuStepped && menus->fameCry()) {
-						cue.cries.push_back(*menus->fameCry());
-					}
-				}
-				if (tradeShown) {
-					// The demo's music holds the field's, as a battle's does.
-					cue.battle = trade->screen()->music;
-					cue.cries.insert(cue.cries.end(), trade->cries().begin(), trade->cries().end());
-				}
-				if (evolutionStepped && evolution->screen()) {
-					// The scene's music holds the field's; none plays once B has stopped it.
-					cue.battle = evolution->music();
-					cue.paused = cue.paused || !cue.battle;
-					cue.cries.insert(cue.cries.end(), evolution->cries().begin(), evolution->cries().end());
-				}
-				if (battleStepped) {
-					apps::AudioCues::addBattleCries(game, battle->cries(), cue);
-					cue.lowHp = battle->lowHp();
-					cue.panned.insert(cue.panned.end(), battle->panned().begin(), battle->panned().end());
-					cue.stoppedSounds.insert(cue.stoppedSounds.end(), battle->stopped().begin(), battle->stopped().end());
-				}
-				speaker.hear(cue);
+				speaker.hear(cueOf(*cues, game,
+								   {*battle, *menus, *shop, *records, *tower, *frontierRecord, *evolution, *trade, starter},
+								   {fieldStepped, menuStepped, battleStepped, shopStepped, recordsStepped, towerStepped,
+									frontierStepped, evolutionStepped, tradeShown}));
 			}
 			auto scene = sceneNow();
 			if (!scene) {
@@ -708,11 +711,13 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			}
 			if (game.scriptError() != scriptError) {
 				scriptError = game.scriptError();
+				time.note(scriptError);
 				notices->tell("a script was dropped: " + scriptError, WentOn::Here, platform::Window::now());
 			}
 			if (auto drawn = renderer->draw(notices->over(*renderer, *scene, platform::Window::now())); !drawn) {
 				return failed(drawn.error().message);
 			}
+			time.stepped(game, battle->active(game) ? battle->atChoice() : fieldStepped && !tradeShown && !evolution->screen());
 			constexpr std::uint64_t kLastGoodSteps = 60;
 			if (fieldStepped && steps >= lastGoodStep + kLastGoodSteps && !battle->active(game) &&
 				game.scripts().contexts.empty() && game.state().motion == sim::Motion::Stand && !sim::passing(game.state()) &&
@@ -725,7 +730,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		}
 		if (due == 0) {
 			// Nothing stepped: the picture still shows where the player is, as after a reload, or the controls screen.
-			auto scene = controlsView->open() ? controlsView->scene(*renderer) : sceneNow();
+			auto scene = controlsView->open() ? controlsView->scene(*renderer) : time.open() ? timeScene() : sceneNow();
 			if (!scene) {
 				return failed(scene.error().message);
 			}
@@ -746,6 +751,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		if (legendDrawing) {
 			legendDrawing->pictureEnded();
 		}
+		time.pictureEnded();
 		poketch->pictureEnded();
 		battle->pictureEnded();
 		menus->pictureEnded();

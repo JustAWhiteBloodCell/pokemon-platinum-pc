@@ -336,6 +336,10 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	box_ = box;
 	box_.frame = frameOf(scripts_.options);
 	wild_ = std::move(*wild);
+	// Kept beside the state, and of the play it replaces.
+	heard_ = {};
+	ropeEnded_.reset();
+	scriptError_.clear();
 	return {};
 }
 

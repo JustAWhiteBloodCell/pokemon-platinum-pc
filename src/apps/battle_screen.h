@@ -349,6 +349,11 @@ public:
 	void forget();
 	// Closes the screen, for a battle play left (Game::leaveBattle).
 	void close() { screen_.reset(), doubleScreen_.reset(); }
+	// For a state loaded in the middle of a battle (time-machine.md): the screen closes, and the next step opens it at
+	// the player's choice, with no line of its start.
+	void resume() { close(), resuming_ = true; }
+	// Whether the player is at a battle's first choice of a turn, where the game's state alone brings the battle back.
+	[[nodiscard]] bool atChoice() const;
 	void setDrain(HpDrain mode, std::uint64_t fastNs) { drain_.mode = mode, drain_.fastNs = fastNs; }
 	[[nodiscard]] HpDrain drain() const { return drain_.mode; }
 	// The ROM's battle data it read: species, moves and the rest.
@@ -410,6 +415,7 @@ private:
 	DrainClock drain_{.mode = HpDrain::Fast};
 	std::optional<BattleScreen> screen_;
 	BattleArt art_;
+	bool resuming_ = false;  // resume() was asked, and no screen has opened since
 	std::array<formats::Image, 2> trainerPictures_;  // the foes' trainers, empty without one
 	std::optional<DoubleScreen> doubleScreen_;
 	DoubleArt doubleArt_;

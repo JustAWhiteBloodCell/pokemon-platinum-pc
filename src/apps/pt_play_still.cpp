@@ -140,6 +140,10 @@ int runBench(const rom::Image &image, const fs::Tree &tree, cache::Store *cache,
 	const auto until = start + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(benchSeconds));
 	std::uint64_t steps = 0;
 	std::size_t most = 0;
+	// Play keeps its moments as in the window, so that the rate has their cost in it (time-machine.md).
+	apps::TimeMachine machine;
+	std::size_t stateBytes = 0, states = 0;
+	Clock::duration inMoments{}, longestMoment{};
 	// Where a step's time goes: the field's step, building the scene, the renderer's draw, the wait.
 	Clock::duration inStep{}, inScene{}, inDraw{}, inWait{};
 	while (Clock::now() < until) {
@@ -147,6 +151,17 @@ int runBench(const rom::Image &image, const fs::Tree &tree, cache::Store *cache,
 			const auto t0 = Clock::now();
 			if (auto stepped = game.step(tour.next(game.state())); !stepped) {
 				return fail(stepped.error().message);
+			}
+			machine.record({});
+			if (machine.due()) {
+				const auto from = Clock::now();
+				std::vector<std::uint8_t> state = game.save();
+				stateBytes = std::max(stateBytes, state.size());
+				machine.take(std::move(state), {game.state().zone, false, 0});
+				const auto spent = Clock::now() - from;
+				inMoments += spent;
+				longestMoment = std::max(longestMoment, spent);
+				++states;
 			}
 			const auto t1 = Clock::now();
 			sim::FieldState shownState = game.state();
@@ -191,11 +206,13 @@ int runBench(const rom::Image &image, const fs::Tree &tree, cache::Store *cache,
 	std::printf("{\"device\": \"%s\", \"hardware\": %s, \"scale\": %u, \"layout\": \"one\", \"frame\": %llu, "
 				"\"steps\": %llu, \"seconds\": %.3f, \"steps_per_second\": %.1f, \"ms_per_step\": %.4f, \"rules\": \"%s\", "
 				"\"drawn\": true, \"reload_ms\": 0, \"zone\": %u, \"triangles\": %zu, \"loads\": %zu, \"stalls\": %zu, \"longest_stall_ms\": %.1f, \"longest_call_ms\": %.1f, \"people\": %zu, \"end\": [%u, %d, %d], "
+				"\"moments\": {\"taken\": %zu, \"most_bytes\": %zu, \"ms_each\": %.4f, \"longest_ms\": %.4f}, "
 				"\"ms_per_step_in\": {\"step\": %.4f, \"scene\": %.4f, \"draw\": %.4f, \"wait\": %.4f}}\n",
 				(*device)->name().c_str(), (*device)->hardware() ? "true" : "false", settings.scale,
 				static_cast<unsigned long long>(frame), static_cast<unsigned long long>(steps), took, rate, 1000 / rate,
 				lua::Rules::engine(), options.zone, most, (*drawing)->loads(), (*drawing)->stalls(), (*drawing)->longestStallMs(), (*drawing)->longestCallMs(), game.state().people.size(), s.zone, s.x, s.z,
-				perStep(inStep), perStep(inScene), perStep(inDraw), perStep(inWait));
+				states, stateBytes, std::chrono::duration<double, std::milli>(inMoments).count() / static_cast<double>(std::max<std::size_t>(states, 1)),
+				std::chrono::duration<double, std::milli>(longestMoment).count(), perStep(inStep), perStep(inScene), perStep(inDraw), perStep(inWait));
 	return 0;
 }
 

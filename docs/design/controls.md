@@ -59,6 +59,7 @@ shoulders are the DS's own Start, L and R, and the speed controls move to the tr
 | drain | F4, H | back + north |
 | save, load | F5, F9 | back + up, back + down on the pad |
 | fullscreen | F11 | back + south |
+| rewind: the [time machine](time-machine.md) | F6 | back + right stick pressed |
 | quit | Escape | back + start |
 | controls | F1 | back alone |
 | move1 to move4 | 1 to 4 | none |

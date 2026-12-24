@@ -317,7 +317,14 @@ int main(int argc, char **argv) {
 		if (!args.picture.empty()) {
 			return runPicture(*image, tree, cache, args, **game);
 		}
-		const Ended ended = runWindow({*window, *controls, speaker, padding}, *image, tree, cache, args, **game);
+		auto time = apps::TimePlay::create(*image, tree, user::dataDirectory(user::processEnvironment()), args.options);
+		if (!time) {
+			return fail(time.error().message);
+		}
+		Ended ended = Ended::WentBack;
+		while (ended == Ended::WentBack) {
+			ended = runWindow({*window, *controls, speaker, *time, padding}, *image, tree, cache, args, **game);
+		}
 		if (ended != Ended::Title) {
 			return ended == Ended::Failed ? 1 : 0;
 		}

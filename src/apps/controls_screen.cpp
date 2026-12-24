@@ -21,7 +21,8 @@ using input::Control;
 constexpr std::array<std::string_view, input::kActions> kActionWords{
 	"Up",     "Down",    "Left", "Right",    "Confirm",    "Cancel",     "Run",  "Menu",       "Item",     "L",
 	"R",      "Select",  "Start", "Faster",  "Slower",     "Screens",    "Mode", "HP drain",   "Save state", "Load state",
-	"Quit",   "Fullscreen", "Controls", "Move 1", "Move 2", "Move 3", "Move 4", "Watch", "Next app", "Previous app"};
+	"Quit",   "Fullscreen", "Controls", "Move 1", "Move 2", "Move 3", "Move 4", "Watch", "Next app", "Previous app",
+	"Go back"};
 
 // The pad's buttons by their place, as an Xbox pad and the Steam Deck print them.
 constexpr std::array<std::pair<std::string_view, std::string_view>, 15> kPadWords{{{"south", "A"},

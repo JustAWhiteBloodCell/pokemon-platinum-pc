@@ -54,8 +54,9 @@ enum class Action : std::uint8_t {
 	Watch,      // the Pokétch's panel: shown, given focus, hidden (poketch.md, The panel)
 	WatchNext,  // its next app
 	WatchBack,  // its previous app
+	Rewind,     // the time machine: back in play (time-machine.md)
 };
-inline constexpr std::size_t kActions = 30;
+inline constexpr std::size_t kActions = 31;
 
 // The name used in the bindings file: "up", "confirm", "faster".
 std::string_view nameOf(Action action);
@@ -124,6 +125,8 @@ struct Pointer {
 	bool moved = false;    // the mouse moved since the last step
 	bool clicked = false;  // over the picture
 	bool held = false;     // the left button is down, over the picture
+
+	bool operator==(const Pointer &) const = default;
 };
 
 // What the platform says happened to a control: a button pressed (1) or let go (0), or an axis's new position, -1 to 1.

@@ -18,6 +18,7 @@
 #include "apps/game_audio.h"
 #include "apps/game_audio_speaker.h"
 #include "apps/play.h"
+#include "apps/time_machine_play.h"
 #include "apps/title_screen.h"
 #include "cache/store.h"
 #include "input/controls.h"
@@ -112,13 +113,14 @@ int runBench(const rom::Image &image, const fs::Tree &tree, cache::Store *cache,
 int runPicture(const rom::Image &image, const fs::Tree &tree, cache::Store *cache, Args &args, apps::Game &game);
 
 // How the play in the window ended: the player quit, it failed (and said why), or the credits ended and the game
-// goes back to the title.
-enum class Ended : std::uint8_t { Quit, Failed, Title };
+// goes back to the title; or the time machine put the game at an earlier moment, and the window starts afresh on it.
+enum class Ended : std::uint8_t { Quit, Failed, Title, WentBack };
 
 struct InWindow {
 	platform::Window &window;
 	input::Controls &controls;
 	Speaker &speaker;
+	apps::TimePlay &time;
 	bool padding = false;  // --pad: the field, its menu and battles are printed as they start
 };
 
