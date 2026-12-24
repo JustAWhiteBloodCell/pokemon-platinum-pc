@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "field_test_parts.h"
+#include "sim/honey.h"
 
 namespace {
 
