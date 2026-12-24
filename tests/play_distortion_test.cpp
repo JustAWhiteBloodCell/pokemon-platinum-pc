@@ -159,8 +159,8 @@ void distortionExit(const rom::Image &image, const apps::PlayOptions &base) {
 	member.level = 100;
 	member.hp = member.maxHp = 400;
 	member.attack = member.defence = member.speed = member.spAttack = member.spDefence = 300;
-	member.moves = {33, 0, 0, 0};
-	member.pp = {35, 0, 0, 0};
+	member.moves = {44, 0, 0, 0};  // Bite: a Normal move does nothing to a Ghost
+	member.pp = {25, 0, 0, 0};
 	options.party = {member};
 	PT_CHECK(script::setVariable(options.scripts, kProgress, kBeforeBattle).has_value());
 	auto game = apps::Game::create(image, options);
@@ -184,7 +184,11 @@ void distortionExit(const rom::Image &image, const apps::PlayOptions &base) {
 			continue;
 		}
 		exitUp = exitUp || std::ranges::any_of(g.state().people, [](const sim::Person &p) { return p.id == kExitPerson; });
-		auto stepped = g.step({}, frame % kPressEvery == 0);
+		// The scene after the battle leaves the player facing person 0x84, below; the way out is above.
+		sim::FieldInput pad;
+		const bool turning = exitUp && g.scripts().contexts.empty() && g.state().facing != sim::Facing::Up;
+		pad.dz = turning ? -1 : 0;
+		auto stepped = g.step(pad, !turning && frame % kPressEvery == 0);
 		PT_CHECK(stepped.has_value());
 		if (!stepped) {
 			std::printf("play_test: zone 582: %s\n", stepped.error().message.c_str());
