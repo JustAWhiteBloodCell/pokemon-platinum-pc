@@ -265,7 +265,7 @@ void playersRom() {
 			// - the trades' records, the records' caps and the prize, ribbon and tutor tables were the ROM's;
 			// - save section 12 was a new game's (an empty store, a count of 0).
 			script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
-									  kindOf, 0, 0, lineOf, script::pad::a,
+									  kindOf, 0, lineOf, script::pad::a,
 									  std::array<std::uint16_t, 2>{0, 0}, 0, 0, 0, soundOf, cryOf, noItem, room, nobody, firstPocket,
 									  std::array<std::uint8_t, 4>{1, 1, 1, 24}, 0, 1, 0, 0, 12, 0, false, 0, 3,
 									  [](std::uint16_t, std::uint16_t) { return std::optional<std::uint16_t>{66}; },
@@ -468,7 +468,7 @@ void playersRom() {
 	}
 	script::ScriptState home;
 	home.number = 0x7E4;
-	const script::Input atHome{true, true, true, {}, kindOf, 0, 0, lineOf, script::pad::a, std::nullopt, 0, 1, 414,
+	const script::Input atHome{true, true, true, {}, kindOf, 0, lineOf, script::pad::a, std::nullopt, 0, 1, 414,
 							   soundOf, cryOf};
 	PT_CHECK(script::start(home, files, formats::resolveScript(0x7E4, 0, 0)));
 	script::Result<void> r = {};

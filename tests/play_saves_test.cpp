@@ -229,15 +229,6 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 		waiting.giftType = 7;
 		PT_CHECK(!apps::mysteryGiftOf(&waiting, bag, pockets));
 	}
-	// 229's partner: 0x403F while the companion flag is set, else none (battle-doubles.md, Command 229 under the
-	// companion).
-	{
-		script::ScriptState walk;
-		PT_CHECK(script::setVariable(walk, 0x403F, 608));
-		PT_CHECK(apps::travellingPartner(walk) == 0);
-		PT_CHECK(script::setFlag(walk, script::kCompanionFlag, true));
-		PT_CHECK(apps::travellingPartner(walk) == 608);
-	}
 	// With PT_NEWGAME (the directory of tools/harness/script_new_game.py's dumps), every flag and variable 9600 sets in
 	// the game, from the game's field generator, against ours.
 	if (const char *dumps = std::getenv("PT_NEWGAME")) {

@@ -56,7 +56,8 @@ std::optional<UseFadeFrames> fadeFramesOf(sim::PartyUse use) {
 	case sim::PartyUse::Teleport: return kTeleportFadeFrames;
 	case sim::PartyUse::Fly: return kFlyFadeFrames;
 	case sim::PartyUse::Defog:
-	case sim::PartyUse::Flash: case sim::PartyUse::Chatter:
+	case sim::PartyUse::Flash:
+	case sim::PartyUse::Chatter:
 	case sim::PartyUse::SweetScent: break;
 	}
 	return std::nullopt;
@@ -136,12 +137,6 @@ std::uint8_t savedStars(const sim::wild::DexBits &caught, const sim::wild::DexBi
 		values = values || starValues[i] >= kValueBar;
 	}
 	return static_cast<std::uint8_t>((dex >= kDexBar) + values + ((starWord & kWordBits) >= kWordBar));
-}
-
-std::uint16_t travellingPartner(const script::ScriptState &scripts) {
-	constexpr std::uint16_t kPartnerVariable = 0x403F;
-	const bool companion = script::flag(scripts, script::kCompanionFlag).value_or(false);
-	return companion ? script::variable(scripts, kPartnerVariable).value_or(0) : 0;
 }
 
 // 574's waiting gift (script-commands/500-599.md, Command 574): a new game's none, and from a save its first slot. An
@@ -288,10 +283,9 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 							   std::uint16_t pad) const {
 	const auto fighters = static_cast<std::uint8_t>(std::count_if(
 		wild_.party.begin(), wild_.party.end(), [](const sim::battle::Battler &b) { return sim::battle::able(b); }));
-	const std::uint16_t partner = travellingPartner(scripts);
 	script::Input told{out, press, state.motion == sim::Motion::Stand,
 					   [&state](std::uint16_t id) { return sim::movementOf(state, id); },
-					   trainerKind_, fighters, partner, trainerText_, pad, tileOf(state)};
+					   trainerKind_, fighters, trainerText_, pad, tileOf(state)};
 	told.badges = wild_.badges;
 	told.hatched = static_cast<std::uint8_t>(
 		std::ranges::count(wild_.party, false, &sim::battle::Battler::egg));

@@ -35,7 +35,7 @@ Commands::Meaning battle(Battle kind) {
 		} else if (kind == Battle::Partnered) {
 			r = {t[1], t[0], t[2]};
 		} else {
-			r = {t[0], m.input().partner, t[1]};
+			r = {t[0], travellingPartner(m.state()), t[1]};
 		}
 		m.state().battle = r;
 		m.context().until = Until::Battle;
@@ -345,6 +345,12 @@ Result<Flow> onRematchTrainer(Machine &m) {
 }
 
 }  // namespace
+
+std::uint16_t travellingPartner(const ScriptState &state) {
+	constexpr std::uint16_t kPartnerVariable = 0x403F;
+	const bool companion = flag(state, kCompanionFlag).value_or(false);
+	return companion ? variable(state, kPartnerVariable).value_or(0) : 0;
+}
 
 void addBattleCommands(Commands &c) {
 	c.set(Command::RematchTrainer, onRematchTrainer);

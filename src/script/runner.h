@@ -155,8 +155,6 @@ struct Input {
 	// How many of the party's Pokémon can fight (not eggs, not fainted), asked by 238; none where no party is given,
 	// and 238 then fails.
 	std::optional<std::uint8_t> fighters = {};
-	// The trainer number of the player's travelling partner, 0 for none; 229 puts it in the battle it asks for.
-	std::uint16_t partner = 0;
 	TrainerText trainerText = {};  // asked by 230; empty where no trainer messages are, and 230 then fails
 	std::uint16_t pressed = 0;  // the keys newly pressed this frame, as `pad` bits; read by 58, 59 and 62
 	// The player's tile x and z on the zone's grid, asked by 105; none where no field is, and 105 then fails.
@@ -594,6 +592,10 @@ Result<void> start(ScriptState &state, const Files &files, const formats::Script
 // Runs context `index` until it yields, ends or fails. Ending leaves the context in place; step removes it.
 Result<Flow> run(ScriptState &state, const Commands &commands, const Files &files, const Input &input,
 				 std::size_t index, rom::Bytes file, std::size_t limit = kCommandsPerFrame);
+
+// The trainer travelling with the player, whom 229 puts in its battle as it runs: variable 0x403F while the companion
+// flag 0x961 is set, else 0, none (script-commands/200-299.md, Commands 229, 672 and 239).
+std::uint16_t travellingPartner(const ScriptState &state);
 
 // What 92 keeps of what the microphone heard: kChatterBytes, two samples of 4 bits in each, the first in the low half
 // (docs/re/sound.md, Chatot's recorded cry); silence past `heard`'s end.

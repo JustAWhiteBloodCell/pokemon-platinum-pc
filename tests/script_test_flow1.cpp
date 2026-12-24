@@ -119,6 +119,29 @@ void chatotCry() {
 	}
 }
 
+// 229 reads the partner as it runs: what the script did to the flag and the variable in the same frame counts
+// (tools/harness/script_partner.py).
+void battlePartner() {
+	constexpr std::uint16_t kClear = 354, kPartner = 0x403F;
+	const auto partnerOf = [](bool walking, auto write) {
+		Builder b(1);
+		b.entry(0);
+		write(b);
+		b.op(trainerBattle).u16(835).u16(836).op(cmd::end);
+		const Blob file = b.done();
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, kPartner, 609) && script::setFlag(s, script::kCompanionFlag, walking));
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, script::Commands::engine(), one(file)));
+		PT_CHECK(s.battle && s.battle->enemy1 == 835 && s.battle->enemy2 == 836);
+		return s.battle ? s.battle->partner : std::uint16_t{0xFFFF};
+	};
+	PT_CHECK(partnerOf(true, [](Builder &) {}) == 609);
+	PT_CHECK(partnerOf(false, [](Builder &) {}) == 0);
+	PT_CHECK(partnerOf(false, [](Builder &b) { b.op(kClear).op(setCompanion); }) == 609);
+	PT_CHECK(partnerOf(true, [](Builder &b) { b.op(kClear); }) == 0);
+	PT_CHECK(partnerOf(true, [](Builder &b) { b.op(setNumber).u16(kPartner).u16(608); }) == 608);
+}
+
 }  // namespace
 
 void flow1() {
@@ -397,14 +420,13 @@ void flow1() {
 		bt.op(cmd::end);
 		const Blob btf = bt.done();
 		script::ScriptState e;
-		script::Input withPartner;
-		withPartner.partner = 7;
-		PT_CHECK(script::start(e, one(btf), {0, 0, 0}) && script::step(e, commands, one(btf), withPartner));
+		PT_CHECK(script::setVariable(e, 0x403F, 7) && script::setFlag(e, script::kCompanionFlag, true));
+		PT_CHECK(script::start(e, one(btf), {0, 0, 0}) && script::step(e, commands, one(btf)));
 		PT_CHECK(e.battle == want && e.contexts.size() == 1);
-		PT_CHECK(script::step(e, commands, one(btf), withPartner) && e.contexts.size() == 1);
+		PT_CHECK(script::step(e, commands, one(btf)) && e.contexts.size() == 1);
 		e.battle.reset();
 		e.battleResult = 2;
-		PT_CHECK(script::step(e, commands, one(btf), withPartner) && e.contexts.empty());
+		PT_CHECK(script::step(e, commands, one(btf)) && e.contexts.empty());
 		PT_CHECK(script::variable(e, 0x8005) == 0 && script::variable(e, 0x8006) == 1);
 	}
 	for (const auto &[result, notLostWant, otherWant] :
@@ -578,4 +600,5 @@ void flow1() {
 		PT_CHECK(!runAll(none, bad.done()));
 	}
 	chatotCry();
+	battlePartner();
 }
