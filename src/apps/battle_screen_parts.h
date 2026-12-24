@@ -226,7 +226,7 @@ inline void hear(std::vector<std::uint16_t> &sounds, std::vector<PannedSound> &p
 	}
 }
 
-// Asks for what `beat` starts or stops, if it is a Sound, Cry, Stop or Victory beat; whether it is.
+// Does what `beat` asks for, if it is one of those that take no frame, but for Foe; whether it is.
 template <typename Screen>
 bool heard(Screen &screen, const Beat &beat) {
 	switch (beat.kind) {
@@ -241,6 +241,9 @@ bool heard(Screen &screen, const Beat &beat) {
 		return true;
 	case Beat::Kind::Victory:
 		screen.won = true;
+		return true;
+	case Beat::Kind::Away:
+		screen.away[beat.side % screen.away.size()] = beat.number != 0;
 		return true;
 	default:
 		return false;
@@ -347,6 +350,34 @@ bool drainFrame(std::uint32_t &hp, std::optional<std::uint64_t> &start, std::uin
 // the line stays shown through the waits. The animation starts as the line's letters are out. Its cry is `cries`'s (cryOf).
 void playUsed(std::deque<Beat> &beats, Beat used, const std::vector<formats::move_animation::Sound> &sounds,
 			  std::uint16_t cries, std::uint8_t side);
+
+using MoveSoundList = std::vector<formats::move_animation::Sound>;
+
+// How the screen shows a two-turn move (battle-view.md, Two-turn moves).
+struct TwoTurnShown {
+	std::uint16_t effect;
+	std::uint16_t line = 0;                // the player's form of the line that ends its first turn; 0: not measured
+	std::uint32_t lineAt = 0;              // frames from the first turn's last sound to it
+	std::optional<std::uint32_t> gone{};   // and to the user's sprite leaving; none: it stays
+};
+const TwoTurnShown *twoTurnShown(const sim::battle::Data &data, std::uint16_t move);
+
+// Whether `action` is a two-turn move's first turn: it aims at its own user.
+bool leaves(const sim::battle::Data &data, const sim::battle::Action &action);
+
+// The sounds of the action's animation; none with the battle scene OFF.
+const MoveSoundList &soundsFor(const MoveSounds *sounds, const Pacing &pacing, const sim::battle::Data &data,
+							   const sim::battle::Action &action);
+
+// A two-turn move's first turn: its animation with no line, the user gone from the screen, then the line `said`.
+void playLeaving(std::deque<Beat> &beats, const TwoTurnShown &shown, const Beat &said, const MoveSoundList &sounds,
+				 std::uint8_t battler);
+
+// After playUsed of a two-turn move's strike: the user is back at its last sound.
+void playBack(std::deque<Beat> &beats, bool sounded, std::uint8_t battler);
+
+// Ends a turn's beats with every battler shown or gone as `after` has it; `away` is as the beats begin.
+void settleAway(std::deque<Beat> &beats, std::span<const bool> away, const BattleState &after, const sim::battle::Data &data);
 
 // The HP battler `b` (drawn as `shown`, at `hp` so far this turn) ends at if it eats its berry now: it holds an item
 // the turn used up (or the battle ended), it got HP back from it, and it stands at half its maximum or less.

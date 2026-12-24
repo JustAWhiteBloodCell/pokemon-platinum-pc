@@ -43,9 +43,16 @@ an argument block, `55 n` and n words, read by the command before it and skipped
 
 Offsets count in words from the operand word that holds them (`confirmed` by the walk: every target lands on a
 command). 2 N and 3 repeat what lies between them N times (three deep); 10 calls and 11 returns (three deep); 15
-jumps. 13 A B goes by A or B on the side of the attacker (the explainer's reading, `likely`; which bit is which side is
-a `guess`); 14, 64, 70, 71 and 72 branch on the battle (the move's kind, the battlers' sides and types). 4 ends the
-script once its objects and its sound are done, or after 90 frames.
+jumps. 13 A B goes by A or B on the form of the move: a two-turn move takes A in the turn its user goes away or
+charges and B in the turn it strikes, on either side. 14, 64, 70, 71 and 72 branch on the battle (the move's kind, the
+battlers' sides and types). 4 ends the script once its objects and its sound are done, or after 90 frames.
+
+`confirmed` for 13 by `tools/harness/audio_two_turns.py`: Fly, SolarBeam, Dig, Sky Attack, Dive, Bounce and Shadow
+Force, used by the player's Pokémon and by the wild one, start the sequences of A in the first turn and those of B in
+the second, 14 of 14. By the attacker's side, the explainer's first reading, each would play the same one both times.
+Other moves hold a 13 too (Razor Wind, Bide, Skull Bash, Curse, Present, Future Sight, Brick Break and others); what
+chooses their form is not measured, and the engine takes A, but B for Razor Wind and Skull Bash, whose first turn it
+does not play.
 
 ### Time and sound
 
@@ -75,12 +82,19 @@ Tackle's 1833 starts 10 frames after its script's first command and Growl's firs
 reader puts both at frame 0. Both scripts open with the same commands, ending in a 1, which waits those frames.
 Growl's second cry (mode 10) starts when the first ends, 28 frames later (its 66).
 
+**The waits.** The 31 moves that hold a 73 or a 79, in the game against `soundsOf`, which gives the waits no time
+(`likely`: one run each with the hooks of `audio_move_sounds.py`). 14 agree within a frame of the first sound: 118,
+132, 137, 193, 199, 212, 252, 265, 266, 275, 306, 333, 337 and 338. Six have sounds that come later in the game: 184
+by 26 frames, 207 by 21, 232 by 76, 259 by 39 (its last two), 269 by 124 and 288 by 26. Not compared: 57, 81 and 330,
+which branch, and 90, 134, 155, 226, 270, 271, 274 and 415, which failed in that battle.
+
 ## In the engine
 
-`formats::move_animation::soundsOf` walks a script for an attacker on either side and gives its sounds by time: each
-sequence started (25's and 26's at their own times) or stopped, cry and cry wait, with the frame counted from the 0
-waits before it and the pan, with its moves, turned for the side. A wait for a task (1, 20) counts no frames, so what
-comes after one in the script is early. Where the script branches on the battle it takes the first way, but 13 by the side. It refuses a command
-outside the table, operands, a block or a jump outside the script, nesting over three, and a script that runs 65,536
-commands. `battledata_test` checks it on synthetic scripts and, with `PT_ROM`, reads every member for both sides:
-Tackle plays 1833 at pan 117, and the foe's Growl cries in mode 9 at 117, waits, and cries in mode 10.
+`formats::move_animation::soundsOf` walks a script for an attacker on either side and one form of the move, and gives
+its sounds by time: each sequence started (25's and 26's at their own times) or stopped, cry and cry wait, with the
+frame counted from the 0 waits before it and the pan, with its moves, turned for the side. A wait for a task (1, 20)
+counts no frames, so what comes after one in the script is early. Where the script branches on the battle it takes the
+first way, but 13 by the form. It refuses a command outside the table, operands, a block or a jump outside the script,
+nesting over three, and a script that runs 65,536 commands. `battledata_test` checks it on synthetic scripts and, with
+`PT_ROM`, reads every member for both sides: Tackle plays 1833 at pan 117, and the foe's Growl cries in mode 9 at 117,
+waits, and cries in mode 10.

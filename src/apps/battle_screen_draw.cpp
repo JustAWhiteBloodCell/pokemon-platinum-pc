@@ -203,6 +203,11 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 	if (screen.foeHidden) {
 		drawn.sprites[1] = {};
 	}
+	for (std::size_t b = 0; b < screen.away.size(); ++b) {
+		if (screen.away[b]) {
+			drawn.sprites[b] = {};  // its box stays (battle-view.md, Two-turn moves)
+		}
+	}
 	// Behind the trainer beaten with it, the fallen foe is gone; one that comes next is drawn from its own beat.
 	const bool foeGone = screen.trainerOff && screen.shown.battlers[1].hp == 0 && screen.drainHp[1] == 0;
 	if (foeGone) {
@@ -281,6 +286,9 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 		if (battler.hp == 0 && screen.drainHp[b] == 0) {
 			drawn.sprites[b] = {};  // fainted: its sprite and box are gone
 			continue;
+		}
+		if (screen.away[b]) {
+			drawn.sprites[b] = {};
 		}
 		HpBoxShown shown;
 		shown.name = battlerName(battler, text);

@@ -41,9 +41,12 @@ struct Sound {
 	bool operator==(const Sound &) const = default;
 };
 
+// Which of a two-turn move's two forms its script plays (13): the user going away or charging, or its strike.
+enum class Form : std::uint8_t { First, Second };
+
 // The sounds of a script played for an attacker on the foe's side (`foe`) or the player's, in the order they
 // come. Where the script branches on the battle, the first way is taken (move-animations.md, Flow). An error for
 // a command outside the table, operands or a jump outside the script, or a script that runs 65,536 commands.
-[[nodiscard]] Result<std::vector<Sound>> soundsOf(Bytes script, bool foe);
+[[nodiscard]] Result<std::vector<Sound>> soundsOf(Bytes script, bool foe, Form form = Form::First);
 
 }  // namespace pt::formats::move_animation

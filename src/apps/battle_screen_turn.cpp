@@ -67,6 +67,96 @@ void playUsed(std::deque<Beat> &beats, Beat used, const std::vector<formats::mov
 	}
 }
 
+namespace {
+
+using sim::battle::Effect;
+
+// Effects the engine plays as one turn's plain damage: only their strike is shown.
+constexpr std::uint16_t kRazorWind = 39, kSkyAttack = 75, kSkullBash = 145;
+
+constexpr std::array kTwoTurnsShown{
+	TwoTurnShown{raw(Effect::Fly), 223, 100, 0},
+	TwoTurnShown{raw(Effect::Dig), 226, 150, 62},
+	TwoTurnShown{raw(Effect::Dive), 229, 132, 54},
+	TwoTurnShown{raw(Effect::Bounce), 232, 66, 14},
+	TwoTurnShown{raw(Effect::ShadowForce), 1082, 68, 54},
+	TwoTurnShown{raw(Effect::SolarBeam), 214, 180},
+	TwoTurnShown{kRazorWind},
+	TwoTurnShown{kSkyAttack},
+	TwoTurnShown{kSkullBash},
+};
+
+Beat awayBeat(std::uint8_t battler, bool gone) {
+	Beat beat{Beat::Kind::Away};
+	beat.side = battler;
+	beat.number = gone ? 1 : 0;
+	return beat;
+}
+
+}  // namespace
+
+const TwoTurnShown *twoTurnShown(const sim::battle::Data &data, std::uint16_t move) {
+	if (move >= data.moves.size()) {
+		return nullptr;
+	}
+	const auto *row = std::ranges::find(kTwoTurnsShown, data.moves[move].effect, &TwoTurnShown::effect);
+	return row != kTwoTurnsShown.end() ? row : nullptr;
+}
+
+bool leaves(const sim::battle::Data &data, const sim::battle::Action &action) {
+	const TwoTurnShown *shown = twoTurnShown(data, action.move);
+	return shown != nullptr && shown->line != 0 && action.target == action.battler;
+}
+
+const MoveSoundList &soundsFor(const MoveSounds *sounds, const Pacing &pacing, const sim::battle::Data &data,
+							   const sim::battle::Action &action) {
+	static const MoveSoundList none;
+	const bool strikes = twoTurnShown(data, action.move) != nullptr && !leaves(data, action);
+	const std::size_t row = (action.battler & 1u) + (strikes ? kSecondForm : 0);
+	const bool animated = sounds != nullptr && pacing.move != pacing.moveNoScene && action.move < (*sounds)[row].size();
+	return animated ? (*sounds)[row][action.move] : none;
+}
+
+void playLeaving(std::deque<Beat> &beats, const TwoTurnShown &shown, const Beat &said, const MoveSoundList &sounds,
+				 std::uint8_t battler) {
+	std::uint32_t now = 0;
+	const auto at = [&](std::uint32_t frame, const Beat &beat) {
+		if (frame > now) {
+			beats.push_back(wait(frame - now));
+			now = frame;
+		}
+		beats.push_back(beat);
+	};
+	for (const formats::move_animation::Sound &s : sounds) {
+		at(kAnimationLead + s.frame, beatOf(s, 0, battler));
+	}
+	const std::uint32_t last = now;
+	const bool animated = !sounds.empty();
+	if (shown.gone) {
+		at(animated ? last + *shown.gone : last, awayBeat(battler, true));
+	}
+	at(animated ? last + shown.lineAt : last, said);
+}
+
+void playBack(std::deque<Beat> &beats, bool sounded, std::uint8_t battler) {
+	beats.insert(beats.end() - (sounded ? 1 : 0), awayBeat(battler, false));  // before the wait after the last sound
+}
+
+void settleAway(std::deque<Beat> &beats, std::span<const bool> away, const BattleState &after,
+				const sim::battle::Data &data) {
+	for (std::uint8_t b = 0; b < std::min<std::size_t>(after.count, away.size()); ++b) {
+		const Battler &x = after.battlers[b];
+		const bool gone = airborne(x, data) || underground(x, data) || underwater(x, data) || vanished(x, data);
+		bool last = away[b];
+		for (const Beat &beat : beats) {
+			last = beat.kind == Beat::Kind::Away && beat.side == b ? beat.number != 0 : last;
+		}
+		if (gone != last) {
+			beats.push_back(awayBeat(b, gone));
+		}
+	}
+}
+
 }  // namespace battle_parts
 
 namespace {
@@ -136,18 +226,30 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 	for (const sim::battle::Action &action : turn.actions) {
 		const std::uint8_t self = action.battler & 1, other = self ^ 1;
 		const std::uint16_t form = formOf(self, screen.shown);
-		Beat used = line(screen, text, pacing, kMoveUseMessages, static_cast<std::uint16_t>(3 * action.move + form), self,
-						 usedHold(pacing, data, action.move));
-		const bool animated = sounds != nullptr && pacing.move != pacing.moveNoScene && action.move < (*sounds)[self].size();
-		playUsed(screen.beats, used, animated ? (*sounds)[self][action.move] : std::vector<formats::move_animation::Sound>{},
-				 cryOf(screen.shown.battlers[self]), self);
-		if (!action.hit) {
-			screen.beats.push_back(line(screen, text, pacing, kBattleBank, static_cast<std::uint16_t>(kMissed + form), self, pacing.hold));
+		const MoveSoundList &heard = soundsFor(sounds, pacing, data, action);
+		const TwoTurnShown *twoTurn = twoTurnShown(data, action.move);
+		if (leaves(data, action)) {
+			playLeaving(screen.beats, *twoTurn,
+						line(screen, text, pacing, kBattleBank, static_cast<std::uint16_t>(twoTurn->line + form), self, pacing.hold),
+						heard, self);
 			eat(self);
 			continue;
 		}
 		const formats::move::Move *move = action.move < data.moves.size() ? &data.moves[action.move] : nullptr;
 		const std::uint32_t factor = move != nullptr && move->power > 0 ? effectiveness(move->type, screen.shown.battlers[other], data) : 100;
+		// A move that misses or does nothing has no animation (battle-view.md, Playing).
+		const bool lands = action.hit && factor != 0;
+		const Beat used = line(screen, text, pacing, kMoveUseMessages, static_cast<std::uint16_t>(3 * action.move + form), self,
+							   lands ? usedHold(pacing, data, action.move) : pacing.statusNoScene);
+		playUsed(screen.beats, used, lands ? heard : MoveSoundList{}, cryOf(screen.shown.battlers[self]), self);
+		if (twoTurn != nullptr) {
+			playBack(screen.beats, lands && !heard.empty(), self);
+		}
+		if (!action.hit) {
+			screen.beats.push_back(line(screen, text, pacing, kBattleBank, static_cast<std::uint16_t>(kMissed + form), self, pacing.hold));
+			eat(self);
+			continue;
+		}
 		if (action.damage > 0) {
 			hp[other] = static_cast<std::uint16_t>(hp[other] > action.damage ? hp[other] - action.damage : 0);
 			screen.beats.push_back(hitSound(factor, other));
@@ -223,6 +325,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 			screen.coming->hp = comingHp;
 			screen.shown.battlers[0] = before.battlers[0];
 		}
+		settleAway(screen.beats, screen.away, *after, data);
 	} else {
 		screen.ending = true;
 	}

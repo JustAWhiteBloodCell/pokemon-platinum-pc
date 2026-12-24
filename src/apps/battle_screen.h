@@ -73,8 +73,9 @@ struct DrainClock {
 struct Beat {
 	// Sound: asks for sequence `number`; Foe: hides the foe's sprite (number 0) or shows it (1); Cry: asks for species
 	// `number`'s cry in mode `entry`, panned to `side`'s place; Stop: ends sequence `number`; Victory: its music starts.
-	// They take no frame. Trainer: the foes' trainer `side`, 0 or 1, slides in (number 1) or out (0).
-	enum class Kind : std::uint8_t { Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry, Stop, Victory, Trainer };
+	// Away: hides battler `side`'s sprite between a two-turn move's turns (number 1) or shows it again (0). They take
+	// no frame. Trainer: the foes' trainer `side`, 0 or 1, slides in (number 1) or out (0).
+	enum class Kind : std::uint8_t { Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry, Stop, Victory, Trainer, Away };
 	Kind kind = Kind::Line;
 	std::uint16_t bank = 0, entry = 0;  // Line: the message
 	std::uint8_t side = 0;              // Line: whose name buffer 0 holds, kPlayerSide the player's, kFoeTrainer
@@ -143,6 +144,7 @@ struct BattleScreen {
 	bool traded = false;  // its original trainer is not the player: the boosted experience line
 	std::vector<std::uint16_t> playerName;  // character codes, for lines that name the player
 	bool foeHidden = false;                 // in the ball
+	std::array<bool, 2> away{};             // by battler: between a two-turn move's turns, its sprite gone
 	// The foe's trainer: class and name for the lines that name them, what they say in the battle, and how far their
 	// picture is off its place to the right, none while it is not shown (battle-view.md, Trainers' lines).
 	std::array<std::vector<std::uint16_t>, 2> trainerNames;
@@ -189,9 +191,10 @@ void showDrain(BattleScreen &screen, const DrainClock &clock);
 // called back; then the member comes out (a SendIn beat) and its line. `looks` is the member's.
 void playSwitch(BattleScreen &screen, std::uint8_t member, const FighterLooks &looks, const BattleText &text,
 				const Pacing &pacing);
-// Each move's animation's sounds, by the attacker's side (0 the player's, 1 the foe's) and move number
-// (move-animations.md); a move whose script was refused has none.
-using MoveSounds = std::array<std::vector<std::vector<formats::move_animation::Sound>>, 2>;
+// Each move's animation's sounds, by the attacker's side (0 the player's, 1 the foe's; + kSecondForm for the turn a
+// two-turn move strikes) and move number (move-animations.md); a move whose script was refused has none.
+inline constexpr std::size_t kSecondForm = 2;
+using MoveSounds = std::array<std::vector<std::vector<formats::move_animation::Sound>>, 2 * kSecondForm>;
 [[nodiscard]] rom::Result<MoveSounds> readMoveSounds(const fs::Tree &tree);
 
 // The turn just played, as beats: a thrown ball first (battle-view.md, Catching): the throw's line, the ball's sounds,
@@ -230,6 +233,7 @@ void playBeaten(BattleScreen &screen, std::uint32_t prize, std::optional<std::ui
 struct DoubleScreen {
 	sim::battle::BattleState shown;  // what is drawn: HP as drained so far
 	std::array<std::uint32_t, 4> drainHp{};   // in 1/256
+	std::array<bool, 4> away{};               // as BattleScreen's
 	std::deque<Beat> beats;
 	std::uint32_t beatFrame = 0;
 	std::optional<std::uint64_t> drainStart;

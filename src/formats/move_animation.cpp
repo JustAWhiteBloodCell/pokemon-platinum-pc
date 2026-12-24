@@ -14,7 +14,7 @@ constexpr std::uint32_t kMaxCommands = 65536;
 constexpr std::size_t kDepth = 3;  // loops and calls each
 
 enum Command : std::uint32_t {
-	kWait = 0, kLoop = 2, kLoopEnd = 3, kEnd = 4, kPlay = 5, kCall = 10, kReturn = 11, kBySide = 13, kIfEqual = 14,
+	kWait = 0, kLoop = 2, kLoopEnd = 3, kEnd = 4, kPlay = 5, kCall = 10, kReturn = 11, kByForm = 13, kIfEqual = 14,
 	kJump = 15, kPlayPanned = 22, kPlaySwept = 24, kPlayAgain = 25, kPlayLater = 26, kStop = 44, kList = 45, kBlock = 55, kIfKind = 64, kCry = 65,
 	kCryWait = 66, kSwitch = 70, kIfTrue = 71, kIfSame = 72, kLongList = 78,
 };
@@ -114,7 +114,7 @@ void hear(const Walk &w, std::uint32_t command, bool foe, std::vector<Sound> &ou
 }
 
 // Moves w.at past the command, following the flow commands; false at the script's end; an error for a bad target.
-Result<bool> advance(Walk &w, std::uint32_t command, std::size_t operands, bool foe) {
+Result<bool> advance(Walk &w, std::uint32_t command, std::size_t operands, Form form) {
 	const std::size_t a = w.at + 1, after = a + operands;
 	const auto jump = [&](std::size_t i) -> Result<bool> {
 		const auto to = w.target(i);
@@ -160,8 +160,8 @@ Result<bool> advance(Walk &w, std::uint32_t command, std::size_t operands, bool 
 	case kSwitch:
 	case kIfKind:
 		return jump(a + (command == kIfKind ? 1 : 0));
-	case kBySide:
-		return jump(foe ? a + 1 : a);
+	case kByForm:
+		return jump(form == Form::Second ? a + 1 : a);
 	default:
 		break;
 	}
@@ -171,7 +171,7 @@ Result<bool> advance(Walk &w, std::uint32_t command, std::size_t operands, bool 
 
 }  // namespace
 
-Result<std::vector<Sound>> soundsOf(Bytes script, bool foe) {
+Result<std::vector<Sound>> soundsOf(Bytes script, bool foe, Form form) {
 	if (script.size() % kWord != 0) {
 		return std::unexpected(Error{"move animation: " + std::to_string(script.size()) + " bytes, not whole words"});
 	}
@@ -198,7 +198,7 @@ Result<std::vector<Sound>> soundsOf(Bytes script, bool foe) {
 			return std::unexpected(at(w, "operands past the script's end"));
 		}
 		hear(w, *command, foe, out);
-		auto more = advance(w, *command, *operands, foe);
+		auto more = advance(w, *command, *operands, form);
 		if (!more) {
 			return std::unexpected(more.error());
 		}

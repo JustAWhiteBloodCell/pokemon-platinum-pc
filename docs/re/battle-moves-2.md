@@ -190,8 +190,8 @@ engine lifts it; only a double battle can show it, and none was run.
 rule: a target seen using Protect gives -1 to Fly and nothing to Shadow Force. `confirmed` by the charge cases.
 Without the block, 430 of 441 (Fly) and 420 of 435 (Shadow Force); with the -1 for Shadow Force, 472 of 476.
 
-**Not measured, refused by the engine:** as for Bounce. The message of 1243 is not shown, and neither move has a picture
-or sound of its own in the battle screen.
+**Not measured, refused by the engine:** as for Bounce. The message of 1243 is not shown. The battle
+screen's lines, sounds and sprites of both: battle-view.md, Two-turn moves.
 
 ## What misses a hidden battler
 

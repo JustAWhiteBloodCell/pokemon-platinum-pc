@@ -274,16 +274,35 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 	std::optional<std::uint8_t> lastUser;
 	for (const sim::battle::Action &action : turn.actions) {
 		const std::uint8_t self = action.battler & 3, other = action.target & 3;
+		const TwoTurnShown *twoTurn = twoTurnShown(data, action.move);
+		const MoveSoundList &heard = soundsFor(sounds, pacing, data, action);
+		if (leaves(data, action)) {
+			playLeaving(screen.beats, *twoTurn,
+						doubleLine(screen, text, pacing, kBattleBank, static_cast<std::uint16_t>(twoTurn->line + doubleForm(self)),
+								   self, pacing.hold),
+						heard, self);
+			lastUser = self;
+			eat(self);
+			continue;
+		}
+		const auto factorOf = [&](const sim::battle::Action &a) {
+			const formats::move::Move *move = a.move < data.moves.size() ? &data.moves[a.move] : nullptr;
+			return move != nullptr && move->power > 0 ? effectiveness(move->type, screen.shown.battlers[a.target & 3], data) : 100;
+		};
+		const std::uint32_t factor = factorOf(action);
 		// A move that hits both foes is one Action a target, under one message.
 		if (lastUser != self) {
-			Beat used = doubleLine(screen, text, pacing, kMoveUseMessages,
-								   static_cast<std::uint16_t>(3 * action.move + doubleForm(self)), self,
-								   usedHold(pacing, data, action.move));
-			// The animations' scripts are by the attacker's side, the player's or the foe's.
-			const std::uint8_t side = self & 1;
-			const bool animated = sounds != nullptr && pacing.move != pacing.moveNoScene && action.move < (*sounds)[side].size();
-			playUsed(screen.beats, used, animated ? (*sounds)[side][action.move] : std::vector<formats::move_animation::Sound>{},
-					 cryOf(screen.shown.battlers[self]), self);
+			// One that does nothing to any target has no animation (battle-view.md, Playing).
+			const bool lands = std::ranges::any_of(turn.actions, [&](const sim::battle::Action &a) {
+				return a.battler == action.battler && a.hit && factorOf(a) != 0;
+			});
+			const Beat used = doubleLine(screen, text, pacing, kMoveUseMessages,
+										 static_cast<std::uint16_t>(3 * action.move + doubleForm(self)), self,
+										 lands ? usedHold(pacing, data, action.move) : pacing.statusNoScene);
+			playUsed(screen.beats, used, lands ? heard : MoveSoundList{}, cryOf(screen.shown.battlers[self]), self);
+			if (twoTurn != nullptr) {
+				playBack(screen.beats, lands && !heard.empty(), self);
+			}
 			lastUser = self;
 		}
 		if (!action.hit) {
@@ -292,9 +311,6 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 			eat(self);
 			continue;
 		}
-		const formats::move::Move *move = action.move < data.moves.size() ? &data.moves[action.move] : nullptr;
-		const std::uint32_t factor =
-			move != nullptr && move->power > 0 ? effectiveness(move->type, screen.shown.battlers[other], data) : 100;
 		if (action.damage > 0) {
 			hp[other] = static_cast<std::uint16_t>(hp[other] > action.damage ? hp[other] - action.damage : 0);
 			screen.beats.push_back(hitSound(factor, other));
@@ -354,6 +370,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 			screen.shown.battlers[b].hp = before.battlers[b].hp;
 			screen.shown.battlers[b].level = before.battlers[b].level;
 		}
+		settleAway(screen.beats, screen.away, *after, data);
 		lookAt(screen, data);
 	} else {
 		screen.ending = true;

@@ -49,6 +49,72 @@ void opening() {
 	PT_CHECK(apps::openBattle(weak, data(), text(), pacing).beats[0].entry == apps::kCryPlain);
 }
 
+namespace {
+
+// Fly (battle-view.md, Two-turn moves): its first turn has its sounds and one line of its own, no "used" line and no
+// miss, and its user is gone until the strike, which plays the second form's sounds; on both sides, and in a double.
+void twoTurnMoves() {
+	using Sound = formats::move_animation::Sound;
+	using SK = formats::move_animation::SoundKind;
+	using Kind = apps::Beat::Kind;
+	constexpr std::uint16_t kFly = 19, kLeaving = 2064, kStriking = 1827, kFlewUp = 223;
+	sim::battle::Data d = data();
+	d.moves[kFly] = {.effect = raw(sim::battle::Effect::Fly), .kind = 0, .power = 90, .type = 0, .accuracy = 95, .pp = 15};
+	apps::MoveSounds sounds;
+	for (std::size_t row = 0; row < sounds.size(); ++row) {
+		sounds[row].resize(kFly + 1);
+		sounds[row][kFly] = {Sound{0, SK::Sequence, row < apps::kSecondForm ? kLeaving : kStriking}};
+	}
+	const apps::Pacing pacing;
+	const auto count = [](const auto &beats, Kind kind) { return std::ranges::count(beats, kind, &apps::Beat::kind); };
+	const auto asks = [](const auto &beats, std::uint16_t number) {
+		return std::ranges::any_of(beats, [&](const apps::Beat &b) { return b.kind == Kind::Sound && b.number == number; });
+	};
+	for (const std::uint8_t user : {std::uint8_t{0}, std::uint8_t{1}}) {
+		const std::uint8_t foe = user ^ 1;
+		auto up = battle(sim::battle::Kind::Wild);
+		up.battlers[user].moves = {kFly, 0, 0, 0};
+		up.battlers[user].condition |= sim::battle::kChargeLock;
+		up.battlers[user].moveEffects |= sim::battle::kInAir;
+		apps::BattleScreen s = apps::openBattle(battle(sim::battle::Kind::Wild), d, text(), pacing);
+		s.beats.clear();
+		sim::battle::Turn turn;
+		turn.actions = {{.battler = user, .target = user, .move = kFly}};
+		apps::playTurn(s, turn, up, std::nullopt, d, text(), pacing, &sounds);
+		PT_CHECK(asks(s.beats, kLeaving) && !asks(s.beats, kStriking) && count(s.beats, Kind::Line) == 1);
+		PT_CHECK(s.beats.back().kind == Kind::Line && s.beats.back().entry == kFlewUp + user);
+		(void)runBeats(s, pacing);
+		PT_CHECK(s.away[user] && !s.away[foe]);
+		s.menu = apps::BattleMenu::None;
+		s.beats.clear();
+		turn.actions = {{.battler = user, .target = foe, .move = kFly, .hit = true, .damage = 1}};
+		apps::playTurn(s, turn, battle(sim::battle::Kind::Wild), std::nullopt, d, text(), pacing, &sounds);
+		PT_CHECK(asks(s.beats, kStriking) && !asks(s.beats, kLeaving) && s.beats.front().bank != 368);
+		(void)runBeats(s, pacing);
+		PT_CHECK(!s.away[user]);
+		// Brought back without its strike, it is shown at the turn's end.
+		s.away[user] = true;
+		s.beats.clear();
+		apps::playTurn(s, {}, battle(sim::battle::Kind::Wild), std::nullopt, d, text(), pacing, &sounds);
+		PT_CHECK(count(s.beats, Kind::Away) == 1 && s.beats.back().number == 0);
+	}
+	auto four = battle(sim::battle::Kind::Trainer);
+	four.count = 4;
+	four.battlers[2] = four.battlers[0];
+	four.battlers[3] = four.battlers[1];
+	apps::DoubleScreen pair = apps::openDouble(four, d);
+	pair.beats.clear();
+	sim::battle::Turn turn;
+	turn.actions = {{.battler = 3, .target = 3, .move = kFly}};
+	four.battlers[3].moves = {kFly, 0, 0, 0};
+	four.battlers[3].condition |= sim::battle::kChargeLock;
+	four.battlers[3].moveEffects |= sim::battle::kInAir;
+	apps::playDoubleTurn(pair, turn, four, d, text(), pacing, &sounds);
+	PT_CHECK(asks(pair.beats, kLeaving) && count(pair.beats, Kind::Line) == 1 && count(pair.beats, Kind::Away) == 1);
+}
+
+}  // namespace
+
 // A move's line split where its animation's sounds come, from its letters being out and 10 frames on; a cry is the
 // attacker's, and a cry wait stands for 28 frames; with the scene OFF the line is whole and silent.
 void moveSounds() {
@@ -60,7 +126,7 @@ void moveSounds() {
 	sounds[0][33] = {Sound{0, SK::Sequence, 1833, 0, 117, 0}, Sound{6, SK::Cry, 0, 9, 117, 100}, Sound{6, SK::CryWait},
 					 Sound{6, SK::Sequence, 1790}};
 	sim::battle::Turn turn;
-	turn.actions = {{.battler = 0, .move = 33, .hit = false}};
+	turn.actions = {{.battler = 0, .move = 33, .hit = true, .damage = 1}};
 	const apps::Pacing pacing;
 	apps::BattleScreen s = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), pacing);
 	s.beats.clear();
@@ -74,7 +140,7 @@ void moveSounds() {
 	PT_CHECK(b[0].kind == Kind::Line && b[0].out == lead && b[1].kind == Kind::Sound && b[1].number == 1833 && b[1].pan == 117);
 	PT_CHECK(b[2].kind == Kind::Wait && b[2].frames == 6 && b[3].kind == Kind::Cry && b[3].number == 387 && b[3].entry == 9);
 	PT_CHECK(b[4].kind == Kind::Wait && b[4].frames == 28 && b[5].kind == Kind::Sound && b[5].number == 1790);
-	PT_CHECK(b[6].kind == Kind::Wait && total == lead - 10 + pacing.move && b[7].entry == 12);  // then the miss
+	PT_CHECK(b[6].kind == Kind::Wait && total == lead - 10 + pacing.move && b[7].kind == Kind::Sound);  // then the hit
 	// Two at one time have no wait between them, a stop is asked for, and a sweep goes with its sound.
 	const formats::move_animation::Sweep sweep{117, 4, 6};
 	sounds[0][33] = {Sound{0, SK::Sequence, 1911, 0, -117, 0, sweep}, Sound{0, SK::Sequence, 1833}, Sound{8, SK::Stop, 1911}};
@@ -90,6 +156,11 @@ void moveSounds() {
 	PT_CHECK(stopped == std::vector<std::uint16_t>{1911});
 	apps::Pacing off;
 	off.move = off.moveNoScene;
+	// A miss has no animation: its line, then the miss's.
+	turn.actions = {{.battler = 0, .move = 33, .hit = false}};
+	s.beats.clear();
+	apps::playTurn(s, turn, battle(sim::battle::Kind::Wild), std::nullopt, data(), text(), pacing, &sounds);
+	PT_CHECK(s.beats.size() == 2 && s.beats[0].kind == Kind::Line && s.beats[1].entry == 12);
 	apps::BattleScreen quiet = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), off);
 	quiet.beats.clear();
 	apps::playTurn(quiet, turn, battle(sim::battle::Kind::Wild), std::nullopt, data(), text(), off, &sounds);
@@ -501,6 +572,7 @@ int main() {
 	multi();
 	opening();
 	moveSounds();
+	twoTurnMoves();
 	lowHp();
 	trainersWords();
 	menu();

@@ -270,10 +270,12 @@ void animationSounds() {
 	}
 	auto block = anim::soundsOf(words({55, 2, 7, 7, 5, 9, 4}), false);
 	PT_CHECK(block && block->size() == 1 && (*block)[0].number == 9);
-	// 13 takes its first way for the player's side and its second for the foe's.
-	const Blob bySide = words({13, 2, 3, 4, 4, 5, 1, 4});
-	auto near = anim::soundsOf(bySide, false), far = anim::soundsOf(bySide, true);
-	PT_CHECK(near && near->empty() && far && far->size() == 1);
+	// 13 takes its first way for a two-turn move's first turn and its second for the strike, on either side.
+	const Blob byForm = words({13, 2, 3, 4, 4, 5, 1, 4});
+	for (const bool foe : {false, true}) {
+		auto first = anim::soundsOf(byForm, foe), strike = anim::soundsOf(byForm, foe, anim::Form::Second);
+		PT_CHECK(first && first->empty() && strike && strike->size() == 1);
+	}
 	PT_CHECK(!anim::soundsOf(words({22, 1833}), false));          // operands past the end
 	PT_CHECK(!anim::soundsOf(words({6, 4}), false));              // a command no script may reach
 	PT_CHECK(!anim::soundsOf(words({15, 100}), false));           // a jump outside
@@ -356,6 +358,12 @@ void playersRom() {
 	}
 	PT_CHECK(animations && animated == animations->size());
 	constexpr std::size_t tackle = 33, growl = 45;
+	// Fly's strike is heard at its target, its first turn at its user.
+	constexpr std::size_t fly = 19;
+	auto f = animations ? animations->member(fly) : rom::Result<rom::Bytes>(std::unexpected(rom::Error{""}));
+	auto up = f ? anim::soundsOf(*f, false) : std::unexpected(f.error());
+	auto down = f ? anim::soundsOf(*f, false, anim::Form::Second) : std::unexpected(f.error());
+	PT_CHECK(up && up->size() == 2 && (*up)[0].pan == -117 && down && down->size() == 3 && (*down)[0].pan == 117);
 	auto t = animations ? animations->member(tackle) : rom::Result<rom::Bytes>(std::unexpected(rom::Error{""}));
 	auto g = animations ? animations->member(growl) : rom::Result<rom::Bytes>(std::unexpected(rom::Error{""}));
 	auto tackled = t ? anim::soundsOf(*t, false) : std::unexpected(t.error());

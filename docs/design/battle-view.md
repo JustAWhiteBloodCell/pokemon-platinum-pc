@@ -187,6 +187,27 @@ Whirlwind forces in. `battle_screen_test` checks the menu on synthetic data (`ba
 grass battle with a lead whose only move is Baton Pass: the members open, the second member comes in, the moves'
 menu is its own, and it wins (`batonPassBattle`).
 
+**Two-turn moves** (Fly, Dig, Dive, Bounce, Shadow Force, SolarBeam). The turn the user goes away or charges has no
+"used" line: its animation plays, then one line of its own shows, bank 368's 223 (Fly), 226 (Dig), 229 (Dive), 232
+(Bounce), 1082 (Shadow Force) or 214 (SolarBeam), + 1 for a wild user, + 2 for a trainer's (`likely`). The user's
+sprite is gone from that animation until the strike's, its HP box stays, and the strike has its "used" line as any
+move. The lines are `confirmed` by `tools/harness/audio_two_turns.py`, the player's and the wild foe's of each move.
+The sprites are `likely`: pictures every 20 frames of one run each, the player's five that hide and the foe's Fly,
+Dive and Shadow Force. The frames from the first turn's last sound to its line are 100, 150, 132, 66, 68 and 180 in
+that order; the sprite goes 0, 62, 54, 14 and 54 frames after that sound, within 20, and is back within 60 frames of
+the strike's last sound, before the hit; the engine shows it at that sound.
+
+In the engine an action of these moves that aims at its own user is the first turn. An Away beat hides or shows a
+battler's sprite, and each turn's beats end with the sprites as the battle's state has them, so a user brought back
+without its strike is shown again. The animations' pictures are not drawn (O41). `battle_screen_test` checks Fly on
+both sides and in a double battle (`twoTurnMoves`).
+
+**A move that does nothing.** A move that misses, or that the target's type is immune to, plays no animation and no
+sound: its line, then the miss's or 27-29. `confirmed` by the same tool for the player's Tackle missing: no sequence
+from the animations' code, and the next line 96 frames after its own was fetched. `likely`, one run, for Dig striking
+a Flying type (76 frames). The engine holds the line `Pacing::statusNoScene` after its letters, within 5 frames of
+both.
+
 **Battle scene** (options word bit 7, [options.md](../re/options.md)). With the scene OFF, a move's line stays 51
 frames after its letters, not 125: the game plays no animation. `tools/harness/view_battle_scene.py` (trainer 195,
 the player's Tackle, the generator pinned) logs the frames: with the scene ON, the foe's HP drops 212 frames after the
