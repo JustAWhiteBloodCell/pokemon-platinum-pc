@@ -324,6 +324,7 @@ void clearFrontier(formats::Save &s, const script::FrontierClears &clears) {
 	s.factoryBits = static_cast<std::uint8_t>((s.factoryBits & ~clears.factory) | clears.factorySet);
 	s.hallBits = static_cast<std::uint8_t>(s.hallBits & ~clears.hall);
 	s.castleBits = static_cast<std::uint8_t>((s.castleBits & ~clears.castle) | clears.castleSet);
+	s.castleVisited = clears.castleVisited != 0 ? 1 : s.castleVisited;
 	s.arcadeBits = static_cast<std::uint8_t>((s.arcadeBits & ~clears.arcade) | clears.arcadeSet);
 }
 }

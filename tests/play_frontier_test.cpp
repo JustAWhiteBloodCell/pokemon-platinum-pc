@@ -230,11 +230,25 @@ void frontierBattle() {
 	PT_CHECK(met.level == 50 && met.hp == met.maxHp && met.pp[0] == 35 && met.ivs == 0x3FFFFFFFu && met.ability == 4);
 	const sim::wild::State on = wild;
 	PT_CHECK(apps::beginFrontierBattle(wild, world, field).has_value() && wild == on);  // one is on: nothing new
-	apps::endFrontierBattle(field, sim::wild::Outcome::Lost);
+	apps::endFrontierBattle(field, sim::wild::Outcome::Lost, {});
 	PT_CHECK(!field.frontier->battle && field.frontier->battleResult == frontier::BattleResult::Lost);
 	field.frontier->battle = frontier::FacilityBattle{.members = {0}, .foes = {foe}, .aiFlags = 7};
-	apps::endFrontierBattle(field, sim::wild::Outcome::Won);
+	apps::endFrontierBattle(field, sim::wild::Outcome::Won, {});
 	PT_CHECK(field.frontier->battleResult == frontier::BattleResult::Won);
+	// The Castle's battle: a copy as the scene kept it, and the foes' levels; the copies come back as they were left.
+	script::FacilityMember keptCopy{.species = kSpecies, .hp = 9, .pp = {2, 0, 0, 0}, .status = 8, .item = 0};
+	field.frontier->battle = frontier::FacilityBattle{
+		.members = {0}, .foes = {foe, foe}, .aiFlags = 0, .copies = {keptCopy}, .foeLevels = {55, 45}};
+	wild = before;
+	PT_CHECK(apps::beginFrontierBattle(wild, world, field).has_value() && wild.party.size() == 1);
+	PT_CHECK(wild.party[0].hp == 9 && wild.party[0].pp[0] == 2 && wild.party[0].status == 8 && wild.battle &&
+			 wild.battle->battlers[1].level == 55);
+	apps::endFrontierBattle(field, sim::wild::Outcome::Won, {keptCopy});
+	PT_CHECK(field.frontier->fought.size() == 1 && field.frontier->fought[0] == keptCopy);
+	field.frontier->battle = frontier::FacilityBattle{
+		.members = {0, 1}, .foes = {foe}, .aiFlags = 0, .copies = {keptCopy}, .foeLevels = {}};
+	wild = before;
+	PT_CHECK(!apps::beginFrontierBattle(wild, world, field) && wild == before);  // a copy too few
 	foe.form = 1;
 	field.frontier->battle = frontier::FacilityBattle{.members = {0}, .foes = {foe}, .aiFlags = 7};
 	wild = before;

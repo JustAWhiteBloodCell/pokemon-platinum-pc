@@ -54,6 +54,12 @@ std::unexpected<Error> fail(std::string message) {
 
 }  // namespace
 
+std::uint32_t facilityAi(std::uint16_t setsCleared, bool leader) {
+	constexpr std::uint16_t kFirstFlag = 2, kEveryFlag = 4;
+	constexpr std::uint32_t kEvery = 7;
+	return leader || setsCleared >= kEveryFlag ? kEvery : setsCleared >= kFirstFlag ? 1 : 0;
+}
+
 std::uint8_t facilityIvs(std::uint16_t trainer) {
 	const auto step = std::ranges::find_if(kIvs, [&](const IvStep &v) { return trainer < v.below; });
 	return step == kIvs.end() ? kTopIvs : step->ivs;

@@ -1,7 +1,9 @@
 // The Battle Frontier's battles in play (frontier-scripts.md, The Frontier's battles): the party's copies and the foes
 // the facility built, as battlers, and 135's battle begun and ended.
 
+#include <algorithm>
 #include <format>
+#include <utility>
 
 #include "apps/play_frontier.h"
 #include "sim/battle/party.h"
@@ -77,7 +79,12 @@ rom::Result<void> beginFrontierBattle(sim::wild::State &wild, const sim::wild::W
 	const frontier::FacilityBattle &asked = *field.frontier->battle;
 	sim::wild::FacilityStart start;
 	start.aiFlags = asked.aiFlags;
-	for (const std::uint8_t slot : asked.members) {
+	if (!asked.copies.empty() && asked.copies.size() != asked.members.size()) {
+		return std::unexpected(rom::Error{std::format("a Frontier battle of {} members and {} copies",
+													  asked.members.size(), asked.copies.size())});
+	}
+	for (std::size_t k = 0; k < asked.members.size(); ++k) {
+		const std::uint8_t slot = asked.members[k];
 		if (slot >= wild.party.size()) {
 			return std::unexpected(rom::Error{std::format("135: no party member {}", slot)});
 		}
@@ -85,10 +92,18 @@ rom::Result<void> beginFrontierBattle(sim::wild::State &wild, const sim::wild::W
 		if (!copy) {
 			return std::unexpected(copy.error());
 		}
+		if (!asked.copies.empty()) {
+			const script::FacilityMember &kept = asked.copies[k];
+			copy->hp = std::min(kept.hp, copy->maxHp);
+			copy->pp = kept.pp;
+			copy->status = kept.status;
+			copy->item = kept.item;
+		}
 		start.party.push_back(*copy);
 	}
-	for (const script::TowerFoeMon &mon : asked.foes) {
-		auto foe = facilityFoe(mon, kFacilityLevel, world.battle);
+	for (std::size_t k = 0; k < asked.foes.size(); ++k) {
+		const std::uint8_t level = k < asked.foeLevels.size() ? asked.foeLevels[k] : kFacilityLevel;
+		auto foe = facilityFoe(asked.foes[k], level, world.battle);
 		if (!foe) {
 			return std::unexpected(foe.error());
 		}
@@ -100,11 +115,13 @@ rom::Result<void> beginFrontierBattle(sim::wild::State &wild, const sim::wild::W
 	return {};
 }
 
-void endFrontierBattle(script::ScriptState &field, sim::wild::Outcome last) {
+void endFrontierBattle(script::ScriptState &field, sim::wild::Outcome last,
+					   std::vector<script::FacilityMember> fought) {
 	if (!field.frontier || !field.frontier->battle) {
 		return;
 	}
 	field.frontier->battle.reset();
+	field.frontier->fought = std::move(fought);
 	field.frontier->battleResult =
 		last == sim::wild::Outcome::Won ? frontier::BattleResult::Won : frontier::BattleResult::Lost;
 }

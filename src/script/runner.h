@@ -418,6 +418,7 @@ struct Input {
 	// Save section 23's byte at + 0x1620, the Battle Castle's "the streak goes on" bit by mode, which 151 reads
 	// (frontier-castle.md, A new set); none where no save is given, and 151 then fails.
 	std::optional<std::uint8_t> castleBits = {};
+	bool castleVisited = false;  // the byte at + 0x1621 is not 0, asked by the Castle's 160 39
 	// The byte at + 0x161C, the Battle Hall's bits, which 716 reads.
 	std::optional<std::uint8_t> hallBits = {};
 	// The byte at + 0x1624, the Battle Arcade's bits, which 184 reads (frontier-arcade.md, A new challenge).

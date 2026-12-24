@@ -128,7 +128,7 @@ void newChallenge() {
 	PT_CHECK(kept && kept->frontier && kept->frontier->castle && kept->frontier->castle->streak == 14 &&
 			 kept->frontier->castle->setsCleared == 2 && kept->frontier->castle->pointsBefore == 30 &&
 			 kept->frontierClears.values[kPointsId] == 40 && !kept->frontierClears.values[kHealRankId]);
-	for (const test::Blob &bad : {file({152, 0}), file({151, 1, 0, 0, 1, 3, 0x8008}),
+	for (const test::Blob &bad : {file({152, 0}),
 								  file({151, 0, 2, 0, 1, 3, 0x8008}),
 								  file({151, 0, 0, 0, 1, 2, 0x8008}), file({151, 0, 0, 0, 1, 4, 0x8008}),
 								  file({80, 80}), file({81})}) {
@@ -251,6 +251,156 @@ void battleAndScreens() {
 	PT_CHECK(least && *least == 1);
 }
 
+// `words` run as a scene on `s`, with its castle's work block; false when refused.
+bool goesOn(script::ScriptState &s, const test::Blob &f, const script::Input &input) {
+	auto done = frontier::stepScene(s, frontier::Commands::engine(), f, frontier::kCommandsPerFrame, &input);
+	if (!done) {
+		std::printf("frontier_castle_test: refused: %s\n", done.error().message.c_str());
+	}
+	return done.has_value();
+}
+
+void append160(test::Blob &f, std::uint8_t which, std::uint16_t into) {
+	test::append16(f, 160);
+	f.push_back(which);
+	f.push_back(0);
+	f.push_back(0);
+	test::append16(f, into);
+}
+
+// 169 0 shows entry 3 x the battle's trainer; 156 asks for the copies as they are, the foe's levels as bought and the
+// AI flags by the sets cleared, and waits; 155 takes back the copies the battle left and the result, which 161 gives.
+// 155 with no battle over and 156 in the double mode are refused.
+void fights() {
+	auto made = ran(file({151, 0, kSingle, 0, 1, 3, 0x8008, 152, 0, 5, 100, 0x8008}), inputWith(0));
+	PT_CHECK(made && made->frontier && made->frontier->castle);
+	if (!made || !made->frontier || !made->frontier->castle) {
+		return;
+	}
+	script::ScriptState s;
+	s.frontier = frontier::State{};
+	s.frontier->castle = made->frontier->castle;
+	frontier::CastleWork &w = *s.frontier->castle;
+	w.party[1].hp = 7;
+	w.party[1].item = 234;
+	w.looks.level = {frontier::FoeLevel::Raised, frontier::FoeLevel::Lowered, frontier::FoeLevel{}};
+	w.setsCleared = 2;
+	const script::Input input = inputWith(0);
+	const script::ScriptState before = s;
+	test::Blob f = file({169});
+	f.resize(f.size() - 2);
+	f.push_back(0);
+	for (const std::uint16_t h : {std::uint16_t{156}, std::uint16_t{155}, std::uint16_t{161}, std::uint16_t{0x8009},
+								  kWait, kWaitFrames, kWaitVariable, frontier::command::kEnd}) {
+		test::append16(f, h);
+	}
+	PT_CHECK(goesOn(s, f, input) && s.frontier->text &&
+			 s.frontier->text->entry == 3 * kTrainers[0] && s.frontier->text->bank == 614);
+	PT_CHECK(goesOn(s, f, input) && s.frontier->battle);
+	if (!s.frontier->battle) {
+		return;
+	}
+	const frontier::FacilityBattle asked = *s.frontier->battle;
+	PT_CHECK((asked.members == std::vector<std::uint8_t>{0, 1, 3}) && asked.foes.size() == 3 && asked.aiFlags == 1);
+	PT_CHECK(asked.copies.size() == 3 && asked.copies[1].hp == 7 && asked.copies[1].item == 234);
+	PT_CHECK((asked.foeLevels == std::vector<std::uint8_t>{55, 45, 50}));
+	s.frontier->fought = asked.copies;  // to save both lists
+	auto back = script::load(script::save(s));
+	PT_CHECK(back && *back == s);
+	s.frontier->battle.reset();
+	s.frontier->battleResult = frontier::BattleResult::Won;
+	s.frontier->fought[0].hp = 0;
+	s.frontier->fought[1].item = 0;
+	PT_CHECK(goesOn(s, f, input) && s.frontier->castle && s.frontier->castle->won && s.frontier->fought.empty() &&
+			 s.frontier->castle->party[0].hp == 0 && s.frontier->castle->party[1].item == 0 &&
+			 s.frontier->castle->party[1].hp == 7 && s.frontier->shared[1] == 1);
+	script::ScriptState early = before;
+	PT_CHECK(!goesOn(early, file({155}), input));
+	script::ScriptState doubles = before;
+	doubles.frontier->castle->mode = 1;
+	PT_CHECK(!goesOn(doubles, file({156}), input));
+}
+
+// Rest and a resume (tools/harness/frontier_castle_rest.py): 160 10 keeps the challenge and the streak, 9 tells it is
+// kept, and 151 1 and 152 1 make it again, with no PP noted; 39 gives 0 at the first visit and 1 after; 34 and 35 give
+// 0 with no partner, and 31 leaves its variable; 7 restarts the game and nothing of the scene runs after it.
+void restsAndResumes() {
+	script::Input input = inputWith(0);
+	auto made = ran(file({151, 0, kSingle, 0, 1, 3, 0x8008, 152, 0, 5, 100, 0x8008}), input);
+	PT_CHECK(made && made->frontier && made->frontier->castle);
+	if (!made || !made->frontier || !made->frontier->castle) {
+		return;
+	}
+	script::ScriptState s = *made;
+	s.frontier->contexts.clear();
+	s.frontier = frontier::State{};
+	s.frontier->castle = made->frontier->castle;
+	frontier::CastleWork &w = *s.frontier->castle;
+	w.battle = 3;
+	w.streak = 17;
+	w.setsCleared = 2;
+	w.party[0].hp = 21;
+	w.party[0].pp = {3, 1, 0, 0};
+	w.party[1].item = 234;
+	s.frontier->shared.fill(5);
+	test::Blob f;
+	test::append32(f, 4);
+	test::append16(f, 0xFD13);
+	test::append16(f, 0);
+	std::uint16_t into = 0x8008;
+	for (const std::uint8_t which : std::initializer_list<std::uint8_t>{31, 34, 35, 9, 10, 9, 39, 39}) {
+		append160(f, which, into++);
+	}
+	append160(f, 7, into);
+	append160(f, 14, into);
+	test::append16(f, frontier::command::kEnd);
+	const frontier::CastleWork kept = w;
+	PT_CHECK(goesOn(s, f, input) && s.screen == script::Screen::Reset && s.frontier && s.frontier->castle == kept);
+	if (!s.frontier) {
+		return;
+	}
+	const auto &v = s.frontier->shared;
+	PT_CHECK(v[0] == 5 && v[1] == 0 && v[2] == 0 && v[3] == 0 && v[4] == 5 && v[5] == 1 && v[6] == 0 && v[7] == 1);
+	const auto &r = s.frontierChallenge;
+	PT_CHECK(r[0] == 8 && r[1] == 3 && r[5] == 3 && r[6] == kTrainers[0] && r[0x22] == 21 && r[0x2A] == 3 &&
+			 r[0x3C + 8] == 8 && r[0x4C + 2] == 234 && r[0x54] == (kept.foes[0] & 0xFF));
+	auto reloaded = script::load(script::save(s));
+	PT_CHECK(reloaded && *reloaded == s);
+
+	script::ScriptState again;
+	again.frontier = frontier::State{};
+	again.frontierChallenge = s.frontierChallenge;
+	(*input.frontierRecords)[kStreakId] = 17;
+	input.castleVisited = true;
+	test::Blob resume = file({151, 1, 0, 0, 0, 0, 0x8008, 152, 1});
+	resume.resize(resume.size() - 2);
+	append160(resume, 39, 0x8009);
+	for (const std::uint16_t h : {kWait, kWaitFrames, kWaitVariable, frontier::command::kEnd}) {
+		test::append16(resume, h);
+	}
+	PT_CHECK(goesOn(again, resume, input) && again.frontier && again.frontier->castle);
+	if (!again.frontier || !again.frontier->castle) {
+		return;
+	}
+	const frontier::CastleWork &back = *again.frontier->castle;
+	PT_CHECK(back.battle == 3 && back.streak == 17 && back.setsCleared == 2 && back.slots == kept.slots &&
+			 back.trainers == kept.trainers && back.foes == kept.foes && back.party == kept.party);
+	PT_CHECK(back.ppBefore == decltype(back.ppBefore){} && again.frontier->shared[1] == 1);
+	PT_CHECK(!again.frontierClears.values[kPointsId]);  // a resume gives no 10 CP
+	for (const auto &[at, value] : {std::pair{0, 2}, std::pair{1, 7}, std::pair{3, 6}}) {  // the mode, battle and slot
+		script::ScriptState bad;
+		bad.frontier = frontier::State{};
+		bad.frontierChallenge = s.frontierChallenge;
+		bad.frontierChallenge[static_cast<std::size_t>(at)] = static_cast<std::uint8_t>(value);
+		PT_CHECK(!goesOn(bad, resume, input));
+	}
+	script::ScriptState bad;
+	bad.frontier = frontier::State{};
+	bad.frontierChallenge = s.frontierChallenge;
+	bad.frontierChallenge[0x55] = 0xFF;  // a foe set past the table
+	PT_CHECK(!goesOn(bad, resume, input));
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -315,6 +465,8 @@ int main() {
 	newChallenge();
 	cases();
 	battleAndScreens();
+	fights();
+	restsAndResumes();
 	playersRom();
 	return test::finish("frontier_castle_test");
 }

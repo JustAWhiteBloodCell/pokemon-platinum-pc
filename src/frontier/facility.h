@@ -15,6 +15,13 @@
 // a trainer's team of three, and the copies of the party's members.
 namespace pt::frontier {
 
+// The facilities' trainers' lines: bank 614, three for each trainer, its opening line first.
+inline constexpr std::uint16_t kTrainerLines = 614, kLinesPerTrainer = 3;
+
+// The foe trainer's AI flags in the Factory, Castle and Arcade (frontier-scripts.md, The Frontier's battles): by the
+// sets cleared, or every flag for a leader.
+std::uint32_t facilityAi(std::uint16_t setsCleared, bool leader);
+
 // One draw of the field generator: its high half (docs/re/rng.md).
 std::uint16_t fieldDraw(std::uint32_t &seed);
 

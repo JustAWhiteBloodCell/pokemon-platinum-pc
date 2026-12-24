@@ -84,7 +84,7 @@ inline constexpr std::size_t kTowerTrainers = 14, kTowerSlots = 4, kTowerPartner
 inline constexpr std::size_t kTowerGivenPartners = 5;
 inline constexpr std::uint16_t kNoTowerTrainer = 0xFFFF;
 inline constexpr std::uint8_t kNoTowerSlot = 0xFF;
-inline constexpr std::size_t kChallengeBytes = 0x58, kTowerPointsBytes = 0x18, kFrontierRecordCount = 100;
+inline constexpr std::size_t kChallengeBytes = 0x74, kTowerPointsBytes = 0x18, kFrontierRecordCount = 100;
 // A foe's Pokémon as the Frontier's 132 0x28 makes it (frontier-scripts.md, The Battle Tower's 132): its ability is
 // the species' second when it has one and the personality is odd, else its first; its level is 50 in battle.
 inline constexpr std::size_t kTowerFoes = 2, kTowerTeam = 4, kTowerStats = 6, kTowerMoves = 4, kTowerPartnerChoices = 5;

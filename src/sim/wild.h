@@ -142,6 +142,8 @@ struct State {
 	// While a Battle Frontier facility's battle is on (beginFacility): the player's own party, set aside while its
 	// copies fight in `party`.
 	std::optional<std::vector<battle::Battler>> keptParty;
+	// The copies as such a battle left them, until who began it takes them (frontier-castle.md, The battle).
+	std::vector<battle::Battler> foughtParty;
 	// The members that gained a level in the battle and are not yet checked for evolution, a bit each; the one that
 	// evolves; and the evolutions made since the start (evolution.md, sim/evolution.h). A lost battle clears the first.
 	std::uint8_t levelled = 0;

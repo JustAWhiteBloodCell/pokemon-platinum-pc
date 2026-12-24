@@ -106,7 +106,12 @@ rom::Result<void> Game::afterTurn(sim::wild::State wild) {
 	script::ScriptState scripts = scripts_;
 	if (facility && !on && wild.last) {
 		// The scene goes on with 136's result; a loss wakes nobody (frontier-scripts.md, The Frontier's battles).
-		endFrontierBattle(scripts, *wild.last);
+		auto fought = facilityParty(wild.foughtParty, wildWorld_->battle);
+		if (!fought) {
+			return std::unexpected(fought.error());
+		}
+		endFrontierBattle(scripts, *wild.last, std::move(*fought));
+		wild.foughtParty.clear();
 	} else if (asked && !on && wild.last) {
 		// The script's wait ends, with the result 236, 237 and 700 read (game-scripts.md).
 		scripts.battleResult = battleResult(*wild.last);

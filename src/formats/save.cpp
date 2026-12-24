@@ -38,7 +38,8 @@ constexpr std::size_t challengeAt = starValuesAt + 0x8E0, towerPointsAt = starVa
                       towerRoomAt = starValuesAt + 0xBDE, towerStoredAt = starValuesAt + 0xBDA;
 constexpr std::size_t frontierMarksAt = starValuesAt + 0x95C, frontierByteAt = starValuesAt + 0xBDB,
 					  factoryBitsAt = starValuesAt + 0x1618, hallBitsAt = starValuesAt + 0x161C,
-					  castleBitsAt = starValuesAt + 0x1620, arcadeBitsAt = starValuesAt + 0x1624;
+					  castleBitsAt = starValuesAt + 0x1620, castleVisitedAt = starValuesAt + 0x1621,
+					  arcadeBitsAt = starValuesAt + 0x1624;
 // Section 27 (block 0 + 0x8180) + 0xBA7: byte 1 of the record the Frontier's link play leaves, which 809 reads
 // (script-commands/800-899.md, Command 809).
 constexpr std::size_t linkKindAt = 0x8180 + 0xBA7;
@@ -223,6 +224,7 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.factoryBits = b[factoryBitsAt];
 	s.hallBits = b[hallBitsAt];
 	s.castleBits = b[castleBitsAt];
+	s.castleVisited = b[castleVisitedAt];
 	s.arcadeBits = b[arcadeBitsAt];
 	for (std::size_t i = 0; i < s.rivalName.size(); ++i)
 		s.rivalName[i] = le16(b, rivalNameAt + 2 * i);
@@ -595,6 +597,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	b[factoryBitsAt] = s.factoryBits;
 	b[hallBitsAt] = s.hallBits;
 	b[castleBitsAt] = s.castleBits;
+	b[castleVisitedAt] = s.castleVisited;
 	b[arcadeBitsAt] = s.arcadeBits;
 	b[genderAt] = s.gender;
 	b[badgesAt] = s.badges;

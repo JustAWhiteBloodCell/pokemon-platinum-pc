@@ -20,7 +20,7 @@ using rom::Bytes;
 using rom::Error;
 using rom::Result;
 
-inline constexpr std::size_t kFrontierChallengeBytes = 0x58;  // the Factory's, the longest seen (saves.md)
+inline constexpr std::size_t kFrontierChallengeBytes = 0x74;  // the Factory's, the longest seen (saves.md)
 inline constexpr std::size_t saveChipSize = 0x80000;
 inline constexpr std::size_t saveHalfSize = 0x40000;
 // Section 16's Poffin case (block 0 + 0x52E8): 100 slots of 8 bytes, a slot free when its first byte is kNoPoffin
@@ -426,7 +426,7 @@ struct Save {
 	// Commands 480 and 484); read only.
 	std::uint16_t frontierMarks = 0;
 	std::uint8_t frontierByte = 0;
-	// Section 23 + 0x8E0, the Frontier's challenge record, which the Battle Tower and the Battle Factory each lay out
+	// Section 23 + 0x8E0, the Frontier's challenge record, which the Battle Tower, Factory and Castle each lay out
 	// their own way, written back; and + 0x954, the Tower's points record, of which only the flags at + 8 are written
 	// back (script-commands/400-499.md, Commands 475 and 479; frontier-factory.md, The save).
 	std::array<std::uint8_t, kFrontierChallengeBytes> frontierChallenge{};
@@ -439,6 +439,8 @@ struct Save {
 	// (script-commands/700-799.md, Commands 709 and 721, Commands 725 and 732); written back, with the records in
 	// `frontier`.
 	std::uint8_t factoryBits = 0, hallBits = 0, castleBits = 0, arcadeBits = 0;
+	// The byte at + 0x1621, 1 once the Battle Castle's 160 39 has run (frontier-castle.md, 160's cases); written back.
+	std::uint8_t castleVisited = 0;
 	std::array<std::uint16_t, 8> rivalName{};  // as name
 	// Section 10 + 0x734 (block 0 + 0x27F8): the word 625 writes on Route 224 and 626 reads, letters then 0xFFFF;
 	// zeros on a new game. Written back.

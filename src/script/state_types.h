@@ -329,6 +329,7 @@ struct FrontierClears {
 	std::uint8_t hall = 0;  // bits of section 23 + 0x161C
 	std::uint8_t castle = 0;  // bits of section 23 + 0x1620
 	std::uint8_t castleSet = 0;  // bits of + 0x1620 the Castle's store set (frontier-castle.md, The records)
+	std::uint8_t castleVisited = 0;  // 1: the byte at + 0x1621 became 1 (frontier-castle.md, 160's cases)
 	std::uint8_t arcade = 0;  // bits of section 23 + 0x1624
 	std::uint8_t arcadeSet = 0;  // bits of + 0x1624 the Arcade's save set (frontier-arcade.md, The records)
 	// Records the Battle Tower's set end wrote (script-commands/400-499.md, Command 477), over the bits above.

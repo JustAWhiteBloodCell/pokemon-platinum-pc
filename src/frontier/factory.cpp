@@ -166,7 +166,7 @@ namespace {
 constexpr std::size_t kRule = 0, kBattle = 1, kTrainersAt = 4, kPartyAt = 0x20, kFoesAt = 0x3C;
 constexpr std::size_t kSetAt = 0, kField47At = 8, kPersonalityAt = 0xC, kPlaces = 4;
 constexpr std::uint8_t kRuleKept = 0x10, kModeShift = 1;
-static_assert(kFoesAt + kPersonalityAt + 4 * kPlaces == script::kChallengeBytes);
+static_assert(kFoesAt + kPersonalityAt + 4 * kPlaces <= script::kChallengeBytes);
 constexpr std::uint8_t kFirstRecord = 10, kRecordsPerRule = 4, kLevels = 2, kRulesPerByte = 4;
 
 void put(std::span<std::uint8_t> r, std::size_t at, std::uint32_t v, std::size_t bytes) {

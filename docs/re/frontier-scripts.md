@@ -409,7 +409,7 @@ harness's A presses do not answer something; not looked into), so 136's 0 is not
 What a facility's battle does differently from a story trainer's (the explainer's reading of the battle with the
 facility bit, `likely` unless marked; the engine plays the Tower's, `sim::wild::beginFacility`):
 - the battle works on the copies; the party is set aside and comes back as it was. The Tower, the Factory and the Hall
-  take nothing back; the Castle copies back HP, PP, status and held items, the Arcade only held items (not played yet);
+  take nothing back; the Castle takes its copies back whole (frontier-castle.md, The battle), the Arcade only held items (not played yet);
 - no experience or effort values, no prize and no money lost, no bag, no Pokédex marks (the Pokédex `confirmed`
   above), no SHIFT question, obedience always, and the foe trainer has no items and no lines in the battle;
 - RUN asks yes or no and, on yes, forfeits: a loss. The sim forfeits at once on a Run; play's battle screen does not

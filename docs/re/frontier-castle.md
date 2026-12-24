@@ -11,11 +11,11 @@ Scenes). Where to look came from the explainer (`~/pt-explainer/out/castle-cmds.
 | Command | Operands | What | Engine |
 |---|---|---|---|
 | 80, 81 | - | the window of the player's CP shows, and goes; a second window, or none, is a fault | made |
-| 151 | v resume, v mode, v slot × 3, h V | the work block for a new challenge (A new set); V is not written | made, not a resume |
-| 152 | v resume | with 0, the set's 14 trainers and the first foe (A new set) | made, not a resume |
+| 151 | v resume, v mode, v slot × 3, h V | the work block for a new challenge (A new set) or, with resume 1, the one the save keeps (The saved challenge); V is not written | made |
+| 152 | v resume | with 0, the set's 14 trainers and the first foe (A new set); with 1, the kept set | made |
 | 153 | - | the work block is freed | made |
-| 154, 157 | - | the player's and the foe's screens: heal, rent, ranks; check, level, summary, moves (The screens) | the rules, not the screens |
-| 155, 156 | - | the battle, and the party taken back from it | not yet |
+| 154, 157 | - | the player's and the foe's screens: heal, rent, ranks; check, level, summary, moves (The screens) | the rules, not the screens: play closes each at once (O247) |
+| 155, 156 | - | the party taken back from the battle, and the battle (The battle) | made in the single mode |
 | 158 | - | the foe party at level 50 from the foe's records | made: the records are kept as they are |
 | 159 | - | the next foe: the three of the trainer of the battle in the set | made |
 | 160 | b case, b A, b B, h V | the Castle's cases (160's cases) | the cases below |
@@ -23,8 +23,8 @@ Scenes). Where to look came from the explainer (`~/pt-explainer/out/castle-cmds.
 | 162, 163 | | the link's packets | not made: no link |
 | 166 | v mode, h V | V := the mode's CP | made |
 | 167 | v mode, v amount | the CP less the amount, at least 0; the CP used more, at most 9999 | made |
-| 169 | b which | the opening line of foe trainer 0 or 1 | not yet |
-| 200 | v facility | the link partner's record in section 27 | not made: no link |
+| 169 | b which | the opening line of foe trainer 0 or 1: bank 614, entry 3 × the trainer, as the Tower's 133 | made |
+| 200 | v facility | the link partner's record in section 27; with no link nothing happens | made |
 | 201 | v on | the link's sharing mode; with no link nothing happens | made |
 
 ## The work block
@@ -99,11 +99,50 @@ the explainer's reading. 159 draws the next foe the same way, with nothing else 
 | 38 | V := the set's battle points: 0, 3, 3, 4, 4, 5, 5, 7 by sets cleared, 7 past; 20 in the single mode at a streak of 21 or 49 | made |
 | 40 | V := 1 when the next battle is the 21st of the streak, 2 the 49th, else 0; single mode only | made |
 | 43 | V := + 0x13, then + 0x13 := 1 | made |
-| 7, 10, 37, 39 | Rest's reset; Rest's store; the trainers' names; Frontier flag 10 | not yet |
-| 9, 18, 24, 26, 29-36, 41, 42, 44 | the link and partner modes, and unused cases | not made |
+| 7 | a restart of the game, at the end of Rest | made |
+| 9, 10 | V := 1 when a challenge is kept; it is kept (The saved challenge) | made |
+| 31 | the link's bytes + 0xA18, + 0xA19 and + 0xA1B := 0; V is not written | made: nothing |
+| 34, 35 | V := 1 when the player pays for both; when the mode has a link partner. 0 in modes 0 and 1 | made |
+| 36 | an ornament of the room changes with the sets cleared, on background 3 (what it shows is a `guess`) | made: nothing |
+| 37 | the two trainers' names and lines are loaded for the battle | made: nothing |
+| 39 | V := the byte at section 23 + 0x1621, which then is 1: 0 only at the first visit, for all modes | made |
+| 18, 24, 26, 29, 30, 32, 33, 41, 42, 44 | the link and partner modes, and unused cases | not made |
 
-27 and 28 are `confirmed` (Castle Points; The party's copies); the others are `likely`, from the explainer's reading,
+27 and 28 are `confirmed` (Castle Points; The party's copies), and 9, 10, 19, 31, 34, 35 and 39 by
+`tools/harness/frontier_castle_rest.py`; the others are `likely`, from the explainer's reading,
 and not run in the harness yet.
+
+## The battle
+
+156 fights the trainer of the battle in the set, with the player's three copies as they are (HP, PP, status, held item)
+against the foe's three, healed, at level 50, or at 55 or 45 when 157's level choice was bought. The AI flags go by the
+sets cleared (frontier-scripts.md, The Frontier's battles). 155 takes the three copies back whole, slot for slot, and
++ 0x1C := 1 for a win, 0 for a loss, a forfeit or a draw. The real party is not touched. `likely`, from the explainer's
+reading; the engine's battle is tested on synthetic data and was not compared with the game's. The room has no line
+after the battle: the trainer's lines for a win and a loss (entries 3 × trainer + 1 and + 2) are said inside it.
+
+A double battle (mode 1) is refused at 156 (O247).
+
+## The saved challenge
+
+160 10 keeps the challenge at section 23 + 0x8E0, before the script saves the game and 160 7 restarts it:
+
+| At | What |
+|---|---|
+| + 0 | bits 0-2 the mode, bit 3 a challenge is kept |
+| + 1, + 3 | the battle in the set; the three party slots, a byte each |
+| + 6 | the 14 trainers, u16 |
+| + 0x22, + 0x2A | the copies' HP, u16; their PP, four bytes a copy |
+| + 0x3C, + 0x4C | their status, u32; their held items, u16 |
+| + 0x54 | the foe's set ids, u16 |
+
+The members' and the foe's parts have four places, of which the single mode fills three. The streak goes to its
+record. 151 1 reads the mode, battle, slots and streak and copies the party as for a new challenge, without the 10 CP;
+152 1 puts back the HP, PP, status, items, trainers and foe sets. It does not note the copies' PP (+ 0x394 stays 0),
+so the first win after a resume pays the 8 CP for PP whatever was used (`likely`). `confirmed` by
+`tools/harness/frontier_castle_rest.py` (28 ok): the record byte for byte, the streak's record, 160 9 and 39 and all
+that comes back. 152 1 also makes members of the kept foe sets, four of them with draws of the field generator, which
+159 replaces before a battle (`likely`).
 
 ## The records
 

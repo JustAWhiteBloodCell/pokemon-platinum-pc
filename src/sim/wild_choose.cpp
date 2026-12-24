@@ -28,6 +28,7 @@ void endBattle(State &next) {
 		next.levelled = 0;
 	}
 	if (next.keptParty) {
+		next.foughtParty = std::move(next.party);
 		next.party = std::move(*next.keptParty);
 		next.keptParty.reset();
 		next.fighting = 0;

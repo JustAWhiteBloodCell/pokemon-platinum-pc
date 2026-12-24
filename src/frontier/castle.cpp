@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <format>
+#include <span>
 
 #include "frontier/facility.h"
+#include "rom/bytes.h"
 #include "script/tower_records.h"
 
 namespace pt::frontier {
@@ -84,6 +86,96 @@ Result<CastleWork> newCastle(script::ScriptState &s, const script::Input *in, st
 	w.pointsBefore = *points;
 	(void)setCastleRecord(s, mode, CastleRecord::Points, static_cast<std::uint16_t>(*points + kNewSetPoints));
 	return w;
+}
+
+namespace {
+
+// The challenge record (save section 23 + 0x8E0) as the Castle lays it out (frontier-castle.md, The saved challenge),
+// with four places a member and a foe.
+constexpr std::size_t kKeptMode = 0, kKeptBattle = 1, kKeptSlots = 3, kKeptTrainers = 6, kKeptHp = 0x22, kKeptPp = 0x2A,
+					  kKeptStatus = 0x3C, kKeptItems = 0x4C, kKeptFoes = 0x54, kKeptPlaces = 4;
+constexpr std::uint8_t kModeBits = 7, kSavedBit = 8;
+static_assert(kKeptFoes + 2 * kKeptPlaces <= script::kChallengeBytes);
+
+void put(std::span<std::uint8_t> r, std::size_t at, std::uint32_t v, std::size_t bytes) {
+	for (std::size_t i = 0; i < bytes; ++i) {
+		r[at + i] = static_cast<std::uint8_t>(v >> (8 * i));
+	}
+}
+
+}  // namespace
+
+void keepCastle(script::ScriptState &s, const CastleWork &w) {
+	const std::span<std::uint8_t> r = s.frontierChallenge;
+	r[kKeptMode] = static_cast<std::uint8_t>((r[kKeptMode] & ~(kModeBits | kSavedBit)) | w.mode | kSavedBit);
+	r[kKeptBattle] = w.battle;
+	(void)setCastleRecord(s, w.mode, CastleRecord::Streak, w.streak);
+	for (std::size_t k = 0; k < w.trainers.size(); ++k) {
+		put(r, kKeptTrainers + 2 * k, w.trainers[k], 2);
+	}
+	std::ranges::copy(w.slots, r.begin() + kKeptSlots);
+	for (std::size_t k = 0; k < kCastleTeam; ++k) {
+		const script::FacilityMember &p = w.party[k];
+		put(r, kKeptHp + 2 * k, p.hp, 2);
+		std::ranges::copy(p.pp, r.begin() + static_cast<std::ptrdiff_t>(kKeptPp + script::kTowerMoves * k));
+		put(r, kKeptStatus + 4 * k, p.status, 4);
+		put(r, kKeptItems + 2 * k, p.item, 2);
+		put(r, kKeptFoes + 2 * k, w.foes[k], 2);
+	}
+}
+
+bool castleKept(const script::ScriptState &s) {
+	return (s.frontierChallenge[kKeptMode] & kSavedBit) != 0;
+}
+
+Result<CastleWork> resumeCastle(const script::ScriptState &s, const script::Input *in) {
+	const auto &r = s.frontierChallenge;
+	CastleWork w{.mode = static_cast<std::uint8_t>(r[kKeptMode] & kModeBits), .battle = r[kKeptBattle]};
+	if (in == nullptr || w.mode >= kCastleModes || w.battle >= kSetBattles) {
+		return fail(std::format("151: a challenge kept in mode {} at battle {}", w.mode, w.battle));
+	}
+	auto streak = castleRecord(s, in, w.mode, CastleRecord::Streak);
+	auto points = streak ? castleRecord(s, in, w.mode, CastleRecord::Points) : streak;
+	if (!points) {
+		return std::unexpected(points.error());
+	}
+	w.streak = *streak;
+	w.setsCleared = static_cast<std::uint16_t>(w.streak / kSetBattles);
+	w.pointsBefore = *points;
+	std::copy_n(r.begin() + kKeptSlots, kCastleTeam, w.slots.begin());
+	if (auto copied = copyFacilityParty(w.party, w.slots, *in, "151"); !copied) {
+		return std::unexpected(copied.error());
+	}
+	return w;
+}
+
+Result<void> resumeCastleSet(CastleWork &w, const script::ScriptState &s, std::uint32_t &seed,
+							 const script::Input::FacilitySets &data) {
+	const std::span<const std::uint8_t> r = s.frontierChallenge;
+	for (std::size_t k = 0; k < kCastleTeam; ++k) {
+		script::FacilityMember &p = w.party[k];
+		p.hp = std::min(rom::le16(r, kKeptHp + 2 * k), p.maxHp);
+		const auto pp = r.begin() + static_cast<std::ptrdiff_t>(kKeptPp + script::kTowerMoves * k);
+		std::copy_n(pp, p.pp.size(), p.pp.begin());
+		p.status = rom::le32(r, kKeptStatus + 4 * k);
+		p.item = rom::le16(r, kKeptItems + 2 * k);
+	}
+	for (std::size_t k = 0; k < w.trainers.size(); ++k) {
+		w.trainers[k] = rom::le16(r, kKeptTrainers + 2 * k);
+	}
+	const std::uint8_t ivs = facilityIvs(w.trainers[w.battle]);
+	for (std::size_t k = 0; k < kKeptPlaces; ++k) {
+		const std::uint16_t set = rom::le16(r, kKeptFoes + 2 * k);
+		if (set >= data.sets.size()) {
+			return fail(std::format("152: a challenge kept with foe set {}", set));
+		}
+		const script::TowerFoeMon mon = facilityMember(set, ivs, seed, data);  // the fourth place only takes its draws
+		if (k < kCastleTeam) {
+			w.foes[k] = set;
+			w.foeMons[k] = mon;
+		}
+	}
+	return {};
 }
 
 void notePp(CastleWork &w) {

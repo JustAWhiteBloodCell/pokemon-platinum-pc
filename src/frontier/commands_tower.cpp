@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "frontier/commands.h"
+#include "frontier/facility.h"
 #include "script/tower.h"
 #include "script/tower_records.h"
 #include "script/tower_team.h"
@@ -25,7 +26,6 @@ constexpr std::uint8_t kSetBattles = 7, kPrintShift = 1, kPrintBits = 3, kPartne
 constexpr std::uint16_t kGirlLook = 0x61;
 constexpr std::uint16_t kFoeLine = 133, kFreeWork = 134, kBattle = 135, kResult = 136, kLinkChoice = 137,
 						kLinkWait = 138;
-constexpr std::uint16_t kTrainerLines = 614, kLinesPerTrainer = 3;  // the single-play trainers' bank
 constexpr std::uint32_t kTowerAi = 7;                               // frontier-scripts.md, The Battle Tower's battle
 enum class LookOf : std::uint16_t { Player = 0, Partner = 1, PartnerRow = 2 };
 
@@ -193,7 +193,9 @@ Result<Flow> onBattle(Machine &m) {
 	}
 	FacilityBattle battle{.members = {w.slots.begin(), w.slots.begin() + w.partySize},
 						  .foes = {w.foes[0].team.begin(), w.foes[0].team.begin() + w.partySize},
-						  .aiFlags = kTowerAi};
+						  .aiFlags = kTowerAi,
+													.copies = {},
+													.foeLevels = {}};
 	m.state().battle = std::move(battle);
 	m.state().battleResult.reset();
 	m.context().until = Until::Battle;

@@ -32,6 +32,20 @@ script::Result<void> setCastleRecord(script::ScriptState &s, std::uint8_t mode, 
 script::Result<CastleWork> newCastle(script::ScriptState &s, const script::Input *in, std::uint8_t mode,
 									 const std::array<std::uint8_t, kCastleTeam> &slots);
 
+// 160 10, before the game is saved in a Rest: the streak record and the challenge record (frontier-castle.md, The saved
+// challenge), marked saved. 160 9 tells whether it is.
+void keepCastle(script::ScriptState &s, const CastleWork &w);
+bool castleKept(const script::ScriptState &s);
+
+// 151's challenge as the challenge record keeps it: the mode, battle and slots, the streak from its record and the
+// party's copies as a new challenge makes them.
+script::Result<CastleWork> resumeCastle(const script::ScriptState &s, const script::Input *in);
+
+// 152's part of a resume: the copies' HP, PP, status and items, the trainers and the foe's sets. The members built from
+// the sets take draws from `seed`, and 159 draws the foe that is fought.
+script::Result<void> resumeCastleSet(CastleWork &w, const script::ScriptState &s, std::uint32_t &seed,
+									 const script::Input::FacilitySets &data);
+
 // 152 0's set: the 14 trainers, then the first foe's three; every draw from the field generator `seed`.
 script::Result<void> newCastleSet(CastleWork &w, std::uint32_t &seed, const script::Input::FacilitySets &data);
 

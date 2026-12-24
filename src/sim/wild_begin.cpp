@@ -417,6 +417,7 @@ Result<void> beginFacility(State &state, const World &world, const FacilityStart
 		return fail(std::format("wild: a Frontier battle of {} against {}", start.party.size(), start.foes.size()));
 	}
 	State next = state;
+	next.foughtParty.clear();
 	next.keptParty = std::move(next.party);
 	next.party = start.party;
 	const auto fighter = lead(next);

@@ -18,7 +18,7 @@ std::unexpected<Error> fail(std::string message) {
 }  // namespace
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 36;
+constexpr std::uint32_t kVersion = 37;
 constexpr unsigned kShiftBit = 1, kOfferedBit = 2;  // the save's style byte
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
@@ -254,6 +254,10 @@ std::vector<std::uint8_t> save(const State &s) {
 	for (const battle::Battler &b : s.keptParty.value_or(std::vector<battle::Battler>{})) {
 		battle::saveBattler(out, b);
 	}
+	put(out, s.foughtParty.size(), 1);
+	for (const battle::Battler &b : s.foughtParty) {
+		battle::saveBattler(out, b);
+	}
 	saveEvolutions(out, s);
 	put(out, checksum(out), 4);
 	return out;
@@ -412,6 +416,17 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 			}
 			s.keptParty->push_back(*b);
 		}
+	}
+	const auto fought = r.get(1);
+	if (fought > partyLimit) {
+		return fail("the wild state's copies of a Frontier battle are more than six");
+	}
+	for (std::uint64_t i = 0; i < fought && !r.cut; ++i) {
+		auto b = battle::loadBattler(r.in, r.at);
+		if (!b) {
+			return std::unexpected(b.error());
+		}
+		s.foughtParty.push_back(*b);
 	}
 	if (auto evolutions = loadEvolutions(r, s); !evolutions) {
 		return std::unexpected(evolutions.error());

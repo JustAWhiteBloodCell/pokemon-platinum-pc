@@ -1,6 +1,6 @@
 // The Battle Castle's Frontier commands (docs/re/frontier-castle.md): the ones the engine plays, on the scene's work
-// block (State::castle). 154-157 (the two screens and the battle), 162 and 163 (the link), 169 and 200 are not
-// played yet.
+// block (State::castle). 154 and 157 close at once, as their screens have no view (O247), and 162 and 163, the link's
+// packets, are refused.
 
 #include <algorithm>
 #include <array>
@@ -19,9 +19,11 @@ std::unexpected<Error> fail(std::string message) {
 }
 
 constexpr std::uint16_t kShowPoints = 80, kHidePoints = 81, kMake = 151, kNewSet = 152, kFree = 153, kResult = 161,
-						kFoeParty = 158, kNextFoe = 159, kCases = 160, kPoints = 166, kSpend = 167,
-						kLinkShare = 201;
+						kTakeBack = 155, kBattle = 156, kFoeParty = 158, kNextFoe = 159, kCases = 160, kPoints = 166,
+						kSpend = 167, kFoeLine = 169, kLinkRecord = 200, kLinkShare = 201, kOwnScreen = 154,
+						kFoeScreen = 157;
 constexpr std::uint16_t kMost = 9999, kMostSets = 8, kSetBattles = 7;
+constexpr std::array<std::uint16_t, 2> kLeaders{313, 314};  // Darach
 
 Result<CastleWork *> work(Machine &m) {
 	if (!m.state().castle) {
@@ -43,7 +45,8 @@ Result<std::array<std::uint16_t, N>> values(Machine &m) {
 	return out;
 }
 
-// 151 (v resume, v mode, v slot × 3, h V): the work block for a new challenge; V is the game's and is not written.
+// 151 (v resume, v mode, v slot × 3, h V): the work block for a new challenge, or for the one the save keeps; V is the
+// game's and is not written.
 Result<Flow> onMake(Machine &m) {
 	auto o = values<5>(m);
 	auto v = o ? m.u16() : std::unexpected(o.error());
@@ -52,7 +55,12 @@ Result<Flow> onMake(Machine &m) {
 	}
 	const auto [resume, mode, a, b, c] = *o;
 	if (resume != 0) {
-		return fail("151: a resumed Castle challenge is not made");
+		auto kept = resumeCastle(m.field(), m.input());
+		if (!kept) {
+			return std::unexpected(kept.error());
+		}
+		m.state().castle = *kept;
+		return Flow::Continue;
 	}
 	constexpr std::uint16_t kSlots = 6;
 	if (mode >= kCastleModes || a >= kSlots || b >= kSlots || c >= kSlots) {
@@ -68,19 +76,21 @@ Result<Flow> onMake(Machine &m) {
 	return Flow::Continue;
 }
 
-// 152 (v resume): with 0, the set's trainers and first foe, drawn with the field generator.
+// 152 (v resume): with 0, the set's trainers and first foe, drawn with the field generator; else the set as kept. A
+// resume does not note the copies' PP, so its first win pays as if none was used, as the game's.
 Result<Flow> onNewSet(Machine &m) {
 	auto resume = m.value();
 	if (!resume) {
 		return std::unexpected(resume.error());
 	}
-	if (*resume != 0) {
-		return fail("152: a Castle set rebuilt from the save is not made");
-	}
 	auto w = work(m);
 	auto seed = w ? fieldSeedOf(m) : std::unexpected(w.error());
 	if (!seed) {
 		return std::unexpected(seed.error());
+	}
+	if (*resume != 0) {
+		auto kept = resumeCastleSet(**w, m.field(), **seed, *m.input()->towerSets);
+		return kept ? Result<Flow>(Flow::Continue) : std::unexpected(kept.error());
 	}
 	if (auto drawn = newCastleSet(**w, **seed, *m.input()->towerSets); !drawn) {
 		return std::unexpected(drawn.error());
@@ -103,6 +113,70 @@ Result<Flow> onFoeParty(Machine &m) {
 		return std::unexpected(w.error());
 	}
 	return Flow::Continue;
+}
+
+// 156: the battle, in the single mode: the three copies as they are against the foe's three at their levels. The script
+// waits until it is over (State::battle).
+Result<Flow> onBattle(Machine &m) {
+	constexpr std::uint8_t kLevel = 50, kLevelChange = 5;
+	auto found = work(m);
+	if (!found) {
+		return std::unexpected(found.error());
+	}
+	const CastleWork &w = **found;
+	if (w.mode != 0) {
+		return fail(std::format("156 in mode {} (a double or multi battle) is not played", w.mode));
+	}
+	if (w.battle >= w.trainers.size()) {
+		return fail(std::format("156 at battle {}", w.battle));
+	}
+	FacilityBattle battle{.members = {w.slots.begin(), w.slots.end()},
+						  .foes = {w.foeMons.begin(), w.foeMons.end()},
+						  .aiFlags = facilityAi(w.setsCleared, std::ranges::contains(kLeaders, w.trainers[w.battle])),
+						  .copies = {w.party.begin(), w.party.end()},
+						  .foeLevels = {}};
+	for (const FoeLevel level : w.looks.level) {
+		battle.foeLevels.push_back(level == FoeLevel::Raised	? kLevel + kLevelChange
+								   : level == FoeLevel::Lowered ? kLevel - kLevelChange
+																: kLevel);
+	}
+	m.state().battle = std::move(battle);
+	m.state().battleResult.reset();
+	m.state().fought.clear();
+	m.context().until = Until::Battle;
+	return Flow::Yield;
+}
+
+// 155: the copies as the battle left them, and its result.
+Result<Flow> onTakeBack(Machine &m) {
+	auto w = work(m);
+	if (!w) {
+		return std::unexpected(w.error());
+	}
+	if (!m.state().battleResult || m.state().fought.size() != kCastleTeam) {
+		return fail("155 with no Castle battle over");
+	}
+	std::ranges::copy(m.state().fought, (*w)->party.begin());
+	(*w)->won = *m.state().battleResult == BattleResult::Won;
+	m.state().fought.clear();
+	return Flow::Continue;
+}
+
+// 169 (b K): the opening line of foe trainer K (0, or 1 with a partner), entry 3 x the trainer of bank 614.
+Result<Flow> onFoeLine(Machine &m) {
+	auto k = m.u8();
+	auto w = k ? work(m) : std::unexpected(k.error());
+	if (!w) {
+		return std::unexpected(w.error());
+	}
+	const std::size_t at = (*w)->battle + kSetBattles * std::size_t{*k};
+	if (*k > 1 || at >= (*w)->trainers.size()) {
+		return fail(std::format("169: foe {} at battle {}", *k, (*w)->battle));
+	}
+	m.state().boxOpen = true;
+	m.state().text = BoxText{static_cast<std::uint16_t>(kLinesPerTrainer * (*w)->trainers[at]), Printing::AtSpeed,
+							 kTrainerLines};
+	return Flow::Yield;
 }
 
 Result<Flow> onNextFoe(Machine &m) {
@@ -170,6 +244,14 @@ Result<Flow> onShowPoints(Machine &m) {
 	return Flow::Continue;
 }
 
+// 154 and 157: the player's and the foe's screens. No view of them is made (O247), so each closes at once with nothing
+// bought (castle_screens.h has their rules).
+Result<Flow> onScreen(Machine &m) {
+	auto w = work(m);
+	return w ? Result<Flow>(Flow::Yield) : std::unexpected(w.error());
+}
+
+// 200 (v facility): the link partner's record in the save; with no link nothing is written.
 // 201 (v on): the link's sharing mode; with no link nothing happens.
 Result<Flow> onLinkShare(Machine &m) {
 	if (auto on = m.value(); !on) {
@@ -306,19 +388,48 @@ Result<void> announced(CaseArgs &c) {
 	return {};
 }
 
+// 7: Rest's end, a restart of the game.
+Result<void> restart(CaseArgs &c) {
+	c.m.field().screen = script::Screen::Reset;
+	c.m.context().until = Until::Never;
+	return {};
+}
+Result<void> kept(CaseArgs &c) {
+	c.out = castleKept(c.m.field()) ? 1 : 0;
+	return {};
+}
+Result<void> keep(CaseArgs &c) {
+	keepCastle(c.m.field(), c.w);
+	return {};
+}
+// 34 and 35: whether the player pays for both, and whether the mode has a link partner.
+Result<void> noPartner(CaseArgs &c) {
+	c.out = 0;
+	return {};
+}
+Result<void> visited(CaseArgs &c) {
+	const script::Input *in = c.m.input();
+	std::uint8_t &now = c.m.field().frontierClears.castleVisited;
+	c.out = now != 0 || (in != nullptr && in->castleVisited) ? 1 : 0;
+	now = 1;
+	return {};
+}
+
 struct Case {
 	std::uint8_t id;
 	CaseHandler handler;
 };
-constexpr std::array<Case, 26> kCastleCases{{{0, nothing},      {1, nothing},      {2, setMode},
-											 {3, cursor},       {4, streak},       {5, raiseStreak},
-											 {6, nothing},      {8, nothing},      {11, nothing},
-											 {12, nothing},     {13, nothing},     {14, nextBattle},
-											 {15, foeSpecies},  {16, foeMove},     {17, mode},
-											 {19, setsCleared}, {20, foeLook},     {21, streakLost},
-											 {22, setCleared},  {23, battle},      {25, fainted},
-											 {27, award},       {28, afterBattle}, {38, setPoints},
-											 {40, leaderNext},  {43, announced}}};
+// 31 clears the link's bytes, 36 draws an ornament of the room and 37 loads the trainers' names: nothing reads them
+// here.
+constexpr std::array<Case, 35> kCastleCases{{{0, nothing},      {1, nothing},      {2, setMode},     {3, cursor},
+											 {4, streak},       {5, raiseStreak},  {6, nothing},     {7, restart},
+											 {8, nothing},      {9, kept},         {10, keep},       {11, nothing},
+											 {12, nothing},     {13, nothing},     {14, nextBattle}, {15, foeSpecies},
+											 {16, foeMove},     {17, mode},        {19, setsCleared}, {20, foeLook},
+											 {21, streakLost},  {22, setCleared},  {23, battle},     {25, fainted},
+											 {27, award},       {28, afterBattle}, {31, nothing},    {34, noPartner},
+											 {35, noPartner},   {36, nothing},     {37, nothing},    {38, setPoints},
+											 {39, visited},     {40, leaderNext},  {43, announced}}};
 
 Result<Flow> onCases(Machine &m) {
 	auto which = m.u8();
@@ -337,7 +448,7 @@ Result<Flow> onCases(Machine &m) {
 	if (auto done = found->handler(args); !done) {
 		return std::unexpected(done.error());
 	}
-	return Flow::Continue;
+	return m.context().until == Until::Never ? Flow::Yield : Flow::Continue;
 }
 
 }  // namespace
@@ -350,10 +461,16 @@ void addCastle(Commands &c) {
 	c.set(kFree, onFree);
 	c.set(kFoeParty, onFoeParty);
 	c.set(kNextFoe, onNextFoe);
+	c.set(kBattle, onBattle);
+	c.set(kTakeBack, onTakeBack);
+	c.set(kFoeLine, onFoeLine);
 	c.set(kCases, onCases);
 	c.set(kResult, onResult);
 	c.set(kPoints, onPoints);
 	c.set(kSpend, onSpend);
+	c.set(kOwnScreen, onScreen);
+	c.set(kFoeScreen, onScreen);
+	c.set(kLinkRecord, onLinkShare);
 	c.set(kLinkShare, onLinkShare);
 }
 

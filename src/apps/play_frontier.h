@@ -59,11 +59,13 @@ struct SceneWords {
 // Refused: a form, a species past the data.
 [[nodiscard]] rom::Result<sim::battle::Battler> facilityFoe(const script::TowerFoeMon &mon, std::uint8_t level,
 															const sim::battle::Data &data);
-// The battle the scene's 135 asks for (frontier::State::battle) begins, when none is on: the party members it names
-// as their copies, against its foes at level 50 (sim::wild::beginFacility).
+// The battle the scene's 135 or 156 asks for (frontier::State::battle) begins, when none is on: the party members it
+// names as their copies, with the HP, PP, status and held item the scene kept for them, against its foes
+// (sim::wild::beginFacility).
 [[nodiscard]] rom::Result<void> beginFrontierBattle(sim::wild::State &wild, const sim::wild::World &world,
 													const script::ScriptState &field);
-// The facility's battle ended as `last`: 136's result is kept and the scene goes on.
-void endFrontierBattle(script::ScriptState &field, sim::wild::Outcome last);
+// The facility's battle ended as `last`, its copies as `fought`: both are kept for the scene, which goes on.
+void endFrontierBattle(script::ScriptState &field, sim::wild::Outcome last,
+					   std::vector<script::FacilityMember> fought);
 
 }  // namespace pt::apps

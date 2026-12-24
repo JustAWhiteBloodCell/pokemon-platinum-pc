@@ -51,14 +51,10 @@ def main() -> int:
     check("0x21 writes 0", cries == [0], cries)
     cries, _, _ = ran(nds, words(40, V, 7, TOWER, 0x28, 0, V, 76, V, 0))
     check("0x28 writes 0", cries == [0], cries)
-    seen = []
-    cry = sc.handler(nds, 76)
-    nds.hook("exec", cry, lambda _a, _n: seen.append(nds.u32(ITCM)))
-    ran(nds, words(TOWER, 0x28, 0, V, 76, V, 0))
-    ran(nds, words(TOWER, 0x28, 0, 0, 76, V, 0))
-    nds.hook("exec", cry, None)
-    check("0x28 with variable 0 clears the u16 at address 0", seen[1] == seen[0] & 0xFFFF0000 != seen[0],
-          [hex(v) for v in seen])
+    before = nds.u32(ITCM)
+    ran(nds, words(TOWER, 0x28, 0, 0))
+    check("0x28 with variable 0 clears the u16 at address 0", nds.u32(ITCM) == before & 0xFFFF0000 != before,
+          (hex(before), hex(nds.u32(ITCM))))
     cries, words5, flagged = ran(nds, words(TOWER, SAVE_RETURN, 0, V))
     print("section 6 + 0x3C after 5:", [hex(w) for w in words5], "flag", flagged)
     check("5 sets flag 0x966 and -1 second", flagged and words5[1] == 0xFFFFFFFF and words5[4] == 0, (flagged, words5))

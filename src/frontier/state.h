@@ -320,12 +320,15 @@ struct FactoryScreenState {
 	bool operator==(const FactoryScreenState &) const = default;
 };
 
-// The battle 135 asks for (frontier-scripts.md, The Battle Tower's battle): the party members that fight, in the order
-// picked, the foe trainer's team and its AI flags.
+// The battle 135 or 156 asks for (frontier-scripts.md, The Battle Tower's battle; frontier-castle.md, The battle): the
+// party members that fight, in the order picked, the foe trainer's team and its AI flags. The Castle's copies keep
+// their HP, PP, status and held items from battle to battle, and its foes' levels can be changed.
 struct FacilityBattle {
 	std::vector<std::uint8_t> members;  // party slots
 	std::vector<script::TowerFoeMon> foes;
 	std::uint32_t aiFlags = 0;
+	std::vector<script::FacilityMember> copies = {};  // as the members start; empty for the party's own values
+	std::vector<std::uint8_t> foeLevels = {};    // empty for level 50
 	bool operator==(const FacilityBattle &) const = default;
 };
 // How the facility's battle ended, as 136 gives it: a loss, a forfeit and a draw are all Lost.
@@ -376,7 +379,8 @@ struct State {
 	bool waitIcon = false;               // 119 until 120: the box's waiting icon
 	bool videoWork = false;              // 108 until 111: the battle video's work (no video is kept)
 	std::optional<FacilityBattle> battle;     // 135's, for whoever runs the engine to make; cleared when it ends
-	std::optional<BattleResult> battleResult;  // set as it ends, for 136
+	std::optional<BattleResult> battleResult;  // set as it ends, for 136 and 155
+	std::vector<script::FacilityMember> fought;  // the battle's copies as it left them, for 155
 
 	bool operator==(const State &) const = default;
 };

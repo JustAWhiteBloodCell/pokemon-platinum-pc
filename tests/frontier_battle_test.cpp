@@ -133,6 +133,9 @@ void lost() {
 	PT_CHECK(wild::beginFacility(s, w, start(200, 60, 1)));
 	PT_CHECK(wild::choose(s, w, {.kind = wild::Choice::Kind::Run}));
 	PT_CHECK(!s.battle && s.last == wild::Outcome::Lost && !s.keptParty && s.party == before.party);
+	PT_CHECK(s.foughtParty.size() == 2);  // the copies, for the Castle to take back
+	auto lostBack = wild::load(wild::save(s));
+	PT_CHECK(lostBack && *lostBack == s);
 	PT_CHECK(s.money == before.money);
 	wild::State beaten = player();
 	PT_CHECK(wild::beginFacility(beaten, w, start(1, 1, 200)));
@@ -143,6 +146,7 @@ void lost() {
 	}
 	PT_CHECK(!beaten.battle && beaten.last == wild::Outcome::Lost && beaten.money == before.money);
 	PT_CHECK(beaten.party == before.party && !beaten.keptParty);
+	PT_CHECK(beaten.foughtParty.size() == 2 && beaten.foughtParty[0].hp == 0 && beaten.foughtParty[1].hp == 0);
 }
 
 // A scene file of words: the header for entry 0 at 8, then the bytes given.

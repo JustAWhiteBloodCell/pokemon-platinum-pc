@@ -193,6 +193,7 @@ void giveFrontier(script::Input &input, const formats::Save *save) {
 	input.towerPoints = s.towerPoints;
 	input.frontierRecords = s.frontier;
 	input.castleBits = s.castleBits;
+	input.castleVisited = s.castleVisited != 0;
 	input.arcadeBits = s.arcadeBits;
 	input.hallBits = s.hallBits;
 	input.hallCells = &s.hallCells;
