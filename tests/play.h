@@ -105,6 +105,8 @@ void leftBattle(const rom::Image &image, const apps::PlayOptions &base);
 void noticeOnce(const fs::Tree &tree);
 void noticeDrawn(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions options);
 void trainerSees(const rom::Image &image, const apps::PlayOptions &base);
+void twoTrainersInTurn(const rom::Image &image, const apps::PlayOptions &base);
+void spearPillarGrunts(const rom::Image &image, const apps::PlayOptions &base);
 void cutAndSmash(const rom::Image &image, const apps::PlayOptions &base);
 void companionPair(const rom::Image &image, const apps::PlayOptions &base);
 void servedAtOnce();

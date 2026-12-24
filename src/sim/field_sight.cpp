@@ -209,7 +209,9 @@ Result<std::optional<Sight>> FieldWorld::sight(const FieldState &state, const sc
 		}
 		return fail(std::format("zone {}: double trainer {} has no partner", state.zone, seen.trainer));
 	}
-	if (!two) {
+	// Two single trainers without a companion would fight together, which is not played (O258): the first fights
+	// alone, and the second sees the player after that battle.
+	if (!*companion) {
 		return Sight{SightKind::One, {seen}};
 	}
 	auto second = first(n);

@@ -10,6 +10,7 @@
 #include <sstream>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "apps/field_menu.h"
@@ -19,6 +20,7 @@
 #include "assets/zone_people.h"
 #include "rom_fixture.h"
 #include "sim/eggs.h"
+#include "sim/options.h"
 
 using namespace pt;
 #include "play.h"
@@ -555,6 +557,147 @@ void cutAndSmash(const rom::Image &image, const apps::PlayOptions &base) {
 		std::printf("play_test: move %u in zone %u: cut-in %d, standing %d\n", o.move, o.zone, cutIn, standing());
 		PT_CHECK(g.scriptError().empty() && cutIn && !standing() && hidden && *hidden);
 	}
+}
+
+// Two trainers at once without a companion (O258): on Route 207 (zone 353), trainers 34 and 35 stand at (320, 716)
+// and (320, 710), facing each other, and both see the tiles between. With two able members and neither beaten, the
+// step onto (320, 713) has the first fight alone; after that battle the second sees the player and fights. Each
+// battle sets its own trainer's beaten flag (0x550 + the id), so walking on past both, from 710 to 716 beside the
+// line (where they now stand, at 712 and 714), starts nothing again.
+void twoTrainersInTurn(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kZone = 353, kFirst = 34, kSecond = 35;
+	constexpr std::int32_t kLineX = 320, kAside = kLineX + 1, kNorth = 710, kSouth = 716;
+	constexpr int kFrames = 12000, kWalkFrames = 600, kPressEvery = 8;
+	sim::battle::Battler member;
+	member.species = 387;
+	member.level = 100;
+	member.hp = member.maxHp = 300;
+	member.attack = member.defence = member.speed = member.spAttack = member.spDefence = 250;
+	member.moves = {33, 0, 0, 0};
+	member.pp = {35, 0, 0, 0};
+	apps::PlayOptions options = base;
+	options.party = {member, member};
+	options.zone = kZone;
+	options.at = std::array<std::int32_t, 2>{kLineX + 1, 713};
+	options.facing = sim::Facing::Left;
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		std::printf("play_test: zone 353: %s\n", game.error().message.c_str());
+		return;
+	}
+	apps::Game &g = **game;
+	int battles = 0, twoAtOnce = 0;
+	bool inBattle = false;
+	const auto frame = [&](sim::FieldInput input, bool a) {
+		if (g.scripts().sightings[1]) {
+			++twoAtOnce;
+		}
+		if (g.battle()) {
+			inBattle = true;
+			auto turn = g.choose({});
+			PT_CHECK(turn.has_value());
+			return turn.has_value();
+		}
+		if (inBattle) {
+			inBattle = false;
+			++battles;
+		}
+		auto stepped = g.step(input, a);
+		PT_CHECK(stepped.has_value());
+		if (!stepped) {
+			std::printf("play_test: zone 353: %s\n", stepped.error().message.c_str());
+		}
+		return stepped.has_value();
+	};
+	for (int k = 0; k < kFrames && battles < 2; ++k) {
+		const bool walking = g.state().x > kLineX;
+		if (!frame(walking ? sim::FieldInput{.dx = -1} : sim::FieldInput{}, !walking && k % kPressEvery == 0)) {
+			return;
+		}
+	}
+	// A step aside, then up to 710 and down to 716: past both.
+	int northmost = g.state().z, southmost = g.state().z;
+	for (int k = 0; k < kWalkFrames && g.state().x != kAside; ++k) {
+		const bool idle = g.scripts().contexts.empty() && !g.battle();
+		if (!frame(idle ? sim::FieldInput{.dx = 1} : sim::FieldInput{}, !idle && k % kPressEvery == 0)) {
+			return;
+		}
+	}
+	for (const auto &[dz, end] : {std::pair<std::int8_t, std::int32_t>{-1, kNorth}, {1, kSouth}}) {
+		for (int k = 0; k < kWalkFrames && g.state().z != end; ++k) {
+			const bool idle = g.scripts().contexts.empty() && !g.battle();
+			if (!frame(idle ? sim::FieldInput{.dz = dz} : sim::FieldInput{}, !idle && k % kPressEvery == 0)) {
+				return;
+			}
+			northmost = std::min(northmost, g.state().z);
+			southmost = std::max(southmost, g.state().z);
+		}
+	}
+	const auto beaten = [&](std::uint16_t trainer) {
+		const auto f = script::flag(g.scripts(), sim::kFirstBeatenFlag + trainer);
+		return f && *f;
+	};
+	std::printf("play_test: Route 207's two trainers: %d battles, beaten %d %d, walked %d to %d\n", battles,
+				beaten(kFirst), beaten(kSecond), northmost, southmost);
+	PT_CHECK(battles == 2 && twoAtOnce == 0 && beaten(kFirst) && beaten(kSecond) && northmost == kNorth &&
+			 southmost == kSouth && g.state().x == kAside);
+}
+
+// Spear Pillar's two grunts (zone 220, script 3; O258): with 0x4098 at 0 and two able members, the step onto
+// (31, 48) starts the script, whose 229 asks for trainers 521 and 527 with no partner. Play's stopgap fights the
+// first alone; after the win the script sets 0x4098 to 1, and the way up is open.
+void spearPillarGrunts(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kZone = 220, kGate = 0x4098, kOpen = 1;
+	constexpr std::int32_t kGateZ = 48;
+	constexpr int kFrames = 12000, kPressEvery = 8;
+	sim::battle::Battler member;
+	member.species = 387;
+	member.level = 100;
+	member.hp = member.maxHp = 300;
+	member.attack = member.defence = member.speed = member.spAttack = member.spDefence = 250;
+	member.moves = {33, 0, 0, 0};
+	member.pp = {35, 0, 0, 0};
+	apps::PlayOptions options = base;
+	options.party = {member, member};
+	options.zone = kZone;
+	options.at = std::array<std::int32_t, 2>{31, 52};
+	options.facing = sim::Facing::Up;
+	sim::options::Options set = sim::options::fromWord(options.scripts.options);
+	set.values[static_cast<std::size_t>(sim::options::Row::Style)] = sim::options::kShiftStyle + 1;  // SET
+	options.scripts.options = sim::options::toWord(set, options.scripts.options);
+	PT_CHECK(script::setVariable(options.scripts, kGate, 0).has_value());
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		std::printf("play_test: zone 220: %s\n", game.error().message.c_str());
+		return;
+	}
+	apps::Game &g = **game;
+	bool fought = false;
+	const auto gate = [&] { return script::variable(g.scripts(), kGate).value_or(0); };
+	for (int k = 0; k < kFrames && gate() != kOpen; ++k) {
+		if (g.battle()) {
+			fought = true;
+			auto turn = g.choose({});
+			PT_CHECK(turn.has_value());
+			if (!turn) {
+				std::printf("play_test: zone 220 turn: %s\n", turn.error().message.c_str());
+				return;
+			}
+			continue;
+		}
+		const bool walking = g.state().z > kGateZ && g.scripts().contexts.empty() && !fought;
+		auto stepped = g.step(walking ? sim::FieldInput{.dz = -1} : sim::FieldInput{}, !walking && k % kPressEvery == 0);
+		PT_CHECK(stepped.has_value());
+		if (!stepped) {
+			std::printf("play_test: zone 220: %s\n", stepped.error().message.c_str());
+			return;
+		}
+	}
+	std::printf("play_test: Spear Pillar's grunts: fought %d, 0x4098 %u, error '%s'\n", fought, gate(),
+				g.scriptError().c_str());
+	PT_CHECK(fought && gate() == kOpen && g.scriptError().empty());
 }
 
 }  // namespace pt::play_test

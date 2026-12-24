@@ -19,8 +19,7 @@ from a new game has played the first 24 places, to Eterna City.
   the plank bridge on Route 210 closes the way to Celestic Town (both seen in play).
 - Where a battle rule is not measured yet, mostly from Hearthome City on, the battle goes on by a simpler one than the
   game's: a move may do only its damage, as Fly does, and a trainer may choose otherwise.
-- A battle with two trainers at once is not made when you have no companion: they let you pass. The story needs the
-  one at Spear Pillar.
+- Two trainers who battle you at once without a companion come one after the other, not together as in the game.
 - Water has no wild Pokémon.
 - The boat from Canalave City to Iron Island does not leave, so the story stops at the library's door (seen in play).
 - Lake Verity and Lake Acuity cannot be entered when the story sends you there (seen in play).

@@ -108,15 +108,16 @@ void trainerSight() {
 	t.r.state.people[1].facing = Facing::Left;
 	PT_CHECK(t.look() == one({5, 4, Facing::Left, 2}));
 
-	// Two single trainers seeing one tile: the first in order alone, or both with two able to fight or the companion.
+	// Two single trainers seeing one tile: both with the companion; else the first in order alone, with two able to
+	// fight too (the stopgap of O258: the game has them fight together).
 	t.r.state.people = {at(0, 10, 10, Facing::Down), at(1, 13, 13, Facing::Down)};
 	t.player(10, 13);
 	PT_CHECK(t.look() == one({0, 6, Facing::Down, 3}));
 	t.two = true;
-	PT_CHECK((t.look() == Sight{SightKind::Two, {{0, 6, Facing::Down, 3}, {1, 11, Facing::Left, 3}}}));
+	PT_CHECK(t.look() == one({0, 6, Facing::Down, 3}));
 	t.two = false;
 	PT_CHECK(script::setFlag(t.r.scripts, sim::kCompanionFlag, true).has_value());
-	PT_CHECK(t.look()->kind == SightKind::Two);
+	PT_CHECK((t.look() == Sight{SightKind::Two, {{0, 6, Facing::Down, 3}, {1, 11, Facing::Left, 3}}}));
 	PT_CHECK(script::setFlag(t.r.scripts, sim::kCompanionFlag, false).has_value());
 
 	// A double trainer: its partner comes with its distance and direction, only with two; else no one is seen.

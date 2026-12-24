@@ -574,7 +574,7 @@ rom::Result<void> Game::takeScriptChanges(sim::FieldState &state, script::Script
 		const script::BattleRequest &r = *scripts.battle;
 		if (auto begun = sim::wild::beginTrainer(
 				wild, *wildWorld_,
-				{r.enemy1, r.partner, r.enemy2,
+				{r.enemy1, r.partner, r.partner == 0 ? std::uint16_t{0} : r.enemy2,  // no partner: first alone (O258)
 				 sim::options::fromWord(scripts.options).at(sim::options::Row::Style) == sim::options::kShiftStyle,
 				 static_cast<std::uint16_t>(state.zone)}); !begun) {
 			return std::unexpected(begun.error());
