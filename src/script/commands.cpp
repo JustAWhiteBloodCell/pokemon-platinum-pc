@@ -771,6 +771,7 @@ Commands Commands::engine() {
 	addTvCommands(c);
 	addGroupCommands(c);
 	addLinkCommands(c);
+	addTvSetCommands(c);
 	addUndergroundCommands(c);
 	addChatotCommands(c);
 	addDexCommands(c);

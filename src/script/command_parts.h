@@ -88,6 +88,7 @@ void addMapCommands(Commands &c);
 void addTvCommands(Commands &c);
 void addGroupCommands(Commands &c);
 void addLinkCommands(Commands &c);
+void addTvSetCommands(Commands &c);
 void addUndergroundCommands(Commands &c);
 void addChatotCommands(Commands &c);
 void addDexCommands(Commands &c);

@@ -24,6 +24,12 @@ inline constexpr std::size_t kChatterBytes = 1000;
 // The scratch cards 738's screen plays, one after another (script-commands/700-799.md, Command 738).
 inline constexpr std::size_t kCards = 3;
 
+// The TV's items in a quarter hour, and the slot before any (script-commands/500-599.md, Command 565).
+inline constexpr std::size_t kTvItems = 4;
+inline constexpr std::uint16_t kNoTvSlot = 0xFFFF;
+// The main MT's draws play hands one step's scripts (Input::mainDraws).
+inline constexpr std::size_t kMainDraws = 4;
+
 struct ScriptState {
 	std::array<std::uint16_t, savedCount> saved{};
 	std::array<std::uint16_t, kTemporaryCount> temporary{};
@@ -237,6 +243,14 @@ struct ScriptState {
 	// Asked by 334: the party's HP, PP and status are restored, fainted members included; whoever holds the party
 	// makes it and clears this.
 	bool heal = false;
+	// The TV's quarter hour (script-commands/500-599.md, Command 565): which slot (Input::TvNow::slot) the items and
+	// the watched mark belong to; 565 clears them when the slot is another.
+	std::uint16_t tvSlot = kNoTvSlot;
+	std::array<std::uint8_t, kTvItems> tvShown{};
+	bool tvWatched = false;
+	// The main MT's draws the scripts took in this step, from Input::mainDraws; whoever keeps the MT advances it by
+	// these and clears this.
+	std::uint8_t mainDraws = 0;
 	// Asked by 808: whoever holds the party sets each Giratina's form so, and clears this (O130).
 	std::optional<GiratinaForms> giratinaForms;
 	// Asked by 611 (script-commands/600-699.md, Command 611): whoever holds the party sets every Deoxys's form to this

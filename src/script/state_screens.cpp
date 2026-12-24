@@ -68,6 +68,12 @@ void saveScreens(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, fade.stepFrames, 2);
 	put(out, fade.elapsed, 4);
 	put(out, s.heal ? 1 : 0, 1);
+	put(out, s.tvSlot, 2);
+	for (const std::uint8_t item : s.tvShown) {
+		put(out, item, 1);
+	}
+	put(out, s.tvWatched ? 1 : 0, 1);
+	put(out, s.mainDraws, 1);
 	put(out, s.playerChanges, 2);
 	put(out, s.playerChange ? 1 : 0, 1);
 	put(out, s.playerChange.value_or(0), 2);
@@ -241,6 +247,16 @@ Result<void> loadScreens(Reader &r, ScriptState &s) {
 		s.fade = fade;
 	}
 	const auto heal = r.get(1);
+	s.tvSlot = static_cast<std::uint16_t>(r.get(2));
+	for (std::uint8_t &item : s.tvShown) {
+		item = static_cast<std::uint8_t>(r.get(1));
+	}
+	const auto watched = r.get(1);
+	s.mainDraws = static_cast<std::uint8_t>(r.get(1));
+	if (watched > 1 || s.mainDraws > kMainDraws) {
+		return fail("the script state has a bad TV slot or MT draw count");
+	}
+	s.tvWatched = watched == 1;
 	s.playerChanges = static_cast<std::uint16_t>(r.get(2));
 	const auto changing = r.get(1), change = r.get(2), machine = r.get(1), balls = r.get(1);
 	if (heal > 1 || changing > 1 || (changing == 0 && change != 0) || machine > 1 || (machine == 0 && balls != 0)) {

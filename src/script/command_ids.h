@@ -80,6 +80,7 @@ enum class Command : std::uint16_t {
 	PlayerHold = 529,
 	GardenSpecies = 493,
 	UnionRoom = 339,
+	TvSet = 565,
 	LinkStatus = 338,
 	GuideMessage = 415,
 	GuideClose = 416,

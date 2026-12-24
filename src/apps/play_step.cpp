@@ -144,6 +144,10 @@ rom::Result<void> Game::frame(const sim::FieldInput &input, bool confirm, bool h
 	std::uint8_t eggSteps = eggSteps_;
 	sim::day_care::DayCare dayCare = dayCare_;
 	sim::Twister twister = twister_;
+	for (std::uint8_t k = 0; k < scripts.mainDraws; ++k) {  // those 565's filler took (giveTv)
+		twister.next();
+	}
+	scripts.mainDraws = 0;
 	if (auto ended = endStep(state, *next, scripts, wild, eggSteps, dayCare, twister, starts); !ended) {
 		return ended;
 	}
@@ -340,6 +344,7 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 		state, scripts, box.out(), press,
 		static_cast<std::uint16_t>(padPressed(input, before, false) | (press ? script::pad::a : 0)));
 	told.held = static_cast<std::uint16_t>(padHeld(input) | (press ? script::pad::a : 0));
+	giveTv(told);
 	keepStart(state, scripts);
 	std::optional<Dropped> dropped;
 	const auto refuse = [&](std::string why) {

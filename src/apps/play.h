@@ -6,6 +6,7 @@
 #include "apps/play_message.h"
 #include "apps/play_types.h"
 #include "formats/dex.h"
+#include "script/tv.h"
 #include "sim/contest_stage.h"
 #include "sim/distortion.h"
 #include "sim/evolution.h"
@@ -442,6 +443,8 @@ private:
 	[[nodiscard]] rom::Result<bool> stepMessage(MessageBox &box, script::ScriptState &scripts,
 												const sim::FieldInput &input, const sim::FieldInput &before, bool confirm,
 												bool keyHeld, std::vector<std::uint16_t> &sounds);
+	// 565's programme by the clock last ticked on, and the MT's next draws (play_tv.cpp).
+	void giveTv(script::Input &told);
 	[[nodiscard]] rom::Result<void> runScripts(sim::FieldState &state, script::ScriptState &scripts,
 											   const MessageBox &box, bool press, const sim::FieldInput &input,
 											   const sim::FieldInput &before, Starts starts);
@@ -519,6 +522,9 @@ private:
 	// 541's mode 6 id: the game draws it from its MT, which play does not keep; play draws from one seeded with the
 	// trainer id (O191).
 	std::uint32_t groupId_ = 0;
+	// 565's timetable (script/tv.h), and the MT's next draws handed to the step's scripts (giveTv).
+	script::tv::Timetable tv_{};
+	std::array<std::uint32_t, script::kMainDraws> mainDraws_{};
 	std::optional<std::array<std::vector<std::uint16_t>, 4>> fixedPhrase_;  // 682's (fixedPhraseWords)
 	std::vector<script::Footprint> footprints_;  // 570's table, from overlay 5
 	std::vector<script::TutorMove> tutorMoves_;  // 742's and 748's table, from overlay 5

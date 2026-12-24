@@ -147,7 +147,7 @@ add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp 
 	src/script/commands_day_care.cpp
 	src/script/commands_frontier.cpp src/script/commands_facilities.cpp src/script/commands_points.cpp src/script/commands_tower.cpp src/script/tower_records.cpp src/script/tower_team.cpp src/script/commands_records.cpp src/script/commands_berries.cpp src/script/commands_ribbons.cpp src/script/commands_tutors.cpp src/script/sizes.cpp
 	src/script/commands_gifts.cpp src/script/commands_shops.cpp src/script/commands_keys.cpp src/script/commands_map.cpp
-	src/script/commands_tv.cpp src/script/commands_groups.cpp src/script/commands_link.cpp src/script/commands_chatot.cpp src/script/commands_underground.cpp src/script/commands_dex.cpp src/script/phrase_words.cpp
+	src/script/commands_tv.cpp src/script/commands_groups.cpp src/script/commands_link.cpp src/script/commands_chatot.cpp src/script/commands_tv_set.cpp src/script/commands_underground.cpp src/script/commands_dex.cpp src/script/phrase_words.cpp
 	src/script/commands_battle.cpp src/script/shop.cpp src/script/score.cpp src/script/looks.cpp
 	src/script/contest.cpp src/script/commands_contest.cpp)
 target_link_libraries(pt_script PUBLIC pt_events pt_sound pt_battledata pt_frontier_formats pt_watch)
@@ -163,7 +163,7 @@ add_executable(frontier_engine_test tests/frontier_engine_test.cpp)
 target_link_libraries(frontier_engine_test PRIVATE pt_frontier pt_fs)
 add_test(NAME frontier_engine COMMAND frontier_engine_test)
 add_executable(script_test tests/script_test.cpp tests/script_test_flow1.cpp tests/script_test_flow2.cpp
-	tests/script_test_flow3.cpp tests/script_test_flow4.cpp tests/script_test_flow5.cpp tests/script_test_flow6.cpp tests/script_test_link.cpp
+	tests/script_test_flow3.cpp tests/script_test_flow4.cpp tests/script_test_flow5.cpp tests/script_test_flow6.cpp tests/script_test_tv.cpp tests/script_test_link.cpp
 	tests/script_test_bag1.cpp tests/script_test_bag2.cpp tests/script_test_bag3.cpp tests/script_test_bag4.cpp tests/script_test_bag5.cpp tests/script_test_bag6.cpp tests/script_test_bag7.cpp tests/script_test_facilities.cpp
 	tests/script_test_rom.cpp)
 target_link_libraries(script_test PRIVATE pt_script pt_fs pt_trade)
@@ -227,7 +227,7 @@ add_test(NAME berries COMMAND berries_test)
 add_executable(clock_test tests/clock_test.cpp)
 target_link_libraries(clock_test PRIVATE pt_berries)
 add_test(NAME clock COMMAND clock_test)
-add_library(pt_trade STATIC src/formats/trade.cpp src/sim/trade.cpp)
+add_library(pt_trade STATIC src/formats/trade.cpp src/sim/trade.cpp src/script/tv.cpp)
 target_link_libraries(pt_trade PUBLIC pt_rom pt_fs pt_wild)
 add_executable(trade_test tests/trade_test.cpp)
 target_link_libraries(trade_test PRIVATE pt_trade)
@@ -482,7 +482,7 @@ add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_zone_music.cpp s
 	src/apps/play_drawing.cpp src/apps/play_drawing_field.cpp src/apps/play_drawing_league.cpp src/apps/play_drawing_marks.cpp
 	src/apps/play_drawing_bags.cpp src/apps/play_message.cpp
 	src/apps/play_berries.cpp src/apps/play_party.cpp src/apps/play_contest.cpp
-	src/apps/play_save.cpp src/apps/play_watch.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp src/apps/play_heard.cpp src/apps/play_mud.cpp src/apps/play_drop.cpp
+	src/apps/play_save.cpp src/apps/play_watch.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp src/apps/play_tv.cpp src/apps/play_heard.cpp src/apps/play_mud.cpp src/apps/play_drop.cpp
 	src/apps/play_day_care.cpp src/apps/evolution_game.cpp src/apps/play_boxes.cpp src/apps/box_screen.cpp
 	src/apps/play_distortion.cpp src/apps/play_map_block.cpp src/apps/play_frontier.cpp src/apps/play_facility.cpp)
 target_link_libraries(pt_play_core PUBLIC pt_frontier pt_contest pt_berries pt_sim pt_wild pt_eggs pt_day_care pt_mart pt_assets pt_render pt_save pt_text pt_player_options pt_new_game pt_trade)

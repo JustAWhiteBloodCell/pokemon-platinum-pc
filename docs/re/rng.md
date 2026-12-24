@@ -48,10 +48,8 @@ In the engine, `sim::Twister`. Play keeps one in its state, seeded as the field'
 - **A trade reseeds it** (G6): the demo keeps the twister's next output, seeds it with 0x035947D1 for its light
   streaks, and at its end seeds it with the kept output ([trade.md](trade.md), The twister). `confirmed` from two
   twister states, the game's and one written before the demo.
-- **The engine keeps no twister in play**: `sim::Twister` only makes a new game's draws. So the trade's reseed is
-  not modelled; what would see it are the twister's later users in play, below, none of them built. The first of
-  them built brings the twister into the simulation state (its seed and draws since), seeded where play starts,
-  and the trade's reseed with it.
+- **Play keeps a twister** (Game::twister_, seeded as the field's generator and saved whole): the Day Care's egg,
+  the Pokétch and 565's filler draw from it. The trade's reseed is not modelled yet.
 - **Who else draws from it** (`likely`, the explainer's reading, out/trade-mt.txt): neither battles nor wild
   encounters. In ARM9: two draws for a 64-bit id in a 0x154-byte record (0x0202D7B0), one draw kept in a save field
   (0x02048DAA), a draw mod 3 (0x0206D9C0), and a pick from a list (0x0206E892, 0x0206EED4); in overlay 5, the

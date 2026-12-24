@@ -280,6 +280,18 @@ struct Input {
 	std::optional<GroupText> playerName = {};
 	// The game's main MT's next draw (docs/re/rng.md), the id 541's mode 6 gives record 0; none where play gives none.
 	std::optional<std::uint32_t> groupId = {};
+	// The TV's programme now, asked by 565: 1 to 9, its group 1 to 5, and the quarter hour's slot (weekday x 96 +
+	// row); none where play gives no clock, and 565 then fails.
+	struct TvNow {
+		std::uint8_t programme = 1, group = 1;
+		std::uint16_t slot = 0;
+	};
+	std::optional<TvNow> tv = {};
+	// The main MT's next draws (docs/re/rng.md), asked by 565's filler; ScriptState::mainDraws counts those taken.
+	// Empty where play keeps no MT, and the filler then fails.
+	std::span<const std::uint32_t> mainDraws = {};
+	// Whether the player has the National Pokédex, asked by 565's filler. Play does not read it yet (O271).
+	bool nationalDex = false;
 	// The PC's slots, box by box (kBoxSlots), none for an empty one, asked by 591 and 593; none where no boxes are
 	// given, and they then fail.
 	std::optional<std::vector<std::optional<BoxMember>>> boxMembers = {};

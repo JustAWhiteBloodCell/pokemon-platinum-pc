@@ -404,6 +404,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{steps.error().message});
 	}
 	game->footprints_ = std::move(*steps);
+	auto tv = script::tv::read(tree);
+	if (!tv) {
+		return std::unexpected(Error{tv.error().message});
+	}
+	game->tv_ = *tv;
 	auto eggData = sim::day_care::readEggData(image, tree, game->wildWorld_->machineMoves,
 											  game->wildWorld_->battle.species.size());
 	if (!eggData) {
