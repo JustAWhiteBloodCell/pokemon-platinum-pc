@@ -15,7 +15,8 @@
 #include "rom/rom.h"
 
 // Command 176's credits after the Hall of Fame (docs/design/field-menus.md, The credits): the lower screen's backdrops
-// and pictures under bank 548's lines, which rise one pixel every two frames, then FIN until A or START.
+// and pictures under bank 548's lines, which rise one pixel every two frames, then FIN until A or START. START
+// skips to FIN when the game was cleared before.
 
 namespace pt::apps {
 
@@ -61,7 +62,7 @@ struct CreditsArt {
 
 // What the lower screen shows on a frame: one layer (a backdrop scrolled by `scroll`, a picture, or a final picture
 // mixed into the next by `mix` 16ths; scene 4's backdrop with a star palette), the fade to black of all but the text
-// (16ths), the text's scroll, and at the end FIN under the whole screen's fade.
+// (16ths), the text's scroll, at the end FIN, and the whole screen's fade over all of it.
 struct CreditsShot {
 	std::optional<std::size_t> backdrop, picture, final;
 	std::array<std::int32_t, 2> scroll{};
@@ -70,13 +71,15 @@ struct CreditsShot {
 	std::uint8_t black = 0;
 	std::optional<std::int32_t> textAt;  // the scroll's row at the screen's top
 	bool fin = false;
-	std::uint8_t finBlack = 0;
+	std::uint8_t allBlack = 0;
 	bool operator==(const CreditsShot &) const = default;
 };
 
 class CreditsScreen {
 public:
-	// One frame: once FIN shows, Confirm or Menu starts its fade out.
+	explicit CreditsScreen(bool clearedBefore = false) : clearedBefore_(clearedBefore) {}
+	// One frame: before FIN, Menu skips to it if the game was cleared before; once FIN shows, Confirm or Menu starts
+	// its fade out.
 	void step(const input::Actions &pressed);
 	[[nodiscard]] std::uint32_t frame() const { return frame_; }
 	[[nodiscard]] CreditsShot shot() const;
@@ -84,8 +87,11 @@ public:
 	[[nodiscard]] bool ended() const;
 
 private:
+	[[nodiscard]] std::uint32_t finFrom() const;  // FIN's first pass
+
+	bool clearedBefore_;
 	std::uint32_t frame_ = 0;
-	std::optional<std::uint32_t> leave_;
+	std::optional<std::uint32_t> skip_, leave_;  // the passes START skipped and FIN began to leave
 };
 
 // The backdrops' layers drawn whole, each once for each star palette it shows: a frame then only scrolls one.

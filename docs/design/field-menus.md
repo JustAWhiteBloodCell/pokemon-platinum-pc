@@ -557,7 +557,8 @@ software drawing was too slow in the sanitized build.
 Their clock is a pass of their main, which runs every second frame: the first pass 4 frames after music 0x4A2, the
 second 7 later, then one every 2. In DeSmuME about 1% of the passes take 3 frames or more (10,129 passes in 20,404
 frames); the engine keeps 2, so it runs about 1% faster than the emulator and the scenes stay in step with the text.
-`confirmed` by `tools/harness/menu_credits.py`, which counts the passes before each register write:
+`confirmed` by `tools/harness/menu_credits.py`, which counts the passes before each register write, and the skip and FIN's
+fade out by `menu_credits_skip.py`:
 
 | Pass | What |
 |---|---|
@@ -570,7 +571,8 @@ frames); the engine keeps 2, so it runs about 1% faster than the emulator and th
 | 6964 | scene 4: backdrop 2 until 8005; from 7620 its colour row 1 steps through member 17's 8 palettes, one each 4 passes |
 | 8006 | scene 5: the text is gone; last pictures 0-3, each mixing into the next over 16 passes from 8036, 8081, 8126; fades out from 8172 |
 | 8204 | scene 6: FIN (bank 548's last entry) on black, centred at row 80, letters 3 apart, fades in over 30 passes |
-| 10085 or A/START | FIN fades out over 42 passes; then the reset (pass 10127) |
+| 10082 or A/START | FIN fades out over 45 passes; the reset 47 passes on (pass 10129) |
+| START before 8204 | only when flag 0x964 was set before this clear: both screens go to black, text too, at 2, 5, 7, 10, 13 and 16 16ths one pass each; then FIN fades in, and leaves at 10082 or a key as above |
 
 The text (the explainer's reading, `likely`; the pictures agree): bank 548, one line per entry, its row along the
 scroll in overlay 99's line table (offset 0x3F64: entry, row, centred; 6 bytes each). Entries 0 and 1 are centred,
@@ -586,7 +588,7 @@ screen 86. Fades and mixes are computed on 5-bit channels as the console does.
 Checked against the game's lower screen at 5 bits a colour, at the same pass: scenes 1, 3 and 5, the mixes and FIN
 are equal (the mixes within a pass); in scenes 0, 2 and 4 the backdrops, the fades and the text are equal and the player's sprite, the 3D
 trees, the lamp and the streaks are missing (the 3D layer and the sprites, not drawn). The text is one row off at a
-few passes. A girl's pictures, the skip with START when the game was cleared before, the colour cycle of scene 2's
+few passes. A girl's pictures, the colour cycle of scene 2's
 upper screen and entries 29 and 30's pen command (0x0203) are not run or drawn (O183).
 
 ## Field menu

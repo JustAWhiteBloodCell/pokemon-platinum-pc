@@ -121,7 +121,7 @@ void fameInPlay(const rom::Image &image) {
 	PT_CHECK(!menus->clearSave() && saved == 1 && errors.empty());
 	// The credits follow; A on FIN fades it out and ends them (field-menus.md, The credits).
 	PT_CHECK(menus->credits().has_value());
-	constexpr int kFinShown = 16614, kFinFade = 84;
+	constexpr int kFinShown = 16614, kFinFade = 94;
 	for (int frames = 0; frames <= kFinShown + kFinFade && menus->credits(); ++frames) {
 		input::Actions pressed;
 		if (frames == kFinShown) {

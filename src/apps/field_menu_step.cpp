@@ -324,7 +324,7 @@ bool FieldMenus::stepScreens(const Game &game, const input::Actions &pressed, co
 			clearSave_.reset();
 			auto art = creditsArt_ ? Result<void>{} : openCredits(game);
 			if (art) {
-				credits_.emplace();
+				credits_.emplace(!game.scripts().firstClear);
 			} else {
 				fameError_ = art.error();
 			}

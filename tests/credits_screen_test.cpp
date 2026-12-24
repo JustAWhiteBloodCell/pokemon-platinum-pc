@@ -1,6 +1,7 @@
 // Command 176's credits (docs/design/field-menus.md, The credits): their timeline in passes of their main against the
 // passes the harness logs (tools/harness/menu_credits.py) and the press that ends FIN; with PT_ROM, the art and the
 // lines read from the player's ROM and drawn.
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 
@@ -38,16 +39,16 @@ void scenes() {
 	PT_CHECK(at(8006).final == 0u && !at(8006).textAt && at(8087).final == 1u && at(8087).mix == 6);
 	PT_CHECK(at(8147).final == 3u && at(8147).mix == 0 && at(8203).black == 16);
 	// Scene 6: FIN fades in over 30 passes.
-	PT_CHECK(at(8204).fin && at(8204).finBlack == 16 && at(8234).finBlack == 0);
+	PT_CHECK(at(8204).fin && at(8204).allBlack == 16 && at(8234).allBlack == 0);
 }
 
 void ending() {
-	// Without a press FIN fades out from pass 10085 over 42.
+	// Without a press FIN fades out from pass 10082 over 45.
 	apps::CreditsScreen idle;
 	while (!idle.ended() && idle.frame() < frameOf(10200)) {
 		idle.step({});
 	}
-	PT_CHECK(idle.ended() && idle.frame() == frameOf(10127));
+	PT_CHECK(idle.ended() && idle.frame() == frameOf(10129));
 	// A press before FIN shows does nothing; one after starts the fade.
 	apps::CreditsScreen pressed;
 	input::Actions a;
@@ -55,11 +56,39 @@ void ending() {
 	while (pressed.frame() < frameOf(8300)) {
 		pressed.step(pressed.frame() + 1 == frameOf(8210) || pressed.frame() + 1 == frameOf(8300) ? a : input::Actions{});
 	}
-	PT_CHECK(!pressed.ended() && pressed.shot().finBlack == 0);
+	PT_CHECK(!pressed.ended() && pressed.shot().allBlack == 0);
 	while (!pressed.ended()) {
 		pressed.step({});
 	}
-	PT_CHECK(pressed.frame() == frameOf(8342));
+	PT_CHECK(pressed.frame() == frameOf(8347));
+}
+
+// START at `pass`, and nothing after it, up to `until`.
+apps::CreditsShot skipped(std::uint32_t pass, std::uint32_t until, bool clearedBefore, input::Action key) {
+	apps::CreditsScreen s(clearedBefore);
+	input::Actions a;
+	a.set(static_cast<std::size_t>(key));
+	while (s.frame() < frameOf(until)) {
+		s.step(s.frame() + 1 == frameOf(pass) ? a : input::Actions{});
+	}
+	return s.shot();
+}
+
+// The skip as menu_credits_skip.py logs it: black in six steps, then FIN, which waits as it does without a skip.
+void skip() {
+	using input::Action;
+	constexpr std::array<std::uint8_t, 7> kSteps{0, 2, 5, 7, 10, 13, 16};
+	for (const std::uint32_t pass : {6u, 501u, 2401u, 8101u}) {
+		for (std::uint32_t k = 0; k < kSteps.size(); ++k) {
+			const auto shot = skipped(pass, pass + k, true, Action::Menu);
+			PT_CHECK(!shot.fin && shot.allBlack == kSteps[k] && shot.textAt.has_value() == (pass < 8006));
+		}
+		const auto fin = skipped(pass, pass + 7, true, Action::Menu), shown = skipped(pass, pass + 37, true, Action::Menu);
+		PT_CHECK(fin.fin && fin.allBlack == 16 && !fin.textAt && shown.fin && shown.allBlack == 0);
+	}
+	PT_CHECK(skipped(501, 10080, true, Action::Menu).allBlack == 0 && skipped(501, 10127, true, Action::Menu).allBlack == 16);
+	// Not on a first clear, and not with A.
+	PT_CHECK(skipped(501, 700, false, Action::Menu) == at(700) && skipped(501, 700, true, Action::Confirm) == at(700));
 }
 
 void playersRom() {
@@ -108,6 +137,7 @@ void playersRom() {
 int main() {
 	scenes();
 	ending();
+	skip();
 	playersRom();
 	return pt::test::finish("credits_screen_test");
 }

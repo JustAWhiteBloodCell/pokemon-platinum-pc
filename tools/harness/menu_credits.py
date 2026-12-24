@@ -34,13 +34,14 @@ SHOTS = (146, 1654, 2071, 2490, 5233, 6486, 7023, 7850, 8087, 8327)
 TOO_LONG = 26000
 
 
-def reach_credits(nds):
-    """From the house, through the Hall of Fame and the save, to the frame music 0x4A2 starts."""
+def reach_credits(nds, before=b"", state=STATE):
+    """From the house, through the Hall of Fame and the save, to the frame music 0x4A2 starts; `before` is script run
+    ahead of 176."""
     started = [False]
 
     def on_script(a, n):
         party = words(150, 387, 5, 0, 0x800C) + words(151, 390, 11) + words(150, 390, 7, 0, 0x800C)
-        nds.write(nds.u32(nds.register("r0") + 8) + 2, party + words(176) + words(2))
+        nds.write(nds.u32(nds.register("r0") + 8) + 2, party + before + words(176) + words(2))
 
     def on_music(a, n):
         if nds.register("r1") == CREDITS_MUSIC:
@@ -63,7 +64,7 @@ def reach_credits(nds):
             nds.hold()
             nds.hook("exec", sc.handler(nds, 73), None)
             nds.hook("exec", MUSIC, None)
-            nds.save(str(STATE))
+            nds.save(str(state))
             return
     raise SystemExit("the credits did not start")
 
@@ -136,4 +137,5 @@ def main():
     print("all ok" if all(fine) else "some checks failed")
 
 
-main()
+if __name__ == "__main__":
+    main()

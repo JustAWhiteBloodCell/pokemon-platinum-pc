@@ -31,6 +31,7 @@ constexpr rom::CodeTable kLineTable{99, 0x3F64};
 constexpr std::size_t kLineBytes = 6, kLineRow = 2, kLineCentred = 4;
 constexpr std::uint16_t kColorCommand = 0xFF00;
 
+constexpr std::uint8_t kBlack = 16;  // fades and mixes count 16ths
 // The credits run in passes of their main, one every kPassFrames frames from the frame kFirstPass, the second at
 // kSecondPass (tools/harness/menu_credits.py; field-menus.md, The credits). Everything below counts passes.
 constexpr std::uint32_t kFirstPass = 4, kSecondPass = 11, kPassFrames = 2;
@@ -58,11 +59,13 @@ constexpr std::uint32_t kMixPasses = 16, kScene5Leave = 8172, kScene5LeaveFade =
 // Scene 4's backdrop: from pass kStarsFrom its row 1 steps through the star palettes, one every kStarPasses.
 constexpr std::uint32_t kStarsFrom = 7620, kStarPasses = 4, kStarSteps = 8;
 constexpr std::size_t kStarRow = 1, kRowLength = 16;
-// FIN: its letters kFinSpacing apart, centred as if they were not; then its fade out from kFinLeave or a press.
-constexpr std::uint32_t kFinIn = 30, kFinLeave = 10085, kFinFade = 42;
+// FIN: its letters kFinSpacing apart, centred as if they were not; then its fade out from kFinLeave or a press, and
+// kFinEnd passes from there the reset.
+constexpr std::uint32_t kFinIn = 30, kFinLeave = 10082, kFinFade = 45, kFinEnd = 47;
+// The skip (tools/harness/menu_credits_skip.py): the whole screen's black in each pass from the press on, then FIN.
+constexpr std::array<std::uint8_t, 7> kSkipBlack{0, 2, 5, 7, 10, 13, kBlack};
 constexpr std::int64_t kFinSpacing = 3;
 constexpr std::int32_t kFinRow = 80;
-constexpr std::uint8_t kBlack = 16;  // fades and mixes count 16ths
 
 std::uint32_t passOf(std::uint32_t frame) {
 	return frame < kFirstPass ? 0 : frame < kSecondPass ? 1 : 2 + (frame - kSecondPass) / kPassFrames;
@@ -264,7 +267,10 @@ Result<CreditsArt> readCreditsArt(const fs::Tree &tree, bool girl, std::size_t g
 void CreditsScreen::step(const input::Actions &pressed) {
 	++frame_;
 	const std::uint32_t pass = passOf(frame_);
-	const bool shown = pass >= kScene6 + kFinIn;
+	if (clearedBefore_ && !skip_ && pass < kScene6 && input::has(pressed, input::Action::Menu)) {
+		skip_ = pass;
+	}
+	const bool shown = pass >= finFrom() + kFinIn;
 	if (!leave_ && shown && (input::has(pressed, input::Action::Confirm) || input::has(pressed, input::Action::Menu))) {
 		leave_ = pass;
 	}
@@ -273,7 +279,9 @@ void CreditsScreen::step(const input::Actions &pressed) {
 	}
 }
 
-bool CreditsScreen::ended() const { return leave_ && passOf(frame_) >= *leave_ + kFinFade; }
+bool CreditsScreen::ended() const { return leave_ && passOf(frame_) >= *leave_ + kFinEnd; }
+
+std::uint32_t CreditsScreen::finFrom() const { return skip_ ? std::min(*skip_ + static_cast<std::uint32_t>(kSkipBlack.size()), kScene6) : kScene6; }
 
 CreditsShot CreditsScreen::shot() const {
 	const std::uint32_t at = passOf(frame_);
@@ -281,11 +289,13 @@ CreditsShot CreditsScreen::shot() const {
 	if (at < kScene5) {
 		shot.textAt = static_cast<std::int32_t>(at) - kScrollBehind;
 	}
-	if (at >= kScene6) {
+	if (at >= finFrom()) {
+		shot.textAt.reset();
 		shot.fin = true;
-		shot.finBlack = leave_ ? fade(at, *leave_, kFinFade, 0, kBlack) : fade(at, kScene6, kFinIn, kBlack, 0);
+		shot.allBlack = leave_ ? fade(at, *leave_, kFinFade, 0, kBlack) : fade(at, finFrom(), kFinIn, kBlack, 0);
 		return shot;
 	}
+	shot.allBlack = skip_ ? kSkipBlack[at - *skip_] : 0;
 	if (at >= kScene5) {
 		std::size_t n = 0;
 		while (n < kMixFrom.size() && at >= kMixFrom[n] + kMixPasses) {
@@ -350,7 +360,7 @@ render::Picture creditsPicture(const CreditsArt &art, const formats::Font &font,
 		for (const std::uint16_t letter : art.fin) {
 			x = writeLetters(out, font, std::span(&letter, 1), x, kFinRow, ink(0, 1), ink(0, 2)) + kFinSpacing;
 		}
-		darken(out, shot.finBlack);
+		darken(out, shot.allBlack);
 		return out;
 	}
 	if (shot.backdrop && *shot.backdrop < art.backdrops.size()) {
@@ -375,6 +385,7 @@ render::Picture creditsPicture(const CreditsArt &art, const formats::Font &font,
 	}
 	darken(out, shot.black);
 	if (!shot.textAt) {
+		darken(out, shot.allBlack);
 		return out;
 	}
 	render::Picture letters{{kWidth, kHeight}, std::vector<std::uint8_t>(std::size_t{kWidth} * kHeight * render::kRgbaBytes)};
@@ -389,6 +400,7 @@ render::Picture creditsPicture(const CreditsArt &art, const formats::Font &font,
 		}
 	}
 	pasteOpaque(out, letters.rgba, kWidth, kTextRows, 0, 0);  // the rows above the window
+	darken(out, shot.allBlack);
 	return out;
 }
 
