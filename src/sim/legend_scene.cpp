@@ -78,6 +78,45 @@ constexpr std::array kParts{
 	part(66, kFixed),                                                  // the scene's end, to the script
 };
 
+// What is heard but the cries (tools/harness/audio_legend_scene.py), by part and frame as the events.
+struct HeardAt {
+	std::uint8_t part = 0;
+	std::uint16_t at = 0;
+	LegendSound sound;
+};
+constexpr std::int8_t kLeft = -70, kRight = 70;
+constexpr std::uint16_t kChime = 1477;
+constexpr std::array kSounds{
+	HeardAt{3, 156, {1746, kLeft}},  HeardAt{3, 266, {1746, kRight}},  HeardAt{3, 326, {1747, kLeft}},
+	HeardAt{3, 436, {1747, kRight}}, HeardAt{3, 564, {1749}},          HeardAt{3, 616, {1748}},
+	HeardAt{3, 672, {1749}},         HeardAt{3, 746, {1748}},          HeardAt{3, 808, {1749}},
+	HeardAt{3, 860, {1748}},         HeardAt{3, 936, {1750, kLeft}},   HeardAt{3, 1036, {1750, kRight}},
+	HeardAt{3, 1200, {1751, kLeft}}, HeardAt{4, 116, {1751, kRight}},  HeardAt{11, 202, {1479}},
+	HeardAt{12, 40, {1479}},         HeardAt{13, 38, {1479}},          HeardAt{21, 210, {kChime}},
+	HeardAt{21, 270, {kChime}},      HeardAt{21, 330, {kChime}},       HeardAt{21, 370, {kChime}},
+	HeardAt{21, 410, {kChime}},      HeardAt{21, 440, {kChime}},       HeardAt{21, 470, {kChime}},
+	HeardAt{21, 726, {1478}},
+};
+
+struct MusicAt {
+	std::uint8_t part = 0;
+	std::uint16_t at = 0;
+	LegendMusic music;
+};
+constexpr std::uint16_t kMusicFade = 10;
+constexpr std::array kMusic{
+	MusicAt{10, 0, {LegendMusic::Plays::None, 0, kMusicFade}},
+	MusicAt{10, 18, {LegendMusic::Plays::Own, 1065}},
+	MusicAt{18, 1, {LegendMusic::Plays::None, 0, kMusicFade}},
+	MusicAt{21, 180, {LegendMusic::Plays::Own, 1214}},
+	MusicAt{24, 0, {LegendMusic::Plays::Own, 1215}},
+	MusicAt{25, 481, {LegendMusic::Plays::None}},
+	MusicAt{26, 58, {LegendMusic::Plays::Field}},
+};
+
+// Whether the part's frames count: always, or from the pass that sees its message over.
+bool counts(const LegendRun &run) { return !kParts.at(run.part).waits || run.over; }
+
 // A pass is two frames, and the first pass after a message's last key was taken sees the message over.
 constexpr std::uint32_t kPassFrames = 2;
 constexpr std::uint8_t kKeySeen = 2;
@@ -247,7 +286,7 @@ LegendFrame stepLegend(LegendRun &run, const LegendTargets &targets, Lcg &rng, b
 			run.frame = 0;
 		}
 	}
-	const bool counting = !now.waits || run.over;
+	const bool counting = counts(run);
 	bool placed = run.part > kSpritesPlaced;
 	if (counting) {
 		for (std::size_t i = 0; i < now.count; ++i) {
@@ -269,6 +308,26 @@ LegendFrame stepLegend(LegendRun &run, const LegendTargets &targets, Lcg &rng, b
 			run.frame = 0;
 			run.taken = 0;
 			run.over = false;
+		}
+	}
+	return out;
+}
+
+std::vector<LegendSound> legendSounds(const LegendRun &run) {
+	std::vector<LegendSound> out;
+	for (const HeardAt &h : kSounds) {
+		if (counts(run) && h.part == run.part && h.at + 1u == run.frame) {
+			out.push_back(h.sound);
+		}
+	}
+	return out;
+}
+
+LegendMusic legendMusic(const LegendRun &run) {
+	LegendMusic out;
+	for (const MusicAt &m : kMusic) {
+		if (m.part < run.part || (m.part == run.part && counts(run) && m.at < run.frame)) {
+			out = m.music;
 		}
 	}
 	return out;

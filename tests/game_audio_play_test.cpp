@@ -407,6 +407,42 @@ void recordedCries(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(std::ranges::count_if(cue.cries, [](const apps::Cry &c) { return c.recorded != 0; }) == 1);
 }
 
+// 763's scene: its panned sounds, the field's music faded out and its own in its place, and the field's again at the end.
+void legendScene(const rom::Image &image, const std::vector<std::array<std::uint16_t, 2>> &zones, apps::PlayOptions options) {
+	options.zone = 220;
+	options.at.reset();
+	constexpr std::uint16_t kStorys = 1144;  // 80's before the scene
+	// The scene from a part and a frame of it, and the cues of `steps` steps.
+	const auto cues = [&](std::uint8_t part, std::uint32_t frame, int steps) {
+		options.scripts = {};
+		options.scripts.screen = script::Screen::Legend;
+		options.scripts.music = kStorys;
+		options.scripts.legend = script::LegendRun{.part = part, .frame = frame};
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		std::vector<apps::AudioCue> out;
+		if (game) {
+			apps::AudioCues made(zones, nullptr);
+			out.push_back(made.next(**game, false));
+			for (int k = 0; k < steps; ++k) {
+				PT_CHECK((*game)->step({}).has_value());
+				out.push_back(made.next(**game, true));
+			}
+		}
+		return out;
+	};
+	const auto sound = cues(3, 156, 2);
+	PT_CHECK(sound.size() == 3 && sound[1].panned == std::vector<apps::PannedSound>({{1746, -70}}) && sound[2].panned.empty());
+	const auto fade = cues(10, 0, 19);
+	PT_CHECK(fade.size() == 20 && fade[0].music && fade[1].fadeOut == 10 && !fade[1].music && fade[2].fadeOut == 0);
+	PT_CHECK(fade.size() == 20 && !fade[18].music && fade[19].music == 1065 && fade[19].fade == 0);
+	const auto end = cues(25, 481, 1);
+	PT_CHECK(end.size() == 2 && end[0].music == 1215 && end[1].stopped && !end[1].music);
+	const auto field = cues(26, 58, 1);
+	PT_CHECK(!fade.empty() && fade[0].music == kStorys);
+	PT_CHECK(field.size() == 2 && !field[0].music && field[1].music && field[1].music != kStorys);
+}
+
 }  // namespace
 
 int main() {
@@ -438,6 +474,7 @@ int main() {
 			gettingOff(*image, *zones, options);
 			sameZone(*image, *zones, options);
 			snowball(*image, *zones, options);
+			legendScene(*image, *zones, options);
 		}
 	}
 	return test::finish("game_audio_play_test");

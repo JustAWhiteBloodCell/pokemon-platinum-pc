@@ -1060,7 +1060,8 @@ open), so play goes on frame by frame as in the game and the random numbers afte
 `play_test` the same in play.
 
 The menus leave every frame to the game and draw black over the field, which darkens over 10 frames, with the message
-box over it (`field_menu_legend.cpp`). The 3D view, the 2D scenes and the sounds but the cries are not made (O245), so
+box over it (`field_menu_legend.cpp`). Its music and sounds play
+([play-audio.md](play-audio.md), The Spear Pillar scene). The 3D view and the 2D scenes are not made (O245), so
 the README's count of screens leaves 763 out until they are.
 
 ## Signboard

@@ -166,6 +166,31 @@ the explainer's reading (`likely`).
 - Walked in from either gate house, the Cycling Road (zone 350) plays 1189 from the first, not the zone's own 1024:
   its field start runs 703 16 frames before the warp's music starts (`confirmed` by the same tool). Play does the same.
 
+### The Spear Pillar scene
+
+763's scene (script-commands/700-799.md, Command 763) has music and sounds of its own. `confirmed` by
+`tools/harness/audio_legend_scene.py`, run with two rhythms of the A key: in both, each comes on the same frame of the
+same state of the scene, and a third time after the story's own `80 1144` and 93. A place below is one of the engine's 27 parts of the scene (`src/sim/legend_scene.cpp`, from 0)
+and a frame of it.
+
+| Place | Heard |
+|---|---|
+| 3 + 156 to 4 + 116 | 1746, 1747, then 1749 and 1748 in turn three times, 1750, 1751; all but 1748 and 1749 twice, at pan -70 and then 70 |
+| 10 + 0 | the field's music fades out over 10 frames |
+| 10 + 18 | music 1065 |
+| 11 + 202, 12 + 40, 13 + 38 | 1479, before each figure's cry |
+| 18 + 1 | the music fades out over 10 frames, and none plays through the next two messages |
+| 21 + 180 | music 1214 |
+| 21 + 210 to 470 | 1477, seven times |
+| 21 + 726 | 1478 |
+| 24 + 0 | music 1215, at once in place of 1214 |
+| 25 + 481 | the music stops with the last message |
+| 26 + 58 | the zone's music from its beginning, not the one 80 set before the scene |
+
+`sim::legendSounds` and `sim::legendMusic` read both off the scene's saved state, so nothing more is saved, and a loaded
+scene plays its own music. The pages' sound (1500) is the message box's, and the cries are the timeline's.
+`legend_scene_test` checks every frame of the two runs, `game_audio_play_test` the cues.
+
 ### The trainers' music
 
 234, which a trainer's script runs as they see the player, starts the music of the trainer's class at once: 79 pairs
@@ -331,4 +356,4 @@ own player (4, the music's is 1), ends, and the music goes on; a border's fade k
 a half and then plays the new; a battle, and a jingle with the cue's pause, hold the field's music, which then goes on as if there had been none; an
 unknown sequence is an error; the speaker plays a sound to its end by itself and quits SDL's audio as it goes, and a muted one starts none (SDL's
 dummy driver). `tests/game_audio_play_test.cpp` steps a game from the ROM and checks the cues it gives:
-the bumps, the music by the hour, a border's fade, surfing on and off a pond, and a wild and a double battle's music. `field_menu_test` checks the menus' sounds. Not heard by a person.
+the bumps, the music by the hour, a border's fade, surfing on and off a pond, a wild and a double battle's music, and the Spear Pillar scene's. `field_menu_test` checks the menus' sounds. Not heard by a person.

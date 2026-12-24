@@ -153,6 +153,21 @@ void AudioCues::chooseField(const Game &game, AudioCue &cue) {
 		music_.reset();
 		return;
 	}
+	if (scripts.legend) {  // 763's scene has music of its own (play-audio.md, The Spear Pillar scene)
+		using Plays = sim::LegendMusic::Plays;
+		const sim::LegendMusic scene = sim::legendMusic(*scripts.legend);
+		if (scene.plays == Plays::Own) {
+			cue.music = music_ = scene.sequence;
+			return;
+		}
+		if (scene.plays == Plays::None) {
+			if (std::exchange(music_, std::nullopt)) {
+				cue.fadeOut = scene.fade;
+				cue.stopped = scene.fade == 0;
+			}
+			return;
+		}
+	}
 	const std::uint16_t held = scripts.heldMusic;  // 703's (script-commands/700-799.md, Command 703)
 	const std::uint16_t zones = held != 0 ? held : zoneMusic_;
 	cue.music = surfing_ ? kSurfMusic : scripts.music.value_or(zones);
@@ -234,6 +249,11 @@ AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::ui
 			if (species == sim::battle::kChatot && !game.scripts().chatter.empty()) {
 				cue.cries.back().recorded = game.scripts().chatterRate;
 				cue.recording = game.scripts().chatter;
+			}
+		}
+		if (game.scripts().legend) {
+			for (const auto &[sequence, pan] : sim::legendSounds(*game.scripts().legend)) {
+				cue.panned.push_back({sequence, pan});
 			}
 		}
 		movedSounds(s, cue);

@@ -309,7 +309,7 @@ Result<Flow> onAlwaysTwelve(Machine &m) {
 }
 
 // 93 (script-commands/500-599.md, Command 93): no operands. The game loads sound scene 0x3F, which plays nothing by
-// itself; the engine keeps no sound scenes (O176), and the script goes on at the next frame.
+// itself; the engine reads each sound as it starts, and the script goes on at the next frame.
 Result<Flow> onSoundScene93(Machine &m) {
 	m.context().until = Until::Frames;
 	return Flow::Yield;

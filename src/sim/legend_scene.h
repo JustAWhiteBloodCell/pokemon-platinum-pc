@@ -34,6 +34,24 @@ struct LegendFrame {
 // One frame of the scene. `taken`: the message out has printed its last page and A or B was pressed at it.
 [[nodiscard]] LegendFrame stepLegend(script::LegendRun &run, const LegendTargets &targets, Lcg &rng, bool taken);
 
+// A sequence the scene starts, at a pan of -127 (left) to 127 (right).
+struct LegendSound {
+	std::uint16_t sequence = 0;
+	std::int8_t pan = 0;
+	bool operator==(const LegendSound &) const = default;
+};
+// The sequences started by the step that led to `run`, in order.
+[[nodiscard]] std::vector<LegendSound> legendSounds(const script::LegendRun &run);
+
+// The music at a point of the scene: the field's, one of its own, or none, the one before fading out over `fade` frames.
+struct LegendMusic {
+	enum class Plays : std::uint8_t { Field, Own, None } plays = Plays::Field;
+	std::uint16_t sequence = 0;
+	std::uint16_t fade = 0;
+	bool operator==(const LegendMusic &) const = default;
+};
+[[nodiscard]] LegendMusic legendMusic(const script::LegendRun &run);
+
 // Whether a loaded run is one the scene can be in.
 [[nodiscard]] bool legendValid(const script::LegendRun &run);
 

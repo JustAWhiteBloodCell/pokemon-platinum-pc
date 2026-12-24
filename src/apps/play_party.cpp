@@ -304,7 +304,12 @@ void stepLegendScene(script::ScriptState &scripts, const sim::LegendTargets &tar
 	}
 	const std::uint32_t before = scripts.fieldSeed.value_or(fieldSeed);
 	sim::Lcg rng{before};
+	const sim::LegendMusic music = sim::legendMusic(*scripts.legend);
 	sim::LegendFrame now = sim::stepLegend(*scripts.legend, targets, rng, taken);
+	const sim::LegendMusic next = sim::legendMusic(*scripts.legend);
+	if (next != music && next.plays == sim::LegendMusic::Plays::Field) {
+		script::zoneMusicStarts(scripts);  // the zone's, not 80's from before the scene
+	}
 	if (rng.state != before) {
 		scripts.fieldSeed = rng.state;
 	}

@@ -27,7 +27,10 @@ struct Run {
 	int ends;  // the script's cry a frame later
 	std::uint32_t before, after;  // the LCRNG's state at the first draw and after the last
 	std::vector<std::pair<int, int>> draws;  // how many were made before a frame
+	Frames sounds, music;  // tools/harness/audio_legend_scene.py; a fade's or a stop's music is 0
 };
+
+constexpr std::uint16_t kFieldMusic = 1;  // stands for the field's
 
 const std::vector<Run> kRuns{
 	{"every 30",
@@ -40,7 +43,12 @@ const std::vector<Run> kRuns{
 	 0x36EA518D,
 	 0xAA56728A,
 	 {{4103, 0}, {4104, 6}, {5490, 9}, {8444, 9}, {8445, 11}, {9000, 65}, {9500, 113}, {10000, 161}, {10500, 211},
-	  {11000, 260}, {11098, 263}}},
+	  {11000, 260}, {11098, 263}},
+	 {{833, 1746}, {943, 1746}, {1003, 1747}, {1113, 1747}, {1241, 1749}, {1293, 1748}, {1349, 1749}, {1423, 1748},
+	  {1485, 1749}, {1537, 1748}, {1613, 1750}, {1713, 1750}, {1877, 1751}, {1995, 1751}, {4330, 1479}, {4654, 1479},
+	  {4958, 1479}, {8895, 1477}, {8955, 1477}, {9015, 1477}, {9055, 1477}, {9095, 1477}, {9125, 1477}, {9155, 1477},
+	  {9411, 1478}},
+	 {{4103, 0}, {4121, 1065}, {7424, 0}, {8865, 1214}, {10422, 1215}, {10905, 0}, {11091, kFieldMusic}}},
 	{"every 47",
 	 {396, 726, 3405, 4251, 6460, 7822, 8950, 9232, 10454, 11065},
 	 {{193, 14}, {397, 16}, {2304, 18}, {3406, 19}, {5875, 20}, {6601, 21}, {7823, 22}, {9033, 23}, {10161, 24},
@@ -50,7 +58,12 @@ const std::vector<Run> kRuns{
 	 11742,
 	 0x36EA518D,
 	 0x2BDC6D69,
-	 {{9000, 12}, {9500, 61}, {10000, 108}, {10500, 154}, {11000, 199}, {11500, 249}, {11742, 268}}},
+	 {{9000, 12}, {9500, 61}, {10000, 108}, {10500, 154}, {11000, 199}, {11500, 249}, {11742, 268}},
+	 {{885, 1746}, {995, 1746}, {1055, 1747}, {1165, 1747}, {1293, 1749}, {1345, 1748}, {1401, 1749}, {1475, 1748},
+	  {1537, 1749}, {1589, 1748}, {1665, 1750}, {1765, 1750}, {1929, 1751}, {2047, 1751}, {4580, 1479}, {4904, 1479},
+	  {5208, 1479}, {9445, 1477}, {9505, 1477}, {9565, 1477}, {9605, 1477}, {9645, 1477}, {9675, 1477}, {9705, 1477},
+	  {9961, 1478}},
+	 {{4353, 0}, {4371, 1065}, {7824, 0}, {9415, 1214}, {11066, 1215}, {11549, 0}, {11735, kFieldMusic}}},
 };
 
 constexpr int kLimit = 20000;
@@ -60,7 +73,8 @@ void timeline(const Run &want) {
 	script::LegendRun run;
 	const sim::LegendTargets targets{};
 	sim::Lcg rng;
-	Frames prints, cries;
+	Frames prints, cries, sounds, music;
+	std::uint16_t plays = kFieldMusic;
 	int ended = 0;
 	for (int f = 0; f < kLimit && ended == 0; ++f) {
 		PT_CHECK(sim::legendValid(run));
@@ -71,8 +85,19 @@ void timeline(const Run &want) {
 		for (const std::uint16_t species : now.cries) {
 			cries.emplace_back(f, species);
 		}
+		for (const auto &[sequence, pan] : sim::legendSounds(run)) {
+			sounds.emplace_back(f, sequence);
+		}
+		using Plays = sim::LegendMusic::Plays;
+		const sim::LegendMusic on = sim::legendMusic(run);
+		const std::uint16_t was = std::exchange(plays, on.plays == Plays::Field ? kFieldMusic : on.sequence);
+		if (plays != was) {
+			music.emplace_back(f, plays);
+		}
 		ended = now.ended ? f : 0;
 	}
+	PT_CHECK(sounds == want.sounds);
+	PT_CHECK(music == want.music);
 	PT_CHECK(prints == want.prints);
 	PT_CHECK(cries == want.cries);
 	PT_CHECK(ended == want.ends);
