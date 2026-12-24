@@ -414,12 +414,12 @@ void movements() {
 		PT_CHECK(a && a->act == script::Act::Walk && a->direction == (code & 3) && a->tiles == 1 &&
 				 a->frames == want[(code - 4) / 4]);
 	}
-	PT_CHECK(!script::action(24));
-	// The turn families: 32-35 18 frames, 36-39 10 and 40-43 6, facing the code's direction.
-	for (std::uint16_t code = 32; code < 44; ++code) {
+	// The turn families: 24-27 66 frames, 28-31 34, 32-35 18, 36-39 10 and 40-43 6, facing the code's direction
+	// (script_movement.py and script_movement_slides.py).
+	for (std::uint16_t code = 24; code < 44; ++code) {
 		const auto a = script::action(code);
-		const std::uint16_t want[] = {18, 10, 6};
-		PT_CHECK(a && a->act == script::Act::Turn && a->direction == (code & 3) && a->frames == want[(code - 32) / 4]);
+		const std::uint16_t want[] = {66, 34, 18, 10, 6};
+		PT_CHECK(a && a->act == script::Act::Turn && a->direction == (code & 3) && a->frames == want[(code - 24) / 4]);
 	}
 	PT_CHECK(!script::action(44));
 	for (const auto &[code, frames] : {std::pair{60, 4}, {64, 32}, {67, 40}, {68, 40}, {70, 2}, {74, 2}}) {
@@ -461,7 +461,7 @@ void movements() {
 		PT_CHECK(script::step(s, script::Commands::engine(), one(file)));
 		PT_CHECK(*script::variable(s, 0x4000) == 1 && s.contexts.empty());
 	}
-	for (const auto &[who, action, says] : {std::tuple{std::uint16_t{0}, std::uint16_t{24}, "action 24"},
+	for (const auto &[who, action, says] : {std::tuple{std::uint16_t{0}, std::uint16_t{44}, "action 44"},
 											std::tuple{std::uint16_t{0xF1}, std::uint16_t{1}, "no stand-in"}}) {
 		const Blob file = build(who, action);
 		script::ScriptState s;

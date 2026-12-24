@@ -206,9 +206,12 @@ returns to 0 on the frame of the 94 plus the sum of the repeats' lengths plus 2.
 | 12-15 | the same, faster | 16 |
 | 16-19 | the same, faster | 8 |
 | 20-23 | the same, fastest | 4 |
-| 32-35 | face the direction, not moving, for a while | 18 |
+| 24-27 | face the direction, not moving, for a while | 66 |
+| 28-31 | the same, shorter | 34 |
+| 32-35 | the same, shorter | 18 |
 | 36-39 | the same, shorter | 10 |
 | 40-43 | the same, shortest | 6 |
+| 106, 107 | slide a tile without a walk: 106 down in height, facing right; 107 toward +z, facing down (not in the engine, O272) | 16 |
 | 117-119 | walk 3 tiles up, down, left | 48 |
 | 60, 61, 62, 63, 64, 65, 66 | nothing seen in the record: wait | 4, 6, 10, 18, 32, 34, 66 |
 | 67, 68 | the same (the explainer: rise and fall 20 tiles in the drawing only) | 40 |
@@ -220,7 +223,11 @@ returns to 0 on the frame of the 94 plus the sum of the repeats' lengths plus 2.
 
 The tile and facing after each list match the table: a walk of count *n* ends *n* (or 3*n*) tiles on. A wait leaves
 the facing as it was. A scripted walk does not check collision (the test-bed person walked onto the player's tile in an
-earlier run with action 12). What 32-39 and the waits show on screen is not read here. Action 116 was seen to step
+earlier run with action 12). What 24-43 and the waits show on screen is not read here. 24-31, 106 and 107 are `confirmed` by
+`tools/harness/script_movement_slides.py` (the explainer read 24-31 as twice the step count plus 2). In 106 and 107
+the position (+0x70 to +0x78, in tiles, 16.16) moves 1/8 tile every second frame from the 94's frame; the tile
+(+0x58 to +0x60; the height in half tiles) changes on the 14th frame after the 94, with the last step. Only script
+382.1 (Distortion World, zone 575) uses them. Action 116 was seen to step
 right while facing left. The facing lock (`confirmed` by `script_movement.py`): after 71, a walk left (14) moves the
 test-bed person a tile left and a turn up (32) leaves her facing down; after 71, 14, 72, a walk right (15) faces right. A
 facing lock left set at the end of a list stays on the object; whether the player's own walking keeps it is not run. The ROM's 94s name a person by id 1,445
