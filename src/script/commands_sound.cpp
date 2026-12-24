@@ -14,13 +14,15 @@ namespace pt::script {
 
 namespace {
 
-// 84 and 85 (script-commands/000-099.md, Commands 84 and 85): numbers read as they are; a fade already running is kept.
+// 84 and 85 (script-commands/000-099.md, Commands 84 and 85): numbers read as they are; a fade already running is kept,
+// and with no music playing none starts.
 Result<Flow> fadeTo(Machine &m, std::uint16_t volume, std::uint16_t ticks) {
 	if (volume > fullVolume) {
 		return fail(std::format("84 fades to volume {}, past {}", volume, fullVolume));
 	}
 	VolumeFade &f = m.state().musicVolume;
-	if (f.left == 0) {
+	const bool silent = m.state().musicStopped && !m.state().musicOver;
+	if (f.left == 0 && !silent) {
 		f = VolumeFade{volumeNow(f), static_cast<std::uint8_t>(volume), ticks, ticks};
 	}
 	m.context().until = Until::Volume;

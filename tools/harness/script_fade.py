@@ -8,6 +8,7 @@ mode word (0x02101DF0) are read. Checked, each from a fresh load:
 - `84 0 F` then `85 F` for F 2 and 3: 85 starts on a frame with a fall, and the cry comes at 4F + 3; the mode is 3
   while 85's countdown runs;
 - `84 0 2` twice: the cry at 11;
+- `81`, then `84 0 30`, at once or after a wait, with no music: no countdown, and the cry 3 or 4 frames after 84;
 - `84 0 0x8004` with 0x8004 at 5: the countdown is 0x8004, so the operand is read as it is.
 About 2 min. usage: run.sh script_fade.py ROM
 """
@@ -19,6 +20,7 @@ import script_commands as sc  # noqa: E402
 from nds import ROOT, Nds  # noqa: E402
 from script_commands import words  # noqa: E402
 
+HOUSE_MUSIC = 1004
 MUSIC, COUNTDOWN, MODE = 0x021BEB04, 0x021BEAF8, 0x02101DF0
 
 
@@ -74,6 +76,9 @@ def main() -> int:
         check(f"84 0 {f}, 85 {f}", gap == 4 * f + 3 and modes == [2, 3, 4], (gap, [c for c, _, _ in seen], modes))
     gap, seen = faded(nds, words(84, 0, 2) + words(84, 0, 2))
     check("84 0 2 twice", gap == 11, (gap, [c for c, _, _ in seen]))
+    for name, patch in (("84 0 30", words(84, 0, 30)), ("a wait, 84 0 30", words(3, 30, 0x8004, 84, 0, 30))):
+        gap, seen = faded(nds, words(81, HOUSE_MUSIC) + patch)
+        check(f"81, {name}", gap in (3, 4) and not any(c or m for c, _, m in seen), (gap, seen[0]))
     gap, seen = faded(nds, words(40, 0x8004, 5) + words(84, 0, 0x8004), frames=8)
     check("84 0 0x8004 is raw", seen[0][0] == 0x8004, (gap, [c for c, _, _ in seen]))
     return 1 if failed else 0

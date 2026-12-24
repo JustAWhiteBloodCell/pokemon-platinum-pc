@@ -398,6 +398,8 @@ void soundWaits() {
 		PT_CHECK(after([](Builder &b) { b.op(fadeMusic).u16(0).u16(1); }, {}, onTick) == 3);
 		PT_CHECK(after([](Builder &b) { b.op(fadeMusic).u16(0).u16(2).op(unfadeMusic).u16(2); }, {}, onTick) == 11);
 		PT_CHECK(after([](Builder &b) { b.op(fadeMusic).u16(0).u16(3).op(unfadeMusic).u16(3); }, {}, onTick) == 15);
+		// With no music playing no fade starts, and the script goes on after the wait's own frames.
+		PT_CHECK(after([](Builder &b) { b.op(stopMusic).u16(0).op(fadeMusic).u16(0).u16(30); }, {}, onTick) == 3);
 		PT_CHECK(!after([](Builder &b) { b.op(fadeMusic).u16(128).u16(3); }, {}, onTick));
 		script::ScriptState half;
 		half.musicVolume = {127, 0, 30, 15};
