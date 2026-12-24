@@ -21,7 +21,7 @@ from a new game has played the first 24 places, to Eterna City.
   game's: a move may do only its damage, as Fly does, and a trainer may choose otherwise.
 - A battle with two trainers at once is not made when you have no companion: they let you pass. The story needs the
   one at Spear Pillar.
-- Water has no wild Pokémon. In Canalave's gym you cannot talk to Byron, who stands at the wrong height (seen in play).
+- Water has no wild Pokémon.
 - The boat from Canalave City to Iron Island does not leave, so the story stops at the library's door (seen in play).
 - Lake Verity and Lake Acuity cannot be entered when the story sends you there (seen in play).
 - After Giratina's battle in the Distortion World, the way out does not appear until you enter the place again (seen in

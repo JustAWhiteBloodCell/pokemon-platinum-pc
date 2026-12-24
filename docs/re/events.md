@@ -58,7 +58,7 @@ are 32 tiles per block of the grid ([maps.md](maps.md)). `confirmed`. Little-end
 | 24 | 2 | x |
 | 26 | 2 | z |
 | 28 | 2 | Zero |
-| 30 | 2 | 0-30; guess: height, as the high half of a 16.16 value |
+| 30 | 2 | 0-30; the height in tiles, 0x10000 each of the person's y; the person then stands on the ground nearest it (`confirmed` by `tools/harness/person_heights.py`, zones 35, 65, 350 and 363) |
 
 ### Warps (12 bytes)
 

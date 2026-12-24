@@ -486,7 +486,7 @@ struct ScriptState {
 	// The map block has kind 4 (372), which lets the player push the Veilstone Gym's bags (map-blocks.md, Kind 4).
 	bool veilstoneBlock = false;
 	// Data word 0 of save section 10's map block when 371 gave it kind 3: 24 bits from a table of the ROM
-	// (script-commands/300-399.md, Command 371). What reads them is not known (O160).
+	// (script-commands/300-399.md, Command 371). The Canalave Gym's lifts read them (map-blocks.md).
 	std::optional<std::uint32_t> mapBlockBits;
 	// Started by 525, for whoever draws the field to show (play shows none, O161); 525's polls end it once its frames
 	// are past.

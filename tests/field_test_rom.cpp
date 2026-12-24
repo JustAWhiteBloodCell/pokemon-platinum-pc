@@ -252,3 +252,31 @@ void snowpointGym() {
 		PT_CHECK(s.x == press.x && s.z == press.z && snowballs == press.snowballs);
 	}
 }
+
+// People stand at their event's height, in tiles (tools/harness/person_heights.py): the Canalave Gym's leader on its top
+// floor, where he can be talked to and from the floors below cannot.
+void raisedPeople() {
+	const char *path = std::getenv("PT_ROM");
+	if (path == nullptr)
+		return;
+	auto image = rom::Image::load(path);
+	auto source = image ? sim::romFieldSource(*image) : std::unexpected(image.error());
+	auto files = image ? sim::scriptFiles(*image) : std::unexpected(image.error());
+	PT_CHECK(source.has_value() && files.has_value());
+	if (!source || !files)
+		return;
+	constexpr std::int32_t kTile = 0x10000;  // of a height
+	constexpr std::uint16_t kCanalaveGym = 35, kLeader = 4;
+	constexpr std::int32_t kTop = 30, kMiddle = 20, kLow = 10;
+	sim::FieldWorld world(std::move(*source));
+	for (const std::int32_t floor : {kLow, kMiddle, kTop}) {
+		FieldState s{kCanalaveGym, 16, 4, floor * kTile, Facing::Up, Motion::Stand, 0, 0, 1};
+		script::ScriptState scripts;
+		PT_CHECK(world.enter(s, scripts).has_value());
+		s.y = floor * kTile;
+		const auto leader = std::ranges::find(s.people, kLeader, &sim::Person::id);
+		PT_CHECK(leader != s.people.end() && leader->x == 16 && leader->z == 3 && leader->y == kTop * kTile);
+		auto talked = world.talk(s, scripts, *files);
+		PT_CHECK(talked && *talked == (floor == kTop));
+	}
+}

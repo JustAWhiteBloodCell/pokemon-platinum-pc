@@ -543,6 +543,7 @@ int main() {
 	snowballs();
 	sideWalls();
 	snowpointGym();
+	raisedPeople();
 	doors();
 	saveAndLoad();
 	turnsThenWalks();

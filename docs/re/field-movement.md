@@ -780,7 +780,7 @@ runs step triggers, and keeps the Pastoria Gym's water levels, each with the tim
   its records (`confirmed`, game-scripts.md); the game skips records with bit 0x02000000, here taken to be a person
   hidden by a script (`guess`). Entering a
   zone, by a warp or by a cell of another zone, places them anew from its event file: standing, on the ground nearest
-  the event's height word read as the high half of a 16.16 value (at that height, marked as without ground, where
+  the event's height word, in tiles ([events.md](events.md), People) (at that height, marked as without ground, where
   there is none and the person is not a listed one: script-commands/800-899.md, Command 813), facing as the event's facing word with 0 up, 1
   down, 2 left, 3 right, and down for any other value. `FieldWorld::enter` places them for a state made by hand, as a
   game's start. Placing reads the script state (`script::ScriptState`, passed to `FieldWorld::enter` and

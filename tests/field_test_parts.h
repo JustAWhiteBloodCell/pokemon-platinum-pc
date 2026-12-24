@@ -33,6 +33,7 @@ void slopes();
 void snowballs();
 void sideWalls();
 void snowpointGym();
+void raisedPeople();
 void bicycle();
 void facingTiles();
 void facingFurniture();
