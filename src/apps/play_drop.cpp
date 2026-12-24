@@ -4,10 +4,13 @@
 #include "apps/play.h"
 
 #include <algorithm>
+#include <ranges>
 #include <utility>
+#include <vector>
 
 #include "apps/play_parts.h"
 #include "script/runner.h"
+#include "sim/battle/play_on.h"
 
 namespace pt::apps {
 
@@ -162,6 +165,54 @@ void Game::keepStart(const sim::FieldState &state, script::ScriptState &scripts)
 			 static_cast<std::uint8_t>(state.facing)},
 			state.y, state.ride == sim::Ride::Surf, false};
 	}
+}
+
+sim::wild::World untold(const sim::wild::World &world) {
+	sim::wild::World out = world;
+	if (out.battle.playOn) {
+		sim::battle::playOnIn(out.battle, {});
+	}
+	return out;
+}
+
+bool Game::battleStuck() const {
+	using sim::wild::Choice;
+	const auto members = std::views::iota(std::uint8_t{0}, static_cast<std::uint8_t>(wild_.party.size()));
+	const auto slots = std::views::iota(std::uint8_t{0}, std::uint8_t{4});
+	if (!wild_.battle && !wild_.doubles) {
+		return false;
+	}
+	const sim::wild::World world = untold(*wildWorld_);
+	if (wild_.battle) {
+		const auto takes = [&](const Choice &choice) {
+			sim::wild::State tried = wild_;
+			return sim::wild::choose(tried, world, choice).has_value();
+		};
+		if (wild_.switchOffered) {
+			sim::wild::State tried = wild_;
+			return !sim::wild::answer(tried, world, std::nullopt);
+		}
+		return !takes({.kind = Choice::Kind::Run}) && !takes({.kind = Choice::Kind::Ball}) &&
+			   std::ranges::none_of(slots, [&](std::uint8_t slot) { return takes({.kind = Choice::Kind::Move, .slot = slot}); }) &&
+			   std::ranges::none_of(members, [&](std::uint8_t m) { return takes({.kind = Choice::Kind::Switch, .member = m}); });
+	}
+	if (wild_.doubles->replacing != sim::battle::kNoBattler) {
+		return std::ranges::none_of(members, [&](std::uint8_t m) {
+			sim::wild::State tried = wild_;
+			return sim::wild::replaceDouble(tried, world, m).has_value();
+		});
+	}
+	std::vector<sim::battle::Choice> each;
+	for (const std::uint8_t slot : slots) {
+		each.push_back({.slot = slot, .target = 1});
+		each.push_back({.slot = slot, .target = 3});
+	}
+	return std::ranges::none_of(each, [&](const sim::battle::Choice &first) {
+		return std::ranges::any_of(each, [&](const sim::battle::Choice &second) {
+			sim::wild::State tried = wild_;
+			return sim::wild::chooseDouble(tried, world, {first, second}).has_value();
+		});
+	});
 }
 
 Result<void> Game::leaveBattle() {

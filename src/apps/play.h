@@ -54,6 +54,10 @@ public:
 	// Ends the battle that is on when it cannot go on, as a run with no prize or loss, and drops the script that asked
 	// for it (play.md, After an error). On an error the state is unchanged.
 	[[nodiscard]] rom::Result<void> leaveBattle();
+	// Whether the battle that is on takes no choice of the player's: no move at any foe, no member and, in a wild
+	// battle, no run. It tries each on a copy. Only something not made or not measured does this: the game's own
+	// refusals (no running from a trainer, no PP) always leave a choice.
+	[[nodiscard]] bool battleStuck() const;
 	// One turn of the battle that is on, with the player's choice (sim::wild::choose). When it ends, the field goes on
 	// from where it stood; HP and PP are back in the party. A lost wild battle wakes the player at the respawn
 	// (battle.md, Losing): the field moves there facing up, flag 0x961 is cleared, variable 0x403F set to 0, and the
@@ -600,5 +604,9 @@ private:
 	std::uint32_t way_ = 0;
 	std::uint64_t held_ = 0;
 };
+
+// A copy of `world` for turns that are only tried: the rules they play on past are not told, so each is still told when
+// a real turn meets it.
+[[nodiscard]] sim::wild::World untold(const sim::wild::World &world);
 
 }  // namespace pt::apps

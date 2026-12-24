@@ -145,7 +145,11 @@ void menu() {
 	apps::BattleScreen t = apps::openBattle(battle(sim::battle::Kind::Trainer), data(), text(), pacing);
 	(void)runBeats(t, pacing);
 	t.command = 3;
-	PT_CHECK(!apps::stepBattleScreen(t, press({Action::Confirm}), pacing) && t.beats.size() == 1 && t.beats[0].entry == 793);
+	for (int k = 0; k < 6; ++k) {  // RUN from a trainer is the game's line each time, never a choice
+		PT_CHECK(!apps::stepBattleScreen(t, press({Action::Confirm}), pacing) && t.beats.size() == 1 && t.beats[0].entry == 793);
+		(void)runBeats(t, pacing);
+		PT_CHECK(t.menu == apps::BattleMenu::Commands);
+	}
 
 	apps::BattleScreen f = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), pacing);
 	(void)runBeats(f, pacing);

@@ -549,6 +549,9 @@ void playersRom(Part &part) {
 	part.run(failedStepKept, *image, options);
 	part.run(droppedSighting, *image, options);
 	part.run(leftBattle, *image, options);
+	part.run(leftGiratina, *image, options);
+	part.run(refusedChoices, *image, options);
+	part.run(triedUntold, *image);
 	part.run(noticeOnce, tree);
 	part.run(noticeDrawn, *image, tree, options);
 	part.run(warpsBack, *image, options);

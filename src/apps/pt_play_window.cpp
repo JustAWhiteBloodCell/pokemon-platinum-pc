@@ -300,21 +300,14 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		battle->close();
 		notices->tell(error, WentOn::LeftBattle, platform::Window::now());
 	};
-	// A choice the battle refuses leaves the menu up, and the battle as it was. When it refuses this many in a row, none
-	// may be left to take, so the battle is left.
-	constexpr int kMostRefusals = 5;
-	int refusals = 0;
-	std::optional<sim::battle::BattleState> refusedIn;
+	// A choice the battle refuses leaves the menu up, and the battle as it was. The battle is left only when it takes
+	// no other choice either.
 	const auto refusedChoice = [&](const std::string &error) {
-		const auto &now = game.battle() ? game.battle() : game.doubles();
-		refusals = refusedIn == now ? refusals + 1 : 1;
-		refusedIn = now;
-		if (refusals < kMostRefusals || args.stopOnError) {
+		if (args.stopOnError || !game.battleStuck()) {
 			notices->tell(error, WentOn::Here, platform::Window::now());
-			return;
+		} else {
+			leaveBattle(error);
 		}
-		refusals = 0;
-		leaveBattle(error);
 	};
 	// The scene of this frame. One that cannot be made ends its battle, or puts the player back where it could.
 	const auto sceneNow = [&]() -> rom::Result<render::Scene> {

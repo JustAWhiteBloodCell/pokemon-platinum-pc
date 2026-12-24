@@ -236,8 +236,11 @@ Play goes on after an error; the game has no such case, so this is the engine's 
   frame without starting a script, a talk or a battle. The player's input still counts, so an error that comes back at
   every frame does not hold them.
 - **A battle that cannot go on** (its screen does not open or cannot be drawn) is left by `Game::leaveBattle`: a run,
-  with no prize and no loss, and its script is dropped. A choice the battle refuses
-  (rare in play: [battle-engine.md](battle-engine.md), Playing on) leaves the menu up; the fifth in a row with nothing changed leaves the battle too, as it may take none.
+  with no prize and no loss, and its script is dropped. A choice the battle refuses leaves the menu up. In play the
+  battle goes on past a rule that is not measured ([battle-engine.md](battle-engine.md), Playing on), so a refusal is
+  rare. When even playing on finds nothing, the battle is left: `Game::battleStuck` tries each choice on a copy, and
+  none is taken: no move at any foe, no member to send in and, in a wild battle, no run. The game's own refusals, such
+  as running from a trainer, never end a battle.
 - **The picture.** A part that cannot be drawn is left out. If the field itself cannot be drawn, or the step past fails
   too, the player goes back to the last good state: the one play keeps in memory, about once a second, while the player
   stands in a field that steps and draws. The save file is never written after an error unless the player saves.

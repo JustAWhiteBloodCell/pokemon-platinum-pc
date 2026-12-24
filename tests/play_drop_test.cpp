@@ -6,11 +6,13 @@
 #include <cstdint>
 #include <cstdio>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "apps/play.h"
 #include "apps/pt_play_notice.h"
 #include "rom_fixture.h"
+#include "sim/battle/play_on.h"
 #include "sim/field.h"
 
 using namespace pt;
@@ -190,6 +192,102 @@ void leftBattle(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(!g.battle() && g.scripts().contexts.empty() && !g.scripts().battle && g.wild().money == money);
 	PT_CHECK(g.wild().party[0].hp == hp && g.wild().party[0].pp == pp);
 	PT_CHECK(walks(g));
+}
+
+// Giratina's battle, whose picture is not drawn, is left where the story has the player stand, and they can walk away.
+void leftGiratina(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kGiratina = 487, kLongWait = 1000, kGiratinasZone = 582;
+	constexpr std::uint8_t kLevel = 47;
+	apps::PlayOptions options = base;
+	options.zone = kGiratinasZone;
+	options.at = std::array<std::int32_t, 2>{15, 14};  // the last trigger before it (distortion-world.md)
+	options.party = {turtwig()};
+	options.scripts = {};
+	options.scripts.contexts = {failing(kLongWait)};
+	options.scripts.battle = script::BattleRequest{.wildSpecies = kGiratina, .wildLevel = kLevel};
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made) {
+		return;
+	}
+	apps::Game &g = **made;
+	PT_CHECK(g.step({}).has_value() && g.battle());
+	PT_CHECK(g.leaveBattle().has_value());
+	PT_CHECK(!g.battle() && g.scripts().contexts.empty());
+	PT_CHECK(walks(g));
+}
+
+// Running from a trainer is refused by the game's rule, however often: the battle goes on. A battle that takes no choice,
+// as every move the fighter knows is one the engine does not play, is stuck.
+void refusedChoices(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr int kPresses = 12;
+	auto world = sim::wild::readWorld(image);
+	PT_CHECK(world.has_value());
+	if (!world) {
+		return;
+	}
+	// The first trainer of one Pokémon that knows only moves of plain damage.
+	std::uint16_t trainer = 0;
+	for (std::uint16_t n = 1; n < world->battle.trainers.size() && trainer == 0; ++n) {
+		const auto party = sim::battle::trainerParty(n, world->battle);
+		if (party && party->size() == 1 && world->battle.trainers[n].battleKind == 0 && party->front().item == 0 &&
+			std::ranges::all_of(party->front().moves, [&](std::uint16_t m) { return world->battle.moves.at(m).effect == 0; })) {
+			trainer = n;
+		}
+	}
+	std::uint16_t notPlayed = 0;
+	for (std::uint16_t m = 1; m < world->battle.moves.size() && notPlayed == 0; ++m) {
+		notPlayed = sim::battle::played(m, world->battle) ? 0 : m;
+	}
+	for (const bool stuck : {false, true}) {
+		if (stuck && notPlayed == 0) {
+			continue;  // every move is played
+		}
+		apps::PlayOptions options = base;
+		options.zone = kTwinleaf;
+		options.at.reset();
+		sim::battle::Battler fighter = turtwig();
+		if (stuck) {
+			fighter.moves = {notPlayed, 0, 0, 0};
+		}
+		options.party = {fighter};
+		options.scripts = {};
+		options.scripts.battle = script::BattleRequest{.enemy1 = trainer};
+		auto made = apps::Game::create(image, options);
+		PT_CHECK(made.has_value() && !(*made)->battleStuck());  // no battle yet
+		if (!made) {
+			return;
+		}
+		apps::Game &g = **made;
+		const auto began = g.step({});
+		if (!began || !g.battle()) {
+			std::fprintf(stderr, "play_drop_test: %s\n", began ? "no battle" : began.error().message.c_str());
+			PT_CHECK(false);
+			return;
+		}
+		const auto before = g.battle();
+		for (int k = 0; k < kPresses; ++k) {
+			PT_CHECK(!g.choose({.kind = sim::wild::Choice::Kind::Run}).has_value());
+			PT_CHECK(g.battle() == before && g.battleStuck() == stuck);
+		}
+		PT_CHECK(g.choose({.kind = sim::wild::Choice::Kind::Move, .slot = 0}).has_value() == !stuck);
+	}
+}
+
+// A choice only tried tells of no rule it plays on past; a real one after it does.
+void triedUntold(const rom::Image &image) {
+	auto world = sim::wild::readWorld(image);
+	PT_CHECK(world.has_value());
+	if (!world) {
+		return;
+	}
+	int told = 0;
+	sim::battle::playOnIn(world->battle, [&](const std::string &) { ++told; });
+	const sim::wild::World quiet = apps::untold(*world);
+	PT_CHECK(quiet.battle.playOn && quiet.battle.playOn->plain);
+	PT_CHECK(sim::battle::past(quiet.battle, rom::Error{"tried"}) && told == 0);
+	PT_CHECK(sim::battle::past(*quiet.battle.playOn->plain, rom::Error{"tried"}) && told == 0);
+	PT_CHECK(sim::battle::past(world->battle, rom::Error{"played"}) && told == 1);
 }
 
 // An error is told once while it keeps coming, and again when it comes back later.
