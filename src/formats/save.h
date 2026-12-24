@@ -8,6 +8,8 @@
 #include <vector>
 
 #include "formats/berries.h"
+#include "formats/save_journal.h"
+#include "formats/save_parts.h"
 #include "rom/rom.h"
 
 // The game's battery save: halves, blocks, footers and checksums, and the fields of block 0 that the spec places
@@ -259,6 +261,9 @@ inline constexpr std::size_t contestRecordAt = 0xCE80, contestRecordCounts = 20;
 inline constexpr std::size_t geonetCountryAt = 5, geonetRegionAt = 6, geonetMarksAt = 7, geonetCountryMarks = 16;
 Result<void> readWatch(Bytes block0, Save &s);
 void writeWatch(std::uint8_t *block0, const Save &s);
+// The journal, the mailbox, the honey trees, Chatot's cry and the television's records (save_journal.h, save_parts.h).
+Result<void> readParts(Bytes block0, Save &s);
+Result<void> writeParts(std::span<std::uint8_t> block0, const Save &s);
 
 // One 236-byte party entry. Refuses an entry whose decrypted sections do not sum to its checksum.
 Result<PartyMember> readPartyMember(Bytes entry);
@@ -441,6 +446,11 @@ struct Save {
 	std::array<std::uint16_t, contestRecordCounts> contestRecord{};
 	// Section 5, the Pokétch, as stored (readWatch); written back.
 	std::array<std::uint8_t, watchBytes> watch{};
+	Journal journal{};
+	Mailbox mailbox{};
+	Honey honey{};
+	ChatotCry chatotCry{};
+	Television television{};
 	std::vector<PartyMember> party;
 	std::uint32_t zone = 0;
 	// Section 6's record 2's zone, the zone the last map change left (block 0 + 0x12A8; script-commands/500-599.md,

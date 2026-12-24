@@ -95,9 +95,15 @@ the section's bytes differ from the loaded ones (`renewSectionCrcs`).
 
 The game's table of sections in RAM (block 0's start - 0x14 + 0x2002C, 16 bytes a section, the section's offset in its
 block at + 0) has 38 sections: 0-36 in block 0, section 0 at + 0 to section 36 at + 0xCF08, and 37, the boxes, in block 1 (read in
-the house state of `tools/harness/script_commands.py`, `confirmed` for the offsets the tables below use). Play reads
-fields of 23 of them, most of which it writes back: 0, 1, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 16, 17, 19, 20, 21, 23,
-25, 29, 31, 34 and 37. Most are read only in part; the tables below give each field.
+the house state of `tools/harness/script_commands.py`, `confirmed` for the offsets the tables below use). The
+README's row counts the sections settled, 38 of 38: the engine reads and writes 30, and keeps 8 byte for byte that only
+hardware a PC lacks fills. `save_sections_test` fills the sections without other tests with a pattern and gets every
+byte back. `tools/harness/save_load.py --sections`, on such a save written by the engine: in the game's RAM 36 sections
+are the file's byte for byte; sections 0 and 1 differ by 3 bytes, the clock and the play time (`confirmed`).
+
+- **Read and written (30):** 0-8, 10, 11, 12, 14-23, 25, 27, 29, 30, 31, 33, 34 and 37. Many are read only in part, and their other bytes
+  kept; the tables below give each field. Which of them play changes as the game does: [O251](../open-items.md).
+- **Kept as they are (8):** 9, 13, 24, 26, 28, 32, 35 and 36, [below](#sections-only-other-hardware-fills).
 
 ## Block 0
 
@@ -369,6 +375,120 @@ save, stayed unseen through the battle, Rattata's sending in included, and were 
 The engine marks the species seen as it comes out (wild or a trainer's) and caught at the catch; it cannot be saved mid-battle, so
 the time of the mark does not show.
 
+## The mailbox
+
+Section 15 (block 0 + 0x4E80, 0x460 bytes): 20 records of 0x38. The layout is the explainer's (`save-section-layouts.txt`),
+`likely` where not marked.
+
+| Offset | Size | Field | Confidence |
+|---|---|---|---|
+| 0x00 | 4 | The writer's trainer id | `likely` |
+| 0x04 | 3 × 1 | The writer's gender, language and game version | `likely` |
+| 0x07 | 1 | The mail's kind, 0-11; from 12 on the record is empty (the game writes 0xFF) | `confirmed`: command 436 counts 0 and 11, not 12, 0xFE and 0xFF |
+| 0x08 | 8 × 2 | The writer's name | `likely` |
+| 0x18 | 3 × 2 | Up to three party icons: the number in bits 0-11, the palette above; 0xFFFF none | `likely` |
+| 0x1E | 2 | Three forms of 5 bits, for the icons of the special forms | `likely` |
+| 0x20 | 3 × 8 | Three phrases, as section 10's | `likely` |
+
+The party screen puts a mail here, and the mailbox (command 435) gives it back or throws it away (`likely`).
+
+## The journal
+
+Section 18 (block 0 + 0x5720, 0x460 bytes): ten pages of 0x70, the newest first. Nothing is written while flag 0x963, set by
+command 460, is clear (`confirmed`). The explainer gave the layout and the writers (`journal-writers.txt`); `confirmed` here is
+by runs that changed the pages, the clock or the zone and read the section (probes not kept).
+
+| Offset | Size | Field | Confidence |
+|---|---|---|---|
+| 0x00 | 4 | The day: year − 2000 (bits 0-6), month (7-10), weekday (11-13), day (14-18), and the zone the page was begun in (19-31). Month 0: an empty page | `confirmed` |
+| 0x04 | 4 × 4 | The list, oldest first: a kind (bits 0-5, 0 for none), a second value (6-15), a value (16-31) | `confirmed` |
+| 0x14 | 1 | The last wild Pokémon: 1 caught, 2 beaten, 0 none | `confirmed` |
+| 0x15 | 1 | Bits 0-1 the wording, 2-5 the time of day, 6-7 its gender | `confirmed` |
+| 0x16 | 2 | Its species | `confirmed` |
+| 0x18 | 2 | The last trainer beaten: 1 + 2 × the trainer; 0 none | `confirmed` |
+| 0x1A | 2 | The zone of that battle | `confirmed` |
+| 0x1C | 2 × 0x2A | Two lines of link play: a kind, a byte, names | `likely`; no writer found for a player alone |
+
+**A new page** comes only when the field starts from a save (Continue): when page 0's day, weekday included, is not the
+clock's, earlier or later, the pages move down one, the tenth is lost, and page 0 gets the day and the zone. An empty page
+0 is written in place, and the same day changes nothing, another zone included. Midnight in play changes nothing. The
+journal's screen comes first after Continue when page 0 is empty or two or more days from today, either way (21 dates).
+All `confirmed`.
+
+**The list.** `confirmed` by runs unless marked:
+
+| Kind | When | Value, second |
+|---|---|---|
+| 1, 2 | Leaving home, or the lab, for outdoors | 0 |
+| 3 | A PC's box used (`likely`) | 0 |
+| 4, 5 | A mart left after buying once, or more than once or two at a time | 0 |
+| 6, 7 | The same for selling | 0 |
+| 8 | Both bought and sold | 0 |
+| 9 | Going from outdoors into a gym whose badge is not held | the gym, 0-7 |
+| 10 | A gym's leader beaten | the gym, the trainer |
+| 11, 12 | An Elite Four member, the Champion beaten (`likely`) | 0, the trainer |
+| 13 | The first time in a town | the zone |
+| 14, 15 | From a cave, or one of 27 kinds of building, to outdoors | the place name left |
+| 16-19, 21-26, 36-40 | Command 461 | [461](script-commands/400-499.md) |
+| 20, 28-30, 32, 33 | Fly, Teleport, Dig, Sweet Scent, Milk Drink, Softboiled (`likely`) | the zone; 0 for the last two |
+
+A word goes in the first empty place, or with four taken they move down and it goes last. 1-8, 16, 17 and 34-40 are
+passed over after a last word of the same kind, 13-15 and 18-33 after one of the same kind and value. 9 and 10 first
+take out an earlier 9 of their gym.
+
+**The Pokémon's line** is written at each catch, and at each win from the fifth on the same map. Its wording comes from the
+tens digit d of the play time's minutes, not the last one: caught, 0 for d 0, 2, 4, 1 for 1, 3, else 2; beaten, 0 for 1,
+3, 5, 1 for 2, 4, else 2 (the digit `confirmed`; not every value run). The trainer's line is written at each win over one not in the list's
+table.
+
+## Chatot's cry
+
+Section 22 (block 0 + 0x64EC, 0x3EC bytes), `likely` (the explainer): a u32, 1 when a cry is recorded; then 1,000 bytes, 2,000
+samples of 4 bits, the low half of each byte first, a sample worth (n − 8) × 16, at 2,000 a second. Command 92 writes it;
+the word goes back to 0 when the party has no Chatot left.
+
+## The honey trees
+
+In section 25, from block 0 + 0x7F34 (`confirmed` by 210 random runs of command 295 and 12 of 296): the number of the tree
+slathered last, 3 bytes, then 21 records of 8 bytes, one a tree: the minutes left (s32), the slot, the list, the group and the kind of
+shaking, a byte each. All the minutes go down as the game's clock goes on, never below 0 (`confirmed` for 1, 60, 360 and 720 minutes).
+
+## The television
+
+Section 27 (block 0 + 0x8180, 0xBD0 bytes with its CRC). The explainer's layout, `likely` where not marked:
+
+| Offset | Size | Field | Confidence |
+|---|---|---|---|
+| 0x000 | 4 × 1 | The kinds shown in this quarter hour, 0 none | cleared with + 8 when + 4 runs out: `confirmed` |
+| 0x004 | 4 | The minutes to the clock's next quarter hour: down one a minute, then 15 − minute mod 15 | `confirmed` |
+| 0x008 | 1 | Something of this quarter hour, watched to its end (`guess`) | |
+| 0x00C | 4 × 0x30 | Group 2 | `confirmed` (command 566) |
+| 0x0CC | 4 × 0x30 | Group 3 | `confirmed` (two kinds at a day's change) |
+| 0x18C | 4 × 0x30 | Group 1 | `confirmed` (commands 567, 779) |
+| 0x24C, 0x6CC, 0x90C | 16, 8, 8 × 0x48 | Other players' groups 2, 3 and 1: link play | `likely` |
+| 0xB4C | 0x7C | Notes that records are made from | [567](script-commands/500-599.md) for some |
+| 0xBC0 | 4 | The day's sum: 30 or more at a day's change adds a group 3 record of kind 10; then 0 | `confirmed` (30, not 29) |
+| 0xBC6 | 2 | The day's Wi-Fi trades: 10 or more, kind 11; then 0 | `confirmed` (10, not 9) |
+
+A record: a kind, a count, two bytes, the date (weekday, day, month, year − 2000), then 0x28 bytes by kind.
+
+## Sections only other hardware fills
+
+Filled with a pattern and played in the game, Continue, a walk and a save from the menu change none of their bytes
+(`confirmed`). Who writes them is the explainer's reading (`likely`). The engine keeps them as they are, through any load and save; on a
+PC nothing fills them, so they count as settled.
+
+| Section | Block 0 + | Bytes | Holds | Needs |
+|---|---|---|---|---|
+| 9 | 0x183C | 0x880 | 16 people met | wireless |
+| 13 | 0x461C | 0x20 | A battle rule set | Mystery Gift |
+| 24 | 0x7F10 | 0x0E | Where 14 special ribbons came from | Mystery Gift |
+| 26 | 0x8080 | 0xF8 | The Pokémon left at the GTS | Wi-Fi |
+| 28 | 0x8D50 | 0xEA8 | 26 ranking boards of six; a player alone can only delete a line | record mixing |
+| 32 | 0xC7F0 | 6 × 0xEC | The Pokémon for Pal Park; command 596 reads it ([pc.md](../design/pc.md), R6) | a second cartridge |
+| 35 | 0xCEC0 | 0x48 | A Wi-Fi mail address and its registration | Wi-Fi |
+| 36 | 0xCF08 | 8 | An event of the Wi-Fi Plaza (`guess`) | Wi-Fi |
+
 ## The Hall of Fame
 
 The Hall of Fame is extra save block 0, kept outside the two halves: two copies of 0x2AB0 bytes, at 0x20000 and
@@ -604,7 +724,7 @@ verified: the Pokédex's form record, a held item given or taken setting the for
 
 ## Next
 
-1. The sections play does not read (Sections, above).
+1. Play's own writes to the journal, the television, the honey trees, the mailbox and Chatot's cry ([O251](../open-items.md)).
 
 ## The reader
 
