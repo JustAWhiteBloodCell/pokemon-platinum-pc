@@ -689,4 +689,47 @@ void wifiDesk(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(saved && s.contexts.empty() && g.scriptError().empty() && shown);
 }
 
+// Canalave's ship (script-commands/500-599.md, Command 573): the sailor (zone 33, person 16 at (45, 750)) takes the
+// player from beside the ship to Iron Island, zone 288 at (100, 502) facing right; Iron Island's sailor (person 0 at
+// (99, 502)) takes the player back to (44, 750) facing left. The trips are at once (O137).
+void canalaveShip(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kCanalave = 33, kIronIsland = 288;
+	constexpr int kPressEvery = 12, kTalkFrames = 3000;
+	apps::PlayOptions options = base;
+	options.zone = kCanalave;
+	options.at = std::array<std::int32_t, 2>{44, 750};
+	options.facing = sim::Facing::Right;
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made) {
+		std::fprintf(stderr, "%s\n", made.error().message.c_str());
+		return;
+	}
+	apps::Game &g = **made;
+	// A every few frames until the zone is `zone` and no script runs.
+	const auto talkUntil = [&](std::uint16_t zone) {
+		for (int k = 0; k < kTalkFrames && !(g.state().zone == zone && g.scripts().contexts.empty()); ++k) {
+			auto stepped = g.step({}, k % kPressEvery == 0);
+			PT_CHECK(stepped.has_value());
+			if (!stepped) {
+				std::fprintf(stderr, "%s\n", stepped.error().message.c_str());
+				return;
+			}
+		}
+	};
+	talkUntil(kIronIsland);
+	PT_CHECK(g.state().zone == kIronIsland && g.state().x == 100 && g.state().z == 502);
+	PT_CHECK(g.state().facing == sim::Facing::Right);
+	for (int k = 0; k < 8 && g.state().facing != sim::Facing::Left; ++k) {
+		PT_CHECK(g.step({.dx = -1}).has_value());
+	}
+	for (int k = 0; k < 8; ++k) {
+		PT_CHECK(g.step({}).has_value());
+	}
+	PT_CHECK(g.state().x == 100 && g.state().facing == sim::Facing::Left);
+	talkUntil(kCanalave);
+	PT_CHECK(g.state().zone == kCanalave && g.state().x == 44 && g.state().z == 750);
+	PT_CHECK(g.state().facing == sim::Facing::Left);
+}
+
 }  // namespace pt::play_test

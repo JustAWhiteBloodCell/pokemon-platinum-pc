@@ -1,5 +1,6 @@
 // The Distortion World in play (docs/design/distortion-world.md, Hooks in play's step), on the player's ROM.
 
+#include <algorithm>
 #include <cstdio>
 
 #include "apps/play.h"
@@ -140,6 +141,65 @@ void distortionHop(const rom::Image &image, const apps::PlayOptions &base) {
 	std::printf("play_test: zone 573's hop: leapt at %d, on (%d, %d) at %d, a script at %d, 0x4055 = %d\n", leapt,
 				g.state().x, g.state().z, landed, scene, script::variable(g.scripts(), kProgress).value_or(0));
 	PT_CHECK(leapt >= 0 && landed - leapt == 23 && g.state().x == kX && scene >= landed);
+}
+
+// Giratina's battle to the way out (distortion-world.md, Listed people at a field start): in 582 with 0x4055 at 13,
+// A below Giratina at (15, 13) starts its battle; after the win the field's start sets 0x4055 to 14 and puts up the
+// way out, person 0x83 where Giratina stood. A on it and A for YES leads to zone 267, whose scene sets 0x40AA to 2.
+void distortionExit(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kZone = 582, kOutside = 267, kProgress = 0x4055, kBeforeBattle = 13, kAfter = 14;
+	constexpr std::uint16_t kExitPerson = 0x83, kScene = 0x40AA, kSceneDone = 2;
+	constexpr int kFrames = 20000, kPressEvery = 10;
+	apps::PlayOptions options = base;
+	options.zone = kZone;
+	options.at = std::array<std::int32_t, 2>{15, 14};
+	options.facing = sim::Facing::Up;
+	sim::battle::Battler member;
+	member.species = 387;
+	member.level = 100;
+	member.hp = member.maxHp = 400;
+	member.attack = member.defence = member.speed = member.spAttack = member.spDefence = 300;
+	member.moves = {33, 0, 0, 0};
+	member.pp = {35, 0, 0, 0};
+	options.party = {member};
+	PT_CHECK(script::setVariable(options.scripts, kProgress, kBeforeBattle).has_value());
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		std::printf("play_test: zone 582: %s\n", game.error().message.c_str());
+		return;
+	}
+	apps::Game &g = **game;
+	bool fought = false, exitUp = false;
+	int frame = 0;
+	for (; frame < kFrames && g.state().zone == kZone; ++frame) {
+		if (g.battle()) {
+			fought = true;
+			auto turn = g.choose({});
+			PT_CHECK(turn.has_value());
+			if (!turn) {
+				std::printf("play_test: Giratina's battle: %s\n", turn.error().message.c_str());
+				return;
+			}
+			continue;
+		}
+		exitUp = exitUp || std::ranges::any_of(g.state().people, [](const sim::Person &p) { return p.id == kExitPerson; });
+		auto stepped = g.step({}, frame % kPressEvery == 0);
+		PT_CHECK(stepped.has_value());
+		if (!stepped) {
+			std::printf("play_test: zone 582: %s\n", stepped.error().message.c_str());
+			return;
+		}
+	}
+	for (int k = 0; k < kFrames && g.state().zone == kOutside && script::variable(g.scripts(), kScene) != kSceneDone;
+		 ++k) {
+		PT_CHECK(g.step({}, k % kPressEvery == 0).has_value());
+	}
+	const auto value = [&](std::uint16_t id) { return script::variable(g.scripts(), id).value_or(0); };
+	std::printf("play_test: Giratina to outside: fought %d, way out up %d, zone %u at %d, 0x4055 %u, 0x40AA %u\n",
+				fought, exitUp, g.state().zone, frame, value(kProgress), value(kScene));
+	PT_CHECK(fought && exitUp && g.state().zone == kOutside && g.scriptError().empty());
+	PT_CHECK(value(kProgress) == kAfter && value(kScene) == kSceneDone);
 }
 
 }  // namespace pt::play_test

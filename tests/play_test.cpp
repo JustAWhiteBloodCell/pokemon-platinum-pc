@@ -564,6 +564,7 @@ void playersRom(Part &part) {
 	part.run(distortionTrigger, *image, options);
 	part.run(distortionLift, *image, options);
 	part.run(distortionHop, *image, options);
+	part.run(distortionExit, *image, options);
 	part.run(darkRooms, *image, options);
 	part.run(bagPush, *image, options);
 	part.run(bagWay, *image, options);
@@ -616,6 +617,7 @@ void playersRom(Part &part) {
 	part.run(moveLearnClosed, *image, options);
 	part.run(boxesServed, *image, options);
 	part.run(pcThroughBoxes, *image, options);
+	part.run(canalaveShip, *image, options);
 	part.run(wifiDesk, *image, options);
 	part.run(dayCareServed, *image, options);
 	part.run(orbReturned, *image, options);

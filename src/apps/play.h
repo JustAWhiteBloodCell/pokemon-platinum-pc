@@ -395,7 +395,7 @@ private:
 	// flags and variables that set, with those 108 kept.
 	[[nodiscard]] rom::Result<void> enterZone(sim::FieldState &state, script::ScriptState &scripts) const;
 	// The field starts: the zone's Start script, then its Built script.
-	[[nodiscard]] rom::Result<void> startField(const sim::FieldState &state, script::ScriptState &scripts) const;
+	[[nodiscard]] rom::Result<void> startField(sim::FieldState &state, script::ScriptState &scripts) const;
 	// What the scripts' buffers hold now, in character codes.
 	rom::Result<MessageBuffers> buffersOf(const script::ScriptState &scripts) const;
 	// The box for the message the scripts show now: kept if it is the one shown, else from its first page.

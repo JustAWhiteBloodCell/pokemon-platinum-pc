@@ -430,6 +430,30 @@ Result<std::optional<std::uint32_t>> FieldWorld::holeAt(std::uint16_t zone, std:
 	return h == holes->end() ? std::nullopt : std::optional{h->value};
 }
 
+Result<void> FieldWorld::placeListed(FieldState &state, const script::ScriptState &scripts) {
+	if (state.zone < distortion::kFirstZone || state.zone > distortion::kLastZone) {
+		return {};
+	}
+	auto records = listed(state.zone);
+	if (!records) {
+		return std::unexpected(records.error());
+	}
+	for (std::size_t i = 0; i < records->size(); ++i) {
+		const ListedRecord &r = (*records)[i];
+		if (std::ranges::any_of(state.people, [&](const Person &p) { return p.id == r.person.id; })) {
+			continue;
+		}
+		auto p = listedPerson(state.zone, i, r, scripts, false, state.distortion);
+		if (!p) {
+			return std::unexpected(p.error());
+		}
+		if (*p) {
+			state.people.push_back(**p);
+		}
+	}
+	return {};
+}
+
 Result<std::vector<ListedRecord>> FieldWorld::listed(std::uint16_t zone) {
 	auto own = source_->listedPeople(zone);
 	if (!own || zone == kMostU16) {

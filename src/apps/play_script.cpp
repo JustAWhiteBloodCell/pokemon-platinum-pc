@@ -557,8 +557,12 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 																			   formats::noUnownForm) -
 															startSave_->unownSeen.begin())
 								: std::uint8_t{0};
-	// No prop of 573's trips is near: play draws no ship or boat (O137).
-	told.sailProps = std::uint8_t{0};
+	// 573 of kind 3 finds the ship beside the player (script-commands/500-599.md, Command 573); kind 2's boat is never
+	// found (O137). A grid that cannot be read has no ship.
+	const std::array shipXs{state.x + script::kShipAreaX[0], state.x + script::kShipAreaX[1]};
+	const std::array shipZs{state.z + script::kShipAreaZ[0], state.z + script::kShipAreaZ[1]};
+	const auto ship = world_->propIn(state.zone, shipXs, shipZs, script::kShipModels);
+	told.sailProps = ship && *ship ? std::uint8_t{1u << script::kSailShip} : std::uint8_t{0};
 	if (scripts.gender < script::kLookGenders) {
 		told.looks = looks_.looks[scripts.gender];
 		told.offeredLooks = script::offeredLooks(looks_, wild_.trainerId, scripts.gender);
@@ -664,13 +668,11 @@ rom::Result<void> Game::enterZone(sim::FieldState &state, script::ScriptState &s
 	return world_->enter(state, scripts, carried);
 }
 
-rom::Result<void> Game::startField(const sim::FieldState &state, script::ScriptState &scripts) const {
-	for (const sim::LevelKind kind : {sim::LevelKind::Start, sim::LevelKind::Built}) {
-		if (auto ran = runLevel(state, scripts, kind); !ran) {
-			return ran;
-		}
-	}
-	return {};
+rom::Result<void> Game::startField(sim::FieldState &state, script::ScriptState &scripts) const {
+	// Between the two, the Distortion World's setup (distortion-world.md, Listed people at a field start).
+	auto ran = runLevel(state, scripts, sim::LevelKind::Start);
+	auto placed = ran ? world_->placeListed(state, scripts) : ran;
+	return placed ? runLevel(state, scripts, sim::LevelKind::Built) : placed;
 }
 
 rom::Result<void> Game::fieldStarted() {

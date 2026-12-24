@@ -243,3 +243,17 @@ b. On a transition tile, the key pressed: the position for 16 frames, sound 0x64
 c. A walk onto 0x5A in 575's region: action 0x75 and the player 3 tiles on after 24 frames.
 d. In 579, a step on (0x56, 0x81, 0x35): bits 10 and 13 set after op 12 ends.
 e. The chain: 0x4055 at each zone change and script start from 573 to 582.
+
+## Listed people at a field start
+
+(`confirmed` for 582 after Giratina's battle by `tools/harness/distortion_582.py`; the routines are the explainer's.)
+Each start of the field in a Distortion World zone runs the special map's start routine (overlay 5, 0x021D19FC, by the
+map's kind), which for this place calls overlay 9's setup (0x02249960). The setup places the zone's listed people by
+their conditions again: it adds those whose condition holds. In the run, from the house state with 0x4055 at 13 in 582
+and a level 100 Pokémon, the battle with Giratina began at frame 814. Back on the field, the setup ran at 2509 with
+nothing added; at 2577 0x4055 became 14 and person 0x80 was taken away (the field start's level script); at 2591 the
+start routine ran the setup again, and at 2594 0x83 stood at (15, 13) and 0x84 at (15, 15), both of look 0x2000
+(nothing drawn). Neither was there before the battle. That the setup keeps a person already there with the same id,
+and takes no one away whose condition no longer holds, is the explainer's reading (`likely`), not run. Play does this
+(`sim::FieldWorld::placeListed`, from `Game::startField`, after the Start level script and before the Built one) in
+zones 573-583.

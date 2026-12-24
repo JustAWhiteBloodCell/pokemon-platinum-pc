@@ -21,9 +21,6 @@ from a new game has played the first 24 places, to Eterna City.
   game's: a move may do only its damage, and a trainer may choose otherwise.
 - Two trainers who battle you at once without a companion come one after the other, not together as in the game.
 - Water has no wild Pokémon.
-- The boat from Canalave City to Iron Island does not leave, so the story stops at the library's door (seen in play).
-- After Giratina's battle in the Distortion World, the way out does not appear until you enter the place again (seen in
-  play).
 - The script of a Day Care that takes your last party member ends early.
 - A Super Contest does not start: you are put back where you entered it.
 - After the League, the Battle Factory ends when its first battle starts.

@@ -629,6 +629,10 @@ public:
 	// The first prop of `models` in the blocks around the tile, on any tile, as 587 finds the PC (Commands 587-589).
 	Result<std::optional<script::PropAt>> propNear(std::uint16_t zone, std::int32_t x, std::int32_t z,
 												   std::span<const std::uint32_t> models);
+	// The first prop of `models` in the blocks around the ranges, in grid order, on a tile in them unless `anyTile`.
+	Result<std::optional<script::PropAt>> propIn(std::uint16_t zone, std::array<std::int32_t, 2> xs,
+												 std::array<std::int32_t, 2> zs, std::span<const std::uint32_t> models,
+												 bool anyTile = false);
 	// The zone's first warp on the tile from warp `from` on, or `none`: a tile may have several (field-movement.md, Warps).
 	Result<std::int64_t> warpAt(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int64_t from = 0);
 	Result<formats::Warp> warp(std::uint16_t zone, std::int64_t index);
@@ -643,6 +647,10 @@ public:
 	// Listed people). Index i of these is person kFirstListedIndex + i. In a Distortion World zone the records hold the
 	// shared space's tiles (distortion-world.md, tw_arc); listedPerson takes the zone's origin off them.
 	Result<std::vector<ListedRecord>> listed(std::uint16_t zone);
+	// The Distortion World's setup at a start of the field (distortion-world.md, Listed people at a field start): in
+	// zones 573-583, adds the listed people whose condition holds and whose id is not up, as entry places them; takes
+	// no one away. Elsewhere it does nothing.
+	Result<void> placeListed(FieldState &state, const script::ScriptState &scripts);
 	// Fills `state.people` and `state.weather` for its zone: for a state made by hand, as a game's start. `carried`
 	// are people 108 kept, walked in from the zone before; they follow the zone's own.
 	Result<void> enter(FieldState &state, const script::ScriptState &scripts, std::span<const Person> carried = {});
@@ -726,10 +734,6 @@ public:
 	Result<formats::Person> talkEvent(std::uint16_t zone, std::uint16_t index);
 
 private:
-	// The first prop of `models` in the blocks around the ranges, in grid order, on a tile in them unless `anyTile`.
-	Result<std::optional<script::PropAt>> propIn(std::uint16_t zone, std::array<std::int32_t, 2> xs,
-												 std::array<std::int32_t, 2> zs, std::span<const std::uint32_t> models,
-												 bool anyTile = false);
 	Result<const FieldGrid *> gridFor(std::uint16_t zone);
 	// height(), `offX` and `offZ` units from the tile's middle.
 	Result<std::int64_t> heightAt(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int32_t y, std::int32_t offX,

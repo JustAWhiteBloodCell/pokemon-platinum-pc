@@ -430,6 +430,11 @@ struct Sail {
 	std::uint16_t zone = 0, x = 0, z = 0;
 	bool operator==(const Sail &) const = default;
 };
+// Kind 3's ship, a prop of model 0x22, and where 573 finds it: on a tile 1 to 3 east of the player's and up to 2 north
+// or south (Command 573; seen in zone 33 only).
+inline constexpr std::uint8_t kSailShip = 3;
+inline constexpr std::array<std::uint32_t, 1> kShipModels{0x22};
+inline constexpr std::array<std::int32_t, 2> kShipAreaX{1, 3}, kShipAreaZ{-2, 2};
 // Asked by 808 (script-commands/800-899.md, Command 808): how each Giratina in the party takes its form, by its held
 // item (form 1 with item kFormItem, else 0) or form 1 whatever it holds.
 enum class GiratinaForms : std::uint8_t { ByItem, Other };
