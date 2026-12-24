@@ -56,7 +56,7 @@ std::optional<UseFadeFrames> fadeFramesOf(sim::PartyUse use) {
 	case sim::PartyUse::Teleport: return kTeleportFadeFrames;
 	case sim::PartyUse::Fly: return kFlyFadeFrames;
 	case sim::PartyUse::Defog:
-	case sim::PartyUse::Flash:
+	case sim::PartyUse::Flash: case sim::PartyUse::Chatter:
 	case sim::PartyUse::SweetScent: break;
 	}
 	return std::nullopt;

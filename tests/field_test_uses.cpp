@@ -191,6 +191,17 @@ void partyUses() {
 	PT_CHECK(r.world.use(r.state, r.scripts, files, {}, PartyUse::Flash, 2).has_value());
 	PT_CHECK(!r.scripts.contexts.empty() && r.scripts.number == sim::kFlashScript);
 	PT_CHECK(*script::variable(r.scripts, sim::kPartySlotVariable) == 2);
+	// Chatter starts script 8900, file 424's first (tools/harness/audio_chatot_script.py).
+	const script::Files chatter = [](std::uint16_t n) -> rom::Result<rom::Bytes> {
+		return n == 424 ? rom::Result<rom::Bytes>(fieldMoveScripts) : std::unexpected(rom::Error{"no such file"});
+	};
+	r.scripts = Run::shod();
+	PT_CHECK(sim::partyUseOf(448) == PartyUse::Chatter && check(PartyUse::Chatter, 0) == UseCheck::Allowed);
+	r.state.zone = 575;  // the Distortion World
+	PT_CHECK(check(PartyUse::Chatter, 0xFF) == UseCheck::NotHere);
+	r.state.zone = 0;
+	PT_CHECK(r.world.use(r.state, r.scripts, chatter, {}, PartyUse::Chatter, 3).has_value());
+	PT_CHECK(r.scripts.number == sim::kChatterScript && *script::variable(r.scripts, sim::kPartySlotVariable) == 3);
 	r.scripts = Run::shod();
 	PT_CHECK(!r.world.use(r.state, r.scripts, files, {}, PartyUse::Fly, 0).has_value());
 	PT_CHECK(!r.world.use(r.state, r.scripts, files, {}, PartyUse::Teleport, 0).has_value());  // nowhere to go

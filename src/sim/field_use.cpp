@@ -64,13 +64,14 @@ Result<void> FieldWorld::useBike(FieldState &state, script::ScriptState &scripts
 
 std::optional<PartyUse> partyUseOf(std::uint16_t move) {
 	// The moves' numbers (moves.md).
-	constexpr std::array<std::pair<std::uint16_t, PartyUse>, 6> kUses{{
+	constexpr std::array<std::pair<std::uint16_t, PartyUse>, 7> kUses{{
 		{19, PartyUse::Fly},
 		{91, PartyUse::Dig},
 		{100, PartyUse::Teleport},
 		{148, PartyUse::Flash},
 		{230, PartyUse::SweetScent},
 		{432, PartyUse::Defog},
+		{448, PartyUse::Chatter},
 	}};
 	const auto use = std::ranges::find(kUses, move, &std::pair<std::uint16_t, PartyUse>::first);
 	return use == kUses.end() ? std::nullopt : std::optional{use->second};
@@ -78,6 +79,11 @@ std::optional<PartyUse> partyUseOf(std::uint16_t move) {
 
 Result<UseCheck> FieldWorld::check(const FieldState &state, const script::ScriptState &scripts, const Party &party,
 								   PartyUse use) {
+	// Chatter's check reads no header and no flag.
+	if (use == PartyUse::Chatter) {
+		const bool distorted = state.zone >= distortion::kFirstZone && state.zone <= distortion::kLastZone;
+		return distorted ? UseCheck::NotHere : UseCheck::Allowed;
+	}
 	auto flags = source_->zoneFlags(state.zone);
 	if (!flags) {
 		return std::unexpected(flags.error());
@@ -117,6 +123,7 @@ Result<UseCheck> FieldWorld::check(const FieldState &state, const script::Script
 			   : companion                            ? UseCheck::Companion
 													  : UseCheck::Allowed;
 	case PartyUse::SweetScent: return park ? UseCheck::NotHere : UseCheck::Allowed;
+	case PartyUse::Chatter: break;
 	case PartyUse::Flash: return state.weather == kDarkWeather ? UseCheck::Allowed : UseCheck::NotHere;
 	case PartyUse::Defog:
 		return !badge(kDefogBadge)             ? UseCheck::NoBadge
@@ -140,8 +147,12 @@ Result<void> FieldWorld::use(FieldState &state, script::ScriptState &scripts, co
 	}
 	switch (use) {
 	case PartyUse::Flash:
+	case PartyUse::Chatter:
 	case PartyUse::Defog: {
-		if (auto started = startScript(state, scripts, files, use == PartyUse::Flash ? kFlashScript : kDefogScript);
+		const std::uint16_t script = use == PartyUse::Flash     ? kFlashScript
+									 : use == PartyUse::Chatter ? kChatterScript
+																: kDefogScript;
+		if (auto started = startScript(state, scripts, files, script);
 			!started) {
 			return started;
 		}
@@ -191,6 +202,7 @@ std::pair<std::uint16_t, std::uint16_t> warpFrames(PartyUse use) {
 	case PartyUse::Teleport:
 	case PartyUse::Defog:
 	case PartyUse::Flash:
+	case PartyUse::Chatter:
 	case PartyUse::SweetScent: break;
 	}
 	return {teleportFrames, kPartyArrivalFrames};
@@ -207,6 +219,7 @@ std::span<const SpinStep> spinOf(PartyUse use, bool afterWarp) {
 	case PartyUse::Fly: return afterWarp ? Spin() : Spin(kFlySpin);
 	case PartyUse::Defog:
 	case PartyUse::Flash:
+	case PartyUse::Chatter:
 	case PartyUse::SweetScent: break;
 	}
 	return {};

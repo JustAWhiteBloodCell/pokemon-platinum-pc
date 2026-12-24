@@ -407,6 +407,31 @@ void recordedCries(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(std::ranges::count_if(cue.cries, [](const apps::Cry &c) { return c.recorded != 0; }) == 1);
 }
 
+// Chatter from the party menu: with no microphone the script says that it did not work and asks again, and B ends it.
+// With a recording in the state, the saved file has it (tools/harness/audio_chatot_script.py).
+void chatterScript(const rom::Image &image, apps::PlayOptions options) {
+	constexpr std::uint16_t kChatter = 448;
+	constexpr int kLimit = 3000, kPressEvery = 30;
+	options.zone = kRoute;
+	options.at = kAboveTown;
+	options.party = {sim::battle::Battler{.species = script::kChatotSpecies, .level = 20, .hp = 50, .maxHp = 50}};
+	options.party[0].moves = {kChatter, 33, 0, 0};
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game && (*game)->use(sim::PartyUse::Chatter, 0).has_value());
+	if (!game) {
+		return;
+	}
+	bool shown = false;
+	int frame = 0;
+	for (; frame < kLimit && !(*game)->scripts().contexts.empty(); ++frame) {
+		PT_CHECK((*game)->step({.run = frame % kPressEvery == 0}).has_value() && (*game)->scriptError().empty());
+		const auto &picture = (*game)->scripts().picture;
+		shown = shown || (picture && picture->species == script::kChatotSpecies && picture->slot == 0);
+	}
+	PT_CHECK(shown && frame < kLimit && !(*game)->scripts().picture && (*game)->scripts().chatter.empty());
+	std::printf("game_audio_play_test: Chatter's script with no microphone ends after %d frames\n", frame);
+}
+
 // 763's scene: its panned sounds, the field's music faded out and its own in its place, and the field's again at the end.
 void legendScene(const rom::Image &image, const std::vector<std::array<std::uint16_t, 2>> &zones, apps::PlayOptions options) {
 	options.zone = 220;
@@ -470,6 +495,7 @@ int main() {
 			battles(*image, *zones, options);
 			sight(*image, *zones, options);
 			recordedCries(*image, options);
+			chatterScript(*image, options);
 			bicycleBorder(*image, *zones, options);
 			gettingOff(*image, *zones, options);
 			sameZone(*image, *zones, options);

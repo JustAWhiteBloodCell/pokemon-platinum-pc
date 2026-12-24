@@ -125,7 +125,8 @@ enum class PartyUse : std::uint8_t {
 	Teleport = 3,
 	Dig = 4,
 	SweetScent = 5,
-	EscapeRope = 6
+	EscapeRope = 6,
+	Chatter = 7
 };
 // The party menu's check: `Allowed` closes the menu and uses the move; the others keep it open with a message.
 enum class UseCheck : std::uint8_t { Allowed = 0, NotHere = 1, NoBadge = 2, Companion = 3 };
@@ -311,8 +312,8 @@ using ListedRecords = std::map<std::uint16_t, std::vector<ListedRecord>>;  // by
 // zone's (FieldWorld::listed).
 inline constexpr std::uint16_t kFirstListedIndex = 0x100;
 
-inline constexpr std::uint16_t firstTownFlag = 0x9B0;
-inline constexpr std::uint16_t kFlashScript = 10015, kDefogScript = 10014, scentNothingScript = 2028;
+inline constexpr std::uint16_t firstTownFlag = 0x9B0, scentNothingScript = 2028;
+inline constexpr std::uint16_t kFlashScript = 10015, kDefogScript = 10014, kChatterScript = 8900;
 inline constexpr std::uint16_t kPartySlotVariable = 0x8000;  // the member the scripts name and show
 inline constexpr std::uint16_t kCompanionFlag = 0x961;
 inline constexpr std::uint8_t kDarkWeather = 16, kFogWeather = 14;
@@ -670,8 +671,8 @@ public:
 	Result<bool> readBoard(FieldState &state, script::ScriptState &scripts, const script::Files &files);
 	// The party menu's check of a use in the player's zone, with `party`'s badges and the flags in `scripts`.
 	Result<UseCheck> check(const FieldState &state, const script::ScriptState &scripts, const Party &party, PartyUse use);
-	// Uses a move from the party menu, on the frame of the A that picks it, for party member `slot`: Flash and Defog
-	// start their scripts with the slot in `kPartySlotVariable`; Teleport (to `to`, the heal point's outside tile),
+	// Uses a move from the party menu, on the frame of the A that picks it, for party member `slot`: Flash, Defog and
+	// Chatter start their scripts with the slot in `kPartySlotVariable`; Teleport (to `to`, the heal point's tile),
 	// Dig and the Escape Rope (to `state.escape`), Fly (to `to`, one of `flyTowns`, on the frame of the town map's A)
 	// and Sweet Scent start `state.partyUse`. Refused: a use the check does not allow, a player not standing or a
 	// script running, Teleport without `to`, Fly to a tile that is not an open town's, and Dig with no escape.

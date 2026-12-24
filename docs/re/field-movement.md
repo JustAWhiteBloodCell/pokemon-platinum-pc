@@ -336,18 +336,23 @@ and Teleport).
 | Sweet Scent (230) | 1 with flag 0x979; else 0 |
 | Flash (148) | 0 when the weather word (script-commands/100-199.md, Commands 195 and 196) is 16; else 1. No badge |
 | Defog (432) | 2 without badge 4; 0 when the weather word is 14; else 1 |
+| Chatter (448) | 1 with map kind 9, the Distortion World's ([map-blocks.md](map-blocks.md)); else 0, with flags 0x961, 0x967 and 0x979 too |
 
 Run: every move on Route 201 with no badge (Fly 2, Defog 2, Flash 1, Teleport 0, Dig 1, Sweet Scent 0); every badge
 (Fly 0, Defog 1); the weather word 14 with every badge (Defog 0) and 16 (Flash 0); flag 0x961 (Teleport 3); bit 15
 cleared or map type 1 (Teleport 1); map type 3 with and without bit 14 (Dig 0 and 1), the header changed in the RAM
 copy of the zone table. Flags 0x967 and 0x979 change the start menu, so the run did not reach the check with them:
-their results, and the order of the tests, are `likely` (the explainer's reading). A check that also refuses during a
+their results, and the order of the tests, are `likely` (the explainer's reading). Chatter's row is `confirmed` by
+`tools/harness/audio_chatot_script.py`, each flag and the kind written as its check starts. A check that also refuses during a
 link (field system +0x70) is not played.
 
 **What each does.**
 - **Flash and Defog** start scripts 10015 and 10014 (file 409, as the faced tile's), with the member's party slot in
   variable 0x8000, which their 214 and 197 read. Run: both start, and the weather word is 0 afterwards (A pressed
   through their messages).
+- **Chatter** (448) starts script 8900 (file 424) with the member's slot in variable 0x8000 (`confirmed` for slots 0
+  and 1 by `tools/harness/audio_chatot_script.py`, on Route 201 with no badge; what the script does:
+  script-commands/000-099.md, Commands 89 to 92). The engine refuses it in the Distortion World's zones.
 - **Teleport** warps on frame 405 to the outside tile of heal point *n* (*n* the u16 at the zone word's record +0x68,
   RAM 0x0227F498): heal point 1's (zone 411, (116, 886)), and with +0x68 set to 2 heal point 2's (418, (177, 843)).
   The location record's facing is 1. The player then spins and stops facing down; the pad is read again from frame 702
@@ -387,7 +392,7 @@ link (field system +0x70) is not played.
 
 In the engine: `sim::partyUseOf` names a move's use, `FieldWorld::check` answers the table above from the zone's
 header flags (`FieldSource::zoneFlags`), the badges and the flags, and `FieldWorld::use` makes the use on the frame of
-the A: Flash and Defog start their scripts with the slot in 0x8000; Teleport (to a tile the caller gives, the heal
+the A: Flash, Defog and Chatter start their scripts with the slot in 0x8000; Teleport (to a tile the caller gives, the heal
 point's outside), Dig (to `FieldState::escape`) and Sweet Scent keep `FieldState::partyUse`, during which the pad and
 the rules wait. The warp is made on frame `teleportFrames` (405) or `digFrames` (406), facing down, and the pad is read
 again `partyArrivalFrames` (297) frames after it. Sweet Scent sets `FieldState::scented` on frame `sweetScentFrames`
