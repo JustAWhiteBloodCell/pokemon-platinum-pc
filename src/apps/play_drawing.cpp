@@ -24,7 +24,6 @@
 #include "script/score.h"
 #include "script/shop.h"
 #include "sim/eggs.h"
-#include "sim/map_block.h"
 #include "sim/mart.h"
 #include "sim/medicine.h"
 #include "sim/new_game.h"
@@ -286,11 +285,50 @@ rom::Result<std::vector<std::uint16_t>> PlayDrawing::newLooks(std::uint16_t zone
 	}
 	std::set<std::uint16_t> looks;
 	for (const formats::Person &p : (*events)->people) {
-		if (!characters_.contains(p.look)) {
+		if (!characters_.contains(p.look) && !sim::namesVariable(p.look)) {
 			looks.insert(p.look);
 		}
 	}
 	return std::vector<std::uint16_t>(looks.begin(), looks.end());
+}
+
+assets::Character PlayDrawing::characterOf(std::uint16_t look, std::vector<std::string> &notes) const {
+	if (look == sim::kSnowballLook || look == sim::map_block::kBagLook) {
+		return {};  // drawSnowballs or drawBags draws it
+	}
+	const auto member = looks_.find(look);
+	const auto board = boards_.find(look);
+	if (member == looks_.end() && board == boards_.end()) {
+		notes.push_back(std::format("look {}: not in the look table; not drawn", look));
+		return {};
+	}
+	auto character = board != boards_.end()
+						 ? assets::loadCharacter(tree_, store_, assets::kBoardArchive, board->second.member, board->second.member)
+						 : assets::loadLook(tree_, store_, member->second, models_);
+	if (!character) {
+		notes.push_back(std::format("look {}: {}; not drawn", look, character.error().message));
+		return {};
+	}
+	return std::move(*character);
+}
+
+rom::Result<void> PlayDrawing::takePresentLooks(const sim::FieldState &state) {
+	for (const sim::Person &person : state.people) {
+		if (working_ || characters_.contains(person.look) || !sim::drawn(person)) {
+			continue;
+		}
+		const assets::Character character = characterOf(person.look, notes_);
+		std::vector<Frame> frames;
+		for (const assets::ZoneScene &scene : character.frames) {
+			auto frame = frameOf(scene, boards_.contains(person.look));
+			if (!frame) {
+				return std::unexpected(frame.error());
+			}
+			frames.push_back(std::move(*frame));
+		}
+		characters_.emplace(person.look, std::move(frames));
+	}
+	return {};
 }
 
 rom::Result<PlayDrawing::Prepared> PlayDrawing::prepare(std::uint16_t zone, std::uint16_t grid, std::array<float, 3> around,
@@ -314,26 +352,7 @@ rom::Result<PlayDrawing::Prepared> PlayDrawing::prepare(std::uint16_t zone, std:
 		out.keys.push_back(keyOf(image));
 	}
 	for (const std::uint16_t look : looks) {
-		if (look == sim::kSnowballLook || look == sim::map_block::kBagLook) {
-			out.characters.emplace(look, assets::Character{});  // drawSnowballs or drawBags draws it
-			continue;
-		}
-		const auto member = looks_.find(look);
-		const auto board = boards_.find(look);
-		if (member == looks_.end() && board == boards_.end()) {
-			out.scene.notes.push_back("look " + std::to_string(look) + ": not in the look table; not drawn");
-			out.characters.emplace(look, assets::Character{});
-			continue;
-		}
-		auto character = board != boards_.end()
-							 ? assets::loadCharacter(tree_, store_, assets::kBoardArchive, board->second.member, board->second.member)
-							 : assets::loadLook(tree_, store_, member->second, models_);
-		if (!character) {
-			out.scene.notes.push_back("look " + std::to_string(look) + ": " + character.error().message + "; not drawn");
-			out.characters.emplace(look, assets::Character{});
-			continue;
-		}
-		out.characters.emplace(look, std::move(*character));
+		out.characters.emplace(look, characterOf(look, out.scene.notes));
 	}
 	return out;
 }

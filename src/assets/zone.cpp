@@ -4,11 +4,10 @@
 #include <cmath>
 #include <limits>
 
-#include "cache/sha256.h"
+#include "assets/model_parts.h"
 #include "convert/texture.h"
 #include "formats/encounters.h"
 #include "formats/map.h"
-#include "formats/model.h"
 
 namespace pt::assets {
 
@@ -25,52 +24,9 @@ constexpr const char *kCharacters = "data/mmodel/mmodel.narc";
 constexpr std::size_t kTexelBytes = 4, kAlphaByte = 3;
 constexpr std::uint8_t kOpaqueTexel = 255;
 
-template <typename T> Result<T> fromCache(cache::Store *store, const cache::Key &key, auto build, auto load) {
-	auto saved = store != nullptr ? store->getOrBuild(key, build) : build();
-	if (!saved) {
-		return std::unexpected(saved.error());
-	}
-	return load(*saved);
-}
-
-// A model file's mesh, through the cache.
-Result<convert::Mesh> meshOf(cache::Store *store, std::span<const std::uint8_t> file, bool embedded) {
-	const auto build = [&]() -> Result<std::vector<std::uint8_t>> {
-		auto model = formats::Model::readFile(file, embedded);
-		if (!model) {
-			return std::unexpected(model.error());
-		}
-		auto mesh = convert::toMesh(*model);
-		if (!mesh) {
-			return std::unexpected(mesh.error());
-		}
-		return convert::save(*mesh);
-	};
-	return fromCache<convert::Mesh>(store, {cache::hex(cache::sha256(file)), convert::kMeshConverter, ""}, build,
-									[](const std::vector<std::uint8_t> &b) { return convert::loadMesh(b); });
-}
-
 std::size_t count(const fs::Tree &tree, const char *path) {
 	auto archive = tree.archive(path);
 	return archive ? archive->size() : 0;
-}
-
-// A texture set and the bytes it views.
-struct Set {
-	std::vector<std::uint8_t> bytes;
-	std::optional<formats::TextureSet> set;
-	std::string source;
-};
-
-Result<void> readSet(Set &out, std::vector<std::uint8_t> bytes) {
-	out.bytes = std::move(bytes);
-	out.source = cache::hex(cache::sha256(out.bytes));
-	auto set = formats::TextureSet::readFile(out.bytes);
-	if (!set) {
-		return std::unexpected(set.error());
-	}
-	out.set = std::move(*set);
-	return {};
 }
 
 // A direction turned by a node's matrix, its length kept at one.
@@ -153,20 +109,20 @@ Result<void> ZoneBuilder::add(const convert::Mesh &mesh, std::array<float, 3> of
 	for (std::size_t i = 0; i < mesh.materials.size(); ++i) {
 		convert::MeshMaterial m = mesh.materials[i];
 		if (more.pattern != nullptr) {
-			if (const auto pick = more.pattern->sample(m.name, frame)) {
+			if (const auto pick = more.pattern->sample(m.name, more.patternFrame.value_or(frame))) {
 				m.texture = pick->texture;
 				m.palette = pick->palette;
 			}
 		}
 		alphas[i] = m.alpha;
 		if (more.material != nullptr) {
-			if (const auto look = more.material->sample(m.name, frame)) {
+			if (const auto look = more.material->sample(m.name, more.materialFrame.value_or(frame))) {
 				alphas[i] = look->alpha;
 				animatedAlpha[i] = true;
 			}
 		}
 		if (more.srt != nullptr) {
-			moves[i] = more.srt->sample(m.name, frame);
+			moves[i] = more.srt->sample(m.name, more.srtFrame.value_or(frame));
 		}
 		if (m.texture.empty()) {
 			continue;
@@ -192,6 +148,12 @@ Result<void> ZoneBuilder::add(const convert::Mesh &mesh, std::array<float, 3> of
 							 mesh.materials[b.material].polygonId}];
 		for (std::uint32_t i = b.first; i < b.first + b.count; ++i) {
 			const std::uint32_t v = mesh.indices[i];
+			// A triangle goes with its first corner's node.
+			const std::uint32_t corner = mesh.indices[i - (i - b.first) % 3];
+			if (more.visibility != nullptr &&
+				!more.visibility->visible(mesh.vertices[corner].node, more.visibilityFrame.value_or(frame))) {
+				continue;
+			}
 			into.push_back(base + v);
 			materialOf[v] = b.material;
 			if (chosen) {
@@ -242,6 +204,17 @@ bool ZoneBuilder::seeThrough(std::uint32_t image) {
 		seeThrough_[image] = partial;
 	}
 	return *seeThrough_[image];
+}
+
+ZoneScene ZoneBuilder::shape() {
+	std::vector<ZoneImage> images = std::move(scene_.images);
+	auto names = std::move(images_);
+	auto clear = std::move(seeThrough_);
+	ZoneScene out = finish();
+	scene_.images = std::move(images);
+	images_ = std::move(names);
+	seeThrough_ = std::move(clear);
+	return out;
 }
 
 ZoneScene ZoneBuilder::finish() {
@@ -618,80 +591,6 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 
 Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, std::uint32_t textures, std::uint32_t model) {
 	return loadCharacter(tree, store, kCharacters, textures, model);
-}
-
-Result<ZoneScene> loadPosedModel(const fs::Tree &tree, cache::Store *store, const std::string &archive,
-								 std::uint32_t model, std::optional<std::uint32_t> animation) {
-	std::vector<std::uint32_t> animations;
-	if (animation) {
-		animations.push_back(*animation);
-	}
-	return loadPosedModel(tree, store, archive, model, animations);
-}
-
-Result<ZoneScene> loadPosedModel(const fs::Tree &tree, cache::Store *store, const std::string &archive,
-								 std::uint32_t model, std::span<const std::uint32_t> animations,
-								 const convert::ViewAxes *view) {
-	auto modelBytes = tree.member(archive, model);
-	if (!modelBytes) {
-		return std::unexpected(modelBytes.error());
-	}
-	auto mesh = meshOf(store, *modelBytes, false);
-	if (!mesh) {
-		return std::unexpected(Error{"model " + std::to_string(model) + ": " + mesh.error().message});
-	}
-	Set set;
-	if (auto read = readSet(set, std::vector<std::uint8_t>(modelBytes->begin(), modelBytes->end())); !read) {
-		return std::unexpected(Error{"model " + std::to_string(model) + "'s textures: " + read.error().message});
-	}
-	// The animations point into their files' bytes, kept here.
-	std::vector<std::vector<std::uint8_t>> files;
-	std::optional<formats::JointAnimation> joints;
-	std::optional<formats::MaterialAnimation> material;
-	std::optional<formats::TextureSrtAnimation> srt;
-	std::optional<formats::TexturePatternAnimation> pattern;
-	std::uint32_t frames = 1;
-	files.reserve(animations.size());
-	for (const std::uint32_t member : animations) {
-		auto bytes = tree.member(archive, member);
-		if (!bytes) {
-			return std::unexpected(bytes.error());
-		}
-		files.emplace_back(bytes->begin(), bytes->end());
-		const std::vector<std::uint8_t> &file = files.back();
-		const std::string tag(file.begin(), file.begin() + static_cast<std::ptrdiff_t>(std::min<std::size_t>(file.size(), 4)));
-		Result<std::uint16_t> read = std::unexpected(Error{"not a joint, material, texture SRT or texture pattern animation"});
-		const auto take = [&](auto &into, auto result) -> Result<std::uint16_t> {
-			if (!result) {
-				return std::unexpected(result.error());
-			}
-			into = std::move(*result);
-			return into->frames();
-		};
-		if (tag == "BCA0") {
-			read = take(joints, formats::JointAnimation::readFile(file));
-		} else if (tag == "BMA0") {
-			read = take(material, formats::MaterialAnimation::readFile(file));
-		} else if (tag == "BTA0") {
-			read = take(srt, formats::TextureSrtAnimation::readFile(file));
-		} else if (tag == "BTP0") {
-			read = take(pattern, formats::TexturePatternAnimation::readFile(file));
-		}
-		if (!read) {
-			return std::unexpected(Error{"animation " + std::to_string(member) + ": " + read.error().message});
-		}
-		frames = std::max<std::uint32_t>(frames, *read);
-	}
-	const formats::TextureSet *sets[] = {&*set.set};
-	const std::string sources[] = {set.source};
-	const PoseOptions more{material ? &*material : nullptr, srt ? &*srt : nullptr, pattern ? &*pattern : nullptr, view};
-	ZoneBuilder builder(store);
-	for (std::uint32_t k = 0; k < frames; ++k) {
-		if (auto added = builder.add(*mesh, {0, 0, 0}, sets, sources, joints ? &*joints : nullptr, k, k, more); !added) {
-			return std::unexpected(added.error());
-		}
-	}
-	return builder.finish();
 }
 
 Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, const std::string &archive,

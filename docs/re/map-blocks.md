@@ -79,6 +79,14 @@ player's height in tiles / 10, and the byte at overlay 8's 0x0224D035 + 0x400 ×
 own collision bit is not read there (`likely`: the step up onto (11, 13) is taken in the game, and the engine's map
 collision refuses it).
 
+**What is drawn.** The map holds the ground floor alone. Three models are the floors above it, 0x12C, 0x12D and
+0x12E, at x 16, z 16 and heights 10, 20 and 30 tiles, and each lift is its record's model at the middle of its tile,
+or with the player while ridden (the explainer's reading, `likely`). A floor and the lifts on it are hidden until
+the player is 1, 11 or 21 tiles up. The harness's pictures from (11, 14) show it for floor 1 (`confirmed`): at
+height 0 nothing stands over the player, and as lift 1 rises floor 1 is there with its lifts. Floors 2 and 3 are not
+seen (`likely`). A rising lift counts to its lower floor until it arrives: lift 1's floor byte (work + 0x10 + i)
+turned from 0 to 1 at height 10 (`confirmed`).
+
 **0x59.** By the explainer's reading, a step onto a tile of behaviour 0x59 is refused when the ground found there is
 an extra floor layer, not the map's plates, the height change is under 1.25 tiles and the tile's collision bit is
 clear; in the common step test only where the kind has no wall test, so never in this gym's walk (`likely`; not
@@ -109,8 +117,8 @@ tables' z. Pushing a bag moves its record; the map's own collision is not what s
 
 **A push.** With the player on the tile beside a bag that moves, facing it with the pad held toward it, the bag
 slides: it leaves its tile if the tile's value lets it go that way, then goes tile by tile until the next is a wall
-(1) or holds a stack (a fixed bag), or it reaches a 4. The player does not move. Seen: (16, 10) right 2 tiles to the wall at
-19; (8, 7) right 3 to the 4 at 11; (16, 10) left 3 to the 4 at 13; (21, 24) up 4 to the 4 at 20; (20, 17) up 5;
+(1) or holds a stack (a fixed bag), or it reaches a 4. The player does not move. Seen: (16, 10) right 2 tiles to the
+wall at 19; (8, 7) right 3 to the 4 at 11; (16, 10) left 3 to the 4 at 13; (21, 24) up 4 to the 4 at 20; (20, 17) up 5;
 (23, 11) down 16; (4, 22) pushed down stays, (4, 23) being a wall. That the bags that move do not stop each other,
 and that only the first tile's value is tested, are the explainer's reading (`likely`).
 
@@ -167,6 +175,7 @@ ground, a tile being 16 units (the explainer's reading; our picture of the gym b
 
 | Part | Model | Animations |
 |---|---|---|
-| A bag that moves | 0x71 | only swinging: 0xB7 pushed up, 0xB6 down, 0xB9 left, 0xB8 right; sliding: 0xBB, 0xBA, 0xBD, 0xBC |
+| A bag only swinging | 0x71 | 0xB7 pushed up, 0xB6 down, 0xB9 left, 0xB8 right |
+| A bag sliding | 0x71 | 0xBB pushed up, 0xBA down, 0xBD left, 0xBC right |
 | A stack | 0x72 | none |
 | A stack breaking | 0x70 | 0xBE, 0xC3, 0xC4 and 0xA8 together, a frame every 2 frames, 45 frames |

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check every claim marked confirmed in docs/re/models.md and docs/re/animations-3d.md, on every model (BMD0, and the
 models embedded in map blocks), every joint animation (BCA0) and every material, texture SRT and texture pattern
-animation (BMA0, BTA0, BTP0) of the ROM. Prints counts only, never data.
+animation (BMA0, BTA0, BTP0, BVA0) of the ROM. Prints counts only, never data.
 Usage: check_models.py ROM.nds"""
 import collections
 import pathlib
@@ -357,7 +357,7 @@ def one_animation(d, claim, tag, block, magic):
 	claim(len(entries) == 1, f"{block.decode()}: one animation a file")
 	a = b + u32(entries[0][1], 0)
 	claim(span(d, a, 4) == magic and u16(d, a + 4) > 0, f"{block.decode()}: tag {magic!r}, a frame count")
-	claim(u16(d, a + 6) in (0, 1) if tag != "BTP0" else True, f"{tag}: half-word 6 is 0 or 1")
+	claim(u16(d, a + 6) in (0, 1) if tag in ("BMA0", "BTA0") else True, f"{tag}: half-word 6 is 0 or 1")
 	return a, b + u32(d, b + 4)
 
 
@@ -432,6 +432,15 @@ def pattern_animation(d, claim, counts):
 		claim(all(t < textures and p < palettes for _, t, p in k), "PAT0 keys: texture and palette in the lists")
 
 
+def visibility_animation(d, claim, counts):
+	a, end = one_animation(d, claim, "BVA0", b"VIS0", b"V\0AV")
+	frames, nodes, size, zero = (u16(d, a + k) for k in (4, 6, 8, 10))
+	claim(nodes > 0 and zero == 0, "VIS0: a node count, and half-word 10 is 0")
+	claim(size == 12 + (frames * nodes + 31) // 32 * 4 and a + size == end,
+	      "VIS0: a bit a node a frame after 12 bytes, in whole words, to the block's end; half-word 8 is its size")
+	counts["VIS0 nodes"] += nodes
+
+
 def main():
 	if len(sys.argv) != 2:
 		print(__doc__)
@@ -477,7 +486,8 @@ def main():
 			continue
 		anims += 1
 	others = collections.Counter()
-	for tag, check in ((b"BMA0", material_animation), (b"BTA0", srt_animation), (b"BTP0", pattern_animation)):
+	for tag, check in ((b"BMA0", material_animation), (b"BTA0", srt_animation), (b"BTP0", pattern_animation),
+	                   (b"BVA0", visibility_animation)):
 		for place, d, _ in instances(rom, (tag,)):
 			try:
 				check(d, claim, counts)

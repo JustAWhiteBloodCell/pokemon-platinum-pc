@@ -3,7 +3,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cstdlib>
 #include <format>
 #include <string_view>
 #include <utility>
@@ -24,6 +23,7 @@ void emptyMapBlock(ScriptState &s) {
 	s.hearthomeBlock = false;
 	s.veilstoneBlock = false;
 	s.waterLevel.reset();
+	s.waterMove.reset();
 	s.rideLift.reset();
 	s.tramStop.reset();
 	s.tramRide.reset();
@@ -233,13 +233,10 @@ Result<Flow> onTurnWalkways(Machine &m) {
 }
 
 // 368 (script-commands/300-399.md, Command 368): the switch on the player's tile sets the Pastoria Gym's water level at
-// once and holds the script while the switches turn and the water moves 1.0 a step to the new level, kLevelSteps for
-// each level. The water at its level again takes one step out and back, but at level 1 none. No switch holds it
-// kNoSwitchFrames. The moving water has a sound (Until::Water). Nothing draws the switches
-// or the water yet (O115).
+// once and holds the script while the switches turn and the water moves there (WaterMove), with its sound
+// (Until::Water). No switch holds it kNoSwitchFrames. Nothing draws the switches' turn yet (O115).
 Result<Flow> onPressWaterSwitch(Machine &m) {
-	constexpr std::uint16_t kNoSwitchFrames = 2, kSwitchFrames = 30, kStepFrames = 2, kEndFrames = 2, kLevelSteps = 32;
-	constexpr std::uint8_t kMiddleLevel = 1;
+	constexpr std::uint16_t kNoSwitchFrames = 2;
 	const auto &here = m.input().waterSwitch;
 	if (!here) {
 		return fail("368: no field to find a switch in");
@@ -252,11 +249,11 @@ Result<Flow> onPressWaterSwitch(Machine &m) {
 	std::uint16_t frames = kNoSwitchFrames;
 	if (found != kWaterSwitches.end()) {
 		const auto target = static_cast<std::uint8_t>(found - kWaterSwitches.begin());
-		const int apart = std::abs(int{target} - int{*level});
-		const int steps = apart != 0 ? apart * kLevelSteps : target != kMiddleLevel ? 1 : 0;
-		frames = static_cast<std::uint16_t>(kSwitchFrames + (steps != 0 ? steps * kStepFrames + kEndFrames : 0));
+		frames = waterMoveFrames(*level, target);
+		const bool moves = waterSteps(*level, target) != 0;
+		m.state().waterMove = WaterMove{*level, 0};
 		level = target;
-		if (steps != 0) {
+		if (moves) {
 			m.context().until = Until::Water;
 			m.context().wait = kWaterSoundMargin - 1;
 			m.context().answer = static_cast<std::uint16_t>(frames - 2 * kWaterSoundMargin);
@@ -504,6 +501,15 @@ Result<Flow> onRideLift370(Machine &m) {
 }
 
 }  // namespace
+
+void moveWater(ScriptState &state) {
+	if (!state.waterMove || !state.waterLevel) {
+		return;
+	}
+	if (++state.waterMove->elapsed >= waterMoveFrames(state.waterMove->from, *state.waterLevel)) {
+		state.waterMove.reset();
+	}
+}
 
 void addMapCommands(Commands &c) {
 	c.set(Command::SetRespawn, onSetRespawn);

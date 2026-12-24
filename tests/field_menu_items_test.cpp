@@ -522,22 +522,34 @@ void medicineTiming(const fs::Tree &tree) {
 	if (!art) {
 		return;
 	}
-	constexpr std::uint16_t kPotion = 17, kAntidote = 18, kFullRestore = 23, kMaxHp = 23;
+	constexpr std::uint16_t kPotion = 17, kAntidote = 18, kFullRestore = 23, kCalcium = 49, kOran = 155, kPomeg = 169,
+							kMaxHp = 23;
+	constexpr std::uint8_t kFriendly = 70, kMost = 255;
 	constexpr std::uint8_t kMid = 4;
 	struct Case {
 		std::uint16_t item, hp;
 		std::uint32_t status;
 		int sound, letters, used;  // frames, 0 for none
 		std::uint16_t entry;
+		std::uint8_t effort = 0, friendship = kFriendly;
 	};
 	for (const Case c : {Case{kPotion, 3, 0, 5, 45, 3, apps::kRestoredEntry},
 						 Case{kFullRestore, kMaxHp, sim::battle::kPoisoned, 5, 7, 3, apps::kHealthyEntry},
 						 Case{kAntidote, kMaxHp, sim::battle::kPoisoned, 6, 6, 3, apps::kPoisonCuredEntry},
-						 Case{kPotion, kMaxHp, 0, 0, 3, 0, apps::kNoEffectEntry}}) {
+						 Case{kPotion, kMaxHp, 0, 0, 3, 0, apps::kNoEffectEntry},
+						 // tools/harness/menu_bag_items.py
+						 Case{kOran, 3, 0, 5, 25, 3, apps::kRestoredEntry},
+						 Case{kCalcium, kMaxHp, 0, 7, 6, 3, apps::kTrainedEntry},
+						 Case{kPomeg, kMaxHp, 0, 0, 6, 3, apps::kLoweredFriendlierEntry, 50},
+						 Case{kPomeg, kMaxHp, 0, 0, 6, 3, apps::kLoweredEntry, 50, kMost},
+						 Case{kPomeg, kMaxHp, 0, 0, 6, 3, apps::kFriendlierEntry},
+						 Case{kPomeg, kMaxHp, 0, 0, 3, 0, apps::kNoEffectEntry, 0, kMost}}) {
 		sim::battle::Battler member;
 		member.hp = c.hp;
 		member.maxHp = kMaxHp;
 		member.status = c.status;
+		member.effort[0] = c.effort;
+		member.friendship = c.friendship;
 		const formats::item::Item &record = items->records[c.item];
 		apps::Medicine m;
 		m.item = c.item;
@@ -559,10 +571,79 @@ void medicineTiming(const fs::Tree &tree) {
 			}
 		}
 		PT_CHECK(sound == c.sound && letters == c.letters && used == c.used && m.entry == c.entry);
-		PT_CHECK(c.hp == kMaxHp || full == 43);
+		PT_CHECK(c.hp == kMaxHp || full == 43 || c.item == kOran);
 		PT_CHECK(apps::stepMedicine(m, *art, press(input::Action::Confirm), kMid) == apps::MedicineEnd::Back &&
 				 m.sounds.empty());
 	}
+}
+
+// Medicine in play (field-menus.md, Medicine): Sacred Ash revives the first and third members and is taken once, the
+// second as it was; then with none fainted it is kept. An Ether asks for the move, and B there goes back to the member.
+void medicineInPlay(const rom::Image &image) {
+	const fs::Tree tree(image);
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	constexpr std::uint16_t kAsh = 44, kEther = 38, kTackle = 33, kWithdraw = 110, kStack = 3, kMaxHp = 20, kHurt = 7;
+	constexpr std::uint8_t kTacklePp = 35, kWithdrawLeft = 1;
+	options.bag[static_cast<std::size_t>(formats::Pocket::medicine)] = {{kAsh, kStack}, {kEther, kStack}};
+	const auto turtwig = [](std::uint16_t hp) {
+		return sim::battle::Battler{.species = 387, .level = 5, .hp = hp, .maxHp = kMaxHp,
+									.moves = {kTackle, kWithdraw, 0, 0}, .pp = {kTacklePp, kWithdrawLeft, 0, 0}};
+	};
+	options.party = {turtwig(0), turtwig(kHurt), turtwig(0)};
+	auto game = apps::Game::create(image, options);
+	auto menus = apps::FieldMenus::create(tree);
+	PT_CHECK(game && menus);
+	if (!game || !menus) {
+		return;
+	}
+	using input::Action;
+	std::vector<std::string> errors;
+	const auto step = [&](Action a) { return apps::stepMenusInPlay(*menus, **game, press(a), {}, errors); };
+	const auto wait = [&](int frames) {
+		for (int k = 0; k < frames; ++k) {
+			(void)apps::stepMenusInPlay(*menus, **game, {}, {}, errors);
+		}
+	};
+	const auto count = [&](std::uint16_t item) {
+		return sim::bag::count((*game)->wild().bag, (*game)->itemPockets(), item).value_or(0);
+	};
+	const auto &party = (*game)->wild().party;
+	constexpr int kAnswered = 200;  // frames for a count of 20 HP and the answer's letters
+	PT_CHECK(step(Action::Menu) && step(Action::Down) && step(Action::Confirm) && step(Action::Right) && menus->pockets());
+	(void)step(Action::Confirm);
+	(void)step(Action::Confirm);
+	PT_CHECK(menus->medicine().has_value());
+	wait(kAnswered);
+	PT_CHECK(party[0].hp == kMaxHp && party[2].hp == 0 && count(kAsh) == kStack);
+	(void)step(Action::Confirm);
+	wait(kAnswered);
+	PT_CHECK(party[1].hp == kHurt && party[2].hp == kMaxHp && count(kAsh) == kStack && menus->medicine());
+	(void)step(Action::Confirm);
+	wait(1);
+	PT_CHECK(!menus->medicine() && menus->pockets() && count(kAsh) == kStack - 1);
+	(void)step(Action::Confirm);
+	(void)step(Action::Confirm);
+	wait(kAnswered);
+	PT_CHECK(menus->medicine() && menus->medicine()->stage == apps::MedicineStage::NoEffect);
+	(void)step(Action::Confirm);
+	PT_CHECK(!menus->medicine() && count(kAsh) == kStack - 1);
+	(void)step(Action::Down);
+	(void)step(Action::Confirm);
+	(void)step(Action::Confirm);
+	(void)step(Action::Confirm);
+	PT_CHECK(menus->medicine() && menus->medicine()->stage == apps::MedicineStage::Picking);
+	(void)step(Action::Cancel);
+	PT_CHECK(menus->medicine() && menus->medicine()->stage == apps::MedicineStage::Choosing);
+	(void)step(Action::Confirm);
+	(void)step(Action::Down);
+	(void)step(Action::Confirm);
+	wait(kAnswered);
+	PT_CHECK(party[0].pp[1] == kWithdrawLeft + 10 && party[0].pp[0] == kTacklePp && count(kEther) == kStack - 1);
+	(void)step(Action::Confirm);
+	PT_CHECK(!menus->medicine() && menus->pockets() && errors.empty());
 }
 
 // GIVE in play (field-menus.md, Giving an item): B on the party screen goes back to the bag; a Repel to Turtwig

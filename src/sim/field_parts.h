@@ -144,6 +144,22 @@ inline FieldState stateOf(FieldState s, std::span<const lua::Field> f) {
 	return s;
 }
 
+// What 390, 392 or 393 changes of a person's event template.
+inline void change(formats::Person &template_, const script::TemplateMove &move) {
+	switch (move.what) {
+	case script::TemplateMove::What::Tile:
+		template_.x = move.x;
+		template_.z = move.z;
+		break;
+	case script::TemplateMove::What::Movement:
+		template_.movement = move.movement;
+		break;
+	case script::TemplateMove::What::Facing:
+		template_.facing = move.movement;
+		break;
+	}
+}
+
 // 94's new movement lists, taken to start on the next frame, each by the first person its id names (`namedBy`). A
 // list for an id no one has is counted done at once, unless 100 puts up a person of the id in the same frame: it
 // waits in `scripts.moves` for `FieldWorld::place` to add them and take it, as the game adds a person at once.

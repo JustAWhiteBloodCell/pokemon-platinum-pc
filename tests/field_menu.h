@@ -96,6 +96,7 @@ void repelInPlay(const rom::Image &image);
 void namingInPlay(const rom::Image &image);
 void giveTiming(const fs::Tree &tree);
 void medicineTiming(const fs::Tree &tree);
+void medicineInPlay(const rom::Image &image);
 void giveInPlay(const rom::Image &image);
 void teachInPlay(const rom::Image &image);
 void teachByMouse(const rom::Image &image);

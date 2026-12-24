@@ -51,7 +51,8 @@ Each push counts game record 0x37 and asks sound 0x627 on the frame it starts, h
 `FieldWorld::holeAt` answers from the table. In the rules' input a boulder beside the player is pushable when the tile
 past it is a hole, whatever stops it. When a push ends on a hole, `FieldState::fall` starts and plays the fall of the
 hole's kind, one handler a kind, as above; a filled hole's script is asked in `FieldState::holeScript`, which play
-starts, setting flag 0x9AD with it when bits 6-8 are all set (`sim::allFilled`). `FieldState::distortion`, the
-progress word, is kept and saved (it starts at bits 0-2, as after a first warp) and decides which listed people are
-up. Play sounds both (`apps::AudioCues`). Not copied (O96): the fill's slide and shake in the drawing, and game record
-0x37.
+starts, setting flag 0x9AD with it when bits 6-8 are all set (`sim::allFilled`). People's heights there are the zone's
+own, so the pit's floor is 0x730000 less zone 579's origin of 128 tiles ([distortion-world.md](distortion-world.md)).
+`FieldState::distortion`, the progress word, is kept and saved (it starts at bits 0-2, as after a first warp) and
+decides which listed people are up. Play sounds both (`apps::AudioCues`). Not copied (O96): the fill's slide and shake
+in the drawing, and game record 0x37.

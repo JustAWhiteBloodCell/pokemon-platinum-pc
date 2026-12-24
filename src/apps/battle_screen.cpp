@@ -210,6 +210,17 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 		}
 		return std::nullopt;
 	}
+	if (screen.menu == BattleMenu::Forfeit) {
+		if (input::has(pressed, Action::Up) || input::has(pressed, Action::Down)) {
+			screen.answerCursor ^= 1;
+		}
+		const bool no = input::has(pressed, Action::Cancel) || screen.answerCursor != 0;
+		if (input::has(pressed, Action::Cancel) || input::has(pressed, Action::Confirm)) {
+			screen.menu = no ? BattleMenu::Commands : BattleMenu::None;
+			return no ? std::nullopt : std::optional(sim::wild::Choice{.kind = sim::wild::Choice::Kind::Run});
+		}
+		return std::nullopt;
+	}
 	if (screen.menu != BattleMenu::None) {
 		// A move key picks the move as Fight then the move would; the mouse moves the cursor and clicks
 		// (controls.md, The PC interface). The Great Marsh's menu has no moves.
@@ -244,11 +255,17 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 			if (screen.menu == BattleMenu::Commands) {
 				if (screen.command == 0) {
 					screen.menu = BattleMenu::Moves;
+				} else if (screen.command == 1 && screen.facility) {
+					screen.menu = BattleMenu::None;
+					screen.beats.push_back({Beat::Kind::Line, kBattleBank, kNoItems, 0, 0, pacing.hold * 2});
 				} else if (screen.command == 1) {
 					screen.menu = BattleMenu::Pockets;
 				} else if (screen.command == 2) {
 					screen.menu = BattleMenu::Members;
 					screen.member = screen.fighting;
+				} else if (screen.command == 3 && screen.facility) {
+					screen.menu = BattleMenu::Forfeit;
+					screen.answerCursor = 0;
 				} else if (screen.command == 3) {
 					if (screen.shown.kind == sim::battle::Kind::Trainer) {
 						screen.menu = BattleMenu::None;

@@ -218,6 +218,7 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 	if (scripts.legend) {
 		return legendOverlay(renderer, *scripts.legend, box);
 	}
+	legendClock_ = {};
 	if (scratch_.screen()) {
 		return scratchOverlay(renderer);
 	}
@@ -436,7 +437,7 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 				drawGive(picture, *giveArt_, *itemMenuArt_, partyArt_.font, partyArt_.box, *give_);
 			}
 			if (medicine_ && medicineArt_) {
-				drawMedicine(picture, *medicineArt_, partyArt_.font, partyArt_.box, *medicine_);
+				drawMedicine(picture, *medicineArt_, partyArt_, menu_, *medicine_);
 			}
 			if (teach_ && machineArt_ && itemMenuArt_) {
 				drawTeachInParty(picture, *machineArt_, partyArt_, *itemMenuArt_, menu_, *teach_, teachFits_);

@@ -57,7 +57,9 @@ struct Fall {
 	std::uint16_t elapsed = 0;
 	bool operator==(const Fall &) const = default;
 };
-inline constexpr std::int32_t kFallStep = 0x8000, kPitFloor = 0x730000;
+// The pits are all in zone 579, whose origin is 128 tiles up the shared space: the game's floor is 115 tiles up there,
+// so 13 below the zone's own height 0, which people's heights count from here.
+inline constexpr std::int32_t kFallStep = 0x8000, kPitFloor = -0xD0000;
 inline constexpr std::uint16_t kFallFrom = 3, kFallEvery = 2;
 inline constexpr std::uint16_t kFallSound = 0x623;
 inline constexpr std::uint16_t kFirstBoulderId = 0x80, kBoulders = 3, kSunkBits = 3;

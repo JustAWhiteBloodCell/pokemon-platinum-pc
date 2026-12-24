@@ -106,4 +106,18 @@ private:
 	std::vector<std::pair<std::string, std::vector<Key>>> materials_;
 };
 
+// A node visibility animation (BVA0): which of the model's nodes draw on each frame, by node index. Frames are taken
+// modulo the frame count; a node past the animation's draws.
+class VisibilityAnimation {
+public:
+	[[nodiscard]] static Result<VisibilityAnimation> readFile(Bytes file);
+	std::uint16_t frames() const { return frames_; }
+	std::uint16_t nodes() const { return nodes_; }
+	bool visible(std::size_t node, std::uint32_t frame) const;
+
+private:
+	std::uint16_t frames_ = 0, nodes_ = 0;
+	std::vector<bool> shown_;  // frame by frame, a bit a node
+};
+
 }  // namespace pt::formats

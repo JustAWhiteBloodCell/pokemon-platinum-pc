@@ -1,11 +1,11 @@
-# 3D animations (BCA0, BMA0, BTA0, BTP0)
+# 3D animations (BCA0, BMA0, BTA0, BTP0, BVA0)
 
 ROM `CPUE` rev 0. Evidence, static, checked 2026-12-06:
 
-- `tools/re/check_models.py ROM.nds` reads all 183 `BCA0`, 24 `BMA0`, 98 `BTA0` and 72 `BTP0` files of the ROM and
-  passes every claim marked `confirmed` here.
+- `tools/re/check_models.py ROM.nds` reads all 183 `BCA0`, 24 `BMA0`, 98 `BTA0`, 72 `BTP0` and 3 `BVA0` files of the ROM
+  and passes every claim marked `confirmed` here.
 
-What the four kinds do to a model is a `guess` from their layouts and names, except where a section says a harness run
+What the kinds do to a model is a `guess` from their layouts and names, except where a section says a harness run
 shows it ([field-moves.md](field-moves.md), Break).
 
 # Joint animation (BCA0)
@@ -121,3 +121,11 @@ names, 16 bytes each, palette names right after the texture names. The material 
 offset. A key is 4 bytes: the frame it starts at (half-word; the first is 0, then rising, below the frame count), a
 texture index below T and a palette index below P. `confirmed`. A material wears the texture and palette of the last key
 at or before the frame (a `guess`).
+
+## Node visibility animation (BVA0, block VIS0)
+
+After the frame count: a half-word node count, a half-word size of the animation, a zero half-word, then at + 12 one bit
+a node a frame, frame after frame with no padding between, to the next whole word. `confirmed` (three files). The lowest
+bit of a byte comes first, and 1 draws the node (`likely`: read so, demo_tengan_gra.narc member 81 shows one more node of
+its glow after another, as the scene of command 763 does). The engine drops a triangle whose first corner's node is not
+drawn.

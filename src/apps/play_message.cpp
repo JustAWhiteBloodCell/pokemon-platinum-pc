@@ -339,11 +339,11 @@ rom::Result<void> PlayDrawing::drawBox(const MessageBox &box, render::Scene &sce
 					static_cast<float>(kMessageBox.width), static_cast<float>(kMessageBox.height), boxTexture_.get());
 }
 
-rom::Result<void> PlayDrawing::drawQuad(render::Scene &scene, float x0, float y0, float width, float height,
-										const render::Texture *texture) {
-	const auto undo = inverse(scene.main.transform);
+std::optional<std::array<render::Vertex, 4>> overlayCorners(const render::Matrix &view, std::array<float, 2> at,
+														   std::array<float, 2> size) {
+	const auto undo = inverse(view);
 	if (!undo) {
-		return std::unexpected(Error{"a picture over the field: the field's view has no inverse"});
+		return std::nullopt;
 	}
 	// From the DS screen's pixels to clip space (y down, nearest depth), then back through the view.
 	const auto place = [&](float px, float py) {
@@ -356,17 +356,29 @@ rom::Result<void> PlayDrawing::drawQuad(render::Scene &scene, float x0, float y0
 		}
 		return std::array<float, 3>{p[0] / p[3], p[1] / p[3], p[2] / p[3]};
 	};
-	const float x1 = x0 + width, y1 = y0 + height;
+	const auto [x0, y0] = at;
+	const float x1 = x0 + size[0], y1 = y0 + size[1];
+	constexpr std::array<std::uint8_t, 4> white{255, 255, 255, 255};
+	return std::array<render::Vertex, 4>{{{place(x0, y0), white, {0, 0}},
+										  {place(x1, y0), white, {1, 0}},
+										  {place(x1, y1), white, {1, 1}},
+										  {place(x0, y1), white, {0, 1}}}};
+}
+
+rom::Result<void> PlayDrawing::drawQuad(render::Scene &scene, float x0, float y0, float width, float height,
+										const render::Texture *texture) {
+	const auto corners = overlayCorners(scene.main.transform, {x0, y0}, {width, height});
+	if (!corners) {
+		return std::unexpected(Error{"a picture over the field: the field's view has no inverse"});
+	}
 	const auto base = static_cast<std::uint32_t>(vertices_.size());
 	const auto first = static_cast<std::uint32_t>(indices_.size());
-	vertices_.push_back({place(x0, y0), {255, 255, 255, 255}, {0, 0}});
-	vertices_.push_back({place(x1, y0), {255, 255, 255, 255}, {1, 0}});
-	vertices_.push_back({place(x1, y1), {255, 255, 255, 255}, {1, 1}});
-	vertices_.push_back({place(x0, y1), {255, 255, 255, 255}, {0, 1}});
-	for (const std::uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) {
+	vertices_.insert(vertices_.end(), corners->begin(), corners->end());
+	for (const std::uint32_t i : kQuadCorners) {
 		indices_.push_back(base + i);
 	}
-	batches_.push_back({first, 6, {texture, render::Blend::Mix}});  // clear pixels show the field
+	batches_.push_back({first, static_cast<std::uint32_t>(kQuadCorners.size()),
+						{texture, render::Blend::Mix}});  // clear pixels show the field
 	scene.vertices = vertices_;
 	scene.indices = indices_;
 	scene.main.batches = batches_;

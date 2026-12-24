@@ -421,6 +421,10 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		}
 	}
 
+	if (auto taken = takePresentLooks(state); !taken) {
+		return std::unexpected(taken.error());
+	}
+
 	// The characters: a billboard faces the camera, standing on its feet and leaning back along the camera's up; a
 	// model stands upright on its feet as it is at rest.
 	vertices_.resize(zoneVertices_);
@@ -607,6 +611,12 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		return std::unexpected(drawn.error());
 	}
 	if (auto drawn = drawWalkways(state.zone); !drawn) {
+		return std::unexpected(drawn.error());
+	}
+	if (auto drawn = drawGymModels(state.zone); !drawn) {
+		return std::unexpected(drawn.error());
+	}
+	if (auto drawn = drawGymWater(state.zone); !drawn) {
 		return std::unexpected(drawn.error());
 	}
 	if (auto drawn = drawBreak(state); !drawn) {

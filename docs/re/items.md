@@ -80,11 +80,24 @@ records of the medicine pocket: byte 0 the statuses cured (0x02 poison, 0x04
 burn, 0x08 freeze, 0x01 sleep, 0x10 paralysis, 0x3F all: Antidote 0x02, Burn Heal 0x04, Ice Heal 0x08, Awakening 0x01,
 Parlyz Heal 0x10, Full Heal and Full Restore 0x3F); byte 1's 0x01 revives (Revive's byte 13 is 254, the half, Max
 Revive's 255); byte 5's 0x01 and 0x02 restore one move's or every move's PP, by byte 14 (10, or 127 for all); bytes
-15-17 change friendship (Energy Powder −5, −5, −10; X Attack 1, 1, 0: `confirmed` for a trainer's, battle.md). `sim::wild::healing` plays only items whose bytes are those of
+15-17 change friendship, signed, in its three bands, below 100, below 200 and the rest (Energy Powder −5, −5, −10), each
+band when byte 6 has its bit (0x02, 0x04, 0x08). X Attack's are 1, 1, 0 (`confirmed`
+for a trainer's, battle.md). Byte 5's 0x08, 0x10, 0x20, 0x40 and 0x80 and byte 6's 0x01 change the
+effort value of HP, attack, defence, speed, special attack and special defence, by the signed bytes 7-12 in that order
+(HP Up byte 5 0x08, byte 7 10; Pomeg Berry −10). `sim::wild::healing` plays only items whose bytes are those of
 HP alone, with byte 0 0 or 0x3F (no status is played). Byte 0's cures and byte 1's revive are `confirmed` by
 `tools/harness/menu_medicine.py` ([field-menus.md](../design/field-menus.md), Medicine): each item named there
-cured its status, the Antidote nothing else, and the Revive gave 11 of 23 HP; the PP and the other friendship bytes stay a
-`guess`.
+cured its status, the Antidote nothing else, and the Revive gave 11 of 23 HP.
+
+The effort, friendship and PP bytes are `confirmed` by `tools/harness/menu_bag_items.py` (Turtwig, one item a case):
+
+- A vitamin adds 10 to its stat's effort, up to 100 for the stat and 510 for the six (508 in all: +2). With no room it
+  does nothing. Friendship rises by 5, 3 or 2; at 255 the vitamin still works.
+- An effort berry takes 10 off, no lower than 0, and a value above 100 becomes 100. Friendship rises by 10, 5 or 2. It
+  works while either changes: not at 0 effort and 255 friendship.
+- The Soothe Bell makes a rise of 5 into 7. It does not change Energy Powder's fall, which stops at 0.
+- An Ether, Max Ether or Leppa Berry restores the picked move's PP, an Elixir every move's; none works at full PP. PP Up
+  and PP Max raise a move's ups, to 3.
 
 ## Mart lists
 

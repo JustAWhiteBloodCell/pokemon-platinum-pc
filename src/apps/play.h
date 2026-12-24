@@ -15,6 +15,7 @@
 #include "sim/scratch_cards.h"
 #include "sim/map_block.h"
 #include "sim/machine.h"
+#include "sim/medicine.h"
 
 // The first playable build (docs/design/play.md): the field's step, the zone drawn around the player through the
 // field camera, the player's character, and the zone's people standing as placed. Shared by pt_play's window, its
@@ -214,14 +215,19 @@ public:
 	// The item on Y (sim::FieldState::registered), and the bag's REGISTER setting it (0 for none).
 	[[nodiscard]] std::uint16_t registered() const { return state_.registered; }
 	void setRegistered(std::uint16_t item) { state_.registered = item; }
+	// The Canalave Gym's floors and lifts to draw; none elsewhere.
+	[[nodiscard]] std::vector<sim::map_block::GymModel> gymModels() const;
 	// The bag's TRASH: takes `count` of `item` out of the bag (pocket-screen.md, Trash).
 	[[nodiscard]] rom::Result<void> throwAway(std::uint16_t item, std::uint16_t count);
 	// GIVE (field-menus.md, Giving an item): 1 of `item` leaves the bag for party member `member`, whose old item goes
 	// back into the bag. Refused, and nothing changes, when the bag holds none or the old item does not fit.
 	[[nodiscard]] rom::Result<void> giveItem(std::uint8_t member, std::uint16_t item);
-	// USE on medicine for party member `member` (field-menus.md, Medicine): one item leaves the bag and its effect is
-	// made (sim::medicine::effect). An error where it would have no effect.
-	[[nodiscard]] rom::Result<void> useMedicine(std::uint8_t member, std::uint16_t item);
+	// USE on medicine for party member `member` (field-menus.md, Medicine), a PP item for its move in `slot`: its effect
+	// is made (sim::medicine::effect), and one item leaves the bag, but for Sacred Ash, taken after its last member. An
+	// error where it would have no effect.
+	[[nodiscard]] rom::Result<void> useMedicine(std::uint8_t member, std::uint16_t item, std::uint8_t slot = 0);
+	// Each of the member's moves' full PP, 0 for an empty slot.
+	[[nodiscard]] std::array<std::uint8_t, sim::medicine::kMoves> fullPp(std::uint8_t member) const;
 	// USE on a TM or HM (field-menus.md, TMs and HMs): its move into `member`'s `slot` with its base PP, a TM used up
 	// (not an HM), the friendship raised (sim::machine::kTaughtFriendship). The slot is the first free one, or with four
 	// moves known one whose move is not an HM's. Refused: a member that cannot learn it, or another slot.
@@ -343,6 +349,8 @@ public:
 	[[nodiscard]] formats::Save liveSave() const;
 
 private:
+	// `member`'s friendship by `step`: a rise with what its item, ball and egg place add (friendshipAfter).
+	void befriend(sim::battle::Battler &member, int step) const;
 	rom::Result<void> nameStoneWord(std::vector<std::uint16_t> word);
 	// Game record `record` counts one more, up to its cap. Refused without the caps.
 	[[nodiscard]] rom::Result<void> countRecord(script::ScriptState &scripts, std::size_t record) const;

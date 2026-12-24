@@ -150,6 +150,35 @@ void materialAnimations() {
 	}
 }
 
+void visibilityAnimations() {
+	const Blob file = test::syntheticVisibilityAnimationFile();
+	auto shown = formats::VisibilityAnimation::readFile(file);
+	PT_CHECK(shown && shown->frames() == 4 && shown->nodes() == 3);
+	if (!shown) {
+		std::fprintf(stderr, "%s\n", shown.error().message.c_str());
+		return;
+	}
+	for (std::uint32_t f = 0; f < 8; ++f) {
+		for (std::size_t node = 0; node < 3; ++node) {
+			PT_CHECK(shown->visible(node, f) == (f % 4 == 3 || node == f % 4));
+		}
+		PT_CHECK(shown->visible(3, f));  // past the animation's nodes
+	}
+	constexpr std::size_t kPadding = 2;
+	for (std::size_t n = 0; n + kPadding < file.size(); ++n) {
+		PT_CHECK(!formats::VisibilityAnimation::readFile(Blob(file.begin(), file.begin() + static_cast<std::ptrdiff_t>(n))));
+	}
+	for (std::size_t at = 0; at < file.size(); ++at) {
+		for (const std::uint8_t x : {std::uint8_t{0x01}, std::uint8_t{0x80}, std::uint8_t{0xFF}}) {
+			Blob bad = file;
+			bad[at] ^= x;
+			if (auto read = formats::VisibilityAnimation::readFile(bad)) {
+				(void)read->visible(0, 1);
+			}
+		}
+	}
+}
+
 void truncatedAndCorrupt() {
 	for (const Blob &good : {test::syntheticModelFile(), test::syntheticAnimationFile()}) {
 		const bool isModel = good[1] == 'M';
@@ -289,7 +318,7 @@ void playersRom() {
 	if (!image)
 		return;
 	std::size_t models = 0, embedded = 0, animations = 0, frames = 0, failed = 0, meshes = 0, refused = 0;
-	std::size_t materialAnims = 0, srtAnims = 0, patternAnims = 0;
+	std::size_t materialAnims = 0, srtAnims = 0, patternAnims = 0, visibilityAnims = 0;
 	test::forEachFile(*image, [&](const std::string &place, rom::Bytes d) {
 		const std::string_view tag(reinterpret_cast<const char *>(d.data()), std::min<std::size_t>(d.size(), 4));
 		if (tag == "BMD0") {
@@ -323,6 +352,8 @@ void playersRom() {
 			formats::TextureSrtAnimation::readFile(d) ? ++srtAnims : ++failed;
 		} else if (tag == "BTP0") {
 			formats::TexturePatternAnimation::readFile(d) ? ++patternAnims : ++failed;
+		} else if (tag == "BVA0") {
+			formats::VisibilityAnimation::readFile(d) ? ++visibilityAnims : ++failed;
 		} else {
 			// Map blocks: a model inside, where its tag is found (models.md).
 			const std::string_view all(reinterpret_cast<const char *>(d.data()), d.size());
@@ -334,7 +365,7 @@ void playersRom() {
 		}
 	});
 	PT_CHECK(models == 1032 && embedded == 666 && animations == 183 && failed == 0 && meshes == 1031 && refused == 1);
-	PT_CHECK(materialAnims == 24 && srtAnims == 98 && patternAnims == 72);
+	PT_CHECK(materialAnims == 24 && srtAnims == 98 && patternAnims == 72 && visibilityAnims == 3);
 	std::printf("model_test: player's ROM: %zu models, %zu in map blocks, %zu animations, %zu frames sampled, %zu failed; "
 				"%zu converted, saved and loaded, %zu refused (skinned); %zu material, %zu texture SRT, %zu texture pattern "
 				"animations\n",
@@ -348,6 +379,7 @@ int main() {
 	pivots();
 	animation();
 	materialAnimations();
+	visibilityAnimations();
 	truncatedAndCorrupt();
 	converts();
 	convertsNormals();

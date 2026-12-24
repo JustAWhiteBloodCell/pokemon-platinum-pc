@@ -1,6 +1,9 @@
 // Medicine used from the field bag (docs/design/field-menus.md, Medicine) on members and records built here.
 
+#include <array>
 #include <cstdint>
+#include <optional>
+#include <utility>
 
 #include "rom_fixture.h"
 #include "sim/battle/constants.h"
@@ -63,12 +66,103 @@ void effects() {
 	PT_CHECK(medicine::effect(tiny, revive)->hp == 1);
 }
 
-// Only cures, revives and HP are played: PP, stats and the other fields' uses are not.
+// The harness's cases (tools/harness/menu_bag_items.py): an effort value up to 100 and the six up to 510, a berry taking
+// 10 off, or down to 100, and the friendship steps with each.
+void efforts() {
+	const auto trainer = [](std::size_t stat, int amount, std::array<int, 3> steps) {
+		formats::item::Item out = record(0, 0, false, 0);
+		if (stat + 1 < medicine::kEffortStats) {
+			out.partyParameters[medicine::kHpKinds] = static_cast<std::uint8_t>(medicine::kFirstEffortBit << stat);
+		}
+		out.partyParameters[medicine::kFriendKinds] = static_cast<std::uint8_t>(
+			medicine::kBefriends | (stat + 1 == medicine::kEffortStats ? medicine::kLastEffortBit : 0));
+		out.partyParameters[medicine::kEffortAmounts + stat] = static_cast<std::uint8_t>(amount);
+		for (std::size_t band = 0; band < steps.size(); ++band) {
+			out.partyParameters[medicine::kFriendSteps + band] = static_cast<std::uint8_t>(steps[band]);
+		}
+		return out;
+	};
+	constexpr std::array<int, 3> kVitamin{5, 3, 2}, kBerry{10, 5, 2};
+	const auto fed = [&](std::size_t stat, int amount, std::array<std::uint8_t, 6> effort, std::uint8_t friendship) {
+		sim::battle::Battler b = member(kMaxHp);
+		b.effort = effort;
+		b.friendship = friendship;
+		formats::item::Item item = trainer(stat, amount, amount > 0 ? kVitamin : kBerry);
+		item.fieldUse = amount > 0 ? medicine::kPartyMedicine : medicine::kPartyBerry;
+		PT_CHECK(medicine::played(item) && medicine::effortStat(item) == stat);
+		return medicine::effect(b, item);
+	};
+	struct Case {
+		int amount;
+		std::uint8_t effort, friendship;
+		std::optional<std::pair<int, int>> after;  // the effort value, and the friendship's step
+	};
+	for (const Case &c : {Case{10, 0, 70, {{10, 5}}}, Case{10, 95, 120, {{100, 3}}}, Case{10, 100, 120, {}},
+						  Case{10, 0, 255, {{10, 0}}}, Case{-10, 50, 70, {{40, 10}}}, Case{-10, 5, 70, {{0, 10}}},
+						  Case{-10, 150, 70, {{100, 10}}}, Case{-10, 0, 70, {{0, 10}}}, Case{-10, 0, 210, {{0, 2}}},
+						  Case{-10, 0, 255, {}}, Case{-10, 50, 255, {{40, 0}}}}) {
+		for (std::size_t stat = 0; stat < medicine::kEffortStats; ++stat) {
+			std::array<std::uint8_t, 6> effort{};
+			effort[stat] = c.effort;
+			const auto got = fed(stat, c.amount, effort, c.friendship);
+			PT_CHECK(got.has_value() == c.after.has_value());
+			if (got && c.after) {
+				effort[stat] = static_cast<std::uint8_t>(c.after->first);
+				PT_CHECK(got->effort == effort && got->friendship == c.after->second && got->hp == kMaxHp);
+			}
+		}
+	}
+	const auto last = fed(1, 10, {0, 0, 254, 254, 0, 0}, 210);
+	PT_CHECK(last && last->effort[1] == 2 && last->friendship == 2 && !fed(2, 10, {0, 0, 0, 255, 255, 0}, 70));
+	// A bitter powder heals and takes friendship, no lower than 0; at full HP it does nothing.
+	formats::item::Item powder = record(0, 0, true, 50);
+	powder.partyParameters[medicine::kFriendKinds] = medicine::kBefriends;
+	for (std::size_t band = 0; band < 3; ++band) {
+		powder.partyParameters[medicine::kFriendSteps + band] = static_cast<std::uint8_t>(band == 2 ? -10 : -5);
+	}
+	sim::battle::Battler hurt = member(5);
+	hurt.friendship = 70;
+	PT_CHECK(medicine::effect(hurt, powder)->friendship == -5);
+	hurt.friendship = 3;
+	PT_CHECK(medicine::effect(hurt, powder)->friendship == -3);
+	hurt.hp = kMaxHp;
+	PT_CHECK(!medicine::effect(hurt, powder));
+}
+
+// The harness's cases: an Ether's 10 for the move picked, a Max Ether's all, an Elixir's 10 for each; none at full PP.
+void powerPoints() {
+	const auto restorer = [](std::uint8_t kind, std::uint8_t points) {
+		formats::item::Item out = record(0, 0, false, 0);
+		out.partyParameters[medicine::kHpKinds] = kind;
+		out.partyParameters[medicine::kPpAmount] = points;
+		return out;
+	};
+	const formats::item::Item ether = restorer(medicine::kOnePp, 10), maxEther = restorer(medicine::kOnePp, medicine::kAllPp),
+							  elixir = restorer(medicine::kEveryPp, 10);
+	PT_CHECK(medicine::played(ether) && medicine::picksMove(ether) && !medicine::picksMove(elixir));
+	sim::battle::Battler b = member(kMaxHp);
+	b.moves = {33, 110, 0, 0};
+	b.pp = {5, 3, 0, 0};
+	using Pp = std::array<std::uint8_t, medicine::kMoves>;
+	const Pp full{35, 40, 0, 0};
+	const auto after = [&](const formats::item::Item &item, std::uint8_t slot) {
+		const auto got = medicine::effect(b, item, {full, slot});
+		return got ? got->pp : Pp{};
+	};
+	PT_CHECK((after(ether, 0) == Pp{15, 3, 0, 0}) && (after(ether, 1) == Pp{5, 13, 0, 0}));
+	PT_CHECK((after(maxEther, 0) == Pp{35, 3, 0, 0}) && (after(elixir, 0) == Pp{15, 13, 0, 0}));
+	b.pp = {35, 39, 0, 0};
+	PT_CHECK(!medicine::effect(b, ether, {full, 0}) && (after(elixir, 0) == Pp{35, 40, 0, 0}));
+	b.pp = full;
+	PT_CHECK(!medicine::effect(b, elixir, {full, 0}) && !medicine::effect(b, ether, {full, 3}));
+}
+
+// Only cures, revives, HP, effort values and PP restored are played: PP Up, levels and the other fields' uses are not.
 void played() {
 	PT_CHECK(medicine::played(potion) && medicine::played(revive) && medicine::played(fullRestore));
-	formats::item::Item ether = record(0, 0, false, 0);
-	ether.partyParameters[medicine::kHpKinds] = 0x01;
-	PT_CHECK(!medicine::played(ether));
+	formats::item::Item ppUp = record(0, 0, false, 0), ash = record(0, medicine::kRevives | medicine::kWholeParty, true, medicine::kAllHp);
+	ppUp.partyParameters[4] = 0x40;
+	PT_CHECK(!medicine::played(ppUp) && medicine::played(ash) && medicine::wholeParty(ash) && !medicine::wholeParty(revive));
 	formats::item::Item notField = potion;
 	notField.fieldUse = 0;
 	PT_CHECK(!medicine::played(notField));
@@ -78,6 +172,8 @@ void played() {
 
 int main() {
 	effects();
+	efforts();
+	powerPoints();
 	played();
 	return pt::test::finish("medicine_test");
 }

@@ -273,6 +273,7 @@ void playersRom() {
 	itemMenuInPlay(*image);
 	giveTiming(fs::Tree(*image));
 	medicineTiming(fs::Tree(*image));
+	medicineInPlay(*image);
 	giveInPlay(*image);
 	teachInPlay(*image);
 	teachByMouse(*image);

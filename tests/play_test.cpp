@@ -247,6 +247,41 @@ void drawnTour(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions 
 	PT_CHECK(!usual.empty() && usual.size() == saving.size() && usual.back() != saving.back() && textures() == usual);
 }
 
+// A person whose look is a variable's (looks 101-116, looks.md) is drawn with the look the variable holds, which no event of
+// the zone names: zone 331's person 2, with 3 in 0x4020.
+void drawnVariableLook(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions options) {
+	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
+	auto renderer = device ? render::Renderer::create(**device, render::Settings::accurate()) : std::unexpected(device.error());
+	PT_CHECK(renderer.has_value());
+	if (!renderer) {
+		return;
+	}
+	constexpr std::uint16_t kRoom = 331, kLookVariable = 0x4020, kLook = 3, kPerson = 2;
+	options.zone = kRoom;
+	options.at = std::array<std::int32_t, 2>{5, 9};
+	PT_CHECK(script::setVariable(options.scripts, kLookVariable, kLook));
+	auto game = apps::Game::create(image, options);
+	auto drawing = apps::PlayDrawing::create(*renderer, image, tree, nullptr, options);
+	PT_CHECK(game && drawing);
+	if (!game || !drawing) {
+		return;
+	}
+	sim::FieldState state = (*game)->state();
+	const auto person = std::ranges::find(state.people, kPerson, &sim::Person::id);
+	PT_CHECK(person != state.people.end() && person->look == kLook);
+	if (person == state.people.end()) {
+		return;
+	}
+	const auto indices = [&] {
+		auto scene = (*drawing)->at(state, 4.0f / 3);
+		PT_CHECK(scene.has_value());
+		return scene ? scene->indices.size() : 0;
+	};
+	const std::size_t with = indices();
+	person->unseen = true;
+	PT_CHECK(with > indices() && (*drawing)->notes().empty());
+}
+
 // 602's balls (script-commands/600-699.md, Command 602) in zone 187, whose room has the machine: none before the first
 // shows, then the same triangles for each ball shown, through their animation, and none once they are gone; a zone
 // without the machine draws none.
@@ -536,6 +571,7 @@ void playersRom(Part &part) {
 	part.run(gamesWalks, *image);
 	part.run(artAndTables, *image, tree, options);
 	part.run(drawnTour, *image, tree, options);
+	part.run(drawnVariableLook, *image, tree, options);
 	part.run(snowballs, *image, tree, options);
 	part.run(leagueBalls, *image, tree, options);
 	part.run(propAnimated, *image, tree, options);
@@ -627,6 +663,7 @@ void playersRom(Part &part) {
 	part.run(walkingFriendship, *image);
 	part.run(windworksDrifloon, *image, options);
 	part.run(levelScripts, *image, options);
+	part.run(entryMoves, *image, options);
 	part.run(giratinaFormed, *image, options);
 	part.run(deoxysFormed, *image, options);
 	part.run(rematchTable, *image);

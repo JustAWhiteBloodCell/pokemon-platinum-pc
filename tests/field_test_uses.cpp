@@ -71,7 +71,7 @@ void strength() {
 		Run w;
 		PT_CHECK(script::setFlag(w.scripts, sim::strengthFlag, true).has_value());
 		sim::Person b = boulder;
-		b.id = sim::kFirstBoulderId, b.z = 29, b.y = 0x810000;
+		b.id = sim::kFirstBoulderId, b.z = 29, b.y = 0x10000;  // the height of 579's pit tiles
 		// Pushes boulder b up from (x, 30) into the hole at (x, 28); frames from its reaching the tile to each change
 		// of its height, and to the frame the fall ends.
 		struct Fell {

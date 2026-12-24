@@ -1,6 +1,7 @@
 #pragma once
 
 #include "apps/play_message.h"
+#include "sim/map_block.h"
 
 // The zone drawn around the player: breaks, surf and bike looks, reflections, and PlayDrawing (play.md).
 namespace pt::apps {
@@ -124,6 +125,10 @@ public:
 	// Draws the Sunyshore Gym's walkway props (ScriptState::walkways) at rest at their rotation, from now on; none draws
 	// none (field-movement.md, Walkways).
 	void showWalkways(std::optional<script::Walkways> shown) { shownWalkways_ = shown; }
+	// Draws the Pastoria Gym's water at this height (script::waterHeight), from now on; none draws none.
+	void showGymWater(std::optional<std::int32_t> shown) { shownWater_ = shown; }
+	// The Canalave Gym's floors and lifts to draw (sim::map_block::gymModels); none elsewhere.
+	void showGymModels(std::vector<sim::map_block::GymModel> shown) { shownModels_ = std::move(shown); }
 	// Draws the lift of 603 and 604 (sim::FieldState::lift) at its height, from now on; none leaves it where the map
 	// places it (field-movement.md, Lifts).
 	void showLift(std::optional<sim::LiftRide> shown) { shownLift_ = shown; }
@@ -210,10 +215,13 @@ private:
 	rom::Result<void> drawWalkways(std::uint16_t zone);
 	// Draws 602's balls shown, loading their poses with the zone's textures the first time.
 	rom::Result<void> drawLeagueBalls(std::uint16_t zone);
+	// Draws the Canalave Gym's models shown, each loaded with the zone's textures the first time.
+	rom::Result<void> drawGymModels(std::uint16_t zone);
 	// Draws the Veilstone Gym's bags and stacks near `focus`, the one pushed and the one breaking as they are now.
 	rom::Result<void> drawBags(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
 	// Frame `at` of `model` under `animations`, or its last; loaded the first time, kept by the first animation.
 	rom::Result<const Frame *> bagFrame(std::uint32_t model, std::span<const std::uint32_t> animations, std::size_t at);
+	rom::Result<void> drawGymWater(std::uint16_t zone);
 	// Adds a frame's triangles, each vertex placed by `place`, its batches to `batches`.
 	void addFrame(const Frame &frame, const std::function<render::Vertex(render::Vertex)> &place,
 				  std::vector<render::Batch> &batches);
@@ -227,6 +235,11 @@ private:
 	// Draws an uploaded scene from now on, and lets go of textures nothing holds.
 	rom::Result<void> swap(Prepared prepared);
 	rom::Result<const formats::Events *> eventsOf(std::uint16_t zone);
+	// The character of a look, empty with a note where it cannot be drawn. Reads only.
+	assets::Character characterOf(std::uint16_t look, std::vector<std::string> &notes) const;
+	// Makes the frames of the looks `state`'s people have that the zone's events do not name: a variable's (looks 101-116)
+	// or one a script gave. Not while the worker reads the store: the next scene after it does.
+	rom::Result<void> takePresentLooks(const sim::FieldState &state);
 	// The looks of a zone's people that have no frames yet.
 	rom::Result<std::vector<std::uint16_t>> newLooks(std::uint16_t zone);
 	// Where the nearest warp leads whose far side is neither drawn nor made: the far zone, its grid and the arrival's
@@ -295,6 +308,12 @@ private:
 	std::optional<sim::LiftRide> shownLift_;
 	std::optional<script::Walkways> shownWalkways_;
 	std::optional<sim::WalkwayRooms> walkwayRooms_;  // read when walkways are first shown
+	std::optional<std::int32_t> shownWater_;
+	std::optional<std::uint16_t> waterZone_;  // the zone whose textures waterFrame_ wears
+	std::optional<Frame> waterFrame_;
+	std::vector<sim::map_block::GymModel> shownModels_;
+	std::optional<std::uint16_t> gymModelZone_;       // the zone whose textures gymModelFrames_ wear
+	std::map<std::uint32_t, Frame> gymModelFrames_;  // by model
 	std::optional<std::uint16_t> walkwayZone_;  // the zone whose textures walkwayFrames_ wear
 	std::vector<std::pair<std::uint32_t, Frame>> walkwayFrames_;  // by model
 	// The drawn scene's doors with their poses, and each zone batch's door and indices.

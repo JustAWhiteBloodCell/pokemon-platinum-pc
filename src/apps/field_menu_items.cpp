@@ -206,29 +206,101 @@ void FieldMenus::stepTeachInMenus(const std::vector<sim::battle::Battler> &party
 	}
 }
 
+// The item's effect on `member` starts, or its refusal.
+void FieldMenus::giveMedicine(const sim::battle::Battler &before, std::uint8_t member) {
+	const formats::item::Item &record = itemMenuArt_->records[medicine_->item];
+	const sim::medicine::MovePp moves{member < fullPps_.size() ? fullPps_[member] : decltype(sim::medicine::MovePp::full){},
+									  medicine_->row};
+	const bool shown = member < members_.size() && members_[member];
+	pickForMedicine(*medicine_, *medicineArt_, record, member, before, sim::medicine::effect(before, record, moves),
+					shown ? members_[member]->name : std::vector<std::uint16_t>{}, letterFrames_);
+}
+
+// Sacred Ash: each fainted member in order, none picked; A or B on an answer goes on to the next, and after the last
+// one Ash leaves the bag. With none fainted it has no effect.
+std::optional<MedicineEnd> FieldMenus::stepAsh(const std::vector<sim::battle::Battler> &party,
+											   const input::Actions &pressed) {
+	const auto fainted = [&] {
+		std::uint8_t at = medicine_->next;
+		while (at < party.size() && (party[at].hp > 0 || party[at].egg)) {
+			++at;
+		}
+		return at;
+	};
+	if (medicine_->stage == MedicineStage::Choosing) {
+		const std::uint8_t first = fainted();
+		const std::uint8_t member = first < party.size() ? first : std::uint8_t{0};
+		partyCursor_ = member;
+		medicine_->next = static_cast<std::uint8_t>(member + 1);
+		giveMedicine(party[member], member);
+		return std::nullopt;
+	}
+	const bool revived = medicine_->stage == MedicineStage::Answer;
+	const auto end = stepMedicine(*medicine_, *medicineArt_, pressed, letterFrames_);
+	if (end != MedicineEnd::Back || !revived) {
+		return end;
+	}
+	const std::uint8_t member = fainted();
+	if (member < party.size()) {
+		partyCursor_ = member;
+		medicine_->next = static_cast<std::uint8_t>(member + 1);
+		giveMedicine(party[member], member);
+		medicine_->frames = kAshFrames;
+	} else {
+		usedUp_ = medicine_->item;
+	}
+	medicine_->sounds.push_back(kPocketChoiceSound);
+	return member < party.size() ? std::nullopt : end;
+}
+
 void FieldMenus::stepMedicineInParty(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed) {
 	++partyFrames_;
 	std::optional<MedicineEnd> end;
-	if (medicine_->stage == MedicineStage::Choosing) {
+	const formats::item::Item &record = itemMenuArt_->records[medicine_->item];
+	if (sim::medicine::wholeParty(record)) {
+		if (!party.empty()) {
+			end = stepAsh(party, pointing::goesOn(pressed, pointer_));
+		}
+	} else if (medicine_->stage == MedicineStage::Choosing) {
 		const auto [back, pick] = stepPartyCursor(party.size(), pressed);
 		const std::uint8_t member = *partyCursor_;
 		if (back) {
 			end = MedicineEnd::Back;
+		} else if (pick && sim::medicine::picksMove(record) && !party[member].egg) {
+			std::array<std::vector<std::uint16_t>, sim::medicine::kMoves> names;
+			for (std::size_t slot = 0; slot < names.size(); ++slot) {
+				const std::uint16_t move = party[member].moves[slot];
+				names[slot] = move != 0 && move < moveNames_.size() ? characters(moveNames_[move]) : std::vector<std::uint16_t>{};
+			}
+			askMove(*medicine_, *medicineArt_, member,
+					member < members_.size() && members_[member] ? members_[member]->name : std::vector<std::uint16_t>{},
+					std::move(names), letterFrames_);
 		} else if (pick) {
-			const formats::item::Item &record = itemMenuArt_->records[medicine_->item];
-			const bool shown = member < members_.size() && members_[member];
-			pickForMedicine(*medicine_, *medicineArt_, record, member, party[member],
-							sim::medicine::effect(party[member], record),
-							shown ? members_[member]->name : std::vector<std::uint16_t>{}, letterFrames_);
+			giveMedicine(party[member], member);
+		}
+	} else if (medicine_->stage == MedicineStage::Picking) {
+		const int width = rightWindowWidth(kContestMenuColumns);
+		const auto known = static_cast<std::size_t>(std::ranges::count_if(
+			medicine_->moves, [](const std::vector<std::uint16_t> &name) { return !name.empty(); }));
+		const auto row = pointing::rowAt(pointer_, pointing::kWidth - width, 0, width, known);
+		const auto picked =
+			stepMedicine(*medicine_, *medicineArt_, pointing::pickRow(medicine_->row, row, pressed, pointer_), letterFrames_);
+		if (picked && *picked == MedicineEnd::Picked) {
+			giveMedicine(party[medicine_->member], medicine_->member);
+		} else {
+			end = picked;
 		}
 	} else {
 		end = stepMedicine(*medicine_, *medicineArt_, pointing::goesOn(pressed, pointer_), letterFrames_);
 	}
 	sounds_.insert(sounds_.end(), medicine_->sounds.begin(), medicine_->sounds.end());
 	medicine_->sounds.clear();
-	if (end == MedicineEnd::Used) {
-		medicineUsed_ = {medicine_->member, medicine_->item};
-	} else if (end == MedicineEnd::Back) {
+	if (!end) {
+		return;
+	}
+	if (*end == MedicineEnd::Used) {
+		medicineUsed_ = MedicineUsed{medicine_->member, medicine_->item, medicine_->row};
+	} else if (*end == MedicineEnd::Back) {
 		medicine_.reset();
 		partyCursor_.reset();
 	}
@@ -430,6 +502,10 @@ void FieldMenus::takeParty(const Game &game) {
 		}
 	}
 	bag_ = game.wild().bag;
+	fullPps_.clear();
+	for (std::size_t n = 0; n < party.size(); ++n) {
+		fullPps_.push_back(game.fullPp(static_cast<std::uint8_t>(n)));
+	}
 	machines_ = game.machineMoves();
 	teachFits_.assign(members_.size(), std::nullopt);
 	for (std::size_t n = 0; teach_ && n < std::min(party.size(), teachFits_.size()); ++n) {

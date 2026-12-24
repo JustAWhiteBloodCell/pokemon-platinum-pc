@@ -95,7 +95,7 @@ inline constexpr std::uint8_t kPlayerSide = 4, kFoeTrainer = 5;  // past a doubl
 
 // Pockets: the field's pocket screen, which BattlePlay steps and draws while it is up. Targets: a double battle's
 // choice of the battler a move aims at.
-enum class BattleMenu : std::uint8_t { None, Commands, Moves, Members, Pockets, Targets, Question };
+enum class BattleMenu : std::uint8_t { None, Commands, Moves, Members, Pockets, Targets, Question, Forfeit };
 
 // What the screen draws of the player's fighter beyond its battler: its moves' types and full PP, its gender (none:
 // genderless), and its growth rate's totals by level (none: no EXP bar).
@@ -159,7 +159,9 @@ struct BattleScreen {
 	// SHIFT's question (battle.md, Battle style), from askSwitch until answered: the trainer's class and name for its
 	// line, the cursor (0 Switch Pokémon, 1 Keep battling), and the answer for the caller to play (none: keep battling).
 	std::optional<std::array<std::vector<std::uint16_t>, 2>> asking;
-	std::uint8_t answerCursor = 0;
+	std::uint8_t answerCursor = 0;  // also the forfeit question's: 0 yes, 1 no
+	// A Frontier facility's battle (battle-view.md, The Frontier's battles): no bag, and RUN asks whether to forfeit.
+	bool facility = false;
 	std::optional<std::optional<std::uint8_t>> answered;
 
 	// Takes the looks of the fighter in shown.battlers[0], its experience drawn as it has.

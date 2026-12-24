@@ -70,8 +70,8 @@ The deck of a bridge has the behaviours 0x71-0x7D and each of its ends 0x70. The
 one under it by a bit of the player's object, 0x10000000 of its status word (`confirmed` by
 `tools/harness/field_bridges.py`, Routes 208 and 210, zones 354 and 363):
 
-- stepping onto an end sets it, it stays along the deck, and stepping onto any other tile clears it. That warping onto
-  0x71 does not set it is `confirmed` by `field_slope_pull.py` (The bicycle);
+- a step onto an end sets it, as the step begins, it stays along the deck, and a step onto any other tile clears it.
+  That warping onto 0x71 does not set it is `confirmed` by `field_slope_pull.py` (The bicycle);
 - with the bit the player walks over the deck's tiles of 0x73; with the bit cleared in memory half way, the player
   bumps at the first of them, as at water. That 0x78 and 0x7C are the same is the explainer's reading (`likely`);
 - without the bit the narrow planks (0x76-0x7D) stop nobody: on Route 210 the player walks and rides west under the plank
@@ -82,10 +82,10 @@ What lies over what is the ground's height alone (Heights). The explainer reads 
 does not read the bit, that Surf and the rods are refused on a bridge, that every person's object has the bit, and that
 the bit is in the saved status word.
 
-In the engine `FieldState::onBridge` is the player's bit: `arrive` in `scripts/field/step.lua` sets and clears it, `water`,
-`barred`, `across` and the Cycling Road's pull read it, and so does the offer of Surf. The save keeps it in the player's
-record ([saves.md](saves.md)). With the ROM, `field_test` crosses every straight run of deck between two ends in the ROM
-by the rules (the planks on the bike), walks Route 208 from Mt. Coronet's exit to Hearthome City's gate, and passes under
+In the engine `FieldState::onBridge` is the player's bit: `arrive` in `scripts/field/step.lua` sets and clears it, at the
+step's end, `water`, `barred`, `across` and the Cycling Road's pull read it, and so does the offer of Surf. The save
+keeps it in the player's record ([saves.md](saves.md)). With the ROM, `field_test` crosses every straight run of deck
+between two ends in the ROM by the rules (the planks on the bike), walks Route 208 from Mt. Coronet's exit to Hearthome City's gate, and passes under
 Route 210's plank.
 
 The bridges, by zone. With an end (0x70), so with the mark: Routes 205 (347), 206 (350), 207 (353), **208 (354)**,
@@ -441,7 +441,9 @@ explainer's reading (`likely`; its tiles in the gym stand where the walkways sto
 plane, tiles x 1-25 and z 2-39, the ground is the plane's height where the map has none, the map's where the plane
 is not above it, else whichever is nearer the player's height (the explainer's reading of 0x02054D0C): up from the
 door, (13, 42) at 64.0, the stairs took the player to 32.0 at (13, 37), and they stayed at 32.0 across the 0x57
-tiles to (13, 26). Leaving for Pastoria City, the map block was 0 again. The engine gives the level to the field
+tiles to (13, 26). The water is one model, 0xF2, placed at the block's middle, (16, 16) in tiles, at the level's height
+(`confirmed` by `tools/harness/field_water_move.py`, which follows it as a switch is pressed); play draws it there
+(`play_drawing_water.cpp`). Leaving for Pastoria City, the map block was 0 again. The engine gives the level to the field
 rules (`scripts/field/step.lua`) in zone 122 only; `tests/field_test.cpp` walks the same steps.
 
 ## Warps

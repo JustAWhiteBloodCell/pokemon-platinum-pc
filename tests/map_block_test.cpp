@@ -120,6 +120,29 @@ void rides() {
 	PT_CHECK(ride(*gym, bits, t, 100) == 12 && t.z == 4);
 }
 
+// The floors and the lifts on them show from 1, 11 and 21 tiles up; the lift ridden is where the player is.
+void drawnModels() {
+	auto gym = parseCanalave(lifts(), grids());
+	PT_CHECK(gym.has_value());
+	if (!gym) {
+		return;
+	}
+	constexpr std::uint32_t kFirstFloor = 0x12C;
+	const auto floorsAt = [&](std::int32_t y) {
+		FieldState f = at(1, 0, 1);
+		f.y = y;
+		return std::ranges::count_if(gymModels(*gym, 0, f), [&](const GymModel &m) { return m.model >= kFirstFloor; });
+	};
+	PT_CHECK(floorsAt(0) == 0 && floorsAt(kTile - 1) == 0 && floorsAt(kTile) == 1);
+	PT_CHECK(floorsAt(11 * kTile - 1) == 1 && floorsAt(11 * kTile) == 2 && floorsAt(21 * kTile) == 3);
+	FieldState f = at(2, 0, 3);
+	std::uint32_t bits = 0;
+	startRide(f, bits, 0);
+	f.y = 5 * kTile;
+	const std::array<std::int32_t, 3> ridden{2 * kTile + kTile / 2, 5 * kTile, 3 * kTile + kTile / 2};
+	PT_CHECK(std::ranges::contains(gymModels(*gym, bits, f), ridden, &GymModel::at));
+}
+
 void saved() {
 	FieldState f = at(2, 10, 3);
 	f.liftRide = map_block::Ride{5, 17};
@@ -312,6 +335,7 @@ int main() {
 	walls();
 	rides();
 	saved();
+	drawnModels();
 	bags();
 	bagPushes();
 	pushFrames();

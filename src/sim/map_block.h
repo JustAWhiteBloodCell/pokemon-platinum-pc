@@ -26,9 +26,10 @@ struct Spot {
 // How a lift moves between its ends, by its model.
 enum class Way : std::uint8_t { AlongZ, AlongX, Rise };
 
-// A lift of overlay 8's table: its way, its ends for bit 0 and bit 1, and the floor of each.
+// A lift of overlay 8's table: its way and model, its ends for bit 0 and bit 1, and the floor of each.
 struct Lift {
 	Way way = Way::Rise;
+	std::uint32_t model = 0;
 	std::array<Spot, 2> ends{};
 	std::array<std::uint8_t, 2> floors{};
 };
@@ -66,6 +67,15 @@ void startRide(FieldState &field, std::uint32_t &bits, std::uint8_t lift);
 // A frame of the ride: a rise moves the player 0.5 tile every other frame, a slide one tile every 4 frames, toward
 // the end the bit now names. Returns whether the ride goes on; at its end `field.liftRide` is cleared.
 bool rideFrame(const Canalave &gym, std::uint32_t bits, FieldState &field);
+
+// What is drawn of the gym's own models (map-blocks.md, What is drawn): the floors above the ground and the lifts, less
+// the ones over the player. A place is in the field's units, the lift ridden where the player is.
+struct GymModel {
+	std::uint32_t model = 0;
+	std::array<std::int32_t, 3> at{};
+	bool operator==(const GymModel &) const = default;
+};
+[[nodiscard]] std::vector<GymModel> gymModels(const Canalave &gym, std::uint32_t bits, const FieldState &field);
 
 // Kind 4: the Veilstone Gym's bags (docs/re/map-blocks.md, Kind 4).
 

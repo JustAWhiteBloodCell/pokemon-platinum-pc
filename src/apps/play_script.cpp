@@ -643,28 +643,13 @@ rom::Result<void> Game::enterZone(sim::FieldState &state, script::ScriptState &s
 	scripts.slopeRide = false;
 	sim::clearMapLoadFlags(scripts);
 	scripts.refused = {};
+	scripts.templateMoves.clear();  // the zone left's
 	if (auto ran = runLevel(state, scripts, sim::LevelKind::Entry); !ran) {
 		return ran;
 	}
 	std::vector<sim::Person> carried;
 	std::ranges::copy_if(state.people, std::back_inserter(carried), [](const sim::Person &p) { return p.kept; });
 	return world_->enter(state, scripts, carried);
-}
-
-rom::Result<void> Game::startField(sim::FieldState &state, script::ScriptState &scripts) const {
-	// Between the two, the Distortion World's setup (distortion-world.md, Listed people at a field start).
-	auto ran = runLevel(state, scripts, sim::LevelKind::Start);
-	auto placed = ran ? world_->placeListed(state, scripts) : ran;
-	return placed ? runLevel(state, scripts, sim::LevelKind::Built) : placed;
-}
-
-rom::Result<void> Game::fieldStarted() {
-	script::ScriptState scripts = scripts_;
-	if (auto ran = startField(state_, scripts); !ran) {
-		return ran;
-	}
-	scripts_ = std::move(scripts);
-	return {};
 }
 
 rom::Result<void> applyItems(sim::bag::Bag &bag, std::span<const std::uint8_t> pockets,

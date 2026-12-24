@@ -141,7 +141,9 @@ from the middle of their tile by the table's offset (2 units north for 91-96). L
 look, resolved when the person is placed. The field places people by `Game`'s script state: a save's flags hide people
 and its variables give them their looks. A zone's level scripts run as the game runs them, the entry's before its
 people are placed ([field-movement.md](../re/field-movement.md#level-scripts)), so a variable one sets on entering (as
-Route 201 sets 0x4020) gives its look. Berry plants (look 100) and look 118 are not drawn, with a note ([O32](../open-items.md)).
+Route 201 sets 0x4020) gives its look. The field keeps the variable's look, so the drawing takes the variable's value now
+and reads that look's pictures when a person first has it (`play_test`, `drawnVariableLook`). Berry plants (look 100)
+are not drawn, with a note ([O32](../open-items.md)).
 
 A set is drawn on the model of `mmodel.narc` named as the set's first palette, if there is one (`rock`, `breakrock`,
 `seed00_a`, `fishinghero`), else on the billboard, member 421 (a `guess`). A set with no numbered frames is one frame,

@@ -349,16 +349,12 @@ public:
 	}
 	// USE on medicine while the party screen is open for it (field-menus.md, Medicine).
 	[[nodiscard]] const std::optional<Medicine> &medicine() const { return medicine_; }
-	// The member and the medicine USE used since the last call: the caller makes its effect (Game::useMedicine).
-	[[nodiscard]] std::optional<std::pair<std::uint8_t, std::uint16_t>> takeMedicine() {
-		return std::exchange(medicineUsed_, std::nullopt);
-	}
+	// What USE used since the last call: the caller makes its effect (Game::useMedicine).
+	[[nodiscard]] std::optional<MedicineUsed> takeMedicine() { return std::exchange(medicineUsed_, std::nullopt); }
 	// USE on a TM or HM: the bag's questions, then the party screen (field-menus.md, TMs and HMs).
 	[[nodiscard]] const std::optional<Teach> &teach() const { return teach_; }
 	// The move taught since the last call: the caller writes it (Game::teachMachine).
-	[[nodiscard]] std::optional<Taught> takeTaught() {
-		return std::exchange(taught_, std::nullopt);
-	}
+	[[nodiscard]] std::optional<Taught> takeTaught() { return std::exchange(taught_, std::nullopt); }
 	// REGISTER or DESELECT chosen since the last call: the item the Y button is to use, 0 for none.
 	[[nodiscard]] std::optional<std::uint16_t> takeRegister() { return std::exchange(register_, std::nullopt); }
 	// The Pokédex's screen while it is open (pokedex-screen.md), and the entry page shown on it.
@@ -470,6 +466,8 @@ private:
 	void openGive(std::uint16_t item);
 	void stepGiveInParty(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed);
 	void openMedicine(std::uint16_t item);
+	void giveMedicine(const sim::battle::Battler &before, std::uint8_t member);
+	std::optional<MedicineEnd> stepAsh(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed);
 	void stepMedicineInParty(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed);
 	void startTeach(std::uint16_t item);
 	void stepTeachInMenus(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed);
@@ -551,7 +549,8 @@ private:
 	std::optional<std::pair<std::uint8_t, std::uint16_t>> given_;
 	std::optional<Medicine> medicine_;
 	std::optional<MedicineArt> medicineArt_;  // read when USE on medicine first opens
-	std::optional<std::pair<std::uint8_t, std::uint16_t>> medicineUsed_;
+	std::optional<MedicineUsed> medicineUsed_;
+	std::vector<std::array<std::uint8_t, sim::medicine::kMoves>> fullPps_;  // each member's moves', as the last step saw them
 	std::optional<Teach> teach_;
 	std::optional<MachineArt> machineArt_;  // read when USE on a TM or HM first opens
 	std::optional<Taught> taught_;
@@ -757,6 +756,7 @@ private:
 	std::optional<render::Picture> recordPicture_;
 	bool recordClosed_ = false;  // until stepMenusInPlay takes them
 	std::shared_ptr<const render::Texture> recordTexture_, legendTexture_;
+	LegendClock legendClock_;  // of 763's scene, begun anew when it opens
 	std::optional<script::Screen> bagPick_;     // the open bag is 376's, for this screen
 	std::optional<std::uint16_t> bagPicked_;    // 376's bag closed with this item, until stepMenusInPlay takes it
 	std::vector<sim::Location> flyTowns_;

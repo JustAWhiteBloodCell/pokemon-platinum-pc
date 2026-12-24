@@ -61,6 +61,7 @@ Result<Canalave> parseCanalave(std::span<const std::uint8_t> lifts, std::span<co
 		}
 		Lift &l = out.lifts[i];
 		l.way = *way;
+		l.model = rom::le32(lifts, at + kModelAt);
 		for (std::size_t end = 0; end < l.ends.size(); ++end) {
 			const std::size_t e = at + kEndsAt + kEndBytes * end;
 			l.ends[end] = {lifts[e], lifts[e + 1], lifts[e + 2]};
@@ -164,6 +165,41 @@ bool rideFrame(const Canalave &gym, std::uint32_t bits, FieldState &field) {
 		return false;
 	}
 	return true;
+}
+
+std::vector<GymModel> gymModels(const Canalave &gym, std::uint32_t bits, const FieldState &field) {
+	constexpr std::uint32_t kFirstFloor = 0x12C;
+	constexpr std::int32_t kMiddle = 16;  // tiles
+	const auto tiles = [](std::int32_t n) { return n * FieldWorld::kTileUnits; };
+	// Floor n and the lifts on it show from a tile over its height: over 1, 11 and 21 tiles.
+	const auto shown = [&](std::size_t floor) {
+		return floor == 0 || field.y >= tiles(static_cast<std::int32_t>((floor - 1) * kFloorTiles) + 1);
+	};
+	std::vector<GymModel> out;
+	for (std::size_t floor = 1; floor < kFloors; ++floor) {
+		if (shown(floor)) {
+			out.push_back({kFirstFloor + static_cast<std::uint32_t>(floor) - 1,
+						   {tiles(kMiddle), tiles(static_cast<std::int32_t>(floor * kFloorTiles)), tiles(kMiddle)}});
+		}
+	}
+	for (std::size_t i = 0; i < kLifts; ++i) {
+		const Lift &lift = gym.lifts[i];
+		const std::size_t end = bits >> i & 1;
+		const bool ridden = field.liftRide && field.liftRide->lift == i;
+		// A lift going up is on its lower floor until it is there.
+		const bool rising = ridden && lift.way == Way::Rise && end == 1;
+		if (!shown(lift.floors[rising ? 0 : end])) {
+			continue;
+		}
+		if (ridden) {
+			const std::array<std::int32_t, 3> at = position(field);
+			out.push_back({lift.model, {at[0], field.y, at[2]}});
+			continue;
+		}
+		const Spot &s = lift.ends[end];
+		out.push_back({lift.model, {tiles(s.x) + tiles(1) / 2, tiles(s.height), tiles(s.z) + tiles(1) / 2}});
+	}
+	return out;
 }
 
 }  // namespace pt::sim::map_block

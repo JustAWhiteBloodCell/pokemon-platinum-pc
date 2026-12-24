@@ -584,8 +584,10 @@ struct ScriptState {
 	std::optional<std::uint8_t> drawnWeather;
 	// The Pastoria Gym's water level, 0-2: save section 10's map block with kind 1, data byte 0
 	// (script-commands/300-399.md, Commands 367 and 372); none while the block holds another kind. 367 sets it to
-	// kStartingWaterLevel. Nothing draws the water or changes which tiles can be walked yet (O115).
+	// kStartingWaterLevel.
 	std::optional<std::uint8_t> waterLevel;
+	// 368's press, until its script goes on: the water on its way to waterLevel.
+	std::optional<WaterMove> waterMove;
 	// The Great Marsh tram's stop, 0-2: save section 10's map block with kind 6, its u16 at + 4
 	// (script-commands/500-599.md, Commands 526 and 528); none while the block holds another kind. Nothing moves the
 	// tram yet (527; O128).

@@ -120,6 +120,9 @@ struct PoseOptions {
 	const formats::TextureSrtAnimation *srt = nullptr;
 	const formats::TexturePatternAnimation *pattern = nullptr;
 	const convert::ViewAxes *view = nullptr;
+	const formats::VisibilityAnimation *visibility = nullptr;  // the nodes that draw
+	// The frame of each animation above that is not at the joints'.
+	std::optional<std::uint32_t> materialFrame{}, srtFrame{}, patternFrame{}, visibilityFrame{};
 };
 
 // Where a texture coordinate goes under a texture move, both as fractions of the texture's size.
@@ -139,6 +142,10 @@ public:
 
 	// The scene, with batches merged by image and blending.
 	ZoneScene finish();
+	// The same without the images, which the builder keeps for the scenes after: batches name them by their place in
+	// images().
+	ZoneScene shape();
+	const std::vector<ZoneImage> &images() const { return scene_.images; }
 
 	std::vector<std::string> &notes() { return scene_.notes; }
 

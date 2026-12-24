@@ -700,4 +700,25 @@ void spearPillarGrunts(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(fought && gate() == kOpen && g.scriptError().empty());
 }
 
+// A zone's entry script moves a person before they are placed (tools/harness/entry_moves.py): person 30 of zone 373, with
+// the badge and the flag the script asks for, and without the flag.
+void entryMoves(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kZone = 373, kPerson = 30, kMoves = 259, kHides = 538;
+	for (const bool moves : {true, false}) {
+		apps::PlayOptions options = base;
+		options.zone = kZone;
+		options.at = std::array<std::int32_t, 2>{647, 812};
+		options.badges = 0xFF;
+		PT_CHECK(script::setFlag(options.scripts, kMoves, moves) && script::setFlag(options.scripts, kHides, false));
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game && (*game)->step({}));
+		if (!game) {
+			continue;
+		}
+		const auto &people = (*game)->state().people;
+		const auto person = std::ranges::find(people, kPerson, &sim::Person::id);
+		PT_CHECK(person != people.end() && person->x == (moves ? 654 : 683) && person->z == (moves ? 812 : 833));
+	}
+}
+
 }  // namespace pt::play_test

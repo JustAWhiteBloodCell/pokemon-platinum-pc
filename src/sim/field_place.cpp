@@ -54,16 +54,8 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 			// 390, 392 and 393 changed the first template with the id, which may be one 100 does not take.
 			if (first(a.id, false) == e) {
 				for (const script::TemplateMove &t : state.templates) {
-					if (t.id != a.id) {
-						continue;
-					}
-					if (t.what == script::TemplateMove::What::Tile) {
-						from.x = t.x;
-						from.z = t.z;
-					} else if (t.what == script::TemplateMove::What::Movement) {
-						from.movement = t.movement;
-					} else {
-						from.facing = t.movement;
+					if (t.id == a.id) {
+						change(from, t);
 					}
 				}
 			}

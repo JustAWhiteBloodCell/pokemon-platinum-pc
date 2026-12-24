@@ -103,4 +103,20 @@ rom::Result<void> Game::distortionAfter(const sim::FieldState &state, sim::Field
 	return {};
 }
 
+rom::Result<void> Game::startField(sim::FieldState &state, script::ScriptState &scripts) const {
+	// Between the two, the Distortion World's setup (distortion-world.md, Listed people at a field start).
+	auto ran = runLevel(state, scripts, sim::LevelKind::Start);
+	auto placed = ran ? world_->placeListed(state, scripts) : ran;
+	return placed ? runLevel(state, scripts, sim::LevelKind::Built) : placed;
+}
+
+rom::Result<void> Game::fieldStarted() {
+	script::ScriptState scripts = scripts_;
+	if (auto ran = startField(state_, scripts); !ran) {
+		return ran;
+	}
+	scripts_ = std::move(scripts);
+	return {};
+}
+
 }  // namespace pt::apps

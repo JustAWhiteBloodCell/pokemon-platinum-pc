@@ -89,6 +89,12 @@ void people() {
 	PT_CHECK(script::setFlag(scripts, 20, true));
 	PT_CHECK(r.world.enter(other, scripts) && other.people.size() == 2 && other.people[1].index == 1);
 
+	// 390 in a zone's entry script: the people placed next stand where it moved them (tools/harness/entry_moves.py).
+	scripts.templateMoves = {{4, 20, 9}, {4, 0, 0, script::TemplateMove::What::Facing, 3}};
+	PT_CHECK(r.world.enter(other, scripts) && other.people[0].id == 4 && other.people[0].x == 20 && other.people[0].z == 9);
+	PT_CHECK(other.people[0].facing == Facing::Right);
+	PT_CHECK(r.world.place(other, scripts) && other.templates.size() == 2 && scripts.templateMoves.empty());
+
 	// 390: a template of the zone is kept moved, a later move of it wins, an id with no template is dropped; people
 	// placed stay; a step keeps them, and the save holds them.
 	scripts.templateMoves = {{4, 20, 9}, {77, 1, 1}, {1, 2, 3}, {4, 21, 8}};

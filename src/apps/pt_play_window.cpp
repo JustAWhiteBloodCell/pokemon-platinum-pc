@@ -8,6 +8,7 @@
 #include "apps/controls_screen.h"
 #include "apps/cut_in.h"
 #include "apps/field_menu.h"
+#include "apps/legend_drawing.h"
 #include "apps/naming_screen.h"
 #include "apps/play_frontier_view.h"
 #include "apps/poketch_view.h"
@@ -48,6 +49,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	std::optional<render::Renderer> renderer;
 	std::unique_ptr<apps::PlayDrawing> drawing;
 	std::unique_ptr<apps::StarterDrawing> starterDrawing;
+	std::unique_ptr<apps::LegendDrawing> legendDrawing;  // made for 763's scene
 	std::unique_ptr<apps::SwirlDrawing> swirlDrawing;  // made at 800's first picture
 	std::optional<apps::StarterScreen> starter;  // from 180 until the pick
 	auto battle = apps::BattlePlay::create(image, tree);
@@ -120,6 +122,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		drawing.reset();
 		starterDrawing.reset();
 		swirlDrawing.reset();
+		legendDrawing.reset();
 		renderer.reset();
 		auto made = render::Renderer::create(window->device(), settings);
 		if (!made) {
@@ -187,6 +190,12 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		drawing->showPropAnimation(g.scripts().propAnimation);
 		drawing->showLeagueProp(g.scripts().leagueProp);
 		drawing->showWalkways(g.scripts().walkways);
+		if (const auto level = g.scripts().waterLevel) {
+			drawing->showGymWater(script::waterHeight(*level, g.scripts().waterMove));
+		} else {
+			drawing->showGymWater(std::nullopt);
+		}
+		drawing->showGymModels(g.gymModels());
 		drawing->showLift(g.state().lift);
 		drawing->showBreak(g.scripts().breakEffect);
 		drawing->showShake(g.scripts().personShake);
@@ -220,6 +229,24 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			if (auto left = leaveOut(overlays.error()); !left) {
 				return std::unexpected(left.error());
 			}
+		}
+		if (g.scripts().legend) {
+			if (!legendDrawing) {
+				auto made = apps::LegendDrawing::create(*renderer, tree, cache);
+				if (!made) {
+					return std::unexpected(made.error());
+				}
+				legendDrawing = std::move(*made);
+			}
+			auto scene = legendDrawing->scene(*g.scripts().legend, g.scripts().gender == 1, kAspect, *overlays);
+			if (!scene) {
+				return std::unexpected(scene.error());
+			}
+			if (*scene) {
+				return **scene;
+			}
+		} else if (legendDrawing) {
+			legendDrawing->end();
 		}
 		const std::optional<script::CutIn> &shown = g.scripts().cutIn;
 		const auto &party = g.wild().party;
@@ -596,6 +623,9 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 								   : battle->won()                         ? apps::BattleShown::Won
 																		   : apps::BattleShown::Fighting;
 				apps::AudioCue cue = cues->next(game, fieldStepped, more, shown);
+				if (fieldStepped && told.legend) {
+					cue.panned = apps::legendSounds(*told.legend);
+				}
 				if (starter && starter->cry) {
 					cue.cries.push_back(*starter->cry);
 				}
@@ -673,6 +703,9 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		}
 		drawing->pictureEnded();
 		starterDrawing->pictureEnded();
+		if (legendDrawing) {
+			legendDrawing->pictureEnded();
+		}
 		poketch->pictureEnded();
 		battle->pictureEnded();
 		menus->pictureEnded();

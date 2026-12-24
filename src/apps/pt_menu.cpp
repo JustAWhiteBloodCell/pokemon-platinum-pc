@@ -169,7 +169,7 @@ int medicinePicture(const fs::Tree &tree, const apps::PartyArt &art,
 	}
 	render::Picture out = apps::partyPicture(art, members, cursor, icons, frames, &medicine->prompt,
 											 m.stage != apps::MedicineStage::Choosing);
-	apps::drawMedicine(out, *medicine, art.font, art.box, m);
+	apps::drawMedicine(out, *medicine, art, apps::MenuArt{}, m);  // no list of moves here
 	return writePicture(out, path);
 }
 

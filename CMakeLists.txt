@@ -338,7 +338,7 @@ add_executable(pt_g2d src/apps/pt_g2d.cpp)
 target_link_libraries(pt_g2d PRIVATE pt_convert pt_fs pt_user pt_platform)
 # A zone of the overworld as one scene, and its viewer (docs/design/overworld-view.md).
 add_library(pt_assets STATIC src/assets/zone.cpp src/assets/zone_camera.cpp src/assets/zone_people.cpp
-            src/assets/battle_art.cpp)
+            src/assets/model_parts.cpp src/assets/posed_model.cpp src/assets/battle_art.cpp)
 target_link_libraries(pt_assets PUBLIC pt_convert pt_fs pt_map pt_species pt_events)
 add_library(pt_zone_draw STATIC src/apps/pt_zone_draw.cpp)
 target_link_libraries(pt_zone_draw PUBLIC pt_assets pt_render)
@@ -489,7 +489,7 @@ add_test(NAME day_care COMMAND day_care_test)
 # The first playable build: the field, the zone around the player and the player (docs/design/play.md).
 add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_zone_music.cpp src/apps/play_actions.cpp src/apps/play_battle.cpp
 	src/apps/play_drawing.cpp src/apps/play_drawing_field.cpp src/apps/play_drawing_league.cpp src/apps/play_drawing_marks.cpp
-	src/apps/play_drawing_bags.cpp src/apps/play_message.cpp
+	src/apps/play_drawing_water.cpp src/apps/play_drawing_bags.cpp src/apps/play_drawing_canalave.cpp src/apps/play_message.cpp
 	src/apps/play_berries.cpp src/apps/play_party.cpp src/apps/play_contest.cpp
 	src/apps/play_save.cpp src/apps/play_watch.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp src/apps/play_step_end.cpp src/apps/play_tv.cpp src/apps/play_heard.cpp src/apps/play_mud.cpp src/apps/play_drop.cpp
 	src/apps/play_day_care.cpp src/apps/evolution_game.cpp src/apps/play_boxes.cpp src/apps/box_screen.cpp
@@ -497,7 +497,7 @@ add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_zone_music.cpp s
 target_link_libraries(pt_play_core PUBLIC pt_frontier pt_contest pt_berries pt_sim pt_wild pt_eggs pt_day_care pt_mart pt_assets pt_render pt_save pt_text pt_player_options pt_new_game pt_trade)
 add_executable(pt_play src/apps/pt_play.cpp src/apps/pt_play_args.cpp src/apps/pt_play_still.cpp src/apps/pt_play_title.cpp
 	src/apps/pt_play_window.cpp src/apps/rom_pick.cpp)
-target_link_libraries(pt_play PRIVATE pt_new_game pt_poketch_view pt_cut_in pt_intro_screen pt_naming_screen pt_title_screen pt_starter_screen pt_swirl_screen pt_battle_screen pt_field_menu pt_shop_screen pt_records_screen pt_frontier_view pt_trade_play pt_evolution_play pt_game_audio pt_play_core pt_play_notice pt_controls_screen pt_input pt_user pt_platform pt_rom)
+target_link_libraries(pt_play PRIVATE pt_new_game pt_poketch_view pt_cut_in pt_intro_screen pt_naming_screen pt_title_screen pt_starter_screen pt_swirl_screen pt_legend_view pt_battle_screen pt_field_menu pt_shop_screen pt_records_screen pt_frontier_view pt_trade_play pt_evolution_play pt_game_audio pt_play_core pt_play_notice pt_controls_screen pt_input pt_user pt_platform pt_rom)
 # A new game's save as play writes it, for tools/harness/save_new_game_load.py (docs/re/new-game.md).
 add_executable(pt_new_save src/apps/pt_new_save.cpp)
 target_link_libraries(pt_new_save PRIVATE pt_play_core pt_new_game pt_rom)
@@ -542,7 +542,7 @@ target_link_libraries(pt_town_map PUBLIC pt_menu_draw pt_play_core pt_input)
 add_executable(town_map_test tests/town_map_test.cpp)
 target_link_libraries(town_map_test PRIVATE pt_town_map)
 add_test(NAME town_map COMMAND town_map_test)
-add_library(pt_field_menu STATIC src/apps/pointing_script.cpp src/apps/field_menu.cpp src/apps/field_menu_items.cpp src/apps/field_menu_overlays.cpp src/apps/field_menu_step.cpp src/apps/field_menu_geonet.cpp src/apps/field_menu_record.cpp src/apps/field_menu_legend.cpp src/apps/field_menu_scratch.cpp
+add_library(pt_field_menu STATIC src/apps/pointing_script.cpp src/apps/field_menu.cpp src/apps/field_menu_items.cpp src/apps/field_menu_overlays.cpp src/apps/field_menu_step.cpp src/apps/field_menu_geonet.cpp src/apps/field_menu_record.cpp src/apps/field_menu_legend.cpp src/apps/legend_shot.cpp src/apps/field_menu_scratch.cpp
 	src/apps/field_menu_windows.cpp src/apps/hatch_screen.cpp src/apps/move_learn_screen.cpp src/apps/move_learn_view.cpp src/apps/contest_screen.cpp src/apps/contest_view.cpp src/apps/field_menu_contest.cpp src/apps/field_menu_team.cpp src/apps/fame_screen.cpp src/apps/fame_screen_save.cpp src/apps/credits_screen.cpp src/apps/party_screen.cpp src/apps/party_screen_contest.cpp src/apps/party_screen_team.cpp src/apps/party_give.cpp
 						  src/apps/party_medicine.cpp src/apps/party_machine.cpp src/apps/box_view.cpp)
 target_link_libraries(pt_field_menu PUBLIC pt_town_map pt_menu_draw pt_naming_screen pt_phrase_screen pt_autograph_screen pt_scratch_screen pt_pocket_screen pt_dex_screen pt_card_screen pt_options_screen pt_play_core pt_battle_screen pt_battle_view_core pt_input)
@@ -701,6 +701,13 @@ add_executable(credits_screen_test tests/credits_screen_test.cpp)
 target_link_libraries(credits_screen_test PRIVATE pt_field_menu)
 add_test(NAME credits_screen COMMAND credits_screen_test)
 
+# Command 763's Spear Pillar scene (docs/design/field-menus.md, The Spear Pillar scene).
+add_library(pt_legend_view STATIC src/apps/legend_drawing.cpp)
+target_link_libraries(pt_legend_view PUBLIC pt_field_menu pt_play_core)
+add_executable(legend_view_test tests/legend_view_test.cpp)
+target_link_libraries(legend_view_test PRIVATE pt_legend_view)
+add_test(NAME legend_view COMMAND legend_view_test)
+set_tests_properties(legend_view PROPERTIES ENVIRONMENT "VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING=1;LIBGL_ALWAYS_SOFTWARE=1")
 add_library(pt_swirl_screen STATIC src/apps/swirl_screen.cpp)
 target_link_libraries(pt_swirl_screen PUBLIC pt_field_menu pt_play_core)
 add_executable(swirl_screen_test tests/swirl_screen_test.cpp)

@@ -466,6 +466,36 @@ struct Walkways {
 inline constexpr std::array<std::uint32_t, kWaterLevels> kWaterSwitches{0xF1, 0xF0, 0xEF};
 // The moving water's sound, and the frames from 368 to its start and from its stop to the script's next command.
 inline constexpr std::uint16_t kWaterSound = 1626, kWaterSoundMargin = 2;
+// What a press of a switch does over the frames since it (tools/harness/field_water_move.py): the switches turn
+// for kWaterSwitchFrames, then the water moves kWaterStep every kWaterStepFrames from level `from`'s height to the new
+// level's, kWaterRise apart, and is there kWaterEndFrames before the end.
+struct WaterMove {
+	std::uint8_t from = 0;
+	std::uint16_t elapsed = 0;
+	bool operator==(const WaterMove &) const = default;
+};
+inline constexpr std::uint16_t kWaterSwitchFrames = 30, kWaterStepFrames = 2, kWaterEndFrames = 2;
+inline constexpr std::int32_t kWaterRise = 0x20000, kWaterStep = 0x1000;
+// The steps of a move: at its level already, the water goes one out and back, but none at the middle level.
+constexpr std::uint16_t waterSteps(std::uint8_t from, std::uint8_t to) {
+	constexpr std::uint8_t kMiddleLevel = 1;
+	const int apart = from < to ? to - from : from - to;
+	return static_cast<std::uint16_t>(apart != 0 ? apart * (kWaterRise / kWaterStep) : to != kMiddleLevel ? 1 : 0);
+}
+constexpr std::uint16_t waterMoveFrames(std::uint8_t from, std::uint8_t to) {
+	const std::uint16_t steps = waterSteps(from, to);
+	return static_cast<std::uint16_t>(kWaterSwitchFrames + (steps != 0 ? steps * kWaterStepFrames + kWaterEndFrames : 0));
+}
+// The water's height, in 65536ths of a tile, at level `level` or on its way there.
+constexpr std::int32_t waterHeight(std::uint8_t level, const std::optional<WaterMove> &move) {
+	const std::int32_t to = level * kWaterRise;
+	if (!move || move->from == level) {
+		return to;
+	}
+	const std::int32_t from = move->from * kWaterRise;
+	const std::int32_t steps = move->elapsed < kWaterSwitchFrames ? 0 : (move->elapsed - kWaterSwitchFrames) / kWaterStepFrames + 1;
+	return from < to ? std::min(from + steps * kWaterStep, to) : std::max(from - steps * kWaterStep, to);
+}
 // The rows of the game's lift table (script-commands/600-699.md, Commands 603 and 604) and a lift's floors.
 inline constexpr std::uint8_t kLiftRows = 9, kLiftFloors = 2;
 // The lifts of 603 and 604 (script-commands/600-699.md, Commands 603 and 604), a row of the game's table each: the

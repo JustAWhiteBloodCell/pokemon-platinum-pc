@@ -413,6 +413,20 @@ inline Blob syntheticPatternAnimationFile() {
 	return materialAnimationFile("BTP0", "PAT0", std::string_view("M\0PT", 4), 4, head, {entry}, 8, {}, tail);
 }
 
+// Three nodes over four frames, a bit each, from the lowest: frame k shows node k % 3 alone, and frame 3 all.
+inline Blob syntheticVisibilityAnimationFile() {
+	Blob anim = text(std::string_view("V\0AV", 4));
+	for (std::uint32_t v : {4u, 3u, 16u, 0u})
+		append16(anim, v);
+	append16(anim, 0b111'100'010'001);
+	align4(anim);
+	Blob payload = dictionary({"a"}, {word(0)}, 4);
+	const auto at = static_cast<std::uint32_t>(8 + payload.size());
+	payload = dictionary({"a"}, {word(at)}, 4);
+	append(payload, anim);
+	return container("BVA0", 1, {block("VIS0", payload)});
+}
+
 // Every file of the player's ROM and every archive member in it, decoded when compressed, with its place.
 inline void forEachFile(const rom::Image &image, const std::function<void(const std::string &, rom::Bytes)> &visit) {
 	std::function<void(const std::string &, rom::Bytes)> look = [&](const std::string &place, rom::Bytes data) {

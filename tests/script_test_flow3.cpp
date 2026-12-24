@@ -455,6 +455,27 @@ void flow3() {
 			return on;
 		};
 		PT_CHECK(heard(0xF1) == std::pair(2, 94) && heard(0xF0) == std::pair(-1, -1));
+		// The water's way (tools/harness/field_water_move.py): from level 1 to 0 and to 2, its first step out 30 frames
+		// after 368, one of 1.0 every 2 frames, there after 92; the sound from 2 to 94; saved and read on the way.
+		for (const auto &[model, way] : {std::pair{std::uint16_t{0xF1}, -1}, {std::uint16_t{0xEF}, 1}}) {
+			script::ScriptState move;
+			move.waterLevel = 1;
+			script::Input at;
+			at.waterSwitch = model;
+			PT_CHECK(script::start(move, one(pressf), {0, 0, 0}) && script::step(move, commands, one(pressf), at));
+			int sounds = 0, stops = 0;
+			for (int t = 1; t <= 96; ++t) {
+				move.sounds.clear();
+				move.soundsStopped.clear();
+				PT_CHECK(script::step(move, commands, one(pressf), at).has_value());
+				const int steps = t < 30 ? 0 : std::min((t - 30) / 2 + 1, 32);
+				PT_CHECK(script::waterHeight(*move.waterLevel, move.waterMove) == 0x20000 + way * steps * 0x1000);
+				sounds += !move.sounds.empty() ? t : 0;
+				stops += !move.soundsStopped.empty() ? t : 0;
+				PT_CHECK(script::load(script::save(move)) == move);
+			}
+			PT_CHECK(sounds == 2 && stops == 94 && !move.waterMove);
+		}
 		PT_CHECK(pressed(std::nullopt, 0xF1).first == -1 && pressed(1, std::nullopt).first == -1);
 	}
 	// Spear Pillar's 582, 93, 396 and 794 (tools/harness/script_spear_pillar.py): 582 gives 12 in its frame; 93 goes

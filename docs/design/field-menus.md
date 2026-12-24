@@ -13,9 +13,9 @@ The README counts the screens `script::Screen` names (19) that play draws and se
 579's word and 580's two words (the same screen), 299's autograph, 428's hatch, 176's game clear, 548's
 move-learning screen, 171's boxes in modes 0 and 1 ([boxes](boxes.md)), 170's Town Map to look at
 ([town-map](town-map.md), In play) and 376's two bags, for a mulch and for a berry ([pocket-screen](pocket-screen.md),
-Picking for a script), 541's group name (The group name), 517's Geonet (Geonet) and 278's contest record (The contest
-record), 15. 763's scene is served over black, so it is not counted yet (The Spear Pillar scene). `apps::serveAtOnce`
-closes the others in the frame they open.
+Picking for a script), 541's group name (The group name), 517's Geonet (Geonet), 278's contest record (The contest
+record), 738's scratch cards and 763's scene (The Spear Pillar scene), 17. `apps::serveAtOnce` closes the others in the
+frame they open.
 
 Positions are on the DS's upper screen, in 8-pixel tiles of BG layer 3. Where a claim says `likely`, it is the explainer
 session's reading of the game's code, not run here.
@@ -841,33 +841,54 @@ the bag stays), the Griseous Orb's form change. A held item the battles do not p
 
 ### Medicine
 
-USE in the field bag's item menu on an item of party use 1 (`sim::medicine::played`: HP, cures and revives) opens
-the party screen in its medicine mode over the bag (`apps::Medicine`, `src/apps/party_medicine.*`), with bank 453's
-entry 32 as the prompt. The cursor, B and CANCEL are as in give mode. A on a member plays 0x5DC, and
-`sim::medicine::effect` decides from the item's record ([items.md](../re/items.md), Party use) and the member:
+USE in the field bag's item menu on medicine or a berry (field use 1 or 8; `sim::medicine::played`: HP, cures, revives
+and effort values, with friendship) opens the party screen in its medicine mode over the bag (`apps::Medicine`,
+`src/apps/party_medicine.*`), with bank 453's entry 32 as the prompt. The cursor, B and CANCEL are as in give mode. A
+on a member plays 0x5DC, and `sim::medicine::effect` decides from the item's record ([items.md](../re/items.md), Party
+use) and the member:
 
-- no effect (an egg, HP full for an HP item, a status it does not cure, a revive on a member with HP): entry 105
+- no effect (an egg, HP full for an HP item, a status it does not cure, a revive on a member with HP, no
+  room for effort, an effort berry at 0 effort and 255 friendship): entry 105
   prints from the pick, nothing is used and no other sound plays;
 - else the item leaves the bag on frame 3 after the pick (frame 1) (`takeMedicine`, `Game::useMedicine`) and the
   member's HP and status change then. For HP, 0x5EC plays on frame 5 and the panel's HP rises a point then and
   every 2 frames; the answer, entry 64 (the HP restored, buffer 1 the N) or 70 for a revive,
   prints from frame 3 + 2N. For a cure without HP, 0x5EC plays on frame 6 and the answer prints from frame 4: 65
-  poison, 66 paralysis, 67 burn, 68 freeze, 91 sleep, 71 (healthy again) for an item that cures more than one.
+  poison, 66 paralysis, 67 burn, 68 freeze, 91 sleep, 71 (healthy again) for an item that cures more than one;
+- an effort value raised: entry 75, buffer 1 the stat (bank 551, entries 0-5), prints from frame 6 and 0x5EC plays on
+  frame 7. One lowered by a berry has no 0x5EC, and entry 110 when friendship rises too, 111 when it does not, 112 for
+  friendship alone. The stats are worked out again, and HP rises with its maximum. A friendship rise gains by the Soothe
+  Bell, the Luxury Ball and the egg place (`friendshipAfter`), a fall does not. The amounts are the item's
+  ([items.md](../re/items.md), Party use).
 
 Once the answer is printed, A or B goes back to the bag's list, without a sound. The box and its letters are as
 GIVE's.
 
 Evidence, `confirmed` by `tools/harness/menu_medicine.py` from `grass-jit.dst` at MID, Turtwig (23 HP) with one item
-in the medicine pocket a case: Potion at full HP, at 20 and at 5 HP; Revive at 0 (11 HP after); Antidote on a
-poisoned and a healthy member; Burn Heal, Ice Heal, Awakening and Parlyz Heal on their statuses; Full Heal and Full
-Restore on a poisoned member, and Full Restore at 10 HP. The sounds, the count's frame and the letters' first frame
-are as above, except that Full Heal's and a Full Restore's entry 71 prints a frame later in the game (from
-frame 7: the engine 6 for Full Heal; Full Restore at full HP matches, 7). The entries were found by drawing them
-(`pt_menu --medicine ENTRY,HP,POINTS`) against the game's upper screen at frame 160: the message box 0 of 49,152
-pixels differ in each case but the Potion at 5 HP, still printing there; the icons differ only by their frame. Where
-to look came from the explainer (field use 1, the record's bytes). Not run: Max Revive, a revive or Full Restore on
-a fainted member past Revive, an egg, confusion's cure (not a field status), PP and friendship items (not played:
-the bag stays). The panel's status mark (O49) is not drawn, so a cure does not change the panel.
+in the medicine pocket a case: Potion at full HP, at 20 and at 5 HP; Revive at 0 (11 HP after); Antidote on a poisoned
+and a healthy member; Burn Heal, Ice Heal, Awakening and Parlyz Heal on their statuses; Full Heal and Full Restore on
+a poisoned member, and Full Restore at 10 HP. The sounds, the count's frame and the letters' first frame are as above,
+except that Full Heal's and a Full Restore's entry 71 prints a frame later in the game (from frame 7: the engine 6 for
+Full Heal; Full Restore at full HP matches, 7). The entries were found by drawing them (`pt_menu --medicine
+ENTRY,HP,POINTS`) against the game's upper screen at frame 160: the message box 0 of 49,152 pixels differ in each case
+but the Potion at 5 HP, still printing there; the icons differ only by their frame. Where to look came from the
+explainer (field use 1, the record's bytes). Not run: Max Revive, a revive or Full Restore on a fainted member past
+Revive, an egg, confusion's cure (not a field status). Berries, vitamins and herbs: `tools/harness/menu_bag_items.py`,
+same state and speed. Not played, so the bag stays: PP Up, PP Max and Rare Candy (O265).
+
+**PP items.** A on a member for an Ether, a Max Ether or a Leppa Berry plays 0x5DC and prints entry 40, which move,
+over the list of its moves. A on a move plays 0x5DC; on the next frame the item leaves the bag, the PP rises, 0x5EC
+plays and entry 69 prints, or entry 105 at full PP. An Elixir asks for no move: frames as a cure's, entry 69
+(`confirmed`, `menu_bag_items.py`). The list is drawn in our window at the top right, not as the game draws it, and B
+on it goes back to picking a member (`guess`). A move's full PP is its base PP: play keeps no PP Ups (O265).
+
+**Sacred Ash** asks for no member (`sim::medicine::wholeParty`, `FieldMenus::stepAsh`). The fainted members come in
+order: each goes to full HP with 0x5EC, the count and entry 70, and A or B plays 0x5DC and goes on. After the last
+press one Ash is taken and the bag comes back. A member with HP is left as it is, and with none fainted entry 105
+prints and none is taken (`confirmed` for three members, the first and third fainted, by the same tool; the pace of
+the first one's count is taken as a Revive's, `likely`).
+
+The panel's status mark (O49) is not drawn, so a cure does not change the panel.
 
 ### TMs and HMs
 
@@ -1068,10 +1089,17 @@ open), so play goes on frame by frame as in the game and the random numbers afte
 `legend_scene_test` checks the prints, the cries and every draw against two runs of the game with different keys, and
 `play_test` the same in play.
 
-The menus leave every frame to the game and draw black over the field, which darkens over 10 frames, with the message
-box over it (`field_menu_legend.cpp`). Its music and sounds play
-([play-audio.md](play-audio.md), The Spear Pillar scene). The 3D view and the 2D scenes are not made (O245), so
-the README's count of screens leaves 763 out until they are.
+The field darkens over 10 frames, and from frame 51 `apps::LegendDrawing` draws the 3D view in its place
+(`src/apps/legend_drawing.*`), posing the models of demo_tengan_gra.narc a frame at a time (`assets::PosedModel`).
+`apps::legendShot` (`src/apps/legend_shot.*`) says what stands where, each animation's frame, the camera and how white
+or black the picture is, from the run and a clock of its own (`LegendClock`): the run keeps no time for what loops or
+walks on through a message, and the picture's clock is not saved. `legendSounds` gives the sounds but the cries, with
+their pans. The menus put the message box over the picture (`field_menu_legend.cpp`).
+
+Of the DS's two screens the one with the 3D view is drawn: the top one in the first of the three sub-scenes, the bottom
+one after. Not made (O245): the other screen's pictures (three small lights over a dark sky), the trail each picture
+leaves on the next after the second message, and the pitches of sound 0x5C5. The layout is the explainer's reading,
+`likely`, compared by eye with the game's pictures of `menu_legend_scene.py`.
 
 ## Signboard
 

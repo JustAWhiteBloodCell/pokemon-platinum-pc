@@ -14,6 +14,13 @@ constexpr std::uint16_t kRideSound = 0x611, kArrivedSound = 0x61A;
 
 }  // namespace
 
+std::vector<map_block::GymModel> Game::gymModels() const {
+	if (!canalave_ || !scripts_.mapBlockBits || state_.zone != map_block::kCanalaveGym) {
+		return {};
+	}
+	return map_block::gymModels(*canalave_, *scripts_.mapBlockBits, state_);
+}
+
 std::optional<sim::FieldState> Game::liftStep(const sim::FieldState &state, script::ScriptState &scripts,
 											  std::vector<std::uint16_t> &sounds) const {
 	if (!state.liftRide || !canalave_ || !scripts.mapBlockBits) {

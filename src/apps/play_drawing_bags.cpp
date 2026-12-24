@@ -4,7 +4,6 @@
 #include "apps/play_drawing.h"
 #include "apps/play_parts.h"
 #include "assets/zone.h"
-#include "sim/map_block.h"
 
 // The Veilstone Gym's bags and stacks (docs/re/map-blocks.md, What draws them): people with no sprite, a model on each.
 

@@ -229,6 +229,36 @@ std::optional<TexturePick> TexturePatternAnimation::sample(std::string_view mate
 	return std::nullopt;
 }
 
+Result<VisibilityAnimation> VisibilityAnimation::readFile(Bytes file) {
+	constexpr std::size_t kNodes = 6, kBits = 12, kByteBits = 8;
+	auto one = oneAnimation(file, "BVA0", "VIS0", std::string_view("V\0AV", 4));
+	if (!one) {
+		return std::unexpected(one.error());
+	}
+	const Reader r(one->first);
+	VisibilityAnimation anim;
+	anim.frames_ = one->second;
+	auto count = r.span(kNodes, 2);
+	if (!count) {
+		return std::unexpected(within("VIS0 nodes", count.error()));
+	}
+	anim.nodes_ = rom::le16(*count, 0);
+	const std::size_t all = std::size_t{anim.frames_} * anim.nodes_;
+	auto bits = r.span(kBits, (all + kByteBits - 1) / kByteBits);
+	if (anim.nodes_ == 0 || !bits) {
+		return std::unexpected(Error{"VIS0: no nodes, or bits past the end"});
+	}
+	anim.shown_.reserve(all);
+	for (std::size_t i = 0; i < all; ++i) {
+		anim.shown_.push_back(((*bits)[i / kByteBits] >> i % kByteBits & 1) != 0);
+	}
+	return anim;
+}
+
+bool VisibilityAnimation::visible(std::size_t node, std::uint32_t frame) const {
+	return node >= nodes_ || shown_[std::size_t{frame % frames_} * nodes_ + node];
+}
+
 Result<JointAnimation> JointAnimation::readFile(Bytes file) {
 	auto blocks = readBlocks(file, "BCA0", 1);
 	if (!blocks) {

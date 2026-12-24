@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "apps/menu_draw.h"
+#include "apps/party_screen_contest.h"
 #include "sim/battle/constants.h"
 
 namespace pt::apps {
@@ -14,7 +15,7 @@ namespace pt::apps {
 namespace {
 
 constexpr char kMessages[] = "msgdata/pl_msg.narc";
-constexpr std::uint16_t kPartyMessages = 453;
+constexpr std::uint16_t kPartyMessages = 453, kStatNames = 551;  // 551's entries 0-5 in the effort values' order
 
 // A single status's cure and its answer.
 struct CureAnswer {
@@ -29,14 +30,32 @@ constexpr std::array kCureAnswers{
 	CureAnswer{sim::medicine::kParalysisCure, kParalysisCuredEntry},
 };
 
-// The answer (field-menus.md, Medicine): a revive's, the HP's when it rose, a single cure's, else "became healthy".
-std::uint16_t answerOf(const formats::item::Item &item, std::uint16_t from, std::uint16_t to) {
+// The answer to a changed effort value, or to friendship alone.
+std::uint16_t effortAnswer(const sim::battle::Battler &before, const sim::medicine::Effect &effect, std::size_t stat) {
+	if (effect.effort[stat] > before.effort[stat]) {
+		return kTrainedEntry;
+	}
+	return effect.effort[stat] == before.effort[stat] ? kFriendlierEntry
+		   : effect.friendship > 0					  ? kLoweredFriendlierEntry
+													  : kLoweredEntry;
+}
+
+// The answer (field-menus.md, Medicine): a revive's, the HP's when it rose, an effort value's, a single cure's, else
+// "became healthy".
+std::uint16_t answerOf(const formats::item::Item &item, const sim::battle::Battler &before,
+					   const sim::medicine::Effect &effect) {
 	const auto &p = item.partyParameters;
-	if (from == 0 && to > 0) {
+	if (before.hp == 0 && effect.hp > 0) {
 		return kRevivedEntry;
 	}
-	if (to > from) {
+	if (effect.hp > before.hp) {
 		return kRestoredEntry;
+	}
+	if (const auto stat = sim::medicine::effortStat(item)) {
+		return effortAnswer(before, effect, *stat);
+	}
+	if (effect.pp != before.pp) {
+		return kPpRestoredEntry;
 	}
 	const std::uint8_t cures = p[sim::medicine::kCures] & static_cast<std::uint8_t>(~sim::medicine::kConfusionCure);
 	if (std::popcount(cures) == 1 && p[sim::medicine::kHpKinds] == 0) {
@@ -71,12 +90,20 @@ rom::Result<MedicineArt> readMedicineArt(const fs::Tree &tree, std::size_t glyph
 		return std::unexpected(rom::Error{"USE: bank 453: " + bank.error().message});
 	}
 	if (bank->size() <= std::max({kMedicinePromptEntry, kNoEffectEntry, kRestoredEntry, kRevivedEntry, kHealthyEntry,
-								  kSleepCuredEntry})) {
+								  kSleepCuredEntry, kFriendlierEntry})) {
 		return std::unexpected(rom::Error{"USE: bank 453 has too few entries"});
 	}
 	MedicineArt out;
 	out.prompt = characters((*bank)[kMedicinePromptEntry]);
 	out.entries = std::move(*bank);
+	auto statBytes = tree.member(kMessages, kStatNames);
+	auto stats = statBytes ? formats::readBank(*statBytes, glyphs) : std::unexpected(rom::Error{statBytes.error().message});
+	if (!stats || stats->size() < out.stats.size()) {
+		return std::unexpected(rom::Error{"USE: bank 551: " + (stats ? std::string("too few entries") : stats.error().message)});
+	}
+	for (std::size_t stat = 0; stat < out.stats.size(); ++stat) {
+		out.stats[stat] = characters((*stats)[stat]);
+	}
 	return out;
 }
 
@@ -86,7 +113,12 @@ void pickForMedicine(Medicine &medicine, const MedicineArt &art, const formats::
 	medicine.member = member;
 	medicine.name = std::move(name);
 	medicine.frames = 1;
-	medicine.sounds = {kPocketChoiceSound};
+	if (!sim::medicine::wholeParty(record)) {
+		medicine.sounds = {kPocketChoiceSound};
+	}
+	const bool picked = sim::medicine::picksMove(record);
+	medicine.usedAt = picked ? kMovePickedAt : kMedicineUsedAt;
+	medicine.answerAt = picked ? kMovePickedAt : kCureAnswerAt;
 	medicine.from = before.hp;
 	medicine.to = effect ? effect->hp : before.hp;
 	if (!effect) {
@@ -97,15 +129,62 @@ void pickForMedicine(Medicine &medicine, const MedicineArt &art, const formats::
 	medicine.counts = (p[sim::medicine::kHpKinds] & sim::medicine::kRestoresHp) != 0 ||
 					  (p[sim::medicine::kKinds] & sim::medicine::kRevives) != 0;
 	medicine.stage = MedicineStage::Counting;
-	medicine.entry = answerOf(record, medicine.from, medicine.to);
+	medicine.entry = answerOf(record, before, *effect);
+	medicine.soundAt = medicine.counts ? kCountFrom : picked ? kMovePickedAt : kCureSoundAt;
+	if (const auto stat = sim::medicine::effortStat(record)) {
+		medicine.soundAt = medicine.entry == kTrainedEntry ? kTrainedSoundAt : std::uint16_t{0};
+		medicine.stat = art.stats[*stat];
+	}
 	medicine.print = {};
 }
+
+void askMove(Medicine &medicine, const MedicineArt &art, std::uint8_t member, std::vector<std::uint16_t> name,
+			 std::array<std::vector<std::uint16_t>, sim::medicine::kMoves> moves, std::uint8_t each) {
+	medicine.member = member;
+	medicine.name = std::move(name);
+	medicine.moves = std::move(moves);
+	medicine.row = 0;
+	medicine.sounds = {kPocketChoiceSound};
+	startAnswer(medicine, art, MedicineStage::Picking, kWhichMoveEntry, each);
+}
+
+namespace {
+
+// The list of moves: Up and Down go over the ones known, not round; A picks, and B asks for a member again.
+std::optional<MedicineEnd> stepMoves(Medicine &medicine, const input::Actions &pressed, std::uint8_t each) {
+	using input::Action;
+	(void)bagPrintingFrame(medicine.print, each);
+	if (input::has(pressed, Action::Confirm)) {
+		return MedicineEnd::Picked;
+	}
+	if (input::has(pressed, Action::Cancel)) {
+		medicine.sounds.push_back(kPocketChoiceSound);
+		medicine.stage = MedicineStage::Choosing;
+		return std::nullopt;
+	}
+	const std::uint8_t before = medicine.row;
+	if (input::has(pressed, Action::Up) && medicine.row > 0) {
+		--medicine.row;
+	} else if (input::has(pressed, Action::Down) && medicine.row + std::size_t{1} < medicine.moves.size() &&
+			   !medicine.moves[medicine.row + std::size_t{1}].empty()) {
+		++medicine.row;
+	}
+	if (medicine.row != before) {
+		medicine.sounds.push_back(kPocketChoiceSound);
+	}
+	return std::nullopt;
+}
+
+}  // namespace
 
 std::optional<MedicineEnd> stepMedicine(Medicine &medicine, const MedicineArt &art, const input::Actions &pressed,
 										std::uint8_t each) {
 	medicine.sounds.clear();
 	if (medicine.stage == MedicineStage::Choosing) {
 		return std::nullopt;
+	}
+	if (medicine.stage == MedicineStage::Picking) {
+		return stepMoves(medicine, pressed, each);
 	}
 	++medicine.frames;
 	const bool answering = medicine.stage == MedicineStage::NoEffect || medicine.stage == MedicineStage::Answer;
@@ -119,18 +198,18 @@ std::optional<MedicineEnd> stepMedicine(Medicine &medicine, const MedicineArt &a
 	if (medicine.stage == MedicineStage::NoEffect) {
 		return std::nullopt;
 	}
-	if (medicine.frames == (medicine.counts ? kCountFrom : kCureSoundAt)) {
+	if (medicine.frames == medicine.soundAt) {
 		medicine.sounds.push_back(kHealSound);
 	}
 	if (medicine.stage == MedicineStage::Counting &&
-		medicine.frames >= (medicine.counts ? hpAnswerAt(medicine) : kCureAnswerAt)) {
+		medicine.frames >= (medicine.counts ? hpAnswerAt(medicine) : medicine.answerAt)) {
 		startAnswer(medicine, art, MedicineStage::Answer, medicine.entry, each);
 	}
-	return medicine.frames == kMedicineUsedAt ? std::optional(MedicineEnd::Used) : std::nullopt;
+	return medicine.frames == medicine.usedAt ? std::optional(MedicineEnd::Used) : std::nullopt;
 }
 
 std::uint16_t medicineHpShown(const Medicine &m) {
-	if (m.stage == MedicineStage::Choosing || m.stage == MedicineStage::NoEffect || m.frames < kCountFrom) {
+	if (m.stage == MedicineStage::Choosing || m.stage == MedicineStage::Picking || m.stage == MedicineStage::NoEffect || m.frames < kCountFrom) {
 		return m.from;
 	}
 	const int counted = (m.frames - kCountFrom) / kCountEvery + 1;  // a point on kCountFrom, then every kCountEvery
@@ -140,22 +219,34 @@ std::uint16_t medicineHpShown(const Medicine &m) {
 MessageBuffers medicineBuffers(const Medicine &medicine) {
 	MessageBuffers out;
 	out[0] = medicine.name;
-	for (const char d : std::to_string(medicine.to - medicine.from)) {
+	if (!medicine.stat.empty()) {
+		out[1] = medicine.stat;
+		return out;
+	}
+	for (const char d : std::to_string(std::max(0, medicine.to - medicine.from))) {
 		out[1].push_back(static_cast<std::uint16_t>(kFirstDigit + (d - '0')));
 	}
 	return out;
 }
 
-void drawMedicine(render::Picture &out, const MedicineArt &art, const formats::Font &font, const MessageArt &box,
+void drawMedicine(render::Picture &out, const MedicineArt &art, const PartyArt &party, const MenuArt &frame,
 				  const Medicine &medicine) {
-	const bool answering = medicine.stage == MedicineStage::NoEffect || medicine.stage == MedicineStage::Answer;
-	if (!answering || medicine.entry >= art.entries.size()) {
+	const bool picking = medicine.stage == MedicineStage::Picking;
+	const bool saying = picking || medicine.stage == MedicineStage::NoEffect || medicine.stage == MedicineStage::Answer;
+	if (!saying || medicine.entry >= art.entries.size()) {
 		return;
 	}
 	pasteOpaque(out,
-				messagePicture(art.entries[medicine.entry], 0, font, box, medicineBuffers(medicine), {},
+				messagePicture(art.entries[medicine.entry], 0, party.font, party.box, medicineBuffers(medicine), {},
 							   bagLettersShown(medicine.print)),
 				kMessageBoxAt[0], kMessageBoxAt[1]);
+	if (picking) {
+		const auto known = static_cast<std::size_t>(
+			std::ranges::count_if(medicine.moves, [](const std::vector<std::uint16_t> &name) { return !name.empty(); }));
+		const render::Picture list =
+			contestMenuPicture(frame, party, std::span(medicine.moves).first(known), medicine.row);
+		pasteOpaque(out, list, std::int64_t{out.extent.width} - list.extent.width, 0);
+	}
 }
 
 }  // namespace pt::apps

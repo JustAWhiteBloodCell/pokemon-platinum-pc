@@ -432,22 +432,58 @@ rom::Result<void> Game::giveItem(std::uint8_t member, std::uint16_t item) {
 	return {};
 }
 
-rom::Result<void> Game::useMedicine(std::uint8_t member, std::uint16_t item) {
+std::array<std::uint8_t, sim::medicine::kMoves> Game::fullPp(std::uint8_t member) const {
+	std::array<std::uint8_t, sim::medicine::kMoves> out{};
+	const auto &moves = wildWorld_->battle.moves;
+	for (std::size_t slot = 0; member < wild_.party.size() && slot < out.size(); ++slot) {
+		const std::uint16_t move = wild_.party[member].moves[slot];
+		out[slot] = move != 0 && move < moves.size() ? moves[move].pp : std::uint8_t{0};
+	}
+	return out;
+}
+
+rom::Result<void> Game::useMedicine(std::uint8_t member, std::uint16_t item, std::uint8_t slot) {
 	if (member >= wild_.party.size() || item >= wildWorld_->items.size()) {
 		return std::unexpected(Error{"USE: no party member " + std::to_string(member) + " or item " + std::to_string(item)});
 	}
-	const std::optional<sim::medicine::Effect> effect = sim::medicine::effect(wild_.party[member], wildWorld_->items[item]);
+	const std::optional<sim::medicine::Effect> effect = sim::medicine::effect(
+		wild_.party[member], wildWorld_->items[item], {fullPp(member), slot});
 	if (!effect) {
 		return std::unexpected(Error{"USE: item " + std::to_string(item) + " would have no effect"});
+	}
+	sim::battle::Battler &b = wild_.party[member];
+	const auto *record = sim::form::recordOf(b.species, b.form, wildWorld_->battle.species, formRecords_);
+	if (b.effort != effect->effort && record == nullptr) {
+		return std::unexpected(Error{std::format("USE: no record of species {} form {}", b.species, b.form)});
 	}
 	sim::bag::Bag bag = wild_.bag;
 	if (auto taken = sim::bag::take(bag, itemPockets(), item, 1); !taken) {
 		return std::unexpected(Error{"USE: " + taken.error().message});
 	}
-	wild_.bag = std::move(bag);
-	wild_.party[member].hp = effect->hp;
-	wild_.party[member].status = effect->status;
+	if (!sim::medicine::wholeParty(wildWorld_->items[item])) {
+		wild_.bag = std::move(bag);
+	}
+	b.pp = effect->pp;
+	b.hp = effect->hp;
+	b.status = effect->status;
+	befriend(b, effect->friendship);
+	if (b.effort != effect->effort) {
+		b.effort = effect->effort;
+		sim::form::setForm(b, b.form, *record);  // the stats again, the HP up with its maximum
+	}
 	return {};
+}
+
+void Game::befriend(sim::battle::Battler &b, int step) const {
+	if (step <= 0) {
+		b.friendship = static_cast<std::uint8_t>(b.friendship + step);
+		return;
+	}
+	const auto saved = startSave_ ? std::span<const formats::PartyMember>(startSave_->party)
+								  : std::span<const formats::PartyMember>{};
+	const std::uint8_t place = state_.zone < wildWorld_->zonePlaces.size() ? wildWorld_->zonePlaces[state_.zone] : 0;
+	b.friendship = friendshipAfter(b, static_cast<std::uint8_t>(step), memberOrigin(b, wild_.caught, saved), place,
+								   wildWorld_->battle.holds);
 }
 
 std::optional<sim::machine::Fit> Game::machineFit(std::uint8_t member, std::uint16_t item) const {
@@ -485,14 +521,7 @@ rom::Result<void> Game::teachMachine(std::uint8_t member, std::uint16_t item, st
 		wild_.bag = std::move(bag);
 	}
 	machine::teach(b, slot, move, moves[move].pp);
-	const int step = sim::battle::befriended(b.friendship, machine::kTaughtFriendship) - b.friendship;
-	if (step > 0) {
-		const auto saved = startSave_ ? std::span<const formats::PartyMember>(startSave_->party)
-									  : std::span<const formats::PartyMember>{};
-		const std::uint8_t place = state_.zone < wildWorld_->zonePlaces.size() ? wildWorld_->zonePlaces[state_.zone] : 0;
-		b.friendship = friendshipAfter(b, static_cast<std::uint8_t>(step), memberOrigin(b, wild_.caught, saved), place,
-									   wildWorld_->battle.holds);
-	}
+	befriend(b, sim::battle::befriended(b.friendship, machine::kTaughtFriendship) - b.friendship);
 	return {};
 }
 

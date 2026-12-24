@@ -33,6 +33,7 @@ using sim::battle::BattleState;
 constexpr std::uint16_t kWildAppeared = 965, kGo = 979, kWhatWill = 921, kCommandWords = 924, kPpWord = 938,
 						kHpNumbers = 937, kMissed = 12, kNoEffect = 27, kFainted = 30, kCritical = 774,
 						kNotVery = 779, kSuper = 780, kGotAway = 781, kNoRunning = 793, kGained = 1,
+						kNoItems = 593, kForfeitQuestion = 955, kForfeited = 956, kYesNoWords = 940,
 						kBoosted = 2, kGrew = 3, kComeBack = 985, kSwitchQuestion = 835, kSwitchWords = 1215, kCancelWord = 928, kThrew = 857, kBrokeFree = 863, kCaught = 867;
 
 // Where a menu's four entries are drawn, in rows of two (Fight and Bag over Pokémon and Run; the moves; the double

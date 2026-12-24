@@ -271,6 +271,10 @@ same and stays. The prize's line is one (`confirmed`, trainer 15 and trainers 1 
 `battle_screen_test` checks the rule and the beats on synthetic data, and with the ROM plays trainer 246 and a multi
 battle to their ends.
 
+**The Frontier's battles** ([frontier-scripts.md](../re/frontier-scripts.md#the-frontiers-battles)). Bag shows bank
+368's 593 and goes back to the menu; Run asks 955 over Yes and No (940, 941), Cancel as No. Yes sends a Run, the
+battle's end a loss, after 956 with the player's name.
+
 **Catching** (`sim::wild`'s Item, [battle.md](../re/battle.md), Catching). Bag in the command menu opens the field's
 pocket screen over the whole screen ([pocket-screen.md](pocket-screen.md)), with its own kept cursor: our one-screen
 form of the DS's lower-screen bag (overlay 13's touch screen), which is not drawn. Cancel or CLOSE BAG goes back to

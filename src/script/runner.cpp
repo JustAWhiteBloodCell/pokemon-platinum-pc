@@ -686,6 +686,7 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 	if (state.leagueProp && ++state.leagueProp->elapsed >= leaguePropFrames(state.leagueProp->balls)) {
 		state.leagueProp.reset();
 	}
+	moveWater(state);
 	if (state.propAnimation) {
 		const std::uint16_t elapsed = ++state.propAnimation->elapsed;
 		if (elapsed == kPropStartFrame) {

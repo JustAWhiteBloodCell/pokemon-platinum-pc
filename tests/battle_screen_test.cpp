@@ -222,6 +222,30 @@ void menu() {
 		PT_CHECK(t.menu == apps::BattleMenu::Commands);
 	}
 
+	// A Frontier facility's battle (frontier_tower_menu.py): Bag shows 593 and the menu comes back; Run asks, No and
+	// Cancel play nothing, Yes sends the Run.
+	apps::BattleScreen tower = apps::openBattle(battle(sim::battle::Kind::Trainer), data(), text(), pacing);
+	tower.facility = true;
+	(void)runBeats(tower, pacing);
+	tower.command = 1;
+	PT_CHECK(!apps::stepBattleScreen(tower, press({Action::Confirm}), pacing) && tower.menu == apps::BattleMenu::None &&
+			 tower.beats.size() == 1 && tower.beats[0].entry == 593);
+	(void)runBeats(tower, pacing);
+	PT_CHECK(tower.menu == apps::BattleMenu::Commands);
+	tower.command = 3;
+	for (const bool cancel : {false, true}) {
+		PT_CHECK(!apps::stepBattleScreen(tower, press({Action::Confirm}), pacing) && tower.beats.empty() &&
+				 tower.menu == apps::BattleMenu::Forfeit && tower.answerCursor == 0);
+		if (!cancel) {
+			PT_CHECK(!apps::stepBattleScreen(tower, press({Action::Down}), pacing) && tower.answerCursor == 1);
+		}
+		PT_CHECK(!apps::stepBattleScreen(tower, press({cancel ? Action::Cancel : Action::Confirm}), pacing) &&
+				 tower.menu == apps::BattleMenu::Commands);
+	}
+	(void)apps::stepBattleScreen(tower, press({Action::Confirm}), pacing);
+	const auto forfeit = apps::stepBattleScreen(tower, press({Action::Confirm}), pacing);
+	PT_CHECK(forfeit && forfeit->kind == sim::wild::Choice::Kind::Run && tower.menu == apps::BattleMenu::None);
+
 	apps::BattleScreen f = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), pacing);
 	(void)runBeats(f, pacing);
 	(void)apps::stepBattleScreen(f, press({Action::Confirm}), pacing);

@@ -166,6 +166,8 @@ void saveRibbons(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.drawnWeather.value_or(0), 1);
 	put(out, s.waterLevel ? 1 : 0, 1);
 	put(out, s.waterLevel.value_or(0), 1);
+	put(out, s.waterMove ? s.waterMove->from + 1 : 0, 1);
+	put(out, s.waterMove ? s.waterMove->elapsed : 0, 2);
 	const ScriptState::MoneyBox coins = s.coinBox.value_or(ScriptState::MoneyBox{});
 	put(out, s.coinBox ? 1 : 0, 1);
 	put(out, coins.x, 1);
@@ -497,6 +499,14 @@ Result<void> loadRibbons(Reader &r, ScriptState &s) {
 	}
 	if (watered == 1) {
 		s.waterLevel = static_cast<std::uint8_t>(waterLevel);
+	}
+	const auto moved = r.get(1), moveElapsed = r.get(2);
+	if (moved > kWaterLevels || (moved != 0 && (watered == 0 || moveElapsed >= waterMoveFrames(static_cast<std::uint8_t>(moved - 1),
+																							 static_cast<std::uint8_t>(waterLevel))))) {
+		return fail("the script state has a bad move of the water");
+	}
+	if (moved != 0) {
+		s.waterMove = WaterMove{static_cast<std::uint8_t>(moved - 1), static_cast<std::uint16_t>(moveElapsed)};
 	}
 	const auto coinsOpen = r.get(1), coinsX = r.get(1), coinsY = r.get(1), coinRedraws = r.get(1);
 	if (coinsOpen > 1) {

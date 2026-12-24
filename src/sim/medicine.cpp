@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <numeric>
 
 #include "sim/battle/constants.h"
+#include "sim/battle/party.h"
 
 namespace pt::sim::medicine {
 
@@ -39,27 +41,68 @@ std::uint16_t restored(std::uint16_t hp, std::uint16_t maxHp, std::uint8_t amoun
 
 }  // namespace
 
-bool played(const formats::item::Item &item) {
+std::optional<std::size_t> effortStat(const formats::item::Item &item) {
 	const auto &p = item.partyParameters;
-	if (!item.partyUse || item.fieldUse != kPartyMedicine) {
+	for (std::size_t stat = 0; stat + 1 < kEffortStats; ++stat) {
+		if ((p[kHpKinds] & kFirstEffortBit << stat) != 0) {
+			return stat;
+		}
+	}
+	return (p[kFriendKinds] & kLastEffortBit) != 0 ? std::optional(kEffortStats - 1) : std::nullopt;
+}
+
+bool picksMove(const formats::item::Item &item) { return (item.partyParameters[kHpKinds] & kOnePp) != 0; }
+
+bool wholeParty(const formats::item::Item &item) { return (item.partyParameters[kKinds] & kWholeParty) != 0; }
+
+bool played(const formats::item::Item &item) {
+	constexpr std::uint8_t kEffortBits = 0xF8;
+	const auto &p = item.partyParameters;
+	if (!item.partyUse || (item.fieldUse != kPartyMedicine && item.fieldUse != kPartyBerry)) {
 		return false;
 	}
 	for (std::size_t i = 0; i < p.size(); ++i) {
-		const bool known = i == kCures || i == kKinds || i == kHpKinds || i == kHpAmount;
+		const bool known = i == kCures || i == kKinds || i >= kHpKinds;
 		if (!known && p[i] != 0) {
 			return false;
 		}
 	}
-	return (p[kCures] & ~kAllCures) == 0 && (p[kKinds] & ~kRevives) == 0 && (p[kHpKinds] & ~kRestoresHp) == 0 &&
-		   (p[kCures] != 0 || p[kKinds] != 0 || p[kHpKinds] != 0);
+	return (p[kCures] & ~kAllCures) == 0 && (p[kKinds] & ~(kRevives | kWholeParty)) == 0 &&
+		   (p[kHpKinds] & ~(kRestoresHp | kOnePp | kEveryPp | kEffortBits)) == 0 && (p[kFriendKinds] & ~(kLastEffortBit | kBefriends)) == 0 &&
+		   (p[kCures] != 0 || p[kKinds] != 0 || p[kHpKinds] != 0 || effortStat(item));
 }
 
-std::optional<Effect> effect(const battle::Battler &member, const formats::item::Item &item) {
+namespace {
+
+// The member's effort value of `stat` after a change of `amount`.
+std::uint8_t trained(const battle::Battler &member, std::size_t stat, int amount) {
+	const int now = member.effort[stat];
+	if (amount < 0) {
+		return static_cast<std::uint8_t>(now > kItemEffort ? kItemEffort : std::max(now + amount, 0));
+	}
+	const int all = std::accumulate(member.effort.begin(), member.effort.end(), 0);
+	const int room = std::max(std::min(kItemEffort - now, kAllEffort - all), 0);
+	return static_cast<std::uint8_t>(now + std::min(amount, room));
+}
+
+int friendshipStep(const battle::Battler &member, const formats::item::Item &item) {
+	constexpr std::uint8_t kFirstBand = 0x02;
+	const auto &p = item.partyParameters;
+	std::array<int, 3> steps{};
+	for (std::size_t band = 0; band < steps.size(); ++band) {
+		steps[band] = (p[kFriendKinds] & kFirstBand << band) != 0 ? static_cast<std::int8_t>(p[kFriendSteps + band]) : 0;
+	}
+	return battle::befriended(member.friendship, steps) - member.friendship;
+}
+
+}  // namespace
+
+std::optional<Effect> effect(const battle::Battler &member, const formats::item::Item &item, const MovePp &moves) {
 	if (!played(item) || member.egg) {
 		return std::nullopt;
 	}
 	const auto &p = item.partyParameters;
-	Effect out{member.hp, member.status};
+	Effect out{member.hp, member.status, member.effort, member.pp, friendshipStep(member, item)};
 	bool cures = false;
 	for (const Cure &c : kCureBits) {
 		if ((p[kCures] & c.bit) != 0 && (member.status & found(c)) != 0) {
@@ -70,7 +113,21 @@ std::optional<Effect> effect(const battle::Battler &member, const formats::item:
 	const bool heals = (p[kHpKinds] & kRestoresHp) != 0;
 	const bool revive = revives && member.hp == 0;
 	const bool heal = !revives && heals && member.hp > 0 && member.hp < member.maxHp;
-	if (!cures && !revive && !heal) {
+	const auto stat = effortStat(item);
+	bool trains = false;
+	if (stat) {
+		const int amount = static_cast<std::int8_t>(p[kEffortAmounts + *stat]);
+		out.effort[*stat] = trained(member, *stat, amount);
+		trains = out.effort != member.effort || (amount < 0 && out.friendship > 0);
+	}
+	for (std::size_t slot = 0; slot < kMoves; ++slot) {
+		const bool chosen = (p[kHpKinds] & kEveryPp) != 0 || (picksMove(item) && slot == moves.slot);
+		if (chosen && member.moves[slot] != 0 && member.pp[slot] < moves.full[slot]) {
+			const int points = p[kPpAmount] == kAllPp ? moves.full[slot] : p[kPpAmount];
+			out.pp[slot] = static_cast<std::uint8_t>(std::min<int>(member.pp[slot] + points, moves.full[slot]));
+		}
+	}
+	if (!cures && !revive && !heal && !trains && out.pp == member.pp) {
 		return std::nullopt;
 	}
 	for (const Cure &c : kCureBits) {

@@ -21,6 +21,7 @@ from a new game has played the first 24 places, to Eterna City.
   game's: a move may do only its damage, and a trainer may choose otherwise.
 - At the end of the Distortion World Giratina does not appear, so the story stops there (seen in play).
 - Planting a berry does nothing: the soil stays empty and you keep the berry (seen in play).
+- In Veilstone's gym the stacks of bags do not break, so you cannot reach the leader (seen in play).
 - Water has no wild Pokémon.
 - The script of a Day Care that takes your last party member ends early.
 - A Super Contest does not start: you are put back where you entered it.
@@ -48,7 +49,7 @@ Most of the others were found by reading the code and wait for a test.
 | 🟡 | People and scripts | 684 of 720 commands; 3,493 of 4,079 scripts run to their end | Scripts and level scripts run as the game runs them; trainers see the player, show the "!" and walk up, hidden ones pop out ([game-scripts](docs/re/game-scripts.md)) |
 | 🟡 | Battles | 866 of 927 trainers | The trainers' side matches the game turn by turn, singles and multi; the player's choices have gaps ([battle](docs/re/battle.md#coverage)) |
 | ✅ | Trades | 4 of 4 trades | In-game trades: pick, swap, save and the demo, its backdrops as the game draws them, with a lit ball ([trade](docs/design/trade.md)) |
-| 🟡 | Menus | 16 of 19 screens scripts open | Field, list and choice menus; party, bag, mart, save, naming and Town Map screens; scratch cards, hatching, tutors, Hall of Fame, credits ([field menus](docs/design/field-menus.md)) |
+| 🟡 | Menus | 17 of 19 screens scripts open | Field, list and choice menus; party, bag, mart, save, naming and Town Map screens; berries, vitamins and PP items; scratch cards, the Spear Pillar scene, hatching, tutors, Hall of Fame, credits ([field menus](docs/design/field-menus.md)) |
 | 🟡 | Title and new game | 6 of 7 screens | Title, main menu, Rowan's talk, naming screens and a new game's save; talk text, figure fades and the ball's Pokémon and closing shrink timed ([intro](docs/design/intro.md)) |
 | 🟡 | Saves | 38 of 38 sections | 30 read and written, each block from the copy the game loads; 8 that need link play or Wi-Fi kept as they are; play adds nothing to the journal or TV yet ([saves](docs/re/saves.md)) |
 | 🟡 | Sound | 27 of 27 kinds of sound | Music by place, time and story, trainers' own and victory music, the low HP alarm, cries, field and move sounds ([play audio](docs/design/play-audio.md)) |

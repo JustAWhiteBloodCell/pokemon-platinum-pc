@@ -412,8 +412,9 @@ facility bit, `likely` unless marked; the engine plays the Tower's, `sim::wild::
   take nothing back; the Castle takes its copies back whole (frontier-castle.md, The battle), the Arcade only held items (not played yet);
 - no experience or effort values, no prize and no money lost, no bag, no Pokédex marks (the Pokédex `confirmed`
   above), no SHIFT question, obedience always, and the foe trainer has no items and no lines in the battle;
-- RUN asks yes or no and, on yes, forfeits: a loss. The sim forfeits at once on a Run; play's battle screen does not
-  offer it yet (O250);
+- BAG shows a line that refuses it (bank 368, 593) and goes back to the menu; RUN asks yes or no (955, the
+  answers 940 and 941): no goes back to the menu with no turn played, yes prints 956 with the player's name and is a
+  loss, for which 136 gives 0 (all `confirmed` by `tools/harness/frontier_tower_menu.py`). Play does the same;
 - both sides' last Pokémon falling together is a draw, which counts as a loss; not run, as the synthetic test has no
   move that faints both;
 - a loss wakes nobody: the scene goes on to 136;

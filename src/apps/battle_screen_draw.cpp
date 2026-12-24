@@ -161,12 +161,12 @@ void drawMoves(render::Picture &out, const Pen &pen, const BattleText &text, con
 	}
 }
 
-// SHIFT's two answers, Switch Pokémon over Keep battling, the cursor at `cursor`.
-void drawQuestion(render::Picture &out, const Pen &pen, const BattleText &text, std::uint8_t cursor) {
+// A question's two answers, bank entries `words` and the next, one over the other, the cursor at `cursor`.
+void drawQuestion(render::Picture &out, const Pen &pen, const BattleText &text, std::uint16_t words, std::uint8_t cursor) {
 	panel(out, text.box, 16, 18, 16, 6);
 	for (std::uint8_t k = 0; k < 2; ++k) {
 		const std::int64_t x = 144, y = 156 + 16 * k;
-		const std::size_t word = std::size_t{kSwitchWords} + k;
+		const std::size_t word = std::size_t{words} + k;
 		if (word < text.battle.size()) {
 			pen.write(characters(text.battle[word]), x, y);
 		}
@@ -245,6 +245,8 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 						 : battlerName(screen.shown.battlers[screen.line->side & 1], text);
 			buffers[1] = screen.line->item != 0 ? itemName(text, screen.line->item) : numberCodes(screen.line->number);
 		}
+	} else if (screen.menu == BattleMenu::Forfeit) {
+		message = messageOf(text, kBattleBank, kForfeitQuestion);
 	} else if (screen.menu != BattleMenu::None) {
 		message = messageOf(text, kBattleBank, kWhatWill);
 		buffers[0] = battlerName(screen.shown.battlers[0], text);
@@ -269,7 +271,9 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 		}
 		drawMembers(out, pen, text, members, screen.member);
 	} else if (screen.menu == BattleMenu::Question) {
-		drawQuestion(out, pen, text, screen.answerCursor);
+		drawQuestion(out, pen, text, kSwitchWords, screen.answerCursor);
+	} else if (screen.menu == BattleMenu::Forfeit) {
+		drawQuestion(out, pen, text, kYesNoWords, screen.answerCursor);
 	}
 	if (screen.notice) {
 		panel(out, text.box, 0, 18, 32, 6);

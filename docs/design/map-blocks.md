@@ -47,6 +47,9 @@ the zone's: the engine keeps 371's bits after the player leaves until another ki
 game clears them). `play_test` (`canalaveLift`) walks from (11, 14) up onto lift 1, rides to 10 tiles, steps left
 to (10, 13) and is refused (9, 13), as `map_block_canalave.py` saw.
 
+`gymModels(gym, bits, field)` lists the floors and lifts to draw at the player's height, and
+`PlayDrawing::drawGymModels` (`src/apps/play_drawing_canalave.cpp`) draws them with the zone's textures.
+
 ## Kind 4: the Veilstone Gym
 
 `readVeilstone` reads the 9 bags that move, the 11 that do not (their z less 2, as the objects hold it) and the rail
@@ -67,8 +70,8 @@ grid from overlay 8 (`src/sim/map_block_bags.cpp`).
 - `bagPose(slide)`, `brokenStack(field)`, `bagCamera(slide)`: the bag's place and swing frame, the breaking stack's
   frame, and how far the camera is from the player (`cameraPosition` adds it). All follow from the push's frame.
 
-`PlayDrawing::drawBags` (`src/apps/play_drawing_bags.cpp`) draws the models of [map-blocks.md](../re/map-blocks.md), What
-draws them, on the bags' people, loading each model and swing when first shown.
+`PlayDrawing::drawBags` (`src/apps/play_drawing_bags.cpp`) draws the models of [map-blocks.md](../re/map-blocks.md),
+What draws them, on the bags' people, loading each model and swing when first shown.
 
 ## Hooks in play's step
 
@@ -84,6 +87,5 @@ measured.
 
 ## Not made
 
-- The floors' and lifts' drawing (the floors above the player hidden).
 - Kind 4: the player's push action (steps on the spot).
 - The 0x59 refusal, which the gym's walk never reaches (re, Kind 3).

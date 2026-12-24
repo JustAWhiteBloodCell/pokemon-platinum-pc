@@ -7,6 +7,11 @@ namespace pt::apps {
 
 // The inverse of a column-major 4x4 matrix, by elimination; none if it has none.
 [[nodiscard]] std::optional<render::Matrix> inverse(const render::Matrix &m);
+// A picture over a scene drawn through `view`: its corners, nearest of all, from its top left and size in the DS
+// screen's pixels; none for a view with no inverse. kQuadCorners are its two triangles.
+[[nodiscard]] std::optional<std::array<render::Vertex, 4>> overlayCorners(const render::Matrix &view, std::array<float, 2> at,
+																		 std::array<float, 2> size);
+inline constexpr std::array<std::uint32_t, 6> kQuadCorners{0, 1, 2, 0, 2, 3};
 
 // The message box as the simulation sees it (play.md, Talking): the message the scripts asked for, its page and how
 // many it has, and how far the page has printed. A page ends at a wait for a new box or a scroll (play.md, O35). A

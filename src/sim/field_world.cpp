@@ -285,8 +285,7 @@ Result<formats::Warp> FieldWorld::warp(std::uint16_t zone, std::int64_t index) {
 	return (**w)[static_cast<std::size_t>(index)];
 }
 
-// Looks from here on name a saved variable, which holds the look (looks.md).
-constexpr std::uint16_t kFirstVariableLook = 101, kLastVariableLook = 116, kFirstLookVariable = 0x4020;
+constexpr std::uint16_t kFirstLookVariable = 0x4020;
 
 Result<std::optional<Person>> FieldWorld::personOf(std::uint16_t zone, std::size_t index, const formats::Person &e,
 												   const script::ScriptState &scripts, formats::tornworld::Tile origin) {
@@ -307,7 +306,7 @@ Result<std::optional<Person>> FieldWorld::personOf(std::uint16_t zone, std::size
 	p.range = e.parameter;
 	p.look = e.look;
 	p.movement = e.movement;
-	if (e.look >= kFirstVariableLook && e.look <= kLastVariableLook) {
+	if (namesVariable(e.look)) {
 		auto look = script::variable(scripts, static_cast<std::uint16_t>(kFirstLookVariable + e.look - kFirstVariableLook));
 		if (!look) {
 			return fail(std::format("zone {} person {}: {}", zone, index, look.error().message));
@@ -339,6 +338,14 @@ Result<std::vector<Person>> FieldWorld::people(std::uint16_t zone, const script:
 	auto events = source_->people(zone);
 	if (!events) {
 		return std::unexpected(events.error());
+	}
+	// 390, 392 and 393 in the zone's entry script change the templates before its people are placed; `place` keeps the
+	// moves for the zone after (script-commands/300-399.md, Command 390).
+	for (const script::TemplateMove &move : scripts.templateMoves) {
+		const auto first = std::ranges::find(*events, move.id, &formats::Person::id);
+		if (first != events->end()) {
+			field_parts::change(*first, move);
+		}
 	}
 	std::vector<Person> out;
 	for (std::size_t i = 0; i < events->size(); ++i) {

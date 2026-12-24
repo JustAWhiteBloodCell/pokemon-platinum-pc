@@ -201,6 +201,7 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		if (auto loaded = loadTrainers({foe, 0}); !loaded) {
 			return loaded;
 		}
+		opened.facility = game.wild().keptParty.has_value();
 		opened.traded = state.battlers[0].trainerId != game.wild().trainerId;
 		screen_ = std::move(opened);
 		art_ = std::move(art);
@@ -245,6 +246,9 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 			const Battler &member = screen_->party[choice->member];
 			playSwitch(*screen_, choice->member, fighterLooks(member, data_, member.trainerId != game.wild().trainerId),
 					   text_, pacing_);
+		}
+		if (screen_->facility && choice->kind == sim::wild::Choice::Kind::Run) {
+			screen_->beats.push_back({Beat::Kind::Line, kBattleBank, kForfeited, kPlayerSide, 0, pacing_.hold * 2});
 		}
 		playTurn(*screen_, *turn, game.battle(), game.battle() ? std::nullopt : game.wild().last, data_, text_, pacing_,
 				 &moveSounds_);
