@@ -18,6 +18,8 @@ from a new game has played the first 24 places, to Eterna City.
 - Surfing onto water with wild Pokémon stops the game, and so do two trainers who see you at once without a companion.
 - A battle with one of 13 species whose picture is not drawn, Shellos and Giratina among them, does not open.
 - A Super Contest does not start and leaves you in its arena, with no way out.
+- Leaving your last party member at the Day Care stops the game.
+- After the League, some Battle Frontier scenes leave the picture black.
 - Pokémon do not evolve after a battle. In a trainer battle you cannot choose to switch, and RUN, balls and items are
   often refused, for example while a Pokémon has a status.
 - People do not walk or look round by themselves.
