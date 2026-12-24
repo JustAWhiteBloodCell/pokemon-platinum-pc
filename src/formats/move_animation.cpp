@@ -26,7 +26,7 @@ constexpr std::array<std::uint8_t, kCommandCount> kOperands{
 	1, 2, 1, 5, 4, 3, kNotReached, kNotReached, 0, 3, 2, 1, 1, 3, 5, 5,                            // 21-36
 	kNotReached, kNotReached, kNotReached, kNotReached, kNotReached, kNotReached, kNotReached,    // 37-43
 	1, 2, 3, 4, 8, 6, 0, 2, 2, 1, kNotReached, 0, 0, 1, 4, 0, 1, 1, 2, 2, 3,                       // 44-64
-	3, 1, 0, 1, 1, 5, 1, 1, 2, 2, 3, 2, 2, 9, 2, 1, 2, 3, 1, 0,                                    // 65-84
+	3, 1, 0, 1, 1, 5, 1, 1, 8, 2, 3, 2, 2, 9, 8, 1, 2, 3, 1, 0,                                    // 65-84
 };
 // The scripts run once every 2 frames (move-animations.md, Time and sound).
 constexpr std::uint32_t kFramesATick = 2, kMaxTicks = 65536;

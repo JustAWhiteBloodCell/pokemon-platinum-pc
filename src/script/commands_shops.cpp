@@ -240,20 +240,22 @@ Result<Flow> onDexDiploma(Machine &) { return Flow::Continue; }
 Result<Flow> onRecordLead(Machine &) { return Flow::Continue; }
 
 // 760 (script-commands/700-799.md, The Villa): no operands. The game stops the music and plays the Villa's
-// performance, sound scene 0x16 with sequence 0x4C2; the engine keeps no sound scenes (O176) and goes on at the next
-// frame.
+// performance, which here takes the field's music's place as 80's does.
 Result<Flow> onVillaPerformance(Machine &m) {
+	constexpr std::uint16_t kPerformance = 0x4C2;
+	m.state().music = kPerformance;
 	m.context().until = Until::Frames;
 	return Flow::Yield;
 }
 
-// 761 (script-commands/700-799.md, The Villa): a sequence (a value), which the game fades back in after 760's
-// performance; the engine plays none (O176) and goes on at the next frame.
+// 761 (script-commands/700-799.md, The Villa): a sequence (a value), which plays again as the field's music in place of
+// 760's performance.
 Result<Flow> onVillaMusicBack(Machine &m) {
 	auto sequence = values<1>(m);
 	if (!sequence) {
 		return std::unexpected(sequence.error());
 	}
+	m.state().music = (*sequence)[0];
 	m.context().until = Until::Frames;
 	return Flow::Yield;
 }

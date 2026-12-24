@@ -561,6 +561,8 @@ Result<void> startSound(ScriptState &state, const SoundLength &length);
 void stopMusicOver(ScriptState &state);
 // Another zone's own music starts, whatever 80, 81 or the bicycle left (play-audio.md, The field's music).
 void zoneMusicStarts(ScriptState &state);
+// A frame of 273's flashes: one less left, and a flash's sound as it comes.
+void stepFlashes(ScriptState &state);
 // Sound `n` is heard this frame, and starts on its player when `input` knows its length.
 Result<void> askSound(ScriptState &state, const Input &input, std::uint16_t n);
 // Sound `n` stops this frame, and its player is quiet when `input` knows it.

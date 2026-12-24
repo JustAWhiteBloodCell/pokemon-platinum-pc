@@ -284,7 +284,7 @@ Result<Flow> onEntrantPlace(Machine &m) {
 }
 
 // 273: an entrant (a value), whose camera flashes start: a list of delays by rank and the entrant's flash bit (none
-// for the player), each followed by a flash and sound 0x5F8, which the engine does not show or play (O176). The
+// for the player), each followed by a flash, which the engine does not show, and its sound (stepFlashes). The
 // script goes on; a second 273 before they end stops the game.
 Result<Flow> onStartFlashes(Machine &m) {
 	auto e = values<1>(m);
@@ -296,9 +296,21 @@ Result<Flow> onStartFlashes(Machine &m) {
 	if (c.flashFrames > 0) {
 		return fail("273 starts flashes while others run");
 	}
-	c.flashFrames = flashFrames(c.rank, *entrant && flashBit(**entrant));
+	c.flashBit = *entrant && flashBit(**entrant);
+	c.flashFrames = flashFrames(c.rank, c.flashBit);
 	return Flow::Continue;
 }
+
+}  // namespace
+
+void stepFlashes(ScriptState &state) {
+	ScriptState::Contest &c = *state.contest;
+	if (c.flashFrames > 0 && flashes(c.rank, c.flashBit, --c.flashFrames)) {
+		state.sounds.push_back(kFlashSound);
+	}
+}
+
+namespace {
 
 // 274: no operands; the script waits for 273's flashes to end.
 Result<Flow> onWaitFlashes(Machine &m) {

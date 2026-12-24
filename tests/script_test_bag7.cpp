@@ -328,7 +328,8 @@ void bag7() {
 		script::ScriptState s;
 		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
 		PT_CHECK(script::variable(s, 0x8000) == 1004 && script::variable(s, 0x8001) == 1 && !s.contexts.empty());
-		PT_CHECK(script::step(s, commands, one(file), in) && !s.contexts.empty());  // 761
+		PT_CHECK(s.music == 0x4C2);
+		PT_CHECK(script::step(s, commands, one(file), in) && !s.contexts.empty() && s.music == 1004);  // 761
 		PT_CHECK(script::step(s, commands, one(file), in) && s.contexts.empty());
 		Builder g(1);
 		g.entry(0);
@@ -465,10 +466,22 @@ void bag7() {
 		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
 		PT_CHECK(script::variable(s, 0x8000) == 4 && script::variable(s, 0x8001) == 1);
 		int frames = 0;
+		std::vector<int> flashed;  // tools/harness/audio_side_sounds.py
 		while (!s.contexts.empty() && frames < 200 && script::step(s, commands, one(file), in)) {
 			++frames;
+			if (!std::exchange(s.sounds, {}).empty()) {
+				flashed.push_back(frames);
+			}
 		}
-		PT_CHECK(frames == 106);
+		PT_CHECK(frames == 106 && flashed == std::vector<int>({39, 91}));
+		std::vector<int> top;
+		const std::uint16_t all = script::flashFrames(3, false);
+		for (std::uint16_t left = all; left-- > 0;) {
+			if (script::flashes(3, false, left)) {
+				top.push_back(all - left);
+			}
+		}
+		PT_CHECK(top == std::vector<int>({16, 44, 72, 100, 172}) && !script::flashes(0xFF, true, 1));
 		PT_CHECK(script::flashFrames(3, false) == 2 * 62 + 5 * 12 + 3);
 	}
 	// 198 (tools/harness/script_outfit_spin.py) holds its script 191 frames; the spin turns the player 33 times, down

@@ -398,6 +398,7 @@ struct ScriptState {
 		std::array<std::uint16_t, 3> entrants{};
 		std::uint32_t seedBefore = 0;
 		std::uint16_t flashFrames = 0;  // 273's flashes' frames left, counted down each frame; 274 waits for 0
+		bool flashBit = false;          // which of the rank's two lists they follow
 		// 250's first two draws (the field generator's high halves), from which the game takes the theme and the
 		// third judge (docs/re/contest.md, C11).
 		std::uint16_t stageDraw = 0, judgeDraw = 0;

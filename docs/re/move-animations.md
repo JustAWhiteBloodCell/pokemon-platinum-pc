@@ -11,7 +11,7 @@ paths pick them is not traced). The explainer named both and read the command ta
 A script is a run of 32-bit little-endian words: a command word, then its operand words. `confirmed` by
 `tools/re/check_move_animation.py`: every member of both archives is whole words, and from its first word every path,
 following the flow commands below, reads only commands of the table with their operands inside the member, lands its
-jumps inside it, and ends at command 4. Commands met on the way: 18,633 in we.arc, 962 in we_sub.
+jumps inside it, and ends at command 4. Commands met on the way: 18,466 in we.arc, 949 in we_sub.
 
 ### Commands
 
@@ -22,13 +22,19 @@ the walk above):
 |---|---|
 | 0 | 1, 3, 4, 11, 19, 20, 29, 50, 56, 59, 67, 84 |
 | 1 | 0, 2, 5, 10, 15, 21, 23, 32, 33, 44, 53, 57, 60, 61, 66, 68, 69, 71, 72, 80, 83 |
-| 2 | 8, 12, 13, 14, 16, 17, 18, 22, 31, 51, 52, 62, 63, 73, 74, 76, 77, 79, 81 |
+| 2 | 8, 12, 13, 14, 16, 17, 18, 22, 31, 51, 52, 62, 63, 74, 76, 77, 81 |
 | 3 | 26, 30, 34, 46, 64, 65, 75, 82 |
 | 4 | 25, 47, 58 |
 | 5 | 24, 35, 36, 70 |
-| 6, 8 | 49; 48 |
+| 6 | 49 |
+| 8 | 48, 73, 79 |
 | 2 + n | 45, n its second operand |
 | 9 + n | 78, n its ninth operand |
+
+The walk does not prove each count: it passes with 2 for 73 and 79 too, as their last six words also read as commands,
+a wait among them. Their 8 are `confirmed` by `tools/harness/audio_move_operands.py`: in moves 57 and 137 the game
+fetches its next command 9 words after each of the four, and its handler reads the eight between in the same frame. 31
+moves hold one.
 
 Commands 6, 7, 9, 27, 28, 37-43 and 54 do not move on, and no script reaches them. Where a command is expected, 55 starts
 an argument block, `55 n` and n words, read by the command before it and skipped.

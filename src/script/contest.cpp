@@ -48,23 +48,49 @@ rom::Result<std::vector<ComputerEntrant>> readContestEntrants(rom::Bytes member)
 	return out;
 }
 
-std::uint16_t flashFrames(std::uint8_t rank, bool bit) {
-	// The delays of each rank's two lists (by the flash bit), from the ARM9's tables at 0x020F55B4.
-	constexpr std::array<std::array<std::array<std::uint8_t, 5>, 2>, kContestRanks> kDelays{{
-		{{{20, 20}, {15, 25}}},
-		{{{10, 10, 30}, {15, 15, 15}}},
-		{{{10, 8, 20, 28}, {15, 15, 8, 8}}},
-		{{{8, 8, 8, 8, 30}, {15, 15, 8, 8, 20}}},
-	}};
-	constexpr int kFramesPerDelay = 2, kFramesPerFlash = 12, kEndFrames = 2, kTopRankExtra = 1;
+namespace {
+
+// The delays of each rank's two lists (by the flash bit), from the ARM9's tables at 0x020F55B4.
+constexpr std::array<std::array<std::array<std::uint8_t, 5>, 2>, kContestRanks> kDelays{{
+	{{{20, 20}, {15, 25}}},
+	{{{10, 10, 30}, {15, 15, 15}}},
+	{{{10, 8, 20, 28}, {15, 15, 8, 8}}},
+	{{{8, 8, 8, 8, 30}, {15, 15, 8, 8, 20}}},
+}};
+constexpr int kFramesPerDelay = 2, kFramesPerFlash = 12, kEndFrames = 2;
+
+// The frames before the first delay: at rank 3 one, measured and not explained.
+constexpr int leadFrames(std::uint8_t rank) {
 	constexpr std::uint8_t kTopRank = 3;
-	int frames = kEndFrames + (rank == kTopRank ? kTopRankExtra : 0);
+	return rank == kTopRank ? 1 : 0;
+}
+
+}  // namespace
+
+std::uint16_t flashFrames(std::uint8_t rank, bool bit) {
+	int frames = leadFrames(rank) + kEndFrames;
 	for (const std::uint8_t d : kDelays.at(rank).at(bit ? 1 : 0)) {
 		if (d != 0) {
 			frames += kFramesPerDelay * d + kFramesPerFlash;
 		}
 	}
 	return static_cast<std::uint16_t>(frames);
+}
+
+bool flashes(std::uint8_t rank, bool bit, std::uint16_t left) {
+	if (rank >= kDelays.size()) {  // a loaded state's
+		return false;
+	}
+	const int now = flashFrames(rank, bit) - left;
+	int at = leadFrames(rank) - 1;
+	for (const std::uint8_t d : kDelays.at(rank).at(bit ? 1 : 0)) {
+		at += kFramesPerDelay * d;
+		if (d != 0 && now == at) {
+			return true;
+		}
+		at += kFramesPerFlash;
+	}
+	return false;
 }
 
 bool entersContest(const ComputerEntrant &e, const ContestRules &rules) {

@@ -42,6 +42,9 @@ inline constexpr std::uint8_t kContestRanks = 4;
 // The frames from 273's flashes starting to 274 letting the script go on, for a rank and flash bit: 2 frames for
 // each of the list's delays, 12 for each flash, and 2; at rank 3 one more, measured and not explained.
 [[nodiscard]] std::uint16_t flashFrames(std::uint8_t rank, bool bit);
+// Whether a flash comes, with its sound, on the frame that leaves `left` of them: as each delay ends.
+[[nodiscard]] bool flashes(std::uint8_t rank, bool bit, std::uint16_t left);
+inline constexpr std::uint16_t kFlashSound = 0x5F8;
 
 // What a contest asks of its entrants. `late` is the Hall of Fame flag and the National Pokédex together, which let
 // entrants of kinds 2 and 3 in and keep kind 1 out.

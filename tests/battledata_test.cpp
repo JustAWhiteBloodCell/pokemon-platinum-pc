@@ -263,6 +263,11 @@ void animationSounds() {
 														  {38, Kind::Sequence, 1979, 0, 117, 0, {}}}));
 	auto swept = anim::soundsOf(words({24, 1911, -117, 117, 4, 2, 4}), true);
 	PT_CHECK((swept && *swept == std::vector<anim::Sound>{{0, Kind::Sequence, 1911, 0, 117, 0, {-117, 4, 6}}}));
+	// 73 and 79 take eight words, whose last six would read as commands, waits among them.
+	for (const int command : {73, 79}) {
+		auto after = anim::soundsOf(words({command, 1, 2, 0, 0, 0, 0, 0, 0, 5, 1500, 4}), false);
+		PT_CHECK((after && *after == std::vector<anim::Sound>{{0, Kind::Sequence, 1500, 0, 0, 0, {}}}));
+	}
 	auto block = anim::soundsOf(words({55, 2, 7, 7, 5, 9, 4}), false);
 	PT_CHECK(block && block->size() == 1 && (*block)[0].number == 9);
 	// 13 takes its first way for the player's side and its second for the foe's.

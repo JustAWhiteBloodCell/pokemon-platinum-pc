@@ -730,8 +730,8 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 			state.mount.reset();
 		}
 	}
-	if (state.contest && state.contest->flashFrames > 0) {
-		--state.contest->flashFrames;
+	if (state.contest) {
+		stepFlashes(state);
 	}
 	if (state.personShake && ++state.personShake->elapsed >= shakeFrames(*state.personShake)) {
 		state.personShake.reset();
