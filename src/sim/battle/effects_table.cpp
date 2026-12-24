@@ -56,7 +56,7 @@ const Family kPainSplitFamily{.handler = playPainSplit, .chosen = true, .aimed =
 const Family kAcupressureFamily{.handler = playAcupressure, .userOrAlly = true};
 const Family kFeintFamily{.handler = playFeint, .chosen = true, .aimed = true};
 const Family kProtectFamily{.handler = playProtect, .user = true};
-const Family kRoostFamily{.handler = playRoost, .user = true, .battles = Battles::Singles};
+const Family kRoostFamily{.handler = playRoost, .user = true};
 const Family kRestFamily{.handler = playRest, .user = true};
 const Family kBounceFamily{.handler = playBounce, .chosen = true, .aimed = true};
 const Family kSolarBeamFamily{.handler = playSolarBeam, .chosen = true, .aimed = true, .battles = Battles::Singles};
@@ -95,7 +95,7 @@ const Family kThiefFamily{.handler = playThief, .chosen = true, .aimed = true};
 const Family kBatonFamily{.handler = playBatonPass, .user = true};
 const Family kForesightFamily{.handler = playForesight, .chosen = true};
 const Family kMagicCoatFamily{.handler = playMagicCoat, .varies = true, .battles = Battles::Singles};
-const Family kMiracleEyeFamily{.handler = playMiracleEye, .chosen = true, .battles = Battles::Singles};
+const Family kMiracleEyeFamily{.handler = playMiracleEye, .chosen = true};
 const Family kMeanLookFamily{.handler = playMeanLook, .chosen = true};
 const Family kYawnFamily{.handler = playYawn, .chosen = true};
 const Family kPerishFamily{.handler = playPerishSong, .field = true, .battles = Battles::Singles};

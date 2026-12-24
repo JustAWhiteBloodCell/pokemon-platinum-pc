@@ -994,9 +994,10 @@ With Flying kept, 78 of 89; with Flying alone left Normal, 104 of 112; with a th
 **When Flying comes back** is not measured apart: the engine gives it back as the step ends, or as the battler
 is switched out. The explainer's reading has it cleared at the next turn's start (`guess`); nothing at a
 turn's end in a single battle reads a type that Roost changes. Roost at full HP leaves Flying, so a recorded
-Earthquake then does nothing (battle.md, A type it cannot touch): 138 of 138 turns the same. Not measured, refused:
-Roost in a double battle, and the AI's flag 0x04 rules (`likely` from the explainer: draws at 70% HP and
-above).
+Earthquake then does nothing (battle.md, A type it cannot touch): 138 of 138 turns the same. A double battle
+plays it the same (`confirmed`, `battle_doubles.py`'s `wings-` cases, both sides' Roost before an Earthquake, beside
+Tackle and at full HP: 80 of 80 turns). Not measured, refused: the AI's flag 0x04 rules (`likely` from the explainer:
+draws at 70% HP and above).
 
 ## Rest
 

@@ -1552,6 +1552,27 @@ CASES.update({f"pair-items-down{k}": Case((0xCA000000 + 0x2F4051F * k) & 0xFFFFF
                                           {**TWO_BASE, (1, HP): u16(40), (3, HP): u16(40), (2, HP): u16(1),
                                            (2, SPEED): u16(1)}, pair=True, reserve_down=True,
                                           bags=((FULL_RESTORE, POTION), (FULL_RESTORE, POTION))) for k in range(4)})
+# Roost (355) and Miracle Eye (357) in a double battle (battle-moves.md, Roost; battle-moves-2.md, Miracle Eye): each by
+# the player's first and by foe 1, Roost by a Flying battler that an Earthquake then strikes, or by one at full HP; the
+# eye at a foe with its evasion at +3, which the others then attack.
+ROOST, MIRACLE_EYE, EVASION = 355, 357, 0x18 + 7
+WINGS = bytes([FLYING, FLYING])
+for i, (name, edits) in enumerate((
+		("mine", {**moves(0, ROOST, ROOST), **moves(1, EARTHQUAKE), (0, TYPES): WINGS, (0, HP): u16(100),
+		          (0, SPEED): u16(400)}),
+		("foe", {**moves(1, ROOST), **moves(0, EARTHQUAKE, 33), (1, TYPES): WINGS, (1, HP): u16(100),
+		         (1, SPEED): u16(400)}),
+		("foe-beside", {**moves(1, ROOST, 33), (1, TYPES): bytes([0, FLYING]), (1, HP): u16(100)}),
+		("full", {**moves(1, ROOST), (1, TYPES): WINGS, (1, SPEED): u16(400), **moves(0, 45, 45), **moves(2, 45, 45)}))):
+	CASES.update({f"wings-{name}{k}": Case((0xCB000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 5,
+	                                       {**TOUGH, **edits}, whole_hp=True) for k in range(4)})
+for i, (name, edits) in enumerate((
+		("mine", {**moves(0, MIRACLE_EYE, MIRACLE_EYE), (1, EVASION): bytes([9]), (3, EVASION): bytes([9]),
+		          (0, SPEED): u16(400)}),
+		("foe", {**moves(1, MIRACLE_EYE), (0, EVASION): bytes([9]), (2, EVASION): bytes([9]), (1, SPEED): u16(400)}),
+		("foe-beside", {**moves(1, MIRACLE_EYE, 33), **moves(3, 33, MIRACLE_EYE)}))):
+	CASES.update({f"sight-{name}{k}": Case((0xCC000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 5,
+	                                       {**TOUGH, **edits}, whole_hp=True) for k in range(4)})
 MONEY = BLOCK0 + 0x7C   # the player's money (saves.md): read at the case's start and end, for the prize
 
 MULTI = False   # the case being run is a multi battle's

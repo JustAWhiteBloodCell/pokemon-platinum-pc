@@ -14,7 +14,9 @@ second at 80 for +2; at a target with its evasion at +3 or more one draw at 80 f
 trainer's beside Tackle under flags 0x01, 0x05 and 0x07 at the player's Pokémon as it is, made Dark, or with its
 evasion at +3: 40 cases, 200 of 200 turns the same. Without flag 2's block, 84 of 108; with the evasion counted, 164
 of 175; without flag 0's −10, 112 of 137; with one draw at a Dark target, 163 of 171. A Psychic move at a marked Dark
-target (the explainer reads that the chart's Dark row of 0 is skipped, `likely`) and a double battle are refused.
+target (the explainer reads that the chart's Dark row of 0 is skipped, `likely`) is refused. A double battle plays the move the
+same (`confirmed`, `battle_doubles.py`'s `sight-` cases, both sides' at targets with their evasion at +3, and both foes'
+beside Tackle: 60 of 60 turns).
 
 ## Worry Seed
 
