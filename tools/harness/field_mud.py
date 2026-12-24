@@ -5,9 +5,11 @@ tile, facing and movement, each sound and each wild battle with its frame (docs/
 """
 
 import sys
+from pathlib import Path
 
-import field_snow_ice as fs
-from nds import Nds
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import field_snow_ice as fs  # noqa: E402
+from nds import Nds  # noqa: E402
 
 ZONE = 371
 PLAY = 0x02005748

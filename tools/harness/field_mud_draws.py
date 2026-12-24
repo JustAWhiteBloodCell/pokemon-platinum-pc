@@ -7,8 +7,9 @@
 import sys
 from pathlib import Path
 
-import field_snow_ice as fs
-from nds import Nds
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import field_snow_ice as fs  # noqa: E402
+from nds import Nds  # noqa: E402
 
 RNG, STEPS, WILD = 0x021BFB14, 0x0229F9F0, 0x02050E78
 BUCKET = 656  # a draw's bucket, 0-99, is its value / 656
