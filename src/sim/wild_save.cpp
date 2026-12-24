@@ -18,7 +18,7 @@ std::unexpected<Error> fail(std::string message) {
 }  // namespace
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 33;
+constexpr std::uint32_t kVersion = 34;
 constexpr unsigned kShiftBit = 1, kOfferedBit = 2;  // the save's style byte
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
@@ -184,6 +184,11 @@ std::vector<std::uint8_t> save(const State &s) {
 	put(out, s.doublesMembers[0], 1);
 	put(out, s.doublesMembers[1], 1);
 	put(out, (s.shift ? kShiftBit : 0u) | (s.switchOffered ? kOfferedBit : 0u), 1);
+	// The party a Frontier battle set aside: its size + 1, 0 for none.
+	put(out, s.keptParty ? s.keptParty->size() + 1 : 0, 1);
+	for (const battle::Battler &b : s.keptParty.value_or(std::vector<battle::Battler>{})) {
+		battle::saveBattler(out, b);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -329,6 +334,18 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	const auto style = r.get(1);
 	s.shift = (style & kShiftBit) != 0;
 	s.switchOffered = (style & kOfferedBit) != 0;
+	if (const auto kept = r.get(1); kept > partyLimit + 1) {
+		return fail("the wild state's party set aside has more than six");
+	} else if (kept != 0) {
+		s.keptParty.emplace();
+		for (std::uint64_t i = 1; i < kept && !r.cut; ++i) {
+			auto b = battle::loadBattler(r.in, r.at);
+			if (!b) {
+				return std::unexpected(b.error());
+			}
+			s.keptParty->push_back(*b);
+		}
+	}
 	if (r.cut || r.at != r.in.size()) {
 		return fail("the wild state is cut off or too long");
 	}
@@ -336,7 +353,7 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	    (s.battle && s.doubles) ||
 	    (s.doubles && (s.doublesMembers[0] >= s.party.size() || s.doublesMembers[1] >= s.party.size())) ||
 	    s.boxes.current >= boxes::kBoxCount || style > (kShiftBit | kOfferedBit) ||
-	    (s.switchOffered && (!s.shift || !s.battle))) {
+	    (s.switchOffered && (!s.shift || !s.battle)) || (s.keptParty && !s.battle)) {
 		return fail("the wild state has a damaged field");
 	}
 	if (pinned == 1) {

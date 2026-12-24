@@ -240,6 +240,8 @@ Result<bool> waitOver(State &state, Context &c, script::ScriptState &field, cons
 		return !field.saveAsked;
 	case Until::Frames:
 		return c.frames == 0 || --c.frames == 0;
+	case Until::Battle:
+		return !state.battle;
 	case Until::Screen:
 		return stepFactoryScreen(state, input != nullptr ? input->pressed : 0);
 	case Until::Printed:

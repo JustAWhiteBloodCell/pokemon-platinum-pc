@@ -143,6 +143,7 @@ void putText(std::vector<std::uint8_t> &out, const frontier::State &f) {
 	const frontier::BoxText text = f.text.value_or(frontier::BoxText{});
 	put(out, text.entry, 2);
 	put(out, static_cast<std::uint8_t>(text.printing), 1);
+	put(out, text.bank, 2);
 	for (const frontier::Word &w : f.words) {
 		put(out, static_cast<std::uint8_t>(w.kind), 1);
 		put(out, w.value, 2);
@@ -190,6 +191,7 @@ Result<void> getText(Reader &r, frontier::State &f) {
 	frontier::BoxText text;
 	text.entry = static_cast<std::uint16_t>(r.get(2));
 	const auto printing = r.get(1);
+	text.bank = static_cast<std::uint16_t>(r.get(2));
 	bool bad = open > 1 || hasText > 1 || printing > static_cast<std::uint8_t>(frontier::Printing::Hurried);
 	text.printing = static_cast<frontier::Printing>(printing);
 	for (frontier::Word &w : f.words) {
@@ -647,6 +649,7 @@ void saveFrontier(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	putFactory(out, f.factory);
 	putCastle(out, f);
 	putArcade(out, f);
+	putFacilityBattle(out, f);
 	putText(out, f);
 	putEffects(out, f);
 }
@@ -699,7 +702,7 @@ Result<void> loadFrontier(Reader &r, ScriptState &s) {
 		const auto compared = r.get(1), until = r.get(1), slot = r.get(1), waitOn = r.get(2), half = r.get(1),
 				   frames = r.get(1), ended = r.get(1);
 		if (compared > static_cast<std::uint8_t>(frontier::Compared::Greater) ||
-			until > static_cast<std::uint8_t>(frontier::Until::Frames) || slot >= frontier::kObjectSlots ||
+			until > static_cast<std::uint8_t>(frontier::Until::Battle) || slot >= frontier::kObjectSlots ||
 			half > 1 || ended > 1) {
 			return fail("the script state has a bad Frontier script");
 		}
@@ -723,6 +726,9 @@ Result<void> loadFrontier(Reader &r, ScriptState &s) {
 	}
 	if (auto arcade = getArcade(r, f); !arcade) {
 		return arcade;
+	}
+	if (auto battle = getFacilityBattle(r, f); !battle) {
+		return battle;
 	}
 	if (auto text = getText(r, f); !text) {
 		return text;

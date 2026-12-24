@@ -560,6 +560,7 @@ int main(int argc, char **argv) {
 	part.run(messageBox);
 	part.run(frontierSceneChange);
 	part.run(frontierSceneText);
+	part.run(frontierBattle);
 	playersRom(part);
 	std::printf("play_test: %zu of %zu cases run\n", part.taken, part.seen);
 	return test::finish("play_test");

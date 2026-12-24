@@ -100,10 +100,14 @@ rom::Result<void> Game::replaceDouble(std::uint8_t member) {
 
 rom::Result<void> Game::afterTurn(sim::wild::State wild) {
 	const bool asked = scripts_.battle.has_value();
+	const bool facility = scripts_.frontier && scripts_.frontier->battle;
 	const bool on = wild.battle || wild.doubles;
 	sim::FieldState state = state_;
 	script::ScriptState scripts = scripts_;
-	if (asked && !on && wild.last) {
+	if (facility && !on && wild.last) {
+		// The scene goes on with 136's result; a loss wakes nobody (frontier-scripts.md, The Frontier's battles).
+		endFrontierBattle(scripts, *wild.last);
+	} else if (asked && !on && wild.last) {
 		// The script's wait ends, with the result 236, 237 and 700 read (game-scripts.md).
 		scripts.battleResult = battleResult(*wild.last);
 		scripts.battle.reset();
@@ -120,7 +124,7 @@ rom::Result<void> Game::afterTurn(sim::wild::State wild) {
 	// A battle that ended gives the field back, which starts again (field-movement.md, Level scripts); a white-out's
 	// start was its warp's.
 	const bool ended = !on && (wild_.battle || wild_.doubles);
-	if (ended && !(wild.last == sim::wild::Outcome::Lost && !asked)) {
+	if (ended && !facility && !(wild.last == sim::wild::Outcome::Lost && !asked)) {
 		if (auto started = startField(state, scripts); !started) {
 			return started;
 		}

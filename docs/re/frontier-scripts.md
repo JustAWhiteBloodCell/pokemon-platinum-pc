@@ -370,3 +370,56 @@ W + 0x78 (0x110 bytes: the trainer at + 0, its class at + 4, its name at + 8; th
 each: species + 0, item + 2, moves + 4, trainer id + 0xC, personality + 0x10, IVs + 0x14, effort values + 0x18,
 ability + 0x20, friendship + 0x21, name + 0x22). Play keeps the trainer, class and each member's fields except the
 ability and the names, which follow from them. It refuses 0x28 in modes 2, 3 and 6 (two foes a battle).
+
+## The Battle Tower's battle
+
+Commands 133-138 work on the Tower's work block W (the explainer's reading, `likely` unless marked):
+
+| Command | Operands | What the engine plays |
+|---|---|---|
+| 133 | b K | foe K's opening line in the box: entry 3 × its trainer (W + 0x78 + 0x110 × K) of bank 614, the single-play trainers' lines; it yields once and 58 waits for the key. A custom phrase in place of the line (a record's) and bank 613 in modes 3 and 6 are not played |
+| 134 | - | W is freed; with none, nothing happens |
+| 135 | - | the battle, below; the script waits until it is over. Refused outside mode 0 |
+| 136 | v | v := 1 for a won battle, 0 for a loss, a forfeit or a draw (the game keeps it at W + 0x8CC too, which the engine does not); the streak, records and points come from 132 0x22 or 0x25 afterwards |
+| 137, 138 | x x v, x v | a link partner's choice: refused, as link play is not made |
+
+135 in mode 0 makes a battle of type 0x81, a single trainer battle with the facility bit 0x80. The player fights with
+copies of the W + 0xE party members W + 0x2A names, in that order, not the party's: each above level 50 at 50 with its
+stats worked out again (`confirmed` below). The foe is the battle's trainer of 132 0x28, its members at level 50 with
+full HP and PP, every IV the team's and the ability by the personality. The trainer AI's flags are 7 (`confirmed`).
+
+`confirmed` by `tools/harness/frontier_tower_battle.py`, which gives three Pokémon (levels 50, 60 and 40), makes the
+work block in mode 0 and replaces the scene's first 132 with `132 0x28`, 135 and 136, picks 1, 0, 2, holds each foe at
+1 HP and the player's battler at full, and logs the battle in four seeds:
+- the battle type, from the battle start's argument, is 0x81, and the set-up's four AI words are 7;
+- the level 60 member, picked first, fights at level 50 with its own moves and types;
+- with seed 0x12345678 the battle is won and 136 gives 1; the foes come in 315, 402, 47;
+- with seed 0x55AA55AA and the level 40 water Piplup picked first, the team 7, 322, 453 comes in 7, 453, 322: the
+  type score of the trainer's next Pokémon (battle.md, The trainer's next Pokémon) passes over Numel (fire and
+  ground), as a story trainer's; this battle is won too and 136 gives 1;
+- over the battle the save changes only in section 20 (the encrypted records, which change every step), the result
+  variable the harness set, and 2 bytes at section 1 + 0x28 (not read): the party, bag, money and Pokédex are as
+  before.
+
+Three of the other seeds, and a run with the player's battler held at 1 HP, did not end within 30,000 frames (the
+harness's A presses do not answer something; not looked into), so 136's 0 is not run.
+
+## The Frontier's battles
+
+What a facility's battle does differently from a story trainer's (the explainer's reading of the battle with the
+facility bit, `likely` unless marked; the engine plays the Tower's, `sim::wild::beginFacility`):
+- the battle works on the copies; the party is set aside and comes back as it was. The Tower, the Factory and the Hall
+  take nothing back; the Castle copies back HP, PP, status and held items, the Arcade only held items (not played yet);
+- no experience or effort values, no prize and no money lost, no bag, no Pokédex marks (the Pokédex `confirmed`
+  above), no SHIFT question, obedience always, and the foe trainer has no items and no lines in the battle;
+- RUN asks yes or no and, on yes, forfeits: a loss. The sim forfeits at once on a Run; play's battle screen does not
+  offer it yet (O250);
+- both sides' last Pokémon falling together is a draw, which counts as a loss; not run, as the synthetic test has no
+  move that faints both;
+- a loss wakes nobody: the scene goes on to 136;
+- the AI's flags: the Tower 7; the Factory, Castle and Arcade by the sets cleared, 0 for 0-1, 1 for 2-3, 7 for 4 or
+  more (the Brains 7, single battles only); the Hall by rank + 1, 0 below 4, 1 for 4-7, 7 for 8 or more; a double
+  battle adds 0x80.
+
+`frontier_battle_test` plays the sim's rules and 133-138 on synthetic data; `play_test` builds the copies and foes and
+keeps the result for 136.

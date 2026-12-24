@@ -47,6 +47,7 @@ enum class Until : std::uint8_t {
 	Music = 15,    // 89: the music's change to be over (State::musicChanging)
 	Save = 16,     // 115: the field's save to be written (script::ScriptState::saveAsked)
 	Frames = 17,   // 29, 31 answered: `Context::frames` more frames, as the game's passes take them
+	Battle = 18,   // 135: the facility's battle to be over (State::battle)
 };
 
 // The scene's people, looks and objects (frontier-scripts.md, Scene commands): the bounds the game asserts on.
@@ -132,8 +133,9 @@ struct Word {
 // (a `guess`: A hurries it).
 enum class Printing : std::uint8_t { AtOnce = 0, AtSpeed = 1, Hurried = 2 };
 struct BoxText {
-	std::uint16_t entry = 0;  // of the scene's message bank
+	std::uint16_t entry = 0;  // of `bank`
 	Printing printing = Printing::AtOnce;
+	std::uint16_t bank = 0;  // the message bank; 0 for the scene's
 	bool operator==(const BoxText &) const = default;
 };
 
@@ -318,6 +320,17 @@ struct FactoryScreenState {
 	bool operator==(const FactoryScreenState &) const = default;
 };
 
+// The battle 135 asks for (frontier-scripts.md, The Battle Tower's battle): the party members that fight, in the order
+// picked, the foe trainer's team and its AI flags.
+struct FacilityBattle {
+	std::vector<std::uint8_t> members;  // party slots
+	std::vector<script::TowerFoeMon> foes;
+	std::uint32_t aiFlags = 0;
+	bool operator==(const FacilityBattle &) const = default;
+};
+// How the facility's battle ended, as 136 gives it: a loss, a forfeit and a draw are all Lost.
+enum class BattleResult : std::uint8_t { Lost = 0, Won = 1 };
+
 struct State {
 	std::uint8_t scene = 0;      // K, the row of the scene table
 	std::uint16_t file = 0;      // its member of fr_script.narc
@@ -362,6 +375,8 @@ struct State {
 	bool musicChanging = false;          // until whoever plays music has made 88's change
 	bool waitIcon = false;               // 119 until 120: the box's waiting icon
 	bool videoWork = false;              // 108 until 111: the battle video's work (no video is kept)
+	std::optional<FacilityBattle> battle;     // 135's, for whoever runs the engine to make; cleared when it ends
+	std::optional<BattleResult> battleResult;  // set as it ends, for 136
 
 	bool operator==(const State &) const = default;
 };

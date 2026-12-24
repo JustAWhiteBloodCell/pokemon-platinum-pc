@@ -1,6 +1,7 @@
 // Sounds' lengths and the party's, the bag's and the save's values the scripts and the field read.
 
 #include "apps/play.h"
+#include "apps/play_frontier.h"
 
 #include <algorithm>
 #include <bit>
@@ -366,21 +367,15 @@ std::uint16_t filledBoxSlots(const sim::wild::State &wild) {
 
 rom::Result<std::vector<script::FacilityMember>> facilityParty(std::span<const sim::battle::Battler> party,
 																 const sim::battle::Data &data) {
-	constexpr std::uint8_t kFacilityLevel = 50;
 	std::vector<script::FacilityMember> out;
-	for (sim::battle::Battler b : party) {
-		if (!b.egg && b.level > kFacilityLevel) {
-			if (b.species >= data.species.size() || data.species[b.species].growthRate >= data.growth.size()) {
-				return std::unexpected(rom::Error{std::format("no species {} or its growth rate", b.species)});
-			}
-			const std::uint16_t hp = b.hp, lost = static_cast<std::uint16_t>(b.maxHp - std::min(b.hp, b.maxHp));
-			b.level = kFacilityLevel;
-			b.experience = data.growth[data.species[b.species].growthRate][kFacilityLevel];
-			sim::battle::setStats(b, data.species[b.species]);
-			b.hp = hp == 0 ? 0 : static_cast<std::uint16_t>(b.maxHp > lost ? b.maxHp - lost : 1);
+	for (const sim::battle::Battler &member : party) {
+		auto b = facilityCopy(member, data);
+		if (!b) {
+			return std::unexpected(b.error());
 		}
-		script::FacilityMember m{.species = b.species, .form = b.form, .level = b.level, .hp = b.hp, .maxHp = b.maxHp,
-								 .moves = b.moves, .pp = b.pp, .status = b.status, .item = b.item, .egg = b.egg};
+		script::FacilityMember m{.species = b->species, .form = b->form, .level = b->level, .hp = b->hp,
+								 .maxHp = b->maxHp, .moves = b->moves, .pp = b->pp, .status = b->status,
+								 .item = b->item, .egg = b->egg};
 		for (std::size_t k = 0; k < m.moves.size(); ++k) {
 			m.maxPp[k] = m.moves[k] != 0 && m.moves[k] < data.moves.size() ? data.moves[m.moves[k]].pp : 0;
 		}

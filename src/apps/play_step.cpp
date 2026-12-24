@@ -565,6 +565,11 @@ rom::Result<void> Game::takeScriptChanges(sim::FieldState &state, script::Script
 			return std::unexpected(begun.error());
 		}
 	}
+	// The scene's 135 asks for a Frontier facility's battle, which begins now (frontier-scripts.md, The Frontier's
+	// battles).
+	if (auto begun = beginFrontierBattle(wild, *wildWorld_, scripts); !begun) {
+		return begun;
+	}
 	// A Pokémon or an egg a script gives (150, 151) joins the party now, or is dropped when it is full.
 	if (scripts.gift) {
 		const script::Gift gift = *scripts.gift;

@@ -10,6 +10,7 @@
 #include "fs/tree.h"
 #include "rom/rom.h"
 #include "script/state.h"
+#include "sim/wild.h"
 
 // What play needs from the ROM to run the Battle Frontier's scenes 708 asks for (frontier-scripts.md).
 namespace pt::apps {
@@ -48,5 +49,21 @@ struct SceneWords {
 	std::array<std::uint16_t, script::bufferCount> values{};
 };
 [[nodiscard]] std::optional<SceneWords> sceneWords(const script::ScriptState &field);
+
+// A party member's copy a Frontier facility's battle fights with (frontier-castle.md, The party's copies): above level
+// 50 brought to 50 with that level's experience and its stats worked out again, its HP short of the most by as much
+// as before (`guess`). Refused: a species or growth rate past the data.
+[[nodiscard]] rom::Result<sim::battle::Battler> facilityCopy(sim::battle::Battler b, const sim::battle::Data &data);
+// A member a facility built for a foe trainer (script::TowerFoeMon) as a battler at `level`: its moves at their full
+// PP, every IV its IVs, its effort values, held item and friendship, the ability by its personality, full HP.
+// Refused: a form, a species past the data.
+[[nodiscard]] rom::Result<sim::battle::Battler> facilityFoe(const script::TowerFoeMon &mon, std::uint8_t level,
+															const sim::battle::Data &data);
+// The battle the scene's 135 asks for (frontier::State::battle) begins, when none is on: the party members it names
+// as their copies, against its foes at level 50 (sim::wild::beginFacility).
+[[nodiscard]] rom::Result<void> beginFrontierBattle(sim::wild::State &wild, const sim::wild::World &world,
+													const script::ScriptState &field);
+// The facility's battle ended as `last`: 136's result is kept and the scene goes on.
+void endFrontierBattle(script::ScriptState &field, sim::wild::Outcome last);
 
 }  // namespace pt::apps

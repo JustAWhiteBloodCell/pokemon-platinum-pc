@@ -92,6 +92,8 @@ Result<void> getCastle(Reader &r, frontier::State &f);
 // The Battle Arcade's work block (state_arcade.cpp).
 void putArcade(std::vector<std::uint8_t> &out, const frontier::State &f);
 Result<void> getArcade(Reader &r, frontier::State &f);
+void putFacilityBattle(std::vector<std::uint8_t> &out, const frontier::State &f);
+Result<void> getFacilityBattle(Reader &r, frontier::State &f);
 Result<void> loadFrontier(Reader &r, ScriptState &s);
 
 }  // namespace pt::script::state_parts

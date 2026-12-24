@@ -2,6 +2,7 @@
 
 #include "apps/play_frontier.h"
 #include "frontier/commands.h"
+#include "sim/battle/party.h"
 #include "play.h"
 #include "rom_fixture.h"
 
@@ -178,6 +179,72 @@ void frontierFactoryRom(const rom::Image &image, const fs::Tree &tree) {
 		}
 	}
 	messagePace(image);
+}
+
+// 135's battle in play (frontier-scripts.md, The Frontier's battles): the picks' copies, a level 60 member at 50 with
+// its stats worked out again and the HP it had lost lost still, against the foe's members built at 50 with full HP and
+// PP, every IV the record's and the ability by the personality; 136's result kept as it ends. 133's line shows from
+// bank 614.
+void frontierBattle() {
+	constexpr std::uint16_t kTackle = 1, kSpecies = 1, kLost = 10;
+	sim::wild::World world;
+	sim::battle::Data &d = world.battle;
+	d.moves.resize(2);
+	d.moves[kTackle].power = 40;
+	d.moves[kTackle].accuracy = 100;
+	d.moves[kTackle].pp = 35;
+	d.species.resize(2);
+	d.species[kSpecies].baseStats = {50, 50, 50, 50, 50, 50};
+	d.species[kSpecies].abilities = {3, 4};
+	formats::ExperienceTable table{};
+	for (std::size_t l = 2; l <= 100; ++l) {
+		table[l] = static_cast<std::uint32_t>(l * l * l);
+	}
+	d.growth = {table};
+	sim::battle::Battler own;
+	own.species = kSpecies;
+	own.level = 60;
+	own.moves = {kTackle, 0, 0, 0};
+	own.pp = {20, 0, 0, 0};
+	sim::battle::setStats(own, d.species[kSpecies]);
+	own.hp = static_cast<std::uint16_t>(own.maxHp - kLost);
+	sim::wild::State wild;
+	wild.party = {own, own};
+	wild.party[1].level = 5;
+	sim::battle::setStats(wild.party[1], d.species[kSpecies]);
+	wild.party[1].hp = wild.party[1].maxHp;
+	script::TowerFoeMon foe{.species = kSpecies, .moves = {kTackle, 0, 0, 0}, .personality = 1, .ivs = 31};
+	script::ScriptState field;
+	field.frontier = frontier::State{};
+	field.frontier->battle = frontier::FacilityBattle{.members = {0, 1}, .foes = {foe, foe}, .aiFlags = 7};
+	const sim::wild::State before = wild;
+	PT_CHECK(apps::beginFrontierBattle(wild, world, field).has_value());
+	PT_CHECK(wild.battle && wild.keptParty && *wild.keptParty == before.party && wild.party.size() == 2);
+	if (!wild.battle || wild.party.size() != 2) {
+		return;
+	}
+	const sim::battle::Battler &copy = wild.party[0];
+	PT_CHECK(copy.level == 50 && copy.maxHp < own.maxHp && copy.hp == copy.maxHp - kLost && wild.party[1].level == 5);
+	PT_CHECK(copy.experience == table[50] && wild.battle->aiFlags == 7 && wild.battle->reserves == 1);
+	const sim::battle::Battler &met = wild.battle->battlers[1];
+	PT_CHECK(met.level == 50 && met.hp == met.maxHp && met.pp[0] == 35 && met.ivs == 0x3FFFFFFFu && met.ability == 4);
+	const sim::wild::State on = wild;
+	PT_CHECK(apps::beginFrontierBattle(wild, world, field).has_value() && wild == on);  // one is on: nothing new
+	apps::endFrontierBattle(field, sim::wild::Outcome::Lost);
+	PT_CHECK(!field.frontier->battle && field.frontier->battleResult == frontier::BattleResult::Lost);
+	field.frontier->battle = frontier::FacilityBattle{.members = {0}, .foes = {foe}, .aiFlags = 7};
+	apps::endFrontierBattle(field, sim::wild::Outcome::Won);
+	PT_CHECK(field.frontier->battleResult == frontier::BattleResult::Won);
+	foe.form = 1;
+	field.frontier->battle = frontier::FacilityBattle{.members = {0}, .foes = {foe}, .aiFlags = 7};
+	wild = before;
+	PT_CHECK(!apps::beginFrontierBattle(wild, world, field) && wild == before);  // a form is not played
+	frontier::State scene;
+	scene.messages = 365;
+	scene.boxOpen = true;
+	scene.text = frontier::BoxText{60, frontier::Printing::AtSpeed, 614};
+	const auto shown = apps::sceneMessage(scene);
+	PT_CHECK(shown && shown->bank == 614 && shown->index == 60);
 }
 
 }  // namespace pt::play_test

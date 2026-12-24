@@ -108,8 +108,8 @@ struct State {
 	std::optional<battle::BattleState> doubles;
 	std::array<std::uint8_t, 2> doublesMembers{};
 	std::uint8_t fighting = 0;  // the party member out in the battle
-	// The seed the next battle starts from, when a test pins it. The game's seed is not known (O43); unpinned, the field
-	// generator's state at the start is used.
+	// The seed the next battle starts from, when a test pins it. The game's seed is not known (O43); unpinned, the
+	// field generator's state at the start is used.
 	std::optional<std::uint32_t> battleSeed;
 	std::optional<Outcome> last;  // how the last battle ended
 	std::uint16_t trainer = 0;    // the enemy trainer of the battle that is on, 0 in a wild battle
@@ -136,6 +136,9 @@ struct State {
 	// switch (battle.md, Battle style), and `switchOffered` waits for answer. Set by beginTrainer.
 	bool shift = false;
 	bool switchOffered = false;
+	// While a Battle Frontier facility's battle is on (beginFacility): the player's own party, set aside while its
+	// copies fight in `party`.
+	std::optional<std::vector<battle::Battler>> keptParty;
 	bool operator==(const State &) const = default;
 };
 
@@ -183,6 +186,20 @@ struct WildForm {
                                          std::uint16_t species, std::uint8_t level,
                                          std::optional<WildForm> form = std::nullopt);
 
+// State::trainer for a Battle Frontier foe, whose team the facility builds: no trainer record stands behind it.
+inline constexpr std::uint16_t kFacilityTrainer = 0xFFFF;
+// A Battle Frontier facility's battle (frontier-scripts.md, The Frontier's battles): the copies of the party the
+// facility made, in their order, and the foe trainer's team as it built it.
+struct FacilityStart {
+	std::vector<battle::Battler> party, foes;
+	std::uint32_t aiFlags = 0;  // the trainer's AI flags (battle::BattleState::aiFlags)
+};
+// Begins it: the player's party is set aside (State::keptParty) and the copies fight in its place, the first able as
+// the fighter, against the foes in order with the trainer's next Pokémon picked as a story trainer's. The foe
+// trainer has no items; nothing is marked in the Pokédex; SHIFT's question is never asked. Refused: no copy able to
+// fight, no foe or more than six, a battle already on. On an error the state is unchanged.
+[[nodiscard]] Result<void> beginFacility(State &state, const World &world, const FacilityStart &start);
+
 // A trainer battle a script asks for: trainer numbers, 0 for none (script::BattleRequest).
 struct TrainerStart {
 	std::uint16_t enemy1 = 0, partner = 0, enemy2 = 0;
@@ -224,18 +241,19 @@ struct Choice {
 // One turn of the battle, or a switch (battle.md, Switching): the fighter's HP and PP go back to its party entry and
 // the member comes in. When the player's fighter faints and another can fight, the battle waits (`waiting`) until a
 // Switch sends one in. When the foe faints, the player loses or runs away, the battle ends, the fighter's HP and PP go
-// back, and `last` says how; a loss costs money (battle::moneyLost, in Turn::moneyLost); a win gives each member that took part and stands its share of experience
-// (battle::gain), in Turn::gains, the fighter's also in Turn::gain; a beaten trainer pays its prize (battle::prize, in
-// Turn::prize; money stops at 999,999). When a trainer's Pokémon faints and the trainer has
-// one more, the gains are given, the fighter's battler takes them, and the next member comes in (battle::sendIn).
-// An Item takes one from the bag and plays it (usable says which): a ball with its draws from the field's generator,
-// or HP for `member` (the fighter's in the battle, another's in the party) and a turn as battle::step plays an item;
-// a ball that catches ends the battle with Caught,
-// and the wild Pokémon joins the party (catch), its gains none.
-// Refused: anything but a Switch while waiting, a trainer's Pokémon fainting with more than one left (which comes
-// next is not known, O44), a question waiting (State::switchOffered), and whatever battle::step refuses. On an error
-// the state is unchanged. Under SHIFT, when the trainer sends in its next Pokémon and another party member can fight,
-// the battle asks whether to switch (State::switchOffered).
+// back, and `last` says how; a loss costs money (battle::moneyLost, in Turn::moneyLost); a win gives each member that
+// took part and stands its share of experience (battle::gain), in Turn::gains, the fighter's also in Turn::gain; a
+// beaten trainer pays its prize (battle::prize, in Turn::prize; money stops at 999,999). When a trainer's Pokémon
+// faints and the trainer has more, the gains are given, the fighter's battler takes them, and the next member comes in,
+// picked by battle::nextMember (battle.md, The trainer's next Pokémon). An Item takes one from the bag and plays it
+// (usable says which): a ball with its draws from the field's generator, or HP for `member` (the fighter's in the
+// battle, another's in the party) and a turn as battle::step plays an item; a ball that catches ends the battle with
+// Caught, and the wild Pokémon joins the party (catch), its gains none. In a Frontier facility's battle (beginFacility)
+// no experience is given and no money paid or lost; Run forfeits, ending it at once as Lost; both sides' last Pokémon
+// fainting together is Lost; at the end the party set aside comes back as it was. Refused: anything but a Switch while
+// waiting, an Item in a Frontier facility's battle, a question waiting (State::switchOffered), and whatever
+// battle::step refuses. On an error the state is unchanged. Under SHIFT, when the trainer sends in its next Pokémon and
+// another party member can fight, the battle asks whether to switch (State::switchOffered).
 [[nodiscard]] Result<battle::Turn> choose(State &state, const World &world, const Choice &choice);
 
 // Answers SHIFT's question after a trainer's send-in (battle.md, Battle style): `member` comes in for the fighter, with

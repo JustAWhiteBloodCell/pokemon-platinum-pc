@@ -1,5 +1,5 @@
-// The Battle Tower's Frontier command 132 (frontier-scripts.md, The Battle Tower's 132): the cases the engine plays,
-// on the work block field command 475 made (script::TowerWork).
+// The Battle Tower's Frontier commands 132-138 (frontier-scripts.md, The Battle Tower's 132; The Battle Tower's
+// battle): 132's cases the engine plays and the battle, on the work block field command 475 made (script::TowerWork).
 
 #include <algorithm>
 #include <format>
@@ -23,6 +23,10 @@ constexpr std::uint16_t kReturnFlag = 0x966;  // as field command 477 5
 constexpr std::uint8_t kSetBattles = 7, kPrintShift = 1, kPrintBits = 3, kPartnerShift = 5,
 					   kPartnerBits = 7, kPartnerMode = 2;
 constexpr std::uint16_t kGirlLook = 0x61;
+constexpr std::uint16_t kFoeLine = 133, kFreeWork = 134, kBattle = 135, kResult = 136, kLinkChoice = 137,
+						kLinkWait = 138;
+constexpr std::uint16_t kTrainerLines = 614, kLinesPerTrainer = 3;  // the single-play trainers' bank
+constexpr std::uint32_t kTowerAi = 7;                               // frontier-scripts.md, The Battle Tower's battle
 enum class LookOf : std::uint16_t { Player = 0, Partner = 1, PartnerRow = 2 };
 
 // 132 (h S, x V, v R): case S of the Tower's command, on the field's work block.
@@ -151,6 +155,70 @@ Result<Flow> onTowerScene(Machine &m) {
 	return Flow::Continue;
 }
 
+// 133 (b K): foe K's opening line in the box, entry 3 × its trainer of bank 614; it yields once.
+Result<Flow> onFoeLine(Machine &m) {
+	auto k = m.u8();
+	if (!k) {
+		return std::unexpected(k.error());
+	}
+	const std::optional<script::TowerWork> &tower = m.field().tower;
+	if (!tower || *k >= tower->foes.size()) {
+		return fail(std::format("133: foe {} needs the Tower's work block and a foe 0 or 1", *k));
+	}
+	m.state().boxOpen = true;
+	m.state().text = BoxText{static_cast<std::uint16_t>(kLinesPerTrainer * tower->foes[*k].trainer),
+							 Printing::AtSpeed, kTrainerLines};
+	return Flow::Yield;
+}
+
+// 134: the work block is freed; with none, nothing happens.
+Result<Flow> onFreeWork(Machine &m) {
+	m.field().tower.reset();
+	return Flow::Continue;
+}
+
+// 135: the battle, in mode 0: the party members W + 0x2A picked, W + 0xE of them in the order picked, against the
+// battle's foe's team, with AI flags 7. The script waits until it is over (State::battle).
+Result<Flow> onBattle(Machine &m) {
+	const std::optional<script::TowerWork> &tower = m.field().tower;
+	if (!tower) {
+		return fail("135 needs the Tower's work block, which field command 475 makes");
+	}
+	const script::TowerWork &w = *tower;
+	if (w.mode != 0) {
+		return fail(std::format("135 in mode {} (a double or multi battle) is not played", w.mode));
+	}
+	if (w.partySize == 0 || w.partySize > w.slots.size()) {
+		return fail(std::format("135 with a party of {}", w.partySize));
+	}
+	FacilityBattle battle{.members = {w.slots.begin(), w.slots.begin() + w.partySize},
+						  .foes = {w.foes[0].team.begin(), w.foes[0].team.begin() + w.partySize},
+						  .aiFlags = kTowerAi};
+	m.state().battle = std::move(battle);
+	m.state().battleResult.reset();
+	m.context().until = Until::Battle;
+	return Flow::Yield;
+}
+
+// 136 (v V): V is 1 for a won battle and 0 for a loss, a forfeit or a draw.
+Result<Flow> onResult(Machine &m) {
+	auto out = m.variable();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const std::optional<BattleResult> result = m.state().battleResult;
+	if (!result) {
+		return fail("136 with no battle over");
+	}
+	**out = static_cast<std::uint16_t>(*result);
+	return Flow::Continue;
+}
+
+// 137 and 138: a link partner's choice; with no link play they never end.
+Result<Flow> onLink(Machine &m) {
+	return fail(std::format("{}: a link partner's command: link play is not made", m.command()));
+}
+
 }  // namespace
 
 // 132 0x28, in modes 0 and 1: the foe team of the battle's trainer (script::buildTowerTeam), the player's team not
@@ -173,6 +241,12 @@ Result<void> buildTowerFoeTeam(script::TowerWork &w, const script::Input::Facili
 
 void addTower(Commands &c) {
 	c.set(kTowerScene, onTowerScene);
+	c.set(kFoeLine, onFoeLine);
+	c.set(kFreeWork, onFreeWork);
+	c.set(kBattle, onBattle);
+	c.set(kResult, onResult);
+	c.set(kLinkChoice, onLink);
+	c.set(kLinkWait, onLink);
 }
 
 }  // namespace pt::frontier

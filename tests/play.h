@@ -89,6 +89,7 @@ void darkRooms(const rom::Image &image, const apps::PlayOptions &base);
 void legendPlayed(const rom::Image &image, apps::PlayOptions options);
 void frontierSceneChange();
 void frontierSceneText();
+void frontierBattle();
 void frontierFactoryRom(const rom::Image &image, const fs::Tree &tree);
 void bagPush(const rom::Image &image, const apps::PlayOptions &base);
 void canalaveLift(const rom::Image &image, const apps::PlayOptions &base);

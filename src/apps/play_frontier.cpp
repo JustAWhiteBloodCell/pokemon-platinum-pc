@@ -168,7 +168,7 @@ std::optional<script::Message> sceneMessage(const frontier::State &scene) {
 		return std::nullopt;
 	}
 	script::Message out;
-	out.bank = scene.messages;
+	out.bank = scene.text->bank != 0 ? scene.text->bank : scene.messages;
 	out.index = scene.text->entry;
 	out.atOnce = scene.text->printing == frontier::Printing::AtOnce;
 	return out;

@@ -365,6 +365,42 @@ Result<void> beginTrainerBattle(State &state, const World &world, const TrainerS
 	return {};
 }
 
+Result<void> beginFacility(State &state, const World &world, const FacilityStart &start) {
+	if (state.battle || state.doubles) {
+		return fail("wild: a battle is already on");
+	}
+	if (start.foes.empty() || start.foes.size() > partyLimit || start.party.size() > partyLimit) {
+		return fail(std::format("wild: a Frontier battle of {} against {}", start.party.size(), start.foes.size()));
+	}
+	State next = state;
+	next.keptParty = std::move(next.party);
+	next.party = start.party;
+	const auto fighter = lead(next);
+	if (!fighter) {
+		return fail("wild: a Frontier battle with no copy able to fight");
+	}
+	auto player = fighterOf(next.party[*fighter], world);
+	if (!player) {
+		return std::unexpected(player.error());
+	}
+	const std::uint32_t seed = next.battleSeed.value_or(next.field.state);
+	next.battleSeed.reset();
+	next.battle = battle::begin(battle::Kind::Trainer, *player, start.foes.front(), seed, false, world.battle);
+	next.battle->aiFlags = start.aiFlags;
+	next.battle->trainerItems = {};
+	next.battle->trainerParty = static_cast<std::uint8_t>(start.foes.size());
+	setReserves(*next.battle, start.foes);
+	next.fighting = *fighter;
+	next.participants = static_cast<std::uint8_t>(1u << *fighter);
+	next.trainer = kFacilityTrainer;
+	next.enemyMember = 0;
+	next.shift = false;
+	next.switchOffered = false;
+	next.last.reset();
+	state = std::move(next);
+	return {};
+}
+
 Result<void> beginTrainer(State &state, const World &world, const TrainerStart &start) {
 	State next = state;
 	const std::uint8_t place = start.zone && *start.zone < world.zonePlaces.size() ? world.zonePlaces[*start.zone] : 0;

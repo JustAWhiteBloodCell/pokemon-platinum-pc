@@ -16,6 +16,29 @@ std::unexpected<Error> fail(std::string message) {
 	return std::unexpected(Error{std::move(message)});
 }
 
+// The battle's end: a Frontier facility's party set aside comes back as it was (frontier-scripts.md, The Frontier's
+// battles).
+void endBattle(State &next) {
+	next.battle.reset();
+	next.trainer = 0;
+	next.enemyMember = 0;
+	next.participants = 0;
+	next.shift = false;
+	if (next.keptParty) {
+		next.party = std::move(*next.keptParty);
+		next.keptParty.reset();
+		next.fighting = 0;
+	}
+}
+
+// The species seen in the Pokédex, but not in a Frontier facility's battle (frontier-scripts.md, The Frontier's
+// battles).
+void seen(State &next, std::uint16_t species) {
+	if (!next.keptParty) {
+		markDex(next.dexSeen, species);
+	}
+}
+
 }  // namespace
 
 // The Great Marsh's menu (battle.md, The Great Marsh's battle): Ball, Bait, Mud and Run, each the turn's only
@@ -66,6 +89,18 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	}
 	if (state.switchOffered) {
 		return fail("wild: answer the question whether to switch first");
+	}
+	if (state.keptParty && choice.kind == Choice::Kind::Item) {
+		return fail("wild: no bag in a Frontier facility's battle");
+	}
+	if (state.keptParty && choice.kind == Choice::Kind::Run) {
+		// RUN forfeits a Frontier facility's battle, which counts as a loss (frontier-scripts.md, The Frontier's
+		// battles).
+		State next = state;
+		next.last = Outcome::Lost;
+		endBattle(next);
+		state = std::move(next);
+		return battle::Turn{};
 	}
 	const bool ball = choice.kind == Choice::Kind::Item && choice.item >= battle::kMasterBall &&
 	                  choice.item <= battle::kPokeBall;
@@ -169,7 +204,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	// and to share.
 	if (const auto in = turn->enemySwitched ? turn->enemySwitched : turn->forcedIn; in) {
 		next.enemyMember = *in;
-		markDex(next.dexSeen, b.battlers[1].species);
+		seen(next, b.battlers[1].species);
 		next.participants = static_cast<std::uint8_t>(1u << next.fighting);
 	}
 	if (!b.over) {
@@ -197,8 +232,12 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			return turn;
 		}
 		next.last = Outcome::Lost;
-		turn->moneyLost = battle::moneyLost(next.party, next.badges, next.money, world.battle);
-		next.money -= turn->moneyLost;
+		if (!next.keptParty) {
+			turn->moneyLost = battle::moneyLost(next.party, next.badges, next.money, world.battle);
+			next.money -= turn->moneyLost;
+		}
+	} else if (next.keptParty && out.hp == 0 && b.reserves == 0 && !lead(next)) {
+		next.last = Outcome::Lost;  // a Frontier battle's draw is a loss (frontier-scripts.md, The Frontier's battles)
 	} else {
 		std::uint8_t share = 0;
 		for (std::size_t m = 0; m < next.party.size(); ++m) {
@@ -206,8 +245,8 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		}
 		for (std::size_t m = 0; m < next.party.size(); ++m) {
 			battle::Battler &p = next.party[m];
-			if ((unsigned{next.participants} >> m & 1u) == 0 || p.hp == 0) {
-				continue;
+			if ((unsigned{next.participants} >> m & 1u) == 0 || p.hp == 0 || next.keptParty) {
+				continue;  // a Frontier facility's battle gives none (frontier-scripts.md, The Frontier's battles)
 			}
 			const bool traded = p.trainerId != next.trainerId;
 			auto gained = battle::gain(p, b.battlers[1], b.kind, world.battle, traded, share, b.place);
@@ -233,7 +272,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 				return std::unexpected(member.error());
 			}
 			next.enemyMember = *member;
-			markDex(next.dexSeen, b.battlers[1].species);
+			seen(next, b.battlers[1].species);
 			next.participants = static_cast<std::uint8_t>(1u << next.fighting);
 			bool another = false;
 			for (std::size_t m = 0; m < next.party.size(); ++m) {
@@ -244,7 +283,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			state = std::move(next);
 			return turn;
 		}
-		if (next.trainer != 0) {
+		if (next.trainer != 0 && !next.keptParty) {
 			auto paid = battle::prize(next.trainer, world.battle);
 			if (!paid) {
 				return std::unexpected(paid.error());
@@ -255,11 +294,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		}
 		next.last = Outcome::Won;
 	}
-	next.battle.reset();
-	next.trainer = 0;
-	next.enemyMember = 0;
-	next.participants = 0;
-	next.shift = false;
+	endBattle(next);
 	state = std::move(next);
 	return turn;
 }
