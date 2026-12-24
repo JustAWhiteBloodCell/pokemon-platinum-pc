@@ -163,10 +163,9 @@ inline constexpr std::uint16_t repelEndScript = 2032;
 [[nodiscard]] bool repelStep(State &state);
 
 // After the field's step: the player arrived on a tile of `zone` with `behaviour`. On a tile that meets wild Pokémon
-// on land, with a party member able to fight, the encounter rule draws; if it starts a battle, the wild Pokémon is
-// built and the battle begins; while a repel works, not when the wild level is below the lead's. Water tiles are
-// refused (surfing is not played). `hour` as sim::grassStep. Returns
-// whether a battle began. On an error the state is unchanged.
+// with a party member able to fight, the encounter rule draws (sim::grassStep on land, sim::waterStep on water); if it
+// starts a battle, the wild Pokémon is built and the battle begins; while a repel works, not when the wild level is
+// below the lead's. `hour` as sim::grassStep. Returns whether a battle began. On an error the state is unchanged.
 [[nodiscard]] Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
                                   std::uint8_t hour);
 
@@ -183,8 +182,9 @@ inline constexpr std::uint16_t repelEndScript = 2032;
 [[nodiscard]] Result<bool> endCast(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour);
 
 // Sweet Scent's end (sim::FieldState::scented) with the player on a tile of `zone` with `behaviour`: as arrive, but
-// the draw is sim::scentDraw, with no gate or rate check. Returns false where arrive meets nothing (no encounter tile,
-// nobody able to fight, no record or a grass rate of 0); the caller then starts sim::scentNothingScript.
+// the draw is sim::scentDraw (sim::waterScent on water), with no gate or rate check. Returns false where arrive meets
+// nothing (no encounter tile, nobody able to fight, no record or a rate of 0); the caller then starts
+// sim::scentNothingScript.
 [[nodiscard]] Result<bool> scent(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
                                  std::uint8_t hour);
 

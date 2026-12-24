@@ -29,4 +29,12 @@ struct WildEncounter {
 [[nodiscard]] rom::Result<std::optional<WildEncounter>> scentDraw(Lcg &field, const formats::EncounterRecord &record,
 																  std::uint8_t hour);
 
+// The encounter draws of one surfing step onto water (encounters.md, On water), from the field's generator: the steps
+// gate (below 5) while `steps` is below 8 - rate / 10, which then adds one; below 30; below the table's rate; then the
+// slot and the level. None when the table's rate is 0.
+[[nodiscard]] std::optional<WildEncounter> waterStep(Lcg &field, std::uint8_t &steps, const formats::WaterTable &table);
+
+// Sweet Scent's draw on water: the slot and the level alone, none when the table's rate is 0.
+[[nodiscard]] std::optional<WildEncounter> waterScent(Lcg &field, const formats::WaterTable &table);
+
 }  // namespace pt::sim

@@ -19,7 +19,6 @@ from a new game has played the first 24 places, to Eterna City.
 - A Pokémon that knows four moves learns no new one when it gains a level. Exp. Share and Lucky Egg do nothing.
 - Where a battle rule is not measured yet, mostly from Hearthome City on, the battle goes on by a simpler one than the
   game's: a move may do only its damage, and a trainer may choose otherwise.
-- Water has no wild Pokémon.
 - After the League, the Battle Factory ends when its first battle starts.
 - Pokémon evolve after a battle, but not yet by a stone, a Rare Candy or a trade.
 - Item balls on the ground are not drawn. You can still pick them up.

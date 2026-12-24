@@ -9,8 +9,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <optional>
 #include <sstream>
 #include <string>
+#include <utility>
 
 #include "fs/tree.h"
 #include "rom/rom.h"
@@ -201,6 +203,60 @@ void gamesTrials() {
 	std::printf("rng_test: the game's trials: %d played, %d the same\n", trials, same);
 }
 
+// Water (encounters.md, On water): seeds from tools/harness/script_surf_encounters.py on a table with Route 218's
+// rate and level ranges (species made up): the game's slot and level, or nothing; the step counter as on grass.
+void water() {
+	formats::WaterTable table;
+	table.rate = 10;
+	constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 5> kLevels{
+		{{30, 20}, {30, 20}, {40, 20}, {40, 20}, {40, 20}}};  // highest, lowest
+	for (std::size_t i = 0; i < table.slots.size(); ++i) {
+		table.slots[i] = {kLevels[i].first, kLevels[i].second, static_cast<std::uint16_t>(i + 1)};
+	}
+	struct Trial {
+		std::uint32_t seed;
+		std::optional<sim::WildEncounter> want;
+	};
+	const std::array trials{Trial{0x0172422D, sim::WildEncounter{0, 1, 23}},
+							Trial{0x05DDD442, sim::WildEncounter{3, 4, 26}},
+							Trial{0x81150B37, sim::WildEncounter{1, 2, 24}},
+							Trial{0x4EBB2416, sim::WildEncounter{0, 1, 29}},
+							Trial{0x50CD13B5, std::nullopt},
+							Trial{0x00372746, std::nullopt},
+							Trial{0xFCD21AEF, std::nullopt}};
+	for (const Trial &t : trials) {
+		sim::Lcg r{t.seed};
+		std::uint8_t steps = 0;
+		PT_CHECK(sim::waterStep(r, steps, table) == t.want && steps == 1);
+	}
+	// Past the steps gate's end (7 at rate 10) the gate draws nothing and the counter stays; at 6 the first bucket is
+	// the gate's (encounters.md, On water: the seeds of script_surf_encounters.py's `cap` trials).
+	const std::array past{Trial{0x0B4DE713, sim::WildEncounter{1, 2, 26}},
+						  Trial{0x8DEB2645, sim::WildEncounter{0, 1, 22}},
+						  Trial{0x76B1C2F3, sim::WildEncounter{0, 1, 29}},
+						  Trial{0x50CD13B5, sim::WildEncounter{0, 1, 28}},
+						  Trial{0x4FCD33A4, sim::WildEncounter{1, 2, 28}}};
+	constexpr std::uint8_t kGateEnd = 7;
+	for (const Trial &t : past) {
+		sim::Lcg r{t.seed};
+		std::uint8_t steps = kGateEnd;
+		PT_CHECK(sim::waterStep(r, steps, table) == t.want && steps == kGateEnd);
+		sim::Lcg early{t.seed};
+		steps = static_cast<std::uint8_t>(kGateEnd - 1);
+		PT_CHECK(!sim::waterStep(early, steps, table) && steps == kGateEnd);
+	}
+	std::uint8_t steps = kGateEnd;
+	formats::WaterTable none;
+	sim::Lcg q{0x0172422D};
+	PT_CHECK(!sim::waterStep(q, steps, none) && q.state == 0x0172422D && !sim::waterScent(q, none));
+	sim::Lcg scent{0x12345678};
+	const auto drawn = sim::waterScent(scent, table);
+	sim::Lcg twice{0x12345678};
+	twice.next();
+	twice.next();
+	PT_CHECK(drawn && drawn->level >= 20 && drawn->level <= 40 && scent == twice);
+}
+
 }  // namespace
 
 int main() {
@@ -211,5 +267,6 @@ int main() {
 	scent();
 	hours();
 	gamesTrials();
+	water();
 	return test::finish("rng_test");
 }

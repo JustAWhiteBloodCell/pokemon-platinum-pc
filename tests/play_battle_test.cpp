@@ -481,4 +481,115 @@ void gamesWalks(const rom::Image &image) {
 				walks.size(), steps);
 }
 
+// Surfing onto Route 218's water (encounters.md, On water; tools/harness/script_surf_encounters.py): from the bank at
+// (79, 745) facing right, A with badge 3 and a member who knows Surf runs Surf's script, which puts the player on the
+// water at (80, 745). A step with the harness's seed 0x50CD13B5 meets nothing; the next, with 0x0172422D, meets the
+// surf table's slot 0 at level 23, as the game did.
+void surfToBattle(const rom::Image &image) {
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 388;
+	options.at = std::array<std::int32_t, 2>{79, 745};
+	options.facing = sim::Facing::Right;
+	options.badges = 1u << 3;
+	sim::battle::Battler member;
+	member.species = 387;
+	member.level = 50;
+	member.hp = member.maxHp = 150;
+	member.attack = member.defence = member.speed = member.spAttack = member.spDefence = 60;
+	member.moves = {33, 57, 0, 0};
+	member.pp = {35, 15, 0, 0};
+	options.party = {member};
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made) {
+		std::fprintf(stderr, "%s\n", made.error().message.c_str());
+		return;
+	}
+	apps::Game &g = **made;
+	for (int k = 0; k < 900 && !(g.state().ride == sim::Ride::Surf && g.scripts().contexts.empty()); ++k) {
+		PT_CHECK(g.step({}, k % 30 == 0).has_value());
+	}
+	PT_CHECK(g.state().ride == sim::Ride::Surf && g.state().x == 80 && g.state().z == 745);
+	const auto stepTo = [&](std::uint32_t seed, std::int32_t x) {
+		g.pin({.field = seed, .steps = 5});
+		for (int k = 0; k < 60 && !g.battle() && !(g.state().x == x && g.state().motion == sim::Motion::Stand); ++k) {
+			auto stepped = g.step({.dx = static_cast<std::int8_t>(k < 2 ? 1 : 0)});
+			PT_CHECK(stepped.has_value());
+			if (!stepped) {
+				std::fprintf(stderr, "%s\n", stepped.error().message.c_str());
+				return;
+			}
+		}
+	};
+	stepTo(0x50CD13B5u, 81);
+	PT_CHECK(g.state().x == 81 && !g.battle());
+	stepTo(0x0172422Du, 82);
+	PT_CHECK(g.battle() && g.state().x == 82);
+	if (g.battle()) {
+		PT_CHECK(g.battle()->battlers[1].level == 23 && g.battle()->battlers[1].species != 0);
+	}
+}
+
+// Route 218 crossed on the water (zone 388; encounters.md, On water): Surf from the west bank at (79, 745), then
+// right with the field generator pinned each frame to a seed whose first draw fails the steps gate, so no Pokémon
+// comes, until the player stands on the east bank; Surf again there and back to the west bank. No error on the way.
+void surfAcross(const rom::Image &image) {
+	constexpr std::int32_t kWestBank = 79, kRow = 745;
+	static constexpr std::uint32_t kNoMeeting = 0x50CD13B5;  // first bucket 8: the gate's draw fails (rng_test, water)
+	static constexpr std::uint8_t kGateSteps = 5;
+	constexpr int kFrames = 4000, kPressEvery = 30;
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 388;
+	options.at = std::array<std::int32_t, 2>{kWestBank, kRow};
+	options.facing = sim::Facing::Right;
+	options.badges = 1u << 3;
+	sim::battle::Battler member;
+	member.species = 387;
+	member.level = 50;
+	member.hp = member.maxHp = 150;
+	member.moves = {33, 57, 0, 0};
+	member.pp = {35, 15, 0, 0};
+	options.party = {member};
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made) {
+		return;
+	}
+	apps::Game &g = **made;
+	// Surf with A facing `dx`, then hold `dx` until the hop ashore begins (held on, the player would walk past the bank),
+	// pinning the generator on every frame.
+	const auto cross = [&](std::int8_t dx) {
+		bool surfed = false, rode = false, landing = false;
+		for (int k = 0; k < kFrames; ++k) {
+			surfed = surfed || g.state().ride == sim::Ride::Surf;
+			rode = rode || (surfed && g.state().motion == sim::Motion::Walk);
+			landing = landing || (rode && g.state().motion == sim::Motion::Hop);
+			if (surfed && g.state().ride != sim::Ride::Surf && g.state().motion == sim::Motion::Stand) {
+				return true;
+			}
+			g.pin({.field = kNoMeeting, .steps = kGateSteps});
+			const bool idle = g.scripts().contexts.empty();
+			// Before Surf: face the water (a press of `dx` against it turns the player), then A. The press is two frames,
+			// as the field reads the pad on every other one (field-movement.md, Timings).
+			const bool push = idle && !landing && (surfed || k % kPressEvery / 2 == kPressEvery / 4);
+			auto stepped = g.step(push ? sim::FieldInput{.dx = dx} : sim::FieldInput{}, !surfed && k % kPressEvery == 0);
+			PT_CHECK(stepped.has_value() && !g.battle());
+			if (!stepped || g.battle()) {
+				std::fprintf(stderr, "Route 218 at x %d: %s\n", g.state().x,
+							 stepped ? "a battle" : stepped.error().message.c_str());
+				return false;
+			}
+		}
+		return false;
+	};
+	const bool east = cross(1);
+	const std::int32_t eastBank = g.state().x;
+	const bool west = east && cross(-1);
+	std::printf("play_test: Route 218 crossed: east %d at x %d, back west %d at x %d, z %d\n", east, eastBank, west,
+				g.state().x, g.state().z);
+	PT_CHECK(east && eastBank > kWestBank + 2 && west && g.state().x == kWestBank && g.state().z == kRow);
+}
+
 }  // namespace pt::play_test

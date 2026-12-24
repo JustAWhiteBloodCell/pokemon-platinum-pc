@@ -1,5 +1,6 @@
 #include "sim/encounter.h"
 
+#include <algorithm>
 #include <array>
 #include <format>
 
@@ -43,6 +44,24 @@ WildEncounter slotOf(Lcg &field, const formats::EncounterRecord &record, std::ui
 	return e;
 }
 
+// Bucket to water slot: the first bucket of each slot 1-4 (weights 60, 30, 5, 4, 1).
+constexpr std::array<std::uint8_t, 4> waterSlotStarts{60, 90, 95, 99};
+constexpr std::uint32_t kWaterSecondCheck = firstRateCheck;  // percent: the same check as grass's (encounters.md)
+constexpr std::uint32_t kGateSteps = 8, kGateRatePerStep = 10;  // the gate's end: 8 - rate / 10 steps
+
+// The water slot draw, then the level draw: the slot's lowest level plus the draw modulo its range.
+WildEncounter waterSlotOf(Lcg &field, const formats::WaterTable &table) {
+	const std::uint32_t b = bucket(field.next());
+	std::uint8_t slot = 0;
+	while (slot < waterSlotStarts.size() && b >= waterSlotStarts[slot]) {
+		++slot;
+	}
+	const formats::WaterSlot &s = table.slots[slot];
+	const std::uint8_t low = std::min(s.minLevel, s.maxLevel), high = std::max(s.minLevel, s.maxLevel);
+	const auto level = static_cast<std::uint8_t>(low + field.next() % (high - low + 1u));
+	return {.slot = slot, .species = s.species, .level = level};
+}
+
 rom::Result<void> measured(std::uint8_t hour) {
 	if (hour >= kHours) {
 		return std::unexpected(rom::Error{std::format("encounter: no hour {}", hour)});
@@ -82,6 +101,32 @@ rom::Result<std::optional<WildEncounter>> grassStep(Lcg &field, std::uint8_t &st
 		return std::optional<WildEncounter>{};
 	}
 	return slotOf(field, record, hour);
+}
+
+std::optional<WildEncounter> waterStep(Lcg &field, std::uint8_t &steps, const formats::WaterTable &table) {
+	if (table.rate == 0) {
+		return std::nullopt;
+	}
+	// The steps gate holds while the counter is below 8 - rate / 10 (encounters.md, On water): 7 at rate 10.
+	const std::uint32_t gateEnd = kGateSteps - std::min(kGateSteps, table.rate / kGateRatePerStep);
+	const bool early = steps < gateEnd;
+	if (early) {
+		steps += 1;
+	}
+	if (early && bucket(field.next()) >= firstStepsGate) {
+		return std::nullopt;
+	}
+	if (bucket(field.next()) >= kWaterSecondCheck || bucket(field.next()) >= table.rate) {
+		return std::nullopt;
+	}
+	return waterSlotOf(field, table);
+}
+
+std::optional<WildEncounter> waterScent(Lcg &field, const formats::WaterTable &table) {
+	if (table.rate == 0) {
+		return std::nullopt;
+	}
+	return waterSlotOf(field, table);
 }
 
 }  // namespace pt::sim

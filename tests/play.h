@@ -153,6 +153,8 @@ void sweetScent(const rom::Image &image);
 void marshBattle(const rom::Image &image, std::uint16_t balls);
 void eggHatched(const rom::Image &image);
 void grassToBattle(const rom::Image &image);
+void surfToBattle(const rom::Image &image);
+void surfAcross(const rom::Image &image);
 void doublesThrough(const rom::Image &image);
 void gamesWalks(const rom::Image &image);
 void fieldMoveStart(const rom::Image &image, apps::PlayOptions options);

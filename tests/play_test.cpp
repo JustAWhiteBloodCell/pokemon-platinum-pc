@@ -569,6 +569,8 @@ void playersRom(Part &part) {
 	part.run(marshBattle, *image, script::kMarshBalls);
 	part.run(marshBattle, *image, std::uint16_t{2});
 	part.run(grassToBattle, *image);
+	part.run(surfToBattle, *image);
+	part.run(surfAcross, *image);
 	part.run(sweetScent, *image);
 	part.run(doublesThrough, *image);
 	part.run(gamesWalks, *image);

@@ -77,9 +77,6 @@ Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uin
 	if ((attributes & encounterBit) == 0) {
 		return false;
 	}
-	if ((attributes & waterBit) != 0) {
-		return fail(std::format("wild: behaviour {:#04x} meets Pokémon on water; surfing is not played", behaviour));
-	}
 	const auto fighter = lead(state);
 	if (!fighter) {
 		return false;  // nobody to fight: no draw (encounters.md, The engine's rule)
@@ -95,8 +92,14 @@ Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uin
 		return fail(std::format("wild: zone {}'s encounter record {} does not read", zone, id));
 	}
 	State next = state;
-	auto met = how == Draw::Scent ? scentDraw(next.field, *world.records[id], hour)
-	                              : grassStep(next.field, next.steps, *world.records[id], hour);
+	// Water draws from the record's surf table (encounters.md, On water), land from its grass slots.
+	const formats::EncounterRecord &record = *world.records[id];
+	Result<std::optional<WildEncounter>> met;
+	if ((attributes & waterBit) != 0) {
+		met = how == Draw::Scent ? waterScent(next.field, record.surf) : waterStep(next.field, next.steps, record.surf);
+	} else {
+		met = how == Draw::Scent ? scentDraw(next.field, record, hour) : grassStep(next.field, next.steps, record, hour);
+	}
 	if (!met) {
 		return std::unexpected(met.error());
 	}

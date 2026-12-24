@@ -132,6 +132,27 @@ plays every trial of the distribution run again from its seed (record 140 read f
 600 of 600 the same, battle or not and the slot. Eight battle trials of that run were made again with a longer wait
 for the battle to start (the first run gave up too soon); the replay takes each seed's last run.
 
+## On water
+
+`confirmed` by `tools/harness/script_surf_encounters.py` on Route 218 (zone 388, surf rate 10), surfing from (80, 745)
+one step right with the field generator pinned as the encounter check (0x021D249C) starts on the new tile: 30 random
+seeds and 20 picked ones, 11 battles; 12 picked at step counts 0 and 200; and with `cap`, 5 seeds whose first bucket is
+5-29 and second below 10, at step counts 7 and 6. On a water tile the check draws from the field generator and a
+Pokémon comes only when each bucket (value / 656) is below its bound:
+- the steps gate, as on grass: while the step counter (0x0229F9F0) is below 8 - rate / 10, it rises by one and the
+  bucket must be below 5. At rate 10 the gate ends at 7: at count 7 the 5 `cap` seeds each met a Pokémon after two
+  draws and the counter stayed 7; at count 6 none did and it went to 7. Grass's rate 30 gives 5, its measured end. The
+  same rule for the other rates (the two zones with 15, grass records not 30) is the explainer's reading, `likely`.
+- 30, the same check as grass's, then the record's surf rate (+ 0xCC).
+The slot is the next draw's bucket over the weights 60, 30, 5, 4, 1. With `slots`, the draw pinned at each edge gave the
+species of slot 0 at 0 and 59, slot 1 at 60 and 89, slots 2 or 3 at 90, 94, 95 and 98, slot 4 at 99: 9 of 9. Slots 2
+and 3 hold the same species and levels there, so the edge between them, 95, is `likely`. The level is the slot's lowest
+plus the next draw modulo (highest - lowest + 1): 15 of 15 battles.
+The counter read 0 once a battle began. The 30 is 40 changed by the date in the explainer's reading (the harness clock's
+1 January lowers it by 10, `likely`; O276), as on grass. Sweet Scent on water takes the surf table's slot and level
+draws alone (the explainer's reading, `likely`; not run). `sim::waterStep` and `sim::waterScent`
+(`src/sim/encounter.cpp`) are this rule; a zone with no record meets nothing on water, as on grass.
+
 ## Sweet Scent
 
 `confirmed` by `tools/harness/field_party_use.py` ([field-movement.md](field-movement.md), From the party menu): used
@@ -147,5 +168,5 @@ to 0 after a Sweet Scent battle, as after a step's, is a `guess`; `wild_test` (s
 
 - What resets the step counter; whether it counts steps anywhere or only in grass.
 - Where check 2's 30 comes from (a record with another rate, or one loaded after the change).
-- The lead Pokémon (abilities, items), repels, the bike, night and other replacements, water and other terrain.
+- The lead Pokémon (abilities, items), repels, the bike, night and other replacements, other terrain; the rods.
 - Other zones and records.

@@ -141,7 +141,8 @@ void tiles() {
 	const wild::State before = s;
 	auto r = wild::arrive(s, w, 0, plain, 12);
 	PT_CHECK(r && !*r && s == before);
-	PT_CHECK(!wild::arrive(s, w, 0, water, 12) && s == before);
+	r = wild::arrive(s, w, 0, water, 12);  // the record's surf table is empty: rate 0 (encounters.md, On water)
+	PT_CHECK(r && !*r && s == before);
 	r = wild::arrive(s, w, 1, grass, 12);  // a zone without wild Pokémon
 	PT_CHECK(r && !*r && s == before);
 	r = wild::arrive(s, w, 1, water, 12);  // its water too, as the Distortion World's void: no draw, no refusal
@@ -211,7 +212,8 @@ void sweetScent() {
 		r = wild::scent(t, w, zone, tile, 12);
 		PT_CHECK(r && !*r && t == before);
 	}
-	PT_CHECK(!wild::scent(t, w, 0, water, 12) && !wild::scent(t, w, 0, grass, 24) && t == before);
+	r = wild::scent(t, w, 0, water, 12);  // an empty surf table: nothing
+	PT_CHECK(r && !*r && !wild::scent(t, w, 0, grass, 24) && t == before);
 	wild::World none = w;
 	none.records[0]->grassRate = 0;
 	r = wild::scent(t, none, 0, grass, 12);
