@@ -17,6 +17,7 @@ from a new game has played the first 24 places, to Eterna City.
 
 - The story cannot be finished: the two grunts at Spear Pillar stop the game. So do any two trainers who battle you at
   once when you have no companion.
+- In a trainer battle, if poison makes your Pokémon faint at the end of a turn, the battle hangs (seen in play).
 - Surfing onto water with wild Pokémon stops the game.
 - A battle with one of 13 species whose picture is not drawn, Shellos and Giratina among them, does not open.
 - Leaving the PC's boxes leaves the picture black, in every Pokémon Center. So does the Wi-Fi desk there.
