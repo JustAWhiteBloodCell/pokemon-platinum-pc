@@ -95,10 +95,11 @@ struct Lasting {
 
 // The last part of it: the move, with no switch-out test and no item.
 [[nodiscard]] Result<std::uint8_t> trainerMove(BattleState &state, const Data &data);
-// The trainer's bag item for this turn (battle.md, The trainer's items), with no switch: slot k past the first
-// is looked at only once its party's living count is at most its size at the start - k + 1; each slot whose
-// test passes is spent, the last of them used. No draws.
-[[nodiscard]] Result<std::optional<std::uint16_t>> trainerItem(BattleState &state, const Data &data);
+// The bag item the trainer of `battler` (1, or 3 against two trainers) uses this turn (battle.md, The trainer's items),
+// with no switch: slot k past the first is looked at only once its party's living count is at most its items at the
+// start - k + 1; each slot whose test passes is spent, the last of them used. No draws.
+[[nodiscard]] Result<std::optional<std::uint16_t>> trainerItem(BattleState &state, const Data &data,
+                                                               std::uint8_t battler = 1);
 
 // Whether the trainer's bag item is played: an HP item, a cure, the Full Restore or an X item; not Guard Spec.
 [[nodiscard]] bool trainerItemPlayed(std::uint16_t item, const Data &data);

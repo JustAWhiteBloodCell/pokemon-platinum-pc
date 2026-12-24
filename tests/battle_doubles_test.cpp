@@ -379,6 +379,43 @@ void noFoeLeft() {
 	PT_CHECK(fell);
 }
 
+// Two single trainers' bag items (battle-doubles.md, The foes' bag items): each heals its own battler before any move,
+// the faster first, and makes no move; the other foe chooses one as it does alone.
+void foesItems() {
+	constexpr std::uint16_t kPotion = 17;
+	Data d = data();
+	d.partyUse.resize(kPotion + 1);
+	d.partyUse[kPotion][5] = 0x04;
+	d.partyUse[kPotion][13] = 20;
+	BattleState s = four(30, 20, 40, 5, 0x1234);
+	s.twoTrainers = true;
+	s.secondFlags = 1;
+	for (std::uint8_t foe : {std::uint8_t{1}, std::uint8_t{3}}) {
+		s.battlers[foe].hp = 60;
+		s.battlers[foe].maxHp = 100;
+	}
+	BattleState multi = s;
+	s.trainerItems = s.secondItems = {kPotion, 0, 0, 0};
+	s.trainerItemCount = s.secondItemCount = 1;
+	BattleState one = s;
+	one.secondItems = {};
+	const std::array<Choice, 2> mine{Choice{0, 1}, Choice{0, 1}};
+	auto both = step(s, {.player = mine}, d);
+	PT_CHECK(both && both->trainerItem == (std::array<std::uint16_t, 4>{0, kPotion, 0, kPotion}));
+	PT_CHECK(both && std::ranges::all_of(both->actions, [](const Action &a) { return a.battler % 2 == 0; }));
+	PT_CHECK(s.battlers[3].hp == 80 && s.trainerItems[0] == 0 && s.secondItems[0] == 0);
+	auto alone = step(one, {.player = mine}, d);
+	PT_CHECK(alone && alone->trainerItem[1] == kPotion && alone->trainerItem[3] == 0 && one.battlers[3].hp <= 60);
+	PT_CHECK(alone && std::ranges::any_of(alone->actions, [](const Action &a) { return a.battler == 3; }));
+	// Beside a partner the foes have none, whatever the state says.
+	multi.twoTrainers = false;
+	multi.multi = true;
+	multi.trainerItems = {kPotion, 0, 0, 0};
+	multi.trainerItemCount = 1;
+	auto beside = step(multi, {.player = mine}, d);
+	PT_CHECK(beside && beside->trainerItem == (std::array<std::uint16_t, 4>{}));
+}
+
 // A move at every battler but the user hits each standing one in speed order, the ally too, with the 3/4 while at
 // least 2 battlers other than the target stand, the user counted (battle-doubles.md, Discharge).
 void allOthers() {
@@ -643,6 +680,7 @@ int main() {
 	statMoves();
 	replacements();
 	noFoeLeft();
+	foesItems();
 	multis();
 	allOthers();
 	menuChecks();

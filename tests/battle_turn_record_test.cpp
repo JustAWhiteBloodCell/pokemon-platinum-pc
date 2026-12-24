@@ -208,14 +208,14 @@ std::vector<Recorded> readTurns(const char *path) {
 				b.item = std::uint16_t(item);
 			}
 		} else if (word == "items" && !out.empty()) {
-			// the trainer's four bag items and its party's size at the start (battle.md, The trainer's items)
+			// the trainer's four bag items and how many it had at the start (battle.md, The trainer's items)
 			unsigned item = 0, size = 0;
 			for (std::uint16_t &slot : out.back().start.trainerItems) {
 				in >> item;
 				slot = std::uint16_t(item);
 			}
 			in >> size;
-			out.back().start.trainerParty = std::uint8_t(size);
+			out.back().start.trainerItemCount = std::uint8_t(size);
 		} else if (word == "battler" && !out.empty()) {
 			int i = 0;
 			in >> i;

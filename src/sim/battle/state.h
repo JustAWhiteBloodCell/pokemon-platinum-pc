@@ -224,10 +224,12 @@ struct BattleState {
 	std::uint16_t balls = 0;
 	std::uint8_t marshCatch = kMarshStart, marshFlee = kMarshStart;
 	bool fleeing = false;
-	// The trainer's bag items, 0 for an empty slot, and its party's size as the battle began, which opens the
-	// later slots (battle.md, The trainer's items).
+	// The trainer's bag items, 0 for an empty slot, and how many it had as the battle began, which opens the
+	// later slots (battle.md, The trainer's items); then the second of two foe trainers'.
 	std::array<std::uint16_t, 4> trainerItems{};
-	std::uint8_t trainerParty = 0;
+	std::uint8_t trainerItemCount = 0;
+	std::array<std::uint16_t, 4> secondItems{};
+	std::uint8_t secondItemCount = 0;
 	// The second of two foe trainers (battler 3; twoFoes): the members its trainer has left to send in and their places
 	// in its party, as reserve and reserveMember are battler 1's (battle-doubles.md, Multi battles: a foe's
 	// replacement).
@@ -353,8 +355,8 @@ struct Turn {
 	// By battler: the move it chose this turn and has not used yet, 0 for none (battle-moves.md, Sucker
 	// Punch).
 	std::array<std::uint16_t, 4> pending{};
-	// The item the trainer used in place of its move, 0 for none (battle.md, The trainer's items).
-	std::uint16_t trainerItem = 0;
+	// By battler: the bag item its trainer used on it in place of its move, 0 for none (battle.md, The trainer's items).
+	std::array<std::uint16_t, 4> trainerItem{};
 	// By battler: protected this turn by Protect or Detect, until Feint lifts it (battle-moves.md, Protect
 	// and Detect).
 	std::array<bool, 4> shielded{};

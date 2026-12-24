@@ -68,7 +68,7 @@ constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 
                               4 + 4 * 2 + 4 + 4 + 4 + 4 + 2 + 4 * 3 + 4 * 3 + 4 + 2 + 2 + 2 +
                               1 + 2 + 1 + 1 + 1 + 4 * 2 + 1 + 5 * (kBattlerBytes + 1) + 1 + 1 + 1 + 2 +
                               4 * 2 + 4 * 4 * 2 + 4 * 2 + 1 + 1 + 5 * (kBattlerBytes + 1) + 4 * 2 + 4 * 4 * 2 + 2 + 4 * 2 + 4 + 1 + 1 + 5 * (kBattlerBytes + 1) + 1 + 4 +
-                              4 * 3;
+                              4 * 3 + 4 * 2 + 1;
 
 }  // namespace
 
@@ -319,7 +319,11 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	for (std::uint16_t item : s.trainerItems) {
 		put(out, item, 2);
 	}
-	put(out, s.trainerParty, 1);
+	put(out, s.trainerItemCount, 1);
+	for (std::uint16_t item : s.secondItems) {
+		put(out, item, 2);
+	}
+	put(out, s.secondItemCount, 1);
 	put(out, s.secondReserves, 1);
 	for (std::size_t i = 0; i < s.secondReserve.size(); ++i) {
 		saveBattler(out, s.secondReserve[i]);
@@ -591,7 +595,11 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 	for (std::uint16_t &item : s.trainerItems) {
 		item = static_cast<std::uint16_t>(get(bytes, at, 2));
 	}
-	s.trainerParty = static_cast<std::uint8_t>(get(bytes, at, 1));
+	s.trainerItemCount = static_cast<std::uint8_t>(get(bytes, at, 1));
+	for (std::uint16_t &item : s.secondItems) {
+		item = static_cast<std::uint16_t>(get(bytes, at, 2));
+	}
+	s.secondItemCount = static_cast<std::uint8_t>(get(bytes, at, 1));
 	s.secondReserves = static_cast<std::uint8_t>(get(bytes, at, 1));
 	for (std::size_t i = 0; i < s.secondReserve.size(); ++i) {
 		auto read = loadBattler(bytes, at);

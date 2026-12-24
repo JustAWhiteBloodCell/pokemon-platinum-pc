@@ -438,4 +438,21 @@ included.
 beginTrainer` begins it for two different enemies with no partner, and refuses fewer than two able members. The sight
 test (trainer-sight.md) gives both trainers when the player has two able members, and play fights Route 207's trainers
 34 and 35 so (`tests/play_field_test.cpp`, `twoTrainersTogether`) and Spear Pillar's grunts 521 and 527 by their script
-(`spearPillarGrunts`). Not played: a trainer of the two with a bag item.
+(`spearPillarGrunts`).
+
+### The foes' bag items
+
+- **Two single trainers** each have their own bag, count and party: battler 1's trainer's items are in the AI's work area
+  at + 0x39C with the count at + 0x3CD, battler 3's at + 0x3A4 and + 0x3CE. A foe looks at its own by the single
+  battle's rules ([battle.md](battle.md#the-trainers-items)) as it comes to choose, and one that uses an item makes no
+  draw for a move. Both may use one in a turn.
+- **The turn.** The foes that use an item act before every move, whatever the moves' priorities. The first sort compares
+  them with each other by speed and the others with each other, a tie drawing as always, but never one of them with one
+  of the others. Each one's action then heals its battler, picks one of the player's battlers with a draw (none when
+  only one stands), which nothing reads, and makes one pass.
+- **A multi battle's foes have no bags.** Trainers 261 and 319, and 542 and 892, whose records have items, begin beside a
+  partner (command 672) with both bags and counts at 0. The partner has no place for a bag.
+- **Battle kind 2.** No trainer of the ROM has both it and a bag item, so the engine refuses the pair.
+
+`confirmed`: the bags and counts by `battle_doubles.py bags`, and the turns by its `pair-items-` cases, which write the
+bags: 204 of 204 turns replay the same. Multi battles are two battles read at the first choice, with nothing run on.

@@ -474,13 +474,13 @@ ScriptBattles scriptBattlesOf(rom::Bytes file, std::uint16_t fileNumber, std::si
 }
 
 // What play refuses of a trainer itself (battle.md, The trainer's items; battle-doubles.md, Multi battles): bag
-// items in a double or multi battle, or one it does not play, a multi battle's partner's not looked at.
-std::set<std::string> trainerRefusals(const formats::trainer::Trainer &trainer, bool multi, bool partner,
+// items for battle kind 2, or one it does not play, a multi battle's partner's not looked at.
+std::set<std::string> trainerRefusals(const formats::trainer::Trainer &trainer, bool partner,
                                       const sim::battle::Data &data) {
 	std::set<std::string> out;
 	const bool items = std::ranges::any_of(trainer.items, [](std::uint16_t item) { return item != 0; });
-	if (items && ((multi && !partner) || trainer.battleKind == kDoubleKind)) {
-		out.insert("trainer bag items in a double or multi battle");
+	if (items && trainer.battleKind == kDoubleKind) {
+		out.insert("trainer bag items in a double battle");
 	}
 	for (const std::uint16_t item : partner ? std::array<std::uint16_t, 4>{} : trainer.items) {
 		if (item != 0 && !sim::battle::trainerItemPlayed(item, data)) {
@@ -705,7 +705,7 @@ int main(int argc, char **argv) {
 		// The companion fights beside the player: its party, its being one Pokémon, and its AI.
 		for (const std::uint16_t t : companions) {
 			std::set<std::string> refused = aiRefusals(t, true, data);
-			refused.merge(trainerRefusals(data.trainers[t], true, true, data));
+			refused.merge(trainerRefusals(data.trainers[t], true, data));
 			if (auto party = sim::battle::trainerParty(t, data)) {
 				std::ranges::for_each(*party, [&](const auto &b) { refused.merge(refusals(b, data, true)); });
 			}
@@ -717,7 +717,7 @@ int main(int argc, char **argv) {
 		for (const std::uint16_t t : battled) {
 			++trainers;
 			storyTrainers.insert(t);
-			std::set<std::string> own = trainerRefusals(data.trainers[t], multi.contains(t), partners.contains(t), data);
+			std::set<std::string> own = trainerRefusals(data.trainers[t], partners.contains(t), data);
 			own.merge(aiRefusals(t, partners.contains(t), data));
 			const bool doubles = multi.contains(t) || data.trainers[t].battleKind == kDoubleKind;
 			auto party = sim::battle::trainerParty(t, data);
@@ -773,7 +773,7 @@ int main(int argc, char **argv) {
 			continue;
 		}
 		++counted;
-		std::set<std::string> own = trainerRefusals(data.trainers[t], false, false, data);
+		std::set<std::string> own = trainerRefusals(data.trainers[t], false, data);
 		own.merge(aiRefusals(t, false, data));
 		own.merge(weatherRefusals(*party, data, data.trainers[t].battleKind == kDoubleKind));
 		for (const auto &b : *party) {

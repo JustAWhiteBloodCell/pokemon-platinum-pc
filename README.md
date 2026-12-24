@@ -19,8 +19,6 @@ from a new game has played the first 24 places, to Eterna City.
 - A Pokémon that knows four moves learns no new one when it gains a level. Exp. Share and Lucky Egg do nothing.
 - Where a battle rule is not measured yet, mostly from Hearthome City on, the battle goes on by a simpler one than the
   game's: a move may do only its damage, and a trainer may choose otherwise.
-- Two trainers who fight you together do not start their battle when one carries items (the Valor Lakefront
-  restaurant, the Pokémon Mansion).
 - On Iron Island, Riley does not join one of the battles he should (seen in play).
 - Planting a berry does nothing: the soil stays empty and you keep the berry (seen in play).
 - Water has no wild Pokémon.

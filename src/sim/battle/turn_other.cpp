@@ -124,7 +124,7 @@ Result<Turn> trainerUsed(BattleState &state, std::uint16_t item, std::uint8_t pl
 	if (auto r = useItem(next.battlers[1], item, data); !r && !past(data, r.error())) {
 		return std::unexpected(r.error());
 	}
-	turn.trainerItem = item;
+	turn.trainerItem[1] = item;
 	openAction(next);
 	next.rng.next();
 	next.rng.next();

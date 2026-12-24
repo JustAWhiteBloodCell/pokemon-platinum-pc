@@ -30,6 +30,8 @@ using formats::move::Move;
 // The record battle_doubles.py writes: per case, the four battlers, then per turn the generator before it, the slots
 // and targets chosen, its draws and the four battlers after.
 struct Recorded {
+	std::array<std::array<std::uint16_t, 4>, 2> bags{};  // battler 1's trainer's bag items, then battler 3's
+	std::array<std::uint8_t, 2> bagCounts{};
 	struct After {
 		std::uint32_t rng = 0;
 		std::array<std::uint8_t, 4> slots{}, targets{};
@@ -110,6 +112,15 @@ std::vector<Recorded> readRecord(const char *path) {
 			unsigned i = 0;
 			in >> i;
 			PT_CHECK(i < 4 && readBattler(in, out.back().start[i & 3]));
+		} else if (word == "bag" && !out.empty()) {
+			unsigned foe = 0, item = 0, count = 0;
+			in >> foe;
+			for (std::uint16_t &slot : out.back().bags[foe / 2 & 1]) {
+				in >> item;
+				slot = std::uint16_t(item);
+			}
+			in >> count;
+			out.back().bagCounts[foe / 2 & 1] = std::uint8_t(count);
 		} else if (word == "turn" && !out.empty()) {
 			Recorded::After a;
 			std::string label;
@@ -188,7 +199,8 @@ void gamesTurns() {
 		}
 		// The cases recorded from STATE3, with a third member (battle_doubles.py, `three`).
 		const bool three = r.name.starts_with("replace") || r.name.starts_with("rocks-foes") ||
-		                   r.name.starts_with("roar-three") || pair;
+		                   r.name.starts_with("roar-three") ||
+		                   (pair && !r.name.starts_with("pair-items-down"));
 		std::uint8_t reserves = three || (multi && !r.name.starts_with("multi-lose")) ? 1 : 0;
 		// A roar-three case's third member, for Roar's pick: as it first comes in, found by its party's
 		// maximum HP where the battlers out have the case's (battle_doubles.py, BIG).
@@ -249,6 +261,10 @@ void gamesTurns() {
 			s.compared = carried.compared;
 			s.turns = carried.turns;
 			s.arrived = carried.arrived;
+			s.trainerItems = k == 0 ? r.bags[0] : carried.trainerItems;
+			s.trainerItemCount = r.bagCounts[0];
+			s.secondItems = k == 0 ? r.bags[1] : carried.secondItems;
+			s.secondItemCount = r.bagCounts[1];
 			s.battlers = k == 0 ? r.start : r.turns[k - 1].battlers;
 			// The record's Lock-On marks are carried in `locked` (battle-moves.md, Lock-On).
 			for (Battler &b : s.battlers)
@@ -353,7 +369,7 @@ void gamesTurns() {
 				}
 			}
 			for (std::uint8_t e : {std::uint8_t{1}, std::uint8_t{3}}) {
-				if (was[e] > 0) {
+				if (was[e] > 0 && t->trainerItem[e] == 0) {
 					++choices;
 					if (t->enemy[e / 2].slot != want.slots[e] || (!locked[e] && t->enemy[e / 2].target != want.targets[e])) {
 						ok = false;

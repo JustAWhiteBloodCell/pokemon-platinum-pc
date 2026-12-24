@@ -69,6 +69,8 @@ FRIENDSHIP = 0x35
 GENDER = 0x7E
 PARTY_SLOT = 0x219C               # + battler: its member's place in the party
 PLAYER_PARTY = 0x022C9A48         # the battle's copy of the player's party, where experience is written as it is won
+PARTY_STEP = 0x5B0   # from there to battler 1's party, then 2's and 3's (as their entries' personalities show)
+VALUES_OPEN = 1   # in an entry's u16 at +4: its battle values are not encrypted
 IDLE = 2400   # frames with no draw: the battle has ended or waits for something A does not give
 
 
@@ -86,6 +88,7 @@ class Case(NamedTuple):
 	pair: bool = False     # from STATEP: two single trainers with no partner; `three` goes with it
 	fight: tuple | None = None   # from fight_state(): the partner and the two foes of a multi battle; goes with `multi`
 	aim_first: bool = False   # both player battlers aim at battler 1 while it stands, by touches, not A
+	bags: tuple = ()   # each foe's trainer's bag items, up to four, written into the AI's work area (set_bags)
 
 
 def fight_state(fight: tuple) -> str:
@@ -1528,6 +1531,27 @@ for i, (name, edits) in enumerate((
 		          (0, MAX_HP): u16(300)}))):
 	CASES.update({f"barry-out-{name}{k}": Case((0xC8000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 6,
 	                                           {**STRUCK, **edits}, multi=True, barry=True) for k in range(8)})
+# The bag items of two single trainers (battle-doubles.md, Two single trainers): a Potion (17) for a foe that lacks
+# more HP than it heals, alone, for both in one turn, and beside a foe that falls; an X Attack (57) on the first turn;
+# a second slot, which opens as its own trainer's party shrinks; and speeds that tie, for the draws of the order.
+POTION, FULL_RESTORE, X_ATTACK, SPEED = 17, 23, 57, 0x06
+HURT = {b: {(b, HP): u16(100)} for b in (1, 3)}
+for i, (name, bags, edits) in enumerate((
+		("one", ((POTION,), ()), HURT[1]), ("two", ((), (POTION,)), HURT[3]),
+		("both", ((POTION,), (POTION,)), {**HURT[1], **HURT[3]}),
+		("x", ((X_ATTACK,), (X_ATTACK,)), {}), ("own", ((), (POTION,)), HURT[1]),
+		("restore", ((FULL_RESTORE,), (FULL_RESTORE,)), {(1, HP): u16(20), (3, HP): u16(20)}),
+		("slots", ((0, POTION), (0, POTION)), {**HURT[1], **HURT[3]}),
+		("tie", ((POTION,), (POTION,)), {**HURT[1], **HURT[3], **{(b, SPEED): u16(20) for b in range(4)}}),
+		("tie-one", ((POTION,), ()), {**HURT[1], **{(b, SPEED): u16(20) for b in range(4)}}))):
+	CASES.update({f"pair-items-{name}{k}": Case((0xC9000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 5,
+	                                            {**TWO_BASE, **edits}, three=True, pair=True, bags=bags)
+	              for k in range(4)})
+# The same with the player's battler 2 falling and nobody to replace it: one battler left to pick from.
+CASES.update({f"pair-items-down{k}": Case((0xCA000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+                                          {**TWO_BASE, (1, HP): u16(40), (3, HP): u16(40), (2, HP): u16(1),
+                                           (2, SPEED): u16(1)}, pair=True, reserve_down=True,
+                                          bags=((FULL_RESTORE, POTION), (FULL_RESTORE, POTION))) for k in range(4)})
 MONEY = BLOCK0 + 0x7C   # the player's money (saves.md): read at the case's start and end, for the prize
 
 MULTI = False   # the case being run is a multi battle's
@@ -1624,6 +1648,30 @@ def battler_line(n: Nds, i: int) -> str:
 	return " ".join(str(v) for v in fields)
 
 
+def bag_at(n: Nds, foe: int) -> tuple[int, int]:
+	"""Where the AI's work area holds the bag items of battler 1's or 3's trainer (four u16) and the count that opens the
+	later slots (battle.md, The trainer's items)."""
+	from battle_turns import AI_FLAGS_AT, TRAINER_ITEMS, TRAINER_SIZE
+	work = n.u32(AI_FLAGS_AT[0])
+	return work + TRAINER_ITEMS + 8 * (foe // 2), work + TRAINER_SIZE + foe // 2
+
+
+def foe_hp(n: Nds, foe: int) -> None:
+	"""The foe's entry in the battle's party of its trainer takes its battler's HP and maximum HP: an item's heal reads
+	the entry. At the states' frames the game may hold foe 1's entry open, its values not encrypted."""
+	at = BATTLERS + BATTLER_SIZE * foe
+	e = PLAYER_PARTY + PARTY_STEP * foe + 0xEC * n.u8(CONTEXT + PARTY_SLOT + foe)
+	pid, flags = n.u32(e), n.u16(e + 4)
+	if pid != n.u32(at + PERSONALITY):
+		raise SystemExit(f"battle_doubles: foe {foe}'s party entry is not where it should be")
+	key = (lambda values: values) if flags & VALUES_OPEN else (lambda values: crypt(values, pid))
+	stats = key(list(struct.unpack("<50H", n.read(e + 0x88, 100))))
+	if stats[4] != n.u16(at + MAX_HP) and stats[2] & 0xFF != n.u8(at + LEVEL):
+		raise SystemExit(f"battle_doubles: foe {foe}'s party entry does not read")
+	stats[3], stats[4] = n.u16(at + HP), n.u16(at + MAX_HP)
+	n.write(e + 0x88, struct.pack("<50H", *key(stats)))
+
+
 def start(n: Nds, three: bool, multi: bool = False, forest: bool = False, barry: bool = False,
           pair: bool = False, fight: tuple | None = None) -> None:
 	"""From the house state, starts trainer 368's double battle with two-wild's party, and with `three` a copy of its
@@ -1703,11 +1751,20 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		party_match(n, i, whole=case.whole_hp)
 	if case.full_level:
 		fill_level(n)
+	for foe, items in zip((1, 3), case.bags):
+		foe_hp(n, foe)
+		at, count = bag_at(n, foe)
+		for k in range(4):
+			n.w16(at + 2 * k, items[k] if k < len(items) else 0)
+		n.write(count, bytes([len(items)]))
 	if case.reserve_down:
-		party_hp(n, 1, 0)
+		party_hp(n, 2 if case.pair else 1, 0)
 	n.w32(BATTLE_RNG, case.seed)
 	pids = {i: n.u32(PLAYER_PARTY + 0xEC * SLOTS[i]) for i in (0, 2) if i in SLOTS}
 	lines = [f"case {name}", f"money {n.u32(MONEY)}"] + [f"battler {i} {battler_line(n, i)}" for i in range(4)]
+	for foe in (1, 3) if case.bags else ():
+		at, count = bag_at(n, foe)
+		lines.append(f"bag {foe} " + " ".join(str(n.u16(at + 2 * k)) for k in range(4)) + f" {n.u8(count)}")
 	turns: list[str] = []
 	st = {"rng": case.seed, "draws": [], "drawn": n.frame, "acted": False, "switches": 0}
 
@@ -1749,7 +1806,23 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		st["draws"] = []
 		st["acted"] = False
 
+	def on_spend(foe: int, slot: int):
+		"""A bag item is spent as its trainer chooses: before the picks, so it opens the turn when it comes first."""
+		def spend(a, s):
+			if st["acted"]:
+				switch = st["draws"][len(st["draws"]) - st["switches"]:] if st["switches"] else []
+				del st["draws"][len(st["draws"]) - len(switch):]
+				close()
+				st["draws"] += switch
+				st["rng0"] = st["before_switch"] if switch else st["rng"]
+			st["draws"].append(f"spent:{foe}:{slot}")
+		return spend
+
 	n.hook("write", BATTLE_RNG, on_draw, size=4)
+	for foe, items in zip((1, 3), case.bags):
+		for k, item in enumerate(items):
+			if item:
+				n.hook("write", bag_at(n, foe)[0] + 2 * k, on_spend(foe, k), size=2)
 	for call in PASS_CALLS:
 		n.hook("exec", call, lambda a, s: st["draws"].append(f"call:{a:08x}"))
 	give_up = n.frame + 30000
@@ -1831,6 +1904,28 @@ def record(rom: str, out: Path) -> None:
 
 
 
+def bags(rom: str, foes: list[int]) -> None:
+	"""A battle against two single trainers with no companion, or with three numbers a multi battle (the partner first),
+	as the game begins it: prints both foes' bags and counts in the AI's work area at the first enemy choice."""
+	global FOREST_PAIR
+	n = Nds(rom, jit=False, battery=ROOT / ".harness/battery/field_timing")
+	if len(foes) == 2:
+		FOREST_PAIR = tuple(foes)
+		start(n, True, pair=True)
+	else:
+		start(n, False, multi=True, fight=tuple(foes))
+	first, begun = [], n.frame
+	n.hook("write", BATTLE_RNG, lambda a, s: first.append(n.frame) if not first and n.register("r14") == FIRST_CHOICE
+	       else None, size=4)
+	while not first and n.frame - begun < 3000:
+		n.run(1)
+	for foe, trainer in zip((1, 3), foes[-2:]):
+		at, count = bag_at(n, foe)
+		print(f"trainer {trainer}, battler {foe}: species {n.u16(BATTLERS + BATTLER_SIZE * foe)}, bag "
+		      f"{[n.u16(at + 2 * k) for k in range(4)]}, count {n.u8(count)}")
+	n.close()
+
+
 def companion(rom: str) -> None:
 	"""Command 229 with the companion's flag set or clear and its trainer variable at CHERYL, with one enemy and with
 	two: prints the parameter block as the trainer loader starts and the four battlers at the first enemy choice (or
@@ -1885,6 +1980,9 @@ def main() -> None:
 	r.add_argument("--cases", default="", help="record only the cases whose names start with this")
 	m = sub.add_parser("companion", help="229 under Eterna Forest's companion, with one enemy and two")
 	m.add_argument("rom")
+	g = sub.add_parser("bags", help="the foes' bags as a battle against two trainers, or a multi battle, begins")
+	g.add_argument("rom")
+	g.add_argument("foes", type=int, nargs="+")
 	c = sub.add_parser("case")
 	c.add_argument("rom")
 	c.add_argument("name")
@@ -1895,6 +1993,8 @@ def main() -> None:
 		           a.fight)
 	elif a.command == "companion":
 		companion(a.rom)
+	elif a.command == "bags":
+		bags(a.rom, a.foes)
 	elif a.command == "case":
 		run_case(a.rom, a.name, a.out)
 	else:

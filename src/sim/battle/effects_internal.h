@@ -156,7 +156,6 @@ Result<void> playPerishSong(Context &c);
 Result<void> playMeanLook(Context &c);
 Result<void> playFutureSight(Context &c);
 Result<void> playImprison(Context &c);
-std::uint8_t pickFoe(BattleState &s, std::uint8_t who);
 Result<void> playUproar(Context &c);
 Result<void> playRampage(Context &c);
 Result<void> playMetronome(Context &c);

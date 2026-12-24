@@ -29,8 +29,8 @@ walked:
 | Fight Area | 201 | 0x8004 | 923-925 (the partner) | a choice |
 | Battleground | 1101 | 0x4005 | 853-865 | variable 0x4001 |
 
-A trainer is refused for itself as well as for its Pokémon: bag items play does not use, items in a double or multi
-battle. A multi battle's foe or partner with more than one Pokémon is played: its members come in as it falls
+A trainer is refused for itself as well as for its Pokémon: a bag item play does not use, or any with battle kind 2 (no
+trainer has both). A multi battle's foe or partner with more than one Pokémon is played: its members come in as it falls
 (battle-doubles.md, Multi battles: a foe's replacement; the partner's replacement). Two trainers who see the player
 with no companion, or a script's 229 with two, fight two of the player's (battle-doubles.md, Two single trainers).
 Two who see the player beside the companion (a place whose script sets it, 353) fight a multi battle beside it, which

@@ -263,13 +263,19 @@ std::uint8_t allowed(const BattleState &s, std::uint8_t b, const Choice &c, cons
 // from 0, 1, ..., every pair i < j in turn; the later goes first when it stands and the earlier has fainted,
 // or else at a higher priority, or else when it is faster, and an exact tie between two standing or two
 // fainted battlers draws, the later first on an odd draw. `priority` empty: by speed alone. Battlers past the
-// battle's count keep their places.
-std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int, 4> &priority) {
+// battle's count keep their places. Those of `usesItem` come before the others, and a pair of one of them and another
+// is not compared (battle-doubles.md, The foes' bag items).
+std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int, 4> &priority,
+                                        const std::array<bool, 4> &usesItem) {
 	noteSpeeds(state);
 	std::array<std::uint8_t, 4> order = kInOrder;
+	std::ranges::stable_partition(order, [&](std::uint8_t b) { return usesItem[b]; });
 	for (std::size_t i = 0; i < state.count; ++i) {
 		for (std::size_t j = i + 1; j < state.count; ++j) {
 			const std::uint8_t a = order[i], c = order[j];
+			if (usesItem[a] != usesItem[c]) {
+				continue;
+			}
 			const bool aUp = standing(state, a), cUp = standing(state, c);
 			const std::uint32_t sa = turnSpeed(state, a), sc = turnSpeed(state, c);
 			if (aUp != cUp) {
@@ -293,8 +299,10 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 		turn.opened[b] = state.battlers[b].hp;
 	}
 	std::array<int, 4> priority{};
+	std::array<bool, 4> usesItem{};
 	for (std::uint8_t b = 0; b < state.count; ++b) {
-		if (standing(state, b)) {
+		usesItem[b] = turn.trainerItem[b] != 0;
+		if (standing(state, b) && !usesItem[b]) {
 			auto m = checked(state, b, choice[b], data);
 			if (!m) {
 				return std::unexpected(m.error());
@@ -321,14 +329,14 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			x.condition &= kRaging;
 		}
 	}
-	const auto order = sortForTurn(state, priority);
+	const auto order = sortForTurn(state, priority, usesItem);
 	opening(state);
 	// The battlers with an action as the turn's moves start, and those still to act (battle-moves.md, Protect
 	// and Detect).
 	std::array<bool, 4> acting{};
 	std::uint8_t left = 0;
 	for (std::uint8_t b = 0; b < state.count; ++b) {
-		turn.pending[b] = standing(state, b) ? moveIn(state.battlers[b], choice[b].slot) : std::uint16_t{0};
+		turn.pending[b] = standing(state, b) && !usesItem[b] ? moveIn(state.battlers[b], choice[b].slot) : std::uint16_t{0};
 		acting[b] = standing(state, b);
 		left = static_cast<std::uint8_t>(left + (acting[b] ? 1 : 0));
 	}
@@ -340,6 +348,14 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 		const auto speedOrder = sortBySpeed(state);
 		if (!standing(state, who)) {
 			// a battler down still reaches the move's end (battle-doubles.md, Double battles: a whole turn)
+			pass(state);
+			continue;
+		}
+		if (usesItem[who]) {
+			if (auto r = useItem(state.battlers[who], turn.trainerItem[who], data); !r && !past(data, r.error())) {
+				return r;
+			}
+			(void)pickFoe(state, who);  // nothing reads the foe it draws
 			pass(state);
 			continue;
 		}
@@ -562,6 +578,23 @@ Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &
 }
 
 // A double battle's turn before the fight: what it does not play, and the enemies' choices.
+// The bag item foe `e`'s trainer uses in place of its move (battle-doubles.md, The foes' bag items).
+Result<std::optional<std::uint16_t>> foesItem(BattleState &state, std::uint8_t e, const Data &data) {
+	if (!state.twoTrainers) {
+		return std::nullopt;  // no trainer of battle kind 2 has a bag item, and beside a partner the foes have no bags
+	}
+	auto item = trainerItem(state, data, e);
+	if (!item && past(data, item.error())) {
+		return std::nullopt;
+	}
+	if (item && *item && (state.battlers[e].moveEffects & kEmbargoed) != 0) {
+		if (auto r = unmeasured(data, "battle: a trainer's item on a battler under Embargo is not measured"); !r) {
+			return std::unexpected(r.error());
+		}
+	}
+	return item;
+}
+
 Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &data) {
 	if (state.replacing != kNoBattler) {
 		return fail(std::format("battle: battler {} waits for a member to come in", state.replacing));
@@ -623,6 +656,14 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 			// Not asked under Encore either (battle-moves.md, Encore).
 			choice[e] = {.slot = state.encoreSlot[e], .target = state.aimedAt[e]};
 		} else {
+			auto item = foesItem(state, e, data);
+			if (!item) {
+				return std::unexpected(item.error());
+			}
+			if (*item) {
+				turn.trainerItem[e] = **item;
+				continue;
+			}
 			auto c = chooseEnemy(state, e, data);
 			if (!c) {
 				return std::unexpected(c.error());

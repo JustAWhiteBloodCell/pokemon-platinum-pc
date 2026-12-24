@@ -2,6 +2,7 @@
 // items).
 
 #include "sim/battle/ai_internal.h"
+#include "sim/battle/party.h"
 
 #include <algorithm>
 #include <array>
@@ -15,7 +16,7 @@ std::unexpected<Error> fail(std::string message) {
 }
 
 // The party-use bytes the decision and the use read (items.md, Party use).
-constexpr std::size_t kCuresByte = 0, kHealsByte = 5, kAmountByte = 13;
+constexpr std::size_t kCuresByte = 0, kHealsByte = 5, kAmountByte = 13, kFriendshipBytes = 15;
 constexpr std::uint8_t kHealsHp = 0x04, kGuardSpec = 0x80;
 constexpr std::uint16_t kFullRestore = 23;
 constexpr std::uint8_t kWholeHp = 255;  // an amount that heals all of it
@@ -102,18 +103,23 @@ bool trainerItemPlayed(std::uint16_t item, const Data &data) {
 	return boosts && (use[kCuresByte] & kGuardSpec) == 0;
 }
 
-Result<std::optional<std::uint16_t>> trainerItem(BattleState &state, const Data &data) {
-	const Battler &self = state.battlers[1];
+Result<std::optional<std::uint16_t>> trainerItem(BattleState &state, const Data &data, std::uint8_t battler) {
+	const bool second = battler == 3;
+	const Battler &self = state.battlers[battler];
+	auto &items = second ? state.secondItems : state.trainerItems;
+	const std::size_t had = second ? state.secondItemCount : state.trainerItemCount;
+	const auto &reserve = second ? state.secondReserve : state.reserve;
+	const std::size_t reserves = second ? state.secondReserves : state.reserves;
 	std::size_t living = self.hp != 0 ? 1U : 0U;
-	for (std::uint8_t k = 0; k < state.reserves; ++k) {
-		living += state.reserve[k].hp != 0 ? 1U : 0U;
+	for (std::size_t k = 0; k < reserves; ++k) {
+		living += reserve[k].hp != 0 ? 1U : 0U;
 	}
-	const bool firstTurn = state.arrived[1] == state.turns;
+	const bool firstTurn = state.arrived[battler] == state.turns;
 	std::optional<std::uint16_t> used;
 	// Each slot that passes is spent, a later one over an earlier: two alike are spent on one use.
-	for (std::size_t k = 0; k < state.trainerItems.size(); ++k) {
-		const std::uint16_t item = state.trainerItems[k];
-		if (item == 0 || (k > 0 && living + k > std::size_t{state.trainerParty} + 1)) {
+	for (std::size_t k = 0; k < items.size(); ++k) {
+		const std::uint16_t item = items[k];
+		if (item == 0 || (k > 0 && living + k > had + 1)) {
 			continue;
 		}
 		auto passes = wanted(item, self, firstTurn, data);
@@ -122,7 +128,7 @@ Result<std::optional<std::uint16_t>> trainerItem(BattleState &state, const Data 
 		}
 		if (*passes) {
 			used = item;
-			state.trainerItems[k] = 0;
+			items[k] = 0;
 		}
 	}
 	return used;
@@ -158,6 +164,12 @@ Result<void> useItem(Battler &b, std::uint16_t item, const Data &data) {
 	for (const Boost &k : kBoosts) {
 		b.stages[k.stat] = static_cast<std::uint8_t>(std::min<int>(b.stages[k.stat] + nibble(use, k), kMaxStage));
 	}
+	// An X item raises the friendship too (battle.md, The trainer's items).
+	std::array<int, 3> steps{};
+	for (std::size_t band = 0; band < steps.size(); ++band) {
+		steps[band] = static_cast<std::int8_t>(use[kFriendshipBytes + band]);
+	}
+	b.friendship = befriended(b.friendship, steps);
 	return {};
 }
 

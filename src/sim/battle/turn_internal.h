@@ -29,7 +29,8 @@ Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, cons
 Result<void> playable(const Battler &b, const Data &data, bool doubles);
 std::uint8_t lockedTarget(const BattleState &s, std::uint8_t who);
 Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice &c, const Data &data);
-std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int, 4> &priority);
+std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int, 4> &priority,
+                                        const std::array<bool, 4> &usesItem = {});
 Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, const Data &data, Turn &turn);
 Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input, const Data &data);
 Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &data);

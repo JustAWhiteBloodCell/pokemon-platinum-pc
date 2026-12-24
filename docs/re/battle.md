@@ -1395,12 +1395,14 @@ the switch were recorded too: they match turn by turn.
 A trainer's record lists up to four bag items ([trainers.md](trainers.md), Trainer record). The explainer read the
 decision (overlay 14, 0x022244B0) as running after the switch-out test and before the move's scores; the rules
 below are `confirmed` by the cases `items-*` of `tools/harness/battle_turns.py`, which write the four items into
-the AI's work area (its pointer + 0x39C, a u16 each) and the party's size at the start (+ 0x3CD), and copy the
+the AI's work area (its pointer + 0x39C, a u16 each) and a count (the byte at + 0x3CD), and copy the
 battler's HP into the party entry the heal reads: 295 of 295 turns replay.
 
 **Which slots.** Slot 0 is always looked at. Slot *k* (1-3) is looked at only while the trainer's Pokémon that can
-still fight number at most the size at the start − *k* + 1: with a party of one, slot 1 at once; with three, slot 2
-after one has fainted. Slots are looked at in order, and every slot whose test passes is spent: two Potions both go
+still fight number at most the count − *k* + 1: with a count of one, slot 1 while one is left; with three, slot 2 while
+two are. The game sets the count to the number of items the trainer has, not to its party's size (`confirmed` for six
+trainers, `battle_doubles.py bags`: 261, five Pokémon and two Full Restores, has 2, and 319, four and two, has 2). So a
+trainer with two items keeps the second until two of its Pokémon are left. Slots are looked at in order, and every slot whose test passes is spent: two Potions both go
 on one heal, which gives 20 HP. When more than one passes, the last of them is the one used.
 
 **The tests**, from the item's party-use bytes ([items.md](items.md), Party use):
@@ -1413,15 +1415,16 @@ on one heal, which gives 20 HP. When more than one passes, the last of them is t
 - An X item (the nibbles of bytes 1-4): on the battler's first turn out only. Each raises its stat one stage: X
   Attack (57) Attack, X Defend (58) Defence, X Speed (59) Speed, X Accuracy (60) accuracy, X Special (61) Special
   Attack, X Sp. Def (62) Special Defence. An X Attack in slot 0 or 1 was spent by the first Pokémon on turn 0;
-  one in slot 2 of a party of three opened after the faint and went to the newcomer on its first turn.
+  one in slot 2 with a count of three opened after the faint and went to the newcomer on its first turn.
+  The X Attack also raised its battler's friendship by 1, from 70 and from 100 (`confirmed`, `pair-items-x`, a double
+  battle: a single battle's records do not hold it): bytes 15-17 are the step by band.
 
 **The turn.** The decision draws nothing. A trainer that uses an item makes no move and no draw for one: the item
 takes effect, the turn's opening draws follow, then the player's move alone, as when the player uses an item.
 
-The engine plays this in single battles (`sim::battle::trainerItem`, `useItem`). It refuses Guard Spec. (55): in the
-game it took the turn and changed no stage, so it acts on the side, not measured. It refuses bag items in double battles
-and a multi battle's foes' (not run); a multi battle's partner's are not looked at, and whether the partner uses
-them is not known. The confusion cure (byte 0's 0x20) is read but not run.
+The engine plays this in single battles and against two single trainers (`sim::battle::trainerItem`, `useItem`;
+[battle-doubles.md](battle-doubles.md#the-foes-bag-items), which also has multi battles). It refuses Guard Spec. (55): in
+the game it took the turn and changed no stage, so it acts on the side, not measured. The confusion cure (byte 0's 0x20) is read but not run.
 
 ## Prize money
 

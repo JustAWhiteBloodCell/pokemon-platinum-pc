@@ -180,8 +180,9 @@ Result<void> beginScripted(State &state, const World &world, std::uint16_t zone,
 // battle's partner's are not looked at.
 namespace {
 
-bool hasItems(const formats::trainer::Trainer &trainer) {
-	return std::ranges::any_of(trainer.items, [](std::uint16_t item) { return item != 0; });
+// How many bag items a trainer has: the count that opens its later slots (battle.md, The trainer's items).
+std::uint8_t itemCount(const std::array<std::uint16_t, 4> &items) {
+	return static_cast<std::uint8_t>(std::ranges::count_if(items, [](std::uint16_t item) { return item != 0; }));
 }
 
 }  // namespace
@@ -199,7 +200,7 @@ Result<void> beginDouble(State &state, const World &world, std::uint16_t number,
 		return fail(std::format("wild: trainer {}'s double battle with fewer than two able to fight is not played",
 		                        number));
 	}
-	if (hasItems(trainer)) {
+	if (itemCount(trainer.items) != 0) {
 		if (auto r = unmeasured(world.battle,
 		    std::format("wild: trainer {}'s bag items in a double battle are not played", number)); !r) {
 			return r;
@@ -270,12 +271,6 @@ Result<void> beginTwoFoes(State &state, const World &world, const TrainerStart &
 		if (numbers[k] == 0 || numbers[k] >= world.battle.trainers.size()) {
 			return fail(std::format("wild: no trainer {}", numbers[k]));
 		}
-		if (numbers[k] != start.partner && hasItems(world.battle.trainers[numbers[k]])) {
-			if (auto r = unmeasured(world.battle,
-			    std::format("wild: trainer {}'s bag items beside a second trainer are not played", numbers[k])); !r) {
-				return r;
-			}
-		}
 		auto party = battle::trainerParty(numbers[k], world.battle);
 		if (!party) {
 			return std::unexpected(party.error());
@@ -314,6 +309,12 @@ Result<void> beginTwoFoes(State &state, const World &world, const TrainerStart &
 	keep(parties[0], d.reserves, d.reserve, d.reserveMember);
 	keep(parties[1], d.partnerReserves, d.partnerReserve, d.partnerReserveMember);
 	keep(parties[2], d.secondReserves, d.secondReserve, d.secondReserveMember);
+	if (!multi) {  // beside a partner the foes have no bags (battle-doubles.md, The foes' bag items)
+		d.trainerItems = world.battle.trainers[start.enemy1].items;
+		d.trainerItemCount = itemCount(d.trainerItems);
+		d.secondItems = world.battle.trainers[start.enemy2].items;
+		d.secondItemCount = itemCount(d.secondItems);
+	}
 	d.aiFlags = world.battle.trainers[start.enemy1].aiFlags;
 	d.partnerFlags = multi ? world.battle.trainers[start.partner].aiFlags : 0;
 	d.secondFlags = world.battle.trainers[start.enemy2].aiFlags;
@@ -396,7 +397,7 @@ Result<void> beginTrainerBattle(State &state, const World &world, const TrainerS
 	markDex(next.dexSeen, party->front().species);
 	next.battle->aiFlags = trainer.aiFlags;
 	next.battle->trainerItems = trainer.items;
-	next.battle->trainerParty = static_cast<std::uint8_t>(party->size());
+	next.battle->trainerItemCount = itemCount(trainer.items);
 	setReserves(*next.battle, *party);
 	next.fighting = *fighter;
 	next.participants = static_cast<std::uint8_t>(1u << *fighter);
@@ -436,7 +437,6 @@ Result<void> beginFacility(State &state, const World &world, const FacilityStart
 	next.battle = battle::begin(battle::Kind::Trainer, *player, start.foes.front(), seed, false, world.battle);
 	next.battle->aiFlags = start.aiFlags;
 	next.battle->trainerItems = {};
-	next.battle->trainerParty = static_cast<std::uint8_t>(start.foes.size());
 	setReserves(*next.battle, start.foes);
 	next.battle->weather = start.weather;
 	next.battle->weatherLeft = start.weather == battle::Weather::None ? 0 : battle::kWeatherEndless;

@@ -204,6 +204,19 @@ void multis() {
 	// each foe is replaced from its own trainer's party, and both prizes are paid once both parties are out.
 	s = before;
 	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 4, .enemy2 = 4}) && s == before);  // a single trainer twice
+	// Each of the two has its own bag (battle-doubles.md, The foes' bag items); beside a partner neither has one.
+	wild::World bags = w;
+	bags.battle.trainers[4].items = {17, 0, 23, 0};
+	bags.battle.trainers[3].items = {57, 0, 0, 0};
+	PT_CHECK(wild::beginTrainer(s, bags, {.enemy1 = 4, .enemy2 = 3}) && s.doubles &&
+	         s.doubles->trainerItems == bags.battle.trainers[4].items && s.doubles->trainerItemCount == 2 &&
+	         s.doubles->secondItems == bags.battle.trainers[3].items && s.doubles->secondItemCount == 1);
+	auto carried = wild::load(wild::save(s));
+	PT_CHECK(carried && *carried == s);
+	s = before;
+	PT_CHECK(wild::beginTrainer(s, bags, {.enemy1 = 4, .partner = 5, .enemy2 = 3}) && s.doubles &&
+	         s.doubles->trainerItemCount == 0 && s.doubles->secondItems == (std::array<std::uint16_t, 4>{}));
+	s = before;
 	PT_CHECK(wild::beginTrainer(s, w, {.enemy1 = 4, .enemy2 = 3}) && s.doubles && s.trainer == 4 &&
 	         s.secondTrainer == 3 && s.partner == 0);
 	if (!s.doubles)
