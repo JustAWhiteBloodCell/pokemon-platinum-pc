@@ -68,6 +68,7 @@ std::array<std::int32_t, 2> playerTile(const FieldState &s) {
 			tiles = kLeapTiles;
 			break;
 		case Motion::Slide:
+		case Motion::IceBack:
 			tiles = -1;
 			break;
 		default:

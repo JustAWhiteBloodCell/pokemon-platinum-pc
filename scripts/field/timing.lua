@@ -28,9 +28,11 @@ FRAMES = {
 	-- The Cycling Road's pull on the bike, 4 frames a tile (field-movement.md, The bicycle;
 	-- tools/harness/field_slope_pull.py).
 	pull = 3,
-	-- Ice and deep snow (ice-and-snow.md; tools/harness/field_snow_ice.py): a slide 8 frames a tile;
+	-- Ice and deep snow (ice-and-snow.md; tools/harness/field_snow_ice.py): a slide 8, 6, 4 or 4 frames a tile
+	-- by the slide count 0-3 (tools/harness/field_snowballs.py), and 32 back down a rise;
 	-- a step begun on 0xA2 32 frames, on 0xA3 64 (on 0xA1 a walk's 16).
-	ice = 7,
+	ice = { [0] = 7, 5, 3, 3 },
+	ice_back = 31,
 	snow = 31,
 	deep_snow = 63,
 	slide = 31,

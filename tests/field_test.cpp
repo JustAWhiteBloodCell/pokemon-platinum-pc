@@ -540,6 +540,9 @@ int main() {
 	cyclingRoad();
 	snowAndIce();
 	slopes();
+	snowballs();
+	sideWalls();
+	snowpointGym();
 	doors();
 	saveAndLoad();
 	turnsThenWalks();

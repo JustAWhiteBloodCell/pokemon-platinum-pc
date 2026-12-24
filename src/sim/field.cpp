@@ -23,12 +23,12 @@ std::array<std::int32_t, 3> drawnAt(std::int32_t x, std::int32_t z, std::int32_t
 	std::int32_t px = x * kTile + kTile / 2, pz = z * kTile + kTile / 2;
 	const bool moves = motion == Motion::Walk || motion == Motion::Run || motion == Motion::Hop ||
 					   motion == Motion::Jump || motion == Motion::Slide || motion == Motion::Slope ||
-					   motion == Motion::Ice || motion == Motion::Leap;
+					   motion == Motion::Ice || motion == Motion::IceBack || motion == Motion::Leap;
 	if (moves && length > 0) {
 		const auto [dx, dz] = ahead(facing);
 		const std::int64_t tiles = motion == Motion::Jump	 ? kLedgeTiles
 								   : motion == Motion::Leap	 ? kLeapTiles
-								   : motion == Motion::Slide ? -1
+								   : motion == Motion::Slide || motion == Motion::IceBack ? -1
 															 : 1;
 		const std::int32_t along = static_cast<std::int32_t>(tiles * kTile * frame / length);
 		px += dx * along;
@@ -100,6 +100,10 @@ std::vector<lua::HostFunction> FieldWorld::hostFunctions() {
 		{"permission", 3, [=, this](Args a) { return toLua(permission(zoneArg(a[0]), tileArg(a[1]), tileArg(a[2]))); }},
 		{"height", 4,
 		 [=, this](Args a) { return toLua(height(zoneArg(a[0]), tileArg(a[1]), tileArg(a[2]), tileArg(a[3]))); }},
+		{"rise", 5,
+		 [=, this](Args a) {
+			 return toLua(rise(zoneArg(a[0]), tileArg(a[1]), tileArg(a[2]), tileArg(a[3]), static_cast<Facing>(a[4] & 3)));
+		 }},
 		{"gym_blocks", 4,
 		 [=, this](Args a) -> std::expected<std::int64_t, lua::Error> {
 			 auto blocks = gymBlocks(zoneArg(a[0]), tileArg(a[1]), tileArg(a[2]), a[3]);
@@ -204,9 +208,9 @@ Result<RulesInputs> rulesInputs(const FieldState &state, const FieldInput &input
 		moved.at(w.index) = w.x | static_cast<std::int64_t>(w.z) << kTileZShift;
 	}
 	constexpr std::int64_t kTileMost = 0xFFFFFFFF;
-	// Who stands on each tile beside the player (field-movement.md, Strength): no one, a person, who blocks, or a
-	// boulder that the tile past it does not stop.
-	constexpr std::int64_t kNobody = 0, kPerson = 1, kPushable = 2;
+	// Who stands on each tile beside the player (field-movement.md, Strength): no one, a person, who blocks, a
+	// boulder that the tile past it does not stop, or a snowball (ice-and-snow.md).
+	constexpr std::int64_t kNobody = 0, kPerson = 1, kPushable = 2, kSnowball = 3;
 	const auto standing = [&](std::int32_t x, std::int32_t z) {
 		return std::ranges::find_if(state.people,
 									[&](const Person &p) { return !p.hidden && p.grounded && p.x == x && p.z == z; });
@@ -229,7 +233,7 @@ Result<RulesInputs> rulesInputs(const FieldState &state, const FieldInput &input
 				}
 				boulder = !*stopped || hole->has_value();
 			}
-			beside[f] = boulder ? kPushable : kPerson;
+			beside[f] = boulder ? kPushable : who->look == kSnowballLook ? kSnowball : kPerson;
 		}
 	}
 	// The tiles beside the player whose step trigger would run on arriving (field-movement.md, Step triggers), x | z
@@ -281,10 +285,10 @@ Result<RulesInputs> rulesInputs(const FieldState &state, const FieldInput &input
 		 {"walkways", walkwaysInput(scripts), kNoWalkways, std::int64_t{script::kWalkwayRooms} * script::kRotations - 1},
 		 {"canalave", canalave ? 1 : 0, 0, 1},
 		 {"distortion", distortion ? 1 : 0, 0, 1},
-		 {"beside0", beside[0], kNobody, kPushable},
-		 {"beside1", beside[1], kNobody, kPushable},
-		 {"beside2", beside[2], kNobody, kPushable},
-		 {"beside3", beside[3], kNobody, kPushable},
+		 {"beside0", beside[0], kNobody, kSnowball},
+		 {"beside1", beside[1], kNobody, kSnowball},
+		 {"beside2", beside[2], kNobody, kSnowball},
+		 {"beside3", beside[3], kNobody, kSnowball},
 		 {"trigger0", triggered[0], kNone, kTileMost},
 		 {"trigger1", triggered[1], kNone, kTileMost},
 		 {"trigger2", triggered[2], kNone, kTileMost},
@@ -431,6 +435,25 @@ Result<void> pushBoulder(const FieldState &state, FieldState &next, FieldWorld &
 	return {};
 }
 
+// The snowballs breaking go on; the rules sliding the player onto a snowball's tile breaks it (ice-and-snow.md).
+void breakSnowballs(const FieldState &state, FieldState &next) {
+	for (BrokenSnowball &b : next.brokenSnowballs) {
+		++b.elapsed;
+	}
+	std::erase_if(next.brokenSnowballs, [](const BrokenSnowball &b) { return b.elapsed >= kSnowballFrames; });
+	if (next.motion != Motion::Ice || state.motion == Motion::Ice) {
+		return;
+	}
+	const auto [dx, dz] = ahead(next.facing);
+	const auto ball = std::ranges::find_if(next.people, [&](const Person &p) {
+		return p.look == kSnowballLook && !p.hidden && p.grounded && p.x == next.x + dx && p.z == next.z + dz;
+	});
+	if (ball != next.people.end()) {
+		next.brokenSnowballs.push_back({ball->x, ball->z, ball->y, 0});
+		next.people.erase(ball);
+	}
+}
+
 // Movement 0x30 (game-scripts.md, Movement 0x30): as the player starts a step, a follower takes one step toward the
 // tile the player leaves, along x first, over the frames of the player's step, facing the way they go; a run is a
 // fast walk; a turn alone does not move them.
@@ -472,6 +495,7 @@ Result<void> Field::changeZone(const FieldState &state, FieldState &next, const 
 	}
 	next.arrived = true;
 	next.push.reset();
+	next.brokenSnowballs.clear();
 	next.talking.reset();
 	next.scripted.clear();  // the zone's people are placed anew; a list left running is dropped (O40)
 	// A walk across the border keeps the people 108 kept; a warp places everyone anew (script-commands/100-199.md,
@@ -533,6 +557,7 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 	if (auto pushed = pushBoulder(state, next, *world_); !pushed) {
 		return std::unexpected(pushed.error());
 	}
+	breakSnowballs(state, next);
 	followPlayer(state, next);
 	next.escape = state.escape;
 	if (next.zone != state.zone) {

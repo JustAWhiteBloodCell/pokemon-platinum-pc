@@ -9,14 +9,14 @@ Twenty of the 22 are done.
 | 1 | Walking | done | field-movement.md, Timings |
 | 2 | Running (B held) | done | field-movement.md, Timings |
 | 3 | Turning on the spot | done | field-movement.md, Timings |
-| 4 | Walking into a wall | done | field-movement.md, Timings |
+| 4 | Walking into a wall, or a tile's side wall | done | field-movement.md, Timings; Side walls |
 | 5 | The Bicycle and its speeds | done | field-movement.md, The bicycle |
 | 6 | Slopes: up on the bike, sliding back down | done | field-movement.md, Slopes |
 | 7 | Ledges | done | field-movement.md, Ledges |
 | 8 | Surfing, with the hop on and off | done | field-movement.md, Surfing |
 | 9 | Waterfall and Rock Climb | done | field-movement.md, Facing a field move's tile |
 | 10 | Strength's boulders | done | field-movement.md, Strength |
-| 11 | Ice | done | ice-and-snow.md |
+| 11 | Ice, with its rises and the Snowpoint Gym's snowballs | done | ice-and-snow.md |
 | 12 | Deep snow | done | ice-and-snow.md |
 | 13 | Warps | done | field-movement.md, Warps |
 | 14 | Doors, with the walk out | done | field-movement.md, Out of a door |

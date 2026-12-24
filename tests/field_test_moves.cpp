@@ -330,6 +330,63 @@ void snowAndIce() {
 	PT_CHECK(!r.state.sliding);
 }
 
+// Snowballs (ice-and-snow.md): one ahead of a slide with no count ends it and stays; with a count each on the way
+// breaks, at the count's pace, is drawn breaking for kSnowballFrames, and the state saved meanwhile loads the same.
+void snowballs() {
+	const auto onIce = [](Run &r, std::uint8_t count) {
+		r.state = {0, 20, 30, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+		r.state.sliding = 1;
+		r.state.speed = count;
+		for (const std::int32_t x : {22, 23}) {
+			sim::Person ball;
+			ball.index = static_cast<std::uint16_t>(x), ball.look = sim::kSnowballLook, ball.x = x, ball.z = 30;
+			r.state.people.push_back(ball);
+		}
+		if (r.state.frames % 2 == 0)
+			++r.state.frames;
+	};
+	Run r;
+	onIce(r, 0);
+	for (int f = 0; f < 60; ++f)
+		r.step({});
+	PT_CHECK(r.state.x == 21 && r.state.people.size() == 2 && !r.state.sliding && r.state.brokenSnowballs.empty());
+	onIce(r, 1);
+	std::vector<int> broken;
+	for (int f = 0; f < 60; ++f) {
+		r.step({});
+		for (const sim::BrokenSnowball &b : r.state.brokenSnowballs) {
+			if (b.elapsed == 0)
+				broken.push_back(f);
+		}
+		if (!broken.empty() && broken.back() == f) {
+			auto loaded = sim::load(sim::save(r.state));
+			PT_CHECK(loaded && *loaded == r.state);
+		}
+		if (!broken.empty() && f == broken.front() + sim::kSnowballFrames - 1)
+			PT_CHECK(!r.state.brokenSnowballs.empty() && r.state.brokenSnowballs.front().x == 22);
+	}
+	PT_CHECK(broken.size() == 2 && broken[1] - broken[0] == 6);
+	PT_CHECK(r.state.x == 24 && r.state.people.empty() && r.state.brokenSnowballs.empty() && r.state.speed == 0);
+}
+
+// Side walls (field-movement.md, Side walls): 0x31 at (27, 20) lets no one out left or in from the left, and stops no
+// other way.
+void sideWalls() {
+	Run r;
+	r.state = {0, 27, 20, 0, Facing::Left, Motion::Stand, 0, 0, 1};
+	r.hold(left);
+	PT_CHECK(r.state.x == 27);
+	r.state = {0, 26, 20, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+	r.hold(right);
+	PT_CHECK(r.state.x == 26);
+	r.state = {0, 28, 20, 0, Facing::Left, Motion::Stand, 0, 0, 1};
+	r.hold(left);
+	PT_CHECK(r.state.x == 27);
+	r.state = {0, 27, 20, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+	r.hold(up);
+	PT_CHECK(r.state.x == 27 && r.state.z == 19);
+}
+
 // A slope (field-movement.md, Slopes): walking up onto it slides back a tile in 32 frames, facing up; walking down it
 // is carried, 4 frames a tile; the bike's top gear at level 3 climbs it, 4 frames a tile.
 void slopes() {

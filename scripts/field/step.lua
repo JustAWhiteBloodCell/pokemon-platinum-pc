@@ -3,10 +3,12 @@
 -- harness has shown and which are still guesses is in field-movement.md.
 --
 -- The world answers through host functions (src/sim/field.cpp): permission(zone, x, z), height(zone, x, z, y),
--- zone_at(zone, x, z), warp_at(zone, x, z), warp_zone/warp_arrival/warp_x/warp_z(zone, warp), is_water(behaviour),
+-- rise(zone, x, z, y, way), zone_at(zone, x, z), warp_at(zone, x, z), warp_zone/warp_arrival/warp_x/warp_z(zone, warp),
+-- is_water(behaviour),
 -- gym_blocks(zone, x, z, count), walkway_blocks(x, z, walkways), canalave_blocks(x, z, y).
 
-local STAND, TURN, WALK, RUN, BUMP, HOP, PUSH, JUMP, SLIDE, SLOPE, ICE, LEAP = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
+local STAND, TURN, WALK, RUN, BUMP, HOP, PUSH, JUMP, SLIDE, SLOPE, ICE, LEAP, ICE_BACK =
+	0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
 local ON_FOOT, BIKE, SURFING = 0, 1, 2
 local STEADY, SPEEDING = 0, 1  -- the bike's gears
 local MOVING = 2  -- the steady gear's speed level while it moves, as the game keeps it
@@ -16,7 +18,7 @@ local KEEPS_GEAR = { [0xD7] = true, [0xD8] = true }
 local UP, DOWN, LEFT, RIGHT = 0, 1, 2, 3
 local NONE, NO_HEIGHT = -1, -2147483648
 local ELSEWHERE = 0xFFF
-local NOBODY, BOULDER = 0, 2  -- the input's beside0-beside3: who stands on the tile beside, by direction
+local NOBODY, BOULDER, SNOWBALL = 0, 2, 3  -- the input's beside0-beside3: who stands on the tile beside, by direction
 local BLOCKED = 0x8000  -- bit 15 of the permission word (maps.md: a guess)
 local BEHAVIOUR = 0xFF  -- the permission word's low byte: the tile's behaviour (maps.md)
 local SENT_WARPS = 4  -- the warps command 645 can send elsewhere, the zone's first
@@ -51,8 +53,10 @@ local SLOPES = { [0xD9] = true, [0xDA] = true }
 local PULLED = {}
 for b = 0x71, 0x7D do PULLED[b] = true end
 -- Ice (ice-and-snow.md): a step that ends on it goes on the way the player faces, a tile at a time, the pad
--- not read, until the way ahead is barred or the tile is no longer ice.
+-- not read, until the way ahead is barred or the tile is no longer ice. The slide count is state.speed, as in the game.
 local ICY = 0x20
+local MOST_COUNT = 3
+local OPPOSITE = { [UP] = DOWN, [DOWN] = UP, [LEFT] = RIGHT, [RIGHT] = LEFT }
 -- Deep snow (ice-and-snow.md): a step begun on these tiles walks at their pace, running or not.
 local SNOW = { [0xA1] = "walk", [0xA2] = "snow", [0xA3] = "deep_snow" }  -- behaviour -> its FRAMES entry
 local ALONG_Z, ALONG_X = 1, 2
@@ -145,13 +149,34 @@ local function behaviour(zone, x, z)
 	return p & BEHAVIOUR
 end
 
+-- Tiles with walls on their sides (field-movement.md, Side walls): the ways out of the tile each stops, which are also
+-- the sides no one comes in by.
+local WALLS = {
+	[0x30] = { [RIGHT] = true }, [0x31] = { [LEFT] = true }, [0x32] = { [UP] = true }, [0x33] = { [DOWN] = true },
+	[0x34] = { [UP] = true, [RIGHT] = true }, [0x35] = { [UP] = true, [LEFT] = true },
+	[0x36] = { [DOWN] = true, [RIGHT] = true }, [0x37] = { [DOWN] = true, [LEFT] = true },
+	[0x49] = { [UP] = true, [DOWN] = true }, [0x4A] = { [LEFT] = true, [RIGHT] = true },
+}
+
+-- Whether a side wall stands between the player's tile and the one beside it, (x, z), whose behaviour is `there`.
+local function walled(state, x, z, there)
+	local here = behaviour(state.zone, state.x, state.z)
+	for way = UP, RIGHT do
+		if x == state.x + DX[way] and z == state.z + DZ[way] then
+			return WALLS[here] ~= nil and WALLS[here][way] == true
+				or WALLS[there] ~= nil and WALLS[there][OPPOSITE[way]] == true
+		end
+	end
+	return false
+end
+
 -- A tile the player cannot enter as they go: a walker's blocks, and the bike's tiles above; a narrow bridge only
 -- the bike enters. In the Distortion World's normal map water's behaviours do not stop a step: its void (0x15) is
 -- floor (distortion-world.md, Planes; the game's test of its ground plates there is not made).
 local function barred(state, x, z, input)
 	local b = behaviour(state.zone, x, z)
 	local level = LEVEL_OF[b]
-	return blocked(state.zone, x, z, input, state.y) or input.distortion ~= 1 and water(state.zone, x, z)
+	return blocked(state.zone, x, z, input, state.y) or walled(state, x, z, b) or input.distortion ~= 1 and water(state.zone, x, z)
 		or state.ride == BIKE and NO_BIKE[b] == true or state.ride ~= BIKE and BRIDGES[b] ~= nil
 		or level ~= nil and water_level(state, input) ~= nil and state.y ~= level * LEVEL_HEIGHT
 end
@@ -319,12 +344,33 @@ local function coast(state, input)
 	state.cycle = walking(state.cycle)
 end
 
--- The ice's slide: on a tile the way the player faces. Returns whether it moved.
+-- What leaving a tile does to the slide count: 1 down its own slope, -1 up it, 0 when it is level, though the next
+-- tile slopes (ice-and-snow.md, Rises).
+local function fall(state)
+	local up = rise(state.zone, state.x, state.z, state.y, state.facing)
+	return up < 0 and 1 or up > 0 and -1 or 0
+end
+
+-- The ice's slide: on a tile the way the player faces, through a snowball with a count; back a tile where a rise is
+-- barred or the count does not climb it. Returns whether it moved.
 local function slide(state, input)
-	local tx, tz = state.x + DX[state.facing], state.z + DZ[state.facing]
-	if barred(state, tx, tz, input) or input["beside" .. state.facing] ~= NOBODY then return false end
-	begin(state, ICE, FRAMES.ice)
-	return true
+	local f = state.facing
+	local tx, tz, bx, bz = state.x + DX[f], state.z + DZ[f], state.x - DX[f], state.z - DZ[f]
+	local who = input["beside" .. f]
+	local free = not barred(state, tx, tz, input) and (who == NOBODY or who == SNOWBALL and state.speed > 0)
+	local change = fall(state)
+	local count = state.speed + change
+	state.speed = 0
+	if free and count >= 0 then
+		state.speed = math.min(count, MOST_COUNT)
+		begin(state, ICE, FRAMES.ice[state.speed])
+		return true
+	end
+	if change < 0 and not barred(state, bx, bz, input) and input["beside" .. OPPOSITE[f]] == NOBODY then
+		begin(state, ICE_BACK, FRAMES.ice_back)
+		return true
+	end
+	return false
 end
 
 -- The Cycling Road's pull: down a tile, or only facing down when the way is barred.
@@ -371,15 +417,17 @@ function step(state, input)
 		if state.frame < state.length then return end
 		local tiles = (state.motion == WALK or state.motion == RUN or state.motion == HOP or state.motion == SLOPE
 			or state.motion == ICE) and 1
-			or state.motion == JUMP and LEDGE_TILES or state.motion == LEAP and HOP_TILES or state.motion == SLIDE and -1
+			or state.motion == JUMP and LEDGE_TILES or state.motion == LEAP and HOP_TILES or (state.motion == SLIDE or state.motion == ICE_BACK) and -1
 			or 0
+		local slid = state.motion == ICE
 		begin(state, STAND, 0)
 		if tiles ~= 0 then
 			state.x = state.x + DX[state.facing] * tiles
 			state.z = state.z + DZ[state.facing] * tiles
 			arrive(state, input)
-			state.sliding = (state.motion == STAND and state.ride ~= SURFING
-				and behaviour(state.zone, state.x, state.z) == ICY) and 1 or 0
+			local icy = behaviour(state.zone, state.x, state.z) == ICY
+			state.sliding = (state.motion == STAND and tiles > 0 and state.ride ~= SURFING and icy) and 1 or 0
+			if slid and not icy then state.speed = 0 end
 		end
 		return
 	end

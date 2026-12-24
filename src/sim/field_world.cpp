@@ -187,6 +187,22 @@ Result<std::optional<script::PropAt>> FieldWorld::propIn(std::uint16_t zone, std
 }
 
 Result<std::int64_t> FieldWorld::height(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int32_t y) {
+	return heightAt(zone, x, z, y, 0, 0);
+}
+
+Result<std::int64_t> FieldWorld::rise(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int32_t y, Facing way) {
+	constexpr std::int32_t kToEdge = kTileSize / 2 - 1;  // the last unit inside the tile
+	const auto [dx, dz] = field_parts::ahead(way);
+	auto middle = heightAt(zone, x, z, y, 0, 0);
+	auto edge = middle ? heightAt(zone, x, z, y, dx * kToEdge, dz * kToEdge) : middle;
+	if (!edge) {
+		return edge;
+	}
+	return *middle == noHeight || *edge == noHeight ? 0 : *edge - *middle;
+}
+
+Result<std::int64_t> FieldWorld::heightAt(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int32_t y,
+										  std::int32_t offX, std::int32_t offZ) {
 	auto g = gridFor(zone);
 	if (!g) {
 		return std::unexpected(g.error());
@@ -196,9 +212,11 @@ Result<std::int64_t> FieldWorld::height(std::uint16_t zone, std::int32_t x, std:
 		return noHeight;
 	}
 	const formats::HeightMap &h = (*g)->blocks[at->cell]->heights;
-	// The tile's middle, from the block's centre (maps.md: plates are in the block's own units, from its centre).
-	const auto middle = [](std::int64_t t) { return (t * kTileSize + kTileSize / 2 - kHalfBlock) << kFractionBits; };
-	const std::int64_t px = middle(at->lx), pz = middle(at->lz);
+	// From the block's centre (maps.md: plates are in the block's own units, from its centre).
+	const auto place = [](std::int64_t t, std::int32_t off) {
+		return (t * kTileSize + kTileSize / 2 + off - kHalfBlock) * (std::int64_t{1} << kFractionBits);
+	};
+	const std::int64_t px = place(at->lx, offX), pz = place(at->lz, offZ);
 	const auto strip = std::ranges::find_if(h.strips, [&](const formats::Strip &s) { return s.value >= pz; });
 	if (strip == h.strips.end()) {
 		return noHeight;

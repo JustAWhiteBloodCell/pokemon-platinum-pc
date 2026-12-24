@@ -21,6 +21,13 @@ struct Hole {
 	std::uint32_t value = 0;
 	bool operator==(const Hole &) const = default;
 };
+// A boulder the player pushes with Strength (field-movement.md, Strength): the person by event index, and frames since
+// the push began. It is on the next tile `kBoulderFrames` frames in.
+struct Push {
+	std::uint16_t person = 0, elapsed = 0;
+	bool operator==(const Push &) const = default;
+};
+inline constexpr std::uint16_t boulderLook = 84, kBoulderFrames = 31;
 // The table from overlay 9's bytes; an error when it runs past them or past kMostHoles rows without its end.
 [[nodiscard]] rom::Result<std::vector<Hole>> parseHoles(std::span<const std::uint8_t> code);
 

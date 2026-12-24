@@ -198,6 +198,16 @@ The walk's stride animates both, a guess.
 
 The ice's slide and the snow's slow steps: [ice-and-snow.md](ice-and-snow.md).
 
+## Side walls
+
+Some behaviours put walls on a tile's sides. `confirmed` by `tools/harness/field_side_walls.py` in zones 47 and 167:
+0x30 has one on its right side, 0x31 on its left, 0x49 above and below, 0x4A left and right. A wall stops the player
+both leaving the tile through it and entering through it, with the bump and its sound (0x601); the other sides are
+open. The same table in the trainers' sight test ([trainer-sight.md](trainer-sight.md)) also has 0x32 above, 0x33
+below, 0x34 above and right, 0x35 above and left, 0x36 below and right, 0x37 below and left: `likely` for the player.
+A search of each zone's first 96 by 96 tiles and of the overworld found 0x30 and 0x31 on open tiles in zone 47 only,
+0x49 and 0x4A in zone 167 only, and none of 0x32-0x37. In the engine: `WALLS` in `scripts/field/step.lua`.
+
 ## Facing a field move's tile
 
 `confirmed` by `tools/harness/field_facing.py` (from the test-bed script, the player warped by command 190, with a party
@@ -816,7 +826,8 @@ For the harness, from `grass-jit.dst` (harness-rng's state, standing in the over
    [Timings](#timings). Still open from them: whether a run can start on a tile entered by a turn, and the bump's
    sound and drawing.
 6. **Blocking**: clear bit 15 under a wall and walk through it (maps.md's question); which behaviour bytes block
-   too (water, one-way tiles; ledges are answered in [Ledges](#ledges)) and which change movement (ice, sand, tall grass).
+   too (water; ledges are answered in [Ledges](#ledges), side walls in
+   [Side walls](#side-walls)) and which change movement (ice, sand, tall grass).
 7. **Heights**: the player's y on a slope and on a bridge; which plate wins where they overlap; the grid's height
    plane and its unit.
 8. **Warps**: mats, the two stairs and doors are answered in [Warps](#warps). Open: the other behaviours under warps

@@ -23,7 +23,7 @@ constexpr std::size_t kDistortionSize = 1 + 2 + 3 + 7 + 8;  // plane, region, tu
 // The Canalave Gym's lift ride (map_block::Ride): a flag, the lift and the frame.
 constexpr std::size_t kLiftRideSize = 1 + 1 + 2;
 constexpr std::uint64_t kMostRegion = 15;  // the game saves the region in 4 bits
-constexpr std::uint32_t kVersion = 45;
+constexpr std::uint32_t kVersion = 46;
 // 107's two shifts: three words each.
 constexpr std::size_t kShiftsSize = 2 * 3 * 4;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
@@ -209,6 +209,13 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 		put(out, a.turnsPlayer ? 1 : 0, 1);
 		put(out, a.elapsed, 4);
 	}
+	put(out, s.brokenSnowballs.size(), 1);
+	for (const BrokenSnowball &b : s.brokenSnowballs) {
+		for (const std::int32_t v : {b.x, b.z, b.y}) {
+			put(out, static_cast<std::uint32_t>(v), 4);
+		}
+		put(out, b.elapsed, 1);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -231,7 +238,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	s.z = static_cast<std::int32_t>(get(bytes, at, 4));
 	s.y = static_cast<std::int32_t>(get(bytes, at, 4));
 	const auto facing = get(bytes, at, 1), locked = get(bytes, at, 1), motion = get(bytes, at, 1);
-	if (facing > value(Facing::Right) || locked > 1 || motion > value(Motion::Leap)) {
+	if (facing > value(Facing::Right) || locked > 1 || motion > value(Motion::IceBack)) {
 		return fail("the field state has a facing or motion out of range");
 	}
 	s.facing = static_cast<Facing>(facing);
@@ -600,8 +607,24 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		a.turnsPlayer = turns == 1;
 		s.approaches.push_back(a);
 	}
+	constexpr std::size_t kBrokenSize = 4 + 4 + 4 + 1;
+	const auto broken = fits(1) ? get(bytes, at, 1) : 0;
+	if (!fits(kBrokenSize * broken)) {
+		return fail("the field state ends in its broken snowballs");
+	}
+	for (std::uint64_t i = 0; i < broken; ++i) {
+		BrokenSnowball b;
+		for (std::int32_t *v : {&b.x, &b.z, &b.y}) {
+			*v = static_cast<std::int32_t>(get(bytes, at, 4));
+		}
+		b.elapsed = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (b.elapsed >= kSnowballFrames) {
+			return fail("the field state has a snowball broken too long ago");
+		}
+		s.brokenSnowballs.push_back(b);
+	}
 	if (at != end) {
-		return fail("the field state has bytes after its approaches");
+		return fail("the field state has bytes after its broken snowballs");
 	}
 	return s;
 }

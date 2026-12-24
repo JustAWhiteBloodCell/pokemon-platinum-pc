@@ -22,6 +22,8 @@
 #include "sim/distortion_state.h"
 #include "sim/map_block_state.h"
 #include "sim/field_holes.h"
+#include "sim/field_motion.h"
+#include "sim/field_snowball.h"
 #include "sim/field_walkways.h"
 
 // The field: where the player stands and how they move (docs/re/field-movement.md). The state is one value that saves
@@ -31,26 +33,6 @@ namespace pt::sim {
 
 using rom::Error;
 using rom::Result;
-
-// Our own numbering, not the game's.
-enum class Facing : std::uint8_t { Up = 0, Down = 1, Left = 2, Right = 3 };  // up is -z, left is -x
-// Hop: the jump between the bank and the water, which moves a tile as a walk does (field-movement.md, Surfing).
-// Jump: over a ledge, two tiles (field-movement.md, Ledges). Slide: back down a slope a tile, facing up; Slope: a step
-// on a slope's tile, carried down or climbed (field-movement.md, Slopes). Leap: the Distortion World's hop over 0x5A-0x5D,
-// three tiles (distortion-world.md, The hop on 0x5A-0x5D).
-enum class Motion : std::uint8_t {
-	Stand = 0, Turn = 1, Walk = 2, Run = 3, Bump = 4, Hop = 5, Push = 6, Jump = 7, Slide = 8, Slope = 9, Ice = 10,
-	Leap = 11
-};
-// How the player goes: the game's player state word, 1 on the bike (field-movement.md, The bicycle) and 2 while
-// surfing (field-movement.md, Surfing).
-enum class Ride : std::uint8_t { Walk = 0, Bike = 1, Surf = 2 };
-// The bike's speed levels, 0 standing to the fastest (field-movement.md, The bicycle).
-inline constexpr std::uint8_t kBikeTopSpeed = 3;
-// The tiles a ledge's jump moves the player (field-movement.md, Ledges).
-inline constexpr std::int32_t kLedgeTiles = 2;
-// The tiles the Distortion World's hop moves the player (distortion-world.md, The hop on 0x5A-0x5D).
-inline constexpr std::int32_t kLeapTiles = 3;
 
 // One of the zone's people as the field keeps them (the drawing only reads them). Placed from the
 // zone's event file on entering the zone.
@@ -123,13 +105,6 @@ struct Climb {
 // past the wall.
 inline constexpr std::uint16_t kClimbFirst = 16, kClimbSecond = 10, kClimbStep = 8, kClimbLast = 16;
 
-// A boulder the player pushes with Strength (field-movement.md, Strength): the person by event index, and frames since
-// the push began. It is on the next tile `kBoulderFrames` frames in.
-struct Push {
-	std::uint16_t person = 0, elapsed = 0;
-	bool operator==(const Push &) const = default;
-};
-inline constexpr std::uint16_t boulderLook = 84, kBoulderFrames = 31;
 inline constexpr std::uint16_t strengthFlag = 0x962;
 
 // A place the player is sent: the game's location record without its warp word (field-movement.md, From the party
@@ -430,7 +405,7 @@ struct FieldState {
 	Ride ride = Ride::Walk;
 	// The bike's gear, as the save keeps it (block 0 + 0x130C): false the steady one a new save starts in, true the
 	// one that speeds up; B switches it on the bike. The speed level, 0-3, the game's player record +0x24
-	// (field-movement.md, The bicycle).
+	// (field-movement.md, The bicycle); while sliding, the slide count (ice-and-snow.md, Rises).
 	bool fastGear = false;
 	std::uint8_t speed = 0;
 	// The last step ended on ice (behaviour 0x20): the next goes on the way the player faces, whatever is held
@@ -452,6 +427,7 @@ struct FieldState {
 	formats::LocationRecord returnPoint{};
 	std::optional<Push> push{};
 	std::optional<Fall> fall{};  // a pushed boulder falling into a hole
+	std::vector<BrokenSnowball> brokenSnowballs{};  // breaking, the oldest first
 	std::uint32_t distortion = kDistortionBits;  // the Distortion World's progress word (O131)
 	// The Distortion World's plane, region and what it plays (docs/design/distortion-world.md, State).
 	distortion::State distortionField{};
@@ -625,6 +601,8 @@ public:
 	Result<bool> walkwayBlocks(std::int32_t x, std::int32_t z, std::int64_t input);
 	// The ground's height at the tile's middle: of the plates under it, the one nearest `y`. `noHeight` if none.
 	Result<std::int64_t> height(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int32_t y);
+	// How far the tile's own ground rises from its middle toward its edge at `way`; 0 where either has no height.
+	Result<std::int64_t> rise(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int32_t y, Facing way);
 	// The zone of the cell the tile is in, where the grid has a zone plane; else the zone itself.
 	Result<std::int64_t> zoneAt(std::uint16_t zone, std::int32_t x, std::int32_t z);
 	// The model of a door near the tile, as 360 looks for one (script-commands/300-399.md, Commands 360-364): the first
@@ -743,6 +721,9 @@ private:
 												 std::array<std::int32_t, 2> zs, std::span<const std::uint32_t> models,
 												 bool anyTile = false);
 	Result<const FieldGrid *> gridFor(std::uint16_t zone);
+	// height(), `offX` and `offZ` units from the tile's middle.
+	Result<std::int64_t> heightAt(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int32_t y, std::int32_t offX,
+								  std::int32_t offZ);
 	Result<const std::vector<formats::Warp> *> warpsOf(std::uint16_t zone);
 	// What entering a zone does to the flags: Strength's ends, and the first town whose outside zone it is, if entering
 	// opens it, is opened.

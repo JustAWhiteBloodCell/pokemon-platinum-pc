@@ -198,3 +198,57 @@ void playersRom() {
 		PT_CHECK(switchOn(9, 14) == 0xF1 && switchOn(3, 6) == 0xEF && !switchOn(9, 15));
 	}
 }
+
+// The Snowpoint Gym from the door to its leader, press by press, as tools/harness/field_snowballs.py walks it in the
+// game: where each press ends and how many snowballs are left.
+void snowpointGym() {
+	const char *path = std::getenv("PT_ROM");
+	if (path == nullptr)
+		return;
+	auto image = rom::Image::load(path);
+	auto source = image ? sim::romFieldSource(*image) : std::unexpected(image.error());
+	PT_CHECK(source.has_value());
+	if (!source)
+		return;
+	sim::FieldWorld world(std::move(*source));
+	auto f = sim::Field::load(rulesFolder(), world);
+	constexpr std::uint16_t kSnowpointGym = 167;
+	const script::ScriptState scripts;
+	FieldState s{kSnowpointGym, 11, 27, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+	PT_CHECK(f && world.enter(s, scripts));
+	if (!f)
+		return;
+	struct Press {
+		Facing way;
+		std::int32_t x, z;
+		int snowballs;
+	};
+	using enum Facing;
+	constexpr Press kRoute[] = {
+		{Up, 11, 26, 19}, {Left, 11, 26, 19}, {Left, 10, 26, 19}, {Left, 1, 26, 19}, {Up, 1, 26, 19}, {Up, 1, 8, 19},
+		{Up, 1, 3, 19}, {Right, 1, 3, 19}, {Right, 5, 3, 19}, {Down, 5, 3, 19}, {Down, 5, 11, 19},
+		{Right, 5, 11, 19}, {Right, 16, 11, 18}, {Left, 16, 11, 18}, {Left, 7, 11, 18}, {Down, 7, 11, 18},
+		{Down, 7, 14, 18}, {Right, 7, 14, 18}, {Right, 13, 14, 17}, {Right, 15, 14, 17}, {Down, 15, 14, 17},
+		{Down, 15, 16, 17}, {Left, 15, 16, 17}, {Left, 9, 16, 16}, {Left, 7, 16, 16}, {Down, 7, 16, 16},
+		{Down, 7, 19, 16}, {Left, 7, 19, 16}, {Left, 6, 19, 16}, {Left, 4, 19, 16}, {Down, 4, 19, 16},
+		{Down, 4, 22, 16}, {Left, 4, 22, 16}, {Left, 3, 22, 16}, {Left, 2, 22, 16}, {Left, 1, 22, 16},
+		{Up, 1, 22, 16}, {Up, 1, 8, 16}, {Right, 1, 8, 16}, {Right, 19, 8, 11}, {Left, 19, 8, 11}, {Left, 4, 8, 11},
+		{Down, 4, 8, 11}, {Down, 4, 22, 11}, {Right, 4, 22, 11}, {Right, 11, 22, 11}, {Up, 11, 22, 11},
+		{Up, 11, 20, 11}, {Up, 11, 17, 11}, {Up, 11, 13, 11}, {Up, 11, 10, 11}, {Up, 11, 7, 11}, {Up, 11, 5, 11},
+		{Up, 11, 4, 11}};
+	constexpr int kHeld = 4, kStill = 4, kLongest = 1500;
+	for (const Press &press : kRoute) {
+		const FieldInput pad = press.way == Up ? up : press.way == Down ? down : press.way == Left ? left : right;
+		int still = 0;
+		for (int frame = 0; frame < kLongest && still < kStill; ++frame) {
+			auto next = f->step(s, frame < kHeld ? pad : FieldInput{}, scripts);
+			PT_CHECK(next.has_value());
+			if (!next)
+				return;
+			s = *next;
+			still = frame >= kHeld && s.motion == Motion::Stand && !s.sliding ? still + 1 : 0;
+		}
+		const auto snowballs = std::ranges::count(s.people, sim::kSnowballLook, &sim::Person::look);
+		PT_CHECK(s.x == press.x && s.z == press.z && snowballs == press.snowballs);
+	}
+}
