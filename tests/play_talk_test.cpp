@@ -362,6 +362,50 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 	};
 	PT_CHECK(sign({.dz = 1}, false) && sign({}, true) && sign({.run = true}, false));
 	std::printf("play_test: zone 3's sign: let go by a direction, A and B\n");
+	// A board read without A (zone 33's at (35, 722), as tools/harness/field_boards.py): a step or a turn that ends
+	// facing up at it, not one that ends facing right; again while up is held after A closed it, not with nothing held.
+	const auto starts = [&](apps::Game &g, sim::FieldInput pad, int held, int frames) {
+		int started = 0;
+		for (int k = 0; k < frames; ++k) {
+			const bool idle = g.scripts().contexts.empty();
+			PT_CHECK(g.step(k < held ? pad : sim::FieldInput{}).has_value());
+			started += idle && !g.scripts().contexts.empty();
+		}
+		return started;
+	};
+	const auto standing = [&](std::int32_t x, std::int32_t z) {
+		options.zone = 33;
+		options.at = std::array<std::int32_t, 2>{x, z};
+		options.facing = sim::Facing::Up;
+		return apps::Game::create(image, options);
+	};
+	constexpr sim::FieldInput upward{.dz = -1}, rightward{.dx = 1};
+	constexpr int kTap = 4, kWatched = 100;
+	if (auto game = standing(34, 723)) {
+		PT_CHECK(starts(**game, rightward, 2 * kTap, kWatched) == 0 && (*game)->state().x == 35);
+		PT_CHECK(starts(**game, upward, kTap, kWatched) == 1 && (*game)->box().shown);
+	}
+	if (auto game = standing(35, 724)) {
+		apps::Game &g = **game;
+		PT_CHECK(starts(g, upward, kTap, kWatched) == 1 && g.state().z == 723 && g.box().shown);
+		PT_CHECK(g.step({}, true).has_value());
+		PT_CHECK(starts(g, {}, 0, kWatched) == 0 && !g.box().shown && g.scripts().contexts.empty());
+		PT_CHECK(starts(g, upward, kWatched, kWatched) == 1 && g.box().shown);
+		// Closed by A with up held: its script starts again on the fifth step after the press, the game's
+		// seventh frame after the key goes down, which it reads two frames late.
+		int after = 0;
+		PT_CHECK(g.step(upward, true).has_value());
+		while (after < kWatched && !g.scripts().contexts.empty()) {
+			PT_CHECK(g.step(upward).has_value());
+			++after;
+		}
+		while (after < kWatched && g.scripts().contexts.empty()) {
+			PT_CHECK(g.step(upward).has_value());
+			++after;
+		}
+		std::printf("play_test: zone 33's board opens again %d frames after A\n", after);
+		PT_CHECK(after == 5 && g.scriptError().empty());
+	}
 }
 
 // Into Route 201's grass from the tile beside it (zone 342, harness.md's grass-jit.dst) with a field seed whose rate

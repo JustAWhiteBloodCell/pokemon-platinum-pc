@@ -1073,8 +1073,8 @@ pixels, drawn after the message box, their clear pixels showing the field):
 - while `ScriptState::choice` is set, the YES/NO menu with its cursor at (192, 96); the scripts move the cursor and
   take the answer from A, B, up and down;
 - while `ScriptState::board` is set and a message is shown, the board with the message's page in the message box's
-  place, and no message box. The board's open and closed requests are not drawn apart: it shows from 54 to 56's
-  removal whenever a message is up, with no slide;
+  place, and no message box. The board's open and closed requests are not drawn apart: it shows from 54
+  until 56's close is served or its removal, whenever a message is up, with no slide;
 - while `ScriptState::fade` is set and not at level 0, the fade's colour over all of it (Screen fades).
 
 Each picture is made again only when what it shows changes. `field_menu_test` draws both over Route 201 on a software

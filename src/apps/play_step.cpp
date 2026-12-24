@@ -95,7 +95,10 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	if (auto taken = takePoffins(poffinCase, scripts); !taken) {
 		return taken;
 	}
-	sim::FieldInput pad = noted ? sim::FieldInput{} : input;  // the field's message holds the player
+	// The field's message holds the player, and so does the frame a board's script ends on: up held there reads the
+	// board again on the next one, with no step into it between (talking.md, Signboards).
+	const bool boardEnds = scripts.board && !scripts_.contexts.empty() && scripts.contexts.empty();
+	sim::FieldInput pad = noted || boardEnds ? sim::FieldInput{} : input;
 	pad.shift = !noted && input.run && !before.run;  // a new B press: the bike's gear (field-movement.md, The bicycle)
 	const bool battling = wild.battle || wild.doubles;
 	// The Distortion World plays its own frames and walk where it has them (play_distortion.cpp).
@@ -323,6 +326,14 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 			return std::unexpected(seen.error());
 		}
 		press = press && !*seen;
+	}
+	// A board the player pushes up against is read before A is, also while one closes (talking.md, Signboards).
+	if (input.dz < 0 && (!box.shown || scripts.board) && !state.partyUse && !state.doorExit) {
+		auto read = world_->readBoard(state, scripts, files_);
+		if (!read) {
+			return std::unexpected(read.error());
+		}
+		press = press && !*read;
 	}
 	if (press) {
 		// The facing check needs the party (field-movement.md, Facing a field move's tile).
@@ -680,33 +691,8 @@ void Game::keepBoxes(sim::FieldState &next, script::ScriptState &scripts) const 
 	}
 }
 
-rom::Result<void> Game::endScent(const sim::FieldState &next, script::ScriptState &scripts, sim::wild::State &wild) {
-	// Sweet Scent's wait ended: a battle on an encounter tile, otherwise its script (field-movement.md, From the party
-	// menu).
-	if (next.scented) {
-		auto permission = world_->permission(next.zone, next.x, next.z);
-		if (!permission) {
-			return std::unexpected(permission.error());
-		}
-		const auto behaviour =
-			static_cast<std::uint8_t>(*permission == sim::FieldWorld::none ? 0 : *permission & 0xFF);
-		auto met = sim::wild::scent(wild, *wildWorld_, next.zone, behaviour, hour_);
-		if (!met) {
-			return std::unexpected(met.error());
-		}
-		if (!*met) {
-			if (auto started = script::start(scripts, files_, formats::resolveScript(sim::scentNothingScript, 0, 0));
-				!started) {
-				return std::unexpected(Error{"Sweet Scent's script: " + started.error().message});
-			}
-			scripts.number = sim::scentNothingScript;
-		}
-	}
-	return {};
-}
-
 // What a tile reached ends the step on: a step trigger, the Great Marsh, an egg's cycle, a repel or an encounter.
-rom::Result<void> Game::endStep(const sim::FieldState &state, const sim::FieldState &next, script::ScriptState &scripts,
+rom::Result<void> Game::endStep(const sim::FieldState &state, sim::FieldState &next, script::ScriptState &scripts,
 								sim::wild::State &wild, std::uint8_t &eggSteps, sim::day_care::DayCare &dayCare,
 								sim::Twister &twister) {
 	// A walk or run that ended one tile on: the step routine's encounter check (encounters.md). Not when a script
@@ -789,6 +775,17 @@ rom::Result<void> Game::endStep(const sim::FieldState &state, const sim::FieldSt
 			if (!met) {
 				return std::unexpected(met.error());
 			}
+		}
+	}
+	// Last, a board above the player where the step or a turn ended (talking.md, Signboards), waiting as a trigger does.
+	const bool turned = state.motion == sim::Motion::Turn && next.motion == sim::Motion::Stand && state.scripted.empty();
+	if ((stepped || turned) && next.zone == state.zone && !wild.battle && !wild.doubles) {
+		auto read = world_->readBoard(next, scripts, files_);
+		if (!read) {
+			return std::unexpected(read.error());
+		}
+		if (*read) {
+			scripts.contexts.back().wait = 1;
 		}
 	}
 	if (next.zone != state.zone) {

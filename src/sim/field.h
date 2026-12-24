@@ -651,6 +651,10 @@ public:
 	// and Surf. Returns whether a script started.
 	Result<bool> talk(FieldState &state, script::ScriptState &scripts, const script::Files &files,
 					  const Party &party = {});
+	// A signboard read without A (talking.md, Signboards): when the player stands facing up at one, or at a sign of
+	// kind 1, and no script runs, starts its script as talking does. Called as a step or a turn ends, and on an idle
+	// frame with up held. Returns whether a script started.
+	Result<bool> readBoard(FieldState &state, script::ScriptState &scripts, const script::Files &files);
 	// The party menu's check of a use in the player's zone, with `party`'s badges and the flags in `scripts`.
 	Result<UseCheck> check(const FieldState &state, const script::ScriptState &scripts, const Party &party, PartyUse use);
 	// Uses a move from the party menu, on the frame of the A that picks it, for party member `slot`: Flash and Defog
@@ -732,6 +736,10 @@ private:
 	// height (a Distortion World zone's, for its listed people).
 	Result<std::optional<Person>> personOf(std::uint16_t zone, std::size_t index, const formats::Person &e,
 										   const script::ScriptState &scripts, formats::tornworld::Tile origin = {});
+	// The zone's signs, those 395 moved on their new tiles.
+	Result<std::vector<formats::Sign>> signsOf(const FieldState &state);
+	// Starts the person's script, if they have one, naming them in 0x800D and `state.talking`.
+	Result<bool> talkTo(FieldState &state, script::ScriptState &scripts, const script::Files &files, const Person &person);
 	// The script number of person `index` of the zone: its event's, or its listed record's.
 	Result<std::uint16_t> talkScript(std::uint16_t zone, std::uint16_t index);
 	// The person of listed record `index` (`listed`), none if its condition (with 785 when `added`) or flag says so.

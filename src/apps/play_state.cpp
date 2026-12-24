@@ -334,4 +334,29 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	return {};
 }
 
+rom::Result<void> Game::endScent(const sim::FieldState &next, script::ScriptState &scripts, sim::wild::State &wild) {
+	// Sweet Scent's wait ended: a battle on an encounter tile, otherwise its script (field-movement.md, From the party
+	// menu).
+	if (next.scented) {
+		auto permission = world_->permission(next.zone, next.x, next.z);
+		if (!permission) {
+			return std::unexpected(permission.error());
+		}
+		const auto behaviour =
+			static_cast<std::uint8_t>(*permission == sim::FieldWorld::none ? 0 : *permission & 0xFF);
+		auto met = sim::wild::scent(wild, *wildWorld_, next.zone, behaviour, hour_);
+		if (!met) {
+			return std::unexpected(met.error());
+		}
+		if (!*met) {
+			if (auto started = script::start(scripts, files_, formats::resolveScript(sim::scentNothingScript, 0, 0));
+				!started) {
+				return std::unexpected(Error{"Sweet Scent's script: " + started.error().message});
+			}
+			scripts.number = sim::scentNothingScript;
+		}
+	}
+	return {};
+}
+
 }  // namespace pt::apps

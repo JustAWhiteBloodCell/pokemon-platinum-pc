@@ -169,11 +169,12 @@ public:
 		return std::vector<formats::Trigger>{{6, 3, 5, 2, 1, 2, 0x4010}};
 	}
 	// Zone 0's signs: script 5 on (26, 13), read facing up (word 0); a hidden item, script 8000, on (28, 13) (kind 2,
-	// word 4); script 5 on (30, 13), read from the sides (word 5). The hidden item gives three of item 41.
+	// word 4); script 5 on (30, 13), read from the sides (word 5); one of kind 1 on
+	// (24, 15). The hidden item gives three of item 41.
 	Result<std::vector<formats::Sign>> signs(std::uint16_t zone) override {
 		if (zone != 0)
 			return std::vector<formats::Sign>{};
-		return std::vector<formats::Sign>{{5, 0, 26, 13, 0}, {8000, 2, 28, 13, 4}, {5, 0, 30, 13, 5}};
+		return std::vector<formats::Sign>{{5, 0, 26, 13, 0}, {8000, 2, 28, 13, 4}, {5, 0, 30, 13, 5}, {5, 1, 24, 15, 0}};
 	}
 	Result<std::vector<sim::HiddenItem>> hiddenItems() override { return std::vector<sim::HiddenItem>{{41, 3, 0}}; }
 	Result<formats::ScriptRef> zoneScripts(std::uint16_t zone) override {

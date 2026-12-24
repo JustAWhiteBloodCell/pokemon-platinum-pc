@@ -499,6 +499,14 @@ void facingFurniture() {
 	PT_CHECK(started(22, 14, Facing::Up) == 10100);
 	PT_CHECK(started(21, 13, Facing::Right) == 0);
 	PT_CHECK(started(24, 14, Facing::Up) == 2030);
+	// A sign of kind 1 is read without A, facing up only (talking.md, Signboards).
+	const auto unasked = [&](Facing facing) {
+		script::ScriptState scripts;
+		r.state = {0, 24, 16, 0, facing, Motion::Stand, 0, 0, 1};
+		auto read = r.world.readBoard(r.state, scripts, files);
+		return read && *read && !scripts.contexts.empty();
+	};
+	PT_CHECK(unasked(Facing::Up) && !unasked(Facing::Left));
 	// Signs: one read only facing up, one from any side (talking.md, Signs).
 	PT_CHECK(started(26, 14, Facing::Up) == 5);
 	PT_CHECK(started(25, 13, Facing::Right) == 0);

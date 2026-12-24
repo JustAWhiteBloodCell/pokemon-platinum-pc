@@ -62,10 +62,28 @@ entries are keyed by that index (0-283), not by position (read from the ROM).
 wins over a sign, a sign over the faced tile's behaviour (field-movement.md, Facing furniture); the first sign in file
 order that reads wins; signs read only on planes 0 and 1 (all of the field outside the Distortion World); no height,
 bike or surf test; a sign leaves 0x800D as it was. Kind 1 (two signs: zone 84's script 5 and zone 415's script 4)
-also starts without A, facing up at a step's end or while pushing the way the player faces; the engine reads them
-only on A.
+also starts without A ([Signboards](#signboards)).
 
 A sign that command 395 moved reads on its new tile only ([script-commands/300-399.md](script-commands/300-399.md),
 Command 395; `likely`: the game reads the loaded copy it writes). In the engine, `FieldWorld::talk` does all of this
-except kind 1's start without A and the plane test, through `FieldSource::signs` and `hiddenItems`, `readsFacing` and
+except the plane test, through `FieldSource::signs` and `hiddenItems`, `readsFacing` and
 the field state's moved signs.
+
+### Signboards
+
+A signboard (looks 91-96, [looks.md](looks.md#boards); 212 people in 65 zones) is read without A. `confirmed` by
+`tools/harness/field_boards.py` on zone 33's board at (35, 722), script 16, by the calls of the script starter
+(0x0203E880):
+
+- A step that ends facing up below the board starts its script on the walk's last frame, on foot or with B held.
+- So does a turn that ends facing up there, though up was let go before.
+- Standing there facing up, up held starts it at once; with nothing held nothing happens.
+- A step that ends there facing another way starts nothing.
+- When A closes the board, up still held starts it again 7 frames after the press, with no step into the board
+  between; with nothing held it stays closed. The engine's fifth step after the press starts it: the game reads the key
+  two frames late.
+- Zone 415's sign of kind 1, script 4, does the same.
+
+By the explainer's reading (`likely`, not run) it comes after the step's other checks (sight, triggers, warps, wild
+Pokémon) and before A. In the engine: `FieldWorld::readBoard`, called by play as a step or a turn ends and on an idle
+frame with up held. That the script's first command waits a frame after a step, as a trigger's does, is a `guess`.

@@ -424,7 +424,7 @@ private:
 														   std::vector<std::uint16_t> &sounds) const;
 	void liftAfter(const sim::FieldState &state, sim::FieldState &next, script::ScriptState &scripts,
 				   std::vector<std::uint16_t> &sounds) const;
-	[[nodiscard]] rom::Result<void> endStep(const sim::FieldState &state, const sim::FieldState &next,
+	[[nodiscard]] rom::Result<void> endStep(const sim::FieldState &state, sim::FieldState &next,
 											script::ScriptState &scripts, sim::wild::State &wild,
 											std::uint8_t &eggSteps, sim::day_care::DayCare &dayCare,
 											sim::Twister &twister);

@@ -461,7 +461,9 @@ bool readsFacing(const formats::Sign &sign, Facing facing) {
 	}
 }
 
-constexpr std::uint16_t kHiddenItemKind = 2;
+constexpr std::uint16_t kUnaskedSignKind = 1, kHiddenItemKind = 2;
+// The looks whose people are signboards (looks.md, Boards).
+constexpr std::uint16_t kFirstBoardLook = 91, kLastBoardLook = 96;
 constexpr std::uint16_t kItemVariable = 0x8000, kCountVariable = 0x8001, kFlagVariable = 0x8002;
 
 // A counter's behaviour: talking reaches across it to the tile beyond (talking.md).
@@ -499,16 +501,9 @@ Result<bool> FieldWorld::talk(FieldState &state, script::ScriptState &scripts, c
 		return !p.hidden && p.x == px && p.z == pz && p.y / kTalkHeight == state.y / kTalkHeight;
 	});
 	if (at == state.people.end()) {
-		auto signs = source_->signs(state.zone);
+		auto signs = signsOf(state);
 		if (!signs) {
 			return std::unexpected(signs.error());
-		}
-		// A sign 395 moved stands on its new tile only (script-commands/300-399.md, Command 395).
-		for (const script::WarpMove &m : state.movedSigns) {
-			if (m.index < signs->size()) {
-				(*signs)[m.index].x = m.x;
-				(*signs)[m.index].z = m.z;
-			}
 		}
 		// A hidden item (kind 2) reads from any side while its flag is clear; the first sign that reads wins.
 		const auto reads = [&](const formats::Sign &s) -> Result<bool> {
@@ -575,21 +570,69 @@ Result<bool> FieldWorld::talk(FieldState &state, script::ScriptState &scripts, c
 		}
 		return true;
 	}
-	auto number = talkScript(state.zone, at->index);
+	return talkTo(state, scripts, files, *at);
+}
+
+Result<std::vector<formats::Sign>> FieldWorld::signsOf(const FieldState &state) {
+	auto signs = source_->signs(state.zone);
+	if (!signs) {
+		return signs;
+	}
+	// A sign 395 moved stands on its new tile only (script-commands/300-399.md, Command 395).
+	for (const script::WarpMove &m : state.movedSigns) {
+		if (m.index < signs->size()) {
+			(*signs)[m.index].x = m.x;
+			(*signs)[m.index].z = m.z;
+		}
+	}
+	return signs;
+}
+
+Result<bool> FieldWorld::talkTo(FieldState &state, script::ScriptState &scripts, const script::Files &files,
+								const Person &person) {
+	auto number = talkScript(state.zone, person.index);
 	if (!number) {
 		return std::unexpected(number.error());
 	}
 	if (*number == 0 || *number == formats::Person::noScript) {
 		return false;
 	}
-	if (auto ran = run(*number, std::format("person {}", at->index)); !ran) {
-		return std::unexpected(ran.error());
+	if (auto started = startScript(state, scripts, files, *number); !started) {
+		return fail(std::format("zone {} person {}: {}", state.zone, person.index, started.error().message));
 	}
 	// The talked-to person's id goes to 0x800D, where Cut's and Rock Smash's 101 find it (talking.md).
-	if (auto told = script::setVariable(scripts, kTalkedVariable, at->id); !told) {
-		return fail(std::format("zone {} person {}: {}", state.zone, at->index, told.error().message));
+	if (auto told = script::setVariable(scripts, kTalkedVariable, person.id); !told) {
+		return fail(std::format("zone {} person {}: {}", state.zone, person.index, told.error().message));
 	}
-	state.talking = at->index;
+	state.talking = person.index;
+	return true;
+}
+
+Result<bool> FieldWorld::readBoard(FieldState &state, script::ScriptState &scripts, const script::Files &files) {
+	if (state.motion != Motion::Stand || state.facing != Facing::Up || state.sliding || !scripts.contexts.empty()) {
+		return false;
+	}
+	const std::int32_t z = state.z - 1;
+	const auto board = std::ranges::find_if(state.people, [&](const Person &p) {
+		return !p.hidden && p.look >= kFirstBoardLook && p.look <= kLastBoardLook && p.x == state.x && p.z == z &&
+			   p.y / kTalkHeight == state.y / kTalkHeight;
+	});
+	if (board != state.people.end()) {
+		return talkTo(state, scripts, files, *board);
+	}
+	auto signs = signsOf(state);
+	if (!signs) {
+		return std::unexpected(signs.error());
+	}
+	const auto sign = std::ranges::find_if(*signs, [&](const formats::Sign &s) {
+		return s.kind == kUnaskedSignKind && std::cmp_equal(s.x, state.x) && std::cmp_equal(s.z, z);
+	});
+	if (sign == signs->end()) {
+		return false;
+	}
+	if (auto started = startScript(state, scripts, files, sign->script); !started) {
+		return fail(std::format("zone {} sign ({}, {}): {}", state.zone, state.x, z, started.error().message));
+	}
 	return true;
 }
 

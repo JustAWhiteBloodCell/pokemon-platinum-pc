@@ -609,6 +609,9 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 	}
 	if (state.board && state.board->request != boardRequest::kNone &&
 		++state.board->frames >= (state.board->request == boardRequest::kBuild ? 1 : kBoardFrames)) {
+		if (state.board->request == boardRequest::kClose) {
+			state.message.reset();  // off the screen with its text; built still, for 56 to open or remove
+		}
 		state.board->request = boardRequest::kNone;
 		state.board->frames = 0;
 	}
