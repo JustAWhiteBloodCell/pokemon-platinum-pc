@@ -37,13 +37,16 @@ character code 0x11F (the right-pointing arrow), at (0, 0) or (0, 16). The quest
 
 `confirmed` by `menu_yesno.py`: with 62 written into the test-bed script, every pixel of the engine's
 picture, the cursor on YES and then, after Down, on NO, equals the game's (2,636 pixels each, 0 differ). Its sound
-(1500 on a move or an answer, `likely`) is not played: play plays no sound yet (O50).
+is the script menus' (Script menus, below).
 
 ## Script menus
 
 The choice menu of commands 64-67 and 72 and the list of 68-71 ([game-scripts.md](../re/game-scripts.md), Choice
 menus, List menus, Command 72) are drawn by `apps::scriptMenuPicture` in the YES/NO menu's window and colours, placed
-by `apps::scriptMenuAt`:
+by `apps::scriptMenuAt`. They and the YES/NO menu play sound 1500 the frame after a key that moves the cursor, after A,
+and after B, a B that does not cancel too; a key that moves nothing plays none (`confirmed` by
+`tools/harness/audio_menus.py`; in 64-71 the game starts it twice in one frame on A and on a B that cancels, which
+the second start makes one). `script::askSound` asks for it as the runner reads the keys.
 
 - The window is at the menu's tile (x, y); with 826 its right edge is at tile x, with 827 its bottom edge at tile y.
   The frame is a tile outside it.
@@ -1177,6 +1180,6 @@ appears and puts the box a tile up and left of its tile. Play closes the box in 
 
 ## Not done
 
-No sound for the YES/NO menu (O50). Eggs' and forms' icons, the status and
+Eggs' and forms' icons, the status and
 held-item sprites, the game's own member menu and SUMMARY, SWITCH and ITEM are not done
 (O49). A fade is not drawn over the battle or the party screen, and a script stopped by an error after a fade out leaves the screen at the colour (O52).

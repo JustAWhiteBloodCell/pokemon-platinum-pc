@@ -319,6 +319,7 @@ void bag2() {
 	// 64-67, as tools/harness/script_menu.py ran them: keys count from 5 frames after 67, A gives the option's value
 	// and the script goes on 4 frames later; down moves (no wrap with 2 options), B cancels only with cancel 1.
 	{
+		std::size_t heard = 0;  // the sounds of the last run
 		const auto run = [&](std::uint16_t command, std::uint8_t cancel, std::vector<std::pair<int, std::uint16_t>> keys,
 							 std::size_t count = 2, std::uint16_t add = addOption) -> std::pair<std::optional<std::uint16_t>, int> {
 			Builder f(1);
@@ -356,6 +357,8 @@ void bag2() {
 				PT_CHECK(script::step(s, commands, one(file), in));
 				if (s.contexts.empty()) {
 					PT_CHECK(!s.menu && script::variable(s, 0x4000) == 1);
+					PT_CHECK(std::ranges::all_of(s.sounds, [](std::uint16_t n) { return n == 1500; }));
+					heard = s.sounds.size();
 					return {*script::variable(s, 0x8004), k};
 				}
 			}
@@ -363,6 +366,17 @@ void bag2() {
 		};
 		using script::pad::a, script::pad::b, script::pad::down, script::pad::up;
 		PT_CHECK((run(setUpMenu, 1, {{20, a}}) == std::pair{std::optional<std::uint16_t>{7}, 24}));
+		// 1500 on each move, on A and on B, one that does not cancel too; not on a key that moves nothing
+		// (tools/harness/audio_menus.py).
+		const auto sounds = [&](std::uint16_t command, std::uint8_t cancel, const std::vector<std::pair<int, std::uint16_t>> &keys) {
+			run(command, cancel, keys);
+			return heard;
+		};
+		for (const std::uint16_t c : {setUpMenu, setUpList}) {
+			PT_CHECK(sounds(c, 1, {{20, a}}) == 1 && sounds(c, 1, {{20, b}}) == 1);
+			PT_CHECK(sounds(c, 1, {{10, up}, {20, a}}) == 1 && sounds(c, 1, {{10, down}, {20, a}}) == 2);
+			PT_CHECK(sounds(c, 0, {{10, b}, {20, a}}) == 2);
+		}
 		// 5 frames after a press on an odd frame, and one more with 65 or 69 (tools/harness/script_menu.py).
 		PT_CHECK((run(setUpMenu, 1, {{4, a}, {5, a}}) == std::pair{std::optional<std::uint16_t>{7}, 10}));
 		PT_CHECK((run(setUpMenu, 1, {{31, a}}).second == 36));

@@ -41,19 +41,6 @@ Result<bool> storeHasRoom(Machine &m, Command command) {
 	return *m.input().storeFree > m.state().storeAdds.size();
 }
 
-Result<void> askSound(Machine &m, std::uint16_t n) {
-	m.state().sounds.push_back(n);
-	if (!m.input().soundOf) {
-		return {};
-	}
-	auto length = m.input().soundOf(n);
-	if (!length) {
-		return fail(length.error().message);
-	}
-	if (*length) {
-		return startSound(m.state(), **length);
-	}
-	return {};
-}
+Result<void> askSound(Machine &m, std::uint16_t n) { return askSound(m.state(), m.input(), n); }
 
 }  // namespace pt::script

@@ -6,7 +6,7 @@
 
 ## The kinds of sound
 
-The README counts these 27 kinds of sound the game plays: 25 are played, 2 are not (2026-12-23).
+The README counts these 27 kinds of sound the game plays: 26 are played, 1 is not (2026-12-23).
 
 | | Kind | Where |
 |---|---|---|
@@ -28,7 +28,7 @@ The README counts these 27 kinds of sound the game plays: 25 are played, 2 are n
 | 16 | The ball's throw, shakes and catch | battle-view.md |
 | 17 | The moves' sounds | Move sounds |
 | 18 | The options' MONO | Mono |
-| 19 | Missing: the scripts' menus (YES/NO, choices, lists; O50) | |
+| 19 | The scripts' menus (YES/NO, choices, lists) | field-menus.md, Script menus |
 | 20 | A trainer's music as they see the player (command 234) | The trainers' music |
 | 21 | The zones' music by night | The field's music |
 | 22 | The bicycle's music, which ends at a zone | The field's music |
@@ -236,7 +236,7 @@ animation's task, after which a script's sounds come early, and the line's own t
 side. `battle_screen_test` checks the split on a synthetic script, and in play that Tackle's
 line asks for its sound with the scene on and none with it off.
 
-Rowan's talk is heard through `talkCue` ([intro.md](intro.md)), and the starter screen's cry joins the field's cue. Not done: Chatot's recorded cry, the YES/NO menu's sound.
+Rowan's talk is heard through `talkCue` ([intro.md](intro.md)), and the starter screen's cry joins the field's cue. Not done: Chatot's recorded cry.
 
 ### Hits
 

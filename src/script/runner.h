@@ -554,6 +554,8 @@ inline constexpr std::size_t kCommandsPerFrame = 4096;
 
 // Sound `length` starts on its player, ending the one there (docs/re/sound.md, Length).
 Result<void> startSound(ScriptState &state, const SoundLength &length);
+// Sound `n` is heard this frame, and starts on its player when `input` knows its length.
+Result<void> askSound(ScriptState &state, const Input &input, std::uint16_t n);
 
 // Starts entry `ref.entry` of `ref.file` in a new context, after the others.
 Result<void> start(ScriptState &state, const Files &files, const formats::ScriptRef &ref);

@@ -331,11 +331,20 @@ Result<Next> answerThen(ScriptState &state, Context &c, std::optional<std::uint1
 	c.wait = after;
 	return Next::Hold;
 }
+// The scripts' menus' sound (field-menus.md, The scripts' menus): as the cursor moves, on A and on B.
+constexpr std::uint16_t kMenuSound = 1500;
+
 Result<Next> afterChoice(ScriptState &state, Context &c, const Input &input) {
 	if (!state.choice) {
 		return fail("62 waits for a YES/NO menu that is not there");
 	}
+	const auto before = state.choice;
 	const auto answer = chosen(state, input);
+	if (answer || state.choice != before) {
+		if (auto asked = askSound(state, input, kMenuSound); !asked) {
+			return std::unexpected(asked.error());
+		}
+	}
 	if (answer) {
 		state.choice.reset();
 	}
@@ -347,7 +356,14 @@ Result<Next> afterMenu(ScriptState &state, Context &c, const Input &input) {
 	}
 	// The script goes on kMenuAfter frames after a press on an even frame after 67 or 71, one more on an odd one, and
 	// one more again for 65's and 69's menus (game-scripts.md, Choice menus).
+	const auto before = state.menu->cursor;
 	const auto answer = answered(*state.menu, input);
+	const bool refused = !answer && state.menu->age >= kMenuDeaf && (input.pressed & pad::b) != 0;
+	if (answer || refused || state.menu->cursor != before) {
+		if (auto asked = askSound(state, input, kMenuSound); !asked) {
+			return std::unexpected(asked.error());
+		}
+	}
 	// 774's list writes its place back after each move (script-commands/700-799.md, Command 774).
 	if (const auto kept = state.menu->keptIn) {
 		const auto row = static_cast<std::uint16_t>(state.menu->cursor - state.menu->top);
@@ -593,6 +609,18 @@ Result<void> startSound(ScriptState &state, const SoundLength &length) {
 	state.playing[length.player] =
 		length.updates && *length.updates < kEndless - kSoundStartUpdates ? *length.updates + kSoundStartUpdates : kEndless;
 	return {};
+}
+
+Result<void> askSound(ScriptState &state, const Input &input, std::uint16_t n) {
+	state.sounds.push_back(n);
+	if (!input.soundOf) {
+		return {};
+	}
+	auto length = input.soundOf(n);
+	if (!length) {
+		return fail(length.error().message);
+	}
+	return *length ? startSound(state, **length) : Result<void>{};
 }
 
 Result<void> step(ScriptState &state, const Commands &commands, const Files &files, const Input &input,

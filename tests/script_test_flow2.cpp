@@ -439,6 +439,10 @@ void flow2() {
 	PT_CHECK(answer(ask({0, x, left, right, 0})) == -1);
 	PT_CHECK(answer(ask({a, 0})) == 0 && answer(ask({b, 0})) == 1 && answer(ask({down, a, 0})) == 1);
 	PT_CHECK(answer(ask({down, down, a, 0})) == 1 && answer(ask({down, up, a, 0})) == 0 && answer(ask({up, a, 0})) == 0);
+	// 1500 is heard on a move, on A and on B; not on a key that moves nothing (tools/harness/audio_menus.py).
+	const std::vector<std::uint16_t> once{1500};
+	PT_CHECK(ask({down}).sounds == once && ask({a}).sounds == once && ask({b}).sounds == once);
+	PT_CHECK(ask({up}).sounds.empty() && ask({x, left, right}).sounds.empty());
 	const auto oneStep = ask({a});
 	PT_CHECK(!oneStep.choice && !oneStep.contexts.empty() && script::variable(oneStep, 0x8004) == 0);
 	const auto onNo = ask({down});
