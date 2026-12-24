@@ -301,6 +301,23 @@ void hiddenBattlers() {
 		PT_CHECK(step(s, {.switchTo = hidden.battlers[0]}, d).has_value());
 		PT_CHECK(s.battlers[0].hp < hidden.battlers[0].hp);
 	}
+	// Future Sight landing at the end of the turn that Fly's user goes away in misses; a turn later it is back and hit.
+	BattleState foreseen = wild(3);
+	foreseen.battlers[0].moves = {kFly, 0, 0, 0};
+	foreseen.battlers[0].speed = 200;
+	foreseen.battlers[0].hp = foreseen.battlers[0].maxHp = 400;
+	foreseen.battlers[1].moves = {kScreech, 0, 0, 0};
+	foreseen.battlers[1].speed = 1;
+	foreseen.battlers[1].hp = foreseen.battlers[1].maxHp = 400;
+	constexpr std::uint16_t kStored = 50;
+	for (const std::uint16_t taken : {std::uint16_t{0}, kStored}) {
+		foreseen.foreseen[0] = 1;
+		foreseen.foreseenBy[0] = 1;
+		foreseen.foreseenMove[0] = kTackle;
+		foreseen.foreseenDamage[0] = kStored;
+		PT_CHECK(step(foreseen, {.enemySlot = 0}, d).has_value());
+		PT_CHECK(foreseen.foreseen[0] == 0 && foreseen.battlers[0].hp == 400 - taken);
+	}
 	// Beside Dig, the mark says which of the two holds the lock; beside Bounce nothing does, so it is refused.
 	BattleState two = away(kFly, kTackle);
 	two.battlers[0].moves = {91, kFly, 0, 0};

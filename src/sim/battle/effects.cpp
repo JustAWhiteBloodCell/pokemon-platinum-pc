@@ -404,7 +404,8 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 
 // Future Sight at a turn's end (battle-moves.md, Future Sight): each slot's countdown falls, and at 0 the
 // move lands on whoever stands there: one accuracy draw for whoever is in the user's slot, down or not, then the
-// stored damage, whatever the types. On a slot with nobody standing it is lost, with no draw.
+// stored damage, whatever the types. It misses a hidden battler. On a slot with nobody standing it is lost, with no
+// draw.
 Result<void> foreseenLanding(BattleState &s, const Data &data, Turn &turn) {
 	std::uint8_t landed = 0;
 	for (std::uint8_t b = 0; b < s.count; ++b) {
@@ -440,7 +441,11 @@ Result<void> foreseenLanding(BattleState &s, const Data &data, Turn &turn) {
 		if (!hit) {
 			return std::unexpected(hit.error());
 		}
-		a.hit = *hit;
+		const bool away = hiddenAway(foe, data);  // it misses (battle-moves-2.md, What misses a hidden battler)
+		if (away && (foe.ability == raw(Ability::NoGuard) || s.battlers[by].ability == raw(Ability::NoGuard))) {
+			return fail("battle: No Guard at a hidden battler is not measured");
+		}
+		a.hit = *hit && !away;
 		if (a.hit) {
 			a.damage = std::min(s.foreseenDamage[b], foe.hp);
 			foe.hp = static_cast<std::uint16_t>(foe.hp - a.damage);

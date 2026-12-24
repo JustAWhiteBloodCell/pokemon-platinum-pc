@@ -7,8 +7,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from battle_case import (ABILITY, AS_WATER, BALLS, BATTLER_SPEED, Case, CONDITION, DESTINY_BOUND, FLY,  # noqa: E402
                          FOE_TACKLE, FOUR, HEALER, HEALS, HELD_ITEM, HP, LEAF_STORM, LEVEL, LEVITATE, LONG, MAX_HP,
-                         MEMENTO, MUD_SLAP, PAIR, PLAYER_FASTER, player_move, PURSUIT, QUICK, SHADOW_FORCE, SLOW,
-                         SOLID, SOOTHE_BELL, SPEED, STATUS, STRONG, TRAINER, TWO, TYPES, u16, WILD)
+                         MEMENTO, MUD_SLAP, PAIR, PLAYER_FASTER, player_move, PLAYER_SLOWER, PURSUIT, QUICK, SHADOW_FORCE,
+                         SLOW, SOLID, SOOTHE_BELL, SPEED, STATUS, STRONG, TRAINER, TWO, TYPES, u16, WILD)
 
 RUN_AWAY = 0x32
 CASES = {
@@ -594,6 +594,14 @@ CASES.update({f"vanish-{act}-{name}-{k}": case._replace(
 	edits={**case.edits, (1, 0x0C): u16(move) + u16(0) + u16(0) + u16(0), (1, 0x2C): bytes([10, 0, 0, 0])})
 	for n, (act, case) in enumerate(ACTIONS.items()) if act != "ball"
 	for name, move in (("fly", FLY), ("shadow", SHADOW_FORCE), ("dig", 91)) for k in range(4)})
+
+# Future Sight landing on a wild foe that may be away (battle-moves-2.md, What misses a hidden battler).
+CASES.update({f"away-future-{name}-{order}-{k}": Case(
+	WILD, (0xBD000000 + 0x3D4C5B7 * k + 0x10203 * move + 0x51F2B3 * i) & 0xFFFFFFFF, None, 8,
+	{**LONG, **player_move(FUTURE_SIGHT, 15), (1, 0x0C): u16(move) + u16(0) * 3, (1, 0x2C): bytes([10, 0, 0, 0]),
+	 **AS_WATER, **speeds})
+	for name, move in (("fly", FLY), ("shadow", SHADOW_FORCE), ("dig", 91))
+	for i, (order, speeds) in enumerate((("first", PLAYER_FASTER), ("last", PLAYER_SLOWER))) for k in range(2)})
 
 # The player's switch in a trainer battle (battle.md, Switching), on the first turn.
 CASES.update({f"tswitch-{name}-{k}": Case(PAIR, (0xBA000000 + 0x3D4C5B7 * k + 0x51F2B3 * i) & 0xFFFFFFFF, None, 5,

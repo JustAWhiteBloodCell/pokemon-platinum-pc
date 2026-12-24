@@ -205,6 +205,12 @@ Encore, Yawn, Super Fang, Guillotine and Counter at the player up in Fly. With a
 accuracy 0, 234 of 240. The engine gives every other status move at a chosen target the same rule in a single battle
 (`likely`).
 
+**Future Sight** can be used at a hidden battler as at any other: it aims at the slot. Landing while the battler there
+is away, it makes its accuracy draw and misses; the countdown and the slot are free again. `confirmed`:
+`battle_turns.py`'s away-future cases, the player's Future Sight every turn at the wild Starly with Fly, Shadow Force
+and Dig, 96 of 96 turns the same; with the landing as a hit, 36 of 46. In a double battle the use is refused, and the
+landing's miss is `likely`.
+
 **The player's other actions at a hidden foe.** A ball is refused in the bag, with a message, no draw and no turn; the
 bag stays open. An item, a run or a switch is a turn as ever: the foe's strike comes after it, on the Pokémon sent in
 after a switch. No draw opens the choice, since the foe is not asked.

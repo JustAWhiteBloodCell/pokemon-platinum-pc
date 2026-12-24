@@ -395,7 +395,8 @@ Result<void> play(Context &c, const Move &m) {
 		foeAloft = foeAloft || (reaches(b) && hiddenAway(c.state.battlers[b], c.data));
 	}
 	const bool tests = family == &kDamageFamily || family == &kBounceFamily || family == &kStatFamily ||
-	                   family == &kMultiHitFamily;  // their handlers ask `aloft`
+	                   family == &kMultiHitFamily ||  // their handlers ask `aloft`
+	                   (family == &kForeseeFamily && c.state.count == kSides);  // its landing asks `hiddenAway`
 	if (foeAloft && !tests && std::ranges::contains(kAtFoes, static_cast<Target>(m.target))) {
 		// Another status move misses as it would fail, and so do these; the rest are not measured (battle-moves-2.md, What
 		// misses a hidden battler).
