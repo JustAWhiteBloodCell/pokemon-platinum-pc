@@ -381,6 +381,11 @@ void FieldMenus::forget() {
 	scriptMenu_.reset();
 	scriptMenuDrawn_.reset();
 	boardDrawn_.reset();
+	for (auto *texture : {&autographTexture_, &boxTexture_, &contestTexture_, &fameTexture_, &floorTexture_,
+						  &geonetTexture_, &hatchTexture_, &learnTexture_, &legendTexture_, &phraseTexture_, &recordTexture_, &scratchTexture_,
+						  &tutorCosts_}) {
+		texture->reset();
+	}
 	leaving_.clear();
 	gone_.clear();
 	overlays_.clear();
@@ -462,6 +467,10 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 	}
 	if (auto geonet = menus.takeGeonetEnded()) {
 		failed(game.closeGeonet(*geonet));
+	}
+	if (const auto cards = menus.scratch().takeEnded()) {
+		failed(cards->transform([](const auto &) {}));
+		failed(game.closeScratchCards(cards->value_or(ScratchEnd{{}, game.wild().field.state})));
 	}
 	if (menus.takeTownMapViewed()) {
 		failed(game.closeTownMapView());

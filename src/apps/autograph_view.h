@@ -10,6 +10,7 @@
 #include "apps/autograph_screen.h"
 #include "apps/menu_draw.h"
 #include "apps/play.h"
+#include "apps/touch_answers.h"
 #include "formats/g2d.h"
 #include "formats/text.h"
 #include "fs/tree.h"
@@ -29,11 +30,7 @@ struct AutographArt {
 	formats::Font font;
 	MessageArt box;  // the message box's frame in the options' style, and the standard font's row
 	std::vector<formats::Message> lines;  // bank 425
-	// graphic/touch_subwindow.narc: the YES/NO box's tiles (member 1), its two rows of colours (member 0: YES's,
-	// then NO's) and each button's four frames (members 2, 4, 6, 8 for YES and 3, 5, 7, 9 for NO).
-	formats::g2d::Tiles answerTiles;
-	std::vector<std::uint16_t> answerColors;
-	std::array<std::array<formats::g2d::Screen, 4>, 2> answers;
+	TouchAnswers answers;
 };
 [[nodiscard]] rom::Result<AutographArt> readAutographArt(const fs::Tree &tree, std::uint8_t frameStyle = 0);
 

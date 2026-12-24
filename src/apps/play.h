@@ -8,6 +8,7 @@
 #include "sim/contest_stage.h"
 #include "sim/distortion.h"
 #include "sim/legend_scene.h"
+#include "sim/scratch_cards.h"
 #include "sim/map_block.h"
 #include "sim/machine.h"
 
@@ -159,6 +160,8 @@ public:
 	// checked against the group records (script::groupNamed). Refused with no such screen open or a name too long.
 	[[nodiscard]] rom::Result<void> nameGroup(const std::vector<std::uint16_t> &name);
 	// 517's Geonet closes, with the place registered on it if one was (script::geonetClosed).
+	// 738's scratch cards close: their prizes for the script, and the field's generator after their draws.
+	[[nodiscard]] rom::Result<void> closeScratchCards(const sim::scratch::Played &end);
 	// 278's contest record closes (field-menus.md, The contest record).
 	[[nodiscard]] rom::Result<void> closeContestRecord();
 	[[nodiscard]] rom::Result<void> closeGeonet(std::optional<std::pair<std::uint8_t, std::uint8_t>> registered);

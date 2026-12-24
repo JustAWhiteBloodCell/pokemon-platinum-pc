@@ -32,6 +32,7 @@
 #include "apps/dex_screen.h"
 #include "apps/menu_window.h"
 #include "apps/field_menu_geonet.h"
+#include "apps/field_menu_scratch.h"
 #include "apps/field_menu_legend.h"
 #include "apps/field_menu_record.h"
 #include "apps/naming_screen.h"
@@ -303,6 +304,7 @@ public:
 	[[nodiscard]] bool takeTownMapViewed() { return std::exchange(townMapViewed_, false); }
 	// 517's Geonet while it is open, and once it closed the place registered on it, if any (Game::closeGeonet).
 	[[nodiscard]] const std::optional<GeonetScreen> &geonet() const { return geonet_; }
+	[[nodiscard]] ScratchMenu &scratch() { return scratch_; }  // 738's scratch cards (Game::closeScratchCards)
 	// 278's contest record while open, and once closed (Game::closeContestRecord).
 	[[nodiscard]] bool contestRecordOpen() const { return recordPicture_.has_value(); }
 	[[nodiscard]] bool takeContestRecordClosed() { return std::exchange(recordClosed_, false); }
@@ -737,6 +739,7 @@ private:
 	std::optional<CardShown> cardDrawn_;
 	std::shared_ptr<const render::Texture> cardTexture_;
 	// Fly's town map: its tables and pictures, the question (bank 615 entry 0), the menus it hid, and what it chose.
+	rom::Result<void> scratchOverlay(render::Renderer &renderer);
 	rom::Result<void> menuOverlays(render::Renderer &renderer, const script::ScriptState &scripts, const MessageBox &box);
 	TownMapData mapData_;
 	TownMapArt mapArt_;
@@ -749,7 +752,8 @@ private:
 	std::optional<GeonetScreen> geonet_;
 	std::optional<std::pair<std::uint8_t, std::uint8_t>> geonetRegistered_;
 	std::optional<std::optional<std::pair<std::uint8_t, std::uint8_t>>> geonetEnded_;  // until stepMenusInPlay takes it
-	std::shared_ptr<const render::Texture> geonetTexture_;
+	std::shared_ptr<const render::Texture> geonetTexture_, scratchTexture_;
+	ScratchMenu scratch_;
 	std::optional<render::Picture> recordPicture_;
 	bool recordClosed_ = false;  // until stepMenusInPlay takes them
 	std::shared_ptr<const render::Texture> recordTexture_, legendTexture_;
@@ -781,9 +785,8 @@ private:
 	std::optional<std::pair<script::Board, MessageBox>> boardDrawn_;
 	std::shared_ptr<const render::Texture> yesNo_, boardTexture_;
 	std::optional<std::pair<bool, std::uint8_t>> fadeDrawn_;
-	std::shared_ptr<const render::Texture> fadeTexture_;
+	std::shared_ptr<const render::Texture> fadeTexture_, whiteTexture_, blackTexture_;
 	std::optional<std::uint8_t> whiteDrawn_, blackDrawn_;  // the party use's fades (Game::useFade)
-	std::shared_ptr<const render::Texture> whiteTexture_, blackTexture_;
 	std::vector<std::shared_ptr<const render::Texture>> leaving_, gone_;
 	std::vector<PlayDrawing::Overlay> overlays_;
 };

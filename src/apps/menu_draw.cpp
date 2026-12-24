@@ -137,4 +137,53 @@ void drawLayer(render::Picture &out, const formats::g2d::Screen &screen, const f
 	}
 }
 
+std::vector<std::uint16_t> characters(const formats::Message &message,
+									  std::span<const std::vector<std::uint16_t>> buffers) {
+	constexpr unsigned kBufferGroup = 0x01, kGroupShift = 8;
+	std::vector<std::uint16_t> out;
+	for (const formats::Token &t : message.tokens) {
+		if (t.kind == formats::Token::Kind::Character) {
+			out.push_back(t.code);
+		} else if (t.kind == formats::Token::Kind::Command && t.code >> kGroupShift == kBufferGroup &&
+				   !t.params.empty() && t.params[0] < buffers.size()) {
+			const auto &words = buffers[t.params[0]];
+			out.insert(out.end(), words.begin(), words.end());
+		}
+	}
+	return out;
+}
+
+std::size_t cellAfter(const formats::g2d::Sequence &sequence, std::uint32_t frames) {
+	constexpr std::uint32_t kLoop = 2, kLoopBack = 4;
+	std::uint32_t total = 0;
+	for (const formats::g2d::Frame &f : sequence.frames) {
+		total += f.duration;
+	}
+	if (total == 0) {
+		return sequence.frames.front().element.cell;
+	}
+	if (sequence.mode == kLoop || sequence.mode == kLoopBack) {
+		frames %= total;
+	}
+	for (const formats::g2d::Frame &f : sequence.frames) {
+		if (frames < f.duration) {
+			return f.element.cell;
+		}
+		frames -= f.duration;
+	}
+	return sequence.frames.back().element.cell;
+}
+
+void darken(render::Picture &out, std::uint32_t level) {
+	if (level == 0) {
+		return;
+	}
+	for (std::size_t i = 0; i < out.rgba.size(); i += render::kRgbaBytes) {
+		for (std::size_t c = 0; c < render::kColorChannels; ++c) {
+			const unsigned v = narrow8(out.rgba[i + c]);
+			out.rgba[i + c] = widen5(static_cast<std::uint8_t>(v - ((v * std::min(level, std::uint32_t{kBlendFull})) >> 4)));
+		}
+	}
+}
+
 }  // namespace pt::apps

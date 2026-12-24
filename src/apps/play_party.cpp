@@ -336,7 +336,7 @@ bool serveAtOnce(script::ScriptState &scripts) {
 								 Screen::ContestStage, Screen::Boxes,	   Screen::Reset,		Screen::TownMapView,
 								 Screen::MulchBag,	   Screen::BerryBag,	Screen::GroupName,
 								 Screen::Geonet,	   Screen::ContestRecord, Screen::Unnamed634,
-								 Screen::Legend};
+								 Screen::Legend,	   Screen::CardPick};
 	// 171's screen is made for its five modes (docs/design/boxes.md); a mode past them closes at once.
 	const bool boxesNotMade = scripts.screen == Screen::Boxes &&
 							  scripts.screenWords[0] > static_cast<std::uint16_t>(apps::BoxMode::Compare);
@@ -344,7 +344,8 @@ bool serveAtOnce(script::ScriptState &scripts) {
 		// 800's swirl is drawn and the runner ends it; 782's, 579's, 580's, 299's, 428's and 548's are served
 		// (closePhrase, closeAutograph, closeHatch, closeMoveLearn), 171's (closeBoxes), 170's (closeTownMapView) and
 		// 376's (closeBagPick), 541's group name (nameGroup), 517's Geonet (closeGeonet) and 278's
-		// contest record (closeContestRecord), 634's view (stepLighthouseView) and 763's scene (stepLegendScene);
+		// contest record (closeContestRecord), 634's view (stepLighthouseView), 763's scene (stepLegendScene) and
+		// 738's scratch cards (closeScratchCards);
 		// 257's is played at once (Game::runScripts); 176's game clear and 477 2's reset are never left (Game::step;
 		// the window goes to the title).
 		scripts.screen.reset();
@@ -359,6 +360,19 @@ bool serveAtOnce(script::ScriptState &scripts) {
 		scripts.warpTo = script::WarpTo{sail->zone, sail->x, sail->z, sail->facing};
 	}
 	return std::exchange(scripts.extraSaveAsked, false);
+}
+
+rom::Result<void> Game::closeScratchCards(const sim::scratch::Played &end) {
+	if (scripts_.screen != script::Screen::CardPick || !scripts_.cardPrizes) {
+		return std::unexpected(Error{"no scratch cards are open"});
+	}
+	for (std::size_t card = 0; card < end.prizes.size(); ++card) {
+		scripts_.cardPrizes->items.at(card) = end.prizes[card].item;
+		scripts_.cardPrizes->counts.at(card) = end.prizes[card].count;
+	}
+	wild_.field.state = end.seed;
+	scripts_.screen.reset();
+	return {};
 }
 
 std::uint16_t filledBoxSlots(const sim::wild::State &wild) {

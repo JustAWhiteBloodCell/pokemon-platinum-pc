@@ -998,6 +998,21 @@ the message box, and on the globe the place line (entry 13, then the country and
 on its lower screen is not drawn (O242). `field_menu_test` registers the first country in play and checks the record
 and the screen closing.
 
+### The scratch cards
+
+Command 738 (script-commands/700-799.md, Commands 738, 739 and 740), at the Battle Frontier, opens three scratch cards
+over the field (`field_menu_scratch.cpp`). `ScratchScreen` holds the game's states with their times (40 frames of fade
+in, 70 for the strip, 52 for a picked card, 128 for a win, 186 for a loss); `sim::scratch` makes the cards from the
+field's generator and says what three spots win. As it closes, `Game::closeScratchCards` writes the prizes for 740 and
+gives the generator back as the cards' draws left it.
+
+The game takes only the pen. On our one screen the picture is twice as wide and high as a DS screen, the game's upper
+screen over its lower one, and the mouse is the pen. The pad moves over the strip, the spots and the answers, its place
+outlined; Confirm picks, and held it rubs the spot it is on; Cancel asks whether to give the card up.
+
+`scratch_cards_test` checks the cards and the rule, `scratch_screen_test` the states with the pad and the pen, and
+`field_menu_test` a card won in play. What is not as the game's is in O255.
+
 ### The contest record
 
 Command 278 (script-commands/200-299.md, Commands 278 and 634), from the sign in the Contest Hall, shows the player's

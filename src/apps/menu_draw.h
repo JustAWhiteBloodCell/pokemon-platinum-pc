@@ -39,6 +39,9 @@ inline constexpr std::uint16_t kChannelMask = (1u << kChannelBits) - 1;
 
 // A message's character codes, without its commands.
 [[nodiscard]] std::vector<std::uint16_t> characters(const formats::Message &message);
+// The same with its buffer commands (group 0x01) filled from `buffers`; one past them draws nothing.
+[[nodiscard]] std::vector<std::uint16_t> characters(const formats::Message &message,
+													 std::span<const std::vector<std::uint16_t>> buffers);
 
 // The digit 0's character code; 1 to 9 follow it (text.md, Characters).
 inline constexpr std::uint16_t kDigitZero = 0x121;
@@ -64,6 +67,13 @@ std::int64_t writeLetters(render::Picture &out, const formats::Font &font, std::
 // tiles are short leaves its pixels as they were.
 void drawCellAt(render::Picture &out, const formats::g2d::Cells &cells, std::size_t cell, const formats::g2d::Tiles &tiles,
 				const formats::g2d::Palettes &colors, std::int32_t cx, std::int32_t cy);
+
+// The cell a sequence shows `frames` after it started: looping in modes 2 and 4, else held on its last frame. The
+// sequence has at least one frame.
+[[nodiscard]] std::size_t cellAfter(const formats::g2d::Sequence &sequence, std::uint32_t frames);
+
+// Every pixel `level` sixteenths of the way to black, each 5-bit channel as the DS's master brightness does.
+void darken(render::Picture &out, std::uint32_t level);
 
 // A text screen's tiles over the picture, each in its entry's colour row of `colors`, colour 0 clear. Tiles that the
 // set does not hold are clear. `scrollX` pixels of the screen are left of the picture (whole tiles).

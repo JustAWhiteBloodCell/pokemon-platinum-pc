@@ -18,11 +18,7 @@ constexpr std::size_t kColors = 0, kSpriteColors = 1, kBackdropTiles = 3, kBackd
 constexpr std::uint16_t kLineBank = 425;
 // Bank 425's lines: the title, the two questions and DONE's label.
 constexpr std::size_t kTitle = 9, kRightQuestion = 10, kRedoQuestion = 11, kLastLine = 12;  // 12: DONE's label
-// The YES/NO box (the explainer's reading of the common touch yes/no box): member 0's two rows, member 1's tiles,
-// and each button's frames from member 2 (YES) and 3 (NO), a button's next frame two members on. YES's top left is
-// at tile (25, 6) and NO's at (25, 11).
-constexpr const char *kAnswerArchive = "graphic/touch_subwindow.narc";
-constexpr std::size_t kAnswerColors = 0, kAnswerTiles = 1, kFirstAnswer = 2, kAnswerStep = 2;
+// The YES/NO box's buttons: YES's top left is at tile (25, 6) and NO's at (25, 11).
 constexpr std::array<std::array<std::int64_t, 2>, 2> kAnswerAt{{{200, 48}, {200, 88}}};
 // A pressed button's frame by the frames since its touch: 0 before the first threshold, then 1, 2 and 3. The probe saw
 // it dark from 9 frames after the touch and light from 13 (`likely`); frame 2 from 11 is a `guess`.
@@ -61,41 +57,6 @@ Result<T> member(const fs::Tree &tree, std::size_t n, Result<T> (*read)(std::spa
 		return std::unexpected(Error{where + out.error().message});
 	}
 	return out;
-}
-
-// A sequence's cell `frames` after it started: looping in modes 2 and 4, else held on its last frame.
-std::size_t cellAt(const formats::g2d::Sequence &sequence, std::uint32_t frames) {
-	constexpr std::uint32_t kLoop = 2, kLoopBack = 4;
-	std::uint32_t total = 0;
-	for (const formats::g2d::Frame &f : sequence.frames) {
-		total += f.duration;
-	}
-	if (total == 0) {
-		return sequence.frames.front().element.cell;
-	}
-	if (sequence.mode == kLoop || sequence.mode == kLoopBack) {
-		frames %= total;
-	}
-	for (const formats::g2d::Frame &f : sequence.frames) {
-		if (frames < f.duration) {
-			return f.element.cell;
-		}
-		frames -= f.duration;
-	}
-	return sequence.frames.back().element.cell;
-}
-
-// Every pixel `level` sixteenths of the way to black, each 5-bit channel as the DS's master brightness does.
-void darken(render::Picture &out, std::uint32_t level) {
-	if (level == 0) {
-		return;
-	}
-	for (std::size_t i = 0; i < out.rgba.size(); i += render::kRgbaBytes) {
-		for (std::size_t c = 0; c < render::kColorChannels; ++c) {
-			const unsigned v = narrow8(out.rgba[i + c]);
-			out.rgba[i + c] = widen5(static_cast<std::uint8_t>(v - ((v * std::min(level, kBrightnessSteps)) >> 4)));
-		}
-	}
 }
 
 // How far toward black the screen is.
@@ -216,36 +177,11 @@ Result<AutographArt> readAutographArt(const fs::Tree &tree, std::uint8_t frameSt
 		return std::unexpected(Error{std::string(kArchive) + ": the sprites' colours have no row for DONE's label"});
 	}
 	std::copy_n(art.spriteColors.colors.begin(), kRowColors, art.spriteColors.colors.begin() + kLabelRow * kRowColors);
-	const auto answerMember = [&]<typename T>(std::size_t n, Result<T> (*read)(std::span<const std::uint8_t>)) {
-		auto bytes = tree.member(kAnswerArchive, n);
-		auto out = bytes ? read(*bytes) : std::unexpected(Error{bytes.error().message});
-		return out ? out
-				   : std::unexpected(Error{std::string(kAnswerArchive) + " member " + std::to_string(n) + ": " +
-										   out.error().message});
-	};
-	auto answerTiles = answerMember(kAnswerTiles, formats::g2d::readTiles);
-	auto answerColors = answerTiles ? answerMember(kAnswerColors, formats::g2d::readPalettes)
-									: std::unexpected(answerTiles.error());
-	if (!answerColors) {
-		return std::unexpected(answerColors.error());
+	auto answers = readTouchAnswers(tree);
+	if (!answers) {
+		return std::unexpected(answers.error());
 	}
-	if (answerColors->colors.size() < art.answers.size() * kRowColors) {
-		return std::unexpected(Error{std::string(kAnswerArchive) + ": fewer than two rows of colours"});
-	}
-	art.answerTiles = std::move(*answerTiles);
-	art.answerColors = std::move(answerColors->colors);
-	for (std::size_t b = 0; b < art.answers.size(); ++b) {
-		for (std::size_t f = 0; f < art.answers[b].size(); ++f) {
-			auto screen = answerMember(kFirstAnswer + b + kAnswerStep * f, formats::g2d::readScreen);
-			if (!screen) {
-				return std::unexpected(screen.error());
-			}
-			for (formats::g2d::ScreenEntry &e : screen->entries) {
-				e.palette = static_cast<std::uint8_t>(b);  // the box gives YES its first row and NO its second
-			}
-			art.answers[b][f] = std::move(*screen);
-		}
-	}
+	art.answers = std::move(*answers);
 	return art;
 }
 
@@ -279,7 +215,7 @@ render::Picture autographBottom(const AutographArt &art, const AutographScreen &
 	const std::size_t animation = pressed && art.animations.sequences.size() > kPressedAnimation ? kPressedAnimation
 																									 : kRestAnimation;
 	const std::uint32_t since = screen.stage == AutographStage::Asking ? screen.frames : kFadeInFrames;
-	drawCellAt(out, art.cells, cellAt(art.animations.sequences[animation], since), art.spriteTiles,
+	drawCellAt(out, art.cells, cellAfter(art.animations.sequences[animation], since), art.spriteTiles,
 			   art.spriteColors, kDoneButtonX, kDoneButtonY);
 	const std::uint16_t paper = colorAt(art.colors, kCanvasRow, kPaper), ink = colorAt(art.colors, kCanvasRow, kInk);
 	for (std::int32_t y = 0; y < kCanvasHeight; ++y) {
@@ -304,17 +240,13 @@ render::Picture autographBottom(const AutographArt &art, const AutographScreen &
 		pasteOpaque(out, messagePicture(line, 0, art.font, art.box, {}, {}, shown), 0, kMessageY);
 	}
 	if (asking && screen.frames >= autographAskFrames(screen)) {
-		for (std::size_t b = 0; b < art.answers.size(); ++b) {
+		for (std::size_t b = 0; b < art.answers.frames.size(); ++b) {
 			std::size_t frame = 0;
 			if (screen.button && *screen.button == b) {
 				frame = static_cast<std::size_t>(std::ranges::count_if(
 					kAnswerFrameAt, [&](std::uint32_t at) { return screen.pressedFrames >= at; }));
 			}
-			const formats::g2d::Screen &shown = art.answers[b][frame];
-			const std::size_t bytes = std::size_t{shown.width} * shown.height * render::kRgbaBytes;
-			render::Picture button{{shown.width, shown.height}, std::vector<std::uint8_t>(bytes)};
-			drawLayer(button, shown, art.answerTiles, art.answerColors);
-			pasteOpaque(out, button, kAnswerAt[b][0], kAnswerAt[b][1]);
+			drawTouchAnswer(out, art.answers, b, frame, kAnswerAt[b][0], kAnswerAt[b][1]);
 		}
 	}
 	darken(out, fade(screen));

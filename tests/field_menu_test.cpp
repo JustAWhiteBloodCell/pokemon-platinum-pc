@@ -255,6 +255,7 @@ void playersRom() {
 	bagPick(*image);
 	groupName(*image);
 	geonet(*image);
+	scratchCards(*image);
 	contestRecord(*image);
 	legendScene(*image);
 	hatchInPlay(*image, false);
