@@ -15,12 +15,16 @@ from a new game has played the first 24 places, to Eterna City.
 
 **Known problems, being fixed.** Save often: an error in play stops the game, and what is not saved is lost.
 
-- The story stops at Route 208, before Hearthome City: its first bridge counts as water and cannot be crossed (seen in
-  play).
+- The story stops at Route 208, before Hearthome City: its first bridge counts as water and cannot be crossed. Further on,
+  the plank bridge on Route 210 closes the way to Celestic Town (both seen in play).
+- Many trainer battles from Hearthome City on can hang, with every choice refused. The one in Veilstone's warehouse, which
+  the story needs, hung each time (seen in play).
 - Two trainers who battle you at once stop the game when you have no companion: on Route 207 (seen in play), and at
   Spear Pillar, where there is no way round them.
 - In a trainer battle, if poison makes your Pokémon faint at the end of a turn, the battle hangs (seen in play).
-- Surfing onto water with wild Pokémon stops the game.
+- Surfing onto water with wild Pokémon stops the game. The story needs it on Route 218, to reach Canalave City (seen in
+  play). In Canalave's gym you cannot talk to Byron, who stands at the wrong height (seen in play).
+- The boat from Canalave City to Iron Island does not leave, so the story stops at the library's door (seen in play).
 - A battle with one of 13 species whose picture is not drawn, Shellos and Giratina among them, does not open.
 - Leaving the PC's boxes leaves the picture black, in every Pokémon Center. So does the Wi-Fi desk there.
 - A Super Contest does not start and leaves you in its arena, with no way out.
