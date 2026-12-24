@@ -111,6 +111,8 @@ each run below, and the field's music matches the zone's record).
 - Field: a bump plays 1537 as it begins, so a player who keeps pushing hears it again after 33 frames, then every 34
   (`confirmed` by `tools/harness/audio_bump.py`, two walls, 400 frames each). The engine's bumps begin every 34 frames,
   the first gap too, and each plays it (`game_audio_play_test`).
+- Boulders: a push plays 1575 (0x627) as it begins, and a boulder that lands in a pit or fills a hole 1571 (0x623)
+  ([boulder-holes.md](../re/boulder-holes.md)).
 - Menus: X opens the field menu with 1533; moving its cursor plays 1504; choosing an entry (Exit too) plays 1500; in
   the party screen, moving the cursor and going back play 1500; B closing the field menu plays none.
 

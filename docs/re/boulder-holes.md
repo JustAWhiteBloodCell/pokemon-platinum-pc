@@ -29,7 +29,7 @@ boulders sank in 579; boulder 0x82 from (86, 56)).
   (from 0x810000: 28 drops, the last 57 frames after it reached the tile). On that frame boulder k sets bit 3 + k of
   the progress word and clears bit k, and its record's zone word (+0x0C, which the explainer first read as a movement
   code) becomes 0x244, zone 580, whose list then holds it; it stays on the tile as floor. The player does not move.
-  By the explainer's reading, sound 0x623 plays then.
+  Sound 0x623 plays then (`confirmed` by `tools/harness/audio_boulder.py`).
 - **6, 7 or 8, a hole filled once**, while progress bit 6, 7 or 8 is clear (`confirmed` for 8, pushed left onto
   (85, 60)). It drops 0x2000 an update for 8 updates, as its drawn x moves 0x2000 on the way it was pushed each time
   (a tile in all), then 0x4000 for 4. On the last of those (25 frames after it reached the tile) it sets that bit and
@@ -44,7 +44,7 @@ boulders sank in 579; boulder 0x82 from (86, 56)).
   hole stays, and the player and the zone do not change.
 
 Each push counts game record 0x37 and asks sound 0x627 on the frame it starts, hole or not (`confirmed` by
-`field_fill.py`, for its pushes in zone 580).
+`field_fill.py`, for its pushes in zone 580, and by `audio_boulder.py` in zone 579 and, with no hole, in zone 245).
 
 ## In the engine
 
@@ -53,4 +53,5 @@ past it is a hole, whatever stops it. When a push ends on a hole, `FieldState::f
 hole's kind, one handler a kind, as above; a filled hole's script is asked in `FieldState::holeScript`, which play
 starts, setting flag 0x9AD with it when bits 6-8 are all set (`sim::allFilled`). `FieldState::distortion`, the
 progress word, is kept and saved (it starts at bits 0-2, as after a first warp) and decides which listed people are
-up. Not copied (O96): the fill's slide and shake in the drawing, sounds 0x623 and 0x627, and game record 0x37.
+up. Play sounds both (`apps::AudioCues`). Not copied (O96): the fill's slide and shake in the drawing, and game record
+0x37.

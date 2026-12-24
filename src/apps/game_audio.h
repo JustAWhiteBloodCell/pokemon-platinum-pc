@@ -95,6 +95,8 @@ inline constexpr std::uint16_t kWildBattleMusic = 1116, kWildVictory = 1127, kBu
 inline constexpr std::uint16_t kJumpSound = 0x60B, kLandingSound = 0x647, kJumpSoundFrame = 2;
 // A slope's sound, as each step on it begins (field-movement.md, Slopes).
 inline constexpr std::uint16_t kSlopeSound = 0x654;
+// A boulder's push, as it begins (boulder-holes.md, The push); its landing in a hole is sim::kFallSound.
+inline constexpr std::uint16_t kPushSound = 0x627;
 // A wild battle's music, by the foe's species (play-audio.md, The battles' music).
 [[nodiscard]] std::uint16_t wildBattleMusic(std::uint16_t species);
 // A trainer class's battle music and victory (play-audio.md, The battles' music).
@@ -157,6 +159,7 @@ private:
 	bool surfing_ = false;  // they got on in play, with no warp since: its music plays
 	std::optional<std::uint16_t> music_;  // the field's at the last cue
 	sim::Ride ride_ = sim::Ride::Walk;
+	std::optional<sim::Fall> fall_;
 	std::optional<std::uint8_t> starts_;  // the scripts' `musicStarts` at the last cue
 	std::optional<script::SequenceVolume> sequenceVolume_;  // the scripts' at the last cue
 	std::int32_t x_ = 0, z_ = 0;

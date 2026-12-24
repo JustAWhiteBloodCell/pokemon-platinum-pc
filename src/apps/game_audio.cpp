@@ -183,6 +183,15 @@ void AudioCues::movedSounds(const sim::FieldState &s, AudioCue &cue) const {
 	if ((s.motion == Motion::Slide || s.motion == Motion::Slope) && s.frame == 0) {
 		cue.sounds.push_back(kSlopeSound);
 	}
+	if (s.push && s.push->elapsed == 0) {
+		cue.sounds.push_back(kPushSound);
+	}
+	// A pit's fall is over as the boulder lands; a filled hole's goes on, for the boulder to settle.
+	const int filled = sim::kFallFrom + sim::kFallEvery * (sim::updatesOf(sim::kFillStages) - 1);
+	const bool sank = fall_ && fall_->kind == sim::FallKind::Sink && !s.fall && zone_ == s.zone;
+	if (sank || (s.fall && s.fall->kind == sim::FallKind::Fill && s.fall->elapsed == filled)) {
+		cue.sounds.push_back(sim::kFallSound);
+	}
 	if (hops(s.motion) && s.frame == kJumpSoundFrame) {
 		cue.sounds.push_back(kJumpSound);
 	}
@@ -229,6 +238,7 @@ AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::ui
 	z_ = s.z;
 	motion_ = s.motion;
 	ride_ = s.ride;
+	fall_ = s.fall;
 	return cue;
 }
 

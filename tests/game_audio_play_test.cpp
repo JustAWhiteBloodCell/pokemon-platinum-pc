@@ -127,6 +127,46 @@ void border(const rom::Image &image, const Zones &zones, apps::PlayOptions optio
 	PT_CHECK(cue && cue->fade == apps::kBorderFade);
 }
 
+// A boulder pushed with Strength: 0x627 as each push begins, and 0x623 once as it lands in a pit
+// (tools/harness/audio_boulder.py).
+void boulders(const rom::Image &image, const Zones &zones, apps::PlayOptions options) {
+	struct Case {
+		std::uint16_t zone;
+		std::array<std::int32_t, 2> at;
+		sim::Facing facing;
+		sim::FieldInput held;
+		int frames;
+		std::vector<std::uint16_t> heard;
+	};
+	const std::array cases{Case{245, {41, 33}, sim::Facing::Down, {.dz = 1}, 80, {0x627, 0x627}},
+						   Case{579, {17, 34}, sim::Facing::Right, {.dx = 1}, 40, {0x627, 0x623}}};
+	PT_CHECK(script::setFlag(options.scripts, sim::strengthFlag, true).has_value());
+	for (const Case &c : cases) {
+		options.zone = c.zone;
+		options.at = c.at;
+		options.facing = c.facing;
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		if (!game) {
+			continue;
+		}
+		apps::AudioCues cues(zones, nullptr);
+		std::vector<std::uint16_t> heard;
+		int first = -1;
+		for (int k = 0; k < 200; ++k) {
+			const bool holds = first < 0 || k - first < c.frames;
+			PT_CHECK((*game)->step(holds ? c.held : sim::FieldInput{}).has_value());
+			for (const std::uint16_t sound : cues.next(**game, true).sounds) {
+				if (sound == apps::kPushSound || sound == sim::kFallSound) {
+					first = first < 0 ? k : first;
+					heard.push_back(sound);
+				}
+			}
+		}
+		PT_CHECK(heard == c.heard);
+	}
+}
+
 // Surfing from the pond's edge: the hop's two sounds, and the surfing music in place of the zone's, by a fade.
 void surfing(const rom::Image &image, const Zones &zones, apps::PlayOptions options) {
 	constexpr int kFrames = 1500, kPressEvery = 40;
@@ -279,6 +319,7 @@ int main() {
 			story(*image, *zones, options);
 			border(*image, *zones, options);
 			surfing(*image, *zones, options);
+			boulders(*image, *zones, options);
 			battles(*image, *zones, options);
 			sight(*image, *zones, options);
 			bicycleBorder(*image, *zones, options);
