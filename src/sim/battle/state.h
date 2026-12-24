@@ -285,6 +285,19 @@ struct Choice {
 // What the player chose, and optionally what the enemy must do this turn (force_enemy, as the harness's): the AI
 // still chooses, drawing as it would, and the forced slot replaces its choice. A run, a switch, a ball or an item is
 // a single battle's only.
+// What a ball's factor looks at besides the battle (sim/battle/balls.h).
+struct ThrowAt {
+	std::uint8_t hour = 12;
+	bool caughtBefore = false;  // the Pokédex has the foe's species as caught
+};
+
+// The player's battler and its side's Mist as an item leaves them (sim/battle_medicine.h). The enemy chooses first,
+// against the battler as it was (battle.md, Healing items).
+struct Treated {
+	Battler battler{};
+	std::uint8_t mist = 0;
+};
+
 struct TurnInput {
 	std::array<Choice, 2> player{};  // battlers 0 and 2; a fainted battler's is ignored
 	std::optional<std::uint8_t> enemySlot{};  // battler 1's, in a single battle
@@ -295,6 +308,8 @@ struct TurnInput {
 	// In place of a move: an item, with the HP it restores to the fighter as it is chosen (0 for an item used on
 	// another member)
 	std::optional<std::uint16_t> heal{};
+	std::optional<Treated> treated{};  // with a `heal` of 0: what the item made of the fighter
+	ThrowAt throwAt{};                 // with `ball`
 };
 
 // One move as it was played, in order: one per target it reached.

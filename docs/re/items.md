@@ -84,8 +84,10 @@ Revive's 255); byte 5's 0x01 and 0x02 restore one move's or every move's PP, by 
 band when byte 6 has its bit (0x02, 0x04, 0x08). X Attack's are 1, 1, 0 (`confirmed`
 for a trainer's, battle.md). Byte 5's 0x08, 0x10, 0x20, 0x40 and 0x80 and byte 6's 0x01 change the
 effort value of HP, attack, defence, speed, special attack and special defence, by the signed bytes 7-12 in that order
-(HP Up byte 5 0x08, byte 7 10; Pomeg Berry −10). `sim::wild::healing` plays only items whose bytes are those of
-HP alone, with byte 0 0 or 0x3F (no status is played). Byte 0's cures and byte 1's revive are `confirmed` by
+(HP Up byte 5 0x08, byte 7 10; Pomeg Berry −10). Byte 0's 0x20 cures confusion, 0x40 attraction,
+and its 0x80 is Guard Spec.'s; the X items' stages are byte 1's high half (Attack), byte 2's low (Defence) and high
+(Sp. Atk), byte 3's low (Sp. Def) and high (Speed) and byte 4's low (Accuracy), and byte 4's 0x30 is Dire Hit's: these
+are `confirmed` by `tools/harness/battle_items.py` ([battle.md](battle.md), Healing items). Byte 0's cures and byte 1's revive are `confirmed` by
 `tools/harness/menu_medicine.py` ([field-menus.md](../design/field-menus.md), Medicine): each item named there
 cured its status, the Antidote nothing else, and the Revive gave 11 of 23 HP.
 

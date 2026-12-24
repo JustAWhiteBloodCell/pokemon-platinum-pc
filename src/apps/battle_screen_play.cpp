@@ -12,6 +12,7 @@
 #include <string_view>
 #include <utility>
 
+#include "sim/battle_medicine.h"
 #include "sim/options.h"
 
 #include "apps/battle_screen_parts.h"
@@ -53,9 +54,22 @@ std::optional<sim::wild::Choice> BattlePlay::stepPockets(const Game &game, const
 		pockets_.reset();
 		screen_->menu = chosen ? BattleMenu::None : BattleMenu::Commands;
 	}
-	if (chosen) {
-		return sim::wild::Choice{.kind = sim::wild::Choice::Kind::Item, .item = *chosen};
+	if (!chosen) {
+		return std::nullopt;
 	}
+	const auto &records = game.itemRecords();
+	const sim::wild::State &wild = game.wild();
+	const bool medicine = *chosen < records.size() && sim::battle_medicine::played(records[*chosen]);
+	if (!medicine || sim::battle_medicine::forFighter(records[*chosen])) {
+		return sim::wild::Choice{.kind = sim::wild::Choice::Kind::Item, .member = wild.fighting, .item = *chosen};
+	}
+	ItemUse use{.item = *chosen, .asksMove = sim::battle_medicine::asksMove(records[*chosen]), .looks = {}};
+	for (const Battler &member : screen_->party) {
+		use.looks.push_back(fighterLooks(member, data_, member.trainerId != wild.trainerId));
+	}
+	screen_->itemUse = std::move(use);
+	screen_->menu = BattleMenu::Members;
+	screen_->member = wild.fighting;
 	return std::nullopt;
 }
 
@@ -233,9 +247,11 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		const std::uint16_t trainer = game.wild().trainer;
 		auto turn = game.choose(*choice);
 		if (!turn && choice->kind == sim::wild::Choice::Kind::Item) {
-			// An item the battle does not play: the notice, as for a command not there.
+			// An item that would do nothing, or one the battle does not play: a notice, and no turn is taken.
+			const auto &records = game.itemRecords();
 			screen_->menu = BattleMenu::Commands;
-			screen_->notice = true;
+			screen_->noEffect = choice->item < records.size() && sim::battle_medicine::played(records[choice->item]);
+			screen_->notice = !screen_->noEffect;
 			return {};
 		}
 		if (!turn) {

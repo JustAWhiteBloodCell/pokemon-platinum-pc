@@ -454,7 +454,7 @@ Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input,
 		if (airborne(foe, data) || underground(foe, data) || underwater(foe, data) || vanished(foe, data)) {
 			return fail("battle: a ball cannot be aimed at a hidden Pokémon");
 		}
-		auto v = throwable(state, *input.ball, data);
+		auto v = throwable(state, *input.ball, input.throwAt, data);
 		if (!v) {
 			return std::unexpected(v.error());
 		}
@@ -556,7 +556,7 @@ Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &
 		return run(state, enemySlot, data, std::move(turn));
 	}
 	if (input.heal) {
-		return healed(state, *input.heal, enemySlot, data, std::move(turn));
+		return healed(state, input, enemySlot, data, std::move(turn));
 	}
 	if (input.ball) {
 		return thrown(state, *input.ball, *value, enemySlot, data, std::move(turn));

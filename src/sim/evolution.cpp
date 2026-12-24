@@ -16,7 +16,6 @@ namespace {
 
 constexpr const char *kEvolutions = "poketool/personal/evo.narc";
 constexpr std::size_t kPlaceBytes = 4;
-constexpr std::uint16_t kShedinja = 292;  // its maximum HP is 1 at any level
 constexpr std::uint32_t kPersonalityParts = 10, kLowParts = 5;  // the personality's high half mod 10, below 5 or not
 
 std::unexpected<rom::Error> fail(std::string message) {
@@ -119,9 +118,6 @@ Result<void> take(wild::State &state, battle::Battler &b, std::uint16_t species,
 	}
 	b.species = species;
 	form::setForm(b, b.form, *record);
-	if (species == kShedinja) {
-		b.maxHp = 1;
-	}
 	wild::markDex(state.dexCaught, species);
 	wild::markDex(state.dexSeen, species);
 	return {};

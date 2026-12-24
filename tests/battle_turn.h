@@ -7,6 +7,7 @@ void generator();
 void turns();
 void running();
 void catching();
+void ballFactors();
 void healing();
 void actionsBesideStatus();
 void faintsAtTheEnd();

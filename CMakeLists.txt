@@ -416,7 +416,7 @@ add_library(pt_battle STATIC src/sim/battle/state.cpp src/sim/battle/data.cpp sr
     src/sim/battle/ai_expert.cpp src/sim/battle/ai_expert_turns.cpp
 	src/sim/battle/ai_expert_moves.cpp
 	src/sim/battle/ai_doubles.cpp src/sim/battle/ai_score.cpp src/sim/battle/turn.cpp
-	src/sim/battle/turn_end.cpp src/sim/battle/turn_other.cpp)
+	src/sim/battle/turn_end.cpp src/sim/battle/turn_other.cpp src/sim/battle/balls.cpp)
 target_link_libraries(pt_battle PUBLIC pt_battledata pt_species pt_dex pt_fs)
 foreach(module state damage party effects ai turn)
 	add_executable(battle_${module}_test tests/battle_${module}_test.cpp)
@@ -437,7 +437,7 @@ add_executable(rng_test tests/rng_test.cpp)
 target_link_libraries(rng_test PRIVATE pt_encounter pt_fs)
 add_test(NAME rng COMMAND rng_test)
 add_library(pt_wild STATIC src/sim/wild.cpp src/sim/wild_begin.cpp src/sim/wild_choose.cpp src/sim/wild_save.cpp
-	src/sim/bag.cpp src/sim/medicine.cpp src/sim/machine.cpp src/sim/form.cpp
+	src/sim/bag.cpp src/sim/medicine.cpp src/sim/battle_medicine.cpp src/sim/machine.cpp src/sim/form.cpp
 	src/sim/evolution.cpp)
 target_link_libraries(pt_wild PUBLIC pt_battle pt_boxes pt_encounter pt_fs pt_save)
 add_executable(wild_test tests/wild_test.cpp tests/wild_items_test.cpp tests/wild_kinds_test.cpp)

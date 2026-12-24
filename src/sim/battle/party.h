@@ -35,12 +35,15 @@ namespace pt::sim::battle {
 [[nodiscard]] Result<Battler> fixedPokemon(std::uint16_t species, std::uint8_t level, std::uint32_t personality,
                                            std::uint32_t ivs, const Data &data);
 
-// The species' second ability when it has one and the personality is odd, else its first (battle.md, Running).
+// Its maximum HP is 1 at any level (evolution.md, The copy).
+inline constexpr std::uint16_t kShedinja = 292;
+
 // Stats from base stats, IVs, effort values, level and nature (personality mod 25) (battle.md, The wild Pokémon and
 // Experience). The base stats are kept in the order HP, attack, defence, speed, special attack, special defence, as
 // the IVs.
 void setStats(Battler &b, const formats::SpeciesRecord &record);
 
+// The species' second ability when it has one and the personality is odd, else its first (battle.md, Running).
 [[nodiscard]] std::uint8_t abilityOf(const formats::SpeciesRecord &species, std::uint32_t personality);
 
 // A trainer's party as the game builds it (trainers.md, "Building a trainer's Pokémon"): for each member, a generator
@@ -51,15 +54,15 @@ void setStats(Battler &b, const formats::SpeciesRecord &record);
 // Refused: a form, a non-zero byte 1. A held item is kept.
 [[nodiscard]] Result<std::vector<Battler>> trainerParty(std::uint16_t trainer, const Data &data);
 
-// The balls whose catch rate is measured (battle.md, Catching).
-inline constexpr std::uint16_t kMasterBall = 1, kUltraBall = 2, kGreatBall = 3, kPokeBall = 4, kLuxuryBall = 11;
+// Balls the rules name (battle.md, Catching); the last is the highest ball's item.
+inline constexpr std::uint16_t kMasterBall = 1, kUltraBall = 2, kGreatBall = 3, kPokeBall = 4, kLuxuryBall = 11,
+							   kHealBall = 14, kLastBall = 16;
 inline constexpr std::uint16_t kSafariBall = 5;  // the Great Marsh's (battle.md, The Great Marsh's battle)
 
-// The catch value (battle.md, Catching): the species' rate × the ball's rate in tenths ÷ 10, rounded down, then
+// The catch value (battle.md, Catching): the species' rate × the ball's factor in tenths (balls.h) ÷ 10, rounded down, then
 // × (3 × maximum HP − 2 × HP) ÷ (3 × maximum HP), rounded down, then × 2 for sleep or freeze or × 3 ÷ 2 for the other
-// statuses. 255 or more
-// catches with no draw. Refused: a ball whose rate is not measured, a maximum HP of 0.
-[[nodiscard]] Result<std::uint32_t> catchValue(const Battler &foe, std::uint16_t ball, std::uint32_t rate,
+// statuses. 255 or more catches with no draw. Refused: a maximum HP of 0.
+[[nodiscard]] Result<std::uint32_t> catchValue(const Battler &foe, std::uint32_t tenths, std::uint32_t rate,
                                                std::uint32_t status);
 
 // A shake passes when its draw is below this: 1048560 ÷ the integer square root, taken twice, of 16711680 ÷ the

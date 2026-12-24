@@ -109,6 +109,13 @@ struct FighterLooks {
 };
 [[nodiscard]] FighterLooks fighterLooks(const sim::battle::Battler &battler, const sim::battle::Data &data, bool traded);
 
+// The bag's item being used, while the members and then the moves are open to pick who and what it is for.
+struct ItemUse {
+	std::uint16_t item = 0;
+	bool asksMove = false;            // it gives one move PP
+	std::vector<FighterLooks> looks;  // the members', for their moves
+};
+
 struct BattleScreen {
 	sim::battle::BattleState shown;            // what is drawn: HP as drained so far
 	std::array<std::uint32_t, 2> drainHp{};    // the HP drawn, in 1/256
@@ -127,8 +134,10 @@ struct BattleScreen {
 	bool mustSwitch = false;                   // the fighter fainted: the members, with no way back, until one is sent
 	// Baton Pass's move slot while the members are open to pick who it passes to (battle-moves.md, Baton Pass).
 	std::optional<std::uint8_t> passing;
+	std::optional<ItemUse> itemUse;
 	std::optional<sim::battle::Battler> coming;  // the member a SendIn beat brings out, and how it looks
 	FighterLooks comingLooks;
+	bool noEffect = false;                     // the box says the item would do nothing
 	bool notice = false;                       // the box says a command is not there yet
 	bool ending = false;                       // the battle is over once the beats are shown
 	bool won = false;                          // the victory's music has started
@@ -372,6 +381,7 @@ private:
 		: tree_(&tree), data_(std::move(data)), text_(std::move(text)), boxes_(std::move(boxes)), tables_(tables),
 		  pocketArt_(std::move(pocketArt)), moveSounds_(std::move(moveSounds)) {}
 	// The pocket screen's frame: Confirm on an item is the choice, which Game may refuse (sim::wild::usable).
+	// Medicine asks for a member first (BattleScreen::itemUse).
 	[[nodiscard]] std::optional<sim::wild::Choice> stepPockets(const Game &game, const input::Actions &pressed);
 	// The front pictures of the trainers the battle opens against, 0 for none.
 	[[nodiscard]] rom::Result<void> loadTrainers(const std::array<std::uint16_t, 2> &trainers);

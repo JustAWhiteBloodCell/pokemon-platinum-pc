@@ -96,6 +96,10 @@ void experience() {
 	want.level = 6;
 	want.effort = {1, 0, 0, 2, 0, 0};
 	PT_CHECK(g && g->experience == 185 && g->levels == 2 && up.level == 6 && up.experience == 249);
+	Battler shedinja = up;
+	shedinja.species = kShedinja;
+	setStats(shedinja, d.species[1]);
+	PT_CHECK(shedinja.maxHp == 1 && shedinja.attack == up.attack);
 	PT_CHECK(up.maxHp == (100 + 0) * 6 / 100 + 6 + 10 && up.attack == 100 * 6 / 100 + 5 && up.hp == 7 + up.maxHp - 20);
 	PT_CHECK(g && g->learnt == std::vector<std::uint16_t>{10} && up.moves[1] == 10 && up.pp[1] == d.moves[10].pp);
 	PT_CHECK(up.friendship == me.friendship + 10);  // +5 at each of the two levels, below 100

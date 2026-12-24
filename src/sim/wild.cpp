@@ -5,6 +5,7 @@
 
 #include "formats/item.h"
 #include "fs/tree.h"
+#include "sim/battle_medicine.h"
 
 namespace pt::sim::wild {
 namespace {
@@ -184,6 +185,10 @@ void markDex(DexBits &bits, std::uint16_t species) {
 	}
 }
 
+bool dexHas(const DexBits &bits, std::uint16_t species) {
+	return species != 0 && species <= bits.size() * 8 && (bits[(species - 1u) / 8] >> ((species - 1u) % 8) & 1) != 0;
+}
+
 void advance(PlayTime &time, std::uint32_t frames) {
 	std::uint64_t cycles = time.cycles + std::uint64_t{cyclesPerFrame} * frames;
 	for (; cycles >= cyclesPerSecond; cycles -= cyclesPerSecond) {
@@ -222,23 +227,28 @@ std::optional<std::uint8_t> terrainOf(const World &world, std::uint8_t behaviour
 	return world.backgroundTerrains[background];
 }
 
-std::optional<std::uint16_t> healing(const World &world, std::uint16_t item, std::uint16_t maxHp) {
-	if (item >= world.items.size()) {
-		return std::nullopt;
+Result<Treatment> treat(const State &state, const World &world, const Choice &choice) {
+	if (!state.battle || choice.member >= state.party.size() || choice.item >= world.items.size()) {
+		return fail(std::format("wild: item {} on party member {}", choice.item, choice.member));
 	}
-	const auto &p = world.items[item].partyParameters;
-	constexpr std::uint8_t hpBit = 0x04, allStatuses = 0x3F, fullHp = 255;
-	// Byte 0 the statuses cured (none are played), byte 5's 0x04 HP, byte 13 the amount; the rest revive, raise stats,
-	// restore PP or change friendship.
-	for (std::size_t i = 1; i < p.size(); ++i) {
-		if (i != 5 && i != 13 && p[i] != 0) {
-			return std::nullopt;
-		}
+	Treatment out{.member = state.party[choice.member], .battle = {}};
+	battle_medicine::Patient patient{.entry = out.member, .moveSlot = choice.slot, .place = state.battlePlace};
+	const bool fighting = choice.member == state.fighting;
+	if (fighting) {
+		out.battle = *state.battle;
+		patient.battle = &*out.battle;
 	}
-	if ((p[0] != 0 && p[0] != allStatuses) || p[5] != hpBit || p[13] == 0 || p[13] == fullHp - 1) {
-		return std::nullopt;
+	const std::uint16_t before = fighting ? out.battle->battlers[0].hp : out.member.hp;
+	const formats::item::Item &item = world.items[choice.item];
+	if (!battle_medicine::played(item)) {
+		return fail(std::format("wild: item {} in battle is not played (O44)", choice.item));
 	}
-	return p[13] == fullHp ? maxHp : p[13];
+	if (!battle_medicine::use(patient, item, world.battle)) {
+		return fail(std::format("wild: item {} would have no effect on party member {}", choice.item, choice.member));
+	}
+	const std::uint16_t after = fighting ? out.battle->battlers[0].hp : out.member.hp;
+	out.hp = static_cast<std::uint16_t>(after - before);
+	return out;
 }
 
 Result<void> usable(const State &state, const World &world, std::uint16_t item, std::optional<std::uint8_t> member) {
@@ -255,7 +265,7 @@ Result<void> usable(const State &state, const World &world, std::uint16_t item, 
 	if (*held == 0) {
 		return fail(std::format("wild: the bag holds no item {}", item));
 	}
-	if (item >= battle::kMasterBall && item <= battle::kPokeBall) {
+	if (item >= battle::kMasterBall && item <= battle::kLastBall) {
 		if (state.battle->kind == battle::Kind::Trainer) {
 			return fail("wild: a ball cannot be thrown at a trainer's Pokémon");
 		}
@@ -264,18 +274,21 @@ Result<void> usable(const State &state, const World &world, std::uint16_t item, 
 		}
 		return {};
 	}
-	if (!healing(world, item, 1)) {
+	if (item >= world.items.size() || !battle_medicine::played(world.items[item])) {
 		return fail(std::format("wild: item {} in battle is not played (O44)", item));
 	}
-	if (!member) {
-		return {};
-	}
-	if (*member >= state.party.size()) {
-		return fail(std::format("wild: no party member {}", *member));
-	}
-	const battle::Battler &who = *member == state.fighting ? state.battle->battlers[0] : state.party[*member];
-	if (who.hp == 0 || who.hp >= who.maxHp) {
-		return fail(std::format("wild: item {} would have no effect on party member {}", item, *member));
+	if (member) {
+		// An item for one move helps when it helps any of them; the move is asked for next.
+		const std::size_t tries = battle_medicine::asksMove(world.items[item]) ? std::size(battle::Battler{}.moves) : 1;
+		std::optional<Error> refused;
+		for (std::uint8_t slot = 0; slot < tries; ++slot) {
+			const auto treated = treat(state, world, {.slot = slot, .member = *member, .item = item});
+			if (treated) {
+				return {};
+			}
+			refused = treated.error();
+		}
+		return std::unexpected(*refused);
 	}
 	return {};
 }
@@ -302,6 +315,10 @@ Result<void> catchInto(State &state, const World &world, const battle::Battler &
 	member.effort = {};
 	member.nickname = {};
 	member.ball = static_cast<std::uint8_t>(ball);
+	if (ball == battle::kHealBall) {
+		member.hp = member.maxHp;
+		member.status = 0;
+	}
 	state.caught.push_back({foe.personality, ball, state.battlePlace, state.battleTerrain, foe.level});
 	markDex(state.dexCaught, foe.species);
 	markDex(state.dexSeen, foe.species);

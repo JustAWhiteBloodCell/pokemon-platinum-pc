@@ -183,7 +183,8 @@ void catching() {
 	wild::World w = world();
 	w.battle.species[2].catchRate = 255;
 	w.itemPockets.assign(20, 0);
-	for (std::uint16_t ball = battle::kMasterBall; ball <= battle::kPokeBall; ++ball)
+	w.items.resize(20);
+	for (std::uint16_t ball = battle::kMasterBall; ball <= battle::kLastBall; ++ball)
 		w.itemPockets[ball] = 2;
 	w.itemPockets[17] = 1;
 	wild::State s = walker(seedWhere(true));
@@ -194,7 +195,7 @@ void catching() {
 	PT_CHECK(wild::arrive(s, w, 0, grass, 12));
 	PT_CHECK(wild::usable(s, w, battle::kPokeBall) && wild::usable(s, w, battle::kMasterBall));
 	PT_CHECK(!wild::usable(s, w, battle::kGreatBall));  // none in the bag
-	PT_CHECK(!wild::usable(s, w, 17));                 // a Potion: not played in battle
+	PT_CHECK(!wild::usable(s, w, 17));                 // no party use in its record
 	PT_CHECK(!wild::usable(s, w, 19));                 // no pocket
 	const wild::State before = s;
 	PT_CHECK(!wild::choose(s, w, {.kind = wild::Choice::Kind::Item, .item = battle::kGreatBall}) && s == before);
@@ -224,6 +225,15 @@ void catching() {
 	const auto bit = [&](const wild::DexBits &bits) { return bits[(foe.species - 1u) / 8] >> ((foe.species - 1u) % 8) & 1; };
 	PT_CHECK(bit(master.dexCaught) == 1 && bit(master.dexSeen) == 1 && bit(s.dexCaught) == 0 && bit(s.dexSeen) == 1);
 	PT_CHECK(bit(before.dexSeen) == 1);  // seen as the battle began, caught or not
+	wild::State healBall = s;  // a Heal Ball's catch comes with full HP and no status
+	healBall.bag[2] = {{battle::kHealBall, 1}};
+	healBall.battle->battlers[1].hp = 1;
+	healBall.battle->battlers[1].status = 3;
+	w.battle.species[healBall.battle->battlers[1].species].catchRate = 255;
+	auto healed = wild::choose(healBall, w, {.kind = wild::Choice::Kind::Item, .item = battle::kHealBall});
+	PT_CHECK(healed && healed->thrown && healed->thrown->caught && healBall.party.size() == 2);
+	PT_CHECK(healBall.party[1].hp == healBall.party[1].maxHp && healBall.party[1].status == 0);
+
 	const Battler &got = master.party[1];
 	PT_CHECK(got.species == foe.species && got.hp == foe.hp && got.pp == foe.pp && got.trainerId == 0xC8CE7175);
 	PT_CHECK(got.experience == w.battle.growth[0][foe.level] && got.level == foe.level);
@@ -268,49 +278,102 @@ void catching() {
 	PT_CHECK(!wild::usable(trainer, w, battle::kPokeBall));
 }
 
-// Healing items (battle.md, Healing items): which items heal and how much, usable's member checks, the fighter healed
-// in the battle and another member in the party, one item taken each time.
+// The bag's medicine (battle.md, Healing items): usable's member checks, what each part of an item does to the fighter
+// and to another member, one item taken each time, and nothing taken when it has no effect.
 void healingItems() {
+	constexpr std::uint16_t kPotion = 17, kAntidote = 18, kFullRestore = 23, kMaxPotion = 24, kRevive = 28,
+							kRoot = 35, kEther = 38, kElixir = 40, kGuardSpec = 55, kDireHit = 56, kXAttack = 57,
+							kPpUp = 51;
+	constexpr std::size_t kCures = 0, kRaises = 1, kFocus = 4, kKinds = 5, kFriendship = 6, kHp = 13, kPp = 14;
 	wild::World w = world();
-	w.itemPockets.assign(30, 1);
-	w.items.resize(30);
-	auto hp = [&](std::size_t item, std::uint8_t amount, std::uint8_t cures = 0) {
-		w.items[item].partyParameters[0] = cures;
-		w.items[item].partyParameters[5] = 0x04;
-		w.items[item].partyParameters[13] = amount;
+	w.itemPockets.assign(60, 1);
+	w.items.resize(60);
+	const auto item = [&](std::uint16_t id, std::initializer_list<std::pair<std::size_t, std::uint8_t>> bytes) {
+		w.items[id].partyUse = 1;
+		for (const auto &[at, value] : bytes)
+			w.items[id].partyParameters[at] = value;
 	};
-	hp(17, 20);
-	hp(24, 255);
-	hp(23, 255, 0x3F);
-	hp(28, 254);  // a Revive's half
-	w.items[28].partyParameters[1] = 1;
-	hp(29, 50);
-	w.items[29].partyParameters[15] = 0xFB;  // a friendship change: not kept, so not played
-	PT_CHECK(wild::healing(w, 17, 60) == 20 && wild::healing(w, 24, 60) == 60 && wild::healing(w, 23, 60) == 60);
-	PT_CHECK(!wild::healing(w, 28, 60) && !wild::healing(w, 29, 60) && !wild::healing(w, 18, 60));
+	item(kPotion, {{kKinds, 4}, {kHp, 20}});
+	item(kAntidote, {{kCures, 2}});
+	item(kFullRestore, {{kCures, 0x3F}, {kKinds, 4}, {kHp, 255}});
+	item(kMaxPotion, {{kKinds, 4}, {kHp, 255}});
+	item(kRevive, {{kRaises, 1}, {kKinds, 4}, {kHp, 254}});
+	item(kRoot, {{kKinds, 4}, {kFriendship, 0x0E}, {kHp, 200}, {15, 0xF6}, {16, 0xF6}, {17, 0xF1}});
+	item(kEther, {{kKinds, 1}, {kPp, 10}});
+	item(kElixir, {{kKinds, 2}, {kPp, 10}});
+	item(kGuardSpec, {{kCures, 0x80}});
+	item(kDireHit, {{kFocus, 0x10}});
+	item(kXAttack, {{kRaises, 0x10}});
+	item(kPpUp, {{kKinds, 0x10}});
 
 	wild::State s = walker(seedWhere(true));
 	s.party.push_back(member(5, 30));
 	s.party[1].hp = 4;
-	s.bag[1] = {{17, 3}, {24, 1}, {18, 1}};
+	for (std::uint16_t id = kPotion; id < 60; ++id)
+		if (w.items[id].partyUse != 0)
+			s.bag[1].push_back({id, 2});
 	PT_CHECK(wild::arrive(s, w, 0, grass, 12));
-	PT_CHECK(!wild::usable(s, w, 17, 0));  // the fighter is at full HP
-	PT_CHECK(wild::usable(s, w, 17, 1) && wild::usable(s, w, 17) && !wild::usable(s, w, 17, 2));
-	PT_CHECK(!wild::usable(s, w, 18, 1));  // a status item: not played
-	PT_CHECK(!wild::usable(s, w, 26, 1));  // none in the bag
+	if (!s.battle)
+		return;
+	const auto use = [&](wild::State &on, std::uint16_t id, std::uint8_t who, std::uint8_t slot = 0) {
+		return wild::choose(on, w, {.kind = wild::Choice::Kind::Item, .slot = slot, .member = who, .item = id});
+	};
+	const auto refused = [&](const wild::State &from, std::uint16_t id, std::uint8_t who, std::uint8_t slot = 0) {
+		wild::State on = from;
+		return !use(on, id, who, slot) && on == from;
+	};
+	PT_CHECK(!wild::usable(s, w, kPotion, 0));  // the fighter is at full HP
+	PT_CHECK(wild::usable(s, w, kPotion, 1) && wild::usable(s, w, kPotion) && !wild::usable(s, w, kPotion, 2));
+	PT_CHECK(!wild::usable(s, w, 26, 1) && !wild::usable(s, w, kPpUp, 1));  // none in the bag; not played
+	PT_CHECK(refused(s, kPotion, 0) && refused(s, kAntidote, 1) && refused(s, kRevive, 1) && refused(s, kXAttack, 1));
 
 	wild::State other = s;
-	auto t = wild::choose(other, w, {.kind = wild::Choice::Kind::Item, .member = 1, .item = 17});
-	PT_CHECK(t && t->healed == 20 && other.party[1].hp == 24 && other.bag[1][0].count == 2 && other.battle);
+	auto t = use(other, kPotion, 1);
+	PT_CHECK(t && t->healed == 20 && other.party[1].hp == 24 && other.bag[1][0].count == 1 && other.battle);
 	PT_CHECK(t && t->actions.size() == 1 && t->actions[0].battler == 1);
 
+	const auto left = [](const auto &turn) { return turn->actions.empty() ? 0 : turn->actions[0].damage; };
 	wild::State fighter = s;
 	fighter.battle->battlers[0].hp = 10;
-	t = wild::choose(fighter, w, {.kind = wild::Choice::Kind::Item, .member = 0, .item = 24});
-	PT_CHECK(t && t->healed == 50 && fighter.bag[1].size() == 2);
-	PT_CHECK(t && fighter.battle && fighter.battle->battlers[0].hp == 60 - (t->actions.empty() ? 0 : t->actions[0].damage));
-	const wild::State before = s;
-	PT_CHECK(!wild::choose(s, w, {.kind = wild::Choice::Kind::Item, .member = 0, .item = 17}) && s == before);
+	t = use(fighter, kMaxPotion, 0);
+	PT_CHECK(t && t->healed == 50 && fighter.battle && fighter.battle->battlers[0].hp == 60 - left(t));
+
+	// A cure is in both copies; a Full Restore cures one at full HP, and confusion only while out.
+	wild::State ill = s;
+	ill.party[1].status = battle::kPoisoned;
+	t = use(ill, kAntidote, 1);
+	PT_CHECK(t && t->healed == 0 && ill.party[1].status == 0 && ill.party[1].hp == 4);
+	ill.battle->battlers[0].status = ill.party[0].status = battle::kPoisoned;
+	t = use(ill, kFullRestore, 0);
+	PT_CHECK(t && ill.battle && ill.battle->battlers[0].status == 0 && ill.party[0].status == 0);
+
+	wild::State fallen = s;
+	fallen.party[1].hp = 0;
+	PT_CHECK(refused(fallen, kPotion, 1));
+	t = use(fallen, kRevive, 1);
+	PT_CHECK(t && fallen.party[1].hp == fallen.party[1].maxHp / 2);
+
+	wild::State bitter = s;
+	bitter.party[1].friendship = 100;
+	PT_CHECK(use(bitter, kRoot, 1) && bitter.party[1].friendship == 90);
+
+	// PP: an Ether for the move named, an Elixir for all, up to the move's own.
+	wild::State tired = s;
+	const std::uint8_t most = w.battle.moves[s.party[0].moves[0]].pp;
+	tired.party[0].pp[0] = tired.battle->battlers[0].pp[0] = 1;
+	PT_CHECK(refused(tired, kEther, 0, 3));
+	t = use(tired, kEther, 0);
+	PT_CHECK(t && tired.battle && tired.battle->battlers[0].pp[0] == std::min<int>(most, 11));
+	tired.party[1].pp[0] = 0;
+	PT_CHECK(use(tired, kElixir, 1) && tired.party[1].pp[0] == std::min<int>(w.battle.moves[s.party[1].moves[0]].pp, 10));
+
+	// The battle pocket's are for the fighter; a second Guard Spec. or Dire Hit does nothing.
+	wild::State ready = s;
+	t = use(ready, kXAttack, 0);
+	PT_CHECK(t && ready.battle && ready.battle->battlers[0].stages[battle::Attack] == battle::kNeutralStage + 1);
+	PT_CHECK(use(ready, kDireHit, 0) && ready.battle && (ready.battle->battlers[0].condition & battle::kFocused) != 0);
+	PT_CHECK(refused(ready, kDireHit, 0));
+	PT_CHECK(use(ready, kGuardSpec, 0) && ready.battle && ready.battle->mist[0] > 0 && refused(ready, kGuardSpec, 0));
 }
 
 // With PT_ROM: which move effects the early game uses (battle.md, Move effects), ranked. A Pokémon counts once per

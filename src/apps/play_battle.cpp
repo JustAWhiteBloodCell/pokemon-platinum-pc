@@ -40,7 +40,9 @@ using namespace parts;
 rom::Result<sim::battle::Turn> Game::choose(const sim::wild::Choice &choice) {
 	sim::wild::State wild = wild_;
 	const bool marsh = wild.battle && wild.battle->marsh;
-	auto turn = sim::wild::choose(wild, *wildWorld_, choice);
+	sim::wild::Choice now = choice;
+	now.hour = hour_;
+	auto turn = sim::wild::choose(wild, *wildWorld_, now);
 	if (!turn) {
 		return turn;
 	}

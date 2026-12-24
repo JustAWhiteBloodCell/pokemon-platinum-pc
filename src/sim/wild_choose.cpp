@@ -121,7 +121,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		return battle::Turn{};
 	}
 	const bool ball = choice.kind == Choice::Kind::Item && choice.item >= battle::kMasterBall &&
-	                  choice.item <= battle::kPokeBall;
+	                  choice.item <= battle::kLastBall;
 	if (choice.kind == Choice::Kind::Item) {
 		if (auto r = usable(state, world, choice.item, ball ? std::nullopt : std::optional{choice.member}); !r) {
 			return std::unexpected(r.error());
@@ -131,21 +131,25 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	battle::BattleState b = *next.battle;
 	std::optional<battle::Battler> newcomer;
 	std::optional<std::uint16_t> thrown, heal;
-	std::uint16_t healedOther = 0;
+	std::optional<battle::Treated> treated;
+	std::uint16_t healedNow = 0;
 	if (choice.kind == Choice::Kind::Item) {
 		if (auto r = bag::take(next.bag, world.itemPockets, choice.item, 1); !r) {
 			return std::unexpected(r.error());
 		}
 		if (ball) {
 			thrown = choice.item;
-		} else if (choice.member == next.fighting) {
-			heal = healing(world, choice.item, b.battlers[0].maxHp);
 		} else {
-			// Another member heals in the party; the fighter's turn is an item's all the same.
-			battle::Battler &other = next.party[choice.member];
-			healedOther = std::min<std::uint16_t>(*healing(world, choice.item, other.maxHp),
-			                                      static_cast<std::uint16_t>(other.maxHp - other.hp));
-			other.hp = static_cast<std::uint16_t>(other.hp + healedOther);
+			// Done as it is chosen (battle.md, Healing items): the entry now, the fighter once the enemy has chosen.
+			auto done = treat(next, world, choice);
+			if (!done) {
+				return std::unexpected(done.error());
+			}
+			next.party[choice.member] = done->member;
+			if (done->battle) {
+				treated = battle::Treated{done->battle->battlers[0], done->battle->mist[0]};
+			}
+			healedNow = done->hp;
 			heal = 0;
 		}
 	}
@@ -184,7 +188,9 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		                  .run = choice.kind == Choice::Kind::Run,
 		                  .switchTo = newcomer,
 		                  .ball = thrown,
-		                  .heal = heal},
+		                  .heal = heal,
+		                  .treated = treated,
+		                  .throwAt = {choice.hour, dexHas(next.dexCaught, b.battlers[1].species)}},
 		world.battle);
 	if (!turn) {
 		return std::unexpected(turn.error());
@@ -209,7 +215,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		}
 	}
 	if (heal && *heal == 0) {
-		turn->healed = healedOther;
+		turn->healed = healedNow;
 	}
 	if (turn->thrown) {
 		// The throw's picture draws from the field's generator, and once more when the Pokémon breaks free (battle.md,

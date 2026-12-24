@@ -17,7 +17,7 @@ struct FormMembers {
 	std::uint8_t last = 0;
 	std::uint16_t first = 0;
 };
-constexpr std::uint16_t kDeoxys = 386, kWormadam = 413, kRotom = 479, kShaymin = 492, kShedinja = 292;
+constexpr std::uint16_t kDeoxys = 386, kWormadam = 413, kRotom = 479, kShaymin = 492;
 constexpr std::array<FormMembers, 5> kFormMembers{{
 	{kDeoxys, 3, 496},
 	{kWormadam, 2, 499},
@@ -79,7 +79,7 @@ void setForm(battle::Battler &b, std::uint8_t form, const formats::SpeciesRecord
 	if (oldHp == 0 && oldMax != 0) {
 		return;  // fainted: stays at 0
 	}
-	if (b.species == kShedinja) {
+	if (b.species == battle::kShedinja) {
 		b.hp = 1;
 	} else if (oldHp == 0) {
 		b.hp = b.maxHp;  // a new Pokémon

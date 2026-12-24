@@ -159,6 +159,49 @@ void showDrain(BattleScreen &screen, const DrainClock &clock) {
 	}
 }
 
+namespace {
+
+sim::wild::Choice usedOn(BattleScreen &screen, std::uint8_t slot) {
+	screen.menu = BattleMenu::None;
+	return {.kind = sim::wild::Choice::Kind::Item, .slot = slot, .member = screen.member,
+			.item = std::exchange(screen.itemUse, std::nullopt)->item};
+}
+
+// The members open for an item: any of them can be picked, the fighter and a fallen one too.
+std::optional<sim::wild::Choice> stepItemMember(BattleScreen &screen, const input::Actions &pressed, std::size_t count) {
+	if (input::has(pressed, Action::Confirm) && screen.member < count) {
+		if (!screen.itemUse->asksMove) {
+			return usedOn(screen, 0);
+		}
+		screen.menu = BattleMenu::Moves;
+		screen.move = 0;
+	} else if (input::has(pressed, Action::Cancel)) {
+		screen.menu = BattleMenu::Pockets;
+		screen.itemUse.reset();
+	}
+	return std::nullopt;
+}
+
+// The member's moves open for the one an item gives PP.
+std::optional<sim::wild::Choice> stepItemMove(BattleScreen &screen, input::Actions pressed, const input::Pointer &pointer) {
+	pressed = pointAt(kMoveGrid, screen.move, pressed, pointer);
+	if (input::has(pressed, Action::Up) || input::has(pressed, Action::Down)) {
+		screen.move ^= 2;
+	}
+	if (input::has(pressed, Action::Left) || input::has(pressed, Action::Right)) {
+		screen.move ^= 1;
+	}
+	if (input::has(pressed, Action::Confirm) && screen.party[screen.member].moves[screen.move & 3] != 0) {
+		return usedOn(screen, screen.move);
+	}
+	if (input::has(pressed, Action::Cancel)) {
+		screen.menu = BattleMenu::Members;
+	}
+	return std::nullopt;
+}
+
+}  // namespace
+
 std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::Actions pressed, const Pacing &pacing,
 												  const DrainClock &clock, const input::Pointer &pointer) {
 	screen.sounds.clear();
@@ -179,6 +222,9 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 		}
 		if (input::has(pressed, Action::Left) || input::has(pressed, Action::Right)) {
 			cursor = (cursor ^ 1u) < count ? cursor ^ 1 : cursor;
+		}
+		if (screen.itemUse) {
+			return stepItemMember(screen, pressed, count);
 		}
 		if (input::has(pressed, Action::Confirm) && cursor < count && cursor != screen.fighting && screen.party[cursor].hp > 0) {
 			screen.menu = BattleMenu::None;
@@ -221,6 +267,9 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 		}
 		return std::nullopt;
 	}
+	if (screen.menu == BattleMenu::Moves && screen.itemUse) {
+		return stepItemMove(screen, pressed, pointer);
+	}
 	if (screen.menu != BattleMenu::None) {
 		// A move key picks the move as Fight then the move would; the mouse moves the cursor and clicks
 		// (controls.md, The PC interface). The Great Marsh's menu has no moves.
@@ -244,7 +293,7 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 			cursor ^= 1;
 		}
 		if (any) {
-			screen.notice = false;
+			screen.notice = screen.noEffect = false;
 		}
 		if (input::has(pressed, Action::Confirm)) {
 			if (screen.menu == BattleMenu::Commands && screen.shown.marsh) {

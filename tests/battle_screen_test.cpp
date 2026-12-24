@@ -262,6 +262,38 @@ void menu() {
 	PT_CHECK(tackle && tackle->kind == sim::wild::Choice::Kind::Move && tackle->slot == 0);
 }
 
+// An item from the pockets (battle-view.md, The bag): the member it is for, the fighter and a fallen one too, then the
+// move for one that gives a move PP; Cancel goes back a step.
+void itemUse() {
+	const apps::Pacing pacing;
+	apps::BattleScreen s = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), pacing);
+	(void)runBeats(s, pacing);
+	s.party.assign(2, s.shown.battlers[0]);
+	s.party[1].hp = 0;
+	s.party[1].moves = {33, 45, 0, 0};
+	const auto open = [&](bool asksMove) {
+		s.itemUse = apps::ItemUse{.item = 38, .asksMove = asksMove, .looks = std::vector<apps::FighterLooks>(2)};
+		s.menu = apps::BattleMenu::Members;
+		s.member = 0;
+	};
+	const auto key = [&](Action a) { return apps::stepBattleScreen(s, press({a}), pacing); };
+	open(false);
+	auto used = key(Action::Confirm);
+	PT_CHECK(used && used->kind == sim::wild::Choice::Kind::Item && used->item == 38 && used->member == 0);
+	PT_CHECK(!s.itemUse && s.menu == apps::BattleMenu::None);
+
+	open(true);
+	PT_CHECK(!key(Action::Right) && !key(Action::Confirm) && s.menu == apps::BattleMenu::Moves && s.member == 1);
+	PT_CHECK(!key(Action::Down) && !key(Action::Confirm));  // no move there
+	PT_CHECK(!key(Action::Up) && !key(Action::Right));
+	used = key(Action::Confirm);
+	PT_CHECK(used && used->member == 1 && used->slot == 1 && used->item == 38);
+
+	open(true);
+	PT_CHECK(!key(Action::Confirm) && !key(Action::Cancel) && s.menu == apps::BattleMenu::Members && s.itemUse);
+	PT_CHECK(!key(Action::Cancel) && s.menu == apps::BattleMenu::Pockets && !s.itemUse);
+}
+
 // The pointer at DS-screen pixel (x, y) of the battle's picture.
 input::Pointer at(float x, float y, bool clicked) {
 	return {std::array<float, 2>{x / 256.0f, y / 192.0f}, true, clicked, false};
@@ -600,6 +632,7 @@ int main() {
 	lowHp();
 	trainersWords();
 	menu();
+	itemUse();
 	pointing();
 	turn();
 	berry();

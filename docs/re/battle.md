@@ -893,7 +893,8 @@ wild Pokémon, in this order:
 
 Stats: HP = (2 × base + IV) × level / 100 + level + 10; the others (2 × base + IV) × level / 100 + 5, then × 11 / 10 for
 the stat the nature raises and × 9 / 10 for the one it lowers (nature / 5 and nature mod 5, over attack, defence, speed,
-special attack, special defence; neither when they are the same), each step rounded down, no effort values. Moves: the
+special attack, special defence; neither when they are the same), each step rounded down, no effort values.
+Species 292's maximum HP is 1 at any level ([evolution.md](evolution.md), The copy). Moves: the
 last four distinct moves of its learnset at or below its level, with their full PP. Personality at battler +0x68.
 
 `confirmed`: `tools/harness/battle_wild.py record` made 300 wild battles from `grass-jit.dst` (record 140: species 396
@@ -945,8 +946,8 @@ the enemy has already chosen. Then, in this order (`confirmed`, the replay below
 1. The turn's four opening draws (0x0224C6D5).
 2. The catch value **a**: the species' catch rate ([species.md](species.md)) × the ball's rate in tenths ÷ 10,
    rounded down; then × (3 × maximum HP − 2 × HP) ÷ (3 × maximum HP), rounded down; then × 2 when the wild Pokémon
-   sleeps or is frozen, or × 3 ÷ 2 (rounded down) for poison, burn, paralysis or bad poison. Ball rates: Poké Ball 10, Great Ball 15, Ultra
-   Ball 20.
+   sleeps or is frozen, or × 3 ÷ 2 (rounded down) for poison, burn, paralysis or bad poison. The balls' rates are
+   below.
 3. When a is 255 or more, the ball catches with no draw. Otherwise the shake threshold is **b** = 1048560 ÷ the
    integer square root, taken twice, of 16711680 ÷ a. One draw a shake (returns to 0x0224A939); a shake passes when
    the draw is below b, and the draws stop at the first that does not. Four passes catch.
@@ -967,6 +968,24 @@ in the code (0x0224A724). Status words
 1 (sleep) and 0x20 (freeze) gave b of a × 2; 0x08, 0x10, 0x40 and 0x80 gave b of a × 3 ÷ 2. The integer square roots are `likely`: they fit every b measured. The catch rate is the species record's +0x08: with the wild battler's species written as
 Onix (95), Snorlax (143) and Bibarel (400), whose bytes read 45, 25 and 127, b was 0x7FFF, 0x6BC9 and 0xA3D6, as the
 rule gives from those bytes. The Master Ball's b of 0x4103 fits a = 1; the explainer reads a ball rate of 0 for it (the byte before the rate table), and the result forced to a catch after the shakes (`guess` for how 0 becomes 0x4103).
+
+**The balls' rates**, in tenths, by item number (`confirmed`, `tools/harness/battle_balls.py`: Onix with 200 maximum
+HP, the shake threshold's b against the rule's; a case's b leaves one to eight tenths open, and the values here are
+inside the ranges of all of a ball's cases):
+
+| Ball | Rate |
+|---|---|
+| Ultra 2; Great 3; Safari 5 | 20; 15; 15 |
+| Poké 4, Luxury 11, Premier 12, Heal 14, Cherish 16 | 10 |
+| Net 6 | 30 when either type of the foe is Water or Bug (once for both), else 10 |
+| Dive 7 | 35 on battle terrain 7 (water), else 10 (terrains 2, 5 and 24) |
+| Nest 8 | 40 − the foe's level, 10 at least (levels 1, 5, 11, 20, 27-31, 39, 40 and 60) |
+| Repeat 9 | 30 when the Pokédex has the species as caught, else 10 |
+| Timer 10 | 10 + the turns played, 40 at most |
+| Dusk 13 | 35 from 20:00 to 3:59 by the DS's clock (3, 4, 19 and 20 tried) or on terrain 5 (cave), else 10 |
+| Quick 15 | 40 on the first turn, 10 after it |
+
+A Pokémon caught in a Heal Ball has full HP and no status (`likely`, the explainer's reading).
 
 **The field's generator** (`confirmed`). The throw's picture draws twice from the field's generator (0x021BFB14,
 [rng.md](rng.md)), not the battle's: returns to 0x022377A3, then 0x02236FA3, as the throw starts. A throw that does
@@ -992,8 +1011,8 @@ shakes, 29 caught and 35 failed throws after which the wild Pokémon moved (one 
 Master Balls each failed their first shake and caught.
 
 **In the engine.** `battle::step` with `TurnInput::ball` plays steps 1-5 and returns the shakes in `Turn::thrown`;
-`BattleState::caught` ends the battle. The throw takes the wild Pokémon's status into the catch value. Refused: other
-balls (their rates are not measured), a ball in a trainer battle. `sim::wild::choose` with
+`BattleState::caught` ends the battle. The throw takes the wild Pokémon's status into the catch value, and the ball's
+rate from `sim/battle/balls.cpp`, one rule a ball. Refused: a ball in a trainer battle. `sim::wild::choose` with
 `Choice::Kind::Item` takes the ball from the bag (`wild::usable` says why one cannot be used) and on a catch adds the
 Pokémon to the party: the player's trainer id, the experience of its level, stages neutral, no nickname (the species'
 name stands); the battle ends with `Outcome::Caught`.
@@ -1090,14 +1109,34 @@ the turn begins and fights with Tackle otherwise. Each item's amount shows on th
 Super Potion: 35, 73, 110; Hyper Potion 198). `tests/battle_turn_record_test.cpp` plays them as in The engine's turn: **80 of 80
 turns the same**, 78 items used. Which bytes give the amount is `confirmed` with them (items.md, Party use). The
 explainer reads that the turn's item action makes no draw and that the bag's screen applies the heal (`likely`, it
-fits). Items that cure a status, revive, restore PP, raise stats or change friendship are not measured; nor is the
-message's wording.
+fits).
 
-**In the engine.** `battle::step` with `TurnInput::heal` heals the fighter within its maximum and plays the turn
-(`Turn::healed`); refused on a fighter that is not hurt.
-`sim::wild::choose` with `Choice::Kind::Item` and an HP item heals the fighter through it, or another member in the
-party with a turn that heals no one in the battle (`heal` of 0); `wild::healing` reads an item's amount from its
-record and `wild::usable` refuses what would have no effect.
+**The other parts of an item** (`confirmed`, `tools/harness/battle_items.py`, 53 cases of one item each; which bytes
+ask for what: [items.md](items.md), Party use). All parts that can act do, as the member is chosen, and the item is
+used when one did; else the message shows, and no turn and no draw are taken. A used item's turn has the Potion's draws.
+
+- **Cures** clear the status in the battler and in the party's entry: sleep, poison (bad poison and its counter too),
+  burn, freeze or paralysis, by the item. An Antidote on a burn has no effect. Waking also clears condition bit
+  0x08000000. A Full Heal or a Full Restore also ends the fighter's confusion (condition 0x7) and its attraction
+  (0xF0000); a Full Restore at full HP still cures.
+- **Revives** work only on a member at 0 HP: a Revive gave 11 of 23, a Revival Herb all.
+- **PP**: an Ether gives 10 to the move picked and an Elixir 10 to each, up to the move's most (3 to 13, 0 to 10, 30 to
+  35); the Max ones fill them. The fighter's battler and its entry both get it.
+- **X items** raise the fighter's stage by 1, up to 12: at 12 there is no effect, at 11 it goes to 12. X Attack (57),
+  X Defend, X Speed, X Accuracy, X Special and X Sp. Def (62): stages 1, 2, 3, 6, 4 and 5. **Dire Hit** (56) sets
+  condition 0x00100000, and **Guard Spec.** (55) guards the side; a second one has no effect. These ask for no member.
+- **Friendship** changes with the item's bytes when another part acted: Energy Powder −5, Energy Root −10, Heal Powder
+  −5 and Revival Herb −15 from 118; each battle item +1.
+
+Guard Spec.'s effect being Mist's, for 5 turns, is `likely` (the explainer's reading); the harness saw only that a
+second one is refused. A status, a condition, a stage or equal speeds do not change when the item acts. The message's
+wording is not measured.
+
+**In the engine.** `sim/battle_medicine.cpp` has one handler for each part, in the game's order. `sim::wild::choose`
+with `Choice::Kind::Item` applies them to the member's entry and, for the fighter, to a copy of the battle; the turn
+takes the fighter from it (`TurnInput::treated`) after the enemy has chosen against the battler as it was, and
+`Turn::healed` says the HP given. `wild::usable` refuses what would have no effect. PP stops at the move's own, as PP
+Ups are not kept. Not played: PP Up, vitamins, Rare Candy, the flutes and the Poké Doll.
 
 ## Experience
 
@@ -1132,7 +1171,7 @@ and levels 3, 5, 6, 8, 10 and 12, with the party entry's experience and effort v
 of `battle_turns.py`, not kept): 40, 69, 82, 111, 138 and 166 gained, a rise to level 6 or 7 with the stats above.
 `battle_party_test` has the 8, 10 and 12 as three more rows: **14 of 14 the same**. `sim::wild` gives it there as at a
 win. Shared experience is in Switching. Not played (O44): a move learnt with four already
-known (the game asks which to forget; the engine keeps the four), evolution after the battle, items that change the
+known (the game asks which to forget; the engine keeps the four), items that change the
 experience, and the other-language bonus.
 
 ## Friendship

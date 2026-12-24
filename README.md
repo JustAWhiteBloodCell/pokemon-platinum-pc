@@ -25,7 +25,6 @@ from a new game has played the first 24 places, to Eterna City.
 - A Super Contest does not start: you are put back where you entered it.
 - After the League, the Battle Factory ends when its first battle starts.
 - Pokémon evolve after a battle, but not yet by a stone, a Rare Candy or a trade.
-- In battle the bag plays only the four common balls and what restores HP.
 - People do not walk or look round by themselves.
 
 Most of the others were found by reading the code and wait for a test.

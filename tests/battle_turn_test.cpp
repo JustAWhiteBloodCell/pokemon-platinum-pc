@@ -765,6 +765,7 @@ int main() {
 	turns();
 	running();
 	catching();
+	ballFactors();
 	healing();
 	actionsBesideStatus();
 	faintsAtTheEnd();

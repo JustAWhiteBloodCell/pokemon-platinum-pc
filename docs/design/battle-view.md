@@ -278,8 +278,10 @@ battle's end a loss, after 956 with the player's name.
 **Catching** (`sim::wild`'s Item, [battle.md](../re/battle.md), Catching). Bag in the command menu opens the field's
 pocket screen over the whole screen ([pocket-screen.md](pocket-screen.md)), with its own kept cursor: our one-screen
 form of the DS's lower-screen bag (overlay 13's touch screen), which is not drawn. Cancel or CLOSE BAG goes back to
-the commands. Confirm on an item is the turn's choice; one the battle does not play (`wild::usable`: not a Poké,
-Great, Ultra or Master Ball, or a trainer's battle) shows the notice instead. A throw plays as these beats, each at the
+the commands. Confirm on a ball or on an X item, Dire Hit or Guard Spec. is the turn's choice. Other medicine opens the members
+to pick who it is for, and an Ether then that member's moves; Cancel goes back a step (`BattleScreen::itemUse`). An
+item that would do nothing shows NO EFFECT, and one the battle does not play (a ball in a trainer's battle) the other
+notice; no turn is taken. The game's lines for items are not drawn. A throw plays as these beats, each at the
 game's frame counted from the throw's sound:
 
 | Frame | What |

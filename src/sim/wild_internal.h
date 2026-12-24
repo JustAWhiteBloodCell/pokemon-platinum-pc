@@ -21,6 +21,15 @@ Result<battle::Battler> fighterOf(const battle::Battler &member, const World &wo
 Result<void> seatBench(const State &state, battle::BattleState &b, const World &world);
 void keep(battle::Battler &entry, const battle::Battler &out);
 void markDex(DexBits &bits, std::uint16_t species);
+bool dexHas(const DexBits &bits, std::uint16_t species);
+// What medicine used in the battle does (battle_medicine.h): the member's entry after it, the battle after it when the
+// member is the fighter, and the HP it gained. Refused: an item not played, or one that would have no effect.
+struct Treatment {
+	battle::Battler member;
+	std::optional<battle::BattleState> battle;
+	std::uint16_t hp = 0;
+};
+Result<Treatment> treat(const State &state, const World &world, const Choice &choice);
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes);
 std::uint32_t checksum(std::span<const std::uint8_t> bytes);
 Result<void> startWild(State &next, const World &world, std::size_t fighter, std::uint16_t species,

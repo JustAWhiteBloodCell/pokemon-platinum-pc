@@ -35,6 +35,9 @@ inline constexpr std::size_t kPpAmount = 14, kMoves = 4;
 // value above kItemEffort takes it there.
 inline constexpr int kItemEffort = 100, kAllEffort = 510;
 
+// The HP after an item with `amount` in its HP byte: at least 1 more, up to the maximum.
+[[nodiscard]] std::uint16_t restored(std::uint16_t hp, std::uint16_t maxHp, std::uint8_t amount);
+
 // The stat the item changes the effort value of, if any.
 [[nodiscard]] std::optional<std::size_t> effortStat(const formats::item::Item &item);
 

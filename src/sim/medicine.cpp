@@ -30,6 +30,8 @@ constexpr std::uint32_t kPoisonFound = battle::kPoisoned | battle::kBadlyPoisone
 
 std::uint32_t found(const Cure &c) { return c.bit == kPoisonCure ? kPoisonFound : c.clears; }
 
+}  // namespace
+
 std::uint16_t restored(std::uint16_t hp, std::uint16_t maxHp, std::uint8_t amount) {
 	constexpr std::uint32_t kHalf = 2, kQuarter = 4;
 	const std::uint32_t points = amount == kAllHp	   ? maxHp
@@ -38,8 +40,6 @@ std::uint16_t restored(std::uint16_t hp, std::uint16_t maxHp, std::uint8_t amoun
 														: amount;
 	return static_cast<std::uint16_t>(std::min<std::uint32_t>(maxHp, hp + std::max<std::uint32_t>(points, 1)));
 }
-
-}  // namespace
 
 std::optional<std::size_t> effortStat(const formats::item::Item &item) {
 	const auto &p = item.partyParameters;

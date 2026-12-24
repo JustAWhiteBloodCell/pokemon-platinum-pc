@@ -159,6 +159,8 @@ public:
 	[[nodiscard]] const std::vector<formats::move::Move> &moveData() const { return wildWorld_->battle.moves; }
 	// The species, moves and items battles read.
 	[[nodiscard]] const sim::battle::Data &battleData() const { return wildWorld_->battle; }
+	// Every item's record, by item number.
+	[[nodiscard]] const std::vector<formats::item::Item> &itemRecords() const { return wildWorld_->items; }
 	[[nodiscard]] const sim::machine::Table &machineMoves() const { return wildWorld_->machineMoves; }
 	// The Day Care's slots and waiting egg (play_day_care.cpp).
 	[[nodiscard]] const sim::day_care::DayCare &dayCare() const { return dayCare_; }

@@ -251,11 +251,12 @@ struct Choice {
 	// Ball, Bait and Mud: the Great Marsh's menu (beginMarsh).
 	enum class Kind : std::uint8_t { Move, Run, Switch, Item, Ball, Bait, Mud };
 	Kind kind = Kind::Move;
-	std::uint8_t slot = 0;                    // the move's, for Move
+	std::uint8_t slot = 0;                    // the move's, for Move and for an Item that gives one move PP
 	std::uint8_t member = 0;                  // the party member to send in, for Switch; the one it is used on, for Item
 	std::uint16_t item = 0;                   // the bag's item used, for Item
 	std::optional<std::uint8_t> enemySlot{};  // a test's force, as battle::TurnInput
 	std::optional<std::uint8_t> passTo{};     // with Baton Pass, the party member that comes in
+	std::uint8_t hour = 12;                   // the clock's, for a ball
 };
 
 // One turn of the battle, or a switch (battle.md, Switching): the fighter's HP and PP go back to its party entry and
@@ -295,13 +296,9 @@ struct Choice {
 // experience and effort values. chooseDouble refuses until then. Refused: no battler waiting, a member that is out,
 // has fainted or does not exist. On an error the state is unchanged.
 [[nodiscard]] Result<void> replaceDouble(State &state, const World &world, std::uint8_t member);
-// The HP `item` restores, when restoring HP is all it does on a party member (items.md, Party use): its amount, or
-// `maxHp` for 255. None for any other item.
-[[nodiscard]] std::optional<std::uint16_t> healing(const World &world, std::uint16_t item, std::uint16_t maxHp);
-
 // Whether the player can use `item` in the battle that is on, as choose would take it, with one in the bag: a ball
-// whose catch rate is measured (battle::catchValue) in a wild battle, or an item that only restores HP (healing),
-// used on party member `member`, standing and hurt. Without `member`, an HP item is checked as far as it can be.
+// in a wild battle, or medicine (battle_medicine::played) used on party member `member`. Without `member`, medicine is
+// checked as far as it can be.
 // Refused with the reason: no battle, the battle waiting for a Switch, an item the bag does not hold, a ball in a
 // trainer battle or with no room for a catch (catchInto), other items (O44), and a member it would not help.
 [[nodiscard]] Result<void> usable(const State &state, const World &world, std::uint16_t item,

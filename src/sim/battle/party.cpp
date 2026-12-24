@@ -40,7 +40,7 @@ std::uint8_t raised(const Battler &member, const std::array<int, 3> &steps, std:
 
 void setStats(Battler &b, const formats::SpeciesRecord &record) {
 	auto part = [&](std::size_t i) { return 2u * record.baseStats[i] + (b.ivs >> (5 * i) & 31u) + b.effort[i] / 4u; };
-	b.maxHp = static_cast<std::uint16_t>(part(0) * b.level / 100 + b.level + 10);
+	b.maxHp = b.species == kShedinja ? 1 : static_cast<std::uint16_t>(part(0) * b.level / 100 + b.level + 10);
 	std::array<std::uint16_t *, 5> stats{&b.attack, &b.defence, &b.speed, &b.spAttack, &b.spDefence};
 	const std::uint32_t nature = b.personality % 25, raised = nature / 5, lowered = nature % 5;
 	for (std::uint32_t i = 0; i < 5; ++i) {
@@ -285,17 +285,8 @@ Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &da
 	return g;
 }
 
-Result<std::uint32_t> catchValue(const Battler &foe, std::uint16_t ball, std::uint32_t rate,
+Result<std::uint32_t> catchValue(const Battler &foe, std::uint32_t tenths, std::uint32_t rate,
                                  std::uint32_t status) {
-	std::uint32_t tenths = 0;
-	switch (ball) {
-	case kMasterBall:
-	case kPokeBall: tenths = 10; break;
-	case kGreatBall:
-	case kSafariBall: tenths = 15; break;
-	case kUltraBall: tenths = 20; break;
-	default: return fail(std::format("battle: the catch rate of ball {} is not measured", ball));
-	}
 	if (foe.maxHp == 0 || foe.hp > foe.maxHp) {
 		return fail("battle: a catch needs an HP within a maximum above 0");
 	}

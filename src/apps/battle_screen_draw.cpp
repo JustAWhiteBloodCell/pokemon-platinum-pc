@@ -262,7 +262,14 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 	if (screen.menu == BattleMenu::Commands) {
 		drawCommands(out, pen, text, screen.command, false, screen.shown.marsh);
 	} else if (screen.menu == BattleMenu::Moves) {
-		drawMoves(out, pen, text, screen.shown.battlers[0], screen.move, screen.maxPp, screen.moveTypes);
+		const std::size_t k = screen.member;
+		if (screen.itemUse && k < screen.itemUse->looks.size() && k < screen.party.size()) {
+			const FighterLooks &looks = screen.itemUse->looks[k];
+			const Battler &member = k == screen.fighting ? screen.shown.battlers[0] : screen.party[k];
+			drawMoves(out, pen, text, member, screen.move, looks.maxPp, looks.moveTypes);
+		} else {
+			drawMoves(out, pen, text, screen.shown.battlers[0], screen.move, screen.maxPp, screen.moveTypes);
+		}
 	} else if (screen.menu == BattleMenu::Members) {
 		std::vector<Battler> members = screen.party;
 		if (screen.fighting < members.size()) {
@@ -275,9 +282,9 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 	} else if (screen.menu == BattleMenu::Forfeit) {
 		drawQuestion(out, pen, text, kYesNoWords, screen.answerCursor);
 	}
-	if (screen.notice) {
+	if (screen.notice || screen.noEffect) {
 		panel(out, text.box, 0, 18, 32, 6);
-		pen.write(plainCodes("NOT THERE YET"), 16, 156);
+		pen.write(plainCodes(screen.noEffect ? "NO EFFECT" : "NOT THERE YET"), 16, 156);
 	}
 	return out;
 }

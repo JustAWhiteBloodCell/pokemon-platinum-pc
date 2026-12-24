@@ -8,6 +8,8 @@
 #include <format>
 #include <utility>
 
+#include "sim/battle/balls.h"
+
 namespace pt::sim::battle {
 namespace {
 
@@ -62,12 +64,13 @@ Result<Turn> enemyAlone(BattleState &state, BattleState next, std::uint8_t enemy
 }
 
 // A ball's catch value, or why it cannot be thrown; checked before the enemy's choice draws.
-Result<std::uint32_t> throwable(const BattleState &state, std::uint16_t ball, const Data &data) {
+Result<std::uint32_t> throwable(const BattleState &state, std::uint16_t ball, const ThrowAt &at, const Data &data) {
 	const Battler &foe = state.battlers[1];
 	if (foe.species >= data.species.size()) {
 		return fail(std::format("battle: no species {}", foe.species));
 	}
-	return catchValue(foe, ball, data.species[foe.species].catchRate, foe.status);
+	const auto tenths = ballTenths(state, ball, at);
+	return tenths ? catchValue(foe, *tenths, data.species[foe.species].catchRate, foe.status) : tenths;
 }
 
 // The player's ball, after the enemy's choice (battle.md, Catching): the turn's opening draws, a draw a shake until
@@ -96,15 +99,19 @@ Result<Turn> thrown(BattleState &state, std::uint16_t ball, std::uint32_t value,
 	return enemyAlone(state, std::move(next), enemySlot, data, std::move(turn));
 }
 
-// An item on the fighter (battle.md, Healing items): healed as it is chosen, then the turn's opening draws and the
+// The player's item (battle.md, Healing items): done as it is chosen, then the turn's opening draws and the
 // enemy's move alone.
-Result<Turn> healed(BattleState &state, std::uint16_t hp, std::uint8_t enemySlot, const Data &data, Turn turn) {
+Result<Turn> healed(BattleState &state, const TurnInput &input, std::uint8_t enemySlot, const Data &data, Turn turn) {
 	if ((state.battlers[0].moveEffects & kEmbargoed) != 0) {
 		return fail("battle: a bag item on a battler under Embargo is not measured");
 	}
 	BattleState next = state;
 	Battler &self = next.battlers[0];
-	const std::uint16_t given = std::min<std::uint16_t>(hp, static_cast<std::uint16_t>(self.maxHp - self.hp));
+	if (input.treated) {
+		self = input.treated->battler;
+		next.mist[0] = input.treated->mist;
+	}
+	const std::uint16_t given = std::min<std::uint16_t>(*input.heal, static_cast<std::uint16_t>(self.maxHp - self.hp));
 	self.hp = static_cast<std::uint16_t>(self.hp + given);
 	turn.healed = given;
 	openAction(next);
@@ -349,8 +356,12 @@ Result<Turn> stepMarsh(BattleState &state, const TurnInput &input, const Data &d
 			return fail("battle: no ball is left to throw");
 		}
 		--next.balls;
+		const auto tenths = ballTenths(next, kSafariBall, {});
+		if (!tenths) {
+			return std::unexpected(tenths.error());
+		}
 		const auto value =
-			catchValue(foe, kSafariBall, marshShare(data.species[foe.species].catchRate, next.marshCatch), 0);
+			catchValue(foe, *tenths, marshShare(data.species[foe.species].catchRate, next.marshCatch), 0);
 		if (!value) {
 			return std::unexpected(value.error());
 		}

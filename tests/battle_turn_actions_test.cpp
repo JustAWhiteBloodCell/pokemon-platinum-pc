@@ -24,6 +24,7 @@
 #include "battle_turn.h"
 #include "rom/rom.h"
 #include "rom_fixture.h"
+#include "sim/battle/balls.h"
 #include "sim/battle/effects.h"
 #include "sim/battle/party.h"
 #include "sim/battle/turn.h"
@@ -89,20 +90,23 @@ void catching() {
 	Battler foe;
 	foe.species = 396;
 	foe.maxHp = 16;
+	const auto tenths = [](std::uint16_t ball, const BattleState &state = {}, const ThrowAt &at = {}) {
+		const auto t = ballTenths(state, ball, at);
+		return t ? *t : 0u;
+	};
 	auto value = [&](std::uint16_t hp, std::uint16_t ball, std::uint32_t status = 0) {
 		foe.hp = hp;
-		auto v = catchValue(foe, ball, 255, status);
+		auto v = catchValue(foe, tenths(ball), 255, status);
 		return v ? *v : 0xFFFFFFFFu;
 	};
 	PT_CHECK(value(16, kPokeBall) == 85 && value(8, kPokeBall) == 170 && value(1, kPokeBall) == 244);
 	PT_CHECK(value(13, kGreatBall) == 175 && value(12, kUltraBall) == 255 && value(16, kUltraBall) == 170);
 	PT_CHECK(value(12, kPokeBall, 1) == 2 * 127 && value(16, kPokeBall, kFreezeBit) == 170 && value(16, kPokeBall, 0x40) == 127);
-	PT_CHECK(value(16, 6) == 0xFFFFFFFFu);  // a Net Ball: not measured
 	foe.hp = 14;
-	auto onix = catchValue(foe, kGreatBall, 45, 0);  // 45 × 15 ÷ 10 = 67 first: 67 × 20 ÷ 48 = 27, not 28
+	auto onix = catchValue(foe, tenths(kGreatBall), 45, 0);  // 45 × 15 ÷ 10 = 67 first: 67 × 20 ÷ 48 = 27, not 28
 	PT_CHECK(onix && *onix == 27 && shakeThreshold(27) == 0x9248);
 	foe.maxHp = 0;
-	PT_CHECK(!catchValue(foe, kPokeBall, 255, 0));
+	PT_CHECK(!catchValue(foe, tenths(kPokeBall), 255, 0));
 	PT_CHECK(shakeThreshold(85) == 0xC30B && shakeThreshold(170) == 0xF0F0 && shakeThreshold(233) == 0xFFFF);
 	PT_CHECK(shakeThreshold(95) == 0xCCCC && shakeThreshold(116) == 0xD793 && shakeThreshold(138) == 0xE38D);
 	PT_CHECK(shakeThreshold(1) == 0x4103 && shakeThreshold(0) == 0x4103);
@@ -161,8 +165,8 @@ void catching() {
 	tie.battlers[0].speed = tie.battlers[1].speed;
 	t = step(tie, {.ball = kMasterBall}, d);  // the sort before the ball draws at the tie
 	PT_CHECK(t && t->thrown && tie.rng.state == after(0x5EED, 7 + (t->thrown->shakes < 4 ? t->thrown->shakes : 3)));
-	BattleState net = ready(0x5EED);
-	PT_CHECK(!step(net, {.ball = 6}, d) && net == ready(0x5EED));
+	BattleState none = ready(0x5EED);
+	PT_CHECK(!step(none, {.ball = kLastBall + 1}, d) && none == ready(0x5EED));
 }
 
 // An action that is not a move (battle.md, An action that is not a move): a sleeping player's battler acts with no draw
@@ -220,6 +224,50 @@ void faintsAtTheEnd() {
 			}
 		}
 	}
+}
+
+// Each ball's factor in tenths (battle.md, Catching), as the harness measured it.
+void ballFactors() {
+	constexpr std::uint16_t kNet = 6, kDive = 7, kNest = 8, kRepeat = 9, kTimer = 10, kPremier = 12, kDusk = 13,
+							kQuick = 15;
+	constexpr std::uint8_t kGrass = 2, kCave = 5, kWater = 7;
+	BattleState s;
+	s.count = 2;
+	s.terrain = kGrass;
+	const auto tenths = [&](std::uint16_t ball, const ThrowAt &at = {}) {
+		const auto t = ballTenths(s, ball, at);
+		return t ? *t : 0u;
+	};
+	for (const std::uint16_t plain : {kPokeBall, kLuxuryBall, kPremier, kHealBall, kLastBall}) {
+		PT_CHECK(tenths(plain) == 10);
+	}
+	PT_CHECK(tenths(kGreatBall) == 15 && tenths(kSafariBall) == 15 && tenths(kUltraBall) == 20);
+	PT_CHECK(tenths(0) == 0 && tenths(kLastBall + 1) == 0);
+
+	s.battlers[1].types = {raw(Type::Rock), raw(Type::Ground)};
+	PT_CHECK(tenths(kNet) == 10);
+	s.battlers[1].types[1] = raw(Type::Bug);
+	PT_CHECK(tenths(kNet) == 30);
+	s.battlers[1].types = {raw(Type::Water), raw(Type::Bug)};
+	PT_CHECK(tenths(kNet) == 30);  // once for both
+
+	PT_CHECK(tenths(kDive) == 10 && tenths(kRepeat) == 10 && tenths(kRepeat, {.caughtBefore = true}) == 30);
+	for (const auto &[level, factor] : {std::pair{1, 39}, {20, 20}, {29, 11}, {30, 10}, {40, 10}, {60, 10}}) {
+		s.battlers[1].level = static_cast<std::uint8_t>(level);
+		PT_CHECK(tenths(kNest) == static_cast<std::uint32_t>(factor));
+	}
+	for (const auto &[hour, factor] : {std::pair{0, 35}, {3, 35}, {4, 10}, {19, 10}, {20, 35}, {23, 35}}) {
+		PT_CHECK(tenths(kDusk, {.hour = static_cast<std::uint8_t>(hour)}) == static_cast<std::uint32_t>(factor));
+	}
+	PT_CHECK(tenths(kQuick) == 40 && tenths(kTimer) == 10);
+	s.turns = 1;
+	PT_CHECK(tenths(kQuick) == 10 && tenths(kTimer) == 11);
+	s.turns = 60;
+	PT_CHECK(tenths(kTimer) == 40);
+	s.terrain = kCave;
+	PT_CHECK(tenths(kDusk) == 35);
+	s.terrain = kWater;
+	PT_CHECK(tenths(kDive) == 35 && tenths(kDusk) == 10);
 }
 
 // Sky Uppercut (battle-moves-2.md, Sky Uppercut) strikes a target up in Bounce; a plain hit misses it.
