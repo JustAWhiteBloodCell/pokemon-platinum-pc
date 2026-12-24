@@ -255,12 +255,17 @@ public:
 	// The Bicycle's check here, and its use: on or off the bike (sim::FieldWorld::bikeCheck and useBike).
 	[[nodiscard]] rom::Result<sim::BikeCheck> checkBike() const;
 	[[nodiscard]] rom::Result<void> useBike();
+	// A rod's check here, the message it gives (bank, entry; none when it is allowed), and its use: the cast begins
+	// (field-movement.md, Fishing).
+	[[nodiscard]] rom::Result<sim::fishing::Check> checkRod() const;
+	[[nodiscard]] static std::optional<script::Message> rodRefusal(sim::fishing::Check check);
+	[[nodiscard]] rom::Result<void> useRod(sim::fishing::Rod rod);
 	// Y, the registered item (field-movement.md, The bicycle), when the field is still and no script runs: nothing
 	// with flag 0x979 or in zone 0x1ED; with nothing registered, the message that a key item can be registered; the
-	// Bicycle's check, then its use or the refusal's message. The message holds the player until A, B or a direction
+	// Bicycle's or a rod's check, then its use or the refusal's message. The message holds the player until A, B or a direction
 	// closes it. Other items do nothing yet (O112).
 	[[nodiscard]] rom::Result<void> pressItem();
-	// Whether the player stands free in the field: no battle, script, movement or deep mud holds them.
+	// Whether the player stands free in the field: no battle, script, movement, deep mud or rod holds them.
 	[[nodiscard]] bool idle() const;
 	// The message the Bicycle's check gives for `check` (bank, entry); none when it is allowed.
 	[[nodiscard]] static std::optional<script::Message> bikeRefusal(sim::BikeCheck check);
@@ -472,6 +477,16 @@ private:
 	// Into another zone: its entry, and after a warp (not a walk across the border) the field's start.
 	[[nodiscard]] rom::Result<void> enterFrom(const sim::FieldState &state, sim::FieldState &next,
 											  script::ScriptState &scripts);
+	// The rod's frame while one is out, in place of the field's step (play_fishing.cpp): its sounds, its lines in the
+	// field's message, and the battle or the end. `press`: A is new.
+	[[nodiscard]] rom::Result<std::optional<sim::FieldState>> rodStep(const sim::FieldState &state,
+																	  script::ScriptState &scripts,
+																	  sim::wild::State &wild, bool press,
+																	  std::vector<std::uint16_t> &sounds) const;
+	// The behaviour of the tile the player faces; none where there is no tile.
+	[[nodiscard]] rom::Result<std::optional<std::uint8_t>> facedBehaviour(const sim::FieldState &state) const;
+	// The field's own message, which holds the player until it is closed.
+	[[nodiscard]] rom::Result<void> note(const script::Message &message);
 	// Deep mud's sounds, and the wild Pokémon its presses meet (play_mud.cpp).
 	[[nodiscard]] rom::Result<void> mudStep(const sim::FieldState &state, const sim::FieldState &next,
 											const script::ScriptState &scripts, sim::wild::State &wild,

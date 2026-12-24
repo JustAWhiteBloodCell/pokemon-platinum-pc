@@ -63,6 +63,45 @@ void roared() {
 	PT_CHECK(back && *back == s);
 }
 
+// A rod (field-movement.md, Fishing): the bite's draws with the wild Pokémon built at once, the cast kept by a save,
+// and a landed one's battle, which leaves the step counter.
+void fishes() {
+	wild::World w = world();
+	formats::WaterTable &fish = w.records[0]->oldRod;
+	const std::uint16_t zone = 0;
+	wild::State s = walker(1);
+	s.steps = 3;
+	PT_CHECK(!wild::endCast(s, w, zone, 0));  // no rod is out
+	wild::State none = s;
+	PT_CHECK(wild::castRod(none, w, zone, fishing::Rod::Old) && none.cast && !none.cast->hooked && none.field == s.field);
+	PT_CHECK(!wild::castRod(none, w, zone, fishing::Rod::Old));  // one is out
+	auto over = wild::endCast(none, w, zone, 0);
+	PT_CHECK(over && !*over && !none.battle && !none.cast);
+
+	fish.rate = 100;
+	fish.slots.fill({.maxLevel = 7, .minLevel = 7, .species = 2});
+	PT_CHECK(wild::castRod(s, w, zone, fishing::Rod::Old) && s.cast && s.cast->hooked);
+	if (!s.cast || !s.cast->hooked)
+		return;
+	PT_CHECK(s.cast->hooked->species == 2 && s.cast->hooked->level == 7);
+	auto back = wild::load(wild::save(s));
+	PT_CHECK(back && *back == s);
+	wild::State lost = s;
+	lost.cast->end = fishing::End::Late;
+	over = wild::endCast(lost, w, zone, 0);
+	PT_CHECK(over && !*over && !lost.battle);
+	s.cast->end = fishing::End::Landed;
+	const Battler hooked = *s.cast->hooked;
+	const std::uint32_t seed = s.field.state;
+	over = wild::endCast(s, w, zone, 0);
+	PT_CHECK(over && *over && s.battle && !s.cast && s.battle->battlers[1].personality == hooked.personality);
+	PT_CHECK(s.steps == 3);
+	if (!s.battle)
+		return;
+	const auto fresh = battle::begin(battle::Kind::Wild, s.battle->battlers[0], hooked, seed, true, w.battle);
+	PT_CHECK(s.battle->rng.state == fresh.rng.state);  // the field generator's state as it begins
+}
+
 // Where a loss wakes the player, and entering a zone that changes it.
 void respawns() {
 	const wild::World w = world();

@@ -18,7 +18,7 @@ std::unexpected<Error> fail(std::string message) {
 }  // namespace
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 39;
+constexpr std::uint32_t kVersion = 40;
 constexpr unsigned kShiftBit = 1, kOfferedBit = 2;  // the save's style byte
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
@@ -164,6 +164,54 @@ Result<void> loadEvolutions(Reader &r, State &s) {
 	return {};
 }
 
+// The rod in the water: a byte says whether, then its fields, then a byte for the Pokémon hooked and its battler.
+void saveCast(std::vector<std::uint8_t> &out, const std::optional<fishing::Cast> &cast) {
+	put(out, cast ? 1 : 0, 1);
+	if (!cast) {
+		return;
+	}
+	put(out, static_cast<std::uint8_t>(cast->rod), 1);
+	put(out, static_cast<std::uint8_t>(cast->stage), 1);
+	put(out, static_cast<std::uint8_t>(cast->end), 1);
+	put(out, cast->frames, 2);
+	put(out, cast->wait, 2);
+	put(out, cast->hooked ? 1 : 0, 1);
+	if (cast->hooked) {
+		battle::saveBattler(out, *cast->hooked);
+	}
+}
+
+Result<void> loadCast(Reader &r, std::optional<fishing::Cast> &cast) {
+	const auto on = r.get(1);
+	if (on > 1) {
+		return fail("the wild state has a damaged cast");
+	}
+	if (on == 0) {
+		return {};
+	}
+	const auto rod = r.get(1), stage = r.get(1), end = r.get(1);
+	fishing::Cast c;
+	c.frames = static_cast<std::uint16_t>(r.get(2));
+	c.wait = static_cast<std::uint16_t>(r.get(2));
+	const auto hooked = r.get(1);
+	if (rod >= fishing::kRods || stage > static_cast<std::uint8_t>(fishing::Stage::Packing) ||
+	    end > static_cast<std::uint8_t>(fishing::End::Landed) || hooked > 1) {
+		return fail("the wild state has a damaged cast");
+	}
+	c.rod = static_cast<fishing::Rod>(rod);
+	c.stage = static_cast<fishing::Stage>(stage);
+	c.end = static_cast<fishing::End>(end);
+	if (hooked == 1 && !r.cut) {
+		auto b = battle::loadBattler(r.in, r.at);
+		if (!b) {
+			return std::unexpected(b.error());
+		}
+		c.hooked = *b;
+	}
+	cast = c;
+	return {};
+}
+
 }  // namespace
 
 std::vector<std::uint8_t> save(const State &s) {
@@ -263,6 +311,7 @@ std::vector<std::uint8_t> save(const State &s) {
 	}
 	put(out, s.foughtTurns, 4);
 	saveEvolutions(out, s);
+	saveCast(out, s.cast);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -438,6 +487,9 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	s.foughtTurns = static_cast<std::uint32_t>(r.get(4));
 	if (auto evolutions = loadEvolutions(r, s); !evolutions) {
 		return std::unexpected(evolutions.error());
+	}
+	if (auto rod = loadCast(r, s.cast); !rod) {
+		return std::unexpected(rod.error());
 	}
 	if (r.cut || r.at != r.in.size()) {
 		return fail("the wild state is cut off or too long");

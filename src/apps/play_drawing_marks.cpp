@@ -19,6 +19,26 @@ float markHop(std::uint32_t elapsed) {
 	return at < kMarkHop.size() ? kMarkHop[at] : 0;
 }
 
+rom::Result<void> PlayDrawing::drawMark(const std::array<float, 3> &feet, float hop, const std::array<float, 3> &up) {
+	if (!mark_) {
+		auto look = assets::loadCharacter(tree_, store_, kSurfArchive, kMarkTextures, kMarkModel);
+		auto frames = look ? framesOf(*look) : std::unexpected(look.error());
+		if (!frames || frames->empty()) {
+			return std::unexpected(Error{"the \"!\": " + (frames ? std::string("no frames") : frames.error().message)});
+		}
+		mark_ = std::move(*frames);
+	}
+	const Frame &frame = mark_->front();
+	const std::array<float, 3> at{feet[0], feet[1] + kMarkAbove + hop, feet[2] + kMarkNearer};
+	addFrame(frame, [&](render::Vertex v) {
+		const auto [x, y, z] = v.position;
+		v.position = frame.billboard ? std::array<float, 3>{at[0] + x, at[1] + up[1] * y, at[2] + up[2] * y}
+									 : std::array<float, 3>{at[0] + x, at[1] + y, at[2] + z};
+		return v;
+	}, batches_);
+	return {};
+}
+
 rom::Result<void> PlayDrawing::drawMarks(const sim::FieldState &state, const std::array<float, 3> &up) {
 	for (const sim::Approach &a : state.approaches) {
 		if (!sim::emoting(state, a)) {
@@ -28,27 +48,11 @@ rom::Result<void> PlayDrawing::drawMarks(const sim::FieldState &state, const std
 		if (trainer == state.people.end() || !sim::drawn(*trainer)) {
 			continue;
 		}
-		if (!mark_) {
-			auto look = assets::loadCharacter(tree_, store_, kSurfArchive, kMarkTextures, kMarkModel);
-			auto frames = look ? framesOf(*look) : std::unexpected(look.error());
-			if (!frames || frames->empty()) {
-				return std::unexpected(
-					Error{"the trainer's mark: " + (frames ? std::string("no frames") : frames.error().message)});
-			}
-			mark_ = std::move(*frames);
+		if (auto drawn = drawMark(focusOf(*trainer), markHop(a.elapsed), up); !drawn) {
+			return drawn;
 		}
-		const Frame &frame = mark_->front();
-		auto at = focusOf(*trainer);
-		at[1] += kMarkAbove + markHop(a.elapsed);
-		at[2] += kMarkNearer;
-		addFrame(frame, [&](render::Vertex v) {
-			const auto [x, y, z] = v.position;
-			v.position = frame.billboard ? std::array<float, 3>{at[0] + x, at[1] + up[1] * y, at[2] + up[2] * y}
-										 : std::array<float, 3>{at[0] + x, at[1] + y, at[2] + z};
-			return v;
-		}, batches_);
 	}
-	return {};
+	return bite_ ? drawMark(focusOf(state), markHop(sim::kEmoteFrom + *bite_), up) : rom::Result<void>{};
 }
 
 rom::Result<void> PlayDrawing::drawCovers(const sim::FieldState &state, const std::array<float, 3> &focus,

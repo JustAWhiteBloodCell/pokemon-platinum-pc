@@ -165,6 +165,7 @@ In play (`apps::FieldMenus`), the choices:
 - USE and WALK hand the item to play (`takeItemUse`; `stepMenusInPlay`). On the Bicycle play makes its check
   (`Game::checkBike`) and answers with `answerItemUse`: allowed closes the bag and the field menu, and play gets on or
   off (`Game::useBike`); refused shows the check's message (`Game::bikeRefusal`) in the bag's box until A or B.
+  The rods go the same way (`Game::checkRod`, `useRod`, `rodRefusal`).
   Medicine opens the party screen; repels and the Escape Rope are used as [field-menus.md](field-menus.md) says
   (Medicine, Repel, Escape Rope). Other items' uses are not done: the bag stays open.
 - REGISTER and DESELECT set the item the Y button uses, or none (`takeRegister`, `Game::setRegistered`), and go back
@@ -258,6 +259,6 @@ cursor starts (the place the bag keeps) is a `guess`. Tested in `field_menu_test
 ## Not done
 
 The TMs' and HMs' numbers in their pocket's list (the same mark with item − 327, the explainer's reading); the item
-menu's CHECK TAG, CHECK, OPEN, PLANT, held keys in TRASH's counter, and USE of items other than the Bicycle;
+menu's CHECK TAG, CHECK, OPEN, PLANT, held keys in TRASH's counter, and USE of items other than those above;
 the fades, the movements above, and the game's own battle bag, a touch screen on the lower screen, which is not drawn
 (O66).

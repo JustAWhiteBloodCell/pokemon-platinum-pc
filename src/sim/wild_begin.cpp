@@ -5,8 +5,9 @@
 #include "sim/wild_internal.h"
 
 #include <algorithm>
-#include <vector>
 #include <format>
+#include <utility>
+#include <vector>
 
 #include "formats/item.h"
 #include "fs/tree.h"
@@ -19,10 +20,31 @@ std::unexpected<Error> fail(std::string message) {
 	return std::unexpected(Error{std::move(message)});
 }
 
+// The battle begun with `enemy` against the party's `fighter`, in `zone` on a tile of `behaviour` (battle.md, A wild
+// battle's start).
+Result<void> engage(State &next, const World &world, std::size_t fighter, const battle::Battler &enemy,
+					std::uint16_t zone, std::uint8_t behaviour) {
+	auto player = fighterOf(next.party[fighter], world);
+	if (!player) {
+		return std::unexpected(player.error());
+	}
+	const std::uint32_t seed = next.battleSeed.value_or(next.field.state);
+	next.battleSeed.reset();
+	// Wild battles draw for critical hits (battle.md, A whole turn; O38).
+	next.battle = battle::begin(battle::Kind::Wild, *player, enemy, seed, true, world.battle);
+	markDex(next.dexSeen, enemy.species);  // the battle's copy goes back to the save at its end (saves.md, Pokédex)
+	next.battlePlace = zone < world.zonePlaces.size() ? world.zonePlaces[zone] : 0;
+	next.battle->place = next.battlePlace;
+	next.battleTerrain = terrainOf(world, behaviour, zone < world.zoneBackgrounds.size() ? world.zoneBackgrounds[zone] : 0xFF);
+	next.battle->terrain = next.battleTerrain.value_or(battle::kNoTerrain);  // the same number (battle-moves.md, Camouflage)
+	next.fighting = static_cast<std::uint8_t>(fighter);
+	next.participants = static_cast<std::uint8_t>(1u << fighter);
+	next.last.reset();
+	return {};
+}
+
 }  // namespace
 
-
-// arrive and scent: the tile's checks, then the draw `how` names, then the battle.
 // The wild Pokémon built from the field generator and the battle begun against the party's `fighter`, in `zone` on a
 // tile of `behaviour` (battle.md, A wild battle's start), in `form` if one is given.
 Result<void> startWild(State &next, const World &world, std::size_t fighter, std::uint16_t species, std::uint8_t level,
@@ -37,25 +59,10 @@ Result<void> startWild(State &next, const World &world, std::size_t fighter, std
 	if (form) {
 		sim::form::setForm(*enemy, form->form, *form->record);
 	}
-	auto player = fighterOf(next.party[fighter], world);
-	if (!player) {
-		return std::unexpected(player.error());
-	}
-	const std::uint32_t seed = next.battleSeed.value_or(next.field.state);
-	next.battleSeed.reset();
-	// Wild battles draw for critical hits (battle.md, A whole turn; O38).
-	next.battle = battle::begin(battle::Kind::Wild, *player, *enemy, seed, true, world.battle);
-	markDex(next.dexSeen, enemy->species);  // the battle's copy goes back to the save at its end (saves.md, Pokédex)
-	next.battlePlace = zone < world.zonePlaces.size() ? world.zonePlaces[zone] : 0;
-	next.battle->place = next.battlePlace;
-	next.battleTerrain = terrainOf(world, behaviour, zone < world.zoneBackgrounds.size() ? world.zoneBackgrounds[zone] : 0xFF);
-	next.battle->terrain = next.battleTerrain.value_or(battle::kNoTerrain);  // the same number (battle-moves.md, Camouflage)
-	next.fighting = static_cast<std::uint8_t>(fighter);
-	next.participants = static_cast<std::uint8_t>(1u << fighter);
-	next.last.reset();
-	return {};
+	return engage(next, world, fighter, *enemy, zone, behaviour);
 }
 
+// arrive and scent: the tile's checks, then the draw `how` names, then the battle.
 Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, std::uint8_t hour,
                   Draw how, std::optional<std::uint16_t> marshBalls) {
 	if (state.battle || state.doubles) {
@@ -124,6 +131,49 @@ Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uin
 	next.steps = 0;  // encounters.md, Encounter tiles
 	state = std::move(next);
 	return true;
+}
+
+Result<void> castRod(State &state, const World &world, std::uint16_t zone, fishing::Rod rod) {
+	if (state.battle || state.doubles || state.cast) {
+		return fail("wild: a rod used during a battle or another cast");
+	}
+	if (zone >= world.zoneRecords.size()) {
+		return fail(std::format("wild: zone {} is past the zone table", zone));
+	}
+	const std::uint16_t id = world.zoneRecords[zone];
+	State next = state;
+	next.cast = fishing::Cast{.rod = rod, .hooked = {}};
+	if (id != formats::Zone::noEncounters) {
+		if (id >= world.records.size() || !world.records[id]) {
+			return fail(std::format("wild: zone {}'s encounter record {} does not read", zone, id));
+		}
+		if (const auto fish = fishing::bite(next.field, *world.records[id], rod)) {
+			auto built = battle::wildPokemon(next.field, fish->species, fish->level, world.battle);
+			if (!built) {
+				return std::unexpected(built.error());
+			}
+			next.cast->hooked = *built;
+		}
+	}
+	state = std::move(next);
+	return {};
+}
+
+Result<bool> endCast(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour) {
+	if (!state.cast) {
+		return fail("wild: no rod is out");
+	}
+	State next = state;
+	const fishing::Cast cast = *std::exchange(next.cast, std::nullopt);
+	const auto fighter = lead(next);
+	const bool lands = cast.end == fishing::End::Landed && cast.hooked && fighter;
+	if (lands) {
+		if (auto r = engage(next, world, *fighter, *cast.hooked, zone, behaviour); !r) {
+			return std::unexpected(r.error());
+		}
+	}
+	state = std::move(next);
+	return lands;
 }
 
 bool repelStep(State &state) {

@@ -28,6 +28,7 @@ int fight(wild::State &s, const wild::World &w);
 void turnsAndReturn();
 void trainers();
 void roared();
+void fishes();
 void respawns();
 void saveAndLoad();
 void marsh();

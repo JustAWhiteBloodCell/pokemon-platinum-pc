@@ -79,7 +79,7 @@ one under it by a bit of the player's object, 0x10000000 of its status word (`co
   along it.
 
 What lies over what is the ground's height alone (Heights). The explainer reads (`likely`, not run) that the move test
-does not read the bit, that Surf and the rods are refused on a bridge, that every person's object has the bit, and that
+does not read the bit, that Surf is refused on a bridge (the rods are: Fishing), that every person's object has the bit, and that
 the bit is in the saved status word.
 
 In the engine `FieldState::onBridge` is the player's bit: `arrive` in `scripts/field/step.lua` sets and clears it, at the
@@ -674,6 +674,42 @@ starts. When one fails, the slot is drawn and a wild Pokémon built all the same
 frees the player makes a step's draws 8 frames later, with nothing built on a failure. On 0xA5 a press draws nothing. A
 turn on the tile after that made a step's draws too, in three runs of three; the engine makes none (O264). In the
 engine: `sim::wild::struggle` for the presses, and `wild::arrive` or `beginMarsh` for the hop.
+
+## Fishing
+
+`confirmed` by `tools/harness/fishing_rods.py` before the water of Twinleaf Town (zone 411), unless marked: the zone's
+record in RAM given a rate and slots, the field generator set, the rod on Y. Frames count from the rod's check.
+
+**Where.** A rod (items 445 Old, 446 Good and 447 Super) is used facing a water tile. Else the message is bank 213's
+entry 36 (`likely`, the explainer's reading). On a bridge the rod is refused with that message, though the tile faced is
+water: walked onto zone 354's bridge from its end, the player's status word has bit 0x10000000, and the rod is not
+used. With the bit cleared, or the player set down on the same tile, the rod is used; with the bit set by hand, it is
+not. `likely`, not run: with a companion bank 7's entry 111, and in zones 573-583 its entry 112.
+
+**The bite** is settled as the rod is used, by the field generator: one draw ÷ 656 must be below the record's rate for
+the rod (no draw at a rate of 0); a second ÷ 656 picks the slot, of weights 60, 30, 5, 4 and 1 for the Old Rod and 40, 40,
+15, 4 and 1 for the others (both sides of every edge tried, 27 cases); a third gives the level, lowest + draw %
+(highest − lowest + 1). The wild Pokémon is built then ([battle.md](battle.md), The wild Pokémon).
+
+**The course:**
+
+| Frame | What |
+|---|---|
+| 20 | sound 0x650 |
+| 306 | with no bite, the line: bank 213 entry 0x36 |
+| 68 | with a bite, one more draw: the wait is 58 + 60 × (draw % 4) frames. A before it does nothing |
+| in the wait | A ends the try: entry 0x38, too early |
+| the wait's end | the "!" with sound 0x5DD. A must come within 87 frames with the Old Rod, 57 with the Good and 27 with the Super |
+| past them | entry 0x37, too late; the "!" stays with it |
+| A in time + 34 | entry 0x39; A on it begins the battle 11 frames later |
+
+A or B closes a line, and a direction or X does not. After any other line the player has the pad 41 frames later. The
+battle is on terrain 7, its seed is the field generator's state as it begins, and the encounter's step counter is kept.
+The boy wears look 188 while the rod is out.
+
+In the engine: `sim/fishing.cpp` has the draws and the course, a handler for each stage; the cast is
+`sim::wild::State::cast`, begun by `castRod` and ended by `endCast`. Play has the check, the sounds and the lines
+(`play_fishing.cpp`) from Y and from the bag's USE; `FieldState::onBridge` refuses the rod. Not made: O263.
 
 ## Great Marsh steps
 

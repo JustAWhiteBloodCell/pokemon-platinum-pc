@@ -557,7 +557,7 @@ std::optional<script::Message> Game::ropeRefusal(sim::UseCheck check) {
 
 bool Game::idle() const {
 	return !wild_.battle && !wild_.doubles && scripts_.contexts.empty() && state_.motion == sim::Motion::Stand &&
-		   state_.mud == 0 && state_.scripted.empty() && !sim::passing(state_);
+		   state_.mud == 0 && state_.scripted.empty() && !sim::passing(state_) && !wild_.cast;
 }
 
 rom::Result<void> Game::pressItem() {
@@ -569,22 +569,35 @@ rom::Result<void> Game::pressItem() {
 	if (!still || *ignored || state_.zone == kNoItemZone) {
 		return {};
 	}
-	std::optional<script::Message> note;
+	std::optional<script::Message> refused;
 	if (state_.registered == kNothing) {
-		note = script::Message{kFieldItemBank, kRegisterEntry};
+		refused = script::Message{kFieldItemBank, kRegisterEntry};
 	} else if (state_.registered == kBicycle) {
 		auto check = checkBike();
 		if (!check) {
 			return std::unexpected(check.error());
 		}
-		note = bikeRefusal(*check);
-		if (!note) {
+		refused = bikeRefusal(*check);
+		if (!refused) {
 			return useBike();
+		}
+	} else if (const auto rod = sim::fishing::rodOf(state_.registered)) {
+		auto check = checkRod();
+		if (!check) {
+			return std::unexpected(check.error());
+		}
+		refused = rodRefusal(*check);
+		if (!refused) {
+			return useRod(*rod);
 		}
 	} else {
 		return {};
 	}
-	scripts_.message = note;
+	return note(*refused);
+}
+
+rom::Result<void> Game::note(const script::Message &message) {
+	scripts_.message = message;
 	scripts_.windowOpen = true;
 	scripts_.fieldNote = true;
 	scripts_.buffers[0] = script::Text::PlayerName;  // the professor's line names the player

@@ -253,6 +253,81 @@ void triggerRunAndBike(const rom::Image &image, const apps::PlayOptions &base) {
 	}
 }
 
+// The Old Rod on Y before Twinleaf Town's water (field-movement.md, Fishing), where tools/harness/fishing_rods.py
+// stands: the throw's sound, the field held, the "!", a press in time, the line, and the battle on water. Facing away
+// from the water the rod's refusal shows.
+void fishing(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kZone = 411, kOldRod = 445, kThrown = 0x650, kBitten = 0x5DD, kWater = 7;
+	sim::battle::Battler lead;  // without one that can fight, a landed Pokémon starts no battle
+	lead.species = 387;
+	lead.level = 6;
+	lead.attack = lead.defence = lead.speed = lead.spAttack = lead.spDefence = 11;
+	lead.hp = lead.maxHp = 23;
+	lead.moves = {33, 0, 0, 0};
+	lead.pp = {35, 0, 0, 0};
+	const auto open = [&](sim::Facing facing, bool onBridge = false) {
+		apps::PlayOptions options = base;
+		options.party = {lead};
+		options.zone = kZone;
+		options.at = std::array<std::int32_t, 2>{107, 891};
+		options.facing = facing;
+		options.registered = kOldRod;
+		options.onBridge = onBridge;
+		return apps::Game::create(image, options);
+	};
+	std::optional<sim::Facing> water;
+	for (const sim::Facing facing : {sim::Facing::Up, sim::Facing::Down, sim::Facing::Left, sim::Facing::Right}) {
+		auto game = open(facing);
+		PT_CHECK(game && (*game)->step({}).has_value());
+		if (!game)
+			return;
+		auto check = (*game)->checkRod();
+		PT_CHECK(check.has_value());
+		if (check && *check == sim::fishing::Check::Allowed) {
+			water = facing;
+		} else {
+			PT_CHECK((*game)->pressItem().has_value() && !(*game)->wild().cast && (*game)->scripts().message);
+		}
+	}
+	PT_CHECK(water.has_value());
+	if (!water)
+		return;
+	if (auto game = open(*water, true)) {
+		PT_CHECK((*game)->checkRod() == sim::fishing::Check::NotHere);  // the same tile for a player on a bridge
+	}
+	bool landed = false;
+	for (std::uint32_t seed = 1; seed < 40 && !landed; ++seed) {
+		auto game = open(*water);
+		if (!game)
+			return;
+		apps::Game &g = **game;
+		g.pin({.field = seed});
+		PT_CHECK(g.pressItem().has_value() && g.wild().cast);
+		if (!g.wild().cast || !g.wild().cast->hooked)
+			continue;
+		const auto species = g.wild().cast->hooked->species;
+		const auto stood = g.state();
+		int thrown = 0, bitten = 0;
+		for (int f = 1; f < 700 && !g.battle(); ++f) {
+			const auto stage = g.wild().cast ? g.wild().cast->stage : sim::fishing::Stage::Packing;
+			const bool press = stage == sim::fishing::Stage::Biting || stage == sim::fishing::Stage::Telling;
+			const bool told = g.scripts().message.has_value(), reads = press && f % 8 == 0;
+			PT_CHECK(g.step({.dx = static_cast<std::int8_t>(f % 4 / 2)}, reads).has_value());
+			PT_CHECK(!told || reads || g.scripts().message);  // a direction does not close the line
+			for (const std::uint16_t sound : g.heard().sounds) {
+				thrown = sound == kThrown ? f : thrown;
+				bitten = sound == kBitten ? f : bitten;
+			}
+			if (!g.battle())
+				PT_CHECK(g.state().x == stood.x && g.state().z == stood.z && g.state().facing == stood.facing);
+		}
+		landed = g.battle().has_value();
+		PT_CHECK(landed && thrown == 20 && bitten > thrown && !g.wild().cast);
+		PT_CHECK(landed && g.battle()->battlers[1].species == species && g.battle()->terrain == kWater);
+	}
+	PT_CHECK(landed);
+}
+
 // A warp under a trigger (field-movement.md, Step triggers): onto zone 494's warp at (8, 13) from above, the warp
 // leads to zone 497 while variable 0x410D is 0; while it is 1 the trigger's script starts instead, on the frame the
 // tile is reached, and the player stays on the warp's tile (tools/harness/field_trigger.py). Zones 203 and 284, with

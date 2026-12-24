@@ -180,6 +180,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	// What the scripts have the field's drawing show.
 	const auto showField = [&](const apps::Game &g) {
 		drawing->wearSavingLook(g.scripts().savingLook);
+		drawing->showCast(g.wild().cast);
 		drawing->showDoors(g.scripts().doors);
 		drawing->showPropAnimation(g.scripts().propAnimation);
 		drawing->showLeagueProp(g.scripts().leagueProp);

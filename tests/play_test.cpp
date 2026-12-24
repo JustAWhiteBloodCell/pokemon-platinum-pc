@@ -599,6 +599,7 @@ void playersRom(Part &part) {
 	part.run(warpPassages, *image, options);
 	part.run(liftsRide, *image, options);
 	part.run(liftRidesInPlay, *image, options);
+	part.run(fishing, *image, options);
 	part.run(triggerRunAndBike, *image, options);
 	part.run(warpUnderTrigger, *image, options);
 	part.run(distortionTrigger, *image, options);

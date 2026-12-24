@@ -123,6 +123,12 @@ public:
 	// Draws the player in the saving look (script-commands/600-699.md, Commands 600 and 601) while `saving`, from
 	// ScriptState::savingLook. The boy's is look 198; the girl's is not known, and she keeps her look (O76).
 	void wearSavingLook(bool saving) { saving_ = saving; }
+	// The rod out, for the player's look and the "!" over them (field-movement.md, Fishing). The boy's is look 188; the
+	// girl's is not known, and she keeps her look (O263).
+	void showCast(const std::optional<sim::fishing::Cast> &cast) {
+		fishing_ = cast.has_value();
+		bite_ = cast ? sim::fishing::marked(*cast) : std::nullopt;
+	}
 	// Draws the doors scripts open and shut (ScriptState::doors; O79) from now on.
 	void showDoors(std::span<const script::Door> doors) { shownDoors_.assign(doors.begin(), doors.end()); }
 	// Draws the animation 572 started on the zone's prop of kAnimatedPropModel (ScriptState::propAnimation), from now on.
@@ -215,7 +221,8 @@ private:
 	// Draws the break shown, loading its frames the first time a kind is shown.
 	rom::Result<void> drawBreak(const sim::FieldState &state);
 	rom::Result<void> drawSurf(const sim::FieldState &state);
-	// Draws the "!" over each trainer whose approach shows it, loading it the first time, a billboard leaning along `up`.
+	rom::Result<void> drawMark(const std::array<float, 3> &feet, float hop, const std::array<float, 3> &up);
+	// Draws the "!" over each trainer whose approach shows it and over the player with a bite, loading it the first time, a billboard leaning along `up`.
 	rom::Result<void> drawMarks(const sim::FieldState &state, const std::array<float, 3> &up);
 	// Draws the cover over each hidden trainer near `focus`, loading each kind the first time.
 	rom::Result<void> drawCovers(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
@@ -286,6 +293,9 @@ private:
 	std::optional<std::uint16_t> surfLook_;    // the player's seated look while surfing
 	std::optional<std::uint16_t> bikeLook_;    // the player's look on the bike
 	bool saving_ = false;
+	std::optional<std::uint16_t> fishingLook_;
+	bool fishing_ = false;
+	std::optional<std::uint32_t> bite_;  // the frames since the "!" rose
 	formats::Font font_;
 	std::array<MessageArt, kFrameStyles> arts_;  // by frame
 	std::optional<fs::Archive> banks_;  // pl_msg.narc

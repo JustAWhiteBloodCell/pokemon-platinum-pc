@@ -519,7 +519,10 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	} else if (state.ride == sim::Ride::Bike && bikeLook_) {
 		draw(*bikeLook_, state);
 	} else {
-		draw(saving_ && savingLook_ ? *savingLook_ : playerLook_, state);
+		draw(fishing_ && fishingLook_ ? *fishingLook_
+			 : saving_ && savingLook_ ? *savingLook_
+									  : playerLook_,
+			 state);
 	}
 	if (failed) {
 		return std::unexpected(*failed);

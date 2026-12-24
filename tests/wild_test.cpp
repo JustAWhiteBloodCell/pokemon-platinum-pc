@@ -492,6 +492,7 @@ int main() {
 	turnsAndReturn();
 	trainers();
 	roared();
+	fishes();
 	respawns();
 	saveAndLoad();
 	catching();

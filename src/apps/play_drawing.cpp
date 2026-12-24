@@ -167,17 +167,20 @@ rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &
 		return std::unexpected(Error{"the player's character is not one textured quad a frame"});
 	}
 	out->characters_[options.look] = std::move(*frames);
-	constexpr std::uint16_t boy = 0, boySaving = 198;
-	if (options.look == boy) {
-		const auto saving = out->looks_.find(boySaving);
-		auto look = saving != out->looks_.end() ? assets::loadLook(tree, store, saving->second, out->models_)
-												 : std::unexpected(Error{"no look 198 in the look table"});
-		auto savingFrames = look ? out->framesOf(*look) : std::unexpected(look.error());
-		if (!savingFrames || savingFrames->empty()) {
-			return std::unexpected(Error{"the saving look: " + (savingFrames ? std::string("no frames") : savingFrames.error().message)});
+	constexpr std::uint16_t kBoy = 0, kBoySaving = 198, kBoyFishing = 188;
+	if (options.look == kBoy) {
+		for (const auto &[look, wears] : {std::pair{kBoySaving, &out->savingLook_}, {kBoyFishing, &out->fishingLook_}}) {
+			const auto found = out->looks_.find(look);
+			auto loaded = found != out->looks_.end() ? assets::loadLook(tree, store, found->second, out->models_)
+													 : std::unexpected(Error{"not in the look table"});
+			auto worn = loaded ? out->framesOf(*loaded) : std::unexpected(loaded.error());
+			if (!worn || worn->empty()) {
+				return std::unexpected(Error{std::format("the player's look {}: {}", look,
+														 worn ? std::string("no frames") : worn.error().message)});
+			}
+			out->characters_[look] = std::move(*worn);
+			*wears = look;
 		}
-		out->characters_[boySaving] = std::move(*savingFrames);
-		out->savingLook_ = boySaving;
 	}
 	if (const auto seatedLook = surfLookOf(options.look)) {
 		const auto seated = out->looks_.find(*seatedLook);

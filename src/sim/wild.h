@@ -18,6 +18,7 @@
 #include "sim/evolution_state.h"
 #include "sim/rng.h"
 #include "sim/traded.h"
+#include "sim/fishing.h"
 
 // Meeting wild Pokémon on the field and the battle that follows, up to the return to the field (docs/re/encounters.md,
 // "Encounter tiles"; docs/re/battle.md). The field's own step is sim::Field's; this is what happens after it lands on a
@@ -151,6 +152,8 @@ struct State {
 	std::uint8_t levelled = 0;
 	std::optional<evolution::Evolving> evolving;
 	std::vector<evolution::Evolved> evolved;
+	// The rod in the water (fishing.h): the field waits while it is out.
+	std::optional<fishing::Cast> cast;
 	bool operator==(const State &) const = default;
 };
 
@@ -171,6 +174,13 @@ inline constexpr std::uint16_t repelEndScript = 2032;
 // but when nothing is met a wild Pokémon is still drawn and dropped. With `marshBalls` a battle is beginMarsh's.
 [[nodiscard]] Result<bool> struggle(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
                                     std::uint8_t hour, std::optional<std::uint16_t> marshBalls);
+
+// A rod used in `zone` (field-movement.md, Fishing): the draws of the bite, the wild Pokémon built at once if one bites,
+// and `cast` set. Refused: a battle or another cast on, a zone past the table or a record that does not read.
+[[nodiscard]] Result<void> castRod(State &state, const World &world, std::uint16_t zone, fishing::Rod rod);
+// The cast is over: `cast` cleared, and with a Pokémon landed its battle begins against the first member able to fight,
+// on the water tile of `behaviour`. The step counter stays. Returns whether a battle began.
+[[nodiscard]] Result<bool> endCast(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour);
 
 // Sweet Scent's end (sim::FieldState::scented) with the player on a tile of `zone` with `behaviour`: as arrive, but
 // the draw is sim::scentDraw, with no gate or rate check. Returns false where arrive meets nothing (no encounter tile,

@@ -108,6 +108,13 @@ rom::Result<void> Game::frame(const sim::FieldInput &input, bool confirm, bool h
 	if (!*torn && !battling) {
 		*torn = bagStep(state, scripts, pad, sounds);
 	}
+	// And a rod in the water.
+	if (!*torn && !battling) {
+		torn = rodStep(state, scripts, wild, confirm, sounds);
+		if (!torn) {
+			return std::unexpected(torn.error());
+		}
+	}
 	auto next = *torn ? rom::Result<sim::FieldState>(std::move(**torn))
 			  : battling ? rom::Result<sim::FieldState>(state)
 						 : field_->step(state, pad, scripts);
@@ -247,8 +254,9 @@ rom::Result<bool> Game::stepMessage(MessageBox &box, script::ScriptState &script
 	}
 	stepArrow(box, waited);
 	if (noted) {
-		// Out, the field's message closes with A, B or a new direction.
-		const bool turned = (input.dx != 0 && input.dx != before.dx) || (input.dz != 0 && input.dz != before.dz);
+		// Out, the field's message closes with A, B or a new direction; a rod's line not with a direction.
+		const bool turned = !wild_.cast && ((input.dx != 0 && input.dx != before.dx) ||
+											 (input.dz != 0 && input.dz != before.dz));
 		if (box.shown && box.out() && (press || turned)) {
 			scripts.message.reset();
 			scripts.windowOpen = false;

@@ -506,6 +506,17 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 				failed(game.useRope());
 			}
 		}
+	} else if (const auto rod = item ? sim::fishing::rodOf(*item) : std::nullopt) {
+		auto check = game.checkRod();
+		if (!check) {
+			errors.push_back(check.error().message);
+		} else {
+			const std::optional<script::Message> refusal = Game::rodRefusal(*check);
+			menus.answerItemUse(!refusal, refusal ? std::optional(std::pair{refusal->bank, refusal->index}) : std::nullopt);
+			if (!refusal) {
+				failed(game.useRod(*rod));
+			}
+		}
 	} else if (item && *item != kBicycle) {
 		menus.answerItemUse(false);  // other items' uses are not done (pocket-screen.md, The item menu)
 	} else if (item) {
