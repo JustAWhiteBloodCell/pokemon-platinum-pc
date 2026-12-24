@@ -42,6 +42,7 @@ inline constexpr int kUsable = 100, kEmpty = -1;
 // A slot Taunt or Disable bars starts here, and no flag reads it (battle.md: Taunt; Disable).
 inline constexpr int kBarred = 0;
 inline constexpr int kUseless = -10;      // flag 0: a move that cannot work
+inline constexpr int kAbsorbed = -12;     // flag 0: an ability that takes the move (battle.md, The AI's ability guess)
 inline constexpr int kCalmMindHalf = -8;  // flag 0: Calm Mind or Tickle, only the second stage at its limit
 inline constexpr int kConfused = -5;      // flag 0: confusing a confused target
 // flag 0: Encore at a target already encored (battle-moves.md, Encore)

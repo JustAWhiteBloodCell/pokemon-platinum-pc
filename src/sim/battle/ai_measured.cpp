@@ -18,9 +18,6 @@ std::unexpected<Error> fail(std::string message) {
 
 }  // namespace
 
-// The abilities flag 0 reads against sleep and Thunder Wave, which the engine refuses (battle.md, Sleep).
-constexpr std::array<Ability, 6> kStatusBlocks{Ability::Insomnia,   Ability::VitalSpirit, Ability::Limber,
-                                                   Ability::VoltAbsorb, Ability::MotorDrive,  Ability::MagicGuard};
 
 std::uint32_t hpPercent(const Battler &b) {
 	return b.hp * kPercent / b.maxHp;
@@ -261,16 +258,8 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	if (unmeasuredStatus) {
 		return fail(std::format("battle: the trainer AI with a move of effect {} is not measured", e));
 	}
-	if (m.type == Type::Electric && aiDamaging(m) &&
-	    (target.ability == Ability::VoltAbsorb || target.ability == Ability::MotorDrive)) {
-		return fail(std::format("battle: the trainer AI with an Electric move at ability {} is not measured",
-		                        target.ability));
-	}
-	// Flag 0's -10 at a Wonder Guard target the move is not super effective at (battle-moves.md, Magnitude;
-	// Endeavor).
-	if ((e == Effect::Magnitude || e == Effect::Endeavor || e == Effect::HiddenPower || e == Effect::Return ||
-	     e == Effect::Frustration) &&
-	    target.ability == Ability::WonderGuard) {
+	// Magnitude's own test (battle-moves.md, Magnitude).
+	if (e == Effect::Magnitude && target.ability == Ability::WonderGuard) {
 		return fail(std::format("battle: the trainer AI with effect {} at Wonder Guard is not measured", e));
 	}
 	// Filter and Solid Rock lower a super-effective hit's damage; whether the AI's estimate counts them is
@@ -303,34 +292,21 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		return fail(std::format("battle: the trainer AI with a move of effect {} under flags {:#x} is not measured", e,
 		                        flags));
 	}
-	if ((e == Effect::Poison || e == Effect::Toxic) &&
-	    (target.ability == Ability::Immunity || target.ability == Ability::MagicGuard ||
-	     target.ability == Ability::PoisonHeal || target.ability == Ability::LeafGuard ||
-	     target.ability == Ability::Hydration)) {
-		return fail(std::format("battle: the trainer AI with a poison move at ability {} is not measured",
-		                        target.ability));
-	}
-	// Will-O-Wisp: flag 0's -10 at Water Veil or Magic Guard, and flag 1's draw at a target 4 times weak to Fire
+	// Will-O-Wisp: flag 1's draw at a target 4 times weak to Fire
 	// (battle-moves.md, Will-O-Wisp).
 	if (e == Effect::WillOWisp &&
-	    (target.ability == Ability::WaterVeil || target.ability == Ability::MagicGuard ||
-	     (aiFlag::has(flags, aiFlag::Bit::Attack) &&
-	      typeScore(m.type, target.types, data.types, kNeutralScore) == kFourTimesScore))) {
-		return fail(std::format("battle: the trainer AI with Will-O-Wisp at ability {} or a target 4 times weak to "
-		                        "Fire is not measured", target.ability));
+	    aiFlag::has(flags, aiFlag::Bit::Attack) &&
+	    typeScore(m.type, target.types, data.types, kNeutralScore) == kFourTimesScore) {
+		return fail("battle: the trainer AI with Will-O-Wisp at a target 4 times weak to Fire is not measured");
 	}
 	// Flag 2 reads infatuation, of either, for some effects (battle.md, Infatuation): not measured.
 	const bool infatuation = ((self.condition | target.condition) & kInfatuation) != 0;
 	if (aiFlag::has(flags, aiFlag::Bit::Expert) && infatuation) {
 		return fail("battle: the trainer AI under flag 2 beside infatuation is not measured");
 	}
-	// Leech Seed: flag 0's -10 at Magic Guard (battle-moves.md, Leech Seed).
-	if (e == Effect::LeechSeed && target.ability == Ability::MagicGuard) {
-		return fail("battle: the trainer AI with Leech Seed at Magic Guard is not measured");
-	}
-	// Curse: flag 0's tests with Simple, and its -10 at Magic Guard for a Ghost (battle-moves.md, Curse).
-	if (e == Effect::Curse && (self.ability == Ability::Simple || target.ability == Ability::MagicGuard)) {
-		return fail("battle: the trainer AI with Curse beside Simple or Magic Guard is not measured");
+	// Curse: flag 0's tests with Simple (battle-moves.md, Curse).
+	if (e == Effect::Curse && self.ability == Ability::Simple) {
+		return fail("battle: the trainer AI with Curse beside Simple is not measured");
 	}
 	// Flag 1's draw for Reversal at a target 4 times weak to it, and for Detect (battle-moves.md, Flail and
 	// Reversal; Protect and Detect).
@@ -409,12 +385,6 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	                          target.types[1] == Type::Ghost || target.ability == Ability::WonderGuard)) {
 		return fail("battle: the trainer AI with Bide under flags past 0, 1, 2 and 7, or at a Ghost type or Wonder "
 		            "Guard, is not measured");
-	}
-	if ((e == Effect::PutToSleep || e == Effect::Paralyse || e == Effect::Yawn) &&
-	    (std::ranges::any_of(kStatusBlocks, [&](Ability a) { return target.ability == a; }) ||
-	     (e == Effect::Paralyse && (effectFlags(m.type, target.types, data.types) & noneFlag) != 0))) {
-		return fail(std::format("battle: the trainer AI with effect {} on ability {} or an immune type is not measured",
-		                        e, target.ability));
 	}
 	if ((e == Effect::Confuse || e == Effect::Swagger) &&
 	    (aiFlag::has(flags, aiFlag::Bit::Flag8) || aiFlag::has(flags, aiFlag::Bit::SetupList))) {

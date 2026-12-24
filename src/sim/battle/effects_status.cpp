@@ -26,7 +26,8 @@ Result<bool> keptByAbility(const Battler &target, Stage stage) {
 }
 
 bool cannotMove(Lcg &rng, const Battler &b) {
-	return (b.status & kParalysed) != 0 && rng.next() % kFullParalysisOdds == 0;
+	// Magic Guard: no draw, and it always moves (battle.md, Abilities).
+	return (b.status & kParalysed) != 0 && b.ability != Ability::MagicGuard && rng.next() % kFullParalysisOdds == 0;
 }
 
 Result<bool> chanceToParalyse(Lcg &rng, Battler &user, Battler &target, const Move &move) {
@@ -243,6 +244,10 @@ std::uint16_t residual(Battler &b) {
 	if (b.hp == 0 || (b.status & (kPoisoned | kBurned | kBadlyPoisoned)) == 0) {
 		return 0;
 	}
+	const bool kept = b.ability == Ability::MagicGuard;  // no loss (battle.md, Abilities)
+	if (kept && (b.status & kBadlyPoisoned) == 0) {
+		return 0;
+	}
 	if ((b.status & kBadlyPoisoned) == 0) {
 		// battle.md, Burn and poison; Heatproof halves a burn's loss again, at least 1 (Abilities).
 		const int loss = std::max(1, b.maxHp / kResidualShare);
@@ -250,10 +255,10 @@ std::uint16_t residual(Battler &b) {
 		return static_cast<std::uint16_t>(heatproof ? std::max(1, loss / kHeatproofBurnShare) : loss);
 	}
 	const int share = std::max(1, b.maxHp / kToxicShare);
-	// The counter rises before the loss (battle-moves.md, Toxic).
+	// The counter rises before the loss (battle-moves.md, Toxic), and at Magic Guard too.
 	const std::uint32_t counter = std::min((b.status & kToxicCounter) >> kToxicShift, kToxicMost - 1) + 1;
 	b.status = (b.status & ~kToxicCounter) | counter << kToxicShift;
-	return static_cast<std::uint16_t>(share * static_cast<int>(counter));
+	return kept ? std::uint16_t{0} : static_cast<std::uint16_t>(share * static_cast<int>(counter));
 }
 
 Result<bool> chanceToConfuse(Lcg &rng, const Battler &user, Battler &target, const Move &move) {

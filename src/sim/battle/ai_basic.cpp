@@ -5,19 +5,8 @@
 
 #include <algorithm>
 #include <array>
-#include <format>
-#include <span>
-#include <vector>
 
 namespace pt::sim::battle {
-namespace {
-
-std::unexpected<Error> fail(std::string message) {
-	return std::unexpected(Error{std::move(message)});
-}
-
-}  // namespace
-
 // Flag 0's Acupressure limit with Simple: past +2 (battle-moves.md, Acupressure).
 constexpr std::uint8_t kSimpleLimit = kNeutralStage + 3;
 
@@ -47,13 +36,10 @@ const std::array<Useless, 81> kUselessWhen{{
 	// Worry Seed at an ability it cannot change or that already keeps sleep off, or at a sleeping target not seen
 	// using a move to use asleep (battle-moves-2.md, Worry Seed).
 	{Effect::WorrySeed, [](const Scoring &c, const Move &) {
-		 constexpr std::array kKept{Ability::Truant, Ability::Insomnia, Ability::VitalSpirit,
-		                            Ability::Multitype};
 		 const bool sleepMove = std::ranges::any_of(c.targetSeen, [](std::uint16_t m) {
 			 return m == raw(MoveId::SleepTalk) || m == raw(MoveId::Snore);
 		 });
-		 return std::ranges::contains(kKept, static_cast<Ability>(c.target.ability)) ||
-		        ((c.target.status & kSleepBits) != 0 && !sleepMove);
+		 return (c.target.status & kSleepBits) != 0 && !sleepMove;
 	 }},
 	// Stockpile at a count of 3; Spit Up and Swallow at 0, Swallow also at a type it cannot touch and, as
 	// Recover's block, at full HP (battle-moves.md, Stockpile, Spit Up and Swallow). Spit Up's untouched
@@ -227,7 +213,7 @@ const std::array<Useless, 81> kUselessWhen{{
 	 score::kWeatherUp},
 	// Knock Off at a target with no item, or with Sticky Hold (battle-moves.md, Knock Off).
 	{Effect::KnockOff, [](const Scoring &c, const Move &) {
-		 return c.target.item == 0 || c.target.ability == Ability::StickyHold;
+		 return c.target.item == 0;
 	 }},
 	// Stealth Rock with rocks already on the target's side, or no member there to come in (battle-moves.md,
 	// Stealth Rock).
@@ -242,10 +228,10 @@ const std::array<Useless, 81> kUselessWhen{{
 	// battle-moves.md, Leech Seed
 	{Effect::LeechSeed, [](const Scoring &c, const Move &) { return seedless(c.target); }},
 	// Roar and Whirlwind with no member on the target's side to come in, or at Suction Cups (battle-moves.md,
-	// Roar and Whirlwind); Roar's test for Soundproof is not measured, as the sound load refuses Soundproof.
+	// Roar and Whirlwind); both abilities are the guess's.
 	{Effect::Roar,
 	 [](const Scoring &c, const Move &) {
-		 return c.targetReserves == 0 || c.target.ability == Ability::SuctionCups;
+		 return c.targetReserves == 0;
 	 }},
 	// Curse: a Ghost's at a target already cursed; another's with its Attack stage at the limit, else its Defence's
 	// (battle-moves.md, Curse).
@@ -271,300 +257,24 @@ const std::array<Useless, 81> kUselessWhen{{
 
 // Flag 0: a move that cannot work loses (battle.md, The enemy's choice; Confusion; Sleep; Teleport;
 // battle-moves.md, Lucky Chant; Lock-On; Calm Mind).
-// One of flag 0's loads of the target's ability, and the abilities its script tests next (battle.md, The AI's
-// ability guess).
-struct AbilityLoad {
-	std::array<Ability, 6> tested{};
-	std::size_t count = 0;
-};
-constexpr AbilityLoad kAbsorbLoad{{Ability::VoltAbsorb, Ability::MotorDrive, Ability::WaterAbsorb, Ability::FlashFire,
-                                   Ability::WonderGuard, Ability::Levitate},
-                                  6};
-constexpr AbilityLoad kSoundLoad{{Ability::Soundproof}, 1};
-constexpr AbilityLoad kCutterLoad{{Ability::HyperCutter}, 1};
-constexpr AbilityLoad kClearBodyLoad{{Ability::ClearBody, Ability::WhiteSmoke}, 2};
-constexpr AbilityLoad kPoisonLoad{{Ability::Immunity, Ability::MagicGuard, Ability::PoisonHeal, Ability::LeafGuard}, 4};
-constexpr AbilityLoad kRainLoad{{Ability::Hydration}, 1};
-constexpr AbilityLoad kIceBodyLoad{{Ability::IceBody}, 1};
-constexpr AbilityLoad kWispLoad{{Ability::WaterVeil, Ability::MagicGuard}, 2};
-constexpr AbilityLoad kCurseLoad{{Ability::MagicGuard}, 1};
-constexpr AbilityLoad kNoGuardLoad{{Ability::NoGuard}, 1};
-constexpr AbilityLoad kWonderGuardLoad{{Ability::WonderGuard}, 1};
-constexpr AbilityLoad kDampLoad{{Ability::Damp}, 1};  // Self-Destruct's (battle-moves.md, Self-Destruct)
-// Worry Seed's (battle-moves-2.md, Worry Seed).
-constexpr AbilityLoad kWorryLoad{
-	{Ability::Truant, Ability::Insomnia, Ability::VitalSpirit, Ability::Multitype}, 4};
-// Magnitude's: a Mold Breaker test on the load before, then Levitate's load (battle-moves.md, Magnitude).
-constexpr AbilityLoad kMagnitudeLoad{{Ability::MoldBreaker, Ability::Levitate}, 2};
-// Sleep's, paralysis's, Thunder Wave's second and Accuracy down's first (battle.md, The AI's ability guess).
-constexpr AbilityLoad kSleepLoad{{Ability::Insomnia, Ability::VitalSpirit}, 2};
-constexpr AbilityLoad kLimberLoad{{Ability::Limber, Ability::MagicGuard}, 2};
-constexpr AbilityLoad kVoltLoad{{Ability::MotorDrive, Ability::VoltAbsorb}, 2};
-constexpr AbilityLoad kKeenEyeLoad{{Ability::KeenEye, Ability::NoGuard}, 2};
-constexpr AbilityLoad kOwnTempoLoad{{Ability::OwnTempo}, 1};  // the confusing moves' (battle-moves.md, Swagger)
-constexpr std::uint16_t kThunderWave = 86;  // the one paralysis move with a second load
-// The stat drops whose guess is Clear Body's load past the stage test, and the stat each lowers.
-constexpr std::array<std::pair<Effect, std::size_t>, 4> kClearBodyDrops{{{Effect::LowerDefence, Defence},
-                                                                         {Effect::HarshlyLowerDefence, Defence},
-                                                                         {Effect::HarshlyLowerSpeed, Speed},
-                                                                         {Effect::HarshlyLowerSpDefence, SpDefence}}};
-// The effects whose guess is the sound load alone (battle.md, The AI's ability guess).
-constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::PriorityDamage, Effect::ParalysisChance,
-                                Effect::PoisonChance, Effect::BurnChance,
-                                Effect::FlinchChance, Effect::ConfusionChance, Effect::RaiseDefence, Effect::LowerAttack, Effect::Poison, Effect::FocusEnergy,
-                                // the stat drops by chance load as plain damage (battle.md, The AI's ability guess)
-                                Effect::LowerAttackChance, Effect::LowerDefenceChance, Effect::LowerSpeedChance,
-                                Effect::LowerSpAttackChance, Effect::LowerSpDefenceChance, Effect::LowerAccuracyChance,
-                                Effect::FakeOut, Effect::Drain, Effect::MudSport, Effect::WaterSport,
-                                Effect::AquaRing, Effect::Ingrain, Effect::RaiseAllChance, Effect::WakeUpSlap,
-                                Effect::FollowMe, Effect::Metronome, Effect::RaiseAttackChance,
-                                Effect::RaiseDefenceChance,
-                                Effect::Reflect, Effect::LightScreen, Effect::MorningSun, Effect::Recover,
-                                Effect::Roost, Effect::Rest,
-                                Effect::Refresh, Effect::Acupressure, Effect::Feint, Effect::Gravity,
-                                Effect::Mimic, Effect::HighCritical, Effect::Earthquake, Effect::Revenge,
-                                Effect::SuckerPunch, Effect::Recharge, Effect::Safeguard, Effect::Flail,
-                                Effect::Protect, Effect::Taunt, Effect::Torment, Effect::Spite, Effect::Gust,
-                                Effect::SkyUppercut,
-                                Effect::Splash,
-                                Effect::Charge, Effect::Endeavor, Effect::Rage, Effect::HiddenPower,
-                                Effect::Encore, Effect::Selfdestruct, Effect::Rollout, Effect::Endure,
-                                Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
-                                Effect::Assist, Effect::Wish,
-                                Effect::FalseSwipe, Effect::Payback, Effect::Assurance, Effect::BrickBreak,
-                                Effect::FuryCutter,
-                                Effect::UTurn, Effect::BeatUp, Effect::Disable, Effect::HelpingHand,
-                                Effect::BugBite, Effect::KnockOff, Effect::Chatter, Effect::Uproar,
-                                Effect::Rampage, Effect::Tailwind,
-                                Effect::Sandstorm, Effect::StealthRock, Effect::Roar,
-                                Effect::ToxicSpikes,
-                                Effect::BatonPass, Effect::RolePlay, Effect::MultiHit,
-                                // no block of their own (~/pt-explainer/out/ability-guess-effects-2.txt)
-                                Effect::BurnAndThaw, Effect::Pursuit, Effect::Stomp, Effect::NeverMiss,
-                                Effect::LowerOwnDefences, Effect::Recoil, Effect::HammerArm,
-                                Effect::PowerSwap, Effect::GuardSwap, Effect::BellyDrum,
-                                Effect::NaturalGift, Effect::SharplyRaiseSpeed, Effect::SpAttackFall, Effect::Brine,
-                                Effect::Bounce, Effect::FireFang, Effect::IceFang, Effect::RecoilThird,
-                                Effect::HealBell};
-// The effects with a branch of their own in guessAbilities.
-constexpr std::array kGuessBranches{Effect::LowerAttack, Effect::HarshlyLowerAttack, Effect::LowerSpeed,
-                                    Effect::LowerAccuracy, Effect::LowerEvasion, Effect::Confuse, Effect::Swagger,
-                                    Effect::PutToSleep, Effect::Paralyse, Effect::Poison, Effect::Toxic,
-                                    Effect::WillOWisp, Effect::SunnyDay, Effect::RainDance, Effect::Hail,
-                                    Effect::Curse, Effect::LeechSeed, Effect::Bide, Effect::SuperFang,
-                                    Effect::Punishment, Effect::Psywave,
-                                    Effect::Minimize,
-                                    Effect::WeightPower, Effect::Return, Effect::Frustration, Effect::Selfdestruct,
-                                    Effect::WorrySeed, Effect::Tickle, Effect::Memento, Effect::Magnitude};
-
-// Flag 0's loads of the target's ability for one move, before its scores: a target whose species has two abilities
-// draws once per load, an odd draw the first. The engine reads the true ability after, so a load whose tests one of
-// the two abilities meets is refused, as are the loads of effects not walked. The AI's memory of a shown ability is
-// not played: a load always draws (battle.md, The AI's ability guess).
-bool abilityGuessWalked(std::uint16_t effect) {
-	const auto e = static_cast<Effect>(effect);
-	return std::ranges::contains(kSoundOnly, e) || std::ranges::contains(kGuessBranches, e) ||
-	       std::ranges::contains(kClearBodyDrops, e, &std::pair<Effect, std::size_t>::first);
-}
-
-// Flag 0 estimates all four moves twice for each damaging move, before the ability loads and again before the sound
-// load; each time a Psywave among them draws, as in the battle (battle-moves-2.md, Psywave's estimate).
-void drawEstimates(Scoring &c, const Move &m) {
-	if (!aiDamaging(m) || unestimated(m)) {
-		return;
-	}
-	for (std::size_t s = 0; s < c.moves.size(); ++s) {
-		if (c.moves[s] != nullptr && c.moves[s]->effect == Effect::Psywave) {
-			const std::uint32_t tenths = c.rng.next() % kPsywaveSpan + kPsywaveLeast;
-			c.estimated[s] = static_cast<std::uint16_t>(c.self.level * tenths / kPsywaveShare);
-		}
-	}
-}
-
-Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
-	const Battler &target = c.target;
-	if (target.species >= c.data.species.size()) {
-		return fail(std::format("battle: no species {}", target.species));
-	}
-	const auto &pair = c.data.species[target.species].abilities;
-	const auto known = static_cast<Ability>(target.ability);
-	const bool reached = !untouched(m, target, c.data.types);
-	if (pair[0] == 0 || pair[1] == 0 || std::ranges::find(kAlwaysKnown, known) != kAlwaysKnown.end()) {
-		if (reached) {
-			drawEstimates(c, m);
-		}
-		return {};
-	}
-	std::array<const AbilityLoad *, 4> loads{};
-	std::size_t count = 0;
-	if (aiDamaging(m) && untouched(m, target, c.data.types)) {
-		return fail("battle: the trainer AI's ability guess for a move without effect is not measured");
-	}
-	if (aiDamaging(m) && c.estimated[s] != 0 && c.self.ability != static_cast<std::uint8_t>(Ability::MoldBreaker)) {
-		loads[count++] = &kAbsorbLoad;
-	}
-	loads[count++] = &kSoundLoad;
-	const bool poisonProof = std::ranges::any_of(target.types, [](std::uint8_t t) {
-		return t == raw(Type::Poison) || t == raw(Type::Steel);
-	});
-	// Charm's harsh drop loads as Attack down does (the explainer's forest read-ahead, block 0x341).
-	if ((m.effect == Effect::LowerAttack || m.effect == Effect::HarshlyLowerAttack) &&
-	    target.stages[Attack] != kMinStage) {
-		loads[count++] = &kCutterLoad;
-		loads[count++] = &kClearBodyLoad;
-	} else if (m.effect == Effect::LowerSpeed) {
-		// Past the lowest-stage and Speed Boost tests, which read no draw (battle.md, The AI's ability guess).
-		if (target.stages[Speed] != kMinStage && pair[0] != raw(Ability::SpeedBoost) &&
-		    pair[1] != raw(Ability::SpeedBoost)) {
-			loads[count++] = &kClearBodyLoad;
-		}
-	} else if (const auto drop = std::ranges::find(kClearBodyDrops, static_cast<Effect>(m.effect),
-	                                               &std::pair<Effect, std::size_t>::first);
-	           drop != kClearBodyDrops.end()) {
-		if (target.stages[drop->second] != kMinStage) {
-			loads[count++] = &kClearBodyLoad;
-		}
-	} else if (m.effect == Effect::LowerAccuracy || m.effect == Effect::LowerEvasion) {
-		const std::size_t stat = m.effect == Effect::LowerAccuracy ? Accuracy : Evasion;
-		if (target.stages[stat] != kMinStage && c.self.ability != raw(Ability::NoGuard)) {
-			loads[count++] = m.effect == Effect::LowerAccuracy ? &kKeenEyeLoad : &kNoGuardLoad;
-			loads[count++] = &kClearBodyLoad;
-		}
-	} else if (m.effect == Effect::Confuse || m.effect == Effect::Swagger) {
-		// Past the already-confused test, which reads no draw.
-		if ((target.condition & kConfusionTurns) == 0) {
-			loads[count++] = &kOwnTempoLoad;
-		}
-	} else if (m.effect == Effect::PutToSleep) {
-		if (target.status == 0 && !c.targetGuarded) {
-			loads[count++] = &kSleepLoad;
-		}
-	} else if (m.effect == Effect::Paralyse) {
-		if (!untouched(m, target, c.data.types)) {
-			loads[count++] = &kLimberLoad;
-			if (c.self.moves[s] == kThunderWave && c.self.ability != raw(Ability::MoldBreaker)) {
-				loads[count++] = &kVoltLoad;
-			}
-		}
-	} else if ((m.effect == Effect::Poison || m.effect == Effect::Toxic) && !poisonProof) {
-		loads[count++] = &kPoisonLoad;
-		loads[count++] = &kRainLoad;
-	} else if (m.effect == Effect::WillOWisp) {
-		loads[count++] = &kWispLoad;
-	} else if (m.effect == Effect::SunnyDay || (m.effect == Effect::RainDance && !rainAbility(c.self))) {
-		if (c.self.ability != Ability::FlowerGift) {  // it skips to the sun test (battle-moves-2.md, Flower Gift)
-			loads[count++] = &kRainLoad;
-		}
-	} else if (m.effect == Effect::Hail) {
-		// Only past the test for hail already up (battle-moves.md, Rain Dance and Hail).
-		if (c.weather != Weather::Hail) {
-			loads[count++] = &kIceBodyLoad;
-		}
-	} else if (m.effect == Effect::Curse) {
-		// A Ghost's Curse loads the target's again unless it is already cursed (battle-moves.md, Curse).
-		if (ghostly(c.self) && (target.condition & kCursed) == 0) {
-			loads[count++] = &kCurseLoad;
-		}
-	} else if (m.effect == Effect::LeechSeed) {
-		// Only past the seeded and Grass tests (battle-moves.md, Leech Seed).
-		if (!seedless(target)) {
-			loads[count++] = &kCurseLoad;
-		}
-	} else if (m.effect == Effect::Bide || m.effect == Effect::SuperFang || m.effect == Effect::Punishment ||
-	           m.effect == Effect::Psywave) {
-		// Bide's block (Sonic Boom's) loads the target's again for Wonder Guard, past the immune test (battle.md,
-		// The AI's ability guess).
-		if (!untouched(m, target, c.data.types)) {
-			loads[count++] = &kWonderGuardLoad;
-		}
-	} else if (m.effect == Effect::Minimize) {
-		loads[count++] = &kNoGuardLoad;
-	} else if (m.effect == Effect::WeightPower || m.effect == Effect::Return || m.effect == Effect::Frustration) {
-		loads[count++] = &kWonderGuardLoad;
-	} else if (m.effect == Effect::Selfdestruct) {
-		if (c.self.ability != raw(Ability::MoldBreaker)) {
-			loads[count++] = &kDampLoad;
-		}
-	} else if (m.effect == Effect::WorrySeed) {
-		loads[count++] = &kWorryLoad;
-	} else if (m.effect == Effect::Tickle || m.effect == Effect::Memento) {
-		// Clear Body's load, unless the user has Mold Breaker (battle-moves.md, Tickle; Memento).
-		if (c.self.ability != raw(Ability::MoldBreaker)) {
-			loads[count++] = &kClearBodyLoad;
-		}
-	} else if (m.effect == Effect::Magnitude) {
-		loads[count++] = &kMagnitudeLoad;
-		loads[count++] = &kWonderGuardLoad;
-	} else if (std::ranges::find(kSoundOnly, static_cast<Effect>(m.effect)) == kSoundOnly.end()) {
-		return fail(std::format("battle: the trainer AI's ability guess with a move of effect {} is not measured",
-		                        static_cast<int>(m.effect)));
-	}
-	for (std::size_t i = 0; i < count; ++i) {
-		if (loads[i] == &kSoundLoad && reached) {
-			drawEstimates(c, m);
-		}
-		if (loads[i] == &kOwnTempoLoad) {
-			// Its test reads the drawn ability: an odd draw gives the first, an even one the second.
-			const std::uint8_t drawn = (c.rng.next() & 1) != 0 ? pair[0] : pair[1];
-			c.guessedOwnTempo[s] = drawn == raw(Ability::OwnTempo);
-			continue;
-		}
-		c.rng.next();  // the guess: the engine reads the true ability, so the drawn one is not kept
-		const auto tested = std::span(loads[i]->tested).first(loads[i]->count);
-		for (std::uint8_t a : pair) {
-			if (std::ranges::find(tested, static_cast<Ability>(a)) != tested.end()) {
-				return fail(std::format("battle: the trainer AI's guess between abilities {} and {} is not measured",
-				                        pair[0], pair[1]));
-			}
-		}
-	}
-	return {};
-}
-
-namespace {
-
-// Whether flag 0 reads Own Tempo on the target: the drawn ability when its species has two, else the one it has.
-bool ownTempo(const Scoring &c, std::size_t s) {
-	const auto &pair = c.data.species[c.target.species].abilities;
-	const bool two = pair[0] != 0 && pair[1] != 0;
-	return two ? c.guessedOwnTempo[s] : c.target.ability == raw(Ability::OwnTempo);
-}
-
-}  // namespace
-
 Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 	drawEstimates(c, m);
-	if (auto r = guessAbilities(c, s, m); !r) {
-		return r;
+	auto ended = guessAbilities(c, s, m);
+	if (!ended) {
+		return std::unexpected(ended.error());
+	}
+	if (*ended) {
+		return {};  // the first penalty ends flag 0's script for the move
 	}
 	const Battler &self = c.self, &target = c.target;
 	if ((m.effect == Effect::Confuse || m.effect == Effect::Swagger) && (target.condition & kConfusionTurns) != 0) {
 		c.score[s] += score::kConfused;
 	} else if ((m.effect == Effect::Confuse || m.effect == Effect::Swagger) &&
-	           (ownTempo(c, s) || c.targetGuarded)) {
+	           c.targetGuarded) {
 		c.score[s] += score::kUseless;  // battle-moves.md, Swagger; Safeguard
 	}
 	if ((m.effect == Effect::PutToSleep || m.effect == Effect::Paralyse || m.effect == Effect::Yawn) &&
 	    target.status != 0) {
-		c.score[s] += score::kUseless;
-	}
-	// A damaging move the chart gives no effect against the target (battle.md, The enemy's choice: flag 0); Natural
-	// Gift's and the one-hit knock-outs' own blocks read it (battle-moves.md, Natural Gift; Horn Drill).
-	if (aiDamaging(m) && m.effect != Effect::NaturalGift && m.effect != Effect::OneHitKnockOut &&
-	    untouched(m, target, c.data.types)) {
-		c.score[s] += score::kUseless;
-	}
-	// A move on the AI's sound list at Soundproof, unless the AI has Mold Breaker (battle.md, Abilities).
-	// The AI reads the species' ability: a battler whose ability is not its species' one is refused (two
-	// abilities, one of them Soundproof, the guess refuses).
-	const auto &kinds = c.data.species[target.species].abilities;
-	const bool single = kinds[1] == 0 || kinds[1] == kinds[0];
-	const auto sound = raw(Ability::Soundproof);
-	if (single && kinds[0] != target.ability && (kinds[0] == sound || target.ability == sound)) {
-		return fail("battle: the trainer AI at Soundproof not its species' own is not measured");
-	}
-	if (single && kinds[0] == sound && self.ability != Ability::MoldBreaker &&
-	    std::ranges::contains(kAiSoundMoves, static_cast<MoveId>(self.moves[s]))) {
 		c.score[s] += score::kUseless;
 	}
 	for (const Useless &u : kUselessWhen) {
@@ -590,11 +300,13 @@ Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 	} else if (change->also != Hp && atLimit(change->also)) {
 		c.score[s] += score::kCalmMindHalf;
 	} else if (!change->self) {
-		auto blocked = keptByAbility(target, change->stage);
-		if (!blocked) {
-			return std::unexpected(blocked.error());
+		if (!twoAbilities(c)) {  // with two, the guess above has read it
+			auto blocked = keptByAbility(target, change->stage);
+			if (!blocked) {
+				return std::unexpected(blocked.error());
+			}
+			c.score[s] += *blocked ? score::kUseless : 0;
 		}
-		c.score[s] += *blocked ? score::kUseless : 0;
 	}
 	return {};
 }

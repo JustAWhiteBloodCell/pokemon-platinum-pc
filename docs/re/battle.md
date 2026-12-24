@@ -27,10 +27,10 @@ replacements replay the harness's records turn by turn (battle-doubles.md, Multi
 What is refused up front is not all: a turn is also refused when a rule it meets is not measured.
 `battle_play_on_test` plays the 26 trainer battles on the story's required path with two parties and 50 seeds each, by
 the best move each turn
-(`PT_PLAY_ON_SEEDS=50`, 2026-12-24): by the measured rules alone (`PT_PLAY_ON_STRICT=1`) 1478 of the 2600 battles reach
+(`PT_PLAY_ON_SEEDS=50`, 2026-12-24): by the measured rules alone (`PT_PLAY_ON_STRICT=1`) 2090 of the 2600 battles reach
 their end. In play all 2600 do, by the engine's own fallbacks
-([battle-engine.md](../design/battle-engine.md), Playing on), 67 kinds of rule passed over. The test lists each by how
-often it is met.
+([battle-engine.md](../design/battle-engine.md), Playing on). The test lists each rule passed over by how often it is
+met.
 
 ## States
 
@@ -340,10 +340,9 @@ stops. Without the draw after a knock-out, 6 of para-ko's 18 turns differ. No fo
 battler in the doubles cases.
 
 **Not measured, refused by the engine:** other status bits (sleep, poison, burn, freeze), Quick Feet (95), Limber (7)
-and Shield Dust (19) against the chance, Synchronize onto a user with Limber, a run, switch, ball or item while a
-battler has a status, effect 6 on a target its type cannot touch, Serene Grace (32) on the user, and Magic Guard (98)
-on a paralysed battler. The explainer also reads Leaf Guard in sun, a substitute and Safeguard as blocking it; none
-of those is played.
+and Shield Dust (19) against the chance, Synchronize onto a user with Limber, effect 6 on a target its type cannot
+touch, and Serene Grace (32) on the user. The explainer also reads Leaf Guard in sun, a substitute and Safeguard as
+blocking it; none of those is played.
 
 ## Infatuation
 
@@ -529,7 +528,7 @@ beside Tackle (flag 7 with Ember, super effective on the Turtwigs): 36 cases, 18
 poisoned, 138 losses. The minimum of 1 and the halving's rounding are `likely` (synthetic tests only).
 
 **Not measured, refused by the engine:** Water Veil (41), Immunity (17), Leaf Guard (102) and Shield Dust (19) on the
-target, Serene Grace (32) on the user, Guts, Magic Guard and Quick Feet with a status, Synchronize's status on a user
+target, Serene Grace (32) on the user, Guts and Quick Feet with a status, Synchronize's status on a user
 it cannot reach, and a frozen Flame Wheel user (freeze is not played).
 
 ## Freeze
@@ -1915,6 +1914,14 @@ With a third in place of a quarter, 72 of 80; with Mold Breaker not read, 96 of 
 96 of 100; a damaging hit not stopped, 48 of 60. Not run: Normalize, a type changed by Weather Ball or Hidden
 Power. Dry Skin (87) takes Water moves by the same rule (Dry Skin).
 
+**Flash Fire** (18) takes a Fire move with power by the same rule, with no heal: 3 turns of the guess5 cases, HP and
+draws the same as the game's. That the holder's own Fire moves are stronger from then on is not measured, so the engine
+refuses the move there.
+
+**Magic Guard** (98): poison, bad poison and a burn take no HP, while bad poison's counter still rises; and a paralysed
+holder always moves, with no draw. `confirmed`: `battle_turns.py`'s calmguard cases, the player's battler with it and
+each status: 16 cases, 64 of 64 turns the same.
+
 **Technician** (101): a move whose power is 60 or less, Struggle aside, has its power raised by half, truncated,
 before Thick Fat and the pinch abilities; no draw, no message, and the AI's damage estimate uses it too (`likely`,
 from the explainer: the damage base at 0x0225A522). `confirmed`: `battle_turns.py`'s tech cases, the player with
@@ -1990,7 +1997,22 @@ Flag 0's script loads the target's ability with AI command 41 (`~/pt-explainer/o
 load reads the AI's own battler, a battler whose ability the AI has seen (AI memory +0x390 plus the battler), and
 Shadow Tag, Magnet Pull and Arena Trap without a draw. Otherwise, when the species has two abilities, it draws once
 (return address 0x02220F49): an odd value gives the first ability, an even one the second. The drawn ability is not
-remembered, so every load draws again. What writes the memory is not known; the engine takes it as empty.
+remembered, so every load draws again. The memory holds an ability a message has named, until its battler faints or
+leaves (`~/pt-explainer/out/ai-ability-memory-and-item-estimate.txt`, `likely`); the engine takes it as empty, so its
+draws part from the game's after such a message: Electrode's Soundproof or Static, Lanturn's Volt Absorb and Poliwrath's
+Water Absorb, 9 turns of the guess5 cases.
+
+The tests read the drawn ability, true or not, and the first that is met ends flag 0 for the move:
+
+- A damaging move that cannot touch the target, by the chart or by its true Levitate, scores -10 with no load at all.
+- The first load's abilities take the move with -12: Volt Absorb and Motor Drive an Electric one, Water Absorb a Water
+  one, Flash Fire a Fire one, Levitate a Ground one, and Wonder Guard one that is not super effective.
+- Soundproof scores -10 for a move on the sound list, unless the AI has Mold Breaker. So does each ability in the rows
+  below for its move.
+
+`confirmed` by `battle_turns.py`'s guess4 and guess5 cases, a trainer's move beside Tackle under flags 0x01 at a
+species whose abilities no test names (24 moves) and at 18 species with one that a test does, the true ability each in
+turn. Every turn the engine plays is the same, but for those after a shown ability.
 
 For one move against one target, flag 0 loads:
 
@@ -2008,6 +2030,11 @@ For one move against one target, flag 0 loads:
 | sleep (1), the target with no status and no Safeguard | 1 | Insomnia, Vital Spirit |
 | paralysis (67), the target not immune by type | 1 | Limber, Magic Guard |
 | Thunder Wave (move 86), past the row above, the AI's own ability not Mold Breaker | 1 | Motor Drive, Volt Absorb |
+| Evasion up (16) and Minimize | 1 | No Guard |
+| Yawn (187), the target with no status and no Safeguard | 1 | Insomnia, Vital Spirit |
+| a fixed or variable power: 80, 87, 88, 99, 135, 144, 189, 219 and Bide's like, the target not immune by type | 1 | Wonder Guard, unless super effective or with Mold Breaker |
+| Knock Off (188) | 1 | Sticky Hold |
+| Roar (28), the target with a member in reserve, the AI's own ability not Mold Breaker | 1 | Suction Cups |
 
 The stat drops by chance (effects 68 to 73, Bubble's 70 among them) and the multi-hit moves (effect 29, Bone Rush)
 load as plain damage does: the first two rows only, with no stage or Clear Body test
@@ -2030,13 +2057,13 @@ two rows only (battle-moves.md, Focus Energy, Poison Gas and Fake Out; the expla
 it). Quick Attack (103) and Spark's paralysis chance (6) load as plain damage too; Bide's row and Charm's are the
 explainer's forest read-ahead (`~/pt-explainer/out/forest-multi-ai.txt`). `confirmed` by
 `battle_doubles.py`'s forest-own cases, where 204's Pachirisu uses all four against Chansey: 48 of 48 turns the same;
-without Bide's load, 5 of 48. Hidden Power (135) is read with Bide's block too (three loads); the engine loads it as
-plain damage, and no record has settled it.
+without Bide's load, 5 of 48. Every other effect the engine plays has no
+part that loads, but the one-hit knock-outs, Lock-On, Attract, Captivate and Fling, which it refuses here.
 
 All of them come before the chance draws. `confirmed` by count: in the multi battle, the partner (flags 0x7) draws 2
 per target for Tackle and 3 for Growl against Stunky and Glameow, which have two abilities each, and the 30 turns
-replay with these draws. The engine refuses a guess for any other effect, a damaging move without effect, and a load
-whose tests either of the two abilities meets, since it reads the true ability after the draw.
+replay with these draws. The engine refuses what Hydration, Ice Body and Magnitude's own
+load do when met.
 
 ## Not known
 
@@ -2044,7 +2071,7 @@ whose tests either of the two abilities meets, since it reads the true ability a
   to the turn.
 - The field that says the enemy will switch.
 - How the battle generator is seeded at the start of a battle.
-- The AI's ability guess for effects not in its table, and what fills the AI's memory of a shown ability.
+- Which messages fill the AI's memory of a shown ability, one by one (the explainer has a list, `likely`).
 - Doubles: the AI's choice when Ralts was at level 1 (a scratch case): it took Leer over Tackle where the table's
   scores tie and the tie-break drew for Tackle; what scored it is not known.
 - The switch-out test's steps 2, 3, 4 and 6 (not run), and a trainer's switch out at equal speeds.

@@ -53,7 +53,6 @@ struct Scoring {
 	std::array<const Move *, 4> moves{};
 	std::array<Move, 4> own{};  // each slot's move as the AI reads it: Hidden Power's type and power (battle.md)
 	std::array<std::uint16_t, 4> estimated{};
-	std::array<bool, 4> guessedOwnTempo{};  // Own Tempo's load drew it (battle.md, The AI's ability guess)
 	std::uint16_t best = 0, strongest = 0;
 	std::array<int, 4> score{};
 
@@ -148,7 +147,10 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 Result<void> measuredStatMove(const Battler &self, const Battler &target, const Move &m, std::uint32_t flags,
                               std::array<bool, 2> winds);
 bool hazeChangesNothing(const Scoring &c);
-Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m);
+// Whether a penalty of the guess ended flag 0 for the move; and whether the target's species has two abilities.
+Result<bool> guessAbilities(Scoring &c, std::size_t s, const Move &m);
+bool twoAbilities(const Scoring &c);
+void drawEstimates(Scoring &c, const Move &m);
 Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m);
 Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m);
 Result<void> scoreWringOut(Scoring &c, std::size_t s, const Move &m);

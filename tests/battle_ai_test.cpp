@@ -252,7 +252,7 @@ void choices() {
 		auto got = chooseEnemy(m, more);
 		PT_CHECK(got && *got == 1);
 	}
-	BattleState leer = wild(1);  // Leer's guess is Clear Body's load; Calm Mind's is not walked
+	BattleState leer = wild(1);  // Leer's guess has Clear Body's load, Calm Mind's only the common ones
 	leer.kind = Kind::Trainer;
 	leer.aiFlags = 1;
 	leer.battlers[0].species = 3;
@@ -261,7 +261,7 @@ void choices() {
 	BattleState calm = leer;
 	PT_CHECK(chooseEnemy(leer, d).has_value());
 	calm.battlers[1].moves = {112, 0, 0, 0};
-	PT_CHECK(!chooseEnemy(calm, d));
+	PT_CHECK(chooseEnemy(calm, d).has_value());
 	// Flag 0 at the lowest stage, flag 9, and flags not measured.
 	BattleState s = wild(7);
 	s.kind = Kind::Trainer;

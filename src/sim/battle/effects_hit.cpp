@@ -544,10 +544,12 @@ struct Absorber {
 	Ability ability;
 	Type type;
 	bool needsPower;
+	bool heals = true;
 };
 constexpr std::array kAbsorbers{Absorber{Ability::WaterAbsorb, Type::Water, true},
                                 Absorber{Ability::DrySkin, Type::Water, true},
-                                Absorber{Ability::VoltAbsorb, Type::Electric, false}};
+                                Absorber{Ability::VoltAbsorb, Type::Electric, false},
+                                Absorber{Ability::FlashFire, Type::Fire, true, false}};
 
 bool absorb(Context &c, std::uint8_t target, Action &a) {
 	BattleState &s = c.state;
@@ -562,7 +564,7 @@ bool absorb(Context &c, std::uint8_t target, Action &a) {
 	if (row == kAbsorbers.end()) {
 		return false;
 	}
-	const auto heal = static_cast<std::uint16_t>(std::max(foe.maxHp / kAbsorbShare, 1));
+	const int heal = row->heals ? std::max(foe.maxHp / kAbsorbShare, 1) : 0;
 	a.absorbed = static_cast<std::uint16_t>(std::min<int>(heal, foe.maxHp - foe.hp));
 	foe.hp = static_cast<std::uint16_t>(foe.hp + a.absorbed);
 	a.hit = false;
@@ -585,6 +587,12 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 	const Move &m = c.move;
 	if (m.type == Type::Electric && foe.ability == Ability::MotorDrive) {
 		return fail(std::format("battle: an Electric move at ability {} is not measured", foe.ability));
+	}
+	if (m.type == Type::Fire && m.power != 0 && foe.ability == Ability::FlashFire) {
+		// It takes the move (battle.md, Abilities); that its own Fire moves are stronger from then on is not played.
+		if (auto r = unmeasured(c.data, "battle: Flash Fire lit by a Fire move is not played"); !r) {
+			return r;
+		}
 	}
 	Action a = actionOf(c, target);
 	if (s.criticals) {

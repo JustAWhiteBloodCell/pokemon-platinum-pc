@@ -136,7 +136,7 @@ Result<void> playable(const Battler &b, const Data &data, bool doubles) {
 		return fail(std::format("battle: held items are not played (species {} holds item {})", b.species, b.item));
 	}
 	if ((b.status & ~(kParalysed | kSleepTurns | kPoisoned | kBurned | kFreezeBit | kBadlyPoisoned | kToxicCounter)) != 0 ||
-	    (b.status != 0 && (b.ability == Ability::QuickFeet || b.ability == Ability::MagicGuard))) {
+	    (b.status != 0 && b.ability == Ability::QuickFeet)) {
 		return fail(std::format("battle: status {:#x} of species {} with ability {} is not played", b.status, b.species,
 		                        b.ability));
 	}

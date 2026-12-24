@@ -1174,6 +1174,38 @@ CASES.update({f"guess3-{move}-{k}": Case(
 	{**LONG, (0, 0x00): u16(GEODUDE), (0, TYPES): bytes([ROCK, GROUND_TYPE]), (0, ABILITY): bytes([ROCK_HEAD]),
 	 (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([10, 35])}, flags=0x01)
 	for move in (97, 437, 362, 340, 424, 423, 270) for k in range(3)})
+# The same for moves of the effects with a part of their own, or with none (battle.md, The AI's ability guess), each
+# beside Tackle at Geodude, whose abilities no test names.
+GUESS_MOVES = (8, 239, 305, 342, 394, 57, 59, 422, 104, 281, 69, 63, 175, 237, 283, 282, 95, 86, 92, 45, 112, 243, 322,
+               347, 451)
+CASES.update({f"guess4-{move}-{k}": Case(
+	TRAINER, (0xA1000000 + 0x1D2E3F5 * k + move * 0x100) & 0xFFFFFFFF, None, 2,
+	{**LONG, (0, 0x00): u16(GEODUDE), (0, TYPES): bytes([ROCK, GROUND_TYPE]), (0, ABILITY): bytes([ROCK_HEAD]),
+	 (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([10, 35])}, flags=0x01)
+	for move in GUESS_MOVES for k in range(3)})
+# A guess that meets a test: the trainer's move at a species with an ability its part tests, the true ability each of
+# the species's in turn. (species, types, abilities, moves)
+GUESSED = {
+	"drifblim": (437, (8, 14), (26, 85), (89, 52, 45)), "rapidash": (78, (10, 10), (50, 18), (52, 45, 95)),
+	"lanturn": (171, (11, 13), (10, 35), (85, 86, 84)), "poliwrath": (62, (11, 1), (11, 6), (55, 120)),
+	"noctowl": (164, (0, 2), (15, 51), (95, 28, 281)), "primeape": (57, (1, 1), (72, 83), (95, 281)),
+	"persian": (53, (0, 0), (7, 101), (86, 78)), "clefable": (36, (0, 0), (98,), (86, 92, 73, 261)),
+	"tentacruel": (73, (11, 3), (29, 64), (45, 81, 39)), "kingler": (99, (11, 11), (52, 75), (45, 204)),
+	"grumpig": (326, (14, 14), (47, 20), (48, 207)), "electrode": (101, (13, 13), (43, 9), (45, 48, 304, 47)),
+	"muk": (89, (3, 3), (1, 60), (282, 92)), "gastrodon": (423, (11, 4), (60, 114), (282,)),
+	"electivire": (466, (13, 13), (78,), (85, 86, 84)), "vaporeon": (134, (11, 11), (11,), (55, 33)),
+	"torterra": (389, (12, 4), (65,), (86, 85)), "machamp": (68, (1, 1), (62, 99), (104, 107)),
+}
+CASES.update({f"guess5-{name}-{move}-{k}": Case(
+	TRAINER, (0xA0000000 + 0x1D2E3F5 * k + move * 0x100 + species) & 0xFFFFFFFF, None, 2,
+	{**LONG, (0, 0x00): u16(species), (0, TYPES): bytes(types), (0, ABILITY): bytes([abilities[k % len(abilities)]]),
+	 (1, 0x0C): u16(move) + u16(33 if move != 33 else 45), (1, 0x2C): bytes([10, 35])}, flags=0x01)
+	for name, (species, types, abilities, moves) in GUESSED.items() for move in moves for k in range(6)})
+# Magic Guard (98) in the player's battler with a status: no loss at the turn's end and no draw to be stopped.
+CASES.update({f"calmguard-{name}-{k}": Case(
+	TRAINER, (0x9F000000 + 0x1D2E3F5 * k + status * 0x100) & 0xFFFFFFFF, None, 4,
+	{**LONG, (0, ABILITY): bytes([98]), (0, 0x6C): bytes([status])}, flags=0x01)
+	for name, status in (("poison", 0x08), ("burn", 0x10), ("paralysis", 0x40), ("toxic", 0x80)) for k in range(4)})
 # Psywave (149, effect 88; battle-moves-2.md) beside Tackle for the trainer's Pokémon under flags 0x01 and 0x05,
 # at a player its type can touch, one it cannot (Dark, 17) and Geodude with its two abilities.
 PSYWAVE, DARK_TYPE = 149, 17
