@@ -50,3 +50,8 @@ void wakeUpSlap();
 void metronome();
 void freezing();
 void wrapAndBind();
+void recoilFaint();
+void futureSightEnds();
+void uTurnFaint();
+void lastMoveEnds();
+void thickFat();

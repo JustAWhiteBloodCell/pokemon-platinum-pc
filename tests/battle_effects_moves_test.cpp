@@ -184,7 +184,7 @@ void psywave() {
 	PT_CHECK(seen.size() > 3);
 }
 
-// Focus Energy (battle-moves.md, Focus Energy): no draw; it sets the user's focus bit and fails when the bit
+// Focus Energy (battle-moves-2.md, Focus Energy): no draw; it sets the user's focus bit and fails when the bit
 // is set.
 void focusEnergy() {
 	Data d = data();
@@ -200,7 +200,7 @@ void focusEnergy() {
 	PT_CHECK(t && (s.battlers[0].condition & kFocused) != 0 && s.battlers[0].pp[0] == 28);
 }
 
-// Poison Gas (battle-moves.md, Poison Gas): poisons a target with no status, and not one with a status
+// Poison Gas (battle-moves-2.md, Poison Gas): poisons a target with no status, and not one with a status
 // already. At a Poison or Steel type, or at Immunity, it is refused.
 void poisonGas() {
 	Data d = data();
@@ -223,7 +223,7 @@ void poisonGas() {
 	PT_CHECK(after(raw(Type::Normal), 0, kBurned) == kBurned);
 }
 
-// Fake Out (battle-moves.md, Fake Out): it hits on its user's first turn; later its failure is refused, not
+// Fake Out (battle-moves-2.md, Fake Out): it hits on its user's first turn; later its failure is refused, not
 // played.
 void fakeOut() {
 	Data d = data();

@@ -102,7 +102,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 102> kMeasuredFlags{{
 	{Effect::Mist, kChantExpertFlags},         // battle-moves.md, Mist: flags 1 and 2 have no block
 	{Effect::Selfdestruct, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},   // battle-moves.md, Self-Destruct
 	{Effect::MeanLook, kChantExpertFlags},     // battle-moves.md, Mean Look
-	{Effect::FocusEnergy, kChantExpertFlags},  // battle-moves.md, Focus Energy, Poison Gas and Fake Out
+	{Effect::FocusEnergy, kChantExpertFlags},  // battle-moves-2.md, Focus Energy, Poison Gas and Fake Out
 	{Effect::GyroBall, kChantExpertFlags},     // battle-moves.md, Gyro Ball: flag 2's block is empty
 	{Effect::Endeavor, kMagnitudeFlags},      // battle-moves.md, Endeavor
 	{Effect::PainSplit, kMagnitudeFlags},     // battle-moves.md, Pain Split

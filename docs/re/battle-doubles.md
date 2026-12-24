@@ -133,14 +133,15 @@ chosen 4 times of 4, as only the +6 predicts. That a partner's stronger move tak
 set up).
 
 **Flag 7 and resisted moves.** Before the strongest-move step, flag 7 reads the move's effectiveness on the target as
-40 × the chart's factors. At 20 (a half) a chance draw takes 1 off when its low byte is 64 or more, unless the
-estimate knocks the target out or the target's ally is at 0% of its HP (HP × 100 / maximum, rounded down: AI command
-7 with battler selector 2, as the explainer reads it). The explainer reads the same step at 10 (a quarter) taking 2
-off, and a super-effective chance after the strongest-move step when it gave nothing (not the strongest, or its draw
-failed): at 80, +1 on 100 or more; at 160, on 64 or more. The engine refuses a quarter under flag 7 (O90).
-`confirmed` for the half step with both foes standing: the doubles para-foes cases, Thunder Shock (Electric) against
-the Turtwigs (Grass), 60 turns, 120 enemy choices the same; for the double step: the doubles burn-foes cases, Ember
-(Fire) against the Turtwigs, 30 turns, 60 enemy choices the same. The four-times step is `likely`. The ally at 0% is `likely` (no case has a fallen player battler then).
+40 × the chart's factors. At 20 (a half) a chance draw takes 1 off when its low byte is 64 or more, unless the estimate
+knocks the target out or the target's ally is at 0% of its HP (HP × 100 / maximum, rounded down: AI command 7 with
+battler selector 2, as the explainer reads it). At 10 (a quarter) the same draw takes 2 off (`confirmed`:
+`battle_doubles.py`'s quarter cases, Tackle at a Rock and Steel player, 12 cases, 72 of 72 turns the same). The
+explainer reads a super-effective chance after the strongest-move step when it gave nothing (not the strongest, or its
+draw failed): at 80, +1 on 100 or more; at 160, on 64 or more. `confirmed` for the half step with both foes standing:
+the doubles para-foes cases, Thunder Shock (Electric) against the Turtwigs (Grass), 60 turns, 120 enemy choices the
+same; for the double step: the doubles burn-foes cases, Ember (Fire) against the Turtwigs, 30 turns, 60 enemy choices
+the same. The four-times step is `likely`. The ally at 0% is `likely` (no case has a fallen player battler then).
 
 **The ROM's trainers.** `battle_doubles_test` (with PT_ROM) lists, for each of the 28 trainers of battle kind 2, the
 moves a double battle does not play and the AI's refusals on its first choice, from the speeds the opening sorts

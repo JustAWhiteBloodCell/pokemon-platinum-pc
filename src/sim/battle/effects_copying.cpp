@@ -269,7 +269,7 @@ Result<void> playBellyDrum(Context &c) {
 }
 
 // Focus Energy: no draw, a pass if it takes and one at the end; it fails while the user has it
-// (battle-moves.md, Focus Energy).
+// (battle-moves-2.md, Focus Energy).
 Result<void> playFocus(Context &c) {
 	Battler &self = c.state.battlers[c.who];
 	Action a = actionOf(c, c.who);

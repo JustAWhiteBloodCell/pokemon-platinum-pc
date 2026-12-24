@@ -29,7 +29,7 @@ constexpr int kRaisedStages = 4;
 // What the switch-out test does not play: the opponent's and the reserves' abilities and items that change it.
 Result<void> switchMeasured(const Battler &self, const Battler &target, std::span<const Battler> reserves,
                             const Data &data) {
-	const Ability blocking[] = {Ability::ShadowTag, Ability::ArenaTrap, Ability::WonderGuard, Ability::Levitate,
+	const Ability blocking[] = {Ability::ShadowTag, Ability::ArenaTrap, Ability::WonderGuard,
 	                            Ability::Normalize};
 	const bool steel = self.types[0] == Type::Steel || self.types[1] == Type::Steel;
 	if (std::ranges::any_of(blocking, [&](Ability a) { return target.ability == a; }) ||
@@ -47,9 +47,16 @@ Result<void> switchMeasured(const Battler &self, const Battler &target, std::spa
 	return {};
 }
 
+// Whether the opponent's Levitate meets a Ground move in the switch-out test: such a move is not super effective, and
+// one of the battler's own is not one that cannot touch either (battle.md, The trainer's switch-out test).
+bool hovers(const Battler &user, const Move &m, const Battler &target, bool gravity) {
+	return m.type == Type::Ground && target.ability == Ability::Levitate && user.ability != Ability::MoldBreaker &&
+	       !gravity && (target.moveEffects & kRooted) == 0;
+}
+
 // Test c: every damaging move has no effect, and there are two or more (refused). Returns which moves are super
 // effective against the opponent.
-Result<std::array<bool, 4>> effectiveMoves(const Battler &self, const Battler &target, const Data &data) {
+Result<std::array<bool, 4>> effectiveMoves(const Battler &self, const Battler &target, bool gravity, const Data &data) {
 	std::size_t useless = 0, touching = 0;
 	std::array<bool, 4> effective{};
 	for (std::size_t s = 0; s < self.moves.size(); ++s) {
@@ -60,7 +67,8 @@ Result<std::array<bool, 4>> effectiveMoves(const Battler &self, const Battler &t
 		if (!m) {
 			return std::unexpected(m.error());
 		}
-		const std::uint8_t flags = effectFlags((*m)->type, target.types, data.types);
+		const std::uint8_t flags =
+			hovers(self, **m, target, gravity) ? std::uint8_t{0} : effectFlags((*m)->type, target.types, data.types);
 		if ((*m)->power != 0) {
 			((flags & noneFlag) != 0 ? useless : touching) += 1;
 		}
@@ -147,7 +155,7 @@ Result<Decision> resistTest(BattleState &state, std::span<const Battler> reserve
 			if (!m) {
 				return std::unexpected(m.error());
 			}
-			h[k] = superEffective(**m, target, data.types);
+			h[k] = !hovers(r, **m, target, state.gravity != 0) && superEffective(**m, target, data.types);
 			hitter = hitter || h[k];
 		}
 		hits.push_back(h);
@@ -192,7 +200,7 @@ Result<Decision> switchTest(BattleState &state, const Data &data) {
 	if ((self.moveEffects & kPerishing) != 0 && state.perish[1] == 0) {
 		return fail("battle: the trainer AI's switch with Perish Song about to end is not measured");
 	}
-	auto effective = effectiveMoves(self, target, data);
+	auto effective = effectiveMoves(self, target, state.gravity != 0, data);
 	if (!effective) {
 		return std::unexpected(effective.error());
 	}
@@ -237,7 +245,7 @@ Result<void> multiSwitchCheck(BattleState &state, std::uint8_t battler, const Da
 		if (auto r = switchMeasured(self, opponent, reserves, data); !r) {
 			return std::unexpected(r.error());
 		}
-		auto e = effectiveMoves(self, opponent, data);
+		auto e = effectiveMoves(self, opponent, state.gravity != 0, data);
 		if (!e) {
 			return std::unexpected(e.error());
 		}
@@ -297,7 +305,7 @@ Result<void> multiSwitchCheck(BattleState &state, std::uint8_t battler, const Da
 			if (state.battlers[o].hp == 0) {
 				continue;
 			}
-			auto e = effectiveMoves(r, state.battlers[o], data);
+			auto e = effectiveMoves(r, state.battlers[o], state.gravity != 0, data);
 			if (!e) {
 				return std::unexpected(e.error());
 			}

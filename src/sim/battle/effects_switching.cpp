@@ -199,10 +199,10 @@ Result<void> playThief(Context &c) {
 	return playDamage(hit);
 }
 
-// U-turn (battle-moves.md, U-turn): a hit with no chance draw; then, with the user and its target standing
-// and a member of the user's side able to fight, the user goes back and the member its trainer picks as
-// after a faint comes in, or the member the player chose with the move, with no pass of its own. One that
-// knocks its target out with a member to send, and one in a double battle, are refused.
+// U-turn (battle-moves.md, U-turn): a hit with no chance draw; then, with the user standing and a member of its side
+// able to fight, the user goes back and the member its trainer picks as after a faint comes in, or the member the
+// player chose with the move, with no pass of its own; also when the hit knocks the target out, whose faint is shown after the
+// switch, but for a wild foe's, which ends the battle. In a double battle only the first foe's is played.
 Result<void> playUTurn(Context &c) {
 	BattleState &s = c.state;
 	Move strike = c.move;
@@ -220,12 +220,11 @@ Result<void> playUTurn(Context &c) {
 	const Bench bench = benchOf(s, c.who);
 	const bool able = std::ranges::any_of(std::span(bench.member).first(bench.count),
 	                                      [](const Battler &b) { return b.hp != 0; });
-	if (!c.turn.actions.back().hit || s.battlers[c.who].hp == 0 || !able) {
+	// A wild foe's faint ends the battle with nobody going back.
+	const bool won = c.who == 0 && s.kind == Kind::Wild && s.battlers[target].hp == 0;
+	if (!c.turn.actions.back().hit || s.battlers[c.who].hp == 0 || !able || won) {
 		pass(s);
 		return {};
-	}
-	if (s.battlers[target].hp == 0) {
-		return fail("battle: U-turn knocking its target out with a member to send is not measured");
 	}
 	if (hazardous(s, c.who)) {
 		return fail("battle: U-turn onto Stealth Rock or Toxic Spikes is not measured");

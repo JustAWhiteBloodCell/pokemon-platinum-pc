@@ -61,6 +61,7 @@ HEAL_AT = {17: (64, 30), 26: (190, 30), 25: (64, 80), 24: (190, 80), 23: (64, 12
 SHAKE_LR = 0x0224A939
 PARTY = 0x0227E250            # party entry 0 in RAM, in the save's layout; the count is the word before it
 POKEMON_BUTTON, SECOND_MEMBER, SHIFT_BUTTON, NEXT_BUTTON = (215, 175), (190, 40), (128, 90), (128, 60)
+KEEP_BUTTON = (128, 140)   # "Keep battling", under the question to switch before the trainer's next
 
 
 class Case(NamedTuple):
@@ -1848,7 +1849,7 @@ CASES.update({f"r210-{name}-{k}": Case(
 CASES.update({f"spite2-{k}": Case(
 	TRAINER, (0xCE800000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 4,
 	{**LONG, (1, 0x0C): u16(180) + u16(33), (1, 0x2C): bytes([10, 35])}, flags=0x07) for k in range(8)})
-# Focus Energy (116) beside Tackle under flags 0x07 (battle-moves.md, Focus Energy, Poison Gas and Fake Out): flag 2
+# Focus Energy (116) beside Tackle under flags 0x07 (battle-moves-2.md, Focus Energy, Poison Gas and Fake Out): flag 2
 # has no block for it; three turns, so it is used and then refused as already set.
 CASES.update({f"focus2-{k}": Case(
 	TRAINER, (0xB7800000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 3,
@@ -2636,7 +2637,7 @@ STEALTH_ROCK = 446
 BATON_PASS = 226
 VITAL_THROW = 233
 WITHDRAW = 110
-FOCUSED = 0x100000   # the condition word's Focus Energy bit (battle-moves.md, Focus Energy)
+FOCUSED = 0x100000   # the condition word's Focus Energy bit (battle-moves-2.md, Focus Energy)
 PHAZED = ((16, (33,)), (19, (33,)))
 PLAYER_LONG = {(0, f): u16(200) for f in (HP, MAX_HP)}
 CASES.update({
@@ -2770,6 +2771,20 @@ def edited(entry: bytes, species: int, moves: tuple, ability: int | None = None)
 	return struct.pack("<IHH", pid, flags, check) + struct.pack("<64H", *crypt(sections, check)) + entry[0x88:]
 
 
+
+
+def trainer_parties(n: Nds) -> list[int]:
+	"""Where the trainer's first party entry is: TRAINER_PARTIES in TRAINER's battle, found by its personality value and
+	a checksum that holds in any other (saves.md, Party entry)."""
+	pid, ram, found = n.u32(BATTLERS + BATTLER_SIZE + PERSONALITY), n.read(RAM_START, RAM_SIZE), []
+	head = struct.pack("<I", pid)
+	k = ram.find(head)
+	while 0 <= k <= RAM_SIZE - ENTRY:
+		check = struct.unpack_from("<H", ram, k + 6)[0]
+		if check and sum(crypt(list(struct.unpack_from("<64H", ram, k + 8)), check)) & 0xFFFF == check:
+			found.append(RAM_START + k)
+		k = ram.find(head, k + 1)
+	return found
 
 
 def party_copies(n: Nds) -> list[int]:
@@ -2970,7 +2985,7 @@ CASES.update({f"adapt-drain-{name}-{k}": Case(
 CASES.update({f"hhand21-{k}": Case(TRAINER, (0xDF000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 5,
                                    {**LONG, (1, 0x0C): u16(270) + u16(33), (1, 0x2C): bytes([20, 35])}, flags=0x21)
               for k in range(8)})
-# Fake Out (252, effect 158; battle-moves.md, Fake Out) beside Tackle for the trainer's Pokémon under flags 0x21.
+# Fake Out (252, effect 158; battle-moves-2.md, Fake Out) beside Tackle for the trainer's Pokémon under flags 0x21.
 CASES.update({f"fakeout21-{k}": Case(TRAINER, (0xE0000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 5,
                                      {**LONG, (1, 0x0C): u16(252) + u16(33), (1, 0x2C): bytes([10, 35])}, flags=0x21)
               for k in range(8)})
@@ -3129,10 +3144,13 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	n = Nds(rom, jit=False)
 	n.load(STATES / case.state)
 	member = fighter(n, 1 if case.switch == "enemy" else 0)   # member 1 is a copy of member 0 as the battle began
-	if case.switch == "enemy":
-		first = n.read(TRAINER_PARTIES[0], ENTRY)
+	# What the trainer's reserves are copies of, where `member` is the player's.
+	other = fighter(n, 1) if case.reserves and case.switch != "enemy" else ""
+	if case.switch == "enemy" or case.reserves:
+		parties = trainer_parties(n) if case.state == PAIR else TRAINER_PARTIES
+		first = n.read(parties[0], ENTRY)
 		extra = [edited(first, *r) for r in case.reserves] or [first]
-		for a in TRAINER_PARTIES:
+		for a in parties:
 			for k, e in enumerate(extra, 1):
 				n.write(a + ENTRY * k, e)
 			n.w32(a - 4, 1 + len(extra))
@@ -3170,7 +3188,9 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		lines.append("items " + " ".join(str(n.u16(bag + 2 * k)) for k in range(4)) + f" {n.read(size_at, 1)[0]}")
 	if case.switch:
 		lines.append(f"member {member}")
-	pid = n.u32(TRAINER_PARTIES[0])
+	if other:
+		lines.append(f"other {other}")
+	pid = n.u32(parties[0]) if case.reserves else 0
 	for species, moves, *ability in case.reserves:   # species, four moves, the personality value (the copied
 		# entry's), and the ability when the case gives one
 		fields = (species, *moves, *[0] * (4 - len(moves)), pid, *ability)
@@ -3239,7 +3259,9 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	coming = [False]
 	lead = n.u16(BATTLERS)
 	baton_pp = n.read(BATTLERS + 0x2C, 1)[0]
-	passed = lambda: case.switch == "baton" and n.read(BATTLERS + 0x2C, 1)[0] != baton_pp   # noqa: E731
+	# No party screen comes after a U-turn that ends a wild battle (battle-moves.md, U-turn).
+	passed = lambda: case.switch == "baton" and n.read(BATTLERS + 0x2C, 1)[0] != baton_pp \
+		and (hp(1) > 0 or bool(case.reserves))   # noqa: E731
 
 	watched = [None]   # the PP both sides had as a heal case's move began: the first to change moved first
 
@@ -3308,6 +3330,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			touches(NEXT_BUTTON, SECOND_MEMBER, SHIFT_BUTTON)
 			switched, ended = True, None
 			continue
+		switched = switched or passed() and n.u16(BATTLERS) != lead
 		if passed() and not switched and not state["in_choice"] and n.frame - state["drawn"] >= 240:
 			touches(SECOND_MEMBER, SHIFT_BUTTON)   # the party screen waits, with no draw
 			switched = n.u16(BATTLERS) != lead
@@ -3325,7 +3348,12 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			else:
 				waits = (case.switch == "turn1" or (case.switch == "faint" and hp(0) == 0) or passed()) \
 					and not switched
-				n.hold(*(("a",) if k < 6 and not waits else ()))
+				# At a trainer's faint with a member of the player's behind, the question to switch is answered no.
+				# The next one's battler is loaded before the question.
+				state["felled"] = hp(1) == 0 or state.get("felled", False) and not state["in_choice"]
+				asked = case.switch == "baton" and case.reserves and state["felled"]
+				n.hold(*(("a",) if k < 6 and not waits and not asked else ()))
+				n.touch(*KEEP_BUTTON) if asked and k < 6 and not waits else n.touch(None)
 			n.run(1)
 			now = (pp(0), pp(1))
 			if state.pop("opened", False):
@@ -3342,14 +3370,17 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				elif coming[0]:
 					switched = True
 				continue
+			if case.switch == "baton" and case.reserves and hp(0) > 0:
+				continue   # the trainer's next comes in by itself
 			if ended is None and (hp(0) == 0 or hp(1) == 0):
 				ended = n.frame
 				bonded = any(hp(i) == 0 and n.u32(BATTLERS + BATTLER_SIZE * i + CONDITION) & DESTINY_BOUND
 				             for i in (0, 1))
 			if case.switch == "turn1" and not switched and state["in_choice"]:
 				break
+		quiet = 1800 if case.switch != "enemy" and case.send_after <= 1000 and not case.reserves else 4000
 		if (not case.run and state["first"] is not None and hp(0) > 0 and hp(1) > 0
-		        and n.frame - state["drawn"] >= 1800):
+		        and n.frame - state["drawn"] >= quiet):
 			# A move ended the battle with no faint (Roar at a wild Pokemon): nothing draws again; it is
 			# recorded as a run's end (battle-moves.md, Roar and Whirlwind).
 			turns.append(f"turn {state['rng']:08x} 2 {state['lines']}")
@@ -3514,6 +3545,85 @@ CASES.update({f"endfaint-{who}-{name}-{k}": case._replace(
 	edits={**case.edits, (side, HP): u16(25), (side, at): (value or 0x04 | 1 - side).to_bytes(4, "little")})
 	for n, (who, (side, case)) in enumerate(FALLS.items()) for i, (name, (at, value)) in enumerate(LOSSES.items())
 	for k in range(3) if who != "foe-trainer" or name in ("poison", "burn")})
+
+# Recoil (battle-moves.md, Recoil): Take Down (36), Double-Edge (38), Flare Blitz (394) and Head Smash (457) by a player with
+# Reckless (120) or Overgrow, and by one of 5 HP, which the recoil fells: a wild foe, or a trainer's; and the foe's.
+CASES.update({f"reckless-{ability}-{move}-{k}": Case(WILD, (0xBC000000 + 0x3D4C5B7 * k + 0x51F2B3 * move + ability)
+	& 0xFFFFFFFF, None, 3, {**LONG, **player_move(move, 20), (0, ABILITY): bytes([ability])})
+	for ability in (65, 120) for move in (36, 38, 394, 457) for k in range(3)})
+CASES.update({f"recoilfaint-{name}-{k}": case._replace(
+	seed=(0xBC800000 + 0x3D4C5B7 * k + 0x51F2B3 * i) & 0xFFFFFFFF, edits={**case.edits, **extra})
+	for i, (name, (case, extra)) in enumerate({
+		"mine-wild": (FALLS["mine-wild"][1], {**player_move(38, 20), (0, HP): u16(1)}),
+		"mine-trainer": (FALLS["mine-trainer"][1], {**player_move(38, 20), (0, HP): u16(1)}),
+		"foe-wild": (FALLS["foe-wild"][1], {(1, 0x0C): u16(38) + u16(0), (1, HP): u16(1), (1, SPEED): u16(200)}),
+	}.items()) for k in range(4)})
+# Thick Fat (47) and Heatproof (85) against a player with Blaze (66) at a third of its HP or above it (battle.md,
+# Abilities): Ember (52), Fire Punch (7) and Flamethrower (53), so the order of the halving and the boost shows.
+CASES.update({f"pinchfat-{ability}-{move}-{hp}-{k}": Case(WILD, (0xBD000000 + 0x3D4C5B7 * k + 0x51F2B3 * move + ability
+	+ hp) & 0xFFFFFFFF, None, 2, {**LONG, **player_move(move, 20), (0, ABILITY): bytes([66]), (0, HP): u16(hp),
+	                          (0, 0x08): u16(300), (0, 0x02): u16(300), (1, ABILITY): bytes([ability]),
+	                          **{(1, f): u16(900) for f in (HP, MAX_HP)}})
+	for ability in (47, 85) for move in (52, 7, 53) for hp in (60, 200) for k in range(2)})
+# The trainer's switch out at equal speeds (battle.md, The switch out): the levitate cases' lead and Rattata, the player
+# as fast as the lead, or as the Rattata at level 2 (speeds 5 to 12).
+CASES.update({f"tieswitch-{name}-{k}": Case(TRAINER, (0xBD800000 + 0x4D5E6F7 * k + 0x51F2B3 * i) & 0xFFFFFFFF, None, 6,
+	{**LONG, **player_move(MUD_SLAP, 10), (1, 0x0C): u16(33), (1, LEVEL): bytes([2]), (0, SPEED): u16(speed),
+	 (1, SPEED): u16(lead)}, switch="enemy", reserves=((19, (52,), LEVITATE),))
+	for i, (name, speed, lead) in enumerate((("lead", 100, 100), *((f"next{v}", v, 100) for v in range(5, 13))))
+	for k in range(6 if name == "lead" else 2)})
+# The switch-out test at a player with Levitate (26) (battle.md): a lead with Earthquake (89) and Scratch, or with
+# Earthquake and Mud-Slap alone, at a Fire type, and a reserve with Water Gun (55) or Mud Shot (341).
+CASES.update({f"hover-{name}-{ability}-{k}": Case(TRAINER, (0xBE000000 + 0x4D5E6F7 * k + 0x51F2B3 * i + ability)
+	& 0xFFFFFFFF, None, 4, {**LONG, **player_move(33, 35), (0, ABILITY): bytes([ability]), (0, TYPES): bytes([10, 10]),
+	                    (1, 0x0C): u16(89) + u16(second), (1, 0x2C): bytes([10, 20])},
+	switch="enemy", reserves=((92, (reserve,), 26),), player_hp=(200, 200), flags=1)
+	for i, (name, second, reserve) in enumerate((("scratch", 10, 33), ("ground", MUD_SLAP, 55), ("mud", 10, 341)))
+	for ability in (26, 65) for k in range(4)})
+# Metal Burst beside Taunt (269) and Tackle under flags 0x07, the trainer slower (battle-moves-2.md, Metal Burst).
+CASES.update({f"bursttaunt-{name}-{k}": Case(TRAINER, (0xBE800000 + 0x4D5E6F7 * k + 0x51F2B3 * i) & 0xFFFFFFFF, None, 6,
+	{**LONG, **player_move(move, 35), (1, 0x0C): u16(269) + u16(368) + u16(33), (1, 0x2C): bytes([20, 10, 35]),
+	 (1, SPEED): u16(speed)}, flags=0x07)
+	for i, (name, move, speed) in enumerate((("tackle", 33, 1), ("fast", 33, 200))) for k in range(6)})
+# A faint at the turn's end by sand (201) or hail (258), which the other side calls (battle.md, A faint at the turn's
+# end); the player calling it is Steel and Ice, which neither hurts.
+SKIES = (("sand", 201), ("hail", 258))
+SPARED = {(0, TYPES): bytes([8, 15]), (1, 0x0C): u16(45) + u16(0) * 3}
+CASES.update({f"skyfaint-{who}-{name}-{k}": case._replace(
+	send_after=1600,
+	seed=(0xBF000000 + 0x3D4C5B7 * k + 0x51F2B3 * n + 0x10203 * i) & 0xFFFFFFFF,
+	edits={**case.edits, (side, HP): u16(20),
+	       **({**player_move(move, 10), **SPARED} if side == 1
+	          else {(1, 0x0C): u16(move) + u16(0) * 3, (1, 0x2C): bytes([10])})})
+	for n, (who, (side, case)) in enumerate(FALLS.items()) for i, (name, move) in enumerate(SKIES)
+	for k in range(3)})
+
+# Future Sight's end (battle-moves.md, Future Sight): the trainer's at a Dark, a Fighting and a Psychic player; a
+# landing that knocks out; and one on a slot, or from a user, that poison emptied at the same turn's end.
+CASES.update({f"foreseen-type{t}-{k}": Case(TRAINER, (0xC0000000 + 0x3D4C5B7 * k + 0x51F2B3 * t) & 0xFFFFFFFF, None, 4,
+	{**LONG, (0, TYPES): bytes([t, t]), (1, 0x0C): u16(FUTURE_SIGHT) + u16(0) * 3, (1, 0x2C): bytes([20])}, flags=0)
+	for t in (17, 1, 14) for k in range(3)})
+CASES.update({f"foreseen-{end}-{who}-{k}": case._replace(
+	seed=(0xC0800000 + 0x3D4C5B7 * k + 0x51F2B3 * n + 0x10203 * i) & 0xFFFFFFFF, turns=5,
+	edits={**case.edits, **extra(side), **(player_move(FUTURE_SIGHT, 20) if (side == 1) == (end != "user") else
+	       {(1, 0x0C): u16(FUTURE_SIGHT) + u16(0) * 3, (1, 0x2C): bytes([20])})})
+	for n, (who, (side, case)) in enumerate(FALLS.items()) for i, (end, extra) in enumerate({
+		"ko": lambda s: {(s, HP): u16(1)},
+		"slot": lambda s: {(s, HP): u16(75), (s, STATUS): bytes([0x08])},
+		"user": lambda s: {(s, HP): u16(75), (s, STATUS): bytes([0x08])}}.items()) for k in range(2)})
+
+# U-turn (369) that knocks its target out with a member to send (battle-moves.md, U-turn): the player's at a wild foe,
+# and the trainer's, with one reserve or two, at the player's lead with a second member.
+CASES.update({f"uturnko-wild{hp}-{k}": Case(WILD, (0xC1000000 + 0x3D4C5B7 * k + hp) & 0xFFFFFFFF, None, 2,
+	{**LONG, **player_move(369, 20), (1, HP): u16(hp)}, switch="baton", closing=True, player_hp=(200, 200),
+	mine=((390, (33,)),)) for hp in (1, 200) for k in range(3)})
+CASES.update({f"uturnko-next-{k}": Case(TRAINER, (0xC1400000 + 0x3D4C5B7 * k) & 0xFFFFFFFF, None, 3,
+	{**LONG, **player_move(369, 20), (1, HP): u16(1)}, switch="baton", player_hp=(200, 200), flags=1,
+	mine=((390, (33,)),), reserves=((19, (33,)),)) for k in range(4)})
+CASES.update({f"uturnko-foe{len(reserves)}-{k}": Case(PAIR, (0xC1800000 + 0x3D4C5B7 * k + 0x51F2B3 * len(reserves))
+	& 0xFFFFFFFF, None, 4, {**LONG, (0, HP): u16(1), (1, 0x0C): u16(369) + u16(0) * 3, (1, 0x2C): bytes([20])},
+	switch="faint", send_after=2400, flags=1, reserves=reserves)
+	for reserves in (((19, (33,)),), ((19, (33,)), (390, (52, 33)))) for k in range(4)})
 
 
 def record(rom: str, out: Path) -> int:

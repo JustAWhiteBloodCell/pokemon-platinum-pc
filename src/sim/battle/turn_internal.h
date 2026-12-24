@@ -21,6 +21,7 @@ Result<void> acts(BattleState &state, std::uint8_t who, const Choice &choice, co
                   const std::array<std::uint8_t, 4> &order, Turn &turn);
 std::uint8_t playerSlot(const BattleState &s, std::uint8_t b, std::uint8_t slot, const Data &data);
 bool sideOut(const BattleState &state);
+bool battleEnds(const BattleState &state);
 bool anyAllowed(const BattleState &s, std::uint8_t b, const Data &data);
 std::uint8_t allowed(const BattleState &s, std::uint8_t b, const Choice &c, const Data &data);
 void moveAtNothing(BattleState &state, std::uint8_t who, const Choice &choice, Turn &turn);

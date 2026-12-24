@@ -48,7 +48,14 @@ trainer's Chimchar made Rock Head with Take Down or Flare Blitz beside Tackle un
 turn and lost only the player's Tackle, 8 cases, all turns the same. Magic Guard (98) the same, `likely`
 (`~/pt-explainer/out/story-batch3-victory-road.txt`, sub_seq 246).
 
-**Not measured, refused by the engine:** Reckless (120) on the user, recoil that knocks the user out.
+**A knock-out.** Recoil may bring its user to 0 HP: it faints as from a hit. When the first mover falls so and the
+battle goes on, the other's move goes at no target: only its PP is spent. `confirmed`: `battle_turns.py`'s recoilfaint
+cases, a user at 5 HP in a wild battle, on either side, and in a trainer's with a member behind: 11 cases, 32 of 32
+turns the same. Both falling at once is not measured.
+
+**Reckless** (120) on the user raises the power of Take Down, Double-Edge, Flare Blitz and Head Smash by a fifth,
+truncated. `confirmed`: the reckless cases, each move by a player with it and with Overgrow: 24 cases, 72 of 72 turns
+the same.
 
 The trainer's AI has no block for effect 48 under flags 0, 1 and 7: Take Down scores as plain damage. Flag 2 has the
 recoil block of [Flare Blitz and Head Smash](#flare-blitz-and-head-smash), which changes nothing without Rock Head or
@@ -73,8 +80,9 @@ The trainer's AI under flag 2 (`~/pt-explainer/out/ai-198-148-223.txt`): the rec
 Smash](#flare-blitz-and-head-smash). `confirmed` that the block changes nothing else by `battle_turns.py`'s f2hit cases, Brave Bird beside
 Tackle under flags 0x07 at a plain player and a Rock one: 8 cases, 32 of 32 turns the same.
 
-**Not measured, refused by the engine:** Reckless (120: the power times 1.2, `likely`) on the user, recoil that knocks
-the user out, and the trainer's AI with effect 198 under flags 3, 4 and 6.
+Reckless and recoil that knocks the user out: Recoil.
+
+**Not measured, refused by the engine:** the trainer's AI with effect 198 under flags 3, 4 and 6.
 
 ## Flare Blitz and Head Smash
 
@@ -96,7 +104,7 @@ Rock Head: Flare Blitz 12 cases and Take Down 12, 103 turns played, all the same
 Smash 34 cases, 136 of 136 turns the same, Head Smash used on 90 and Tackle on the rest by the pick draw of the tie.
 Head Smash estimated as Flare Blitz (Tackle at -1), 4 of 4 first turns differed.
 
-**Not measured, refused by the engine:** Reckless on the user.
+Reckless and recoil that knocks the user out: Recoil.
 
 ## Hammer Arm
 
@@ -310,12 +318,16 @@ beside Tackle, 12 cases, 72 of 72 turns the same.
 side (a type the move cannot touch gives -10 first). This rule and the -12 are the explainer's reading (`likely`), and
 the AI's choices in the cases above agree with it.
 
-**Not measured, refused by the engine:** a landing on a type immune to the move or weak to it, a landing that knocks
-the target out, a Future Sight due on a slot or from a user that is down, two landing at one turn's end, flag 7 beside
+**The landing** reads no type at all, knocks out like a hit, and belongs to the two slots: a user that has fallen
+or a newcomer in its place still makes the accuracy draw. On a slot where nobody stands at that moment it is lost, with
+no draw, and once a faint has ended the battle nothing lands. `confirmed`: `battle_turns.py`'s foreseen cases, the
+trainer's at a Dark, a Fighting and a Psychic player; a landing that knocks out; and one due on a slot, or from a user,
+that poison emptied at the same turn's end, wild and trainer's, both ways: 31 cases, 134 of 134 turns the same.
+
+**Not measured, refused by the engine:** a landing on a substitute, two landing at one turn's end, flag 7 beside
 a partner that knows Future Sight or Doom Desire, and the trainer's AI with effect 148 under flags 3, 4 and 6. Flag 2
 has no block for it (`~/pt-explainer/out/ai-198-148-223.txt`): `battle_turns.py`'s f2hit cases, Future Sight beside
 Tackle under flags 0x07 at a plain player and a Dark one, 8 cases, 32 of 32 turns the same.
-The explainer reads the slot's countdown as kept by the slot, so a newcomer takes the hit (`likely`, no case).
 
 ## Imprison
 
@@ -672,52 +684,6 @@ of Stat-stage moves (Clear Body, White Smoke, special attack at -6) follow. Only
 **Not measured, refused by the engine:** Oblivious on the target (the explainer: it fails with a message, unless the
 user has Mold Breaker).
 
-## Focus Energy, Poison Gas and Fake Out
-
-Jubilife's multi battle gives the foes these three: Stunky has Focus Energy and Poison Gas, Glameow has Fake Out.
-`battle_doubles.py`'s multi-jubilife cases play that battle as the game sets it (4 cases, 12 turns each), and its
-multi-real cases the same battlers with their HP raised (6 cases, 8 turns). The explainer's reading is
-`~/pt-explainer/out/effects-47-66-158.txt` (`likely`); the replay confirms what follows.
-
-**Focus Energy (effect 47).** No draw at all, not even for accuracy. It sets the user's focus bit (condition bit
-0x100000) with two passes, and fails when the bit is already set. A focused battler's moves land a critical hit at
-odds of 1 in 4 (the stage-2 row of the odds table, 16, 8, 4, 3, 2) where an unfocused one's are 1 in 16; the
-critical-hit draw is made either way. The trainer's AI under flag 2 has no block for it, nor do flags 3, 4, 6, 8 and
-9 (the explainer's scan, `likely`): `battle_turns.py`'s focus2 cases, Focus Energy beside Tackle under flags 0x07,
-10 cases, 30 of 30 turns the same.
-
-**Poison Gas (effect 66).** One accuracy draw at its one target, then, if it lands, status 0x08 (poisoned) with a pass,
-and the end pass. A target with a status already is not changed. The explainer reads it as failing at Immunity, a
-Poison or Steel type and Safeguard; the cases do not meet those, and the engine refuses them.
-
-**Fake Out (effect 158).** Priority +1, power 40, damage as plain damage: the critical-hit draw, the random factor,
-accuracy, then a flinch draw at 100%, made even when the target has already moved. It works only on its user's
-first turn in play; the game compares a turn number stored when the battler came in with the battle's turn count
-(battler +0x94 and the context's +0x150, `guess` for which number each is). The engine keeps the turn each battler
-came in on (`BattleState::arrived`, saved) and refuses a Fake Out after that turn, since its failure's draws are not
-measured.
-
-**The AI.** Under flags 0, 1 and 7 (the multi battle's foes and partner), `confirmed` by the replay:
-
-- Flag 0 gives -10 to Focus Energy when its user is focused, to Fake Out after its user's first turn, and to Poison
-  Gas at a target with a status or of the Poison or Steel type.
-- Flag 0's ability loads: Focus Energy and Fake Out as for plain damage; Poison Gas loads twice more, once for
-  Immunity, Magic Guard, Poison Heal and Leaf Guard and once for Hydration, unless the target is Poison or Steel
-  (battle.md, The AI's ability guess).
-- Flags 1 and 7 score Fake Out as any damaging move.
-- Flag 5 makes no draw for Fake Out, as for any damaging move with a damage estimate. `confirmed`: `battle_turns.py`'s
-  fakeout21 cases, Fake Out beside Tackle under flags 0x21, five turns: 35 of 35 turns the same; with flag 5's draw
-  for it, 0 of 7.
-
-The engine refuses these three effects under any other flag (flag 3 draws for them, the explainer reads), and Poison
-Gas at a target with any ability flag 0 tests.
-
-**Replay.** The cases' 84 turns are all the same, among them the faints the engine once refused (a multi-hit
-move's faint and battler 2 fainting from poison: Double battles, The end). In multi-jubilife0's last turn the partner
-takes Absorb at Stunky, as the engine does: the harness read the choice after the battle had freed its memory, and now
-reads a battle's last choices as its first move draws. Three records (multi-real3, multi-jubilife1 and 2) end with
-battler 0 knocked out and its replacement sent in: the game stops after "Go!", so no turn follows (open item O106).
-
 ## Swift
 
 **Effect 17** (Swift, Faint Attack, Aerial Ace and others; the moves have accuracy 0) deals damage as plain damage
@@ -803,8 +769,14 @@ double battle: one draw for the player battler it weighs the members against (Ba
 beside Tackle against the player's Tackle, four turns: 8 cases, 32 of 32 turns the same, with 7 switches. With no
 switch in a double battle, 24 of 32.
 
-**Not measured, refused by the engine:** a U-turn that knocks its target out with a member to send (the explainer reads
-both the replacement and the switch as coming, in an order not traced); U-turn onto Stealth Rock, in a double battle by
+**A knock-out.** When the hit knocks the target out the switch still comes, and first: a trainer picks against the
+fallen one, then the faint is shown and its side sends its next, picked against the newcomer. The experience is the
+U-turn's user's, not the newcomer's. A wild foe's faint ends the battle, and nobody goes back. `confirmed`:
+`battle_turns.py`'s uturnko cases, the player's at a wild foe of 1 HP and of 200, and at a trainer's with one more; the
+trainer's, with one or two behind it, at a player of 1 HP with a second member: 18 cases, 53 of 53 turns the same. The
+experience was seen on the screen in one of them.
+
+**Not measured, refused by the engine:** U-turn onto Stealth Rock, in a double battle by
 a battler but the first foe, flag 2's block in a double battle, and flag 2 beside Psywave or Magnitude, or with a
 reserve's Gyro Ball (their estimates draw or read speeds not compared). In the cases, a trainer's Pokémon that comes
 back keeps the HP of its party entry: a case's edit to the battler's HP is not kept when it goes back.
@@ -2533,7 +2505,9 @@ up, 78; with Rock and Steel taking the loss, 76; without the pass when it takes,
 204; with Sand Veil's accuracy unchanged, 234; with Morning Sun's half heal in sand, 229; without flag 0's -8,
 214; without flag 7's +2, 209.
 
-**Not measured:** a faint from sand; Cloud Nine and Air Lock (no record has them); Mold Breaker at Sand Veil;
+A faint from it: battle.md, A faint at the turn's end.
+
+**Not measured:** Cloud Nine and Air Lock (no record has them); Mold Breaker at Sand Veil;
 Sand Stream's permanent sand; Smooth Rock; a battler underground or underwater (the engine plays neither);
 Solar Beam (halved in sand) and Weather Ball (a power 100 Rock move in sand), which the engine does not play.
 
@@ -2646,7 +2620,7 @@ with no hail loss, 259; with Ice types not spared, 342; with Morning Sun's 20/30
 without flag 0's -8 with rain up, 371; with hail up, 368.
 
 **Not measured:** the abilities above; Cloud Nine and Air Lock; Damp Rock and Icy Rock; Drizzle's and Snow
-Warning's permanent weather (Hail does not fail on permanent hail); a faint from hail; Thunder, Blizzard,
+Warning's permanent weather (Hail does not fail on permanent hail); Thunder, Blizzard,
 Weather Ball and Solar Beam, which the engine does not play.
 
 ## Roar and Whirlwind

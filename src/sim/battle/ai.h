@@ -36,7 +36,7 @@ struct Lasting {
 	// Self's partner after it fainted: flag 7's strongest move still counts its moves (battle-doubles.md,
 	// Double battles: the AI).
 	const Battler *fallenPartner = nullptr;
-	bool settled = false;  // self came in before this turn: Fake Out fails (battle-moves.md, Fake Out)
+	bool settled = false;  // self came in before this turn: Fake Out fails (battle-moves-2.md, Fake Out)
 	// The turns since the target came in: flag 2's Roar reads it (battle-moves.md, Roar and Whirlwind).
 	std::uint32_t targetTurnsIn = 0;
 	// The Sports' marks some battler carries: Electric or Fire estimates are halved (battle-moves.md, Mud

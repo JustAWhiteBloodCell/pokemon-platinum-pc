@@ -112,7 +112,7 @@ Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m) {
 }
 
 // The damage hook's critical hit: the draw at the stage of Focus Energy and the move, which Lucky Chant on
-// the target's side ignores (battle.md, Critical hits; battle-moves.md, Focus Energy; Slash; Lucky Chant). A
+// the target's side ignores (battle.md, Critical hits; battle-moves-2.md, Focus Energy; Slash; Lucky Chant). A
 // move of effect 43 adds its stage again at each target after the first (`reached`). Super Luck, Sniper,
 // Battle Armor and Shell Armor are refused.
 Result<bool> criticalHit(BattleState &s, std::uint8_t who, std::uint8_t target, const Move &move,
@@ -254,15 +254,17 @@ Result<void> drainAfter(Context &c, std::uint8_t target, Action &a) {
 }
 
 // Recoil: the user loses a share of the HP the target lost, at least 1, also when the target faints; none with Rock
-// Head or Magic Guard (battle.md, Recoil).
+// Head or Magic Guard (battle-moves.md, Recoil).
 Result<void> recoil(Context &c, Action &a, std::uint16_t share) {
 	Battler &self = c.state.battlers[c.who];
 	if (a.damage == 0 || self.ability == Ability::RockHead || self.ability == Ability::MagicGuard) {
 		return {};
 	}
-	a.recoiled = std::max<std::uint16_t>(1, a.damage / share);
-	if (self.ability == Ability::Reckless || a.recoiled >= self.hp) {
-		return fail("battle: recoil with Reckless, or that knocks the user out, is not measured");
+	a.recoiled = std::min(std::max<std::uint16_t>(1, a.damage / share), self.hp);
+	if (a.recoiled == self.hp && c.state.battlers[a.target].hp == 0) {
+		if (auto r = unmeasured(c.data, "battle: recoil that knocks both battlers out is not measured"); !r) {
+			return r;
+		}
 	}
 	self.hp = static_cast<std::uint16_t>(self.hp - a.recoiled);
 	return {};

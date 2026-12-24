@@ -102,8 +102,11 @@ of 96 turns the same. Without the draw at 192, 15 of 39; without either HP draw,
 of 86.
 
 **Not measured, refused by the engine:** the battler that hit it down; a type it cannot touch or Wonder Guard; a
-double battle. For the AI: equal speeds (flag 0's compare draws there), hold effect 107 on either battler, and flag
-2's draws at a Taunted target (one at 100 for +1, and another when its last move had power, `likely`).
+double battle. For the AI: equal speeds (flag 0's compare draws there) and hold effect 107 on either battler.
+
+At a Taunted target flag 2 draws once at 100 for +1, and once more when the target's last move had power.
+`confirmed`: `battle_turns.py`'s bursttaunt cases, Metal Burst beside Taunt and Tackle under flags 0x07: 12 cases, 72 of
+72 turns the same.
 
 ## Present
 
@@ -290,3 +293,49 @@ Agility, Leaf Storm, Brine, Bounce, Fire Fang, Ice Fang, Helping Hand, Sky Upper
 ability branch of their own in flag 0: a damaging one makes the Soundproof load's draw as Tackle does (battle.md, The
 AI's ability guess). `confirmed`: `battle_turns.py`'s guess3 cases at Geodude, 17 cases, 51 of 51 turns the same, and
 the upper and psywave-four cases.
+
+## Focus Energy, Poison Gas and Fake Out
+
+Jubilife's multi battle gives the foes these three: Stunky has Focus Energy and Poison Gas, Glameow has Fake Out.
+`battle_doubles.py`'s multi-jubilife cases play that battle as the game sets it (4 cases, 12 turns each), and its
+multi-real cases the same battlers with their HP raised (6 cases, 8 turns). The explainer's reading is
+`~/pt-explainer/out/effects-47-66-158.txt` (`likely`); the replay confirms what follows.
+
+**Focus Energy (effect 47).** No draw at all, not even for accuracy. It sets the user's focus bit (condition bit
+0x100000) with two passes, and fails when the bit is already set. A focused battler's moves land a critical hit at
+odds of 1 in 4 (the stage-2 row of the odds table, 16, 8, 4, 3, 2) where an unfocused one's are 1 in 16; the
+critical-hit draw is made either way. The trainer's AI under flag 2 has no block for it, nor do flags 3, 4, 6, 8 and
+9 (the explainer's scan, `likely`): `battle_turns.py`'s focus2 cases, Focus Energy beside Tackle under flags 0x07,
+10 cases, 30 of 30 turns the same.
+
+**Poison Gas (effect 66).** One accuracy draw at its one target, then, if it lands, status 0x08 (poisoned) with a pass,
+and the end pass. A target with a status already is not changed. The explainer reads it as failing at Immunity, a
+Poison or Steel type and Safeguard; the cases do not meet those, and the engine refuses them.
+
+**Fake Out (effect 158).** Priority +1, power 40, damage as plain damage: the critical-hit draw, the random factor,
+accuracy, then a flinch draw at 100%, made even when the target has already moved. It works only on its user's
+first turn in play; the game compares a turn number stored when the battler came in with the battle's turn count
+(battler +0x94 and the context's +0x150, `guess` for which number each is). The engine keeps the turn each battler
+came in on (`BattleState::arrived`, saved) and refuses a Fake Out after that turn, since its failure's draws are not
+measured.
+
+**The AI.** Under flags 0, 1 and 7 (the multi battle's foes and partner), `confirmed` by the replay:
+
+- Flag 0 gives -10 to Focus Energy when its user is focused, to Fake Out after its user's first turn, and to Poison
+  Gas at a target with a status or of the Poison or Steel type.
+- Flag 0's ability loads: Focus Energy and Fake Out as for plain damage; Poison Gas loads twice more, once for
+  Immunity, Magic Guard, Poison Heal and Leaf Guard and once for Hydration, unless the target is Poison or Steel
+  (battle.md, The AI's ability guess).
+- Flags 1 and 7 score Fake Out as any damaging move.
+- Flag 5 makes no draw for Fake Out, as for any damaging move with a damage estimate. `confirmed`: `battle_turns.py`'s
+  fakeout21 cases, Fake Out beside Tackle under flags 0x21, five turns: 35 of 35 turns the same; with flag 5's draw
+  for it, 0 of 7.
+
+The engine refuses these three effects under any other flag (flag 3 draws for them, the explainer reads), and Poison
+Gas at a target with any ability flag 0 tests.
+
+**Replay.** The cases' 84 turns are all the same, among them the faints the engine once refused (a multi-hit
+move's faint and battler 2 fainting from poison: Double battles, The end). In multi-jubilife0's last turn the partner
+takes Absorb at Stunky, as the engine does: the harness read the choice after the battle had freed its memory, and now
+reads a battle's last choices as its first move draws. Three records (multi-real3, multi-jubilife1 and 2) end with
+battler 0 knocked out and its replacement sent in: the game stops after "Go!", so no turn follows (open item O106).

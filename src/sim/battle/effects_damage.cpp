@@ -38,7 +38,7 @@ Result<void> playSnore(Context &c) {
 }
 
 Result<void> playDamage(Context &c) {
-	// Fake Out works only on the turn its user came in (battle-moves.md, Fake Out); a failure's draws are not
+	// Fake Out works only on the turn its user came in (battle-moves-2.md, Fake Out); a failure's draws are not
 	// measured.
 	if (c.move.effect == Effect::FakeOut && c.state.arrived[c.who] != c.state.turns) {
 		return fail("battle: Fake Out after its user's first turn is not measured");

@@ -80,17 +80,14 @@ Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 	}
 	const std::uint32_t factor = boostedScore(c.self, m, c.target, c.data);
 	const bool chart = !fixedAmount(m);
-	if (factor == kQuarterScore && chart) {
-		return fail(std::format("battle: trainer AI flag 7 with a move of effectiveness {}/40 is not measured", factor));
-	}
-	if (chart && factor == kHalfScore) {
+	if (chart && (factor == kHalfScore || factor == kQuarterScore)) {
 		if (c.targetPartner == nullptr) {
 			return fail("battle: trainer AI flag 7 with a resisted move outside a double battle is not measured");
 		}
 		// No draw for a knock-out, or with the target's ally at 0% of its HP.
 		const bool allyGone = c.targetPartner->maxHp == 0 || hpPercent(*c.targetPartner) == 0;
 		if (c.estimated[s] < c.target.hp && !allyGone) {
-			c.chance(s, kResistedOdds, -1);
+			c.chance(s, kResistedOdds, factor == kHalfScore ? -1 : -2);
 		}
 	}
 	// The strongest move's bonus; without it, the super-effective one.

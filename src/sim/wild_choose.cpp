@@ -189,7 +189,9 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			}
 		}
 		next.fighting = *turn->playerForcedIn;
-		next.participants = static_cast<std::uint8_t>(next.participants | 1u << next.fighting);
+		if (b.battlers[1].hp != 0) {  // no part in a foe its own U-turn felled (battle-moves.md, U-turn)
+			next.participants = static_cast<std::uint8_t>(next.participants | 1u << next.fighting);
+		}
 	}
 	if (heal && *heal == 0) {
 		turn->healed = healedOther;

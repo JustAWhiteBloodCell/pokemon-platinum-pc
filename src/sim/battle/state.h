@@ -112,8 +112,8 @@ struct BattleState {
 	std::array<std::uint8_t, 5> reserveMember{};  // each one's place in the trainer's party
 	std::uint8_t enemyMember = 0;                 // the place of the one out
 	std::uint8_t enemyParty = 0;                  // the trainer's party size, fainted members too; Roar's pick
-	// The player's last move used on the enemy, hit or missed, 0 after a new enemy comes in; unknown after the
-	// player's switch, where what the game keeps is not measured.
+	// The player's last move used on the enemy, hit or missed, 0 after the enemy's own action or a new enemy comes in;
+	// unknown after a switch the player's move makes, where what the game keeps is not measured.
 	std::uint16_t lastMove = 0;
 	bool lastMoveUnknown = false;
 	// The player's members able to come in, those out not counted, each in playerBench in party order, for

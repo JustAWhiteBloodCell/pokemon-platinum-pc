@@ -260,8 +260,8 @@ std::uint64_t techniquePower(const Battler &attacker, const Move &move) {
 	return move.power;
 }
 
-// The move's power after Technician, then a pinch ability's boost.
-std::uint64_t pinchPower(const Battler &attacker, const Move &move) {
+// `power` after a pinch ability's boost.
+std::uint64_t pinched(const Battler &attacker, const Move &move, std::uint64_t power) {
 	// Overgrow, Blaze, Torrent and Swarm raise their type's power by half at a third of the HP or less (battle.md,
 	// Pinch abilities).
 	struct Pinch {
@@ -270,13 +270,17 @@ std::uint64_t pinchPower(const Battler &attacker, const Move &move) {
 	};
 	constexpr std::array<Pinch, 4> pinch{
 	    {{Ability::Overgrow, Type::Grass}, {Ability::Blaze, Type::Fire}, {Ability::Torrent, Type::Water}, {Ability::Swarm, Type::Bug}}};
-	std::uint64_t power = techniquePower(attacker, move);
 	for (const auto &[ability, type] : pinch) {
 		if (attacker.ability == ability && move.type == type && attacker.hp <= attacker.maxHp / kPinchShare) {
 			power = power * kBoostTenths / kFactorUnit;
 		}
 	}
 	return power;
+}
+
+// The move's power after Technician, then a pinch ability's boost.
+std::uint64_t pinchPower(const Battler &attacker, const Move &move) {
+	return pinched(attacker, move, techniquePower(attacker, move));
 }
 
 // Whether the defender's ability halves the move's power (battle.md, Abilities): Thick Fat a Fire or Ice move's,
@@ -290,8 +294,7 @@ bool powerHalved(const Battler &attacker, const Battler &defender, const Move &m
 }
 
 // The move's power after the defender's Thick Fat or Heatproof, then a pinch ability (battle.md, Abilities): the
-// power is halved, truncated. Where a pinch boost meets it, and a Normalize attacker's move, the order is not
-// measured.
+// power is halved, truncated, before the boost. A Normalize attacker's move is not measured.
 Result<std::uint64_t> thickFatPower(const Battler &attacker, const Battler &defender, const Move &move) {
 	if (!powerHalved(attacker, defender, move)) {
 		return pinchPower(attacker, move);
@@ -299,10 +302,10 @@ Result<std::uint64_t> thickFatPower(const Battler &attacker, const Battler &defe
 	if (attacker.ability == Ability::Normalize) {
 		return fail("battle: a Normalize move at Thick Fat or Heatproof is not measured");
 	}
-	if (pinchPower(attacker, move) != move.power) {
-		return fail("battle: a pinch boost at Thick Fat or Heatproof is not measured");
-	}
-	return techniquePower(attacker, move) / kHalvedPowerShare;
+	// Heatproof halves after the boost, Thick Fat before it.
+	return defender.ability == Ability::Heatproof
+	           ? pinchPower(attacker, move) / kHalvedPowerShare
+	           : pinched(attacker, move, techniquePower(attacker, move) / kHalvedPowerShare);
 }
 
 // Dry Skin: a Fire move's power × 125 / 100 at its holder, truncated to 16 bits, after the Sports' halving and

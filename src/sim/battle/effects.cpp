@@ -276,6 +276,17 @@ Result<void> drawnToRod(const BattleState &s, std::uint8_t who, const Move &m, c
 	return {};
 }
 
+// Reckless raises the power of the moves with recoil by a fifth, truncated (battle-moves.md, Recoil).
+Move reckless(const Move &move, const Battler &user) {
+	Move used = move;
+	if (user.ability == Ability::Reckless &&
+	    (used.effect == Effect::Recoil || used.effect == Effect::RecoilThird || used.effect == Effect::HeadSmash ||
+	     used.effect == Effect::FlareBlitz)) {
+		used.power = static_cast<std::uint8_t>(used.power * kRecklessTenths / kFactorUnit);
+	}
+	return used;
+}
+
 }  // namespace
 
 Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data &data,
@@ -366,7 +377,8 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	noteUsed(state.usedMoves[who], id, m);
 	const std::uint16_t previous = state.used[who];
 	state.used[who] = id;
-	const Move used = sported(charged(hidden(m, self), self), sportsOn(std::span(state.battlers).first(state.count)));
+	const Move used = sported(charged(reckless(hidden(m, self), self), self),
+	                          sportsOn(std::span(state.battlers).first(state.count)));
 	if (auto r = drawnToRod(state, who, used, speedOrder, choice); !r) {
 		return r;
 	}
@@ -392,8 +404,8 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 }
 
 // Future Sight at a turn's end (battle-moves.md, Future Sight): each slot's countdown falls, and at 0 the
-// move lands on whoever stands there: one accuracy draw for the stored user, then the stored damage, with no
-// type factor.
+// move lands on whoever stands there: one accuracy draw for whoever is in the user's slot, down or not, then the
+// stored damage, whatever the types. On a slot with nobody standing it is lost, with no draw.
 Result<void> foreseenLanding(BattleState &s, const Data &data, Turn &turn) {
 	std::uint8_t landed = 0;
 	for (std::uint8_t b = 0; b < s.count; ++b) {
@@ -402,10 +414,11 @@ Result<void> foreseenLanding(BattleState &s, const Data &data, Turn &turn) {
 		}
 		Battler &foe = s.battlers[b];
 		const std::uint8_t by = s.foreseenBy[b];
-		if (foe.hp == 0 || s.battlers[by].hp == 0) {
-			return fail("battle: Future Sight due on a slot, or from a user, that is down is not measured");
-		}
 		if (--s.foreseen[b] != 0) {
+			continue;
+		}
+		if (foe.hp == 0) {
+			s.foreseeing[b % 2] = false;
 			continue;
 		}
 		if (++landed > 1) {
@@ -419,9 +432,8 @@ Result<void> foreseenLanding(BattleState &s, const Data &data, Turn &turn) {
 		if (!m) {
 			return std::unexpected(m.error());
 		}
-		const std::uint32_t factor = typeScore((*m)->type, foe.types, data.types, kNeutralScore);
-		if (factor == 0 || factor > kNeutralScore) {
-			return fail("battle: Future Sight landing on a type immune to it or weak to it is not measured");
+		if ((foe.condition & kSubstitute) != 0) {
+			return fail("battle: Future Sight landing on a substitute is not measured");
 		}
 		Action a{.battler = by, .slot = 0, .target = b, .move = s.foreseenMove[b]};
 		auto hit = hits(s.battlers[by], foe, **m, static_cast<std::uint16_t>(s.rng.next()), s.gravity != 0,
@@ -431,10 +443,7 @@ Result<void> foreseenLanding(BattleState &s, const Data &data, Turn &turn) {
 		}
 		a.hit = *hit;
 		if (a.hit) {
-			if (s.foreseenDamage[b] >= foe.hp) {
-				return fail("battle: a knock-out by Future Sight is not measured");
-			}
-			a.damage = s.foreseenDamage[b];
+			a.damage = std::min(s.foreseenDamage[b], foe.hp);
 			foe.hp = static_cast<std::uint16_t>(foe.hp - a.damage);
 		}
 		turn.actions.push_back(a);

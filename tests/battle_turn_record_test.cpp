@@ -46,7 +46,7 @@ struct Recorded {
 	std::optional<std::uint8_t> forced;
 	bool run = false;
 	std::string action;
-	std::optional<Battler> member;
+	std::optional<Battler> member, other;
 	struct Reserve {
 		std::uint16_t species;
 		std::array<std::uint16_t, 4> moves;
@@ -170,6 +170,11 @@ std::vector<Recorded> readTurns(const char *path) {
 			Battler m;
 			PT_CHECK(readBattler(in, m, battlerWords));
 			out.back().member = m;
+		} else if (word == "other" && !out.empty()) {
+			// what the trainer's reserves are copies of, where `member` is the player's
+			Battler m;
+			PT_CHECK(readBattler(in, m, battlerWords));
+			out.back().other = m;
 		} else if ((word == "reserve" || word == "mine") && !out.empty()) {
 			unsigned species = 0, personality = 0;
 			std::array<unsigned, 4> moves{};
@@ -253,7 +258,7 @@ void gamesTurns() {
 		// copied entry's, as the game's battler shows, unless the case wrote its own.
 		std::vector<Battler> reserves;
 		for (const Recorded::Reserve &v : r.reserves) {
-			Battler b = *r.member;
+			Battler b = r.other ? *r.other : *r.member;
 			b.species = v.species;
 			b.types = d->species[v.species].types;
 			b.moves = v.moves;
@@ -324,8 +329,9 @@ void gamesTurns() {
 			// record has no experience to replay.
 			const bool foeDown =
 				t && s.over && !s.ran && !s.caught && s.battlers[1].hp == 0 && s.battlers[0].hp > 0;
-			const bool sending = foeDown && r.action == "enemy" && r.member && !enemySent;
-			if (r.growth && foeDown) {
+			const bool next = r.action == "enemy" || (r.action == "baton" && !r.reserves.empty());
+			const bool sending = foeDown && next && r.member && !enemySent;
+			if (r.growth && foeDown && !t->playerForcedIn) {  // the newcomer has no part (battle-moves.md, U-turn)
 				PT_CHECK(switches == switchesBefore);  // the fighter alone took part
 				// The save's own Turtwig: never traded. At the battle's last faint the record's line is taken
 				// as the entry's experience is written, before the battler's level rises: only the experience
@@ -442,6 +448,12 @@ void gamesTurns() {
 				std::printf("battle_turn_test: %s turn %zu differs: hp %u/%u vs %u/%u, rng %08x vs %08x, first %d vs %d\n",
 				            r.name.c_str(), k + 1, s.battlers[0].hp, s.battlers[1].hp, want.battlers[0].hp,
 				            want.battlers[1].hp, s.rng.state, want.rng, first, want.first);
+				for (std::size_t b = 0; b < got.size(); ++b) {
+					std::printf("  battler %zu: pp %u %u vs %u %u, status %x vs %x, condition %x vs %x, same stages %d\n",
+					            b, got[b].pp[0], got[b].pp[1], want.battlers[b].pp[0], want.battlers[b].pp[1],
+					            got[b].status, want.battlers[b].status, got[b].condition, want.battlers[b].condition,
+					            got[b].stages == want.battlers[b].stages);
+				}
 				break;
 			}
 		}

@@ -99,6 +99,21 @@ bool usesRage(const Battler &b, std::uint8_t slot, const Data &data) {
 	return move < data.moves.size() && data.moves[move].effect == raw(Effect::Rage);
 }
 
+// The move last used on the trainer's Pokémon, missed or not, until that one's own action ends: the switch-out test
+// reads it (battle.md, The trainer's switch-out test).
+void noteAimed(BattleState &state, std::uint8_t who, const Turn &turn) {
+	if (state.count != kSides) {
+		return;
+	}
+	if (who == 1) {
+		state.lastMove = 0;
+		state.lastMoveUnknown = false;
+	} else if (!turn.actions.empty() && turn.actions.back().battler == who) {
+		state.lastMove = turn.actions.back().move;
+		state.lastMoveUnknown = false;
+	}
+}
+
 // A single battle's one move of the turn, after an action that is not a move: the move, then the turn's end as after
 // any move (battle.md, An action that is not a move), one draw after a faint.
 Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, const Data &data, Turn &turn) {
@@ -113,6 +128,7 @@ Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, cons
 		return r;
 	}
 	afterMove(state, who, from, data, turn);
+	noteAimed(state, who, turn);
 	if (!faintEnds(state)) {
 		return closeTurn(state, data, turn);
 	}
@@ -337,10 +353,7 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			return r;
 		}
 		afterMove(state, who, from, data, turn);
-		if (state.count == 2 && who == 0 && !turn.actions.empty() && turn.actions.back().battler == 0) {
-			state.lastMove = turn.actions.back().move;  // missed or not
-			state.lastMoveUnknown = false;
-		}
+		noteAimed(state, who, turn);
 		if (state.ran) {
 			state.turns += 1;  // a move ended the battle: no more draws (battle-moves.md, Roar and Whirlwind)
 			return {};
@@ -366,11 +379,15 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 				if (!ends) {
 					state.rng.next();  // the fainted side's action, not made
 				}
-				// A first mover down by its own Memento or Self-Destruct leaves the other's PP spent (battle-moves.md,
-				// Memento and Self-Destruct); one down by its crash or recoil does not.
+				// A first mover down by its own Memento or Self-Destruct (battle-moves.md, those sections; Recoil) or
+				// by its recoil in a battle that goes on leaves the other's PP spent; one down by
+				// its crash does not.
+				constexpr std::array kSpending{raw(Effect::Memento), raw(Effect::Selfdestruct)};
+				constexpr std::array kRecoiling{raw(Effect::Recoil), raw(Effect::RecoilThird), raw(Effect::HeadSmash),
+				                                raw(Effect::FlareBlitz)};
 				if (!standing(state, who) && chosen < data.moves.size() &&
-				    (data.moves[chosen].effect == raw(Effect::Memento) ||
-				     data.moves[chosen].effect == raw(Effect::Selfdestruct))) {
+				    (std::ranges::contains(kSpending, data.moves[chosen].effect) ||
+				     (!ends && std::ranges::contains(kRecoiling, data.moves[chosen].effect)))) {
 					moveAtNothing(state, other, choice[other], turn);
 				}
 			}

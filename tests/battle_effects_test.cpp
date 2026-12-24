@@ -756,6 +756,11 @@ int main() {
 	bellyDrum();
 	miracleEye();
 	naturalGift();
+	recoilFaint();
+	futureSightEnds();
+	uTurnFaint();
+	lastMoveEnds();
+	thickFat();
 	chlorophyll();
 	wakeUpSlap();
 	metronome();

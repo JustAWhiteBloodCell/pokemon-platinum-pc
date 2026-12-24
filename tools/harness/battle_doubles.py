@@ -126,6 +126,11 @@ CASES.update({
 # stat-stage moves).
 METAL = {**PLAYER, **moves(1, 33, 319), **moves(3, 33, 45), **LONG}
 CASES.update({f"metal{k}": Case((0x51000000 + 0x2D4E6F1 * k) & 0xFFFFFFFF, 10, METAL) for k in range(6)})
+# Flag 7 at a target that takes a quarter (battle-doubles.md, Flag 7 and resisted moves): the player's battlers Rock and
+# Steel, both or the first alone, the foes' Tackle beside Growl and Leer.
+CASES.update({f"quarter-{name}-{k}": Case((0x5D800000 + 0x2E6F7B1 * k + 0x51F2B3 * i) & 0xFFFFFFFF, 6,
+                                          {**PLAIN, **LONG, **{(b, 0x24): bytes([5, 8]) for b in on}})
+              for i, (name, on) in enumerate((("both", (0, 2)), ("first", (0,)))) for k in range(6)})
 # Withdraw (110, the user's defence +1) alone for battler 2, and beside Ralts' Tackle, past the limit of 12.
 GUARD = {**moves(0, 33, 33), **moves(2, 110), **moves(1, 33, 45), **moves(3, 33, 110), **LONG}
 CASES.update({f"guard{k}": Case((0x52000000 + 0x3E5F7A1 * k) & 0xFFFFFFFF, 10, GUARD) for k in range(4)})

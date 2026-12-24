@@ -101,7 +101,7 @@ void scoreFlail(Scoring &c, std::size_t s) {
 
 // Flag 2's Metal Burst (battle-moves-2.md, Metal Burst): -1 at a target asleep, infatuated, confused or seen using a
 // move that goes last; else at its own HP of 30% or less a draw at 10 for -1, at 50% or less one at 100 for -1; a draw
-// at 192 for +1. Its draws at a Taunted target are not measured.
+// at 192 for +1. At a Taunted target two more draws at 100 for +1 each, one if its last move had no power.
 constexpr std::array<std::uint16_t, 3> kGoesLast{raw(Effect::Revenge), 170,  // 170: Focus Punch's
                                                  raw(Effect::VitalThrow)};
 constexpr std::uint32_t kBurstLow = 30, kBurstHurt = 50;
@@ -115,9 +115,6 @@ Result<void> scoreMetalBurst(Scoring &c, std::size_t s) {
 		c.score[s] -= 1;
 		return {};
 	}
-	if (c.targetTaunted) {
-		return std::unexpected(Error{"battle: trainer AI flag 2 with Metal Burst at a Taunted target is not measured"});
-	}
 	const std::uint32_t own = hpPercent(c.self);
 	if (own <= kBurstLow) {
 		c.chance(s, kBurstLowOdds, -1);
@@ -126,6 +123,12 @@ Result<void> scoreMetalBurst(Scoring &c, std::size_t s) {
 		c.chance(s, kBurstOdds, -1);
 	}
 	c.chance(s, kBurstTry, 1);
+	if (c.targetTaunted) {
+		if (c.targetLast < c.data.moves.size() && c.data.moves[c.targetLast].power != 0) {
+			c.chance(s, kBurstOdds, 1);
+		}
+		c.chance(s, kBurstOdds, 1);
+	}
 	return {};
 }
 

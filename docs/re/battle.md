@@ -27,7 +27,7 @@ replacements replay the harness's records turn by turn (battle-doubles.md, Multi
 What is refused up front is not all: a turn is also refused when a rule it meets is not measured.
 `battle_play_on_test` plays the 26 trainer battles on the story's required path with two parties and 50 seeds each, by
 the best move each turn
-(`PT_PLAY_ON_SEEDS=50`, 2026-12-24): by the measured rules alone (`PT_PLAY_ON_STRICT=1`) 2090 of the 2600 battles reach
+(`PT_PLAY_ON_SEEDS=50`, 2026-12-24): by the measured rules alone (`PT_PLAY_ON_STRICT=1`) 2369 of the 2600 battles reach
 their end. In play all 2600 do, by the engine's own fallbacks
 ([battle-engine.md](../design/battle-engine.md), Playing on). The test lists each rule passed over by how often it is
 met.
@@ -427,10 +427,10 @@ less (power x 15 / 10, before the formula). `confirmed`: the player's Turtwig at
 drain-player cases differ on their first turn. Blaze (66, Fire), Torrent (67, Water) and Swarm (68, Bug) are
 played the same way, `guess` (no case uses them).
 
-**The trainer's AI.** Effect 3 scores as a damaging move under the flags measured (the trainer cases below, flags
-0x23, match). Flag 2 takes 3 off a drain move the target resists, on a draw whose low byte is 50 or more: the
-explainer's reading, and the multi battle's partner (flags 0x7) plays it with Absorb at Stunky in the multi-real and
-multi-jubilife cases (section Focus Energy, Poison Gas and Fake Out), `confirmed`. Flag 0 loads the target's ability for
+**The trainer's AI.** Effect 3 scores as a damaging move under the flags measured (the trainer cases below, flags 0x23,
+match). Flag 2 takes 3 off a drain move the target resists, on a draw whose low byte is 50 or more: the explainer's
+reading, and the multi battle's partner (flags 0x7) plays it with Absorb at Stunky in the multi-real and multi-jubilife
+cases (battle-moves-2.md, Focus Energy, Poison Gas and Fake Out), `confirmed`. Flag 0 loads the target's ability for
 Absorb as for plain damage.
 
 **Cases.** `battle_turns.py`'s drain cases: the player's Absorb at 60 of 200 HP against a Starly of special defence
@@ -512,7 +512,8 @@ one draw a hit's faint leaves. Then the battle ends, or the player's next Pokém
 hit (Fainting).
 `confirmed`: `battle_turns.py`'s endfaint cases, a battler at 25 of 200 HP with poison, a burn, a curse or Leech Seed:
 the player's in a wild and in a trainer battle with a member to send in, the wild foe, and the trainer's with a member
-left (poison and burn only): 41 cases, 128 of 128 turns the same.
+left (poison and burn only): 41 cases, 128 of 128 turns the same. Sand and hail the same: the skyfaint cases, a battler
+at 20 of 200 HP on each side, wild and trainer's, 24 cases, 84 of 84 turns the same.
 
 **Damage.** A burned attacker's physical damage is halved before the 2 is added (the base damage, rounded down, then
 halved, rounded down); special moves are not. The explainer reads Guts (62) raising attack by half with any status
@@ -1319,7 +1320,9 @@ a Ground move sets 8; Wonder Guard sets 8 unless the move is super effective.
 
 **The last move.** Two tests read the move last used on the trainer's Pokémon (`ctx` + 0x3064 + 2 × battler) and who
 used it (+0x306C). Read at each decision (`confirmed`): 0 and 0xFF when the battle starts and after a new Pokémon
-comes in, then the player's move and 0 after the player used one, Tackle hit or missed.
+comes in, then the player's move and 0 after the player used one, Tackle hit or missed. It goes back to 0 when the
+trainer's Pokémon ends its own action, so the test reads a move only from a player that moved after it (`confirmed` by
+the tieswitch cases below: kept over the action, the choices part).
 
 **The chain**, in order:
 
@@ -1357,6 +1360,14 @@ and the steps (the switch goes before any move, its action state 15 draws nothin
 again before each action with a draw only at equal speeds; `likely`). The newcomer's stages start at neutral; the
 one that went out keeps its HP and PP. The last move used on the trainer's Pokémon goes back to 0 with the newcomer.
 
+**At equal speeds** the turn's opening sort draws as it does before two moves, and nothing else is added. `confirmed`:
+`battle_turns.py`'s tieswitch cases, the player as fast as the lead or as the reserve (speeds 5 to 12): 22 cases, 132 of
+132 turns the same.
+
+**An opponent with Levitate**: a Ground move of the lead's or a reserve's does nothing to it in the chain's tests,
+unless its user has Mold Breaker. `confirmed`: the hover cases, a lead with Earthquake and Scratch, or Mud-Slap, at a
+player with Levitate and with Overgrow, and a reserve with Water Gun or Mud Shot: 20 cases, 80 of 80 turns the same.
+
 **A reserve with Levitate** counts as not affected by a Ground last move, in test h's first pass. `confirmed`:
 `battle_turns.py`'s levitate cases, a lead with Tackle and a reserve with Ember and Levitate written into its
 party entry (a Rattata, Ground's neutral target, and a Gastly), and the same Rattata with Run Away, against
@@ -1367,8 +1378,8 @@ cases a reserve copied the lead's entry, ability included, so earlier records' G
 with `BattleState` holding the reserves (battlers with their HP and PP, and their places in the trainer's party) and
 the last move; `battle::chooseEnemy` alone refuses a switch. Tests 2, 3 and 6 cannot apply: sleep and Wonder Guard's
 battles are not played, and a switch from Perish Song about to end is refused. It refuses what is not measured: test
-c's draws, a switch at equal speeds or with a forced enemy move, the opponent's Shadow Tag, Arena Trap, Wonder
-Guard, Levitate, Normalize or Magnet Pull against Steel, a reserve holding an item or with Wonder Guard or
+c's draws, a switch with a forced enemy move, the opponent's Shadow Tag, Arena Trap, Wonder
+Guard, Normalize or Magnet Pull against Steel, a reserve holding an item or with Wonder Guard or
 Normalize, and the last move after the player's own switch, when a test would read it. After a faint,
 `battle::sendInNext` picks the next one with `battle::nextMember` from the reserves, with the player's Pokémon as
 the experience left it (The trainer's next Pokémon).
@@ -1668,7 +1679,7 @@ in command 109 (`likely`; `~/pt-explainer/out/places-a-d-at-671eede7.txt`). `con
 `tools/harness/battle_dryskin.py`, a wild battler given Dry Skin: the player's Ember, also from a Mold Breaker player;
 the player's Water Gun at 100 of 200 HP and at full; the wild one's Rain Dance or Sunny Day at 100 of 200 HP and in
 rain at full: 18 cases, 69 of 69 turns the same. With × 1 in place of × 1.25, 9 of 13 fire turns; with neither the
-absorb nor the rain heal, 37 of 45. Refused: a faint to sun's loss (as sand's), Technician, a pinch boost and
+absorb nor the rain heal, 37 of 45. Refused: a faint to sun's loss, Technician, a pinch boost and
 Normalize beside the Fire step (their order not measured), and a Water move's damage at it, which only an estimate
 asks for. The AI's terms for it are not played.
 
@@ -1782,7 +1793,9 @@ Mold Breaker; it is the power that is cut, not the Attack, and the AI's damage e
 from the explainer). `confirmed`: `battle_turns.py`'s fat cases, a wild Starly with Thick Fat taking the
 player's Ember or Powder Snow, and a trainer's Pokémon with Tackle and Ember choosing under flags 0x01 and
 0x07 at a player with it: 23 cases, 103 of 103 turns the same. With the power not cut, 8 of 31 turns, and on
-the AI cases alone 8 of 20. Refused, as not measured: a pinch boost or a Normalize move at a holder.
+the AI cases alone 8 of 20. An attacker's pinch boost comes after this halving, and after Heatproof's comes before it:
+`confirmed` by the pinchfat cases, a player with Blaze at a third of its HP or above it and three Fire moves at a holder
+of either: 24 cases, 48 of 48 turns the same. Refused, as not measured: a Normalize move at a holder.
 
 **Heatproof** (85): a Fire move's power is halved, truncated, at its holder, unless the attacker has Mold Breaker,
 as Thick Fat's is; and a burned holder's loss at the turn's end, an eighth of its maximum HP at least 1, is halved
@@ -2047,18 +2060,18 @@ have no block of their own either and load the first two rows only (`~/pt-explai
 `confirmed` by `battle_turns.py`'s guess2 cases, each beside Tackle at the same Geodude: 48 of 48 turns the same;
 with one load, 0 of 16.
 
-The rows from Speed down on, and the effects that load as plain damage does (poison 2, burn 4, flinch 31 and
-confusion 76 chances, Defence up 11), are the explainer's reading (`~/pt-explainer/out/ability-guess-effects.txt`,
-`likely`). Speed down, poison chance and Defence up are `confirmed` by count: in the forest multi records
-(battle-doubles.md, Multi battles: a foe's replacement) every choice of Silcoon's, with String Shot, Poison Sting and
-Harden, draws as the game does. Trick Room's test before Speed down's load is not played (the engine has no Trick
-Room). Absorb (effect 3), Focus Energy (47) and Fake Out (158) load as plain damage or a status move does: the first
-two rows only (battle-moves.md, Focus Energy, Poison Gas and Fake Out; the explainer's reading, and the multi cases replay with
+The rows from Speed down on, and the effects that load as plain damage does (poison 2, burn 4, flinch 31 and confusion
+76 chances, Defence up 11), are the explainer's reading (`~/pt-explainer/out/ability-guess-effects.txt`, `likely`).
+Speed down, poison chance and Defence up are `confirmed` by count: in the forest multi records (battle-doubles.md,
+Multi battles: a foe's replacement) every choice of Silcoon's, with String Shot, Poison Sting and Harden, draws as the
+game does. Trick Room's test before Speed down's load is not played (the engine has no Trick Room). Absorb (effect 3),
+Focus Energy (47) and Fake Out (158) load as plain damage or a status move does: the first two rows only
+(battle-moves-2.md, Focus Energy, Poison Gas and Fake Out; the explainer's reading, and the multi cases replay with
 it). Quick Attack (103) and Spark's paralysis chance (6) load as plain damage too; Bide's row and Charm's are the
-explainer's forest read-ahead (`~/pt-explainer/out/forest-multi-ai.txt`). `confirmed` by
-`battle_doubles.py`'s forest-own cases, where 204's Pachirisu uses all four against Chansey: 48 of 48 turns the same;
-without Bide's load, 5 of 48. Every other effect the engine plays has no
-part that loads, but the one-hit knock-outs, Lock-On, Attract, Captivate and Fling, which it refuses here.
+explainer's forest read-ahead (`~/pt-explainer/out/forest-multi-ai.txt`). `confirmed` by `battle_doubles.py`'s
+forest-own cases, where 204's Pachirisu uses all four against Chansey: 48 of 48 turns the same; without Bide's load, 5
+of 48. Every other effect the engine plays has no part that loads, but the one-hit knock-outs, Lock-On, Attract,
+Captivate and Fling, which it refuses here.
 
 All of them come before the chance draws. `confirmed` by count: in the multi battle, the partner (flags 0x7) draws 2
 per target for Tackle and 3 for Growl against Stunky and Glameow, which have two abilities each, and the 30 turns
@@ -2074,7 +2087,7 @@ load do when met.
 - Which messages fill the AI's memory of a shown ability, one by one (the explainer has a list, `likely`).
 - Doubles: the AI's choice when Ralts was at level 1 (a scratch case): it took Leer over Tackle where the table's
   scores tie and the tie-break drew for Tackle; what scored it is not known.
-- The switch-out test's steps 2, 3, 4 and 6 (not run), and a trainer's switch out at equal speeds.
+- The switch-out test's steps 2, 3, 4 and 6 (not run).
 - The next-Pokémon estimate with weather, screens, the abilities that change it, and held items.
 - The "will you switch?" question when the trainer's next Pokémon comes in: the explainer reads it as coming only in
   the Shift style (bit 6 of the options word clear), and `battle-jit.dst` gave none (`guess`; its options not read).

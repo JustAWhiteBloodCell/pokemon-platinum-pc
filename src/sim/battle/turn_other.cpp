@@ -180,28 +180,19 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 // The trainer's switch out): the turn's opening draws, the newcomer's ability pass, the player's move, the closing pair.
 Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t playerSlot, const Data &data, Turn turn) {
 	BattleState next = state;
-	const Battler &newcomer = next.reserve[index];
 	if (hazardous(next, 1)) {
 		if (auto r = unmeasured(data,
 		    "battle: the trainer's switch out onto Stealth Rock or Toxic Spikes is not measured"); !r) {
 			return std::unexpected(r.error());
 		}
 	}
-	if (next.battlers[0].speed == next.battlers[1].speed || next.battlers[0].speed == newcomer.speed) {
-		if (auto r = unmeasured(data, "battle: the trainer's switch out at equal speeds is not measured"); !r) {
-			return std::unexpected(r.error());
-		}
-	}
-	opening(next);
+	openAction(next);
 	const std::uint8_t member = next.reserveMember[index];
 	swapIn(next, 1, index, data);
 	next.rng.next();  // the newcomer's ability pass
 	next.rng.next();
 	if (auto r = alone(next, 0, playerSlot, data, turn); !r) {
 		return std::unexpected(r.error());
-	}
-	if (!turn.actions.empty() && turn.actions.back().battler == 0) {
-		next.lastMove = turn.actions.back().move;
 	}
 	turn.enemySwitched = member;
 	state = std::move(next);

@@ -89,12 +89,6 @@ Result<void> weatherStep(BattleState &state, const Data &data, Turn &turn) {
 			continue;
 		}
 		const auto lost = static_cast<std::uint16_t>(std::max(x.maxHp / kSandShare, 1));
-		if (lost >= x.hp) {
-			if (auto r = unmeasured(data, std::format("battle: battler {} fainting in weather {} is not measured", b,
-			    static_cast<int>(w))); !r) {
-				return r;
-			}
-		}
 		turn.sanded[b] = std::min(lost, x.hp);
 		x.hp = static_cast<std::uint16_t>(x.hp - turn.sanded[b]);
 		if (auto r = knockedOut(state, b, data, turn); !r) {
@@ -390,8 +384,19 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 	if (auto r = perishStep(state, data, turn, order); !r) {
 		return r;
 	}
+	const std::array<bool, 4> stood{standing(state, 0), standing(state, 1), standing(state, 2), standing(state, 3)};
+	if (state.count == kSides && !(stood[0] && stood[1]) && battleEnds(state)) {
+		return {};  // the battle is over: no landing (battle-moves.md, Future Sight)
+	}
 	if (auto r = foreseenLanding(state, data, turn); !r) {
 		return r;
+	}
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		if (stood[b] && !standing(state, b)) {
+			if (auto r = knockedOut(state, b, data, turn); !r) {
+				return r;
+			}
+		}
 	}
 	for (auto &side : state.screens) {  // battle-moves.md, Reflect and Light Screen
 		for (std::uint8_t &left : side) {
