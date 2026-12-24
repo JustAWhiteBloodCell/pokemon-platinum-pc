@@ -134,6 +134,8 @@ by name and line, rather than misread it. Double-battle and Great Marsh records 
 1` and `format battle_marsh 1` (`battle_doubles.py` and `battle_marsh.py`, `FORMAT`), and each replay reads only
 its own kind (`tests/record_format.h`), so a singles replay cannot misread a doubles file. A change to a line's
 fields raises the number, and old records are recorded again.
+The singles cases are in one table for each theme: `battle_cases_moves.py`, `battle_cases_abilities.py`,
+`battle_cases_ai.py` and `battle_cases_turns.py`; what the tables share is in `battle_case.py`.
 
 ## Proof
 
