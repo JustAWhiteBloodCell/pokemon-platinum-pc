@@ -127,6 +127,31 @@ void border(const rom::Image &image, const Zones &zones, apps::PlayOptions optio
 	PT_CHECK(cue && cue->fade == apps::kBorderFade);
 }
 
+// Out of the gate house the Cycling Road's own music is the first heard on it (tools/harness/audio_choose.py).
+void cyclingRoad(const rom::Image &image, const Zones &zones, apps::PlayOptions options) {
+	constexpr std::uint16_t kGateHouse = 80, kRoad = 350, kRoadMusic = 1189;
+	options.zone = kGateHouse;
+	options.at = {7, 11};
+	options.facing = sim::Facing::Down;
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		return;
+	}
+	apps::AudioCues cues(zones, nullptr);
+	std::vector<std::uint16_t> heard;
+	for (int k = 0; k < 200; ++k) {
+		const bool inside = (*game)->state().zone == kGateHouse;
+		PT_CHECK((*game)->step(inside ? sim::FieldInput{.dz = 1} : sim::FieldInput{}).has_value());
+		const auto music = cues.next(**game, true).music;
+		if (music && (heard.empty() || heard.back() != *music)) {
+			heard.push_back(*music);
+		}
+	}
+	PT_CHECK((*game)->state().zone == kRoad);
+	PT_CHECK((heard == std::vector<std::uint16_t>{zones[kGateHouse][0], kRoadMusic}));
+}
+
 // A boulder pushed with Strength: 0x627 as each push begins, and 0x623 once as it lands in a pit
 // (tools/harness/audio_boulder.py).
 void boulders(const rom::Image &image, const Zones &zones, apps::PlayOptions options) {
@@ -297,6 +322,47 @@ void bicycleBorder(const rom::Image &image, const Zones &zones, apps::PlayOption
 	PT_CHECK(cue && cue->fade == apps::kBorderFade && !(*game)->scripts().music);
 }
 
+// Off the bicycle or the water the zone's music is chosen again: the night's, when night came on the way
+// (tools/harness/audio_choose.py).
+void gettingOff(const rom::Image &image, const Zones &zones, apps::PlayOptions options) {
+	PT_CHECK(zones[kTown][0] != zones[kTown][1]);
+	options.zone = kTown;
+	script::ScriptState on, surfs;
+	on.bikeAsked = true;
+	surfs.mount = script::Mount{.kind = script::MountKind::Surf};
+	for (const script::ScriptState &rides : {on, surfs}) {
+		apps::AudioCues cues(zones, nullptr);
+		const auto heard = [&](const script::ScriptState &scripts, std::uint8_t hour, bool step) -> std::optional<std::uint16_t> {
+			options.scripts = scripts;
+			options.hour = hour;
+			auto game = apps::Game::create(image, options);
+			PT_CHECK(game.has_value() && (!step || (*game)->step({}).has_value()));
+			return game ? cues.next(**game, step).music : std::nullopt;
+		};
+		PT_CHECK(heard({}, 12, false) == zones[kTown][0] && heard({}, 21, false) == zones[kTown][0]);
+		(void)heard(rides, 21, true);
+		PT_CHECK(heard({}, 21, false) == zones[kTown][1]);
+	}
+}
+
+// 80's music ends with a 190 warp into the same zone too (tools/harness/script_music.py).
+void sameZone(const rom::Image &image, const Zones &zones, apps::PlayOptions options) {
+	constexpr std::uint16_t kOther = 1098;
+	options.zone = kRoute;
+	options.at = kAboveTown;
+	options.scripts.music = kOther;
+	options.scripts.warpTo = script::WarpTo{kRoute, static_cast<std::uint16_t>(kAboveTown[0]),
+												static_cast<std::uint16_t>(kAboveTown[1]), 0};
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		return;
+	}
+	apps::AudioCues cues(zones, nullptr);
+	PT_CHECK(cues.next(**game, false).music == kOther);
+	PT_CHECK(until(**game, cues, {}, zones[kRoute][0], 10).has_value());
+}
+
 }  // namespace
 
 int main() {
@@ -319,10 +385,13 @@ int main() {
 			story(*image, *zones, options);
 			border(*image, *zones, options);
 			surfing(*image, *zones, options);
+			cyclingRoad(*image, *zones, options);
 			boulders(*image, *zones, options);
 			battles(*image, *zones, options);
 			sight(*image, *zones, options);
 			bicycleBorder(*image, *zones, options);
+			gettingOff(*image, *zones, options);
+			sameZone(*image, *zones, options);
 		}
 	}
 	return test::finish("game_audio_play_test");

@@ -124,9 +124,9 @@ std::uint8_t AudioCues::classOf(std::uint16_t trainer) const {
 	return data_ != nullptr && trainer < data_->trainers.size() ? data_->trainers[trainer].trainerClass : std::uint8_t{0};
 }
 
-// The field's music: chosen as the player enters the zone, as 82 starts it again and as a battle ends, and changed
-// there by the scripts, the bicycle and the water
-// (play-audio.md, The field's music).
+// The field's music: chosen as the player enters the zone, as 82 starts it again, as a battle ends and as they leave
+// the bicycle or the water, and changed there by the scripts, the bicycle and the water (play-audio.md, The field's
+// music).
 void AudioCues::chooseField(const Game &game, AudioCue &cue) {
 	const sim::FieldState &s = game.state();
 	const script::ScriptState &scripts = game.scripts();
@@ -135,7 +135,8 @@ void AudioCues::chooseField(const Game &game, AudioCue &cue) {
 	const bool onWater = s.ride == sim::Ride::Surf || (scripts.mount && scripts.mount->kind == script::MountKind::Surf);
 	const bool fights = game.battle() || game.doubles();
 	const bool returned = std::exchange(fought_, fights) && !fights;
-	if ((entered || cue.restart || returned) && s.zone < zones_.size()) {
+	const bool gotOff = (ride_ == sim::Ride::Bike && s.ride != sim::Ride::Bike) || (onWater_ && !onWater);
+	if ((entered || cue.restart || returned || gotOff) && s.zone < zones_.size()) {
 		const bool night = game.hour() >= kNightFrom || game.hour() < kNightUntil;
 		zoneMusic_ = storyMusic(scripts, s.zone, night).value_or(zones_[s.zone][night ? 1 : 0]);
 	}

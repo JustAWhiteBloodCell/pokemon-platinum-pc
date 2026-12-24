@@ -556,6 +556,8 @@ inline constexpr std::size_t kCommandsPerFrame = 4096;
 Result<void> startSound(ScriptState &state, const SoundLength &length);
 // The sequence 87 plays as the current music stops, if there is one (play-audio.md, Command 87).
 void stopMusicOver(ScriptState &state);
+// Another zone's own music starts, whatever 80, 81 or the bicycle left (play-audio.md, The field's music).
+void zoneMusicStarts(ScriptState &state);
 // Sound `n` is heard this frame, and starts on its player when `input` knows its length.
 Result<void> askSound(ScriptState &state, const Input &input, std::uint16_t n);
 

@@ -332,6 +332,12 @@ void stopMusicOver(ScriptState &state) {
 	}
 }
 
+void zoneMusicStarts(ScriptState &state) {
+	state.musicStopped = false;
+	state.music.reset();
+	stopMusicOver(state);
+}
+
 void addSoundCommands(Commands &c) {
 	c.set(Command::Bike, onBike);
 	c.set(Command::OnBicycle, given(Command::OnBicycle, onBicycleAnswer));

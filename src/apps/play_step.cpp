@@ -39,17 +39,6 @@ using rom::Error;
 using rom::Result;
 using namespace parts;
 
-namespace {
-
-// Another zone's own music starts, whatever 80, 81 or the bicycle left (play-audio.md, The field's music).
-void zoneMusicStarts(script::ScriptState &scripts) {
-	scripts.musicStopped = false;
-	scripts.music.reset();
-	script::stopMusicOver(scripts);
-}
-
-}  // namespace
-
 // One frame of the field, in phases: the message box, the scripts, what they changed, the field's step, what is heard,
 // and what the step ends on.
 rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool held) {
@@ -382,13 +371,15 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 	stepLegendScene(scripts, legendTargets_, wild_.field.state, taken);
 	world_->follow(state, scripts);
 	const std::uint16_t zoneBefore = state.zone;
+	if (scripts.warpTo) {
+		script::zoneMusicStarts(scripts);  // into the same zone too
+	}
 	if (auto placed = world_->place(state, scripts); !placed) {
 		scriptError_ = "commands 100, 390, 391 and 645: " + placed.error().message;
 		scripts.contexts.clear();
 	}
 	// 190's warp, as any warp: the zone's entry, then the field's start (field-movement.md, Level scripts).
 	if (state.zone != zoneBefore) {
-		zoneMusicStarts(scripts);
 		if (auto entered = enterZone(state, scripts); !entered) {
 			return entered;
 		}
@@ -500,7 +491,7 @@ rom::Result<void> Game::takeScriptChanges(sim::FieldState &state, script::Script
 		if (auto set = giratinaForms(wild.party, script::GiratinaForms::ByItem); !set) {
 			return set;
 		}
-		zoneMusicStarts(scripts);
+		script::zoneMusicStarts(scripts);
 	}
 	// The badges 348 gave (script-commands/300-399.md, Command 348).
 	wild.badges = static_cast<std::uint8_t>(wild.badges | std::exchange(scripts.badgesGiven, 0));
@@ -624,7 +615,7 @@ rom::Result<void> Game::enterFrom(const sim::FieldState &state, sim::FieldState 
 	// Into another zone: its entry, and after a warp (not a walk across the border) the field's start
 	// (field-movement.md, Level scripts).
 	if (next.zone != state.zone) {
-		zoneMusicStarts(scripts);
+		script::zoneMusicStarts(scripts);
 		if (auto entered = enterZone(next, scripts); !entered) {
 			return entered;
 		}

@@ -61,7 +61,7 @@ player. While `ScriptState::musicStopped` is set (81, until play sees the player
 script-commands/000-099.md,
 Command 81) the cue has no music and says `stopped`: the field's voice is dropped, and the next zone's music starts
 from its beginning. When the scripts' `musicStarts` changes (82; script-commands/000-099.md, Command 82) the cue says `restart`: the field's voice is
-dropped and the zone's music starts from its beginning (O74). The cue's `volume` is `script::volumeNow` of the scripts'
+dropped and the zone's music starts from its beginning. The cue's `volume` is `script::volumeNow` of the scripts'
 fade (84 and 85; script-commands/000-099.md,
 Commands 84 and 85), and the field's voice is scaled by it over 127; it plays on beneath, even at 0 (O72). Any other sequence starts on the sound player its
 archive record names (the INFO record's player byte), in place of what that player plays. A sound command 74 stopped
@@ -160,9 +160,11 @@ the explainer's reading (`likely`).
 | 422 | 0x993 | 1098 | 1098 |
 
 - A flag or an hour that changes while the player stays changes nothing. The music is chosen again as 82 starts it and
-  as a battle ends (`confirmed` by the same tool); `apps::AudioCues` does the same, by `apps::storyMusic`.
-- `likely`, not run and not in play: the game also chooses again after a screen (the bag, the party) and off the
-  bicycle or the water; a warp into zone 350 at the Cycling Road's gates starts 1189 before 703 does.
+  as a battle ends (`confirmed` by the same tool), and as the player gets off the bicycle or the water, but not after
+  the start menu's bag, trainer card, save question or options (`confirmed` by `tools/harness/audio_choose.py`, night
+  coming in Twinleaf), nor the party screen (the same tool, Route 201). `apps::AudioCues` does the same, by `apps::storyMusic`.
+- Walked in from either gate house, the Cycling Road (zone 350) plays 1189 from the first, not the zone's own 1024:
+  its field start runs 703 16 frames before the warp's music starts (`confirmed` by the same tool). Play does the same.
 
 ### The trainers' music
 
