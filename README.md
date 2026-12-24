@@ -15,8 +15,10 @@ from a new game has played the first 24 places, to Eterna City.
 
 **Known problems, being fixed.** Save often: an error in play stops the game, and what is not saved is lost.
 
-- The story cannot be finished: the two grunts at Spear Pillar stop the game. So do any two trainers who battle you at
-  once when you have no companion.
+- The story stops at Route 208, before Hearthome City: its first bridge counts as water and cannot be crossed (seen in
+  play).
+- Two trainers who battle you at once stop the game when you have no companion: on Route 207 (seen in play), and at
+  Spear Pillar, where there is no way round them.
 - In a trainer battle, if poison makes your Pokémon faint at the end of a turn, the battle hangs (seen in play).
 - Surfing onto water with wild Pokémon stops the game.
 - A battle with one of 13 species whose picture is not drawn, Shellos and Giratina among them, does not open.
@@ -28,7 +30,7 @@ from a new game has played the first 24 places, to Eterna City.
   often refused, for example while a Pokémon has a status.
 - People do not walk or look round by themselves.
 
-Most of these were found by reading the code and wait for a test.
+Most of the others were found by reading the code and wait for a test.
 
 | | |
 |---|---|
