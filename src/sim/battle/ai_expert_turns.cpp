@@ -143,7 +143,7 @@ constexpr std::uint32_t kDanceHp = 50;
 // hits evenly, a draw that leads to a second for +1; else nothing.
 constexpr std::uint8_t kCrossOdds = 128;
 
-// Flag 2's Dig and Bounce (battle-moves.md, Dig).
+// Flag 2's Dig and Bounce (battle-moves.md, Dig), Fly and Shadow Force (battle-moves-2.md).
 Result<void> scoreCharge(Scoring &c, std::size_t s, const Move &m) {
 	if (c.self.item == kPowerHerb) {
 		return fail("battle: trainer AI flag 2 with Dig or Bounce holding a Power Herb is not measured");
@@ -156,7 +156,7 @@ Result<void> scoreCharge(Scoring &c, std::size_t s, const Move &m) {
 			return id != 0 && id < c.data.moves.size() && c.data.moves[id].effect == effect;
 		});
 	};
-	if (seen(raw(Effect::Protect))) {
+	if (seen(raw(Effect::Protect)) && m.effect != Effect::ShadowForce) {  // which a protection does not stop
 		c.score[s] -= 1;
 		return {};
 	}
@@ -629,7 +629,7 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 			c.score[s] += kDisfavour;
 		}
 	}
-	if (m.effect == Effect::Dig || m.effect == Effect::Bounce) {
+	if (m.effect == Effect::Dig || m.effect == Effect::Bounce || m.effect == Effect::Fly || m.effect == Effect::ShadowForce) {
 		if (auto r = scoreCharge(c, s, m); !r) {
 			return r;
 		}

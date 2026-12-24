@@ -842,9 +842,9 @@ reads as striking on the first turn, is a held item the engine does not play, so
 In a double battle (battle-doubles.md, Bounce and Dig) the second turn strikes the target chosen on the first, a
 stat-lowering move misses a battler up, and full paralysis brings it down.
 
-**Not measured, refused by the engine:** another status move, or a move of another handler (multi-hit, Selfdestruct), at
-a battler up; a battler up kept from coming down (asleep, flinched, confused); Gravity beside a battler up; the AI's
-flag 2 rules holding a Power Herb, in sand or hail, and at equal speeds (Dig, The trainer's AI).
+**Not measured, refused by the engine:** what battle-moves-2.md (What misses a hidden battler) leaves out; a battler up
+kept from coming down by a flinch or infatuation; Gravity beside a battler up; the AI's flag 2 rules holding a Power
+Herb, in sand or hail, and at equal speeds (Dig, The trainer's AI).
 
 ## Dig
 
@@ -859,7 +859,7 @@ and the trainer's beside Tackle under flags 0x01 and 0x03: 30 cases, 240 of 240 
 reaching underground, 119 of 137; with Earthquake not doubled, 192 of 198; with no pass at the Flying target,
 156 of 168.
 
-**Not measured, refused by the engine:** as for Bounce, and a status move at a battler underground. The
+**Not measured, refused by the engine:** as for Bounce. The
 explainer reads Future Sight, Doom Desire, Memento and Helping Hand reaching it too (`likely`).
 
 ### The trainer's AI
@@ -2870,7 +2870,8 @@ hit, a user that is Chatot (species 441) and not transformed, at a living target
 damage draw and before the passes, and confuses the target when the draw % 100 is at most a chance of 0, 10
 or 30 (`~/pt-explainer/out/effects-137-267-159.txt`, part 2). The chance comes from the loudness of the cry
 the player recorded; a foe Chatot, which has no recorded cry, has a chance of 0, so 1 in 100. Any other user
-makes no draw. The engine does not keep the recorded cry, so it refuses Chatter by the player's Chatot.
+makes no draw. The engine keeps the recorded cry (sound.md), but the battle does not read how loud it is, so it
+refuses Chatter by the player's Chatot.
 
 The AI scores it as a plain damaging move; flag 0's Soundproof test for sound moves is the only other term
 (`likely`). The engine measures it under flags 0, 1 and 7, as Bug Bite.

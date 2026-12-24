@@ -11,6 +11,7 @@ void healing();
 void actionsBesideStatus();
 void faintsAtTheEnd();
 void reachAloft();
+void hiddenBattlers();
 void gamesMarsh();
 void gamesTurns();
 void rankRefusedMoves();

@@ -550,6 +550,7 @@ void playersRom(Part &part) {
 	part.run(droppedSighting, *image, options);
 	part.run(leftBattle, *image, options);
 	part.run(leftGiratina, *image, options);
+	part.run(playedGiratina, *image, options);
 	part.run(refusedChoices, *image, options);
 	part.run(triedUntold, *image);
 	part.run(noticeOnce, tree);

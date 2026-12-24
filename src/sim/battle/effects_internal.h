@@ -192,6 +192,8 @@ Result<void> playScreen(Context &c);
 Result<void> playMorningSun(Context &c);
 Result<void> playRest(Context &c);
 bool hiddenAway(const Battler &b, const Data &data);
+// Whether the move takes its user away for a turn before it strikes (kTwoTurnStrikes).
+bool hides(const Move &m);
 Result<void> playBounce(Context &c);
 Result<void> playSolarBeam(Context &c);
 Result<void> playLastResort(Context &c);
@@ -209,6 +211,7 @@ Result<void> playSketch(Context &c);
 Result<void> playFling(Context &c);
 Result<void> playRecycle(Context &c);
 Result<void> playFailed(Context &c);
+Result<void> playMissed(Context &c);
 Result<void> playDreamEater(Context &c);
 Result<void> playFeint(Context &c);
 Result<void> playProtect(Context &c);

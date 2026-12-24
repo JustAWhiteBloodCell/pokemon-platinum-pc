@@ -769,6 +769,7 @@ int main() {
 	actionsBesideStatus();
 	faintsAtTheEnd();
 	reachAloft();
+	hiddenBattlers();
 	gamesTurns();
 	gamesMarsh();
 	rankRefusedMoves();

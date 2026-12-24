@@ -83,11 +83,17 @@ bool sureInWeather(const BattleState &s, const Move &m) {
 	return (m.effect == Effect::Thunder && w == Weather::Rain) || (m.effect == Effect::Blizzard && w == Weather::Hail);
 }
 
-// The accuracy draw; a protection, then Soundproof, makes the move miss after it.
+// The accuracy draw; a target hidden away, a protection, then Soundproof, makes the move miss after it.
 Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m) {
 	BattleState &s = c.state;
 	const std::uint8_t who = c.who;
 	const auto draw = static_cast<std::uint16_t>(s.rng.next());
+	if (aloft(c, target, m)) {
+		if (unguarded(c, target)) {
+			return fail("battle: No Guard at a hidden battler is not measured");
+		}
+		return false;
+	}
 	Move aimed = m;
 	if (m.effect == Effect::Thunder && weatherAt(s) == Weather::Sun) {
 		aimed.accuracy = kThunderSunAccuracy;
@@ -459,7 +465,8 @@ bool aloft(const Context &c, std::uint8_t target, const Move &m) {
 	const auto e = static_cast<Effect>(m.effect);
 	return (airborne(b, c.data) && !std::ranges::contains(kReachAloft, e)) ||
 	       (underground(b, c.data) && !std::ranges::contains(kReachUnderground, e)) ||
-	       (underwater(b, c.data) && !std::ranges::contains(kReachUnderwater, e));
+	       (underwater(b, c.data) && !std::ranges::contains(kReachUnderwater, e)) ||
+	       vanished(b, c.data);  // nothing reaches it (battle-moves-2.md, Shadow Force)
 }
 
 // The screen a move meets at `target`: its side's Reflect for a physical move, Light Screen for a special one.
@@ -610,7 +617,9 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		if (unguarded(c, target)) {
 			return fail("battle: No Guard at a battler in the air or underground is not measured");
 		}
-		s.rng.next();  // in the air: the accuracy draw is made, and the move misses (battle-moves.md, Bounce)
+		if (m.accuracy != 0) {  // the accuracy draw is made, and the move misses (battle-moves.md, Bounce)
+			s.rng.next();
+		}
 		a.hit = false;
 	} else if (m.effect == Effect::NeverMiss || m.effect == Effect::VitalThrow) {
 		a.hit = !shielded(c, target, m);  // no accuracy draw (battle-moves.md, Swift; Vital Throw)

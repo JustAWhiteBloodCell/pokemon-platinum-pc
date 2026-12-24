@@ -26,18 +26,27 @@ struct TwoTurn {
 	Effect effect, strike;
 	std::uint32_t mark;  // in the move-effect word between the turns
 };
-constexpr std::array<TwoTurn, 3> kTwoTurnStrikes{{{Effect::Bounce, Effect::ParalysisChance, kInAir},
-                                                 {Effect::Dig, Effect::PlainDamage, kUnderground},
-                                                 {Effect::Dive, Effect::PlainDamage, kUnderwater}}};
+constexpr std::array<TwoTurn, 5> kTwoTurnStrikes{{
+	{Effect::Bounce, Effect::ParalysisChance, kInAir},
+	{Effect::Fly, Effect::PlainDamage, kInAir},  // battle-moves-2.md, Fly
+	{Effect::Dig, Effect::PlainDamage, kUnderground},
+	{Effect::Dive, Effect::PlainDamage, kUnderwater},
+	{Effect::ShadowForce, Effect::PlainDamage, kVanished},  // battle-moves-2.md, Shadow Force
+}};
 
-// Whether `b` is between the turns of Bounce or Dig.
+bool hides(const Move &m) {
+	return std::ranges::contains(kTwoTurnStrikes, static_cast<Effect>(m.effect), &TwoTurn::effect);
+}
+
+// Whether `b` is between the turns of a move that hides it.
 bool hiddenAway(const Battler &b, const Data &data) {
-	return airborne(b, data) || underground(b, data) || underwater(b, data);
+	return airborne(b, data) || underground(b, data) || underwater(b, data) || vanished(b, data);
 }
 
 // Bounce and Dig (battle-moves.md, Bounce; Dig): on the first turn the user goes up or underground, with two
 // passes, and the move is locked; on the second it comes back and strikes, Bounce as a move with a chance to
-// paralyse, Dig as a plain hit. A battler held between the turns is refused.
+// paralyse, the others as a plain hit. Shadow Force passes a protection by its flags, and lifts it when it hits
+// (battle-moves-2.md, Shadow Force).
 Result<void> playBounce(Context &c) {
 	Battler &self = c.state.battlers[c.who];
 	const auto *row = std::ranges::find(kTwoTurnStrikes, static_cast<Effect>(c.move.effect), &TwoTurn::effect);
@@ -45,6 +54,12 @@ Result<void> playBounce(Context &c) {
 		return fail(std::format("battle: no two-turn strike for effect {}", c.move.effect));
 	}
 	if (!hiddenAway(self, c.data)) {
+		const auto knows = [&](Effect e) {
+			return std::ranges::any_of(self.moves, [&](std::uint16_t id) { return id < c.data.moves.size() && c.data.moves[id].effect == e; });
+		};
+		if (row->mark == kInAir && knows(Effect::Fly) && knows(Effect::Bounce)) {
+			return fail("battle: Fly or Bounce by a battler that knows both is not measured");
+		}
 		self.condition |= kChargeLock;
 		self.moveEffects |= row->mark;
 		Action a = actionOf(c, c.who);
@@ -69,6 +84,8 @@ Result<void> playBounce(Context &c) {
 	const std::uint8_t target = c.turn.actions.back().target;
 	if (!c.turn.actions.back().hit || unhurt(strike, c.state.battlers[target], c.data.types)) {
 		pass(c.state);  // a miss as it comes back, or a target its type cannot touch, passes once more
+	} else if (row->effect == Effect::ShadowForce) {
+		c.turn.shielded[target] = false;
 	}
 	pass(c.state);
 	return {};
@@ -279,15 +296,20 @@ Result<void> playRecycle(Context &c) {
 	return {};
 }
 
-// A move that fails after the accuracy draw, with the pass at the end (battle-moves.md, Feint).
-Result<void> playFailed(Context &c) {
-	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
-	Action a = actionOf(c, target);
+// A move with no accuracy to draw for that misses a hidden battler, with the pass at the end (battle-moves-2.md, What
+// misses a hidden battler).
+Result<void> playMissed(Context &c) {
+	Action a = actionOf(c, aimAt(c.state, c.who, c.choice.target));
 	a.hit = false;
-	(void)c.state.rng.next();  // the accuracy draw; it fails either way
 	c.turn.actions.push_back(a);
 	pass(c.state);
 	return {};
+}
+
+// A move that fails after the accuracy draw, with the pass at the end (battle-moves.md, Feint).
+Result<void> playFailed(Context &c) {
+	(void)c.state.rng.next();  // the accuracy draw; it fails either way
+	return playMissed(c);
 }
 
 // Feint works only at a target that protected itself this turn: it lifts the protection, then deals plain damage;

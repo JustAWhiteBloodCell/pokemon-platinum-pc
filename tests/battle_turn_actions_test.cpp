@@ -244,6 +244,74 @@ void reachAloft() {
 	PT_CHECK(lost(10) == 0);
 }
 
+// Fly and Shadow Force (battle-moves-2.md): away for a turn with the PP spent then, back with the strike. Nothing reaches
+// Shadow Force's user, which strikes through a protection; a status move at a hidden battler misses.
+void hiddenBattlers() {
+	Data d = data();
+	constexpr std::uint16_t kFly = 19, kShadowForce = 467, kGust = 16, kScreech = 103, kTackle = 33, kLook = 121;
+	d.moves.resize(kShadowForce + 1);
+	d.moves[kFly] = mv(Effect::Fly, 0, 90, 2, 100);
+	d.moves[kFly].flags = kProtectable;
+	d.moves[kShadowForce] = mv(Effect::ShadowForce, 0, 120, 0, 100);
+	d.moves[kGust] = mv(Effect::Gust, 1, 40, 2, 100);
+	d.moves[kScreech] = mv(Effect::Paralyse, 2, 0, 0, 100);  // not the ROM's: a status move of a family of its own
+	const auto away = [&](std::uint16_t move, std::uint16_t foes) {
+		BattleState s = wild(3);
+		s.battlers[0].moves = {move, 0, 0, 0};
+		s.battlers[0].pp = {5, 0, 0, 0};
+		s.battlers[0].speed = 200;
+		s.battlers[1].moves = {foes, 0, 0, 0};
+		s.battlers[1].pp = {15, 0, 0, 0};
+		s.battlers[1].speed = 1;
+		s.battlers[1].maxHp = s.battlers[1].hp = 400;
+		PT_CHECK(step(s, {}, d).has_value());
+		PT_CHECK(s.battlers[1].hp == 400 && s.battlers[0].pp[0] == 4);
+		return s;
+	};
+	for (const std::uint16_t move : {kFly, kShadowForce}) {
+		const bool fly = move == kFly;
+		for (const std::uint16_t foes : {kTackle, kScreech, kLook}) {
+			BattleState s = away(move, foes);
+			PT_CHECK(s.battlers[0].hp == s.battlers[0].maxHp && s.battlers[0].status == 0);
+			PT_CHECK((s.battlers[0].condition & kHeld) == 0);
+			PT_CHECK(airborne(s.battlers[0], d) == fly && vanished(s.battlers[0], d) == !fly);
+			PT_CHECK(step(s, {}, d).has_value());
+			PT_CHECK(s.battlers[1].hp < 400 && s.battlers[0].pp[0] == 4);
+			PT_CHECK(!airborne(s.battlers[0], d) && !vanished(s.battlers[0], d));
+		}
+		const BattleState gusted = away(move, kGust);
+		PT_CHECK((gusted.battlers[0].hp < gusted.battlers[0].maxHp) == fly);
+	}
+	// With the foe hidden: a ball is refused with nothing changed, and an item or a switch lets the foe strike.
+	for (const std::uint16_t move : {kFly, kShadowForce}) {
+		BattleState s = wild(3);
+		s.battlers[1].moves = {move, 0, 0, 0};
+		s.battlers[1].pp = {5, 0, 0, 0};
+		s.battlers[0].maxHp = 400;
+		s.battlers[0].hp = 300;
+		PT_CHECK(step(s, {}, d).has_value());
+		PT_CHECK(airborne(s.battlers[1], d) || vanished(s.battlers[1], d));
+		const BattleState hidden = s;
+		PT_CHECK(!step(s, {.ball = std::uint16_t{4}}, d).has_value());
+		PT_CHECK(s == hidden);
+		PT_CHECK(step(s, {.heal = std::uint16_t{20}}, d).has_value());
+		PT_CHECK(s.battlers[0].hp < hidden.battlers[0].hp + 20);
+		PT_CHECK(!airborne(s.battlers[1], d) && !vanished(s.battlers[1], d));
+		s = hidden;
+		PT_CHECK(step(s, {.switchTo = hidden.battlers[0]}, d).has_value());
+		PT_CHECK(s.battlers[0].hp < hidden.battlers[0].hp);
+	}
+	// Beside Dig, the mark says which of the two holds the lock; beside Bounce nothing does, so it is refused.
+	BattleState two = away(kFly, kTackle);
+	two.battlers[0].moves = {91, kFly, 0, 0};
+	two.battlers[0].pp = {10, 4, 0, 0};
+	PT_CHECK(lockedSlot(two.battlers[0], d) == 1);
+	BattleState both = wild(3);
+	both.battlers[0].moves = {kFly, 340, 0, 0};
+	both.battlers[0].pp = {5, 5, 0, 0};
+	PT_CHECK(!step(both, {}, d).has_value());
+}
+
 // An item on the fighter (battle.md, Healing items): healed at once within its maximum, then the four opening draws,
 // a pair, the enemy's move and the closing pair (their draws: the replay of the game's turns); 0 for an item used on
 // another member.

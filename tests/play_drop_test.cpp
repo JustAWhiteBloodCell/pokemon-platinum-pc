@@ -12,6 +12,7 @@
 #include "apps/play.h"
 #include "apps/pt_play_notice.h"
 #include "rom_fixture.h"
+#include "sim/battle/constants.h"
 #include "sim/battle/play_on.h"
 #include "sim/field.h"
 
@@ -215,6 +216,53 @@ void leftGiratina(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(g.leaveBattle().has_value());
 	PT_CHECK(!g.battle() && g.scripts().contexts.empty());
 	PT_CHECK(walks(g));
+}
+
+// Giratina's battle as 793 starts it in zone 582, played to its end from several seeds: every turn is one the engine
+// plays, those of its Shadow Force too.
+void playedGiratina(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kGiratina = 487, kLongWait = 1000, kGiratinasZone = 582, kIceBeam = 58, kCrunch = 242;
+	constexpr std::uint8_t kLevel = 47;
+	constexpr int kSeeds = 12, kMostTurns = 60;
+	apps::PlayOptions options = base;
+	options.zone = kGiratinasZone;
+	options.at = std::array<std::int32_t, 2>{15, 14};
+	sim::battle::Battler fighter = turtwig();
+	fighter.level = kLevel;
+	fighter.attack = fighter.defence = fighter.spAttack = fighter.spDefence = 110;
+	fighter.speed = 90;
+	fighter.hp = fighter.maxHp = 700;
+	fighter.moves = {kIceBeam, kCrunch, 0, 0};
+	fighter.pp = {30, 30, 0, 0};
+	options.party = {fighter};
+	options.scripts = {};
+	options.scripts.contexts = {failing(kLongWait)};
+	options.scripts.battle =
+		script::BattleRequest{.wildSpecies = kGiratina, .wildLevel = kLevel, .wildForm = script::kOriginForm};
+	int hidden = 0, won = 0;
+	for (int k = 0; k < kSeeds; ++k) {
+		auto made = apps::Game::create(image, options);
+		PT_CHECK(made.has_value());
+		if (!made) {
+			return;
+		}
+		apps::Game &g = **made;
+		g.pin({.battleSeed = 0x1234567u * static_cast<std::uint32_t>(k + 1)});
+		PT_CHECK(g.step({}).has_value() && g.battle());
+		for (int turn = 0; turn < kMostTurns && g.battle(); ++turn) {
+			const auto played = g.choose({.kind = sim::wild::Choice::Kind::Move, .slot = static_cast<std::uint8_t>(turn % 2)});
+			if (!played) {
+				std::fprintf(stderr, "play_drop_test: Giratina, seed %d, turn %d: %s\n", k, turn, played.error().message.c_str());
+				PT_CHECK(false);
+				return;
+			}
+			hidden += g.battle() && (g.battle()->battlers[1].moveEffects & sim::battle::kVanished) != 0;
+		}
+		PT_CHECK(!g.battle());
+		won += g.wild().last == sim::wild::Outcome::Won;
+	}
+	PT_CHECK(hidden > 0 && won > 0);
+	std::printf("play_test: Giratina's battle played to its end %d times, %d won, hidden after %d turns\n", kSeeds, won, hidden);
 }
 
 // Running from a trainer is refused by the game's rule, however often: the battle goes on. A battle that takes no choice,

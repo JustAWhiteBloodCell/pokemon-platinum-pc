@@ -69,7 +69,7 @@ constexpr std::uint32_t kKnockOutFlags = aiFlag::kChantFlags | aiFlag::mask(aiFl
                                          aiFlag::mask(aiFlag::Bit::Flag4);
 constexpr std::uint16_t kGuillotine = 12;
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 102> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 104> kMeasuredFlags{{
 	{Effect::DreamEater, kMagnitudeFlags},  // battle-moves-2.md, Dream Eater
 	{Effect::HealBell, kMagnitudeFlags},  // battle-doubles.md, Heal Bell: no block under flags 0, 1, 2 and 7
 	{Effect::UTurn, kChantExpertFlags},  // battle-moves.md, U-turn
@@ -114,6 +114,8 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 102> kMeasuredFlags{{
 	{Effect::Spite, kMagnitudeFlags},         // battle-moves.md, Spite: no flag 2 block
 	{Effect::Dig, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},     // battle-moves.md, Dig
 	{Effect::Bounce, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // the same
+	{Effect::Fly, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves-2.md, Fly
+	{Effect::ShadowForce, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves-2.md, Shadow Force
 	{Effect::Dive, aiFlag::kChantFlags},  // battle-moves-2.md, Dive: flag 2's block not read
 	{Effect::Toxic, kMagnitudeFlags},      // battle-moves.md, Toxic
 	{Effect::LeechSeed, kMagnitudeFlags},  // battle-moves.md, Leech Seed

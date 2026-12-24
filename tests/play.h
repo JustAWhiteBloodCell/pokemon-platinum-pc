@@ -103,6 +103,7 @@ void failedStepKept(const rom::Image &image, const apps::PlayOptions &base);
 void droppedSighting(const rom::Image &image, const apps::PlayOptions &base);
 void leftBattle(const rom::Image &image, const apps::PlayOptions &base);
 void leftGiratina(const rom::Image &image, const apps::PlayOptions &options);
+void playedGiratina(const rom::Image &image, const apps::PlayOptions &options);
 void refusedChoices(const rom::Image &image, const apps::PlayOptions &options);
 void triedUntold(const rom::Image &image);
 void noticeOnce(const fs::Tree &tree);

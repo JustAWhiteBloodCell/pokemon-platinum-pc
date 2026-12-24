@@ -79,7 +79,7 @@ enum class Effect : std::uint16_t {
 	LevelDamage = 87,
 	Psywave = 88,  // the user's level times 5 to 15, over 10, from a draw
 	Counter = 89,  // twice the last physical hit taken this turn, at its dealer
-	Conversion2 = 93, LockOn = 94, Present = 122, Dive = 255, DreamEater = 8,
+	Conversion2 = 93, LockOn = 94, Present = 122, Dive = 255, Fly = 155, ShadowForce = 272, DreamEater = 8,
 	MeanLook = 106,
 	Minimize = 108,  // evasion one stage up, and the user marked
 	Foresight = 113,
@@ -507,8 +507,8 @@ inline constexpr std::uint32_t kEmbargoed = 0x04000000;
 inline constexpr std::uint32_t kTypeChanged = 0x10000000;
 // Miracle Eye's mark in the move-effect word (battle-moves-2.md, Miracle Eye).
 inline constexpr std::uint32_t kMiracleEyed = 0x00400000;
-// The move-effect word's marks between a two-turn move's turns: in the air, underground (battle-moves.md, Bounce; Dig).
-inline constexpr std::uint32_t kInAir = 0x40, kUnderground = 0x80, kUnderwater = 0x40000;
+// The move-effect word's marks between a two-turn move's turns (battle-moves.md, Bounce; Dig; battle-moves-2.md, Shadow Force).
+inline constexpr std::uint32_t kInAir = 0x40, kUnderground = 0x80, kUnderwater = 0x40000, kVanished = 0x20000000;
 // Perish Song's mark in the move-effect word, and its count's start (battle-moves.md, Perish Song).
 inline constexpr std::uint32_t kPerishing = 0x20;
 inline constexpr std::uint8_t kPerishStart = 3;

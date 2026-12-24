@@ -84,7 +84,7 @@ Result<void> acts(BattleState &state, std::uint8_t who, const Choice &choice, co
 		state, turn, data, [&](const Data &by) { return act(state, who, choice, by, order, turn); },
 		[&] {  // a lock of a move over turns ends, as the plain data has no such move
 			state.battlers[who].condition &= ~(kBideLock | kBideTurns | kUproarTurns | kRampageTurns | kRecharging);
-			state.battlers[who].moveEffects &= ~(kInAir | kUnderground | kUnderwater);
+			state.battlers[who].moveEffects &= ~(kInAir | kUnderground | kUnderwater | kVanished);
 			state.rolls[who] = 0;
 		},
 		[&] {
@@ -165,7 +165,7 @@ Result<void> playable(const Battler &b, const Data &data, bool doubles) {
 	}
 	if ((b.moveEffects & ~(kImprisoning | kImprisonSeen | kMagnetRisen | kMudSport | kWaterSport | kAquaRing |
 	                       kRooted | kMinimized | kCharged | kSeeded | kSeeder | kInAir | kUnderground | kUnderwater |
-	                       kDrowsy | kEmbargoed | kTypeChanged | kPerishing | kMiracleEyed)) != 0) {
+	                       kVanished | kDrowsy | kEmbargoed | kTypeChanged | kPerishing | kMiracleEyed)) != 0) {
 		return fail(std::format("battle: move effects {:#x} of species {} are not played", b.moveEffects, b.species));
 	}
 	if ((b.counters & ~(kRiseTurns | kMimicked | kEmbargoTurns)) != 0) {
@@ -433,6 +433,11 @@ Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input,
 	}
 	std::uint32_t value = 0;
 	if (input.ball) {
+		// The game's bag refuses it, with no draw and no turn (battle-moves-2.md, What misses a hidden battler).
+		const Battler &foe = state.battlers[1];
+		if (airborne(foe, data) || underground(foe, data) || underwater(foe, data) || vanished(foe, data)) {
+			return fail("battle: a ball cannot be aimed at a hidden Pokémon");
+		}
 		auto v = throwable(state, *input.ball, data);
 		if (!v) {
 			return std::unexpected(v.error());

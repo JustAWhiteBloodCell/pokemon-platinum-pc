@@ -315,6 +315,8 @@ void gamesTurns() {
 			// Rollout's chain past its first use spends no PP either (battle-moves.md, Rollout).
 			const std::array<bool, 2> dancing{(s.battlers[0].condition & kLocked) != 0 || s.rolls[0] != 0,
 			                                  (s.battlers[1].condition & kLocked) != 0 || s.rolls[1] != 0};
+			const std::array<bool, 2> hiddenBefore{(s.battlers[0].condition & kChargeLock) != 0,
+			                                       (s.battlers[1].condition & kChargeLock) != 0};
 			const bool struggling = std::ranges::any_of(ppBefore, [](const auto &pp) {
 				return std::ranges::all_of(pp, [](std::uint8_t v) { return v == 0; });
 			});
@@ -404,6 +406,13 @@ void gamesTurns() {
 			const bool dancer = first >= 0 && first < 2 && dancing[static_cast<std::size_t>(first)];
 			if (dancer && !struggling && !spent(first) && spent(first ^ 1)) {
 				first ^= 1;
+			}
+			// A battler back from hiding because it hit itself loses its lock as it does: with the higher speed, before the
+			// other side's PP falls. It has no action in the engine's turn.
+			for (std::size_t b = 0; b < 2; ++b) {
+				if (hiddenBefore[b] && t->hurtItself[b] && s.battlers[b].speed > s.battlers[b ^ 1].speed) {
+					first = static_cast<int>(b);
+				}
 			}
 			// A format 2 record has no move-effect word (+0x80): Ingrain's roots show in the HP and draws.
 			for (std::size_t b = 0; b < 2 && !r.growth; ++b) {

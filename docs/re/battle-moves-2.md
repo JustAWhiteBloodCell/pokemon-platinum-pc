@@ -155,6 +155,67 @@ cases, 224 of 224 turns the same. With Tackle reaching under water, 111 of 128; 
 **Not measured, refused by the engine:** as for Dig; and the trainer AI with it under flag 2, whose block for it is
 not read.
 
+## Fly
+
+**Effect 155** (Fly 19) is Bounce's two turns ([battle-moves.md](battle-moves.md#bounce)) with a plain hit for the
+strike: up on the first turn with the PP spent, no draw and bit 0x40 of the move-effect word, down on the second with
+no PP. What reaches a battler up in Bounce reaches one up in Fly (Gust at double power; Twister, Thunder and Sky
+Uppercut, `likely`: not run). Protect makes the strike miss, and the user is down again.
+
+`confirmed`: `battle_turns.py`'s fly cases, 474 of 474 turns the same. They are the player's Fly, moving first and
+last, against the wild Starly's Tackle, Gust, Earthquake, Surf, Growl and Protect, at a type it cannot touch and while
+paralysed; the Starly's beside Tackle and beside three other moves; and a trainer's beside Tackle under flags 0x01,
+0x03 and 0x07. With Fly not counted as in the air, 51 of 128; with PP spent on the second turn, 89 of 166.
+
+**What brings a hidden battler back without its strike.** Full paralysis and a hit on itself in confusion do, with one
+more pass, the lock and the mark gone and the PP not given back. Sleep from Yawn does at once, at that turn's end.
+`confirmed` by the paralysed, hidden-user and hidden-yawn cases.
+
+A battler that knows two such moves uses the one whose mark it carries (`kLocks`). Fly and Bounce share a mark, so the
+engine refuses either by a battler that knows both.
+
+## Shadow Force
+
+**Effect 272** (Shadow Force 467) is the same two turns with a mark of its own, 0x20000000, and a plain hit. While the
+user is away every move misses it, those that reach Bounce, Dig and Dive too. A protection does not stop the strike.
+
+`confirmed`: `battle_turns.py`'s shadow cases, the same ones as Fly's, 480 of 480 turns the same, and four more beside
+Giratina's other three moves, 32 of 32. With moves reaching the user, 76 of 151; with a protection stopping the
+strike, 466 of 472.
+
+`likely`, the explainer's reading: a hit lifts the target's protection for the rest of the turn, with message 1243. The
+engine lifts it; only a double battle can show it, and none was run.
+
+**The trainer's AI** scores both under flag 2 with Dig's block (battle-moves.md, Dig, The trainer's AI), but for one
+rule: a target seen using Protect gives -1 to Fly and nothing to Shadow Force. `confirmed` by the charge cases.
+Without the block, 430 of 441 (Fly) and 420 of 435 (Shadow Force); with the -1 for Shadow Force, 472 of 476.
+
+**Not measured, refused by the engine:** as for Bounce. The message of 1243 is not shown, and neither move has a picture
+or sound of its own in the battle screen.
+
+## What misses a hidden battler
+
+A move at a battler away in Bounce, Fly, Dig, Dive or Shadow Force that does not reach it makes the draws it makes
+before its accuracy test, then the accuracy draw, and misses with one pass. A move whose accuracy is 0 in its data has
+no such draw: Swift, Yawn and Mean Look miss with none.
+
+`confirmed`: `battle_turns.py`'s hidden cases, 252 of 252 turns the same: Thunder Wave, Toxic, Leech Seed, Confuse
+Ray, Sing, Swagger, DoubleSlap, Roar, Taunt, Mean Look, Giga Drain, Night Shade, Will-O-Wisp, Swift, Attract, Disable,
+Encore, Yawn, Super Fang, Guillotine and Counter at the player up in Fly. With an accuracy draw for the moves of
+accuracy 0, 234 of 240. The engine gives every other status move at a chosen target the same rule in a single battle
+(`likely`).
+
+**The player's other actions at a hidden foe.** A ball is refused in the bag, with a message, no draw and no turn; the
+bag stays open. An item, a run or a switch is a turn as ever: the foe's strike comes after it, on the Pokémon sent in
+after a switch. No draw opens the choice, since the foe is not asked.
+
+`confirmed` for the ball: `battle_turns.py ball`, the wild Starly away with Fly, Dig and Shadow Force, and the same touches
+throwing the ball at a Starly in sight. For the other three: `battle_turns.py`'s vanish cases, 35 of 35 turns the same,
+12 of them runs, of which 3 got away.
+
+**Not measured, refused by the engine:** Self-Destruct (its two runs drew less than the engine's rule), Memento and moves
+of other handlers at a hidden battler, all of these in a double battle, and No Guard on either side.
+
 ## Dream Eater
 
 **Effect 8** (Dream Eater 138, Psychic, special, power 100, accuracy 100) at a sleeping target is Absorb's hit and

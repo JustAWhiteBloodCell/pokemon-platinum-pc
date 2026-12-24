@@ -117,12 +117,16 @@ using Genders = std::array<std::uint8_t, 2>;
 // The slot a battler that is not asked must use: in Bide's turns the first holding a move of effect 26, and with the
 // recharge mark the first holding a move of effect 80 (battle-moves.md, Bide; Recharge).
 [[nodiscard]] std::optional<std::uint8_t> lockedSlot(const Battler &battler, const Data &data);
-// Whether the battler is in the air between Bounce's turns (battle-moves.md, Bounce).
+// Whether the battler is in the air between Bounce's or Fly's turns (battle-moves.md, Bounce).
 [[nodiscard]] bool airborne(const Battler &battler, const Data &data);
 // Whether `battler` is underground between Dig's two turns (battle-moves.md, Dig).
 [[nodiscard]] bool underground(const Battler &battler, const Data &data);
 // Whether `battler` is under water between Dive's two turns (battle-moves-2.md, Dive).
 [[nodiscard]] bool underwater(const Battler &battler, const Data &data);
+// Ends a battler's hiding with no strike: its lock and its mark go.
+void comeBack(Battler &battler);
+// Whether `battler` is gone between Shadow Force's two turns (battle-moves-2.md, Shadow Force).
+[[nodiscard]] bool vanished(const Battler &battler, const Data &data);
 
 // The move in `data` with id `id`. Refused: 0 or an id past the data's.
 [[nodiscard]] Result<const formats::move::Move *> moveOf(const Data &data, std::uint16_t id);

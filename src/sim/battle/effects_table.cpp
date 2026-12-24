@@ -121,7 +121,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 213> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 215> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::Thief, &kThiefFamily},  // battle-moves.md, Thief and Covet
 	{Effect::PriorityDamage, &kDamageFamily},
@@ -278,6 +278,8 @@ const std::array<std::pair<Effect, const Family *>, 213> kFamilies{{
 	{Effect::Bounce, &kBounceFamily},
 	{Effect::Dig, &kBounceFamily},  // battle-moves.md, Dig
 	{Effect::Dive, &kBounceFamily},  // battle-moves-2.md, Dive
+	{Effect::Fly, &kBounceFamily},  // battle-moves-2.md, Fly
+	{Effect::ShadowForce, &kBounceFamily},  // battle-moves-2.md, Shadow Force
 	{Effect::Refresh, &kRefreshFamily},
 	{Effect::HealBell, &kHealBellFamily},
 	{Effect::Embargo, &kEmbargoFamily},
@@ -380,7 +382,6 @@ Result<void> play(Context &c, const Move &m) {
 	if (!family->aimed && (m.flags & kProtectable) != 0 && guarded) {
 		return fail(std::format("battle: move of effect {} beside a protected battler is not measured", m.effect));
 	}
-	// Only a plain hit's miss at a battler in the air or underground is measured (battle-moves.md, Bounce; Dig).
 	constexpr std::array kAtFoes{Target::Chosen, Target::Varies, Target::RandomFoe, Target::BothFoes,
 	                             Target::AllOthers};
 	// The user's partner only where the move can reach it: chosen as the target, or a move at every other battler.
@@ -393,10 +394,20 @@ Result<void> play(Context &c, const Move &m) {
 	for (std::uint8_t b = 0; b < c.state.count; ++b) {
 		foeAloft = foeAloft || (reaches(b) && hiddenAway(c.state.battlers[b], c.data));
 	}
-	if (foeAloft && family != &kDamageFamily && family != &kBounceFamily && family != &kStatFamily &&
-	    std::ranges::contains(kAtFoes, static_cast<Target>(m.target))) {
-		return fail(std::format("battle: move of effect {} at a battler in the air or underground is not measured",
-		                        m.effect));
+	const bool tests = family == &kDamageFamily || family == &kBounceFamily || family == &kStatFamily ||
+	                   family == &kMultiHitFamily;  // their handlers ask `aloft`
+	if (foeAloft && !tests && std::ranges::contains(kAtFoes, static_cast<Target>(m.target))) {
+		// Another status move misses as it would fail, and so do these; the rest are not measured (battle-moves-2.md, What
+		// misses a hidden battler).
+		constexpr std::array kMissing{Effect::LevelDamage, Effect::SuperFang, Effect::OneHitKnockOut, Effect::Counter};
+		const bool status = m.kind == MoveKind::Status && m.target == Target::Chosen && m.effect != Effect::Memento;
+		if (c.state.count == kDoubleCount || !(status || std::ranges::contains(kMissing, static_cast<Effect>(m.effect)))) {
+			return fail(std::format("battle: move of effect {} at a hidden battler is not measured", m.effect));
+		}
+		if (unguarded(c, aimAt(c.state, c.who, c.choice.target))) {
+			return fail("battle: No Guard at a hidden battler is not measured");
+		}
+		return m.accuracy == 0 ? playMissed(c) : playFailed(c);
 	}
 	// Magic Coat's bounce is not measured (battle-moves-2.md, Magic Coat).
 	for (std::uint8_t b = 0; b < c.state.count; ++b) {

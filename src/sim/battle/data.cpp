@@ -44,20 +44,32 @@ Result<const Move *> moveOf(const Data &data, std::uint16_t id) {
 }
 
 // The condition bits that take a battler's choice from it, and the effect of the move it must use
-// (battle-moves.md, Bide; Recharge).
-constexpr std::array<std::pair<std::uint32_t, Effect>, 9> kLocks{{{kBideTurns, Effect::Bide},
-                                                                  {kRecharging, Effect::Recharge},
-                                                                  {kRollLock, Effect::Rollout},
-                                                                  {kUproarTurns, Effect::Uproar},
-                                                                  {kRampageTurns, Effect::Rampage},
-                                                                  {kChargeLock, Effect::Bounce},
-                                                                  {kChargeLock, Effect::Dig},
-                                                                  {kChargeLock, Effect::Dive},
-                                                                  {kChargeLock, Effect::SolarBeam}}};
+// (battle-moves.md, Bide; Recharge). The charge lock is one bit for all its moves: `mark`, in the move-effect word, says
+// which of those a battler that knows two is using.
+struct Lock {
+	std::uint32_t bits;
+	Effect effect;
+	std::uint32_t mark = 0;
+};
+constexpr std::uint32_t kHidingMarks = kInAir | kUnderground | kUnderwater | kVanished;
+constexpr std::array<Lock, 11> kLocks{{
+	{kBideTurns, Effect::Bide},
+	{kRecharging, Effect::Recharge},
+	{kRollLock, Effect::Rollout},
+	{kUproarTurns, Effect::Uproar},
+	{kRampageTurns, Effect::Rampage},
+	{kChargeLock, Effect::Bounce, kInAir},
+	{kChargeLock, Effect::Fly, kInAir},
+	{kChargeLock, Effect::Dig, kUnderground},
+	{kChargeLock, Effect::Dive, kUnderwater},
+	{kChargeLock, Effect::ShadowForce, kVanished},
+	{kChargeLock, Effect::SolarBeam},
+}};
 
 std::optional<std::uint8_t> lockedSlot(const Battler &b, const Data &data) {
-	for (const auto &[bits, effect] : kLocks) {
-		if ((b.condition & bits) == 0) {
+	const std::uint32_t marked = b.moveEffects & kHidingMarks;
+	for (const auto &[bits, effect, mark] : kLocks) {
+		if ((b.condition & bits) == 0 || (bits == kChargeLock && marked != 0 && (marked & mark) == 0)) {
 			continue;
 		}
 		for (std::uint8_t s = 0; s < 4; ++s) {
@@ -69,19 +81,31 @@ std::optional<std::uint8_t> lockedSlot(const Battler &b, const Data &data) {
 	return std::nullopt;
 }
 
-bool airborne(const Battler &b, const Data &data) {
+// Whether the battler is between the turns of a two-turn move with `effect`.
+static bool between(const Battler &b, const Data &data, Effect effect) {
 	const auto slot = lockedSlot(b, data);
-	return slot && (b.condition & kBideTurns) == 0 && data.moves[b.moves[*slot]].effect == Effect::Bounce;
+	return slot && (b.condition & kBideTurns) == 0 && data.moves[b.moves[*slot]].effect == effect;
+}
+
+bool airborne(const Battler &b, const Data &data) {
+	return between(b, data, Effect::Bounce) || between(b, data, Effect::Fly);
 }
 
 bool underground(const Battler &b, const Data &data) {
-	const auto slot = lockedSlot(b, data);
-	return slot && (b.condition & kBideTurns) == 0 && data.moves[b.moves[*slot]].effect == Effect::Dig;
+	return between(b, data, Effect::Dig);
 }
 
 bool underwater(const Battler &b, const Data &data) {
-	const auto slot = lockedSlot(b, data);
-	return slot && (b.condition & kBideTurns) == 0 && data.moves[b.moves[*slot]].effect == Effect::Dive;
+	return between(b, data, Effect::Dive);
+}
+
+void comeBack(Battler &b) {
+	b.condition &= ~kChargeLock;
+	b.moveEffects &= ~kHidingMarks;
+}
+
+bool vanished(const Battler &b, const Data &data) {
+	return between(b, data, Effect::ShadowForce);
 }
 
 namespace {
@@ -190,7 +214,7 @@ constexpr std::array kDamagingEffects{
     Effect::SkyUppercut,
     Effect::Gust, Effect::Magnitude, Effect::Rage, Effect::HiddenPower, Effect::Selfdestruct, Effect::Rollout, Effect::SpitUp, Effect::Return, Effect::Frustration,
     Effect::FalseSwipe, Effect::RapidSpin, Effect::Snore, Effect::Thief, Effect::Thunder, Effect::Blizzard,
-    Effect::Payback, Effect::Assurance, Effect::BrickBreak, Effect::Bounce, Effect::Dig, Effect::Dive, Effect::DreamEater, Effect::FuryCutter, Effect::BugBite,
+    Effect::Payback, Effect::Assurance, Effect::BrickBreak, Effect::Bounce, Effect::Dig, Effect::Dive, Effect::Fly, Effect::ShadowForce, Effect::DreamEater, Effect::FuryCutter, Effect::BugBite,
     Effect::KnockOff, Effect::UTurn, Effect::BeatUp,
     Effect::Chatter, Effect::Uproar, Effect::Rampage, Effect::Brine, Effect::Spout, Effect::Punishment, Effect::RaiseDefenceChance,
     Effect::Whirlpool, Effect::SpAttackFall, Effect::WringOut, Effect::SolarBeam, Effect::LastResort,

@@ -173,13 +173,16 @@ Result<void> drowsyStep(BattleState &state, const Data &data) {
 		if ((x.moveEffects & kDrowsy) != 0 || x.status != 0) {
 			continue;
 		}
-		if (++asleep > 1 || airborne(x, data) || underground(x, data) || underwater(x, data) ||
+		if (++asleep > 1 ||
 		    std::ranges::any_of(state.battlers, [](const Battler &y) { return (y.condition & kUproarTurns) != 0; })) {
 			if (auto r = unmeasured(data,
-			    std::format("battle: battler {} falling asleep from Yawn beside another, in an uproar or in "
-			    "Bounce or Dig is not measured", b)); !r) {
+			    std::format("battle: battler {} falling asleep from Yawn beside another or in an uproar is not measured",
+			    b)); !r) {
 				return r;
 			}
+		}
+		if (airborne(x, data) || underground(x, data) || underwater(x, data) || vanished(x, data)) {
+			comeBack(x);  // sleep ends its hiding at once (battle-moves-2.md, Fly)
 		}
 		x.status = state.rng.next() % kLengthSpan + kSleepShortest;
 	}

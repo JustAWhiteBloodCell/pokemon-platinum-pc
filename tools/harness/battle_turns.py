@@ -5,6 +5,8 @@
 	battle_turns.py compare ROM               record, then run the engine's battle_turn_test on the record (built first by
 	                                          tools/check.py), which plays each turn from the same start and seed
 
+	battle_turns.py ball ROM                  a ball at a foe away with a two-turn move is refused (through run.sh)
+
 Run record and compare with the host's Python: each case runs in its own process through tools/harness/run.sh.
 
 Each case starts from ai-wild-interp.dst or ai-trainer-interp.dst (battle_ai.py states), or the `state` command's
@@ -90,6 +92,7 @@ class Case(NamedTuple):
 	settle: int = 300   # frames run after a faint with no bond before the record, the experience given by then
 	send_after: int = 450  # with "faint": frames from the last draw to the touches that send the member in
 	closing: bool = False  # a wild foe's faint is recorded as the battle's memory is freed (CLOSING_WAIT)
+	hidden: bool = False   # the record begins at the menu after the wild foe has gone away with its two-turn move
 
 
 def u16(v: int) -> bytes:
@@ -3118,6 +3121,55 @@ CASES.update({
 	                               flags=flags)
 	   for flags in (0x01, 0x03) for k in range(6)},
 })
+# Fly (19, effect 155) and Shadow Force (467, effect 272; battle-moves-2.md, Fly; Shadow Force): the player's, faster and
+# slower than the wild Starly, against its Tackle, a move that reaches some hidden battlers (Gust, Earthquake, Surf), its
+# Growl, and its Protect beside Tackle; the player paralysed; the wild Starly's beside Tackle, and beside Giratina's
+# other moves; the trainer's beside Tackle under flags 0x01, 0x03 and 0x07 (the charge setups of Dig and Bounce).
+FLY, SHADOW_FORCE = 19, 467
+PLAYER_FASTER, PLAYER_SLOWER = ORDER["slower"], ORDER["faster"]   # ORDER names the trainer's side
+HIDING_FOES = {"tackle": (33, 0), "gust": (16, 0), "quake": (89, 0), "surf": (57, 0), "growl": (45, 0),
+               "protect": (182, 33)}
+AS_WATER = {(1, TYPES): bytes([11, 11])}   # a type both moves touch evenly
+for number, (move_name, move) in enumerate((("fly", FLY), ("shadow", SHADOW_FORCE))):
+	seed = 0xC7000000 + number * 0x800000
+	CASES.update({f"{move_name}-{foe}-{order}-{k}": Case(
+		WILD, (seed + 0x4D5E6F7 * k + i * 0x10000 + j * 0x1000) & 0xFFFFFFFF, None, 6,
+		{**LONG, **player_move(move, 10), **AS_WATER, (1, 0x0C): u16(first) + u16(second), (1, 0x2C): bytes([20, 20]), **speeds})
+		for i, (foe, (first, second)) in enumerate(HIDING_FOES.items())
+		for j, (order, speeds) in enumerate((("first", PLAYER_FASTER), ("last", PLAYER_SLOWER))) for k in range(3)})
+	CASES.update({f"{move_name}-{name}-{k}": Case(
+		WILD, (seed + 0x4D5E6F7 * k + i * 0x10000 + 0x200000) & 0xFFFFFFFF, None, 8, {**LONG, **extra})
+		for i, (name, extra) in enumerate((
+			("untouched", {**player_move(move, 10), (1, TYPES): bytes([8, 8] if move == FLY else [0, 0]),
+			               (1, 0x0C): u16(33) + u16(0), (1, 0x2C): bytes([35, 0])}),
+			("paralysed", {**player_move(move, 10), **AS_WATER, (0, 0x6C): struct.pack("<I", 0x40),
+			               (1, 0x0C): u16(33) + u16(0), (1, 0x2C): bytes([35, 0])}),
+			("wild", {(1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([10, 35])}),
+			("wild4", {(1, 0x0C): u16(466) + u16(246) + u16(337) + u16(move), (1, 0x2C): bytes([5, 5, 15, 10])})))
+		for k in range(4)})
+	CASES.update({f"{move_name}-ai{flags}-{k}": Case(
+		TRAINER, (seed + 0x4D5E6F7 * k + flags * 0x10000 + 0x400000) & 0xFFFFFFFF, None, 8,
+		{**LONG, (1, 0x0C): u16(33) + u16(move), (1, 0x2C): bytes([30, 10])}, flags=flags)
+		for flags in (0x01, 0x03) for k in range(4)})
+	CASES.update({f"{move_name}-charge-{setup}-{k}": Case(
+		TRAINER, (seed + 0x1D2E3F5 * k + i * 0x100 + 0x600000) & 0xFFFFFFFF, None, 4,
+		{**LONG, (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([10, 35]), **extra}, flags=0x07)
+		for i, (setup, extra) in enumerate({**CHARGE_SETUPS, "resisted": {(0, TYPES): bytes(
+			[8, 8] if move == FLY else [17, 17])}}.items()) if setup != "tie" for k in range(4)})
+# What else meets a hidden battler (battle-moves-2.md, What misses a hidden battler): the player's Fly, going up first,
+# against the wild Starly's one move of another kind, and the player confused as it goes up and strikes.
+AT_HIDDEN = {"thunderwave": 86, "toxic": 92, "leechseed": 73, "confuseray": 109, "sing": 47, "swagger": 207,
+             "doubleslap": 3, "roar": 46, "taunt": 269, "meanlook": 212, "gigadrain": 202,
+             "nightshade": 101, "willowisp": 261, "swift": 129, "attract": 213, "disable": 50, "encore": 227,
+             "yawn": 281, "superfang": 162, "guillotine": 12, "counter": 68}
+CASES.update({f"hidden-{name}-{k}": Case(
+	WILD, (0xC8000000 + 0x4D5E6F7 * k + i * 0x10000) & 0xFFFFFFFF, None, 3,
+	{**LONG, **player_move(FLY, 10), **AS_WATER, **PLAYER_FASTER, (1, 0x0C): u16(move) + u16(0), (1, 0x2C): bytes([10, 0])})
+	for i, (name, move) in enumerate(AT_HIDDEN.items()) for k in range(3)})
+CASES.update({f"hidden-user-{name}-confused-{k}": Case(
+	WILD, (0xC8800000 + 0x4D5E6F7 * k + move * 0x100) & 0xFFFFFFFF, None, 6,
+	{**LONG, **player_move(move, 10), **AS_WATER, (0, 0x70): struct.pack("<I", 7), (1, 0x0C): u16(33) + u16(0),
+	 (1, 0x2C): bytes([35, 0])}) for name, move in (("fly", FLY), ("shadow", SHADOW_FORCE)) for k in range(6)})
 # Dream Eater (138, effect 8; battle-moves-2.md, Dream Eater): the player's at 100 of 200 HP against the wild Starly's
 # Tackle, the Starly asleep or awake; the trainer's beside Tackle under flags 0x01, 0x05 and 0x07, the player asleep
 # or awake, the trainer's battler burned or well.
@@ -3178,6 +3230,17 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	if case.terrain is not None:
 		n.w32(TERRAIN, case.terrain)
 	n.w32(BATTLE_RNG, case.seed)
+	if case.hidden:
+		give_up = n.frame + 6000
+		while not n.u32(BATTLERS + BATTLER_SIZE + MOVE_EFFECTS) & AWAY and n.frame < give_up:
+			n.hold("a")
+			n.run(6)
+			n.hold()
+			n.run(54)
+		n.run(1400)   # a slower player still moves, the messages end and the menu waits; no key is pressed
+		if n.frame >= give_up:
+			raise SystemExit(f"{name}: the foe did not go away")
+		n.w32(BATTLE_RNG, case.seed)
 	lines = [f"battler {i} {fighter(n, i)}" for i in (0, 1)]
 	lines.append(f"terrain {n.u32(TERRAIN)}")
 	if case.compared:
@@ -3204,7 +3267,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	turns: list[str] = []
 	flags: list[int] = []
 	crits = [0]
-	state = {"rng": case.seed, "in_choice": False, "first": None, "drawn": n.frame, "lines": ""}
+	# A hidden foe is not asked: no draw opens its next choice, so the case starts inside it.
+	state = {"rng": case.seed, "in_choice": case.hidden, "first": None, "drawn": n.frame, "lines": ""}
 
 	def on_draw(a, s):
 		lr = n.register("r14")
@@ -3217,6 +3281,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				turns.append(f"turn {state['rng']:08x} {state['first']} {fighter(n, 0)} {fighter(n, 1)}")
 				state["first"] = None
 				state["moved"] = False
+				state["opened"] = True   # a slower side's lock in the turn before is not this turn's first move
 			state["hp_open"] = (hp(0), hp(1))
 		elif lr == OPENING_LR and state["first"] is not None and state.get("moved"):
 			# A turn with no choice draw before it (a wild Pokémon in Bide's turns): it starts at its opening draws.
@@ -3325,6 +3390,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			before = (pp(0), pp(1))
 			touches(POKEMON_BUTTON, SECOND_MEMBER, SHIFT_BUTTON)
 			switched = True
+			if case.hidden:
+				state["first"] = 1   # only the foe moves, and the members' PP differ after the turn before
 		waited = n.frame - state["drawn"] >= case.send_after
 		if case.switch == "faint" and not switched and ended is not None and hp(0) == 0 and waited:
 			touches(NEXT_BUTTON, SECOND_MEMBER, SHIFT_BUTTON)
@@ -3385,7 +3452,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			# recorded as a run's end (battle-moves.md, Roar and Whirlwind).
 			turns.append(f"turn {state['rng']:08x} 2 {state['lines']}")
 			break
-		if case.run and state["first"] is None and n.frame - state["drawn"] >= 900:   # nothing draws again
+		# A battle left clears a hidden foe's lock, which is no move of its own.
+		if case.run and (state["first"] is None or case.hidden) and n.frame - state["drawn"] >= 900:   # nothing draws again
 			# Away (2), or held by Mean Look (-1): the game says it cannot escape and asks again, the enemy's choice
 			# already drawn and no turn played (battle-moves.md, Mean Look).
 			held = n.u32(BATTLERS + CONDITION) & HELD
@@ -3528,6 +3596,16 @@ CASES.update({f"speeds-{act}-{name}-{k}": case._replace(
 	for n, (act, case) in enumerate(ACTIONS.items()) for i, (name, (mine, foe, up, down)) in enumerate(SPEEDS.items())
 	for k in range(4)})
 
+# The same while the foe is hidden (battle-moves-2.md, What misses a hidden battler), but for the ball, which the bag
+# refuses (refused_ball).
+AWAY = 0x20000000 | 0x40 | 0x80 | 0x40000   # the marks of Shadow Force, Fly and Bounce, Dig and Dive
+CASES.update({f"vanish-{act}-{name}-{k}": case._replace(
+	seed=(0xBC000000 + 0x3D4C5B7 * k + 0x51F2B3 * n + 0x10203 * move) & 0xFFFFFFFF, turns=1, hidden=True,
+	player_hp=(100, 250) if act == "heal" else (),
+	edits={**case.edits, (1, 0x0C): u16(move) + u16(0) + u16(0) + u16(0), (1, 0x2C): bytes([10, 0, 0, 0])})
+	for n, (act, case) in enumerate(ACTIONS.items()) if act != "ball"
+	for name, move in (("fly", FLY), ("shadow", SHADOW_FORCE), ("dig", 91)) for k in range(4)})
+
 # The player's switch in a trainer battle (battle.md, Switching), on the first turn.
 CASES.update({f"tswitch-{name}-{k}": Case(PAIR, (0xBA000000 + 0x3D4C5B7 * k + 0x51F2B3 * i) & 0xFFFFFFFF, None, 5,
 	{**FOUR, **LONG}, switch="turn1", flags=flags)
@@ -3665,9 +3743,48 @@ def compare(rom: str, out: Path) -> int:
 	                       str(test)]).returncode
 
 
+# What the player throws at in `ball`: the wild foe's one move. With Splash it stays in sight, the control.
+AIMED = {"Fly": FLY, "Shadow Force": SHADOW_FORCE, "Dig": 91, "Splash": 150}
+
+
+def refused_ball(rom: str) -> int:
+	"""A ball chosen for a foe that is away (battle-moves-2.md, What misses a hidden battler) must leave the generator
+	and the foe as they were; the same touches throw it at a foe in sight."""
+	splash, poke_ball = AIMED["Splash"], 4
+	n = Nds(rom, jit=False)
+	failed = 0
+	for name, move in AIMED.items():
+		n.load(STATES / BALLS)
+		edits = {**LONG, **player_move(splash, 40), **PLAYER_FASTER,
+		         (1, MOVES): struct.pack("<4H", move, 0, 0, 0), (1, PP): bytes([10, 0, 0, 0])}
+		for (who, at), data in edits.items():
+			n.write(BATTLERS + BATTLER_SIZE * who + at, data)
+		party_match(n, 0)
+		foe = BATTLERS + BATTLER_SIZE
+		start = n.frame
+		while n.u8(foe + PP) == 10 and n.frame - start < 6000:   # the first turn: the foe goes away
+			n.press("a", frames=6, release=54)
+		n.run(700)   # the messages end and the menu waits; no key is pressed
+		before = (n.u32(BATTLE_RNG), n.read(foe, BATTLER_SIZE))
+		away = n.u32(foe + MOVE_EFFECTS) & AWAY
+		for x, y in (BAG_BUTTON, BALL_POCKET, BALL_AT[poke_ball], USE_BUTTON):
+			n.touch(x, y)
+			n.run(8)
+			n.touch(None)
+			n.run(60)
+		n.run(1200)
+		same = before == (n.u32(BATTLE_RNG), n.read(foe, BATTLER_SIZE))
+		ok = not same and away == 0 if move == splash else same and away != 0
+		failed += not ok
+		print(f"{'ok' if ok else 'FAIL'}: the foe with {name}: marks {away:08x}, "
+		      f"{'nothing changed' if same else 'a turn was played'}", flush=True)
+	n.close()
+	return failed != 0
+
+
 def main() -> int:
 	ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-	ap.add_argument("command", choices=["record", "compare", "case", "state"])
+	ap.add_argument("command", choices=["record", "compare", "case", "state", "ball"])
 	ap.add_argument("rom")
 	ap.add_argument("name", nargs="?", choices=list(CASES))
 	# In build/, which the build's sandbox sees (.harness may be a link it does not follow).
@@ -3683,6 +3800,8 @@ def main() -> int:
 		make_two(a.rom, HEALS, balls=True, heals=True)
 		make_pair(a.rom)
 		return 0
+	if a.command == "ball":
+		return refused_ball(a.rom)
 	if a.command == "case":
 		run_case(a.rom, a.name, a.out)
 		return 0
