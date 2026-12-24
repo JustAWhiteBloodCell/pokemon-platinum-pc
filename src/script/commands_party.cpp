@@ -589,6 +589,35 @@ Result<Flow> onMemberLevel(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
+// 413 (script-commands/400-499.md, Command 413) and 502 (500-599.md, Command 502): a variable gets how many party
+// members are eggs, or are not eggs and have a level of at most a value; fainted members count.
+Result<Flow> onEggCount(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const auto &levels = m.input().partyLevels;
+	if (!levels) {
+		return fail("413 asks for the party, and no party is given here");
+	}
+	auto set = setVariable(m.state(), *out, static_cast<std::uint16_t>(std::ranges::count(*levels, 0)));
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+Result<Flow> onLevelAtMost(Machine &m) {
+	auto out = m.u16();
+	auto most = out.and_then([&](std::uint16_t) { return values<1>(m); });
+	if (!most) {
+		return std::unexpected(most.error());
+	}
+	const auto &levels = m.input().partyLevels;
+	if (!levels) {
+		return fail("502 asks for the party, and no party is given here");
+	}
+	const auto n = std::ranges::count_if(*levels, [&](std::uint8_t l) { return l != 0 && l <= (*most)[0]; });
+	auto set = setVariable(m.state(), *out, static_cast<std::uint16_t>(n));
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
 // 453 (script-commands/400-499.md, Command 453): variable 0x4035 gets 0x8200.
 Result<Flow> onSetPassValue(Machine &m) {
 	constexpr std::uint16_t kPassVariable = 0x4035, kPassValue = 0x8200;
@@ -740,6 +769,8 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::HasRegis, given(Command::HasRegis, hasRegisAnswer));
 	c.set(Command::NineOrMore, given(Command::NineOrMore, nineOrMoreAnswer));
 	c.set(Command::MemberLevel, onMemberLevel);
+	c.set(Command::EggCount, onEggCount);
+	c.set(Command::LevelAtMost, onLevelAtMost);
 	c.set(Command::StrollEntry, onStrollEntry);
 	c.set(Command::SeenCount, given(Command::SeenCount, seenCountAnswer));
 	c.set(Command::UnownSeenCount, given(Command::UnownSeenCount, unownSeenCountAnswer));

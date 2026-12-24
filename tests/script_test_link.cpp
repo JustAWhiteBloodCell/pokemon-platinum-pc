@@ -44,4 +44,38 @@ void linkAlone() {
 				 e.peopleShown.back() == (script::PersonShown{50, false}));
 		PT_CHECK(script::load(script::save(e)) == e);
 	}
+	// 413 counts the eggs and 502 the members that are no egg with a level of at most its value, fainted ones too
+	// (tools/harness/script_link_whole.py: levels 29, 30, 31 and two eggs, L 30, give 2 and 2).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(eggCount).u16(0x8000).op(levelAtMost).u16(0x8001).u16(30).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.partyLevels = std::vector<std::uint8_t>{55, 29, 30, 31, 0, 0};
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8000) == 2 && script::variable(s, 0x8001) == 2 && s.contexts.empty());
+		script::ScriptState blind;
+		PT_CHECK(script::start(blind, one(file), {0, 0, 0}) && !script::step(blind, commands, one(file), {}));
+	}
+	// 515 keeps the player's place as the return point, facing down whatever the player faces, then warps as 190
+	// (the same tool: record 3 holds zone 412, no warp, (4, 7), facing 1).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(travel).u16(411).u16(0).u16(2).u16(3).u16(1).op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.zone = 412;
+		in.playerAt = std::array<std::uint16_t, 2>{4, 7};
+		in.facing = 0;
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK((s.warpTo == script::WarpTo{411, 2, 3, 1}) && s.contexts.size() == 1);
+		PT_CHECK((s.returnPoint == script::ReturnPoint{412, script::kNoReturnWarp, 4, 7, 1}));
+		PT_CHECK(script::load(script::save(s)) == s);
+		script::ScriptState blind;
+		PT_CHECK(script::start(blind, one(file), {0, 0, 0}) && !script::step(blind, commands, one(file), {}));
+	}
 }

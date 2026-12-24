@@ -307,6 +307,32 @@ Result<Flow> onWarpBack(Machine &m) {
 	return Flow::Yield;
 }
 
+// 515 (script-commands/500-599.md, Command 515): zone, an unused value, x, z and facing, as 190. The return point
+// that 516 reads becomes the zone and tile the player is on, no warp, facing down; then the warp, waiting as 190 does.
+Result<Flow> onTravel(Machine &m) {
+	constexpr std::uint16_t kKeptFacing = 1;  // down, whatever the player faced
+	auto read = values<5>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	const std::array<std::uint16_t, 5> v = *read;
+	if (v[4] >= kFacings) {
+		return fail(std::format("515: facing {} is not one of the four", v[4]));
+	}
+	if (!m.input().zone || !m.input().playerAt) {
+		return fail("515 keeps the player's place, and no zone or tile is given here");
+	}
+	auto to = onZoneGrid(m, WarpTo{v[0], v[2], v[3], static_cast<std::uint8_t>(v[4])}, 515);
+	if (!to) {
+		return std::unexpected(to.error());
+	}
+	const auto [x, z] = *m.input().playerAt;
+	m.state().returnPoint = ReturnPoint{*m.input().zone, kNoReturnWarp, x, z, kKeptFacing};
+	m.state().warpTo = *to;
+	m.context().until = Until::Warp;
+	return Flow::Yield;
+}
+
 // 812 (script-commands/800-899.md, Command 812): a mask variable, then a table, x and y, each a value.
 Result<Flow> onMarkSpot(Machine &m) {
 	auto mask = m.u16();
@@ -701,6 +727,7 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::PickWarps, onPickWarps);
 	c.set(Command::WarpPlayer, onWarpPlayer);
 	c.set(Command::WarpBack, onWarpBack);
+	c.set(Command::Travel, onTravel);
 	c.set(Command::MarkSpot, onMarkSpot);
 	c.set(Command::CutIn, onCutIn);
 	c.set(Command::RockClimb, mount(Command::RockClimb, MountKind::Climb, 0));
