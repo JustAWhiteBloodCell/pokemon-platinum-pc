@@ -656,6 +656,13 @@ void playersRom() {
 			const auto p = std::ranges::find(*cyrus, std::uint16_t{0x81}, &Person::id);
 			PT_CHECK(p != cyrus->end() && p->x == 85 - 74 && p->z == 70 - 32 && p->y == FieldWorld::kTileUnits);
 		}
+		// The zones' order (distortion-world.md, Lifts): 577's zone below is 579, and 582 has none, so its listed
+		// people are its own (tools/harness/distortion_582_walk.py: only Giratina's 0x80 stands in 582).
+		auto order = world.listed(582);
+		PT_CHECK(order && std::ranges::all_of(*order, [](const ListedRecord &r) { return r.zone == 582; }));
+		auto lifted = world.listed(577);
+		PT_CHECK(lifted && std::ranges::any_of(*lifted, [](const ListedRecord &r) { return r.zone == 579; }) &&
+				 std::ranges::none_of(*lifted, [](const ListedRecord &r) { return r.zone == 578; }));
 		auto pit = world.holeAt(579, 76 - 57, 68 - 34);
 		PT_CHECK(pit && *pit == kPitValue);
 	}

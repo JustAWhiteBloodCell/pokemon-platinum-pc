@@ -115,6 +115,9 @@ Pokémon ([battle.md](battle.md), The wild Pokémon) and starts the battle. `app
 that ended one tile on, unless a script runs or moves the player. The field's generator draws only for this: the game's
 other draws on a step (at frames 2, 8 and sometimes 12) are not explained, so the engine's generator follows the game's
 only where a run pins it before each step (open-items.md, O39). A party-less player makes no draw (a `guess`).
+A zone that names no record meets nothing on any tile, water included: the record is asked before the tile (the
+explainer's reading of the encounter check, `likely`). Zones 573-583 name none, and the void around the Distortion
+World's floors has water's bits, so the engine refused a step there as surfing not played until 2026-12-24.
 
 **When the check runs** (`confirmed`). The field's encounter check (0x021D249C, overlay 5, where to look from the
 explainer) runs once a step, on the frame the player arrives on the new tile, just before the encounter's first draw

@@ -300,4 +300,24 @@ Result<Tables> readTables(const rom::Image &image) {
 	return tables;
 }
 
+Result<std::map<std::uint16_t, std::uint16_t>> parseZonesBelow(std::span<const std::uint8_t> code) {
+	constexpr std::size_t kBelowAt = 8;
+	constexpr std::uint32_t kMostZone = UINT16_MAX;
+	if (!rom::fits(code, kZoneOrderTable, kZoneOrderRows * kZoneOrderRow)) {
+		return fail("the zones' order runs past overlay 9's end");
+	}
+	std::map<std::uint16_t, std::uint16_t> out;
+	for (std::size_t i = 0; i < kZoneOrderRows; ++i) {
+		const std::size_t row = kZoneOrderTable + i * kZoneOrderRow;
+		const std::uint32_t zone = rom::le32(code, row), below = rom::le32(code, row + kBelowAt);
+		if (zone > kMostZone || below > kMostZone) {
+			return fail(std::format("the zones' order: row {} names zone {} and {}", i, zone, below));
+		}
+		if (below != kNoZoneLink) {
+			out[static_cast<std::uint16_t>(zone)] = static_cast<std::uint16_t>(below);
+		}
+	}
+	return out;
+}
+
 }  // namespace pt::sim::distortion

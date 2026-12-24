@@ -119,6 +119,14 @@ struct Tables {
 	std::vector<Wall> walls;
 };
 
+// Overlay 9's table of the zones' order (distortion-world.md, Lifts): kZoneOrderRows rows of three u32, a zone, the
+// zone above and the zone below, kNoZoneLink for none. The zone below each zone that has one; a row with a zone past
+// u16 is an error.
+inline constexpr std::size_t kZoneOrderTable = 0x022530A4 - 0x02249960;
+inline constexpr std::size_t kZoneOrderRows = 10, kZoneOrderRow = 12;
+inline constexpr std::uint32_t kNoZoneLink = 593;
+[[nodiscard]] Result<std::map<std::uint16_t, std::uint16_t>> parseZonesBelow(std::span<const std::uint8_t> code);
+
 // Overlay 9's lift lists and ride rows (distortion-world.md, Lifts), read from the overlay's bytes loaded at `base`.
 // A pointer outside the code, a list without its end, a kind past 2, a row past the table or a row that moves in x or z
 // is an error.

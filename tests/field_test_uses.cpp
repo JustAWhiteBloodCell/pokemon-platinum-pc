@@ -328,14 +328,14 @@ void partyUses() {
 }
 
 // The talked-to person's event (524's word 6 in play): an event file's by index, a listed record's from
-// kFirstListedIndex (zone 5 lists 6 records and zone 6's one); none past either.
+// kFirstListedIndex (zone 5 lists 7 records and zone 6's one); none past either.
 void talkEvents() {
 	Run r;
 	const auto e = r.world.talkEvent(0, 0);
 	PT_CHECK(e && e->kind == 3 && e->script == 1);
 	const auto listed = r.world.talkEvent(5, sim::kFirstListedIndex);
 	PT_CHECK(listed && listed->kind == 7 && listed->id == 128);
-	PT_CHECK(!r.world.talkEvent(0, 3) && !r.world.talkEvent(5, sim::kFirstListedIndex + 7));
+	PT_CHECK(!r.world.talkEvent(0, 3) && !r.world.talkEvent(5, sim::kFirstListedIndex + 8));
 }
 
 // 604's ride (field-movement.md, Lifts), as tools/harness/field_lift_ride.py saw it: counting the 604's frame as 0,

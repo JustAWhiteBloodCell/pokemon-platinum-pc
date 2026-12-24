@@ -19,7 +19,6 @@ from a new game has played the first 24 places, to Eterna City.
 - A Pokémon that knows four moves learns no new one when it gains a level. Exp. Share and Lucky Egg do nothing.
 - Where a battle rule is not measured yet, mostly from Hearthome City on, the battle goes on by a simpler one than the
   game's: a move may do only its damage, and a trainer may choose otherwise.
-- At the end of the Distortion World Giratina does not appear, so the story stops there (seen in play).
 - In Veilstone's gym the stacks of bags do not break, so you cannot reach the leader (seen in play).
 - Water has no wild Pokémon.
 - The script of a Day Care that takes the Pokémon in your last party slot ends early.

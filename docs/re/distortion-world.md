@@ -257,3 +257,17 @@ start routine ran the setup again, and at 2594 0x83 stood at (15, 13) and 0x84 a
 and takes no one away whose condition no longer holds, is the explainer's reading (`likely`), not run. Play does this
 (`sim::FieldWorld::placeListed`, from `Game::startField`, after the Start level script and before the Built one) in
 zones 573-583.
+
+**Walked in from below** (`confirmed` by `tools/harness/distortion_582_walk.py`, 2026-12-24: the house state, a warp to
+579 then to 582 at (15, 25) facing up with 0x4055 at 10, up held and A tapped). The scene on the way sets 0x4055 to 11,
+then 13; the player reaches (15, 14), and the only person 0x80 seen in 582 is Giratina (look 230) at (15, 13). A
+below it starts the battle. The other zone whose list is loaded is the zone below in the lift table (Lifts), not
+zone + 1: 582 has none, so 583's 0x80 (look 0x2000 at (116, 74)) is not up (`confirmed` by the same run). The
+engine took zone + 1 until 2026-12-24, and Giratina did not appear in play. The
+setup tests a person already up by its zone and id together (the explainer's reading, `likely`); play does so, so a
+zone's own record and the zone below's of one id are both up.
+
+**A loss** (`confirmed` by `tools/harness/distortion_582_loss.py`, 2026-12-24: as the first run, the lead's HP held at
+1 and its move Splash). After the battle the script that asked for it goes on at once: 236 and 235 run, and the player
+wakes in zone 414. 0x4055 stays 13, and 0x83 and 0x84 never come up. Play does the same: after a lost battle the field
+does not start, and the script's 235 whites out.

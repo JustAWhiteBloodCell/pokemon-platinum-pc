@@ -66,6 +66,17 @@ std::optional<Place> placeOf(const FieldGrid &g, std::int32_t x, std::int32_t z)
 				 x % kBlockTiles, z % kBlockTiles};
 }
 
+// Whether `people` hold the record's person: the same id from the same zone, a listed person's zone that of its
+// record, any other the zone's own (distortion-world.md, Listed people at a field start).
+bool upAlready(std::span<const Person> people, std::span<const ListedRecord> records, std::uint16_t zone,
+			   const ListedRecord &r) {
+	return std::ranges::any_of(people, [&](const Person &p) {
+		const std::size_t at = std::size_t{p.index} - kFirstListedIndex;
+		const std::uint16_t from = p.index >= kFirstListedIndex && at < records.size() ? records[at].zone : zone;
+		return p.id == r.person.id && from == r.zone;
+	});
+}
+
 }  // namespace
 
 Result<std::int64_t> FieldWorld::permission(std::uint16_t zone, std::int32_t x, std::int32_t z) {
@@ -369,7 +380,7 @@ Result<std::vector<Person>> FieldWorld::people(std::uint16_t zone, const script:
 		if (!p) {
 			return std::unexpected(p.error());
 		}
-		if (*p && std::ranges::find(out, r.person.id, &Person::id) == out.end()) {
+		if (*p && !upAlready(out, *records, zone, r)) {
 			out.push_back(**p);
 		}
 	}
@@ -447,7 +458,7 @@ Result<void> FieldWorld::placeListed(FieldState &state, const script::ScriptStat
 	}
 	for (std::size_t i = 0; i < records->size(); ++i) {
 		const ListedRecord &r = (*records)[i];
-		if (std::ranges::any_of(state.people, [&](const Person &p) { return p.id == r.person.id; })) {
+		if (upAlready(state.people, *records, state.zone, r)) {
 			continue;
 		}
 		auto p = listedPerson(state.zone, i, r, scripts, false, state.distortion);
@@ -463,14 +474,24 @@ Result<void> FieldWorld::placeListed(FieldState &state, const script::ScriptStat
 
 Result<std::vector<ListedRecord>> FieldWorld::listed(std::uint16_t zone) {
 	auto own = source_->listedPeople(zone);
-	if (!own || zone == kMostU16) {
+	auto below = source_->zoneBelow(zone);
+	if (!own || !below) {
+		return std::unexpected(own ? below.error() : own.error());
+	}
+	for (ListedRecord &r : *own) {
+		r.zone = zone;
+	}
+	if (!*below) {
 		return own;
 	}
-	auto next = source_->listedPeople(static_cast<std::uint16_t>(zone + 1));
+	auto next = source_->listedPeople(**below);
 	if (!next) {
 		return std::unexpected(next.error());
 	}
-	own->insert(own->end(), next->begin(), next->end());
+	for (ListedRecord &r : *next) {
+		r.zone = **below;
+		own->push_back(r);
+	}
 	return own;
 }
 

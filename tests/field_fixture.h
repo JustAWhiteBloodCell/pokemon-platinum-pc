@@ -217,7 +217,7 @@ public:
 		rooms[0].blocking = {{{0}, {0, 1}, {}, {}}};
 		return rooms;
 	}
-	// Zone 5's listed people, then zone 6's, the next zone, which zone 5 puts up too; no other zone has a list.
+	// Zone 5's listed people, then zone 6's, the zone below, which zone 5 puts up too; no other zone has a list.
 	// In zone 5 (grid 2), the wall tile (5, 28) is a pit (value 17) and the 0xFF tile (7, 28) a hole a boulder falls
 	// through.
 	Result<std::vector<sim::Hole>> holes(std::uint16_t zone) override {
@@ -236,10 +236,14 @@ public:
 			return std::vector<sim::ListedRecord>{
 				record(ListedWhen::Always, 0, 128, 4), record(ListedWhen::ProgressIs, 2, 129, 5),
 				record(ListedWhen::ProgressIs, 3, 129, 6), record(ListedWhen::Added, 0, 130, 7),
-				record(ListedWhen::BitSet, 1, 131, 8), record(ListedWhen::BitSet, 3, 132, 9)};
+				record(ListedWhen::BitSet, 1, 131, 8), record(ListedWhen::BitSet, 3, 132, 9),
+				record(ListedWhen::ProgressIs, 4, 133, 10)};
 		if (zone == 6)
 			return std::vector<sim::ListedRecord>{record(ListedWhen::Always, 0, 133, 40)};
 		return std::vector<sim::ListedRecord>{};
+	}
+	Result<std::optional<std::uint16_t>> zoneBelow(std::uint16_t zone) override {
+		return zone == 5 ? std::optional<std::uint16_t>{6} : std::nullopt;
 	}
 	// Zone 0: Entry 5 and Start 0x10006 (its low half is the number), then rows; zone 1 none; zone 2 unreadable.
 	Result<formats::LevelScripts> levelScripts(std::uint16_t zone) override {

@@ -601,6 +601,8 @@ void playersRom(Part &part) {
 	part.run(distortionLift, *image, options);
 	part.run(distortionHop, *image, options);
 	part.run(distortionExit, *image, options);
+	part.run(distortionWalkIn, *image, options);
+	part.run(distortionLoss, *image, options);
 	part.run(darkRooms, *image, options);
 	part.run(bagPush, *image, options);
 	part.run(bagWay, *image, options);

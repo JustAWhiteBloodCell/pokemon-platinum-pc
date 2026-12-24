@@ -131,9 +131,10 @@ rom::Result<void> Game::afterTurn(sim::wild::State wild) {
 		box_.frame = frameOf(scripts.options);
 	}
 	// A battle that ended gives the field back, which starts again (field-movement.md, Level scripts); a white-out's
-	// start was its warp's.
+	// start was its warp's. After a loss the field does not start: a script that asked goes on at once, as Giratina's
+	// 236 and 235 do (distortion-world.md, Listed people at a field start).
 	const bool ended = !on && (wild_.battle || wild_.doubles);
-	if (ended && !facility && !(wild.last == sim::wild::Outcome::Lost && !asked)) {
+	if (ended && !facility && wild.last != sim::wild::Outcome::Lost) {
 		if (auto started = startField(state, scripts); !started) {
 			return started;
 		}

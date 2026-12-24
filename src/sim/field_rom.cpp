@@ -9,6 +9,7 @@
 #include "formats/encounters.h"
 #include "fs/tree.h"
 #include "script/movement.h"
+#include "sim/distortion.h"
 #include "sim/field_parts.h"
 
 namespace pt::sim {
@@ -21,10 +22,10 @@ class RomSource final : public FieldSource {
 public:
 	RomSource(const rom::Image &image, std::vector<formats::Zone> zones, std::vector<Town> towns, GymGrid gym,
 			  WalkwayRooms walkways, ListedRecords listed, std::vector<Hole> holes, std::vector<HiddenItem> hidden,
-			  std::vector<formats::tornworld::ZoneRow> torn)
+			  std::vector<formats::tornworld::ZoneRow> torn, std::map<std::uint16_t, std::uint16_t> below)
 		: tree_(image), zones_(std::move(zones)), towns_(std::move(towns)), gym_(std::move(gym)),
 		  walkways_(std::move(walkways)), listed_(std::move(listed)), holes_(std::move(holes)),
-		  hidden_(std::move(hidden)), torn_(std::move(torn)) {}
+		  hidden_(std::move(hidden)), torn_(std::move(torn)), below_(std::move(below)) {}
 
 	Result<std::optional<formats::tornworld::Tile>> origin(std::uint16_t zone) override {
 		const auto row = std::ranges::find(torn_, std::uint32_t{zone}, &formats::tornworld::ZoneRow::zone);
@@ -38,6 +39,10 @@ public:
 	Result<std::vector<ListedRecord>> listedPeople(std::uint16_t zone) override {
 		const auto found = listed_.find(zone);
 		return found == listed_.end() ? std::vector<ListedRecord>{} : found->second;
+	}
+	Result<std::optional<std::uint16_t>> zoneBelow(std::uint16_t zone) override {
+		const auto found = below_.find(zone);
+		return found == below_.end() ? std::nullopt : std::optional{found->second};
 	}
 	Result<std::vector<Hole>> holes(std::uint16_t zone) override {
 		std::vector<Hole> out;
@@ -182,6 +187,7 @@ private:
 	std::vector<Hole> holes_;
 	std::vector<HiddenItem> hidden_;
 	std::vector<formats::tornworld::ZoneRow> torn_;
+	std::map<std::uint16_t, std::uint16_t> below_;
 };
 
 // Overlay 9's listed records (`parseListed`).
@@ -199,6 +205,16 @@ Result<ListedRecords> readListed(const rom::Image &image) {
 		return fail("the listed people: " + listed.error().message);
 	}
 	return listed;
+}
+
+// Overlay 9's order of the zones (`parseZonesBelow`).
+Result<std::map<std::uint16_t, std::uint16_t>> readZonesBelow(const rom::Image &image) {
+	auto code = rom::codeAt(image, {kListedOverlay, 0},
+							 distortion::kZoneOrderTable + distortion::kZoneOrderRows * distortion::kZoneOrderRow);
+	if (!code) {
+		return fail("the zones' order in overlay 9: " + code.error().message);
+	}
+	return distortion::parseZonesBelow(*code);
 }
 
 // Overlay 9's boulder holes (`parseHoles`).
@@ -292,9 +308,15 @@ Result<std::unique_ptr<FieldSource>> romFieldSource(const rom::Image &image) {
 	if (!rows) {
 		return fail("the Distortion World's zone index: " + rows.error().message);
 	}
+	auto below = readZonesBelow(image);
+	if (!below) {
+		return std::unexpected(below.error());
+	}
 	return std::make_unique<RomSource>(image, std::move(*zones), std::move(towns), std::move(gym), std::move(*walkways),
-									   std::move(*listed), std::move(*holes), std::move(*hidden), std::move(*rows));
+									   std::move(*listed), std::move(*holes), std::move(*hidden), std::move(*rows),
+									   std::move(*below));
 }
+
 
 Result<std::vector<HiddenItem>> parseHiddenItems(std::span<const std::uint8_t> code) {
 	constexpr std::size_t kCount = 2, kZero = 4, kIndex = 6;

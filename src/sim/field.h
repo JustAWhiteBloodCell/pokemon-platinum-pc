@@ -212,16 +212,14 @@ void clearMapLoadFlags(script::ScriptState &scripts);
 inline constexpr std::uint32_t kListedOverlay = 9;
 inline constexpr std::size_t kListedTable = 0x9554;  // RAM 0x02252EB4, the overlay loaded at 0x02249960
 inline constexpr std::size_t kListedRecordSize = 0x28, kListedPersonAt = 8;
-// Past the table's 10 zones and zone 580's 20 records.
-inline constexpr std::size_t kMostListedZones = 64, kMostListed = 32;
+inline constexpr std::size_t kMostListedZones = 64, kMostListed = 32;  // over the 10 zones, 580's 20 records
 // When a record's person is up: always; while a bit (the value) of the Distortion World's progress word is clear or
 // set; while variable 0x4055 is, is at most or is at least the value; only when 785 adds it; while a flag is clear
 // (not read: no record has it); while variable 0x405B is the value.
 enum class ListedWhen : std::uint16_t {
 	Always, BitClear, BitSet, ProgressIs, ProgressAtMost, ProgressAtLeast, Added, FlagClear, StageIs
 };
-inline constexpr std::uint16_t kListedKinds = 9;
-inline constexpr std::uint16_t kProgressVariable = 0x4055, kStageVariable = 0x405B;
+inline constexpr std::uint16_t kListedKinds = 9, kProgressVariable = 0x4055, kStageVariable = 0x405B;
 // The progress word as the harness finds it after a warp from the house state: bits 0-2 set, the others clear
 // (tools/harness/field_listed_people.py). `FieldState::distortion` keeps it; only a boulder's fall changes it (O131).
 inline constexpr std::uint32_t kDistortionBits = 0x7;
@@ -229,6 +227,7 @@ struct ListedRecord {
 	ListedWhen when = ListedWhen::Always;
 	std::uint16_t value = 0;
 	formats::Person person;
+	std::uint16_t zone = 0;  // whose list it is in: set by FieldWorld::listed
 };
 using ListedRecords = std::map<std::uint16_t, std::vector<ListedRecord>>;  // by zone
 // The table from overlay 9's bytes, loaded at `base`; a pointer outside them, or an unknown kind, is an error.
@@ -236,8 +235,7 @@ using ListedRecords = std::map<std::uint16_t, std::vector<ListedRecord>>;  // by
 // Whether the record's person is up, `added` when 785 adds it.
 [[nodiscard]] Result<bool> listedUp(const ListedRecord &record, const script::ScriptState &scripts, bool added,
 								   std::uint32_t progress);
-// People of the listed records have indices from kFirstListedIndex, in the order of the zone's list then the next
-// zone's (FieldWorld::listed).
+// Listed people's indices start here, in FieldWorld::listed's order.
 inline constexpr std::uint16_t kFirstListedIndex = 0x100;
 
 inline constexpr std::uint16_t firstTownFlag = 0x9B0, scentNothingScript = 2028;
@@ -503,6 +501,8 @@ public:
 	virtual Result<formats::LevelScripts> levelScripts(std::uint16_t zone) = 0;
 	// The zone's listed records (`parseListed`), none for a zone outside the table.
 	virtual Result<std::vector<ListedRecord>> listedPeople(std::uint16_t zone) = 0;
+	// The zone below in overlay 9's order (`parseZonesBelow`); none for a zone without one and by default.
+	virtual Result<std::optional<std::uint16_t>> zoneBelow(std::uint16_t /*zone*/) { return std::nullopt; }
 	// The zone's signs and other background events (events.md, Signs); none by default.
 	virtual Result<std::vector<formats::Sign>> signs(std::uint16_t /*zone*/) { return std::vector<formats::Sign>{}; }
 	// The hidden items' table (`parseHiddenItems`); none by default.
@@ -577,13 +577,13 @@ public:
 									  std::uint32_t progress = kDistortionBits);
 	// The value of the boulder hole on the tile, if one is there.
 	Result<std::optional<std::uint32_t>> holeAt(std::uint16_t zone, std::int32_t x, std::int32_t z);
-	// The listed records a zone puts up: its own, then the next zone's, as the game loads both (field-movement.md,
-	// Listed people). Index i of these is person kFirstListedIndex + i. In a Distortion World zone the records hold the
-	// shared space's tiles (distortion-world.md, tw_arc); listedPerson takes the zone's origin off them.
+	// The listed records a zone puts up, each with its zone: its own, then the zone below's in overlay 9's order, as
+	// the game loads both (field-movement.md, Listed people). Index i is person kFirstListedIndex + i. In a Distortion
+	// World zone the records hold the shared space's tiles (tw_arc); listedPerson takes the zone's origin off them.
 	Result<std::vector<ListedRecord>> listed(std::uint16_t zone);
 	// The Distortion World's setup at a start of the field (distortion-world.md, Listed people at a field start): in
-	// zones 573-583, adds the listed people whose condition holds and whose id is not up, as entry places them; takes
-	// no one away. Elsewhere it does nothing.
+	// zones 573-583, adds the listed people whose condition holds and who are not up, by their zone and id, as entry
+	// places them; takes no one away. Elsewhere it does nothing.
 	Result<void> placeListed(FieldState &state, const script::ScriptState &scripts);
 	// Fills `state.people` and `state.weather` for its zone: for a state made by hand, as a game's start. `carried`
 	// are people 108 kept, walked in from the zone before; they follow the zone's own.

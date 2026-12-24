@@ -61,6 +61,11 @@ Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uin
 	if (state.battle || state.doubles) {
 		return fail(how == Draw::Scent ? "wild: Sweet Scent during a battle" : "wild: the field stepped during a battle");
 	}
+	// The zone's record is asked before the tile (0x0203A0EC, the explainer's reading, likely): zones 573-583 have
+	// none, so their void's water meets nothing.
+	if (zone < world.zoneRecords.size() && world.zoneRecords[zone] == formats::Zone::noEncounters) {
+		return false;
+	}
 	const std::uint8_t attributes = world.tiles[behaviour];
 	if ((attributes & encounterBit) == 0) {
 		return false;

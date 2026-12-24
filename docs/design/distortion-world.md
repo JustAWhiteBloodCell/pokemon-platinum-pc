@@ -7,7 +7,7 @@ step triggers with every op, the fixed spots, the lifts between zones with their
 tested on synthetic zones, and play calls them. Not built: the view. Op 2 names a zone, this one or the next, whose
 records the field holds (574's only op 2 puts up 575's 0x80); another zone fails. The listed people's records and the
 boulder holes hold shared-space tiles: `FieldWorld::listedPerson` takes the zone's origin (`FieldSource::origin`, from
-tw_arc's index) off a person's tile and height, and `holeAt` adds it to the tile asked, so the next zone's people
+tw_arc's index) off a person's tile and height, and `holeAt` adds it to the tile asked, so the zone below's people
 stand off this zone's grid (`distortion_test` checks 579's 0x80 at (18, 34) and the pit beside it). The
 harness checks the way in and the first lift (`tools/harness/distortion_lift.py`). 190's tile into these zones and 516's
 return point are the shared space's: the script runner takes off the zone's origin (`script::Input::originOf`, which

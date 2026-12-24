@@ -144,6 +144,8 @@ void tiles() {
 	PT_CHECK(!wild::arrive(s, w, 0, water, 12) && s == before);
 	r = wild::arrive(s, w, 1, grass, 12);  // a zone without wild Pokémon
 	PT_CHECK(r && !*r && s == before);
+	r = wild::arrive(s, w, 1, water, 12);  // its water too, as the Distortion World's void: no draw, no refusal
+	PT_CHECK(r && !*r && s == before);
 	PT_CHECK(!wild::arrive(s, w, 2, grass, 12) && s == before);  // past the zone table
 	wild::State nobody = before;
 	nobody.party[0].hp = 0;

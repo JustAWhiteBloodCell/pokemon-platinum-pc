@@ -57,7 +57,7 @@ void walkways() {
 
 // The first entry of a kind gives its number; rows give the first whose variable holds its value, read as operands.
 // Zone 5's listed people (field-movement.md, Listed people): those whose condition holds, the first record of an id,
-// and the next zone's; then 785 adds one only it puts up and 786 takes one away.
+// and the zone below's; then 785 adds one only it puts up and 786 takes one away. A person is up by zone and id.
 void listedPeople() {
 	Run r;
 	PT_CHECK(script::setVariable(r.scripts, sim::kProgressVariable, 3).has_value());
@@ -69,7 +69,18 @@ void listedPeople() {
 	for (const sim::Person &q : *p)
 		got.emplace_back(q.id, q.x);
 	PT_CHECK((got == std::vector<std::pair<std::uint16_t, std::int32_t>>{{128, 4}, {129, 6}, {131, 8}, {133, 40}}));
-	PT_CHECK((*p)[1].index == sim::kFirstListedIndex + 2 && (*p)[3].index == sim::kFirstListedIndex + 6);
+	PT_CHECK((*p)[1].index == sim::kFirstListedIndex + 2 && (*p)[3].index == sim::kFirstListedIndex + 7);
+	// Zone 6 has no zone below: its own list alone.
+	auto six = r.world.listed(6);
+	PT_CHECK(six && six->size() == 1 && (*six)[0].zone == 6);
+	// At progress 4 zone 5's own 133 is up beside zone 6's: the game tests the zone with the id (distortion-world.md,
+	// Listed people at a field start).
+	{
+		script::ScriptState four = r.scripts;
+		PT_CHECK(script::setVariable(four, sim::kProgressVariable, 4).has_value());
+		auto both = r.world.people(5, four);
+		PT_CHECK(both && std::ranges::count(*both, std::uint16_t{133}, &sim::Person::id) == 2);
+	}
 
 	r.state.zone = 5;
 	r.state.people = *p;

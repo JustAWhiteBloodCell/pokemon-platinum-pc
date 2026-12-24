@@ -811,15 +811,16 @@ zones' lists hold 45 entries.
 - in zone 580, 0x4055 at 6 puts 134 up at (85, 80) facing up, and at 7 at (84, 84) facing right: kind 3's two records
   of one id;
 - entering 579 also puts up zone 580's 135-143 (kind 0), and entering 580 puts up 581's 129 (kind 4, 0x4055 at most
-  8): the zone's list and the next zone's are both loaded. Zone 580's kind-2 records (bits 3-8 and 13-15) are not up,
-  so after a warp from the house state the progress word has bits 0-2 set and those clear.
+  8): the zone's list and the zone below's are both loaded (the zone below in overlay 9's lift table,
+  [distortion-world.md](distortion-world.md), Lifts; 582 has none). Zone 580's kind-2 records (bits 3-8 and 13-15)
+  are not up, so after a warp from the house state the progress word has bits 0-2 set and those clear.
 
 The explainer named the table, the creator and the conditions (`likely`; the table's lists of pointers were read
 from the ROM, the explainer's answer had them as lists of records). Not settled: where the progress word is kept and
 what sets it, what the status bits the overlay sets on these people change (blocking, the floors on walls), 785's
 frame before a new person is drawn, and 785's status 0x40000 in zone 580 for 135-143.
 
-In the engine (`sim::parseListed`, `FieldWorld::listed`): the zone's records then the next zone's are placed with the
+In the engine (`sim::parseListed`, `FieldWorld::listed`): the zone's records then the zone below's are placed with the
 event file's people, the progress word taken as bits 0-2 set (`kDistortionBits`); 785 and 786 change them in
 `FieldWorld::place`. A listed person's index is `kFirstListedIndex` plus its place in those records, and talking to one
 runs its record's script. The records' tiles are the Distortion World's shared space, so the zone's origin is taken off
