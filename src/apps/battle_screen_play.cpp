@@ -20,6 +20,14 @@ namespace pt::apps {
 
 using namespace battle_parts;
 
+namespace {
+
+assets::SpriteChoice spriteOf(const Battler &battler, bool back, std::optional<bool> female) {
+	return {.species = battler.species, .back = back, .female = female.value_or(false), .form = battler.form};
+}
+
+}  // namespace
+
 Result<BattlePlay> BattlePlay::create(const rom::Image &image, const fs::Tree &tree) {
 	auto data = sim::battle::readData(image);
 	auto text = data ? readBattleText(tree) : std::unexpected(data.error());
@@ -84,12 +92,7 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 			art.platforms[side] = std::move(*platform);
 		}
 		for (std::uint8_t b = 0; b < 4; ++b) {
-			auto sprite = assets::pokemonSprite(*tree_, {state.battlers[b].species, b % 2 == 0,
-														 opened.female[b].value_or(false), false});
-			if (!sprite) {
-				return std::unexpected(Error{"the battle's art: " + sprite.error().message});
-			}
-			art.sprites[b] = std::move(*sprite);
+			art.sprites[b] = assets::spriteOrClear(*tree_, spriteOf(state.battlers[b], b % 2 == 0, opened.female[b]));
 		}
 		opened.playerName = playerName_;
 		const std::array<std::uint16_t, 2> foes{game.wild().trainer, game.wild().secondTrainer};
@@ -102,7 +105,7 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 		doubleScreen_ = std::move(opened);
 		doubleArt_ = std::move(art);
 		for (std::size_t b = 0; b < 4; ++b) {
-			doubleSprites_[b] = {state.battlers[b].species, doubleScreen_->female[b]};
+			doubleSprites_[b] = spriteOf(state.battlers[b], b % 2 == 0, doubleScreen_->female[b]);
 		}
 	}
 	sounds_.clear();
@@ -152,13 +155,9 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 	}
 	for (std::uint8_t b = 0; b < 4; ++b) {
 		const Battler &shown = doubleScreen_->shown.battlers[b];
-		const std::pair<std::uint16_t, std::optional<bool>> look{shown.species, doubleScreen_->female[b]};
+		const assets::SpriteChoice look = spriteOf(shown, b % 2 == 0, doubleScreen_->female[b]);
 		if (look != doubleSprites_[b]) {
-			auto sprite = assets::pokemonSprite(*tree_, {shown.species, b % 2 == 0, look.second.value_or(false), false});
-			if (!sprite) {
-				return std::unexpected(Error{"the sent-in Pokémon's sprite: " + sprite.error().message});
-			}
-			doubleArt_.sprites[b] = std::move(*sprite);
+			doubleArt_.sprites[b] = assets::spriteOrClear(*tree_, look);
 			doubleSprites_[b] = look;
 		}
 	}
@@ -191,14 +190,11 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		BattleArt art{std::move(*ground), {}, {}, {}, 0, {}};
 		for (std::uint8_t side = 0; side < 2; ++side) {
 			auto platform = assets::battlePlatform(*tree_, tables_, kPlatformKind, side);
-			auto sprite = platform ? assets::pokemonSprite(*tree_, {state.battlers[side].species, side == 0,
-																	opened.female[side].value_or(false), false})
-								   : std::unexpected(platform.error());
-			if (!sprite) {
-				return std::unexpected(Error{"the battle's art: " + sprite.error().message});
+			if (!platform) {
+				return std::unexpected(Error{"the battle's art: " + platform.error().message});
 			}
 			art.platforms[side] = std::move(*platform);
-			art.sprites[side] = std::move(*sprite);
+			art.sprites[side] = assets::spriteOrClear(*tree_, spriteOf(state.battlers[side], side == 0, opened.female[side]));
 		}
 		const std::uint16_t foe = game.wild().trainer;
 		opened.trainerNames = trainerNames(foe, data_, text_);
@@ -208,8 +204,9 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		opened.traded = state.battlers[0].trainerId != game.wild().trainerId;
 		screen_ = std::move(opened);
 		art_ = std::move(art);
-		spriteSpecies_ = state.battlers[0].species;
-		spriteFemale_ = screen_->female[0];
+		for (std::uint8_t side = 0; side < 2; ++side) {
+			sprites_[side] = spriteOf(state.battlers[side], side == 0, screen_->female[side]);
+		}
 	}
 	screen_->party = game.wild().party;
 	screen_->fighting = game.wild().fighting;
@@ -282,15 +279,18 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		screen_->beats.push_back({Beat::Kind::Foe, 0, 0, 0, 0, 0, 0, 1});
 	}
 	sayDue(game);
-	const Battler &fighter = screen_->shown.battlers[0];
-	if (fighter.species != spriteSpecies_ || screen_->female[0] != spriteFemale_) {
-		auto sprite = assets::pokemonSprite(*tree_, {fighter.species, true, screen_->female[0].value_or(false), false});
-		if (!sprite) {
-			return std::unexpected(Error{"the sent-in Pokémon's sprite: " + sprite.error().message});
+	for (std::uint8_t side = 0; side < 2; ++side) {
+		// The trainer's next Pokémon takes the beaten one's place once the turn's lines are over.
+		if (side == 1 && !screen_->beats.empty() && !screen_->foeHidden) {
+			continue;
 		}
-		art_.sprites[0] = std::move(*sprite);
-		spriteSpecies_ = fighter.species;
-		spriteFemale_ = screen_->female[0];
+		const Battler &shown = screen_->shown.battlers[side];
+		screen_->female[side] = isFemale(shown, data_);
+		const assets::SpriteChoice look = spriteOf(shown, side == 0, screen_->female[side]);
+		if (look != sprites_[side]) {
+			art_.sprites[side] = assets::spriteOrClear(*tree_, look);
+			sprites_[side] = look;
+		}
 	}
 	if (screen_->done) {
 		screen_.reset();

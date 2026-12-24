@@ -470,8 +470,9 @@ private:
 	// The Canalave Gym's lifts (docs/design/map-blocks.md, Hooks in play's step; play_map_block.cpp): a frame of the
 	// ride in place of the field's step, none when no ride runs; and the ride a step onto a lift starts.
 	// Kind 4's push and slide in place of the field's step (play_map_block.cpp).
-	[[nodiscard]] std::optional<sim::FieldState> bagStep(const sim::FieldState &state, const script::ScriptState &scripts,
-														 const sim::FieldInput &pad) const;
+	[[nodiscard]] std::optional<sim::FieldState> bagStep(const sim::FieldState &state, script::ScriptState &scripts,
+														 const sim::FieldInput &pad,
+														 std::vector<std::uint16_t> &sounds) const;
 	[[nodiscard]] std::optional<sim::FieldState> liftStep(const sim::FieldState &state, script::ScriptState &scripts,
 														   std::vector<std::uint16_t> &sounds) const;
 	void liftAfter(const sim::FieldState &state, sim::FieldState &next, script::ScriptState &scripts,

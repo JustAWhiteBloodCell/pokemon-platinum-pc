@@ -78,5 +78,6 @@ void batonPassPicks();
 void question();
 void playersRom();
 void playersGame();
+void formsInPlay();
 
 }  // namespace pt::battle_screen_test

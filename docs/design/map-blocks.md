@@ -52,17 +52,23 @@ to (10, 13) and is refused (9, 13), as `map_block_canalave.py` saw.
 `readVeilstone` reads the 9 bags that move, the 11 that do not (their z less 2, as the objects hold it) and the rail
 grid from overlay 8 (`src/sim/map_block_bags.cpp`).
 
-- `slideLength(gym, from, way)`: the tiles a bag slides: none when its rail tile keeps it; then on until a wall, the
-  grid's edge or a fixed bag is next, or it reaches a Stop tile.
-- `slideEnds(tiles)`: the frames from the push to the bag's new tile; the player is held `kSlideAfter` more.
+- `slideLength(gym, stacks, from, way)`: the tiles a bag slides: none when its rail tile keeps it; then on until a wall,
+  the grid's edge or a stack is next, or it reaches a Stop tile. `stacks` are the fixed bags still among the people.
+- `slideEnds(tiles)`, `swingEnds(slide)`, `pushEnds(slide)`: the frames from the push to the bag's new tile, to the end
+  of its swing, and to the player being free.
 - `placeBags(gym, field, block)`: while kind 4 is set, the 20 bags are people of id 0xFD and look 0x2000, facing up,
   the fixed ones first, at the tables' tiles and the player's height, as the game makes them (`confirmed` by a
   harness dump of zone 133's records); their event indices are ours, from 0x8000. They block the player as people do.
   Taken away when the kind is not set.
-- `bagPush(gym, field, way)`: the slide a push starts: the player stands still facing `way`, the pad held that way,
-  a bag that moves ahead (not on a fixed bag's tile), and `slideLength` more than 0.
-- `slideFrame(field)`: one frame of the slide: the bag's person moves to its new tile at `slideEnds`, and the slide
-  ends `kSlideAfter` later.
+- `bagPush(gym, field, way)`: the push: the player stands still facing `way`, the pad held that way, and a bag that
+  moves is ahead. With no tiles to slide the bag only swings.
+- `slideFrame(field)` (`src/sim/map_block_push.cpp`): one frame of the push, and its sounds: the bag's person moves to
+  its new tile at `slideEnds`, and a stack past it leaves the people when its breaking is over.
+- `bagPose(slide)`, `brokenStack(field)`, `bagCamera(slide)`: the bag's place and swing frame, the breaking stack's
+  frame, and how far the camera is from the player (`cameraPosition` adds it). All follow from the push's frame.
+
+`PlayDrawing::drawBags` (`src/apps/play_drawing_bags.cpp`) draws the models of [map-blocks.md](../re/map-blocks.md), What
+draws them, on the bags' people, loading each model and swing when first shown.
 
 ## Hooks in play's step
 
@@ -73,12 +79,11 @@ of a lift there and asks for sound 0x611. Both act only while the scripts' state
 `Game::bagStep` runs in place of the field's step while `bagSlide` runs, and starts it when `bagPush` finds a push
 with no script running. `Game::liftAfter` places or takes away the bags after each step. `play_test` (`bagPush`)
 pushes the bag at (16, 10) right from (15, 10) in zone 133: it is on (18, 10) 93 frames after the push's first frame,
-and the player is free 104 frames later, on its own tile, as `map_block_bags.py` measured.
+and the player is free 104 frames later, on its own tile, with the stack at (19, 10) gone, as `map_block_bags.py`
+measured.
 
 ## Not made
 
 - The floors' and lifts' drawing (the floors above the player hidden).
-- Kind 4's drawing: look 0x2000 is not in the look table, so the bags are not drawn; the slide is not drawn (the bag
-  moves at its end); the shake of a bag that cannot move, the player's push action and the sounds (0x557, 0x54C,
-  0x54D) are not made.
+- Kind 4: the player's push action (steps on the spot).
 - The 0x59 refusal, which the gym's walk never reaches (re, Kind 3).

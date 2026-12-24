@@ -94,7 +94,7 @@ frame late). It is the species' front battle sprite (`assets::pokemonSprite`, th
 left at (16, 41) on the list page and (8, 33) on the entry page, the same for every species: no height or rise moves
 it. On the list it is the middle row's species, seen or caught. `dex_screen_view` draws it, and `dex_screen_test`
 checks where a sheet's pixel lands. In play the field menu reads each species' sprite once and keeps it; a species
-whose sprite the reader refuses (O41) shows no picture.
+whose sprite the reader refuses shows no picture.
 
 Evidence, `confirmed` by `tools/harness/dexscreen_picture.py` with no box skipped: 0 pixels differ on the list page at
 cursors 0 (Turtwig caught), 3 (Chimchar seen only) and 9 (Starly caught), in the national order at cursor 5
@@ -298,7 +298,7 @@ the panels centred at (76, 96) and (180, 96) and the arrow at (248, 96), shown o
 word is in the outlined font in colours 22 row 0, centred in the 128 pixels from x 64, its top at y 136; the title is
 bank 697 message 106 at (16, 0). **Pictures.** The front picture's top left is (36, 49) and the back picture's
 (140, 49) lowered by poke_height.narc's value for the back picture (as in battle); both are cut off below y 129.
-The female pictures show for a female entry. The pictures of forms other than 0 are not read (O41).
+The female pictures show for a female entry, and each form its own picture (battle-view.md, Forms).
 
 **Changing forms.** In the game A or a touch on the lower screen's button shows the next form, wrapping, with a
 256-pixel slide over 16 steps and sound 0x68B (the explainer's reading, `likely`, not run); the engine shows the next

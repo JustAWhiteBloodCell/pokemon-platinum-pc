@@ -2,6 +2,7 @@
 // and its pictures from the ROM. With PT_CUTIN_PICTURES, the pictures at frames 20 to 120 to compare with the game's,
 // clear pixels written magenta.
 
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -92,6 +93,14 @@ void playersRom() {
 	const render::Picture open = apps::cutInPicture(*art, apps::cutInLook(40), *turtwig);
 	PT_CHECK(open.rgba[(std::size_t{96} * 256 + 10) * 4 + 3] == 255);
 	PT_CHECK(open.rgba[(std::size_t{20} * 256 + 10) * 4 + 3] == 0);
+	// While the Pokémon stands in the middle (kLogged), one of each kind of file shows: pl_pokegra's, a species with
+	// forms, and Spinda.
+	constexpr std::uint16_t kStands = 80;
+	const render::Picture without = apps::cutInPicture(*art, apps::cutInLook(kStands), {});
+	for (const std::uint16_t species : std::array<std::uint16_t, 4>{387, 351, 487, 327}) {
+		const auto shown = assets::spriteOrClear(tree, {.species = species});
+		PT_CHECK(apps::cutInPicture(*art, apps::cutInLook(kStands), shown).rgba != without.rgba);
+	}
 	if (const char *folder = std::getenv("PT_CUTIN_PICTURES")) {
 		for (std::uint16_t f = 20; f <= 120; f += 2) {
 			char name[32];

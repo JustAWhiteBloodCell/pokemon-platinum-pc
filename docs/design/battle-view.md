@@ -33,17 +33,47 @@ Kind 23's other-side platform (member 176) is blank.
 
 **Sprites** (`assets::pokemonSprite`). From `poketool/pokegra/pl_pokegra.narc`, six members a species: back female,
 back male or genderless, front female, front male or genderless, colours, shiny colours. A female-only species has its
-sprites in the female members alone. The tiles are scrambled (graphics-2d.md) and hold two 80 x 80 frames side by
+sprites in the female members alone, which are drawn whichever gender is asked. The tiles are scrambled (graphics-2d.md) and hold two 80 x 80 frames side by
 side; the still picture is the left one. The other side's Pokémon has a shadow under it in the game, not drawn (O41). `confirmed`: the engine's sprites equal the game's in every pixel they cover,
 2,483 in the wild battle and 2,470 in the rival's (male Starly and Chimchar from the front, Turtwig from behind).
 
 **Placement.** A sprite's frame is drawn with its top left at (24, 73) for the player's and (152, 11) for the other
 side's, lowered by its height less its rise. Its height is the byte of `poketool/pokegra/height.narc` member species x 4
 + the same choice as above, and equals the frame's blank rows below the sprite for all 960 sprites drawn
-(`tests/battle_view_test.cpp`). Its rise is the species' signed byte of `poke_yofs.narc` member 0. `likely`: the rule
-fits Starly (height 20, rise 1, at row 30), Chimchar (18, 2, row 27) and Turtwig (8, 1, row 80) and no other species
-has been run. The player's sprite bobs in the game, its top going 80, 81, 82, 81 and back over about 36 frames; the
+(`tests/battle_view_test.cpp`). Its rise is the signed byte at + 0x56 of the species' record of 0x59
+bytes in `poketool/poke_edit/pl_poke_data.narc`: `confirmed` by `tools/harness/view_battle_rise.py`, where every pixel of
+species 396, 130, 109 and 20 from the front is on that row. `poke_yofs.narc` has other values for 82 species, 130 (0
+against -8), 109 (16 against 9) and 20 (0 against 1) among them, and is not used. Starly (height 20, rise 1, at row 30),
+Chimchar (18, 2, row 27) and Turtwig (8, 1, row 80) fit both. The player's sprite bobs in the game, its top going 80, 81, 82, 81 and back over about 36 frames; the
 engine draws it at the top of its bob (O41).
+
+**Forms.** Twelve species have a picture for each form in `poketool/pokegra/pl_otherpoke.narc` (253 members, each
+picture and each set of 16 colours a member of its own, scrambled as above). F is the form, B 0 from behind and 1 from the
+front, S 0 plain and 1 shiny:
+
+| Species | Forms | Picture | Colours |
+|---|---|---|---|
+| Deoxys (386) | 4 | 0 + 2F + B | 154 + S |
+| Unown (201) | 28 | 8 + 2F + B | 156 + S |
+| Castform (351) | 4 | 64 + F + 4B | 158 + F + 4S |
+| Burmy (412) | 3 | 72 + 2F + B | 166 + 2F + S |
+| Wormadam (413) | 3 | 78 + 2F + B | 172 + 2F + S |
+| Shellos (422) | 2 | 84 + F + 2B | 178 + 2F + S |
+| Gastrodon (423) | 2 | 88 + F + 2B | 182 + 2F + S |
+| Cherrim (421) | 2 | 92 + F + 2B | 186 + F + 2S |
+| Arceus (493) | 18 | 96 + 2F + B | 190 + 2F + S |
+| Shaymin (492) | 2 | 134 + 2F + B | 228 + 2F + S |
+| Rotom (479) | 6 | 138 + 2F + B | 232 + 2F + S |
+| Giratina (487) | 2 | 150 + 2F + B | 244 + 2F + S |
+
+`likely`: read off the archive by eye, where each picture's other colour sets leave outlines in stray colours, and the
+explainer read the same members in the game's code; not compared with the game. The height is the byte of
+`height_o.narc`'s member of the picture's number, from Shaymin's on two later. It equals the blank rows below the picture
+for all but Rotom's fronts of forms 2 and 3, whose heights the ROM has the other way round. Spinda (327) is an ordinary
+species whose spots are not drawn. The battle, the cut-in of a field move, the Hall of Fame and the Pokédex view ask for
+the Pokémon's form; a picture that cannot be read is left out and the scene goes on (`assets::spriteOrClear`). `battle_view_test` reads every
+species in every form, side, gender and colour, and `battle_screen_forms_test.cpp` opens a battle in play with each of
+the thirteen.
 
 **Messages.** The battle's message box is the field's ([play.md](play.md), Talking: frame style 0, the same tiles,
 colours and window, the text at the same place), with one change: where the field's frame is clear (its colour 0),

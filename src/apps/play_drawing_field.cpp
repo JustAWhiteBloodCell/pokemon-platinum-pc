@@ -491,6 +491,9 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	if (auto balls = drawSnowballs(state, focus, kRadius); !balls) {
 		return std::unexpected(balls.error());
 	}
+	if (auto bags = drawBags(state, focus, kRadius); !bags) {
+		return std::unexpected(bags.error());
+	}
 	if (auto drawn = drawSurf(state); !drawn) {
 		return std::unexpected(drawn.error());
 	}

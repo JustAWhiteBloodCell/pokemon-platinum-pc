@@ -103,7 +103,7 @@ rom::Result<void> Game::frame(const sim::FieldInput &input, bool confirm, bool h
 	}
 	// So does a push of the Veilstone Gym's bags, and its slide.
 	if (!*torn && !battling) {
-		*torn = bagStep(state, scripts, pad);
+		*torn = bagStep(state, scripts, pad, sounds);
 	}
 	auto next = *torn ? rom::Result<sim::FieldState>(std::move(**torn))
 			  : battling ? rom::Result<sim::FieldState>(state)

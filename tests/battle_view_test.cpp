@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <set>
 #include <span>
 #include <cstdlib>
 
@@ -162,6 +163,54 @@ void platformTables() {
 	PT_CHECK(!assets::readPlatformTables(overlay, base + 0x40));
 }
 
+// Every species has a picture in each form, from both sides, plain and shiny, and whichever gender is asked: no place
+// that draws a Pokémon can be refused one. Its height is the picture's blank rows, but for two of Rotom's fronts, whose
+// heights the ROM has the other way round.
+void everySprite(const fs::Tree &tree) {
+	std::size_t drawn = 0, otherHeight = 0, empty = 0;
+	std::set<std::uint16_t> formed;
+	for (std::uint16_t species = 1; species <= assets::kLastSpecies; ++species) {
+		const std::uint8_t forms = assets::spriteForms(species);
+		if (forms > 1) {
+			formed.insert(species);
+		}
+		for (std::uint32_t which = 0; which < forms * 8u; ++which) {
+			const assets::SpriteChoice choice{.species = species, .back = (which & 1) != 0, .female = (which & 2) != 0,
+											  .shiny = (which & 4) != 0, .form = static_cast<std::uint8_t>(which / 8)};
+			auto s = assets::pokemonSprite(tree, choice);
+			PT_CHECK(s.has_value());
+			if (!s) {
+				std::printf("species %u form %u: %s\n", species, choice.form, s.error().message.c_str());
+				continue;
+			}
+			++drawn;
+			std::uint32_t used = 0;
+			for (std::size_t i = 3; i < s->picture.rgba.size(); i += 4) {
+				used = s->picture.rgba[i] != 0 ? static_cast<std::uint32_t>(i / 4 / assets::kSpriteSize) + 1 : used;
+			}
+			empty += used == 0 ? 1u : 0u;
+			if (used + s->height != assets::kSpriteSize) {
+				++otherHeight;
+				PT_CHECK(species == 479 && !choice.back && (choice.form == 2 || choice.form == 3));
+				if (!choice.female && !choice.shiny) {
+					std::printf("species %u form %u %s: height %u, blank rows %u\n", species, choice.form,
+								choice.back ? "back" : "front", s->height, assets::kSpriteSize - used);
+				}
+			}
+		}
+	}
+	std::printf("battle_view_test: %zu pictures of %u species, %zu with other heights than their blank rows\n", drawn,
+				assets::kLastSpecies, otherHeight);
+	PT_CHECK(otherHeight == 8 && empty == 0 && formed == (std::set<std::uint16_t>{201, 351, 386, 412, 413, 421, 422, 423, 479, 487, 492, 493}));
+	// The forms' pictures differ; one past the last is form 0's.
+	const auto shellos = [&](std::uint8_t form) { return assets::pokemonSprite(tree, {.species = 422, .form = form}); };
+	const auto west = shellos(0), east = shellos(1), past = shellos(2);
+	PT_CHECK(west && east && past && west->picture.rgba != east->picture.rgba && past->picture.rgba == west->picture.rgba);
+	// What cannot be read is clear, not an error.
+	const auto clear = assets::spriteOrClear(tree, {.species = assets::kLastSpecies + 1});
+	PT_CHECK(clear.picture.width == assets::kSpriteSize && std::ranges::count(clear.picture.rgba, 0) == 80 * 80 * 4);
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -229,6 +278,9 @@ void playersRom() {
 	auto starly = assets::pokemonSprite(tree, {.species = 396});
 	auto turtwig = assets::pokemonSprite(tree, {.species = 387, .back = true});
 	PT_CHECK(starly && starly->height == 20 && starly->rise == 1 && turtwig && turtwig->height == 8 && turtwig->rise == 1);
+	// Gyarados and Koffing stand by pl_poke_data's rise, not poke_yofs's 0 and 16 (tools/harness/view_battle_rise.py).
+	auto gyarados = assets::pokemonSprite(tree, {.species = 130}), koffing = assets::pokemonSprite(tree, {.species = 109});
+	PT_CHECK(gyarados && gyarados->rise == -8 && koffing && koffing->rise == 9);
 	for (const auto *s : {&starly, &turtwig}) {
 		if (!*s) {
 			continue;
@@ -244,31 +296,7 @@ void playersRom() {
 	}
 	PT_CHECK(assets::pokemonSprite(tree, {.species = 396, .shiny = true}).has_value());
 	PT_CHECK(!assets::pokemonSprite(tree, {.species = 0}) && !assets::pokemonSprite(tree, {.species = 494}));
-	PT_CHECK(!assets::pokemonSprite(tree, {.species = 201}));  // Unown's forms: not drawn yet
-	// Every species without forms has both sprites, its heights matching its blank rows.
-	std::size_t drawn = 0, matching = 0, females = 0;
-	for (std::uint16_t species = 1; species <= 493; ++species) {
-		for (const bool back : {false, true}) {
-			// Female-only species have their sprites in the female members alone; the others are empty.
-			auto s = assets::pokemonSprite(tree, {.species = species, .back = back});
-			if (!s) {
-				s = assets::pokemonSprite(tree, {.species = species, .back = back, .female = true});
-				females += s ? 1u : 0u;
-			}
-			if (!s) {
-				continue;
-			}
-			++drawn;
-			std::uint32_t lowest = 0;
-			for (std::size_t i = 3; i < s->picture.rgba.size(); i += 4) {
-				lowest = s->picture.rgba[i] != 0 ? static_cast<std::uint32_t>(i / 4 / assets::kSpriteSize) : lowest;
-			}
-			matching += lowest + 1 + s->height == assets::kSpriteSize ? 1u : 0u;
-		}
-	}
-	std::printf("battle_view_test: %zu sprites drawn (%zu of female-only species), %zu with heights equal to their blank rows\n",
-				drawn, females, matching);
-	PT_CHECK(drawn == 2 * (493 - assets::kSpritesNotDrawn) && matching == drawn);
+	everySprite(tree);
 }
 
 }  // namespace

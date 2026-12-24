@@ -283,7 +283,7 @@ const formats::Image *FieldMenus::dexSprite(std::uint16_t species) {
 	}
 	auto [at, added] = dexSprites_.try_emplace(species);
 	if (added) {
-		// A species the sprite reader refuses (O41) shows no picture rather than failing the screen.
+		// A species the sprite reader refuses shows no picture rather than failing the screen.
 		auto sprite = assets::pokemonSprite(*tree_, {species});
 		if (sprite) {
 			at->second = std::move(sprite->picture);

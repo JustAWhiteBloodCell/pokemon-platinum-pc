@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "rom/bytes.h"
+#include "sim/field_parts.h"
 
 // The Veilstone Gym's bags, the map block's kind 4 (docs/design/map-blocks.md, Kind 4).
 namespace pt::sim::map_block {
@@ -86,21 +87,19 @@ Result<Veilstone> readVeilstone(const rom::Image &image) {
 	return parseVeilstone(*pushable, *fixed, *rails);
 }
 
-std::uint8_t slideLength(const Veilstone &gym, BagTile from, Facing way) {
+std::uint8_t slideLength(const Veilstone &gym, std::span<const BagTile> stacks, BagTile from, Facing way) {
 	const auto side = static_cast<int>(kGridSide);
 	const auto rail = [&](int x, int z) { return gym.rails[static_cast<std::size_t>(z * side + x)]; };
 	if (from.x >= side || from.z >= side || !mayLeave(rail(from.x, from.z), way)) {
 		return 0;
 	}
-	const int dx = way == Facing::Left ? -1 : way == Facing::Right ? 1 : 0;
-	const int dz = way == Facing::Up ? -1 : way == Facing::Down ? 1 : 0;
+	const auto [dx, dz] = field_parts::ahead(way);
 	int x = from.x, z = from.z;
 	std::uint8_t tiles = 0;
 	for (;;) {
 		const int nx = x + dx, nz = z + dz;
 		if (nx < 0 || nz < 0 || nx >= side || nz >= side || rail(nx, nz) == Rail::Wall ||
-			std::ranges::find(gym.fixed, BagTile{static_cast<std::uint8_t>(nx), static_cast<std::uint8_t>(nz)}) !=
-				gym.fixed.end()) {
+			std::ranges::contains(stacks, BagTile{static_cast<std::uint8_t>(nx), static_cast<std::uint8_t>(nz)})) {
 			return tiles;
 		}
 		x = nx, z = nz;
@@ -110,14 +109,6 @@ std::uint8_t slideLength(const Veilstone &gym, BagTile from, Facing way) {
 		}
 	}
 }
-
-namespace {
-
-std::array<int, 2> step(Facing way) {
-	return {way == Facing::Left ? -1 : way == Facing::Right ? 1 : 0, way == Facing::Up ? -1 : way == Facing::Down ? 1 : 0};
-}
-
-}  // namespace
 
 void placeBags(const Veilstone &gym, FieldState &field, bool block) {
 	const auto isBag = [](const Person &p) { return p.id == kBagId && p.index >= kBagFirstIndex; };
@@ -143,11 +134,15 @@ void placeBags(const Veilstone &gym, FieldState &field, bool block) {
 	std::ranges::for_each(gym.pushable, place);
 }
 
+bool isStack(const Person &person) {
+	return person.id == kBagId && person.index >= kBagFirstIndex && person.index < kBagFirstIndex + kFixed;
+}
+
 std::optional<BagSlide> bagPush(const Veilstone &gym, const FieldState &field, Facing way) {
 	if (field.motion != Motion::Stand || field.facing != way || field.bagSlide) {
 		return std::nullopt;
 	}
-	const auto [dx, dz] = step(way);
+	const auto [dx, dz] = field_parts::ahead(way);
 	const std::int32_t x = field.x + dx, z = field.z + dz;
 	if (x < 0 || z < 0 || x >= static_cast<std::int32_t>(kGridSide) || z >= static_cast<std::int32_t>(kGridSide)) {
 		return std::nullopt;
@@ -156,35 +151,17 @@ std::optional<BagSlide> bagPush(const Veilstone &gym, const FieldState &field, F
 	const auto bag = std::ranges::find_if(field.people, [&](const Person &p) {
 		return p.id == kBagId && !p.hidden && p.x == x && p.z == z;
 	});
-	if (bag == field.people.end() || std::ranges::contains(gym.fixed, tile)) {
+	if (bag == field.people.end() || isStack(*bag)) {
 		return std::nullopt;
 	}
-	const std::uint8_t tiles = slideLength(gym, tile, way);
-	if (tiles == 0) {
-		return std::nullopt;
-	}
-	return BagSlide{bag->index, static_cast<std::uint8_t>(way), tiles, 0};
-}
-
-bool slideFrame(FieldState &field) {
-	if (!field.bagSlide) {
-		return false;
-	}
-	BagSlide &slide = *field.bagSlide;
-	++slide.frame;
-	if (slide.frame == slideEnds(slide.tiles)) {
-		const auto [dx, dz] = step(static_cast<Facing>(slide.way));
-		const auto bag = std::ranges::find(field.people, slide.person, &Person::index);
-		if (bag != field.people.end()) {
-			bag->x += dx * slide.tiles;
-			bag->z += dz * slide.tiles;
+	std::vector<BagTile> stacks;
+	for (const Person &p : field.people) {
+		if (isStack(p)) {
+			stacks.push_back({static_cast<std::uint8_t>(p.x), static_cast<std::uint8_t>(p.z)});
 		}
 	}
-	if (slide.frame >= slideEnds(slide.tiles) + kSlideAfter) {
-		field.bagSlide.reset();
-		return false;
-	}
-	return true;
+	const std::uint8_t tiles = slideLength(gym, stacks, tile, way);
+	return BagSlide{bag->index, static_cast<std::uint8_t>(way), tiles, 0};
 }
 
 }  // namespace pt::sim::map_block

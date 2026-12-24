@@ -189,10 +189,8 @@ int main(int argc, char **argv) {
 		}
 		const apps::DexForm form = shown->forms.empty() ? apps::DexForm{} : shown->forms[formShown % shown->forms.size()];
 		const auto side = [&](bool back) -> std::optional<assets::PokemonSprite> {
-			if (form.form != 0) {
-				return std::nullopt;  // forms' pictures are not read (O41)
-			}
-			auto sprite = assets::pokemonSprite(tree, assets::SpriteChoice{formsOf, back, form.gender == 1});
+			auto sprite = assets::pokemonSprite(
+				tree, {.species = formsOf, .back = back, .female = form.gender == 1, .form = form.form});
 			return sprite ? std::optional(std::move(*sprite)) : std::nullopt;
 		};
 		const auto front = side(false), back = side(true);

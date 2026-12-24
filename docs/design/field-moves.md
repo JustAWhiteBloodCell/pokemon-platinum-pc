@@ -63,7 +63,7 @@ reflection lies where the game's does, x 124-136 and y 111-120 against 111-122, 
 
 ## Not done
 
-O92: the girl's figure is not compared with the game; the Pokémon is never shiny and other forms are refused as in
+O92: the girl's figure is not compared with the game; the Pokémon is never shiny, as in
 battle (O41); the break's colors are not lit or tinted as the DS does (O21), a frame's alpha 0 hides a quad where the
 DS draws its edges, and which of the player and a falling leaf is nearer is not the game's. O94: the ride's place facing up, left or right is
 not compared with the game. The reflection is drawn wherever its tile is reflective, without the game's step-start and

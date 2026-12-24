@@ -20,12 +20,10 @@ from a new game has played the first 24 places, to Eterna City.
 - Where a battle rule is not measured yet, mostly from Hearthome City on, the battle goes on by a simpler one than the
   game's: a move may do only its damage, and a trainer may choose otherwise.
 - Two trainers who battle you at once without a companion come one after the other, not together as in the game.
-- In Veilstone's gym the stacks of bags do not break, so you cannot reach the leader (seen in play).
 - Water has no wild Pokémon.
 - The boat from Canalave City to Iron Island does not leave, so the story stops at the library's door (seen in play).
 - After Giratina's battle in the Distortion World, the way out does not appear until you enter the place again (seen in
   play).
-- A battle with one of 13 species whose picture is not drawn, Shellos and Giratina among them, is over as it begins.
 - The script of a Day Care that takes your last party member ends early.
 - A Super Contest does not start: you are put back where you entered it.
 - After the League, the Battle Factory ends when its first battle starts.

@@ -513,5 +513,6 @@ int main() {
 	question();
 	playersRom();
 	playersGame();
+	formsInPlay();
 	return test::finish("battle_screen_test");
 }

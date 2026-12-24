@@ -24,6 +24,7 @@
 #include "script/score.h"
 #include "script/shop.h"
 #include "sim/eggs.h"
+#include "sim/map_block.h"
 #include "sim/mart.h"
 #include "sim/medicine.h"
 #include "sim/new_game.h"
@@ -249,14 +250,19 @@ rom::Result<std::vector<PlayDrawing::Frame>> PlayDrawing::framesOfGroups(const a
 			frames.resize(group + 1);
 		}
 		Frame &frame = frames[group];
-		if (frame.vertices.empty()) {
-			frame.vertices = whole->vertices;
-			frame.billboard = false;
-		}
+		frame.billboard = false;
 		const Frame::Part &part = whole->parts[i];
 		const auto first = static_cast<std::uint32_t>(frame.indices.size());
-		frame.indices.insert(frame.indices.end(), whole->indices.begin() + part.first,
-							 whole->indices.begin() + part.first + part.count);
+		// Only the vertices the part draws, or each frame would hold every frame's.
+		std::map<std::uint32_t, std::uint32_t> kept;
+		for (std::uint32_t k = part.first; k < part.first + part.count; ++k) {
+			const std::uint32_t from = whole->indices[k];
+			const auto [at, added] = kept.try_emplace(from, static_cast<std::uint32_t>(frame.vertices.size()));
+			if (added) {
+				frame.vertices.push_back(whole->vertices[from]);
+			}
+			frame.indices.push_back(at->second);
+		}
 		frame.parts.push_back({first, part.count, part.texture, part.blend, part.polygonId});
 	}
 	return frames;
@@ -308,8 +314,8 @@ rom::Result<PlayDrawing::Prepared> PlayDrawing::prepare(std::uint16_t zone, std:
 		out.keys.push_back(keyOf(image));
 	}
 	for (const std::uint16_t look : looks) {
-		if (look == sim::kSnowballLook) {
-			out.characters.emplace(look, assets::Character{});  // drawSnowballs draws it
+		if (look == sim::kSnowballLook || look == sim::map_block::kBagLook) {
+			out.characters.emplace(look, assets::Character{});  // drawSnowballs or drawBags draws it
 			continue;
 		}
 		const auto member = looks_.find(look);

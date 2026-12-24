@@ -157,13 +157,14 @@ void bags() {
 	const Veilstone gym = veilstone();
 	PT_CHECK((gym.pushable[0] == BagTile{1, 1}) && (gym.fixed[10] == BagTile{5, 8}));
 	PT_CHECK(gym.rails[5 * kGridSide + 7] == Rail::NotLeft);
-	PT_CHECK(slideLength(gym, {4, 5}, Facing::Right) == 4);  // to the wall at 9
-	PT_CHECK(slideLength(gym, {4, 5}, Facing::Left) == 2);   // onto the Stop at 2
-	PT_CHECK(slideLength(gym, {2, 5}, Facing::Left) == 1);   // off the Stop, to the wall at 0
-	PT_CHECK(slideLength(gym, {5, 5}, Facing::Down) == 2);   // to the fixed bag at (5, 8)
-	PT_CHECK(slideLength(gym, {5, 5}, Facing::Up) == 2);
-	PT_CHECK(slideLength(gym, {6, 5}, Facing::Right) == 0 && slideLength(gym, {7, 5}, Facing::Left) == 0);
-	PT_CHECK(slideLength(gym, {7, 5}, Facing::Right) == 1 && slideLength(gym, {8, 5}, Facing::Right) == 0);
+	PT_CHECK(slideLength(gym, gym.fixed, {4, 5}, Facing::Right) == 4);  // to the wall at 9
+	PT_CHECK(slideLength(gym, gym.fixed, {4, 5}, Facing::Left) == 2);   // onto the Stop at 2
+	PT_CHECK(slideLength(gym, gym.fixed, {2, 5}, Facing::Left) == 1);   // off the Stop, to the wall at 0
+	PT_CHECK(slideLength(gym, gym.fixed, {5, 5}, Facing::Down) == 2);   // to the fixed bag at (5, 8)
+	PT_CHECK(slideLength(gym, gym.fixed, {5, 5}, Facing::Up) == 2);
+	PT_CHECK(slideLength(gym, gym.fixed, {6, 5}, Facing::Right) == 0 && slideLength(gym, gym.fixed, {7, 5}, Facing::Left) == 0);
+	PT_CHECK(slideLength(gym, gym.fixed, {7, 5}, Facing::Right) == 1 && slideLength(gym, gym.fixed, {8, 5}, Facing::Right) == 0);
+	PT_CHECK(slideLength(gym, {}, {5, 5}, Facing::Down) == 6);  // the stack broken: to the wall at 12
 	PT_CHECK(slideEnds(2) == 93 && slideEnds(0) == kSlideBase);
 	Blob rails(kGridSide * kGridSide, 6), table(kPushable * kBagBytes, 0);
 	PT_CHECK(!parseVeilstone(table, Blob(kFixed * kBagBytes, 0), rails));
@@ -173,7 +174,7 @@ void bags() {
 }
 
 // The push: standing at (3, 5) facing right with a bag at (4, 5), the bag slides 4 tiles; it is on (8, 5) from frame
-// 125 and the slide ends kSlideAfter later. A fixed bag, a bag that would not move, a walk or another way pushes none.
+// 125. A bag that cannot move only swings. A stack, a walk or another way pushes none.
 void bagPushes() {
 	const Veilstone gym = veilstone();
 	FieldState f;
@@ -189,22 +190,80 @@ void bagPushes() {
 	PT_CHECK(!bagPush(gym, walking, Facing::Right));
 	FieldState stuck = f;
 	stuck.x = 5, stuck.people[0].x = 6;  // (6, 5) lets a bag go only up or down
-	PT_CHECK(!bagPush(gym, stuck, Facing::Right));
+	PT_CHECK((bagPush(gym, stuck, Facing::Right) == BagSlide{7, static_cast<std::uint8_t>(Facing::Right), 0, 0}));
 	FieldState fixedBag = f;
 	fixedBag.x = 5, fixedBag.z = 7, fixedBag.facing = Facing::Down, fixedBag.people[0].x = 5, fixedBag.people[0].z = 8;
+	fixedBag.people[0].index = kBagFirstIndex;
 	PT_CHECK(!bagPush(gym, fixedBag, Facing::Down));
 	f.bagSlide = slide;
 	int on = -1, frames = 0;
-	while (slideFrame(f)) {
+	while (f.bagSlide) {
+		slideFrame(f);
 		++frames;
 		if (on < 0 && f.people[0].x == 8) {
 			on = frames;
 		}
 	}
-	PT_CHECK(on == slideEnds(4) && frames + 1 == slideEnds(4) + kSlideAfter && !f.bagSlide && f.people[0].z == 5);
+	PT_CHECK(on == slideEnds(4) && frames == pushEnds(*slide) && f.people[0].z == 5);
 	f.bagSlide = BagSlide{7, 3, 4, 20};
 	auto back = load(save(f));
 	PT_CHECK(back && back->bagSlide == f.bagSlide);
+}
+
+// tools/harness/map_block_bags.py: how long after the bag stops the player is free, by way and tiles; the camera's way
+// with a far slide and back; the sounds; the stack past the bag broken.
+void pushFrames() {
+	struct Case {
+		Facing way;
+		std::uint8_t tiles;
+		int swing, free;
+	};
+	for (const Case &c : {Case{Facing::Right, 2, 104, 104}, Case{Facing::Left, 3, 106, 106}, Case{Facing::Up, 4, 104, 140},
+						  Case{Facing::Up, 5, 106, 150}, Case{Facing::Down, 16, 110, 242}}) {
+		BagSlide slide{kBagFirstIndex + kFixed, static_cast<std::uint8_t>(c.way), c.tiles, 0};
+		const int stop = slideEnds(c.tiles);
+		PT_CHECK(swingEnds(slide) - stop == c.swing && pushEnds(slide) - stop == c.free);
+		const bool goes = c.free > c.swing;
+		std::int32_t before = 0;
+		for (slide.frame = 0; slide.frame < pushEnds(slide); ++slide.frame) {
+			const BagPose pose = bagPose(slide);
+			PT_CHECK(pose.moved >= before && pose.moved <= c.tiles * 0x10000);
+			PT_CHECK(slide.frame < stop || pose.moved == c.tiles * 0x10000);
+			before = pose.moved;
+		}
+		slide.frame = static_cast<std::uint16_t>(stop + 10);
+		PT_CHECK(bagCamera(slide) == (goes ? c.tiles * 0x10000 : 0));
+		slide.frame = 72;
+		PT_CHECK(bagCamera(slide) == (goes ? 0x8000 : 0));
+		slide.frame = static_cast<std::uint16_t>(swingEnds(slide) + 3);
+		PT_CHECK(bagCamera(slide) == (goes ? c.tiles * 0x10000 - 0x4000 : 0));
+	}
+	FieldState f;
+	Person bag, stack;
+	bag.index = kBagFirstIndex + kFixed, bag.id = kBagId, bag.x = 16, bag.z = 10;
+	stack.index = kBagFirstIndex + 6, stack.id = kBagId, stack.x = 19, stack.z = 10;
+	f.people = {stack, bag};
+	f.bagSlide = BagSlide{bag.index, static_cast<std::uint8_t>(Facing::Right), 2, 0};
+	std::vector<std::pair<int, std::uint16_t>> started;
+	int stopped = 0, gone = 0, breaking = 0;
+	for (int k = 1; f.bagSlide; ++k) {
+		const BagSounds heard = slideFrame(f);
+		for (const std::uint16_t sound : heard.started) {
+			started.emplace_back(k, sound);
+		}
+		stopped = heard.stopped == 0x54C ? k : stopped;
+		gone = gone == 0 && f.people.size() == 1 ? k : gone;
+		breaking = breaking == 0 && brokenStack(f) ? k : breaking;
+	}
+	PT_CHECK((started == std::vector<std::pair<int, std::uint16_t>>{
+							 {3, 0x557}, {61, 0x54C}, {93, 0x557}, {93, 0x54D}, {101, 0x62A}}));
+	PT_CHECK(stopped == 93 && breaking == 101 && gone == 191 && f.people[0].x == 18);
+	f.bagSlide = BagSlide{bag.index, static_cast<std::uint8_t>(Facing::Right), 0, 0};
+	int frames = 0;
+	for (; f.bagSlide; ++frames) {
+		PT_CHECK((slideFrame(f).started == std::vector<std::uint16_t>{0x557}) == (frames == 0));
+	}
+	PT_CHECK(frames == 107 && f.people[0].x == 18);
 }
 
 void playersRom() {
@@ -240,10 +299,10 @@ void playersRom() {
 		return;
 	}
 	PT_CHECK((bags->pushable[5] == BagTile{16, 10}) && (bags->fixed[5] == BagTile{12, 10}));
-	PT_CHECK(slideLength(*bags, {16, 10}, Facing::Right) == 2 && slideLength(*bags, {8, 7}, Facing::Right) == 3);
-	PT_CHECK(slideLength(*bags, {16, 10}, Facing::Left) == 3 && slideLength(*bags, {21, 24}, Facing::Up) == 4);
-	PT_CHECK(slideLength(*bags, {20, 17}, Facing::Up) == 5 && slideLength(*bags, {23, 11}, Facing::Down) == 16);
-	PT_CHECK(slideLength(*bags, {4, 22}, Facing::Down) == 0);
+	PT_CHECK(slideLength(*bags, bags->fixed, {16, 10}, Facing::Right) == 2 && slideLength(*bags, bags->fixed, {8, 7}, Facing::Right) == 3);
+	PT_CHECK(slideLength(*bags, bags->fixed, {16, 10}, Facing::Left) == 3 && slideLength(*bags, bags->fixed, {21, 24}, Facing::Up) == 4);
+	PT_CHECK(slideLength(*bags, bags->fixed, {20, 17}, Facing::Up) == 5 && slideLength(*bags, bags->fixed, {23, 11}, Facing::Down) == 16);
+	PT_CHECK(slideLength(*bags, bags->fixed, {4, 22}, Facing::Down) == 0);
 }
 
 }  // namespace
@@ -255,6 +314,7 @@ int main() {
 	saved();
 	bags();
 	bagPushes();
+	pushFrames();
 	playersRom();
 	return test::finish("map_block_test");
 }

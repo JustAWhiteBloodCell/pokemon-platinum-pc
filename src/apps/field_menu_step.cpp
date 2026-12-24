@@ -569,7 +569,6 @@ rom::Result<void> FieldMenus::openHatch(const Game &game) {
 	for (std::size_t i = 0; i < entries.size(); ++i) {
 		entries[i] = (*bank)[kHatchEntries[i]];
 	}
-	// Species drawn from other archives have no still sprite yet (O41): the scene shows no Pokémon for them.
 	auto sprite = assets::pokemonSprite(*tree_, {hatchSpecies_});
 	hatchSprite_ = sprite ? std::optional(std::move(*sprite)) : std::nullopt;
 	std::vector<std::uint16_t> name =
@@ -768,8 +767,7 @@ rom::Result<void> FieldMenus::openFame(const Game &game) {
 			m.place = characters(placeNames_[caught->place]);
 		}
 		members.push_back(std::move(m));
-		// Species drawn from other archives have no still sprite yet (O41): the scene shows none for them.
-		auto sprite = assets::pokemonSprite(*tree_, {b.species, false, female.value_or(false)});
+		auto sprite = assets::pokemonSprite(*tree_, {.species = b.species, .female = female.value_or(false), .form = b.form});
 		fameSprites_.push_back(sprite ? std::optional(std::move(*sprite)) : std::nullopt);
 	}
 	constexpr std::uint32_t kShownId = 0xFFFF;  // the line shows the id's low half

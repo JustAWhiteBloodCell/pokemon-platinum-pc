@@ -67,11 +67,11 @@ class CutInPlay {
 public:
 	[[nodiscard]] static rom::Result<CutInPlay> create(const rom::Image &image, const fs::Tree &tree);
 
-	// The overlay for `cutIn`, for a player who is the girl when `girl`, its Pokémon female when `female`; none
-	// without a cut-in. The texture stays until pictureEnded after the picture that drew it.
+	// The overlay for `cutIn`, for a player who is the girl when `girl`, its Pokémon female when `female`, in
+	// `form`; none without a cut-in. The texture stays until pictureEnded after the picture that drew it.
 	[[nodiscard]] rom::Result<std::optional<PlayDrawing::Overlay>> overlay(render::Renderer &renderer,
 																			const std::optional<script::CutIn> &cutIn,
-																			bool girl, bool female);
+																			bool girl, bool female, std::uint8_t form);
 	void pictureEnded();
 	// Drops the textures, for a new renderer.
 	void forget();
@@ -81,7 +81,7 @@ private:
 
 	const fs::Tree *tree_;
 	std::array<CutInArt, 2> arts_;  // the boy's, the girl's
-	std::optional<std::pair<std::uint16_t, bool>> spriteOf_;
+	std::optional<assets::SpriteChoice> spriteOf_;
 	assets::PokemonSprite sprite_;
 	// What the drawn picture shows: the Pokémon, the frame and the player's look.
 	struct Shown {

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <vector>
 
 #include "rom/rom.h"
 #include "sim/field.h"
@@ -99,21 +100,19 @@ inline constexpr std::uint32_t kBagTableZ = 2;  // the tables' z is the record's
 												std::span<const std::uint8_t> rails);
 [[nodiscard]] Result<Veilstone> readVeilstone(const rom::Image &image);
 
-// The tiles a bag on `from` slides when pushed `way`: none when its rail tile keeps it from leaving that way; it goes
-// on until the next tile is a wall, off the grid or a fixed bag, and stops on a Stop tile.
-[[nodiscard]] std::uint8_t slideLength(const Veilstone &gym, BagTile from, Facing way);
+// The tiles a bag on `from` slides when pushed `way`, with stacks standing on `stacks`: none when its rail tile keeps it
+// from leaving that way; it goes on until the next tile is a wall, off the grid or a stack, and stops on a Stop tile.
+[[nodiscard]] std::uint8_t slideLength(const Veilstone &gym, std::span<const BagTile> stacks, BagTile from, Facing way);
 
 // A slide's frames, counted from the push's first frame with the player already facing the bag
-// (tools/harness/map_block_bags.py): the bag's tile changes after kSlideBase + kSlideTile × tiles, and the player is
-// free kSlideAfter later.
-inline constexpr std::uint16_t kSlideBase = 61, kSlideTile = 16, kSlideAfter = 104;
+// (tools/harness/map_block_bags.py): the bag's tile changes after kSlideBase + kSlideTile × tiles.
+inline constexpr std::uint16_t kSlideBase = 61, kSlideTile = 16;
 [[nodiscard]] constexpr std::uint16_t slideEnds(std::uint8_t tiles) {
 	return static_cast<std::uint16_t>(kSlideBase + kSlideTile * tiles);
 }
 
 // The bags are objects of this id and look, facing up (tools/harness/map_block_bags.py: the 11 fixed ones, then the 9
-// that move, on the tables' tiles); one on a fixed bag's tile never moves. Their event indices are the engine's own,
-// from kBagFirstIndex in that order.
+// that move, on the tables' tiles). Their event indices are the engine's own, from kBagFirstIndex in that order.
 inline constexpr std::uint16_t kBagId = 0xFD, kBagLook = 0x2000, kBagFirstIndex = 0x8000;
 
 // The bags while kind 4 is set (`block`): placed as people at the player's height when the field has none, and taken
@@ -121,12 +120,39 @@ inline constexpr std::uint16_t kBagId = 0xFD, kBagLook = 0x2000, kBagFirstIndex 
 void placeBags(const Veilstone &gym, FieldState &field, bool block);
 
 // A push (map-blocks.md, Kind 4): the player stands still facing `way`, the way the pad is held, and a bag that moves
-// is on the tile ahead. None when there is no such bag, or it would not move.
+// is on the tile ahead; with 0 tiles to slide it only swings. None when there is no such bag.
 [[nodiscard]] std::optional<BagSlide> bagPush(const Veilstone &gym, const FieldState &field, Facing way);
 
-// A frame of `field.bagSlide`: the bag is on its new tile from slideEnds(tiles), and the slide, holding the player,
-// ends kSlideAfter frames later. Returns whether it goes on; at its end `field.bagSlide` is cleared.
-bool slideFrame(FieldState &field);
+// The stacks standing: the fixed bags among the field's people, less the ones broken.
+[[nodiscard]] bool isStack(const Person &person);
+
+// The sounds of one frame of a push: the ones that start, and the one that stops.
+struct BagSounds {
+	std::vector<std::uint16_t> started;
+	std::optional<std::uint16_t> stopped;
+};
+
+// A frame of `field.bagSlide`, holding the player: the bag is on its new tile from slideEnds(tiles), a stack on the
+// tile past it is gone kStackGone frames later, and the push ends at pushEnds. At its end `field.bagSlide` is cleared.
+BagSounds slideFrame(FieldState &field);
+
+// The frame the bag's swing is over, and the one the push ends and the player is free.
+[[nodiscard]] std::uint16_t swingEnds(const BagSlide &slide);
+[[nodiscard]] std::uint16_t pushEnds(const BagSlide &slide);
+
+// How the pushed bag is drawn: how far from its tile before the slide, in 1/0x10000 tiles, and the frame of its swing.
+struct BagPose {
+	std::int32_t moved = 0;
+	std::uint16_t frame = 0;
+};
+[[nodiscard]] BagPose bagPose(const BagSlide &slide);
+// How far the camera is from the player along the push, in 1/0x10000 tiles: it goes with a bag that slides far.
+[[nodiscard]] std::int32_t bagCamera(const BagSlide &slide);
+// The stack the pushed bag breaks and the frame of its breaking, from the frame it starts until the stack is gone.
+struct BrokenStack {
+	std::uint16_t person = 0, frame = 0;
+};
+[[nodiscard]] std::optional<BrokenStack> brokenStack(const FieldState &field);
 
 // Kind 2, the Hearthome Gym's dark rooms (map-blocks.md, Kind 2): once the ordinary sight finds no one, a trainer
 // (sight kind 1 or 2, not beaten) is seen when it stands 1 to kDarkRange tiles ahead of the player, the way the player

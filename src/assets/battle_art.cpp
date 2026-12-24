@@ -1,7 +1,8 @@
 #include "assets/battle_art.h"
 
-#include <array>
 #include <algorithm>
+#include <array>
+#include <cstdio>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -39,11 +40,72 @@ Result<T> read2d(const fs::Tree &tree, std::string_view archive, std::size_t ind
 constexpr std::string_view kBackgrounds = "battle/graphic/pl_batt_bg.narc";
 constexpr std::string_view kSprites = "poketool/pokegra/pl_pokegra.narc";
 constexpr std::string_view kHeights = "poketool/pokegra/height.narc";
-constexpr std::string_view kRises = "poketool/pokegra/poke_yofs.narc";
+// One member of a record a species; the rise is its signed byte at kRiseAt (battle-view.md, Placement).
+constexpr std::string_view kSpeciesData = "poketool/poke_edit/pl_poke_data.narc";
+constexpr std::size_t kSpeciesDataSize = 0x59, kRiseAt = 0x56;
 
-// Species whose sprites the game takes from pl_otherpoke.narc by form, and Spinda, whose spots are drawn over its
-// sprite by its personality (docs/design/battle-view.md, Sprites).
-constexpr std::array<std::uint16_t, kSpritesNotDrawn> kNotDrawn{201, 327, 351, 386, 412, 413, 421, 422, 423, 479, 487, 492, 493};
+// The species whose pictures are in pl_otherpoke.narc by form (docs/design/battle-view.md, Forms).
+constexpr std::string_view kFormSprites = "poketool/pokegra/pl_otherpoke.narc";
+constexpr std::string_view kFormHeights = "poketool/pokegra/height_o.narc";
+struct FormPictures {
+	std::uint16_t species = 0;
+	std::uint8_t forms = 0;
+	std::uint8_t firstPicture = 0, firstColors = 0;  // form 0's back picture and its plain colours
+	enum class Pictures : std::uint8_t { BackThenFront, AllBacksFirst } pictures = Pictures::BackThenFront;
+	enum class Colors : std::uint8_t { PlainThenShiny, AllPlainFirst, SameForAll } colors = Colors::PlainThenShiny;
+
+	std::uint32_t picture(std::uint8_t form, bool back) const {
+		const std::uint32_t front = back ? 0 : 1;
+		return firstPicture + (pictures == Pictures::BackThenFront ? form * 2u + front : form + front * forms);
+	}
+	std::uint32_t colorsOf(std::uint8_t form, bool shiny) const {
+		const std::uint32_t other = shiny ? 1 : 0;
+		switch (colors) {
+		case Colors::PlainThenShiny:
+			return firstColors + form * 2u + other;
+		case Colors::AllPlainFirst:
+			return firstColors + form + other * forms;
+		case Colors::SameForAll:
+			return firstColors + other;
+		}
+		return firstColors;
+	}
+};
+constexpr std::array kFormPictures{
+	FormPictures{386, 4, 0, 154, FormPictures::Pictures::BackThenFront, FormPictures::Colors::SameForAll},   // Deoxys
+	FormPictures{201, 28, 8, 156, FormPictures::Pictures::BackThenFront, FormPictures::Colors::SameForAll},  // Unown
+	FormPictures{351, 4, 64, 158, FormPictures::Pictures::AllBacksFirst, FormPictures::Colors::AllPlainFirst},  // Castform
+	FormPictures{412, 3, 72, 166},  // Burmy
+	FormPictures{413, 3, 78, 172},  // Wormadam
+	FormPictures{422, 2, 84, 178, FormPictures::Pictures::AllBacksFirst},  // Shellos
+	FormPictures{423, 2, 88, 182, FormPictures::Pictures::AllBacksFirst},  // Gastrodon
+	FormPictures{421, 2, 92, 186, FormPictures::Pictures::AllBacksFirst, FormPictures::Colors::AllPlainFirst},  // Cherrim
+	FormPictures{493, 18, 96, 190},  // Arceus, by type; 9 is the one of no type
+	FormPictures{492, 2, 134, 228},  // Shaymin
+	FormPictures{479, 6, 138, 232},  // Rotom
+	FormPictures{487, 2, 150, 244},  // Giratina
+};
+// height_o.narc has a height for each picture, by its member; from Shaymin's first picture on, two members later.
+constexpr std::uint32_t kLaterHeightsFrom = 134, kLaterHeights = 2;
+
+// Where a choice's picture, colours and height are.
+struct SpriteMembers {
+	std::string_view archive, heights;
+	std::uint32_t picture = 0, colors = 0;
+	std::uint32_t height = 0;
+};
+SpriteMembers membersOf(const SpriteChoice &choice) {
+	const auto formed = std::ranges::find(kFormPictures, choice.species, &FormPictures::species);
+	if (formed == kFormPictures.end()) {
+		const std::uint32_t which = (choice.back ? 0u : 2u) + (choice.female ? 0u : 1u);
+		return {kSprites, kHeights, choice.species * 6u + which, choice.species * 6u + 4u + (choice.shiny ? 1u : 0u),
+				choice.species * 4u + which};
+	}
+	const std::uint8_t form = choice.form < formed->forms ? choice.form : std::uint8_t{0};
+	const std::uint32_t picture = formed->picture(form, choice.back);
+	return {kFormSprites, kFormHeights, picture, formed->colorsOf(form, choice.shiny),
+			picture + (picture < kLaterHeightsFrom ? 0 : kLaterHeights)};
+}
 
 constexpr std::string_view kObjects = "battle/graphic/pl_batt_obj.narc";
 
@@ -203,18 +265,22 @@ Result<formats::Image> battleBackground(const fs::Tree &tree, std::uint16_t back
 }
 
 Result<PokemonSprite> pokemonSprite(const fs::Tree &tree, const SpriteChoice &choice) {
-	if (choice.species == 0 || choice.species > 493) {
+	if (choice.species == 0 || choice.species > kLastSpecies) {
 		return fail<PokemonSprite>("no species " + std::to_string(choice.species));
 	}
-	for (const std::uint16_t s : kNotDrawn) {
-		if (choice.species == s) {
-			return fail<PokemonSprite>("species " + std::to_string(s) + "'s sprite (forms or spots) is not drawn yet (O41)");
+	SpriteMembers members = membersOf(choice);
+	auto tiles = read2d<formats::g2d::Tiles>(tree, members.archive, members.picture, formats::g2d::readTiles);
+	if (!tiles) {
+		// A species of one gender has pictures in that gender's members alone.
+		SpriteChoice other = choice;
+		other.female = !choice.female;
+		const SpriteMembers others = membersOf(other);
+		if (auto found = read2d<formats::g2d::Tiles>(tree, others.archive, others.picture, formats::g2d::readTiles); found) {
+			tiles = std::move(found);
+			members = others;
 		}
 	}
-	const unsigned which = (choice.back ? 0u : 2u) + (choice.female ? 0u : 1u);
-	auto tiles = read2d<formats::g2d::Tiles>(tree, kSprites, choice.species * 6u + which, formats::g2d::readTiles);
-	auto colors = read2d<formats::g2d::Palettes>(tree, kSprites, choice.species * 6u + 4u + (choice.shiny ? 1u : 0u),
-												 formats::g2d::readPalettes);
+	auto colors = read2d<formats::g2d::Palettes>(tree, members.archive, members.colors, formats::g2d::readPalettes);
 	if (!tiles || !colors) {
 		return std::unexpected(!tiles ? tiles.error() : colors.error());
 	}
@@ -226,18 +292,19 @@ Result<PokemonSprite> pokemonSprite(const fs::Tree &tree, const SpriteChoice &ch
 		colors->colors.size() < 16) {
 		return fail<PokemonSprite>("species " + std::to_string(choice.species) + ": a sprite sheet smaller than two 80 x 80 frames");
 	}
-	auto heights = tree.member(kHeights, choice.species * 4u + which);
+	auto heights = tree.member(members.heights, members.height);
 	if (!heights || heights->empty()) {
 		return fail<PokemonSprite>("species " + std::to_string(choice.species) + "'s height: " +
 								   (heights ? std::string("an empty member") : heights.error().message));
 	}
-	auto rises = tree.member(kRises, 0);
-	if (!rises || rises->size() <= choice.species) {
+	auto records = tree.member(kSpeciesData, 0);
+	const std::size_t riseAt = choice.species * kSpeciesDataSize + kRiseAt;
+	if (!records || records->size() <= riseAt) {
 		return fail<PokemonSprite>("species " + std::to_string(choice.species) + "'s rise: " +
-								   (rises ? std::string("past poke_yofs's table") : rises.error().message));
+								   (records ? std::string("past pl_poke_data's records") : records.error().message));
 	}
 	PokemonSprite out{{kSpriteSize, kSpriteSize, std::vector<std::uint8_t>(std::size_t{kSpriteSize} * kSpriteSize * 4)},
-					  (*heights)[0], static_cast<std::int8_t>((*rises)[choice.species])};
+					  (*heights)[0], static_cast<std::int8_t>((*records)[riseAt])};
 	for (std::uint32_t y = 0; y < kSpriteSize; ++y) {
 		for (std::uint32_t x = 0; x < kSpriteSize; ++x) {
 			const std::uint8_t v = plain->imagePixel(x, y);
@@ -254,6 +321,20 @@ Result<PokemonSprite> pokemonSprite(const fs::Tree &tree, const SpriteChoice &ch
 		}
 	}
 	return out;
+}
+
+std::uint8_t spriteForms(std::uint16_t species) {
+	const auto formed = std::ranges::find(kFormPictures, species, &FormPictures::species);
+	return formed == kFormPictures.end() ? std::uint8_t{1} : formed->forms;
+}
+
+PokemonSprite spriteOrClear(const fs::Tree &tree, const SpriteChoice &choice) {
+	auto sprite = pokemonSprite(tree, choice);
+	if (sprite) {
+		return std::move(*sprite);
+	}
+	std::fprintf(stderr, "a Pokémon's picture is left out: %s\n", sprite.error().message.c_str());
+	return {{kSpriteSize, kSpriteSize, std::vector<std::uint8_t>(std::size_t{kSpriteSize} * kSpriteSize * 4)}, 0, 0};
 }
 
 }  // namespace pt::assets

@@ -210,6 +210,10 @@ private:
 	rom::Result<void> drawWalkways(std::uint16_t zone);
 	// Draws 602's balls shown, loading their poses with the zone's textures the first time.
 	rom::Result<void> drawLeagueBalls(std::uint16_t zone);
+	// Draws the Veilstone Gym's bags and stacks near `focus`, the one pushed and the one breaking as they are now.
+	rom::Result<void> drawBags(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
+	// Frame `at` of `model` under `animations`, or its last; loaded the first time, kept by the first animation.
+	rom::Result<const Frame *> bagFrame(std::uint32_t model, std::span<const std::uint32_t> animations, std::size_t at);
 	// Adds a frame's triangles, each vertex placed by `place`, its batches to `batches`.
 	void addFrame(const Frame &frame, const std::function<render::Vertex(render::Vertex)> &place,
 				  std::vector<render::Batch> &batches);
@@ -305,6 +309,7 @@ private:
 	std::optional<std::vector<Frame>> surfRide_;  // loaded when first needed
 	std::optional<std::vector<Frame>> mark_;      // loaded when first needed
 	std::map<std::uint8_t, Frame> covers_;        // by kind, loaded when first needed
+	std::map<std::uint32_t, std::vector<Frame>> bagFrames_;  // by the first animation, or the model at rest
 	std::vector<Frame> snowball_;                 // its breaking, the first whole; loaded when first needed
 	// Where the ride is: on the faced water through the hop onto it, under the player while surfing, left behind
 	// through the hop to the bank.

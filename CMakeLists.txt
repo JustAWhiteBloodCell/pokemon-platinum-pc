@@ -382,7 +382,7 @@ endforeach()
 add_library(pt_sim STATIC src/sim/field.cpp src/sim/field_save.cpp src/sim/field_rom.cpp src/sim/field_world.cpp
 	src/sim/field_place.cpp src/sim/field_use.cpp src/sim/field_move.cpp src/sim/field_sight.cpp src/sim/field_holes.cpp
 	src/sim/field_approach.cpp src/sim/distortion.cpp src/sim/distortion_sequence.cpp src/sim/distortion_rom.cpp src/sim/distortion_lift.cpp
-	src/sim/map_block.cpp src/sim/map_block_bags.cpp src/sim/map_block_dark.cpp src/sim/legend_scene.cpp src/sim/scratch_cards.cpp)
+	src/sim/map_block.cpp src/sim/map_block_bags.cpp src/sim/map_block_push.cpp src/sim/map_block_dark.cpp src/sim/legend_scene.cpp src/sim/scratch_cards.cpp)
 target_link_libraries(pt_sim PUBLIC pt_lua54 pt_map pt_events pt_species pt_fs pt_script pt_tornworld)
 add_executable(distortion_test tests/distortion_test.cpp)
 target_link_libraries(distortion_test PRIVATE pt_sim)
@@ -479,7 +479,8 @@ add_test(NAME day_care COMMAND day_care_test)
 
 # The first playable build: the field, the zone around the player and the player (docs/design/play.md).
 add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_zone_music.cpp src/apps/play_actions.cpp src/apps/play_battle.cpp
-	src/apps/play_drawing.cpp src/apps/play_drawing_field.cpp src/apps/play_drawing_league.cpp src/apps/play_drawing_marks.cpp src/apps/play_message.cpp
+	src/apps/play_drawing.cpp src/apps/play_drawing_field.cpp src/apps/play_drawing_league.cpp src/apps/play_drawing_marks.cpp
+	src/apps/play_drawing_bags.cpp src/apps/play_message.cpp
 	src/apps/play_berries.cpp src/apps/play_party.cpp src/apps/play_contest.cpp
 	src/apps/play_save.cpp src/apps/play_watch.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp src/apps/play_drop.cpp
 	src/apps/play_day_care.cpp src/apps/evolution_game.cpp src/apps/play_boxes.cpp src/apps/box_screen.cpp
@@ -516,7 +517,7 @@ add_library(pt_battle_screen STATIC src/apps/battle_screen.cpp src/apps/battle_s
 target_link_libraries(pt_battle_screen PUBLIC pt_battle_view_core pt_play_core pt_pocket_screen pt_input)
 target_link_libraries(pt_battle_screen PRIVATE pt_field_menu)  # trainerFront; the two libraries use each other
 add_executable(battle_screen_test tests/battle_screen_test.cpp tests/battle_screen_doubles_test.cpp tests/battle_screen_rom_test.cpp
-	tests/battle_screen_turn_test.cpp)
+	tests/battle_screen_turn_test.cpp tests/battle_screen_forms_test.cpp)
 target_link_libraries(battle_screen_test PRIVATE pt_battle_screen)
 target_compile_definitions(battle_screen_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME battle_screen COMMAND battle_screen_test)

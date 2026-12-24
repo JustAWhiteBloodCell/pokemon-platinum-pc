@@ -357,6 +357,8 @@ public:
 	[[nodiscard]] const std::optional<DoubleScreen> &doubleScreen() const { return doubleScreen_; }
 	// The picture the last scene drew.
 	[[nodiscard]] const render::Picture &drawn() const { return drawn_; }
+	// The sprites of the battle on the screen, by side.
+	[[nodiscard]] const std::array<assets::PokemonSprite, 2> &sprites() const { return art_.sprites; }
 
 private:
 	BattlePlay(const fs::Tree &tree, sim::battle::Data data, BattleText text, assets::HpBoxArt boxes,
@@ -395,9 +397,8 @@ private:
 	std::array<formats::Image, 2> trainerPictures_;  // the foes' trainers, empty without one
 	std::optional<DoubleScreen> doubleScreen_;
 	DoubleArt doubleArt_;
-	std::array<std::pair<std::uint16_t, std::optional<bool>>, 4> doubleSprites_{};  // the species and gender each sprite shows
-	std::uint16_t spriteSpecies_ = 0;  // the player's sprite in art_
-	std::optional<bool> spriteFemale_;
+	std::array<assets::SpriteChoice, 4> doubleSprites_{};  // what each sprite shows
+	std::array<assets::SpriteChoice, 2> sprites_{};  // what art_'s sprites show
 	render::Picture drawn_;
 	std::shared_ptr<const render::Texture> texture_;
 	// Textures replaced in this picture and the one before: the device may still read them.

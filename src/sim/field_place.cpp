@@ -592,6 +592,9 @@ Result<std::vector<formats::Sign>> FieldWorld::signsOf(const FieldState &state) 
 
 Result<bool> FieldWorld::talkTo(FieldState &state, script::ScriptState &scripts, const script::Files &files,
 								const Person &person) {
+	if (person.scriptless) {  // also the engine's own people with no event, as the Veilstone Gym's bags
+		return false;
+	}
 	auto number = talkScript(state.zone, person.index);
 	if (!number) {
 		return std::unexpected(number.error());

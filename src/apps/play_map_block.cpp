@@ -27,12 +27,16 @@ std::optional<sim::FieldState> Game::liftStep(const sim::FieldState &state, scri
 	return next;
 }
 
-std::optional<sim::FieldState> Game::bagStep(const sim::FieldState &state, const script::ScriptState &scripts,
-											 const sim::FieldInput &pad) const {
+std::optional<sim::FieldState> Game::bagStep(const sim::FieldState &state, script::ScriptState &scripts,
+											 const sim::FieldInput &pad, std::vector<std::uint16_t> &sounds) const {
 	if (state.bagSlide) {
 		sim::FieldState next = state;
 		++next.frames;
-		map_block::slideFrame(next);
+		const map_block::BagSounds heard = map_block::slideFrame(next);
+		sounds.insert(sounds.end(), heard.started.begin(), heard.started.end());
+		if (heard.stopped) {
+			scripts.soundsStopped.push_back(*heard.stopped);
+		}
 		return next;
 	}
 	// Kind 4's push (map-blocks.md, Kind 4): standing still, no script running, the pad held the way the player faces.

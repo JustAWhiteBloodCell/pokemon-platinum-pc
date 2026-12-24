@@ -331,17 +331,14 @@ rom::Result<CutInPlay> CutInPlay::create(const rom::Image &image, const fs::Tree
 
 rom::Result<std::optional<PlayDrawing::Overlay>> CutInPlay::overlay(render::Renderer &renderer,
 																	 const std::optional<script::CutIn> &cutIn, bool girl,
-																	 bool female) {
+																	 bool female, std::uint8_t form) {
 	if (!cutIn) {
 		return std::optional<PlayDrawing::Overlay>{};
 	}
-	if (spriteOf_ != std::pair{cutIn->species, female}) {
-		auto sprite = assets::pokemonSprite(*tree_, {cutIn->species, false, female, false});
-		if (!sprite) {
-			return std::unexpected(Error{"the cut-in's Pokémon: " + sprite.error().message});
-		}
-		sprite_ = std::move(*sprite);
-		spriteOf_ = std::pair{cutIn->species, female};
+	const assets::SpriteChoice choice{.species = cutIn->species, .female = female, .form = form};
+	if (spriteOf_ != choice) {
+		sprite_ = assets::spriteOrClear(*tree_, choice);
+		spriteOf_ = choice;
 	}
 	const Shown now{cutIn->species, female, cutIn->elapsed, girl};
 	if (drawn_ != now || !texture_) {

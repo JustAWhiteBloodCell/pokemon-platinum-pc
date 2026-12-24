@@ -358,8 +358,8 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	const auto tiles = get(bytes, at, 1), slideFrame = get(bytes, at, 2);
 	const map_block::BagSlide slide{static_cast<std::uint16_t>(bag), static_cast<std::uint8_t>(way),
 									static_cast<std::uint8_t>(tiles), static_cast<std::uint16_t>(slideFrame)};
-	const bool slideBad = bagSliding == 1 ? way > value(Facing::Right) || tiles == 0 || tiles >= map_block::kGridSide ||
-											 slideFrame > std::uint64_t{map_block::slideEnds(slide.tiles)} + map_block::kSlideAfter
+	const bool slideBad = bagSliding == 1 ? way > value(Facing::Right) || tiles >= map_block::kGridSide ||
+											 slideFrame > map_block::pushEnds(slide)
 									   : bagSliding != 0 || slide != map_block::BagSlide{};
 	if (slideBad) {
 		return fail("the field state has a damaged bag slide");

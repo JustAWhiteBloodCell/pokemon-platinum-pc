@@ -225,7 +225,8 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		const auto &party = g.wild().party;
 		const bool female = shown && shown->slot < party.size() &&
 							apps::isFemale(party[shown->slot], battle->data()).value_or(false);
-		auto band = cutIn->overlay(*renderer, shown, g.scripts().gender == 1, female);
+		const std::uint8_t form = shown && shown->slot < party.size() ? party[shown->slot].form : std::uint8_t{0};
+		auto band = cutIn->overlay(*renderer, shown, g.scripts().gender == 1, female, form);
 		std::vector<apps::PlayDrawing::Overlay> all;
 		if (!band) {
 			if (auto left = leaveOut(band.error()); !left) {

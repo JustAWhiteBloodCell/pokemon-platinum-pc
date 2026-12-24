@@ -48,13 +48,8 @@ Result<TradePlay> TradePlay::create(const fs::Tree &tree, cache::Store *store) {
 
 Result<void> TradePlay::open(const script::TradeDemo &asked) {
 	// The sprites plain: the Pokémon's gender and shininess are not read here (trade.md, In play).
-	auto given = assets::pokemonSprite(*tree_, {asked.given, false, false, false});
-	auto received = assets::pokemonSprite(*tree_, {asked.received, false, false, false});
-	if (!given || !received) {
-		return std::unexpected(!given ? given.error() : received.error());
-	}
-	given_ = std::move(*given);
-	received_ = std::move(*received);
+	given_ = assets::spriteOrClear(*tree_, {.species = asked.given});
+	received_ = assets::spriteOrClear(*tree_, {.species = asked.received});
 	buffers_ = {};
 	if (asked.given < species_.size()) {
 		buffers_[kGivenBuffer] = characters(species_[asked.given]);

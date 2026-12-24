@@ -10,6 +10,7 @@
 #include "script/movement.h"
 #include "sim/distortion_state.h"
 #include "sim/field_parts.h"
+#include "sim/map_block.h"
 
 namespace pt::sim {
 
@@ -49,6 +50,12 @@ std::array<std::int32_t, 3> cameraPosition(const FieldState &state) {
 	}
 	for (std::size_t k = 0; k < at.size(); ++k) {
 		at[k] += state.cameraShift[k];
+	}
+	if (state.bagSlide) {  // the camera goes with a bag that slides far
+		const auto [dx, dz] = ahead(static_cast<Facing>(state.bagSlide->way));
+		const std::int32_t along = map_block::bagCamera(*state.bagSlide);
+		at[0] += dx * along;
+		at[2] += dz * along;
 	}
 	return at;
 }

@@ -49,22 +49,30 @@ struct SpriteChoice {
 	bool back = false;
 	bool female = false;
 	bool shiny = false;
+	std::uint8_t form = 0;
+	bool operator==(const SpriteChoice &) const = default;
 };
 
 // A Pokémon's still battle sprite, poketool/pokegra/pl_pokegra.narc: image member species x 6 + (back ? 0 : 2) +
 // (female ? 0 : 1), colours species x 6 + 4 (+ 1 shiny); the left 80 x 80 of the 160 x 80 sheet, colour 0 clear.
 // `height` is the blank rows below it, from poketool/pokegra/height.narc (member species x 4 + the same four
-// choices), and `rise` the species' signed byte of poketool/pokegra/poke_yofs.narc; the game draws the sprite
-// `height` - `rise` rows lower (battle-view.md). Species drawn from other archives (forms) and Spinda (spots) are
-// refused (O41).
+// choices), and `rise` the species' signed byte of poketool/poke_edit/pl_poke_data.narc; the game draws the sprite
+// `height` - `rise` rows lower (battle-view.md). The species with pictures by form come from pl_otherpoke.narc
+// (battle-view.md, Forms), a form past the species' last as form 0. A species of one gender shows it whatever is asked.
+// Spinda is drawn without its spots (O41).
 struct PokemonSprite {
 	formats::Image picture;
 	std::uint8_t height = 0;
 	std::int8_t rise = 0;
 };
 inline constexpr std::uint32_t kSpriteSize = 80;
-inline constexpr std::size_t kSpritesNotDrawn = 13;  // species refused, of 493
+inline constexpr std::uint16_t kLastSpecies = 493;
 [[nodiscard]] rom::Result<PokemonSprite> pokemonSprite(const fs::Tree &tree, const SpriteChoice &choice);
+// The forms pl_otherpoke.narc has pictures of for `species`; 1 for a species of pl_pokegra.narc.
+[[nodiscard]] std::uint8_t spriteForms(std::uint16_t species);
+// The sprite for a scene the player is in: one that cannot be read is clear, with the reason on stderr, so the scene
+// still plays to its end.
+[[nodiscard]] PokemonSprite spriteOrClear(const fs::Tree &tree, const SpriteChoice &choice);
 
 // The HP boxes' art (battle-view.md, HP boxes): each side's box, 128 tiles laid out as two 64 x 64 sprites side by
 // side, from battle/graphic/pl_batt_obj.narc member 191 (side 0) or 188 (side 1), in colours member 71; the small
