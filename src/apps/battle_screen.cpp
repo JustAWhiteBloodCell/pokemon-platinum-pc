@@ -26,11 +26,11 @@ Result<BattleText> readBattleText(const fs::Tree &tree) {
 	if (!font || !box || !banks) {
 		return std::unexpected(!font ? font.error() : !box ? box.error() : banks.error());
 	}
-	BattleText out{std::move(*font), std::move(*box), {}, {}, {}, {}, {}, {}, {}, {}};
-	const std::array<std::pair<std::uint16_t, std::vector<formats::Message> *>, 8> wanted{{
+	BattleText out{std::move(*font), std::move(*box), {}, {}, {}, {}, {}, {}, {}, {}, {}};
+	const std::array<std::pair<std::uint16_t, std::vector<formats::Message> *>, 9> wanted{{
 		{kBattleBank, &out.battle}, {kMoveUseMessages, &out.moveUse}, {kSpeciesNames, &out.species},
 		{kMoveNames, &out.moves}, {kTypeNames, &out.types}, {kItemNameBank, &out.items},
-		{kTrainerNames, &out.trainerNames}, {kTrainerClasses, &out.trainerClasses}}};
+		{kTrainerNames, &out.trainerNames}, {kTrainerClasses, &out.trainerClasses}, {kTrainerLines, &out.trainerLines}}};
 	for (const auto &[n, into] : wanted) {
 		auto file = banks->member(n);
 		auto bank = file ? formats::readBank(*file, out.font.glyphs.size()) : std::unexpected(file.error());
@@ -326,6 +326,13 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 			screen.exp = std::min(beat.number, screen.exp + std::max<std::uint32_t>(1, span / 96));
 		}
 		finished = screen.exp >= beat.number;
+	} else if (beat.kind == Beat::Kind::Trainer) {
+		const std::uint32_t gone = std::min(++screen.beatFrame, pacing.trainerSlide);
+		finished = gone == pacing.trainerSlide;
+		screen.trainerOff = beat.number != 0 ? pacing.trainerSlide - gone : gone;
+		if (finished && beat.number == 0) {
+			screen.trainerOff.reset();
+		}
 	} else if (beat.kind == Beat::Kind::Level) {
 		++screen.shown.battlers[0].level;
 		finished = true;
@@ -352,13 +359,7 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 
 void askSwitch(BattleScreen &screen, std::uint16_t trainer, const sim::battle::Data &data, const BattleText &text,
 			   const Pacing &pacing) {
-	std::array<std::vector<std::uint16_t>, 2> names;
-	if (trainer < data.trainers.size() && data.trainers[trainer].trainerClass < text.trainerClasses.size()) {
-		names[0] = characters(text.trainerClasses[data.trainers[trainer].trainerClass]);
-	}
-	if (trainer < text.trainerNames.size()) {
-		names[1] = characters(text.trainerNames[trainer]);
-	}
+	std::array<std::vector<std::uint16_t>, 2> names = trainerNames(trainer, data, text);
 	const std::uint32_t out =
 		lettersOf(text, kBattleBank, kSwitchQuestion,
 				  {names[0].size(), names[1].size(), battlerName(screen.shown.battlers[1], text).size()}) * pacing.letter;

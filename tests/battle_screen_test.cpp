@@ -4,7 +4,9 @@
 #include <cstdio>
 #include <algorithm>
 #include <cstdlib>
+#include <iterator>
 #include <string>
+#include <utility>
 
 #include "battle_screen.h"
 #include "rom_fixture.h"
@@ -320,6 +322,153 @@ void turn() {
 	PT_CHECK(r.beats.size() == 1 && r.beats[0].entry == 781 && r.ending);
 }
 
+namespace {
+
+// A line of `letters` letters, then after a wait for a new box one of one letter when `more`.
+formats::Message said(std::size_t letters, bool more) {
+	using Kind = formats::Token::Kind;
+	formats::Message m;
+	m.tokens.assign(letters, {Kind::Character, 0x12B, {}});
+	if (more) {
+		m.tokens.push_back({Kind::Layout, formats::text::pageWait, {}});
+		m.tokens.push_back({Kind::Character, 0x12B, {}});
+	}
+	return m;
+}
+
+// Each of a trainer's kinds as its own number.
+std::optional<std::uint16_t> everyKind(apps::TrainerSays kind) { return std::to_underlying(kind); }
+
+sim::battle::Turn hits(std::initializer_list<std::uint8_t> by) {
+	sim::battle::Turn turn;
+	for (const std::uint8_t battler : by) {
+		turn.actions.push_back({.battler = battler, .move = 33, .hit = true, .damage = 1});
+	}
+	return turn;
+}
+
+// With the player's ROM: trainer 246 speaks as the last of three comes in, and once beaten, before the prize.
+void trainerInPlay(const rom::Image &image, const fs::Tree &tree) {
+	constexpr std::uint16_t kTrainer = 246;
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.party = {{.species = 387, .level = 100, .attack = 900, .defence = 900, .speed = 900, .spAttack = 900,
+					  .spDefence = 900, .hp = 900, .maxHp = 900, .moves = {75, 0, 0, 0}, .pp = {25, 0, 0, 0}}};
+	options.scripts.battle = script::BattleRequest{.enemy1 = kTrainer};
+	auto made = apps::Game::create(image, options);
+	auto play = apps::BattlePlay::create(image, tree);
+	PT_CHECK(made.has_value() && play.has_value());
+	if (!made || !play) {
+		return;
+	}
+	apps::Game &g = **made;
+	g.pin({.battleSeed = 0x310CFF19u});
+	PT_CHECK(g.step({}) && g.battle());
+	play->setDrain(apps::HpDrain::Game, 0);
+	std::vector<std::pair<std::uint16_t, std::uint16_t>> lines;
+	std::string refused;
+	for (int frames = 0; frames < 30000 && play->active(g) && refused.empty(); ++frames) {
+		const auto &screen = play->screen();
+		const bool menu = screen && screen->menu != apps::BattleMenu::None;
+		if (auto stepped = play->step(g, menu ? press({Action::Confirm}) : input::Actions{}); !stepped) {
+			refused = stepped.error().message;
+		}
+		if (play->screen() && play->screen()->line) {
+			const std::pair line{play->screen()->line->bank, play->screen()->line->entry};
+			if (lines.empty() || lines.back() != line) {
+				lines.push_back(line);
+			}
+		}
+	}
+	if (!refused.empty()) {
+		std::printf("battle_screen_test: trainer %u refused: %s\n", unsigned{kTrainer}, refused.c_str());
+	}
+	const auto entry = [&](apps::TrainerSays kind) {
+		return std::pair{apps::kTrainerLines, g.trainerLine(kTrainer, std::to_underlying(kind)).value_or(0)};
+	};
+	std::vector<std::pair<std::uint16_t, std::uint16_t>> spoken;
+	std::ranges::copy_if(lines, std::back_inserter(spoken), [](const auto &l) { return l.first == apps::kTrainerLines; });
+	PT_CHECK(refused.empty() && !play->active(g) && g.wild().last == sim::wild::Outcome::Won);
+	PT_CHECK(spoken == (std::vector{entry(apps::TrainerSays::Last), entry(apps::TrainerSays::Beaten)}));
+	PT_CHECK(lines.size() > 3 && lines.back().second == 33 && lines[lines.size() - 3].second == 839);
+}
+
+}  // namespace
+
+// When a trainer speaks before a turn (battle-view.md, Trainers' lines), as tools/harness/view_battle_lines.py shows.
+void trainersWords() {
+	using Kinds = std::vector<std::optional<std::uint16_t>>;
+	auto state = battle(sim::battle::Kind::Trainer);
+	state.battlers[1].hp = state.battlers[1].maxHp = 15;
+	state.reserves = 1;
+	// One hit by either side is told of once a battle, two before the menu are not; a new foe counts from none.
+	for (const auto &[by, kind] : {std::pair{hits({0}), Kinds{13}}, {hits({1}), Kinds{13}}, {hits({0, 1}), Kinds{std::nullopt}}}) {
+		apps::TrainerLines lines;
+		PT_CHECK(!lines.due(state, everyKind));
+		lines.played(by, false);
+		PT_CHECK(lines.due(state, everyKind) == kind[0] && !lines.due(state, everyKind));
+		lines.played(hits({0}), true);
+		PT_CHECK(!lines.due(state, everyKind));
+		lines.played(hits({0}), false);
+		PT_CHECK(lines.due(state, everyKind) == (kind[0] ? std::nullopt : std::optional<std::uint16_t>(13)));
+	}
+	auto multi = hits({0});
+	multi.actions[0].strikes = 2;
+	apps::TrainerLines twice;
+	twice.played(multi, false);
+	PT_CHECK(!twice.due(state, everyKind));
+	// One line a pass, in the order of the kinds; half is rounded down.
+	apps::TrainerLines order;
+	state.battlers[1].hp = 8;
+	order.played(hits({0}), false);
+	PT_CHECK(order.due(state, everyKind) == 13 && !order.due(state, everyKind));
+	state.battlers[1].hp = 7;
+	PT_CHECK(order.due(state, everyKind) == 14 && !order.due(state, everyKind));
+	// The last Pokémon: a kind the trainer has no line of leaves the pass to the next one.
+	apps::TrainerLines last;
+	state.reserves = 0;
+	const auto leader = [](apps::TrainerSays kind) { return kind >= apps::TrainerSays::Last ? everyKind(kind) : std::nullopt; };
+	PT_CHECK(last.due(state, leader) == 15 && last.due(state, leader) == 16 && !last.due(state, leader));
+	PT_CHECK(!apps::TrainerLines{}.due(battle(sim::battle::Kind::Wild), everyKind));
+
+	// The beats: in, the pages, out; the experience before the victory's music, then who is beaten, their words, the prize.
+	const apps::Pacing pacing;
+	const auto d = data();
+	apps::BattleText t = text();
+	t.trainerLines = {said(3, true)};
+	apps::BattleScreen s = apps::openBattle(state, d, t, pacing);
+	s.beats.clear();
+	apps::sayTrainer(s, 0, false, t, pacing);
+	PT_CHECK(s.beats.size() == 4 && s.beats[1].frames == 12 + pacing.waited && s.beats[2].page == 1 && s.beats[2].frames == 4 + 54);
+	(void)apps::stepBattleScreen(s, {}, pacing);
+	PT_CHECK(s.trainerOff == pacing.trainerSlide - 1);
+	for (std::uint32_t k = 1; k < pacing.trainerSlide; ++k) {
+		(void)apps::stepBattleScreen(s, {}, pacing);
+	}
+	PT_CHECK(s.trainerOff == 0u && !s.line);
+	(void)runBeats(s, pacing);
+	PT_CHECK(!s.trainerOff && s.menu == apps::BattleMenu::Commands);
+	apps::BattleScreen won = apps::openBattle(state, d, t, pacing);
+	won.beats.clear();
+	sim::battle::Turn turn;
+	turn.gain.emplace();
+	turn.gain->experience = 9;
+	apps::playTurn(won, turn, std::nullopt, sim::wild::Outcome::Won, d, t, pacing);
+	PT_CHECK(won.beats.front().kind == Beat::Kind::Line && won.beats.back().kind == Beat::Kind::Victory);
+	won.beats.clear();
+	apps::playBeaten(won, 500, 0, t, pacing);
+	PT_CHECK(won.beats.size() == 5 && won.beats[0].entry == 839 && won.beats[4].entry == 33 && won.beats[4].number == 500);
+	(void)runBeats(won, pacing);
+	PT_CHECK(won.done && won.trainerOff == 0u);
+
+	const char *path = std::getenv("PT_ROM");
+	if (auto image = path != nullptr ? rom::Image::load(path) : std::unexpected(rom::Error{"PT_ROM not set"})) {
+		trainerInPlay(*image, fs::Tree(*image));
+	}
+}
+
 }  // namespace pt::battle_screen_test
 
 int main() {
@@ -329,6 +478,7 @@ int main() {
 	opening();
 	moveSounds();
 	lowHp();
+	trainersWords();
 	menu();
 	pointing();
 	turn();

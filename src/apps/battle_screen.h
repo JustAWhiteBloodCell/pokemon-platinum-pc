@@ -8,6 +8,7 @@
 #include <optional>
 #include <vector>
 
+#include "apps/battle_screen_trainer.h"
 #include "apps/battle_view.h"
 #include "apps/game_audio.h"
 #include "formats/move_animation.h"
@@ -37,6 +38,7 @@ struct BattleText {
 	std::vector<formats::Message> items;    // bank 392: item names
 	std::vector<formats::Message> trainerNames;    // bank 618, by trainer number
 	std::vector<formats::Message> trainerClasses;  // bank 619, by trainer class
+	std::vector<formats::Message> trainerLines;    // bank 0x269 (battle_screen_trainer.h)
 };
 inline constexpr std::uint16_t kTrainerNames = 618, kTrainerClasses = 619;
 inline constexpr std::uint16_t kMoveUseMessages = 0, kMoveNames = 648, kTypeNames = 624;
@@ -53,6 +55,7 @@ struct Pacing {
 	std::uint32_t afterDrain = 24;
 	std::uint32_t waited = 150;  // a line that ends in the wait for the player stays this long unless pressed
 	std::uint32_t faint = 106;   // the fainting Pokémon's drop, before its line
+	std::uint32_t trainerSlide = 26;  // a trainer's way in or out, 5 pixels every second frame
 	std::uint32_t sendOut = 173; // the player's Pokémon coming out, after its line
 	std::uint32_t expStep = 1;   // the EXP bar moves one pixel
 };
@@ -70,11 +73,12 @@ struct DrainClock {
 struct Beat {
 	// Sound: asks for sequence `number`; Foe: hides the foe's sprite (number 0) or shows it (1); Cry: asks for species
 	// `number`'s cry in mode `entry`, panned to `side`'s place; Stop: ends sequence `number`; Victory: its music starts.
-	// They take no frame.
-	enum class Kind : std::uint8_t { Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry, Stop, Victory };
+	// They take no frame. Trainer: the foe's trainer slides in (number 1) or out (0).
+	enum class Kind : std::uint8_t { Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry, Stop, Victory, Trainer };
 	Kind kind = Kind::Line;
 	std::uint16_t bank = 0, entry = 0;  // Line: the message
-	std::uint8_t side = 0;              // Line: whose name buffer 0 holds, kPlayerSide the player's; Drain: whose HP
+	std::uint8_t side = 0;              // Line: whose name buffer 0 holds, kPlayerSide the player's, kFoeTrainer
+	                                    // the foe's trainer's class, with their name in buffer 1; Drain: whose HP
 	std::uint16_t hp = 0;               // Drain: the HP it ends at
 	std::uint32_t frames = 0;           // Line and Wait: how long
 	std::uint32_t out = 0;              // Line: when its letters are out; from then Confirm or Cancel ends it
@@ -82,10 +86,11 @@ struct Beat {
 	std::uint16_t item = 0;             // Line: when not 0, buffer 1 holds this item's name in place of `number`
 	std::int8_t pan = 0;                // Sound: the game's pan, -127 (left) to 127; 0 plays it unpanned
 	formats::move_animation::Sweep sweep{};  // Sound: how the pan moves
+	std::uint16_t page = 0;                  // Line: the message's page
 	bool operator==(const Beat &) const = default;
 };
 
-inline constexpr std::uint8_t kPlayerSide = 2;
+inline constexpr std::uint8_t kPlayerSide = 2, kFoeTrainer = 3;
 
 // Pockets: the field's pocket screen, which BattlePlay steps and draws while it is up. Targets: a double battle's
 // choice of the battler a move aims at.
@@ -138,6 +143,12 @@ struct BattleScreen {
 	bool traded = false;  // its original trainer is not the player: the boosted experience line
 	std::vector<std::uint16_t> playerName;  // character codes, for lines that name the player
 	bool foeHidden = false;                 // in the ball
+	// The foe's trainer: class and name for the lines that name them, what they say in the battle, and how far their
+	// picture is off its place to the right, none while it is not shown (battle-view.md, Trainers' lines).
+	std::array<std::vector<std::uint16_t>, 2> trainerNames;
+	TrainerLines trainerLines;
+	bool trainerDue = true;  // the pass before the next turn's menu, when they may speak, has not come yet
+	std::optional<std::uint32_t> trainerOff;
 	std::vector<std::uint16_t> sounds;      // what the last step's Sound beats asked for
 	std::vector<Cry> cries;                 // and its Cry beats
 	std::vector<PannedSound> panned;        // and its Sound beats with a pan
@@ -194,10 +205,21 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 
 // A battler's name in character codes: its nickname, or its species' name when it has none (a foe).
 [[nodiscard]] std::vector<std::uint16_t> battlerName(const sim::battle::Battler &battler, const BattleText &text);
+// The line `entry` of the trainers' bank said by the foe's trainer, who slides in, says it page by page and slides
+// out, or stays in after the battle's end (`stays`).
+void sayTrainer(BattleScreen &screen, std::uint16_t entry, bool stays, const BattleText &text, const Pacing &pacing);
+// After a win over a trainer: the line that they are beaten, theirs (`entry`, none: they say nothing), and the prize's.
+void playBeaten(BattleScreen &screen, std::uint32_t prize, std::optional<std::uint16_t> entry, const BattleText &text,
+				const Pacing &pacing);
+// Trainer `trainer`'s class and name, empty past the data.
+[[nodiscard]] std::array<std::vector<std::uint16_t>, 2> trainerNames(std::uint16_t trainer, const sim::battle::Data &data,
+																	 const BattleText &text);
 // The screen's picture: the battle art (background, platforms and sprites, from `art`), the HP boxes as drained, the
-// message box with the line shown or the menu's question, and the menu.
+// message box with the line shown or the menu's question, and the menu; the foe's trainer's picture `trainer` where
+// the screen shows it.
 [[nodiscard]] render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt &art,
-												  const assets::HpBoxArt &boxes, const BattleText &text);
+												  const assets::HpBoxArt &boxes, const BattleText &text,
+												  const formats::Image &trainer = {});
 
 // A double battle as the player sees and drives it (battle-view.md, Double battles): each standing battler of the
 // player's, 0 then 2, is asked for a command; Fight leads to its moves, and a move that aims at one foe to the target
@@ -330,6 +352,8 @@ private:
 		  pocketArt_(std::move(pocketArt)), moveSounds_(std::move(moveSounds)) {}
 	// The pocket screen's frame: Confirm on an item is the choice, which Game may refuse (sim::wild::usable).
 	[[nodiscard]] std::optional<sim::wild::Choice> stepPockets(const Game &game, const input::Actions &pressed);
+	// The trainer's line before the next turn's menu, once both sides are out.
+	void sayDue(const Game &game);
 	// step for a double battle: opens its screen and art, steps it, and plays both choices through Game::chooseDouble.
 	[[nodiscard]] rom::Result<void> stepDouble(Game &game, const input::Actions &pressed, const input::Pointer &pointer);
 
@@ -353,6 +377,7 @@ private:
 	DrainClock drain_{.mode = HpDrain::Fast};
 	std::optional<BattleScreen> screen_;
 	BattleArt art_;
+	formats::Image trainerPicture_;  // the foe's trainer, empty in a wild battle
 	std::optional<DoubleScreen> doubleScreen_;
 	DoubleArt doubleArt_;
 	std::array<std::pair<std::uint16_t, std::optional<bool>>, 4> doubleSprites_{};  // the species and gender each sprite shows

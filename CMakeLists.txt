@@ -501,8 +501,10 @@ endforeach()
 add_library(pt_battle_view_core STATIC src/apps/battle_view.cpp)
 target_link_libraries(pt_battle_view_core PUBLIC pt_assets pt_render pt_text)
 add_library(pt_battle_screen STATIC src/apps/battle_screen.cpp src/apps/battle_screen_double.cpp
-	src/apps/battle_screen_draw.cpp src/apps/battle_screen_play.cpp src/apps/battle_screen_turn.cpp)
+	src/apps/battle_screen_draw.cpp src/apps/battle_screen_play.cpp src/apps/battle_screen_trainer.cpp
+	src/apps/battle_screen_turn.cpp)
 target_link_libraries(pt_battle_screen PUBLIC pt_battle_view_core pt_play_core pt_pocket_screen pt_input)
+target_link_libraries(pt_battle_screen PRIVATE pt_field_menu)  # trainerFront; the two libraries use each other
 add_executable(battle_screen_test tests/battle_screen_test.cpp tests/battle_screen_doubles_test.cpp tests/battle_screen_rom_test.cpp
 	tests/battle_screen_turn_test.cpp)
 target_link_libraries(battle_screen_test PRIVATE pt_battle_screen)

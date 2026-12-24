@@ -178,7 +178,10 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 	}
 	eat(0);
 	eat(1);
-	if (outcome == sim::wild::Outcome::Won) {
+	// A wild foe's end starts the victory's music at once, a trainer's after the experience (play-audio.md, The
+	// battles' music).
+	const bool won = outcome == sim::wild::Outcome::Won, wild = screen.shown.kind == sim::battle::Kind::Wild;
+	if (won && wild) {
 		screen.beats.push_back({Beat::Kind::Victory});
 	}
 	if (turn.gain && turn.gain->experience > 0) {
@@ -200,6 +203,9 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 			grew.number = level;
 			screen.beats.push_back(grew);
 		}
+	}
+	if (won && !wild) {
+		screen.beats.push_back({Beat::Kind::Victory});
 	}
 	if (outcome == sim::wild::Outcome::Ran) {
 		screen.beats.push_back(line(screen, text, pacing, kBattleBank, kGotAway, 0, pacing.hold));

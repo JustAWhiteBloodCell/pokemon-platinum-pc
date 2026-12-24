@@ -3,9 +3,10 @@
 audio_battle_music.py wins them, a wild one and a trainer's, and a wild Pokémon
 caught by a Master Ball in the state of view_battle_throw.py. Each battle line fetched (0x0200B1EC, bank 368) and each
 sequence started (0x02005748) are logged with their frame.
-Checked: the music starts after the line of the foe's faint (31 or 32) and its closing (1500), before any other line;
+Checked: the music starts after the line of the foe's faint (31 or 32) and its closing (1500), before any other line; with
+experience to give (a level 20 Pokémon), its line (1) comes after a wild Pokémon's music and before a trainer's;
 and for the catch, within 6 frames of its line (867).
-Interpreter, about 3 min. usage: run.sh tools/harness/audio_victory.py ROM"""
+Interpreter, about 5 min. usage: run.sh tools/harness/audio_victory.py ROM"""
 import sys
 from pathlib import Path
 
@@ -22,7 +23,8 @@ SEQUENCE, FETCH = 0x02005748, 0x0200B1EC
 WON, CAUGHT = (1127, 1128), 1127
 MASTER = 1
 AROUND = 4
-FAINTED, CATCH_LINE, CLOSED = (31, 32), 867, 1500
+LOW_GIFT = words(150, 387, 20, 0, 0x800D)
+FAINTED, GAINED, CATCH_LINE, CLOSED = (31, 32), 1, 867, 1500
 
 
 class Log:
@@ -104,6 +106,18 @@ def after_faint(log: list) -> bool:
 	return len(before) > 1 and before[-1] == ("sound", CLOSED) and before[-2][0] == "line" and before[-2][1] in FAINTED
 
 
+def lines(log: list, after: bool) -> list:
+	return [n for at, kind, n in log if kind == "line" and (at >= 0) == after]
+
+
+def then_gain(log: list) -> bool:
+	return after_faint(log) and lines(log, True)[:1] == [GAINED]
+
+
+def after_gain(log: list) -> bool:
+	return lines(log, False)[-2:-1] in ([n] for n in FAINTED) and lines(log, False)[-1] == GAINED
+
+
 def by_catch_line(log: list) -> bool:
 	return any(kind == "line" and n == CATCH_LINE and abs(at) <= 6 for at, kind, n in log)
 
@@ -112,6 +126,8 @@ def main() -> int:
 	bed, failed = Bed(sys.argv[1]), False
 	for name, log, holds in (("a wild Pokémon", won(bed, GIFT + words(701, 399, 5, 2), 4000), after_faint),
 							 ("trainer 14", won(bed, GIFT + words(229, 14, 0, 2), 6000), after_faint),
+							 ("a wild Pokémon, experience", won(bed, LOW_GIFT + words(701, 396, 5, 2), 4000), then_gain),
+							 ("trainer 1, experience", won(bed, LOW_GIFT + words(229, 1, 0, 2), 6000), after_gain),
 							 ("a catch", caught(bed.nds), by_catch_line)):
 		ok = holds(log)
 		failed = failed or not ok

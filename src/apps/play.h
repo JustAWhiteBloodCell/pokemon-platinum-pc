@@ -280,6 +280,10 @@ public:
 		++clockFrames_;
 	}
 	const std::optional<sim::battle::BattleState> &battle() const { return wild_.battle; }
+	// The entry of a trainer's line of a kind, none when they have none (formats::trainerLine).
+	[[nodiscard]] std::optional<std::uint16_t> trainerLine(std::uint16_t trainer, std::uint16_t kind) const {
+		return trainerText_(trainer, kind);
+	}
 	const std::optional<sim::battle::BattleState> &doubles() const { return wild_.doubles; }
 	// What the last step asked to be heard, in order: sound effects (the scripts' command 73, and the page turn's),
 	// cries by species (command 76) and sounds to stop (command 74). Not part of the state: each step replaces them.

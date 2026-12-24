@@ -2,6 +2,7 @@
 
 #include "apps/battle_screen.h"
 
+#include "apps/fame_screen.h"
 #include "apps/menu_draw.h"
 
 #include <algorithm>
@@ -157,6 +158,16 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 			art.platforms[side] = std::move(*platform);
 			art.sprites[side] = std::move(*sprite);
 		}
+		const std::uint16_t foe = game.wild().trainer;
+		opened.trainerNames = trainerNames(foe, data_, text_);
+		trainerPicture_ = {};
+		if (foe != 0 && foe < data_.trainers.size()) {
+			auto picture = trainerFront(*tree_, data_.trainers[foe].trainerClass);
+			if (!picture) {
+				return std::unexpected(Error{"the battle's art: " + picture.error().message});
+			}
+			trainerPicture_ = std::move(*picture);
+		}
 		opened.traded = state.battlers[0].trainerId != game.wild().trainerId;
 		screen_ = std::move(opened);
 		art_ = std::move(art);
@@ -183,6 +194,8 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 	if (choice) {
 		const bool switching = choice->kind == sim::wild::Choice::Kind::Switch;
 		const bool waited = sim::wild::waiting(game.wild());
+		const std::uint8_t foeMember = game.wild().enemyMember;
+		const std::uint16_t trainer = game.wild().trainer;
 		auto turn = game.choose(*choice);
 		if (!turn && choice->kind == sim::wild::Choice::Kind::Item) {
 			// An item the battle does not play: the notice, as for a command not there.
@@ -201,6 +214,13 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		}
 		playTurn(*screen_, *turn, game.battle(), game.battle() ? std::nullopt : game.wild().last, data_, text_, pacing_,
 				 &moveSounds_);
+		if (game.battle()) {
+			screen_->trainerLines.played(*turn, game.wild().enemyMember != foeMember);
+			screen_->trainerDue = true;
+		} else if (game.wild().last == sim::wild::Outcome::Won && screen_->shown.kind == sim::battle::Kind::Trainer &&
+				   trainer != sim::wild::kFacilityTrainer) {
+			playBeaten(*screen_, turn->prize, game.trainerLine(trainer, std::to_underlying(TrainerSays::Beaten)), text_, pacing_);
+		}
 		// Baton Pass or Roar brought the player's member in: its moves are the menu's (its coming in is not drawn, O164).
 		if (turn->playerForcedIn && game.battle()) {
 			const Battler &in = game.battle()->battlers[0];
@@ -224,6 +244,7 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		}
 		screen_->beats.push_back({Beat::Kind::Foe, 0, 0, 0, 0, 0, 0, 1});
 	}
+	sayDue(game);
 	const Battler &fighter = screen_->shown.battlers[0];
 	if (fighter.species != spriteSpecies_ || screen_->female[0] != spriteFemale_) {
 		auto sprite = assets::pokemonSprite(*tree_, {fighter.species, true, screen_->female[0].value_or(false), false});
@@ -238,6 +259,23 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		screen_.reset();
 	}
 	return {};
+}
+
+void BattlePlay::sayDue(const Game &game) {
+	const std::uint16_t trainer = game.wild().trainer;
+	if (!screen_->trainerDue || !game.battle() || sim::wild::waiting(game.wild()) || game.wild().switchOffered) {
+		return;
+	}
+	screen_->trainerDue = false;
+	if (trainer == 0 || trainer == sim::wild::kFacilityTrainer) {
+		return;
+	}
+	const auto entry = screen_->trainerLines.due(*game.battle(), [&](TrainerSays kind) {
+		return game.trainerLine(trainer, std::to_underlying(kind));
+	});
+	if (entry) {
+		sayTrainer(*screen_, *entry, false, text_, pacing_);
+	}
 }
 
 Result<render::Scene> BattlePlay::scene(render::Renderer &renderer, std::uint64_t now) {
@@ -258,7 +296,7 @@ Result<render::Scene> BattlePlay::scene(render::Renderer &renderer, std::uint64_
 			picture = pocketPicture(pocketArt_, bag_, *pockets_, icon->second ? &*icon->second : nullptr);
 		} else {
 			showDrain(*screen_, drain_);
-			picture = battleScreenPicture(*screen_, art_, boxes_, text_);
+			picture = battleScreenPicture(*screen_, art_, boxes_, text_, trainerPicture_);
 		}
 		if (!texture_ || picture.rgba != drawn_.rgba) {
 			auto texture = renderer.makeTexture(picture, {render::Filter::Nearest, true});

@@ -148,7 +148,8 @@ inline std::array<std::uint8_t, 4> rgba(std::uint16_t c) {
 }
 
 inline const formats::Message *messageOf(const BattleText &text, std::uint16_t bank, std::uint16_t entry) {
-	const std::vector<formats::Message> *b = bank == kBattleBank ? &text.battle : bank == kMoveUseMessages ? &text.moveUse : nullptr;
+	const std::vector<formats::Message> *b = bank == kBattleBank ? &text.battle : bank == kMoveUseMessages ? &text.moveUse
+											: bank == kTrainerLines ? &text.trainerLines : nullptr;
 	return b != nullptr && entry < b->size() ? &(*b)[entry] : nullptr;
 }
 

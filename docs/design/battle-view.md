@@ -185,6 +185,34 @@ HP that cannot hurt the foe: it faints, the members come up, the second member c
 background is 0 and the platforms kind 2 (O41). `battle_screen_test` plays a battle from Route 201's grass start to
 end through the menu, and checks that the drawn scene is the screen's picture pixel for pixel.
 
+**Trainers' lines.** Before each turn's menu, once both sides are out and any fainted Pokémon is replaced (before the
+first turn too, `likely`), a trainer of a single battle may say one line of bank 0x269, found by their number and its
+kind (`formats::trainerLine`). The kinds are tried in this order; the first that holds, was not said and that the
+trainer has is said (`apps::TrainerLines`):
+
+| Kind | Holds when | Said |
+|---|---|---|
+| 13 | exactly one hit with HP damage landed, by either side, since the foe's Pokémon came in; a move of two hits is two | once a battle |
+| 14 | the foe's HP is at half its maximum or less | once for each Pokémon; 15 stops it |
+| 15 | no other member of the foe's party can fight | once for each Pokémon; 14 stops it |
+| 16 | as 15, and the HP is at half or less | once for each Pokémon |
+
+`confirmed` by `tools/harness/view_battle_lines.py` (trainers 850, 246, 320 and 261: each kind, the order, one line a pass,
+51 of 100 HP is not half), but for these, `likely` from the explainer's reading (`~/pt-explainer/out/trainer-battle-lines.txt`):
+14 and 15 stopping each other, 14 and 16 again for a new Pokémon, 15 before the first turn for a party of one, and no line in a
+double battle or a Frontier facility's. It draws nothing from the battle's generator (the same reading), so the
+screen keeps what was said and the simulation does not.
+
+After a win over a trainer come the last experience's line, the victory's music, entry 839 (the trainer's class and
+name), their line of kind 1 and the prize's (33); no key is waited for (`confirmed`, the same tool, trainer 1).
+
+The trainer's front picture slides in before their line, 5 pixels every second frame, its 80 by 80 pixels to stand at
+(184, 10), and out again 54 frames after the last letter; after a win they stay (measured on pictures of trainer 246's
+line, matched to its picture in the ROM, and of trainer 1's end, `likely` for others). Where a line has more pages, our
+screen holds each as any line that waits. Not done: a double battle's end, where a trainer says kinds 4 and 8 in place
+of 1, and each of two trainers their own kind 1 after entry 953 (`confirmed`, trainer 15 and trainers 1 and 2; O256).
+`battle_screen_test` checks the rule and the beats on synthetic data, and with the ROM plays trainer 246 to the end.
+
 **Catching** (`sim::wild`'s Item, [battle.md](../re/battle.md), Catching). Bag in the command menu opens the field's
 pocket screen over the whole screen ([pocket-screen.md](pocket-screen.md)), with its own kept cursor: our one-screen
 form of the DS's lower-screen bag (overlay 13's touch screen), which is not drawn. Cancel or CLOSE BAG goes back to

@@ -27,6 +27,22 @@ void putPixel(render::Picture &out, std::int64_t x, std::int64_t y, const std::a
 	}
 }
 
+// The foe's trainer's place, the picture's top left, and how far right of it they are `off` frames before they reach it
+// (battle-view.md, Trainers' lines).
+constexpr std::int64_t kTrainerLeft = 184, kTrainerTop = 10, kTrainerStep = 5;
+
+void drawTrainer(render::Picture &out, const formats::Image &trainer, std::uint32_t off) {
+	const std::int64_t left = kTrainerLeft + kTrainerStep * (off / 2);
+	for (std::uint32_t y = 0; y < trainer.height; ++y) {
+		for (std::uint32_t x = 0; x < trainer.width; ++x) {
+			const std::uint8_t *p = &trainer.rgba[(std::size_t{y} * trainer.width + x) * 4];
+			if (p[3] != 0) {
+				putPixel(out, left + x, kTrainerTop + y, {p[0], p[1], p[2], 255});
+			}
+		}
+	}
+}
+
 // What the picture draws text with: ink and shadow colours over what is there.
 struct Pen {
 	render::Picture &out;
@@ -182,7 +198,7 @@ void drawMembers(render::Picture &out, const Pen &pen, const BattleText &text, s
 }  // namespace
 
 render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt &art, const assets::HpBoxArt &boxes,
-									const BattleText &text) {
+									const BattleText &text, const formats::Image &trainer) {
 	BattleArt drawn{art.background, art.platforms, art.sprites, {}, text.box.frameColors[kMessageFrameFill], {}};
 	if (screen.foeHidden) {
 		drawn.sprites[1] = {};
@@ -212,17 +228,24 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 		buffers[2] = battlerName(screen.shown.battlers[1], text);
 	} else if (screen.line) {
 		message = messageOf(text, screen.line->bank, screen.line->entry);
-		buffers[0] = screen.line->side == kPlayerSide ? screen.playerName
-					 : battlerName(screen.shown.battlers[screen.line->side & 1], text);
-		buffers[1] = screen.line->item != 0 ? itemName(text, screen.line->item) : numberCodes(screen.line->number);
+		if (screen.line->side == kFoeTrainer) {
+			std::ranges::copy(screen.trainerNames, buffers.begin());
+		} else {
+			buffers[0] = screen.line->side == kPlayerSide ? screen.playerName
+						 : battlerName(screen.shown.battlers[screen.line->side & 1], text);
+			buffers[1] = screen.line->item != 0 ? itemName(text, screen.line->item) : numberCodes(screen.line->number);
+		}
 	} else if (screen.menu != BattleMenu::None) {
 		message = messageOf(text, kBattleBank, kWhatWill);
 		buffers[0] = battlerName(screen.shown.battlers[0], text);
 	}
 	if (message != nullptr) {
-		drawn.message = messagePicture(*message, 0, text.font, text.box, buffers);
+		drawn.message = messagePicture(*message, screen.line ? screen.line->page : std::uint16_t{0}, text.font, text.box, buffers);
 	}
 	render::Picture out = battlePicture(drawn);
+	if (screen.trainerOff) {
+		drawTrainer(out, trainer, *screen.trainerOff);
+	}
 	const Pen pen{out, text.font, rgba(text.box.windowColors[1]), rgba(text.box.windowColors[2])};
 	if (screen.menu == BattleMenu::Commands) {
 		drawCommands(out, pen, text, screen.command, false, screen.shown.marsh);
