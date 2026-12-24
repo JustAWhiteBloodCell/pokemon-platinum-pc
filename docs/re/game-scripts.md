@@ -281,8 +281,10 @@ number 3927), a 368 with no water level, a 527 or 528 with no tram, a 374 with n
 12-15, not looked at). With `PT_SCRIPT_STOPS` naming a file, the pass writes each entry's outcome there, a line each. The commands that stop the most entries:
 
 Of the 720 command ids the ROM's command files use (every entry walked as `tools/re/check_game_scripts.py` walks it,
-following each jump and call), 684 have a meaning in the engine (`src/script/command_ids.h` and the flow commands),
-1 more is in the table Link-only and out of scope, and 35 have none yet (counted 2026-12-24).
+following each jump and call), 688 have a meaning in the engine (`src/script/command_ids.h` and the flow commands),
+1 more is in the table Link-only and out of scope, and 31 have none yet (counted 2026-12-24). By the explainer's reading
+(`likely`) a player alone reaches none of those 31: they need another player, a friend's records or a move from a GBA
+game (597, 598), and 414 is run by nothing.
 
 | Command | Entries stopped |
 |---|---|
