@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "formats/save_parts.h"
 #include "script/watch.h"
 #include "frontier/state.h"
 #include "script/state_requests.h"
@@ -76,11 +77,11 @@ struct ScriptState {
 	// and place, and clear this. Play makes none yet (O148).
 	std::vector<std::uint8_t> roamersStarted;
 	// Asked by 387, in order: the berry (1 to kBerries) to plant in the tree the script runs for, for whoever keeps
-	// the save to plant and clear this. Play plants none yet (O150).
+	// the save to plant and clear this.
 	std::vector<std::uint8_t> berriesPlanted;
 	// Asked by 386: the mulch (1 to kMulches, or 0 for none) to lay in the tree the script runs for; and by 389: that
 	// tree's berries are picked and its record cleared. Whoever keeps the save makes the changes, the pick first, then
-	// the mulch, then `berriesPlanted`, and clears these. Play makes none yet (O150).
+	// the mulch, then `berriesPlanted`, and clears these.
 	std::optional<std::uint8_t> mulchLaid;
 	bool berriesPicked = false;
 	// Asked by 388, for whoever draws the player to take and clear: `kTreePoseCrouch` (the pose at a berry tree, held
@@ -351,6 +352,9 @@ struct ScriptState {
 	// The list 461 writes once flag `kJournalFlag` is set (script-commands/400-499.md, Command 461): up to four words,
 	// kind | parameter << 16, oldest first.
 	std::array<std::uint32_t, 4> journal{};
+	// The honey trees (script-commands/200-299.md, Commands 295-298): play gives the save's, takes the clock's minutes off
+	// them and writes them back.
+	formats::Honey honey{};
 	// Save section 27's group 1, which 568 reads, and group 2, which 566 writes.
 	std::array<Record, kGroupEntries> group1{}, group2{};
 	// Section 27's bytes that 568 gives for kinds 2, 7, 11, 13, 14 and 19, in that order (`kGroup1Kinds`); what

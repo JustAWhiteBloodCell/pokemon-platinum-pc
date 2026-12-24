@@ -790,6 +790,7 @@ Commands Commands::engine() {
 	addRecordCommands(c);
 	addBattleCommands(c);
 	addBerryCommands(c);
+	addHoneyCommands(c);
 	addDayCareCommands(c);
 	return c;
 }

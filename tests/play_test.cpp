@@ -595,6 +595,8 @@ void playersRom(Part &part) {
 	part.run(fromSave, *image, options);
 	part.run(gardenStarts, *image, options);
 	part.run(clockTicks, *image, options);
+	part.run(patchPlanted, *image, options);
+	part.run(honeyTree, *image, options);
 	part.run(continuesAtReturn, *image, options);
 	part.run(savesFromPlay, *image, options);
 	part.run(playersSaveCatch, *image, options);

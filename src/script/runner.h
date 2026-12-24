@@ -102,6 +102,19 @@ struct MemberGenes {
 };
 using MemberGenesOf = std::function<std::optional<MemberGenes>(std::uint16_t slot)>;
 
+// The honey tree of the player's zone and the trees' rules (script-commands/200-299.md, Commands 295-298). The draws
+// start from the field generator's state `field` and leave it as they end.
+struct HoneyMet {
+	std::uint16_t species = 0;
+	std::uint8_t level = 0;
+};
+struct HoneyInput {
+	std::size_t tree = 0;
+	std::function<std::uint8_t(const formats::HoneyTree &tree)> look;  // 296's answer
+	std::function<void(formats::Honey &honey, std::uint32_t &field)> slather;
+	std::function<rom::Result<HoneyMet>(const formats::HoneyTree &tree, std::uint32_t &field)> meet;
+};
+
 // The berry tree the script runs for, as the save holds it (docs/design/berries.md, State; script-commands/300-399.md,
 // Commands 381-385): the berry (1-64, or 0 for none), the stage (0-5), the mulch (1-4, or 0), the moisture (0-100)
 // and the berries ready.
@@ -270,6 +283,9 @@ struct Input {
 	std::optional<std::vector<std::array<std::uint8_t, 2>>> partyTypes = {};
 	// The player's trainer id (save section 1 + 0x14), asked by 585; none where no save is given, and 585 then fails.
 	std::optional<std::uint16_t> trainerId = {};
+	// The tree of the player's zone and the trees' rules, asked by 295-298; none where the zone has no tree, and they then
+	// fail.
+	std::optional<HoneyInput> honey = {};
 	// 585's word list: pms_aikotoba.narc's member 0, each u32's low 16 bits a phrase-word id, in the file's order;
 	// none where it is not given, and 585 then fails (script-commands/500-599.md, Command 585).
 	std::optional<std::vector<std::uint16_t>> phraseWordList = {};

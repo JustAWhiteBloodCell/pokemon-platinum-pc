@@ -550,6 +550,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 		told.offeredLooks = script::offeredLooks(looks_, wild_.trainerId, scripts.gender);
 	}
 	giveBag(told, wild_.bag, wildWorld_->itemPockets);
+	giveHoney(told, honeyTables_, wild_, state.zone);
 	if (const auto patch = talkedPatch(state)) {
 		told.berryTree = treeOf(garden_, *patch);
 	}

@@ -139,6 +139,12 @@ add_executable(frontier_screen_test tests/frontier_screen_test.cpp)
 target_link_libraries(frontier_screen_test PRIVATE pt_frontier)
 add_test(NAME frontier_screen COMMAND frontier_screen_test)
 # Running the game's scripts: contexts, variables, flags and command meanings (docs/design/script-runner.md).
+# The honey trees (docs/re/script-commands/200-299.md, Commands 295-298).
+add_library(pt_honey STATIC src/sim/honey.cpp)
+target_link_libraries(pt_honey PUBLIC pt_rom pt_fs)
+add_executable(honey_test tests/honey_test.cpp)
+target_link_libraries(honey_test PRIVATE pt_honey)
+add_test(NAME honey COMMAND honey_test)
 add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp src/script/state_frontier.cpp src/script/state_castle.cpp src/script/state_arcade.cpp src/script/state_facility_battle.cpp src/script/state_items.cpp
 	src/script/state_screens.cpp src/script/state_ribbons.cpp src/script/state_records.cpp src/script/runner.cpp src/script/command_parts.cpp
 	src/script/commands.cpp src/script/commands_sound.cpp src/script/commands_text.cpp src/script/commands_menu.cpp
@@ -148,7 +154,7 @@ add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp 
 	src/script/commands_frontier.cpp src/script/commands_facilities.cpp src/script/commands_points.cpp src/script/commands_tower.cpp src/script/tower_records.cpp src/script/tower_team.cpp src/script/commands_records.cpp src/script/commands_berries.cpp src/script/commands_ribbons.cpp src/script/commands_tutors.cpp src/script/sizes.cpp
 	src/script/commands_gifts.cpp src/script/commands_shops.cpp src/script/commands_keys.cpp src/script/commands_map.cpp
 	src/script/commands_tv.cpp src/script/commands_groups.cpp src/script/commands_link.cpp src/script/commands_chatot.cpp src/script/commands_tv_set.cpp src/script/commands_underground.cpp src/script/commands_dex.cpp src/script/phrase_words.cpp
-	src/script/commands_battle.cpp src/script/shop.cpp src/script/score.cpp src/script/looks.cpp
+	src/script/commands_battle.cpp src/script/commands_honey.cpp src/script/shop.cpp src/script/score.cpp src/script/looks.cpp
 	src/script/contest.cpp src/script/commands_contest.cpp)
 target_link_libraries(pt_script PUBLIC pt_events pt_sound pt_battledata pt_frontier_formats pt_watch)
 # The Battle Frontier's script engine (docs/re/frontier-scripts.md).
@@ -386,7 +392,7 @@ add_library(pt_sim STATIC src/sim/field.cpp src/sim/field_save.cpp src/sim/field
 	src/sim/field_place.cpp src/sim/field_use.cpp src/sim/field_move.cpp src/sim/field_sight.cpp src/sim/field_holes.cpp
 	src/sim/field_approach.cpp src/sim/distortion.cpp src/sim/distortion_sequence.cpp src/sim/distortion_rom.cpp src/sim/distortion_lift.cpp
 	src/sim/map_block.cpp src/sim/map_block_bags.cpp src/sim/map_block_push.cpp src/sim/map_block_dark.cpp src/sim/legend_scene.cpp src/sim/scratch_cards.cpp)
-target_link_libraries(pt_sim PUBLIC pt_lua54 pt_map pt_events pt_species pt_fs pt_script pt_tornworld)
+target_link_libraries(pt_sim PUBLIC pt_honey pt_lua54 pt_map pt_events pt_species pt_fs pt_script pt_tornworld)
 add_executable(distortion_test tests/distortion_test.cpp)
 target_link_libraries(distortion_test PRIVATE pt_sim)
 add_test(NAME distortion COMMAND distortion_test)

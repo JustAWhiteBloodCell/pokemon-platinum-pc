@@ -35,6 +35,7 @@
 #include "sim/day_care.h"
 #include "sim/day_care_egg.h"
 #include "sim/form.h"
+#include "sim/honey.h"
 #include "sim/mart.h"
 #include "sim/traded.h"
 #include "sim/wild.h"
@@ -327,6 +328,8 @@ struct SoundLengths {
 // Sets the bag's answers for 123-126 and 128 (script-commands/100-199.md, Commands 123 and 124, 125 and 126, 127 and
 // 128), with the changes still pending made first. `bag` and `pockets` must outlive `input`'s use.
 void giveBag(script::Input &input, const sim::bag::Bag &bag, std::span<const std::uint8_t> pockets);
+// The honey trees' part of the input, none in a zone without a tree (play_berries.cpp).
+void giveHoney(script::Input &told, const sim::honey::Tables &tables, const sim::wild::State &wild, std::uint16_t zone);
 // What 480 and 484 read of save section 23 (script::Input::towerBest, frontierMarks and frontierByte): `save`'s, or a
 // new game's zeros where there is none (script-commands/400-499.md, Commands 480 and 484). 709 and 721 never clear
 // record 0.

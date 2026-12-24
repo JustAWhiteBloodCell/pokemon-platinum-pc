@@ -662,7 +662,7 @@ public:
 	// the player faces with a script, that script is started in `scripts` and `state.talking` names the person.
 	// With no one there, the faced tile's behaviour may start a field move's script (field-movement.md, Facing a
 	// field move's tile): a waterfall 10006, a climb wall 10003, and water 10004 for a walker with `party`'s badge 3
-	// and Surf. Returns whether a script started.
+	// and Surf; and facing up at a honey tree script 2008. Returns whether a script started.
 	Result<bool> talk(FieldState &state, script::ScriptState &scripts, const script::Files &files,
 					  const Party &party = {});
 	// A signboard read without A (talking.md, Signboards): when the player stands facing up at one, or at a sign of

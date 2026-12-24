@@ -1,9 +1,48 @@
 // With PT_ROM set, the ROM's warps against their grids and a walk on a real zone (field_test.cpp runs them).
 
-#include "field_test_parts.h"
-
 #include <format>
 #include <map>
+#include <set>
+#include <utility>
+
+#include "field_test_parts.h"
+
+namespace {
+
+void honeyTrees(sim::FieldWorld &world, const sim::honey::Zones &zones, const rom::Image &image) {
+	constexpr std::int32_t kBlock = 32, kBlocks = 30;
+	constexpr std::array kTree{sim::honey::kTreeModel};
+	auto files = sim::scriptFiles(image);
+	PT_CHECK(files.has_value());
+	if (!files)
+		return;
+	for (const std::uint16_t zone : zones) {
+		std::set<std::pair<std::int32_t, std::int32_t>> found;
+		for (std::int32_t bz = 0; bz < kBlocks; ++bz) {
+			for (std::int32_t bx = 0; bx < kBlocks; ++bx) {
+				auto prop = world.propNear(zone, bx * kBlock, bz * kBlock, kTree);
+				if (!prop || !*prop)
+					continue;
+				auto of = world.zoneAt(zone, (*prop)->x, (*prop)->z);
+				if (of && *of == zone)
+					found.emplace((*prop)->x, (*prop)->z);
+			}
+		}
+		std::printf("field_test: honey tree of zone %d:", zone);
+		for (const auto &[x, z] : found) {
+			for (std::int32_t dx = -2; dx <= 1; ++dx) {
+				FieldState before{zone, x + dx, z + 1, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+				script::ScriptState scripts;
+				auto talked = world.talk(before, scripts, *files);
+				const bool trunk = dx == -1 || dx == 0;
+				PT_CHECK(talked && *talked == trunk && (!trunk || scripts.number == sim::honey::kTreeScript));
+			}
+		}
+		PT_CHECK(found.size() == 1);
+	}
+}
+
+}  // namespace
 
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
@@ -101,6 +140,11 @@ void playersRom() {
 	auto pit = world.holeAt(579, 76 - 57, 68 - 34), fill = world.holeAt(580, 68 - 56, 67 - 38),
 		 plain = world.holeAt(579, 75 - 57, 68 - 34);
 	PT_CHECK(pit && *pit == sim::kPitValue && fill && *fill == 6 && plain && !*plain);
+	// Each honey tree's zone has its prop, and A facing up at its two tiles starts script 2008, as in the game
+	// (tools/harness/honey_talk.py).
+	if (auto trees = sim::honey::readTables(*image)) {
+		honeyTrees(world, trees->zones, *image);
+	}
 	// Talking to the rival's mother (zone 412, at (4, 6)) from below starts script file 1053, entry 0, as the
 	// harness shows (game-scripts.md).
 	FieldState house{412, 4, 7, 0, Facing::Up, Motion::Stand, 0, 0, 1};

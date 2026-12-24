@@ -6,6 +6,7 @@
 
 #include "apps/play.h"
 #include "rom_fixture.h"
+#include "sim/bag.h"
 #include "sim/berries.h"
 
 using namespace pt;
@@ -88,6 +89,109 @@ void gardenStarts(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK((*game)->garden().patches[4].berry == 9 && (*game)->garden().patches[0] == fb::Patch{});
 	PT_CHECK((*game)->liveSave().patchRecords == save.patchRecords);
 	std::printf("play_test: the berry patches: the new game's first holds berry %u\n", first.berry);
+}
+
+namespace {
+
+// A talk with A every few frames, a bag that opens closed with `item`, until no script runs or a battle starts.
+void talkThrough(apps::Game &g, std::uint16_t item) {
+	constexpr int kPressEvery = 12, kTalkFrames = 3000;
+	PT_CHECK(g.step({}, true).has_value() && !g.scripts().contexts.empty());
+	for (int k = 1; k < kTalkFrames && !g.scripts().contexts.empty() && !g.wild().battle; ++k) {
+		if (g.scripts().screen == script::Screen::BerryBag || g.scripts().screen == script::Screen::MulchBag) {
+			PT_CHECK(g.closeBagPick(item).has_value());
+		}
+		auto stepped = g.step({}, k % kPressEvery == 0);
+		PT_CHECK(stepped.has_value());
+		if (!stepped) {
+			std::fprintf(stderr, "%s\n", stepped.error().message.c_str());
+			return;
+		}
+	}
+	PT_CHECK(g.scriptError().empty());
+}
+
+// `count` of `item` in its pocket of `options`' bag.
+void hold(const rom::Image &image, apps::PlayOptions &options, std::uint16_t item, std::uint16_t count) {
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game && item < (*game)->itemPockets().size());
+	if (game && item < (*game)->itemPockets().size()) {
+		options.bag.at((*game)->itemPockets()[item]) = {{item, count}};
+	}
+}
+
+}  // namespace
+
+// Script 2800 at an empty patch (zone 120, (608, 828), from the south): a berry planted, or a mulch laid, is in the
+// patch and out of the bag, though the script ends on the frame of its command.
+void patchPlanted(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kCheri = 149, kGrowthMulch = 95;
+	constexpr std::size_t kPatch = 58, kMulchAt = 12;
+	formats::Save save;
+	save.zone = 120;
+	save.x = 608;
+	save.y = 829;
+	save.name.fill(0xFFFF);
+	for (const std::uint16_t item : {kCheri, kGrowthMulch}) {
+		// On a patch with a mulch the script asks only for a berry; on a bare one its list has the mulch first.
+		save.patchRecords[fb::kPatchBytes * kPatch + kMulchAt] = item == kCheri ? 1 : 0;
+		apps::PlayOptions options = base;
+		PT_CHECK(apps::startFromSave(save, options).has_value());
+		options.facing = sim::Facing::Up;
+		hold(image, options, item, 5);
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		if (!game) {
+			return;
+		}
+		apps::Game &g = **game;
+		const auto before = g.garden().patches;
+		talkThrough(g, item);
+		std::size_t changed = 0;
+		for (std::size_t n = 0; n < before.size(); ++n) {
+			const fb::Patch &p = g.garden().patches[n];
+			if (p == before[n]) {
+				continue;
+			}
+			++changed;
+			PT_CHECK(n == kPatch);
+			PT_CHECK(item == kCheri ? p.berry == 1 && p.stage == 1 && p.mulch == 1 : p.berry == 0 && p.mulch == 1);
+		}
+		PT_CHECK(changed == 1);
+		PT_CHECK(sim::bag::count(g.wild().bag, g.itemPockets(), item) == 4);
+	}
+}
+
+// The honey tree of zone 354 (script 2008; script-commands/200-299.md, Commands 295-298): honey goes on the bare tree
+// for a day, and 1,080 minutes or fewer before its end a Pokémon battles and the tree is bare again.
+void honeyTree(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kHoney = 0x5E;
+	constexpr std::size_t kTree = 4;
+	apps::PlayOptions options = base;
+	options.zone = 354;
+	options.at = std::array<std::int32_t, 2>{433, 732};
+	options.facing = sim::Facing::Up;
+	sim::battle::Battler lead;
+	lead.species = 387;
+	lead.level = 10;
+	lead.hp = lead.maxHp = 30;
+	lead.moves = {33, 0, 0, 0};
+	options.party = {lead};
+	hold(image, options, kHoney, 2);
+	auto bare = apps::Game::create(image, options);
+	options.scripts.honey.trees[kTree].minutes = 500;
+	auto ready = apps::Game::create(image, options);
+	PT_CHECK(bare && ready);
+	if (!bare || !ready) {
+		return;
+	}
+	talkThrough(**bare, 0);
+	const formats::HoneyTree &tree = (*bare)->scripts().honey.trees[kTree];
+	PT_CHECK(sim::bag::count((*bare)->wild().bag, (*bare)->itemPockets(), kHoney) == 1 && !(*bare)->wild().battle);
+	PT_CHECK((*bare)->scripts().honey.last == kTree && (tree.group == 0 ? tree.minutes == 0 : tree.minutes > 1430));
+	PT_CHECK((*bare)->liveSave().honey.trees[kTree].minutes == tree.minutes);
+	talkThrough(**ready, 0);
+	PT_CHECK((*ready)->wild().battle && (*ready)->scripts().honey.trees[kTree].minutes == 0);
 }
 
 // The clock ticks from the save's record as the counted frames move the RTC (tools/harness/berry_clock.py): whole

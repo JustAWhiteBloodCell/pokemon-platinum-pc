@@ -127,6 +127,8 @@ void eventSlots();
 void friendshipGains();
 void gardenKept();
 void gardenStarts(const rom::Image &image, const apps::PlayOptions &base);
+void patchPlanted(const rom::Image &image, const apps::PlayOptions &base);
+void honeyTree(const rom::Image &image, const apps::PlayOptions &base);
 void clockTicks(const rom::Image &image, const apps::PlayOptions &base);
 void starsCounted();
 void paddedNumbers();

@@ -67,6 +67,8 @@ rom::Result<void> Game::frame(const sim::FieldInput &input, bool confirm, bool h
 	if (!press) {
 		return std::unexpected(press.error());
 	}
+	// Taken before the scripts run: 387 is the last command of the patch's script, whose end lets go of the person.
+	const std::optional<std::uint16_t> patch = talkedPatch(state);
 	if (auto ran = runScripts(state, scripts, box, *press, input, before, starts); !ran) {
 		return ran;
 	}
@@ -75,7 +77,7 @@ rom::Result<void> Game::frame(const sim::FieldInput &input, bool confirm, bool h
 		return taken;
 	}
 	Garden garden = garden_;
-	if (auto changed = takeTreeChanges(garden, scripts, talkedPatch(state), growth_); !changed) {
+	if (auto changed = takeTreeChanges(garden, scripts, patch, growth_); !changed) {
 		return changed;
 	}
 	const std::optional<std::uint16_t> giftWord = std::exchange(scripts.giftWord, std::nullopt).or_else([&] {

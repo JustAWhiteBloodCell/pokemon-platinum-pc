@@ -6,6 +6,7 @@
 #include <format>
 
 #include <cstdlib>
+#include <utility>
 
 #include "sim/berries.h"
 
@@ -132,6 +133,7 @@ rom::Result<void> Game::tickField(const sim::FieldState &state, const sim::Field
 	}
 	if (passed.minutes > 0) {
 		sim::berries::grow(garden.patches, growth_, passed.minutes);
+		sim::honey::pass(scripts.honey, passed.minutes);
 	}
 	return {};
 }
@@ -151,6 +153,34 @@ std::optional<script::WarpTo> Game::returnWarp(const formats::LocationRecord &po
 		return std::nullopt;
 	}
 	return script::WarpTo{zone, warp->x, warp->z, facing};
+}
+
+void giveHoney(script::Input &told, const sim::honey::Tables &tables, const sim::wild::State &wild, std::uint16_t zone) {
+	const auto tree = sim::honey::treeOf(tables.zones, zone);
+	if (!tree) {
+		return;
+	}
+	const bool highLevels = !wild.party.empty() && !wild.party.front().egg &&
+							sim::honey::raisesLevels(static_cast<std::uint8_t>(wild.party.front().ability));
+	told.honey = script::HoneyInput{
+		.tree = *tree,
+		.look = [](const formats::HoneyTree &t) { return std::to_underlying(sim::honey::look(t)); },
+		.slather =
+			[tree = *tree, id = wild.trainerId](formats::Honey &honey, std::uint32_t &field) {
+				sim::Lcg draws{field};
+				sim::honey::slather(honey, tree, id, draws);
+				field = draws.state;
+			},
+		.meet = [species = tables.species, highLevels](const formats::HoneyTree &t,
+													   std::uint32_t &field) -> rom::Result<script::HoneyMet> {
+			sim::Lcg draws{field};
+			auto met = sim::honey::meet(species, t, highLevels, draws);
+			if (!met) {
+				return std::unexpected(met.error());
+			}
+			field = draws.state;
+			return script::HoneyMet{met->species, met->level};
+		}};
 }
 
 std::optional<std::uint16_t> Game::talkedPatch(const sim::FieldState &state) const {

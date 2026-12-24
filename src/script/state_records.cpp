@@ -101,6 +101,13 @@ void saveRecords(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	for (const std::uint16_t pick : s.gardenPicks) {
 		put(out, pick, 2);
 	}
+	put(out, s.honey.last, 1);
+	for (const formats::HoneyTree &t : s.honey.trees) {
+		put(out, static_cast<std::uint32_t>(t.minutes), 4);
+		for (const std::uint8_t v : {t.slot, t.list, t.group, t.shake}) {
+			put(out, v, 1);
+		}
+	}
 	put(out, s.returnPoint ? 1 : 0, 1);
 	const ReturnPoint point = s.returnPoint.value_or(ReturnPoint{});
 	for (const std::uint16_t v : {point.zone, point.warp, point.x, point.z, point.facing}) {
@@ -335,6 +342,13 @@ Result<void> loadRecords(Reader &r, ScriptState &s) {
 	}
 	for (std::uint16_t &pick : s.gardenPicks) {
 		pick = static_cast<std::uint16_t>(r.get(2));
+	}
+	s.honey.last = static_cast<std::uint8_t>(r.get(1));
+	for (formats::HoneyTree &t : s.honey.trees) {
+		t.minutes = static_cast<std::int32_t>(static_cast<std::uint32_t>(r.get(4)));
+		for (std::uint8_t *v : {&t.slot, &t.list, &t.group, &t.shake}) {
+			*v = static_cast<std::uint8_t>(r.get(1));
+		}
 	}
 	const auto returning = r.get(1);
 	std::array<std::uint16_t, 5> point{};

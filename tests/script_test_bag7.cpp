@@ -685,4 +685,48 @@ void bag7() {
 		script::ScriptState t;
 		PT_CHECK(script::start(t, one(file), {0, 0, 0}) && !script::step(t, commands, one(file), none));
 	}
+	// 295-298 on tree 1 with rules of the test's own: bare, slathered, met as 297's battle, bare again.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(honeyTreeState).u16(0x8000).op(slatherHoney).op(honeyTreeState).u16(0x8001).op(honeyTreeBattle);
+		f.op(honeyTreeState).u16(0x8002).op(stillHoneyTree).op(cmd::end);
+		const Blob file = f.done();
+		constexpr std::uint32_t kSeed = 5, kSlathered = 6, kMet = 7;
+		script::Input in;
+		in.zone = 9;
+		in.fieldSeed = kSeed;
+		in.honey = script::HoneyInput{
+			.tree = 1,
+			.look = [](const formats::HoneyTree &t) { return static_cast<std::uint8_t>(t.minutes == 0 ? 1 : 2); },
+			.slather =
+				[](formats::Honey &honey, std::uint32_t &field) {
+					PT_CHECK(field == kSeed);
+					honey.trees[1] = {.minutes = 90, .slot = 3, .list = 2, .group = 3, .shake = 1};
+					honey.last = 1;
+					field = kSlathered;
+				},
+			.meet = [](const formats::HoneyTree &t, std::uint32_t &field) -> rom::Result<script::HoneyMet> {
+				PT_CHECK(field == kSlathered && t.slot == 3 && t.list == 2);
+				field = kMet;
+				return script::HoneyMet{265, 12};
+			}};
+		const std::vector<std::uint32_t> caps(script::kRecordCount, script::kWideCap);
+		in.recordCaps = caps;
+		script::ScriptState s;
+		s.honey.last = 7;
+		formats::Honey want;
+		want.trees[1] = {.minutes = 0, .slot = 3, .list = 2, .group = 3, .shake = 1};
+		want.last = 1;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8000) == 1 && script::variable(s, 0x8001) == 2 && s.honey == want);
+		PT_CHECK(s.battle && s.battle->wildSpecies == 265 && s.battle->wildLevel == 12 && s.fieldSeed == kMet);
+		PT_CHECK(s.records[7] == 1);
+		auto back = script::load(script::save(s));
+		PT_CHECK(back && *back == s);
+		script::Input elsewhere = in;
+		elsewhere.honey.reset();  // no tree: the game stops
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(file), {0, 0, 0}) && !script::step(t, commands, one(file), elsewhere));
+	}
 }

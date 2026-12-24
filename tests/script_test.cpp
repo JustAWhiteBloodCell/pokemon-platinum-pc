@@ -138,7 +138,7 @@ void saveAndLoad() {
 	damaged[20] ^= 1;
 	PT_CHECK(!script::load(damaged));
 	auto other = bytes;
-	other[4] = 200;  // another version, with a checksum that matches it
+	other[4] ^= 0x80u;  // another version, with a checksum that matches it
 	std::uint32_t h = 2166136261u;
 	for (std::size_t i = 0; i + 4 < other.size(); ++i) {
 		h = (h ^ other[i]) * 16777619u;

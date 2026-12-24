@@ -10,6 +10,7 @@
 #include "sim/contest_stage.h"
 #include "sim/distortion.h"
 #include "sim/evolution.h"
+#include "sim/honey.h"
 #include "sim/legend_scene.h"
 #include "sim/scratch_cards.h"
 #include "sim/map_block.h"
@@ -565,6 +566,7 @@ private:
 	Garden garden_;  // the berry patches
 	PoffinCase poffinCase_ = emptyPoffinCase();  // section 16's Poffin case: the save's, with 649's Poffins
 	std::optional<std::uint16_t> giftWord_;  // 304's word for save section 14's record 0, once a script gives one
+	sim::honey::Tables honeyTables_;
 	sim::clock::Stored clock_;      // the game clock's record: the last reading ticked on and the day count
 	sim::clock::Moment clockStart_;  // the RTC's reading when play began, an input (PlayOptions::date, hour, ...)
 	std::uint64_t clockFrames_ = 0;  // frames counted since, which move the RTC

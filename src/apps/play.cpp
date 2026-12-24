@@ -275,6 +275,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{"the shops of goods: " + goods.error().message});
 	}
 	game->goods_ = std::move(*goods);
+	auto honey = sim::honey::readTables(image);
+	if (!honey) {
+		return std::unexpected(honey.error());
+	}
+	game->honeyTables_ = *honey;
 	auto swarms = formats::readSwarmZones(image);
 	if (!swarms) {
 		return std::unexpected(Error{"the swarm zones: " + swarms.error().message});
@@ -565,6 +570,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.scripts.coins = save.coins;
 	options.scripts.swarmsStarted = save.swarmsStarted != 0;
 	options.scripts.gardenPicks = save.gardenPicks;
+	options.scripts.honey = save.honey;
 	options.scripts.chatter = save.chatter;
 	auto watch = script::watch::readSection(save.watch);
 	if (!watch) {

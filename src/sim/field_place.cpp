@@ -9,6 +9,7 @@
 #include "fs/tree.h"
 #include "script/movement.h"
 #include "sim/field_parts.h"
+#include "sim/honey.h"
 
 namespace pt::sim {
 
@@ -563,7 +564,16 @@ Result<bool> FieldWorld::talk(FieldState &state, script::ScriptState &scripts, c
 			}
 			return true;
 		}
-		const auto number = behaviour ? facingScript(state, *behaviour, party) : std::nullopt;
+		auto number = behaviour ? facingScript(state, *behaviour, party) : std::nullopt;
+		if (!number && state.facing == Facing::Up) {
+			// The trunk is two tiles wide: the prop's and the one left of it.
+			constexpr std::array kTree{honey::kTreeModel};
+			auto tree = propIn(state.zone, {x, x + 1}, {z, z}, kTree);
+			if (!tree) {
+				return std::unexpected(tree.error());
+			}
+			number = *tree ? std::optional(honey::kTreeScript) : std::nullopt;
+		}
 		if (!number) {
 			return false;
 		}

@@ -729,7 +729,7 @@ verified: the Pokédex's form record, a held item given or taken setting the for
 
 ## Next
 
-1. Play's own writes to the journal, the television, the honey trees and the mailbox ([O251](../open-items.md)).
+1. Play's own writes to the journal, the television and the mailbox ([O251](../open-items.md)).
 
 ## The reader
 
