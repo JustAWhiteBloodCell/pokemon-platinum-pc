@@ -563,6 +563,8 @@ void stopMusicOver(ScriptState &state);
 void zoneMusicStarts(ScriptState &state);
 // Sound `n` is heard this frame, and starts on its player when `input` knows its length.
 Result<void> askSound(ScriptState &state, const Input &input, std::uint16_t n);
+// Sound `n` stops this frame, and its player is quiet when `input` knows it.
+Result<void> stopSound(ScriptState &state, const Input &input, std::uint16_t n);
 
 // Starts entry `ref.entry` of `ref.file` in a new context, after the others.
 Result<void> start(ScriptState &state, const Files &files, const formats::ScriptRef &ref);

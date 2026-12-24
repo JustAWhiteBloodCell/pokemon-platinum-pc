@@ -459,6 +459,8 @@ struct Walkways {
 };
 // The Pastoria Gym's switches' models, by the level each sets (script-commands/300-399.md, Command 368).
 inline constexpr std::array<std::uint32_t, kWaterLevels> kWaterSwitches{0xF1, 0xF0, 0xEF};
+// The moving water's sound, and the frames from 368 to its start and from its stop to the script's next command.
+inline constexpr std::uint16_t kWaterSound = 1626, kWaterSoundMargin = 2;
 // The rows of the game's lift table (script-commands/600-699.md, Commands 603 and 604) and a lift's floors.
 inline constexpr std::uint8_t kLiftRows = 9, kLiftFloors = 2;
 // The lifts of 603 and 604 (script-commands/600-699.md, Commands 603 and 604), a row of the game's table each: the

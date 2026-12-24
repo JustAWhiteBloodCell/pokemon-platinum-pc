@@ -79,8 +79,9 @@ enum class Until : std::uint8_t {
 	Flashes = 42,  // the contest's camera flashes 273 started to end (command 274)
 	Frontier = 43,  // the Battle Frontier scene 708 started to be over
 	TeamPick = 44,  // the team pick 477's case 30 opened to close
+	Water = 45,  // the Pastoria Gym's water to have moved, its sound playing `answer` frames of it (command 368)
 };
-inline constexpr Until kLastUntil = Until::TeamPick;
+inline constexpr Until kLastUntil = Until::Water;
 // A screen a command opens and waits on (script-commands/100-199.md, Commands 169, 170, 800 and 738).
 // The screens the screen commands open (game-scripts.md, Screens).
 enum class Screen : std::uint8_t {

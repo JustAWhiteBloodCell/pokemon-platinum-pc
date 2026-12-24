@@ -235,7 +235,8 @@ Result<Flow> onTurnWalkways(Machine &m) {
 // 368 (script-commands/300-399.md, Command 368): the switch on the player's tile sets the Pastoria Gym's water level at
 // once and holds the script while the switches turn and the water moves 1.0 a step to the new level, kLevelSteps for
 // each level. The water at its level again takes one step out and back, but at level 1 none. No switch holds it
-// kNoSwitchFrames. Nothing draws the switches or the water or plays sound 1626 yet (O115).
+// kNoSwitchFrames. The moving water has a sound (Until::Water). Nothing draws the switches
+// or the water yet (O115).
 Result<Flow> onPressWaterSwitch(Machine &m) {
 	constexpr std::uint16_t kNoSwitchFrames = 2, kSwitchFrames = 30, kStepFrames = 2, kEndFrames = 2, kLevelSteps = 32;
 	constexpr std::uint8_t kMiddleLevel = 1;
@@ -255,6 +256,12 @@ Result<Flow> onPressWaterSwitch(Machine &m) {
 		const int steps = apart != 0 ? apart * kLevelSteps : target != kMiddleLevel ? 1 : 0;
 		frames = static_cast<std::uint16_t>(kSwitchFrames + (steps != 0 ? steps * kStepFrames + kEndFrames : 0));
 		level = target;
+		if (steps != 0) {
+			m.context().until = Until::Water;
+			m.context().wait = kWaterSoundMargin - 1;
+			m.context().answer = static_cast<std::uint16_t>(frames - 2 * kWaterSoundMargin);
+			return Flow::Yield;
+		}
 	}
 	m.context().until = Until::Frames;
 	m.context().wait = static_cast<std::uint16_t>(frames - 1);

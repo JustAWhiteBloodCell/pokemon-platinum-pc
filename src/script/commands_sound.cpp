@@ -51,17 +51,8 @@ Result<Flow> onStopSound(Machine &m) {
 	if (!n) {
 		return std::unexpected(n.error());
 	}
-	m.state().soundsStopped.push_back(*n);
-	if (m.input().soundOf) {
-		auto length = m.input().soundOf(*n);
-		if (!length) {
-			return fail(length.error().message);
-		}
-		if (*length && (*length)->player < kSoundPlayers) {
-			m.state().playing[(*length)->player] = 0;
-		}
-	}
-	return Flow::Continue;
+	auto stopped = stopSound(m.state(), m.input(), *n);
+	return stopped ? Result<Flow>(Flow::Continue) : std::unexpected(stopped.error());
 }
 
 // 75 waits on the player its sound plays on, whatever that player plays (script-commands/000-099.md, Commands 75, 78
@@ -341,6 +332,21 @@ Result<Flow> onSlopeRide(Machine &m) {
 }
 
 }  // namespace
+
+Result<void> stopSound(ScriptState &state, const Input &input, std::uint16_t n) {
+	state.soundsStopped.push_back(n);
+	if (!input.soundOf) {
+		return {};
+	}
+	auto length = input.soundOf(n);
+	if (!length) {
+		return fail(length.error().message);
+	}
+	if (*length && (*length)->player < kSoundPlayers) {
+		state.playing[(*length)->player] = 0;
+	}
+	return {};
+}
 
 void stopMusicOver(ScriptState &state) {
 	if (state.musicOver) {

@@ -437,6 +437,24 @@ void flow3() {
 		PT_CHECK(pressed(1, 0xF1) == Pressed(97, 0) && pressed(1, 0xEF) == Pressed(97, 2));
 		PT_CHECK(pressed(0, 0xF1) == Pressed(35, 0) && pressed(1, 0xF0) == Pressed(31, 1));
 		PT_CHECK(pressed(0, 0xEF) == Pressed(161, 2) && pressed(2, 0) == Pressed(3, 2));
+		// Its sound starts 2 frames after 368 and stops 2 before the script goes on, but not from 1 to 1.
+		const auto heard = [&](std::uint16_t model) {
+			script::ScriptState press;
+			press.waterLevel = 1;
+			script::Input at;
+			at.waterSwitch = model;
+			std::pair<int, int> on{-1, -1};
+			PT_CHECK(script::start(press, one(pressf), {0, 0, 0}).has_value());
+			for (int k = 0; !press.contexts.empty() && k < 400; ++k) {
+				press.sounds.clear();
+				press.soundsStopped.clear();
+				PT_CHECK(script::step(press, commands, one(pressf), at).has_value());
+				on.first = std::ranges::contains(press.sounds, script::kWaterSound) ? k : on.first;
+				on.second = std::ranges::contains(press.soundsStopped, script::kWaterSound) ? k : on.second;
+			}
+			return on;
+		};
+		PT_CHECK(heard(0xF1) == std::pair(2, 94) && heard(0xF0) == std::pair(-1, -1));
 		PT_CHECK(pressed(std::nullopt, 0xF1).first == -1 && pressed(1, std::nullopt).first == -1);
 	}
 	// Spear Pillar's 582, 93, 396 and 794 (tools/harness/script_spear_pillar.py): 582 gives 12 in its frame; 93 goes

@@ -301,6 +301,15 @@ Result<Next> afterFrontier(ScriptState &state, Context &, const Input &) { retur
 Result<Next> afterTeamPick(ScriptState &state, Context &, const Input &) {
 	return holdIf(state.teamPickScreen.has_value());
 }
+// 368's water: its sound starts as this wait's frames end, plays `answer` frames, and stops as long before the script.
+Result<Next> afterWater(ScriptState &state, Context &c, const Input &input) {
+	const std::uint16_t moves = std::exchange(c.answer, std::uint16_t{0});
+	if (moves != 0) {
+		c.wait = static_cast<std::uint16_t>(moves - 1);
+		return askSound(state, input, kWaterSound).transform([] { return Next::Hold; });
+	}
+	return stopSound(state, input, kWaterSound).transform([&] { return goOnIn(c, kWaterSoundMargin); });
+}
 Result<Next> afterExtraSave(ScriptState &state, Context &, const Input &) { return holdIf(state.extraSaveAsked); }
 Result<Next> afterSave(ScriptState &state, Context &c, const Input &) {
 	return answerWhenDone(state, c, state.saveAsked, state.saveWritten);
@@ -441,6 +450,7 @@ constexpr std::array<Wait, static_cast<std::size_t>(kLastUntil) + 1> kWaits = []
 	at(Until::Gift, afterGift);
 	at(Until::Mount, afterMount);
 	at(Until::PartyPick, afterPartyPick);
+	at(Until::Water, afterWater);
 	at(Until::Trade, afterTrade);
 	at(Until::GymTurn, afterGymTurn);
 	at(Until::Egg, afterEgg);
