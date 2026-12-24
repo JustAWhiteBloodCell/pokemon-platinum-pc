@@ -112,6 +112,9 @@ constexpr std::uint32_t kThrowAfterLine = 8, kOpenAt = 39, kInBallAt = 62, kFirs
 // as Tackle's and Growl's opening commands wait; and the frames a cry wait (command 66) stands for, Starly's cry in
 // mode 9.
 constexpr std::uint32_t kAnimationLead = 10, kCryWaitFrames = 28;
+// The frames a move's line stays after its last sound, at least: between the game's last sound and the hit there are 25
+// to 85 (a guess for the moves not run).
+constexpr std::uint32_t kAfterLastSound = 25;
 
 // Frames between a double battle's two foes' cries as it opens: ours, not measured.
 constexpr std::uint32_t kDoubleCryGap = 30;
@@ -215,10 +218,28 @@ inline Beat hitSound(std::uint32_t factor, std::uint8_t target) {
 
 // A Sound beat heard: unpanned with `sounds`, else with `panned`.
 inline void hear(std::vector<std::uint16_t> &sounds, std::vector<PannedSound> &panned, const Beat &beat) {
-	if (beat.pan == 0) {
+	if (beat.pan == 0 && beat.sweep.every == 0) {
 		sounds.push_back(static_cast<std::uint16_t>(beat.number));
 	} else {
-		panned.push_back({static_cast<std::uint16_t>(beat.number), beat.pan});
+		panned.push_back({static_cast<std::uint16_t>(beat.number), beat.pan, beat.sweep});
+	}
+}
+
+// Asks for what `beat` starts or stops, if it is a Sound, Cry or Stop beat; whether it is.
+template <typename Screen>
+bool heard(Screen &screen, const Beat &beat) {
+	switch (beat.kind) {
+	case Beat::Kind::Sound:
+		hear(screen.sounds, screen.panned, beat);
+		return true;
+	case Beat::Kind::Cry:
+		screen.cries.push_back({static_cast<std::uint16_t>(beat.number), static_cast<std::uint8_t>(beat.entry), panOf(beat.side)});
+		return true;
+	case Beat::Kind::Stop:
+		screen.stopped.push_back(static_cast<std::uint16_t>(beat.number));
+		return true;
+	default:
+		return false;
 	}
 }
 

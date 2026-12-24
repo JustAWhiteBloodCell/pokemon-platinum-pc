@@ -316,6 +316,7 @@ Result<void> GameAudio::hear(const AudioCue &cue) {
 		auto made = voice(p.sequence);
 		if (made) {
 			(*made)->sound->tune(0, static_cast<std::int8_t>(p.pan / 2));
+			(*made)->sweep = p.sweep;
 		}
 		if (auto started = start(std::move(made)); !started) {
 			return started;
@@ -337,6 +338,23 @@ Result<void> GameAudio::hear(const AudioCue &cue) {
 		}
 	}
 	return {};
+}
+
+// A sweep's pan after `samples` more: its steps come at the end of the render that passes their time.
+void GameAudio::movePan(Voice &v, std::uint64_t samples) {
+	if (v.sweep.every == 0) {
+		return;
+	}
+	const auto every = static_cast<std::uint64_t>(v.sweep.every * audio::kSampleRate / kFramesPerSecond);
+	v.swept += samples;
+	const auto steps = static_cast<std::int32_t>(v.swept / every);
+	v.swept %= every;
+	if (steps == 0) {
+		return;
+	}
+	const std::int32_t way = v.sweep.to - v.moved, most = steps * std::int32_t{v.sweep.step};
+	v.moved += std::clamp(way, -most, most);
+	v.sound->tune(0, static_cast<std::int8_t>(v.moved / 2));
 }
 
 Result<void> GameAudio::add(Voice &v, std::span<std::int32_t> sum, double gain) {
@@ -382,6 +400,7 @@ Result<void> GameAudio::render(std::span<std::int16_t> stereo) {
 		Voice &v = *it->second;
 		out = add(v, sum, 1.0);
 		const std::uint64_t rendered = stereo.size() / 2;
+		movePan(v, rendered);
 		const bool cut = v.cutOff != 0 && v.cutOff <= rendered;
 		v.cutOff = v.cutOff == 0 ? 0 : v.cutOff - std::min(v.cutOff, rendered);
 		it = v.sound->finished() || cut || !out ? sounds_.erase(it) : std::next(it);

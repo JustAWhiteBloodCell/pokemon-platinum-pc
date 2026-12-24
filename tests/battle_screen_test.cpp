@@ -73,6 +73,19 @@ void moveSounds() {
 	PT_CHECK(b[2].kind == Kind::Wait && b[2].frames == 6 && b[3].kind == Kind::Cry && b[3].number == 387 && b[3].entry == 9);
 	PT_CHECK(b[4].kind == Kind::Wait && b[4].frames == 28 && b[5].kind == Kind::Sound && b[5].number == 1790);
 	PT_CHECK(b[6].kind == Kind::Wait && total == lead - 10 + pacing.move && b[7].entry == 12);  // then the miss
+	// Two at one time have no wait between them, a stop is asked for, and a sweep goes with its sound.
+	const formats::move_animation::Sweep sweep{117, 4, 6};
+	sounds[0][33] = {Sound{0, SK::Sequence, 1911, 0, -117, 0, sweep}, Sound{0, SK::Sequence, 1833}, Sound{8, SK::Stop, 1911}};
+	s.beats.clear();
+	apps::playTurn(s, turn, battle(sim::battle::Kind::Wild), std::nullopt, data(), text(), pacing, &sounds);
+	PT_CHECK(s.beats.size() > 5 && s.beats[1].kind == Kind::Sound && s.beats[1].sweep == sweep && s.beats[2].kind == Kind::Sound &&
+			 s.beats[3].frames == 8 && s.beats[4].kind == Kind::Stop && s.beats[4].number == 1911);
+	std::vector<std::uint16_t> stopped;
+	for (int frame = 0; frame < 600 && stopped.empty() && !s.beats.empty(); ++frame) {
+		(void)apps::stepBattleScreen(s, {}, pacing);
+		stopped = s.stopped;
+	}
+	PT_CHECK(stopped == std::vector<std::uint16_t>{1911});
 	apps::Pacing off;
 	off.move = off.moveNoScene;
 	apps::BattleScreen quiet = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), off);

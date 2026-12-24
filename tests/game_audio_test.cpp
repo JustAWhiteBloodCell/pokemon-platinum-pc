@@ -166,6 +166,40 @@ void pannedSound(const fs::Tree &tree) {
 	PT_CHECK(right > 0 && right > 4 * left);
 }
 
+// A sweep moves a sound's pan as it plays (play-audio.md, Move sounds), here 1911:
+// louder on the left at first, then on the right. A stop ends the sound.
+void sweptSound(const fs::Tree &tree) {
+	constexpr std::uint16_t kPound = 1911, kEvery = 1;
+	constexpr std::int16_t kSide = 117;
+	auto a = apps::GameAudio::create(tree);
+	PT_CHECK(a.has_value());
+	if (!a) {
+		return;
+	}
+	apps::AudioCue cue;
+	cue.panned = {{kPound, -kSide, {kSide, 2 * kSide, kEvery}}};
+	PT_CHECK(a->hear(cue));
+	std::vector<std::int16_t> samples(2 * audio::kSampleRate / 60);
+	const auto leftMinusRight = [&] {
+		PT_CHECK(a->render(samples));
+		double out = 0;
+		for (std::size_t i = 0; i < samples.size(); i += 2) {
+			out += std::abs(samples[i]) - std::abs(samples[i + 1]);
+		}
+		return out;
+	};
+	const double first = leftMinusRight();
+	double later = 0;
+	for (int frame = 0; frame < 5; ++frame) {
+		later = leftMinusRight();
+	}
+	PT_CHECK(first > 0 && later < 0);
+	apps::AudioCue stop;
+	stop.stoppedSounds = {kPound};
+	PT_CHECK(a->hear(stop));
+	PT_CHECK(leftMinusRight() == 0);
+}
+
 // A cry's mode and pan (play-audio.md, Cries): the faint's lower pitch makes it longer, mode 1 cuts it off after 20
 // frames, and the foe's pan puts it to the right, but to the centre in mono. Samples are rendered a frame at a time.
 void cryModes(const fs::Tree &tree) {
@@ -291,6 +325,7 @@ void playersRom() {
 	speakerQuitsAudio(tree);
 	volume643(tree, music);
 	cries(tree);
+	sweptSound(tree);
 	cryModes(tree);
 	pannedSound(tree);
 }

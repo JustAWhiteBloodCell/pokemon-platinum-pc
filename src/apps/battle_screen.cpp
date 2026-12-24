@@ -164,6 +164,7 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 	screen.sounds.clear();
 	screen.cries.clear();
 	screen.panned.clear();
+	screen.stopped.clear();
 	if (screen.done || screen.menu == BattleMenu::Pockets) {
 		return std::nullopt;
 	}
@@ -283,17 +284,12 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 		return std::nullopt;
 	}
 	// Sounds, cries and the foe's showing take no frame of their own: they happen with the beat after them.
-	while (!screen.beats.empty() &&
-		   (screen.beats.front().kind == Beat::Kind::Sound || screen.beats.front().kind == Beat::Kind::Foe ||
-			screen.beats.front().kind == Beat::Kind::Cry)) {
+	while (!screen.beats.empty()) {
 		const Beat &instant = screen.beats.front();
-		if (instant.kind == Beat::Kind::Sound) {
-			hear(screen.sounds, screen.panned, instant);
-		} else if (instant.kind == Beat::Kind::Cry) {
-			screen.cries.push_back({static_cast<std::uint16_t>(instant.number), static_cast<std::uint8_t>(instant.entry),
-									panOf(instant.side)});
-		} else {
+		if (instant.kind == Beat::Kind::Foe) {
 			screen.foeHidden = instant.number == 0;
+		} else if (!heard(screen, instant)) {
+			break;
 		}
 		screen.beats.pop_front();
 	}

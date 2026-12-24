@@ -69,8 +69,8 @@ struct DrainClock {
 // One thing the screen shows for a while.
 struct Beat {
 	// Sound: asks for sequence `number`; Foe: hides the foe's sprite (number 0) or shows it (1); Cry: asks for species
-	// `number`'s cry in mode `entry`, panned to `side`'s place. They take no frame.
-	enum class Kind : std::uint8_t { Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry };
+	// `number`'s cry in mode `entry`, panned to `side`'s place; Stop: ends sequence `number`. They take no frame.
+	enum class Kind : std::uint8_t { Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry, Stop };
 	Kind kind = Kind::Line;
 	std::uint16_t bank = 0, entry = 0;  // Line: the message
 	std::uint8_t side = 0;              // Line: whose name buffer 0 holds, kPlayerSide the player's; Drain: whose HP
@@ -80,6 +80,7 @@ struct Beat {
 	std::uint32_t number = 0;           // Line: what buffer 1 holds; Exp: the player's total it fills to; Sound, Foe
 	std::uint16_t item = 0;             // Line: when not 0, buffer 1 holds this item's name in place of `number`
 	std::int8_t pan = 0;                // Sound: the game's pan, -127 (left) to 127; 0 plays it unpanned
+	formats::move_animation::Sweep sweep{};  // Sound: how the pan moves
 	bool operator==(const Beat &) const = default;
 };
 
@@ -138,6 +139,7 @@ struct BattleScreen {
 	std::vector<std::uint16_t> sounds;      // what the last step's Sound beats asked for
 	std::vector<Cry> cries;                 // and its Cry beats
 	std::vector<PannedSound> panned;        // and its Sound beats with a pan
+	std::vector<std::uint16_t> stopped;     // and its Stop beats
 	// SHIFT's question (battle.md, Battle style), from askSwitch until answered: the trainer's class and name for its
 	// line, the cursor (0 Switch Pokémon, 1 Keep battling), and the answer for the caller to play (none: keep battling).
 	std::optional<std::array<std::vector<std::uint16_t>, 2>> asking;
@@ -224,6 +226,7 @@ struct DoubleScreen {
 	std::vector<std::uint16_t> sounds;  // what the last step's Sound beats asked for
 	std::vector<Cry> cries;             // and its Cry beats
 	std::vector<PannedSound> panned;    // and its Sound beats with a pan
+	std::vector<std::uint16_t> stopped;  // and its Stop beats
 	bool notice = false;
 	bool ending = false;
 	bool done = false;
@@ -300,6 +303,8 @@ public:
 	[[nodiscard]] const std::vector<Cry> &cries() const { return cries_; }
 	// The sounds with a pan the last step asked for: hits and moves' (play-audio.md, Pans).
 	[[nodiscard]] const std::vector<PannedSound> &panned() const { return panned_; }
+	// The sequences the last step's Stop beats ended.
+	[[nodiscard]] const std::vector<std::uint16_t> &stopped() const { return stopped_; }
 	[[nodiscard]] const std::optional<PocketScreen> &pockets() const { return pockets_; }
 	[[nodiscard]] const std::optional<BattleScreen> &screen() const { return screen_; }
 	[[nodiscard]] const std::optional<DoubleScreen> &doubleScreen() const { return doubleScreen_; }
@@ -330,6 +335,7 @@ private:
 	std::vector<std::uint16_t> sounds_;
 	std::vector<Cry> cries_;
 	std::vector<PannedSound> panned_;
+	std::vector<std::uint16_t> stopped_;
 	MoveSounds moveSounds_;
 	Pacing pacing_;
 	DrainClock drain_{.mode = HpDrain::Fast};

@@ -10,6 +10,7 @@
 
 #include "apps/play.h"
 #include "audio/player.h"
+#include "formats/move_animation.h"
 #include "formats/sound.h"
 #include "fs/tree.h"
 #include "sim/battle.h"
@@ -59,6 +60,7 @@ inline constexpr std::int8_t kCryPanFoe = 117, kCryPanPlayer = -117;
 struct PannedSound {
 	std::uint16_t sequence = 0;
 	std::int8_t pan = 0;
+	formats::move_animation::Sweep sweep{};
 	bool operator==(const PannedSound &) const = default;
 };
 
@@ -159,11 +161,15 @@ private:
 		double gain = 1;  // a volume set by 643, in place of the sequence's own
 		std::uint8_t volume = 127;  // the sequence's own
 		std::uint64_t cutOff = 0;   // samples left before it stops, 0 for none (a cry's mode)
+		std::int32_t moved = 0;     // the pan `sweep` has moved to: the game counts it from 0, not from the first pan
+		formats::move_animation::Sweep sweep{};
+		std::uint64_t swept = 0;    // samples since the pan last moved
 	};
 	explicit GameAudio(formats::sound::Archive archive) : archive_(std::move(archive)) {}
 	rom::Result<std::unique_ptr<Voice>> voice(std::uint16_t sequence);
 	rom::Result<std::unique_ptr<Voice>> cry(const Cry &cry);
 	std::unique_ptr<Voice> voiceOf(std::uint16_t sequence, const audio::LoadedSong &song) const;
+	static void movePan(Voice &voice, std::uint64_t samples);
 	rom::Result<void> add(Voice &voice, std::span<std::int32_t> sum, double gain);
 
 	formats::sound::Archive archive_;

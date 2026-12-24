@@ -43,11 +43,22 @@ script once its objects and its sound are done, or after 90 frames.
 
 ### Time and sound
 
-0 N waits N + 1 frames (the explainer's reading; the one more is a `guess`). 1 waits until the animation's own tasks
-end, a time the script does not say. The sound commands (`likely`, from the explainer):
+A script runs once every 2 frames, and 0 N waits N + 2 of these ticks. 1 waits until the animation's own tasks end, a
+time the script does not say. The sound commands:
 
-- 5 S plays sequence S; 22 S P plays it at pan P; 24 S P … plays it at pan P and moves the pan; 35 and 36 replay it
-  from a task; 44 S stops it.
+- 5 S plays sequence S; 22 S P plays it at pan P; 24 S A B T I plays it at pan A and moves the pan toward B every
+  I + 1 ticks. The moves count from the centre, not from A: the first sets the pan to T, the next to 2 T, on B's side
+  (T is 4 or 8 and I is 2 in every script);
+- 25 S P I C plays S at pan P C times, the first a tick after the command, then every I + 1 ticks; 26 S P D plays it
+  once, D + 1 ticks after the command. The script goes on meanwhile;
+- 44 S stops S at once. No script holds 35 or 36, which the explainer read as replays.
+
+The times and the sequences are `confirmed` by `tools/harness/audio_move_sounds.py`: every start and stop comes within a
+frame of the script's in the 16 moves run, among them 6 (24, 26), 17 and 61 (25) and 75 (25, 44). It checks scripts
+that run straight, with no task's wait after the first sound. The pan's
+moves are `confirmed` by the same tool in moves 6 and 41, whose calls of the pan's routine (0x02005818) give T, 2 T and
+so on, 6 frames apart. The first pans are the explainer's reading (`likely`), and the cry commands too:
+
 - 65 M P V plays the attacker's cry in mode M at pan P and volume V; 66 waits until that cry has ended.
 - A pan is the script's for an attacker on the player's side, -127 (left) to 127; for the foe's it is turned:
   `confirmed` by `tools/harness/audio_battle.py`, where the foe's Growl (`65 9 -117 100`) cries at pan 117.
@@ -60,9 +71,10 @@ Growl's second cry (mode 10) starts when the first ends, 28 frames later (its 66
 
 ## In the engine
 
-`formats::move_animation::soundsOf` walks a script for an attacker on either side and gives its sounds in order: each
-sequence started or stopped, cry and cry wait, with the frame counted from the 0 waits before it and the pan turned for
-the side. Where the script branches on the battle it takes the first way, but 13 by the side. It refuses a command
+`formats::move_animation::soundsOf` walks a script for an attacker on either side and gives its sounds by time: each
+sequence started (25's and 26's at their own times) or stopped, cry and cry wait, with the frame counted from the 0
+waits before it and the pan, with its moves, turned for the side. A wait for a task (1, 20) counts no frames, so what
+comes after one in the script is early. Where the script branches on the battle it takes the first way, but 13 by the side. It refuses a command
 outside the table, operands, a block or a jump outside the script, nesting over three, and a script that runs 65,536
 commands. `battledata_test` checks it on synthetic scripts and, with `PT_ROM`, reads every member for both sides:
 Tackle plays 1833 at pan 117, and the foe's Growl cries in mode 9 at 117, waits, and cries in mode 10.

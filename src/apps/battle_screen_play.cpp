@@ -89,6 +89,7 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 	sounds_ = doubleScreen_->sounds;
 	cries_ = doubleScreen_->cries;
 	panned_ = doubleScreen_->panned;
+	stopped_ = doubleScreen_->stopped;
 	if (choices) {
 		auto turn = game.chooseDouble(*choices);
 		if (!turn) {
@@ -170,12 +171,14 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 	screen_->sounds.clear();
 	screen_->cries.clear();
 	screen_->panned.clear();
+	screen_->stopped.clear();
 	std::optional<sim::wild::Choice> choice = screen_->menu == BattleMenu::Pockets
 												  ? stepPockets(game, pressed)
 												  : stepBattleScreen(*screen_, pressed, pacing_, drain_, pointer);
 	sounds_.insert(sounds_.end(), screen_->sounds.begin(), screen_->sounds.end());
 	cries_ = screen_->cries;
 	panned_ = screen_->panned;
+	stopped_ = screen_->stopped;
 	if (choice) {
 		const bool switching = choice->kind == sim::wild::Choice::Kind::Switch;
 		const bool waited = sim::wild::waiting(game.wild());

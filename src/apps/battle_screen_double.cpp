@@ -94,6 +94,7 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 	screen.sounds.clear();
 	screen.cries.clear();
 	screen.panned.clear();
+	screen.stopped.clear();
 	if (screen.done) {
 		return std::nullopt;
 	}
@@ -198,15 +199,7 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 		return std::nullopt;
 	}
 	// Sounds and cries take no frame of their own: they happen with the beat after them.
-	while (!screen.beats.empty() &&
-		   (screen.beats.front().kind == Beat::Kind::Sound || screen.beats.front().kind == Beat::Kind::Cry)) {
-		const Beat &instant = screen.beats.front();
-		if (instant.kind == Beat::Kind::Sound) {
-			hear(screen.sounds, screen.panned, instant);
-		} else {
-			screen.cries.push_back({static_cast<std::uint16_t>(instant.number), static_cast<std::uint8_t>(instant.entry),
-									panOf(instant.side)});
-		}
+	while (!screen.beats.empty() && heard(screen, screen.beats.front())) {
 		screen.beats.pop_front();
 	}
 	if (screen.beats.empty()) {

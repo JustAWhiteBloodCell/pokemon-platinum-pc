@@ -6,7 +6,7 @@
 
 ## The kinds of sound
 
-The README counts these 27 kinds of sound the game plays: 22 are played, 5 are not (2026-12-23).
+The README counts these 27 kinds of sound the game plays: 23 are played, 4 are not (2026-12-23).
 
 | | Kind | Where |
 |---|---|---|
@@ -34,7 +34,7 @@ The README counts these 27 kinds of sound the game plays: 22 are played, 5 are n
 | 22 | Missing: the bicycle's music across zones | |
 | 23 | The surfing music | The field's music |
 | 24 | The special battles' music (legendary Pokémon) | The battles' music |
-| 25 | Missing: a move's stopped and replayed sounds | |
+| 25 | A move's stopped, repeated and delayed sounds, and those whose pan moves | Move sounds |
 | 26 | The forms' cries | Cries |
 | 27 | Missing: Chatot's recorded cry | |
 
@@ -176,9 +176,11 @@ A move's animation asks for its sounds through its script ([move-animations.md](
 `readMoveSounds` reads every script for both sides as the battle screen is made, and `playTurn` splits the move's
 line where they come: from the line's letters being out, 10 frames (Tackle's and Growl's opening wait, `likely`, from
 one harness run), then each sound at its frame, a sequence as a Sound beat and a cry as the attacker's Cry beat; a cry
-wait (66) stands for 28 frames, Starly's cry in mode 9 (`guess` for others). With the battle scene OFF there is no
-animation and no sound. Not done: a sequence's stop (44), sounds a task replays (35, 36), and the line's
-own timing against the game's. A double battle's moves ask for theirs the same way, the script of the attacker's
+wait (66) stands for 28 frames, Starly's cry in mode 9 (`guess` for others). A Stop beat ends its sequence, and a
+sweep goes with its sound to `GameAudio`, which moves the pan as it renders. The line stays 25 frames or more after
+its last sound (`guess`). With the battle scene OFF there is no
+animation and no sound. Not done: the waits for an
+animation's task, after which a script's sounds come early, and the line's own timing against the game's. A double battle's moves ask for theirs the same way, the script of the attacker's
 side. `battle_screen_test` checks the split on a synthetic script, and in play that Tackle's
 line asks for its sound with the scene on and none with it off.
 

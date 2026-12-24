@@ -245,15 +245,24 @@ void animationSounds() {
 	using Kind = anim::SoundKind;
 	const Blob plain = words({22, 1833, 117, 0, 5, 5, 1500, 4});
 	auto mine = anim::soundsOf(plain, false), foes = anim::soundsOf(plain, true);
-	PT_CHECK((mine && mine->size() == 2 && (*mine)[0] == anim::Sound{0, Kind::Sequence, 1833, 0, 117, 0} &&
-			  (*mine)[1] == anim::Sound{6, Kind::Sequence, 1500, 0, 0, 0}));
+	PT_CHECK((mine && mine->size() == 2 && (*mine)[0] == anim::Sound{0, Kind::Sequence, 1833, 0, 117, 0, {}} &&
+			  (*mine)[1] == anim::Sound{14, Kind::Sequence, 1500, 0, 0, 0, {}}));
 	PT_CHECK(foes && foes->size() == 2 && (*foes)[0].pan == -117);
 	auto loop = anim::soundsOf(words({2, 3, 22, 10, 0, 0, 1, 3, 4}), false);
-	PT_CHECK(loop && loop->size() == 3 && (*loop)[1].frame == 2 && (*loop)[2].frame == 4);
+	PT_CHECK(loop && loop->size() == 3 && (*loop)[1].frame == 6 && (*loop)[2].frame == 12);
 	// A call to word 3: the cry, its wait, and back to the end.
 	auto call = anim::soundsOf(words({10, 2, 4, 65, 9, -117, 100, 66, 0, 11}), true);
-	PT_CHECK((call && call->size() == 2 && (*call)[0] == anim::Sound{0, Kind::Cry, 0, 9, 117, 100} &&
+	PT_CHECK((call && call->size() == 2 && (*call)[0] == anim::Sound{0, Kind::Cry, 0, 9, 117, 100, {}} &&
 			  (*call)[1].kind == Kind::CryWait));
+	// 25 again and again, 26 later, 24 with its pan moving, and 44 (tools/harness/audio_move_sounds.py).
+	auto again = anim::soundsOf(words({25, 1979, 117, 8, 3, 26, 1905, 117, 3, 44, 2120, 4}), false);
+	PT_CHECK((again && *again == std::vector<anim::Sound>{{0, Kind::Stop, 2120, 0, 0, 0, {}},
+														  {2, Kind::Sequence, 1979, 0, 117, 0, {}},
+														  {8, Kind::Sequence, 1905, 0, 117, 0, {}},
+														  {20, Kind::Sequence, 1979, 0, 117, 0, {}},
+														  {38, Kind::Sequence, 1979, 0, 117, 0, {}}}));
+	auto swept = anim::soundsOf(words({24, 1911, -117, 117, 4, 2, 4}), true);
+	PT_CHECK((swept && *swept == std::vector<anim::Sound>{{0, Kind::Sequence, 1911, 0, 117, 0, {-117, 4, 6}}}));
 	auto block = anim::soundsOf(words({55, 2, 7, 7, 5, 9, 4}), false);
 	PT_CHECK(block && block->size() == 1 && (*block)[0].number == 9);
 	// 13 takes its first way for the player's side and its second for the foe's.

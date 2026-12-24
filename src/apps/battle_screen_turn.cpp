@@ -21,10 +21,25 @@ using namespace battle_parts;
 
 namespace battle_parts {
 
+namespace {
+
+// The beat of a move animation's sound; `cries` as playUsed's.
+Beat beatOf(const formats::move_animation::Sound &s, std::uint16_t cries, std::uint8_t side) {
+	using Kind = formats::move_animation::SoundKind;
+	if (s.kind == Kind::Cry) {
+		return cry(cries, s.mode, side);
+	}
+	Beat beat = sound(s.number, static_cast<std::int8_t>(std::clamp(s.pan, -127, 127)));
+	beat.kind = s.kind == Kind::Stop ? Beat::Kind::Stop : Beat::Kind::Sound;
+	beat.sweep = s.sweep;
+	return beat;
+}
+
+}  // namespace
+
 void playUsed(std::deque<Beat> &beats, Beat used, const std::vector<formats::move_animation::Sound> &sounds,
 			  std::uint16_t cries, std::uint8_t side) {
 	using Kind = formats::move_animation::SoundKind;
-	const std::uint32_t total = used.frames, start = used.out + kAnimationLead;
 	std::uint32_t now = 0, waited = 0;
 	bool first = true;
 	for (const formats::move_animation::Sound &s : sounds) {
@@ -32,26 +47,23 @@ void playUsed(std::deque<Beat> &beats, Beat used, const std::vector<formats::mov
 			waited += kCryWaitFrames;
 			continue;
 		}
-		if (s.kind == Kind::Stop) {
-			continue;
-		}
-		const std::uint32_t at = std::min(total, start + s.frame + waited);
+		const std::uint32_t at = used.out + kAnimationLead + s.frame + waited;
 		if (first) {
-			used.frames = used.out = at;
-			beats.push_back(used);
+			Beat shown = used;
+			shown.frames = shown.out = at;
+			beats.push_back(shown);
 			first = false;
 		} else if (at > now) {
 			beats.push_back(wait(at - now));
 		}
 		now = std::max(now, at);
-		beats.push_back(s.kind == Kind::Cry ? cry(cries, s.mode, side)
-															   : sound(s.number, static_cast<std::int8_t>(std::clamp(s.pan, -127, 127))));
+		beats.push_back(beatOf(s, cries, side));
 	}
 	if (first) {
 		used.out = used.frames;  // the move's animation is not cut short
 		beats.push_back(used);
-	} else if (total > now) {
-		beats.push_back(wait(total - now));
+	} else {
+		beats.push_back(wait(std::max(used.frames, now + kAfterLastSound) - now));
 	}
 }
 

@@ -1,5 +1,6 @@
 #include "formats/move_animation.h"
 
+#include <algorithm>
 #include <array>
 #include <optional>
 #include <string>
@@ -14,7 +15,7 @@ constexpr std::size_t kDepth = 3;  // loops and calls each
 
 enum Command : std::uint32_t {
 	kWait = 0, kLoop = 2, kLoopEnd = 3, kEnd = 4, kPlay = 5, kCall = 10, kReturn = 11, kBySide = 13, kIfEqual = 14,
-	kJump = 15, kPlayPanned = 22, kPlaySwept = 24, kStop = 44, kList = 45, kBlock = 55, kIfKind = 64, kCry = 65,
+	kJump = 15, kPlayPanned = 22, kPlaySwept = 24, kPlayAgain = 25, kPlayLater = 26, kStop = 44, kList = 45, kBlock = 55, kIfKind = 64, kCry = 65,
 	kCryWait = 66, kSwitch = 70, kIfTrue = 71, kIfSame = 72, kLongList = 78,
 };
 constexpr std::uint32_t kCommandCount = 85;
@@ -27,6 +28,8 @@ constexpr std::array<std::uint8_t, kCommandCount> kOperands{
 	1, 2, 3, 4, 8, 6, 0, 2, 2, 1, kNotReached, 0, 0, 1, 4, 0, 1, 1, 2, 2, 3,                       // 44-64
 	3, 1, 0, 1, 1, 5, 1, 1, 2, 2, 3, 2, 2, 9, 2, 1, 2, 3, 1, 0,                                    // 65-84
 };
+// The scripts run once every 2 frames (move-animations.md, Time and sound).
+constexpr std::uint32_t kFramesATick = 2, kMaxTicks = 65536;
 constexpr std::size_t kListCount = 2, kLongListCount = 9;  // the operand that holds 45's and 78's own count
 
 struct Walk {
@@ -76,13 +79,30 @@ std::int32_t panOf(const Walk &w, std::size_t i, bool foe) {
 	return foe ? -w.signedWord(i) : w.signedWord(i);
 }
 
+// A sound's delay or count, from a script that may hold anything.
+std::uint32_t ticks(const Walk &w, std::size_t i) { return std::min(*w.word(i), kMaxTicks); }
+
 void hear(const Walk &w, std::uint32_t command, bool foe, std::vector<Sound> &out) {
 	const std::size_t a = w.at + 1;
+	constexpr std::uint32_t kMostRepeats = 256;
 	const auto number = [&](std::size_t i) { return static_cast<std::uint16_t>(*w.word(i)); };
 	if (command == kPlay) {
 		out.push_back({w.frame, SoundKind::Sequence, number(a), 0, 0, 0});
-	} else if (command == kPlayPanned || command == kPlaySwept) {
+	} else if (command == kPlayPanned) {
 		out.push_back({w.frame, SoundKind::Sequence, number(a), 0, panOf(w, a + 1, foe), 0});
+	} else if (command == kPlaySwept) {
+		const Sweep sweep{static_cast<std::int16_t>(std::clamp(panOf(w, a + 2, foe), -127, 127)),
+						  static_cast<std::uint16_t>(ticks(w, a + 3)),
+						  static_cast<std::uint16_t>(std::min(kFramesATick * (ticks(w, a + 4) + 1), std::uint32_t{0xFFFF}))};
+		out.push_back({w.frame, SoundKind::Sequence, number(a), 0, panOf(w, a + 1, foe), 0, sweep});
+	} else if (command == kPlayAgain) {
+		for (std::uint32_t k = 0; k < std::min(ticks(w, a + 3), kMostRepeats); ++k) {
+			out.push_back({w.frame + kFramesATick * (1 + k * (ticks(w, a + 2) + 1)), SoundKind::Sequence, number(a), 0,
+						   panOf(w, a + 1, foe), 0});
+		}
+	} else if (command == kPlayLater) {
+		out.push_back({w.frame + kFramesATick * (ticks(w, a + 2) + 1), SoundKind::Sequence, number(a), 0,
+					   panOf(w, a + 1, foe), 0});
 	} else if (command == kStop) {
 		out.push_back({w.frame, SoundKind::Stop, number(a), 0, 0, 0});
 	} else if (command == kCry) {
@@ -108,7 +128,7 @@ Result<bool> advance(Walk &w, std::uint32_t command, std::size_t operands, bool 
 	case kEnd:
 		return false;
 	case kWait:
-		w.frame += *w.word(a) + 1;
+		w.frame += kFramesATick * (ticks(w, a) + 2);
 		break;
 	case kLoop:
 		if (w.loopDepth == kDepth) {
@@ -183,6 +203,7 @@ Result<std::vector<Sound>> soundsOf(Bytes script, bool foe) {
 			return std::unexpected(more.error());
 		}
 		if (!*more) {
+			std::ranges::stable_sort(out, {}, &Sound::frame);
 			return out;
 		}
 	}

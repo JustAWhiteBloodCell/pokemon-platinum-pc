@@ -512,6 +512,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 				if (battleStepped) {
 					cue.cries.insert(cue.cries.end(), battle->cries().begin(), battle->cries().end());
 					cue.panned.insert(cue.panned.end(), battle->panned().begin(), battle->panned().end());
+					cue.stoppedSounds.insert(cue.stoppedSounds.end(), battle->stopped().begin(), battle->stopped().end());
 				}
 				speaker.hear(cue);
 			}
