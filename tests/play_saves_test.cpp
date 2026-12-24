@@ -288,6 +288,7 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(options.scripts.score == 40 && options.scripts.records[5] == 7 && options.scripts.records[0x50] == 9);
 	PT_CHECK(options.scripts.accessories[3] == 2 && options.scripts.backdrops[4] == 0 && options.scripts.backdrops[0] == 0x12);
 	options.scripts.score = 41;  // as 608 would leave it
+	options.scripts.chatter.assign(script::kChatterBytes, 0x5A);  // as 92 would
 	// As 709 0 0 and 721 0 would leave them (script-commands/700-799.md, Commands 709 and 721).
 	options.scripts.frontierClears.records[0x0B / 8] = 1 << 0x0B % 8;
 	options.scripts.frontierClears.records[0x23 / 8] = 1 << 0x23 % 8;
@@ -338,6 +339,7 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK((*game)->scripts().groups && (*(*game)->scripts().groups)[3].group[0] == 0x12C);
 	PT_CHECK(back && back->groups[3].group[0] == 0x12C && back->groups == s.groups);
 	PT_CHECK(back && (*game)->scripts().coins == back->coins);
+	PT_CHECK(back && back->chatter == std::vector<std::uint8_t>(script::kChatterBytes, 0x5A));
 	if (back) {
 		auto kept = formats::readRecords(back->records);
 		PT_CHECK(kept && (*kept)[script::kScoreRecord] == 41 && (*kept)[5] == 8 && (*kept)[0x50] == 9);

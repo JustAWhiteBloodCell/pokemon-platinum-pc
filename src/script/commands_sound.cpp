@@ -333,6 +333,13 @@ Result<Flow> onSlopeRide(Machine &m) {
 
 }  // namespace
 
+void stepMusicFade(ScriptState &state) {
+	state.soundTick = !state.soundTick;
+	if (state.soundTick && state.musicVolume.left > 0) {
+		--state.musicVolume.left;
+	}
+}
+
 Result<void> stopSound(ScriptState &state, const Input &input, std::uint16_t n) {
 	state.soundsStopped.push_back(n);
 	if (!input.soundOf) {

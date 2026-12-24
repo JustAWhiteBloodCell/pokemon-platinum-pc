@@ -291,9 +291,13 @@ struct Input {
 	// Each party member's six effort values summed (A + 0x10 to + 0x15), in party order, asked by 563; none where no
 	// party is given, and 563 then fails.
 	std::optional<std::vector<std::uint16_t>> partyEffort = {};
-	// A party slot's species, gender, language, game and name, asked by 696; empty where no party is given, and 696
-	// then fails.
+	// A party slot's species, gender, language, game and name, asked by 696 and 652; empty where no party is given, and
+	// they then fail.
 	MemberNoteOf memberNote = {};
+	// Whether a microphone starts when 90 asks for one, and what it heard: kChatterBytes * 2 samples at 2000 a second,
+	// asked by 92, silence where fewer. Play has none (O269), so the scripts say that it did not work.
+	bool microphone = false;
+	std::span<const std::int8_t> heard = {};
 	// How many species 1-493 the Pokédex has seen, asked by 288; none where no Pokédex is given.
 	std::optional<std::uint16_t> seen = {};
 	// The species 1-493 caught (caught and seen bits both set), asked by 289; and the same without the species the
@@ -574,6 +578,13 @@ Result<void> start(ScriptState &state, const Files &files, const formats::Script
 // Runs context `index` until it yields, ends or fails. Ending leaves the context in place; step removes it.
 Result<Flow> run(ScriptState &state, const Commands &commands, const Files &files, const Input &input,
 				 std::size_t index, rom::Bytes file, std::size_t limit = kCommandsPerFrame);
+
+// What 92 keeps of what the microphone heard: kChatterBytes, two samples of 4 bits in each, the first in the low half
+// (docs/re/sound.md, Chatot's recorded cry); silence past `heard`'s end.
+std::vector<std::uint8_t> packChatter(std::span<const std::int8_t> heard);
+// One frame of the music's fade (84, 85), which falls on every other one, and of the picture's movement (653).
+void stepMusicFade(ScriptState &state);
+void stepPicture(ScriptState &state);
 
 // One frame: every context in order counts its wait down, keeps waiting for what it waits for, or runs; contexts that
 // end are removed. The first failure stops the frame and is returned; its context stays, at the command that failed.

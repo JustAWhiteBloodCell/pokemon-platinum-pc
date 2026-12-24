@@ -183,6 +183,7 @@ Result<Next> afterGoodsShop(ScriptState &state, Context &, const Input &) {
 }
 Result<Next> afterStarter(ScriptState &state, Context &, const Input &) { return holdIf(state.starterScreen); }
 Result<Next> afterPartyPick(ScriptState &state, Context &, const Input &) { return holdIf(state.partyScreen); }
+Result<Next> afterPicture(ScriptState &s, Context &, const Input &) { return holdIf(s.picture && s.picture->moving); }
 Result<Next> afterTrade(ScriptState &state, Context &, const Input &) { return holdIf(state.tradeDemo.has_value()); }
 Result<Next> afterWarp(ScriptState &state, Context &, const Input &) { return holdIf(state.warpTo.has_value()); }
 Result<Next> afterMount(ScriptState &state, Context &, const Input &) { return holdIf(state.mount.has_value()); }
@@ -452,6 +453,7 @@ constexpr std::array<Wait, static_cast<std::size_t>(kLastUntil) + 1> kWaits = []
 	at(Until::PartyPick, afterPartyPick);
 	at(Until::Water, afterWater);
 	at(Until::Trade, afterTrade);
+	at(Until::Picture, afterPicture);
 	at(Until::GymTurn, afterGymTurn);
 	at(Until::Egg, afterEgg);
 	at(Until::Naming, afterNaming);
@@ -694,10 +696,8 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 			state.propAnimation.reset();
 		}
 	}
-	state.soundTick = !state.soundTick;
-	if (state.soundTick && state.musicVolume.left > 0) {
-		--state.musicVolume.left;
-	}
+	stepMusicFade(state);
+	stepPicture(state);
 	if (state.fade && state.fade->elapsed < fadeFrames(*state.fade)) {
 		++state.fade->elapsed;
 	}

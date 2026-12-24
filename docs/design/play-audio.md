@@ -265,7 +265,7 @@ A Pokémon cries as its species, but Shaymin's Sky form as number 494 (`formats:
 The recorded cry of a save's Chatot (`ScriptState::chatter`, from save section 22; [sound.md](../re/sound.md), Cries) plays
 in place of its ordinary one, by `audio::Recording`: for 76, which draws its rate from the field generator, and for the
 player's Chatot in a battle (`AudioCues::addBattleCries`), as recorded, without the game's draw. Not done: recording one,
-which needs a microphone, and the other screens' cries.
+which needs a microphone (O269), and the other screens' cries.
 
 The battle screen asks for them with Cry beats, which take no frame (battle-view.md): a single battle's foe as it
 opens (mode 11 at half its HP or less, else 0), the fighter after "Go!" as it opens and as it is switched in, and a

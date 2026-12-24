@@ -41,6 +41,7 @@ struct ScriptState {
 	// rate factor 76 drew for it last.
 	std::vector<std::uint8_t> chatter;
 	std::uint16_t chatterRate = 0;
+	bool microphoneOn = false;  // from 90 to 91
 	// Asked by 824: person 0xF is lifted to a height set by their tile x; the field makes it and clears this.
 	bool lift = false;
 	// Asked by 817: the people with ids `kRaisedIds` go up to `kRaisedTiles`; the field makes it and clears this.
@@ -169,7 +170,7 @@ struct ScriptState {
 	// The entries 135 and 143 put in section 12's other lists, in order, for play to write at the step's end as it
 	// writes `storeAdds`; their later answers see them. At most kStoreListSlots of each list.
 	std::vector<ListAdd> listAdds;
-	// The picture 520 shows, until 521 closes it.
+	// The picture 520 or 652 shows, until 521 closes it.
 	std::optional<SpeciesPicture> picture;
 	// The message the scripts last asked for (command 44), for the message box to show.
 	std::optional<Message> message;

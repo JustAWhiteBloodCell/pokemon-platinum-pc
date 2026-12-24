@@ -772,6 +772,7 @@ Commands Commands::engine() {
 	addGroupCommands(c);
 	addLinkCommands(c);
 	addUndergroundCommands(c);
+	addChatotCommands(c);
 	addDexCommands(c);
 	addTutorCommands(c);
 	addContestCommands(c);

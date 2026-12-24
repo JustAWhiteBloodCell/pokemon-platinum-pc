@@ -46,6 +46,79 @@ void currentMusic() {
 	}
 }
 
+// The commands of Chatot's cry (tools/harness/audio_chatot_script.py). 90 with no microphone answers 0, with one 1
+// and 0 while it is on; 92 packs what it heard, 4 bits a sample, and 89 then answers 1.
+void chatotCry() {
+	const auto commands = script::Commands::engine();
+	{
+		constexpr std::uint16_t kHas = 89, kStart = 90, kStop = 91, kKeep = 92;
+		Builder f(1);
+		f.entry(0);
+		f.op(kHas).u16(0x4080).op(kStart).u16(0x4081).op(kStart).u16(0x4082).op(kStop).op(kKeep);
+		f.op(kHas).u16(0x4083).op(cmd::end);
+		const Blob file = f.done();
+		const std::array<std::int8_t, 5> heard{-128, 127, -15, 16, -17};
+		for (const bool microphone : {false, true}) {
+			script::Input in;
+			in.microphone = microphone;
+			in.heard = heard;
+			script::ScriptState s;
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+			PT_CHECK(script::load(script::save(s)) == s);
+			for (int frame = 0; frame < 2; ++frame) {
+				PT_CHECK(!s.contexts.empty() && script::step(s, commands, one(file), in));
+			}
+			PT_CHECK(s.contexts.empty() && !s.microphoneOn);
+			PT_CHECK(script::variable(s, 0x4080) == 0 && script::variable(s, 0x4081) == (microphone ? 1 : 0));
+			PT_CHECK(script::variable(s, 0x4082) == 0 && script::variable(s, 0x4083) == 1);
+			PT_CHECK(s.chatter.size() == script::kChatterBytes && s.chatter[0] == 0xF0 && s.chatter[1] == 0x98);
+			PT_CHECK(s.chatter[2] == 0x87 && s.chatter[3] == 0x88 && s.chatter.back() == 0x88);
+		}
+	}
+	// 652 shows a member and marks its species seen, on 8 frames later; 653 moves it, on at the next; 654 waits for the
+	// movement's end, 109 frames after 653, or 4 frames with none; 521 closes the picture.
+	{
+		constexpr std::uint16_t kShow = 652, kMove = 653, kWait = 654, kClose = 521;
+		script::Input in;
+		in.memberNote = [](std::uint16_t slot) {
+			return slot == 1 ? std::optional{script::MemberNote{441, 1, 2, 12, {}}} : std::nullopt;
+		};
+		const auto count = [&](script::ScriptState &s, const Blob &file, auto &&until) {
+			int frames = 0;
+			for (; !until(s) && frames < 300; ++frames) {
+				PT_CHECK(script::step(s, commands, one(file), in));
+			}
+			return frames;
+		};
+		for (const bool moves : {true, false}) {
+			Builder f(1);
+			f.entry(0);
+			f.op(kShow).u16(1);
+			if (moves) {
+				f.op(kMove);
+			}
+			f.op(kWait).u16(0x4080).op(kClose).op(cmd::end);
+			const Blob file = f.done();
+			script::ScriptState s;
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+			PT_CHECK((s.picture == script::SpeciesPicture{441, 1, 0, 1}) && s.seenSpecies == std::vector<std::uint16_t>{441});
+			if (moves) {
+				PT_CHECK(count(s, file, [](const script::ScriptState &t) { return t.picture->moving > 0; }) == 8);
+				PT_CHECK(script::load(script::save(s)) == s);
+			}
+			PT_CHECK(count(s, file, [](const script::ScriptState &t) { return !t.picture; }) ==
+					 (moves ? script::kPictureMoveFrames : 8 + 4));
+		}
+		for (const std::uint16_t alone : {kShow, kMove}) {  // no member in slot 0, no picture
+			Builder f(1);
+			f.entry(0);
+			f.op(alone).u16(0).op(cmd::end);
+			script::ScriptState s;
+			PT_CHECK(!runAll(s, f.done()));
+		}
+	}
+}
+
 }  // namespace
 
 void flow1() {
@@ -504,4 +577,5 @@ void flow1() {
 		script::ScriptState none;
 		PT_CHECK(!runAll(none, bad.done()));
 	}
+	chatotCry();
 }

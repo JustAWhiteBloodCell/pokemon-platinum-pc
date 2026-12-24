@@ -617,6 +617,11 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	if (scripts_.screen == script::Screen::GameClear && scripts_.firstClear) {
 		s.fameEntered = sim::clock::seconds(now());
 	}
+	// Chatot's cry as the scripts have it (92), section 22.
+	if (scripts_.chatter.size() == s.chatotCry.samples.size()) {
+		s.chatotCry.recorded = true;
+		std::ranges::copy(scripts_.chatter, s.chatotCry.samples.begin());
+	}
 	auto out = formats::writeSave(saveFile_, s);
 	if (out && scripts_.screen == script::Screen::GameClear) {
 		const formats::FameDate today{date_[0], date_[1], date_[2]};  // the year from 2000

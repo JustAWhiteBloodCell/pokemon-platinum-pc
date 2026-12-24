@@ -444,9 +444,10 @@ table.
 
 ## Chatot's cry
 
-Section 22 (block 0 + 0x64EC, 0x3EC bytes), `likely` (the explainer): a u32, 1 when a cry is recorded; then 1,000 bytes, 2,000
-samples of 4 bits, the low half of each byte first, a sample worth (n − 8) × 16, at 2,000 a second. Command 92 writes it;
-the word goes back to 0 when the party has no Chatot left.
+Section 22 (block 0 + 0x64EC, 0x3EC bytes): a u32, 1 when a cry is recorded; then 1,000 bytes, 2,000 samples of 4
+bits, the low half of each byte first. Command 92 writes it (`confirmed`, script-commands/000-099.md, Commands 89 to
+92). `likely` (the explainer): a sample is worth (n − 8) × 16, at 2,000 a second, and the word goes back to 0 when the
+party has no Chatot left. Play saves the recording of `ScriptState::chatter`.
 
 ## The honey trees
 
@@ -725,7 +726,7 @@ verified: the Pokédex's form record, a held item given or taken setting the for
 
 ## Next
 
-1. Play's own writes to the journal, the television, the honey trees, the mailbox and Chatot's cry ([O251](../open-items.md)).
+1. Play's own writes to the journal, the television, the honey trees and the mailbox ([O251](../open-items.md)).
 
 ## The reader
 

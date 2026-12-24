@@ -89,6 +89,7 @@ void addTvCommands(Commands &c);
 void addGroupCommands(Commands &c);
 void addLinkCommands(Commands &c);
 void addUndergroundCommands(Commands &c);
+void addChatotCommands(Commands &c);
 void addDexCommands(Commands &c);
 void addTutorCommands(Commands &c);
 void addContestCommands(Commands &c);

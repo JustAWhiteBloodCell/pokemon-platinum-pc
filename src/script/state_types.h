@@ -80,8 +80,9 @@ enum class Until : std::uint8_t {
 	Frontier = 43,  // the Battle Frontier scene 708 started to be over
 	TeamPick = 44,  // the team pick 477's case 30 opened to close
 	Water = 45,  // the Pastoria Gym's water to have moved, its sound playing `answer` frames of it (command 368)
+	Picture = 46,  // the picture's movement 653 started to end (command 654)
 };
-inline constexpr Until kLastUntil = Until::Water;
+inline constexpr Until kLastUntil = Until::Picture;
 // A screen a command opens and waits on (script-commands/100-199.md, Commands 169, 170, 800 and 738).
 // The screens the screen commands open (game-scripts.md, Screens).
 enum class Screen : std::uint8_t {
@@ -379,11 +380,17 @@ struct Blink {
 	bool hidden = false;
 	bool operator==(const Blink &) const = default;
 };
-// The Pokémon picture 520 shows in a window until 521 closes it (script-commands/500-599.md, Commands 520 and 521):
+// The frames a picture's Pokémon moves for, whatever its species (script-commands/600-699.md, Commands 652 to 654).
+inline constexpr std::uint8_t kPictureMoveFrames = 109;
+inline constexpr std::uint8_t kNoPictureSlot = 0xFF;  // 520's picture is of no member
+
+// The Pokémon picture 520 or 652 shows in a window until 521 closes it (script-commands/500-599.md, Commands 520 and 521):
 // a species and the gender its picture is drawn with (0 male, 1 female, 2 none).
 struct SpeciesPicture {
 	std::uint16_t species = 0;
 	std::uint8_t gender = 0;
+	std::uint8_t moving = 0;  // the frames its movement has left (command 653)
+	std::uint8_t slot = kNoPictureSlot;  // the party member it shows (command 652), whose form and colours it has
 	bool operator==(const SpeciesPicture &) const = default;
 };
 inline constexpr std::uint8_t kLastPictureGender = 2;
