@@ -11,6 +11,7 @@
 #include "apps/naming_screen.h"
 #include "apps/play_frontier_view.h"
 #include "apps/poketch_view.h"
+#include "apps/pt_play_notice.h"
 #include "apps/pt_play_parts.h"
 #include "apps/records_screen.h"
 #include "apps/records_screen_frontier.h"
@@ -94,6 +95,10 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		return failed(poketch.error().message);
 	}
 	apps::FrontierScenePlay frontierScene(tree);
+	auto notices = Notices::create(tree);
+	if (!notices) {
+		return failed(notices.error().message);
+	}
 	const auto makeDrawing = [&]() -> rom::Result<void> {
 		battle->forget();
 		menus->forget();
@@ -104,6 +109,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		frontierScene.forget();
 		trade->forget();
 		cutIn->forget();
+		notices->forget();
 		poketch->forget();
 		drawing.reset();
 		starterDrawing.reset();
@@ -129,6 +135,14 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	if (auto made = makeDrawing(); !made) {
 		return failed(made.error().message);
 	}
+	// A part of the picture that cannot be drawn is left out, but not with --stop-on-error.
+	const auto leaveOut = [&](const rom::Error &e) -> rom::Result<void> {
+		if (args.stopOnError) {
+			return std::unexpected(e);
+		}
+		notices->tell(e.message, WentOn::LeftOut, platform::Window::now());
+		return {};
+	};
 
 	// The field with the scripts' menus over it; the board takes the message box's place.
 	const auto fieldScene = [&]() -> rom::Result<render::Scene> {
@@ -173,7 +187,10 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 							: tower->open() ? tower->overlays(*renderer, g)
 											: frontierRecord->overlays(*renderer, g);
 			if (!overlays) {
-				return std::unexpected(overlays.error());
+				if (auto left = leaveOut(overlays.error()); !left) {
+					return std::unexpected(left.error());
+				}
+				return drawing->at(g.state(), kAspect);
 			}
 			return drawing->at(g.state(), kAspect, apps::MessageBox{}, *overlays);
 		}
@@ -181,42 +198,52 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			// The mart draws its own lines.
 			auto overlays = shop->overlays(*renderer, g);
 			if (!overlays) {
-				return std::unexpected(overlays.error());
+				if (auto left = leaveOut(overlays.error()); !left) {
+					return std::unexpected(left.error());
+				}
+				return drawing->at(g.state(), kAspect);
 			}
 			return drawing->at(g.state(), kAspect, apps::MessageBox{}, *overlays);
 		}
 		const apps::UseFade fade = g.useFade();
 		auto overlays = menus->overlays(*renderer, g.scripts(), g.box(), fade.white, fade.black);
 		if (!overlays) {
-			return std::unexpected(overlays.error());
+			if (auto left = leaveOut(overlays.error()); !left) {
+				return std::unexpected(left.error());
+			}
 		}
 		const std::optional<script::CutIn> &shown = g.scripts().cutIn;
 		const auto &party = g.wild().party;
 		const bool female = shown && shown->slot < party.size() &&
 							apps::isFemale(party[shown->slot], battle->data()).value_or(false);
 		auto band = cutIn->overlay(*renderer, shown, g.scripts().gender == 1, female);
-		if (!band) {
-			return std::unexpected(band.error());
-		}
 		std::vector<apps::PlayDrawing::Overlay> all;
-		if (*band) {
+		if (!band) {
+			if (auto left = leaveOut(band.error()); !left) {
+				return std::unexpected(left.error());
+			}
+		} else if (*band) {
 			all.push_back(**band);
 		}
-		all.insert(all.end(), overlays->begin(), overlays->end());
+		if (overlays) {
+			all.insert(all.end(), overlays->begin(), overlays->end());
+		}
 		auto panel = poketch->overlay(*renderer, g);
 		if (!panel) {
-			return std::unexpected(panel.error());
-		}
-		if (*panel) {
+			if (auto left = leaveOut(panel.error()); !left) {
+				return std::unexpected(left.error());
+			}
+		} else if (*panel) {
 			all.push_back(**panel);
 		}
 		// A Battle Frontier scene covers the field, under the message box (frontier-scripts.md, The pictures).
 		auto scene = frontierScene.overlay(*renderer, g);
-		if (!scene) {
-			return std::unexpected(scene.error());
-		}
 		std::vector<apps::PlayDrawing::Overlay> under;
-		if (*scene) {
+		if (!scene) {
+			if (auto left = leaveOut(scene.error()); !left) {
+				return std::unexpected(left.error());
+			}
+		} else if (*scene) {
 			under.push_back(**scene);
 		}
 		return drawing->at(g.state(), kAspect, apps::FieldMenus::boardShown(g.scripts(), g.box()) ? apps::MessageBox{} : g.box(),
@@ -242,7 +269,58 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		return failed(controlsView.error().message);
 	}
 	menus->setControlsHint(apps::controlsHint(controls->bindings()));
-	bool broken = false;  // the rules failed: the field waits until they are fixed
+	bool broken = false;  // --stop-on-error: the rules failed, and the field waits until they are fixed
+	// The state as the player last stood in a field that steps and draws, for an error play cannot step past.
+	std::vector<std::uint8_t> lastGood;
+	std::uint64_t lastGoodStep = 0;
+	const auto goBack = [&](const std::string &error) {
+		notices->tell(error, WentOn::Back, platform::Window::now());
+		battle->close();
+		if (lastGood.empty()) {
+			return;
+		}
+		if (auto loaded = game.load(lastGood); !loaded) {
+			std::fprintf(stderr, "pt_play: the last good state: %s\n", loaded.error().message.c_str());
+		}
+	};
+	const auto leaveBattle = [&](const std::string &error) {
+		if (auto left = game.leaveBattle(); !left) {
+			goBack(error + "; " + left.error().message);
+			return;
+		}
+		battle->close();
+		notices->tell(error, WentOn::LeftBattle, platform::Window::now());
+	};
+	// A choice the battle refuses leaves the menu up, and the battle as it was. When it refuses this many in a row, none
+	// may be left to take, so the battle is left.
+	constexpr int kMostRefusals = 5;
+	int refusals = 0;
+	std::optional<sim::battle::BattleState> refusedIn;
+	const auto refusedChoice = [&](const std::string &error) {
+		const auto &now = game.battle() ? game.battle() : game.doubles();
+		refusals = refusedIn == now ? refusals + 1 : 1;
+		refusedIn = now;
+		if (refusals < kMostRefusals || args.stopOnError) {
+			notices->tell(error, WentOn::Here, platform::Window::now());
+			return;
+		}
+		refusals = 0;
+		leaveBattle(error);
+	};
+	// The scene of this frame. One that cannot be made ends its battle, or puts the player back where it could.
+	const auto sceneNow = [&]() -> rom::Result<render::Scene> {
+		const bool fighting = battle->active(game) && battle->drawable();
+		auto scene = fighting ? battle->scene(*renderer, platform::Window::now()) : fieldScene();
+		if (scene || args.stopOnError) {
+			return scene;
+		}
+		if (fighting) {
+			leaveBattle(scene.error().message);
+		} else {
+			goBack(scene.error().message);
+		}
+		return render::Scene{};
+	};
 	bool fieldHadStep = true;  // the field had the last step: no screen covers it, so the Pokétch may step
 	bool confirm = false;  // pressed, for the next step: a picture with no step keeps it
 	apps::ScriptPointer scriptPointer;
@@ -399,7 +477,14 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 				battleStepped = true;
 				if (auto stepped = battle->step(game, std::exchange(battlePressed, {}), platform::Window::now(),
 											  std::exchange(pointer, {})); !stepped) {
-					std::fprintf(stderr, "pt_play: %s\n", stepped.error().message.c_str());
+					// A screen that cannot open would fail at every frame.
+					if (battle->drawable()) {
+						refusedChoice(stepped.error().message);
+					} else if (args.stopOnError) {
+						notices->tell(stepped.error().message, WentOn::Here, platform::Window::now());
+					} else {
+						leaveBattle(stepped.error().message);
+					}
 				}
 			} else if (auto shopped = shop->step(game, battlePressed); !shopped || *shopped) {
 				// The mart has the frame: the field waits.
@@ -445,8 +530,17 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 							   scriptPointer.point(game.scripts(), menus->scriptMenuPlace(), std::exchange(pointer, {}));
 							   scriptPointer.step(game.scripts(), told, confirm);
 						   }
-						   return game.step(told, std::exchange(confirm, false),
-											!panelFocused && input::has(controls->held(), Action::Confirm));
+						   auto done = game.step(told, std::exchange(confirm, false),
+												 !panelFocused && input::has(controls->held(), Action::Confirm));
+						   if (done || args.stopOnError) {
+							   return done;
+						   }
+						   if (game.stepPast(told)) {
+							   notices->tell(done.error().message, WentOn::Here, platform::Window::now());
+						   } else {
+							   goBack(done.error().message);
+						   }
+						   return rom::Result<void>{};
 					   }();
 					   !stepped) {
 				std::fprintf(stderr, "pt_play: the rules failed; fix them and save: %s\n", stepped.error().message.c_str());
@@ -522,30 +616,34 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 				}
 				speaker.hear(cue);
 			}
-			auto scene = battle->active(game) && battle->drawable() ? battle->scene(*renderer, platform::Window::now())
-																	   : fieldScene();
+			auto scene = sceneNow();
 			if (!scene) {
 				return failed(scene.error().message);
 			}
-			if (auto drawn = renderer->draw(*scene); !drawn) {
-				return failed(drawn.error().message);
-			}
 			if (game.scriptError() != scriptError) {
 				scriptError = game.scriptError();
-				std::fprintf(stderr, "pt_play: a script stopped and was dropped: %s\n", scriptError.c_str());
+				notices->tell("a script was dropped: " + scriptError, WentOn::Here, platform::Window::now());
+			}
+			if (auto drawn = renderer->draw(notices->over(*renderer, *scene, platform::Window::now())); !drawn) {
+				return failed(drawn.error().message);
+			}
+			constexpr std::uint64_t kLastGoodSteps = 60;
+			if (fieldStepped && steps >= lastGoodStep + kLastGoodSteps && !battle->active(game) &&
+				game.scripts().contexts.empty() && game.state().motion == sim::Motion::Stand &&
+				!notices->showing(platform::Window::now())) {
+				lastGood = game.save();
+				lastGoodStep = steps;
 			}
 			++steps;
 			running = quitAfter == 0 || steps < quitAfter;
 		}
 		if (due == 0) {
 			// Nothing stepped: the picture still shows where the player is, as after a reload, or the controls screen.
-			auto scene = controlsView->open()                         ? controlsView->scene(*renderer)
-						 : battle->active(game) && battle->drawable() ? battle->scene(*renderer, platform::Window::now())
-																	   : fieldScene();
+			auto scene = controlsView->open() ? controlsView->scene(*renderer) : sceneNow();
 			if (!scene) {
 				return failed(scene.error().message);
 			}
-			if (auto drawn = renderer->draw(*scene); !drawn) {
+			if (auto drawn = renderer->draw(notices->over(*renderer, *scene, platform::Window::now())); !drawn) {
 				return failed(drawn.error().message);
 			}
 		}

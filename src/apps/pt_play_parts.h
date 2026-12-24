@@ -56,6 +56,7 @@ struct Args {
 	apps::MessageBuffers buffers;
 	bool software = false, touring = false, loadNow = false, talk = false, mute = false;
 	bool continuing = false;  // --continue
+	bool stopOnError = false;  // --stop-on-error
 	bool clockGiven = false;  // --clock: the RTC's start is options.date, hour, minute and second
 	KeysAt keysAt;  // --keys
 	std::vector<platform::Window::PadPress> padPresses;  // --pad

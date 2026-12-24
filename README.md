@@ -13,23 +13,21 @@ Last updated 2026-12-24.
 (`pt_story`; [story](docs/re/battle.md#coverage)). This does not mean that 87% can be played through: a scripted walk
 from a new game has played the first 24 places, to Eterna City.
 
-**Known problems, being fixed.** Save often: an error in play stops the game, and what is not saved is lost.
+**Known problems, being fixed.** Where something is not made yet, play drops it, says so and goes on.
 
 - The story stops at Route 208, before Hearthome City: its first bridge counts as water and cannot be crossed. Further on,
   the plank bridge on Route 210 closes the way to Celestic Town (both seen in play).
-- Many trainer battles from Hearthome City on can hang, with every choice refused. The one in Veilstone's warehouse, which
-  the story needs, hung each time (seen in play).
-- Two trainers who battle you at once stop the game when you have no companion: on Route 207 (seen in play), and at
-  Spear Pillar, where there is no way round them.
+- Many trainer battles from Hearthome City on can refuse every choice; the fifth refusal in a row ends the battle. The
+  one in Veilstone's warehouse, which the story needs, refused each time (seen in play).
+- A battle with two trainers at once is not made when you have no companion: they let you pass. The story needs the
+  one at Spear Pillar.
 - In a trainer battle, if poison makes your Pokémon faint at the end of a turn, the battle hangs (seen in play).
-- Surfing onto water with wild Pokémon stops the game. The story needs it on Route 218, to reach Canalave City (seen in
-  play). In Canalave's gym you cannot talk to Byron, who stands at the wrong height (seen in play).
+- Water has no wild Pokémon. In Canalave's gym you cannot talk to Byron, who stands at the wrong height (seen in play).
 - The boat from Canalave City to Iron Island does not leave, so the story stops at the library's door (seen in play).
-- A battle with one of 13 species whose picture is not drawn, Shellos and Giratina among them, does not open.
-- Leaving the PC's boxes leaves the picture black, in every Pokémon Center. So does the Wi-Fi desk there.
-- A Super Contest does not start and leaves you in its arena, with no way out.
-- Leaving your last party member at the Day Care stops the game.
-- After the League, the Battle Factory leaves the picture black when its first battle starts.
+- A battle with one of 13 species whose picture is not drawn, Shellos and Giratina among them, is over as it begins.
+- The scripts of the PC's boxes, the Wi-Fi desk, and a Day Care that takes your last party member end early.
+- A Super Contest does not start: you are put back where you entered it.
+- After the League, the Battle Factory ends when its first battle starts.
 - Pokémon do not evolve after a battle. In a trainer battle you cannot choose to switch, and RUN, balls and items are
   often refused, for example while a Pokémon has a status.
 - People do not walk or look round by themselves.

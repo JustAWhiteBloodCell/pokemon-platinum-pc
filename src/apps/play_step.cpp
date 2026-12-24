@@ -41,7 +41,7 @@ using namespace parts;
 
 // One frame of the field, in phases: the message box, the scripts, what they changed, the field's step, what is heard,
 // and what the step ends on.
-rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool held) {
+rom::Result<void> Game::frame(const sim::FieldInput &input, bool confirm, bool held, Starts starts) {
 	if (!field_) {
 		return std::unexpected(Error{"no rules loaded"});
 	}
@@ -67,7 +67,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	if (!press) {
 		return std::unexpected(press.error());
 	}
-	if (auto ran = runScripts(state, scripts, box, *press, input, before); !ran) {
+	if (auto ran = runScripts(state, scripts, box, *press, input, before, starts); !ran) {
 		return ran;
 	}
 	sim::wild::State wild = wild_;
@@ -141,7 +141,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	std::uint8_t eggSteps = eggSteps_;
 	sim::day_care::DayCare dayCare = dayCare_;
 	sim::Twister twister = twister_;
-	if (auto ended = endStep(state, *next, scripts, wild, eggSteps, dayCare, twister); !ended) {
+	if (auto ended = endStep(state, *next, scripts, wild, eggSteps, dayCare, twister, starts); !ended) {
 		return ended;
 	}
 	if (auto after = distortionAfter(state, *next, scripts); !after) {
@@ -268,7 +268,9 @@ rom::Result<bool> Game::trainerSight(const sim::FieldState &state, script::Scrip
 			*sight = sim::Sight{sim::SightKind::One, {**dark}};
 		}
 	}
-	if (!*sight) {
+	if (!*sight || std::ranges::any_of((*sight)->seen, [&](const sim::Seen &seen) {
+			return std::ranges::contains(scripts.refused.trainers, seen.index);
+		})) {
 		return false;
 	}
 	for (std::size_t slot = 0; slot < (*sight)->seen.size(); ++slot) {
@@ -290,19 +292,19 @@ rom::Result<bool> Game::trainerSight(const sim::FieldState &state, script::Scrip
 
 // The zone's level scripts, a talk, then the scripts' step, the people they move and a warp they make.
 rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &scripts, const MessageBox &box,
-								   bool press, const sim::FieldInput &input, const sim::FieldInput &before) {
+								   bool press, const sim::FieldInput &input, const sim::FieldInput &before,
+								   Starts starts) {
 	const bool taken = press && box.out();  // by 763's scene, whose last page's key this is
 	// On an idle frame the zone's level script rows come first; a script they start is all the frame checks
 	// (field-movement.md, Level scripts). The walk out of a door is not idle: talking waits too.
-	if (state.doorExit) {
-		press = false;
-	}
-	if (scripts.contexts.empty() && !box.shown && !state.partyUse && !state.doorExit) {
+	const bool may = starts == Starts::Any && !state.partyUse && !state.doorExit;
+	press = press && starts == Starts::Any && !state.doorExit;
+	if (scripts.contexts.empty() && !box.shown && may) {
 		auto row = world_->levelScript(state.zone, sim::LevelKind::Rows, scripts);
 		if (!row) {
 			return std::unexpected(row.error());
 		}
-		if (*row) {
+		if (*row && !std::ranges::contains(scripts.refused.scripts, **row)) {
 			if (auto started = world_->startScript(state, scripts, files_, **row); !started) {
 				return std::unexpected(started.error());
 			}
@@ -310,7 +312,7 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 		}
 	}
 	// Trainer sight comes next, on the same idle frames (trainer-sight.md); a sighting is all the frame checks.
-	if (scripts.contexts.empty() && !box.shown && !state.partyUse && !state.doorExit) {
+	if (scripts.contexts.empty() && !box.shown && may) {
 		auto seen = trainerSight(state, scripts);
 		if (!seen) {
 			return std::unexpected(seen.error());
@@ -318,7 +320,7 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 		press = press && !*seen;
 	}
 	// A board the player pushes up against is read before A is, also while one closes (talking.md, Signboards).
-	if (input.dz < 0 && (!box.shown || scripts.board) && !state.partyUse && !state.doorExit) {
+	if (input.dz < 0 && (!box.shown || scripts.board) && may) {
 		auto read = world_->readBoard(state, scripts, files_);
 		if (!read) {
 			return std::unexpected(read.error());
@@ -335,21 +337,22 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 		state, scripts, box.out(), press,
 		static_cast<std::uint16_t>(padPressed(input, before, false) | (press ? script::pad::a : 0)));
 	told.held = static_cast<std::uint16_t>(padHeld(input) | (press ? script::pad::a : 0));
+	keepStart(state, scripts);
+	std::optional<Dropped> dropped;
+	const auto refuse = [&](std::string why) {
+		scriptError_ = std::move(why);
+		if (Dropped now = drop(state, scripts); !dropped) {
+			dropped = std::move(now);
+		}
+	};
 	if (auto ran = script::step(scripts, commands_, files_, told); !ran) {
 		const script::Error &e = ran.error();
-		scriptError_ = "command " + std::to_string(e.command) + (e.unknown ? " (no meaning yet)" : "") + ": " + e.message;
-		scripts.contexts.clear();
-		scripts.held = false;
-		scripts.turnToPlayer = false;
-		scripts.message.reset();
+		refuse(std::format("command {}{}: {}", e.command, e.unknown ? " (no meaning yet)" : "", e.message));
 	}
 	// 708's scene, a frame of it each frame the field's scripts wait on it (frontier-scripts.md, The engine).
 	if (auto ran = stepFrontier(frontierData_, scripts, told); !ran) {
 		const script::Error &e = ran.error();
-		scriptError_ = "frontier command " + std::to_string(e.command) + (e.unknown ? " (no meaning yet)" : "") + ": " +
-					   e.message;
-		scripts.frontier.reset();
-		scripts.contexts.clear();
+		refuse(std::format("frontier command {}{}: {}", e.command, e.unknown ? " (no meaning yet)" : "", e.message));
 	}
 	if (serveAtOnce(scripts) && startSave_ && !startSave_->extraSaveMade) {
 		startSave_->extraSaveMade = true;
@@ -358,25 +361,23 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 	// 257's stage: without its screen, played at once with the player's default play (O231).
 	if (scripts.screen == script::Screen::ContestStage && !contestScreen_) {
 		if (auto played = playContestStage(scripts, defaultContestPlay(wild_, scripts)); !played) {
-			scriptError_ = "command 257: " + played.error().message;
-			scripts.contexts.clear();
-			scripts.screen.reset();
+			refuse("command 257: " + played.error().message);
 		}
 	}
 	if (auto viewed = stepLighthouseView(state, scripts, told.pressed); !viewed) {
-		scriptError_ = "command 634: " + viewed.error().message;
-		scripts.contexts.clear();
-		scripts.screen.reset();
+		refuse("command 634: " + viewed.error().message);
 	}
 	stepLegendScene(scripts, legendTargets_, wild_.field.state, taken);
 	world_->follow(state, scripts);
 	const std::uint16_t zoneBefore = state.zone;
 	if (scripts.warpTo) {
 		script::zoneMusicStarts(scripts);  // into the same zone too
+		if (scripts.startedAt) {
+			scripts.startedAt->warped = true;
+		}
 	}
 	if (auto placed = world_->place(state, scripts); !placed) {
-		scriptError_ = "commands 100, 390, 391 and 645: " + placed.error().message;
-		scripts.contexts.clear();
+		refuse("commands 100, 390, 391 and 645: " + placed.error().message);
 	}
 	// 190's warp, as any warp: the zone's entry, then the field's start (field-movement.md, Level scripts).
 	if (state.zone != zoneBefore) {
@@ -387,7 +388,8 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 			return started;
 		}
 	}
-	return {};
+	keepStart(state, scripts);
+	return dropped ? putBack(state, scripts, *dropped) : rom::Result<void>{};
 }
 
 // What the scripts asked of the game this frame: heals, forms, a white-out, badges, money, ribbons, the bag, seals,
@@ -686,7 +688,10 @@ void Game::keepBoxes(sim::FieldState &next, script::ScriptState &scripts) const 
 // What a tile reached ends the step on: a step trigger, the Great Marsh, an egg's cycle, a repel or an encounter.
 rom::Result<void> Game::endStep(const sim::FieldState &state, sim::FieldState &next, script::ScriptState &scripts,
 								sim::wild::State &wild, std::uint8_t &eggSteps, sim::day_care::DayCare &dayCare,
-								sim::Twister &twister) {
+								sim::Twister &twister, Starts starts) {
+	if (starts == Starts::None) {
+		return {};
+	}
 	// A walk or run that ended one tile on: the step routine's encounter check (encounters.md). Not when a script
 	// moved the player or a warp took them elsewhere.
 	const auto moved = std::abs(next.x - state.x) + std::abs(next.z - state.z);

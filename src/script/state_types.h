@@ -459,6 +459,22 @@ struct WarpTo {
 	bool operator==(const WarpTo &) const = default;
 };
 
+// Where the running scripts began, for play to put the player back if one is dropped after a warp (play.md, After an
+// error): the tile, its height (20.12) and whether the player surfed; `warped` once a script's warp was made.
+struct ScriptStart {
+	WarpTo place;
+	std::int32_t y = 0;
+	bool surfing = false, warped = false;
+	bool operator==(const ScriptStart &) const = default;
+};
+
+// What a dropped script leaves asleep until another zone is entered, so that it does not stop the player again at once
+// (play.md, After an error): scripts a level script row starts, by number, and trainers by their event's index.
+struct Refused {
+	std::vector<std::uint16_t> scripts, trainers;
+	bool operator==(const Refused &) const = default;
+};
+
 // A new destination zone for warp `index` of the zone (command 645).
 struct WarpChange {
 	std::uint8_t index = 0;

@@ -545,6 +545,12 @@ void playersRom(Part &part) {
 	part.run(storeListsFilled, *image, options);
 	part.run(soundsStopped, *image, options);
 	part.run(messageAtOnce, *image, options);
+	part.run(droppedAfterWarp, *image, options);
+	part.run(failedStepKept, *image, options);
+	part.run(droppedSighting, *image, options);
+	part.run(leftBattle, *image, options);
+	part.run(noticeOnce, tree);
+	part.run(noticeDrawn, *image, tree, options);
 	part.run(warpsBack, *image, options);
 	part.run(walksOutOfDoor, *image, options);
 	part.run(liftsRide, *image, options);

@@ -650,6 +650,7 @@ rom::Result<void> Game::enterZone(sim::FieldState &state, script::ScriptState &s
 	scripts.heldMusic = 0;
 	scripts.slopeRide = false;
 	sim::clearMapLoadFlags(scripts);
+	scripts.refused = {};
 	if (auto ran = runLevel(state, scripts, sim::LevelKind::Entry); !ran) {
 		return ran;
 	}

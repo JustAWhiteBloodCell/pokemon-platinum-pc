@@ -50,6 +50,9 @@
 //   --hp-drain  a battle's HP bars drain at the game's rate, or fast in a fixed time (pc.md R5); fast by default
 //   --hp-drain-ms  fast's time, 250 by default
 //   --continue  windowed: answers the title and main menu with CONTINUE each time they come, when there is a save
+//   --stop-on-error  windowed, for work on the rules: a field step that fails stops the field until the rules'
+//               files change, and a picture that cannot be drawn ends the program. Without it play goes on
+//               (docs/design/play.md, After an error)
 //   --clock     the game clock's start (docs/design/berries.md, The state clock). By default a window's play takes the
 //               host's local time; --picture, --keys, --pad, --steps and --bench runs take 2026-01-01 12:00:00, so
 //               they repeat

@@ -471,4 +471,27 @@ void flow4() {
 		PT_CHECK(trip(3, 3, std::uint8_t{1 << 2}) == skipped && trip(2, 0, std::uint8_t{0}) == skipped);
 		PT_CHECK(!trip(4, 0, std::nullopt) && !trip(0, 4, std::nullopt) && !trip(3, 0, std::nullopt));
 	}
+	// A script that fades out and closes the map, then meets a command that does not exist: dropScripts leaves nothing of
+	// it (play.md, After an error), and what it set stays. The start place and what is refused are saved.
+	{
+		constexpr std::uint16_t kNoCommand = 0xFFFF, kSet = 7;
+		Builder db(1);
+		db.entry(0);
+		db.op(setNumber).u16(0x4000).u16(kSet).op(startFade).u16(6).u16(1).u16(0).u16(0).op(closeField).op(kNoCommand);
+		const Blob file = db.done();
+		script::ScriptState ds;
+		PT_CHECK(script::start(ds, one(file), {0, 0, 0}).has_value());
+		int frames = 0;
+		while (frames < 40 && script::step(ds, commands, one(file), {})) {
+			++frames;
+		}
+		PT_CHECK(frames > 1 && frames < 40 && ds.fade && ds.fieldClosed);
+		ds.startedAt = script::ScriptStart{{411, 3, 4, 1}, -5, true, true};
+		ds.refused = {{3000, 9}, {2}};
+		const auto loaded = script::load(script::save(ds));
+		PT_CHECK(loaded.has_value() && *loaded == ds);
+		script::dropScripts(ds);
+		PT_CHECK(ds.contexts.empty() && !ds.fade && !ds.fieldClosed && !ds.startedAt);
+		PT_CHECK(*script::variable(ds, 0x4000) == kSet && ds.refused.scripts.size() == 2);
+	}
 }

@@ -204,8 +204,8 @@ the letters after it in the window's colours 2p+1 and 2p+2, and 255 goes back to
 engine's ([starter-screen.md](starter-screen.md), Checked). `PlayDrawing` puts the picture at the bottom of the screen, a textured quad
 placed through the inverse of the field's view.
 
-A script that stops on a command with no meaning yet drops every running script, so the player is not held for
-ever; `Game::scriptError` keeps the error, `pt_play` prints it and shows it in the title. In a new game's state the
+A script that stops on a command with no meaning yet drops every running script (After an error, below);
+`Game::scriptError` keeps the error, `pt_play` tells the player and shows it in the title. In a new game's state the
 rival's mother (zone 412) shows her first message, the rival's name in buffer 1, through its four pages to the end
 of her script; the person at (5, 5) of zone 417 talks through four pages to the end (`tests/play_test.cpp`). `pt_play --picture OUT --talk --facing up --zone 417 --at 5,6 --steps 30`
 draws that talk's first page. `--keys STEP:KEY,...` presses keys on those steps (a, b, the pad's u d l r, m for
@@ -219,6 +219,34 @@ press that closes the box (`confirmed`, `message_frame.py`). Nothing plays them 
 The scripts see the keys newly pressed each step (`script::Input::pressed`, read by signs' 58 and 59): a direction or
 run (as B) on the step it is first held, and A when a confirm press is not taken by turning a page. The field input
 has no X (O48).
+
+## After an error
+
+Play goes on after an error; the game has no such case, so this is the engine's own rule. The tests and `pt_story` use
+`Game::step`, which still returns every error.
+
+- **A failed step changes nothing.** `Game::step` works on copies, and puts back the few members it changes in place.
+- **A dropped script leaves nothing.** `script::dropScripts` clears every running script with its fade, blank screens,
+  closed map, boxes, screens, hold and music. What the script already did (flags, items, money) stays. If it had warped
+  the player, they go back to the tile where it began (`ScriptState::startedAt`, in the saved state).
+- **It does not start again at once.** The number of a dropped script and the trainers who saw the player are kept in
+  `ScriptState::refused` until another zone is entered: a level script row does not start such a script, and such a
+  trainer does not see the player. Talking to them still works.
+- **The step past.** When a step fails, `pt_play` calls `Game::stepPast`: it drops the running scripts and makes the
+  frame without starting a script, a talk or a battle. The player's input still counts, so an error that comes back at
+  every frame does not hold them.
+- **A battle that cannot go on** (its screen does not open or cannot be drawn) is left by `Game::leaveBattle`: a run,
+  with no prize and no loss, and its script is dropped. A choice the battle refuses
+  leaves the menu up; the fifth in a row with nothing changed leaves the battle too, as it may take none.
+- **The picture.** A part that cannot be drawn is left out. If the field itself cannot be drawn, or the step past fails
+  too, the player goes back to the last good state: the one play keeps in memory, about once a second, while the player
+  stands in a field that steps and draws. The save file is never written after an error unless the player saves.
+- **The notice.** A line over the picture for 4 seconds, once for each error (again only when it has not come for 10
+  seconds). The whole reason goes to stderr.
+
+Dropping the script was chosen over an offer to go back, because it loses nothing the player did. `--stop-on-error`
+keeps the old stop for work on the rules files: a failed step stops the field until they change, and a picture that
+cannot be drawn ends the program. `tests/play_drop_test.cpp` checks each rule but those of the picture.
 
 ## Wild battles
 

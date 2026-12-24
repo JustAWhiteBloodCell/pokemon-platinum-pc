@@ -47,6 +47,12 @@ public:
 	// the scripts wait: a step changes nothing. So it is in a double battle.
 	// `held`: Confirm is held this frame, for the box's speed-up (a held Cancel is the input's run).
 	[[nodiscard]] rom::Result<void> step(const sim::FieldInput &input, bool confirm = false, bool held = false);
+	// One frame past a step that failed (play.md, After an error): the running scripts are dropped, and the frame starts
+	// no script, battle or talk. On an error the state is unchanged.
+	[[nodiscard]] rom::Result<void> stepPast(const sim::FieldInput &input);
+	// Ends the battle that is on when it cannot go on, as a run with no prize or loss, and drops the script that asked
+	// for it (play.md, After an error). On an error the state is unchanged.
+	[[nodiscard]] rom::Result<void> leaveBattle();
 	// One turn of the battle that is on, with the player's choice (sim::wild::choose). When it ends, the field goes on
 	// from where it stood; HP and PP are back in the party. A lost wild battle wakes the player at the respawn
 	// (battle.md, Losing): the field moves there facing up, flag 0x961 is cleared, variable 0x403F set to 0, and the
@@ -390,13 +396,30 @@ private:
 	std::vector<std::uint32_t> doorModels_;
 	script::SoundOf soundOf_, cryOf_;  // from the sound archive
 	script::LookTables looks_;  // 217 and 340-342's looks, from the ARM9 code
-	// step's phases, in order (play_step.cpp).
+	// Whether a frame may start scripts, battles and talks; stepPast's may not.
+	enum class Starts : std::uint8_t { Any, None };
+	// A frame, on copies of the state; and one that puts back what a failed frame changed (play_drop.cpp).
+	[[nodiscard]] rom::Result<void> frame(const sim::FieldInput &input, bool confirm, bool held, Starts starts);
+	[[nodiscard]] rom::Result<void> wholeStep(const sim::FieldInput &input, bool confirm, bool held, Starts starts);
+	// The scripts dropped (script::dropScripts), with what they left in the field; then the player back where they began
+	// if they had warped, and what would start them again at once marked refused until another zone is entered.
+	struct Dropped {
+		std::optional<script::ScriptStart> start;
+		std::uint16_t script = 0;
+		std::vector<std::uint16_t> trainers;
+	};
+	[[nodiscard]] Dropped drop(sim::FieldState &state, script::ScriptState &scripts) const;
+	[[nodiscard]] rom::Result<void> putBack(sim::FieldState &state, script::ScriptState &scripts,
+											const Dropped &dropped) const;
+	// ScriptState::startedAt, kept while a script runs.
+	static void keepStart(const sim::FieldState &state, script::ScriptState &scripts);
+	// frame's phases, in order (play_step.cpp).
 	[[nodiscard]] rom::Result<bool> stepMessage(MessageBox &box, script::ScriptState &scripts,
 												const sim::FieldInput &input, const sim::FieldInput &before, bool confirm,
 												bool keyHeld, std::vector<std::uint16_t> &sounds);
 	[[nodiscard]] rom::Result<void> runScripts(sim::FieldState &state, script::ScriptState &scripts,
 											   const MessageBox &box, bool press, const sim::FieldInput &input,
-											   const sim::FieldInput &before);
+											   const sim::FieldInput &before, Starts starts);
 	// Trainer sight (docs/re/trainer-sight.md): whether a trainer saw the player, its records filled and script 3928
 	// started.
 	[[nodiscard]] rom::Result<bool> trainerSight(const sim::FieldState &state, script::ScriptState &scripts);
@@ -434,7 +457,7 @@ private:
 	[[nodiscard]] rom::Result<void> endStep(const sim::FieldState &state, sim::FieldState &next,
 											script::ScriptState &scripts, sim::wild::State &wild,
 											std::uint8_t &eggSteps, sim::day_care::DayCare &dayCare,
-											sim::Twister &twister);
+											sim::Twister &twister, Starts starts);
 	// Makes the trade 553 asked for in `wild`'s party (sim::trade::swap) and tells the script (script::tradeMade).
 	[[nodiscard]] rom::Result<void> trade(sim::wild::State &wild, script::ScriptState &scripts) const;
 	// The Day Care from the save's section 8, what the scripts are told of it, and what 432, 420 and 424 ask

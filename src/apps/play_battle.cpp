@@ -174,6 +174,7 @@ rom::Result<void> Game::whiteOut(const sim::wild::State &wild, sim::FieldState &
 		return std::unexpected(Error{set.error().message});
 	}
 	scripts.contexts.clear();
+	scripts.startedAt.reset();
 	scripts.held = false;
 	scripts.turnToPlayer = false;
 	scripts.message.reset();

@@ -443,6 +443,9 @@ struct ScriptState {
 	// The field map is closed, from 504 until 161 starts it again (script-commands/500-599.md, Command 504), for the
 	// field (O135).
 	bool fieldClosed = false;
+	// Play's, set as the first script starts and cleared when none runs.
+	std::optional<ScriptStart> startedAt;
+	Refused refused;
 	// From 150 until whoever keeps the party calls giftTaken.
 	std::optional<Gift> gift;
 	bool giftAdded = false;
@@ -566,6 +569,10 @@ struct ScriptState {
 
 	bool operator==(const ScriptState &) const = default;
 };
+
+// Drops every running script, as after an error (play.md, After an error): what they showed, held or asked for and had
+// not been given is gone, so the player sees the field and walks on. What they already did stays.
+void dropScripts(ScriptState &s);
 
 // Answers 150: the party took the gift (`added`) or was full.
 Result<void> giftTaken(ScriptState &s, bool added);

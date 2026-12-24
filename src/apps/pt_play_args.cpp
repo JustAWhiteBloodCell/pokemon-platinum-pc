@@ -94,6 +94,10 @@ rom::Result<Args> parseArgs(int argc, char **argv) {
 			a.continuing = true;
 			continue;
 		}
+		if (arg == "--stop-on-error") {
+			a.stopOnError = true;
+			continue;
+		}
 		if (arg == "--load-now") {
 			loadNow = true;
 			continue;

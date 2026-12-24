@@ -6,6 +6,7 @@
 
 #include "formats/sound.h"
 #include "script/movement.h"
+#include "script/runner.h"
 
 namespace pt::script::state_parts {
 
@@ -168,6 +169,19 @@ void saveScreens(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.sequenceVolume.value_or(SequenceVolume{}).sequence, 2);
 	put(out, s.sequenceVolume.value_or(SequenceVolume{}).volume, 1);
 	put(out, packed({s.screensBlank, s.fieldClosed}), 1);
+	const ScriptStart start = s.startedAt.value_or(ScriptStart{});
+	put(out, packed({s.startedAt.has_value(), start.surfing, start.warped}), 1);
+	put(out, start.place.zone, 2);
+	put(out, start.place.x, 2);
+	put(out, start.place.z, 2);
+	put(out, start.place.facing, 1);
+	put(out, static_cast<std::uint32_t>(start.y), 4);
+	for (const auto *list : {&s.refused.scripts, &s.refused.trainers}) {
+		put(out, list->size(), 4);
+		for (const std::uint16_t n : *list) {
+			put(out, n, 2);
+		}
+	}
 	put(out, s.gift ? 1 : 0, 1);
 	put(out, s.gift.value_or(Gift{}).species, 2);
 	put(out, s.gift.value_or(Gift{}).level, 1);
@@ -424,6 +438,29 @@ Result<void> loadScreens(Reader &r, ScriptState &s) {
 	if (!unpack(r.get(1), {&s.screensBlank, &s.fieldClosed})) {
 		return fail("the script state has a bad blank screen or closed field mark");
 	}
+	ScriptStart start;
+	bool started = false;
+	const bool marked = unpack(r.get(1), {&started, &start.surfing, &start.warped});
+	start.place.zone = static_cast<std::uint16_t>(r.get(2));
+	start.place.x = static_cast<std::uint16_t>(r.get(2));
+	start.place.z = static_cast<std::uint16_t>(r.get(2));
+	start.place.facing = static_cast<std::uint8_t>(r.get(1));
+	start.y = static_cast<std::int32_t>(r.get(4));
+	if (!marked || start.place.facing >= kFacings || (!started && start != ScriptStart{})) {
+		return fail("the script state has a bad start place");
+	}
+	if (started) {
+		s.startedAt = start;
+	}
+	for (auto *list : {&s.refused.scripts, &s.refused.trainers}) {
+		const auto count = r.get(4);
+		if (count > kMostSounds) {
+			return fail(std::format("the script state has {} refused scripts or trainers", count));
+		}
+		for (std::uint64_t i = 0; i < count && !r.past; ++i) {
+			list->push_back(static_cast<std::uint16_t>(r.get(2)));
+		}
+	}
 	const auto giving = r.get(1);
 	Gift gift;
 	gift.species = static_cast<std::uint16_t>(r.get(2));
@@ -533,6 +570,72 @@ Result<void> loadScreens(Reader &r, ScriptState &s) {
 }  // namespace pt::script::state_parts
 
 namespace pt::script {
+
+void dropScripts(ScriptState &s) {
+	const ScriptState none;
+	s.contexts.clear();
+	s.calling = false;
+	s.moving = s.moving > s.moves.size() ? static_cast<std::uint8_t>(s.moving - s.moves.size()) : 0;
+	s.moves.clear();  // those the field has taken play to their end
+	s.startedAt.reset();
+	s.sightings = {};
+	s.battle.reset();
+	s.warpTo.reset();
+	// What holds the player and the people, and the pictures of the player's.
+	s.held = s.turnToPlayer = s.fieldNote = false;
+	s.cutIn.reset();
+	s.mount.reset();
+	s.surfAsked = s.climbAsked = s.waterfallAsked = false;
+	s.savingLook = s.contestOutfit = false;
+	if (s.standIn) {
+		s.standIn = false;
+		s.standIns.push_back({});
+	}
+	// Boxes and menus.
+	s.message.reset();
+	s.windowOpen = false;
+	s.menu.reset();
+	s.choice.reset();
+	s.board.reset();
+	s.floorBox.reset();
+	s.moneyBox.reset();
+	s.coinBox.reset();
+	s.pointsBox.reset();
+	s.tutorCosts.reset();
+	s.picture.reset();
+	s.saveInfo = s.saveClock = s.saveAsked = false;
+	// Screens over the field, and what ran in them.
+	s.screen.reset();
+	s.lighthouseView.reset();
+	s.legend.reset();
+	s.frontier.reset();
+	s.shop.reset();
+	s.goodsShop.reset();
+	s.recordsScreen.reset();
+	s.frontierRecord.reset();
+	s.towerRecord.reset();
+	s.starterScreen = s.partyScreen = false;
+	s.contestPick.reset();
+	s.teamPickScreen.reset();
+	s.summaryShown.reset();
+	s.naming.reset();
+	s.trade.reset();
+	s.tradeDemo.reset();
+	s.cardPrizes.reset();
+	s.contest.reset();
+	// The picture back: 188's fade, 337's blank screens and 504's closed map.
+	s.fade.reset();
+	s.screensBlank = s.fieldClosed = false;
+	s.screenEffect.reset();
+	// The field's music as if no script had touched it.
+	s.musicPaused = false;
+	s.jingleWait = 0;
+	s.musicVolume = none.musicVolume;
+	s.fieldVolume = none.fieldVolume;
+	if (s.musicStopped || s.music || s.musicOver) {
+		zoneMusicStarts(s);
+	}
+}
 
 Result<void> geonetClosed(ScriptState &s, std::optional<std::pair<std::uint8_t, std::uint8_t>> registered) {
 	if (s.screen != Screen::Geonet) {

@@ -321,6 +321,8 @@ public:
 	[[nodiscard]] rom::Result<render::Scene> scene(render::Renderer &renderer, std::uint64_t now = 0);
 	void pictureEnded();
 	void forget();
+	// Closes the screen, for a battle play left (Game::leaveBattle).
+	void close() { screen_.reset(), doubleScreen_.reset(); }
 	void setDrain(HpDrain mode, std::uint64_t fastNs) { drain_.mode = mode, drain_.fastNs = fastNs; }
 	[[nodiscard]] HpDrain drain() const { return drain_.mode; }
 	// The ROM's battle data it read: species, moves and the rest.
