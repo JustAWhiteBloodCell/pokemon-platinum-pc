@@ -116,7 +116,33 @@ fades the old music out to its end and then starts the new; the same music goes 
 - The hops on and off the water play 1547 as they begin and 1607 as they land, as a ledge's do.
 - The engine has one length of fade for each: `kBorderFade`, `kWarpFade` (a fade of 74 from the entry, as the warp has
   none in play: O70) and `kRideFade`.
-- Not run: the music the story gives a zone in place of its own, but 703's.
+
+### The story's music
+
+While a flag is set, these zones have the story's music in place of their own. `confirmed` by
+`tools/harness/audio_story_music.py`, a warp into each zone with its flag set and clear; that no other zone has one is
+the explainer's reading (`likely`).
+
+| Zones | Flag | By day | By night |
+|---|---|---|---|
+| 72-75 | 0x987 | 1013 | 1042 |
+| 185 | 0x98B | 1001 | 1001 |
+| 201 | 0x988 | 1023 | 1052 |
+| 251 | 0x995 | 1069 | 1069 |
+| 256 | 0x989 | 1006 | 1035 |
+| 305-310, 494, 497 | 0x985 | 1016 | 1045 |
+| 305, with 0x985 clear | 0x986 | 1067 | 1067 |
+| 312 | 0x98E | 1070 | 1070 |
+| 314 | 0x984 | 1070 | 1070 |
+| 316 | 0x984 | 1065 | 1065 |
+| 318 | 0x98F | 1070 | 1070 |
+| 399 | 0x98A | 1006 | 1035 |
+| 422 | 0x993 | 1098 | 1098 |
+
+- A flag or an hour that changes while the player stays changes nothing. The music is chosen again as 82 starts it and
+  as a battle ends (`confirmed` by the same tool); `apps::AudioCues` does the same, by `apps::storyMusic`.
+- `likely`, not run and not in play: the game also chooses again after a screen (the bag, the party) and off the
+  bicycle or the water; a warp into zone 350 at the Cycling Road's gates starts 1189 before 703 does.
 
 ### The trainers' music
 

@@ -104,7 +104,10 @@ inline constexpr std::uint16_t kBikeSound = 0x618, kSurfMusic = 0x47F;
 inline constexpr std::uint16_t kBorderFade = 122, kWarpFade = 74, kRideFade = 120;
 // The hours the zones' night music is for: from 20:00 to 3:59.
 inline constexpr std::uint8_t kNightFrom = 20, kNightUntil = 4;
-
+// The music the story gives `zone` in place of its own, by the script flags; none for its own (play-audio.md, The
+// story's music).
+[[nodiscard]] std::optional<std::uint16_t> storyMusic(const script::ScriptState &scripts, std::uint16_t zone,
+													  bool night);
 
 // The music that plays as a trainer sees the player, by the trainer's class (play-audio.md, The trainers' music).
 struct SightMusic {
@@ -137,7 +140,8 @@ private:
 	std::vector<SightMusic> sights_;
 	const sim::battle::Data *data_;
 	std::optional<std::uint16_t> zone_;
-	bool night_ = false;    // the player entered the zone by night
+	std::uint16_t zoneMusic_ = 0;  // the zone's, as last chosen
+	bool fought_ = false;          // a battle was on at the last cue
 	bool onWater_ = false;  // the player surfs, or gets on the Pokémon to
 	bool surfing_ = false;  // they got on in play, with no warp since: its music plays
 	std::optional<std::uint16_t> music_;  // the field's at the last cue

@@ -37,6 +37,25 @@ std::uint16_t wildBattleMusic(std::uint16_t species) {
 	return found == kSpecial.end() ? kWildBattleMusic : found->music;
 }
 
+std::optional<std::uint16_t> storyMusic(const script::ScriptState &scripts, std::uint16_t zone, bool night) {
+	struct Row {
+		std::uint16_t first, last;  // zones
+		std::uint16_t flag;
+		std::uint16_t day, night;
+	};
+	constexpr std::array kRows{
+		Row{72, 75, 0x987, 0x3F5, 0x412},   Row{185, 185, 0x98B, 0x3E9, 0x3E9}, Row{201, 201, 0x988, 0x3FF, 0x41C},
+		Row{251, 251, 0x995, 0x42D, 0x42D}, Row{256, 256, 0x989, 0x3EE, 0x40B}, Row{305, 310, 0x985, 0x3F8, 0x415},
+		Row{494, 494, 0x985, 0x3F8, 0x415}, Row{497, 497, 0x985, 0x3F8, 0x415}, Row{305, 305, 0x986, 0x42B, 0x42B},
+		Row{312, 312, 0x98E, 0x42E, 0x42E}, Row{314, 314, 0x984, 0x42E, 0x42E}, Row{316, 316, 0x984, 0x429, 0x429},
+		Row{318, 318, 0x98F, 0x42E, 0x42E}, Row{399, 399, 0x98A, 0x3EE, 0x40B}, Row{422, 422, 0x993, 0x44A, 0x44A},
+	};
+	const auto *row = std::ranges::find_if(kRows, [&](const Row &r) {
+		return zone >= r.first && zone <= r.last && script::flag(scripts, r.flag).value_or(false);
+	});
+	return row == kRows.end() ? std::nullopt : std::optional{night ? row->night : row->day};
+}
+
 std::uint16_t trainerBattleMusic(std::uint8_t c) {
 	if (c == 0x3E || c == 0x40 || in(c, 0x4A, 0x4F)) {
 		return 0x45D;
@@ -105,7 +124,8 @@ std::uint8_t AudioCues::classOf(std::uint16_t trainer) const {
 	return data_ != nullptr && trainer < data_->trainers.size() ? data_->trainers[trainer].trainerClass : std::uint8_t{0};
 }
 
-// The field's music: chosen as the player enters the zone, and changed there by the scripts, the bicycle and the water
+// The field's music: chosen as the player enters the zone, as 82 starts it again and as a battle ends, and changed
+// there by the scripts, the bicycle and the water
 // (play-audio.md, The field's music).
 void AudioCues::chooseField(const Game &game, AudioCue &cue) {
 	const sim::FieldState &s = game.state();
@@ -113,8 +133,11 @@ void AudioCues::chooseField(const Game &game, AudioCue &cue) {
 	const bool entered = zone_ != s.zone;
 	const bool warped = std::abs(s.x - x_) + std::abs(s.z - z_) > 1;
 	const bool onWater = s.ride == sim::Ride::Surf || (scripts.mount && scripts.mount->kind == script::MountKind::Surf);
-	if (entered) {
-		night_ = game.hour() >= kNightFrom || game.hour() < kNightUntil;
+	const bool fights = game.battle() || game.doubles();
+	const bool returned = std::exchange(fought_, fights) && !fights;
+	if ((entered || cue.restart || returned) && s.zone < zones_.size()) {
+		const bool night = game.hour() >= kNightFrom || game.hour() < kNightUntil;
+		zoneMusic_ = storyMusic(scripts, s.zone, night).value_or(zones_[s.zone][night ? 1 : 0]);
 	}
 	surfing_ = onWater && (entered ? surfing_ && !warped : surfing_ || !onWater_);
 	onWater_ = onWater;
@@ -123,7 +146,7 @@ void AudioCues::chooseField(const Game &game, AudioCue &cue) {
 		return;
 	}
 	const std::uint16_t held = scripts.heldMusic;  // 703's (script-commands/700-799.md, Command 703)
-	const std::uint16_t zones = held != 0 ? held : zones_[s.zone][night_ ? 1 : 0];
+	const std::uint16_t zones = held != 0 ? held : zoneMusic_;
 	cue.music = surfing_ ? kSurfMusic : scripts.music.value_or(zones);
 	if (music_ && music_ != cue.music) {
 		const auto rides = [](std::uint16_t m) { return m == script::kBikeMusic || m == kSurfMusic; };

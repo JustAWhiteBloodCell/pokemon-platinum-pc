@@ -65,6 +65,40 @@ void night(const rom::Image &image, const Zones &zones, apps::PlayOptions option
 	}
 }
 
+// The story's music takes the zone's place while its flag is set, chosen on the entry and as 82 starts the music again
+// (tools/harness/audio_story_music.py).
+void story(const rom::Image &image, const Zones &zones, apps::PlayOptions options) {
+	constexpr std::uint16_t kZone = 201, kFlag = 0x988, kDay = 1023, kNight = 1052;
+	constexpr std::uint16_t kGrand = 305, kFirstFlag = 0x985, kSecondFlag = 0x986;
+	const auto flagged = [](std::initializer_list<std::uint16_t> flags) {
+		script::ScriptState s;
+		for (const std::uint16_t f : flags) {
+			PT_CHECK(script::setFlag(s, f, true).has_value());
+		}
+		return s;
+	};
+	PT_CHECK(!apps::storyMusic({}, kZone, false) && !apps::storyMusic(flagged({kFlag}), kZone + 1, false));
+	PT_CHECK(apps::storyMusic(flagged({kFlag}), kZone, false) == kDay && apps::storyMusic(flagged({kFlag}), kZone, true) == kNight);
+	PT_CHECK(apps::storyMusic(flagged({kSecondFlag}), kGrand, false) == 1067);
+	PT_CHECK(apps::storyMusic(flagged({kFirstFlag, kSecondFlag}), kGrand, false) == 1016);
+
+	options.zone = kZone;
+	options.hour = 12;
+	apps::AudioCues cues(zones, nullptr);
+	const auto music = [&](script::ScriptState scripts) -> std::optional<std::uint16_t> {
+		options.scripts = std::move(scripts);
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		return game ? cues.next(**game, false).music : std::nullopt;
+	};
+	PT_CHECK(music({}) == zones[kZone][0] && music(flagged({kFlag})) == zones[kZone][0]);
+	auto again = flagged({kFlag});
+	again.musicStarts = 1;
+	PT_CHECK(music(again) == kDay);
+	cues = apps::AudioCues(zones, nullptr);
+	PT_CHECK(music(flagged({kFlag})) == kDay);
+}
+
 // Steps `game` with `input` until the field's music is `music`, at most `frames`: that cue, or none.
 std::optional<apps::AudioCue> until(apps::Game &game, apps::AudioCues &cues, sim::FieldInput input, std::uint16_t music,
 									int frames) {
@@ -230,6 +264,7 @@ int main() {
 		PT_CHECK(zones.has_value());
 		if (zones) {
 			night(*image, *zones, options);
+			story(*image, *zones, options);
 			border(*image, *zones, options);
 			surfing(*image, *zones, options);
 			battles(*image, *zones, options);
