@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The gate for every commit: repository rules, build, tests. See AGENTS.md.
+"""The gate: repository rules, the tools' tests, build, tests and speed. See AGENTS.md.
 
-usage: check.py [--staged] [--again]   --staged (the commit hook): a commit of docs alone skips the build
+usage: check.py [--staged] [--again]   --staged (the commit hook): the rules and the tools' tests, no build
                                        --again: build and test even if this same code passed within a day
 """
 import contextlib
@@ -196,17 +196,8 @@ def sdk():
 	        "--command=sh", "org.freedesktop.Sdk//26.08", "-c", 'cd "$0" && exec "$@"', str(ROOT)]
 
 
-# Text only, nothing that is built or run: a commit of these alone needs the rules, not the build.
+# Text only, nothing that is built or run: code that differs in these alone is the same code (code_key).
 DOCS_ONLY = re.compile(r"(docs/.*\.md|README\.md)")
-
-
-def only_docs(paths):
-	return bool(paths) and all(DOCS_ONLY.fullmatch(p) for p in paths)
-
-
-def staged():
-	out = subprocess.run(["git", "diff", "--cached", "--name-only", "-z"], cwd=ROOT, check=True, capture_output=True).stdout
-	return [p for p in out.decode().split("\0") if p]
 
 
 def find_rom():
@@ -385,7 +376,6 @@ def code_passes(common, again):
 
 
 def main():
-	find_rom()
 	repo = claim.Repo(ROOT)
 	paths = tracked()
 	limits = (ROOT / SIZE_LIMITS).read_text() if (ROOT / SIZE_LIMITS).is_file() else ""
@@ -395,12 +385,13 @@ def main():
 		print(p, file=sys.stderr)
 	if problems:
 		return 1
-	if "--staged" in sys.argv[1:] and only_docs(staged()):
-		print("only docs staged: rules checked, build and tests skipped")
-		return 0
 	tests = sorted(str(p) for p in (ROOT / "tools").rglob("test_*.py"))
 	if not run(sys.executable, "-m", "unittest", "-q", *tests):
 		return 1
+	if "--staged" in sys.argv[1:]:
+		print("rules checked; the build, the tests and the speed gate run before main moves: tools/check.py")
+		return 0
+	find_rom()
 	fetch.fetch()
 	common = git_common_dir()
 	with build_slot(common, machine_slots()):

@@ -14,7 +14,8 @@ For `tests/` and the checks in `tools/harness/` and `tools/re/`.
   statistical test and threshold, in the `rng` capability.
 - **A harness check** (`tools/harness/*.py`) states its claims, prints `ok` or the difference for each, and starts
   from a save state so it repeats. Its claims match the doc's.
-- `tools/check.py` runs everything. It must pass before a landing and before a push.
+- `tools/check.py` runs everything. It must pass before a landing and before a push. The commit hook runs it with
+  `--staged`: the rules and the tools' tests, no build.
 - Code that passed is not built again for a day: the check notes it in the common git directory, and the same code in any
   worktree then runs only the rules and the tools' tests. Documents do not count as code. Nothing is noted if files on disk
   differ from the index. `--again` builds anyway.
