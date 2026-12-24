@@ -126,6 +126,9 @@ rom::Result<void> Game::frame(const sim::FieldInput &input, bool confirm, bool h
 		}
 	}
 	liftAfter(state, *next, scripts, sounds);
+	if (auto mud = mudStep(state, *next, scripts, wild, sounds); !mud) {
+		return mud;
+	}
 	Heard heard = heardOf(state, *next, scripts, std::move(sounds));
 	keepBoxes(*next, scripts);
 	if (auto scented = endScent(*next, scripts, wild); !scented) {
@@ -635,40 +638,6 @@ rom::Result<void> Game::enterFrom(const sim::FieldState &state, sim::FieldState 
 	return {};
 }
 
-// What the frame asked to be heard, which leaves the scripts' state with it.
-Game::Heard Game::heardOf(const sim::FieldState &state, const sim::FieldState &next, script::ScriptState &scripts,
-						  std::vector<std::uint16_t> sounds) {
-	// What the step asked to be heard leaves the state with it, for whoever plays it (nothing yet, O35).
-	sounds.insert(sounds.end(), scripts.sounds.begin(), scripts.sounds.end());
-	// The walk out of a door: its open as the player arrives, and its close (field-movement.md, Out of a door).
-	if (next.doorExit && (next.doorExit->elapsed == 0 || next.doorExit->elapsed == sim::kExitClose)) {
-		const std::uint8_t animation = next.doorExit->elapsed == 0 ? script::kDoorOpens : script::kDoorCloses;
-		if (const auto sound = script::doorSound(next.doorExit->model, animation)) {
-			sounds.push_back(*sound);
-		}
-	}
-	if (next.partyUse && next.partyUse->use == sim::PartyUse::EscapeRope &&
-		next.partyUse->elapsed == sim::kRopeSoundFrame) {
-		sounds.push_back(sim::kRopeSound);
-	}
-	std::vector<std::uint16_t> liftStopped;
-	if (next.lift) {
-		sim::LiftSounds lift = sim::liftSounds(*next.lift);
-		sounds.insert(sounds.end(), lift.started.begin(), lift.started.end());
-		liftStopped = std::move(lift.stopped);
-	}
-	if (state.partyUse && state.partyUse->use == sim::PartyUse::EscapeRope && !next.partyUse) {
-		ropeEnded_ = next.frames;
-	}
-	std::vector<std::uint16_t> cries = std::move(scripts.cries);
-	std::vector<std::uint16_t> stopped = std::move(scripts.soundsStopped);
-	stopped.insert(stopped.end(), liftStopped.begin(), liftStopped.end());
-	scripts.sounds.clear();
-	scripts.cries.clear();
-	scripts.soundsStopped.clear();
-	return {std::move(sounds), std::move(cries), std::move(stopped)};
-}
-
 void Game::keepBoxes(sim::FieldState &next, script::ScriptState &scripts) const {
 	// The floor box's task closes it in the frame its variable reads kFloorBoxClosed (script-commands/200-299.md,
 	// Command 285).
@@ -765,7 +734,8 @@ rom::Result<void> Game::endStep(const sim::FieldState &state, sim::FieldState &n
 		if (!permission) {
 			return std::unexpected(permission.error());
 		}
-		if (*permission != sim::FieldWorld::none) {
+		// Deep mud meets nothing as it catches the player: its presses do (play_mud.cpp).
+		if (*permission != sim::FieldWorld::none && next.mud == 0) {
 			const auto behaviour = static_cast<std::uint8_t>(*permission & 0xFF);
 			// In the Great Marsh a battle that begins is the Marsh's, with the visit's balls (O123).
 			auto met = script::flag(scripts, script::kMarshFlag).value_or(false)

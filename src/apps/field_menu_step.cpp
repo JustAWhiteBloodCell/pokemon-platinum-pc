@@ -473,8 +473,7 @@ void FieldMenus::takeBoxes(const Game &game) {
 // 000-099.md, Command 60); while open, its choice opens what it names.
 bool FieldMenus::stepFieldMenuOpen(const Game &game, const input::Actions &pressed) {
 	if (!open_) {
-		const bool still = !game.battle() && game.scripts().contexts.empty() && !game.box().shown &&
-						   game.state().motion == sim::Motion::Stand && game.state().scripted.empty();
+		const bool still = game.idle() && !game.box().shown;
 		const bool asked = game.scripts().menuAfter;
 		if (!still || !(asked || input::has(pressed, input::Action::Menu))) {
 			return false;

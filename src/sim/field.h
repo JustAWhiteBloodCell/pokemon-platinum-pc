@@ -414,6 +414,8 @@ struct FieldState {
 	// Walking or riding on a bridge, not under it: on from a bridge's end (behaviour 0x70) until a tile that is no
 	// bridge's (field-movement.md, Bridges). The save keeps it.
 	bool onBridge = false;
+	// Held in deep mud: 0 free, else 1 + the presses so far (field-movement.md, Deep mud).
+	std::uint8_t mud = 0;
 	// The item on Y, save section 3's word at + 0x770 (block 0 + 0xDA0), 0 for none: the bag's REGISTER sets it
 	// (field-movement.md, The bicycle).
 	std::uint16_t registered = 0;

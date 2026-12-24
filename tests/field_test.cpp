@@ -540,6 +540,7 @@ int main() {
 	bridgeOverWater();
 	cyclingRoad();
 	snowAndIce();
+	deepMud();
 	slopes();
 	snowballs();
 	sideWalls();

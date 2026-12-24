@@ -59,7 +59,7 @@ Result<void> startWild(State &next, const World &world, std::size_t fighter, std
 Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, std::uint8_t hour,
                   Draw how, std::optional<std::uint16_t> marshBalls) {
 	if (state.battle || state.doubles) {
-		return fail(how == Draw::Step ? "wild: the field stepped during a battle" : "wild: Sweet Scent during a battle");
+		return fail(how == Draw::Scent ? "wild: Sweet Scent during a battle" : "wild: the field stepped during a battle");
 	}
 	const std::uint8_t attributes = world.tiles[behaviour];
 	if ((attributes & encounterBit) == 0) {
@@ -83,13 +83,25 @@ Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uin
 		return fail(std::format("wild: zone {}'s encounter record {} does not read", zone, id));
 	}
 	State next = state;
-	auto met = how == Draw::Step ? grassStep(next.field, next.steps, *world.records[id], hour)
-	                             : scentDraw(next.field, *world.records[id], hour);
+	auto met = how == Draw::Scent ? scentDraw(next.field, *world.records[id], hour)
+	                              : grassStep(next.field, next.steps, *world.records[id], hour);
 	if (!met) {
 		return std::unexpected(met.error());
 	}
+	if (how == Draw::Mud && !*met) {
+		// The game builds a wild Pokémon all the same, and drops it (field-movement.md, Deep mud).
+		auto dropped = scentDraw(next.field, *world.records[id], hour);
+		if (!dropped) {
+			return std::unexpected(dropped.error());
+		}
+		if (*dropped) {
+			if (auto built = battle::wildPokemon(next.field, (*dropped)->species, (*dropped)->level, world.battle); !built) {
+				return std::unexpected(built.error());
+			}
+		}
+	}
 	// A repel keeps off a wild Pokémon of a lower level than the lead, after its draws (field-menus.md, Repel).
-	if (!*met || (how == Draw::Step && state.repel != 0 && (*met)->level < state.party[*fighter].level)) {
+	if (!*met || (how != Draw::Scent && state.repel != 0 && (*met)->level < state.party[*fighter].level)) {
 		state = std::move(next);
 		return false;
 	}
@@ -119,6 +131,11 @@ bool repelStep(State &state) {
 
 Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, std::uint8_t hour) {
 	return meet(state, world, zone, behaviour, hour, Draw::Step);
+}
+
+Result<bool> struggle(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, std::uint8_t hour,
+                      std::optional<std::uint16_t> marshBalls) {
+	return meet(state, world, zone, behaviour, hour, Draw::Mud, marshBalls);
 }
 
 Result<bool> scent(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, std::uint8_t hour) {

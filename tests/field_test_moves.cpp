@@ -326,6 +326,51 @@ void cyclingRoad() {
 	PT_CHECK(r.hold({}) == 1 && r.state.z == 5 && r.state.motion == Motion::Stand);  // off the slope tiles: stays
 }
 
+// Deep mud (field-movement.md, Deep mud): the tile holds the player until the fifth press of a way they do not face.
+void deepMud() {
+	Run r;
+	const auto ready = [&] {
+		if (r.state.frames % 2 == 0)
+			r.step({});
+	};
+	r.state = {0, 2, 24, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+	ready();
+	PT_CHECK(r.hold(right) == 16 && r.state.x == 3 && r.state.mud == 1);
+	for (int k = 0; k < 40; ++k)
+		r.step(right);
+	PT_CHECK(r.state.x == 3 && r.state.mud == 1 && r.state.motion == Motion::Stand);
+	// A press held on counts once.
+	for (int k = 0; k < 40; ++k)
+		r.step(up);
+	PT_CHECK(r.state.z == 24 && r.state.mud == 2 && r.state.facing == Facing::Up);
+	for (const FieldInput &way : {right, up, right}) {
+		ready();
+		PT_CHECK(r.hold(way) == 6 && r.state.x == 3 && r.state.z == 24);
+	}
+	PT_CHECK(r.state.mud == 5);
+	const auto saved = sim::save(r.state);
+	const auto back = sim::load(saved);
+	PT_CHECK(back && *back == r.state);
+	ready();
+	r.step(up);
+	PT_CHECK(r.state.motion == Motion::Struggle && r.state.mud == 0 && r.state.facing == Facing::Up);
+	int frames = 1;
+	for (; r.state.motion == Motion::Struggle; ++frames)
+		r.step({});
+	PT_CHECK(frames == 18 && r.state.x == 3 && r.state.z == 24);
+	// Free, they turn on the tile and walk to the next, which holds them again.
+	ready();
+	PT_CHECK(r.hold(right) == 6 && r.state.mud == 0);
+	ready();
+	PT_CHECK(r.hold(right) == 16 && r.state.x == 4 && r.state.mud == 1);
+	// Taken elsewhere, they are free.
+	r.state.x = 10;
+	ready();
+	r.step({});
+	r.step({});
+	PT_CHECK(r.state.mud == 0);
+}
+
 // Deep snow and ice (ice-and-snow.md): a step begun on 0xA3 takes 64 frames, on 0xA2 32, on 0xA1 16, running or
 // not; a step onto ice goes on a tile every 8 frames, a direction held not taken, until the wall.
 void snowAndIce() {

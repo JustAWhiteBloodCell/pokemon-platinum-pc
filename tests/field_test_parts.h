@@ -31,6 +31,7 @@ void bridgeOverWater();
 void romBridges();
 void cyclingRoad();
 void snowAndIce();
+void deepMud();
 void slopes();
 void snowballs();
 void sideWalls();

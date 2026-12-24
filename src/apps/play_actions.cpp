@@ -526,9 +526,13 @@ std::optional<script::Message> Game::ropeRefusal(sim::UseCheck check) {
 	return script::Message{kNotNowBank, kNotNowEntry};
 }
 
+bool Game::idle() const {
+	return !wild_.battle && !wild_.doubles && scripts_.contexts.empty() && state_.motion == sim::Motion::Stand &&
+		   state_.mud == 0 && state_.scripted.empty();
+}
+
 rom::Result<void> Game::pressItem() {
-	const bool still = !wild_.battle && !wild_.doubles && scripts_.contexts.empty() && !scripts_.message &&
-					   state_.motion == sim::Motion::Stand && state_.scripted.empty();
+	const bool still = idle() && !scripts_.message;
 	auto ignored = script::flag(scripts_, kItemOffFlag);
 	if (!ignored) {
 		return std::unexpected(Error{ignored.error().message});

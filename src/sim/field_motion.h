@@ -14,7 +14,7 @@ enum class Facing : std::uint8_t { Up = 0, Down = 1, Left = 2, Right = 3 };  // 
 // three tiles (distortion-world.md, The hop on 0x5A-0x5D).
 enum class Motion : std::uint8_t {
 	Stand = 0, Turn = 1, Walk = 2, Run = 3, Bump = 4, Hop = 5, Push = 6, Jump = 7, Slide = 8, Slope = 9, Ice = 10,
-	Leap = 11, IceBack = 12
+	Leap = 11, IceBack = 12, Struggle = 13
 };
 // How the player goes: the game's player state word, 1 on the bike (field-movement.md, The bicycle) and 2 while
 // surfing (field-movement.md, Surfing).

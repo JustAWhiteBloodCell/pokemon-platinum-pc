@@ -7,8 +7,8 @@
 -- is_water(behaviour, on_bridge),
 -- gym_blocks(zone, x, z, count), walkway_blocks(x, z, walkways), canalave_blocks(x, z, y).
 
-local STAND, TURN, WALK, RUN, BUMP, HOP, PUSH, JUMP, SLIDE, SLOPE, ICE, LEAP, ICE_BACK =
-	0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
+local STAND, TURN, WALK, RUN, BUMP, HOP, PUSH, JUMP, SLIDE, SLOPE, ICE, LEAP, ICE_BACK, STRUGGLE =
+	0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
 local ON_FOOT, BIKE, SURFING = 0, 1, 2
 local STEADY, SPEEDING = 0, 1  -- the bike's gears
 local MOVING = 2  -- the steady gear's speed level while it moves, as the game keeps it
@@ -43,6 +43,10 @@ local HOP_TILES, HOP_FRAMES = 3, 23
 -- Tiles a walker enters and the bike bumps into: deep grass (3) and the mud of 0xA4-0xA7 (field-movement.md, The
 -- bicycle: confirmed for 3 and 0xA4, the rest the explainer's reading).
 local NO_BIKE = { [0x03] = true, [0xA4] = true, [0xA5] = true, [0xA6] = true, [0xA7] = true }
+-- Deep mud (field-movement.md, Deep mud): arriving on it holds the player until the fifth press of a direction they
+-- do not face. state.mud is 0 free, else 1 + the presses so far.
+local DEEP_MUD = { [0xA5] = true, [0xA7] = true }
+local PRESSES_TO_FREE = 5
 -- Slopes (field-movement.md, Slopes): facing down the player is carried down; facing up only the bike at its top
 -- level with up held climbs, and anyone else slides back down a tile without turning.
 local SLOPES = { [0xD9] = true, [0xDA] = true }
@@ -253,10 +257,10 @@ local function arrive(state, input)
 	elseif on < FIRST_DECK or on > LAST_DECK then
 		state.on_bridge = 0
 	end
+	if DEEP_MUD[on] then state.mud = 1 end
 	if triggered(state, input) then return end
 	local w = warp_here(state, input)
-	local b = behaviour(state.zone, state.x, state.z)
-	if w == NONE or EXITS[b] ~= nil or b == PLAIN then return end
+	if w == NONE or EXITS[on] ~= nil or on == PLAIN then return end
 	follow(state, input, w)
 end
 
@@ -413,6 +417,23 @@ local function on_slope(state, input, dir)
 	return true
 end
 
+-- Held in deep mud: a direction the player does not face turns them and counts; the last one frees them with a hop on
+-- the spot.
+local function struggle(state, dir)
+	if dir == nil or dir == state.facing then
+		state.cycle = walking(state.cycle)
+		return
+	end
+	state.facing = dir
+	if state.mud < PRESSES_TO_FREE then
+		state.mud = state.mud + 1
+		begin(state, TURN, FRAMES.turn)
+	else
+		state.mud = 0
+		begin(state, STRUGGLE, FRAMES.struggle)
+	end
+end
+
 function step(state, input)
 	state.frames = state.frames + 1
 	if state.ride == BIKE and input.shift == 1 and not KEEPS_GEAR[behaviour(state.zone, state.x, state.z)] then
@@ -453,6 +474,13 @@ function step(state, input)
 		if slide(state, input) then return end
 	end
 	local dir = direction(input)
+	if state.mud > 0 and not DEEP_MUD[behaviour(state.zone, state.x, state.z)] then
+		state.mud = 0  -- taken elsewhere, as by a lost battle
+	end
+	if state.mud > 0 then
+		struggle(state, dir)
+		return
+	end
 	if state.ride ~= SURFING and SLOPES[behaviour(state.zone, state.x, state.z)] and on_slope(state, input, dir) then
 		return
 	end

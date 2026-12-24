@@ -592,6 +592,30 @@ at an angle of (flags & 3) + R quarter turns, R taken away with bit 2; 374 plays
 0x400 (1/64 of a turn) a step, the other way for turn 1 and bit 2, 16 steps a quarter turn (overworld-view.md, The
 Sunyshore Gym's walkways).
 
+## Deep mud
+
+`confirmed` by `tools/harness/field_mud.py` on Route 212 (zone 371), unless marked. Frames count from the walk's decision.
+
+- Arriving on a tile of behaviour 0xA5 or 0xA7, walking or running and from any side, holds the player; sound 0x651
+  plays on the next frame. 0xA4 and 0xA6 are walked over (0xA4 with sound 0x655 a step).
+- While held, the direction the player faces does nothing (120 frames), and X does not open the menu. Any other direction
+  turns the player as an ordinary turn does, 6 frames, and counts one press; held on, it counts once.
+- The fifth press frees the player: they face the new way and hop on the spot, with sound 0x60B on its first frame, 0x647
+  14 frames later and 0x652 on the next. The pad is read again 18 frames after that press. A free player turns
+  on the tile and walks off it; the next deep tile holds them again.
+- On 0xA7 the presses meet wild Pokémon, and on 0xA5 none (below).
+
+In the engine: `FieldState::mud` counts, `Motion::Struggle` is the hop, both in `scripts/field/step.lua`. The sounds and
+the battles are play's (`play_mud.cpp`). The hop is drawn at the height of the surfer's; its height was not compared.
+
+**The draws**, `confirmed` by `tools/harness/field_mud_draws.py` in the Great Marsh (zone 506), five seeds. A tile of
+behaviour 0xA7 draws nothing when it catches the player. Each of the next four presses makes a step's draws
+([encounters.md](encounters.md)): the gate with its counter, the general check and the rate. When they pass, a battle
+starts. When one fails, the slot is drawn and a wild Pokémon built all the same, and nothing comes of it. The press that
+frees the player makes a step's draws 8 frames later, with nothing built on a failure. On 0xA5 a press draws nothing. A
+turn on the tile after that made a step's draws too, in three runs of three; the engine makes none (O264). In the
+engine: `sim::wild::struggle` for the presses, and `wild::arrive` or `beginMarsh` for the hop.
+
 ## Great Marsh steps
 
 While flag 0x967 is set (a Great Marsh visit, script-commands/500-599.md, Commands 514 and 795), each step that ends on a tile

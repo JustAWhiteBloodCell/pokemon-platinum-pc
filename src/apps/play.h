@@ -247,6 +247,8 @@ public:
 	// Bicycle's check, then its use or the refusal's message. The message holds the player until A, B or a direction
 	// closes it. Other items do nothing yet (O112).
 	[[nodiscard]] rom::Result<void> pressItem();
+	// Whether the player stands free in the field: no battle, script, movement or deep mud holds them.
+	[[nodiscard]] bool idle() const;
 	// The message the Bicycle's check gives for `check` (bank, entry); none when it is allowed.
 	[[nodiscard]] static std::optional<script::Message> bikeRefusal(sim::BikeCheck check);
 	// The answer to 301's request (ScriptState::saveAsked): the bytes the caller wrote to the file, or none when the
@@ -450,6 +452,10 @@ private:
 	// Into another zone: its entry, and after a warp (not a walk across the border) the field's start.
 	[[nodiscard]] rom::Result<void> enterFrom(const sim::FieldState &state, sim::FieldState &next,
 											  script::ScriptState &scripts);
+	// Deep mud's sounds, and the wild Pokémon its presses meet (play_mud.cpp).
+	[[nodiscard]] rom::Result<void> mudStep(const sim::FieldState &state, const sim::FieldState &next,
+											const script::ScriptState &scripts, sim::wild::State &wild,
+											std::vector<std::uint16_t> &sounds) const;
 	[[nodiscard]] Heard heardOf(const sim::FieldState &state, const sim::FieldState &next, script::ScriptState &scripts,
 								std::vector<std::uint16_t> sounds);
 	// The floor box closed by its variable, and 283's return point kept in the field's state.

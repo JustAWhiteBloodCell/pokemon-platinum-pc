@@ -10,7 +10,7 @@
 namespace pt::sim::wild {
 
 
-enum class Draw : std::uint8_t { Step, Scent };
+enum class Draw : std::uint8_t { Step, Scent, Mud };
 
 constexpr std::size_t partyLimit = 6;
 

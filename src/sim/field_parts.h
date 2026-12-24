@@ -23,6 +23,7 @@ constexpr std::uint16_t kFollowMovement = 0x30;
 // 776's stand-in: an index past any event file's people (51 at most in the ROM), and the look the game gives it.
 constexpr std::uint16_t kStandInIndex = 0xF1, kStandInLook = 0x2000;
 constexpr std::uint64_t kMostCycle = 31;
+constexpr std::int64_t kMostMud = 5;  // FieldState::mud before the press that frees
 constexpr std::int32_t kBlockTiles = static_cast<std::int32_t>(formats::Block::side);
 
 constexpr unsigned kByteBits = 8;
@@ -82,6 +83,7 @@ enum FieldAt : std::uint8_t {
 	AtGear,
 	AtSpeed,
 	AtSliding,
+	AtMud,
 	AtBackZone,
 	AtBackWarp,
 	AtBackX,
@@ -101,7 +103,7 @@ inline std::array<lua::Field, FieldCount> fieldsOf(const FieldState &s) {
 			 {"z", s.z, INT32_MIN, INT32_MAX},
 			 {"y", s.y, INT32_MIN, INT32_MAX},
 			 {"facing", value(s.facing), 0, value(Facing::Right)},
-			 {"motion", value(s.motion), 0, value(Motion::IceBack)},
+			 {"motion", value(s.motion), 0, value(Motion::Struggle)},
 			 {"frame", s.frame, 0, kMostU16},
 			 {"length", s.length, 0, kMostU16},
 			 {"frames", static_cast<std::int64_t>(s.frames), 0, INT64_MAX},
@@ -110,6 +112,7 @@ inline std::array<lua::Field, FieldCount> fieldsOf(const FieldState &s) {
 			 {"gear", s.fastGear ? 1 : 0, 0, 1},
 			 {"speed", s.speed, 0, kBikeTopSpeed},
 			 {"sliding", s.sliding ? 1 : 0, 0, 1},
+			 {"mud", s.mud, 0, kMostMud},
 			 {"back_zone", s.returnPoint.zone, 0, UINT32_MAX},
 			 {"back_warp", s.returnPoint.warp, 0, UINT32_MAX},
 			 {"back_x", s.returnPoint.x, 0, UINT32_MAX},
@@ -135,6 +138,7 @@ inline FieldState stateOf(FieldState s, std::span<const lua::Field> f) {
 	s.speed = static_cast<std::uint8_t>(f[AtSpeed].value);
 	s.sliding = f[AtSliding].value == 1;
 	s.onBridge = f[AtOnBridge].value == 1;
+	s.mud = static_cast<std::uint8_t>(f[AtMud].value);
 	const auto word = [&](FieldAt at) { return static_cast<std::uint32_t>(f[at].value); };
 	s.returnPoint = {word(AtBackZone), word(AtBackWarp), word(AtBackX), word(AtBackZ), word(AtBackFacing)};
 	return s;

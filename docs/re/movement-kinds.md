@@ -26,18 +26,8 @@ Twenty of the 22 are done.
 | 18 | The Pastoria Gym's water levels | done | field-movement.md, The Pastoria Gym |
 | 19 | Fly | done | field-movement.md, Fly |
 | 20 | Step counts: egg cycles and the Great Marsh's steps | done | field-movement.md, Egg cycles; Great Marsh steps |
-| 21 | The Great Marsh's deep mud | missing | below |
+| 21 | Deep mud: the Great Marsh and Route 212 | done | field-movement.md, Deep mud |
 | 22 | The Distortion World: walls and ceilings, plane transitions, the hop on 0x5A-0x5D, lifts | missing | below |
-
-## Deep mud
-
-Not run in the harness. The explainer's reading (`likely`, from the game's code) is as follows:
-- Tiles of behaviour 0xA5 and 0xA7 hold a player who steps on them, with sound 0x651.
-- Five presses of a direction other than the facing free the player, each press a struggle action. Sound 0x652 then
-  plays.
-- On 0xA7 a press may start a warp. The explainer did not trace that part.
-
-Play lets the player walk over these tiles as over any other. The bike cannot enter them (field_use.cpp).
 
 ## The Distortion World
 

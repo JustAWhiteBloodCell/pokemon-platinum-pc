@@ -15,6 +15,9 @@ FRAMES = {
 	mount = 17,
 	-- A push with Strength: the player stays while the boulder slides a tile (field-movement.md, Strength).
 	push = 33,
+	-- The hop on the spot that frees the player from deep mud (field-movement.md, Deep mud;
+	-- tools/harness/field_mud.py).
+	struggle = 17,
 	-- The bike (field-movement.md, The bicycle; tools/harness/field_bike.py): the steady gear's step, 6 frames a tile;
 	-- the other gear's by speed level 0-3, 12, 8, 6 and 4 frames a tile.
 	bike = 5,

@@ -163,6 +163,11 @@ inline constexpr std::uint16_t repelEndScript = 2032;
 [[nodiscard]] Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
                                   std::uint8_t hour);
 
+// A press that turns the player while deep mud holds them (sim::FieldState::mud; field-movement.md, Deep mud): as arrive,
+// but when nothing is met a wild Pokémon is still drawn and dropped. With `marshBalls` a battle is beginMarsh's.
+[[nodiscard]] Result<bool> struggle(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
+                                    std::uint8_t hour, std::optional<std::uint16_t> marshBalls);
+
 // Sweet Scent's end (sim::FieldState::scented) with the player on a tile of `zone` with `behaviour`: as arrive, but
 // the draw is sim::scentDraw, with no gate or rate check. Returns false where arrive meets nothing (no encounter tile,
 // nobody able to fight, no record or a grass rate of 0); the caller then starts sim::scentNothingScript.

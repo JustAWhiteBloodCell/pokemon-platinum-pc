@@ -499,7 +499,7 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	}
 	if (sim::hiddenInDoor(state)) {
 		// Not drawn until the door is open.
-	} else if (state.motion == sim::Motion::Hop) {
+	} else if (state.motion == sim::Motion::Hop || state.motion == sim::Motion::Struggle) {
 		draw(playerLook_, state, {0, hopHeight(state.frame), 0});
 	} else if (state.motion == sim::Motion::Jump) {
 		draw(state.ride == sim::Ride::Bike && bikeLook_ ? *bikeLook_ : playerLook_, state, {0, jumpHeight(state.frame), 0});
