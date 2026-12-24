@@ -173,18 +173,17 @@ def run(path, name):
 		members = {member(n, a) + " / " + member(n, a + bt.ENTRY) for a in bases}
 		return " | ".join(out) + " || " + " ; ".join(sorted(members))
 
-	def frames(k):
-		for _ in range(k):
+	def frames(count):
+		for _ in range(count):
 			bt.force_enemy(n, move=k["foe"])
 			n.run(1)
 
 	def touch(p):
 		n.touch(*p); frames(8); n.touch(None); frames(60)
-	print(f"\n== {name} item {c['item']}\n   start {state()}")
+	print(f"\n== {name} item {k['item']}\n   start {state()}")
 	for t in range(k["times"]):
 		draws.clear()
 		choice.clear()
-		before = state()
 		touch(bt.BAG_BUTTON); touch(k["pocket"]); touch(FIRST_ITEM); touch(bt.USE_BUTTON)
 		if k["pocket"] != BATTLE_ITEMS:
 			touch(MEMBERS[k["member"]])
