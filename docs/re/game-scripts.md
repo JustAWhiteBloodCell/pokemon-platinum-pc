@@ -265,8 +265,8 @@ Variables and flags, and every other command `src/script/command_ids.h` names. R
 for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once (229, 239, 672, 293), each shop (and shop of goods), records screen (437, 712) and screen of 169, 170, 800, 278, 634, 517, 165, 428, 299, 738 and 763 closed at once, each starter screen closed at once on the first starter, each naming screen closed at once with the name kept, each start of the field map (161) over at once, each Pokémon given (150) taken at once, each warp (190) and trip (573, with its prop near the player) made at once, each save (301) ended at once unwritten with a save present (300 gives 3), a door wherever 360 looks, A pressed each step (so YES
 at every 62, and the first option of every choice menu, but the last option of a menu shown again in the same entry, by
 its variable, bank and options), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, no money, no Day Care egg waiting, no Unown form seen, empty PC boxes, no Mystery Gift waiting, no Great Marsh visit (its balls, steps and record 0), bit 0 of save section 10 + 0x74D clear, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), the looks a boy of trainer id 0 is offered, 608's points and the trades' records as the ROM gives them, each party screen left with no member and each trade made and over at once, save section 12 as a new game's (an empty store and a count of 0), each gym turn (714) shown at once, save section 23 + 0xBDB at 0 (484), section 23's u16 at + 0 and + 0x95C at 0 (480), of the 4,079 entries of the ROM's command
-files 3,486 end,
-46 stop at a command with no meaning yet (22 different commands), 494 at another error, most of them (394) at a
+files 3,493 end,
+20 stop at a command with no meaning yet (13 different commands), 513 at another error, most of them (394) at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), the rest at a 187, 208, 214, 408 or 632 naming a party slot past an
 empty party, a 441 or 641 with no party given, a 567 of topic 4 with no party, people not present, a 233 whose number names a trainer past the archive (event
@@ -274,8 +274,8 @@ number 3927), a 368 with no water level, a 527 or 528 with no tram, a 374 with n
 12-15, not looked at). With `PT_SCRIPT_STOPS` naming a file, the pass writes each entry's outcome there, a line each. The commands that stop the most entries:
 
 Of the 720 command ids the ROM's command files use (every entry walked as `tools/re/check_game_scripts.py` walks it,
-following each jump and call), 654 have a meaning in the engine (`src/script/command_ids.h` and the flow commands),
-1 more is in the table Link-only and out of scope, and 65 have none yet (counted 2026-12-24).
+following each jump and call), 668 have a meaning in the engine (`src/script/command_ids.h` and the flow commands),
+1 more is in the table Link-only and out of scope, and 51 have none yet (counted 2026-12-24).
 
 | Command | Entries stopped |
 |---|---|
