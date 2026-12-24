@@ -19,10 +19,12 @@
 #include "rom/rom.h"
 #include "script/runner.h"
 #include "script/state.h"
+#include "sim/field_passage.h"
 #include "sim/distortion_state.h"
 #include "sim/map_block_state.h"
 #include "sim/field_holes.h"
 #include "sim/field_motion.h"
+#include "sim/field_own_movement.h"
 #include "sim/field_snowball.h"
 #include "sim/field_spins.h"
 #include "sim/field_walkways.h"
@@ -48,7 +50,8 @@ struct Person {
 	Facing facing = Facing::Down;  // the event's facing word, 0 up, 1 down, 2 left, 3 right (field-movement.md)
 	Motion motion = Motion::Stand;
 	std::uint16_t frame = 0, length = 0;
-	std::uint8_t cycle = 0;  // as FieldState::cycle; people do not move yet, so it stays as placed
+	std::uint8_t cycle = 0;  // as FieldState::cycle
+	OwnMovement own;         // how they move by `movement`
 	bool hidden = false;  // hidden by a script; nothing sets it yet (a person whose event flag is set is not placed)
 	// Ground was found under the person when placed. Those without are not drawn and do not move, unless
 	// `shownGroundless` (script-commands/800-899.md, Command 813).
@@ -243,6 +246,9 @@ inline constexpr std::uint16_t kFlashScript = 10015, kDefogScript = 10014, kChat
 inline constexpr std::uint16_t kPartySlotVariable = 0x8000;  // the member the scripts name and show
 inline constexpr std::uint16_t kCompanionFlag = 0x961;
 inline constexpr std::uint8_t kDarkWeather = 16, kFogWeather = 14;
+// Set while Flash lights the dark and Defog holds the fog off, through every zone of the caves' map type.
+inline constexpr std::uint16_t kFlashFlag = 0x97A, kDefogFlag = 0x97B;
+inline constexpr std::uint16_t kMapTypeBits = 0x7F, kCaveMapType = 3;  // of the zone header's flags
 // The Bicycle's check (field-movement.md, The bicycle), as the game numbers its results: allowed, getting off refused,
 // someone with the player, or not here (the game's -1).
 enum class BikeCheck : std::uint8_t { Allowed = 0, CantGetOff = 1, Companion = 2, NotHere = 3 };
@@ -302,6 +308,8 @@ inline constexpr std::uint16_t kFirstHiddenMovement = 0x33, kLastHiddenMovement 
 inline constexpr std::int32_t kHiddenDepth = 0x20000;
 inline constexpr std::uint32_t kRiseFrom = 3, kRiseTo = 19;
 struct FieldState;
+// How another zone was entered: over a grid's edge, or by a warp.
+enum class Arrival : std::uint8_t { None, Walked, Warped };
 // Whether the "!" shows over the trainer.
 [[nodiscard]] bool emoting(const FieldState &state, const Approach &a);
 // How far above its tile the person is drawn, fx32: below it while hidden, and the hop of a hidden trainer's rise.
@@ -337,22 +345,26 @@ struct FieldState {
 	Ride ride = Ride::Walk;
 	// The bike's gear, as the save keeps it (block 0 + 0x130C): false the steady one a new save starts in, true the
 	// one that speeds up; B switches it on the bike. The speed level, 0-3, the game's player record +0x24
-	// (field-movement.md, The bicycle); while sliding, the slide count (ice-and-snow.md, Rises).
+	// (field-movement.md, The bicycle); while sliding, the slide count (ice-and-snow.md, Rises);
+	// on push tiles, the way (Motion::Spin).
 	bool fastGear = false;
 	std::uint8_t speed = 0;
 	// The last step ended on ice (behaviour 0x20): the next goes on the way the player faces, whatever is held
-	// (ice-and-snow.md).
+	// (ice-and-snow.md). In a Spin, whether another tile follows.
 	bool sliding = false;
 	// Walking or riding on a bridge, not under it: on from a bridge's end (behaviour 0x70) until a tile that is no
 	// bridge's (field-movement.md, Bridges). The save keeps it.
 	bool onBridge = false;
 	// Held in deep mud: 0 free, else 1 + the presses so far (field-movement.md, Deep mud).
 	std::uint8_t mud = 0;
+	// 434 with the player's id hides the player from drawing until 433 (400-499.md); a zone entry shows them (`guess`).
+	bool unseen = false;
 	// The item on Y, save section 3's word at + 0x770 (block 0 + 0xDA0), 0 for none: the bag's REGISTER sets it
 	// (field-movement.md, The bicycle).
 	std::uint16_t registered = 0;
 	std::optional<Climb> climb{};  // while 191 climbs a wall: the pad and the rules leave the player alone
 	std::optional<DoorExit> doorExit{};  // after a warp onto a door: the pad and the rules leave the player alone
+	std::optional<Passage> passage{};  // while a warp is left by and arrived from: the same
 	// The zone's weather: its header's, set on entering it; 195 and 196 clear it (script-commands/100-199.md, Commands
 	// 195 and 196).
 	std::uint16_t weather = 0;
@@ -375,8 +387,8 @@ struct FieldState {
 	std::optional<std::uint16_t> holeScript{};
 	// The lift of 603 and 604 under the player, as the script set it up and rode it (field-movement.md, Lifts).
 	std::optional<LiftRide> lift{};
-	// The step entered another zone by walking: `FieldWorld::place` then clears Strength's flag.
-	bool arrived = false;
+	// How the last step entered another zone, until `FieldWorld::place` changes the flags for it (`entered`).
+	Arrival arrived = Arrival::None;
 	// Where Dig leads: the tile a warp from an outdoor zone into another was taken from (field-movement.md, From the
 	// party menu). None until such a warp.
 	std::optional<Location> escape{};
@@ -436,18 +448,23 @@ struct FieldInput {
 	std::int8_t dx = 0, dz = 0;  // the direction pad: -1, 0 or 1; only one axis counts, z first
 	bool run = false;
 	bool shift = false;  // B pressed this frame, not held before: on the bike it switches the gear
+	bool passages = false;  // a warp takes its time (Passage), rather than moving the player at once
 };
 
 // Versioned and checksummed; a state of another version, or a damaged one, is refused whole.
 [[nodiscard]] std::vector<std::uint8_t> save(const FieldState &state);
 [[nodiscard]] Result<FieldState> load(std::span<const std::uint8_t> bytes);
 
-// Whether the player is hidden in a door they are about to walk out of, until it is open (DoorExit).
-[[nodiscard]] inline bool hiddenInDoor(const FieldState &s) { return s.doorExit && s.doorExit->elapsed < kExitShown; }
+// Whether the player is hidden in a door they are about to walk out of, until it is open (DoorExit), or by a passage.
+[[nodiscard]] inline bool hiddenInWarp(const FieldState &s) {
+	return (s.doorExit && s.doorExit->elapsed < kExitShown) || (s.passage && hiddenInPassage(*s.passage));
+}
 // Where the player is drawn, in 20.12 fixed point from the grid's top-left corner, 16 units a tile: the middle of the
 // tile, moved along the way by the part of a walk, run or hop that is done, or of 191's way to its next tile. For
 // drawing only.
 [[nodiscard]] std::array<std::int32_t, 3> position(const FieldState &state);
+// The way the player's motion goes: where they face, but for a Spin.
+[[nodiscard]] Facing motionWay(const FieldState &state);
 // The same for a person.
 [[nodiscard]] std::array<std::int32_t, 3> position(const Person &person);
 // Where the camera looks: the stand-in's position while `focusStandIn` holds and it is present, else the player's.
@@ -674,8 +691,8 @@ private:
 								  std::int32_t offZ);
 	Result<const std::vector<formats::Warp> *> warpsOf(std::uint16_t zone);
 	// What entering a zone does to the flags: Strength's ends, and the first town whose outside zone it is, if entering
-	// opens it, is opened.
-	Result<void> entered(std::uint16_t zone, script::ScriptState &scripts);
+	// opens it, is opened; a warp out of the caves puts Flash's and Defog's out (field-weather.md, Which weather).
+	Result<void> entered(std::uint16_t zone, script::ScriptState &scripts, Arrival arrival);
 	// The person template `index` of the zone places, none if its flag is set; `origin` is taken off its tile and
 	// height (a Distortion World zone's, for its listed people).
 	Result<std::optional<Person>> personOf(std::uint16_t zone, std::size_t index, const formats::Person &e,
@@ -724,6 +741,11 @@ private:
 	Result<std::optional<DoorExit>> doorExit(std::uint16_t from, const FieldState &arrived);
 	// A step of the walk out of a door: the frame count, the walk's tile, and its end.
 	Result<FieldState> walkOut(const FieldState &state);
+	// A warp's passage (field_passage.cpp): its start, a step of it, the warp itself, and the arrival's start.
+	Result<Passage> leave(const FieldState &state, std::uint16_t warp, std::uint16_t target, bool door);
+	Result<FieldState> pass(const FieldState &state, const script::ScriptState &scripts);
+	Result<FieldState> goThrough(const FieldState &state, const script::ScriptState &scripts);
+	Result<void> arrive(FieldState &next, PassageKind kind);
 	// A step into another zone: Dig's way out, the door's exit, and the people carried or placed anew.
 	Result<void> changeZone(const FieldState &state, FieldState &next, const script::ScriptState &scripts);
 	lua::Rules rules_;

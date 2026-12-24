@@ -15,7 +15,19 @@ namespace pt::sim {
 
 using namespace field_parts;
 
+// 54's picture 0 is the sign's own, from its event (script-commands/000-099.md, Signboards).
+void signPicture(const FieldState &state, script::ScriptState &scripts) {
+	if (!scripts.board || scripts.board->picture != 0 || scripts.board->style > script::kBoardMostStyle || !state.talking) {
+		return;
+	}
+	const auto sign = std::ranges::find(state.people, *state.talking, &Person::index);
+	if (sign != state.people.end()) {
+		scripts.board->picture = sign->range;
+	}
+}
+
 Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) {
+	signPicture(state, scripts);
 	const auto moves = std::exchange(scripts.templateMoves, {});
 	const auto additions = std::exchange(scripts.additions, {});
 	if (!moves.empty() || !additions.empty()) {
@@ -115,6 +127,9 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 	// 433 and 434 (script-commands/400-499.md, Commands 433 and 434): show or hide the person with the id in drawing
 	// only.
 	for (const script::PersonShown &shown : std::exchange(scripts.peopleShown, {})) {
+		if (shown.id == script::kPlayerObject) {
+			state.unseen = !shown.shown;
+		}
 		for (Person &p : state.people) {
 			if (namedBy(p, shown.id)) {
 				p.unseen = !shown.shown;
@@ -268,8 +283,8 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 		}
 	}
 	// Strength and 606's rounds end on entering another zone (field-movement.md, Strength).
-	if (std::exchange(state.arrived, false)) {
-		if (auto done = entered(state.zone, scripts); !done) {
+	if (const Arrival arrival = std::exchange(state.arrived, Arrival::None); arrival != Arrival::None) {
+		if (auto done = entered(state.zone, scripts, arrival); !done) {
 			return done;
 		}
 	}
@@ -304,8 +319,7 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 			state.cameraShift[k] = static_cast<std::int32_t>(static_cast<std::uint32_t>(state.cameraShift[k]) + moved);
 		}
 	}
-	// 190 (script-commands/100-199.md, Command 190): at once, as a walked warp; the game's fade and load are not made
-	// (O70).
+	// 190 (script-commands/100-199.md, Command 190): at once; the game's load takes longer (O70).
 	if (const auto to = std::exchange(scripts.warpTo, std::nullopt)) {
 		auto ground = height(to->zone, to->x, to->z, 0);
 		if (!ground) {
@@ -322,17 +336,19 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 		state.talking.reset();
 		state.scripted.clear();
 		state.push.reset();
+		state.arrived = Arrival::Warped;
 		if (auto placed = enter(state, scripts); !placed) {
 			return std::unexpected(placed.error());
 		}
-		if (auto done = entered(state.zone, scripts); !done) {
+		state.arrived = Arrival::None;
+		if (auto done = entered(state.zone, scripts, Arrival::Warped); !done) {
 			return done;
 		}
 	}
 	return {};
 }
 
-Result<void> FieldWorld::entered(std::uint16_t zone, script::ScriptState &scripts) {
+Result<void> FieldWorld::entered(std::uint16_t zone, script::ScriptState &scripts, Arrival arrival) {
 	// 606's rounds belong to the prop of the zone it ran in (script-commands/600-699.md, Commands 606 and 607).
 	if (scripts.propRounds && scripts.propRounds->zone != zone) {
 		scripts.propRounds.reset();
@@ -340,6 +356,19 @@ Result<void> FieldWorld::entered(std::uint16_t zone, script::ScriptState &script
 	if (auto cleared = script::setFlag(scripts, strengthFlag, false); !cleared) {
 		return fail(cleared.error().message);
 	}
+	auto kind = source_->zoneFlags(zone);
+	if (!kind) {
+		return std::unexpected(kind.error());
+	}
+	if (arrival == Arrival::Warped && (*kind & kMapTypeBits) != kCaveMapType) {
+		for (const std::uint16_t f : {kFlashFlag, kDefogFlag}) {
+			if (auto out = script::setFlag(scripts, f, false); !out) {
+				return fail(out.error().message);
+			}
+		}
+	}
+	// 717's effect gives way to the new zone's weather.
+	scripts.drawnWeather.reset();
 	auto towns = source_->towns();
 	if (!towns) {
 		return std::unexpected(towns.error());
@@ -493,7 +522,7 @@ Result<bool> FieldWorld::talk(FieldState &state, script::ScriptState &scripts, c
 	const std::int32_t across = behaviour == kCounter ? 1 : 0;
 	const std::int32_t px = x + dx * across, pz = z + dz * across;
 	const auto at = std::ranges::find_if(state.people, [&](const Person &p) {
-		return !p.hidden && p.x == px && p.z == pz && p.y / kTalkHeight == state.y / kTalkHeight;
+		return !p.hidden && tileOf(p) == std::array{px, pz} && p.y / kTalkHeight == state.y / kTalkHeight;
 	});
 	if (at == state.people.end()) {
 		auto signs = signsOf(state);

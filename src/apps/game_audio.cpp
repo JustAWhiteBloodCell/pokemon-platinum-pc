@@ -217,6 +217,13 @@ void AudioCues::movedSounds(const sim::FieldState &s, AudioCue &cue) const {
 	if (sank || (s.fall && s.fall->kind == sim::FallKind::Fill && s.fall->elapsed == filled)) {
 		cue.sounds.push_back(sim::kFallSound);
 	}
+	if (s.motion == Motion::Caught && s.frame == 0) {
+		cue.sounds.push_back(kSpinSound);
+	}
+	const bool lastTile = s.motion == Motion::Spin && !s.sliding && s.frame == sim::kSpinLooks;
+	if (lastTile || (motion_ == Motion::Spin && s.motion != Motion::Spin)) {
+		cue.stoppedSounds.push_back(kSpinSound);
+	}
 	for (const sim::BrokenSnowball &ball : s.brokenSnowballs) {
 		if (ball.elapsed == 0) {
 			cue.sounds.push_back(kSnowballSound);

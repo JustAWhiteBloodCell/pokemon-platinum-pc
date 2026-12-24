@@ -172,7 +172,7 @@ Result<std::vector<Battler>> trainerParty(std::uint16_t trainer, const Data &dat
 				return fail(which + ": no OT id that is not shiny");
 			}
 			const std::uint32_t ot = seeded.next() | std::uint32_t{seeded.next()} << 16;
-			if (((ot >> 16) ^ (ot & 0xFFFF) ^ (personality >> 16) ^ (personality & 0xFFFF)) >= kShinyBelow) {
+			if (!isShiny(personality, ot)) {
 				break;
 			}
 		}
@@ -198,6 +198,11 @@ Result<std::vector<Battler>> trainerParty(std::uint16_t trainer, const Data &dat
 		return fail(std::format("battle: trainer {} has no Pokémon", trainer));
 	}
 	return party;
+}
+
+bool isShiny(std::uint32_t personality, std::uint32_t trainerId) {
+	const std::uint32_t both = personality ^ trainerId;
+	return ((both >> 16 ^ both) & 0xFFFF) < kShinyBelow;
 }
 
 std::uint8_t abilityOf(const formats::SpeciesRecord &species, std::uint32_t personality) {

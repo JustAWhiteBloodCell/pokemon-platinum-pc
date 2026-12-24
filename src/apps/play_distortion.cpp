@@ -14,6 +14,20 @@ const distortion::Zone *Game::distortionZone(std::uint16_t zone) const {
 	return z == distortion_->zones.end() ? nullptr : &z->second;
 }
 
+std::vector<distortion::Floating> Game::floating() const {
+	return distortion_ ? distortion::floating(*distortion_, state_.zone, state_, scripts_) : std::vector<distortion::Floating>{};
+}
+
+void Game::putUpFloors(std::uint16_t zone, std::optional<std::uint16_t> from, sim::Lcg &rng) const {
+	if (!distortion_) {
+		return;
+	}
+	std::uint32_t draws = from ? distortion::floorDraws(*distortion_, zone, *from) : distortion::floorDraws(*distortion_, zone);
+	for (; draws > 0; --draws) {
+		static_cast<void>(rng.next());  // each floor's start in its bobbing, which only the drawing would show
+	}
+}
+
 rom::Result<std::optional<sim::FieldState>> Game::distortionStep(const sim::FieldState &state,
 																  script::ScriptState &scripts,
 																  const sim::FieldInput &pad,
@@ -44,7 +58,11 @@ rom::Result<std::optional<sim::FieldState>> Game::distortionStep(const sim::Fiel
 	const sim::FieldInput held = free ? pad : sim::FieldInput{};
 	// The field decides on even frames (field-movement.md, Timings): a press on a transition's tile is seen then.
 	const auto way = distortion::wayOf(held);
-	if (way && state.motion == sim::Motion::Stand && (state.frames + 1) % 2 == 0 &&
+	const bool pressed = way && state.motion == sim::Motion::Stand && (state.frames + 1) % 2 == 0;
+	if (pressed) {
+		distortion::pressFloors(*zone, next, d, scripts, *way);
+	}
+	if (pressed &&
 		(distortion::press(*zone, next, d, *way) || distortion::wallPress(*distortion_, next.zone, *zone, next, d, *way))) {
 		++next.frames;
 		return next;
@@ -64,6 +82,7 @@ rom::Result<void> Game::distortionAfter(const sim::FieldState &state, sim::Field
 		if (!distortion::carries(*distortion_, next.distortionField)) {
 			next.distortionField = {};
 		}
+		next.distortionField.changedFloors = 0;
 		return {};
 	}
 	const distortion::Zone *zone = distortionZone(next.zone);
@@ -116,6 +135,7 @@ rom::Result<void> Game::fieldStarted() {
 		return ran;
 	}
 	scripts_ = std::move(scripts);
+	putUpFloors(state_.zone, std::nullopt, wild_.field);
 	return {};
 }
 

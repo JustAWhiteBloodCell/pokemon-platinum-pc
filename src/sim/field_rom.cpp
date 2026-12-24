@@ -390,7 +390,7 @@ Result<ListedRecords> parseListed(std::span<const std::uint8_t> code, std::uint3
 			e.script = rom::le16(code, p + 10);
 			e.facing = rom::le16(code, p + 12);
 			e.parameter = rom::le16(code, p + 14);
-			e.unknown16 = rom::le16(code, p + 16);
+			e.stopAfter = rom::le16(code, p + 16);
 			e.rangeX = rom::le16(code, p + 20);
 			e.rangeZ = rom::le16(code, p + 22);
 			e.x = rom::le16(code, p + 24);

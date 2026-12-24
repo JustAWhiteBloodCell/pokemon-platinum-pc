@@ -282,7 +282,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 							   std::uint16_t pad) const {
 	const auto fighters = static_cast<std::uint8_t>(std::count_if(
 		wild_.party.begin(), wild_.party.end(), [](const sim::battle::Battler &b) { return sim::battle::able(b); }));
-	script::Input told{out, press, state.motion == sim::Motion::Stand,
+	script::Input told{out, press, state.motion == sim::Motion::Stand && !sim::talkerSteps(state),
 					   [&state](std::uint16_t id) { return sim::movementOf(state, id); },
 					   trainerKind_, fighters, trainerText_, pad, tileOf(state)};
 	told.badges = wild_.badges;

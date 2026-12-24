@@ -1,0 +1,175 @@
+// The passage of a walked warp (field-movement.md, Fades of a warp): each kind, in the player's ROM, on the warps
+// tools/harness/field_warp_fades.py measured.
+
+#include <array>
+#include <cstdio>
+#include <optional>
+#include <utility>
+#include <vector>
+
+#include "apps/field_menu.h"
+#include "apps/play.h"
+#include "play.h"
+#include "rom_fixture.h"
+
+using namespace pt;
+
+namespace pt::play_test {
+
+namespace {
+
+constexpr std::uint16_t kLeaves = 1539;
+
+struct Case {
+	const char *name;
+	std::uint16_t zone;
+	std::array<std::int32_t, 2> at;
+	sim::Facing facing;
+	std::uint16_t to;
+	sim::PassageKind kind;
+	std::uint16_t sound;
+	sim::CoverShape out, in;
+	bool white;
+	bool walks;  // a tile after the arrival
+};
+
+// What a warp showed, frame by frame.
+struct Seen {
+	std::vector<std::uint16_t> sounds;
+	std::optional<int> sound, cover, warp, back;  // frames: the first sound, the fade out and in, the change of zone
+	std::vector<sim::Cover> out, in;
+	std::array<std::int32_t, 2> arrived{};
+	bool hiddenAfter = false;
+};
+
+sim::FieldInput push(sim::Facing way) {
+	switch (way) {
+	case sim::Facing::Up: return {.dz = -1};
+	case sim::Facing::Down: return {.dz = 1};
+	case sim::Facing::Left: return {.dx = -1};
+	case sim::Facing::Right: return {.dx = 1};
+	}
+	return {};
+}
+
+Seen watch(apps::Game &g, sim::Facing way) {
+	constexpr int kMost = 400;
+	Seen seen;
+	const std::uint16_t from = g.state().zone;
+	bool begun = false;
+	for (int k = 0; k < kMost && !(begun && !sim::passing(g.state())); ++k) {
+		PT_CHECK(g.step(begun ? sim::FieldInput{} : push(way), begun).has_value());  // A does nothing on the way
+		const sim::FieldState &s = g.state();
+		begun = begun || s.passage;
+		PT_CHECK(sim::load(sim::save(s)) == s);
+		if (begun && !g.heard().sounds.empty()) {
+			seen.sound = seen.sound.value_or(k);
+			seen.sounds.insert(seen.sounds.end(), g.heard().sounds.begin(), g.heard().sounds.end());
+		}
+		if (!seen.warp && s.zone != from) {
+			seen.warp = k;
+			seen.arrived = {s.x, s.z};
+		}
+		if (const auto cover = sim::passageCover(s)) {
+			auto &list = cover->in ? seen.in : seen.out;
+			(cover->in ? seen.back : seen.cover) = (cover->in ? seen.back : seen.cover).value_or(k);
+			if (list.empty() || list.back() != *cover) {
+				list.push_back(*cover);
+			}
+		}
+		seen.hiddenAfter = seen.hiddenAfter || (seen.warp && sim::hiddenInWarp(s));
+	}
+	PT_CHECK(begun && !sim::passing(g.state()));
+	return seen;
+}
+
+}  // namespace
+
+void warpPassages(const rom::Image &image, const apps::PlayOptions &base) {
+	using enum sim::PassageKind;
+	using enum sim::Facing;
+	using enum sim::CoverShape;
+	constexpr std::uint16_t kHouseDoorOpens = 1541, kHouseDoorShuts = 1543, kGlassDoorOpens = 1544, kEscalatorRuns = 1557;
+	const std::array cases{
+		Case{"out, down", 28, {13, 18}, Down, 3, Outdoors, kLeaves, Even, FromBottom, false, true},
+		Case{"out, right", 110, {10, 7}, Right, 356, Outdoors, kLeaves, Even, FromRight, false, false},
+		Case{"out, left", 109, {1, 7}, Left, 354, Outdoors, kLeaves, Even, FromLeft, false, false},
+		Case{"out, up", 107, {5, 3}, Up, 253, Outdoors, kLeaves, Even, FromTop, false, false},
+		Case{"out to a door", 4, {3, 11}, Down, 3, Outdoors, kLeaves, Even, Even, false, true},
+		Case{"in at a door", 3, {180, 756}, Up, 24, Door, kHouseDoorOpens, Even, Even, false, false},
+		Case{"in at a glass door", 418, {177, 843}, Up, 420, Door, kGlassDoorOpens, Even, Even, false, false},
+		Case{"side stairs", 8, {6, 3}, Right, 9, Stairs, kLeaves, Even, Even, false, false},
+		Case{"escalator", 6, {3, 10}, Left, 7, Escalator, kEscalatorRuns, Even, Even, false, false},
+		Case{"into a cave", 45, {300, 795}, Down, 198, IntoCave, kLeaves, Circle, Even, false, true},
+		Case{"out of a cave", 198, {11, 2}, Up, 45, OutOfCave, kLeaves, Even, Even, true, false},
+		Case{"cave to cave", 199, {15, 2}, Up, 198, Plain, kLeaves, Even, Even, false, false},
+	};
+	for (const Case &c : cases) {
+		apps::PlayOptions options = base;
+		options.zone = c.zone;
+		options.at = c.at;
+		options.facing = c.facing;
+		options.passages = true;
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		if (!game) {
+			continue;
+		}
+		const Seen seen = watch(**game, c.facing);
+		const sim::FieldState &s = (*game)->state();
+		const auto facing = static_cast<int>(s.facing);
+		std::printf("play_test: %s: sound %d, fade %d, warp %d, back %d; zone %d (%d, %d) facing %d\n", c.name,
+					seen.sound.value_or(-1), seen.cover.value_or(-1), seen.warp.value_or(-1), seen.back.value_or(-1), s.zone,
+					s.x, s.z, facing);
+		PT_CHECK(s.zone == c.to && seen.sound && seen.cover && seen.warp && seen.back);
+		if (!seen.sound || !seen.cover || !seen.warp || !seen.back) {
+			continue;
+		}
+		PT_CHECK(!seen.sounds.empty() && seen.sounds.front() == c.sound);
+		// The first step of the fade is seen two frames after it begins, and the zone changes 26 frames after that.
+		PT_CHECK(*seen.warp - *seen.cover == sim::kLeaveFrames - sim::kPassageStepFrames);
+		PT_CHECK(seen.out.size() == sim::kPassageFadeSteps && seen.in.size() == sim::kPassageFadeSteps);
+		PT_CHECK(seen.out.back().steps == sim::kPassageFadeSteps && seen.in.front().steps == 0);
+		PT_CHECK(seen.out.front().shape == c.out && seen.in.front().shape == c.in);
+		PT_CHECK(seen.out.front().white == c.white && seen.in.front().white == c.white);
+		PT_CHECK(s.z == seen.arrived[1] + (c.walks ? 1 : 0) && seen.hiddenAfter == c.walks);
+		if (c.kind == Door) {
+			// The glass door shuts without a sound. The fade began 48 frames after the sound, and 76 at the glass door.
+			const bool glass = c.sound == kGlassDoorOpens;
+			PT_CHECK(glass ? seen.sounds.size() == 1 : seen.sounds.size() == 2 && seen.sounds[1] == kHouseDoorShuts);
+			PT_CHECK(*seen.cover - *seen.sound == (glass ? 76 : 48) + sim::kPassageStepFrames);
+		} else if (c.kind == Stairs) {
+			PT_CHECK(s.x == seen.arrived[0] + (s.facing == Left ? -1 : 1));  // from beside them onto their tile
+		}
+		if (c.in == Even && c.walks && c.kind == Outdoors) {
+			PT_CHECK(seen.sounds.back() == kGlassDoorOpens || seen.sounds.size() > 1);  // the door outside
+		}
+	}
+	// Without the option a warp is made at once, as tests and tools have it.
+	apps::PlayOptions plain = base;
+	plain.zone = 28;
+	plain.at = std::array<std::int32_t, 2>{13, 18};
+	plain.facing = Down;
+	if (auto game = apps::Game::create(image, plain); game) {
+		int k = 0;
+		for (; k < 8 && (*game)->state().zone == 28; ++k) {
+			PT_CHECK((*game)->step({.dz = 1}).has_value() && !(*game)->state().passage);
+		}
+		PT_CHECK((*game)->state().zone == 3);
+	} else {
+		PT_CHECK(false);
+	}
+	// The covers' pictures: what shows after two steps of each window, and the plain fade's levels.
+	const auto alpha = [](const sim::Cover &cover, std::size_t x, std::size_t y) {
+		const render::Picture p = apps::warpPicture(cover);
+		return p.rgba.at((y * p.extent.width + x) * render::kRgbaBytes + render::kAlpha);
+	};
+	PT_CHECK(alpha({FromBottom, true, false, 2}, 0, 128) == 0 && alpha({FromBottom, true, false, 2}, 0, 127) == 255);
+	PT_CHECK(alpha({FromTop, true, false, 2}, 0, 63) == 0 && alpha({FromTop, true, false, 2}, 0, 64) == 255);
+	PT_CHECK(alpha({FromLeft, true, false, 2}, 84, 0) == 0 && alpha({FromLeft, true, false, 2}, 85, 0) == 255);
+	PT_CHECK(alpha({FromRight, true, false, 2}, 170, 0) == 0 && alpha({FromRight, true, false, 2}, 169, 0) == 255);
+	PT_CHECK(alpha({Circle, false, false, 5}, 128, 96) == 0 && alpha({Circle, false, false, 5}, 80, 96) == 255);
+	PT_CHECK(alpha({Even, false, false, 6}, 0, 0) == 255 && alpha({Even, true, false, 5}, 0, 0) == (2 * 255 + 8) / 16);
+}
+
+}  // namespace pt::play_test

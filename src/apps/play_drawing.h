@@ -1,6 +1,8 @@
 #pragma once
 
 #include "apps/play_message.h"
+#include "assets/field_light.h"
+#include "sim/distortion.h"
 #include "sim/map_block.h"
 
 // The zone drawn around the player: breaks, surf and bike looks, reflections, and PlayDrawing (play.md).
@@ -106,7 +108,12 @@ public:
 												std::span<const Overlay> overlays = {},
 												std::span<const Overlay> under = {});
 
+	// The game's time of day, which the field's light follows; noon until it is set.
+	void setTime(std::uint8_t hour, std::uint8_t minute, std::uint8_t second);
+
 	std::size_t triangles() const { return zoneIndices_ / 3; }
+	// The camera a zone is seen by.
+	assets::FieldCamera cameraOf(std::uint16_t zone) const { return cameras_.of(zone); }
 	std::size_t loads() const { return loads_; }
 	// How many times at() had to make scenery on the spot, after the first, and the longest of those.
 	std::size_t stalls() const { return stalls_; }
@@ -129,6 +136,8 @@ public:
 	void showGymWater(std::optional<std::int32_t> shown) { shownWater_ = shown; }
 	// The Canalave Gym's floors and lifts to draw (sim::map_block::gymModels); none elsewhere.
 	void showGymModels(std::vector<sim::map_block::GymModel> shown) { shownModels_ = std::move(shown); }
+	// The Distortion World's floating floors and lifts to draw (Game::floating); none elsewhere.
+	void showFloating(std::vector<sim::distortion::Floating> shown) { shownFloating_ = std::move(shown); }
 	// Draws the lift of 603 and 604 (sim::FieldState::lift) at its height, from now on; none leaves it where the map
 	// places it (field-movement.md, Lifts).
 	void showLift(std::optional<sim::LiftRide> shown) { shownLift_ = shown; }
@@ -165,6 +174,7 @@ private:
 			std::uint8_t polygonId = 0;  // for edge marking (render::Material::polygonId)
 		};
 		std::vector<render::Vertex> vertices;  // at rest, about the character's feet
+		std::vector<assets::ZoneVertex> lit;   // the same, of a frame with lit vertices; else empty
 		std::vector<std::uint32_t> indices;
 		std::vector<Part> parts;
 		bool billboard = true;
@@ -219,9 +229,17 @@ private:
 	rom::Result<void> drawGymModels(std::uint16_t zone);
 	// Draws the Veilstone Gym's bags and stacks near `focus`, the one pushed and the one breaking as they are now.
 	rom::Result<void> drawBags(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
-	// Frame `at` of `model` under `animations`, or its last; loaded the first time, kept by the first animation.
-	rom::Result<const Frame *> bagFrame(std::uint32_t model, std::span<const std::uint32_t> animations, std::size_t at);
+	// Frame `at` of a field effects' `model` under `animations`: past the last, the last, or from the first again when it
+	// `loops`. Loaded the first time, kept by the first animation.
+	rom::Result<const Frame *> effectFrame(std::uint32_t model, std::span<const std::uint32_t> animations, std::size_t at,
+										   bool loops = false);
 	rom::Result<void> drawGymWater(std::uint16_t zone);
+	// Draws the floors and lifts shown, bobbing and fading by the frames since the last picture.
+	rom::Result<void> drawFloating(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
+	// A frame's vertices under the field's light.
+	std::vector<render::Vertex> shown(const Frame &frame) const;
+	// Lights the zone's lit vertices, when the light or the zone drawn is another than before.
+	void lightZone();
 	// Adds a frame's triangles, each vertex placed by `place`, its batches to `batches`.
 	void addFrame(const Frame &frame, const std::function<render::Vertex(render::Vertex)> &place,
 				  std::vector<render::Batch> &batches);
@@ -256,7 +274,13 @@ private:
 	std::map<std::string, std::uint32_t> models_;
 	std::map<std::uint16_t, assets::Board> boards_;
 	std::map<std::uint16_t, formats::Events> events_;  // by zone, read as needed
-	assets::FieldCamera camera_;
+	assets::FieldCameras cameras_;
+	assets::FieldLights lights_;
+	std::uint32_t time_ = formats::kLightDay / 2;  // of day, in steps of 2 seconds
+	assets::SeenLight light_;                      // the field's now
+	std::optional<assets::SeenLight> zoneLight_;   // what litVertices_ are drawn under
+	std::vector<std::pair<std::size_t, assets::ZoneVertex>> litVertices_;  // the zone's, by their place in vertices_
+	assets::FieldCamera camera_;  // the zone's drawn
 	std::uint16_t playerLook_ = 0;
 	std::optional<std::uint16_t> savingLook_;  // the boy's look while the save script runs; none for the girl (O76)
 	std::optional<std::uint16_t> surfLook_;    // the player's seated look while surfing
@@ -290,6 +314,13 @@ private:
 	std::vector<render::Vertex> vertices_;
 	std::vector<std::uint32_t> indices_;
 	std::vector<render::Batch> batches_;
+	// The zone's batches whose texture moves: the batch, and what it draws by the frame.
+	struct Moving {
+		std::size_t batch = 0;
+		formats::MovingTexture turns;
+		std::vector<const render::Texture *> pictures;  // of drawn_
+	};
+	std::vector<Moving> moving_;
 	std::vector<render::Batch> reflections_;  // last drawn first of all: at the start of batches_ till the next scene
 	std::size_t zoneVertices_ = 0, zoneIndices_ = 0, zoneBatches_ = 0;
 	std::optional<std::uint16_t> grid_;
@@ -328,7 +359,17 @@ private:
 	std::optional<std::vector<Frame>> surfRide_;  // loaded when first needed
 	std::optional<std::vector<Frame>> mark_;      // loaded when first needed
 	std::map<std::uint8_t, Frame> covers_;        // by kind, loaded when first needed
-	std::map<std::uint32_t, std::vector<Frame>> bagFrames_;  // by the first animation, or the model at rest
+	std::map<std::uint32_t, std::vector<Frame>> effectFrames_;  // by the first animation, or the model at rest
+	// A floating floor as it is drawn: its opacity and its place in the bobbing.
+	struct Afloat {
+		int opacity = 0;
+		int halfSteps = 0;
+		bool rising = false;
+	};
+	std::vector<sim::distortion::Floating> shownFloating_;
+	std::vector<Afloat> afloat_;  // by shownFloating_'s order, for zone afloatZone_ at frame afloatFrame_
+	std::optional<std::uint16_t> afloatZone_;
+	std::uint64_t afloatFrame_ = 0;
 	std::vector<Frame> snowball_;                 // its breaking, the first whole; loaded when first needed
 	// Where the ride is: on the faced water through the hop onto it, under the player while surfing, left behind
 	// through the hop to the bank.

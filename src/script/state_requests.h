@@ -187,7 +187,7 @@ struct Door {
 	std::uint16_t x = 0, z = 0;  // the tile 360 named
 	std::uint16_t model = 0;  // of the prop found
 	std::uint8_t animation = 0;  // `kDoorOpens`, `kDoorCloses`, or `kDoorStill` before either
-	std::uint16_t elapsed = 0;  // frames since the animation started, up to `doorFrames(model)`
+	std::uint16_t elapsed = 0;  // frames since the animation started, up to `doorFrames`
 	bool operator==(const Door &) const = default;
 };
 inline constexpr std::uint8_t kDoorOpens = 0, kDoorCloses = 1, kDoorStill = 0xFF;
@@ -281,15 +281,29 @@ struct Marsh {
 };
 inline constexpr std::uint16_t kMarshBalls = 30, kMarshFlag = 0x967;  // a visit's balls; the flag set during a visit
 inline constexpr std::size_t kMarshVisiting = 0, kMarshCatches = 7;
-// Frames a door's animation takes (script-commands/300-399.md, Commands 360-364; O79).
-inline constexpr std::uint16_t kDoorFrames = 13;
+// How many poses a door's animation has, by its model, opening as shutting: the frame counts of its files in
+// bm_anime.narc. It steps every other frame (script-commands/300-399.md, Commands 360-364).
+inline std::uint16_t doorPoses(std::uint16_t model) {
+	constexpr std::array<std::uint16_t, 3> kGlass{70, 427, 456}, kTenPoses{128, 298, 484};
+	constexpr std::array<std::uint16_t, 2> kNinePoses{441, 442};
+	constexpr std::uint16_t kGlassHas = 15, kTen = 10, kNine = 9, kMost = 8;
+	return std::ranges::contains(kGlass, model)		 ? kGlassHas
+		   : std::ranges::contains(kTenPoses, model)	 ? kTen
+		   : std::ranges::contains(kNinePoses, model) ? kNine
+													 : kMost;
+}
 // The PC's models, which 587 looks for, and the frames the PC's screen takes to switch on or off
 // (script-commands/500-599.md, Commands 587-589).
 inline constexpr std::array<std::uint32_t, 4> kPcModels{119, 112, 115, 248};
 inline constexpr std::uint16_t kPcFrames = 37;
-// Frames the animation of a prop under a tag takes, by its model.
-inline std::uint16_t doorFrames(std::uint16_t model) {
-	return std::ranges::contains(kPcModels, model) ? kPcFrames : kDoorFrames;
+// Frames the animation of a prop under a tag takes: a door's shutting one more than its opening
+// (tools/harness/script_door_models.py).
+inline std::uint16_t doorFrames(std::uint16_t model, std::uint8_t animation) {
+	if (std::ranges::contains(kPcModels, model)) {
+		return kPcFrames;
+	}
+	const int steps = 2 * (doorPoses(model) - 1);
+	return static_cast<std::uint16_t>(animation == kDoorCloses ? steps : steps - 1);
 }
 
 // A sound player's volume asked for by 643 (script-commands/600-699.md, Command 643): the player that plays the

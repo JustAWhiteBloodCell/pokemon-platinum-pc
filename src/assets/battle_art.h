@@ -50,6 +50,7 @@ struct SpriteChoice {
 	bool female = false;
 	bool shiny = false;
 	std::uint8_t form = 0;
+	std::uint32_t personality = 0;  // for Spinda's spots; from the front only
 	bool operator==(const SpriteChoice &) const = default;
 };
 

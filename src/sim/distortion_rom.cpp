@@ -23,7 +23,7 @@ constexpr std::size_t kMostTriggerZones = 16, kMostRows = 64, kMostOps = 32;
 constexpr std::size_t kZoneRow = 8, kTriggerRow = 16, kOpBytes = 8;
 // The ops whose argument points to a word: the word is the op's value (distortion-world.md, the ops' table).
 constexpr std::array<std::uint8_t, 6> kWordOps{3, 5, 6, 8, 9, 17};
-constexpr std::uint8_t kActionOp = 0, kPlatformOp = 1, kPersonOp = 2, kEffectOp = 7, kWallUpOp = 4, kWallDownOp = 10;
+constexpr std::uint8_t kActionOp = 0, kPersonOp = 2, kEffectOp = 7, kWallUpOp = 4, kWallDownOp = 10;
 // The records ops point to.
 constexpr std::size_t kActionBytes = 8, kPersonBytes = 4, kEffectBytes = 0x24, kEffectLife = 0x20;
 constexpr std::size_t kPlatformBytes = 0x18, kPlatformMove = 6, kPlatformSpeed = 0xC;

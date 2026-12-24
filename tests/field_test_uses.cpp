@@ -142,14 +142,14 @@ void strength() {
 		PT_CHECK(sim::fallKind(8, w.state.distortion) == sim::FallKind::Through);
 	}
 	// Entering another zone ends Strength at the next place().
-	r.state.arrived = true;
-	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && !r.state.arrived);
+	r.state.arrived = sim::Arrival::Walked;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && r.state.arrived == sim::Arrival::None);
 	PT_CHECK(!*script::flag(r.scripts, sim::strengthFlag));
 	// 606's rounds stay in the zone they started in and end on entering another (script-commands/600-699.md, Commands
 	// 606 and 607).
 	for (const std::uint16_t started : {r.state.zone, static_cast<std::uint16_t>(r.state.zone + 1)}) {
 		r.scripts.propRounds = script::PropRounds{40, false, started};
-		r.state.arrived = true;
+		r.state.arrived = sim::Arrival::Walked;
 		PT_CHECK(r.world.place(r.state, r.scripts).has_value());
 		PT_CHECK(r.scripts.propRounds.has_value() == (started == r.state.zone));
 	}
@@ -306,10 +306,10 @@ void partyUses() {
 	const auto towns = [&] { return *r.world.flyTowns(r.scripts); };
 	PT_CHECK(towns().empty());
 	r.state.zone = 1;
-	r.state.arrived = true;
+	r.state.arrived = sim::Arrival::Walked;
 	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && towns().empty());
 	r.state.zone = 0;
-	r.state.arrived = true;
+	r.state.arrived = sim::Arrival::Walked;
 	PT_CHECK(r.world.place(r.state, r.scripts).has_value());
 	PT_CHECK((towns() == std::vector<sim::Location>{{0, 4, 4, Facing::Down}}));
 	r.state.x = 12, r.state.z = 12;

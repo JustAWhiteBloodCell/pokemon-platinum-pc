@@ -18,19 +18,22 @@ using namespace field_parts;
 namespace {
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-// The Distortion World's part (distortion::State): plane, region, transition, sequence.
-constexpr std::size_t kDistortionSize = 1 + 2 + 3 + 7 + 8;  // plane, region, turn, sequence, ride
+// The Distortion World's part (distortion::State): plane, region, turn, sequence, ride, floors.
+constexpr std::size_t kDistortionSize = 1 + 2 + 3 + 7 + 8 + 4;
 // The Canalave Gym's lift ride (map_block::Ride): a flag, the lift and the frame.
 constexpr std::size_t kLiftRideSize = 1 + 1 + 2;
 constexpr std::uint64_t kMostRegion = 15;  // the game saves the region in 4 bits
-constexpr std::uint32_t kVersion = 48;
+constexpr std::uint32_t kVersion = 54;
 // 107's two shifts: three words each.
 constexpr std::size_t kShiftsSize = 2 * 3 * 4;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
+constexpr std::size_t kPassageSize = 1 + 1 + 1 + 1 + 2 + 2 + 2 + 1 + 2;
 constexpr std::size_t kSize =
-	4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 12 + 16 + 1 + 2 + 1 + 13 + 7 + 4 + 3 + 1 + kDistortionSize + kLiftRideSize +
+	4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 12 + 16 + 1 + 2 + 1 + 13 + 7 + 4 + 3 + 1 + kPassageSize + kDistortionSize + kLiftRideSize +
 	kShiftsSize;
-constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 2 + 2;
+constexpr std::size_t kOwnSize = 4 + 4 + 2 + 2 + 1 + 2 + 1 + 2 + 2 + 1 + 1 + 1 + 1;  // OwnMovement
+constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 +
+	2 + 2 + kOwnSize;
 // More people than this in a save is damage: an event file holds at most a few dozen.
 constexpr std::size_t kMostPeople = 1024;
 // FNV-1a: enough to catch damage, not meant against tampering.
@@ -65,6 +68,7 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, s.sliding ? 1 : 0, 1);
 	put(out, s.onBridge ? 1 : 0, 1);
 	put(out, s.mud, 1);
+	put(out, s.unseen ? 1 : 0, 1);
 	put(out, s.climb ? 1 : 0, 1);
 	put(out, s.climb ? s.climb->elapsed : 0, 2);
 	put(out, s.climb ? s.climb->next : 0, 2);
@@ -97,12 +101,14 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, d.sequence ? d.sequence->op : 0, 1);
 	put(out, d.sequence ? d.sequence->routine : 0, 1);
 	put(out, d.sequence ? d.sequence->counter : 0, 2);
+	put(out, d.sequence ? d.sequence->rest : 0, 1);
 	put(out, d.ride ? 1 : 0, 1);
 	put(out, d.ride ? d.ride->zone : 0, 2);
 	put(out, d.ride ? d.ride->lift : 0, 1);
 	put(out, d.ride ? d.ride->frame : 0, 2);
 	put(out, d.ride ? d.ride->row : 0, 2);
 	put(out, d.liftBits, 2);
+	put(out, d.changedFloors, 4);
 	put(out, s.liftRide ? 1 : 0, 1);
 	put(out, s.liftRide ? s.liftRide->lift : 0, 1);
 	put(out, s.liftRide ? s.liftRide->frame : 0, 2);
@@ -112,7 +118,7 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, slide.way, 1);
 	put(out, slide.tiles, 1);
 	put(out, slide.frame, 2);
-	put(out, s.arrived ? 1 : 0, 1);
+	put(out, static_cast<std::uint8_t>(s.arrived), 1);
 	put(out, s.previousZone, 2);
 	for (const std::uint32_t word : {s.returnPoint.zone, s.returnPoint.warp, s.returnPoint.x, s.returnPoint.z,
 									 s.returnPoint.facing}) {
@@ -139,6 +145,16 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, static_cast<std::uint32_t>(s.doorExit ? s.doorExit->z : 0), 4);
 	put(out, s.doorExit ? s.doorExit->model : 0, 2);
 	put(out, s.doorExit ? s.doorExit->elapsed : 0, 2);
+	const Passage passage = s.passage.value_or(Passage{.kind = PassageKind{}});
+	put(out, s.passage ? 1 : 0, 1);
+	put(out, static_cast<std::uint8_t>(passage.kind), 1);
+	put(out, passage.arriving ? 1 : 0, 1);
+	put(out, passage.walks ? 1 : 0, 1);
+	put(out, passage.elapsed, 2);
+	put(out, passage.warp, 2);
+	put(out, passage.target, 2);
+	put(out, passage.door ? 1 : 0, 1);
+	put(out, passage.door.value_or(0), 2);
 	for (const auto &shift : {s.drawShift, s.cameraShift}) {
 		for (const std::int32_t v : shift) {
 			put(out, static_cast<std::uint32_t>(v), 4);
@@ -170,6 +186,20 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 		put(out, p.script, 2);
 		put(out, p.sight, 2);
 		put(out, p.range, 2);
+		put(out, static_cast<std::uint32_t>(p.own.homeX), 4);
+		put(out, static_cast<std::uint32_t>(p.own.homeZ), 4);
+		put(out, static_cast<std::uint16_t>(p.own.rangeX), 2);
+		put(out, static_cast<std::uint16_t>(p.own.rangeZ), 2);
+		put(out, static_cast<std::uint8_t>(p.own.phase), 1);
+		put(out, p.own.left, 2);
+		put(out, p.own.leg, 1);
+		put(out, p.own.stopAfter, 2);
+		put(out, p.own.steps, 2);
+		put(out, p.own.look, 1);
+		put(out, p.own.otherSide ? 1 : 0, 1);
+		put(out, p.own.turned ? 1 : 0, 1);
+		put(out, static_cast<std::uint8_t>(p.own.way), 1);
+		put(out, p.own.far ? 1 : 0, 1);
 	}
 	put(out, s.scripted.size(), 2);
 	for (const Scripted &m : s.scripted) {
@@ -240,7 +270,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	s.z = static_cast<std::int32_t>(get(bytes, at, 4));
 	s.y = static_cast<std::int32_t>(get(bytes, at, 4));
 	const auto facing = get(bytes, at, 1), locked = get(bytes, at, 1), motion = get(bytes, at, 1);
-	if (facing > value(Facing::Right) || locked > 1 || motion > value(Motion::Struggle)) {
+	if (facing > value(Facing::Right) || locked > 1 || motion > value(kLastMotion)) {
 		return fail("the field state has a facing or motion out of range");
 	}
 	s.facing = static_cast<Facing>(facing);
@@ -260,16 +290,16 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	}
 	s.ride = static_cast<Ride>(ride);
 	const auto gear = get(bytes, at, 1), speed = get(bytes, at, 1), sliding = get(bytes, at, 1),
-			   onBridge = get(bytes, at, 1), mud = get(bytes, at, 1);
-	if (gear > 1 || speed > kBikeTopSpeed || sliding > 1 || onBridge > 1 || mud > kMostMud) {
-		return fail("the field state has a bike's gear or speed, the ice's slide, the bridge's mark or "
-					"the mud's hold out of range");
+			   onBridge = get(bytes, at, 1), mud = get(bytes, at, 1), hiddenPlayer = get(bytes, at, 1);
+	if (gear > 1 || speed > kBikeTopSpeed || sliding > 1 || onBridge > 1 || mud > kMostMud || hiddenPlayer > 1) {
+		return fail("the field state has a bike's gear or speed, the mud's hold or a mark of the player's, out of range");
 	}
 	s.fastGear = gear == 1;
 	s.speed = static_cast<std::uint8_t>(speed);
 	s.sliding = sliding == 1;
 	s.onBridge = onBridge == 1;
 	s.mud = static_cast<std::uint8_t>(mud);
+	s.unseen = hiddenPlayer == 1;
 	const auto climbing = get(bytes, at, 1), climbed = get(bytes, at, 2), savedNext = get(bytes, at, 2),
 			   savedLast = get(bytes, at, 1);
 	if (climbing > 1 || savedLast > 1 || (climbing == 1 && climbed >= savedNext) ||
@@ -315,13 +345,14 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	const auto plane = get(bytes, at, 1), regioned = get(bytes, at, 1), region = get(bytes, at, 1);
 	const auto turning = get(bytes, at, 1), transition = get(bytes, at, 1), turnFrame = get(bytes, at, 1);
 	const auto running = get(bytes, at, 1), sequence = get(bytes, at, 2), op = get(bytes, at, 1),
-			   routine = get(bytes, at, 1), counter = get(bytes, at, 2);
+			   routine = get(bytes, at, 1), counter = get(bytes, at, 2), rest = get(bytes, at, 1);
 	using distortion::Plane;
 	if (plane < static_cast<std::uint8_t>(Plane::Normal) || plane > static_cast<std::uint8_t>(Plane::Ceiling) ||
 		regioned > 1 || region > kMostRegion || (regioned == 0 && region != 0) ||
 		(plane == static_cast<std::uint8_t>(Plane::Normal)) != (regioned == 0) || turning > 1 ||
 		(turning == 0 && (transition != 0 || turnFrame != 0)) || running > 1 ||
-		(running == 0 && (sequence != 0 || op != 0 || routine != 0 || counter != 0))) {
+		(running == 0 && (sequence != 0 || op != 0 || routine != 0 || counter != 0 || rest != 0)) ||
+		rest >= distortion::kSequenceStep) {
 		return fail("the field state has a damaged Distortion World part");
 	}
 	distortion::State &d = s.distortionField;
@@ -334,7 +365,8 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	}
 	if (running == 1) {
 		d.sequence = distortion::Running{static_cast<std::uint16_t>(sequence), static_cast<std::uint8_t>(op),
-										 static_cast<std::uint8_t>(routine), static_cast<std::uint16_t>(counter)};
+										 static_cast<std::uint8_t>(routine), static_cast<std::uint16_t>(counter),
+										 static_cast<std::uint8_t>(rest)};
 	}
 	const auto tornRiding = get(bytes, at, 1), rideZone = get(bytes, at, 2), rideLift = get(bytes, at, 1),
 			   tornFrame = get(bytes, at, 2), rideRow = get(bytes, at, 2);
@@ -350,6 +382,11 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		return fail("the field state has Distortion World lift bits past the last");
 	}
 	d.liftBits = static_cast<std::uint16_t>(liftBits);
+	const auto floors = get(bytes, at, 4);
+	if (floors >= 1u << formats::tornworld::kFloorGroups) {
+		return fail("the field state has floating floors past the last group");
+	}
+	d.changedFloors = static_cast<std::uint32_t>(floors);
 	const auto riding = get(bytes, at, 1), lift = get(bytes, at, 1), rideFrame = get(bytes, at, 2);
 	if (riding > 1 || (riding == 1 && lift >= map_block::kLifts) || (riding == 0 && (lift != 0 || rideFrame != 0))) {
 		return fail("the field state has a damaged lift ride");
@@ -371,14 +408,14 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		s.bagSlide = slide;
 	}
 	const auto arrived = get(bytes, at, 1);
-	if (pushing > 1 || arrived > 1 || (pushing == 1 && pushElapsed >= kBoulderFrames) ||
+	if (pushing > 1 || arrived > static_cast<std::uint8_t>(Arrival::Warped) || (pushing == 1 && pushElapsed >= kBoulderFrames) ||
 		(pushing == 0 && (pushed != 0 || pushElapsed != 0))) {
 		return fail("the field state has a damaged push");
 	}
 	if (pushing == 1) {
 		s.push = Push{static_cast<std::uint16_t>(pushed), static_cast<std::uint16_t>(pushElapsed)};
 	}
-	s.arrived = arrived == 1;
+	s.arrived = static_cast<Arrival>(arrived);
 	s.previousZone = static_cast<std::uint16_t>(get(bytes, at, 2));
 	for (std::uint32_t *word : {&s.returnPoint.zone, &s.returnPoint.warp, &s.returnPoint.x, &s.returnPoint.z,
 								&s.returnPoint.facing}) {
@@ -436,6 +473,23 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		s.doorExit = DoorExit{static_cast<std::int32_t>(exitX), static_cast<std::int32_t>(exitZ),
 							  static_cast<std::uint16_t>(exitModel), static_cast<std::uint16_t>(exitElapsed)};
 	}
+	const auto passes = get(bytes, at, 1), kind = get(bytes, at, 1), arriving = get(bytes, at, 1), walks = get(bytes, at, 1);
+	Passage passage{.kind = static_cast<PassageKind>(kind), .arriving = arriving == 1, .walks = walks == 1};
+	passage.elapsed = static_cast<std::uint16_t>(get(bytes, at, 2));
+	passage.warp = static_cast<std::uint16_t>(get(bytes, at, 2));
+	passage.target = static_cast<std::uint16_t>(get(bytes, at, 2));
+	const auto hasDoor = get(bytes, at, 1), door = get(bytes, at, 2);
+	if (hasDoor == 1) {
+		passage.door = static_cast<std::uint16_t>(door);
+	}
+	if (passes > 1 || kind > static_cast<std::uint8_t>(kLastPassageKind) || arriving > 1 || walks > 1 || hasDoor > 1 ||
+		(hasDoor == 0 && door != 0) || (passes == 0 && passage != Passage{.kind = PassageKind{}}) ||
+		(passes == 1 && passage.elapsed >= passageEnd(passage))) {
+		return fail("the field state has a damaged warp");
+	}
+	if (passes == 1) {
+		s.passage = passage;
+	}
 	for (auto *shift : {&s.drawShift, &s.cameraShift}) {
 		for (std::int32_t &v : *shift) {
 			v = static_cast<std::int32_t>(get(bytes, at, 4));
@@ -469,6 +523,27 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		p.script = static_cast<std::uint16_t>(get(bytes, at, 2));
 		p.sight = static_cast<std::uint16_t>(get(bytes, at, 2));
 		p.range = static_cast<std::uint16_t>(get(bytes, at, 2));
+		p.own.homeX = static_cast<std::int32_t>(get(bytes, at, 4));
+		p.own.homeZ = static_cast<std::int32_t>(get(bytes, at, 4));
+		p.own.rangeX = static_cast<std::int16_t>(get(bytes, at, 2));
+		p.own.rangeZ = static_cast<std::int16_t>(get(bytes, at, 2));
+		const auto phase = get(bytes, at, 1);
+		p.own.left = static_cast<std::uint16_t>(get(bytes, at, 2));
+		p.own.leg = static_cast<std::uint8_t>(get(bytes, at, 1));
+		p.own.stopAfter = static_cast<std::uint16_t>(get(bytes, at, 2));
+		p.own.steps = static_cast<std::uint16_t>(get(bytes, at, 2));
+		p.own.look = static_cast<std::uint8_t>(get(bytes, at, 1));
+		const auto otherSide = get(bytes, at, 1), turned = get(bytes, at, 1), stepWay = get(bytes, at, 1),
+				   far = get(bytes, at, 1);
+		if (phase > static_cast<std::uint8_t>(OwnPhase::OnTheSpot) || p.own.leg > kLastLeg || p.own.look > kLooks ||
+			otherSide > 1 || turned > 1 || stepWay > value(Facing::Right) || far > 1) {
+			return fail("the field state has a person's own movement out of range");
+		}
+		p.own.phase = static_cast<OwnPhase>(phase);
+		p.own.otherSide = otherSide != 0;
+		p.own.turned = turned != 0;
+		p.own.way = static_cast<Facing>(stepWay);
+		p.own.far = far != 0;
 		if (pf > value(Facing::Right) || pl > 1 || (pm > value(Motion::Bump) && pm != value(Motion::Push)) || pc > kMostCycle || hidden > 1 || grounded > 1 || paused > 1 || kept > 1 || unseen > 1 || shownGroundless > 1 || scriptless > 1) {
 			return fail("the field state has a person out of range");
 		}

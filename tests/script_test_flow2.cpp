@@ -319,10 +319,17 @@ void flow2() {
 	PT_CHECK((sb.board == script::Board{1, 0, 0, 0}) && (sb.message == script::Message{0, 3}));
 	PT_CHECK(script::step(sb, commands, one(bdf), out) && sb.board && sb.board->request == 3);
 	int steps = 0;
+	std::vector<int> under{script::boardUnder(*sb.board)};
 	while (steps < 20 && !sb.contexts.empty()) {
 		PT_CHECK(script::step(sb, commands, one(bdf), out));
 		++steps;
+		if (sb.board) {
+			under.push_back(script::boardUnder(*sb.board));
+		}
 	}
+	// It slides up 16 pixels every other frame, and stands.
+	PT_CHECK(under.size() > 7 && std::ranges::equal(std::span(under).first(7), std::array{48, 32, 32, 16, 16, 0, 0}));
+	PT_CHECK(under.back() == 0 && script::boardUnder({2, 0, script::boardRequest::kClose, 3, true}) == 32);
 	PT_CHECK(steps == script::kBoardFrames + script::kAfterServe && sb.contexts.empty() && !sb.board && !sb.message);
 	PT_CHECK(script::variable(sb, 0x8004) == 1 && script::variable(sb, 0x8005) == 1);
 	for (const auto &bad : {std::pair{std::uint8_t{3}, std::uint8_t{5}}, {std::uint8_t{4}, std::uint8_t{3}}}) {

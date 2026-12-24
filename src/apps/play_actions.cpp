@@ -557,7 +557,7 @@ std::optional<script::Message> Game::ropeRefusal(sim::UseCheck check) {
 
 bool Game::idle() const {
 	return !wild_.battle && !wild_.doubles && scripts_.contexts.empty() && state_.motion == sim::Motion::Stand &&
-		   state_.mud == 0 && state_.scripted.empty();
+		   state_.mud == 0 && state_.scripted.empty() && !sim::passing(state_);
 }
 
 rom::Result<void> Game::pressItem() {

@@ -37,8 +37,8 @@ Behaviour runs pin the game's RNG: once its state is located ([rng.md](rng.md)),
 step it tests, as well as fixing the clock. Distribution claims (what appears where, and how often) are tested apart,
 over many seeds, with the test and threshold written beside the claim.
 
-Findings: [rom.md](rom.md), [archives.md](archives.md), [files.md](files.md), [encounter-tables.md](encounter-tables.md),
-[species.md](species.md), [pokedex.md](pokedex.md), [town-map.md](town-map.md), [poketch-art.md](poketch-art.md), [trade.md](trade.md), [trainer-card.md](trainer-card.md), [rng.md](rng.md), [models.md](models.md), [textures.md](textures.md),
+Findings: [rom.md](rom.md), [archives.md](archives.md), [files.md](files.md), [encounter-tables.md](encounter-tables.md), [field-weather.md](field-weather.md),
+[species.md](species.md), [pokedex.md](pokedex.md), [town-map.md](town-map.md), [poketch-art.md](poketch-art.md), [trade.md](trade.md), [trainer-card.md](trainer-card.md), [rng.md](rng.md), [models.md](models.md), [textures.md](textures.md), [moving-textures.md](moving-textures.md), [place-sign.md](place-sign.md), [field-light.md](field-light.md),
 [animations-3d.md](animations-3d.md), [text.md](text.md), [maps.md](maps.md), [events.md](events.md),
 [game-scripts.md](game-scripts.md), [frontier-scripts.md](frontier-scripts.md), [frontier-sets.md](frontier-sets.md), [frontier-factory.md](frontier-factory.md), [frontier-castle.md](frontier-castle.md), [distortion-world.md](distortion-world.md), [map-blocks.md](map-blocks.md), [graphics-2d.md](graphics-2d.md), [sound.md](sound.md), [moves.md](moves.md), [move-animations.md](move-animations.md),
 [items.md](items.md), [trainers.md](trainers.md), [battle-scripts.md](battle-scripts.md), [looks.md](looks.md),

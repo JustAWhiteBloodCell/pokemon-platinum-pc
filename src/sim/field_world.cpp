@@ -317,6 +317,9 @@ Result<std::optional<Person>> FieldWorld::personOf(std::uint16_t zone, std::size
 	p.range = e.parameter;
 	p.look = e.look;
 	p.movement = e.movement;
+	p.own.rangeX = static_cast<std::int16_t>(e.rangeX);
+	p.own.rangeZ = static_cast<std::int16_t>(e.rangeZ);
+	p.own.stopAfter = e.stopAfter;
 	if (namesVariable(e.look)) {
 		auto look = script::variable(scripts, static_cast<std::uint16_t>(kFirstLookVariable + e.look - kFirstVariableLook));
 		if (!look) {
@@ -326,6 +329,8 @@ Result<std::optional<Person>> FieldWorld::personOf(std::uint16_t zone, std::size
 	}
 	p.x = e.x - origin.x;
 	p.z = e.z - origin.z;
+	p.own.homeX = p.x;
+	p.own.homeZ = p.z;
 	p.facing = e.facing <= value(Facing::Right) ? static_cast<Facing>(e.facing) : Facing::Down;
 	// The event's height word is in tiles (events.md), and the person stands on the ground nearest it. A Distortion World
 	// listed person's is in the shared space, as its x and z (581's Cyrus: 65, a tile over the zone's 64).
@@ -511,8 +516,21 @@ Result<void> FieldWorld::enter(FieldState &state, const script::ScriptState &scr
 		return std::unexpected(weather.error());
 	}
 	state.weather = *weather;
+	// Flash's flag lights the dark and Defog's lifts the fog, but not past a warp that puts them out (`entered`).
+	const std::uint16_t lifts = *weather == kDarkWeather ? kFlashFlag : *weather == kFogWeather ? kDefogFlag : std::uint16_t{0};
+	if (lifts != 0) {
+		auto kind = source_->zoneFlags(state.zone);
+		auto lifted = script::flag(scripts, lifts);
+		if (!kind || !lifted) {
+			return kind ? fail(lifted.error().message) : std::unexpected(kind.error());
+		}
+		if (*lifted && (state.arrived != Arrival::Warped || (*kind & kMapTypeBits) == kCaveMapType)) {
+			state.weather = 0;
+		}
+	}
 	// A warp drops 107's shifts (tools/harness/script_player_shift.py).
 	state.drawShift = {};
+	state.unseen = false;
 	state.cameraShift = {};
 	state.templates.clear();
 	state.warps.clear();

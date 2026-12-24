@@ -463,9 +463,11 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 		auto g = apps::Game::create(image, o);
 		if (!g)
 			return std::nullopt;
-		(*g)->pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
-		for (int i = 0; i < 60 && !(*g)->battle(); ++i)
+		// The people nearby draw from the field's generator too, so it is pinned at every update.
+		for (int i = 0; i < 60 && !(*g)->battle(); ++i) {
+			(*g)->pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
 			PT_CHECK((*g)->step({.dx = 1}));
+		}
 		PT_CHECK((*g)->battle().has_value());
 		if (!(*g)->battle())
 			return std::nullopt;

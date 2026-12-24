@@ -50,34 +50,6 @@ std::span<const Facing> waysOf(std::uint16_t kind, const Facing &facing) {
 	return {&facing, 1};
 }
 
-// The player's tile as the game keeps it: a step moves it as the step begins.
-std::array<std::int32_t, 2> playerTile(const FieldState &s) {
-	std::int32_t tiles = 0;
-	switch (s.motion) {
-		case Motion::Walk:
-		case Motion::Run:
-		case Motion::Hop:
-		case Motion::Slope:
-		case Motion::Ice:
-			tiles = 1;
-			break;
-		case Motion::Jump:
-			tiles = kLedgeTiles;
-			break;
-		case Motion::Leap:
-			tiles = kLeapTiles;
-			break;
-		case Motion::Slide:
-		case Motion::IceBack:
-			tiles = -1;
-			break;
-		default:
-			break;
-	}
-	const auto [dx, dz] = ahead(s.facing);
-	return {s.x + dx * tiles, s.z + dz * tiles};
-}
-
 // The tiles from (x, z) to `tile` along `way`, if `tile` lies 1 to `range` tiles that way.
 std::optional<std::uint8_t> distanceTo(std::int32_t x, std::int32_t z, Facing way, std::uint16_t range,
 									   std::array<std::int32_t, 2> tile) {
@@ -102,6 +74,34 @@ Result<std::uint16_t> trainerOf(std::uint16_t script) {
 
 }  // namespace
 
+std::array<std::int32_t, 2> field_parts::playerTile(const FieldState &s) {
+	std::int32_t tiles = 0;
+	switch (s.motion) {
+		case Motion::Walk:
+		case Motion::Run:
+		case Motion::Hop:
+		case Motion::Slope:
+		case Motion::Ice:
+		case Motion::Spin:
+			tiles = 1;
+			break;
+		case Motion::Jump:
+			tiles = kLedgeTiles;
+			break;
+		case Motion::Leap:
+			tiles = kLeapTiles;
+			break;
+		case Motion::Slide:
+		case Motion::IceBack:
+			tiles = -1;
+			break;
+		default:
+			break;
+	}
+	const auto [dx, dz] = ahead(motionWay(s));
+	return {s.x + dx * tiles, s.z + dz * tiles};
+}
+
 Result<bool> FieldWorld::stops(const FieldState &state, std::int32_t x, std::int32_t z, Facing way, std::int32_t y,
 							   bool people) {
 	auto p = permission(state.zone, x, z);
@@ -115,7 +115,7 @@ Result<bool> FieldWorld::stops(const FieldState &state, std::int32_t x, std::int
 		return true;
 	}
 	return people &&
-		std::ranges::any_of(state.people, [&](const Person &o) { return !o.hidden && o.x == x && o.z == z; });
+		std::ranges::any_of(state.people, [&](const Person &o) { return !o.hidden && holdsTile(o, x, z); });
 }
 
 Result<std::optional<Sight>> FieldWorld::sight(const FieldState &state, const script::ScriptState &scripts,
@@ -127,15 +127,16 @@ Result<std::optional<Sight>> FieldWorld::sight(const FieldState &state, const sc
 	// How far person `n` sees the player along its first way that reaches them unblocked, if any.
 	const auto sees = [&](std::size_t n) -> Result<std::optional<Seen>> {
 		const Person &p = state.people[n];
+		const auto [x, z] = tileOf(p);
 		for (const Facing way : waysOf(p.sight, p.facing)) {
-			const auto distance = distanceTo(p.x, p.z, way, p.range, tile);
+			const auto distance = distanceTo(x, z, way, p.range, tile);
 			if (!distance) {
 				continue;
 			}
 			const auto [dx, dz] = ahead(way);
 			bool open = true;
 			for (std::int32_t k = 1; k <= *distance && open; ++k) {
-				auto stopped = stops(p.x + dx * k, p.z + dz * k, way, p.y, k < *distance);
+				auto stopped = stops(x + dx * k, z + dz * k, way, p.y, k < *distance);
 				if (!stopped) {
 					return std::unexpected(stopped.error());
 				}

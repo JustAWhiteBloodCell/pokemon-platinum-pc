@@ -81,11 +81,62 @@ std::optional<std::uint32_t> ZoneBuilder::image(const formats::TextureSet &set, 
 	if (image) {
 		index = static_cast<std::uint32_t>(scene_.images.size());
 		scene_.images.push_back({std::move(*image), !(m.repeatS || m.mirrorS), !(m.repeatT || m.mirrorT)});
+		addTurns(*index, set, m);
 	} else {
 		scene_.notes.push_back("texture " + m.texture + " drawn without: " + image.error().message);
 	}
 	images_.emplace(name, index);
 	return index;
+}
+
+void ZoneBuilder::addTurns(std::uint32_t index, const formats::TextureSet &set, const convert::MeshMaterial &m) {
+	if (moving_ == nullptr || !movingSets_.contains(&set)) {
+		return;
+	}
+	const auto row = std::ranges::find(moving_->rows, m.texture, [](const MovingTextures::Row &r) { return r.turns.name; });
+	if (row == moving_->rows.end()) {
+		return;
+	}
+	const std::uint32_t width = scene_.images[index].image.width, height = scene_.images[index].image.height;
+	ZoneMoving moving{index, row->turns, {}};
+	const auto first = static_cast<std::uint32_t>(scene_.images.size());
+	for (const formats::Texture &picture : row->pictures.textures()) {
+		auto image = convert::toImage(picture, set.palette(m.palette), m.mirrorS, m.mirrorT);
+		if (!image || image->width != width || image->height != height) {
+			scene_.notes.push_back("texture " + m.texture + " stands still: a picture of it does not fit");
+			scene_.images.resize(first);
+			return;
+		}
+		moving.images.push_back(static_cast<std::uint32_t>(scene_.images.size()));
+		scene_.images.push_back({std::move(*image), scene_.images[index].clampS, scene_.images[index].clampT});
+	}
+	scene_.moving.push_back(std::move(moving));
+}
+
+Result<MovingTextures> readMovingTextures(const fs::Tree &tree) {
+	constexpr const char *kArchive = "data/fldtanime.narc";
+	auto table = tree.member(kArchive, 0);
+	auto rows = table ? formats::readMovingTextures(*table) : std::unexpected(table.error());
+	if (!rows) {
+		return std::unexpected(rows.error());
+	}
+	MovingTextures out;
+	for (std::size_t k = 0; k < rows->size(); ++k) {
+		auto bytes = tree.member(kArchive, static_cast<std::uint32_t>(k + 1));
+		if (!bytes) {
+			return std::unexpected(bytes.error());
+		}
+		auto set = formats::TextureSet::readFile(*bytes);
+		if (!set) {
+			return std::unexpected(set.error());
+		}
+		const std::size_t pictures = set->textures().size();
+		if (std::ranges::any_of((*rows)[k].steps, [&](const auto &s) { return s.picture >= pictures; })) {
+			return std::unexpected(Error{"moving textures: row " + std::to_string(k) + " names a picture past its own"});
+		}
+		out.rows.push_back({std::move((*rows)[k]), std::move(*bytes), std::move(*set)});
+	}
+	return out;
 }
 
 std::array<float, 2> moveTexture(const formats::TextureMove &move, std::array<float, 2> uv) {
@@ -177,6 +228,8 @@ Result<void> ZoneBuilder::add(const convert::Mesh &mesh, std::array<float, 3> of
 				out.lights = mesh.materials[material].lights;
 				out.diffuse = mesh.materials[material].diffuse;
 				out.ambient = mesh.materials[material].ambient;
+				out.specular = mesh.materials[material].specular;
+				out.emission = mesh.materials[material].emission;
 			}
 			if (moves[material]) {
 				out.uv = moveTexture(*moves[material], out.uv);
@@ -402,7 +455,13 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 		cells = formats::zoneCells(*grid, zone);
 	}
 
+	auto moving = readMovingTextures(tree);
 	ZoneBuilder builder(store);
+	if (moving) {
+		builder.moveBy(*moving);
+	} else {
+		notes.push_back(moving.error().message);
+	}
 	std::size_t blocks = 0, buildings = 0;
 	std::vector<ZoneDoor> doors;
 	std::vector<ZoneAnchor> anchors;
@@ -417,11 +476,17 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 			return std::unexpected(areaSets.error());
 		}
 		const Set &mapSet = (*areaSets)->map, &buildingSet = (*areaSets)->buildings;
+		if (mapSet.set) {
+			builder.movesIn(*mapSet.set);
+		}
 		const std::uint16_t member = grid->blocks[cell];
 		if (member == formats::Grid::none) {
 			continue;
 		}
-		const auto centre = blockCentre(cell % grid->width, cell / grid->width);
+		auto centre = blockCentre(cell % grid->width, cell / grid->width);
+		if (!grid->heights.empty()) {
+			centre[1] += kCellRise * static_cast<float>(grid->heights[cell]);  // drawing only: the ground is not raised
+		}
 		auto bytes = tree.member(kBlocks, member);
 		if (!bytes) {
 			return std::unexpected(bytes.error());

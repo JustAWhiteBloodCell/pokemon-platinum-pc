@@ -1,0 +1,65 @@
+# The field's weather
+
+What weather a zone gets, and how each of the 31 kinds is drawn. The engine's picture:
+[design/weather.md](../design/weather.md). `likely` where no run is named: the explainer's reading of overlay 5.
+The names (rain, snow) say how a kind looks.
+
+## Which weather
+
+- The zone header's byte 0x14 ([encounter-tables.md](encounter-tables.md)) is the word, set on every zone change, by a
+  warp or over a grid's edge. `confirmed` for warps by `tools/harness/weather_kinds.py`: Route 201's byte set to each
+  of 0-30 before a warp gives that word, and that picture.
+- Values 0x20-0x24 (zones 371, 373, 383, 340 and 165) pick a column of a calendar: a row of 5 bytes for each day of the
+  year at 0x020E98F4, 366 rows; a year that is not a leap year skips February's last.
+- Flag 0x97A (command 464, Flash) makes the word 0 where it would be 16, and 0x97B (465, Defog) where it would be 14.
+  Both hold through warps between zones of map type 3 (the header's u16 at 0x16, bits 0-6); a warp into any other type
+  clears both, before the new zone's word is chosen. `confirmed` by `tools/harness/weather_zones.py`: zones 284 (16) and
+  219 (14) of type 3, Route 201 (type 2) and zone 359 (14, type 4). That a walk over an edge clears neither is `likely`.
+- 717's effect 26 leaves the word alone and ends at 718 or the next zone change.
+
+## The kinds
+
+A kind's parts: the DS's fog, one background layer over the 3D picture, and up to 48 sprites. Pictures of all of them:
+`tools/harness/weather_kinds.py`. The rows of overlay 5's table at 0x02201D78 (28 bytes) name the sprite art and the
+background; the background rows at 0x021F8D90 name palette, tiles and map in `data/weather_sys.narc`, and its members
+61-64 the sprites'.
+
+Fog: `slope, offset, color`, faded a level each N frames. Entry i of the 32-entry density table is 4 (i - level / 4),
+not below 0, and the level goes from 127 to 0. Layers: `row at a/b`, a sixteenths of the layer over b of the picture.
+
+| Kind | Sprites | Layer | Fog, N |
+|---|---|---|---|
+| 0 | | | |
+| 1 | | 5 at 4/12 | |
+| 2 | rain | | 3, 0x726F, 0x6B5A, 1 |
+| 3 | heavy rain | | 3, 0x6F6F, 0x6B5A, 1 |
+| 4 | 3's, with 17's lightning | | 3's |
+| 5 | light snow | | 3, 0x726F, 0x6B5A, 1 |
+| 6 | snow | | 3, 0x6D6F, 0x6318, 2 |
+| 7 | blizzard | 0, moving | 3, 0x6B6F, 0x6318, 1 |
+| 8 | | 6 at 16/0, behind the zone | 5, 0x7A0F, 0x7FFF, 2 |
+| 9 | falling ash | 3, moving | 3, 0x6F2F, 0x3A94, 1 |
+| 10 | sandstorm | 1, moving | 3, 0x6EEF, 0x169A, 1 |
+| 11 | glitter | | 3, 0x716F, 0x6B5A, 1 |
+| 12 | rising motes | | |
+| 13 | | 8 at 16/0, behind the zone | |
+| 14 | | 6 at 9/7 | 6, 0x7555, 0x7FFF, 1 |
+| 15 | | 6 at 9/7 | 7, 0x764F, 0, 1 |
+| 16 | | 7, the dark with a round hole | |
+| 17 | | 4, lightning | |
+| 18, 19 | | | 3, 0x716F or 0x658F, 0x6B5A, 2 |
+| 20 | | 2, a glow | |
+| 21 | 6's | 0, moving | 3, 0x6F6F, 0x6318, 2 |
+| 22 | 10's | | |
+| 23 | | 9 at 7/9 | 3, 0x692F, 0x7FFF, 1 |
+| 24, 25 | | 10, breathing | 5, 0x6FAF, 0, with a table of its own |
+| 26 | | | 3, 0x65EF, 0x1842, 1 |
+| 27, 28, 29 | | | 2, 0x672F, 0x7B2D, 0x0014 or 0x5000, 1 |
+| 30 | | | 1, 0x4B6F, 0x0421, 1 |
+
+Asked for by a warp, a kind is complete at once, its sprites run ahead; over an edge the old one fades out, then the
+new one in. Sprites are drawn from the Mersenne twister, never the main generator (`likely`).
+
+## Not known
+
+The light table and moving textures are not weather: [open-items.md](../open-items.md), O21 and O275.

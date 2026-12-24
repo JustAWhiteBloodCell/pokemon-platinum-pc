@@ -27,6 +27,15 @@ using namespace pt;
 
 namespace pt::play_test {
 
+// Walks right into the grass until its battle. The people nearby draw from the field's generator too, so it is
+// pinned at every update.
+void walkToBattle(apps::Game &g) {
+	for (int frames = 0; frames < 60 && !g.battle(); ++frames) {
+		g.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
+		PT_CHECK(g.step({.dx = 1}));
+	}
+}
+
 void grassToBattle(const rom::Image &image) {
 	apps::PlayOptions options;
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
@@ -52,11 +61,7 @@ void grassToBattle(const rom::Image &image) {
 		return;
 	}
 	apps::Game &g = **made;
-	g.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
-	int frames = 0;
-	for (; frames < 60 && !g.battle(); ++frames) {
-		PT_CHECK(g.step({.dx = 1}));
-	}
+	walkToBattle(g);
 	PT_CHECK(g.battle() && g.state().x == 116 && g.state().motion == sim::Motion::Stand);
 	if (!g.battle()) {
 		return;
@@ -100,10 +105,7 @@ void grassToBattle(const rom::Image &image) {
 		return;
 	}
 	apps::Game &l = **losing;
-	l.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
-	for (int i = 0; i < 60 && !l.battle(); ++i) {
-		PT_CHECK(l.step({.dx = 1}));
-	}
+	walkToBattle(l);
 	std::uint32_t paid = 0;
 	for (int i = 0; i < 30 && l.battle(); ++i) {
 		auto turn = l.choose({});
@@ -137,10 +139,7 @@ void grassToBattle(const rom::Image &image) {
 		return;
 	}
 	apps::Game &c = **atCentre;
-	c.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
-	for (int i = 0; i < 60 && !c.battle(); ++i) {
-		PT_CHECK(c.step({.dx = 1}));
-	}
+	walkToBattle(c);
 	for (int i = 0; i < 30 && c.battle(); ++i) {
 		PT_CHECK(c.choose({}));
 	}

@@ -17,7 +17,8 @@ play fills from the zones' data), as the field keeps the zone grid's tile.
 
 The scripts of these zones play: every command they use has a meaning (script-commands/700-799.md and 800-899.md).
 The field side the overlay adds (planes, transitions, step triggers and sequences, lifts, wall walks, fixed spots and
-the hop) is built; how far play gets with it is in The walk. Not built: the view.
+the hop) is built; how far play gets with it is in The walk. Of the view only the floating floors, the lifts
+and the moving platforms are.
 
 ## Parts
 
@@ -26,10 +27,11 @@ the hop) is built; how far play gets with it is in The walk. Not built: the view
 | Data | `src/formats/tornworld.*` | tw_arc's zone index, regions, transitions and camera areas; tw_arc_attr's grids |
 | Overlay tables | `src/sim/distortion_rom.cpp` | the trigger lists and their sequences, read from overlay 9, with tw_arc's zones |
 | Simulation | `src/sim/distortion.cpp`, `distortion_sequence.cpp`; state in `distortion_state.h` | `distortion::State` and the rules below; no rendering, input or platform |
+| Floating floors | `src/sim/distortion_floors.cpp`; drawn by `src/apps/play_drawing_floating.cpp` | `floating`: the floors and lifts to draw; `floorDraws`: the generator's draws as they are put up |
 | Field hooks | `src/apps/play_distortion.cpp`, called from `play_step.cpp` | the simulation at the points listed below |
 | The hop in plane 1 | `scripts/field/step.lua` | `Motion::Leap` on 0x5A-0x5D in zones 573-583 (input `distortion`) |
 | The walk | `src/apps/pt_walk_distortion.cpp` | play walked from the way in towards Giratina (The walk) |
-| View | later | the planes' camera turns, the player drawn on a wall, 801's effect, the floating scenery |
+| View | later | the planes' camera turns, the player drawn on a wall, 801's effect, the zone below, the backdrop (O274) |
 
 ## State
 
@@ -47,6 +49,7 @@ it:
 | `sequence` | a sequence being played: where it came from (zone and row), the op, the step routine within the op and that routine's counter |
 | `ride` | a lift's ride: the zone it started in, the lift's index in that zone's list, and the frames since the step onto it ended |
 | `liftBits` | the lifts' 11 bits; they start at 0x88 (bits 3 and 7), as overlay 9's first setup writes them on 221's way in (`kFirstLiftBits`) |
+| `changedFloors` | the groups of floating floors shown or hidden otherwise than the zone's list has them at first |
 
 `plane` and `region` are what the game saves in its kind-9 data (region in bits 25-28). A zone change clears them all,
 but for a ride, which goes on into the zone its lift leads to. Op 8 and condition kind 7 use event flags 0x9AE and up,
@@ -89,7 +92,7 @@ next routine in this frame), later (the next routine next frame) or done (the ne
 | 9, 17 | sets, clears progress bit n | yes |
 | 11 | puts up 582's 0x80, then waits 297 frames | as a wait |
 | 12-14 | puts up the person, waits 118 frames, takes it away, sets the two bits, puts up 580's person; 14 faces left | as a wait |
-| 15, 16 | waits 181 or 168 frames | as a wait |
+| 15, 16 | show and hide 582's groups of floors on their frames: 269 and 341 in all | as in the harness |
 | 4, 10 | the wall walks, started by `wallPress`: the frames, the zone on the frame after the mid target, the tile move and plane at the end; then op 10's walks as a movement list for the field, and op 4's three slides played in the op (`wallSlides`: a tile toward -x at frames 0, 2 and 6, facing right; the field's lists have no slide) | both |
 
 An op not built fails with its number, so play stops plainly rather than going on wrong. Every frame count is the
@@ -109,6 +112,15 @@ to 579. The bits a chain sets and clears are its first row's, the lift's own (ro
 back; row 9 names none, as row 16 does after 579's row 15). That the next row's move starts on the next frame is a `guess`. The game's two late steps as the zone loads
 are not kept. The riders
 (Giratina's shadow in 573) and the ride's sound are not made.
+
+## Floating floors
+
+A press (`pressFloors`, before `press`) and ops 15 and 16 change the groups; `Game::floating` gives the drawing each
+floor and lift, whether it is shown and its place. Opacity and the place in the bobbing are the drawing's own, as
+nothing in the simulation reads them, but the generator's draws are the simulation's (`Game::putUpFloors`): at each
+start of the field, and as a ride or a wall walk changes the zone. The drawing starts each floor's bobbing by its place
+in the list, not by the draw. While a ride goes on its lift is drawn under the player. A platform of op 1 is drawn as
+far on as the op has come (`platformMoved`), and the player it carries with it (`FieldState::drawShift`).
 
 ## Hooks in play's step
 

@@ -155,7 +155,7 @@ void transitions() {
 	PT_CHECK(press(z, f, s, Facing::Right) && s.turn && busy(s));
 	script::ScriptState scripts;
 	const StartScript none = [](std::uint16_t) -> Result<void> { return {}; };
-	for (int k = 0; k < 15; ++k) {
+	for (int k = 0; k < 16 * kSequenceStep - 1; ++k) {
 		auto a = frame(tables, z, f, s, scripts, none);
 		PT_CHECK(a && !a->sound && s.turn);
 	}
@@ -222,6 +222,9 @@ void conditions() {
 }
 
 // Frames until the sequence ends, at most `most`.
+// The frame, from a sequence's first, in which it takes its `steps`-th step.
+constexpr int frameOf(int steps) { return kSequenceStep * (steps - 1) + 1; }
+
 int framesOf(const Tables &tables, const Zone &z, FieldState &f, State &s, script::ScriptState &scripts, int most) {
 	const StartScript none = [](std::uint16_t) -> Result<void> { return {}; };
 	for (int n = 1; n <= most; ++n) {
@@ -235,8 +238,8 @@ int framesOf(const Tables &tables, const Zone &z, FieldState &f, State &s, scrip
 	return most + 1;
 }
 
-// Zone 575's platform pair (distortion-ops.txt): op 1 carries the player 8 tiles on z at 4 units a frame (1 + 12 + 32
-// frames), op 0 hops the player 3 tiles up, and op 1 goes back empty.
+// Zone 575's platform pair (distortion-ops.txt): op 1 carries the player 8 tiles on z at 4 units a step (1 + 12 + 32
+// steps), op 0 hops the player 3 tiles up, and op 1 goes back empty.
 void platforms() {
 	Zone z = zone();
 	Tables tables;
@@ -257,13 +260,13 @@ void platforms() {
 	s.plane = Plane::Floor;
 	s.region = 0;
 	s.sequence = Running{0};
-	PT_CHECK(framesOf(tables, z, f, s, scripts, 100) == 1 + 12 + 32);
+	PT_CHECK(framesOf(tables, z, f, s, scripts, 100) == frameOf(1 + 12 + 32));
 	PT_CHECK(f.x == 4 && f.z == 12 && s.region == 0);
 	s.sequence = Running{1};
 	const int hopped = framesOf(tables, z, f, s, scripts, 100);
-	PT_CHECK(hopped > kHopFrames && hopped < kHopFrames + 4 && f.z == 9 && f.facing == Facing::Up);
+	PT_CHECK(hopped > kHopFrames && hopped < kHopFrames + 6 && f.z == 9 && f.facing == Facing::Up);
 	s.sequence = Running{2};
-	PT_CHECK(framesOf(tables, z, f, s, scripts, 100) == 1 + 12 + 32 && f.z == 9);
+	PT_CHECK(framesOf(tables, z, f, s, scripts, 100) == frameOf(1 + 12 + 32) && f.z == 9);
 	s.sequence = Running{3};
 	PT_CHECK(framesOf(tables, z, f, s, scripts, 100) == -1);  // a person's action is not built
 }
@@ -323,15 +326,15 @@ void people() {
 	g.sequence = Running{0};
 	PT_CHECK(!frame(tables, z, far, g, scripts, {}));
 	s.sequence = Running{1};
-	PT_CHECK(framesOf(tables, z, f, s, scripts, 100) == 1 + 48);
+	PT_CHECK(framesOf(tables, z, f, s, scripts, 100) == frameOf(1 + 48));
 	s.sequence = Running{2};
-	PT_CHECK(framesOf(tables, z, f, s, scripts, 200) == 1 + 118);
+	PT_CHECK(framesOf(tables, z, f, s, scripts, 800) == frameOf(1 + 378));
 	PT_CHECK((f.distortion >> 10 & 1) && (f.distortion >> 13 & 1));
 	PT_CHECK((scripts.listedPeople ==
 			  std::vector<script::ListedPerson>{{0x83, false}, {0x83, true}, {0x84, false}}));
 	scripts.listedPeople.clear();
 	s.sequence = Running{3};
-	PT_CHECK(framesOf(tables, z, f, s, scripts, 400) == 1 + 297);
+	PT_CHECK(framesOf(tables, z, f, s, scripts, 800) == frameOf(1 + 297));
 	PT_CHECK((scripts.listedPeople == std::vector<script::ListedPerson>{{0x80, false}}));
 }
 
@@ -412,7 +415,7 @@ void saved() {
 	f.distortionField.plane = Plane::Floor;
 	f.distortionField.region = 1;
 	f.distortionField.turn = Turn{0, 7};
-	f.distortionField.sequence = Running{3, 1, 1, 9};
+	f.distortionField.sequence = Running{3, 1, 1, 9, 1};
 	auto back = load(save(f));
 	PT_CHECK(back && back->distortionField == f.distortionField);
 	f.distortionField = {};
@@ -527,7 +530,7 @@ void keyedLift() {
 }
 
 // Zone 577's wall walk down to 579 (op 10; distortion-world.md, Wall walks): only holding right on the spot starts it;
-// the zone is 579 from frame 354, the tile moves 42 down at frame 681 with plane 1, then the player's two walks left
+// the zone is 579 from step 354, the tile moves 42 down at step 681 with plane 1, then the player's two walks left
 // go to the field as a movement list, and the op ends when the field has played it.
 void walls() {
 	Tables t;
@@ -552,7 +555,7 @@ void walls() {
 	PT_CHECK(wallPress(t, 577, t.zones.at(577), f, s, Facing::Right) && s.sequence && carries(t, s));
 	int zoned = -1, moved = -1, asked = -1;
 	const std::int32_t y = f.y;
-	for (int frame = 1; frame <= 800 && asked < 0; ++frame) {
+	for (int frame = 1; frame <= 1600 && asked < 0; ++frame) {
 		const std::uint16_t zone = f.zone;
 		PT_CHECK(distortion::frame(t, t.zones.at(f.zone), f, s, scripts, {}).has_value());
 		if (zoned < 0 && f.zone != zone) {
@@ -565,13 +568,20 @@ void walls() {
 			asked = frame;
 		}
 	}
-	PT_CHECK(zoned == 354 && moved == 681 && asked == 682 && s.sequence && scripts.moving == 1);
+	PT_CHECK(zoned == frameOf(354) && moved == frameOf(681) && asked == frameOf(682) && s.sequence && scripts.moving == 1);
 	PT_CHECK((scripts.moves == std::vector<script::MoveRequest>{{script::kPlayerObject, {{0x0A, 1}, {0x06, 1}}}}));
 	PT_CHECK(f.zone == 579 && s.plane == Plane::Normal && tileOf(t.zones.at(579), f) == (Tile{0x68, 0x80, 0x4D}));
-	PT_CHECK(distortion::frame(t, t.zones.at(f.zone), f, s, scripts, {}) && s.sequence);  // not yet played
+	const auto step = [&] {
+		for (int n = 0; n < kSequenceStep && s.sequence; ++n) {
+			PT_CHECK(distortion::frame(t, t.zones.at(f.zone), f, s, scripts, {}).has_value());
+		}
+	};
+	step();
+	PT_CHECK(s.sequence.has_value());  // not yet played
 	scripts.moves.clear();
-	PT_CHECK(distortion::frame(t, t.zones.at(f.zone), f, s, scripts, {}) && !s.sequence);
-	// Op 4's walk up to 577's ceiling ends with three slides toward -x, facing right, at its frames 0, 2 and 6, the
+	step();
+	PT_CHECK(!s.sequence);
+	// Op 4's walk up to 577's ceiling ends with three slides toward -x, facing right, at its steps 0, 2 and 6, the
 	// plane staying 5.
 	Op up = down;
 	up.number = 4;
@@ -586,7 +596,7 @@ void walls() {
 	FieldState g = f;
 	std::vector<std::int32_t> xs;
 	bool failed = false;
-	for (int frame = 1; frame <= 200 && !failed && u.sequence; ++frame) {
+	for (int frame = 1; frame <= 400 && !failed && u.sequence; ++frame) {
 		failed = !distortion::frame(t, t.zones.at(g.zone), g, u, scripts, {}).has_value();
 		if (u.plane == Plane::Ceiling) {
 			xs.push_back(g.x);
@@ -594,8 +604,8 @@ void walls() {
 	}
 	const std::int32_t landed = 0x68 - 57;
 	PT_CHECK(!failed && !u.sequence && g.zone == 577 && u.plane == Plane::Ceiling && g.facing == Facing::Right);
-	PT_CHECK(xs.size() >= 14 && g.x == landed - 3 && scripts.moves.empty());
-	PT_CHECK(std::ranges::count(xs, landed - 1) == 2 && std::ranges::count(xs, landed - 2) == 4);
+	PT_CHECK(xs.size() >= 27 && g.x == landed - 3 && scripts.moves.empty());
+	PT_CHECK(std::ranges::count(xs, landed - 1) == 4 && std::ranges::count(xs, landed - 2) == 8);
 }
 
 void playersRom() {

@@ -13,12 +13,8 @@ Game::Heard Game::heardOf(const sim::FieldState &state, const sim::FieldState &n
 						  std::vector<std::uint16_t> sounds) {
 	// What the step asked to be heard leaves the state with it, for whoever plays it (nothing yet, O35).
 	sounds.insert(sounds.end(), scripts.sounds.begin(), scripts.sounds.end());
-	// The walk out of a door: its open as the player arrives, and its close (field-movement.md, Out of a door).
-	if (next.doorExit && (next.doorExit->elapsed == 0 || next.doorExit->elapsed == sim::kExitClose)) {
-		const std::uint8_t animation = next.doorExit->elapsed == 0 ? script::kDoorOpens : script::kDoorCloses;
-		if (const auto sound = script::doorSound(next.doorExit->model, animation)) {
-			sounds.push_back(*sound);
-		}
+	if (const auto sound = sim::warpSound(next)) {
+		sounds.push_back(*sound);
 	}
 	if (next.partyUse && next.partyUse->use == sim::PartyUse::EscapeRope &&
 		next.partyUse->elapsed == sim::kRopeSoundFrame) {

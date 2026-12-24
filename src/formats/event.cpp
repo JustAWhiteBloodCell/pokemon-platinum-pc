@@ -61,7 +61,7 @@ Result<Events> readEvents(Bytes d) {
 		p.script = le16(b, o + 10);
 		p.facing = le16(b, o + 12);
 		p.parameter = le16(b, o + 14);
-		p.unknown16 = le16(b, o + 16);
+		p.stopAfter = le16(b, o + 16);
 		p.rangeX = le16(b, o + 20);
 		p.rangeZ = le16(b, o + 22);
 		p.x = le16(b, o + 24);

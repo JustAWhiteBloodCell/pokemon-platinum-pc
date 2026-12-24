@@ -205,6 +205,28 @@ void walk(const Zone &zone, FieldState &field, State &state, const FieldInput &i
 	}
 }
 
+bool floorsShown(const Zone &zone, const State &state, std::uint32_t group) {
+	return ((zone.data.shownFloors ^ state.changedFloors) >> group & 1) != 0;
+}
+
+void showFloors(const Zone &zone, State &state, script::ScriptState &scripts, std::uint32_t group, bool shown) {
+	if (floorsShown(zone, state, group) != shown) {
+		state.changedFloors ^= 1u << group;
+		scripts.sounds.push_back(kFloorSound);
+	}
+}
+
+void pressFloors(const Zone &zone, const FieldState &field, State &state, script::ScriptState &scripts, Facing way) {
+	const Tile at = tileOf(zone, field);
+	const auto within = [](std::int16_t v, std::int16_t from, std::int16_t size) { return v >= from && v <= from + size; };
+	for (const formats::tornworld::FloorArea &area : zone.data.floorAreas) {
+		if (area.key == static_cast<std::int16_t>(way) && within(at.x, area.from.x, area.size.x) &&
+			within(at.y, area.from.y, area.size.y) && within(at.z, area.from.z, area.size.z)) {
+			showFloors(zone, state, scripts, area.group, area.shows);
+		}
+	}
+}
+
 bool press(const Zone &zone, const FieldState &field, State &state, Facing way) {
 	if (busy(state)) {
 		return true;

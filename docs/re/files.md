@@ -80,7 +80,7 @@ are archives holding 53,586 members; the rest are loose files, almost all under 
 | `tornworld/` (338, 339) | 11 untagged; 12 × 2,048 bytes | one special area's layout and attributes |
 
 Loose files beside these in `data/` belong here too: `fld_anime*.bin` (11 × 72 bytes, each starting with a path),
-`fldtanime.narc` (52 `BTX0`: animated map textures), `arealight.narc` (4 untagged: lighting), `weather_sys.narc`
+`fldtanime.narc` (52 `BTX0`: animated map textures), `arealight.narc` (4 untagged: [lighting](field-light.md)), `weather_sys.narc`
 (weather sprites), `field_cutin.narc`, and the underground's files (`ug_*`, `underg_radar`, `ugroundeffect*`, `tmap_*`).
 
 `frontier/script/fr_script.narc` (340): 11 untagged, 252-13,492 bytes: scripts for the battle facilities.

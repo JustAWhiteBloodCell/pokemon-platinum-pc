@@ -65,7 +65,7 @@ void saveAndLoad() {
 	s.battle = script::BattleRequest{5, 9, 14};
 	s.battleResult = 2;
 	s.windowOpen = true;
-	s.board = script::Board{1, 7, 3, 2};
+	s.board = script::Board{1, 7, 3, 2, true};
 	s.settleTalker = true;
 	s.turnPlayer = 2;
 	s.choice = 1;

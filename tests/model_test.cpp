@@ -280,6 +280,7 @@ void convertsNormals() {
 	lit.materials[0].polygon |= 1;
 	lit.materials[0].polygon |= kPolygonId << kPolygonIdAt;
 	lit.materials[0].diffuseAmbient = kDiffuseRed | kAmbientGreen << 21;
+	lit.materials[0].specularEmission = kDiffuseRed << 5 | kAmbientGreen << 16;
 	lit.shapes[0].flags |= 1;
 	auto &list = lit.shapes[0].commands;
 	const auto quad = std::ranges::find_if(list, [](const formats::GeometryCommand &c) { return c.op == 0x24; });
@@ -299,6 +300,8 @@ void convertsNormals() {
 	PT_CHECK(mesh->materials[0].polygonId == kPolygonId);
 	PT_CHECK((mesh->materials[0].diffuse == std::array<std::uint8_t, 3>{20, 0, 0}));
 	PT_CHECK((mesh->materials[0].ambient == std::array<std::uint8_t, 3>{0, 10, 0}));
+	PT_CHECK((mesh->materials[0].specular == std::array<std::uint8_t, 3>{0, 20, 0}));
+	PT_CHECK((mesh->materials[0].emission == std::array<std::uint8_t, 3>{10, 0, 0}));
 	auto loaded = convert::loadMesh(convert::save(*mesh));
 	PT_CHECK(loaded && *loaded == *mesh);
 

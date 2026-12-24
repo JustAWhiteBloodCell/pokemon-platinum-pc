@@ -202,6 +202,16 @@ void everySprite(const fs::Tree &tree) {
 	std::printf("battle_view_test: %zu pictures of %u species, %zu with other heights than their blank rows\n", drawn,
 				assets::kLastSpecies, otherHeight);
 	PT_CHECK(otherHeight == 8 && empty == 0 && formed == (std::set<std::uint16_t>{201, 351, 386, 412, 413, 421, 422, 423, 479, 487, 492, 493}));
+	// Spinda's spots: they move with the personality, change only colours, and are not on its back.
+	const auto spinda = [&](std::uint32_t personality, bool back) {
+		return assets::pokemonSprite(tree, {.species = 327, .back = back, .personality = personality});
+	};
+	auto one = spinda(0x88888888, false), other = spinda(0x00000000, false), behind = spinda(0, true), same = spinda(1, true);
+	PT_CHECK(one && other && one->picture.rgba != other->picture.rgba);
+	PT_CHECK(behind && same && behind->picture.rgba == same->picture.rgba);
+	for (std::size_t i = 3; one && other && i < one->picture.rgba.size(); i += 4) {
+		PT_CHECK(one->picture.rgba[i] == other->picture.rgba[i]);
+	}
 	// The forms' pictures differ; one past the last is form 0's.
 	const auto shellos = [&](std::uint8_t form) { return assets::pokemonSprite(tree, {.species = 422, .form = form}); };
 	const auto west = shellos(0), east = shellos(1), past = shellos(2);

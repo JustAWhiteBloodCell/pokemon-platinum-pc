@@ -64,6 +64,22 @@ inline std::array<std::int32_t, 2> ahead(Facing facing) {
 	return {0, 0};
 }
 
+// The player's tile as the game keeps it: a step moves it as the step begins.
+std::array<std::int32_t, 2> playerTile(const FieldState &s);
+
+// A person's tile as the game keeps it, the one they walk to while they step (field-movement.md, People who move by
+// themselves).
+inline std::array<std::int32_t, 2> tileOf(const Person &p) {
+	const bool steps = p.motion == Motion::Walk && p.length > 0;
+	const auto [dx, dz] = ahead(stepWay(p));
+	return {p.x + (steps ? dx : 0), p.z + (steps ? dz : 0)};
+}
+
+// Whether a person keeps others off a tile: the one they stand on, and in a step also the one they walk to.
+inline bool holdsTile(const Person &p, std::int32_t x, std::int32_t z) {
+	return (p.x == x && p.z == z) || tileOf(p) == std::array{x, z};
+}
+
 // Movement codes 14-17 stand facing up, down, left and right (script-commands/100-199.md, Command 109).
 constexpr std::uint16_t kFaceMovement = 14;
 
@@ -90,11 +106,28 @@ enum FieldAt : std::uint8_t {
 	AtBackZ,
 	AtBackFacing,
 	AtOnBridge,
+	AtPassing,
 	FieldCount
 };
 
 constexpr std::int64_t value(auto e) { return static_cast<std::int64_t>(e); }
 constexpr std::int64_t kMostU16 = UINT16_MAX;
+
+// The rules' word for a warp being taken (scripts/field/step.lua, `take`): its index + 1, the zone it leads to << 16,
+// and a bit for one taken by a push at the door ahead. 0 for none.
+constexpr unsigned kPassingZoneShift = 16, kPassingDoorShift = 32;
+constexpr std::int64_t kMostPassing = (std::int64_t{1} << (kPassingDoorShift + 1)) - 1;
+constexpr std::int64_t passingOf(const Passage &p) {
+	return (p.warp + std::int64_t{1}) | std::int64_t{p.target} << kPassingZoneShift;
+}
+struct TakenWarp {
+	std::uint16_t warp = 0, target = 0;
+	bool door = false;
+};
+constexpr TakenWarp takenWarp(std::int64_t word) {
+	return {static_cast<std::uint16_t>((word & kMostU16) - 1), static_cast<std::uint16_t>(word >> kPassingZoneShift & kMostU16),
+			(word >> kPassingDoorShift & 1) != 0};
+}
 
 // The state and input as the rules see them: named integers with their ranges.
 inline std::array<lua::Field, FieldCount> fieldsOf(const FieldState &s) {
@@ -103,7 +136,7 @@ inline std::array<lua::Field, FieldCount> fieldsOf(const FieldState &s) {
 			 {"z", s.z, INT32_MIN, INT32_MAX},
 			 {"y", s.y, INT32_MIN, INT32_MAX},
 			 {"facing", value(s.facing), 0, value(Facing::Right)},
-			 {"motion", value(s.motion), 0, value(Motion::Struggle)},
+			 {"motion", value(s.motion), 0, value(kLastMotion)},
 			 {"frame", s.frame, 0, kMostU16},
 			 {"length", s.length, 0, kMostU16},
 			 {"frames", static_cast<std::int64_t>(s.frames), 0, INT64_MAX},
@@ -118,7 +151,8 @@ inline std::array<lua::Field, FieldCount> fieldsOf(const FieldState &s) {
 			 {"back_x", s.returnPoint.x, 0, UINT32_MAX},
 			 {"back_z", s.returnPoint.z, 0, UINT32_MAX},
 			 {"back_facing", s.returnPoint.facing, 0, UINT32_MAX},
-			 {"on_bridge", s.onBridge ? 1 : 0, 0, 1}}};
+			 {"on_bridge", s.onBridge ? 1 : 0, 0, 1},
+			 {"passing", s.passage ? passingOf(*s.passage) : 0, 0, kMostPassing}}};
 }
 
 // The state with the rules' fields put back into it; the rest is as it was.

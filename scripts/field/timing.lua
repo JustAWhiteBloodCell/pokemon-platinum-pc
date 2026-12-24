@@ -39,4 +39,8 @@ FRAMES = {
 	snow = 31,
 	deep_snow = 63,
 	slide = 31,
+	-- Push tiles (field-movement.md, Push tiles; tools/harness/field_push_tiles.py): 2 frames on the tile stepped onto,
+	-- then 16 a tile, each from the frame the last ends.
+	caught = 2,
+	spin = 16,
 }

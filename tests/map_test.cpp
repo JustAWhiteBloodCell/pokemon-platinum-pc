@@ -204,7 +204,7 @@ void grid() {
 
 void areas() {
 	auto a = formats::readArea(Blob{3, 0, 4, 0, 5, 0, 1, 0});
-	PT_CHECK(a && a->buildings == 3 && a->textures == 4 && a->unknown2 == 5 && a->unknown3 == 1);
+	PT_CHECK(a && a->buildings == 3 && a->textures == 4 && a->unknown2 == 5 && a->lights == 1);
 	PT_CHECK(!formats::readArea(Blob{3, 0, 4, 0, 5, 0, 1}));
 	Blob list;
 	for (std::uint32_t v : {2u, 4u, 9u})

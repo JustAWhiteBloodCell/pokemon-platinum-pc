@@ -28,10 +28,10 @@ add_library(pt_rom STATIC src/rom/rom.cpp)
 target_include_directories(pt_rom PUBLIC src)
 target_link_libraries(pt_rom PUBLIC pt_options)
 # Game formats parsed into plain values: models, texture sets, joint animation, 2D files (docs/re/models.md and beside it).
-add_library(pt_formats STATIC src/formats/model_container.cpp src/formats/model_texture.cpp src/formats/model.cpp
+add_library(pt_formats STATIC src/formats/model_container.cpp src/formats/model_texture.cpp src/formats/moving_texture.cpp src/formats/model.cpp
 	src/formats/model_animation.cpp src/formats/g2d.cpp)
 target_link_libraries(pt_formats PUBLIC pt_rom)
-foreach(name model texture g2d)
+foreach(name model texture moving_texture g2d)
 	add_executable(${name}_test tests/${name}_test.cpp)
 	target_link_libraries(${name}_test PRIVATE pt_convert pt_fs)
 	add_test(NAME ${name} COMMAND ${name}_test)
@@ -71,11 +71,14 @@ add_executable(text_test tests/text_test.cpp)
 target_link_libraries(text_test PRIVATE pt_text pt_fs)
 add_test(NAME text COMMAND text_test)
 # Map blocks, grids and areas (docs/re/maps.md).
-add_library(pt_map STATIC src/formats/map.cpp)
+add_library(pt_map STATIC src/formats/map.cpp src/formats/area_light.cpp)
 target_link_libraries(pt_map PUBLIC pt_rom)
 add_executable(map_test tests/map_test.cpp)
 target_link_libraries(map_test PRIVATE pt_map pt_fs)
 add_test(NAME map COMMAND map_test)
+add_executable(field_light_test tests/field_light_test.cpp)
+target_link_libraries(field_light_test PRIVATE pt_assets)
+add_test(NAME field_light COMMAND field_light_test)
 # Encounter records, the zone table and species data (docs/re/encounter-tables.md, species.md).
 add_library(pt_species STATIC src/formats/encounters.cpp src/formats/species.cpp)
 target_link_libraries(pt_species PUBLIC pt_rom)
@@ -337,7 +340,7 @@ target_link_libraries(pt_model PRIVATE pt_convert pt_fs pt_user pt_platform)
 add_executable(pt_g2d src/apps/pt_g2d.cpp)
 target_link_libraries(pt_g2d PRIVATE pt_convert pt_fs pt_user pt_platform)
 # A zone of the overworld as one scene, and its viewer (docs/design/overworld-view.md).
-add_library(pt_assets STATIC src/assets/zone.cpp src/assets/zone_camera.cpp src/assets/zone_people.cpp
+add_library(pt_assets STATIC src/assets/zone.cpp src/assets/field_light.cpp src/assets/zone_camera.cpp src/assets/zone_people.cpp
             src/assets/model_parts.cpp src/assets/posed_model.cpp src/assets/battle_art.cpp)
 target_link_libraries(pt_assets PUBLIC pt_convert pt_fs pt_map pt_species pt_events)
 add_library(pt_zone_draw STATIC src/apps/pt_zone_draw.cpp)
@@ -390,12 +393,17 @@ endforeach()
 # The field: the player's state and its step, the rules in Lua 5.4 (docs/re/field-movement.md).
 add_library(pt_sim STATIC src/sim/field.cpp src/sim/field_save.cpp src/sim/field_rom.cpp src/sim/field_world.cpp
 	src/sim/field_place.cpp src/sim/field_use.cpp src/sim/field_move.cpp src/sim/field_sight.cpp src/sim/field_holes.cpp
-	src/sim/field_approach.cpp src/sim/distortion.cpp src/sim/distortion_sequence.cpp src/sim/distortion_rom.cpp src/sim/distortion_lift.cpp
-	src/sim/map_block.cpp src/sim/map_block_bags.cpp src/sim/map_block_push.cpp src/sim/map_block_dark.cpp src/sim/legend_scene.cpp src/sim/scratch_cards.cpp)
+	src/sim/field_approach.cpp src/sim/field_own_movement.cpp src/sim/field_passage.cpp src/sim/distortion.cpp src/sim/distortion_sequence.cpp
+	src/sim/distortion_rom.cpp src/sim/distortion_lift.cpp src/sim/distortion_floors.cpp src/sim/map_block.cpp
+	src/sim/map_block_bags.cpp src/sim/map_block_push.cpp src/sim/map_block_dark.cpp src/sim/legend_scene.cpp
+	src/sim/scratch_cards.cpp)
 target_link_libraries(pt_sim PUBLIC pt_honey pt_lua54 pt_map pt_events pt_species pt_fs pt_script pt_tornworld)
 add_executable(distortion_test tests/distortion_test.cpp)
 target_link_libraries(distortion_test PRIVATE pt_sim)
 add_test(NAME distortion COMMAND distortion_test)
+add_executable(distortion_floors_test tests/distortion_floors_test.cpp)
+target_link_libraries(distortion_floors_test PRIVATE pt_sim)
+add_test(NAME distortion_floors COMMAND distortion_floors_test)
 add_executable(map_block_test tests/map_block_test.cpp)
 target_link_libraries(map_block_test PRIVATE pt_sim)
 add_test(NAME map_block COMMAND map_block_test)
@@ -404,6 +412,10 @@ add_executable(field_test tests/field_test.cpp tests/field_test_world.cpp tests/
 target_link_libraries(field_test PRIVATE pt_sim)
 target_compile_definitions(field_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME field COMMAND field_test)
+add_executable(field_own_movement_test tests/field_test_own_movement.cpp)
+target_link_libraries(field_own_movement_test PRIVATE pt_sim)
+target_compile_definitions(field_own_movement_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+add_test(NAME field_own_movement COMMAND field_own_movement_test)
 # The battle engine, by module (docs/design/battle-engine.md; docs/re/battle.md).
 add_library(pt_battle STATIC src/sim/battle/state.cpp src/sim/battle/data.cpp src/sim/battle/damage.cpp
 	src/sim/battle/play_on.cpp
@@ -489,7 +501,7 @@ add_test(NAME day_care COMMAND day_care_test)
 # The first playable build: the field, the zone around the player and the player (docs/design/play.md).
 add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_zone_music.cpp src/apps/play_actions.cpp src/apps/play_battle.cpp
 	src/apps/play_drawing.cpp src/apps/play_drawing_field.cpp src/apps/play_drawing_league.cpp src/apps/play_drawing_marks.cpp
-	src/apps/play_drawing_water.cpp src/apps/play_drawing_bags.cpp src/apps/play_drawing_canalave.cpp src/apps/play_message.cpp
+	src/apps/play_drawing_water.cpp src/apps/play_drawing_bags.cpp src/apps/play_drawing_floating.cpp src/apps/play_drawing_canalave.cpp src/apps/play_message.cpp
 	src/apps/play_berries.cpp src/apps/play_party.cpp src/apps/play_contest.cpp
 	src/apps/play_save.cpp src/apps/play_watch.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp src/apps/play_step_end.cpp src/apps/play_tv.cpp src/apps/play_heard.cpp src/apps/play_mud.cpp src/apps/play_drop.cpp
 	src/apps/play_day_care.cpp src/apps/evolution_game.cpp src/apps/play_boxes.cpp src/apps/box_screen.cpp
@@ -504,7 +516,7 @@ target_link_libraries(pt_new_save PRIVATE pt_play_core pt_new_game pt_rom)
 # Walks the Distortion World in play from the way in to Giratina (docs/design/distortion-world.md, The walk).
 add_executable(pt_walk_distortion src/apps/pt_walk_distortion.cpp)
 target_link_libraries(pt_walk_distortion PRIVATE pt_play_core)
-add_executable(play_test tests/play_test.cpp tests/play_battle_test.cpp tests/play_berries_test.cpp tests/play_field_test.cpp tests/play_companion_test.cpp
+add_executable(play_test tests/play_test.cpp tests/play_battle_test.cpp tests/play_berries_test.cpp tests/play_field_test.cpp tests/play_passage_test.cpp tests/play_companion_test.cpp
 	tests/play_saves_test.cpp
 	tests/play_screens_test.cpp tests/play_day_care_test.cpp tests/play_scripts_test.cpp tests/play_served_test.cpp tests/play_talk_test.cpp tests/play_distortion_test.cpp
 	tests/play_map_block_test.cpp tests/play_boxes_test.cpp tests/play_frontier_test.cpp tests/play_drop_test.cpp)
@@ -702,12 +714,20 @@ target_link_libraries(credits_screen_test PRIVATE pt_field_menu)
 add_test(NAME credits_screen COMMAND credits_screen_test)
 
 # Command 763's Spear Pillar scene (docs/design/field-menus.md, The Spear Pillar scene).
-add_library(pt_legend_view STATIC src/apps/legend_drawing.cpp)
+add_library(pt_legend_view STATIC src/apps/legend_drawing.cpp src/apps/weather_view.cpp src/apps/place_sign.cpp)
 target_link_libraries(pt_legend_view PUBLIC pt_field_menu pt_play_core)
 add_executable(legend_view_test tests/legend_view_test.cpp)
 target_link_libraries(legend_view_test PRIVATE pt_legend_view)
 add_test(NAME legend_view COMMAND legend_view_test)
 set_tests_properties(legend_view PROPERTIES ENVIRONMENT "VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING=1;LIBGL_ALWAYS_SOFTWARE=1")
+add_executable(place_sign_test tests/place_sign_test.cpp)
+target_link_libraries(place_sign_test PRIVATE pt_legend_view)
+add_test(NAME place_sign COMMAND place_sign_test)
+add_executable(weather_view_test tests/weather_view_test.cpp)
+target_link_libraries(weather_view_test PRIVATE pt_legend_view)
+target_compile_definitions(weather_view_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+add_test(NAME weather_view COMMAND weather_view_test)
+set_tests_properties(weather_view PROPERTIES ENVIRONMENT "VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING=1;LIBGL_ALWAYS_SOFTWARE=1")
 add_library(pt_swirl_screen STATIC src/apps/swirl_screen.cpp)
 target_link_libraries(pt_swirl_screen PUBLIC pt_field_menu pt_play_core)
 add_executable(swirl_screen_test tests/swirl_screen_test.cpp)

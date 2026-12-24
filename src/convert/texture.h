@@ -21,6 +21,10 @@ inline constexpr cache::Converter kTextureConverter{"texture-rgba", 1};
 [[nodiscard]] Result<formats::Image> toImage(const formats::TextureSet &set, std::string_view texture, std::string_view palette,
 											 bool mirrorS, bool mirrorT);
 
+// The same of a texture from another set, in `palette`'s colors (null: a format without one).
+[[nodiscard]] Result<formats::Image> toImage(const formats::Texture &texture, const formats::Palette *palette, bool mirrorS,
+											 bool mirrorT);
+
 [[nodiscard]] std::vector<std::uint8_t> save(const formats::Image &image);
 [[nodiscard]] Result<formats::Image> loadImage(std::span<const std::uint8_t> bytes);
 

@@ -7,8 +7,8 @@
 -- is_water(behaviour, on_bridge),
 -- gym_blocks(zone, x, z, count), walkway_blocks(x, z, walkways), canalave_blocks(x, z, y).
 
-local STAND, TURN, WALK, RUN, BUMP, HOP, PUSH, JUMP, SLIDE, SLOPE, ICE, LEAP, ICE_BACK, STRUGGLE =
-	0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
+local STAND, TURN, WALK, RUN, BUMP, HOP, PUSH, JUMP, SLIDE, SLOPE, ICE, LEAP, ICE_BACK, STRUGGLE, CAUGHT, SPIN =
+	0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
 local ON_FOOT, BIKE, SURFING = 0, 1, 2
 local STEADY, SPEEDING = 0, 1  -- the bike's gears
 local MOVING = 2  -- the steady gear's speed level while it moves, as the game keeps it
@@ -32,6 +32,7 @@ local EXITS = {  -- behaviour -> the direction that takes the warp
 }
 -- A warp on a plain tile is never taken by stepping onto it (field-movement.md, Warps).
 local PLAIN = 0
+local DOOR = 0x69
 -- Ledges: the tile is jumped over, two tiles in all, in the one direction it names, walking or on the bike
 -- (field-movement.md, Ledges: confirmed for 0x3B down; the other three are the explainer's reading).
 local LEDGES = { [0x3A] = UP, [0x3B] = DOWN, [0x39] = LEFT, [0x38] = RIGHT }  -- behaviour -> the way it is jumped
@@ -59,6 +60,13 @@ for b = 0x71, 0x7D do PULLED[b] = true end
 local ICY = 0x20
 local MOST_COUNT = 3
 local OPPOSITE = { [UP] = DOWN, [DOWN] = UP, [LEFT] = RIGHT, [RIGHT] = LEFT }
+-- Push tiles (field-movement.md, Push tiles): a step that ends on one sends the player its way, a tile at a time, the
+-- pad not read, until the way on is barred; each push tile on the way gives a new way, and any other keeps it. The
+-- player turns round as they go: state.speed is the way they move, and state.sliding whether they go on after the tile.
+local PUSHES = { [0x40] = RIGHT, [0x41] = LEFT, [0x42] = UP, [0x43] = DOWN }
+local QUARTER = { [UP] = LEFT, [LEFT] = DOWN, [DOWN] = RIGHT, [RIGHT] = UP }
+local SPIN_TURNS = { [4] = true, [8] = true, [12] = true }  -- the frames of a tile that turn the player
+local SPIN_LOOKS = 14  -- the frame that looks past the tile
 -- Deep snow (ice-and-snow.md): a step begun on these tiles walks at their pace, running or not.
 local SNOW = { [0xA1] = "walk", [0xA2] = "snow", [0xA3] = "deep_snow" }  -- behaviour -> its FRAMES entry
 -- Bridges (field-movement.md, Bridges): stepping on an end puts the player on the bridge, until a tile that is none of
@@ -212,15 +220,21 @@ local WORD = 0x100000000  -- a record keeps the tile as a u32 word
 
 -- A warp a script sent elsewhere (command 645) leads to the zone it was given, from the same arrival. Arriving on a
 -- warp that leads back keeps the warp taken as the return point, as the game copies record 1 into record 3.
-local function follow(state, input, w)
+local function leads(state, input, w)
 	local sent = w < SENT_WARPS and input["warp" .. w] or NONE
 	local target = sent ~= NONE and sent or warp_zone(state.zone, w)
 	local arrival = warp_arrival(state.zone, w)
 	if target == ELSEWHERE then
 		-- Another arrival there stops the game; a record that leads nowhere is not followed.
-		if arrival ~= LEADS_BACK or can_land(state.back_zone, state.back_warp) == 0 then return end
+		if arrival ~= LEADS_BACK or can_land(state.back_zone, state.back_warp) == 0 then return nil end
 		target, arrival = state.back_zone, state.back_warp
 	end
+	return target, arrival
+end
+
+local function follow(state, input, w)
+	local target, arrival = leads(state, input, w)
+	if target == nil then return end
 	if arrival == NO_WARP then
 		state.x, state.z, state.zone = NO_WARP_X, NO_WARP_Z, target
 		settle(state, input)
@@ -234,6 +248,22 @@ local function follow(state, input, w)
 	state.z = warp_z(target, arrival)
 	state.zone = target
 	settle(state, input)
+end
+
+-- Takes a warp. With input.passages it is only asked for, in state.passing (field_parts.h, passingOf): the engine plays
+-- the way out, and the step with input.through goes through it. `ahead`: a push at the door on the tile ahead.
+local PASSING_ZONE, PASSING_DOOR = 16, 32
+local WARP_WORD = 0xFFFF
+local function take(state, input, w, ahead)
+	if input.passages == 0 then
+		follow(state, input, w)
+		return
+	end
+	local target = leads(state, input, w)
+	if target == nil then return end
+	state.passing = w + 1 | target << PASSING_ZONE | (ahead and 1 or 0) << PASSING_DOOR
+	state.speed = 0
+	state.motion, state.frame, state.length = STAND, 0, 0
 end
 
 -- Whether a step trigger runs on the tile (input.trigger0-3, the tiles beside the player where one would): then the
@@ -261,7 +291,7 @@ local function arrive(state, input)
 	if triggered(state, input) then return end
 	local w = warp_here(state, input)
 	if w == NONE or EXITS[on] ~= nil or on == PLAIN then return end
-	follow(state, input, w)
+	take(state, input, w, false)
 end
 
 -- The animation counter (docs/design/play.md, "Which frame, when"; tools/harness/character_cycle.py): the frame within
@@ -296,6 +326,7 @@ local ADVANCE = {
 	[JUMP] = stride,
 	[SLIDE] = stride,
 	[SLOPE] = stride,
+	[SPIN] = stride,
 	[TURN] = function(state)
 		if odd(state) and state.cycle < HALF then state.cycle = state.cycle + TURN_STEP end
 	end,
@@ -387,6 +418,50 @@ local function slide(state, input)
 	return false
 end
 
+local function spin(state, way)
+	state.speed = way
+	state.sliding = 1
+	begin(state, SPIN, FRAMES.spin)
+end
+
+-- A frame of the push tiles' way, from the one after the step that landed on the first. Someone in the way, seen on a
+-- tile's first frame, ends it there.
+local function pushed(state, input)
+	local way = state.speed
+	if state.motion == CAUGHT then
+		if state.frame < state.length then return end
+		state.facing = way
+		spin(state, way)
+		return
+	end
+	if state.frame == 1 and input["beside" .. way] ~= NOBODY then
+		state.facing, state.speed, state.sliding = way, 0, 0
+		begin(state, STAND, 0)
+		return
+	end
+	if SPIN_TURNS[state.frame] then state.facing = QUARTER[state.facing] end
+	if state.frame < SPIN_LOOKS then return end
+	local x, z = state.x, state.z
+	state.x, state.z = x + DX[way], z + DZ[way]
+	local next_way = PUSHES[behaviour(state.zone, state.x, state.z)] or way
+	if state.frame == SPIN_LOOKS then
+		if barred(state, state.x + DX[next_way], state.z + DZ[next_way], input) then
+			state.sliding, state.facing = 0, next_way
+		end
+	elseif state.frame == state.length then
+		settle(state, input)
+		state.facing = next_way
+		if state.sliding == 1 then
+			spin(state, next_way)
+		else
+			state.speed = 0
+			begin(state, STAND, 0)
+		end
+		return
+	end
+	state.x, state.z = x, z
+end
+
 -- The Cycling Road's pull: down a tile, or only facing down when the way is barred.
 local function pull(state, input)
 	state.facing = DOWN
@@ -436,6 +511,12 @@ end
 
 function step(state, input)
 	state.frames = state.frames + 1
+	if input.through == 1 then
+		local w = (state.passing & WARP_WORD) - 1
+		state.passing = 0
+		follow(state, input, w)
+		return
+	end
 	if state.ride == BIKE and input.shift == 1 and not KEEPS_GEAR[behaviour(state.zone, state.x, state.z)] then
 		state.gear = 1 - state.gear
 	end
@@ -445,6 +526,10 @@ function step(state, input)
 	if state.motion ~= STAND then
 		state.frame = state.frame + 1
 		advance(state)
+		if state.motion == CAUGHT or state.motion == SPIN then
+			pushed(state, input)
+			return
+		end
 		if state.frame < state.length then return end
 		local tiles = (state.motion == WALK or state.motion == RUN or state.motion == HOP or state.motion == SLOPE
 			or state.motion == ICE) and 1
@@ -459,6 +544,11 @@ function step(state, input)
 			local icy = behaviour(state.zone, state.x, state.z) == ICY
 			state.sliding = (state.motion == STAND and tiles > 0 and state.ride ~= SURFING and icy) and 1 or 0
 			if slid and not icy then state.speed = 0 end
+			local push = PUSHES[behaviour(state.zone, state.x, state.z)]
+			if push ~= nil and state.motion == STAND then
+				state.speed = push
+				begin(state, CAUGHT, FRAMES.caught)
+			end
 		end
 		return
 	end
@@ -508,11 +598,18 @@ function step(state, input)
 	end
 	local w = warp_here(state, input)
 	if w ~= NONE and EXITS[behaviour(state.zone, state.x, state.z)] == dir then
-		-- How long the exit takes (the fade) is not modelled yet: the player is moved at once (O25).
-		follow(state, input, w)
+		take(state, input, w, false)
 		return
 	end
 	local tx, tz = state.x + DX[dir], state.z + DZ[dir]
+	-- A door is taken from the tile before it: it opens first (field-movement.md, Fades of a warp).
+	if input.passages == 1 and dir == UP and behaviour(state.zone, tx, tz) == DOOR and input["trigger" .. dir] == NONE then
+		local door = warp_on(state.zone, tx, tz, input)
+		if door ~= NONE then
+			take(state, input, door, true)
+			return
+		end
+	end
 	-- Who stands there (field-movement.md, Strength): a person blocks; a boulder moves on with Strength when the tile
 	-- past it does not stop it (the field tests it: input beside0-beside3).
 	local who = input["beside" .. dir]

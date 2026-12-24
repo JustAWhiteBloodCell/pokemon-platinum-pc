@@ -30,7 +30,7 @@ Members 1-10, one a zone, are a zero word, four u32 section sizes, then sections
 | Section | Record | Fields |
 |---|---|---|
 | A, regions | 20 bytes | s16 face (0 floor, 1 and 2 walls, 3 ceiling); u16 grid (a member of tw_arc_attr); s16 x0, y0, z0; s16 dx, dy, dz (the box is x0 to x0 + dx, both ends included, and so on); u16 grid width and height (32) |
-| B, plane transitions | 40 bytes | u16 kind (0); s16 key, the direction pressed (0 up, 1 down, 2 left, 3 right); +8 s16 x, y, z, the tile; +0x14 s16 dx, dy, dz, the move in tiles; +0x1A s16 turn in degrees (±90); +0x1C s16 frames (16); +0x22 s16 the direction faced at the end; +0x24 s16 the new face; +0x26 s16 the new region's index in A, or -1 |
+| B, plane transitions | 40 bytes | u16 kind (0); s16 key, the direction pressed (0 up, 1 down, 2 left, 3 right); +8 s16 x, y, z, the tile; +0x14 s16 dx, dy, dz, the move in tiles; +0x1A s16 turn in degrees (±90); +0x1C s16 steps (16), of 2 frames; +0x22 s16 the direction faced at the end; +0x24 s16 the new face; +0x26 s16 the new region's index in A, or -1 |
 | C, camera areas | 24 bytes | s16 x, y, z, dx, dy, dz; three s16 at +0x0C (`guess`: camera angles); s16 key at +0x12; s16 frames at +0x14. Drawing only |
 
 `confirmed`: every region has a face 0-3, a grid of tw_arc_attr, a box of positive size and a 32 x 32 grid; every
@@ -38,7 +38,11 @@ transition has kind 0, a key 0-3, 16 frames, a face 0-4 and a region of its zone
 20 transitions, in zones 574-577 and 583. A transition's face 4, always with region -1, leaves the regions for the
 normal map (`guess`, from the values; the reading names faces 0-3 only). Moves reach ±2 on an axis (zone 576).
 
-Section D (`guess`: the floating scenery) holds records the engine does not read; its size is checked only.
+Section D is the floating floors ([Floating floors](#floating-floors)): a header of three u32, the count of floors, the
+count of areas and the groups shown at first (bit n for group n); then the floors, 12 bytes each: u32 group (0-23), u16
+kind (0-24), s16 x, y, z; then the areas, 20 bytes each: u32 group, s16 key (as B's), s16 1 to show or 0 to hide, s16 x,
+y, z, dx, dy, dz, the box as A's. They fill the section in all ten zones, 212 floors and 144 areas (`confirmed`,
+`tornworld_test`).
 
 **tw_arc_attr.narc** has 12 members of 32 x 32 u16 permission words, index u + 32 v (`confirmed`). As in a map's
 permission words, bit 15 blocks and the low byte is the behaviour. Only three grids have behaviours (`confirmed`):
@@ -84,9 +88,10 @@ Faces never change by walking alone (`likely`).
 
 On each direction press in the Distortion World, before the walk, the overlay checks the camera areas, then the
 transitions, then two fixed press spots (`likely`). Standing on a transition's tile and pressing its key: the player
-turns, the camera turns, and each frame the position moves by the move / frames, for the record's 16 frames. At the
-end the region, the plane (new face + 2), the drawn rotation and the facing are set, and sound 0x647 plays. The press
-is used up: no step follows (`likely`).
+turns, the camera turns, and the position moves by the move / 16 in each of the record's 16 steps. A step is 2 frames,
+so a turn takes 32 (`confirmed` by `tools/harness/distortion_scenes.py`, 574's onto the wall). At the end the region,
+the plane (new face + 2), the drawn rotation and the facing are set, and sound 0x647 plays. The press is used up: no
+step follows (`likely`).
 
 ## Step triggers and sequences
 
@@ -109,15 +114,15 @@ always; 1 progress bit v clear, 2 set; 3 variable 0x4055 = v, 4 ≤ v, 5 ≥ v; 
 variable 0x405B = v.
 
 **A sequence** is a list of 8-byte (u32 op, u32 argument) entries ended by op 18 (`confirmed`: ops 0-17, each list
-ends). Table 0x02253BE4 has one pointer per op, to its list of step routines (`likely`). Each frame the runner calls
-the current routine, which moves the routine index on itself and returns 0 (stop for this frame), 1 (run the new
-routine in this frame) or 2 (the op is done; the next op starts in this frame). So ops that only change data take no
-frame. The ops, as the explainer read them (all `likely`, nothing run):
+ends). Table 0x02253BE4 has one pointer per op, to its list of step routines (`likely`). Each step the runner calls
+the current routine, which moves the routine index on itself and returns 0 (stop for this step), 1 (run the new
+routine in this step) or 2 (the op is done; the next op starts in this step). So ops that only change data take no
+step. The ops, as the explainer read them (`likely`, but for what Steps confirms):
 
-| Op | Argument points to | Does | Frames |
+| Op | Argument points to | Does | Steps |
 |---|---|---|---|
 | 0 | person (0xFF the player), action | gives the action and waits for it; in 575, actions 0x75-0x78 are the player's 3-tile hop up, down, left, right | the action's |
-| 1 | a 0x18-byte record: object, carry (1), unused, s16 move in tiles, fx32 speed per frame | a platform judders, then moves; carrying, the player's tile moves with it and the region is picked again | 1 + 12 + tiles × 16 ÷ speed |
+| 1 | a 0x18-byte record: object, carry (1), unused, s16 move in tiles, fx32 speed a step | a platform judders, then moves; carrying, the player's tile moves with it and the region is picked again | 1 + 12 + tiles × 16 ÷ speed |
 | 2 | u16 zone, u16 person | puts up the zone's listed person | none |
 | 3 | u32 person | takes the person away | none |
 | 4, 10 | a 0x24-byte walk record | the wall walks of 577 and 579, started by a press, not a trigger ([Wall walks](#wall-walks)) | op 10 681, op 4 86, then the actions |
@@ -126,18 +131,24 @@ frame. The ops, as the explainer read them (all `likely`, nothing run):
 | 7 | a 0x24-byte effect record, life at +0x20 | drawing and sound only | 1 + life |
 | 8 | u32 n | sets event flag 0x9AE + n (a map-load flag) | none |
 | 9, 17 | u32 n | sets, clears progress bit n | none |
-| 11 | 0 | Giratina (582's 0x80) put up, its descent, a fade and a wait | about 300 |
-| 12-14 | 0 | 579's boulders: each puts up a person of 579, plays, takes it away, sets two progress bits (10 and 13, 11 and 14, 12 and 15) and puts up a person of 580 (0x84, 0x85, 0x83); 14 leaves the player facing left | about 118 (op 12) |
-| 15, 16 | 0 | 582's light in steps | 181, about 170 |
+| 11 | 0 | Giratina (582's 0x80) put up, its descent, a fade and a wait | 1 + 297 |
+| 12-14 | 0 | 579's boulders: each puts up a person of 579, plays, takes it away, sets two progress bits (10 and 13, 11 and 14, 12 and 15) and puts up a person of 580 (0x84, 0x85, 0x83); 14 leaves the player facing left | 1 + 378, 322, 371 |
+| 15, 16 | 0 | 582's floors to Giratina, shown and hidden ([Floating floors](#floating-floors)) | 132, 168 |
 
 `confirmed`: ops 5, 6, 8, 9 and 17 each point to a word in the overlay; zone 575's 24 sequences are op 1 on one axis,
 op 0 for the player with an action 0x75-0x78, and op 1 (`distortion_test` on the ROM).
 
+**Steps.** A sequence's step routine runs in every second frame, and the last column counts its runs (`confirmed` by
+`tools/harness/distortion_scenes.py` for ops 1, 11, 12, 13 and 14). So a boulder's scene lasts 12.6, 10.8 or 12.4
+seconds, and op 1 over two tiles 90 frames. Op 0's hop takes 48 frames, 3 tiles (`confirmed`). The boulders' people
+move about in ops 13 and 14 (`likely`: seen in a run, not checked by
+the tool); the engine only waits.
+
 **The story's chain.** The triggers that set 0x4055, by condition kind 3, are (`confirmed` for the table's rows): 573
 (40, 289, 52) at 1 sets 2; 574 (15, 257, 58) at 3 sets 4; 576 (65, 193, 41) at 4 or 5 sets 6; 581 (84-86, 65, 76) at 8
-sets 9; 582 (15, 1, 24) at 10 sets 11, (15, 1, 17) at 11 sets 12, and (15, 1, 14) at 12 sets 13. Zone 575's 24 rows
-have condition 0 and run ops 1, 0, 1 (`guess`: the moves between its floating floors). Zone 579's six rows run ops 12,
-13 and 14 while bits 10, 11 and 12 are clear.
+sets 9; 582 (15, 1, 24) at 10 sets 11, (15, 1, 17) at 11 sets 12, and (15, 1, 14) at 12 sets 13. Zone 575's 24 rows have
+condition 0 and run ops 1, 0, 1 (between its moving platforms: each sequence takes one out and brings the same one back,
+`confirmed` in the ROM's tables). Zone 579's six rows run ops 12, 13 and 14 while bits 10, 11 and 12 are clear.
 
 **580: 6 to 7 by talking** (`confirmed` by `tools/harness/distortion_580.py`, 2026-12-18). No trigger or level script
 moves 0x4055 from 6 to 7: zone 580's level script file has only a type 2 entry, and its event file only a type 1
@@ -161,19 +172,20 @@ z, the sequence at 0x022513D8 (op 4). Nothing else is tested. The press is used 
 **The record** (0x24 bytes): +0 the axis of the move in its low 2 bits (1, y, in both); +4 a flag, 1 for the zone
 below (op 10) and 0 for the zone above (op 4); s16 +6, +8, +0xA the tile move at the end ((0, -42, 0), (0, 42, 0));
 s16 +0xC-+0x10 the target in units (-664, 664 on y); s16 +0x12-+0x16 the mid target in tiles (-21, 20); fx32
-+0x18-+0x20 the speed a frame (1 unit for op 10, 8 for op 4; a unit is 1/16 tile). `distortion_test` reads both
++0x18-+0x20 the speed a step (1 unit for op 10, 8 for op 4; a unit is 1/16 tile). `distortion_test` reads both
 records from the ROM (`confirmed` for the values).
 
-**The walk.** The player is held. Frame 1 starts it (a camera turn and sound 0x5D0 for op 10); a tile follows at half
-speed (32 frames for op 10, 4 for op 4); then full speed until a tile is left (632 and 79 frames); then the last tile
-(16 and 2). Then the tile moves by the record all at once, the region is picked at the new tile, the plane is set (1
-after op 10, 5 after op 4), and the player is free. On the frame after the move reaches the mid target the zone
-becomes the one below (577 to 579) or above: frame 354 of op 10, 44 of op 4. Then the player's actions, the usual
-action codes given one after the other: 0x0A and 0x06 after op 10, walks left of 32 and 64 frames, so the player ends
-at x 0x66 facing left; 0x97, 0x93 and 0x73 after op 4, slides. A slide faces the player right and moves the tile a
-tile toward -x as it starts, with no plane table, while the drawn position follows over 2, 4 and 8 frames; the plane
-stays 5. The drawn position moves every frame; the camera turns and op 10's 70-frame drift are drawing only. The
-actions are the explainer's reading (`likely`); a frame or two between them as the next is given is a `guess`.
+**The walk.** Its frames are the sequence's steps, of 2 frames each. The player is held. Frame 1 starts it (a camera
+turn and sound 0x5D0 for op 10); a tile follows at half speed (32 frames for op 10, 4 for op 4); then full speed until
+a tile is left (632 and 79 frames); then the last tile (16 and 2). Then the tile moves by the record all at once, the
+region is picked at the new tile, the plane is set (1 after op 10, 5 after op 4), and the player is free. On the frame
+after the move reaches the mid target the zone becomes the one below (577 to 579) or above: frame 354 of op 10, 44 of
+op 4. Then the player's actions, the usual action codes given one after the other: 0x0A and 0x06 after op 10, walks
+left of 32 and 64 frames, so the player ends at x 0x66 facing left; 0x97, 0x93 and 0x73 after op 4, slides. A slide
+faces the player right and moves the tile a tile toward -x as it starts, with no plane table, while the drawn position
+follows over 2, 4 and 8 frames; the plane stays 5. The drawn position moves every frame; the camera turns and op 10's
+70-frame drift are drawing only. The actions are the explainer's reading (`likely`); a frame or two between them as
+the next is given is a `guess`.
 
 ## Lifts
 
@@ -222,6 +234,38 @@ drop by 0.25 tile on every other frame, 128 times, to 257. The current zone is 5
 when the height is below 273; the 66th and 71st drops come a frame late as 574 loads. The record's y word stays 289
 until the last drop. That the riders and the sound 0x5C9 are as the explainer reads them is `likely`.
 
+## Floating floors
+
+Floors, trees and rocks that are drawn beside the map. The explainer read them (2026-12-24); what is `confirmed` is by
+`tools/harness/distortion_floors.py`. Where the player may walk does not depend on them (`likely`).
+
+**Groups.** Each is in a group, shown or hidden as a whole. A press of a direction, before the plane transitions, looks
+at every area of the zone in order: one that holds the player's tile and has that key shows or hides its group
+(`likely`). In 582 only group 0, five floors, is shown at first; the floors at z 20, 17 and 14 are groups 1, 2 and 3
+(`confirmed`). The step up onto (15, 1, 23) starts op 15, which shows them 86, 182 and 278 frames after the press; the
+player is free 286 frames after it. The step back down onto (15, 1, 24) starts op 16, which hides 3, 2 and 1 at 46, 142
+and 238, the player free at 358 (`confirmed`). The game keeps the hidden groups in its save, so that they are the same
+after a battle (`likely`). Sound 0x5CC plays as a floor starts to appear or to go (`likely`).
+
+**Models** (`likely`). Kind k is member 124 + k of `data/mmodel/fldeff.narc`. Its origin is the middle of the tile, 8
+units over its foot, moved by the kind: (0, -25, -6) units, but (-8, -25, 2) for kinds 8 and 16, (-8, -25, 10) for 18,
+(0, -32, -6) for 20-23 and (0, -14, 8) for 24. The trees and rocks, kinds 22 and 23, grow by members 191 and 192. A
+lift's link (Lifts) is the kind of its model.
+
+**Bobbing.** Floors of kinds 0-19 go down 0, 1, 2, 4, 5, 5.5, 5.75 and 6 units and back, 4 frames at each, 64 frames in
+all (`confirmed`); lifts do not (`likely`). A floor of kind 0 goes half as far while someone stands on it (`likely`).
+Where in this each starts is a draw of the field generator as the field is built, one for each floor of the zone that
+bobs, shown or not, and of the zone below it: 39 draws into 573, 23 into 579, 11 into 582 (`confirmed`). A ride down
+puts up only the next zone's below, a ride up the new zone's own (`likely`).
+
+**Fading** (`likely`). A floor appears and goes in 31 steps of opacity, one every 2 frames; a tree or rock in half that.
+
+**Single models** (`likely`): the way in and out, kind 24 by animation 193, at (55, 289, 39) in 573 and (116, 65, 74) in
+583, and at (15, 1, 12) in 582 once 0x4055 is 14 or more; and a waterfall, kind 21 by animation 200, at (106, 153, 78) in
+579. Their animations loop.
+
+The overlay draws more that the engine does not: the map, the floors and the people of the zone below; and behind everything a picture with nine turning sprites (O274).
+
 ## Fixed spots
 
 Not in a table; the overlay's code tests them (`likely`):
@@ -232,15 +276,16 @@ Not in a table; the overlay's code tests them (`likely`):
 ## The hop on 0x5A-0x5D
 
 In the Distortion World the walk turns the bike's ramp flag (the tile ahead is 0x5A going up, 0x5B down, 0x5C left,
-0x5D right) into action 0x75: a hop of 0x2000 a frame for 24 frames, 3 tiles, with no sound (`likely`).
+0x5D right) into action 0x75: a hop of 0x2000 in every second frame for 48 frames, 3 tiles, with no sound (`likely`;
+op 0's same action takes 48, `confirmed`).
 
 ## Harness checks
 
 Not run yet, but for the lift (Lifts). Each starts from the story's way in: zone 221's own tail (800, 161, 808 1 and
 190 into 573), as `tools/harness/distortion_lift.py` runs it from the test-bed script.
 a. In zone 575, the plane bits and region bits on the floors: plane 2, a region 0-3.
-b. On a transition tile, the key pressed: the position for 16 frames, sound 0x647, and the plane after.
-c. A walk onto 0x5A in 575's region: action 0x75 and the player 3 tiles on after 24 frames.
+b. On a transition tile, the key pressed: the position for 32 frames, sound 0x647, and the plane after.
+c. A walk onto 0x5A in 575's region: action 0x75 and the player 3 tiles on after 48 frames.
 d. In 579, a step on (0x56, 0x81, 0x35): bits 10 and 13 set after op 12 ends.
 e. The chain: 0x4055 at each zone change and script start from 573 to 582.
 

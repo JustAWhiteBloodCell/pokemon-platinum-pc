@@ -528,6 +528,36 @@ render::Picture fadePicture(bool white, std::uint8_t level) {
 	return out;
 }
 
+// The windows are the game's (field-movement.md, Fades of a warp): 32 lines or a sixth of the columns a step, and the
+// circle's radius a sixth of 256 a step.
+render::Picture warpPicture(const sim::Cover &cover) {
+	constexpr std::int32_t kWidth = 256, kHeight = 192, kSteps = sim::kPassageFadeSteps;
+	const std::int32_t lines = kHeight * cover.steps / kSteps, columns = (kWidth - 1) * cover.steps / kSteps;
+	// The part that shows, its ends in pixels.
+	std::int32_t left = 0, right = kWidth, top = 0, bottom = kHeight;
+	switch (cover.shape) {
+	case sim::CoverShape::Even:
+		return fadePicture(cover.white, fadeLevel({.in = cover.in, .white = cover.white, .steps = sim::kPassageFadeSteps,
+												   .elapsed = std::uint32_t{cover.steps} * sim::kPassageStepFrames}));
+	case sim::CoverShape::Circle:
+		return townMapIris(static_cast<std::uint16_t>(kWidth - (kWidth * cover.steps + kSteps - 1) / kSteps));
+	case sim::CoverShape::FromTop: bottom = lines; break;
+	case sim::CoverShape::FromBottom: top = kHeight - lines; break;
+	case sim::CoverShape::FromLeft: right = columns; break;
+	case sim::CoverShape::FromRight: left = kWidth - 1 - columns; break;
+	}
+	render::Picture out{{static_cast<std::uint32_t>(kWidth), static_cast<std::uint32_t>(kHeight)}, {}};
+	out.rgba.reserve(std::size_t{4} * kWidth * kHeight);
+	const std::uint8_t c = cover.white ? 255 : 0;
+	for (std::int32_t y = 0; y < kHeight; ++y) {
+		for (std::int32_t x = 0; x < kWidth; ++x) {
+			const bool shows = x >= left && x < right && y >= top && y < bottom;
+			out.rgba.insert(out.rgba.end(), {c, c, c, static_cast<std::uint8_t>(shows ? 0 : 255)});
+		}
+	}
+	return out;
+}
+
 render::Picture groupNamePicture(const NamingArt &art, const NamingScreen &screen, const formats::Message &prompt,
 								 const formats::Message &word, NamingFadeOut levels) {
 	render::Picture out = namingPicture(art, screen, prompt, {});

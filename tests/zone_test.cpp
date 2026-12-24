@@ -155,6 +155,8 @@ void playersRom() {
 	PT_CHECK(image.has_value());
 	if (!image)
 		return;
+	const auto cameras = assets::readCameras(*image);
+	PT_CHECK(cameras && cameras->of(342).offset[1] > 571 && cameras->of(415).flat);  // Route 201, and the bedroom
 	const fs::Tree tree(*image);
 	// Every zone takes about a minute under the sanitizers; by default a sample, and the zones docs/design/overworld-view.md
 	// names. PT_ZONE_TEST_ALL=1 draws them all.
@@ -251,12 +253,65 @@ void lights() {
 
 }  // namespace
 
+// The camera settings of a synthetic table: row 0 Route 201's numbers and row 4 the insides', as the game's camera blocks
+// hold them (tools/harness/field_cameras.py), and what is refused.
+void cameraTable() {
+	std::vector<std::uint8_t> table;
+	const auto row = [](std::uint32_t distance, std::uint16_t pitch, std::uint16_t half, std::uint8_t flat, std::uint32_t far) {
+		Blob b;
+		for (const auto &[value, size] : {std::pair{distance, 4U}, {std::uint32_t{pitch}, 2U}, {0U, 4U}, {0U, 2U}, {std::uint32_t{flat}, 2U},
+										 {std::uint32_t{half}, 2U}, {150U << 12, 4U}, {far << 12, 4U}}) {
+			for (unsigned k = 0; k < size; ++k) {
+				b.push_back(static_cast<std::uint8_t>(value >> (8 * k)));
+			}
+		}
+		return b;
+	};
+	for (std::size_t k = 0; k < assets::kCameraSettings; ++k) {
+		const Blob b = k == 4 ? row(6404251, 0xDC62, 0x281, 1, 1735) : row(2731713, 0xD602, 0x5C1, 0, 900);
+		table.insert(table.end(), b.begin(), b.end());
+	}
+	const auto settings = assets::parseCameras(table);
+	PT_CHECK(settings && settings->size() == assets::kCameraSettings);
+	if (!settings) {
+		return;
+	}
+	const assets::FieldCamera route = (*settings)[0], inside = (*settings)[4], usual;
+	PT_CHECK(near(route.offset[1], usual.offset[1]) && near(route.offset[2], usual.offset[2]) && route.sin == usual.sin &&
+			 route.cos == usual.cos && route.near == usual.near && route.far == usual.far && !route.flat);
+	PT_CHECK(near(inside.offset[1], 4906382 / 4096.0f, 0.01f) && near(inside.offset[2], 4108977 / 4096.0f, 0.01f));
+	PT_CHECK(inside.sin == 251 / 4096.0f && inside.cos == 4088 / 4096.0f && inside.flat && inside.far == 1735);
+	// Flat: the picture is 192 units high, a pixel each, and what is farther away is as large.
+	const std::array<float, 3> focus{100, 0, 300};
+	const auto m = assets::fieldView(inside, focus, 4.0f / 3);
+	const auto wide = [&](float z) { return project(m, {116, 0, z})[0] - project(m, {100, 0, z})[0]; };
+	PT_CHECK(near(wide(300), 32 / 256.0f) && near(wide(100), wide(300)));
+	const auto centre = project(m, focus), north = project(m, {100, 0, 200}), above = project(m, {100, 50, 300});
+	PT_CHECK(near(centre[0], 0) && near(centre[1], 0) && north[1] < 0 && above[1] < 0);
+	PT_CHECK(centre[2] > 0 && above[2] < centre[2] && centre[2] < north[2] && north[2] < 1);
+
+	assets::FieldCameras cameras{*settings, std::vector<std::uint8_t>(formats::zoneCount, 0)};
+	cameras.byZone[3] = 4;
+	PT_CHECK(cameras.of(3) == inside && cameras.of(2) == route && cameras.of(60000) == route);
+	PT_CHECK(cameras.of(assets::kCanalaveGym).near == assets::kCanalaveNear && cameras.of(assets::kCanalaveGym).far == assets::kCanalaveFar);
+
+	PT_CHECK(!assets::parseCameras(std::span(table).first(table.size() - 1)));
+	const auto refused = [&](std::size_t at, std::initializer_list<std::uint8_t> bytes) {
+		auto bad = table;
+		std::ranges::copy(bytes, bad.begin() + static_cast<std::ptrdiff_t>(at));
+		return !assets::parseCameras(bad);
+	};
+	PT_CHECK(refused(0, {0, 0, 0, 0}) && refused(3, {0x80}) && refused(6, {1}) && refused(8, {1}));
+	PT_CHECK(refused(0x0E, {0, 0}) && refused(0x0E, {0, 0x40}) && refused(0x10, {0, 0, 0, 0}) && refused(0x14, {0, 0, 0, 0}));
+}
+
 int main() {
 	places();
 	looksUp();
 	builds();
 	translucentLast();
 	cameras();
+	cameraTable();
 	lights();
 	playersRom();
 	return test::finish("zone_test");

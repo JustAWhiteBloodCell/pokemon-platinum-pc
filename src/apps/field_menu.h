@@ -153,6 +153,7 @@ struct BoardArt {
 [[nodiscard]] std::uint8_t fadeLevel(const script::Fade &fade);
 // The fade's colour at `level` sixteenths, to mix over the whole screen.
 [[nodiscard]] render::Picture fadePicture(bool white, std::uint8_t level);
+[[nodiscard]] render::Picture warpPicture(const sim::Cover &cover);
 
 // The menus' sounds (play-audio.md, Menus): the field menu opening, its cursor moving, and an entry chosen or the
 // party screen's cursor moving or going back.
@@ -242,13 +243,12 @@ public:
 														const sim::battle::Data *data = nullptr);
 	// Whether the board takes the message box's place: play then draws no box.
 	[[nodiscard]] static bool boardShown(const script::ScriptState &scripts, const MessageBox &box);
-	// The pictures to draw over the field, in order, the last a fade `white` levels of 16 toward white if any. Their
-	// textures are the renderer's, kept until the picture after the one that draws them has ended; forget() lets go of
-	// them before the renderer goes.
+	// The pictures to draw over the field, in order, the last the fades. Their textures are the renderer's, kept until
+	// the picture after the one that draws them has ended; forget() lets go of them before the renderer goes.
 	[[nodiscard]] rom::Result<std::span<const PlayDrawing::Overlay>> overlays(render::Renderer &renderer,
 																			  const script::ScriptState &scripts,
 																			  const MessageBox &box,
-																			  std::uint8_t white = 0, std::uint8_t black = 0);
+																			  std::uint8_t white = 0, std::uint8_t black = 0, const std::optional<sim::Cover> &warp = {});
 	// The field menu on X: one frame of the player's presses. Opens the menu on Menu when the field is still (no
 	// battle, script, message or motion), on the entry chosen last. Returns whether the menu has the frame, the field
 	// then waiting. Pokémon opens the party screen; entries other than Exit say they are not there yet.
@@ -783,10 +783,10 @@ private:
 	std::array<std::int32_t, 2> scriptMenuAt_{};
 	render::Extent scriptMenuExtent_{};
 	std::optional<std::pair<script::Board, MessageBox>> boardDrawn_;
-	std::shared_ptr<const render::Texture> yesNo_, boardTexture_;
 	std::optional<std::pair<bool, std::uint8_t>> fadeDrawn_;
-	std::shared_ptr<const render::Texture> fadeTexture_, whiteTexture_, blackTexture_;
+	std::shared_ptr<const render::Texture> yesNo_, boardTexture_, fadeTexture_, whiteTexture_, blackTexture_, warpTexture_;
 	std::optional<std::uint8_t> whiteDrawn_, blackDrawn_;  // the party use's fades (Game::useFade)
+	std::optional<sim::Cover> warpDrawn_;
 	std::vector<std::shared_ptr<const render::Texture>> leaving_, gone_;
 	std::vector<PlayDrawing::Overlay> overlays_;
 };

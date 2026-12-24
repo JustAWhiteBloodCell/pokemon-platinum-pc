@@ -18,8 +18,8 @@ std::unexpected<rom::Error> fail(std::string message) {
 	return std::unexpected(rom::Error{std::move(message)});
 }
 
-// What a step routine tells the runner (distortion-world.md, Step triggers and sequences): run it again next frame;
-// go on to the next routine in this frame, or in the next; or end the op, the next starting in this frame.
+// What a step routine tells the runner (distortion-world.md, Step triggers and sequences): run it again at the next
+// step; go on to the next routine at once, or at the next step; or end the op, the next op starting at once.
 enum class Step : std::uint8_t { Stay, Next, Later, Done };
 
 struct Context {
@@ -29,7 +29,7 @@ struct Context {
 	State &state;
 	script::ScriptState &scripts;
 	const Op &op;
-	std::uint16_t &counter;  // frames the routine has counted
+	std::uint16_t &counter;  // steps the routine has counted
 	const StartScript &start;
 };
 
@@ -39,9 +39,9 @@ constexpr std::uint32_t kProgressBits = 32;
 // Op 8 and condition kind 7 name event flags from here (distortion-world.md, the ops' table).
 constexpr std::uint16_t kFirstSequenceFlag = 0x9AE;
 
-// The frames a routine waits, `frames` in all: stays until its counter reaches them.
-Step wait(Context &c, std::uint32_t frames) {
-	return ++c.counter >= frames ? Step::Done : Step::Stay;
+// The steps a routine waits, `steps` in all: stays until its counter reaches them.
+Step wait(Context &c, std::uint32_t steps) {
+	return ++c.counter >= steps ? Step::Done : Step::Stay;
 }
 
 Result<void> setBit(FieldState &field, std::uint32_t bit, bool on) {
@@ -65,7 +65,6 @@ Result<Step> giveAction(Context &c) {
 		return fail(std::format("distortion op 0: action {:#x} for person {:#x} is not built", c.op.action, c.op.value));
 	}
 	if (c.field.motion != Motion::Stand) {
-		move(c.zone, c.field, c.state);
 		return Step::Stay;
 	}
 	c.field.facing = kHopActionFacing[c.op.action - kHopActionUp];
@@ -76,15 +75,14 @@ Result<Step> giveAction(Context &c) {
 }
 
 Result<Step> endAction(Context &c) {
-	move(c.zone, c.field, c.state);
 	return c.field.motion == Motion::Stand ? Step::Done : Step::Stay;
 }
 
-// Op 1: a platform's move, carrying the player or not: a frame to start, a 12-frame judder, then the travel.
-constexpr std::uint16_t kJudderFrames = 12;
+// Op 1: a platform's move, carrying the player or not: a step to start, a 12-step judder, then the travel.
+constexpr std::uint16_t kJudderSteps = 12;
 constexpr std::int64_t kUnitsPerTile = 16, kFxOne = 1 << 12;
 
-std::uint32_t travelFrames(const Op &op) {
+std::uint32_t travelSteps(const Op &op) {
 	const std::array<std::int16_t, 3> tiles{op.move.x, op.move.y, op.move.z};
 	std::uint32_t most = 0;
 	for (std::size_t k = 0; k < tiles.size(); ++k) {
@@ -99,17 +97,21 @@ std::uint32_t travelFrames(const Op &op) {
 
 Result<Step> startPlatform(Context &) { return Step::Later; }
 Result<Step> judder(Context &c) {
-	if (wait(c, kJudderFrames) == Step::Stay) {
+	if (wait(c, kJudderSteps) == Step::Stay) {
 		return Step::Stay;
 	}
 	c.counter = 0;
 	return Step::Later;
 }
 Result<Step> travel(Context &c) {
-	if (++c.counter < travelFrames(c.op)) {
+	if (++c.counter < travelSteps(c.op)) {
+		if (c.op.carry) {
+			c.field.drawShift = platformMoved(c.op, kPlatformTravel, c.counter);
+		}
 		return Step::Stay;
 	}
 	if (c.op.carry) {
+		c.field.drawShift = {};
 		const Tile from = tileOf(c.zone, c.field);
 		const Tile to{static_cast<std::int16_t>(from.x + c.op.move.x), static_cast<std::int16_t>(from.y + c.op.move.y),
 					  static_cast<std::int16_t>(from.z + c.op.move.z)};
@@ -187,14 +189,14 @@ Result<Step> clearBitOp(Context &c) {
 	return Step::Done;
 }
 
-// Op 11: Giratina (582's listed person 0x80) put up, then its descent, fade and wait: 177 + 90 + 30 frames.
+// Op 11: Giratina (582's listed person 0x80) put up, then its descent, fade and wait.
 constexpr std::uint16_t kGiratina = 0x80;
-constexpr std::uint32_t kGiratinaFrames = 177 + 90 + 30;
+constexpr std::uint32_t kGiratinaSteps = 176 + 91 + 30;
 Result<Step> giratinaUp(Context &c) {
 	listed(c, kGiratina, false);
 	return Step::Later;
 }
-Result<Step> giratinaWait(Context &c) { return wait(c, kGiratinaFrames); }
+Result<Step> giratinaWait(Context &c) { return wait(c, kGiratinaSteps); }
 
 // Ops 12-14: zone 579's three boulders. Each puts up a person of 579, plays for a time, takes it away, sets two
 // progress bits and puts up a person of 580; op 14 leaves the player facing left.
@@ -202,11 +204,11 @@ struct Boulder {
 	std::uint16_t shown;
 	std::array<std::uint8_t, 2> bits;
 	std::uint16_t next;
+	std::uint32_t steps;
 };
 constexpr std::uint8_t kFirstBoulderOp = 12;
-constexpr std::array<Boulder, 3> kBoulders{{{0x83, {10, 13}, 0x84}, {0x84, {11, 14}, 0x85}, {0x85, {12, 15}, 0x83}}};
-// Op 12's frames (the explainer's count); ops 13's and 14's are taken as the same, a guess.
-constexpr std::uint32_t kBoulderFrames = 118;
+constexpr std::array<Boulder, 3> kBoulders{
+	{{0x83, {10, 13}, 0x84, 378}, {0x84, {11, 14}, 0x85, 322}, {0x85, {12, 15}, 0x83, 371}}};
 constexpr std::uint8_t kSpinOp = 14;
 
 const Boulder &boulderOf(const Op &op) { return kBoulders.at(op.number - kFirstBoulderOp); }
@@ -216,7 +218,7 @@ Result<Step> boulderUp(Context &c) {
 	return Step::Later;
 }
 Result<Step> boulderEnd(Context &c) {
-	if (wait(c, kBoulderFrames) == Step::Stay) {
+	if (wait(c, boulderOf(c.op).steps) == Step::Stay) {
 		return Step::Stay;
 	}
 	const Boulder &b = boulderOf(c.op);
@@ -233,23 +235,38 @@ Result<Step> boulderEnd(Context &c) {
 	return Step::Done;
 }
 
-// Ops 15 and 16: zone 582's light, in steps: 1 + 36 + 3 x 48 frames, and 16 + 3 x 48 + 8 (about; a guess).
-constexpr std::uint32_t kLightOnFrames = 1 + 36 + 3 * 48, kLightOffFrames = 16 + 3 * 48 + 8;
-Result<Step> lightOn(Context &c) { return wait(c, kLightOnFrames); }
-Result<Step> lightOff(Context &c) { return wait(c, kLightOffFrames); }
+// Ops 15 and 16: zone 582's floors to Giratina, a group at a time: shown from the first to the last, hidden from the
+// last (distortion-world.md, Floating floors).
+constexpr std::uint32_t kFirstShown = 36, kFirstHidden = 16, kBetweenFloors = 48;
+constexpr std::uint32_t kShowSteps = 132, kHideSteps = 168;
+constexpr std::array<std::uint32_t, 3> kGroupsShown{1, 2, 3};
+constexpr std::array<std::uint32_t, 3> kGroupsHidden{3, 2, 1};
+
+Step changeFloors(Context &c, std::span<const std::uint32_t> groups, std::uint32_t first, std::uint32_t steps,
+				  bool shown) {
+	const Step step = wait(c, steps);
+	const std::uint32_t since = c.counter - std::min<std::uint32_t>(c.counter, first);
+	if (c.counter >= first && since % kBetweenFloors == 0 && since / kBetweenFloors < groups.size()) {
+		showFloors(c.zone, c.state, c.scripts, groups[since / kBetweenFloors], shown);
+	}
+	return step;
+}
+
+Result<Step> showGroups(Context &c) { return changeFloors(c, kGroupsShown, kFirstShown, kShowSteps, true); }
+Result<Step> hideGroups(Context &c) { return changeFloors(c, kGroupsHidden, kFirstHidden, kHideSteps, false); }
 
 // Ops 10 and 4: the wall walks between 577 and 579, started by a press (distortion-world.md, Wall walks). The player
-// is held while the move runs at the record's speed on its axis: a frame to start; a tile at half speed; on at full
-// speed until a tile is left, the zone changing on the frame after the mid target; the last tile, then the tile move
+// is held while the move runs at the record's speed on its axis: a step to start; a tile at half speed; on at full
+// speed until a tile is left, the zone changing on the step after the mid target; the last tile, then the tile move
 // all at once and the plane (1 going down, 5 going up); then the player's actions.
 constexpr std::int64_t kTileFx = kUnitsPerTile * kFxOne;
 constexpr Plane kBelowPlane = Plane::Normal, kAbovePlane = Plane::Ceiling;
 constexpr std::array<std::uint16_t, 2> kDownActions{0x0A, 0x06};
 // Op 4's actions 0x97, 0x93 and 0x73 are slides: each moves the player a tile toward -x as it starts, facing right,
-// then takes its frames; the plane stays.
-constexpr std::array<std::uint16_t, 3> kUpSlideFrames{2, 4, 8};
+// then takes its steps; the plane stays.
+constexpr std::array<std::uint16_t, 3> kUpSlideSteps{2, 4, 8};
 
-std::uint16_t framesFor(std::int64_t fx, const Op &op) {
+std::uint16_t stepsFor(std::int64_t fx, const Op &op) {
 	return static_cast<std::uint16_t>(fx / std::abs(std::int64_t{op.speed[op.axis]}));
 }
 
@@ -259,12 +276,12 @@ Result<Step> wallStart(Context &c) {
 	}
 	return Step::Later;
 }
-// A wait that goes on to the next routine in the next frame.
-Step waitThen(Context &c, std::uint32_t frames) { return wait(c, frames) == Step::Stay ? Step::Stay : Step::Later; }
-Result<Step> wallFirst(Context &c) { return waitThen(c, framesFor(2 * kTileFx, c.op)); }
+// A wait that goes on to the next routine at the next step.
+Step waitThen(Context &c, std::uint32_t steps) { return wait(c, steps) == Step::Stay ? Step::Stay : Step::Later; }
+Result<Step> wallFirst(Context &c) { return waitThen(c, stepsFor(2 * kTileFx, c.op)); }
 Result<Step> wallLong(Context &c) {
-	// The mid target is reached this many frames in; the zone changes on the next.
-	const std::uint16_t mid = framesFor(std::abs(std::int64_t{c.op.mid}) - kTileFx, c.op);
+	// The mid target is reached this many steps in; the zone changes on the next.
+	const std::uint16_t mid = stepsFor(std::abs(std::int64_t{c.op.mid}) - kTileFx, c.op);
 	if (c.counter == mid) {
 		const auto here = c.tables.zones.find(c.field.zone);
 		if (here == c.tables.zones.end()) {
@@ -284,10 +301,10 @@ Result<Step> wallLong(Context &c) {
 		c.field.z += here->second.origin.z - there->second.origin.z;
 		c.field.y += (here->second.origin.y - there->second.origin.y) * FieldWorld::kTileUnits;
 	}
-	return waitThen(c, framesFor(std::abs(std::int64_t{c.op.target}) - 2 * kTileFx, c.op));
+	return waitThen(c, stepsFor(std::abs(std::int64_t{c.op.target}) - 2 * kTileFx, c.op));
 }
 Result<Step> wallLast(Context &c) {
-	if (wait(c, framesFor(kTileFx, c.op)) == Step::Stay) {
+	if (wait(c, stepsFor(kTileFx, c.op)) == Step::Stay) {
 		return Step::Stay;
 	}
 	c.field.x += c.op.move.x;
@@ -322,16 +339,16 @@ Result<Step> wallActions(Context &c) {
 	return playing ? Step::Stay : Step::Done;
 }
 
-// Op 4's slides (kUpSlideFrames), played here: the field's movement lists have no slide. The frame or two the game may
+// Op 4's slides (kUpSlideSteps), played here: the field's movement lists have no slide. The frame or two the game may
 // take between them is not made.
 Result<Step> wallSlides(Context &c) {
 	std::uint16_t start = 0;
-	for (const std::uint16_t frames : kUpSlideFrames) {
+	for (const std::uint16_t steps : kUpSlideSteps) {
 		if (c.counter == start) {
 			--c.field.x;
 			c.field.facing = Facing::Right;
 		}
-		start = static_cast<std::uint16_t>(start + frames);
+		start = static_cast<std::uint16_t>(start + steps);
 	}
 	return ++c.counter >= start ? Step::Done : Step::Stay;
 }
@@ -353,19 +370,19 @@ const std::array<std::vector<Routine>, kOpCount> &routines() {
 		t[9] = {setBitOp};
 		t[11] = {giratinaUp, giratinaWait};
 		t[12] = t[13] = t[14] = {boulderUp, boulderEnd};
-		t[15] = {lightOn};
-		t[16] = {lightOff};
+		t[15] = {showGroups};
+		t[16] = {hideGroups};
 		t[17] = {clearBitOp};
 		return t;
 	}();
 	return table;
 }
 
-// A frame of the transition being played: the move is made at its last frame.
+// A frame of the transition being played, kSequenceStep to each of the record's steps: the move is made at its last.
 Asked turnFrame(const Zone &zone, FieldState &field, State &state) {
 	Asked asked;
 	const formats::tornworld::Transition &t = zone.data.transitions.at(state.turn->transition);
-	if (++state.turn->frame < t.frames) {
+	if (++state.turn->frame < t.frames * kSequenceStep) {
 		return asked;
 	}
 	field.x += t.move.x;
@@ -497,6 +514,21 @@ Result<void> afterStep(const Zone &zone, const FieldState &field, State &state, 
 	return {};
 }
 
+std::array<std::int32_t, 3> platformMoved(const Op &op, std::uint8_t routine, std::uint16_t counter) {
+	const std::array<std::int32_t, 3> whole{op.move.x * FieldWorld::kTileUnits, op.move.y * FieldWorld::kTileUnits,
+											op.move.z * FieldWorld::kTileUnits};
+	if (routine >= kPlatformDone) {
+		return whole;
+	}
+	std::array<std::int32_t, 3> moved{};
+	for (std::size_t axis = 0; routine == kPlatformTravel && axis < moved.size(); ++axis) {
+		const std::int64_t along = std::int64_t{op.speed[axis]} * counter;
+		moved[axis] = static_cast<std::int32_t>(
+			std::clamp<std::int64_t>(along, std::min(whole[axis], 0), std::max(whole[axis], 0)));
+	}
+	return moved;
+}
+
 Result<Asked> frame(const Tables &tables, const Zone &zone, FieldState &field, State &state,
 					script::ScriptState &scripts, const StartScript &start) {
 	if (state.turn) {
@@ -512,7 +544,14 @@ Result<Asked> frame(const Tables &tables, const Zone &zone, FieldState &field, S
 	if (!state.sequence) {
 		return asked;
 	}
+	// The player's hop goes on in every frame, the sequence's steps in every kSequenceStep-th.
+	move(zone, field, state);
 	Running &r = *state.sequence;
+	if (r.rest != 0) {
+		--r.rest;
+		return asked;
+	}
+	r.rest = kSequenceStep - 1;
 	if (r.sequence >= tables.sequences.size()) {
 		return fail(std::format("distortion: no sequence {}", r.sequence));
 	}

@@ -97,6 +97,12 @@ void listedPeople() {
 		return std::ranges::find(r.state.people, id, &sim::Person::id)->unseen;
 	};
 	PT_CHECK(unseen(129) && !unseen(133) && count(129) == 1 && sim::load(sim::save(r.state)) == r.state);
+	// With the player's id they do the same to the player, and to nobody else.
+	r.scripts.peopleShown = {{script::kPlayerObject, false}};
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && r.state.unseen && !unseen(133));
+	PT_CHECK(sim::load(sim::save(r.state)) == r.state);
+	r.scripts.peopleShown = {{script::kPlayerObject, true}};
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && !r.state.unseen && unseen(129));
 
 	// 693's tile becomes the escape location, facing down, and is cleared.
 	r.scripts.escapePoint = script::EscapePoint{.zone = 266, .x = 762, .z = 714};

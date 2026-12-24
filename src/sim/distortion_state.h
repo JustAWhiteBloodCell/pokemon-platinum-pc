@@ -23,13 +23,15 @@ struct Turn {
 	bool operator==(const Turn &) const = default;
 };
 
-// A sequence being played: which (an index into Tables::sequences), its op, the op's step routine, and the frames the
-// routine has counted.
+inline constexpr std::uint8_t kSequenceStep = 2;
+// A sequence being played: which (an index into Tables::sequences), its op, the op's step routine, and the steps the
+// routine has counted. The game steps it every kSequenceStep frames.
 struct Running {
 	std::uint16_t sequence = 0;
 	std::uint8_t op = 0;
 	std::uint8_t routine = 0;
 	std::uint16_t counter = 0;
+	std::uint8_t rest = 0;  // frames until the next step
 	bool operator==(const Running &) const = default;
 };
 
@@ -58,6 +60,8 @@ struct State {
 	std::optional<Running> sequence;
 	std::optional<Ride> ride;
 	std::uint16_t liftBits = kFirstLiftBits;  // the game keeps them in its save
+	// The groups of floating floors shown or hidden otherwise than the zone's list has them at first, a bit each.
+	std::uint32_t changedFloors = 0;
 	bool operator==(const State &) const = default;
 };
 

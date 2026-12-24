@@ -241,6 +241,7 @@ int runPicture(const rom::Image &image, const fs::Tree &tree, cache::Store *cach
 		(*drawing)->showBreak(breakShown);
 		(*drawing)->showShake(game.scripts().personShake);
 		(*drawing)->showLift(game.state().lift);
+		(*drawing)->showFloating(game.floating());
 		sim::FieldState shownState = game.state();
 		if (surfShown) {
 			shownState.ride = sim::Ride::Surf;

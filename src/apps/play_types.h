@@ -54,6 +54,8 @@ struct PlayOptions {
 	// A battle goes on where a rule is not measured (sim/battle/play_on.h): for pt_play only. Tests and tools leave it
 	// off, so that they see each refusal.
 	bool playOn = false;
+	// A walked warp takes its time, with its fades and walks (sim::Passage): for pt_play, as above.
+	bool passages = false;
 	bool onBridge = false;
 	std::uint16_t registered = 0;  // the item on Y, from the save
 	std::optional<std::array<std::int32_t, 2>> at;  // a tile; by default the zone's first warp

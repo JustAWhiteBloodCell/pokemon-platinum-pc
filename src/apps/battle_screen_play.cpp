@@ -23,8 +23,19 @@ using namespace battle_parts;
 
 namespace {
 
-assets::SpriteChoice spriteOf(const Battler &battler, bool back, std::optional<bool> female) {
-	return {.species = battler.species, .back = back, .female = female.value_or(false), .form = battler.form};
+// Its look, shiny by its own trainer's id: a wild foe's is the player's, and a trainer's Pokémon is never shiny.
+// `battle` is the one shown, whose kind stays when the simulation's battle has ended.
+assets::SpriteChoice spriteOf(const sim::battle::BattleState &battle, std::uint8_t index, std::optional<bool> female,
+							  std::uint32_t playersId) {
+	const Battler &battler = battle.battlers[index];
+	const bool foe = index % 2 != 0;
+	const std::uint32_t trainer = !foe ? battler.trainerId : battle.kind == sim::battle::Kind::Wild ? playersId : 0;
+	return {.species = battler.species,
+			.back = !foe,
+			.female = female.value_or(false),
+			.shiny = trainer != 0 && sim::battle::isShiny(battler.personality, trainer),
+			.form = battler.form,
+			.personality = battler.personality};
 }
 
 }  // namespace
@@ -106,7 +117,7 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 			art.platforms[side] = std::move(*platform);
 		}
 		for (std::uint8_t b = 0; b < 4; ++b) {
-			art.sprites[b] = assets::spriteOrClear(*tree_, spriteOf(state.battlers[b], b % 2 == 0, opened.female[b]));
+			art.sprites[b] = assets::spriteOrClear(*tree_, spriteOf(state, b, opened.female[b], game.wild().trainerId));
 		}
 		opened.playerName = playerName_;
 		const std::array<std::uint16_t, 2> foes{game.wild().trainer, game.wild().secondTrainer};
@@ -119,7 +130,7 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 		doubleScreen_ = std::move(opened);
 		doubleArt_ = std::move(art);
 		for (std::size_t b = 0; b < 4; ++b) {
-			doubleSprites_[b] = spriteOf(state.battlers[b], b % 2 == 0, doubleScreen_->female[b]);
+			doubleSprites_[b] = spriteOf(state, static_cast<std::uint8_t>(b), doubleScreen_->female[b], game.wild().trainerId);
 		}
 	}
 	sounds_.clear();
@@ -168,8 +179,7 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 		playDoubleReplace(*doubleScreen_, *game.doubles(), text_, pacing_);
 	}
 	for (std::uint8_t b = 0; b < 4; ++b) {
-		const Battler &shown = doubleScreen_->shown.battlers[b];
-		const assets::SpriteChoice look = spriteOf(shown, b % 2 == 0, doubleScreen_->female[b]);
+		const assets::SpriteChoice look = spriteOf(doubleScreen_->shown, b, doubleScreen_->female[b], game.wild().trainerId);
 		if (look != doubleSprites_[b]) {
 			doubleArt_.sprites[b] = assets::spriteOrClear(*tree_, look);
 			doubleSprites_[b] = look;
@@ -208,7 +218,7 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 				return std::unexpected(Error{"the battle's art: " + platform.error().message});
 			}
 			art.platforms[side] = std::move(*platform);
-			art.sprites[side] = assets::spriteOrClear(*tree_, spriteOf(state.battlers[side], side == 0, opened.female[side]));
+			art.sprites[side] = assets::spriteOrClear(*tree_, spriteOf(state, side, opened.female[side], game.wild().trainerId));
 		}
 		const std::uint16_t foe = game.wild().trainer;
 		opened.trainerNames = trainerNames(foe, data_, text_);
@@ -220,7 +230,7 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		screen_ = std::move(opened);
 		art_ = std::move(art);
 		for (std::uint8_t side = 0; side < 2; ++side) {
-			sprites_[side] = spriteOf(state.battlers[side], side == 0, screen_->female[side]);
+			sprites_[side] = spriteOf(state, side, screen_->female[side], game.wild().trainerId);
 		}
 	}
 	screen_->party = game.wild().party;
@@ -306,7 +316,7 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		}
 		const Battler &shown = screen_->shown.battlers[side];
 		screen_->female[side] = isFemale(shown, data_);
-		const assets::SpriteChoice look = spriteOf(shown, side == 0, screen_->female[side]);
+		const assets::SpriteChoice look = spriteOf(screen_->shown, side, screen_->female[side], game.wild().trainerId);
 		if (look != sprites_[side]) {
 			art_.sprites[side] = assets::spriteOrClear(*tree_, look);
 			sprites_[side] = look;

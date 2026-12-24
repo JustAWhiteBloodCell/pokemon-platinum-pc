@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <tuple>
@@ -13,6 +14,8 @@
 #include "cache/store.h"
 #include "convert/model.h"
 #include "formats/model_animation.h"
+#include "formats/model_texture.h"
+#include "formats/moving_texture.h"
 #include "formats/model_texture.h"
 #include "fs/tree.h"
 
@@ -26,6 +29,8 @@ using rom::Result;
 
 // A block is 32 tiles of 16 units: 512 model units (1.0 is 4096 of the DS's) on a side (docs/re/maps.md).
 inline constexpr float kBlockSize = 512;
+// What a step of a cell's value in the grid's height plane lifts its block and buildings by (docs/re/maps.md, Grids).
+inline constexpr float kCellRise = 8;
 
 struct ZoneVertex {
 	std::array<float, 3> position{};  // world space: x east, y up, z south, a block 512 wide
@@ -35,13 +40,14 @@ struct ZoneVertex {
 	// lights and colors 0 to 31, which `lit` turns into its color. Zero normal: not lit, `color` stands.
 	std::array<float, 3> normal{};
 	std::uint8_t lights = 0;
-	std::array<std::uint8_t, 3> diffuse{}, ambient{};
+	std::array<std::uint8_t, 3> diffuse{}, ambient{}, specular{}, emission{};
 };
 
 // A light of the DS: where it shines to, as a unit vector, and its color 0 to 31.
 struct Light {
 	std::array<float, 3> direction{};
 	std::array<std::uint8_t, 3> color{};
+	bool operator==(const Light &) const = default;
 };
 
 // The color the DS gives a lit vertex whose normal, turned as the drawing turns it, is `normal`, under `lights` in the
@@ -91,11 +97,19 @@ struct ZoneAnchor {
 	std::array<float, 3> at{};
 };
 
+// An image that others take the place of by turns: at frame f, `images[turns.pictureAt(f)]`, all of the scene's.
+struct ZoneMoving {
+	std::uint32_t image = 0;
+	formats::MovingTexture turns;
+	std::vector<std::uint32_t> images;
+};
+
 struct ZoneScene {
 	std::vector<ZoneVertex> vertices;
 	std::vector<std::uint32_t> indices;  // triangles
 	std::vector<ZoneBatch> batches;      // opaque ones first
 	std::vector<ZoneImage> images;
+	std::vector<ZoneMoving> moving;
 	std::array<float, 3> low{}, high{};  // bounds of every vertex
 	std::size_t blocks = 0, buildings = 0;
 	std::vector<ZoneDoor> doors;
@@ -104,8 +118,8 @@ struct ZoneScene {
 	std::vector<std::string> notes;  // what was left out, and why: a model refused, a texture not found
 };
 
-// Where the centre of a grid's cell is. Rows run along z (maps.md); the grid's height plane is not applied
-// (open-items.md O22).
+// Where the centre of a grid's cell is. Rows run along z (maps.md); at height 0, before the grid's height
+// plane (kCellRise).
 std::array<float, 3> blockCentre(std::size_t column, std::size_t row);
 
 // The first of the texture sets, in order, that has both the material's texture and its palette (a texture without a
@@ -128,6 +142,18 @@ struct PoseOptions {
 // Where a texture coordinate goes under a texture move, both as fractions of the texture's size.
 std::array<float, 2> moveTexture(const formats::TextureMove &move, std::array<float, 2> uv);
 
+// The ROM's textures that move (docs/re/moving-textures.md), with each row's pictures.
+struct MovingTextures {
+	struct Row {
+		formats::MovingTexture turns;
+		std::vector<std::uint8_t> bytes;  // the set views them
+		formats::TextureSet pictures;
+	};
+	std::vector<Row> rows;
+};
+// Refused: a row whose member is not a texture set with every picture it names.
+[[nodiscard]] Result<MovingTextures> readMovingTextures(const fs::Tree &tree);
+
 // Collects instances of models into one scene. Each model's images are made once.
 class ZoneBuilder {
 public:
@@ -148,12 +174,21 @@ public:
 	const std::vector<ZoneImage> &images() const { return scene_.images; }
 
 	std::vector<std::string> &notes() { return scene_.notes; }
+	// The textures that move, of the models added after: `textures` must outlast them.
+	void moveBy(const MovingTextures &textures) { moving_ = &textures; }
+	// The map's texture sets are named to it: only their textures move.
+	void movesIn(const formats::TextureSet &set) { movingSets_.insert(&set); }
 
 private:
 	std::optional<std::uint32_t> image(const formats::TextureSet &set, const std::string &source,
 									   const convert::MeshMaterial &material);
 
+	// The pictures that take turns with image `index`, if its texture is one that moves.
+	void addTurns(std::uint32_t index, const formats::TextureSet &set, const convert::MeshMaterial &material);
+
 	cache::Store *store_;
+	const MovingTextures *moving_ = nullptr;
+	std::set<const formats::TextureSet *> movingSets_;
 	ZoneScene scene_;
 	// Indices by translucency (opaque first, as the DS draws translucent polygons last: seeThrough), blending, image (-1
 	// for none), group (-1 for none) and polygon ID: ordered, so the scene is the same every time.

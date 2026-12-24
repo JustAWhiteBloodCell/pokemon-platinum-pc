@@ -140,6 +140,7 @@ rom::Result<void> Game::afterTurn(sim::wild::State wild) {
 		if (auto started = startField(state, scripts); !started) {
 			return started;
 		}
+		putUpFloors(state.zone, std::nullopt, wild.field);
 	}
 	if (ended) {
 		beginEvolution(wild);
@@ -171,6 +172,7 @@ rom::Result<void> Game::whiteOut(const sim::wild::State &wild, sim::FieldState &
 	state.x = respawn->x;
 	state.z = respawn->z;
 	state.facing = sim::Facing::Up;
+	state.arrived = sim::Arrival::Warped;
 	auto y = world_->height(state.zone, state.x, state.z, 0);
 	if (!y) {
 		return std::unexpected(y.error());

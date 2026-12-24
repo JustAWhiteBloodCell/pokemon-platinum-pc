@@ -2,6 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
+#include <numbers>
+
+#include "formats/encounters.h"
 
 namespace pt::assets {
 
@@ -50,9 +54,90 @@ ClipMatrix projection(float sin, float cos, float aspect, float near, float far)
 
 }  // namespace
 
+namespace {
+
+// The game's sine table: 4096 entries to a turn, in 4096ths.
+constexpr std::uint32_t kTurn = 0x10000, kAngleStep = 16;
+constexpr float kOne = 4096;
+
+float tableAngle(std::uint32_t angle) {
+	return static_cast<float>(angle % kTurn / kAngleStep * kAngleStep) * 2 * std::numbers::pi_v<float> / static_cast<float>(kTurn);
+}
+float tableSin(std::uint32_t angle) { return std::round(kOne * std::sin(tableAngle(angle))) / kOne; }
+float tableCos(std::uint32_t angle) { return std::round(kOne * std::cos(tableAngle(angle))) / kOne; }
+
+rom::Result<FieldCamera> parseCamera(std::span<const std::uint8_t> row) {
+	const auto units = [&](std::size_t at) { return static_cast<float>(static_cast<std::int32_t>(rom::le32(row, at))) / kOne; };
+	const float distance = units(0x00);
+	const std::uint32_t pitch = rom::le16(row, 0x04), half = rom::le16(row, 0x0E);
+	if (rom::le16(row, 0x06) != 0 || rom::le16(row, 0x08) != 0) {
+		return std::unexpected(rom::Error{"turned other than down"});
+	}
+	FieldCamera camera;
+	// The game takes the height from the angle negated and the depth from it as it stands, so their steps differ.
+	camera.offset = {0, distance * tableSin(kTurn - pitch), distance * tableCos(pitch)};
+	camera.sin = tableSin(half);
+	camera.cos = tableCos(half);
+	camera.near = units(0x10);
+	camera.far = units(0x14);
+	camera.flat = row[0x0C] != 0;
+	if (distance <= 0 || camera.sin <= 0 || camera.cos <= 0 || camera.near <= 0 || camera.far <= camera.near) {
+		return std::unexpected(rom::Error{"no picture: its distance, field of view or planes"});
+	}
+	return camera;
+}
+
+ClipMatrix flatProjection(float halfHeight, float aspect, float near, float far) {
+	return {1 / (halfHeight * aspect), 0, 0, 0, 0, -1 / halfHeight, 0, 0, 0, 0, 1 / (near - far), 0, 0, 0, near / (near - far), 1};
+}
+
+}  // namespace
+
+rom::Result<std::vector<FieldCamera>> parseCameras(std::span<const std::uint8_t> table) {
+	if (table.size() < kCameraSettings * kCameraRow) {
+		return std::unexpected(rom::Error{"the camera settings are cut short"});
+	}
+	std::vector<FieldCamera> out;
+	for (std::size_t k = 0; k < kCameraSettings; ++k) {
+		auto camera = parseCamera(table.subspan(k * kCameraRow, kCameraRow));
+		if (!camera) {
+			return std::unexpected(rom::Error{std::format("camera setting {}: {}", k, camera.error().message)});
+		}
+		out.push_back(*camera);
+	}
+	return out;
+}
+
+FieldCamera FieldCameras::of(std::uint16_t zone) const {
+	FieldCamera camera = settings[zone < byZone.size() ? byZone[zone] : 0];
+	if (zone == kCanalaveGym) {
+		camera.near = kCanalaveNear;
+		camera.far = kCanalaveFar;
+	}
+	return camera;
+}
+
+rom::Result<FieldCameras> readCameras(const rom::Image &image) {
+	auto table = rom::codeAt(image, kCameraTable, kCameraSettings * kCameraRow);
+	auto settings = table ? parseCameras(*table) : std::unexpected(table.error());
+	auto zones = formats::readZoneBytes(image);
+	if (!settings || !zones) {
+		return std::unexpected(settings ? zones.error() : settings.error());
+	}
+	for (std::size_t z = 0; z < zones->size(); ++z) {
+		if ((*zones)[z] >= settings->size()) {
+			return std::unexpected(rom::Error{std::format("zone {} names camera setting {}", z, (*zones)[z])});
+		}
+	}
+	return FieldCameras{std::move(*settings), std::move(*zones)};
+}
+
 ClipMatrix fieldView(const FieldCamera &camera, std::array<float, 3> focus, float aspect) {
 	const Vector eye{focus[0] + camera.offset[0], focus[1] + camera.offset[1], focus[2] + camera.offset[2]};
-	return multiply(projection(camera.sin, camera.cos, aspect, camera.near, camera.far), lookAt(eye, focus, {0, 1, 0}));
+	const float distance = std::hypot(camera.offset[0], camera.offset[1], camera.offset[2]);
+	return multiply(camera.flat ? flatProjection(distance * camera.sin / camera.cos, aspect, camera.near, camera.far)
+								: projection(camera.sin, camera.cos, aspect, camera.near, camera.far),
+					lookAt(eye, focus, {0, 1, 0}));
 }
 
 ClipMatrix gameView(const GameCamera &c) {

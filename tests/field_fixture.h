@@ -92,6 +92,10 @@ public:
 			b->permissions[30 * 32 + 4] = 0x00A1;
 			// Deep mud (0xA5) at (3, 24) and (4, 24).
 			b->permissions[24 * 32 + 3] = b->permissions[24 * 32 + 4] = 0x00A5;
+			// Push tiles: right (0x40) at (24, 18), up (0x42) at (28, 18), a wall at (28, 15).
+			b->permissions[18 * 32 + 24] = 0x0040;
+			b->permissions[18 * 32 + 28] = 0x0042;
+			b->permissions[15 * 32 + 28] = 0x8000;
 			// A wall on a tile's west side (0x31) at (27, 20).
 			b->permissions[20 * 32 + 27] = 0x0031;
 			// The Cycling Road's slope tiles (0x71) at (26, 2)-(26, 4).

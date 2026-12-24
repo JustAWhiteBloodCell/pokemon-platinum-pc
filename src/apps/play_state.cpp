@@ -52,7 +52,7 @@ std::uint32_t get32(std::span<const std::uint8_t> b, std::size_t at) {
 
 // shown, bank, index, page, pages, letters, wait, first, sped (0xFF none), a byte of marks: held, fresh, scroll (3
 // bits), then the pass's second frame next, its key held and its key new; then the wild state's length and bytes
-constexpr std::size_t kBoxBytes = 15;
+constexpr std::size_t kBoxBytes = 16;
 constexpr std::uint8_t kHeldMark = 1, kFreshMark = 2, kScrollShift = 2, kScrollMask = 7, kSecondMark = 0x20,
 					   kPassHeldMark = 0x40, kPassNewMark = 0x80;
 
@@ -95,6 +95,7 @@ std::vector<std::uint8_t> Game::save() const {
 	out.push_back(static_cast<std::uint8_t>((box_.held ? kHeldMark : 0) | (box_.fresh ? kFreshMark : 0) |
 											box_.scroll << kScrollShift | (passSecond_ ? kSecondMark : 0) |
 											(passHeld_ ? kPassHeldMark : 0) | (passNew_ ? kPassNewMark : 0)));
+	out.push_back(box_.arrow);
 	const std::vector<std::uint8_t> wild = sim::wild::save(wild_), held = sim::mart::saveHoldings(goodsHeld_);
 	put32(out, static_cast<std::uint32_t>(wild.size()));
 	out.insert(out.end(), wild.begin(), wild.end());
@@ -233,6 +234,7 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	box.fresh = (b[14] & kFreshMark) != 0;
 	box.scroll = static_cast<std::uint8_t>(b[14] >> kScrollShift & kScrollMask);
 	const std::uint8_t marks = b[14];
+	box.arrow = b[15];
 	if (b[12] > 1 || (box.sped && *box.sped > kSpedAfter)) {
 		return fail("the message box's printing marks are out of range");
 	}
@@ -253,6 +255,9 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	box.breaks = std::move(page->breaks);
 	if (box.scroll > (page->scrolls && box.letters == 0 ? kScrollFrames : 0)) {
 		return fail("the message box scrolls to a page that does not come in so");
+	}
+	if (box.arrow > kArrowRound || (box.arrow > 0 && !(box.shown && box.printed()))) {
+		return fail("the message box's arrow is past its round, or beside a page that has not printed");
 	}
 	if (box.letters > box.breaks.size()) {
 		return fail("the message box has printed more letters than its page holds");

@@ -404,6 +404,38 @@ void snowAndIce() {
 	PT_CHECK(!r.state.sliding);
 }
 
+// Push tiles (field-movement.md, Push tiles): 2 frames after the step onto one the player goes its way, 16 frames a
+// tile, turning round, whatever is held; the next push tile turns the way, and they stop where the way is barred.
+void pushTiles() {
+	Run r;
+	r.state = {0, 23, 18, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+	std::vector<Facing> faced;
+	std::vector<std::array<std::int32_t, 2>> tiles;
+	int frames = 0;
+	do {
+		r.step(frames == 0 ? right : left);
+		++frames;
+		if (faced.empty() || r.state.facing != faced.back())
+			faced.push_back(r.state.facing);
+		if (const std::array at{r.state.x, r.state.z}; tiles.empty() || at != tiles.back())
+			tiles.push_back(at);
+		auto kept = sim::load(sim::save(r.state));
+		PT_CHECK(kept && *kept == r.state);
+	} while (r.state.motion != Motion::Stand && frames < 1000);
+	PT_CHECK(frames == 16 + 2 + 6 * 16 && r.state.facing == Facing::Up && !r.state.sliding && r.state.speed == 0);
+	PT_CHECK(tiles == (std::vector<std::array<std::int32_t, 2>>{
+						  {23, 18}, {24, 18}, {25, 18}, {26, 18}, {27, 18}, {28, 18}, {28, 17}, {28, 16}}));
+	constexpr Facing U = Facing::Up, D = Facing::Down, L = Facing::Left, R = Facing::Right;
+	PT_CHECK(faced == (std::vector{R, U, L, D, R, U, L, D, R, U, L, D, R, U, L, D, U, L, D, R, U, L, D, R, U}));
+	// Someone on the way ends it on the tile before them.
+	r.state = {0, 23, 18, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+	sim::Person p;
+	p.x = 27, p.z = 18;
+	r.state.people.push_back(p);
+	r.hold(right);
+	PT_CHECK(r.state.x == 26 && r.state.z == 18 && r.state.facing == Facing::Right && !r.state.sliding);
+}
+
 // Snowballs (ice-and-snow.md): one ahead of a slide with no count ends it and stays; with a count each on the way
 // breaks, at the count's pace, is drawn breaking for kSnowballFrames, and the state saved meanwhile loads the same.
 void snowballs() {
@@ -675,4 +707,21 @@ void weather() {
 	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && !r.scripts.clearWeather && r.state.weather == 0);
 	r.state.zone = 0;
 	PT_CHECK(r.world.enter(r.state).has_value() && r.state.weather == 0);
+
+	// Defog's flag holds zone 1's fog off, by a warp too, zone 1 being a cave; a walk out keeps the flag, a warp out
+	// clears it (tools/harness/weather_zones.py).
+	PT_CHECK(script::setFlag(r.scripts, sim::kDefogFlag, true).has_value());
+	const auto arrive = [&](std::uint16_t zone, sim::Arrival how) {
+		r.state.zone = zone;
+		r.state.arrived = how;
+		PT_CHECK(sim::load(sim::save(r.state)) == r.state);
+		PT_CHECK(r.world.enter(r.state, r.scripts).has_value() && r.world.place(r.state, r.scripts).has_value());
+		return std::pair{r.state.weather, *script::flag(r.scripts, sim::kDefogFlag)};
+	};
+	r.scripts.drawnWeather = 26;
+	PT_CHECK((arrive(1, sim::Arrival::Warped) == std::pair{std::uint16_t{0}, true}) && !r.scripts.drawnWeather);
+	PT_CHECK((arrive(0, sim::Arrival::Walked) == std::pair{std::uint16_t{0}, true}));
+	PT_CHECK((arrive(1, sim::Arrival::Walked) == std::pair{std::uint16_t{0}, true}));
+	PT_CHECK((arrive(0, sim::Arrival::Warped) == std::pair{std::uint16_t{0}, false}));
+	PT_CHECK((arrive(1, sim::Arrival::Warped) == std::pair{std::uint16_t{14}, false}));
 }

@@ -66,14 +66,24 @@ front, S 0 plain and 1 shiny:
 | Rotom (479) | 6 | 138 + 2F + B | 232 + 2F + S |
 | Giratina (487) | 2 | 150 + 2F + B | 244 + 2F + S |
 
-`likely`: read off the archive by eye, where each picture's other colour sets leave outlines in stray colours, and the
-explainer read the same members in the game's code; not compared with the game. The height is the byte of
-`height_o.narc`'s member of the picture's number, from Shaymin's on two later. It equals the blank rows below the picture
-for all but Rotom's fronts of forms 2 and 3, whose heights the ROM has the other way round. Spinda (327) is an ordinary
-species whose spots are not drawn. The battle, the cut-in of a field move, the Hall of Fame and the Pokédex view ask for
-the Pokémon's form; a picture that cannot be read is left out and the scene goes on (`assets::spriteOrClear`). `battle_view_test` reads every
-species in every form, side, gender and colour, and `battle_screen_forms_test.cpp` opens a battle in play with each of
-the thirteen.
+`confirmed` by `tools/harness/view_battle_forms.py` (2026-12-24) for the front of each species' last form in its plain
+colours: the members the game names, every pixel, and the row. The other forms, the backs and the shiny colours are
+`likely`: the explainer read them, and each picture's other colour sets leave outlines in stray colours. The height is
+the byte of `height_o.narc`'s member of the picture's number, from Shaymin's on two later. It equals the blank rows
+below the picture for all but Rotom's fronts of forms 2 and 3, whose heights the ROM has the other way round. The
+battle, the cut-in of a field move, the Hall of Fame and the Pokédex view ask for the Pokémon's form; a picture that
+cannot be read is left out and the scene goes on (`assets::spriteOrClear`). `battle_view_test` reads every species in
+every form, side, gender and colour, and `battle_screen_forms_test.cpp` opens a battle in play with each of the
+thirteen.
+
+**Colours.** A Pokémon has its shiny colours when the two halves of its personality and the two of a trainer's id xor to
+under 8 (`sim::battle::isShiny`): its own trainer's id, for a wild one the player's. A trainer's Pokémon is built not to
+be shiny ([trainers.md](../re/trainers.md)) and is drawn plain. Spinda (327) has four spots on its front picture. Spot k
+takes byte k of the personality, the lowest first: its low four bits less 8 shift the spot in x, its high four less 8 in
+y. The pixels of each are a list in ARM9, x and y a byte each up to 0xFF, by the four pointers at 0x021007A4; in a spot
+the colours 1, 2 and 3 of the picture become 6, 7 and 8. `confirmed` by
+`tools/harness/view_battle_colours.py` (2026-12-24): one wild Pokémon in every pixel, plain with an xor of 8 and shiny
+with 7, the player's id written before the battle, and one Spinda with its spots.
 
 **Messages.** The battle's message box is the field's ([play.md](play.md), Talking: frame style 0, the same tiles,
 colours and window, the text at the same place), with one change: where the field's frame is clear (its colour 0),
@@ -368,6 +378,4 @@ script in play with A at each menu: the partner is never asked, the player's Tur
 pull into the ball and its break-out (the sprite only hides and shows), the catch's jingle (sequence 0x467 in the
 game), the Pokédex line (871) and page and the nickname question that follow a catch; the shadow, the platforms' slide, the boxes' slide, a line's letters coming out one by one
 (the line shows whole for its time), stat changes, the stats and moves a level brings, the fainted Pokémon's drop (it stays until the end), the party's DS list in battle,
-the battle's own background and platforms in play, forms (Unown, Castform, Deoxys, Burmy and Wormadam, Cherrim,
-Shellos and Gastrodon, Rotom, Giratina, Shaymin, Arceus; refused with an error) and Spinda's spots (refused),
-trainers' sprites, shiny sprites in play, and the bob.
+the battle's own background and platforms in play, trainers' sprites and the bob.

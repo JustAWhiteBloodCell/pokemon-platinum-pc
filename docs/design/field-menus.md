@@ -1118,8 +1118,12 @@ read in VRAM with a board open:
 `confirmed` by `menu_board.py` for styles 0 and 2 with picture 0: every pixel of the frame, the picture and the
 fill outside the text window equals the game's (5,848 and 4,056 pixels, 0 differ), and the letters on the game's board
 are the style's colours 1 and 2. The letters' font (font 1 in the game, `likely`; the engine draws them with the message
-box's font 0) and the text's place in the window are not compared. The board slides in and out over 3 frames each,
-layer 3 scrolled by 16 pixels a frame (`likely`, not drawn).
+box's font 0) and the text's place in the window are not compared.
+
+The board is built 48 pixels down, under the screen's edge, and slides up as it opens and down as it closes, 16 pixels
+every second frame (`script::boardUnder`). `confirmed` by `field_sign_pictures.py`: after the open is asked for it
+stands 32 pixels under on the first frame, 16 on the third and in place on the fifth; the same back, from the frame of
+the ask on.
 
 ## In play
 
@@ -1129,8 +1133,7 @@ pixels, drawn after the message box, their clear pixels showing the field):
 - while `ScriptState::choice` is set, the YES/NO menu with its cursor at (192, 96); the scripts move the cursor and
   take the answer from A, B, up and down;
 - while `ScriptState::board` is set and a message is shown, the board with the message's page in the message box's
-  place, and no message box. The board's open and closed requests are not drawn apart: it shows from 54
-  until 56's close is served or its removal, whenever a message is up, with no slide;
+  place, and no message box, from 56's open until its close or removal;
 - while `ScriptState::fade` is set and not at level 0, the fade's colour over all of it (Screen fades).
 
 Each picture is made again only when what it shows changes. `field_menu_test` draws both over Route 201 on a software

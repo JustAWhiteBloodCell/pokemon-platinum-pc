@@ -36,7 +36,7 @@ rom::Result<void> FieldMenus::legendOverlay(render::Renderer &renderer, const sc
 											  (bank ? "past its bank" : bank.error().message)});
 		}
 		pasteOpaque(shown, messagePicture((*bank)[box.shown->index], box.page, font_, text_, box.buffers, {}, box.letters,
-										  box.scroll),
+										  box.scroll, arrowOf(box)),
 					kMessageBoxAt[0], kMessageBoxAt[1]);
 	}
 	follow(legendClock_, run);

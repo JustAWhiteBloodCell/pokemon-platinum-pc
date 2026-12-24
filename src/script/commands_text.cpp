@@ -322,7 +322,7 @@ Result<Flow> onBufferMemberSpecies(Machine &m) {
 	return Flow::Continue;
 }
 
-// 54, 56, 57: signboards. Nothing draws the board yet (O46).
+// 54, 56, 57: signboards. The field gives picture 0 the sign's own (FieldWorld::place).
 Result<Flow> onShowBoard(Machine &m) {
 	auto index = m.u8();
 	auto style = index.and_then([&](std::uint8_t) { return m.u8(); });
@@ -334,7 +334,7 @@ Result<Flow> onShowBoard(Machine &m) {
 	if (*style > kBoardMostStyle) {
 		return fail(std::format("54: signboard style {} is not one the scripts use", *style));
 	}
-	m.state().board = Board{*style, *picture, boardRequest::kNone, 0};
+	m.state().board = Board{*style, *picture, boardRequest::kNone, 0, false};
 	m.state().message = Message{m.context().messages, *index};
 	m.context().until = Until::MessageOut;
 	return Flow::Yield;
@@ -350,7 +350,7 @@ Result<Flow> onBuildBoard(Machine &m) {
 	if (*style > kBuiltBoardMostStyle) {
 		return fail(std::format("55: signboard style {} is not one the scripts use", *style));
 	}
-	m.state().board = Board{*style, *picture, boardRequest::kBuild, 0};
+	m.state().board = Board{*style, *picture, boardRequest::kBuild, 0, false};
 	return Flow::Continue;
 }
 
@@ -413,6 +413,19 @@ Result<Flow> onTrainerLine(Machine &m) {
 }
 
 }  // namespace
+
+std::uint8_t boardUnder(const Board &board) {
+	constexpr unsigned kUpdateFrames = 2, kUpdatePixels = 16;
+	const unsigned moved = std::min<unsigned>((board.frames + 1u) / kUpdateFrames * kUpdatePixels, kBoardUnder);
+	switch (board.request) {
+	case boardRequest::kOpen:
+		return static_cast<std::uint8_t>(board.up ? 0 : kBoardUnder - moved);
+	case boardRequest::kClose:
+		return static_cast<std::uint8_t>(board.up ? moved : kBoardUnder);
+	default:
+		return board.up ? 0 : kBoardUnder;
+	}
+}
 
 void addTextCommands(Commands &c) {
 	c.set(Command::BufferValueNumber, onBufferValueNumber);

@@ -15,7 +15,7 @@ constexpr float kUnit = 1.0f / formats::kOne;
 constexpr float kNormalOne = 512;  // a normal's components have 9 fraction bits
 constexpr std::uint32_t kLightBits = 15;  // of the polygon attributes: lights 0 to 3
 constexpr std::uint32_t kPolygonIdAt = 24, kPolygonIdBits = 63;  // and the polygon ID
-constexpr unsigned kAmbientAt = 16;  // the ambient color's bit in the diffuse and ambient word
+constexpr unsigned kAmbientAt = 16;  // the bit of the second color in a word of two: ambient, emission
 
 std::int32_t signExtend(std::uint32_t value, unsigned bits) {
 	const std::uint32_t sign = 1u << (bits - 1);
@@ -216,6 +216,8 @@ Result<Mesh> toMesh(const formats::Model &model) {
 		for (std::size_t k = 0; k < 3; ++k) {
 			added.diffuse[k] = static_cast<std::uint8_t>(m.diffuseAmbient >> (5 * k) & 31);
 			added.ambient[k] = static_cast<std::uint8_t>(m.diffuseAmbient >> (kAmbientAt + 5 * k) & 31);
+			added.specular[k] = static_cast<std::uint8_t>(m.specularEmission >> (5 * k) & 31);
+			added.emission[k] = static_cast<std::uint8_t>(m.specularEmission >> (kAmbientAt + 5 * k) & 31);
 		}
 	}
 	std::vector<bool> visible(model.nodes.size(), true);
@@ -313,6 +315,8 @@ std::vector<std::uint8_t> save(const Mesh &mesh) {
 		w.raw(&m.polygonId, 1);
 		w.raw(m.diffuse.data(), 3);
 		w.raw(m.ambient.data(), 3);
+		w.raw(m.specular.data(), 3);
+		w.raw(m.emission.data(), 3);
 	}
 	w.vector(mesh.links);
 	w.vector(mesh.billboards);
@@ -357,6 +361,8 @@ Result<Mesh> loadMesh(std::span<const std::uint8_t> bytes) {
 		r.raw(&m.polygonId, 1);
 		r.raw(m.diffuse.data(), 3);
 		r.raw(m.ambient.data(), 3);
+		r.raw(m.specular.data(), 3);
+		r.raw(m.emission.data(), 3);
 		mesh.materials.push_back(std::move(m));
 	}
 	r.vector(mesh.links);

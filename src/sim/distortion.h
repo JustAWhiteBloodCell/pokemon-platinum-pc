@@ -29,9 +29,9 @@ struct Op {
 	std::uint32_t value = 0;
 	std::uint32_t action = 0;  // 0: the movement action
 	std::uint16_t zone = 0;    // 2: the listed person's zone
-	std::uint32_t frames = 0;  // 7: the effect's life
-	// 1: the platform's object, whether it carries the player, its move in tiles and its speed per frame (fx32 units).
-	// 4, 10: the wall walk's move in tiles at the end and its speed per frame too.
+	std::uint32_t frames = 0;  // 7: the effect's life, in steps
+	// 1: the platform's object, whether it carries the player, its move in tiles and its speed per step (fx32 units).
+	// 4, 10: the wall walk's move in tiles at the end and its speed per step too.
 	std::uint16_t object = 0;
 	bool carry = false;
 	Tile move{};
@@ -43,6 +43,8 @@ struct Op {
 	std::int32_t target = 0, mid = 0;
 };
 inline constexpr std::uint32_t kPlayerPerson = 0xFF;
+// Op 1 moves a platform; its routines are a start, a judder and the travel, and past them it is done.
+inline constexpr std::uint8_t kPlatformOp = 1, kPlatformTravel = 2, kPlatformDone = 3;
 
 // A step trigger row (distortion-world.md, Step triggers and sequences).
 struct Trigger {
@@ -169,8 +171,8 @@ struct Triggers {
 // The walk's frames in planes 2-5, as the normal walk's (field-movement.md, Timings; scripts/field/timing.lua):
 // from the frame that decides a motion to the frame it ends on.
 inline constexpr std::uint16_t kTurnFrames = 5, kWalkFrames = 15, kRunFrames = 7, kBumpFrames = 33;
-// The hop on 0x5A-0x5D (distortion-world.md, The hop on 0x5A-0x5D): 24 frames, 3 tiles.
-inline constexpr std::uint16_t kHopFrames = 23;
+// The hop on 0x5A-0x5D (distortion-world.md, The hop on 0x5A-0x5D): 48 frames, 3 tiles.
+inline constexpr std::uint16_t kHopFrames = 47;
 inline constexpr std::int16_t kHopTiles = 3;
 inline constexpr std::uint8_t kHopUp = 0x5A, kHopDown = 0x5B, kHopLeft = 0x5C, kHopRight = 0x5D;
 
@@ -189,6 +191,9 @@ void walk(const Zone &zone, FieldState &field, State &state, const FieldInput &i
 // The player's tile in the shared space: the zone grid's tile and the height in tiles, moved by the zone's origin.
 [[nodiscard]] Tile tileOf(const Zone &zone, const FieldState &field);
 
+// How far op 1 has moved its platform while `routine` of it has counted `counter` steps, in units as 20.12.
+[[nodiscard]] std::array<std::int32_t, 3> platformMoved(const Op &op, std::uint8_t routine, std::uint16_t counter);
+
 // What a frame of the Distortion World asks of its caller.
 struct Asked {
 	std::optional<std::uint16_t> sound;  // a sound to play
@@ -199,6 +204,34 @@ using StartScript = std::function<Result<void>(std::uint16_t number)>;
 
 // The sound at a transition's end (distortion-world.md, Plane transitions).
 inline constexpr std::uint16_t kTurnSound = 0x647;
+
+// Whether the zone's group of floating floors is shown (distortion-world.md, Floating floors), and a change of it, which
+// asks for the sound when it is one.
+inline constexpr std::uint16_t kFloorSound = 0x5CC;
+[[nodiscard]] bool floorsShown(const Zone &zone, const State &state, std::uint32_t group);
+void showFloors(const Zone &zone, State &state, script::ScriptState &scripts, std::uint32_t group, bool shown);
+
+// A model the zone draws beside its map (distortion-world.md, Floating floors): a floating floor or a lift.
+struct Floating {
+	std::uint16_t kind = 0;              // the model
+	std::array<std::int32_t, 3> at{};    // of its origin, in sixteenths of a tile (model units) on the zone's grid
+	bool bobs = false;
+	bool trodden = false;                // the player is on its tile
+	bool shown = true;
+	bool loops = false;                  // its animation, all the time
+};
+// The zone's, always as many and in the same order while the player is in it: its floors, then its lifts and moving
+// platforms, then its single models. A lift not placed is not shown; the one that rides is under the player.
+[[nodiscard]] std::vector<Floating> floating(const Tables &tables, std::uint16_t number, const FieldState &field,
+											 const script::ScriptState &scripts);
+// The draws of the field generator as the field is built in the zone, one a floor that bobs, its own and the zone
+// below's; and as a ride leads into it from `from`, those of the zone that is newly put up.
+[[nodiscard]] std::uint32_t floorDraws(const Tables &tables, std::uint16_t number);
+[[nodiscard]] std::uint32_t floorDraws(const Tables &tables, std::uint16_t number, std::uint16_t from);
+
+// On a direction press, before `press`: each of the zone's floors' areas that holds the player's tile and has the press
+// as its key shows or hides its group.
+void pressFloors(const Zone &zone, const FieldState &field, State &state, script::ScriptState &scripts, Facing way);
 
 // On a direction press, before the walk: a transition on the player's tile whose key is the press starts `turn`.
 // Returns whether the press is used up.

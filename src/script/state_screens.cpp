@@ -431,7 +431,7 @@ Result<void> loadScreens(Reader &r, ScriptState &s) {
 		d.model = static_cast<std::uint16_t>(r.get(2));
 		d.animation = static_cast<std::uint8_t>(r.get(1));
 		d.elapsed = static_cast<std::uint16_t>(r.get(2));
-		if (d.tag == 0 || (d.animation > 1 && d.animation != kDoorStill) || d.elapsed > doorFrames(d.model)) {
+		if (d.tag == 0 || (d.animation > 1 && d.animation != kDoorStill) || d.elapsed > doorFrames(d.model, d.animation)) {
 			return fail("the script state has a bad door");
 		}
 		s.doors.push_back(d);

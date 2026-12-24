@@ -579,8 +579,8 @@ struct ScriptState {
 	// Asked by 332: the respawn id a loss wakes the player at (0: none asked), for whoever holds it to take and clear
 	// (script-commands/300-399.md, Command 332).
 	std::uint16_t respawnGiven = 0;
-	// The weather effect 717 asked to draw in place of the zone's; the zone's weather word does not change. Nothing
-	// draws or clears it yet (O95; script-commands/700-799.md, Command 717).
+	// The weather effect 717 asked to draw in place of the zone's; the zone's weather word does not change
+	// (weather.md draws it; a new zone clears it: script-commands/700-799.md, Command 717).
 	std::optional<std::uint8_t> drawnWeather;
 	// The Pastoria Gym's water level, 0-2: save section 10's map block with kind 1, data byte 0
 	// (script-commands/300-399.md, Commands 367 and 372); none while the block holds another kind. 367 sets it to

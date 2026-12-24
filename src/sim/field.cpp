@@ -24,7 +24,8 @@ std::array<std::int32_t, 3> drawnAt(std::int32_t x, std::int32_t z, std::int32_t
 	std::int32_t px = x * kTile + kTile / 2, pz = z * kTile + kTile / 2;
 	const bool moves = motion == Motion::Walk || motion == Motion::Run || motion == Motion::Hop ||
 					   motion == Motion::Jump || motion == Motion::Slide || motion == Motion::Slope ||
-					   motion == Motion::Ice || motion == Motion::IceBack || motion == Motion::Leap;
+					   motion == Motion::Ice || motion == Motion::IceBack || motion == Motion::Leap ||
+					   motion == Motion::Spin;
 	if (moves && length > 0) {
 		const auto [dx, dz] = ahead(facing);
 		const std::int64_t tiles = motion == Motion::Jump	 ? kLedgeTiles
@@ -70,7 +71,11 @@ std::array<std::int32_t, 3> position(const FieldState &s) {
 		const auto done = static_cast<std::uint16_t>(length - std::min<std::uint16_t>(length, c.next - c.elapsed));
 		return drawnAt(s.x, s.z, s.y, s.facing, Motion::Walk, done, length);
 	}
-	return drawnAt(s.x, s.z, s.y, s.facing, s.motion, s.frame, s.length);
+	return drawnAt(s.x, s.z, s.y, motionWay(s), s.motion, s.frame, s.length);
+}
+
+Facing motionWay(const FieldState &s) {
+	return s.motion == Motion::Spin ? static_cast<Facing>(s.speed) : s.facing;
 }
 
 std::array<std::int32_t, 3> position(const Person &p) {
@@ -80,7 +85,7 @@ std::array<std::int32_t, 3> position(const Person &p) {
 		return drawnAt(p.x, p.z, p.y, p.facing, Motion::Walk, static_cast<std::uint16_t>((p.frame + 1) / kSlideFrames),
 					   kSlides);
 	}
-	return drawnAt(p.x, p.z, p.y, p.facing, p.motion, p.frame, p.length);
+	return drawnAt(p.x, p.z, p.y, stepWay(p), p.motion, p.frame, p.length);
 }
 
 
@@ -192,7 +197,7 @@ namespace {
 // Strength, 201's bit (the Cycling Road's slope), the gym's count, the water's level, the walkways, the Canalave
 // Gym's walls (1 in its zone while 371's bits are set and the world has them), the Distortion World's hop (1 in its
 // zones), who stands beside the player and the tiles beside whose step trigger would run.
-constexpr std::size_t kPlainInputs = 11;
+constexpr std::size_t kPlainInputs = 13;
 constexpr std::int64_t kNone = -1;       // the rules' NONE
 using RulesInputs = std::array<lua::Field, kPlainInputs + script::kWarpsChanged + kMovableWarps + 2 * script::kFacings>;
 
@@ -220,7 +225,7 @@ Result<RulesInputs> rulesInputs(const FieldState &state, const FieldInput &input
 	constexpr std::int64_t kNobody = 0, kPerson = 1, kPushable = 2, kSnowball = 3;
 	const auto standing = [&](std::int32_t x, std::int32_t z) {
 		return std::ranges::find_if(state.people,
-									[&](const Person &p) { return !p.hidden && p.grounded && p.x == x && p.z == z; });
+									[&](const Person &p) { return !p.hidden && p.grounded && holdsTile(p, x, z); });
 	};
 	std::array<std::int64_t, script::kFacings> beside{};
 	for (std::uint8_t f = 0; f < beside.size(); ++f) {
@@ -273,6 +278,8 @@ Result<RulesInputs> rulesInputs(const FieldState &state, const FieldInput &input
 		 {"dz", std::clamp<std::int64_t>(input.dz, -1, 1), -1, 1},
 		 {"run", input.run ? 1 : 0, 0, 1},
 		 {"shift", input.shift ? 1 : 0, 0, 1},
+		 {"passages", input.passages ? 1 : 0, 0, 1},
+		 {"through", state.passage ? 1 : 0, 0, 1},
 		 {"warp0", sent[0], kNone, kMostU16},
 		 {"warp1", sent[1], kNone, kMostU16},
 		 {"warp2", sent[2], kNone, kMostU16},
@@ -500,7 +507,6 @@ Result<void> Field::changeZone(const FieldState &state, FieldState &next, const 
 	if (*from && !*into) {
 		next.escape = Location{state.zone, state.x, state.z, state.facing};
 	}
-	next.arrived = true;
 	next.push.reset();
 	next.brokenSnowballs.clear();
 	next.talking.reset();
@@ -509,6 +515,7 @@ Result<void> Field::changeZone(const FieldState &state, FieldState &next, const 
 	// Command 108).
 	std::vector<Person> carried;
 	const bool walked = std::abs(next.x - state.x) + std::abs(next.z - state.z) == 1;
+	next.arrived = walked ? Arrival::Walked : Arrival::Warped;
 	if (!walked) {
 		next.previousZone = state.zone;  // a warp is a map change; a walk across the border is not
 		auto exit = doorExit(state.zone, next);
@@ -536,6 +543,9 @@ Result<void> Field::changeZone(const FieldState &state, FieldState &next, const 
 Result<FieldState> Field::step(const FieldState &state, const FieldInput &given, const script::ScriptState &scripts) {
 	if (state.partyUse) {
 		return playUse(state, scripts);
+	}
+	if (state.passage) {
+		return pass(state, scripts);
 	}
 	if (state.doorExit) {
 		return walkOut(state);
@@ -571,6 +581,44 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 		if (auto changed = changeZone(state, next, scripts); !changed) {
 			return std::unexpected(changed.error());
 		}
+	}
+	if (const std::int64_t taken = fields[AtPassing].value; taken != 0) {
+		const TakenWarp way = takenWarp(taken);
+		auto leaving = leave(next, way.warp, way.target, way.door);
+		if (!leaving) {
+			return std::unexpected(leaving.error());
+		}
+		next.passage = *leaving;
+	}
+	return next;
+}
+
+// The leave's last frame: the rules take the warp, and the arrival begins.
+Result<FieldState> Field::goThrough(const FieldState &state, const script::ScriptState &scripts) {
+	auto fields = fieldsOf(state);
+	auto in = rulesInputs(state, {}, scripts, *world_);
+	if (!in) {
+		return std::unexpected(in.error());
+	}
+	if (auto r = rules_.step(fields, *in); !r) {
+		return fail(r.error().message);
+	}
+	FieldState next = stateOf(state, fields);
+	followPlayer(state, next);
+	const PassageKind kind = state.passage->kind;
+	next.passage.reset();
+	if (next.zone != state.zone) {
+		// Dig leads back to the tile the warp was pushed from, before the walk in at a door.
+		FieldState left = state;
+		if (kind == PassageKind::Door && state.passage->door) {
+			left.z -= ahead(state.facing)[1];
+		}
+		if (auto changed = changeZone(left, next, scripts); !changed) {
+			return std::unexpected(changed.error());
+		}
+	}
+	if (auto arrived = arrive(next, kind); !arrived) {
+		return std::unexpected(arrived.error());
 	}
 	return next;
 }

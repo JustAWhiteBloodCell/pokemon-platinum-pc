@@ -219,6 +219,8 @@ public:
 	void setRegistered(std::uint16_t item) { state_.registered = item; }
 	// The Canalave Gym's floors and lifts to draw; none elsewhere.
 	[[nodiscard]] std::vector<sim::map_block::GymModel> gymModels() const;
+	// The Distortion World's floating floors and lifts to draw; none elsewhere.
+	[[nodiscard]] std::vector<sim::distortion::Floating> floating() const;
 	// The bag's TRASH: takes `count` of `item` out of the bag (pocket-screen.md, Trash).
 	[[nodiscard]] rom::Result<void> throwAway(std::uint16_t item, std::uint16_t count);
 	// GIVE (field-menus.md, Giving an item): 1 of `item` leaves the bag for party member `member`, whose old item goes
@@ -408,6 +410,9 @@ private:
 	// flags and variables that set, with those 108 kept.
 	[[nodiscard]] rom::Result<void> enterZone(sim::FieldState &state, script::ScriptState &scripts) const;
 	// The field starts: the zone's Start script, then its Built script.
+	// The floating floors' draws of the field generator as the field is built in `zone`, or as a ride leads into it from
+	// `from` (docs/re/distortion-world.md, Floating floors).
+	void putUpFloors(std::uint16_t zone, std::optional<std::uint16_t> from, sim::Lcg &rng) const;
 	[[nodiscard]] rom::Result<void> startField(sim::FieldState &state, script::ScriptState &scripts) const;
 	// What the scripts' buffers hold now, in character codes.
 	rom::Result<MessageBuffers> buffersOf(const script::ScriptState &scripts) const;
@@ -603,6 +608,7 @@ private:
 	std::optional<formats::Save> startSave_;
 	std::array<std::uint8_t, 3> date_{};
 	std::vector<std::uint8_t> saveFile_;
+	bool passages_ = false;  // PlayOptions::passages
 	std::optional<std::uint64_t> ropeEnded_;  // the field frame the last Escape Rope ended on (useFade)
 	Heard heard_;
 	mutable std::string scriptError_;  // a record for the player, not state: kept by const runs of level scripts too

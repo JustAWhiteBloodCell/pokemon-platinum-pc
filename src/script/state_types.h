@@ -147,6 +147,7 @@ struct Board {
 	std::uint16_t picture = 0;
 	std::uint8_t request = 0;  // a `boardRequest`; removal is served at once and never kept
 	std::uint8_t frames = 0;  // frames since the request was posted
+	bool up = false;  // opened: a board is built under the screen's edge
 	bool operator==(const Board &) const = default;
 };
 // The requests a board is posted (56, and 55's build).
@@ -157,6 +158,9 @@ inline constexpr std::uint8_t kNone = 0, kBuild = 1, kClose = 2, kOpen = 3, kRem
 inline constexpr std::uint8_t kBoardMostStyle = 2, kBuiltBoardMostStyle = 3;
 // Frames the game takes to serve a close or open request; a build is served at the next step.
 inline constexpr std::uint8_t kBoardFrames = 6;
+// How many pixels a board stands under its place on the screen: it slides up as it opens, and down as it closes.
+inline constexpr std::uint8_t kBoardUnder = 48;
+[[nodiscard]] std::uint8_t boardUnder(const Board &board);
 // Frames after an open or a close is served until 57's script goes on (game-scripts.md, Signboards).
 inline constexpr std::uint16_t kAfterServe = 4;
 // The flag 460 sets: the journal is given, and 461 writes to it (script-commands/400-499.md, Command 461).

@@ -29,8 +29,9 @@ rom::Result<void> Game::endStep(const sim::FieldState &state, sim::FieldState &n
 	const bool landed = moved == 1 || (moved == sim::kLedgeTiles && state.motion == sim::Motion::Jump) ||
 						(moved == sim::kLeapTiles && state.motion == sim::Motion::Leap);
 	// A repel's count loses a step first; the step that ends it meets nothing and starts its script (field-menus.md,
-	// Repel).
-	const bool stepped = landed && next.motion == sim::Motion::Stand && state.scripted.empty() && scripts.contexts.empty();
+	// Repel). Push tiles' ways end no step (field-movement.md, Push tiles).
+	const bool stepped = landed && next.motion == sim::Motion::Stand && state.motion != sim::Motion::Spin &&
+						 state.scripted.empty() && scripts.contexts.empty() && !state.passage && !next.passage;
 	// A Great Marsh visit counts the step, and may end on it; then nothing else follows the step (field-movement.md,
 	// Great Marsh steps).
 	// The step trigger on the tile reached comes first (field-movement.md, Step triggers): its script holds the player

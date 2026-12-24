@@ -163,6 +163,11 @@ int main(int argc, char **argv) {
 		return fail("zone " + std::to_string(*zone) + ": " + scene.error().message);
 	}
 	describe(*scene, *zone);
+	auto cameras = assets::readCameras(*image);
+	if (!cameras) {
+		return fail(cameras.error().message);
+	}
+	camera = cameras->of(*zone);
 	std::array<float, 3> at = focus.value_or(middle(*scene));
 	constexpr float aspect = 4.0f / 3;  // the DS's screen
 	const auto view = [&](const assets::ZoneScene &s) {

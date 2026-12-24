@@ -102,8 +102,9 @@ A grid ("matrix") lays blocks side by side. `confirmed` for the layout.
 
 Cells go row by row. Only two grids have zone and height planes; the other 287 have neither; 222 of them are a single
 block and 33 are 2 × 2 (likely interiors and caves). One grid of 30 × 30 cells, grid 0, is the outdoor world (`likely`: it holds 432 empty cells
-and the most zones). The height plane's values are even numbers 0-26; guess: the block's vertical offset, in units
-not yet known.
+and the most zones). The height plane lifts what a cell's block and
+buildings are drawn at by 8 units a step (0-26, on filler cells only), and the ground's height does not follow it:
+the explainer's reading (`likely`; our picture was not compared with the game's).
 
 ## Zones to blocks
 
@@ -127,7 +128,7 @@ An area record is 8 bytes: four 2-byte words. `confirmed` for ranges.
 | 0 | Building list: a member of `area_build.narc` |
 | 1 | Texture set: a member of `map_tex_set.narc` (B5) |
 | 2 | 0-9; unknown |
-| 3 | 0-2; guess: a lighting set (`arealight.narc` has 4 members) |
+| 3 | 0-2: the light's set, a member of `arealight.narc` ([field-light.md](field-light.md)) |
 
 A **building list** is a 2-byte count and as many 2-byte members of `build_model.narc`. Of the buildings placed on the
 blocks a zone reaches, **all but five** are in the building list of the zone's area (`confirmed`, static). So the

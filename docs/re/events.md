@@ -46,19 +46,19 @@ are 32 tiles per block of the grid ([maps.md](maps.md)). `confirmed`. Little-end
 |---|---|---|
 | 0 | 2 | Local id (0-50); guess: what scripts call the person by |
 | 2 | 2 | Look: 1-262; guess: which sprite |
-| 4 | 2 | 0-54: the movement code, held in the person's record at +0x14 and read by script command 685 (`confirmed`, `field_people.py` and game-scripts.md); what each code does is a guess |
+| 4 | 2 | 0-54: the movement code, held in the person's record at +0x14 and read by script command 685 (`confirmed`, `field_people.py` and game-scripts.md); what each code does: [field-movement.md](field-movement.md#people-who-move-by-themselves) |
 | 6 | 2 | 0-7; guess: a kind, as trainer or item |
 | 8 | 2 | 0-1339; guess: a flag that hides the person when set |
 | 10 | 2 | Script number; 0 or 0xFFFF for none (249 people) |
-| 12 | 2 | 0-3: facing (guess) |
+| 12 | 2 | 0-3: facing up, down, left, right |
 | 14 | 2 | 0-117; guess: a parameter of the kind (sight range for trainers) |
-| 16 | 2 | 0-6 |
+| 16 | 2 | 0-6: how many steps a trainer of sight kinds 4 to 6 takes between two stops ([field-movement.md](field-movement.md#people-who-move-by-themselves)) |
 | 18 | 2 | Zero |
-| 20 | 2 × 2 | 0-13 and 0-10; guess: how far it may wander in x and z |
+| 20 | 2 × 2 | 0-13 and 0-10: how many tiles they may walk from this one in x and z (`confirmed` by `field_own_movement.py`) |
 | 24 | 2 | x |
 | 26 | 2 | z |
 | 28 | 2 | Zero |
-| 30 | 2 | 0-30; the height in tiles, 0x10000 each of the person's y; the person then stands on the ground nearest it (`confirmed` by `tools/harness/person_heights.py`, zones 35, 65, 350 and 363) |
+| 30 | 2 | 0-30; the height in tiles, 0x10000 each of the person's y; the person then stands on the ground nearest it (`confirmed` by `tools/harness/person_heights.py`, zones 35, 65, 350 and 363; one far from the player keeps the height as it is until their map block is held: field-movement.md, Far people) |
 
 ### Warps (12 bytes)
 

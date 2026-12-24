@@ -59,7 +59,8 @@ SaveInfo FieldMenus::saveInfoOf(const Game &game) const {
 
 rom::Result<std::span<const PlayDrawing::Overlay>> FieldMenus::overlays(render::Renderer &renderer,
 																		const script::ScriptState &scripts,
-																		const MessageBox &box, std::uint8_t white, std::uint8_t black) {
+																		const MessageBox &box, std::uint8_t white, std::uint8_t black,
+																		const std::optional<sim::Cover> &warp) {
 	overlays_.clear();
 	const std::optional<TownMapCover> cover = townMap_ ? std::optional(townMapCover(*townMap_)) : std::nullopt;
 	if (cover && cover->map) {
@@ -119,6 +120,15 @@ rom::Result<std::span<const PlayDrawing::Overlay>> FieldMenus::overlays(render::
 			blackDrawn_ = black;
 		}
 		overlays_.push_back({{0, 0}, {256, 192}, blackTexture_.get()});
+	}
+	if (warp) {
+		if (warpDrawn_ != warp || !warpTexture_) {
+			if (auto kept = keep(renderer, warpTexture_, warpPicture(*warp)); !kept) {
+				return std::unexpected(kept.error());
+			}
+			warpDrawn_ = warp;
+		}
+		overlays_.push_back({{0, 0}, {256, 192}, warpTexture_.get()});
 	}
 	return std::span<const PlayDrawing::Overlay>(overlays_);
 }
@@ -509,10 +519,11 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		return {};
 	}
 	if (boardShown(scripts, box)) {
-		// The request and its frames do not change the picture.
+		// The request and its frames move the picture, and do not change it.
 		script::Board key = *scripts.board;
 		key.request = 0;
 		key.frames = 0;
+		key.up = false;
 		if (!boardDrawn_ || boardDrawn_->first != key || boardDrawn_->second != box || !boardTexture_) {
 			auto picture = boardOf(key, box);
 			if (!picture) {
@@ -523,9 +534,11 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 			}
 			boardDrawn_ = {key, box};
 		}
-		overlays_.push_back({{static_cast<float>(kMessageBoxAt[0]), static_cast<float>(kMessageBoxAt[1])},
-							 {static_cast<float>(kMessageBox.width), static_cast<float>(kMessageBox.height)},
-							 boardTexture_.get()});
+		if (const std::uint8_t under = script::boardUnder(*scripts.board); under < script::kBoardUnder) {
+			overlays_.push_back({{static_cast<float>(kMessageBoxAt[0]), static_cast<float>(kMessageBoxAt[1] + under)},
+								 {static_cast<float>(kMessageBox.width), static_cast<float>(kMessageBox.height)},
+								 boardTexture_.get()});
+		}
 	}
 	if (scripts.moneyBox && moneyShown_) {
 		if (moneyDrawn_ != moneyShown_ || !moneyTexture_) {

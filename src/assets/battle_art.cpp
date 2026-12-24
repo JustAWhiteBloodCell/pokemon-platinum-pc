@@ -264,6 +264,51 @@ Result<formats::Image> battleBackground(const fs::Tree &tree, std::uint16_t back
 	return out;
 }
 
+namespace {
+
+// Spinda's four spots (docs/design/battle-view.md, Colours): ARM9 has a pointer to each one's pixels, pairs of x and y
+// ended by kSpotEnd. A byte of the personality moves each: the low four bits in x, the high in y, less kSpotMiddle.
+constexpr std::uint16_t kSpinda = 327;
+constexpr std::uint32_t kArm9Base = 0x02000000, kSpotLists = 0x021007A4;
+constexpr std::size_t kSpots = 4, kMostSpotPixels = 128;
+constexpr std::uint8_t kSpotEnd = 0xFF;
+constexpr int kSpotMiddle = 8;
+constexpr std::uint8_t kLastSpottable = 3, kSpotted = 5;  // colours 1-3 turn into 6-8 in a spot
+
+// The pixels of the picture that lie in a spot.
+Result<std::vector<bool>> spotsOf(const rom::Image &image, std::uint32_t personality) {
+	std::vector<bool> in(std::size_t{kSpriteSize} * kSpriteSize);
+	auto lists = rom::codeAt(image, rom::CodeTable{std::nullopt, kSpotLists - kArm9Base}, kSpots * sizeof(std::uint32_t));
+	if (!lists) {
+		return std::unexpected(lists.error());
+	}
+	for (std::size_t k = 0; k < kSpots; ++k) {
+		const std::uint32_t list = rom::le32(*lists, k * sizeof(std::uint32_t));
+		const std::uint32_t by = personality >> 8 * k & 0xFF;
+		bool ended = false;
+		for (std::uint32_t i = 0; i < kMostSpotPixels && !ended; ++i) {
+			auto pixel = list < kArm9Base
+							 ? fail<rom::Bytes>("a list outside ARM9")
+							 : rom::codeAt(image, rom::CodeTable{std::nullopt, list - kArm9Base + 2 * i}, 2);
+			if (!pixel) {
+				return fail<std::vector<bool>>("Spinda's spots: " + pixel.error().message);
+			}
+			ended = (*pixel)[0] == kSpotEnd;
+			const int x = (*pixel)[0] + static_cast<int>(by & 15) - kSpotMiddle;
+			const int y = (*pixel)[1] + static_cast<int>(by >> 4) - kSpotMiddle;
+			if (!ended && x >= 0 && y >= 0 && x < static_cast<int>(kSpriteSize) && y < static_cast<int>(kSpriteSize)) {
+				in[static_cast<std::size_t>(y) * kSpriteSize + static_cast<std::size_t>(x)] = true;
+			}
+		}
+		if (!ended) {
+			return fail<std::vector<bool>>("Spinda's spots: a list without its end");
+		}
+	}
+	return in;
+}
+
+}  // namespace
+
 Result<PokemonSprite> pokemonSprite(const fs::Tree &tree, const SpriteChoice &choice) {
 	if (choice.species == 0 || choice.species > kLastSpecies) {
 		return fail<PokemonSprite>("no species " + std::to_string(choice.species));
@@ -303,13 +348,21 @@ Result<PokemonSprite> pokemonSprite(const fs::Tree &tree, const SpriteChoice &ch
 		return fail<PokemonSprite>("species " + std::to_string(choice.species) + "'s rise: " +
 								   (records ? std::string("past pl_poke_data's records") : records.error().message));
 	}
+	auto spots = choice.species == kSpinda && !choice.back ? spotsOf(tree.image(), choice.personality)
+														   : Result<std::vector<bool>>(std::vector<bool>{});
+	if (!spots) {
+		return std::unexpected(spots.error());
+	}
 	PokemonSprite out{{kSpriteSize, kSpriteSize, std::vector<std::uint8_t>(std::size_t{kSpriteSize} * kSpriteSize * 4)},
 					  (*heights)[0], static_cast<std::int8_t>((*records)[riseAt])};
 	for (std::uint32_t y = 0; y < kSpriteSize; ++y) {
 		for (std::uint32_t x = 0; x < kSpriteSize; ++x) {
-			const std::uint8_t v = plain->imagePixel(x, y);
+			std::uint8_t v = plain->imagePixel(x, y);
 			if (v == 0) {
 				continue;
+			}
+			if (!spots->empty() && v <= kLastSpottable && (*spots)[std::size_t{y} * kSpriteSize + x]) {
+				v += kSpotted;
 			}
 			const std::uint16_t c = colors->colors[v];
 			std::uint8_t *p = &out.picture.rgba[(std::size_t{y} * kSpriteSize + x) * 4];

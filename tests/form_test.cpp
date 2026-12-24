@@ -7,6 +7,7 @@
 
 #include "rom_fixture.h"
 #include "sim/battle/data.h"
+#include "sim/battle/party.h"
 #include "sim/form.h"
 
 using namespace pt;
@@ -136,9 +137,16 @@ void fromRom() {
 	std::printf("form_test: Giratina's two forms' stats and abilities as the harness saw them\n");
 }
 
+// Shiny: the four halves of the personality and the trainer's id xor to under 8.
+void shiny() {
+	PT_CHECK(sim::battle::isShiny(0x12345678, 0x12345678) && sim::battle::isShiny(0x00010000, 0x00000006));
+	PT_CHECK(!sim::battle::isShiny(0x00010000, 0x00000009) && !sim::battle::isShiny(0x80000000, 0));
+}
+
 }  // namespace
 
 int main() {
+	shiny();
 	members();
 	recalculated();
 	rotomMoves();

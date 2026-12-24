@@ -70,7 +70,8 @@ std::vector<std::size_t> zoneCells(const Grid &grid, std::uint16_t zone);
 struct Area {
 	std::uint16_t buildings = 0;  // member of area_build.narc
 	std::uint16_t textures = 0;  // member of map_tex_set.narc
-	std::uint16_t unknown2 = 0, unknown3 = 0;
+	std::uint16_t unknown2 = 0;
+	std::uint16_t lights = 0;  // member of arealight.narc (field-light.md)
 };
 
 Result<Area> readArea(Bytes data);

@@ -91,6 +91,7 @@ rom::Result<void> Game::frame(const sim::FieldInput &input, bool confirm, bool h
 	// board again on the next one, with no step into it between (talking.md, Signboards).
 	const bool boardEnds = scripts.board && !scripts_.contexts.empty() && scripts.contexts.empty();
 	sim::FieldInput pad = noted || boardEnds ? sim::FieldInput{} : input;
+	pad.passages = passages_;
 	pad.shift = !noted && input.run && !before.run;  // a new B press: the bike's gear (field-movement.md, The bicycle)
 	const bool battling = wild.battle || wild.doubles;
 	// The Distortion World plays its own frames and walk where it has them (play_distortion.cpp).
@@ -153,15 +154,19 @@ rom::Result<void> Game::frame(const sim::FieldInput &input, bool confirm, bool h
 	if (auto ended = endStep(state, *next, scripts, wild, eggSteps, dayCare, twister, starts); !ended) {
 		return ended;
 	}
-	if (auto after = distortionAfter(state, *next, scripts); !after) {
+	if (auto after = distortionAfter(state, *next, scripts); !after)
 		return after;
-	}
+	const bool met = wild.battle || wild.doubles;
+	if (auto moved = met ? rom::Result<void>{} : sim::moveOwn(*next, *world_, scripts, wild.field); !moved)
+		return moved;
 	sim::clock::Stored clock = clock_;
 	if (auto ticked = tickField(state, *next, scripts, garden, clock); !ticked) {
 		return ticked;
 	}
 	if (next->zone != state.zone) {
 		sim::wild::entered(wild, *wildWorld_, next->zone);
+		const bool rode = distortion_ && sim::distortion::carries(*distortion_, state.distortionField);
+		putUpFloors(next->zone, rode ? std::optional(state.zone) : std::nullopt, wild.field);
 	}
 	state_ = std::move(*next);
 	clock_ = clock;
@@ -199,7 +204,9 @@ rom::Result<bool> Game::stepMessage(MessageBox &box, script::ScriptState &script
 		// last letter's wait has brought it to the page's end (tools/harness/menu_legend_draws.py).
 		press = box.fresh && box.wait == 0;
 	}
-	if (box.shown && (!box.printed() || (scripts.legend && box.wait > 0))) {
+	const bool printing = box.shown && (!box.printed() || (scripts.legend && box.wait > 0));
+	const bool waited = !printing;
+	if (printing) {
 		printFrame(box, each, keyHeld, passNew_ && !box.shown->unhurried);
 		press = false;
 	} else if (press && box.shown && !box.out()) {
@@ -238,6 +245,7 @@ rom::Result<bool> Game::stepMessage(MessageBox &box, script::ScriptState &script
 		box.held = keyHeld;
 		box.fresh = passNew_;
 	}
+	stepArrow(box, waited);
 	if (noted) {
 		// Out, the field's message closes with A, B or a new direction.
 		const bool turned = (input.dx != 0 && input.dx != before.dx) || (input.dz != 0 && input.dz != before.dz);
@@ -305,9 +313,9 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 								   Starts starts) {
 	const bool taken = press && box.out();  // by 763's scene, whose last page's key this is
 	// On an idle frame the zone's level script rows come first; a script they start is all the frame checks
-	// (field-movement.md, Level scripts). The walk out of a door is not idle: talking waits too.
-	const bool may = starts == Starts::Any && !state.partyUse && !state.doorExit;
-	press = press && starts == Starts::Any && !state.doorExit;
+	// (field-movement.md, Level scripts). A warp is not idle: talking waits too.
+	const bool may = starts == Starts::Any && !state.partyUse && !sim::passing(state);
+	press = press && starts == Starts::Any && !sim::passing(state);
 	if (scripts.contexts.empty() && !box.shown && may) {
 		auto row = world_->levelScript(state.zone, sim::LevelKind::Rows, scripts);
 		if (!row) {

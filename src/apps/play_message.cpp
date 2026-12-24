@@ -70,7 +70,19 @@ void printFrame(MessageBox &box, std::uint8_t each, bool held, bool fresh) {
 	box.fresh = fresh;
 }
 
+void stepArrow(MessageBox &box, bool waited) {
+	if (!waited || !box.shown || !box.printed()) {
+		box.arrow = 0;
+	} else if (box.wait > 0) {
+		--box.wait;
+	} else {
+		box.arrow = static_cast<std::uint8_t>(box.arrow % kArrowRound + 1);
+	}
+}
+
 namespace {
+
+constexpr std::uint32_t kArrowMember = 22, kArrowTiles = 4;  // the arrows' file, and the tiles of a picture
 
 bool pageEnd(const formats::Token &t) {
 	return t.kind == formats::Token::Kind::Layout && (t.code == formats::text::pageWait || t.code == formats::text::scrollWait);
@@ -157,6 +169,12 @@ rom::Result<MessageArt> readMessageArt(const fs::Tree &tree, std::uint8_t style)
 		return std::unexpected(Error{"the message frame's tiles: " + std::to_string(frame->count()) + ", not 18"});
 	}
 	art.frame = std::move(*frame);
+	auto arrowTiles = memberOf("graphic/pl_winframe.narc", kArrowMember);
+	auto arrows = arrowTiles ? formats::g2d::readTiles(*arrowTiles) : std::unexpected(arrowTiles.error());
+	if (!arrows || arrows->count() < kArrowTiles * kArrowPictures) {
+		return std::unexpected(Error{"the page arrow's tiles: " + (arrows ? "too few" : arrows.error().message)});
+	}
+	art.arrows = std::move(*arrows);
 	auto frameColors = colorsOf("graphic/pl_winframe.narc", style + 25u);
 	auto windowColors = colorsOf("graphic/pl_font.narc", 7);
 	if (!frameColors || !windowColors) {
@@ -200,7 +218,7 @@ std::pair<Cell, std::size_t> frameTile(std::uint32_t column, std::uint32_t row, 
 
 render::Picture messagePicture(const formats::Message &message, std::uint16_t page, const formats::Font &font,
 							   const MessageArt &art, const MessageBuffers &buffers, MessageWindow window, std::size_t letters,
-							   std::uint8_t scroll) {
+							   std::uint8_t scroll, std::optional<std::uint8_t> arrow) {
 	const auto [width, height] = kMessageBox;
 	render::Picture out{kMessageBox, std::vector<std::uint8_t>(std::size_t{width} * height * 4)};
 	const auto put = [&](std::int64_t x, std::int64_t y, const std::array<std::uint8_t, 4> &c) {
@@ -211,16 +229,30 @@ render::Picture messagePicture(const formats::Message &message, std::uint16_t pa
 	const auto paper = rgbaOf(art.windowColors[15]);
 	const auto plainInk = rgbaOf(art.windowColors[1]), plainShadow = rgbaOf(art.windowColors[2]);
 	auto ink = plainInk, shadow = plainShadow;
+	// A tile in the frame's colours, its top left at (left, up); colour 0 leaves what is there.
+	const auto frameCell = [&](const formats::g2d::Tiles &tiles, std::size_t tile, std::int64_t left, std::int64_t up) {
+		for (unsigned y = 0; y < 8; ++y) {
+			for (unsigned x = 0; x < 8; ++x) {
+				const std::uint8_t v = tiles.pixel(tile, x, y);
+				if (v != 0) {
+					put(left + x, up + y, rgbaOf(art.frameColors[v]));
+				}
+			}
+		}
+	};
 	for (std::uint32_t row = 0; row < height / 8; ++row) {
 		for (std::uint32_t column = 0; column < width / 8; ++column) {
 			const auto [cell, tile] = frameTile(column, row, window);
 			if (cell == Cell::Clear) {
 				continue;
 			}
+			if (cell == Cell::Frame) {
+				frameCell(art.frame, tile, column * 8, row * 8);
+				continue;
+			}
 			for (unsigned y = 0; y < 8; ++y) {
 				for (unsigned x = 0; x < 8; ++x) {
-					const std::uint8_t v = cell == Cell::Frame ? art.frame.pixel(tile, x, y) : 0;
-					put(column * 8 + x, row * 8 + y, cell == Cell::Window ? paper : v == 0 ? std::array<std::uint8_t, 4>{} : rgbaOf(art.frameColors[v]));
+					put(column * 8 + x, row * 8 + y, paper);
 				}
 			}
 		}
@@ -285,6 +317,14 @@ render::Picture messagePicture(const formats::Message &message, std::uint16_t pa
 			}
 		}
 	}
+	// Two by two tiles over the frame's right side. The loop stopped at the wait that ends the page, or passed the last.
+	if (arrow && (at > page || wait != nullptr) && art.arrows.count() >= kArrowTiles * (*arrow + 1u)) {
+		constexpr std::uint32_t kLeft = 5, kUp = 24, kAcross = 2;  // from the window's right side, and the box's top
+		const std::uint32_t side = (window.column + window.width) * 8;
+		for (std::uint32_t i = 0; i < kArrowTiles; ++i) {
+			frameCell(art.arrows, std::size_t{kArrowTiles} * *arrow + i, side + kLeft + i % kAcross * 8, kUp + i / kAcross * 8);
+		}
+	}
 	constexpr std::int64_t kLine = formats::Font::cell, kWindow = 2 * kLine;
 	const std::int64_t left = std::int64_t{window.column} * 8, top = 8;  // the window's top left in the box
 	const std::int64_t down = std::int64_t{scroll} * kLine / kScrollFrames;
@@ -313,7 +353,7 @@ rom::Result<void> PlayDrawing::drawBox(const MessageBox &box, render::Scene &sce
 	if (!box.shown) {
 		return {};
 	}
-	const auto drawnAs = [](const MessageBox &b) { return std::tuple{b.shown, b.page, b.letters, b.frame, b.buffers, b.scroll}; };
+	const auto drawnAs = [](const MessageBox &b) { return std::tuple{b.shown, b.page, b.letters, b.frame, b.buffers, b.scroll, arrowOf(b)}; };
 	if (drawnAs(box) != drawnAs(boxDrawn_) || !boxTexture_) {
 		const script::Message &m = *box.shown;
 		auto bytes = banks_->member(m.bank);
@@ -324,7 +364,7 @@ rom::Result<void> PlayDrawing::drawBox(const MessageBox &box, render::Scene &sce
 		}
 		auto texture = renderer_.makeTexture(messagePicture((*bank)[m.index], box.page, font_,
 															arts_[std::min<std::size_t>(box.frame, kFrameStyles - 1)], box.buffers,
-															{}, box.letters, box.scroll),
+															{}, box.letters, box.scroll, arrowOf(box)),
 											 {render::Filter::Nearest, true});
 		if (!texture) {
 			return std::unexpected(Error{texture.error().message});
@@ -475,7 +515,9 @@ rom::Result<MessageBox> Game::boxFor(const script::ScriptState &scripts, const M
 	// 43 draws the whole text at once, so the box shows its last page printed (script-commands/000-099.md, Command 43).
 	out.page = m.atOnce ? static_cast<std::uint16_t>(out.pages - 1) : std::uint16_t{0};
 	out.breaks = lineBreaksOf((*bank)[m.index], out.page, out.buffers);
-	if (m.atOnce) {
+	// 54 prints its sign's text whole before the board comes up (Command 54).
+	const bool signs = scripts.board && !scripts.board->up && out.pages == 1;
+	if (m.atOnce || signs) {
 		out.letters = static_cast<std::uint16_t>(out.breaks.size());
 	}
 	out.held = box.held;

@@ -60,7 +60,7 @@ void drawnInPlay(const rom::Image &image) {
 	};
 	script::ScriptState scripts;
 	scripts.choice = 1;
-	scripts.board = script::Board{.style = 0, .picture = 0, .request = 3, .frames = 2};
+	scripts.board = script::Board{.style = 0, .picture = 0, .up = true};
 	apps::MessageBox box;
 	box.shown = script::Message{apps::kYesNoBank, apps::kYesEntry};
 	PT_CHECK(apps::FieldMenus::boardShown(scripts, box) && !apps::FieldMenus::boardShown(scripts, {}));

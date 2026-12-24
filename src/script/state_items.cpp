@@ -99,6 +99,7 @@ void saveItems(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, sign.picture, 2);
 	put(out, sign.request, 1);
 	put(out, sign.frames, 1);
+	put(out, sign.up ? 1 : 0, 1);
 	put(out, s.settleTalker ? 1 : 0, 1);
 	put(out, s.turnPlayer ? 1 : 0, 1);
 	put(out, s.turnPlayer.value_or(0), 1);
@@ -323,8 +324,10 @@ Result<void> loadItems(Reader &r, ScriptState &s) {
 	board.picture = static_cast<std::uint16_t>(r.get(2));
 	board.request = static_cast<std::uint8_t>(r.get(1));
 	board.frames = static_cast<std::uint8_t>(r.get(1));
+	const auto up = r.get(1);
+	board.up = up != 0;
 	if (built > 1 || (built == 0 && board != Board{}) || board.style > kBuiltBoardMostStyle ||
-		board.request > boardRequest::kOpen || board.frames > kBoardFrames) {
+		board.request > boardRequest::kOpen || board.frames > kBoardFrames || up > 1) {
 		return fail("the script state has a bad signboard");
 	}
 	if (built == 1) {

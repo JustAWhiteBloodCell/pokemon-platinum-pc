@@ -113,9 +113,11 @@ def main():
 	c = result["camera"]
 	block = [c["sin"], c["cos"], c["aspect"], c["near"], c["far"], *c["eye"], *c["target"]]
 	target = [v / 4096 for v in c["target"]]
+	# A flat camera, without perspective, is the zone's own, which pt_zone reads from the ROM.
+	view = [] if c["flat"] else ["--game-camera", ",".join(str(v) for v in block)]
 	drawn = subprocess.run([*sdk(rom), f"{args.build}/pt_zone", "--software", "--rom", str(rom), "--zone", str(args.zone),
 	                        "--at", ",".join(f"{v:.4f}" for v in target), "--around", str(c["far"] / 4096 + 256),
-	                        "--game-camera", ",".join(str(v) for v in block), "--picture", str(ours_ppm)],
+	                        *view, "--picture", str(ours_ppm)],
 	                       cwd=ROOT, capture_output=True, text=True)
 	if drawn.returncode:
 		print(drawn.stdout, drawn.stderr, file=sys.stderr)

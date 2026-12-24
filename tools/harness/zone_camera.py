@@ -51,19 +51,24 @@ def read_camera(nds, start):
 	target = struct.unpack_from("<3i", data, 32)
 	distance = s32(data, 56)
 	angles = struct.unpack_from("<3H", data, 60)
-	persp = struct.unpack_from("<H", data, 70)[0]
+	flat, persp = struct.unpack_from("<BxH", data, 68)
 	return {"address": base, "sin": sin, "cos": cos, "aspect": aspect, "near": near, "far": far, "eye": eye,
-	        "target": target, "distance": distance, "angles": angles, "perspective": persp}
+	        "target": target, "distance": distance, "angles": angles, "perspective": persp, "flat": flat}
+
+
+def table(function, angle):
+	"""The game's sine table: 4096 entries to a turn of 65536, each in 4096ths."""
+	return round(ONE * function((angle % 0x10000 >> 4) * 2 * math.pi / 4096)) / ONE
 
 
 def predicted_eye(camera):
 	"""The eye if it is the point looked at plus the distance along the angle: x angle as a rotation below the
 	horizon, y angle as a turn about the vertical (both in 65536ths of a turn)."""
-	pitch = -((camera["angles"][0] + 0x8000) % 0x10000 - 0x8000) * 2 * math.pi / 0x10000
-	yaw = camera["angles"][1] * 2 * math.pi / 0x10000
+	pitch, yaw = camera["angles"][:2]
 	d = camera["distance"]
 	t = camera["target"]
-	return (t[0] + d * math.cos(pitch) * math.sin(yaw), t[1] + d * math.sin(pitch), t[2] + d * math.cos(pitch) * math.cos(yaw))
+	across = d * table(math.cos, pitch)
+	return (t[0] + across * table(math.sin, yaw), t[1] + d * table(math.sin, -pitch), t[2] + across * table(math.cos, yaw))
 
 
 def close(a, b, tolerance):

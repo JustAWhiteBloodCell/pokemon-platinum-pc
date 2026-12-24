@@ -101,6 +101,16 @@ rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &
 		return std::unexpected(tileSource.error());
 	}
 	out->tiles_ = std::make_unique<sim::FieldWorld>(std::move(*tileSource));
+	auto cameras = assets::readCameras(image);
+	if (!cameras) {
+		return std::unexpected(cameras.error());
+	}
+	out->cameras_ = std::move(*cameras);
+	auto lights = assets::readFieldLights(image, tree);
+	if (!lights) {
+		return std::unexpected(lights.error());
+	}
+	out->lights_ = std::move(*lights);
 	auto looks = assets::readLooks(image, tree);
 	if (!looks) {
 		return std::unexpected(looks.error());
@@ -220,6 +230,9 @@ rom::Result<PlayDrawing::Frame> PlayDrawing::frameOf(const assets::ZoneScene &sc
 	for (const assets::ZoneVertex &v : scene.vertices) {
 		frame.vertices.push_back({v.position, v.color, v.uv});
 	}
+	if (std::ranges::any_of(scene.vertices, assets::isLit)) {
+		frame.lit = scene.vertices;
+	}
 	frame.indices = scene.indices;
 	std::vector<std::shared_ptr<const render::Texture>> textures;
 	for (const assets::ZoneImage &picture : scene.images) {
@@ -259,6 +272,9 @@ rom::Result<std::vector<PlayDrawing::Frame>> PlayDrawing::framesOfGroups(const a
 			const auto [at, added] = kept.try_emplace(from, static_cast<std::uint32_t>(frame.vertices.size()));
 			if (added) {
 				frame.vertices.push_back(whole->vertices[from]);
+				if (!whole->lit.empty()) {
+					frame.lit.push_back(whole->lit[from]);
+				}
 			}
 			frame.indices.push_back(at->second);
 		}
@@ -449,17 +465,29 @@ rom::Result<void> PlayDrawing::swap(Prepared prepared) {
 	}
 	assets::ZoneScene &scene = prepared.scene;
 	vertices_.clear();
+	litVertices_.clear();
+	zoneLight_.reset();
 	for (const assets::ZoneVertex &v : scene.vertices) {
+		if (assets::isLit(v)) {
+			litVertices_.emplace_back(vertices_.size(), v);
+		}
 		vertices_.push_back({v.position, v.color, v.uv});
 	}
 	indices_ = std::move(scene.indices);
 	batches_.clear();
+	moving_.clear();
 	reflections_.clear();
 	batchDoor_.clear();
 	batchCount_.clear();
 	for (const assets::ZoneBatch &b : scene.batches) {
 		const render::Texture *texture = b.image ? prepared.textures[*b.image].get() : nullptr;
 		batches_.push_back({b.first, b.count, {texture, b.blend ? render::Blend::Mix : render::Blend::None, b.polygonId}});
+		const auto turns = b.image ? std::ranges::find(scene.moving, *b.image, &assets::ZoneMoving::image) : scene.moving.end();
+		if (turns != scene.moving.end()) {
+			Moving &moving = moving_.emplace_back(Moving{batches_.size() - 1, turns->turns, {}});
+			std::ranges::transform(turns->images, std::back_inserter(moving.pictures),
+								   [&](std::uint32_t i) { return prepared.textures[i].get(); });
+		}
 		batchDoor_.push_back(b.group);
 		batchCount_.push_back(b.count);
 	}
@@ -488,6 +516,31 @@ rom::Result<void> PlayDrawing::swap(Prepared prepared) {
 		retiring_.clear();
 	}
 	return {};
+}
+
+void PlayDrawing::setTime(std::uint8_t hour, std::uint8_t minute, std::uint8_t second) {
+	constexpr std::uint32_t kMinute = 60, kHour = 60 * kMinute, kStep = 2;
+	time_ = (hour * kHour + minute * kMinute + second) / kStep;
+}
+
+std::vector<render::Vertex> PlayDrawing::shown(const Frame &frame) const {
+	std::vector<render::Vertex> out = frame.vertices;
+	for (std::size_t i = 0; i < frame.lit.size(); ++i) {
+		if (assets::isLit(frame.lit[i])) {
+			out[i].color = assets::lit(frame.lit[i], light_, true);
+		}
+	}
+	return out;
+}
+
+void PlayDrawing::lightZone() {
+	if (zoneLight_ == light_) {
+		return;
+	}
+	for (const auto &[at, vertex] : litVertices_) {
+		vertices_[at].color = assets::lit(vertex, light_, light_.onZone);
+	}
+	zoneLight_ = light_;
 }
 
 void PlayDrawing::pictureEnded() {

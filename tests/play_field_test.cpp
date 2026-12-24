@@ -131,7 +131,7 @@ void walksOutOfDoor(const rom::Image &image, const apps::PlayOptions &base) {
 	}
 	const sim::FieldState &s = g.state();
 	PT_CHECK(s.zone == kTown && s.x == kDoorX && s.z == kDoorZ && s.doorExit && s.facing == sim::Facing::Down);
-	PT_CHECK(sim::hiddenInDoor(s));
+	PT_CHECK(sim::hiddenInWarp(s));
 	if (!s.doorExit)
 		return;
 	// The Pokémon Center's door is a heavy one: 1544 as it opens, nothing as it closes (the harness heard the same).
@@ -146,7 +146,7 @@ void walksOutOfDoor(const rom::Image &image, const apps::PlayOptions &base) {
 		if (!now.doorExit)
 			break;
 		was = now.doorExit->elapsed;
-		PT_CHECK(sim::hiddenInDoor(now) == (was < sim::kExitShown));
+		PT_CHECK(sim::hiddenInWarp(now) == (was < sim::kExitShown));
 		PT_CHECK(now.x == kDoorX && now.z == (was < sim::kExitClose ? kDoorZ : kDoorZ + 1));
 		walked = walked || now.motion == sim::Motion::Walk;
 	}

@@ -766,7 +766,9 @@ rom::Result<void> FieldMenus::openFame(const Game &game) {
 			m.place = characters(placeNames_[caught->place]);
 		}
 		members.push_back(std::move(m));
-		auto sprite = assets::pokemonSprite(*tree_, {.species = b.species, .female = female.value_or(false), .form = b.form});
+		auto sprite = assets::pokemonSprite(*tree_, {.species = b.species, .female = female.value_or(false),
+													.shiny = sim::battle::isShiny(b.personality, b.trainerId), .form = b.form,
+													.personality = b.personality});
 		fameSprites_.push_back(sprite ? std::optional(std::move(*sprite)) : std::nullopt);
 	}
 	constexpr std::uint32_t kShownId = 0xFFFF;  // the line shows the id's low half

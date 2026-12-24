@@ -362,6 +362,8 @@ void FieldMenus::forget() {
 	whiteDrawn_.reset();
 	blackTexture_.reset();
 	blackDrawn_.reset();
+	warpTexture_.reset();
+	warpDrawn_.reset();
 	menuTexture_.reset();
 	noticeTexture_.reset();
 	saveInfoTexture_.reset();

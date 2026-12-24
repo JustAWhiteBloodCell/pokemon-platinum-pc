@@ -2,7 +2,7 @@
 
 The README's Overworld row counts the ways the player moves over the field, or is moved by it, that play does as the
 game does. A kind counts as done when play has it with the game's timings and the section named shows how it was checked.
-Twenty of the 22 are done.
+Twenty-one of the 23 are done.
 
 | # | Kind | Play | Where |
 |---|---|---|---|
@@ -28,6 +28,7 @@ Twenty of the 22 are done.
 | 20 | Step counts: egg cycles and the Great Marsh's steps | done | field-movement.md, Egg cycles; Great Marsh steps |
 | 21 | Deep mud: the Great Marsh and Route 212 | done | field-movement.md, Deep mud |
 | 22 | The Distortion World: walls and ceilings, plane transitions, the hop on 0x5A-0x5D, lifts | missing | below |
+| 23 | Fuego Ironworks' push tiles | done | field-movement.md, Push tiles |
 
 ## The Distortion World
 

@@ -81,6 +81,35 @@ void messageBox() {
 	PT_CHECK(pixel(first, 12, 20) == red(8) && pixel(first, 234, 20) == red(10) && pixel(first, 100, 44) == red(15));
 	PT_CHECK(pixel(first, 16, 39) == paper && pixel(first, 231, 39) == paper);
 
+	// The arrow over the frame's right side, by a page that ends at a wait; its picture k is all colour k + 1.
+	art.arrows.bits = 4;
+	for (std::uint8_t k = 0; k < apps::kArrowPictures; ++k) {
+		constexpr std::size_t kPictureBytes = 4 * 32;
+		art.arrows.data.insert(art.arrows.data.end(), kPictureBytes, static_cast<std::uint8_t>((k + 1) * 0x11));
+	}
+	constexpr std::size_t kAll = 99;
+	const render::Picture waits = apps::messagePicture(two, 0, font, art, {}, {}, kAll, 0, std::uint8_t{2});
+	PT_CHECK(pixel(waits, 237, 24) == red(3) && pixel(waits, 252, 39) == red(3));
+	PT_CHECK(pixel(waits, 236, 24) == pixel(first, 236, 24) && pixel(waits, 240, 23) == pixel(first, 240, 23));
+	PT_CHECK(pixel(waits, 253, 24) == pixel(first, 253, 24));
+	PT_CHECK(apps::messagePicture(two, 1, font, art, {}, {}, kAll, 0, std::uint8_t{2}).rgba == second.rgba);
+	std::vector<int> round;
+	for (std::uint8_t k = 1; k <= apps::kArrowRound; k = static_cast<std::uint8_t>(k + apps::kArrowFrames)) {
+		round.push_back(apps::arrowPicture(k));
+	}
+	PT_CHECK((round == std::vector<int>{0, 1, 2, 1}));
+	apps::MessageBox waiting;
+	waiting.shown = script::Message{};
+	waiting.wait = 2;
+	std::vector<int> arrows;
+	for (int k = 0; k < 2 + 2 * apps::kArrowRound; ++k) {
+		apps::stepArrow(waiting, true);
+		arrows.push_back(waiting.arrow);
+	}
+	PT_CHECK(arrows[1] == 0 && arrows[2] == 1 && arrows[1 + apps::kArrowRound] == apps::kArrowRound && arrows[2 + apps::kArrowRound] == 1);
+	apps::stepArrow(waiting, false);
+	PT_CHECK(waiting.arrow == 0 && !apps::arrowOf(waiting));
+
 	// A page after a wait to scroll stands under the line before it, which moves up to the window's top line.
 	const formats::Message moving{{letter1, line, letter2, scroll, letter3, letter3}, false};
 	PT_CHECK(apps::scrollsIn(moving, 1) && !apps::scrollsIn(moving, 0) && !apps::scrollsIn(two, 1));
@@ -354,6 +383,8 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		}
 		const bool waiting = !g.scripts().contexts.empty() && g.box().shown && g.scriptError().empty();
 		PT_CHECK(waiting);
+		constexpr std::uint16_t kOwnPicture = 8;  // the sign's, from its event
+		PT_CHECK(g.scripts().board && g.scripts().board->up && g.scripts().board->picture == kOwnPicture);
 		for (int k = 0; k < 30 && !g.scripts().contexts.empty(); ++k) {
 			PT_CHECK(g.step(k == 0 ? leave : sim::FieldInput{}, k == 0 && confirm).has_value());
 		}
@@ -476,9 +507,11 @@ void marshBattle(const rom::Image &image, std::uint16_t balls) {
 	if (!made)
 		return;
 	apps::Game &g = **made;
-	g.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
-	for (int frames = 0; frames < 60 && !g.battle(); ++frames)
+	// The people nearby draw from the field's generator too, so it is pinned at every update.
+	for (int frames = 0; frames < 60 && !g.battle(); ++frames) {
+		g.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
 		PT_CHECK(g.step({.dx = 1}));
+	}
 	PT_CHECK(g.battle() && g.battle()->marsh && g.battle()->balls == balls);
 	int thrown = 0;
 	for (; thrown < balls && g.battle(); ++thrown) {

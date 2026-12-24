@@ -196,6 +196,8 @@ void changePeople(FieldState &state, script::ScriptState &scripts) {
 			std::ranges::find_if(state.people, [&](const Person &p) { return namedBy(p, set.id); });
 		if (who != state.people.end()) {
 			who->movement = set.code;
+			endOwnStep(*who);
+			who->own.phase = OwnPhase::New;  // the new code starts from its beginning
 			if (set.code >= kFaceMovement && set.code <= kFaceMovement + value(Facing::Right)) {
 				who->facing = static_cast<Facing>(set.code - kFaceMovement);
 			}
@@ -327,10 +329,11 @@ void field_parts::takeMovements(FieldState &state, script::ScriptState &scripts)
 		if (r.object == script::kStandInObject) {
 			object = kStandInIndex;
 		}
-		for (const Person &p : state.people) {
+		for (Person &p : state.people) {
 			const bool named = r.object == kFollower ? p.movement == kFollowMovement && !p.hidden : namedBy(p, r.object);
 			if (!object && named) {
 				object = p.index;
+				endOwnStep(p);
 			}
 		}
 		if (object) {

@@ -35,6 +35,15 @@ bool drawnAsPicture(apps::BattlePlay &play, const render::Device &device) {
 	return right && differ == 0;
 }
 
+// Walks right into the grass until its battle shows. The people nearby draw from the field's generator too, so it is
+// pinned at every update.
+void walkToBattle(apps::Game &g, const apps::BattlePlay &play) {
+	for (int frames = 0; frames < 60 && !play.active(g); ++frames) {
+		g.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
+		PT_CHECK(g.step({.dx = 1}));
+	}
+}
+
 // The grass step of play_test's grassToBattle, with the same pins: the battle is played by pressing Confirm (Fight,
 // then the first move) until the screen lets the field go on. The beats come in the game's order, and Game is left
 // with the battle won.
@@ -56,10 +65,7 @@ std::vector<std::uint8_t> playFromGrass(const rom::Image &image, const fs::Tree 
 		return {};
 	}
 	apps::Game &g = **made;
-	g.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
-	for (int frames = 0; frames < 60 && !play->active(g); ++frames) {
-		PT_CHECK(g.step({.dx = 1}));
-	}
+	walkToBattle(g, *play);
 	play->setDrain(drain, 250'000'000);
 	PT_CHECK(play->active(g) && play->step(g, {}) && play->screen());
 	if (!play->screen()) {
@@ -114,10 +120,7 @@ void faintThenSwitch(const rom::Image &image, const fs::Tree &tree, const render
 		return;
 	}
 	apps::Game &g = **made;
-	g.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
-	for (int frames = 0; frames < 60 && !play->active(g); ++frames) {
-		PT_CHECK(g.step({.dx = 1}));
-	}
+	walkToBattle(g, *play);
 	PT_CHECK(play->active(g));
 	play->setDrain(apps::HpDrain::Game, 0);
 	std::vector<std::uint16_t> lines;
@@ -170,10 +173,7 @@ void batonPassBattle(const rom::Image &image, const fs::Tree &tree) {
 		return;
 	}
 	apps::Game &g = **made;
-	g.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
-	for (int frames = 0; frames < 60 && !play->active(g); ++frames) {
-		PT_CHECK(g.step({.dx = 1}));
-	}
+	walkToBattle(g, *play);
 	PT_CHECK(play->active(g));
 	play->setDrain(apps::HpDrain::Game, 0);
 	bool picked = false, passed = false;
@@ -221,10 +221,7 @@ void catchFromGrass(const rom::Image &image, const fs::Tree &tree, const render:
 	}
 	apps::Game &g = **made;
 	play->setPlayerName({0x12B, 0x12C});
-	g.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
-	for (int frames = 0; frames < 60 && !play->active(g); ++frames) {
-		PT_CHECK(g.step({.dx = 1}));
-	}
+	walkToBattle(g, *play);
 	PT_CHECK(play->active(g));
 	const std::uint16_t foe = g.battle() ? g.battle()->battlers[1].species : 0;
 	std::vector<std::uint16_t> lines, sounds;

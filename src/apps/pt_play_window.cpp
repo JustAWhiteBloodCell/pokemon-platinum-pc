@@ -11,6 +11,7 @@
 #include "apps/legend_drawing.h"
 #include "apps/naming_screen.h"
 #include "apps/play_frontier_view.h"
+#include "apps/play_parts.h"
 #include "apps/poketch_view.h"
 #include "apps/pt_play_notice.h"
 #include "apps/pt_play_parts.h"
@@ -22,6 +23,8 @@
 #include "apps/swirl_screen.h"
 #include "apps/trade_screen_play.h"
 #include "apps/evolution_play.h"
+#include "apps/place_sign.h"
+#include "apps/weather_view.h"
 #include "input/field_input.h"
 #include "platform/pacing.h"
 
@@ -49,6 +52,8 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	std::optional<render::Renderer> renderer;
 	std::unique_ptr<apps::PlayDrawing> drawing;
 	std::unique_ptr<apps::StarterDrawing> starterDrawing;
+	std::unique_ptr<apps::WeatherView> weather;
+	std::unique_ptr<apps::PlaceSign> sign;
 	std::unique_ptr<apps::LegendDrawing> legendDrawing;  // made for 763's scene
 	std::unique_ptr<apps::SwirlDrawing> swirlDrawing;  // made at 800's first picture
 	std::optional<apps::StarterScreen> starter;  // from 180 until the pick
@@ -123,6 +128,8 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		starterDrawing.reset();
 		swirlDrawing.reset();
 		legendDrawing.reset();
+		weather.reset();
+		sign.reset();
 		renderer.reset();
 		auto made = render::Renderer::create(window->device(), settings);
 		if (!made) {
@@ -139,6 +146,16 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			return std::unexpected(starterMade.error());
 		}
 		starterDrawing = std::move(*starterMade);
+		auto weatherMade = apps::WeatherView::create(tree);
+		if (!weatherMade) {
+			return std::unexpected(weatherMade.error());
+		}
+		weather = std::move(*weatherMade);
+		auto signMade = apps::PlaceSign::create(image, tree);
+		if (!signMade) {
+			return std::unexpected(signMade.error());
+		}
+		sign = std::move(*signMade);
 		return {};
 	};
 	if (auto made = makeDrawing(); !made) {
@@ -196,6 +213,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			drawing->showGymWater(std::nullopt);
 		}
 		drawing->showGymModels(g.gymModels());
+		drawing->showFloating(g.floating());
 		drawing->showLift(g.state().lift);
 		drawing->showBreak(g.scripts().breakEffect);
 		drawing->showShake(g.scripts().personShake);
@@ -224,7 +242,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			return drawing->at(g.state(), kAspect, apps::MessageBox{}, *overlays);
 		}
 		const apps::UseFade fade = g.useFade();
-		auto overlays = menus->overlays(*renderer, g.scripts(), g.box(), fade.white, fade.black);
+		auto overlays = menus->overlays(*renderer, g.scripts(), g.box(), fade.white, fade.black, sim::passageCover(g.state()));
 		if (!overlays) {
 			if (auto left = leaveOut(overlays.error()); !left) {
 				return std::unexpected(left.error());
@@ -276,6 +294,24 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		// A Battle Frontier scene covers the field, under the message box (frontier-scripts.md, The pictures).
 		auto scene = frontierScene.overlay(*renderer, g);
 		std::vector<apps::PlayDrawing::Overlay> under;
+		const sim::FieldState &field = g.state();
+		auto sky = weather->overlay(*renderer, g.scripts().drawnWeather.value_or(field.weather), field.frames,
+									drawing->cameraOf(field.zone), apps::parts::units(sim::cameraPosition(field)));
+		if (!sky) {
+			if (auto left = leaveOut(sky.error()); !left) {
+				return std::unexpected(left.error());
+			}
+		} else if (*sky) {
+			under.push_back(**sky);
+		}
+		auto named = sign->overlay(*renderer, field, !g.scripts().contexts.empty());
+		if (!named) {
+			if (auto left = leaveOut(named.error()); !left) {
+				return std::unexpected(left.error());
+			}
+		} else if (*named) {
+			under.push_back(**named);
+		}
 		if (!scene) {
 			if (auto left = leaveOut(scene.error()); !left) {
 				return std::unexpected(left.error());
@@ -283,6 +319,8 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		} else if (*scene) {
 			under.push_back(**scene);
 		}
+		const auto &now = g.clock().last;
+		drawing->setTime(now.hour, now.minute, now.second);
 		return drawing->at(g.state(), kAspect, apps::FieldMenus::boardShown(g.scripts(), g.box()) ? apps::MessageBox{} : g.box(),
 						   all, under);
 	};
@@ -677,7 +715,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			}
 			constexpr std::uint64_t kLastGoodSteps = 60;
 			if (fieldStepped && steps >= lastGoodStep + kLastGoodSteps && !battle->active(game) &&
-				game.scripts().contexts.empty() && game.state().motion == sim::Motion::Stand &&
+				game.scripts().contexts.empty() && game.state().motion == sim::Motion::Stand && !sim::passing(game.state()) &&
 				!notices->showing(platform::Window::now())) {
 				lastGood = game.save();
 				lastGoodStep = steps;
@@ -703,6 +741,8 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		}
 		drawing->pictureEnded();
 		starterDrawing->pictureEnded();
+		weather->pictureEnded();
+		sign->pictureEnded();
 		if (legendDrawing) {
 			legendDrawing->pictureEnded();
 		}

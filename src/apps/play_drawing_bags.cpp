@@ -23,20 +23,22 @@ constexpr float kTileUnits = 16;  // a tile's side
 
 }  // namespace
 
-rom::Result<const PlayDrawing::Frame *> PlayDrawing::bagFrame(std::uint32_t model,
-															  std::span<const std::uint32_t> animations, std::size_t at) {
+rom::Result<const PlayDrawing::Frame *> PlayDrawing::effectFrame(std::uint32_t model,
+																 std::span<const std::uint32_t> animations,
+																 std::size_t at, bool loops) {
 	const std::uint32_t key = animations.empty() ? model : animations.front();
-	auto found = bagFrames_.find(key);
-	if (found == bagFrames_.end()) {
+	auto found = effectFrames_.find(key);
+	if (found == effectFrames_.end()) {
 		auto scene = assets::loadPosedModel(tree_, store_, kSurfArchive, model, animations);
 		auto frames = scene ? framesOfGroups(*scene) : std::unexpected(scene.error());
 		if (!frames || frames->empty()) {
-			return std::unexpected(rom::Error{"the gym's bag " + std::to_string(key) + ": " +
+			return std::unexpected(rom::Error{"the field effects' model " + std::to_string(key) + ": " +
 											  (frames ? std::string("no frames") : frames.error().message)});
 		}
-		found = bagFrames_.emplace(key, std::move(*frames)).first;
+		found = effectFrames_.emplace(key, std::move(*frames)).first;
 	}
-	return &found->second[std::min(at, found->second.size() - 1)];
+	const std::size_t count = found->second.size();
+	return &found->second[loops ? at % count : std::min(at, count - 1)];
 }
 
 rom::Result<void> PlayDrawing::drawBags(const sim::FieldState &state, const std::array<float, 3> &focus, float radius) {
@@ -48,8 +50,8 @@ rom::Result<void> PlayDrawing::drawBags(const sim::FieldState &state, const std:
 		auto at = focusOf(person);
 		rom::Result<const Frame *> frame = nullptr;
 		if (map_block::isStack(person)) {
-			frame = broken && broken->person == person.index ? bagFrame(kBreaking, kBreakingMoves, broken->frame)
-															 : bagFrame(kStack, {}, 0);
+			frame = broken && broken->person == person.index ? effectFrame(kBreaking, kBreakingMoves, broken->frame)
+															 : effectFrame(kStack, {}, 0);
 		} else if (state.bagSlide && state.bagSlide->person == person.index) {
 			const map_block::BagSlide &slide = *state.bagSlide;
 			const map_block::BagPose pose = map_block::bagPose(slide);
@@ -60,9 +62,9 @@ rom::Result<void> PlayDrawing::drawBags(const sim::FieldState &state, const std:
 			at[0] += way == sim::Facing::Left ? -along : way == sim::Facing::Right ? along : 0;
 			at[2] += way == sim::Facing::Up ? -along : way == sim::Facing::Down ? along : 0;
 			const std::array<std::uint32_t, 1> swing{(slide.tiles == 0 ? kWobbles : kSlides).at(slide.way)};
-			frame = bagFrame(kBag, swing, pose.frame);
+			frame = effectFrame(kBag, swing, pose.frame);
 		} else {
-			frame = bagFrame(kBag, {}, 0);
+			frame = effectFrame(kBag, {}, 0);
 		}
 		if (!frame) {
 			return std::unexpected(frame.error());

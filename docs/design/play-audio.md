@@ -134,8 +134,8 @@ fades the old music out to its end and then starts the new; the same music goes 
   picks it: 20:00 coming while the player stays in the zone changes nothing. 3:00, 4:00, 19:00 and 20:00 were run into
   Route 201.
 - The hops on and off the water play 1547 as they begin and 1607 as they land, as a ledge's do.
-- The engine has one length of fade for each: `kBorderFade`, `kWarpFade` (a fade of 74 from the entry, as the warp has
-  none in play: O70) and `kRideFade`.
+- The engine has one length of fade for each: `kBorderFade`, `kWarpFade` (a fade of 74 from the entry; the
+  game's begins with the way out) and `kRideFade`.
 
 ### The story's music
 

@@ -143,7 +143,7 @@ rom::Result<void> PlayDrawing::drawBreak(const sim::FieldState &state) {
 	const Frame &pose = frames[*frame];
 	const auto base = static_cast<std::uint32_t>(vertices_.size());
 	const auto first = static_cast<std::uint32_t>(indices_.size());
-	for (render::Vertex v : pose.vertices) {
+	for (render::Vertex v : shown(pose)) {
 		for (std::size_t k = 0; k < 3; ++k) {
 			v.position[k] += at[k];
 		}
@@ -190,7 +190,7 @@ void PlayDrawing::addFrame(const Frame &frame, const std::function<render::Verte
 						   std::vector<render::Batch> &batches) {
 	const auto base = static_cast<std::uint32_t>(vertices_.size());
 	const auto first = static_cast<std::uint32_t>(indices_.size());
-	for (const render::Vertex &v : frame.vertices) {
+	for (const render::Vertex &v : shown(frame)) {
 		vertices_.push_back(place(v));
 	}
 	for (const std::uint32_t i : frame.indices) {
@@ -288,7 +288,7 @@ rom::Result<void> PlayDrawing::drawSurf(const sim::FieldState &state) {
 	const Frame &pose = surfRide_->front();
 	const auto base = static_cast<std::uint32_t>(vertices_.size());
 	const auto first = static_cast<std::uint32_t>(indices_.size());
-	for (render::Vertex v : pose.vertices) {
+	for (render::Vertex v : shown(pose)) {
 		const float x = v.position[0], z = v.position[2];
 		v.position[0] = -x * fz - z * fx;
 		v.position[2] = x * fx - z * fz;
@@ -318,6 +318,7 @@ std::optional<std::size_t> breakFrame(std::uint16_t elapsed, std::size_t frames)
 rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, float aspect) {
 	const auto began = std::chrono::steady_clock::now();
 	const auto focus = units(sim::cameraPosition(state));
+	camera_ = cameras_.of(state.zone);
 	auto grid = grids_->gridOf(state.zone);
 	if (!grid) {
 		return std::unexpected(grid.error());
@@ -424,6 +425,9 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	if (auto taken = takePresentLooks(state); !taken) {
 		return std::unexpected(taken.error());
 	}
+	const float away = std::hypot(camera_.offset[0], camera_.offset[1], camera_.offset[2]);
+	light_ = lights_.of(state.zone, time_, {-camera_.offset[0] / away, -camera_.offset[1] / away, -camera_.offset[2] / away});
+	lightZone();
 
 	// The characters: a billboard faces the camera, standing on its feet and leaning back along the camera's up; a
 	// model stands upright on its feet as it is at rest.
@@ -498,11 +502,14 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	if (auto bags = drawBags(state, focus, kRadius); !bags) {
 		return std::unexpected(bags.error());
 	}
+	if (auto floating = drawFloating(state, focus, kRadius); !floating) {
+		return std::unexpected(floating.error());
+	}
 	if (auto drawn = drawSurf(state); !drawn) {
 		return std::unexpected(drawn.error());
 	}
-	if (sim::hiddenInDoor(state)) {
-		// Not drawn until the door is open.
+	if (state.unseen || sim::hiddenInWarp(state)) {
+		// Not drawn: a script hides the player, or the door is not open yet.
 	} else if (state.motion == sim::Motion::Hop || state.motion == sim::Motion::Struggle) {
 		draw(playerLook_, state, {0, hopHeight(state.frame), 0});
 	} else if (state.motion == sim::Motion::Jump) {
@@ -521,6 +528,9 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	for (std::size_t i = 0; i < zoneBatches_; ++i) {
 		batches_[i].count = batchCount_[i];
 	}
+	for (const Moving &m : moving_) {
+		batches_[m.batch].material.texture = m.pictures[m.turns.pictureAt(state.frames)];
+	}
 	const auto pose = [&](std::size_t d, const Frame &frame) {
 		for (std::size_t i = 0; i < zoneBatches_; ++i) {
 			if (batchDoor_[i] == d) {
@@ -529,7 +539,8 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		}
 		const auto base = static_cast<std::uint32_t>(vertices_.size());
 		const auto first = static_cast<std::uint32_t>(indices_.size());
-		vertices_.insert(vertices_.end(), frame.vertices.begin(), frame.vertices.end());
+		const auto lit = shown(frame);
+		vertices_.insert(vertices_.end(), lit.begin(), lit.end());
 		for (const std::uint32_t i : frame.indices) {
 			indices_.push_back(base + i);
 		}
@@ -573,6 +584,22 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 				pose(d, poses[std::min<std::size_t>((elapsed + 1u) / 2, poses.size() - 1)]);
 			}
 			break;
+		}
+	}
+	// The door the player goes in at (sim::Passage), on the tile ahead until they walk: its first two animations.
+	if (const auto &p = state.passage; p && !p->arriving && p->door) {
+		const std::uint16_t moves = sim::doorMoves(*p->door), shuts = static_cast<std::uint16_t>(moves + sim::kDoorWalkFrames);
+		const bool closing = p->elapsed >= shuts;
+		const std::int32_t doorZ = closing ? state.z : state.z - 1;
+		for (std::size_t d = 0; d < sceneDoors_.size() && d < doorFrames_.size(); ++d) {
+			const assets::ZoneDoor &placed = sceneDoors_[d];
+			const auto &poses = doorFrames_[d][closing ? 1 : 0];
+			if (placed.model == *p->door && placed.x >= state.x - 1 && placed.x <= state.x + 2 && placed.z >= doorZ &&
+				placed.z <= doorZ + 1 && !poses.empty()) {
+				const std::uint32_t elapsed = p->elapsed - (closing ? shuts : 0u);
+				pose(d, poses[std::min<std::size_t>((elapsed + 1u) / 2, poses.size() - 1)]);
+				break;
+			}
 		}
 	}
 	// 572's prop: every prop of the model in the scene, round its poses as many times as the set and back to the first.

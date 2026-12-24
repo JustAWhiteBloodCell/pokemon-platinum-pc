@@ -43,6 +43,10 @@ inline constexpr std::uint16_t kShedinja = 292;
 // the IVs.
 void setStats(Battler &b, const formats::SpeciesRecord &record);
 
+// Whether a Pokémon of this personality is shiny to the trainer of this id: the four halves xor to under 8
+// (docs/design/battle-view.md, Colours).
+[[nodiscard]] bool isShiny(std::uint32_t personality, std::uint32_t trainerId);
+
 // The species' second ability when it has one and the personality is odd, else its first (battle.md, Running).
 [[nodiscard]] std::uint8_t abilityOf(const formats::SpeciesRecord &species, std::uint32_t personality);
 

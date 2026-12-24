@@ -25,7 +25,7 @@ struct Person {
 	std::uint16_t id = 0;
 	std::uint16_t look = 0, movement = 0, kind = 0, flag = 0;
 	std::uint16_t script = 0;  // 0 or noScript: none
-	std::uint16_t facing = 0, parameter = 0, unknown16 = 0;
+	std::uint16_t facing = 0, parameter = 0, stopAfter = 0;
 	std::uint16_t rangeX = 0, rangeZ = 0;
 	std::uint16_t x = 0, z = 0;  // tiles
 	std::uint16_t height = 0;  // high half of a 16.16 value

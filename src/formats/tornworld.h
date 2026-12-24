@@ -61,11 +61,30 @@ struct CameraArea {
 	std::int16_t frames = 0;
 };
 
+// A floating floor, or a tree or rock: drawn while its group is shown. Where the player may walk does not depend on it.
+struct Floor {
+	std::uint32_t group = 0;  // under kFloorGroups
+	std::uint16_t kind = 0;   // its model, under kFloorKinds
+	Tile at;
+};
+inline constexpr std::uint32_t kFloorGroups = 24;
+inline constexpr std::uint16_t kFloorKinds = 25;
+
+// A box where pressing `key` shows or hides a group; both ends of each axis included.
+struct FloorArea {
+	std::uint32_t group = 0;
+	std::int16_t key = 0;  // the direction pressed, as Transition::key
+	bool shows = false;
+	Tile from, size;
+};
+
 struct Zone {
 	std::vector<Region> regions;
 	std::vector<Transition> transitions;
 	std::vector<CameraArea> cameras;
-	std::size_t objectBytes = 0;  // section D, kept unread
+	std::vector<Floor> floors;
+	std::vector<FloorArea> floorAreas;
+	std::uint32_t shownFloors = 0;  // bit n: group n is shown at first
 };
 
 inline constexpr std::size_t kGridSide = 32;

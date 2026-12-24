@@ -40,6 +40,7 @@ struct MessageBox {
 	bool held = false;          // Confirm or Cancel held the frame before
 	bool fresh = false;         // and pressed anew then
 	std::uint8_t scroll = 0;    // frames left of the text's move up to a page that scrolls in (kScrollFrames)
+	std::uint8_t arrow = 0;     // frame 1 to kArrowRound of the arrow beside a printed page; 0: not up
 	std::vector<bool> breaks;   // the page's letters, true at a line break; not saved: load() takes them again
 	bool operator==(const MessageBox &) const = default;
 	[[nodiscard]] bool printed() const { return letters >= breaks.size(); }
@@ -55,6 +56,21 @@ inline constexpr std::uint16_t kFloorBoxClosed = 0xFFFF;
 // page's own, and its first letter comes a letter's wait and a frame later (tools/harness/menu_legend_letters.py).
 inline constexpr std::uint8_t kScrollFrames = 4;
 
+// The arrow beside the box while a printed page waits for a press, up a frame after the last
+// letter's wait (tools/harness/message_arrow.py): its pictures, how long each stays, and the round of them.
+inline constexpr std::uint8_t kArrowPictures = 3, kArrowFrames = 9, kArrowRound = 4 * kArrowFrames;
+// The picture on frame `arrow` of the round, from 1: 0, 1, 2, 1.
+[[nodiscard]] constexpr std::uint8_t arrowPicture(std::uint8_t arrow) {
+	const int step = (arrow - 1) / kArrowFrames;
+	return static_cast<std::uint8_t>(step < kArrowPictures ? step : 1);
+}
+// One frame of it; `waited`: the box's page had printed the frame before.
+void stepArrow(MessageBox &box, bool waited);
+// The one a box shows if its page ends at a wait.
+[[nodiscard]] inline std::optional<std::uint8_t> arrowOf(const MessageBox &box) {
+	return box.arrow > 0 ? std::optional(arrowPicture(box.arrow)) : std::nullopt;
+}
+
 // The sound a press that turns the box's page plays (tools/harness/message_frame.py).
 inline constexpr std::uint16_t kPageSound = 1500;
 
@@ -67,6 +83,7 @@ std::uint16_t pagesOf(const formats::Message &message);
 // options are read (O35).
 struct MessageArt {
 	formats::g2d::Tiles frame;
+	formats::g2d::Tiles arrows;  // member 22: the page arrow's pictures, in the frame's colours
 	std::array<std::uint16_t, 16> frameColors{}, windowColors{};
 };
 // Styles 0-19: the archive holds 20 frame tile sets of one size (members 2-21) and 20 palettes (25-44); the option's
@@ -78,7 +95,7 @@ inline constexpr std::uint8_t kFrameStyles = 20;
 // and 4 high at tile (2, 19); page `page` of `message` in `font` from the window's top left, lines 16 rows apart.
 // Lines end at line breaks; a buffer command (group 0x01) draws buffer n of `buffers` where it stands (play.md,
 // Talking); the colour command (0xFF00) draws the letters after it in the window's colours 2p+1 and 2p+2, 255 in 1
-// and 2; other commands are not drawn, nor the page arrow (O35). The frame's colour 0 is transparent.
+// and 2; other commands are not drawn. The frame's colour 0 is transparent.
 inline constexpr render::Extent kMessageBox{256, 48};
 inline constexpr std::array<std::uint32_t, 2> kMessageBoxAt{0, 144};  // on the DS's screen, from its top left
 // The window's first tile column and its width in tiles: the field's, or another screen's (starter-screen.md).
@@ -86,10 +103,12 @@ struct MessageWindow {
 	std::uint32_t column = 2, width = 27;
 };
 // Only the page's first `letters` letters are drawn, as lettersOf counts them. A page that scrolls in stands under the
-// line before it; `scroll`, the frames left of its move up.
+// line before it; `scroll`, the frames left of its move up. `arrow`: the arrow's picture beside a page that ends at a
+// wait.
 render::Picture messagePicture(const formats::Message &message, std::uint16_t page, const formats::Font &font,
 							   const MessageArt &art, const MessageBuffers &buffers = {}, MessageWindow window = {},
-							   std::size_t letters = std::numeric_limits<std::size_t>::max(), std::uint8_t scroll = 0);
+							   std::size_t letters = std::numeric_limits<std::size_t>::max(), std::uint8_t scroll = 0,
+							   std::optional<std::uint8_t> arrow = {});
 // One frame of a box's printing at `each` frames a letter (options.md, Text speed; sim::options::letterFrames);
 // `held`, Confirm or Cancel held this frame; `fresh`, pressed anew: seen while a letter waits, it prints that letter on
 // the next frame, and from then every frame with the key held prints one.

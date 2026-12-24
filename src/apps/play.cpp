@@ -231,6 +231,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	if (!wild) {
 		return std::unexpected(Error{"wild encounters: " + wild.error().message});
 	}
+	game->passages_ = options.passages;
 	if (options.playOn) {
 		sim::battle::playOnIn(wild->battle, [told = std::set<std::string>{}](const std::string &rule) mutable {
 			if (told.insert(rule).second) {
@@ -538,6 +539,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	if (auto started = game->startField(game->state_, game->scripts_); !started) {
 		return std::unexpected(started.error());
 	}
+	game->putUpFloors(game->state_.zone, std::nullopt, game->wild_.field);
 	return game;
 }
 

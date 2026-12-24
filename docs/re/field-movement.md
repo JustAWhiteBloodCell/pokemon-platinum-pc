@@ -230,6 +230,25 @@ The walk's stride animates both, a guess.
 
 The ice's slide and the snow's slow steps: [ice-and-snow.md](ice-and-snow.md).
 
+## Push tiles
+
+Fuego Ironworks (zone 205) has 58 tiles that send the player off: behaviour 0x40 right, 0x41 left, 0x42 up and 0x43
+down.
+
+- A step that ends on one is held there 2 frames, then the player goes its way, 16 frames a tile, with the pad not read.
+- Another push tile on the way gives its own way from there. Any other tile keeps the way they have.
+- They stop on the last tile before one that bars a walk, and the pad is read again on the frame after they reach it.
+- They turn round as they go, up, left, down, right, from the way they move: on frames 4, 8 and 12 of a tile, and back
+  to the way of the next tile on frame 16. On the last tile they face that way from frame 14.
+- Sound 0x658 starts as the step onto the first tile ends, and stops on frame 14 of the last tile.
+
+`confirmed` by `tools/harness/field_push_tiles.py`: three ways, one of 36 tiles over eight push tiles, each tile, facing
+and sound by the frame. `likely`, the explainer's reading, not run: none of a step's other effects (triggers, encounters,
+steps counted) come on the way or on the step onto the first tile; someone in the way bars it as a wall does.
+
+In the engine the rules' motions `Caught` and `Spin` (`scripts/field/step.lua`). Someone in the way is seen on the first
+frame of the tile after the last free one, so there the sound and the turning stop 3 frames late.
+
 ## Side walls
 
 Some behaviours put walls on a tile's sides. `confirmed` by `tools/harness/field_side_walls.py` in zones 47 and 167:
@@ -493,14 +512,47 @@ finds one (script-commands/300-399.md, Commands 360-364); the fade-in, the door'
 start together (the sound by the model, as 363's). When the opening ends, the player is shown and walks one tile down;
 when the walk ends, the door closes (with 364's sound); the arrival ends when the closing and the fade have ended. A
 door with four animations uses its third and fourth here (a script's 363 and 364 use the first two). With no door
-found, the player is shown with no walk. Not on 0x69, an arrival facing down walks one tile down after the fade
-(`likely`, not modelled).
+found, the player is shown with no walk. Off 0x69, see [Fades of a warp](#fades-of-a-warp).
 
-In the engine `sim::DoorExit` holds the walk: it starts on the arrival frame, as play has no fade, with the measured
+In the engine `sim::DoorExit` holds the walk: it starts on the arrival frame, with the fade, by the measured
 frames from the sound (`kExitShown` 28, `kExitWalk` 31, `kExitClose` 47, `kExitEnd` 76); the pad and the rules wait
 until it ends (`play_test`, `walksOutOfDoor`). Play draws the door's poses, hides the player until it is open, and
 asks the door's sounds as the walk starts and as the door closes (`script::doorSound`).
 A door whose animations are longer or shorter than this Pokémon Center's keeps these frames (`guess`).
+
+### Fades of a warp
+
+`confirmed` by `tools/harness/field_warp_fades.py`, twelve walked warps, one or more of each kind; the explainer named
+the kinds and the routines. Every fade has 6 steps, one every 2 frames, the first 2 frames after it begins. The kind is
+the tile's or, for the rest, comes from the two zones' map types (indoors is any type but 1-3):
+
+| Kind | Taken from | The way out | The way back |
+|---|---|---|---|
+| 0 | indoors to outdoors or a cave | black, evenly | a black screen opens from the side faced: from the top line facing up, the bottom line facing down, the left column facing left, the right column facing right; on a door tile evenly, with the door's walk |
+| 1 | a push at a door (0x69) ahead | the door opens, a tile's walk in (16 frames), the player hidden, the door shuts; then black | from black |
+| 2 | 0x6A, 0x6B: escalators | sound 1557 and a ride, black 32 frames later | from black, 1557 again |
+| 3 | stairs at the side (0x5E, 0x5F) | a tile's slow walk (32 frames), then black | from black, with a slow walk onto the tile from beside it |
+| 4 | outdoors into a cave | a circle closes on the middle: radius 213, 170, 128, 85, 42, then black | from black |
+| 5 | a cave to outdoors | white, the player hidden | from white |
+| 6 | any other | black | from black |
+
+- An even fade out shows 2, 5, 7, 10, 13 and 16 sixteenths of its colour; one in, 13, 10, 8, 5, 2 and 0.
+- An opening shows 32 lines more a step, or 42, 85, 127, 170, 212 and 255 columns (`likely` for the exact columns).
+- Sound 1539 starts with the fade out, but not at a door or an escalator, which have their own.
+- The zone changes 26 frames after the fade out begins, in every case. The map's load then keeps the screen dark for
+  45 to 125 frames more, by the zone.
+- A house's door (sound 1541) opens in 16 frames and shuts in 16; a Pokémon Center's glass door (1544) in 30 and 30.
+- Arriving facing down, off a door tile, the player is hidden, shown 16 frames after the fade in begins, and walks one
+  tile down in 16 frames. Out of a cave they walk during the fade (`likely`: the case measured faced up).
+- The camera's angle narrows by 108 of 65536 in 9 steps on the way out of kinds 1, 4 and 5, and begins 96 low on the
+  way in of kinds 0 and 5 and of a door, back after 6.
+
+In the engine `sim::Passage` in the saved state holds all this when `FieldInput::passages` asks for it, as `pt_play`
+does; without it a warp is made at once, as tests and tools have it. The rules ask for the warp (`passing`), the engine
+plays the way out, and the rules go through it (`through`). The pad, the scripts, sights and menus wait
+(`sim::passing`). `sim::passageCover` says what covers the screen and `apps::warpPicture` draws it (`play_test`,
+`warpPassages`, checks the twelve warps). Not as the game: the screen is not kept dark for a load the engine has not;
+the camera's angle and the escalator's ride are not played (O25).
 
 ### Warps that lead back
 
@@ -732,6 +784,81 @@ repel's script, or a warp, is not counted.
 
 In the engine, `sim::eggs::befriend`, with the count in `sim::wild::State::friendshipSteps` and the save.
 
+## People who move by themselves
+
+A person's movement code (the event's u16 at 4, [events.md](events.md#people-32-bytes)) says how they move with no script running. The field moves its people on
+every second frame (an **update**), one after the other in the order of their records, and all their draws are from the
+field's generator. On a frame that ends a step, the encounter's draws come first.
+
+| Codes | What they do |
+|---|---|
+| 2, 6-0xD, 0x2D, 0x2E | Look round. A wait is drawn: 16, 32, 48 or 64 updates (the draw mod 4). When it is over, two draws: the next wait, then the way (the draw mod the number of ways). The turn is at once |
+| 3, 4, 5 | Wander. The same wait, then the way, drawn wait - 1 updates after it. They turn, and walk a tile that way in 16 frames, unless it is out of their range or something is on it. The next wait is drawn 9 updates after the way, or 2 if they stayed |
+| 0x12, 0x13 | Spin, a quarter every 46 frames, with no draw |
+| 0x14 | There and back: the way they were placed facing, to the end of their range, and back home |
+| 0x15-0x2C | A round of four ways |
+| 0x32 | Behind a partner, the other person whose script names the same trainer: as the partner starts a step, they start theirs onto the tile it leaves |
+
+The ways, in the order the draw or the round counts them (U up, D down, L left, R right):
+
+| Code | Ways | Code | Ways | Code | Ways | Code | Ways |
+|---|---|---|---|---|---|---|---|
+| 2, 3 | U D L R | 0xD | D L R | 0x1A | L R D U | 0x24 | D L R U |
+| 4, 0x2D | U D | 0x12 | U L D R | 0x1B | D U L R | 0x25 | U L D R |
+| 5, 0x2E | L R | 0x13 | U R D L | 0x1C | R D U L | 0x26 | D R U L |
+| 6 | U L | 0x15 | U R L D | 0x1D | L U D R | 0x27 | L D R U |
+| 7 | U R | 0x16 | R L D U | 0x1E | U D R L | 0x28 | R U L D |
+| 8 | D L | 0x17 | D U R L | 0x1F | R L U D | 0x29 | U R D L |
+| 9 | D R | 0x18 | L D U R | 0x20 | D R L U | 0x2A | D L U R |
+| 0xA | U D L | 0x19 | L R D U | 0x21 | R U D L | 0x2B | L U R D |
+| 0xB | U D R | | | 0x22 | U D L R | 0x2C | R D L U |
+| 0xC | U L R | | | 0x23 | L R U D | | |
+
+- **Range.** The event's u16s at 20 (x) and 22 (z), -1 for any: the tiles they may go each side of the tile they were placed on.
+- **Patrols** (0x14-0x2C) walk with no pause, a tile in 16 frames. They go on to the next way when the next tile is out of
+  the range, or when they are back on home's column (a way left or right) or row (up or down). A round starts from home
+  with the first way of its list. Where something else is in the way they walk on the spot and try again every 18
+  frames.
+- **Trainers who look round on patrol**, by the event's sight kind, with codes 0x14-0x2C. Kinds 4 to 6 stop after as
+  many steps as the event's u16 at 16 says (after each with 0), for four looks 16 frames apart, and walk on 14 frames
+  after the last begins. Kind 4 looks to the two sides of its way in turn (left and right, or up and down), and each
+  stop starts with the other side than the one before; the first with left or up. Kind 5 turns up, left, down, right,
+  starting after its way, and kind 6 the other way round. Kind 7 does not stop: it turns a quarter, as kind 5, with
+  each step, and keeps its way. They see the player the way they look.
+- **The first wait.** Those who look round draw it when the map places them, in order; those who wander at their first
+  update. All waits start with the first update.
+- **A step's two tiles.** From its first frame a step holds the tile left and the tile walked to: the player can walk
+  onto neither. Only the tile walked to counts for an A press and for a trainer's sight.
+- **Scripts.** 96 stops everyone where they are, mid-step too, and does not wait for them. The one talked to, and a
+  trainer who has seen the player, first end their step; the talk goes on (and they turn) after it. The field's menu
+  stops everyone too. All go on from there when it ends.
+- **A running player** inside the square of a trainer's sight range (sight kind 1 or 2) turns one who looks round
+  toward them at once, left or right before up or down. While they are there the wait stops and nothing is drawn. A
+  walking player changes nothing.
+
+**Far people.** The game holds four map blocks of 32 x 32 tiles, two each way: the block of the player's tile less 16,
+and the next. A person placed on another block has no ground (status 0x1000): they draw their first wait, and then
+nothing, and stand still until their block is held. Someone who has had ground keeps it when the block goes, and goes on
+turning and drawing, but never steps onto a block not held; only one in the middle of a step loses it at once.
+`confirmed` by `tools/harness/field_far_people.py`, two walks over a block's middle and back in zone 45: 28 people, a
+draw by none of those without ground, 190 by those left behind and no step. There the ground came 12 to 26 frames
+into the player's step over the middle, as the blocks were read from the card, and went 4 frames into it.
+
+`confirmed` by `tools/harness/field_own_movement.py`: every draw's frame, person and result for codes 2-0xD, 0x2D and
+0x2E over 1,200 frames in eight zones; every tile of twelve patrols over 700 frames; both codes that spin; the two
+tiles; the talk. By `tools/harness/field_rounds.py` for the lists of ways of codes 0x15-0x2C, and the rounds of every
+person on the ROM's events who has one. By `tools/harness/field_lookouts.py` for the trainers who look round on patrol
+and those who follow a partner. Kind 8, kind 7 the other way round, is on no event (`likely`, the explainer's reading). By `tools/harness/field_runner_turns.py` for the running player, with codes 7 and 0xB and the player to
+the right. `likely`, seen in harness runs that were not kept as a script: the first waits, the walk on the spot, the
+menu, and a trainer's sight mid-step. `likely`, the explainer's reading (`~/pt-explainer/out/people-own-movement.txt`),
+not run: that spinning trainers turn to a runner too, that 98 stops a person as 96 does, and that people placed by
+walking into a zone start as after a warp.
+
+In the engine, `sim::moveOwn` (`src/sim/field_own_movement.cpp`), a handler for each kind, with the state in
+`sim::OwnMovement`. Those who look round draw the first wait at the first update, not when placed: the same draws in
+the same order. `OwnMovement::far` holds those without ground; it changes with the player's step over the middle, with no
+time for the card (O266).
+
 ## Level scripts
 
 A zone's level script file (game-scripts.md, Level scripts) holds entries of four types. The game runs them so:
@@ -899,7 +1026,7 @@ runs step triggers, and keeps the Pastoria Gym's water levels, each with the tim
   bumps; on arriving, the zone becomes the cell's zone, the height that of the plate under the tile's middle nearest
   the old height, and a warp on the tile moves the player to its target zone's arrival warp, except on mats and stairs,
   whose warp is taken by walking off them as [Warps](#warps) says. A warp to 0xFFF ("elsewhere") is not followed. A
-  warp moves the player at once: the fade is not modelled; the walk out of a door is (Out of a door). Each motion decides on one frame and ends `timing.lua`'s length later; the next is
+  warp takes its time in play (Fades of a warp). Each motion decides on one frame and ends `timing.lua`'s length later; the next is
   decided on the frame after, so the engine's frames match [Timings](#timings) (`tests/field_test.cpp` replays
   `field_timing.py`'s cases), and the pad is read on even frames of the state's count. Turning, walking, running,
   bumping, input and mats are as the harness shows; blocking, heights, other warps and arrival are guesses.
@@ -928,7 +1055,7 @@ runs step triggers, and keeps the Pastoria Gym's water levels, each with the tim
   across a border does not. `FieldState::returnPoint` is record 3 ([Warps that lead back](#warps-that-lead-back)).
   A step keeps every part of the state the rules do not set.
 - Heights: block-local, the tile's middle at ((tile × 16 + 8) − 256) units from the block's centre, rows by z
-  (maps.md, both guesses). The grid's height plane is not applied (its units are unknown).
+  (maps.md, both guesses). The grid's height plane lifts only the drawing.
 
 ## Questions
 

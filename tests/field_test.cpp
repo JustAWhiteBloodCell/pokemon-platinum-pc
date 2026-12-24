@@ -547,6 +547,7 @@ int main() {
 	cyclingRoad();
 	snowAndIce();
 	deepMud();
+	pushTiles();
 	slopes();
 	snowballs();
 	sideWalls();

@@ -35,7 +35,11 @@ Result<formats::Image> toImage(const formats::TextureSet &set, std::string_view 
 	if (p == nullptr && !palette.empty()) {
 		return std::unexpected(Error{"no palette " + std::string(palette) + " in the set"});
 	}
-	auto image = formats::decode(*t, p);
+	return toImage(*t, p, mirrorS, mirrorT);
+}
+
+Result<formats::Image> toImage(const formats::Texture &texture, const formats::Palette *palette, bool mirrorS, bool mirrorT) {
+	auto image = formats::decode(texture, palette);
 	if (!image) {
 		return std::unexpected(image.error());
 	}

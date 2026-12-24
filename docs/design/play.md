@@ -23,8 +23,9 @@ and load the game's state in memory, and the rules reload when a file under `scr
 ## The zone around the player
 
 Every cell of the zone's grid within 768 units (one and a half blocks) of the player is drawn
-(`assets::ZoneOptions::around`), whichever zone it belongs to. The field camera (Route 201's values, `confirmed` there)
-shows about 140 units to each side of the player and 120 ahead, so the cells drawn always cover the picture. The
+(`assets::ZoneOptions::around`), whichever zone it belongs to. The field camera (each zone's setting,
+[overworld-view.md](overworld-view.md#the-field-camera)) shows about 140 units to each side of the player and 120 ahead on
+Route 201, so the cells drawn always cover the picture. The
 camera looks at the player's drawn place (`sim::position`) at every step: that it follows the player with no lag or
 bounds is `likely` from Route 201 and not checked elsewhere (O22).
 
@@ -106,7 +107,8 @@ the first frame of a step, the one before the position first moves:
 - The field's state keeps the counter (`cycle` in `sim::FieldState` and `sim::Person`, 0-15 the walk's sequence, 16-31
   the run's), stepped by `scripts/field/step.lua` as above, and the drawing shows its picture: `cycle / 4` within the
   facing's group, standing on a whole half. A walk straight after a run starts at the walk's frame 0 like a stop, which
-  is not measured ([O31](../open-items.md)). People keep the counter they were placed with.
+  is not measured ([O31](../open-items.md)). People who walk by themselves count as
+  the player does.
 
 **Where.** The billboard faces the camera at 1:1 (a 32 unit quad is 32 pixels; the game's is one row taller,
 about 3%). Standing on open ground on Route 201 the game shows the player's sprite 5 pixels lower than a quad on the
@@ -121,7 +123,9 @@ place is a `guess` ([O31](../open-items.md)).
 The zone's people are the field's (`sim::FieldState::people`, `field-sim`'s `sim::Person`): placed from the zone's
 events when the player enters it, each on its tile, facing as its event says, on the ground nearest its height, wearing
 its look. The drawing only reads them: each person not hidden and within the drawn radius is drawn as the player is, at
-`sim::position` of the person, with the frame its facing and motion give. They do not move yet; scripts will move them.
+`sim::position` of the person, with the frame its facing and motion give. They move by
+their event's movement code (`sim::moveOwn`, called last in a frame, drawing from the wild state's field generator;
+[field-movement.md](../re/field-movement.md#people-who-move-by-themselves)) and by scripts.
 
 | Event field | Used as | Confidence |
 |---|---|---|
@@ -184,9 +188,16 @@ moves up under the line before it (re/options.md, Text speed in the field).
 48 pixels at (0, 144); the frame surrounds a window of 27 by 4 tiles at tile (2, 19), the text starting at its
 corner. `confirmed` for style 0 by `tools/harness/message_frame.py`: the game's tile map, tiles and palettes as
 said, and with `pt_play --message 555,0,2 --picture OUT` the engine's box equals the game's, pixel for pixel, but
-for the arrow the game shows while pages follow, which we do not draw (O35). The style is the player's choice in the
+for the page's arrow, which that picture leaves out. The style is the player's choice in the
 options (O101). The archive holds 20 frame tile sets and 20 palettes, so the engine offers styles
 0-19, though the option's 5 bits could name 32: that 20 are offered is a `guess`.
+
+The arrow: beside a page that ends at a wait, 2 by 2 tiles stand over the frame's right side (columns 30 and 31, rows
+21 and 22). They are member 22 of `graphic/pl_winframe.narc`, three pictures of four tiles in the frame's colours;
+colour 0 leaves the frame's own, and the picture stands 3 pixels further left than its tiles. The first comes a frame
+after the last letter's wait, then 0, 1, 2, 1 round and round, 36 frames a round. `confirmed` by
+`tools/harness/message_arrow.py`; the game's changes are 8 and 10 frames apart in turn, ours 9. The Spear Pillar scene
+draws it too; the other screens with pages do not.
 
 Names: a buffer command in the text (group 0x01, `docs/re/text.md`) draws the message buffer its first parameter
 names, where it stands, in the same font. `confirmed` for command 0x0103 by `tools/harness/message_names.py`: with

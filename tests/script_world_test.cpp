@@ -698,27 +698,28 @@ void doors() {
 	tag(f, freeDoor);
 	f.op(setNumber).u16(0x4000).u16(2).op(cmd::end);
 	const Blob file = f.done();
-	for (const std::uint16_t m : {std::uint16_t{66}, std::uint16_t{70}}) {
+	constexpr std::uint16_t kHouseDoor = 66, kGlassDoor = 70;
+	for (const std::uint16_t m : {kHouseDoor, kGlassDoor}) {
 		model = m;
 		script::ScriptState s;
 		PT_CHECK(script::setVariable(s, 0x8004, 9) && script::start(s, one(file), {0, 0, 0}));
 		PT_CHECK(script::step(s, commands, one(file), in) && s.doors.size() == 1);
 		PT_CHECK((s.doors[0] == script::Door{77, 105, 875, m, 0, 0}));
-		PT_CHECK((s.sounds == std::vector<std::uint16_t>{static_cast<std::uint16_t>(m == 66 ? 1541 : 1544)}));
+		PT_CHECK((s.sounds == std::vector<std::uint16_t>{static_cast<std::uint16_t>(m == kHouseDoor ? 1541 : 1544)}));
 		PT_CHECK(script::load(script::save(s)) == s);
 		int steps = 0;
 		while (script::variable(s, 0x4000) == 0 && steps < 40) {
 			PT_CHECK(script::step(s, commands, one(file), in));
 			++steps;
 		}
-		PT_CHECK(steps == script::kDoorFrames && s.doors.at(0).animation == 1);
-		PT_CHECK(s.sounds.size() == (m == 66 ? 2u : 1u));
+		PT_CHECK(steps == (m == kHouseDoor ? 13 : 27) && s.doors.at(0).animation == 1);
+		PT_CHECK(s.sounds.size() == (m == kHouseDoor ? 2u : 1u));
 		steps = 0;
 		while (script::variable(s, 0x4000) == 1 && steps < 40) {
 			PT_CHECK(script::step(s, commands, one(file), in));
 			++steps;
 		}
-		PT_CHECK(steps == script::kDoorFrames && s.doors.empty() && s.contexts.empty());
+		PT_CHECK(steps == (m == kHouseDoor ? 14 : 28) && s.doors.empty() && s.contexts.empty());
 	}
 	// No door near: nothing is set up, and a later 363 fails; no field: 360 fails; tag 0 fails.
 	Builder g(1);

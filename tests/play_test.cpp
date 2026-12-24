@@ -279,7 +279,10 @@ void drawnVariableLook(const rom::Image &image, const fs::Tree &tree, apps::Play
 	};
 	const std::size_t with = indices();
 	person->unseen = true;
-	PT_CHECK(with > indices() && (*drawing)->notes().empty());
+	const std::size_t without = indices();
+	PT_CHECK(with > without && (*drawing)->notes().empty());
+	state.unseen = true;
+	PT_CHECK(without > indices());
 }
 
 // 602's balls (script-commands/600-699.md, Command 602) in zone 187, whose room has the machine: none before the first
@@ -593,6 +596,7 @@ void playersRom(Part &part) {
 	part.run(noticeDrawn, *image, tree, options);
 	part.run(warpsBack, *image, options);
 	part.run(walksOutOfDoor, *image, options);
+	part.run(warpPassages, *image, options);
 	part.run(liftsRide, *image, options);
 	part.run(liftRidesInPlay, *image, options);
 	part.run(triggerRunAndBike, *image, options);

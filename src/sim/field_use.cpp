@@ -266,7 +266,7 @@ Result<FieldState> Field::playUse(const FieldState &state, const script::ScriptS
 	next.motion = Motion::Stand;
 	next.frame = next.length = 0;
 	next.ride = Ride::Walk;
-	next.arrived = true;
+	next.arrived = Arrival::Warped;
 	next.push.reset();
 	next.talking.reset();
 	next.scripted.clear();

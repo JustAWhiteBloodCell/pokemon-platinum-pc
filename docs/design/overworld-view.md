@@ -29,7 +29,7 @@ counted by `tests/zone_test.cpp`.
 `ZoneOptions::around` draws every cell of the grid near a point instead, whatever zone each is in, each with its own
 zone's area for textures: what the camera sees from the player (`pt_zone --at X,Y,Z --around R`).
 
-What is not drawn yet: the grid's height plane (blocks are all at height 0; only two grids have one), lighting (O21),
+What is not drawn yet: lighting (O21),
 and anything that moves (characters, animated tiles, water).
 
 ## Doors
@@ -120,9 +120,32 @@ Evidence, `confirmed` for Route 201: from the block's eye, target and projection
 game (below). Two things the harness showed that a reader might assume otherwise: changing the distance or angles in
 RAM does not move the eye, even after the player walks a tile (the eye keeps its offset from the target), and changing
 the block's field of view or eye between frames does not change the game's picture (`--wide`). So the block records
-the camera as it was set up; the game does not rebuild its view from it every frame. Where the offset and projection
-come from when a zone is entered, and whether other zones (towns, caves, interiors) use other values, is not known
-(O22). `assets::FieldCamera` holds the Route 201 values; `assets::gameView` draws from a block as read.
+the camera as it was set up; the game does not rebuild its view from it every frame.
+
+**The settings.** Byte 0x15 of a zone's header picks one of 17 rows of 24 bytes in overlay 5, at offset 0x27D64 (RAM
+0x021F8AE4, named by the explainer):
+
+| Offset | Size | What |
+|---|---|---|
+| 0x00 | 4 | The distance, in 4096ths of a unit |
+| 0x04 | 2 x 3 | The angles, in 65536ths of a turn; only the first is not 0 |
+| 0x0C | 1 | 1 for a flat camera, without perspective: row 4 alone |
+| 0x0E | 2 | Half the vertical field of view |
+| 0x10, 0x14 | 4, 4 | The near and far planes |
+
+`confirmed` by `tools/harness/field_cameras.py`: warped into a zone of each of rows 0 to 15, the block's distance,
+angles, field of view and flat mark are the row's, and its eye is the distance times the sine table's entries (the
+height by the angle negated, the depth by the angle as it stands). The planes are the row's too, but in the Canalave
+Gym (zone 35, row 3), which has 100 and 1700. No zone names row 16. Row 0 is most outdoor zones' (189), row 4 the
+insides' (300), row 12 the caves' (60).
+
+A flat camera's picture is as high as its field of view is at the target: with row 4, 192 units, a pixel each. The
+game's projection matrix, whose copy is at 0x021C5A94, has no perspective there and has it with every other row
+(`confirmed`, the same run).
+
+`assets::readCameras` reads the settings, and the drawing takes the zone's each frame. Two things differ from the game
+(O22): it keeps the camera of the last warp when the player walks into another zone (`likely`, the explainer's reading),
+and its target follows the player's height late (13 frames after the height was written in RAM: `confirmed` once).
 
 ## Compared with the game
 
