@@ -32,6 +32,11 @@ void opening() {
 	PT_CHECK(wild.line && wild.line->entry == 965);
 	PT_CHECK((wild.cries == std::vector<apps::Cry>{{396, apps::kCryPlain, apps::kCryPanFoe}}));
 	PT_CHECK(runBeats(wild, pacing) == 2 * pacing.hold + pacing.sendOut && wild.menu == apps::BattleMenu::Commands);
+	// Shaymin's Sky form cries as 494, any other form as its species.
+	auto sky = battle(sim::battle::Kind::Wild);
+	sky.battlers[1].species = 492;
+	sky.battlers[1].form = 1;
+	PT_CHECK(apps::openBattle(sky, data(), text(), pacing).beats[0].number == 494);
 	apps::BattleScreen trainer = apps::openBattle(battle(sim::battle::Kind::Trainer), data(), text(), pacing);
 	PT_CHECK(trainer.beats.size() == 4 && trainer.beats[1].entry == 979);
 	// At half its HP or less a Pokémon appears with the weak cry.

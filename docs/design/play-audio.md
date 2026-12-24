@@ -6,7 +6,7 @@
 
 ## The kinds of sound
 
-The README counts these 27 kinds of sound the game plays: 21 are played, 6 are not (2026-12-23).
+The README counts these 27 kinds of sound the game plays: 22 are played, 5 are not (2026-12-23).
 
 | | Kind | Where |
 |---|---|---|
@@ -35,7 +35,7 @@ The README counts these 27 kinds of sound the game plays: 21 are played, 6 are n
 | 23 | The surfing music | The field's music |
 | 24 | The special battles' music (legendary Pokémon) | The battles' music |
 | 25 | Missing: a move's stopped and replayed sounds | |
-| 26 | Missing: the forms' cries | |
+| 26 | The forms' cries | Cries |
 | 27 | Missing: Chatot's recorded cry | |
 
 ## Cues
@@ -159,6 +159,9 @@ In a wild battle (`confirmed` by `tools/harness/audio_battle.py`, from grass-jit
 - Tackle's animation plays 1833 and the hit 1790 comes 65 frames later from outside the animations; Growl plays the
   attacker's cry in mode 9 at its volume 100, then a cry in mode 10 28 frames later, and 2058 from its animation.
 
+A Pokémon cries as its species, but Shaymin's Sky form as number 494 (`formats::sound::cryNumber`;
+[sound.md](../re/sound.md), Cries). Shaymin in its Sky form in other screens than the battle's cries as its Land form.
+
 The battle screen asks for them with Cry beats, which take no frame (battle-view.md): a single battle's foe as it
 opens (mode 11 at half its HP or less, else 0), the fighter after "Go!" as it opens and as it is switched in, and a
 fainting battler (mode 5) before the faint's wait; `BattlePlay::cries` gives them to the cue. Where each falls among
@@ -179,7 +182,7 @@ own timing against the game's. A double battle's moves ask for theirs the same w
 side. `battle_screen_test` checks the split on a synthetic script, and in play that Tackle's
 line asks for its sound with the scene on and none with it off.
 
-Rowan's talk is heard through `talkCue` ([intro.md](intro.md)), and the starter screen's cry joins the field's cue. Not done: Chatot's recorded cry and the forms' cries, the YES/NO menu's sound.
+Rowan's talk is heard through `talkCue` ([intro.md](intro.md)), and the starter screen's cry joins the field's cue. Not done: Chatot's recorded cry, the YES/NO menu's sound.
 
 ### Hits
 

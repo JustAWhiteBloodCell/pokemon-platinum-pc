@@ -103,12 +103,12 @@ BattleScreen openBattle(const BattleState &state, const sim::battle::Data &data,
 	for (std::size_t side = 0; side < 2; ++side) {
 		screen.drainHp[side] = std::uint32_t{state.battlers[side].hp} * 256;
 	}
-	screen.beats.push_back(cry(state.battlers[1].species, appearingCry(state.battlers[1]), 1));
+	screen.beats.push_back(cry(cryOf(state.battlers[1]), appearingCry(state.battlers[1]), 1));
 	if (state.kind == sim::battle::Kind::Wild) {
 		screen.beats.push_back(line(screen, text, pacing, kBattleBank, kWildAppeared, 1, pacing.hold));
 	}
 	screen.beats.push_back(line(screen, text, pacing, kBattleBank, kGo, 0, pacing.hold));
-	screen.beats.push_back(cry(state.battlers[0].species, kCryPlain, 0));
+	screen.beats.push_back(cry(cryOf(state.battlers[0]), kCryPlain, 0));
 	screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.sendOut});
 	return screen;
 }
@@ -385,7 +385,7 @@ void playSwitch(BattleScreen &screen, std::uint8_t member, const FighterLooks &l
 	screen.mustSwitch = false;
 	screen.beats.push_back({Beat::Kind::SendIn, 0, 0, 0, 0, 0});
 	screen.beats.push_back(line(text, pacing, kBattleBank, kGo, 0, pacing.hold, battlerName(*screen.coming, text).size()));
-	screen.beats.push_back(cry(screen.coming->species, kCryPlain, 0));
+	screen.beats.push_back(cry(cryOf(*screen.coming), kCryPlain, 0));
 	screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.sendOut});
 }
 

@@ -13,6 +13,7 @@
 
 #include "apps/battle_screen.h"
 #include "apps/menu_draw.h"
+#include "formats/sound.h"
 #include "sim/options.h"
 
 namespace pt::apps::battle_parts {
@@ -199,9 +200,12 @@ inline std::int8_t panOf(std::uint8_t side) {
 	return (side & 1) == 0 ? kCryPanPlayer : kCryPanFoe;
 }
 
-// Species `species`'s cry, in `mode`, from `side`'s place.
-inline Beat cry(std::uint16_t species, std::uint8_t mode, std::uint8_t side) {
-	return {Beat::Kind::Cry, 0, mode, side, 0, 0, 0, species};
+// The number `battler` cries as (play-audio.md, Cries).
+inline std::uint16_t cryOf(const Battler &battler) { return formats::sound::cryNumber(battler.species, battler.form); }
+
+// The cry of `number` (cryOf), in `mode`, from `side`'s place.
+inline Beat cry(std::uint16_t number, std::uint8_t mode, std::uint8_t side) {
+	return {Beat::Kind::Cry, 0, mode, side, 0, 0, 0, number};
 }
 
 // The sound of a hit on battler `target` whose effectiveness is `factor` percent, from the target's place.
@@ -301,9 +305,9 @@ bool drainFrame(std::uint32_t &hp, std::optional<std::uint64_t> &start, std::uin
 				const Beat &beat, std::uint32_t max, const Pacing &pacing, const DrainClock &clock);
 
 // The move's line `used`, split where its animation's sounds come: the line until the first, then waits between them;
-// the line stays shown through the waits. The animation starts as the line's letters are out.
+// the line stays shown through the waits. The animation starts as the line's letters are out. Its cry is `cries`'s (cryOf).
 void playUsed(std::deque<Beat> &beats, Beat used, const std::vector<formats::move_animation::Sound> &sounds,
-			  std::uint16_t species, std::uint8_t side);
+			  std::uint16_t cries, std::uint8_t side);
 
 // The HP battler `b` (drawn as `shown`, at `hp` so far this turn) ends at if it eats its berry now: it holds an item
 // the turn used up (or the battle ended), it got HP back from it, and it stands at half its maximum or less.

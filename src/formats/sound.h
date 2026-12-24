@@ -109,6 +109,8 @@ using NoteCycles = std::function<Result<std::optional<std::uint64_t>>(std::uint1
 // The bank, and wave archive, of a species' cry (docs/re/sound.md, Cries); its sequence is `crySequence`.
 inline constexpr std::size_t crySequence = 2;
 [[nodiscard]] std::size_t cryBank(std::uint16_t species);
+// The number a Pokémon cries as: its species, but Shaymin's Sky form cries as 494, after the last species.
+[[nodiscard]] std::uint16_t cryNumber(std::uint16_t species, std::uint8_t form);
 [[nodiscard]] Result<Bank> readBank(Bytes file);
 [[nodiscard]] Result<std::vector<Wave>> readWaveArchive(Bytes file);
 

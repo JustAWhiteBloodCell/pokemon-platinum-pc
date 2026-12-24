@@ -22,7 +22,7 @@ using namespace battle_parts;
 namespace battle_parts {
 
 void playUsed(std::deque<Beat> &beats, Beat used, const std::vector<formats::move_animation::Sound> &sounds,
-			  std::uint16_t species, std::uint8_t side) {
+			  std::uint16_t cries, std::uint8_t side) {
 	using Kind = formats::move_animation::SoundKind;
 	const std::uint32_t total = used.frames, start = used.out + kAnimationLead;
 	std::uint32_t now = 0, waited = 0;
@@ -44,7 +44,7 @@ void playUsed(std::deque<Beat> &beats, Beat used, const std::vector<formats::mov
 			beats.push_back(wait(at - now));
 		}
 		now = std::max(now, at);
-		beats.push_back(s.kind == Kind::Cry ? cry(species, s.mode, side)
+		beats.push_back(s.kind == Kind::Cry ? cry(cries, s.mode, side)
 															   : sound(s.number, static_cast<std::int8_t>(std::clamp(s.pan, -127, 127))));
 	}
 	if (first) {
@@ -128,7 +128,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 						 usedHold(pacing, data, action.move));
 		const bool animated = sounds != nullptr && pacing.move != pacing.moveNoScene && action.move < (*sounds)[self].size();
 		playUsed(screen.beats, used, animated ? (*sounds)[self][action.move] : std::vector<formats::move_animation::Sound>{},
-				 screen.shown.battlers[self].species, self);
+				 cryOf(screen.shown.battlers[self]), self);
 		if (!action.hit) {
 			screen.beats.push_back(line(screen, text, pacing, kBattleBank, static_cast<std::uint16_t>(kMissed + form), self, pacing.hold));
 			eat(self);
@@ -157,7 +157,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		eat(other);
 		if (hp[other] == 0) {
 			const Battler &fainted = other == 0 && screen.coming ? *screen.coming : screen.shown.battlers[other];
-			screen.beats.push_back(cry(fainted.species, kCryFaint, other));
+			screen.beats.push_back(cry(cryOf(fainted), kCryFaint, other));
 			screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.faint});
 			screen.beats.push_back(line(screen, text, pacing, kBattleBank,
 										static_cast<std::uint16_t>(kFainted + formOf(other, screen.shown)), other, pacing.hold));

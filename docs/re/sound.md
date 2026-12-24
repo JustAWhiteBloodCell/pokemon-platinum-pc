@@ -163,8 +163,13 @@ length of 0 in note-wait mode, so the track waits until the wave has played once
 note's key being the wave's own. For 14 species (1-493, 49 to 309 updates) the frame the cry's bit clears is within a
 frame of ceil((U × 174,592 + K) / 560,190) for one K (about 992,000), U the updates the engine counts, while the tick
 count at the end matches within one tick. 11 of 14 fit exactly; 54 and 384 end a frame sooner and 493 a frame later
-than the formula says, which is not explained (O54). Chatot's recorded cry and the forms' cries (the
-routine's other paths) are not read.
+than the formula says, which is not explained (O54). Chatot's recorded cry (the
+routine's other path) is not read.
+
+*The forms' cries* (`confirmed` by `tools/harness/audio_form_cry.py`): the routine takes a form beside the species, a
+battle's Pokémon's its own and the scripts' 76 form 0. Only Shaymin's form 1 (Sky) changes the cry: it is bank 494's,
+the last bank of a cry in the archive (62 frames against its form 0's 104). Unown, Deoxys, Burmy, Wormadam, Rotom and
+Giratina cry the same in form 1 as in form 0.
 
 **What decides nothing:** 764 of the 967 sequences end; 201 never end (a track takes the same jump twice with the same
 calls, so it repeats for ever); 2 hold a random or variable value, and their length is only known as they play.

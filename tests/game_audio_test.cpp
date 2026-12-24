@@ -206,6 +206,10 @@ void cryModes(const fs::Tree &tree) {
 		return out;
 	};
 	const Heard plain = hear({starly}), faint = hear({starly, apps::kCryFaint}), cut = hear({starly, 1});
+	// The Sky form's own cry (tools/harness/audio_form_cry.py): shorter than the Land form's.
+	const Heard land = hear({formats::sound::cryNumber(492, 0)}), sky = hear({formats::sound::cryNumber(492, 1)});
+	PT_CHECK(sky.frames > 0 && sky.frames < land.frames);
+	PT_CHECK(formats::sound::cryNumber(386, 1) == 386 && formats::sound::cryNumber(487, 1) == 487);
 	const Heard foe = hear({starly, apps::kCryPlain, apps::kCryPanFoe});
 	mono = true;
 	const Heard centred = hear({starly, apps::kCryPlain, apps::kCryPanFoe});

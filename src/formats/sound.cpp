@@ -370,6 +370,12 @@ Result<std::optional<std::uint32_t>> updatesToEnd(const Sequence &sequence, cons
 	return std::nullopt;
 }
 
+std::uint16_t cryNumber(std::uint16_t species, std::uint8_t form) {
+	constexpr std::uint16_t kShaymin = 492, kSkyCry = 494;
+	constexpr std::uint8_t kSky = 1;
+	return species == kShaymin && form == kSky ? kSkyCry : species;
+}
+
 std::size_t cryBank(std::uint16_t species) { return species == 0 || species > 0x1EF ? 1 : species; }
 
 NoteCycles waveCycles(const Archive &archive, std::size_t bank) {

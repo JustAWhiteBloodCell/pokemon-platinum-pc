@@ -75,9 +75,9 @@ DoubleScreen openDouble(const BattleState &state, const sim::battle::Data &data)
 
 void cryFoes(DoubleScreen &screen) {
 	const auto &foes = screen.shown.battlers;
-	screen.beats.push_front(cry(foes[3].species, appearingCry(foes[3]), 3));
+	screen.beats.push_front(cry(cryOf(foes[3]), appearingCry(foes[3]), 3));
 	screen.beats.push_front(wait(kDoubleCryGap));
-	screen.beats.push_front(cry(foes[1].species, appearingCry(foes[1]), 1));
+	screen.beats.push_front(cry(cryOf(foes[1]), appearingCry(foes[1]), 1));
 }
 
 void showDrain(DoubleScreen &screen, const DrainClock &clock) {
@@ -287,7 +287,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 			const std::uint8_t side = self & 1;
 			const bool animated = sounds != nullptr && pacing.move != pacing.moveNoScene && action.move < (*sounds)[side].size();
 			playUsed(screen.beats, used, animated ? (*sounds)[side][action.move] : std::vector<formats::move_animation::Sound>{},
-					 screen.shown.battlers[self].species, self);
+					 cryOf(screen.shown.battlers[self]), self);
 			lastUser = self;
 		}
 		if (!action.hit) {
@@ -319,7 +319,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		eat(self);
 		eat(other);
 		if (action.damage > 0 && hp[other] == 0) {
-			screen.beats.push_back(cry(screen.shown.battlers[other].species, kCryFaint, other));
+			screen.beats.push_back(cry(cryOf(screen.shown.battlers[other]), kCryFaint, other));
 			screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.faint});
 			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank,
 											  static_cast<std::uint16_t>(kFainted + doubleForm(other)), other, pacing.hold));
@@ -367,7 +367,7 @@ void playDoubleReplace(DoubleScreen &screen, const BattleState &after, const Bat
 	screen.coming = after;
 	screen.beats.push_back({Beat::Kind::SendIn, 0, 0, b, 0, 0});
 	screen.beats.push_back(line(text, pacing, kBattleBank, kGo, b, pacing.hold, battlerName(after.battlers[b], text).size()));
-	screen.beats.push_back(cry(after.battlers[b].species, kCryPlain, b));
+	screen.beats.push_back(cry(cryOf(after.battlers[b]), kCryPlain, b));
 	screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.sendOut});
 }
 
