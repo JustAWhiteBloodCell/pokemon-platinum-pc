@@ -253,8 +253,8 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			return std::unexpected(r.error());
 		}
 		next.last = Outcome::Caught;
-	} else if (out.hp == 0 && (b.battlers[1].hp != 0 || (b.reserves > 0 && !lead(next)))) {
-		// both down: Perish Song's (battle-moves.md, Perish Song)
+	} else if (out.hp == 0 && (b.battlers[1].hp != 0 || !lead(next))) {
+		// With both down and nobody left it is lost (battle.md, A faint at the turn's end).
 		if (lead(next)) {
 			next.battle = std::move(b);  // waiting for the player to send another in
 			state = std::move(next);
@@ -265,8 +265,6 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			turn->moneyLost = battle::moneyLost(next.party, next.badges, next.money, world.battle);
 			next.money -= turn->moneyLost;
 		}
-	} else if (next.keptParty && out.hp == 0 && b.reserves == 0 && !lead(next)) {
-		next.last = Outcome::Lost;  // a Frontier battle's draw is a loss (frontier-scripts.md, The Frontier's battles)
 	} else {
 		const auto wasOut = [&](std::size_t m) { return (unsigned{next.participants} >> m & 1u) != 0; };
 		battle::GainTerms terms{.out = 0, .place = b.place};

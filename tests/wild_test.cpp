@@ -369,6 +369,19 @@ void turnsAndReturn() {
 	PT_CHECK(wild::choose(doomed, w, {}));
 	PT_CHECK(!doomed.battle && doomed.last == wild::Outcome::Won && doomed.party[0].hp == 0);
 	PT_CHECK(doomed.party[0].experience == unsung.party[0].experience && doomed.party[1] == unsung.party[1]);
+
+	// Sand takes both at the turn's end with nobody left: the battle is lost (battle.md, A faint at the turn's end).
+	wild::State buried = walker(seedWhere(true));
+	buried.party = {member(1, 200)};
+	PT_CHECK(wild::arrive(buried, w, 0, grass, {12}));
+	for (Battler &b : buried.battle->battlers) {
+		b.hp = 60;  // a sixteenth of the maximum, and the blows of 1 Attack take less
+		b.maxHp = 960;
+		b.attack = b.spAttack = 1;
+	}
+	buried.battle->weather = battle::Weather::Sand;
+	buried.battle->weatherLeft = 5;
+	PT_CHECK(wild::choose(buried, w, {}) && !buried.battle && buried.last == wild::Outcome::Lost);
 }
 
 void trainers() {

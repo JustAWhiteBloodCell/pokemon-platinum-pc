@@ -509,8 +509,24 @@ cannot reach (Fire for a burn; Poison or Steel for poison) is burned (status bit
 (28) on the target passes it back to a user with no status, as it does paralysis.
 
 **The turn's end.** Each battler burned or poisoned loses an eighth of its maximum HP, rounded down, at least 1 (a
-burned Heatproof battler half that, at least 1: Abilities), with no draw, in the turn's order (the explainer reads
-the speed list, each battler's steps before the next's).
+burned Heatproof battler half that, at least 1: Abilities), with no draw of its own.
+
+**The order at the turn's end.** The battlers are sorted by speed anew as the moves are over (Speed), so a battler that
+Agility made the faster goes first though it moved second; at equal speeds that sort's own draw decides, not the turn's
+order. The weather's loss comes first, for one battler after the other in that order. Then each battler runs all its steps
+before the next one begins: Aqua Ring's gain, Leech Seed, poison or the burn, the curse.
+When a fall ends a single battle there (the wild foe's, a trainer's last, the player's last) the steps left do not
+come: the slower one keeps its HP and its own poison does nothing. The weather's loss is one step for both, so sand can
+take both, and only then is the battle over. A fall that leaves the player a member to send in ends nothing: the foe's
+steps still come, and it may fall too. With both down the player has lost when nobody is left, whatever the foe has
+(the lines of a loss are read), and has won when a member is left and the foe has none. Self-Destruct in the middle of
+the turn is the same: lost with the player's last, whichever side used it.
+`confirmed`, one run a case: `view_battle_end.py`'s ORDERS, both sides hurt, in wild and in trainer battles, with the
+faster on each side, six battles at equal speeds, and one double battle, four poisoned at four speeds.
+When a trainer's falls with a member left, the experience and a level come at once, then the player's own steps, then
+the next member (one run). The engine gives the experience after the turn's end (O277). Dry
+Skin's loss and gain going by speed with the weather's, and a hold's loss (Wrap) coming among the battler's own steps by
+speed, are `likely`, not run (O277).
 
 **A faint at the turn's end.** A battler the loss brings to 0 HP faints there, as one knocked out by a hit, in a single
 battle as in a double. In a single battle nothing more draws, neither the turn's closing pair nor the

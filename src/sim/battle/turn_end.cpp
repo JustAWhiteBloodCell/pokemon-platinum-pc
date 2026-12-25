@@ -32,8 +32,8 @@ constexpr std::array<WeatherLoss, 2> kWeatherLosses{{
 // eighth of its maximum HP, at least 1; in rain a holder below its maximum heals an eighth, at least 1. A faint from
 // it is refused.
 constexpr int kDrySkinShare = 8;
-Result<void> drySkinStep(BattleState &state, Weather w, const Data &data, Turn &turn) {
-	for (std::uint8_t b = 0; b < state.count; ++b) {
+Result<void> drySkinStep(BattleState &state, Weather w, const Data &data, Turn &turn, std::span<const std::uint8_t> order) {
+	for (const std::uint8_t b : order) {
 		Battler &x = state.battlers[b];
 		if (x.ability != Ability::DrySkin || x.hp == 0) {
 			continue;
@@ -58,7 +58,7 @@ Result<void> drySkinStep(BattleState &state, Weather w, const Data &data, Turn &
 	return {};
 }
 
-Result<void> weatherStep(BattleState &state, const Data &data, Turn &turn) {
+Result<void> weatherStep(BattleState &state, const Data &data, Turn &turn, std::span<const std::uint8_t> order) {
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		const std::uint8_t ability = state.battlers[b].ability;
 		if (weatherRefused(state.weather, ability, state.count == kDoubleCount)) {
@@ -78,9 +78,9 @@ Result<void> weatherStep(BattleState &state, const Data &data, Turn &turn) {
 	const Weather w = weatherAt(state);
 	const auto *loss = std::ranges::find(kWeatherLosses, w, &WeatherLoss::weather);
 	if (loss == kWeatherLosses.end()) {
-		return drySkinStep(state, w, data, turn);
+		return drySkinStep(state, w, data, turn, order);
 	}
-	for (std::uint8_t b = 0; b < state.count; ++b) {
+	for (const std::uint8_t b : order) {
 		Battler &x = state.battlers[b];
 		const bool spared = std::ranges::any_of(x.types, [&](std::uint8_t t) {
 			return std::ranges::any_of(loss->spared, [t](Type s) { return t == raw(s); });
@@ -273,6 +273,10 @@ Result<void> sapped(BattleState &state, std::uint8_t b, const Data &data, Turn &
 // Wrap and Bind), and the Future Sight's landing (its place in the order is a guess), and the lasting
 // effects' turns (battle-moves.md, Lucky Chant; Lock-On).
 Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const std::array<std::uint8_t, 4> &order) {
+	const std::span<const std::uint8_t> bySpeed(order.data(), state.count);
+	const auto ended = [&] {
+		return state.count == kSides && !(standing(state, 0) && standing(state, 1)) && battleEnds(state);
+	};
 	// An ability that acts with a status gained this turn, as Shed Skin's draw here (battle.md, Abilities).
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		if (standing(state, b) && !abilityPlayed(state.battlers[b], state.count == kDoubleCount)) {
@@ -294,10 +298,14 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 			x.hp = static_cast<std::uint16_t>(x.hp + turn.wished[b]);
 		}
 	}
-	if (auto r = weatherStep(state, data, turn); !r) {
+	if (auto r = weatherStep(state, data, turn, bySpeed); !r) {
 		return r;
 	}
-	for (std::uint8_t b = 0; b < state.count; ++b) {
+	if (ended()) {
+		return {};  // by the weather, which has hurt both
+	}
+	// Each battler runs its steps before the next one's (battle.md, The turn's end).
+	for (const std::uint8_t b : bySpeed) {
 		Battler &x = state.battlers[b];
 		// Aqua Ring heals before the losses (battle-moves.md, Aqua Ring).
 		if ((x.moveEffects & kAquaRing) != 0 && x.hp > 0) {
@@ -374,6 +382,9 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 		if ((x.condition & kTrapTurns) == 0) {
 			state.trapper[b] = kNoBattler;
 		}
+		if (ended()) {
+			return {};  // the battle is over: the slower one's steps do not come
+		}
 	}
 	// Petal Dance's step comes after the losses and before Yawn's (battle-moves.md, Petal Dance).
 	if (auto r = rampageStep(state, data, turn); !r) {
@@ -388,7 +399,7 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 		return r;
 	}
 	const std::array<bool, 4> stood{standing(state, 0), standing(state, 1), standing(state, 2), standing(state, 3)};
-	if (state.count == kSides && !(stood[0] && stood[1]) && battleEnds(state)) {
+	if (ended()) {
 		return {};  // the battle is over: no landing (battle-moves.md, Future Sight)
 	}
 	if (auto r = foreseenLanding(state, data, turn); !r) {

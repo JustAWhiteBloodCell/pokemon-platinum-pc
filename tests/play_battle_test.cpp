@@ -131,6 +131,24 @@ void grassToBattle(const rom::Image &image) {
 	            l.state().zone, l.state().x, l.state().z, l.scripts().contexts.empty() ? "ended" : "still runs", woke,
 	            l.scriptError().empty() ? "" : ", error: ", l.scriptError().c_str(), l.wild().party[0].hp);
 
+	// Both down with nobody left is lost too (battle.md, The order at the turn's end), and wakes the player at home.
+	apps::PlayOptions both = options;
+	both.money = 3500;
+	both.party.resize(1);
+	both.party[0].moves = {120, 0, 0, 0};  // Self-Destruct
+	both.party[0].pp = {5, 0, 0, 0};
+	both.party[0].attack = both.party[0].speed = 500;
+	auto blast = apps::Game::create(image, both);
+	PT_CHECK(blast.has_value());
+	if (!blast) {
+		return;
+	}
+	apps::Game &x = **blast;
+	walkToBattle(x);
+	const auto boom = x.battle() ? x.choose({}) : std::unexpected(rom::Error{"no battle"});
+	PT_CHECK(boom && !x.battle() && x.wild().last == sim::wild::Outcome::Lost && boom->gains.empty() && boom->moneyLost == 48);
+	PT_CHECK(x.state().zone == 414 && !x.scripts().contexts.empty() && x.scripts().number == 0x7E4);
+
 	// With respawn id 2 the player wakes in the Pokémon Center of zone 420, whose script (0x7E5) heals the party.
 	weak.respawn = 2;
 	auto atCentre = apps::Game::create(image, weak);

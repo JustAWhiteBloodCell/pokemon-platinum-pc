@@ -280,6 +280,37 @@ void faintsAtTheEnd() {
 			}
 		}
 	}
+	// Both would fall (battle.md, The turn's end): the faster goes first. After poison the fall that ends the battle
+	// spares the slower; sand hurts both before that.
+	const auto left = [&](bool foeFaster, std::uint8_t reserves, Weather w, std::uint32_t seeded) {
+		BattleState s = wild(0x5EED);
+		s.playerReserves = reserves;
+		s.battlers[foeFaster ? 1 : 0].speed = 90;
+		s.weather = w;
+		s.weatherLeft = 5;
+		for (std::uint8_t b = 0; b < 2; ++b) {
+			s.battlers[b].moves = {45, 0, 0, 0};  // Growl
+			s.battlers[b].hp = 1;
+			s.battlers[b].status = w == Weather::None && seeded == 0 ? kPoisoned : 0u;
+			s.battlers[b].moveEffects = seeded == 0 ? 0u : seeded | (1u - b);
+		}
+		PT_CHECK(step(s, {}, d) && s.over);
+		return std::pair<int, int>{s.battlers[0].hp, s.battlers[1].hp};
+	};
+	PT_CHECK(left(true, 0, Weather::None, 0) == std::pair(1, 0) && left(true, 1, Weather::None, 0) == std::pair(1, 0));
+	PT_CHECK(left(false, 0, Weather::None, 0) == std::pair(0, 1) && left(false, 1, Weather::None, 0) == std::pair(0, 0));
+	PT_CHECK(left(true, 0, Weather::None, kSeeded) == std::pair(2, 0) && left(false, 0, Weather::None, kSeeded) == std::pair(0, 2));
+	PT_CHECK(left(true, 0, Weather::Sand, 0) == std::pair(0, 0) && left(false, 1, Weather::Sand, 0) == std::pair(0, 0));
+	// The foe's fall in the sand ends the battle before the standing one's poison.
+	BattleState stands = wild(0x5EED);
+	stands.weather = Weather::Sand;
+	stands.weatherLeft = 5;
+	for (Battler &b : stands.battlers) {
+		b.moves = {45, 0, 0, 0};
+	}
+	stands.battlers[0].status = kPoisoned;
+	stands.battlers[1].hp = 1;
+	PT_CHECK(step(stands, {}, d) && stands.over && stands.battlers[1].hp == 0 && stands.battlers[0].hp == 23 - 23 / 16);
 }
 
 // Each ball's factor in tenths (battle.md, Catching), as the harness measured it.
