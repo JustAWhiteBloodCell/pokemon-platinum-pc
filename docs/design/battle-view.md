@@ -87,6 +87,8 @@ with 7, the player's id written before the battle, and one Spinda with its spots
 **Shadow.** The other side's Pokémon has a shadow under it, drawn before it: a 64 x 16 picture of
 `poketool/pokegra/pl_otherpoke.narc` (member 251, colours 252) whose size is the byte at + 0x58 of the species' record
 in `pl_poke_data.narc` (0 none) and whose place is the signed byte at + 0x57, dots to the right. The player's has none.
+In a double battle it stands one row lower than in a single one (`confirmed`, both foes of
+`tools/harness/view_battle_double.py`).
 
 **Place** (`apps::Game::battlePlace`). The background is bits 7-11 of the zone's header at + 0x16, and 1 on the water.
 The platforms' kind is the battle's terrain (saves.md, Terrain): from the tile the player stands on, else from the

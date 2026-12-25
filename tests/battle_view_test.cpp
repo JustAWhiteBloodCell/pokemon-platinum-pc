@@ -139,6 +139,14 @@ void doubleLayout() {
 		art.hpBoxes[b].rgba[(20 * 128 + 20) * 4] = static_cast<std::uint8_t>(100 + b);
 		art.hpBoxes[b].rgba[(20 * 128 + 20) * 4 + 3] = 255;
 	}
+	// A foe's shadow stands 68 rows under its place, a row lower than in a single battle.
+	apps::DoubleArt shaded = art;
+	shaded.hpBoxes = {};
+	const auto dark = static_cast<std::size_t>(assets::kShadowWidth) * assets::kShadowHeight;
+	shaded.sprites[3].shadow = {assets::kShadowWidth, assets::kShadowHeight, std::vector<std::uint8_t>(dark * 4, 255)};
+	const render::Picture shadows = apps::doubleBattlePicture(shaded);
+	const auto middle = static_cast<std::uint32_t>(136 + assets::kSpriteSize / 2);
+	PT_CHECK(at(shadows, middle, 3 + 67)[0] == 9 && at(shadows, middle, 3 + 68)[0] == 255);
 	const render::Picture boxes = apps::doubleBattlePicture(art);
 	for (std::size_t b = 0; b < 4; ++b) {
 		const auto x = static_cast<std::uint32_t>(apps::kDoubleHpBoxAt[b][0] + 20), y = static_cast<std::uint32_t>(apps::kDoubleHpBoxAt[b][1] + 20);

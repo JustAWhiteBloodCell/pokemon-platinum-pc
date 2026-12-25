@@ -273,6 +273,7 @@ Placed sprite(const assets::PokemonSprite &s, std::array<std::int32_t, 2> at, co
 
 // Its shadow, from the sprite's place without its height and rise.
 constexpr std::int64_t kShadowLeft = (assets::kSpriteSize - assets::kShadowWidth) / 2, kShadowTop = 67;
+constexpr std::int32_t kDoubleShadowLower = 1;  // in a double battle
 Placed shadow(const assets::PokemonSprite &s, std::array<std::int32_t, 2> at, const PokemonShown &shown = {}, std::int64_t slide = 0) {
 	return {&s.shadow, at[0] + slide + kShadowLeft + s.shadowShift, at[1] + kShadowTop, shown.tint, kMixParts, shown.size,
 			assets::kShadowHeight / 2};
@@ -318,7 +319,7 @@ render::Picture doubleBattlePicture(const DoubleArt &art) {
 	constexpr std::array<std::size_t, 4> kOrder{3, 1, 0, 2};
 	for (const std::size_t b : kOrder) {
 		if (!stage.pokemon[b].hidden) {
-			placed.push_back(shadow(art.sprites[b], kDoubleSpriteAt[b], stage.pokemon[b]));
+			placed.push_back(shadow(art.sprites[b], {kDoubleSpriteAt[b][0], kDoubleSpriteAt[b][1] + kDoubleShadowLower}, stage.pokemon[b]));
 		}
 	}
 	for (const std::size_t b : kOrder) {

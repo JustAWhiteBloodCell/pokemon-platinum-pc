@@ -6,7 +6,7 @@ double battle of doubles-trainer-interp.dst (the player's two Turtwig against Ma
 Claims checked:
 - The HP boxes are objects of 64 x 64 in pairs, with top lefts (128, 75), (0, -12), (134, 104) and (-6, 17) by
   battler.
-- Every pixel the engine's sprites cover above the message box (`pt_battle_view --double 387,81,387,280
+- Every pixel the engine's sprites and shadows cover above the message box, but under an HP box (`pt_battle_view --double 387,81,387,280
   --genderless-battler 1 --sprites-only`) equals the game's with only BG0 shown, but in the player's two, which the
   game draws one row lower at this frame (their bob).
 - Every pixel of the game's objects (only OBJ shown) in the four boxes above the message box equals the engine's
@@ -76,13 +76,14 @@ def main() -> int:
 		return tuple(c >> 3 for c in top[3 * (256 * y + x):3 * (256 * y + x) + 3])
 
 	engine_sprites, engine = mf.read_ppm(sys.argv[3]), mf.read_ppm(sys.argv[2])
-	covered = [(x, y) for (x, y), c in engine_sprites.items() if c != MAGENTA and y < 144]
+	# Not where a box is over a sprite or its shadow in the engine's own picture.
+	covered = [(x, y) for (x, y), c in engine_sprites.items() if c != MAGENTA and y < 144 and engine[x, y] == c]
 	wrong = [(x, y) for x, y in covered if tuple(c >> 3 for c in engine_sprites[x, y]) != game(sprites_top, x, y)]
 	players = [(x, y) for x, y in wrong if x < 128 and y >= 73]
 	foes = [p for p in wrong if p not in players]
 	lowered = [(x, y) for x, y in players if y + 1 < 192 and tuple(c >> 3 for c in engine_sprites[x, y]) == game(sprites_top, x, y + 1)]
 	check(len(covered) > 1000 and not foes and len(lowered) * 10 >= len(players) * 9,
-		  f"sprites: {len(covered)} pixels, the foes' all equal; {len(players)} of the player's differ, {len(lowered)} "
+		  f"sprites: {len(covered)} pixels, {len(foes)} of the foes' differ {foes[:4]}; {len(players)} of the player's differ, {len(lowered)} "
 		  f"of them equal one row lower")
 	back = tuple(((backdrop >> s) & 31) for s in (0, 5, 10))
 	for battler, (bx, by) in BOX_AT.items():
