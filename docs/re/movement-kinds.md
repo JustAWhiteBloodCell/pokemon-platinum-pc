@@ -1,8 +1,9 @@
 # Movement kinds
 
-The README's Overworld row counts the ways the player moves over the field, or is moved by it, that play does as the
-game does. A kind counts as done when play has it with the game's timings and the section named shows how it was checked.
-Twenty-one of the 23 are done.
+The ways the player moves over the field, or is moved by it, that the README's Overworld row counts. A kind is done
+when play has it with the game's timings and the section in "Where" shows how it was checked.
+
+Done: 21 of 23.
 
 | # | Kind | Play | Where |
 |---|---|---|---|
@@ -32,6 +33,12 @@ Twenty-one of the 23 are done.
 
 ## The Distortion World
 
-The explainer's reading (`likely`) is in [distortion-world.md](distortion-world.md). The engine has the walk on the
-regions' planes, the plane transitions and the hop there (`sim::distortion`), but none is checked in the harness yet.
-The hop on the normal map (plane 1) and the lifts between its zones are not made.
+The explainer's reading (`likely`) is in [distortion-world.md](distortion-world.md).
+
+| Part | Engine | Harness check |
+|---|---|---|
+| Walk on the regions' planes | made (`sim::distortion`) | none yet |
+| Plane transitions | made (`sim::distortion`) | none yet |
+| The hop on the regions' planes | made (`sim::distortion`) | none yet |
+| The hop on the normal map (plane 1) | not made | none |
+| Lifts between the normal map's zones | not made | none |
