@@ -8,8 +8,8 @@ harness tool do not record its start state or CPU mode. Scripts themselves are i
 zones, the four sections' layout, the zero words, the ranges of the signs, warps and triggers and of people word 12,
 that every event lies inside its grid, where warps lead, that script numbers resolve and that every file is some
 zone's. Every other `confirmed` row names its own run or test, or says no checker tests it. Layouts and ranges are
-`confirmed`; no checker tests the ranges of people words 0, 2, 4, 6, 8, 14, 16, 20, 22 and 30 or of the triggers'
-value (O292). **The meaning of most fields is a `guess`**
+`confirmed`; `check_events.py` tests the ranges of people words 0, 2, 4, 6, 8, 14, 16, 20, 22 and 30 and of the
+triggers' value, each end met. **The meaning of most fields is a `guess`**
 from where the values fall, until the harness shows them ([Harness questions](#harness-questions)).
 
 ## Where

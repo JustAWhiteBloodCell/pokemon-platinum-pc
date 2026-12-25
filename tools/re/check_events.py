@@ -21,6 +21,10 @@ BLOCK = 32
 WARP_ELSEWHERE = 0xFFF
 # The one sign whose script number names no entry: zone 45, number 45, past its file's 22 entries.
 DANGLING = {(45, "signs", 45)}
+# Each word's range, both ends met in the ROM: offset in the record, least value, greatest value.
+PEOPLE_RANGES = ((0, 0, 50), (2, 1, 262), (4, 0, 54), (6, 0, 7), (8, 0, 1339), (14, 0, 117), (16, 0, 6),
+                 (20, 0, 13), (22, 0, 10), (30, 0, 30))
+TRIGGER_RANGES = ((12, 0, 12),)
 
 
 def read_events(m):
@@ -80,6 +84,15 @@ def main():
 		except ValueError:
 			files.append(None)
 			claim(False, "event files: four sections, each a count and records of 20, 32, 12 and 16 bytes")
+	spans = {}
+
+	def in_range(section, r, word_ranges):
+		for offset, lo, hi in word_ranges:
+			v = struct.unpack_from("<H", r, offset)[0]
+			claim(lo <= v <= hi, f"{section}: word {offset} is {lo}-{hi}")
+			least, most = spans.get((section, offset), (v, v))
+			spans[section, offset] = (min(least, v), max(most, v))
+
 	for f in files:
 		if f is None:
 			continue
@@ -91,6 +104,7 @@ def main():
 		for r in f["people"]:
 			claim(r[18:20] == b"\0\0" and r[28:30] == b"\0\0", "people: words 18 and 28 zero")
 			claim(struct.unpack_from("<H", r, 12)[0] <= 3, "people: word 12 is 0-3")
+			in_range("people", r, PEOPLE_RANGES)
 		for r in f["warps"]:
 			claim(r[8:] == bytes(4), "warps: the last 4 bytes zero")
 		for r in f["triggers"]:
@@ -98,6 +112,14 @@ def main():
 			claim(0x4000 <= var < 0x8000, "triggers: word 14 is a saved variable, 0x4000-0x7FFF")
 			claim(r[10:12] == b"\0\0" and all(struct.unpack_from("<H", r, k)[0] >= 1 for k in (6, 8)),
 			      "triggers: word 10 zero, width and depth at least 1")
+			in_range("triggers", r, TRIGGER_RANGES)
+	ends_unmet = []
+	for section, word_ranges in (("people", PEOPLE_RANGES), ("triggers", TRIGGER_RANGES)):
+		for offset, lo, hi in word_ranges:
+			met = spans.get((section, offset)) == (lo, hi)
+			claim(met, "people and triggers: each range's least and greatest values are met")
+			if not met:
+				ends_unmet.append(f"{section} word {offset} is {lo}-{hi}, seen {spans.get((section, offset))}")
 
 	h = rom.header
 	arm9 = rom.data[h.arm9[0]:h.arm9[0] + h.arm9[3]]
@@ -162,6 +184,8 @@ def main():
 	      f"a script; {counts['warps to elsewhere']} warps to FFF")
 	for what, n in seen.items():
 		print(f"  {'ok ' if not bad[what] else 'BAD'} {what}: {n - bad[what]} of {n}")
+	for line in ends_unmet:
+		print(f"      {line}")
 	return 1 if bad else 0
 
 
