@@ -37,11 +37,13 @@ constexpr const char *kFragmentCode = R"(#version 330 core
 in vec4 passedColor;
 in vec2 passedUv;
 uniform sampler2D image;
-uniform uint polygonId;
+uniform uint polygonId, fogged;
 layout(location = 0) out vec4 outColor;
 // For edge marking, the polygon ID / 255, blended over what is drawn by its alpha: 1 where the pixel is opaque, else
 // 0, which keeps the ID beneath (the DS keeps a translucent pixel's).
 layout(location = 1) out vec4 outId;
+// Whether the pixel has fog, blended the same way: one that is not opaque keeps the flag beneath only if it is fogged.
+layout(location = 2) out vec4 outFogged;
 // The DS's modulation (open-items.md O21): texture and vertex colours as 6-bit values, a 5-bit one doubled and 1
 // added if not 0, multiplied as ((t + 1)(v + 1) - 1) / 64, rounding down. The pictures keep 5 bits a colour,
 // widened to 8 as the pictures' own are (c << 3 | c >> 2).
@@ -54,7 +56,9 @@ void main() {
 	vec3 product = floor(((six(texel.rgb) + 1.0) * (six(passedColor.rgb) + 1.0) - 1.0) / 64.0);
 	vec3 five = floor(product / 2.0);
 	outColor = vec4((five * 8.0 + floor(five / 4.0)) / 255.0, passedColor.a * texel.a);
-	outId = vec4(float(polygonId) / 255.0, 0.0, 0.0, outColor.a * 31.0 >= 30.5 ? 1.0 : 0.0);  // opaque: alpha 31 of 31
+	bool opaque = outColor.a * 31.0 >= 30.5;  // alpha 31 of 31
+	outId = vec4(float(polygonId) / 255.0, 0.0, 0.0, opaque ? 1.0 : 0.0);
+	outFogged = vec4(float(fogged), 0.0, 0.0, opaque || fogged == 0u ? 1.0 : 0.0);
 	// The DS draws nothing for a texel of alpha 0, not even depth, so what lies behind it still shows.
 	if (outColor.a <= 0.0) {
 		discard;
@@ -73,36 +77,79 @@ constexpr const char *kEdgeFragmentCode = R"(#version 330 core
 uniform sampler2D ids;  // polygon IDs / 255
 uniform sampler2D depths;
 uniform sampler2D colors;  // as drawn, before this pass
+uniform sampler2D fogs;  // 1 where a pixel has fog
 uniform uint edgeColors[8];
-uniform int step, top, bottom;
+uniform int dsPixel, top, bottom;
+uniform uint marksEdges, hasFog;
+uniform uint fogDensity[8];
+uniform int fogOffset, fogSlope;
+uniform uint fogColor;
 out vec4 outColor;
 uint idAt(ivec2 at) { return uint(texelFetch(ids, at, 0).r * 255.0 + 0.5); }
 vec3 fiveBits(vec3 c) { return floor(c * 31.0 + 0.5); }
-void main() {
-	ivec2 at = ivec2(gl_FragCoord.xy);
+vec3 bytes(uint c) { return vec3(float(c & 255u), float(c >> 8 & 255u), float(c >> 16 & 255u)) / 255.0; }
+// The fog's share of a pixel at a depth, in 128ths.
+float densityAt(int entry) {
+	uint i = uint(clamp(entry, 0, 31));
+	uint density = fogDensity[i / 4u] >> (8u * (i % 4u)) & 255u;
+	return density == 127u ? 128.0 : float(density);
+}
+float fogAt(float depth) {
+	float at = (depth * 32767.0 - float(fogOffset)) / float(0x400 >> fogSlope) - 1.0;
+	float low = floor(at);
+	int entry = int(clamp(low, -1.0, 32.0));
+	return mix(densityAt(entry), densityAt(entry + 1), at - low);
+}
+// Colours in 6 bits a channel, as the DS mixes them: a 5-bit one doubled and 1 added if not 0.
+vec3 sixBits(vec3 c) {
+	vec3 five = fiveBits(c);
+	return five * 2.0 + step(vec3(0.5), five);
+}
+vec3 widened(vec3 five) { return (five * 8.0 + floor(five / 4.0)) / 255.0; }
+// The color of an edge at a pixel, if it is one.
+bool edgeAt(ivec2 at, float depth, out vec3 color) {
 	uint id = idAt(at);
-	float depth = texelFetch(depths, at, 0).r;
 	int width = textureSize(ids, 0).x;
-	ivec2 offsets[4] = ivec2[4](ivec2(step, 0), ivec2(-step, 0), ivec2(0, step), ivec2(0, -step));
+	ivec2 offsets[4] = ivec2[4](ivec2(dsPixel, 0), ivec2(-dsPixel, 0), ivec2(0, dsPixel), ivec2(0, -dsPixel));
 	for (int i = 0; i < 4; ++i) {
 		ivec2 next = at + offsets[i];
 		if (next.x < 0 || next.x >= width || next.y < top || next.y >= bottom) {
 			continue;
 		}
 		if (idAt(next) != id && depth < texelFetch(depths, next, 0).r) {
-			uint c = edgeColors[id / 8u];
-			vec3 edge = vec3(float(c & 255u), float(c >> 8 & 255u), float(c >> 16 & 255u)) / 255.0;
-			vec3 mixed = floor((fiveBits(edge) + fiveBits(texelFetch(colors, next, 0).rgb)) / 2.0);
-			outColor = vec4((mixed * 8.0 + floor(mixed / 4.0)) / 255.0, 1.0);
-			return;
+			vec3 edge = bytes(edgeColors[id / 8u]);
+			color = widened(floor((fiveBits(edge) + fiveBits(texelFetch(colors, next, 0).rgb)) / 2.0));
+			return true;
 		}
 	}
-	discard;
+	return false;
+}
+void main() {
+	ivec2 at = ivec2(gl_FragCoord.xy);
+	float depth = texelFetch(depths, at, 0).r;
+	vec3 color = texelFetch(colors, at, 0).rgb;
+	vec3 edge;
+	bool marked = marksEdges != 0u && edgeAt(at, depth, edge);
+	if (marked) {
+		color = edge;
+	}
+	bool fogged = hasFog != 0u && texelFetch(fogs, at, 0).r > 0.5;
+	if (fogged) {
+		float density = floor(fogAt(depth));
+		vec3 fog = sixBits(bytes(fogColor));
+		color = widened(floor(floor((sixBits(color) * (128.0 - density) + fog * density) / 128.0) / 2.0));
+	}
+	if (!marked && !fogged) {
+		discard;
+	}
+	outColor = vec4(color, 1.0);
 }
 )";
 // The texture units the edge pass reads the IDs, the depth and the colors from, and its triangle's corners.
-constexpr GLint kIdUnit = 1, kDepthUnit = 2, kBehindUnit = 3;
+constexpr GLint kIdUnit = 1, kDepthUnit = 2, kBehindUnit = 3, kFogUnit = 4;
 constexpr GLsizei kEdgeCorners = 3;
+// What the batches draw into: the color and the IDs, and fog's flags only for a scene with fog.
+constexpr std::array<GLenum, 3> kDrawn{GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2};
 constexpr GLfloat kIdScale = 255;  // a polygon ID is kept as ID / 255
 
 struct GlTexture final : TextureData {
@@ -281,15 +328,16 @@ std::expected<void, Error> GlRenderer::makeImages() {
 	// Plain 8 bits, as in Vulkan: values are blended and stored as they are, without gamma.
 	image(color_, GL_RGBA8);
 	texture(ids_, GL_R8, GL_RED, GL_UNSIGNED_BYTE);
+	texture(fogs_, GL_R8, GL_RED, GL_UNSIGNED_BYTE);
 	texture(depth_, GL_DEPTH_COMPONENT32F, GL_DEPTH_COMPONENT, GL_FLOAT);
 	texture(behind_, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
 	gl.GenFramebuffers(1, &frame_);
 	gl.BindFramebuffer(GL_FRAMEBUFFER, frame_);
 	gl.FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color_);
 	gl.FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, ids_, 0);
+	gl.FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT2, GL_TEXTURE_2D, fogs_, 0);
 	gl.FramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depth_, 0);
-	const std::array<GLenum, 2> both{GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
-	gl.DrawBuffers(static_cast<GLsizei>(both.size()), both.data());
+	gl.DrawBuffers(static_cast<GLsizei>(kDrawn.size()), kDrawn.data());
 	if (gl.CheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
 		return failed("images that cannot be drawn into");
 	}
@@ -346,6 +394,7 @@ std::expected<void, Error> GlRenderer::makeProgram() {
 	program_ = *colors;
 	transform_ = gl.GetUniformLocation(program_, "transform");
 	polygonId_ = gl.GetUniformLocation(program_, "polygonId");
+	fogged_ = gl.GetUniformLocation(program_, "fogged");
 	gl.UseProgram(program_);
 	gl.Uniform1i(gl.GetUniformLocation(program_, "image"), 0);
 	auto edges = link(kEdgeVertexCode, kEdgeFragmentCode);
@@ -357,10 +406,17 @@ std::expected<void, Error> GlRenderer::makeProgram() {
 	gl.Uniform1i(gl.GetUniformLocation(edgeProgram_, "ids"), kIdUnit);
 	gl.Uniform1i(gl.GetUniformLocation(edgeProgram_, "depths"), kDepthUnit);
 	gl.Uniform1i(gl.GetUniformLocation(edgeProgram_, "colors"), kBehindUnit);
+	gl.Uniform1i(gl.GetUniformLocation(edgeProgram_, "fogs"), kFogUnit);
 	edgeColors_ = gl.GetUniformLocation(edgeProgram_, "edgeColors");
-	edgeStep_ = gl.GetUniformLocation(edgeProgram_, "step");
+	edgeStep_ = gl.GetUniformLocation(edgeProgram_, "dsPixel");
 	edgeTop_ = gl.GetUniformLocation(edgeProgram_, "top");
 	edgeBottom_ = gl.GetUniformLocation(edgeProgram_, "bottom");
+	marksEdges_ = gl.GetUniformLocation(edgeProgram_, "marksEdges");
+	hasFog_ = gl.GetUniformLocation(edgeProgram_, "hasFog");
+	fogDensity_ = gl.GetUniformLocation(edgeProgram_, "fogDensity");
+	fogOffset_ = gl.GetUniformLocation(edgeProgram_, "fogOffset");
+	fogSlope_ = gl.GetUniformLocation(edgeProgram_, "fogSlope");
+	fogColor_ = gl.GetUniformLocation(edgeProgram_, "fogColor");
 	return noErrors(gl, "program");
 }
 
@@ -384,7 +440,7 @@ GlRenderer::~GlRenderer() {
 		gl.DeleteFramebuffers(1, &frame);
 	}
 	gl.DeleteRenderbuffers(1, &color_);
-	for (const GLuint texture : {ids_, depth_, behind_}) {
+	for (const GLuint texture : {ids_, fogs_, depth_, behind_}) {
 		gl.DeleteTextures(1, &texture);
 	}
 }
@@ -419,6 +475,8 @@ std::expected<void, Error> GlRenderer::draw(const Scene &scene) {
 	}
 	const GlFunctions &gl = device_->gl();
 	gl.BindFramebuffer(GL_FRAMEBUFFER, frame_);
+	const bool fog = hasFog(scene, settings_.layout);
+	gl.DrawBuffers(static_cast<GLsizei>(fog ? kDrawn.size() : kDrawn.size() - 1), kDrawn.data());
 	gl.Disable(GL_DITHER);
 	gl.Enable(GL_DEPTH_TEST);
 	gl.Enable(GL_SCISSOR_TEST);
@@ -436,11 +494,14 @@ std::expected<void, Error> GlRenderer::draw(const Scene &scene) {
 	}
 	// Blending leaves the picture's alpha alone.
 	gl.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
-	gl.Enablei(GL_BLEND, 1);  // the polygon IDs, kept beneath a pixel that is not opaque
+	// The polygon IDs and the fog's flags: the shader's alpha tells which are kept beneath.
+	gl.Enablei(GL_BLEND, 1);
+	gl.Enablei(GL_BLEND, 2);
 	const auto width = static_cast<GLsizei>(extent_.width);
 	const auto height = static_cast<GLsizei>(kDsScreen.height * settings_.scale);
 	const std::size_t screens = screensOf(settings_.layout);
 	const GLfloat farthest = 1;
+	constexpr std::array<GLfloat, 4> kNoFog{};
 	for (std::size_t s = 0; s < screens; ++s) {
 		const Screen &screen = s == 0 ? scene.main : scene.other;
 		const auto bottom = static_cast<GLint>(static_cast<std::size_t>(height) * s);
@@ -450,6 +511,9 @@ std::expected<void, Error> GlRenderer::draw(const Scene &scene) {
 		gl.ClearBufferfv(GL_DEPTH, 0, &farthest);
 		const std::array<GLfloat, 4> clearId{screen.edges ? screen.edges->clearId / kIdScale : 0, 0, 0, 0};
 		gl.ClearBufferfv(GL_COLOR, 1, clearId.data());
+		if (fog) {
+			gl.ClearBufferfv(GL_COLOR, 2, kNoFog.data());
+		}
 		gl.UniformMatrix4fv(transform_, 1, GL_FALSE, screen.transform.data());
 		// Only what is not as in the batch before.
 		const Material *last = nullptr;
@@ -468,6 +532,9 @@ std::expected<void, Error> GlRenderer::draw(const Scene &scene) {
 			if (last == nullptr || last->polygonId != material.polygonId) {
 				gl.Uniform1ui(polygonId_, material.polygonId);
 			}
+			if (last == nullptr || last->fogged != material.fogged) {
+				gl.Uniform1ui(fogged_, material.fogged ? 1 : 0);
+			}
 			gl.DrawElements(GL_TRIANGLES, static_cast<GLsizei>(batch.count), GL_UNSIGNED_INT,
 							reinterpret_cast<const void *>(std::size_t{batch.first} * sizeof(std::uint32_t)));
 			last = &material;
@@ -475,6 +542,7 @@ std::expected<void, Error> GlRenderer::draw(const Scene &scene) {
 	}
 	gl.Disablei(GL_BLEND, 0);
 	gl.Disablei(GL_BLEND, 1);
+	gl.Disablei(GL_BLEND, 2);
 	drawEdges(scene);
 	gl.Disable(GL_SCISSOR_TEST);
 	drawn_ = true;
@@ -484,7 +552,7 @@ std::expected<void, Error> GlRenderer::draw(const Scene &scene) {
 void GlRenderer::drawEdges(const Scene &scene) {
 	const GlFunctions &gl = device_->gl();
 	const std::size_t screens = screensOf(settings_.layout);
-	if (!scene.main.edges && (screens < 2 || !scene.other.edges)) {
+	if (!isFinished(scene.main) && (screens < 2 || !isFinished(scene.other))) {
 		return;
 	}
 	// The pass reads the colors drawn from a copy, as it writes over them.
@@ -503,22 +571,32 @@ void GlRenderer::drawEdges(const Scene &scene) {
 	gl.BindTexture(GL_TEXTURE_2D, depth_);
 	gl.ActiveTexture(GL_TEXTURE0 + kBehindUnit);
 	gl.BindTexture(GL_TEXTURE_2D, behind_);
+	gl.ActiveTexture(GL_TEXTURE0 + kFogUnit);
+	gl.BindTexture(GL_TEXTURE_2D, fogs_);
 	gl.ActiveTexture(GL_TEXTURE0);
 	const auto height = static_cast<GLsizei>(kDsScreen.height * settings_.scale);
 	for (std::size_t s = 0; s < screens; ++s) {
 		const Screen &screen = s == 0 ? scene.main : scene.other;
-		if (!screen.edges) {
+		if (!isFinished(screen)) {
 			continue;
 		}
 		const auto bottom = static_cast<GLint>(static_cast<std::size_t>(height) * s);
 		gl.Viewport(0, bottom, width, height);
 		gl.Scissor(0, bottom, width, height);
-		std::array<GLuint, kEdgeColors> colors{};
-		for (std::size_t i = 0; i < kEdgeColors; ++i) {
-			const auto &c = screen.edges->colors[i];
-			colors[i] = GLuint{c[0]} | GLuint{c[1]} << 8 | GLuint{c[2]} << 16;
+		gl.Uniform1ui(marksEdges_, screen.edges ? 1 : 0);
+		if (screen.edges) {
+			std::array<GLuint, kEdgeColors> colors{};
+			std::ranges::transform(screen.edges->colors, colors.begin(), packed);
+			gl.Uniform1uiv(edgeColors_, static_cast<GLsizei>(colors.size()), colors.data());
 		}
-		gl.Uniform1uiv(edgeColors_, static_cast<GLsizei>(colors.size()), colors.data());
+		gl.Uniform1ui(hasFog_, screen.fog ? 1 : 0);
+		if (screen.fog) {
+			const auto density = packedDensity(*screen.fog);
+			gl.Uniform1uiv(fogDensity_, static_cast<GLsizei>(density.size()), density.data());
+			gl.Uniform1i(fogOffset_, screen.fog->offset);
+			gl.Uniform1i(fogSlope_, screen.fog->slope);
+			gl.Uniform1ui(fogColor_, packed(screen.fog->color));
+		}
 		gl.Uniform1i(edgeStep_, static_cast<GLint>(settings_.scale));
 		gl.Uniform1i(edgeTop_, bottom);
 		gl.Uniform1i(edgeBottom_, bottom + height);

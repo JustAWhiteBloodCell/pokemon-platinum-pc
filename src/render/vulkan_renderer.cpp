@@ -60,14 +60,19 @@ std::expected<std::unique_ptr<VulkanRenderer>, Error> VulkanRenderer::make(const
 						   VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VK_IMAGE_ASPECT_DEPTH_BIT);
 	auto ids = makeImage(device, renderer.extent_, kIds, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
 						 VK_IMAGE_ASPECT_COLOR_BIT);
+	auto fogs = makeImage(device, renderer.extent_, kIds, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+						  VK_IMAGE_ASPECT_COLOR_BIT);
 	auto behind = makeImage(device, renderer.extent_, kColor, VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
 							VK_IMAGE_ASPECT_COLOR_BIT);
-	if (!color || !depth || !ids || !behind) {
-		return std::unexpected(!color ? color.error() : !depth ? depth.error() : !ids ? ids.error() : behind.error());
+	for (const auto *image : {&color, &depth, &ids, &fogs, &behind}) {
+		if (!*image) {
+			return std::unexpected(image->error());
+		}
 	}
 	renderer.color_ = std::move(*color);
 	renderer.depth_ = std::move(*depth);
 	renderer.ids_ = std::move(*ids);
+	renderer.fogs_ = std::move(*fogs);
 	renderer.behind_ = std::move(*behind);
 	if (auto done = renderer.makePipelines(); !done) {
 		return std::unexpected(done.error());

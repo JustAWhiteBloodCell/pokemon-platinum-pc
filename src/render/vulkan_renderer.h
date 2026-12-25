@@ -52,7 +52,7 @@ public:
 
 private:
 	[[nodiscard]] std::expected<void, Error> makePipelines();
-	// Edge marking's pass (types.h, EdgeMarking): its layout and set, which read `ids_`, `depth_` and `behind_`, and its
+	// The pass of edge marking and fog (types.h): its layout and set, which read `ids_`, `depth_`, `behind_` and `fogs_`, and its
 	// pipeline.
 	[[nodiscard]] std::expected<void, Error> makeEdgeLayout();
 	[[nodiscard]] std::expected<void, Error> makeEdgePass();
@@ -76,10 +76,11 @@ private:
 	Image color_;
 	Image depth_;
 	Image ids_;  // the polygon IDs drawn (Material::polygonId)
+	Image fogs_;  // where the picture has fog (Material::fogged)
 	Image behind_;  // a copy of color_ before edge marking, whose marked pixels mix with the color behind
 	SetLayoutHandle setLayout_;
 	LayoutHandle layout_;
-	std::array<PipelineHandle, kBlends> pipelines_;
+	std::array<PipelineHandle, 2 * kBlends> pipelines_;  // by Blend, for a scene without fog, then for one with
 	SetLayoutHandle edgeSetLayout_;
 	LayoutHandle edgeLayout_;
 	PipelineHandle edgePipeline_;

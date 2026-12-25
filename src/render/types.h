@@ -78,6 +78,7 @@ struct Material {
 	// The DS's polygon ID, 0-63, which edge marking compares (EdgeMarking). A pixel that is not opaque keeps the ID
 	// beneath.
 	std::uint8_t polygonId = 0;
+	bool fogged = false;  // the screen's Fog covers it
 	bool operator==(const Material &) const = default;
 };
 
@@ -98,12 +99,26 @@ struct EdgeMarking {
 	bool operator==(const EdgeMarking &) const = default;
 };
 
-// What one screen shows: batches drawn in order, with depth, over a clear color; with `edges`, edge marking after.
+// The DS's fog, mixed over the picture after edge marking, by each pixel's depth: its thickness, in 128ths, is
+// `density[i]` at depth offset + (i + 1) (0x400 >> slope), in 32767ths of the depth, between two entries in proportion,
+// and the first or the last beyond them; an entry of 127 is 128. An opaque pixel has fog if its material is `fogged`. One
+// that is not opaque takes the fog off the pixel beneath unless it is fogged too. The clear color has none.
+inline constexpr std::size_t kFogEntries = 32;
+struct Fog {
+	std::array<std::uint8_t, kFogEntries> density{};  // 0-127
+	std::uint16_t offset = 0;                         // 0-0x7FFF
+	std::uint8_t slope = 0;                           // 0-10
+	std::array<std::uint8_t, 4> color{};              // RGBA, the alpha unused
+	bool operator==(const Fog &) const = default;
+};
+
+// What one screen shows: batches drawn in order, with depth, over a clear color; then edge marking and fog, if any.
 struct Screen {
 	std::span<const Batch> batches;
 	Matrix transform = kIdentity;
 	std::array<float, 4> clear{0, 0, 0, 1};
 	std::optional<EdgeMarking> edges{};
+	std::optional<Fog> fog{};
 };
 
 // The triangles are sent to the device for each picture. With Layout::One only main is drawn.
@@ -113,6 +128,23 @@ struct Scene {
 	Screen main;
 	Screen other;
 };
+
+// Whether anything is done to the picture once the batches are drawn.
+[[nodiscard]] constexpr bool isFinished(const Screen &screen) { return screen.edges || screen.fog; }
+[[nodiscard]] constexpr bool hasFog(const Scene &scene, Layout layout) {
+	return scene.main.fog || (layout == Layout::Both && scene.other.fog);
+}
+// As the shaders of that pass take them: a color with red in the low byte, and the densities four to a word.
+[[nodiscard]] constexpr std::uint32_t packed(const std::array<std::uint8_t, 4> &c) {
+	return std::uint32_t{c[0]} | std::uint32_t{c[1]} << 8 | std::uint32_t{c[2]} << 16 | std::uint32_t{c[3]} << 24;
+}
+[[nodiscard]] constexpr std::array<std::uint32_t, kFogEntries / 4> packedDensity(const Fog &fog) {
+	std::array<std::uint32_t, kFogEntries / 4> words{};
+	for (std::size_t i = 0; i < words.size(); ++i) {
+		words[i] = packed({fog.density[i * 4], fog.density[i * 4 + 1], fog.density[i * 4 + 2], fog.density[i * 4 + 3]});
+	}
+	return words;
+}
 
 struct Picture {
 	Extent extent;

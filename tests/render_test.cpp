@@ -1,4 +1,5 @@
 // Pixels drawn by both backends on software drivers (lavapipe and llvmpipe), so no graphics card is needed.
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
@@ -196,6 +197,57 @@ void testBasics(const render::Device &device, const render::Settings &settings, 
 			  name + ": edge marking");
 		p = renderer->render({vertices, indices, {batches, render::kIdentity, {0, 0, 1, 1}}, {}});
 		check(p && pixel(*p, left, middle) == kGreen, name + ": no edge marking unless asked");
+	}
+
+	// Fog of 109 of 128 at every depth, color (1, 1, 1): in 6 bits a channel (25 x 19 + 3 x 109) / 128 = 6, so 12 of 31 is
+	// 3. It covers what is fogged; a quad that is not opaque and not fogged takes it off what lies beneath.
+	{
+		vertices.clear();
+		indices.clear();
+		const Color ground{expand(15), expand(12), expand(7), 255};
+		quad(vertices, indices, -1, -1, 0, 1, 0.6f, ground);
+		quad(vertices, indices, 0, -1, 1, 1, 0.6f, ground);
+		quad(vertices, indices, -1, -1, -0.5f, 1, 0.3f, {0, 0, 0, 1});  // of alpha 0 in 5 bits: only the flag is seen
+		const render::Material fogged{.fogged = true};
+		std::array<render::Batch, 3> batches{render::Batch{0, 6, fogged}, render::Batch{6, 6, {}},
+											 render::Batch{12, 6, {.blend = render::Blend::Mix}}};
+		render::Fog fog;
+		fog.density.fill(109);
+		fog.color = {expand(1), expand(1), expand(1), 255};
+		const auto shown = [&](const std::optional<render::Fog> &with, const std::optional<render::EdgeMarking> &edges) {
+			return renderer->render({vertices, indices, {batches, render::kIdentity, {0, 0, 1, 1}, edges, with}, {}});
+		};
+		const Color dark{expand(3), expand(3), expand(2), 255};
+		const std::uint32_t y = height / 2, beneath = width / 8, open = width * 3 / 8, out = width * 3 / 4;
+		p = shown(fog, {});
+		check(p && pixel(*p, open, y) == dark && pixel(*p, out, y) == ground, name + ": fog, and a batch without it");
+		check(p && near(pixel(*p, beneath, y), ground, 1), name + ": a see-through quad takes the fog off");
+		batches[2].material.fogged = true;
+		p = shown(fog, {});
+		check(p && pixel(*p, beneath, y) == dark, name + ": a fogged see-through quad leaves it");
+		p = shown({}, {});
+		check(p && pixel(*p, open, y) == ground, name + ": no fog unless asked");
+		// Without fog what the materials say of it changes nothing, to the byte, with edges and without.
+		for (const auto &edges : {std::optional<render::EdgeMarking>{}, std::optional<render::EdgeMarking>{std::in_place}}) {
+			const auto marked = shown({}, edges);
+			const auto kept = batches;
+			for (render::Batch &b : batches) {
+				b.material.fogged = false;
+			}
+			const auto plain = shown({}, edges);
+			check(marked && plain && marked->rgba == plain->rgba, name + ": a scene without fog is as it was");
+			batches = kept;
+		}
+
+		// By depth: 0 up to the entry at half the depth, then 127, which is all fog.
+		fog.density.fill(0);
+		std::fill(fog.density.begin() + 16, fog.density.end(), std::uint8_t{127});
+		fog.slope = 0;
+		p = shown(fog, {});
+		check(p && pixel(*p, open, y) == Color{expand(1), expand(1), expand(1), 255}, name + ": thick fog far away");
+		fog.offset = 0x7000;
+		p = shown(fog, {});
+		check(p && pixel(*p, open, y) == ground, name + ": none before the fog's offset");
 	}
 
 	// A texel of alpha 0 is not drawn at all, not even its depth, as on the DS: a farther quad drawn after it shows.

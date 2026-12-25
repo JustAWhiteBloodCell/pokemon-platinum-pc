@@ -25,24 +25,39 @@ constexpr std::uint32_t kEdgeVertexCode[] =
 constexpr std::uint32_t kEdgeFragmentCode[] =
 #include "edge.frag.inc"
 	;
-// The color shaders' push constants: the vertex shader's transform, then the fragment shader's polygon ID.
-constexpr std::uint32_t kIdOffset = sizeof(Matrix), kIdSize = sizeof(std::uint32_t);
-// The edge shader's: the colors, the step and the screen's rows (shaders/edge.frag).
+// The color shaders' push constants: the vertex shader's transform, then the fragment shader's (shaders/color.frag).
+struct MaterialPush {
+	std::uint32_t polygonId = 0, fogged = 0;
+};
+constexpr std::uint32_t kMaterialOffset = sizeof(Matrix);
+// The finishing pass's (shaders/edge.frag).
 struct EdgePush {
 	std::array<std::uint32_t, kEdgeColors> colors{};
-	std::int32_t step = 1, top = 0, bottom = 0;
+	std::int32_t dsPixel = 1, top = 0, bottom = 0;
+	std::uint32_t marksEdges = 0, hasFog = 0;
+	std::array<std::uint32_t, kFogEntries / 4> fogDensity{};
+	std::int32_t fogOffset = 0, fogSlope = 0;
+	std::uint32_t fogColor = 0;
 };
+static_assert(sizeof(EdgePush) <= 128);  // what every Vulkan device takes
+constexpr std::uint32_t kPlainTargets = 2;  // the color and the IDs; fog's flags are one more
 constexpr std::uint32_t kEdgeCorners = 3;
-constexpr std::uint32_t kEdgeInputs = 3;  // the IDs, depths and colors edge.frag reads
+constexpr std::uint32_t kEdgeInputs = 4;  // the IDs, depths, colors and fog flags edge.frag reads
 
-EdgePush edgePushOf(const EdgeMarking &edges, std::uint32_t scale, std::int32_t top, std::uint32_t height) {
+EdgePush edgePushOf(const Screen &screen, std::uint32_t scale, std::int32_t top, std::uint32_t height) {
 	EdgePush push;
-	for (std::size_t i = 0; i < kEdgeColors; ++i) {
-		const auto &c = edges.colors[i];
-		push.colors[i] = std::uint32_t{c[0]} | std::uint32_t{c[1]} << 8 | std::uint32_t{c[2]} << 16 |
-						 std::uint32_t{c[3]} << 24;
+	if (screen.edges) {
+		push.marksEdges = 1;
+		std::ranges::transform(screen.edges->colors, push.colors.begin(), packed);
 	}
-	push.step = static_cast<std::int32_t>(scale);
+	if (screen.fog) {
+		push.hasFog = 1;
+		push.fogDensity = packedDensity(*screen.fog);
+		push.fogOffset = screen.fog->offset;
+		push.fogSlope = screen.fog->slope;
+		push.fogColor = packed(screen.fog->color);
+	}
+	push.dsPixel = static_cast<std::int32_t>(scale);
 	push.top = top;
 	push.bottom = top + static_cast<std::int32_t>(height);
 	return push;
@@ -83,7 +98,7 @@ std::expected<void, Error> VulkanRenderer::makePipelines() {
 	}
 	setLayout_ = SetLayoutHandle(device_->get(), setLayout);
 	const std::array<VkPushConstantRange, 2> push{{{VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(Matrix)},
-												  {VK_SHADER_STAGE_FRAGMENT_BIT, kIdOffset, kIdSize}}};
+												  {VK_SHADER_STAGE_FRAGMENT_BIT, kMaterialOffset, sizeof(MaterialPush)}}};
 	VkPipelineLayoutCreateInfo layoutInfo{};
 	layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
 	layoutInfo.setLayoutCount = 1;
@@ -146,11 +161,11 @@ std::expected<void, Error> VulkanRenderer::makePipelines() {
 	attachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
 	attachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
 	attachment.alphaBlendOp = VK_BLEND_OP_ADD;
-	// The polygon ID, always blended: the shader's alpha keeps the ID beneath a pixel that is not opaque, as the DS does.
-	VkPipelineColorBlendAttachmentState ids = attachment;
-	ids.colorWriteMask = VK_COLOR_COMPONENT_R_BIT;
-	ids.blendEnable = VK_TRUE;
-	std::array<VkPipelineColorBlendAttachmentState, 2> attachments{attachment, ids};
+	// The polygon ID and the fog's flag, always blended: the shader's alpha tells which are kept beneath a pixel.
+	VkPipelineColorBlendAttachmentState kept = attachment;
+	kept.colorWriteMask = VK_COLOR_COMPONENT_R_BIT;
+	kept.blendEnable = VK_TRUE;
+	std::array<VkPipelineColorBlendAttachmentState, 3> attachments{attachment, kept, kept};
 	VkPipelineColorBlendStateCreateInfo blend{};
 	blend.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
 	blend.attachmentCount = static_cast<std::uint32_t>(attachments.size());
@@ -162,7 +177,7 @@ std::expected<void, Error> VulkanRenderer::makePipelines() {
 	dynamic.pDynamicStates = dynamicStates.data();
 	VkPipelineRenderingCreateInfo rendering{};
 	rendering.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
-	const std::array<VkFormat, 2> formats{kColor, kIds};
+	const std::array<VkFormat, 3> formats{kColor, kIds, kIds};
 	rendering.colorAttachmentCount = static_cast<std::uint32_t>(formats.size());
 	rendering.pColorAttachmentFormats = formats.data();
 	rendering.depthAttachmentFormat = depthFormat_;
@@ -181,14 +196,16 @@ std::expected<void, Error> VulkanRenderer::makePipelines() {
 	info.pColorBlendState = &blend;
 	info.pDynamicState = &dynamic;
 	info.layout = layout;
-	for (std::size_t mode = 0; mode < kBlends; ++mode) {
-		attachments[0].blendEnable = static_cast<Blend>(mode) == Blend::None ? VK_FALSE : VK_TRUE;
+	for (std::size_t i = 0; i < pipelines_.size(); ++i) {
+		attachments[0].blendEnable = static_cast<Blend>(i % kBlends) == Blend::None ? VK_FALSE : VK_TRUE;
+		// A scene without fog has no target for its flags.
+		blend.attachmentCount = rendering.colorAttachmentCount = i < kBlends ? kPlainTargets : kPlainTargets + 1;
 		VkPipeline pipeline = VK_NULL_HANDLE;
 		if (const VkResult r = vkCreateGraphicsPipelines(device_->get(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);
 			r != VK_SUCCESS) {
 			return failed("vkCreateGraphicsPipelines", r);
 		}
-		pipelines_[mode] = PipelineHandle(device_->get(), pipeline);
+		pipelines_[i] = PipelineHandle(device_->get(), pipeline);
 	}
 	return {};
 }
@@ -256,6 +273,7 @@ std::expected<void, Error> VulkanRenderer::makeEdgeLayout() {
 		{sampler, ids_.view.get(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
 		{sampler, depth_.view.get(), VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL},
 		{sampler, behind_.view.get(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
+		{sampler, fogs_.view.get(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
 	}};
 	std::array<VkWriteDescriptorSet, kEdgeInputs> writes{};
 	for (std::uint32_t i = 0; i < writes.size(); ++i) {
@@ -344,12 +362,17 @@ std::expected<void, Error> VulkanRenderer::makeEdgePass() {
 void VulkanRenderer::record(VkCommandBuffer commands, const Scene &scene, VkBuffer vertices, VkBuffer indices) {
 	transition(commands, color_.handle.get(), VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
 	transition(commands, ids_.handle.get(), VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+	const bool fog = hasFog(scene, settings_.layout);
+	if (fog) {
+		transition(commands, fogs_.handle.get(), VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+	}
 	transition(commands, depth_.handle.get(), VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
 			   VK_IMAGE_ASPECT_DEPTH_BIT);
-	std::array<VkRenderingAttachmentInfo, 2> colors{};
+	const std::array<const Image *, 3> drawn{&color_, &ids_, &fogs_};
+	std::array<VkRenderingAttachmentInfo, 3> colors{};
 	for (std::size_t i = 0; i < colors.size(); ++i) {
 		colors[i].sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-		colors[i].imageView = (i == 0 ? color_ : ids_).view.get();
+		colors[i].imageView = drawn[i]->view.get();
 		colors[i].imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
 		colors[i].loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;  // each screen is cleared below
 		colors[i].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
@@ -359,12 +382,12 @@ void VulkanRenderer::record(VkCommandBuffer commands, const Scene &scene, VkBuff
 	depth.imageView = depth_.view.get();
 	depth.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
 	depth.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-	depth.storeOp = VK_ATTACHMENT_STORE_OP_STORE;  // for edge marking
+	depth.storeOp = VK_ATTACHMENT_STORE_OP_STORE;  // for edge marking and fog
 	VkRenderingInfo info{};
 	info.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
 	info.renderArea = {{0, 0}, {extent_.width, extent_.height}};
 	info.layerCount = 1;
-	info.colorAttachmentCount = static_cast<std::uint32_t>(colors.size());
+	info.colorAttachmentCount = fog ? kPlainTargets + 1 : kPlainTargets;
 	info.pColorAttachments = colors.data();
 	info.pDepthAttachment = &depth;
 	vkCmdBeginRendering(commands, &info);
@@ -382,7 +405,7 @@ void VulkanRenderer::record(VkCommandBuffer commands, const Scene &scene, VkBuff
 		const VkRect2D rect{{0, top}, {width, height}};
 		vkCmdSetViewport(commands, 0, 1, &viewport);
 		vkCmdSetScissor(commands, 0, 1, &rect);
-		std::array<VkClearAttachment, 3> clears{};
+		std::array<VkClearAttachment, 4> clears{};
 		clears[0].aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
 		std::memcpy(clears[0].clearValue.color.float32, screen.clear.data(), sizeof(screen.clear));
 		clears[1].aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
@@ -390,8 +413,11 @@ void VulkanRenderer::record(VkCommandBuffer commands, const Scene &scene, VkBuff
 		clears[2].aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
 		clears[2].colorAttachment = 1;
 		clears[2].clearValue.color.float32[0] = screen.edges ? screen.edges->clearId / kIdScale : 0;
+		clears[3].aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;  // no fog
+		clears[3].colorAttachment = 2;
 		const VkClearRect area{rect, 0, 1};
-		vkCmdClearAttachments(commands, static_cast<std::uint32_t>(clears.size()), clears.data(), 1, &area);
+		vkCmdClearAttachments(commands, static_cast<std::uint32_t>(fog ? clears.size() : clears.size() - 1), clears.data(), 1,
+							  &area);
 		vkCmdPushConstants(commands, layout_.get(), VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(Matrix), screen.transform.data());
 		// Only what is not as in the batch before.
 		const Material *last = nullptr;
@@ -402,16 +428,16 @@ void VulkanRenderer::record(VkCommandBuffer commands, const Scene &scene, VkBuff
 			const Material &material = batch.material;
 			if (last == nullptr || last->blend != material.blend) {
 				vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS,
-								  pipelines_[static_cast<std::size_t>(material.blend)].get());
+								  pipelines_[static_cast<std::size_t>(material.blend) + (fog ? kBlends : 0)].get());
 			}
 			if (last == nullptr || last->texture != material.texture) {
 				const TextureData &texture = material.texture != nullptr ? material.texture->data() : *white_;
 				const VkDescriptorSet set = static_cast<const VulkanTexture &>(texture).set;
 				vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_.get(), 0, 1, &set, 0, nullptr);
 			}
-			if (last == nullptr || last->polygonId != material.polygonId) {
-				const std::uint32_t id = material.polygonId;
-				vkCmdPushConstants(commands, layout_.get(), VK_SHADER_STAGE_FRAGMENT_BIT, kIdOffset, kIdSize, &id);
+			if (last == nullptr || last->polygonId != material.polygonId || last->fogged != material.fogged) {
+				const MaterialPush push{material.polygonId, material.fogged ? 1u : 0u};
+				vkCmdPushConstants(commands, layout_.get(), VK_SHADER_STAGE_FRAGMENT_BIT, kMaterialOffset, sizeof push, &push);
 			}
 			vkCmdDrawIndexed(commands, batch.count, 1, batch.first, 0, 0);
 			last = &material;
@@ -425,10 +451,13 @@ void VulkanRenderer::record(VkCommandBuffer commands, const Scene &scene, VkBuff
 
 void VulkanRenderer::recordEdges(VkCommandBuffer commands, const Scene &scene) {
 	const std::size_t screens = screensOf(settings_.layout);
-	if (!scene.main.edges && (screens < 2 || !scene.other.edges)) {
+	if (!isFinished(scene.main) && (screens < 2 || !isFinished(scene.other))) {
 		return;
 	}
 	transition(commands, ids_.handle.get(), VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+			   VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+	transition(commands, fogs_.handle.get(),
+			   hasFog(scene, settings_.layout) ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED,
 			   VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 	transition(commands, depth_.handle.get(), VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
 			   VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL, VK_IMAGE_ASPECT_DEPTH_BIT);
@@ -463,7 +492,7 @@ void VulkanRenderer::recordEdges(VkCommandBuffer commands, const Scene &scene) {
 	const std::uint32_t width = extent_.width, height = kDsScreen.height * settings_.scale;
 	for (std::size_t s = 0; s < screens; ++s) {
 		const Screen &screen = s == 0 ? scene.main : scene.other;
-		if (!screen.edges) {
+		if (!isFinished(screen)) {
 			continue;
 		}
 		const auto top = static_cast<std::int32_t>(height * s);
@@ -471,7 +500,7 @@ void VulkanRenderer::recordEdges(VkCommandBuffer commands, const Scene &scene) {
 		const VkRect2D rect{{0, top}, {width, height}};
 		vkCmdSetViewport(commands, 0, 1, &viewport);
 		vkCmdSetScissor(commands, 0, 1, &rect);
-		const EdgePush push = edgePushOf(*screen.edges, settings_.scale, top, height);
+		const EdgePush push = edgePushOf(screen, settings_.scale, top, height);
 		vkCmdPushConstants(commands, edgeLayout_.get(), VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof push, &push);
 		vkCmdDraw(commands, kEdgeCorners, 1, 0, 0);
 	}
