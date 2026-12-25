@@ -121,7 +121,7 @@ void playersRom() {
 	if (auto sandstorm = apps::WeatherView::create(tree)) {
 		constexpr std::uint16_t kSandstorm = 10;
 		const auto show = [&](std::uint64_t frame) {
-			const auto sky = (*sandstorm)->overlay(*renderer, kSandstorm, frame, (*drawing)->cameraOf(state.zone),
+			const auto sky = (*sandstorm)->overlay(*renderer, kSandstorm, frame, (*drawing)->cameraOf(state.cameraZone),
 												   apps::parts::units(sim::cameraPosition(state)));
 			PT_CHECK(sky && *sky);
 			return (*sandstorm)->show();
@@ -138,7 +138,7 @@ void playersRom() {
 		if (!fresh) {
 			return;
 		}
-		auto sky = (*fresh)->overlay(*renderer, kind, 0, (*drawing)->cameraOf(state.zone),
+		auto sky = (*fresh)->overlay(*renderer, kind, 0, (*drawing)->cameraOf(state.cameraZone),
 									 apps::parts::units(sim::cameraPosition(state)));
 		PT_CHECK(sky.has_value());
 		if (!sky) {

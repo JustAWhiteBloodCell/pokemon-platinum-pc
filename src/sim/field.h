@@ -380,6 +380,9 @@ struct FieldState {
 	// Save section 6's record 2's zone (script-commands/500-599.md, Commands 512 and 284): the zone a map change left,
 	// set by every warp, 190 and party move but not by a walk across a border.
 	std::uint16_t previousZone = 0;
+	// The zone whose camera setting the view keeps: the last one a warp led into, or play began in; a walk across a border
+	// leaves it (overworld-view.md, The field camera). For drawing only.
+	std::uint16_t cameraZone = 0;
 	// Save section 6's record 3, the return point: where a warp that leads back takes the player. Arriving on such a
 	// warp keeps the warp taken there; 283 sets it (field-movement.md, Warps that lead back).
 	formats::LocationRecord returnPoint{};

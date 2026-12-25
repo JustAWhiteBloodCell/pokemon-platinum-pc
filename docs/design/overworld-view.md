@@ -167,9 +167,16 @@ A flat camera's picture is as high as its field of view is at the target: with r
 game's projection matrix, whose copy is at 0x021C5A94, has no perspective there and has it with every other row
 (`confirmed`, the same run).
 
-`assets::readCameras` reads the settings, and the drawing takes the zone's each frame. Two things differ from the game
-(O22): it keeps the camera of the last warp when the player walks into another zone (`likely`, the explainer's reading),
-and its target follows the player's height late (13 frames after the height was written in RAM: `confirmed` once).
+**Over a zone's edge** the game keeps the setting of the last warp. `confirmed` by `tools/harness/zone_camera_edge.py`:
+with settings 0 and 11 in the headers of Routes 206 and 207, a walk over their edge and back changes neither the distance,
+the angle nor the field of view, and a warp into either sets its own; 8 of 8. The block is the same after the bag, the
+trainer card and the options were open past the edge (one run, 2026-12-25). After a battle or a saved game's start it
+was not looked at. Only Sunyshore, the League and its shore (zones 150, 468, 172) have another setting than the zones
+around them.
+
+`assets::readCameras` reads the settings, and the drawing takes that of `FieldState::cameraZone`, which every entry of a
+zone but a walk sets; a game begins with its zone's. One thing differs from the game (O22): its target follows the
+player's height late (13 frames after the height was written in RAM: `confirmed` once).
 
 ## Compared with the game
 

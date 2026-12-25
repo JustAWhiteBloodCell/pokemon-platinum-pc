@@ -516,6 +516,9 @@ Result<void> FieldWorld::enter(FieldState &state, const script::ScriptState &scr
 		return std::unexpected(weather.error());
 	}
 	state.weather = *weather;
+	if (state.arrived != Arrival::Walked) {
+		state.cameraZone = state.zone;
+	}
 	// Flash's flag lights the dark and Defog's lifts the fog, but not past a warp that puts them out (`entered`).
 	const std::uint16_t lifts = *weather == kDarkWeather ? kFlashFlag : *weather == kFogWeather ? kDefogFlag : std::uint16_t{0};
 	if (lifts != 0) {

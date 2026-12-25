@@ -343,7 +343,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		std::vector<apps::PlayDrawing::Overlay> under;
 		const sim::FieldState &field = g.state();
 		auto sky = weather->overlay(*renderer, g.scripts().drawnWeather.value_or(field.weather), field.frames,
-									drawing->cameraOf(field.zone), apps::parts::units(sim::cameraPosition(field)));
+									drawing->cameraOf(field.cameraZone), apps::parts::units(sim::cameraPosition(field)));
 		if (!sky) {
 			if (auto left = leaveOut(sky.error()); !left) {
 				return std::unexpected(left.error());

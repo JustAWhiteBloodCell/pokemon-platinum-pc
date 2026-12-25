@@ -349,7 +349,7 @@ std::optional<std::size_t> breakFrame(std::uint16_t elapsed, std::size_t frames)
 rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, float aspect) {
 	const auto began = std::chrono::steady_clock::now();
 	const auto focus = units(sim::cameraPosition(state));
-	camera_ = cameras_.of(state.zone);
+	camera_ = cameras_.of(state.cameraZone);
 	auto grid = grids_->gridOf(state.zone);
 	if (!grid) {
 		return std::unexpected(grid.error());

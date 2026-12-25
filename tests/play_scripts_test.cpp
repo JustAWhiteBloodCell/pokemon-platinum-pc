@@ -256,7 +256,7 @@ void calendarWeather(const rom::Image &image, apps::PlayOptions options) {
 		options.hour = 23;
 		options.minute = options.second = 59;
 		auto g = apps::Game::create(image, options);
-		PT_CHECK(g && (*g)->state().weather == word);
+		PT_CHECK(g && (*g)->state().weather == word && (*g)->state().cameraZone == kDatedZone);
 		if (!g) {
 			continue;
 		}

@@ -410,9 +410,12 @@ void zonesByCell() {
 	r.world.follow(r.state, scripts);
 	PT_CHECK(scripts.keeps.empty() && r.state.people[0].kept && !r.state.people[1].kept);
 	PT_CHECK(sim::load(sim::save(r.state)) == r.state);
+	// The camera stays the one of the zone play began in or a warp led into (tools/harness/zone_camera_edge.py).
+	r.state.cameraZone = 2;
+	PT_CHECK(sim::load(sim::save(r.state)) == r.state);
 	const auto before = r.state;
 	r.hold(right);
-	PT_CHECK(r.state.x == 32 && r.state.zone == 3);
+	PT_CHECK(r.state.x == 32 && r.state.zone == 3 && r.state.cameraZone == 2);
 	PT_CHECK(r.state.people.size() == 1 && r.state.people[0].id == 6 && r.state.people[0].kept);
 	// A warp places the new zone's people anew, the kept one too.
 	r.hold(left);
@@ -421,7 +424,7 @@ void zonesByCell() {
 	r.state = before;
 	r.state.zone = 3, r.state.x = 40, r.state.z = 2, r.state.facing = Facing::Up;
 	r.hold(up);
-	PT_CHECK(r.state.zone == 0 && r.state.people.size() == 3);
+	PT_CHECK(r.state.zone == 0 && r.state.people.size() == 3 && r.state.cameraZone == 0);
 }
 
 void sameAcrossSaveAndReload() {
