@@ -1,24 +1,46 @@
 # The story's order
 
 The places of the game in the order a player first reaches them on the main story, then the places after the
-League, with the badges held on arrival. `pt_story` (src/apps/pt_story.cpp) reads this table and reports, place
-by place, what play would refuse in the wild Pokémon and trainers there; the first refusal it lists is the next
-thing to play. A place is the zone header's place byte (+0x12; saves.md), so each row covers every zone of that
-place: Route 211's west and east halves, all of Mt. Coronet, every floor of a building.
+League, with the badges held on arrival. `pt_story` (src/apps/pt_story.cpp) reads this page and reports what play
+would refuse there.
 
-The order is hand-made from public knowledge of the story, a `guess` until play walks it; the badges column
-too. Places a player may visit earlier or later (Old Chateau, Fuego Ironworks, Maniac Tunnel) sit where the
-moves to reach them first allow. Place 0 (the zones with no name) and 92 (none) are left out.
+## The report
 
     pt_story ROM [docs/re/story-order.md]
 
-A place's trainers are those its people battle (their scripts from 3000 and 5000) and those its zones' own
-scripts battle by themselves (commands 229, 672 and 239: the rival, the gym leaders, the Galactic bosses). A
-battle command whose trainer is a variable the script sets as it runs reads the trainers below, each of them
-required, since the player's gender and starter or a choice picks one; a trainer is taken only where a command 40 of
-the file puts it in the variable. Any other such battle is counted, not read, and its place is not clear. Common
-scripts' battles (2000 on) are not read. `likely`, from `~/pt-explainer/out/variable-trainers.txt`, with every path
-walked:
+| Part | What it is |
+|---|---|
+| What it reads | the table in [The order](#the-order); every table row whose first cell is a number is read as a place (`readOrder` in pt_story.cpp), so other tables here start with a word |
+| What it reports | place by place, what play would refuse in the wild Pokémon and trainers there |
+| The next thing to play | the first refusal it lists |
+| Trainer AI and the companion | [Trainer AI](#trainer-ai) |
+| Its end | the trainers with nothing refused up front, of all with a party and of those the story meets (battle.md, Coverage) |
+
+## Places
+
+| Point | Rule |
+|---|---|
+| A place | the zone header's place byte (+0x12; saves.md) |
+| What a row covers | every zone of that place: Route 211's west and east halves, all of Mt. Coronet, every floor of a building |
+| Order and badges | hand-made from public knowledge of the story, a `guess` until play walks it; the badges column too |
+| Places a player may visit earlier or later (Old Chateau, Fuego Ironworks, Maniac Tunnel) | sit where the moves to reach them first allow |
+| Left out | place 0 (the zones with no name) and 92 (none) |
+
+## Trainers at a place
+
+| Source | What `pt_story` does |
+|---|---|
+| Its people | their scripts from 3000 and 5000: the trainers they battle are the place's |
+| Its zones' own scripts | the trainers they battle by themselves, with commands 229, 672 and 239: the rival, the gym leaders, the Galactic bosses |
+| A battle command whose trainer is a variable the script sets as it runs, listed below | reads the trainers below, each of them required, since the player's gender and starter or a choice picks one |
+| A trainer of the list | taken only where a command 40 of the file puts it in the variable |
+| Any other such battle | counted, not read; its place is not clear |
+| Common scripts' battles (2000 on) | not read |
+
+### Trainers named by a variable
+
+The list is `likely`, from `~/pt-explainer/out/variable-trainers.txt`, with every path walked. Scope from commit
+1a094751 ("The list is the explainer's reading (variable-trainers.txt, likely)") and `kNamedBy` in pt_story.cpp.
 
 | Place | Zone script file | Variable | Trainers | Picked by |
 |---|---|---|---|---|
@@ -29,33 +51,57 @@ walked:
 | Fight Area | 201 | 0x8004 | 923-925 (the partner) | a choice |
 | Battleground | 1101 | 0x4005 | 853-865 | variable 0x4001 |
 
-A trainer is refused for itself as well as for its Pokémon: a bag item play does not use, or any with battle kind 2 (no
-trainer has both). A multi battle's foe or partner with more than one Pokémon is played: its members come in as it falls
-(battle-doubles.md, Multi battles: a foe's replacement; the partner's replacement). Two trainers who see the player
-with no companion, or a script's 229 with two, fight two of the player's (battle-doubles.md, Two single trainers).
-Two who see the player beside the companion (a place whose script sets it, 353) fight a multi battle beside it, which
-play brings together (battle-doubles.md, Command 229 under the companion); the companion's places are counted whole,
-before it joins as well.
+## Trainers refused
 
-**Pal Park.** Commands 597 and 598 (moving the six Pokémon into the boxes, and the catching game's score) are in the
-lobby's script 3 alone (zone 393, file 479), which its level script runs when variable 0x40F3 is 1. Only the catching
-game's zone (251, file 273) sets 0x40F3 to 1 or 2, and the desk sends the player there only when 596 answers 1: six
-Pokémon waiting in save section 32, which only a move from another game fills (script-commands/500-599.md, Command
-596), and a PC has no second cartridge to move them from (design/pc.md, R6). So they are never reached, and
-`pt_story` does not count them. `confirmed` by
-`tools/harness/story_palpark.py`: the house state warped into the lobby with 0x40F3 = 1 runs 598 six times and 597
-once and leaves 0x40F3 at 0; with 0 or 2, neither runs; and the scan of every script file finds `40 0x40F3 1` in file
-273 alone, zone 251's script file as the zone table reads in RAM. A save that holds six moved Pokémon is not played.
+A trainer is refused for itself as well as for its Pokémon.
 
-The trainer AI's refusals are counted too, as `AI flags F: ...`: for each party member, the trainer's choice under
-its flags against a plain target (a Turtwig with the member's level and stats but half its speed, so they never tie,
-and Tackle; one ability, so no guess draws), the first refusal it meets. A refusal only some targets bring (a two-ability species, Wonder Guard, a type four times weak) is
-not seen. The companion, the trainer the script puts in variable 0x403F with command 40 (Cheryl, Mira, and two
-more), is counted as `companion N`: its party, its being one Pokémon, and its AI. The report ends with the trainers with nothing refused up
-front, of all with a party and of those the story meets (battle.md, Coverage).
+| Case | Rule |
+|---|---|
+| The trainer itself | refused for a bag item play does not use, or for battle kind 2 (no trainer has both) |
+| A multi battle's foe or partner with more than one Pokémon | played: its members come in as it falls (battle-doubles.md, Multi battles: a foe's replacement; the partner's replacement) |
+| Two trainers who see the player with no companion, or a script's 229 with two | fight two of the player's (battle-doubles.md, Two single trainers) |
+| Two who see the player beside the companion (a place whose script sets it, 353) | fight a multi battle beside it, which play brings together (battle-doubles.md, Command 229 under the companion) |
+| The companion's places | counted whole, before it joins as well |
 
-Not covered by the report: scripted wild battles (the Windworks' Drifloon, the legendaries), double battles' own AI
-terms (flag 7's doubles part), and what a battle refuses only as it plays (a move's path, a status, a switch).
+## Trainer AI
+
+| Point | Rule |
+|---|---|
+| Counted as | `AI flags F: ...` |
+| What is counted | for each party member, the trainer's choice under its flags against a plain target: the first refusal it meets |
+| The plain target | a Turtwig with the member's level and stats but half its speed, so they never tie, and Tackle |
+| Its ability | one ability, so no guess draws |
+| Not seen | a refusal only some targets bring (a two-ability species, Wonder Guard, a type four times weak) |
+| The companion | the trainer the script puts in variable 0x403F with command 40 (Cheryl, Mira, and two more) |
+| The companion is counted as | `companion N`: its party, its being one Pokémon, and its AI |
+
+## Not covered by the report
+
+- Scripted wild battles (the Windworks' Drifloon, the legendaries).
+- Double battles' own AI terms (flag 7's doubles part).
+- What a battle refuses only as it plays (a move's path, a status, a switch).
+
+## Pal Park
+
+Commands 597 and 598 (moving the six Pokémon into the boxes, and the catching game's score) are never reached, and
+`pt_story` does not count them. A save that holds six moved Pokémon is not played.
+
+1. 597 and 598 are in the lobby's script 3 alone (zone 393, file 479).
+2. The lobby's level script runs script 3 when variable 0x40F3 is 1.
+3. Only the catching game's zone (251, file 273) sets 0x40F3 to 1 or 2.
+4. The desk sends the player there only when 596 answers 1: six Pokémon waiting in save section 32.
+5. Only a move from another game fills section 32 (script-commands/500-599.md, Command 596).
+6. A PC has no second cartridge to move them from (design/pc.md, R6).
+
+"Never reached, and `pt_story` does not count them" is `confirmed` by `tools/harness/story_palpark.py`:
+
+| Check | Result |
+|---|---|
+| The house state warped into the lobby with 0x40F3 = 1 | runs 598 six times and 597 once, and leaves 0x40F3 at 0 |
+| The same with 0x40F3 = 0 or 2 | neither runs |
+| The scan of every script file | finds `40 0x40F3 1` in file 273 alone, zone 251's script file as the zone table reads in RAM |
+
+## The order
 
 | Place | Name | Badges |
 |---|---|---|
