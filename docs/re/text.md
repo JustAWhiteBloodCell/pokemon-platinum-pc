@@ -72,7 +72,7 @@ After de-obfuscation, a message is a run of 2-byte codes ending with **0xFFFF**,
 
 Ids fall in four groups by their high byte.
 
-**In `pl_msg`** (`confirmed`; no checker tests the counts of uses (O297)): groups 0x01 and 0x06 always take two
+**In `pl_msg`** (`confirmed`; `check_text.py` tests the counts of uses): groups 0x01 and 0x06 always take two
 parameters, the second zero; groups 0x02 and 0xFF always take one. 8,377 + 131 + 191 + 4,083 uses.
 
 The Guess column is a `guess` ([Evidence](#evidence)) except where its row says `confirmed`.
@@ -86,7 +86,7 @@ The Guess column is a `guess` ([Evidence](#evidence)) except where its row says 
 | 0xFF01 | 200 (of 100 or 200) | The letters' size from there: each pixel row of a letter but its first two is drawn twice, into the line below, its width the same (`confirmed`, `tools/harness/message_tall.py`) |
 | 0xFF01 | 100 (of 100 or 200) | The size is likely back to normal |
 
-**In `msg`** (`confirmed`; no checker tests the count of uses, or how the six split into four and two (O297)): the
+**In `msg`** (`confirmed`; `check_text.py` tests the count of uses and the split into four and two): the
 commands of group 0x01 take one parameter (6,257 uses), except four that take none and two that take two;
 there is no group 0x06. This is how the two sets differ most.
 
@@ -103,8 +103,9 @@ Every packed code is a character, 1-509 (`confirmed`). Packing seems to be used 
 
 ## Font
 
-`graphic/pl_font.narc` member 0 (the other three members of 33,101 bytes are the same layout). `confirmed` as layout;
-no checker tests the other three members (O297).
+`graphic/pl_font.narc` member 0. The archive has 8 members; members 1, 2 and 3 are also 33,101 bytes and have the
+same layout, except that member 3's cell width (byte 12) is 12, not 16. Members 4-7 are other files. `confirmed` as
+layout; `check_text.py` tests all four fonts.
 
 | Offset | Size | Field |
 |---|---|---|

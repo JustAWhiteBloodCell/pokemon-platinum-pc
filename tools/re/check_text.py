@@ -26,6 +26,16 @@ TABLE_KEY = 0x2FD
 STRING_KEY = 0x91BD3
 STRING_STEP = 0x493D
 
+# Counts the page gives (text.md, Commands and Font).
+PL_MSG_USES = {0x01: 8377, 0x06: 131, 0x02: 191, 0xFF: 4083}  # uses of each command group in pl_msg
+MSG_ONE_PARAMETER_USES = 6257  # uses of group 01 with one parameter in msg
+MSG_NO_PARAMETER_USES = 4  # uses of group 01 with no parameter in msg
+MSG_TWO_PARAMETER_USES = 2  # uses of group 01 with two parameters in msg
+FONT_MEMBER_SIZE = 33101  # bytes in member 0 and in each of the other fonts
+OTHER_FONTS = 3  # members besides 0 of that size
+# Each of those fonts' cell width (header byte 12): member 3's cells are 12 pixels wide (text.md, Font)
+FONT_CELL_WIDTHS = {1: 16, 2: 16, 3: 12}
+
 
 def u16s(b, offset, n):
 	if offset < 0 or n < 0 or offset + 2 * n > len(b):
@@ -116,11 +126,17 @@ def tokens(words):
 
 
 def read_font(rom, ids):
-	"""The first font: 16-byte header (header size, offset of the widths, glyph count, cell width and height, tiles
+	"""The first font. Returns (glyph bytes list, widths)."""
+	return font_layout(Narc(rom.file(ids[FONT])).member(0))
+
+
+def font_layout(font, cell_width=16):
+	"""A font member: 16-byte header (header size, offset of the widths, glyph count, cell width and height, tiles
 	across and down), 64 bytes a glyph, one width byte a glyph. Returns (glyph bytes list, widths)."""
-	font = Narc(rom.file(ids[FONT])).member(0)
+	if len(font) < 16:
+		raise Malformed("font header runs past the member")
 	header, widths, count = struct.unpack_from("<III", font)
-	if header != 16 or font[12:16] != bytes([16, 16, 2, 2]) or header + 64 * count != widths or widths + count != len(font):
+	if header != 16 or font[12:16] != bytes([cell_width, 16, 2, 2]) or header + 64 * count != widths or widths + count != len(font):
 		raise Malformed("font layout")
 	return [font[header + 64 * i:header + 64 * (i + 1)] for i in range(count)], font[widths:]
 
@@ -217,6 +233,27 @@ def main():
 	claim({k[0] for k in older} == {0x01, 0x02, 0xFF} and older[(0x01, 0, None)] + sum(
 		v for k, v in older.items() if k[:2] == (0x01, 2)) == 6 and all(k[1] == 1 for k in older if k[0] != 0x01),
 	      "msg commands: groups 01, 02 and FF take one parameter, but for six of group 01")
+	uses = {group: sum(v for k, v in shapes[BANKS[0]].items() if k[0] == group) for group in PL_MSG_USES}
+	print("pl_msg uses by group: " + ", ".join(f"{g:02X} {n}" for g, n in uses.items()))
+	claim(uses == PL_MSG_USES, "pl_msg commands: 8,377 + 131 + 191 + 4,083 uses in groups 01, 06, 02 and FF")
+	split = [sum(v for k, v in older.items() if k[:2] == (0x01, n)) for n in (1, 0, 2)]
+	print(f"msg group 01 uses with 1, 0 and 2 parameters: {split[0]}, {split[1]}, {split[2]}")
+	claim(split == [MSG_ONE_PARAMETER_USES, MSG_NO_PARAMETER_USES, MSG_TWO_PARAMETER_USES],
+	      "msg commands: group 01 has 6,257 uses with one parameter, four with none and two with two")
+	fonts = Narc(rom.file(ids[FONT]))
+	others = [i for i in range(1, fonts.count) if len(fonts.member(i)) == FONT_MEMBER_SIZE]
+	print(f"font archive: {fonts.count} members; of {FONT_MEMBER_SIZE} bytes besides 0: {others}")
+	claim(len(others) == OTHER_FONTS and set(others) == set(FONT_CELL_WIDTHS),
+	      "the font archive has three other members of 33,101 bytes: 1, 2 and 3")
+	for i in others:
+		try:
+			font_layout(fonts.member(i), FONT_CELL_WIDTHS.get(i, 16))
+			laid_out = True
+		except Malformed:
+			laid_out = False
+		if not laid_out:
+			print(f"font member {i}: not the layout of member 0 with a cell {FONT_CELL_WIDTHS.get(i, 16)} wide")
+		claim(laid_out, "members 1, 2 and 3 have the layout of member 0, member 3 with cells 12 wide")
 	for i in range(Narc(rom.file(ids[PLAIN])).count):
 		try:
 			read_plain(Narc(rom.file(ids[PLAIN])).member(i))
