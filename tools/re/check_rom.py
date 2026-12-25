@@ -11,6 +11,10 @@ ALIGN = 0x200
 BANNER_SIZES = {1: 0x840, 2: 0x940, 3: 0xA40}
 # Bytes 0x200-0x3FFF are zero except these two windows; their purpose is not known (rom.md).
 HEADER_WINDOWS = ((0x378, 0x3A0), (0xF80, 0x1000))
+ROOT_DIR_ID = 0xF000
+MAX_DIR_DEPTH = 4  # levels below the root (rom.md, File name table)
+OVERLAY_ADDRESSES = 21  # distinct RAM load addresses (rom.md, ARM9 overlays)
+OVERLAYS_AT_COMMON_ADDRESS = 36  # overlays at the most common load address
 
 
 def check(data, seen, bad):
@@ -76,6 +80,11 @@ def check(data, seen, bad):
 	named = sorted(rom.names)
 	claim(named == list(range(named[0], len(rom.files))), "named files are one run ending at the last FAT entry")
 	claim(named[0] == len(rom.overlays), "unnamed files are exactly the overlays")
+	claim(sorted(rom.dirs) == list(range(len(rom.dirs))), "every directory is reached once from the root")
+	for index, (_, parent, *_) in rom.dirs.items():
+		if parent is not None:
+			claim(u16(fnt, 8 * index + 6) == ROOT_DIR_ID + parent, "each directory names its true parent")
+	claim(dir_depth(rom) <= MAX_DIR_DEPTH, f"directories at most {MAX_DIR_DEPTH} levels below the root")
 
 	# Overlays.
 	for i, ov in enumerate(rom.overlays):
@@ -88,10 +97,20 @@ def check(data, seen, bad):
 		      "static initializer list lies in the overlay, whole words")
 		claim(ov.ram % 32 == 0 and ov.ram_size % 32 == 0 and ov.bss_size % 32 == 0, "overlay address and sizes are multiples of 32")
 
+	addresses = collections.Counter(ov.ram for ov in rom.overlays)
+	claim(len(addresses) == OVERLAY_ADDRESSES, f"overlays have {OVERLAY_ADDRESSES} load addresses")
+	claim(max(addresses.values(), default=0) == OVERLAYS_AT_COMMON_ADDRESS,
+	      f"{OVERLAYS_AT_COMMON_ADDRESS} overlays share the most common load address")
+
 	# Banner.
 	claim(banner_version == 1, "banner version 1")
 	claim(crc16(data[h.banner + 0x20:h.banner + 0x840]) == u16(data, h.banner + 2), "banner CRC at +2 over 0x20-0x83F")
 	return rom
+
+
+def dir_depth(rom):
+	"""Levels below the root of the deepest directory; a directory's path ends with one slash a level."""
+	return max(path.count("/") for path, *_ in rom.dirs.values())
 
 
 def range_of(pair):
@@ -110,6 +129,9 @@ def main():
 		print(f"malformed: {e}")
 		return 1
 	print(f"{len(rom.files)} files ({len(rom.names)} named, {len(rom.overlays)} overlays), {len(rom.dirs)} directories")
+	addresses = collections.Counter(ov.ram for ov in rom.overlays)
+	print(f"deepest directory {dir_depth(rom)} levels below the root; {len(addresses)} overlay load addresses, "
+	      f"at most {max(addresses.values(), default=0)} overlays at one")
 	for what, n in seen.items():
 		print(f"  {'ok ' if not bad[what] else 'BAD'} {what}: {n - bad[what]} of {n}")
 	return 1 if bad else 0

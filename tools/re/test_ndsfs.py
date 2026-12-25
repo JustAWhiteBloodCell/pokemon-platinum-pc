@@ -1,8 +1,10 @@
 """Tests of the ROM readers on synthetic images built here: well-formed ones read back, truncated and corrupt ones are
 refused with Malformed. No game data."""
+import collections
 import struct
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -152,13 +154,24 @@ class RomTest(unittest.TestCase):
 		self.assertEqual(r.file(by_name["d/e/c.bin"]), b"zzz")
 		self.assertEqual(r.file(by_name["f.bin"]), b"w")
 
-	def test_checker_passes_on_synthetic_image(self):
-		import collections
+	def synthetic_counts(self, **counts):
+		"""Run the checker with this image's tree and overlay counts in place of the ROM's; returns the failed claims."""
+		values = {"MAX_DIR_DEPTH": 2, "OVERLAY_ADDRESSES": 1, "OVERLAYS_AT_COMMON_ADDRESS": 2, **counts}
 		seen, bad = collections.Counter(), collections.Counter()
-		check_rom.check(self.rom, seen, bad)
-		# The synthetic image has no data in the two header windows; everything else must hold.
+		with mock.patch.multiple(check_rom, **values):
+			check_rom.check(self.rom, seen, bad)
+		# The synthetic image has no data in the two header windows.
 		del bad["0x200-0x3FFF zero outside two windows of data"]
-		self.assertEqual(+bad, collections.Counter())
+		return +bad
+
+	def test_checker_passes_on_synthetic_image(self):
+		self.assertEqual(self.synthetic_counts(), collections.Counter())
+
+	def test_checker_fails_on_wrong_tree_and_overlay_counts(self):
+		self.assertEqual(list(self.synthetic_counts(MAX_DIR_DEPTH=1)), ["directories at most 1 levels below the root"])
+		self.assertEqual(list(self.synthetic_counts(OVERLAY_ADDRESSES=2)), ["overlays have 2 load addresses"])
+		self.assertEqual(list(self.synthetic_counts(OVERLAYS_AT_COMMON_ADDRESS=1)),
+		                 ["1 overlays share the most common load address"])
 
 	def test_truncated_anywhere_is_refused(self):
 		for n in (0, 0x100, 0x1FF):
