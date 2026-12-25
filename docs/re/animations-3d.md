@@ -4,7 +4,10 @@ The layouts of the five animation kinds that move a model, and what each does to
 static, checked 2026-12-06:
 
 - `tools/re/check_models.py ROM.nds` reads all 183 `BCA0`, 24 `BMA0`, 98 `BTA0`, 72 `BTP0` and 3 `BVA0` files of the ROM
-  and passes every claim marked `confirmed` here.
+  and passes the `confirmed` claims on the containers, the headers, joints, tracks and rotations, and the tracks and
+  keys of the other four kinds.
+
+Every other `confirmed` row names its own run or test, or says no checker tests it.
 
 What the kinds do to a model is a `guess` from their layouts and names, except where a section says a harness run
 shows it ([field-moves.md](field-moves.md), Break).
@@ -105,7 +108,8 @@ With no bit for a step, every frame has its value: there is nothing to interpola
 | Scale | the value and its inverse, 32-bit each, or 16-bit each with bit 29 |
 | Rotation | a 16-bit rotation index |
 
-`confirmed`: the values of different tracks never overlap, unless two tracks share the same values whole (261 do).
+`confirmed`: the values of different tracks never overlap, unless two tracks share the same values whole (261 do; no
+checker tests that count (O298)).
 
 ### Rotations
 
@@ -221,7 +225,7 @@ s' = (s - S) x scale S
 t' = (t + T) x scale T
 
 So where S falls the picture goes left on a texture whose s runs right, and where T falls, down. `confirmed` beside
-the game's pictures, 2026-12-25:
+the game's pictures, 2026-12-25; no checker tests it (O298):
 
 | Model, zone | Tracks S, T over a round | In the game |
 |---|---|---|

@@ -8,12 +8,15 @@ Where the files are: [files.md](files.md). Compression (LZ10, on many of them): 
 
 ## Evidence
 
-`tools/re/check_g2d.py ROM.nds` (static, 2026-12-06) passes every claim marked `confirmed` here:
+`tools/re/check_g2d.py ROM.nds` (static, 2026-12-06) passes the `confirmed` layouts, value ranges and file counts, and
+the unscrambling of the sprites:
 
 | Checker fact | Value |
 |---|---|
 | Files covered | every 2D file of the ROM, loose or in an archive (nested ones too), compressed or stored: 16,087 |
 | Bytes | each file is read to its last byte; every byte belongs to exactly one part named below, or to padding of the stated value |
+
+Every other `confirmed` row names its own run or test, or says no checker tests it.
 
 | Kind of claim | Confidence | Evidence |
 |---|---|---|
@@ -33,7 +36,8 @@ The [Harness questions](#harness-questions) list what needs the running game.
 
 ## Common layout
 
-All `confirmed`. Little-endian. The file fills exactly with the header and then the chunks.
+All `confirmed`; no checker tests the version of the formats other than tiles (O299). Little-endian.
+The file fills exactly with the header and then the chunks.
 
 The header is the common 16-byte header of [archives.md](archives.md), these fields in order:
 
@@ -119,8 +123,8 @@ Sizes not given (0xFFFF) means the tiles are for cells, picked by index.
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 2 | Depth, 3 or 4 as in tiles |
-| 2 | 2 | 0, or 10 (2,148 battle sprite palettes) |
-| 4 | 4 | 0, or 1 (64 files, all of depth 4; extended palettes is a `guess`) |
+| 2 | 2 | 0, or 10 (2,148 battle sprite palettes; no checker tests that count (O299)) |
+| 4 | 4 | 0, or 1 (64 files, all of depth 4, which no checker tests (O299); extended palettes is a `guess`) |
 | 8 | 4 | A size; **not** the size of the colours: in 382 files it differs |
 | 12 | 4 | 16: the colours' offset |
 | 16 | | Colours, 2 bytes each, to the chunk's end, whole rows of 16 |
@@ -292,7 +296,7 @@ The sequences' frames lie one after another, in order.
 | 5 | 8 |
 | 6 | per sequence, 12 bytes: its frame count, 0xBEEF, an offset to a value (always zero), and an offset to a list of one offset per frame, each to a 4-byte value |
 
-Ten files have non-zero frame values (`confirmed`). Meaning unknown.
+Ten files have non-zero frame values (`confirmed`; no checker tests it (O299)). Meaning unknown.
 
 ## Labels and `TXEU`
 
@@ -335,7 +339,7 @@ The first word therefore always reads 0.
 
 | Fact | Confidence |
 |---|---|
-| They are blank under another constant, 0xEDF9 in place of 0x6073 | `confirmed` |
+| They are blank under another constant, 0xEDF9 in place of 0x6073 | `confirmed`; no checker tests it (O299) |
 | They read as noise under the rule | `confirmed` |
 | They are an unused first creature | `guess` |
 | They are never shown | `guess` |

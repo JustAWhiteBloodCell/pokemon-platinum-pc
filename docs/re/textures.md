@@ -4,7 +4,9 @@ The texture sets of `BTX0` files and models: the `TEX0` block, its texture and p
 ROM `CPUE` rev 0. All evidence is static, checked 2026-12-06; no harness run, so no start state or CPU mode.
 
 Evidence: `tools/re/check_textures.py ROM.nds` finds 1,681 texture sets (715 `BTX0` files, and 966 `BMD0` models that
-carry their own) with 12,917 textures, and passes every claim marked `confirmed` here.
+carry their own) with 12,917 textures, and passes the `confirmed` claims on the file, the `TEX0` block, its entries and
+the format counts. `tools/re/check_models.py ROM.nds` passes those on where `TEX0` stands in a `BMD0` and on how
+models pair textures with palettes.
 
 - The container (header, blocks, name dictionary) is shared with models and animations:
   [models.md](models.md#the-container).

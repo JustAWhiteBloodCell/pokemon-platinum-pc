@@ -5,13 +5,16 @@ evidence is static (the ROM file, no harness run), checked 2026-12-06:
 
 | Checker | Covers | Passes |
 |---|---|---|
-| `tools/re/check_archives.py ROM.nds` | every archive: 215 files, and 2 archives stored as members of another; 53,586 members | every claim marked `confirmed` in the first part |
-| `tools/re/check_compression.py ROM.nds` | decodes every compressed member (2,462) | every claim marked `confirmed` in the second part |
+| `tools/re/check_archives.py ROM.nds` | every archive: 215 files, and 2 archives stored as members of another; 53,586 members | the `confirmed` header, chunk, member-range and padding rules, the nested archives, and each tagged member's size field in the first part |
+| `tools/re/check_compression.py ROM.nds` | decodes every compressed member (2,462) | the `confirmed` stream, rule, counts, decoded kinds and the two claims about the rule in the second part |
+
+`tools/re/check_rom.py` ([rom.md](rom.md)) checks the row on ARM9 code. Every other `confirmed` row names its own
+run or test, or says no checker tests it.
 
 ## The archive (NARC)
 
 215 of the 462 files, and nearly all of the game's data. Little-endian. A 16-byte header, then three chunks.
-`confirmed` for every line.
+`confirmed` for every line; no checker tests the empty members, the file names, or the FF FE of the files inside (O296).
 
 | Offset | Size | Field |
 |---|---|---|
@@ -113,7 +116,7 @@ is LZ10 when all of these hold:
 | Decoded cell animations | 352 |
 
 Decoded members are all 2D graphics, of the kinds above. Palettes are never compressed. Archives mix compressed and
-plain members freely, even of one kind.
+plain members freely, even of one kind (no checker tests it (O296)).
 
 That the rule picks exactly the compressed ones:
 

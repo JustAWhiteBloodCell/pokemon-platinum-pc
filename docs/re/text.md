@@ -11,8 +11,10 @@ No text and no character table are in the repository. `tools/re/dump_text.py` wr
 
 | Claims | Confidence | Evidence |
 |---|---|---|
-| every claim marked `confirmed` here | `confirmed` | `tools/re/check_text.py ROM.nds` (static, 2026-12-06) passes. It decodes all 76,264 messages of the 1,348 banks into codes, with every byte of every bank accounted for, and finds no code outside the font. |
+| the bank, message, packing, command-parameter and font-layout claims marked `confirmed` | `confirmed` | `tools/re/check_text.py ROM.nds` (static, 2026-12-06) passes. It decodes all 76,264 messages of the 1,348 banks into codes, with every byte of every bank accounted for, and finds no code outside the font. |
 | what a control code *does* on screen | `guess` | where the codes stand in the decoded text; not observed in a running game. A guess until a harness run shows it. |
+
+Every other `confirmed` row names its own run or test, or says no checker tests it.
 
 ## Where
 
@@ -70,8 +72,8 @@ After de-obfuscation, a message is a run of 2-byte codes ending with **0xFFFF**,
 
 Ids fall in four groups by their high byte.
 
-**In `pl_msg`** (`confirmed`): groups 0x01 and 0x06 always take two parameters, the second zero; groups 0x02 and 0xFF
-always take one. 8,377 + 131 + 191 + 4,083 uses.
+**In `pl_msg`** (`confirmed`; no checker tests the counts of uses (O297)): groups 0x01 and 0x06 always take two
+parameters, the second zero; groups 0x02 and 0xFF always take one. 8,377 + 131 + 191 + 4,083 uses.
 
 The Guess column is a `guess` ([Evidence](#evidence)) except where its row says `confirmed`.
 
@@ -84,8 +86,9 @@ The Guess column is a `guess` ([Evidence](#evidence)) except where its row says 
 | 0xFF01 | 200 (of 100 or 200) | The letters' size from there: each pixel row of a letter but its first two is drawn twice, into the line below, its width the same (`confirmed`, `tools/harness/message_tall.py`) |
 | 0xFF01 | 100 (of 100 or 200) | The size is likely back to normal |
 
-**In `msg`** (`confirmed`): the commands of group 0x01 take one parameter (6,257 uses), except four that take none
-and two that take two; there is no group 0x06. This is how the two sets differ most.
+**In `msg`** (`confirmed`; no checker tests the count of uses, or how the six split into four and two (O297)): the
+commands of group 0x01 take one parameter (6,257 uses), except four that take none and two that take two;
+there is no group 0x06. This is how the two sets differ most.
 
 ### Packed messages
 
@@ -100,7 +103,8 @@ Every packed code is a character, 1-509 (`confirmed`). Packing seems to be used 
 
 ## Font
 
-`graphic/pl_font.narc` member 0 (the other three members of 33,101 bytes are the same layout). `confirmed` as layout.
+`graphic/pl_font.narc` member 0 (the other three members of 33,101 bytes are the same layout). `confirmed` as layout;
+no checker tests the other three members (O297).
 
 | Offset | Size | Field |
 |---|---|---|
