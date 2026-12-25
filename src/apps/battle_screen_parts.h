@@ -13,6 +13,7 @@
 
 #include "apps/battle_screen.h"
 #include "apps/menu_draw.h"
+#include "assets/battle_art.h"
 #include "formats/sound.h"
 #include "sim/options.h"
 
@@ -338,6 +339,18 @@ inline std::uint32_t effectiveness(std::uint8_t type, const Battler &target, con
 inline std::uint16_t hpOf(const BattleScreen &screen, std::size_t side) {
 	return static_cast<std::uint16_t>((screen.drainHp[side] + 255) / 256);
 }
+
+// How a battler with no HP leaves the picture (battle-view.md, Playing): the rows its sprite has sunk, all of them once
+// its fainted line shows or none is to come, and whether its box is gone.
+struct Leaving {
+	std::uint32_t sunk = assets::kSpriteSize;
+	bool boxGone = true;
+	bool operator==(const Leaving &) const = default;
+};
+Leaving leavingOf(const std::deque<Beat> &beats, std::uint32_t beatFrame, std::uint8_t battler);
+
+// `picture` sunk `rows` behind its lowest drawn row.
+formats::Image sunkPicture(const formats::Image &picture, std::uint32_t rows);
 
 // Fast's HP at clock.now, from `hp`, the HP drawn; starts the drain's time on its first call.
 std::uint32_t fastHp(std::optional<std::uint64_t> &start, std::uint32_t &from, std::uint32_t hp, const Beat &beat,

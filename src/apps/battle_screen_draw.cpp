@@ -231,6 +231,42 @@ void drawLearn(render::Picture &out, const Pen &pen, const BattleText &text, con
 
 }  // namespace
 
+namespace battle_parts {
+
+Leaving leavingOf(const std::deque<Beat> &beats, std::uint32_t beatFrame, std::uint8_t battler) {
+	constexpr std::uint32_t kSinks = 18, kStepFrames = 2, kStepRows = 8;  // the last frames before the line
+	constexpr std::array<std::uint32_t, 2> kBoxLeaves{14, 8};             // after the line began: the player's, a foe's
+	const auto line = std::ranges::find_if(beats, [&](const Beat &b) {
+		return b.kind == Beat::Kind::Line && b.bank == kBattleBank && b.entry >= kFainted && b.entry < kFainted + 3 &&
+			   b.side == battler;
+	});
+	if (line == beats.end()) {
+		return {};
+	}
+	if (line == beats.begin()) {
+		return {.boxGone = beatFrame >= kBoxLeaves[battler % 2u]};
+	}
+	const Beat &now = beats.front();
+	const bool next = line == beats.begin() + 1 && now.kind == Beat::Kind::Wait;
+	const std::uint32_t left = next ? now.frames - std::min(now.frames, beatFrame) : kSinks;
+	return {.sunk = (kSinks - std::min(kSinks, left)) / kStepFrames * kStepRows, .boxGone = false};
+}
+
+formats::Image sunkPicture(const formats::Image &picture, std::uint32_t rows) {
+	const std::size_t stride = std::size_t{picture.width} * render::kRgbaBytes;
+	formats::Image out{picture.width, picture.height, std::vector<std::uint8_t>(picture.rgba.size())};
+	std::uint32_t floor = 0;  // one past the lowest row with a drawn pixel
+	for (std::size_t p = render::kAlpha; p < picture.rgba.size(); p += render::kRgbaBytes) {
+		floor = picture.rgba[p] != 0 ? static_cast<std::uint32_t>(p / stride) + 1 : floor;
+	}
+	if (rows < floor) {
+		std::copy_n(picture.rgba.begin(), (floor - rows) * stride, out.rgba.begin() + static_cast<std::ptrdiff_t>(rows * stride));
+	}
+	return out;
+}
+
+}  // namespace battle_parts
+
 render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt &art, const assets::HpBoxArt &boxes,
 									const BattleText &text, const formats::Image &trainer) {
 	BattleArt drawn{art.background, art.platforms, art.sprites, {}, text.box.frameColors[kMessageFrameFill], {}};
@@ -242,13 +278,15 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 			drawn.sprites[b] = {};  // its box stays (battle-view.md, Two-turn moves)
 		}
 	}
-	// Behind the trainer beaten with it, the fallen foe is gone; one that comes next is drawn from its own beat.
-	const bool foeGone = screen.trainerOff && screen.shown.battlers[1].hp == 0 && screen.drainHp[1] == 0;
-	if (foeGone) {
-		drawn.sprites[1] = {};
-	}
-	for (std::size_t side = 0; side < (foeGone ? 1u : 2u); ++side) {
+	for (std::size_t side = 0; side < 2; ++side) {
 		const Battler &b = screen.shown.battlers[side];
+		if (b.hp == 0 && screen.drainHp[side] == 0) {
+			const Leaving leaving = leavingOf(screen.beats, screen.beatFrame, static_cast<std::uint8_t>(side));
+			drawn.sprites[side].picture = sunkPicture(drawn.sprites[side].picture, leaving.sunk);
+			if (leaving.boxGone) {
+				continue;
+			}
+		}
 		HpBoxShown shown;
 		shown.name = battlerName(b, text);
 		shown.female = screen.female[side];
@@ -340,8 +378,11 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 	for (std::size_t b = 0; b < 4; ++b) {
 		const Battler &battler = screen.shown.battlers[b];
 		if (battler.hp == 0 && screen.drainHp[b] == 0) {
-			drawn.sprites[b] = {};  // fainted: its sprite and box are gone
-			continue;
+			const Leaving leaving = leavingOf(screen.beats, screen.beatFrame, static_cast<std::uint8_t>(b));
+			drawn.sprites[b].picture = sunkPicture(drawn.sprites[b].picture, leaving.sunk);
+			if (leaving.boxGone) {
+				continue;
+			}
 		}
 		if (screen.away[b]) {
 			drawn.sprites[b] = {};

@@ -4,10 +4,12 @@
 #include <cstdio>
 #include <algorithm>
 #include <cstdlib>
+#include <deque>
 #include <iterator>
 #include <string>
 #include <utility>
 
+#include "apps/battle_screen_parts.h"
 #include "battle_screen.h"
 #include "rom_fixture.h"
 
@@ -620,6 +622,31 @@ void trainersWords() {
 	}
 }
 
+// A battler with no HP left stands until 18 frames before its fainted line, sinks 8 rows every second frame behind its
+// feet, and its box goes just after the line begins (battle-view.md, Playing).
+void fainting() {
+	using apps::battle_parts::Leaving, apps::battle_parts::leavingOf;
+	constexpr std::uint16_t kWildFainted = 31;
+	constexpr std::uint32_t kWait = 106;
+	const Beat wait{.kind = Beat::Kind::Wait, .frames = kWait};
+	const Beat line{.bank = apps::kBattleMessages, .entry = kWildFainted, .side = 1, .frames = 100};
+	const std::deque<Beat> before{Beat{.kind = Beat::Kind::Drain, .side = 1}, wait, line}, falling{wait, line}, said{line};
+	PT_CHECK(leavingOf(before, 0, 1) == (Leaving{0, false}) && leavingOf(falling, 0, 1) == (Leaving{0, false}));
+	PT_CHECK(leavingOf(falling, kWait - 18, 1).sunk == 0 && leavingOf(falling, kWait - 16, 1).sunk == 8);
+	PT_CHECK(leavingOf(falling, kWait - 8, 1) == (Leaving{40, false}) && leavingOf(said, 7, 1) == (Leaving{80, false}));
+	PT_CHECK(leavingOf(said, 8, 1) == Leaving{} && leavingOf({}, 0, 1) == Leaving{} && leavingOf(falling, 0, 0) == Leaving{});
+
+	formats::Image picture{1, 4, std::vector<std::uint8_t>(16)};  // two rows drawn, over an empty one
+	picture.rgba[4] = 10;
+	picture.rgba[8] = 20;
+	picture.rgba[7] = picture.rgba[11] = 255;
+	const formats::Image sunk = apps::battle_parts::sunkPicture(picture, 1);
+	PT_CHECK(sunk.rgba[8] == 10 && sunk.rgba[11] == 255 && sunk.rgba[7] == 0 && sunk.rgba[15] == 0);
+	PT_CHECK(apps::battle_parts::sunkPicture(picture, 0).rgba == picture.rgba);
+	PT_CHECK(apps::battle_parts::sunkPicture(picture, 80).rgba == std::vector<std::uint8_t>(16));
+	PT_CHECK(apps::battle_parts::sunkPicture({}, 8).rgba.empty());
+}
+
 }  // namespace pt::battle_screen_test
 
 int main() {
@@ -635,6 +662,7 @@ int main() {
 	itemUse();
 	pointing();
 	turn();
+	fainting();
 	berry();
 	throwing();
 	switching();

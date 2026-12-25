@@ -145,6 +145,9 @@ Starly, from its start to Starly's faint over three turns with no button held be
   every 2 frames, a step 1 HP when the max HP is 48 or more, else one of the bar's 48 pixels; the next action's line
   comes about 24 frames after the drain ends;
 - before a fainted line, about 106 frames pass after the line before it (the Pokémon's drop);
+- the fainted Pokémon sinks behind its feet from 18 frames before that line, 8 rows every second frame; its HP box is
+  gone 8 frames after the line begins, the player's own 14 (the boxes slide out; ours goes at once). `confirmed` by
+  `tools/harness/view_battle_faint.py`: a wild one, a trainer's, one of two foes and the player's own;
 - the lines that end in the wait for the player (text.md) go on by themselves when no button is pressed: about 140
   frames after the letters for the appearance, about 168 for the faint; the engine holds them 150;
 - from the sending-out line's fetch to the command menu's, 271 frames: the line, then about 173 frames of the
