@@ -44,7 +44,7 @@ inline constexpr std::array<RideLook, 3> kSurfLooks{{{0, 178}, {97, 179}, {263, 
 inline constexpr std::array<RideLook, 3> kBikeLooks{{{0, 21}, {97, 98}, {263, 98}}};
 [[nodiscard]] std::optional<std::uint16_t> bikeLookOf(std::uint16_t walking);
 inline constexpr const char *kSurfArchive = "data/mmodel/fldeff.narc";
-inline constexpr std::uint32_t kSurfRide = 81;
+inline constexpr std::uint32_t kSurfRide = 81, kClimbRide = 82;
 // The seated look is drawn this much lower than the rise, and the ride this far south of the player.
 inline constexpr float kSurfSeat = 8;
 inline constexpr float kSurfRideSouth = 4;
@@ -348,6 +348,13 @@ private:
 	// Draws the break shown, loading its frames the first time a kind is shown.
 	rom::Result<void> drawBreak(const sim::FieldState &state);
 	rom::Result<void> drawSurf(const sim::FieldState &state);
+	// 191's ride: on the wall's first tile till the player is on it, under them, and left on the wall's last tile.
+	rom::Result<void> drawClimb(const sim::FieldState &state);
+	// Moves a place toward the camera as people are, so that what stands there is not behind them.
+	void bringNearer(std::array<float, 3> &at) const;
+	// The ride of fldeff.narc's `model`, which faces up at rest, kept in `kept`, at a place and turned the player's way.
+	rom::Result<void> drawRide(std::optional<std::vector<Frame>> &kept, std::uint32_t model, std::array<float, 3> at,
+							   sim::Facing facing);
 	rom::Result<void> drawMark(const std::array<float, 3> &feet, float hop, const std::array<float, 3> &up);
 	// Draws the "!" over each trainer whose approach shows it and over the player with a bite, loading it the first time, a billboard leaning along `up`.
 	rom::Result<void> drawMarks(const sim::FieldState &state, const std::array<float, 3> &up);
@@ -552,6 +559,7 @@ private:
 	std::map<std::uint8_t, std::vector<Frame>> breakFrames_;  // by kind
 	std::array<float, 3> breakCamera_{};  // the camera's offset breakFrames_ face
 	std::optional<std::vector<Frame>> surfRide_;  // loaded when first needed
+	std::optional<std::vector<Frame>> climbRide_;  // the same for 191's
 	std::optional<std::vector<Frame>> mark_;      // loaded when first needed
 	std::map<std::uint8_t, Frame> covers_;        // by kind, loaded when first needed
 	std::map<std::uint32_t, std::vector<Frame>> effectFrames_;  // by the first animation, or the model at rest

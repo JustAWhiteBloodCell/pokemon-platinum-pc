@@ -47,6 +47,20 @@ Checked: `tools/harness/surf_draw.py ROM` confirms the hop's heights, the seated
 was fitted by eye on one picture of the game, facing down, with `pt_play --zone 411 --at 108,891 --facing down
 --picture OUT.ppm --surf 32`; `--surf N` draws the player surfing, N steps in.
 
+## Rock Climb and Waterfall
+
+The rules and frames are in [100-199.md](../re/script-commands/100-199.md), Commands 191 and 193.
+
+| What | Where |
+|---|---|
+| The climb's part and its frame | `sim::climbMove` of `FieldState::climb` |
+| The waterfall's ride | `FieldState::fallRide` |
+| Where the player is | `sim::position`, with the ground's height from `FieldWorld::followGround` on a climb |
+| 191's ride, model 82 | `PlayDrawing::drawClimb`; on the wall's first tile (`Climb::foot`), under the player, or on its last |
+| 193's ride | `PlayDrawing::drawSurf`, as on water |
+
+Not drawn: the climb's dust and the waterfall's splashes (O94).
+
 ## Reflection
 
 `PlayDrawing::drawReflection` (`src/apps/play.*`), from [field-moves.md](../re/field-moves.md), Reflections. Each

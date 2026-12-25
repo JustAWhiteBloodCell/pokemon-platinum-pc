@@ -241,6 +241,29 @@ void slopeHeights(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(wrong == 0 && within > 4 && heights.front() == 2 * kTile && heights.back() == 0);
 }
 
+// 191's climb of eight tiles in zone 469 (tools/harness/ride_heights.py): from the first frame the ride is on the
+// wall before the player, facing up it.
+void climbRides(const rom::Image &image, const fs::Tree &tree, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kZone = 469;
+	auto stage = stageAt(image, tree, base, kZone, {705, 340});
+	if (!stage) {
+		return;
+	}
+	stage->state.facing = sim::Facing::Up;
+	const auto before = stage->shown(kStart);
+	sim::FieldState &state = stage->state;
+	state.climb = sim::Climb{0, sim::kClimbFirst, false, 5 * sim::FieldWorld::kTileUnits / 2};
+	// The ride lies on the wall in the player's full view: about 250 pixels in the game.
+	const auto ridden = stage->shown(kStart);
+	std::size_t seen = 0;
+	for (std::size_t i = 0; i < std::min(before.size(), ridden.size()); i += render::kRgbaBytes) {
+		seen += before[i] != ridden[i] || before[i + 1] != ridden[i + 1] || before[i + 2] != ridden[i + 2];
+	}
+	PT_CHECK(seen > 200 && seen < 500);
+	const auto [on, first] = sim::climbMove(*state.climb);
+	PT_CHECK(on == sim::ClimbPart::On && first == 0);
+}
+
 // Behind the Distortion World (tools/harness/distortion_backdrop.py): its picture shows where the map has nothing, its
 // sprites move a step each 2 frames and back when the frames go back, and it is darker higher up.
 void behindTheWorld(const rom::Image &image, const fs::Tree &tree, const apps::PlayOptions &base) {
@@ -317,6 +340,7 @@ void modelsMove(const rom::Image &image, const apps::PlayOptions &base) {
 	honeyTreeShakes(image, tree, base);
 	slopePlays(image, tree, base);
 	slopeHeights(image, base);
+	climbRides(image, tree, base);
 	behindTheWorld(image, tree, base);
 	rodShows(image, tree, base);
 	sunkInMud(image, tree, base);

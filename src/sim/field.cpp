@@ -68,15 +68,37 @@ std::array<std::int32_t, 3> cameraPosition(const FieldState &state) {
 	return at;
 }
 
+std::pair<ClimbPart, std::uint16_t> climbMove(const Climb &c) {
+	const std::uint16_t length = c.next == kClimbFirst ? kClimbFirst
+								 : c.next == kClimbFirst + kClimbSecond ? kClimbSecond
+								 : c.last ? kClimbLast : kClimbStep;
+	return {c.next == kClimbFirst ? ClimbPart::On : c.last ? ClimbPart::Off : ClimbPart::Wall,
+			static_cast<std::uint16_t>(length - std::min<std::uint16_t>(length, c.next - c.elapsed))};
+}
+
 std::array<std::int32_t, 3> position(const FieldState &s) {
 	if (s.climb) {
-		// The climb's way to its next tile, from the frame it took the last one.
-		const Climb &c = *s.climb;
-		const std::uint16_t length = c.next == kClimbFirst ? kClimbFirst
-									 : c.next == kClimbFirst + kClimbSecond ? kClimbSecond
-									 : c.last ? kClimbLast : kClimbStep;
-		const auto done = static_cast<std::uint16_t>(length - std::min<std::uint16_t>(length, c.next - c.elapsed));
-		return drawnAt(s.x, s.z, s.y, s.facing, Motion::Walk, done, length);
+		// The climb's way to its next tile, from the frame it took the last one; the second waits before it goes.
+		constexpr std::uint16_t kWait = kClimbSecond - kClimbStep;
+		const auto [part, frame] = climbMove(*s.climb);
+		const bool second = s.climb->next == kClimbFirst + kClimbSecond;
+		const auto done = second ? static_cast<std::uint16_t>(frame - std::min(frame, kWait)) : frame;
+		return drawnAt(s.x, s.z, s.y + s.groundRise, s.facing, Motion::Walk, done,
+					   part == ClimbPart::Wall ? kClimbStep : part == ClimbPart::On ? kClimbFirst : kClimbLast);
+	}
+	if (s.fallRide) {
+		// Up, it rises first and then goes on over the edge; down, the other way round.
+		constexpr std::int32_t kSteps = 64, kStepFrames = 2, kLength = 2 * FieldWorld::kTileUnits;
+		const std::int32_t step = (s.fallRide->elapsed + 1) / kStepFrames;
+		const std::int32_t first = std::min(step, kSteps), second = std::clamp(step - kSteps, 0, kSteps);
+		const bool up = s.fallRide->rise > 0;
+		const auto [dx, dz] = ahead(s.facing);
+		auto at = drawnAt(s.x, s.z, s.y, s.facing, Motion::Stand, 0, 0);
+		const std::int32_t along = kLength / kSteps * (up ? second : first);
+		at[0] += dx * along;
+		at[1] += static_cast<std::int32_t>(std::int64_t{s.fallRide->rise} * (up ? first : second) / kSteps);
+		at[2] += dz * along;
+		return at;
 	}
 	return drawnAt(s.x, s.z, s.y + s.groundRise, motionWay(s), s.motion, s.frame, s.length);
 }

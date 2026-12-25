@@ -254,7 +254,12 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 	// 191 (script-commands/100-199.md, Command 191): a tile at a time on fixed frames, the second tile whatever it is,
 	// then on while the tile ahead is a wall for the facing, then the tile past it; the mount ends with the last.
 	if (std::exchange(scripts.climbAsked, false)) {
-		state.climb = Climb{0, kClimbFirst, false};
+		const auto [dx, dz] = ahead(state.facing);
+		auto wall = height(state.zone, state.x + dx, state.z + dz, state.y);
+		if (!wall) {
+			return std::unexpected(wall.error());
+		}
+		state.climb = Climb{0, kClimbFirst, false, *wall != noHeight ? static_cast<std::int32_t>(*wall) : state.y};
 	} else if (state.climb && ++state.climb->elapsed == state.climb->next) {
 		Climb &c = *state.climb;
 		const auto [dx, dz] = ahead(state.facing);
@@ -292,9 +297,22 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 	if (std::exchange(scripts.clearWeather, false)) {
 		state.weather = 0;
 	}
+	// 193's ride, drawn from the frame its cut-in is over.
+	if (state.fallRide) {
+		++state.fallRide->elapsed;
+	} else if (scripts.mount && scripts.mount->kind == script::MountKind::Waterfall &&
+			   scripts.mount->elapsed >= script::kMountRideFrame) {
+		const auto [dx, dz] = ahead(state.facing);
+		auto far = height(state.zone, state.x + 2 * dx, state.z + 2 * dz, state.y);
+		if (!far) {
+			return std::unexpected(far.error());
+		}
+		state.fallRide = FallRide{0, *far != noHeight ? static_cast<std::int32_t>(*far) - state.y : 0};
+	}
 	// 193 (script-commands/100-199.md, Command 193): two tiles ahead at once, on the ground there nearest the player's
 	// height.
 	if (std::exchange(scripts.waterfallAsked, false)) {
+		state.fallRide.reset();
 		const auto [dx, dz] = ahead(state.facing);
 		const std::int32_t x = state.x + 2 * dx, z = state.z + 2 * dz;
 		auto ground = height(state.zone, x, z, state.y);

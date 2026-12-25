@@ -140,11 +140,7 @@ rom::Result<void> PlayDrawing::drawBreak(const sim::FieldState &state) {
 	const auto &step = faced[static_cast<std::size_t>(state.facing) & 3];
 	at[0] += step[0];
 	at[2] += step[1];
-	// Its quads are billboards, brought toward the camera as a character's are, or the player would hide them.
-	const float distance = std::hypot(camera_.offset[0], camera_.offset[1], camera_.offset[2]);
-	for (std::size_t k = 0; k < 3; ++k) {
-		at[k] += camera_.offset[k] / distance * kCharacterNearer;
-	}
+	bringNearer(at);
 	const Frame &pose = frames[*frame];
 	const auto base = static_cast<std::uint32_t>(vertices_.size());
 	const auto first = static_cast<std::uint32_t>(indices_.size());
@@ -284,6 +280,8 @@ float reflectionWidth(Reflection kind, std::uint64_t frames) {
 
 namespace {
 
+constexpr std::array<std::array<float, 2>, 4> kWays{{{0, -1}, {0, 1}, {-1, 0}, {1, 0}}};  // by Facing
+
 // How far the fishing look stands from the player's place: the first two pictures of a way, then the last two.
 std::array<float, 3> rodShift(sim::Facing facing, std::size_t picture) {
 	constexpr std::array<std::array<std::array<float, 3>, 2>, 4> kShifts{{{},
@@ -311,24 +309,46 @@ rom::Result<void> PlayDrawing::drawSurf(const sim::FieldState &state) {
 		at[2] += step[1];
 		rideAt_ = at;
 	}
-	if (!surfRide_) {
-		auto scene = assets::loadPosedModel(tree_, store_, kSurfArchive, kSurfRide);
-		if (!scene) {
-			return std::unexpected(Error{std::string("the surfing ride: ") + scene.error().message});
-		}
-		auto frames = framesOfGroups(*scene);
-		if (!frames || frames->empty()) {
-			return std::unexpected(frames ? Error{"the surfing ride has no frame"} : frames.error());
-		}
-		surfRide_ = std::move(*frames);
-	}
 	auto at = *rideAt_;
 	at[1] += surfRise(state.frames);
 	at[2] += kSurfRideSouth;
-	// The model at rest faces up (-z); turned so that it faces the player's way.
-	static constexpr std::array<std::array<float, 2>, 4> ways{{{0, -1}, {0, 1}, {-1, 0}, {1, 0}}};
-	const auto [fx, fz] = ways[static_cast<std::size_t>(state.facing) & 3];
-	const Frame &pose = surfRide_->front();
+	return drawRide(surfRide_, kSurfRide, at, state.facing);
+}
+
+rom::Result<void> PlayDrawing::drawClimb(const sim::FieldState &state) {
+	if (!state.climb) {
+		return {};
+	}
+	constexpr float kTile = 16, kFixed = 1 << 12;
+	const auto part = sim::climbMove(*state.climb).first;
+	const auto [dx, dz] = kWays[static_cast<std::size_t>(state.facing) & 3];
+	auto at = focusOf(state);
+	if (part != sim::ClimbPart::Wall) {
+		const float along = part == sim::ClimbPart::On ? 1 : 0;
+		at = {(static_cast<float>(state.x) + 0.5f + along * dx) * kTile,
+			  static_cast<float>(part == sim::ClimbPart::On ? state.climb->foot : state.y) / kFixed,
+			  (static_cast<float>(state.z) + 0.5f + along * dz) * kTile};
+	}
+	bringNearer(at);
+	const auto back = static_cast<sim::Facing>(static_cast<std::uint8_t>(state.facing) ^ 1);  // it faces down at rest
+	return drawRide(climbRide_, kClimbRide, at, back);
+}
+
+rom::Result<void> PlayDrawing::drawRide(std::optional<std::vector<Frame>> &kept, std::uint32_t model,
+										std::array<float, 3> at, sim::Facing facing) {
+	if (!kept) {
+		auto scene = assets::loadPosedModel(tree_, store_, kSurfArchive, model);
+		if (!scene) {
+			return std::unexpected(Error{std::string("the ride: ") + scene.error().message});
+		}
+		auto frames = framesOfGroups(*scene);
+		if (!frames || frames->empty()) {
+			return std::unexpected(frames ? Error{"the ride has no frame"} : frames.error());
+		}
+		kept = std::move(*frames);
+	}
+	const auto [fx, fz] = kWays[static_cast<std::size_t>(facing) & 3];
+	const Frame &pose = kept->front();
 	const auto base = static_cast<std::uint32_t>(vertices_.size());
 	const auto first = static_cast<std::uint32_t>(indices_.size());
 	for (render::Vertex v : shown(pose)) {
@@ -592,6 +612,9 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	if (auto drawn = drawSurf(state); !drawn) {
 		return std::unexpected(drawn.error());
 	}
+	if (auto drawn = drawClimb(state); !drawn) {
+		return std::unexpected(drawn.error());
+	}
 	if (state.unseen || sim::hiddenInWarp(state)) {
 		// Not drawn: a script hides the player, or the door is not open yet.
 	} else if (rodPicture_ && fishingLook_) {
@@ -602,6 +625,8 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		draw(*handOverLook_, state);
 	} else if (state.motion == sim::Motion::Hop || state.motion == sim::Motion::Struggle) {
 		draw(playerLook_, state, {0, hopHeight(state.frame), 0});
+	} else if (state.climb && sim::climbMove(*state.climb).first != sim::ClimbPart::Wall) {
+		draw(playerLook_, state, {0, hopHeight(sim::climbMove(*state.climb).second), 0});
 	} else if (state.motion == sim::Motion::Jump) {
 		draw(state.ride == sim::Ride::Bike && bikeLook_ ? *bikeLook_ : playerLook_, state, {0, jumpHeight(state.frame), 0});
 	} else if (state.ride == sim::Ride::Surf && surfLook_) {

@@ -24,7 +24,7 @@ constexpr std::size_t kDistortionSize = 1 + 2 + 3 + 7 + 8 + 4;
 // The Canalave Gym's lift ride (map_block::Ride): a flag, the lift and the frame.
 constexpr std::size_t kLiftRideSize = 1 + 1 + 2;
 constexpr std::uint64_t kMostRegion = 15;  // the game saves the region in 4 bits
-constexpr std::uint32_t kVersion = 57;
+constexpr std::uint32_t kVersion = 58;
 // 107's two shifts: three words each.
 constexpr std::size_t kShiftsSize = 2 * 3 * 4;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
@@ -74,6 +74,10 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, s.climb ? s.climb->elapsed : 0, 2);
 	put(out, s.climb ? s.climb->next : 0, 2);
 	put(out, s.climb && s.climb->last ? 1 : 0, 1);
+	put(out, s.climb ? static_cast<std::uint32_t>(s.climb->foot) : 0, 4);
+	put(out, s.fallRide ? 1 : 0, 1);
+	put(out, s.fallRide ? s.fallRide->elapsed : 0, 2);
+	put(out, s.fallRide ? static_cast<std::uint32_t>(s.fallRide->rise) : 0, 4);
 	put(out, s.weather, 2);
 	put(out, s.calendarDay, 2);
 	put(out, s.push ? 1 : 0, 1);
@@ -309,13 +313,21 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	s.mud = static_cast<std::uint8_t>(mud);
 	s.unseen = hiddenPlayer == 1;
 	const auto climbing = get(bytes, at, 1), climbed = get(bytes, at, 2), savedNext = get(bytes, at, 2),
-			   savedLast = get(bytes, at, 1);
+			   savedLast = get(bytes, at, 1), savedFoot = get(bytes, at, 4);
 	if (climbing > 1 || savedLast > 1 || (climbing == 1 && climbed >= savedNext) ||
-		(climbing == 0 && (climbed != 0 || savedNext != 0 || savedLast != 0))) {
+		(climbing == 0 && (climbed != 0 || savedNext != 0 || savedLast != 0 || savedFoot != 0))) {
 		return fail("the field state has a damaged climb");
 	}
 	if (climbing == 1) {
-		s.climb = Climb{static_cast<std::uint16_t>(climbed), static_cast<std::uint16_t>(savedNext), savedLast == 1};
+		s.climb = Climb{static_cast<std::uint16_t>(climbed), static_cast<std::uint16_t>(savedNext), savedLast == 1,
+						static_cast<std::int32_t>(savedFoot)};
+	}
+	const auto falls = get(bytes, at, 1), fallen193 = get(bytes, at, 2), fallRise = get(bytes, at, 4);
+	if (falls > 1 || (falls == 0 && (fallen193 != 0 || fallRise != 0))) {
+		return fail("the field state has a damaged waterfall ride");
+	}
+	if (falls == 1) {
+		s.fallRide = FallRide{static_cast<std::uint16_t>(fallen193), static_cast<std::int32_t>(fallRise)};
 	}
 	s.weather = static_cast<std::uint16_t>(get(bytes, at, 2));
 	s.calendarDay = static_cast<std::uint16_t>(get(bytes, at, 2));

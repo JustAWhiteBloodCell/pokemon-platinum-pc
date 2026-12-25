@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "formats/event.h"
@@ -98,15 +99,26 @@ struct DoorExit {
 inline constexpr std::uint8_t kDoorBehaviour = 0x69;
 inline constexpr std::uint16_t kExitShown = 28, kExitWalk = 31, kExitWalkFrames = 16, kExitEnd = 76;
 inline constexpr std::uint16_t kExitClose = kExitWalk + kExitWalkFrames;
-// 191's climb (script-commands/100-199.md, Command 191): frames since it started, the next tile's frame, whether last.
+// 191's climb (script-commands/100-199.md, Command 191): frames since it started, the next tile's frame, whether last,
+// and the height of the wall's first tile, where the ride waits.
 struct Climb {
 	std::uint16_t elapsed = 0, next = 0;
 	bool last = false;
+	std::int32_t foot = 0;
 	bool operator==(const Climb &) const = default;
 };
-// Frames from the climb's start to its first tile, to its second, between the tiles of the wall after, and to the tile
-// past the wall.
+// Frames to the climb's first tile, to its second, between the wall's tiles after, and to the tile past the wall.
 inline constexpr std::uint16_t kClimbFirst = 16, kClimbSecond = 10, kClimbStep = 8, kClimbLast = 16;
+
+// Where a climb is: the hop onto the ride, on the wall with it, or the hop off; and the frames of the move done.
+enum class ClimbPart : std::uint8_t { On, Wall, Off };
+[[nodiscard]] std::pair<ClimbPart, std::uint16_t> climbMove(const Climb &climb);
+// 193's ride of a waterfall (100-199.md, Command 193): frames since it began, and how much higher the far tile is.
+struct FallRide {
+	std::uint16_t elapsed = 0;
+	std::int32_t rise = 0;
+	bool operator==(const FallRide &) const = default;
+};
 
 inline constexpr std::uint16_t strengthFlag = 0x962;
 
@@ -378,6 +390,7 @@ struct FieldState {
 	// (field-movement.md, The bicycle).
 	std::uint16_t registered = 0;
 	std::optional<Climb> climb{};  // while 191 climbs a wall: the pad and the rules leave the player alone
+	std::optional<FallRide> fallRide{};  // while 193 carries the player; the record's tile changes at its end
 	std::optional<DoorExit> doorExit{};  // after a warp onto a door: the pad and the rules leave the player alone
 	std::optional<Passage> passage{};  // while a warp is left by and arrived from: the same
 	// Today's row of the calendar (clock::calendarRow), which play sets from its clock each frame and entering a zone

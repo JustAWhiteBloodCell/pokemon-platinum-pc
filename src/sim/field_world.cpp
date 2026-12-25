@@ -264,7 +264,7 @@ Result<std::int64_t> FieldWorld::heightAt(std::uint16_t zone, std::int32_t x, st
 Result<void> FieldWorld::followGround(const FieldState &before, FieldState &state) {
 	const std::int32_t height0 = before.zone == state.zone ? before.y + before.groundRise : state.y;
 	state.groundRise = 0;
-	if (state.length > 0 && !state.climb) {
+	if (state.length > 0 || state.climb) {
 		auto own = height(state.zone, state.x, state.z, state.y);
 		if (!own) {
 			return std::unexpected(own.error());

@@ -489,6 +489,37 @@ namespace {
 
 // A zone that follows the calendar takes the day's weather on entering it and keeps it when the day turns; the table's
 // columns go by the header's value, and there is none past its columns or its days.
+// 193 up a waterfall as high as the step of zone 0 between x 15 and 16 (tools/harness/ride_heights.py): the player
+// rises for 128 frames and then goes on for 128, the other way round down; the tile changes at the end.
+void fallRides() {
+	constexpr std::uint16_t kSteps = 64, kLast = 191;  // 316 - 125 frames
+	for (const bool rises : {true, false}) {
+		Run r;
+		r.state = {0, rises ? 14 : 17, 20, rises ? 0 : fx(8), rises ? Facing::Right : Facing::Left, Motion::Stand, 0, 0, 1};
+		r.state.ride = sim::Ride::Surf;
+		r.scripts.mount = script::Mount{0, 387, 124, script::MountKind::Waterfall};
+		const auto start = sim::position(r.state);
+		PT_CHECK(r.world.place(r.state, r.scripts).has_value() && !r.state.fallRide);
+		r.scripts.mount->elapsed = 125;
+		const std::int32_t way = rises ? 1 : -1, high = fx(8);
+		std::size_t wrong = 0;
+		for (std::uint16_t f = 0; f < kLast; ++f) {
+			PT_CHECK(r.world.place(r.state, r.scripts).has_value() && r.state.fallRide);
+			const auto at = sim::position(r.state);
+			const std::int32_t step = (f + 1) / 2, first = std::min<std::int32_t>(step, kSteps), then = std::max(0, step - kSteps);
+			const std::int32_t climbed = rises ? first : then, along = rises ? then : first;
+			wrong += at[0] - start[0] != way * along * fx(32) / kSteps || at[1] - start[1] != way * climbed * high / kSteps ||
+					 at[2] != start[2];
+			wrong += !(sim::load(sim::save(r.state)) == r.state);
+		}
+		PT_CHECK(wrong == 0);
+		r.scripts.waterfallAsked = true;
+		r.scripts.mount.reset();
+		PT_CHECK(r.world.place(r.state, r.scripts).has_value() && !r.state.fallRide);
+		PT_CHECK(r.state.x == (rises ? 16 : 15) && r.state.y == (rises ? high : 0));
+	}
+}
+
 void calendarDays() {
 	Run r;
 	constexpr std::uint16_t kDatedZone = 3;  // TestSource::weather
@@ -523,4 +554,5 @@ void mapLoadFlags() {
 	PT_CHECK(*script::variable(s, 0x4000) == 0 && *script::variable(s, 0x401F) == 0);
 	PT_CHECK(*script::variable(s, 0x4020) == kMark && *script::variable(s, 0x8000) == kMark);
 	calendarDays();
+	fallRides();
 }

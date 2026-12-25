@@ -8,6 +8,13 @@
 
 namespace pt::apps {
 
+void PlayDrawing::bringNearer(std::array<float, 3> &at) const {
+	const float distance = std::hypot(camera_.offset[0], camera_.offset[1], camera_.offset[2]);
+	for (std::size_t k = 0; k < 3; ++k) {
+		at[k] += camera_.offset[k] / distance * kCharacterNearer;
+	}
+}
+
 rom::Result<void> PlayDrawing::drawGrass(const sim::FieldState &state, const std::array<float, 3> &focus,
 										 float radius) {
 	const auto grassAt = [&](std::int32_t x, std::int32_t z) -> rom::Result<std::optional<Grass>> {
