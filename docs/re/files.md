@@ -1,16 +1,20 @@
 # Map of the file system
 
-What each area of the ROM's file system holds, as far as structure tells: counts, containers and the tags members carry.
-For picking RE targets. ROM and containers as in [rom.md](rom.md) and [archives.md](archives.md).
+What each area of the ROM's file system holds, as far as structure tells: counts, containers and the tags members
+carry. For picking RE targets. ROM and containers as in [rom.md](rom.md) and [archives.md](archives.md). Nothing here
+was observed in a running game.
 
-**Evidence.** Counts, sizes and tags come from `tools/re/survey_files.py ROM.nds [prefix]` (static, 2026-12-06), which
-prints one line a file; run it for anything not listed here. They are facts about the bytes and repeat exactly; no
-checker asserts them, so they are not `confirmed` in the sense of [README.md](README.md), but they are not in doubt.
-**What the data means** is a `guess` everywhere on this page unless said otherwise: from the directory and file names
-(written by the game's makers and left in the ROM) and from the tags' public meanings. Nothing here was observed in a
-running game. A worker who takes an area confirms its meaning with a checker or the harness.
+**Evidence.**
 
-Paths are given as the ROM names them, so they can be found; ids are FAT ids. Names like `pl_x` beside `x` are common
+| Claim | Source | Confidence |
+|---|---|---|
+| Counts, sizes and tags | `tools/re/survey_files.py ROM.nds [prefix]` (static, 2026-12-06), one line a file | none: facts about the bytes that repeat exactly. No checker asserts them, so they are not `confirmed` in the sense of [README.md](README.md), but they are not in doubt |
+| What the data means | the directory and file names (written by the game's makers and left in the ROM), and the tags' public meanings | `guess` everywhere on this page unless said otherwise |
+
+Run `survey_files.py` for anything not listed here. A worker who takes an area confirms its meaning with a checker
+or the harness.
+
+Paths are as the ROM names them, so they can be found; ids are FAT ids. Names like `pl_x` beside `x` are common
 (see Pairs below).
 
 ## Tags
@@ -41,8 +45,13 @@ member number.
 
 ## Overview
 
-462 files: 122 overlays (code, ids 0-121, [rom.md](rom.md)) and 340 named files in 89 directories. 215 named files
-are archives holding 53,586 members; the rest are loose files, almost all under `data/`.
+| Count | What |
+|---|---|
+| 462 | files in all |
+| 122 | overlays: code, ids 0-121 ([rom.md](rom.md)) |
+| 340 | named files, in 89 directories |
+| 215 | named files that are archives, holding 53,586 members |
+| the rest | loose files, almost all under `data/` |
 
 | Area | Holds (guess unless said) | Targets |
 |---|---|---|
@@ -60,9 +69,9 @@ are archives holding 53,586 members; the rest are loose files, almost all under 
 
 ## Overworld: `fielddata/`
 
-| File (id) | Structure | Guess |
+| File (id) | Structure | Meaning (`guess` unless said) |
 |---|---|---|
-| `land_data/land_data.narc` (332) | 666 untagged, 2,972-64,212 bytes; 16 MB, the largest archive | every member has a `BMD0` model inside it (all 666, not at offset 0). Guess: map blocks: terrain, collision, heights, placed buildings and the block's model (B6). The prime target for maps |
+| `land_data/land_data.narc` (332) | 666 untagged, 2,972-64,212 bytes; 16 MB, the largest archive. Every member has a `BMD0` model inside it (all 666, not at offset 0) | map blocks: terrain, collision, heights, placed buildings and the block's model (B6). The prime target for maps |
 | `mapmatrix/map_matrix.narc` (333) | 289 untagged, 13-4,508 bytes | grids of map blocks: which block sits where in each world or interior (B6) |
 | `maptable/mapname.bin` (334) | loose, 9,488 bytes, starts with letters | a table of map or zone names or codes |
 | `areadata/area_data.narc` (321) | 75 × 8 bytes | per-area settings: which texture and building sets a map uses |
@@ -79,30 +88,44 @@ are archives holding 53,586 members; the rest are loose files, almost all under 
 | `pokemon_trade/fld_trade.narc` (336) | 4 × 80 bytes | in-game trades |
 | `tornworld/` (338, 339) | 11 untagged; 12 × 2,048 bytes | one special area's layout and attributes |
 
-Loose files beside these in `data/` belong here too: `fld_anime*.bin` (11 × 72 bytes, each starting with a path),
-`fldtanime.narc` (52 `BTX0`: animated map textures), `arealight.narc` (4 untagged: [lighting](field-light.md)), `weather_sys.narc`
-(weather sprites), `field_cutin.narc`, and the underground's files (`ug_*`, `underg_radar`, `ugroundeffect*`, `tmap_*`).
+Loose files in `data/` that belong here too:
+
+| File | Structure and meaning |
+|---|---|
+| `fld_anime*.bin` | 11 × 72 bytes, each starting with a path |
+| `fldtanime.narc` | 52 `BTX0`: animated map textures |
+| `arealight.narc` | 4 untagged: [lighting](field-light.md) |
+| `weather_sys.narc` | weather sprites |
+| `field_cutin.narc` | |
+| `ug_*`, `underg_radar`, `ugroundeffect*`, `tmap_*` | the underground's files |
 
 `frontier/script/fr_script.narc` (340): 11 untagged, 252-13,492 bytes: scripts for the battle facilities.
 
 ## Models: `data/mmodel/`
 
-| File (id) | Structure | Guess |
+| File (id) | Structure | Meaning (`guess`) |
 |---|---|---|
 | `mmodel.narc` (308) | 470: 421 `BTX0`, 24 `BMD0`, 25 untagged | overworld characters: each a texture set of animation frames, drawn on a few shared models (B5) |
 | `fldeff.narc` (307) | 201: 145 `BMD0`, 15 `BTX0`, 13 `BCA0`, 10 `BTP0`, 5 `BTA0`, 12 untagged | field effects: grass, water, shadows, footprints |
 
-Other 3D: `data/demo_climax.narc` (179: models and four kinds of animation), `data/guru2.narc` (209),
-`graphic/wifi_lobby.narc` (393), `arc/demo_tengan_gra.narc` (139), `arc/ship_demo*.narc` (145, 146).
+Other 3D:
+
+| File (id) | Holds |
+|---|---|
+| `data/demo_climax.narc` (179) | models and four kinds of animation |
+| `data/guru2.narc` (209) | |
+| `graphic/wifi_lobby.narc` (393) | |
+| `arc/demo_tengan_gra.narc` (139) | |
+| `arc/ship_demo*.narc` (145, 146) | |
 
 ## Creatures and trainers: `poketool/`
 
-| File (id) | Structure | Guess |
+| File (id) | Structure | Meaning (`guess` unless said) |
 |---|---|---|
 | `personal/pl_personal.narc` (421) | 508 × 44 bytes | base stats and attributes: `confirmed` layout in [species.md](species.md), with `evo`, `wotbl` and `pl_growtbl` |
 | `personal/evo.narc` (417) | 508 × 44 bytes | evolution |
 | `personal/wotbl.narc` (423) | 508 untagged, 4-44 bytes | level-up learnsets |
-| `personal/pl_growtbl.narc` (420) | 8 × 404 bytes | experience curves (identical to `growtbl`) |
+| `personal/pl_growtbl.narc` (420) | 8 × 404 bytes, identical to `growtbl` | experience curves |
 | `pokegra/pl_pokegra.narc` (434) | 2,964: 1,812 `RGCN`, 988 `RLCN`, 164 empty | battle sprites: tiles and palettes per creature (B4) |
 | `pokegra/pl_otherpoke.narc` (433) | 253: `RGCN` and `RLCN` | sprites of alternate forms |
 | `pokegra/height.narc`, `*_o.narc` (428-431) | 1-byte members, some empty | per-sprite vertical offsets |
@@ -117,64 +140,123 @@ Other 3D: `data/demo_climax.narc` (179: models and four kinds of animation), `da
 | `waza/pl_waza_tbl.narc` (445) | 471 × 16 bytes | moves |
 | `pokezukan.narc` and kin (412-414) | one small member each | encyclopedia orderings |
 | `poke_edit/pl_poke_data.narc` (424) | one member, 43,966 bytes | unknown |
-
-`personal/pms.narc` (422) is not an archive despite its name: 1,016 untagged bytes.
+| `personal/pms.narc` (422) | not an archive despite its name: 1,016 untagged bytes | |
 
 ## Text: `msgdata/`
 
-| File (id) | Structure | Guess |
+| File (id) | Structure | Meaning (`guess`) |
 |---|---|---|
 | `pl_msg.narc` (404) | 724 untagged, 18-313,988 bytes; 4.4 MB | every message bank of the game, one bank a member (B3) |
 | `msg.narc` (403) | 624 untagged; 2.7 MB | an older set of banks; whether the game reads it is unknown |
 | `scenario/scr_msg.narc` (405) | 16 untagged | a few more banks |
 
-Untagged and not compressed, but the bytes do not read as plain text: the banks are likely encoded or scrambled.
-`data/str2uni.bin` (254, 4,832 bytes) and `data/UTF16.dat` (300) are likely character tables. Fonts:
-`graphic/pl_font.narc` (371): 4 untagged members of 33,101 bytes each, plus tiles and palettes.
+The banks are untagged and not compressed, but the bytes do not read as plain text: the banks are likely encoded or
+scrambled.
+
+| File (id) | Structure | Meaning |
+|---|---|---|
+| `data/str2uni.bin` (254) | 4,832 bytes | likely a character table |
+| `data/UTF16.dat` (300) | | likely a character table |
+| `graphic/pl_font.narc` (371) | 4 untagged members of 33,101 bytes each, plus tiles and palettes | fonts |
 
 ## Sound: `data/sound/`
 
-Two loose `SDAT` files: `pl_sound_data.sdat` (309, 7.9 MB) and `sound_data.sdat` (310, 7.5 MB). Their common header is
-0x40 bytes, not 16. Whether the game reads the second is unknown (B9).
+| File (id) | Size |
+|---|---|
+| `pl_sound_data.sdat` (309) | 7.9 MB |
+| `sound_data.sdat` (310) | 7.5 MB |
+
+- Both are loose `SDAT` files.
+- Their common header is 0x40 bytes, not 16.
+- Whether the game reads the second is unknown (B9).
 
 ## Battles: `battle/`, `wazaeffect/`, `particledata/`
 
-- `battle/graphic/` (153-160): backgrounds and sprites; the `pl_` ones (158, 159) are larger. Many members compressed.
-- `battle/skill/` (161-163): untagged, small: move effect scripts and sequences.
-- `battle/tr_ai/tr_ai_seq.narc` (164): one member, 42 KB: trainer AI scripts.
-- `battle/b_tower`, `b_pl_tower`, `b_pl_stage` (148-152): fixed-size records (16 and up to 204 bytes): facility teams and trainers.
-- `wazaeffect/we.arc` (454): 501 untagged (one a move): move animation scripts. `we_sub.narc` (455) beside it;
-  `effectclact/` (456-459): 37 sets of compressed 2D tiles, cells and animations, and palettes.
-- `wazaeffect/effectdata/` (460, 461) and `particledata/` (406-409): particle files (` APS`), 485 for moves.
+| Files (ids) | Structure | Meaning (`guess`) |
+|---|---|---|
+| `battle/graphic/` (153-160) | the `pl_` ones (158, 159) are larger; many members compressed | backgrounds and sprites |
+| `battle/skill/` (161-163) | untagged, small | move effect scripts and sequences |
+| `battle/tr_ai/tr_ai_seq.narc` (164) | one member, 42 KB | trainer AI scripts |
+| `battle/b_tower`, `b_pl_tower`, `b_pl_stage` (148-152) | fixed-size records (16 and up to 204 bytes) | facility teams and trainers |
+| `wazaeffect/we.arc` (454) | 501 untagged (one a move) | move animation scripts |
+| `wazaeffect/we_sub.narc` (455) | beside `we.arc` | |
+| `wazaeffect/effectclact/` (456-459) | 37 sets of compressed 2D tiles, cells and animations, and palettes | |
+| `wazaeffect/effectdata/` (460, 461), `particledata/` (406-409) | ` APS` files, 485 for moves | particle files |
 
 ## Menus, screens and minigames
 
-Mostly 2D sets (tiles, palettes, screens, cells, animations), some with 3D: `graphic/` (58 archives, 341-398), `arc/`
-(134-147), `application/` (122-133), `resource/eng/` (447-453, English-specific art), `demo/` (312-319: title,
-intro, hatching, evolution), `contest/` (165-167), `itemtool/itemdata/item_icon.narc` (400: 711 tiles and palettes).
-Untagged tables among them: `itemtool/itemdata/pl_item_data.narc` (402: 446 × 34 bytes, items),
-`nuts_data.narc` (401: 64 × 12 bytes), `contest/data` (165), `application/zukanlist/zkn_data/` (129-133: encyclopedia
-data; three archives of 4,954 small members each, one per game).
+Mostly 2D sets (tiles, palettes, screens, cells, animations), some with 3D:
+
+| Area (ids) | Holds |
+|---|---|
+| `graphic/` (341-398) | 58 archives |
+| `arc/` (134-147) | |
+| `application/` (122-133) | |
+| `resource/eng/` (447-453) | English-specific art |
+| `demo/` (312-319) | title, intro, hatching, evolution |
+| `contest/` (165-167) | |
+| `itemtool/itemdata/item_icon.narc` (400) | 711 tiles and palettes |
+
+Untagged tables among them:
+
+| File (id) | Structure | Meaning (`guess`) |
+|---|---|---|
+| `itemtool/itemdata/pl_item_data.narc` (402) | 446 × 34 bytes | items |
+| `nuts_data.narc` (401) | 64 × 12 bytes | |
+| `contest/data` (165) | | |
+| `application/zukanlist/zkn_data/` (129-133) | three archives of 4,954 small members each, one per game | encyclopedia data |
 
 ## Loose files in `data/`
 
-139 files. 11 `BTX0`, 2 `BMD0`, 2 `BCA0`, about 30 2D files, 20 small archives (above), and untagged tables. Among
-these: two Nitro-style files (`eoo.dat`, `plbr.dat`, starting with the maker's name) likely sent to other consoles over
-wireless; 30 `.resdat` and 7 `.cldat` files (small tables naming 2D resources for menus); 12 `.txt` and two `.naix`
-files that are plain text left by the game's tools (resource lists and C headers naming archive members). The `.naix`
-headers are `likely` the makers' index of member names for two archives; do not copy them.
+139 files:
+
+| Count | Kind |
+|---|---|
+| 11 | `BTX0` |
+| 2 | `BMD0` |
+| 2 | `BCA0` |
+| about 30 | 2D files |
+| 20 | small archives (above) |
+| | untagged tables |
+
+Among these:
+
+| Files | Structure | Meaning |
+|---|---|---|
+| two Nitro-style files: `eoo.dat`, `plbr.dat` | start with the maker's name | likely sent to other consoles over wireless |
+| 30 `.resdat` and 7 `.cldat` files | small tables | naming 2D resources for menus |
+| 12 `.txt` and two `.naix` files | plain text left by the game's tools | resource lists and C headers naming archive members |
+
+The `.naix` headers are `likely` the makers' index of member names for two archives; do not copy them.
 
 ## Pairs
 
-Many files exist twice: a name with `pl_` and one without (and in `encountdata/`, `d_`, `p_` and `pl_`). Byte-identical
-pairs: overlays 0, 2, 3, 15, 89, 103 (all 32 bytes); `battle/graphic/b_plist_gra` and `pl_b_plist_gra`; `data/wm.ncgr`
-and `pl_wm.ncgr`; the two `utility.bin`; `growtbl` and `pl_growtbl`; `pokeanm` and `pl_pokeanm`. Others differ in size.
-The `pl_` file is the `likely` one in use, the other a leftover of the game this one was built from; confirm with a
+Many files exist twice: a name with `pl_` and one without (and in `encountdata/`, `d_`, `p_` and `pl_`). The other
+pairs differ in size.
+
+| Byte-identical pair |
+|---|
+| overlays 0, 2, 3, 15, 89, 103 (all 32 bytes) |
+| `battle/graphic/b_plist_gra` and `pl_b_plist_gra` |
+| `data/wm.ncgr` and `pl_wm.ncgr` |
+| the two `utility.bin` |
+| `growtbl` and `pl_growtbl` |
+| `pokeanm` and `pl_pokeanm` |
+
+The `pl_` file is the `likely` one in use, the other a leftover of the game this one was built from. Confirm with a
 watch on the file's FAT entry in the harness before relying on it.
 
 ## Compression
 
 Only archive members are compressed, only with LZ10, and only 2D tiles, screens, cells and cell animations
-([archives.md](archives.md)). Archives with many compressed members: `battle/graphic`, `contest/graphic`,
-`graphic/box`, `graphic/poketch`, `poketool/pokefoot`, `resource/eng/frontier_graphic` and `zukan`,
-`wazaeffect/effectclact`, `application/custom_ball`. A reader must try the rule on every member, not per archive.
+([archives.md](archives.md)). A reader must try the rule on every member, not per archive. Archives with many
+compressed members:
+
+- `battle/graphic`
+- `contest/graphic`
+- `graphic/box`
+- `graphic/poketch`
+- `poketool/pokefoot`
+- `resource/eng/frontier_graphic` and `zukan`
+- `wazaeffect/effectclact`
+- `application/custom_ball`
