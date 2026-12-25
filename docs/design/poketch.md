@@ -49,7 +49,7 @@ does not play. No app is ever taken away.
 
 ## The panel
 
-- In play (`apps::PoketchView`, `pt_play_window.cpp`): once 305 has given it, Watch shows the panel, then gives it
+- In play (`apps::PoketchView`, `pt_play_steps.cpp`): once 305 has given it, Watch shows the panel, then gives it
   focus, then hides it; the panel steps with each field frame, and while it has focus the presses are its own and
   the player stands. What the game keeps changes through `Game::changeWatch`; the coin toss, the friendship checker
   and the roulette draw through `Game::watchDraw`, from play's twister, which play saves.

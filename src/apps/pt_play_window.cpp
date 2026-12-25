@@ -13,7 +13,7 @@
 #include "apps/play_frontier_view.h"
 #include "apps/play_parts.h"
 #include "apps/poketch_view.h"
-#include "apps/pt_play_hear.h"
+#include "apps/pt_play_steps.h"
 #include "apps/pt_play_notice.h"
 #include "apps/pt_play_parts.h"
 #include "apps/records_screen.h"
@@ -26,7 +26,6 @@
 #include "apps/evolution_play.h"
 #include "apps/place_sign.h"
 #include "apps/weather_view.h"
-#include "input/field_input.h"
 #include "platform/pacing.h"
 
 namespace pt::play {
@@ -42,7 +41,6 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	Speaker &speaker = in.speaker;
 	const bool padding = in.padding;
 	apps::TimePlay &time = in.time;
-	apps::Tour tour;
 	auto &settings = args.settings;
 	auto &options = args.options;
 	auto &savePath = args.savePath;
@@ -58,12 +56,6 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	std::unique_ptr<apps::PlaceSign> sign;
 	std::unique_ptr<apps::LegendDrawing> legendDrawing;  // made for 763's scene
 	std::unique_ptr<apps::SwirlDrawing> swirlDrawing;  // made at 800's first picture
-	std::optional<apps::StarterScreen> starter;  // from 180 until the pick
-	auto battle = apps::BattlePlay::create(image, tree);
-	if (!battle) {
-		return failed(battle.error().message);
-	}
-	battle->setDrain(hpDrain, drainMs * 1'000'000);
 	std::vector<std::uint16_t> playerName;
 	for (const std::uint16_t code : options.playerName) {
 		if (code == 0xFFFF) {
@@ -71,48 +63,48 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		}
 		playerName.push_back(code);
 	}
-	battle->setPlayerName(playerName);
-	auto menus = apps::FieldMenus::create(tree, std::move(playerName), &battle->data());
-	if (!menus) {
-		return failed(menus.error().message);
-	}
-	auto shop = apps::ShopPlay::create(tree);
-	if (!shop) {
-		return failed(shop.error().message);
-	}
-	auto records = apps::RecordsPlay::create(tree);
-	if (!records) {
-		return failed(records.error().message);
-	}
-	auto frontierRecord = apps::FrontierRecordPlay::create(tree);
-	if (!frontierRecord) {
-		return failed(frontierRecord.error().message);
-	}
-	auto tower = apps::TowerRecordPlay::create(tree);
-	if (!tower) {
-		return failed(tower.error().message);
-	}
-	auto evolution = apps::EvolutionPlay::create(tree);
-	if (!evolution) {
-		return failed(evolution.error().message);
-	}
-	auto trade = apps::TradePlay::create(tree, cache);
-	if (!trade) {
-		return failed(trade.error().message);
-	}
-	auto cutIn = apps::CutInPlay::create(image, tree);
-	if (!cutIn) {
-		return failed(cutIn.error().message);
-	}
-	auto poketch = apps::PoketchView::create(tree);
-	if (!poketch) {
-		return failed(poketch.error().message);
-	}
-	apps::FrontierScenePlay frontierScene(tree);
 	auto notices = Notices::create(tree);
 	if (!notices) {
 		return failed(notices.error().message);
 	}
+	auto stepper = PlaySteps::create(
+		image, tree, cache, std::move(playerName),
+		{.tell =
+			 [&](const std::string &error, WentOn how) {
+				 notices->tell(error, how, platform::Window::now());
+				 if (how == WentOn::Back || how == WentOn::LeftBattle) {
+					 time.note(error);
+				 }
+			 },
+		 .write =
+			 [&](std::span<const std::uint8_t> bytes) {
+				 auto written = writeAtomically(savePath, bytes);
+				 if (written) {
+					 time.saved();
+				 }
+				 return written;
+			 },
+		 .stopOnError = args.stopOnError,
+		 .touring = touring});
+	if (!stepper) {
+		return failed(stepper.error().message);
+	}
+	auto *battle = stepper->battle.get();
+	auto *menus = &stepper->menus;
+	auto *shop = &stepper->shop;
+	auto *records = &stepper->records;
+	auto *tower = &stepper->tower;
+	auto *frontierRecord = &stepper->frontierRecord;
+	auto *evolution = &stepper->evolution;
+	auto *trade = &stepper->trade;
+	auto *poketch = &stepper->poketch;
+	const auto &starter = stepper->starter;
+	battle->setDrain(hpDrain, drainMs * 1'000'000);
+	auto cutIn = apps::CutInPlay::create(image, tree);
+	if (!cutIn) {
+		return failed(cutIn.error().message);
+	}
+	apps::FrontierScenePlay frontierScene(tree);
 	const struct LetGo {
 		apps::TimePlay &time;
 		~LetGo() { time.forget(); }  // its textures go before the renderer, however play ends
@@ -366,50 +358,17 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	}
 	menus->setControlsHint(apps::controlsHint(controls->bindings()));
 	bool broken = false;  // --stop-on-error: the rules failed, and the field waits until they are fixed
-	// The state as the player last stood in a field that steps and draws, for an error play cannot step past.
-	std::vector<std::uint8_t> lastGood;
-	std::uint64_t lastGoodStep = 0;
-	const auto goBack = [&](const std::string &error) {
-		notices->tell(error, WentOn::Back, platform::Window::now());
-		time.note(error);
-		battle->close();
-		if (lastGood.empty()) {
-			return;
-		}
-		if (auto loaded = game.load(lastGood); !loaded) {
-			std::fprintf(stderr, "pt_play: the last good state: %s\n", loaded.error().message.c_str());
-		}
-	};
-	const auto leaveBattle = [&](const std::string &error) {
-		if (auto left = game.leaveBattle(); !left) {
-			goBack(error + "; " + left.error().message);
-			return;
-		}
-		battle->close();
-		notices->tell(error, WentOn::LeftBattle, platform::Window::now());
-		time.note(error);
-	};
-	// A choice the battle refuses leaves the menu up, and the battle as it was. The battle is left only when it takes
-	// no other choice either.
-	const auto refusedChoice = [&](const std::string &error) {
-		if (args.stopOnError || !game.battleStuck()) {
-			notices->tell(error, WentOn::Here, platform::Window::now());
-		} else {
-			leaveBattle(error);
-		}
-	};
-	std::uint64_t battleClock = 0;
 	// The scene of this frame. One that cannot be made ends its battle, or puts the player back where it could.
 	const auto sceneNow = [&]() -> rom::Result<render::Scene> {
 		const bool fighting = battle->active(game) && battle->drawable();
-		auto scene = fighting ? battle->scene(*renderer, battleClock) : fieldScene();
+		auto scene = fighting ? battle->scene(*renderer, stepper->battleClock()) : fieldScene();
 		if (scene || args.stopOnError) {
 			return scene;
 		}
 		if (fighting) {
-			leaveBattle(scene.error().message);
+			stepper->leaveBattle(game, scene.error().message);
 		} else {
-			goBack(scene.error().message);
+			stepper->goBack(game, scene.error().message);
 		}
 		return render::Scene{};
 	};
@@ -424,15 +383,10 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		}
 		return time.over(*renderer, scene ? *scene : render::Scene{});
 	};
-	bool fieldHadStep = true;  // the field had the last step: no screen covers it, so the Pokétch may step
 	bool confirm = false;  // pressed, for the next step: a picture with no step keeps it
-	apps::ScriptPointer scriptPointer;
 	std::string scriptError;
-	std::vector<std::string> menuErrors;
 	using input::Action;
 	std::string typed;  // the letters that went to it since the last step
-	// The battle's clock, for its fast HP drain: it goes with the steps, so that the same steps end a drain alike.
-	constexpr std::uint64_t kStepNs = 1'000'000'000 / apps::kPlayStepsPerSecond;
 	bool typing = false;  // 187's naming screen is open: typing goes to it, as in the opening's
 	bool menuShown = false, battleShown = false;
 	if (padding) {
@@ -563,148 +517,19 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		if (controlsView->open() || time.open()) {
 			due = 0;  // the steps due while one is open are dropped: the game waits
 		}
-		const sim::FieldInput input = input::fieldInput(controls->held());
-		input::Actions battlePressed = pressed;  // the menu takes a press once, on the picture's first step
 		for (std::uint64_t i = 0; i < due && running; ++i) {
-			time.record({controls->held(), i == 0 ? pressed : input::Actions{}, i == 0 ? pointer : input::Pointer{}, confirm,
-						 !fieldHadStep, static_cast<std::uint8_t>(pacer.speed()), std::exchange(typed, {})});
-			battleClock += kStepNs / static_cast<std::uint64_t>(pacer.speed());
-			game.countFrame();
-			// The Pokétch's panel steps with the field, and has the presses while it has focus: the field then stands
-			// (docs/design/poketch.md, The panel). Not while a screen over the field had the last step.
-			const bool panelFocused = fieldHadStep && !starter && !battle->active(game) &&
-									  poketch->step(game, i == 0 ? pressed : input::Actions{},
-													i == 0 ? pointer : input::Pointer{});
-			if (panelFocused) {
-				battlePressed = {};
-				confirm = false;
-			}
-			bool fieldStepped = false, menuStepped = false, battleStepped = false, shopStepped = false;
-			bool recordsStepped = false, towerStepped = false, frontierStepped = false, evolutionStepped = false;
-			// Opened by 180; a state loaded without it closes it.
-			if (starter.has_value() != game.scripts().starterScreen) {
-				starter = game.scripts().starterScreen ? std::optional<apps::StarterScreen>(apps::StarterScreen{}) : std::nullopt;
-			}
-			if (starter) {
-				// The starter screen has the frame: the field and its scripts wait (starter-screen.md, In play).
-				confirm = false;
-				apps::stepStarter(*starter, std::exchange(battlePressed, {}), starterDrawing->text());
-				if (starter->stage == apps::StarterStage::Done) {
-					if (auto chosen = game.chooseStarter(starter->cursor); !chosen) {
-						std::fprintf(stderr, "pt_play: %s\n", chosen.error().message.c_str());
-					}
-					starter.reset();
-				}
-			} else if (battle->active(game)) {
-				// The battle has the frame: the field waits (pc.md R2, R3).
-				confirm = false;
-				battleStepped = true;
-				if (auto stepped = battle->step(game, std::exchange(battlePressed, {}), battleClock,
-											  std::exchange(pointer, {})); !stepped) {
-					// A screen that cannot open would fail at every frame.
-					if (battle->drawable()) {
-						refusedChoice(stepped.error().message);
-					} else if (args.stopOnError) {
-						notices->tell(stepped.error().message, WentOn::Here, platform::Window::now());
-					} else {
-						leaveBattle(stepped.error().message);
-					}
-				}
-			} else if (auto evolved = evolution->step(game, battlePressed, controls->held()); !evolved || *evolved) {
-				// A member evolves after the battle: the field waits (evolution.md, In play).
-				if (!evolved) {
-					notices->tell(evolved.error().message, WentOn::Here, platform::Window::now());
-				}
-				battlePressed = {};
-				confirm = false;
-				evolutionStepped = true;
-			} else if (auto shopped = shop->step(game, battlePressed); !shopped || *shopped) {
-				// The mart has the frame: the field waits.
-				if (!shopped) {
-					std::fprintf(stderr, "pt_play: %s\n", shopped.error().message.c_str());
-				}
-				battlePressed = {};
-				confirm = false;
-				shopStepped = true;
-			} else if (frontierRecord->step(game, battlePressed)) {
-				// The Battle Frontier's record has the frame: the field and 712's script wait.
-				battlePressed = {};
-				confirm = false;
-				frontierStepped = true;
-			} else if (tower->step(game, battlePressed)) {
-				// The Battle Tower's record has the frame: the field and 473's script wait.
-				battlePressed = {};
-				confirm = false;
-				towerStepped = true;
-			} else if (records->step(game, battlePressed)) {
-				// The records screen has the frame: the field and 437's script wait.
-				battlePressed = {};
-				confirm = false;
-				recordsStepped = true;
-			} else if (apps::stepMenusInPlay(*menus, game, std::exchange(battlePressed, {}), controls->held(), menuErrors,
-												  std::exchange(pointer, {}))) {
-				// The field menu has the frame: the field waits.
-				confirm = false;
-				menuStepped = true;
-				for (const std::string &e : std::exchange(menuErrors, {})) {
-					std::fprintf(stderr, "pt_play: %s\n", e.c_str());
-				}
-			} else if (auto stepped = [&] {
-						   // Y uses the registered item before the field's step, on the picture's first step.
-						   if (i == 0 && !touring && !panelFocused && input::has(pressed, Action::Item)) {
-							   if (auto used = game.pressItem(); !used) {
-								   std::fprintf(stderr, "pt_play: Y: %s\n", used.error().message.c_str());
-							   }
-						   }
-						   sim::FieldInput told = touring ? tour.next(game.state()) : panelFocused ? sim::FieldInput{} : input;
-						   if (!touring && !panelFocused) {
-							   // The mouse on the script's prompts, as the keys they take (controls.md, Text and choices).
-							   scriptPointer.point(game.scripts(), menus->scriptMenuPlace(), std::exchange(pointer, {}));
-							   scriptPointer.step(game.scripts(), told, confirm);
-						   }
-						   auto done = game.step(told, std::exchange(confirm, false),
-												 !panelFocused && input::has(controls->held(), Action::Confirm));
-						   if (done || args.stopOnError) {
-							   return done;
-						   }
-						   if (game.stepPast(told)) {
-							   notices->tell(done.error().message, WentOn::Here, platform::Window::now());
-						   } else {
-							   goBack(done.error().message);
-						   }
-						   return rom::Result<void>{};
-					   }();
-					   !stepped) {
-				std::fprintf(stderr, "pt_play: the rules failed; fix them and save: %s\n", stepped.error().message.c_str());
+			const apps::StepInput given{controls->held(), i == 0 ? pressed : input::Actions{}, i == 0 ? pointer : input::Pointer{},
+									 std::exchange(confirm, false), !stepper->fieldHadStep(),
+									 static_cast<std::uint8_t>(pacer.speed()), std::exchange(typed, {})};
+			time.record(given);
+			auto did = stepper->step(game, given, starterDrawing->text());
+			if (!did) {
+				std::fprintf(stderr, "pt_play: the rules failed; fix them and save: %s\n", did.error().message.c_str());
 				broken = true;
 				break;
-			} else {
-				fieldStepped = true;
-				if (game.scripts().saveAsked) {
-					// The save script's 301: the file is written at once, where the game holds its loop for the write.
-					auto bytes = game.saveBytes();
-					auto written = bytes ? writeAtomically(savePath, *bytes) : std::unexpected(bytes.error());
-					if (!written) {
-						std::fprintf(stderr, "pt_play: the game was not saved: %s\n", written.error().message.c_str());
-					}
-					if (written) {
-						time.saved();
-					}
-					game.saveFinished(written ? std::optional(std::move(*bytes)) : std::nullopt);
-				}
 			}
-			fieldHadStep = fieldStepped;
-			// 553's demo follows the request the step left (trade.md, In play).
-			auto traded = trade->step(game);
-			if (!traded) {
-				std::fprintf(stderr, "pt_play: %s\n", traded.error().message.c_str());
-			}
-			const bool tradeShown = traded && *traded;
 			if (cues) {
-				speaker.hear(cueOf(*cues, game,
-								   {*battle, *menus, *shop, *records, *tower, *frontierRecord, *evolution, *trade, starter},
-								   {fieldStepped, menuStepped, battleStepped, shopStepped, recordsStepped, towerStepped,
-									frontierStepped, evolutionStepped, tradeShown}));
+				speaker.hear(cueOf(*cues, game, stepper->heard(), *did));
 			}
 			auto scene = sceneNow();
 			if (!scene) {
@@ -718,13 +543,9 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			if (auto drawn = renderer->draw(notices->over(*renderer, *scene, platform::Window::now())); !drawn) {
 				return failed(drawn.error().message);
 			}
-			time.stepped(game, battle->active(game) ? battle->atChoice() : fieldStepped && !tradeShown && !evolution->screen());
-			constexpr std::uint64_t kLastGoodSteps = 60;
-			if (fieldStepped && steps >= lastGoodStep + kLastGoodSteps && !battle->active(game) &&
-				game.scripts().contexts.empty() && game.state().motion == sim::Motion::Stand && !sim::passing(game.state()) &&
-				!notices->showing(platform::Window::now())) {
-				lastGood = game.save();
-				lastGoodStep = steps;
+			time.stepped(game, stepper->whole(game, *did));
+			if (did->field && !notices->showing(platform::Window::now())) {
+				stepper->keepGood(game);
 			}
 			++steps;
 			running = quitAfter == 0 || steps < quitAfter;

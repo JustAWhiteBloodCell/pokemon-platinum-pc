@@ -113,7 +113,8 @@ beside its place and renamed into it:
 | `src/apps/incident.*` | writing, reading and checking an incident's folder |
 | `src/apps/time_machine_screen.*` | the screen: the list, the line of text, the keys |
 | `src/apps/time_machine_play.*` | `TimePlay`: takes the moments, records the inputs, works the screen, makes incidents |
-| `pt_play_window.cpp` | gives it each step's input and the presses, and draws the moment |
+| `src/apps/pt_play_steps.*` | `PlaySteps`: one step of play, with no window, clock or drawing |
+| `pt_play_window.cpp` | runs the steps, gives it each step's input and the presses, and draws the moment |
 
 F5 and F9 stay as they are, but for a state from the middle of a battle (above).
 
