@@ -1,0 +1,77 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+#include "apps/battle_ball.h"
+#include "apps/battle_view.h"
+#include "apps/game_audio.h"
+#include "formats/g2d.h"
+#include "fs/tree.h"
+#include "sim/battle/state.h"
+
+// How a battle opens (docs/design/battle-view.md, Opening): the platforms slide in with the foe and the trainers, the
+// trainers' balls are shown, each trainer leaves and their Pokémon comes out of its ball. Each part has its own clock,
+// so parts run beside each other and beside the lines. Drawing and sound only.
+namespace pt::apps {
+
+enum class OpeningPart : std::uint8_t {
+	Slide,       // from white: the platforms, the background and who stands on the platforms
+	Rows,        // both trainers' six balls come in
+	FoeRowGone,
+	PlayerRowGone,
+	FoeThrow,    // the foe's trainer leaves; their ball opens, then their HP box comes
+	PlayerThrow,
+	FoeOut,      // the Pokémon grows out of its ball
+	PlayerOut,
+	FoeBox,
+	PlayerBox,
+	Count,
+};
+inline constexpr auto kOpeningParts = static_cast<std::size_t>(OpeningPart::Count);
+
+// A trainer's Pokémon in their row of six balls.
+enum class RowBall : std::uint8_t { Well, Status, Fainted, Empty };
+inline constexpr std::size_t kRowBalls = 6;
+
+struct BattleOpening {
+	bool trainer = false;  // the foe is a trainer's: the picture on their platform is the trainer
+	std::array<std::array<RowBall, kRowBalls>, 2> rows{};             // the player's, the foe's
+	std::array<std::optional<std::uint32_t>, kOpeningParts> frames{};  // of each part since it began
+
+	void start(OpeningPart part) { frames[static_cast<std::size_t>(part)] = 0; }
+	[[nodiscard]] std::optional<std::uint32_t> since(OpeningPart part) const { return frames[static_cast<std::size_t>(part)]; }
+
+	// What one frame asks to be heard: sounds, and the sides whose Pokémon cry.
+	struct Heard {
+		std::vector<PannedSound> sounds;
+		std::vector<std::uint8_t> cries;
+	};
+	[[nodiscard]] Heard step();
+};
+
+// The frames of an opening's steps that the lines wait for: until the rows come and until the first line of a
+// trainer's battle, until a wild Pokémon stands there and until its line, and from a throw to the menu.
+inline constexpr std::uint32_t kRowsAt = 97, kRowsToLine = 3, kStandsAt = 121, kStandsToLine = 59, kThrowToMenu = 216;
+// From the start of the foe's trainer's line about their Pokémon to the player's own.
+inline constexpr std::uint32_t kFoeSendsOut = 162;
+
+// A row's balls from a party's: eggs and empty places are left out, and the rest move up.
+[[nodiscard]] std::array<RowBall, kRowBalls> rowOf(const std::vector<sim::battle::Battler> &party);
+
+struct OpeningArt {
+	std::vector<formats::Image> back;                  // the player's trainer from behind, picture by picture
+	std::array<std::vector<formats::Image>, 2> ball;   // the player's, the foe's: readBallPictures'
+	std::vector<formats::Image> row;                   // the rows' balls and bars, by cell
+	std::vector<formats::Image> thrown;                // the ball thrown at a wild Pokémon, by cell
+};
+// `balls` are the items the two Pokémon are in.
+[[nodiscard]] rom::Result<OpeningArt> readOpeningArt(const fs::Tree &tree, bool girl, std::array<std::uint16_t, 2> balls);
+
+// Where everything stands on this frame. `foeTrainer` is the foe's trainer's front picture, `balls` as above.
+[[nodiscard]] BattleStage openingStage(const BattleOpening &opening, const OpeningArt &art,
+									   const formats::Image &foeTrainer, std::array<std::uint16_t, 2> balls);
+
+}  // namespace pt::apps

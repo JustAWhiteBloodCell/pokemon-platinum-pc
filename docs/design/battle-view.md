@@ -17,7 +17,7 @@ the objects (the HP boxes) shown.
 screen member 2 (the same for every background), colours member 0xAC + 3 x background + time of day, the screen's top
 left 256 x 192, the backdrop where a tile's colour is 0. `confirmed` for background 0 by day in both battles: BG3's
 screen in VRAM is member 2, its colours 0-111 are member 0xAC, and the tiles shown are member 3's but under the two
-platforms. Other times of day (members + 1 and + 2) are a `guess`, not run. Which background a battle has comes from the map; not read.
+platforms. Other times of day (members + 1 and + 2) are a `guess`, not run.
 
 **Platforms** (`assets::battlePlatform`). Two cells from `battle/graphic/pl_batt_obj.narc`, picked by the battle's
 platform kind (0-23) through tables in overlay 16 (`assets::readPlatformTables`): the tiles member from the side's
@@ -27,14 +27,13 @@ platforms in BG3, its 8-bit tiles holding the platforms' 4-bit tiles shifted to 
 platforms' colours. `confirmed`: kind 2 (members 127 and 130, colours member 1) in the wild battle and kind 0 (135 and
 136, colours 7) in the rival's. With them the engine's whole picture equals the game's but for the shadow under the
 other side's Pokémon: 64 and 68 pixels. Each cell's origin rests at (64, 136) for the player's side and (192, 88) for
-the other. Not drawn or confirmed: how they move during the battle's opening, and how the kind and the time of day
-follow from the map and the clock.
+the other.
 Kind 23's other-side platform (member 176) is blank.
 
 **Sprites** (`assets::pokemonSprite`). From `poketool/pokegra/pl_pokegra.narc`, six members a species: back female,
 back male or genderless, front female, front male or genderless, colours, shiny colours. A female-only species has its
 sprites in the female members alone, which are drawn whichever gender is asked. The tiles are scrambled (graphics-2d.md) and hold two 80 x 80 frames side by
-side; the still picture is the left one. The other side's Pokémon has a shadow under it in the game, not drawn (O41). `confirmed`: the engine's sprites equal the game's in every pixel they cover,
+side; the still picture is the left one. `confirmed`: the engine's sprites equal the game's in every pixel they cover,
 2,483 in the wild battle and 2,470 in the rival's (male Starly and Chimchar from the front, Turtwig from behind).
 
 **Placement.** A sprite's frame is drawn with its top left at (24, 73) for the player's and (152, 11) for the other
@@ -84,6 +83,116 @@ y. The pixels of each are a list in ARM9, x and y a byte each up to 0xFF, by the
 the colours 1, 2 and 3 of the picture become 6, 7 and 8. `confirmed` by
 `tools/harness/view_battle_colours.py` (2026-12-24): one wild Pokémon in every pixel, plain with an xor of 8 and shiny
 with 7, the player's id written before the battle, and one Spinda with its spots.
+
+**Shadow.** The other side's Pokémon has a shadow under it, drawn before it: a 64 x 16 picture of
+`poketool/pokegra/pl_otherpoke.narc` (member 251, colours 252) whose size is the byte at + 0x58 of the species' record
+in `pl_poke_data.narc` (0 none) and whose place is the signed byte at + 0x57, dots to the right. The player's has none.
+
+**Place** (`apps::Game::battlePlace`). The background is bits 7-11 of the zone's header at + 0x16, and 1 on the water.
+The platforms' kind is the battle's terrain (saves.md, Terrain): from the tile the player stands on, else from the
+background. `likely`: the explainer read both, and background 0 with kind 2 is the measured battle of Route 201's
+grass. The time of day picks the colours: 0 from 4 to 16 o'clock, 1 from 17 to 19, 2 at night (`guess` for the hours,
+which are command 438's). A Frontier facility's own background is not used.
+
+**The way in** (`apps::wayInPieces`, `apps::WayInDrawing`). The battle's music starts and the field's last picture
+blinks twice, 5, 10 and 16 sixteenths of black or white at frames 17, 19 and 21, back at 27, 29 and 31, and again 20
+later. Then one of twelve ways takes the picture apart until the screen is black; the battle's first picture comes 63
+frames after. The number is 0, 2 on water or 4 in a cave (terrains 7 and 5), 1 more when the foe's first Pokémon has a
+higher level than the player's, which also makes the blinks white, and 6 more against a trainer.
+
+| Way | After the blinks | Black at |
+|---|---|---|
+| 0, 1 | Strips of 5 or 2 rows go opposite ways, out and back, then off the screen | 86 |
+| 2, 3 | From the second blink on, rows wave by 12 dots over 96 rows or 15 over 64; then three bands go black from their top | 77 |
+| 4, 5 | A circle closes on the middle in 12 steps | 81 |
+| 6 | A ball grows in the middle, turning once; the halves of the picture go apart with half a ball each | 100 |
+| 7 | Two balls cross, turning twice; the halves close on the top left and bottom right corners | 100 |
+| 8 | Rows wave in woven pairs; a ball comes up see-through, and black grows from its middle | 93 |
+| 9 | The same waves; three balls rise in turn, a black column behind each | 100 |
+| 10 | A ball falls and grows; a circle closes from above | 101 |
+| 11 | Three balls fall; 48 black squares fill the screen from the bottom row up | 178 |
+
+`confirmed` by `tools/harness/view_battle_opening.py` for ways 0 and 6 (which the wild and the trainer's battle pick),
+the blinks and the frames; the others' pictures were taken with its `--way`, all in the rival's house, and the places
+and speeds in `battle_way_in.cpp` are read off them. Which ground and level picks which is `likely` (the explainer's
+reading). The game also moves the camera during some ways; in the house nothing of it is seen, and the engine leaves
+it out. The balls are `graphic/field_encounteffect.narc`'s: colours 0, tiles 2 and 5, cells 4 and 7; way 28's sign is
+colours 1, tiles 8 and cells 10.
+
+A Gym Leader has a way by their class: 12 to 19 for classes 0x3E, 0x4A to 0x4E, 0x40 and 0x4F. All play the same steps,
+with their own band, picture and name. Frames are counted from the way's start:
+
+| Frame | What |
+|---|---|
+| 19-33 | One white blink |
+| 42-54 | A band on rows 42-101 comes in from the right with a jagged edge; its lines run left 30 dots every 2 frames |
+| 79, 85, 91 | An outline of the VS sign appears twice as large and shrinks to its size in 12 frames; the solid sign from 97 |
+| 111-121 | The leader's picture, nearly black, slides in from the right, past its place and back |
+| 147-161 | A white flash; behind it the leader gets their colours, the field goes dark and the name shows |
+| 217-245 | The screen goes white, and stays white until the battle |
+
+`confirmed` for way 12 by the sprites, registers and pictures of `view_battle_opening.py --way 12`, every frame; the
+seven others by one picture in eight. The files, in the same archive: a leader's band is colours, tiles and screen
+from 15, 3 a leader; the picture is colours, tiles, cells and animation from 55, 4 a leader; the sign is 51 to 53.
+
+The League has ways 20 to 24, for classes 0x41 to 0x45:
+
+| Frame | What |
+|---|---|
+| 21-35 | One white blink; behind it the field goes dark, 12 of 16 |
+| 45-57 | The player from the left and the foe from the right, nearly black, each on half of a band, past their places and back |
+| 48-221 | The name shows |
+| 51, 57, 63 | The VS sign's outlines, as a leader's; the solid sign from 69 |
+| 119-139 | A white flash; behind it the two get their colours. From 123 the band's colours change every 2 frames |
+| 161 | The halves shake against each other, 4 frames each way; more from 205 |
+| 225-237 | They leave by the top left and the bottom right, as the screen goes white |
+
+The Champion's shakes more from 173, loses the name at 176, leaves from 179 and is white at 191. `confirmed` for ways
+20 and 24 by the sprites of every frame; the way out is fitted within a dot. The band's halves are cells 0-11 and
+12-22 of 41, tiles 40, colours 39 for way 20 and 43 to 46 for the others; the foes' pictures are from 87, 4 files
+each. The player's are tiles 148 and cells 149, a girl's 152 and 153, in the colours of their front picture
+(`poketool/trgra/trfgra.narc` 1; a girl's 6 is `likely`). The game also draws fire about the sign and lines of light
+behind the band, from particle files (107 and 108): not drawn (O279).
+
+The others, after one white blink (25, 26), two black ones (27) or two white ones:
+
+| Way | Who | After the blinks | Covered at |
+|---|---|---|---|
+| 25, 26 | Some legendary Pokémon | Not drawn (O279): the game cuts between cameras, or draws back from the player, and smears the pictures; the engine fades the field to white | 171, 269 |
+| 27 | Team Galactic's grunts, classes 0x49 and 0x59 | Six balls fly past, turning and shrinking from twice their size; from 124 four black fans close on the diagonals in 12 steps | 151 |
+| 28 | Its commanders and boss, 0x48, 0x57, 0x58 and 0x56 | The team's sign comes up see-through in 15 steps from 59; from 123 it goes to blocks of up to 15 dots, and eight black fans fill the screen in 16 | 157 |
+| 29 | Two trainers | A ball comes up see-through in 12 steps from 58; it shrinks as a circle closes about it | 97 |
+| 30 | Another double battle | Four balls leave the middle at 59, up, down, left and right; from 68 the four fans, in 8 steps | 87 |
+
+`confirmed` by the sprites, blending, windows and mosaic of every frame, with `--way`. Which class or battle has which
+way is `likely` (the explainer's reading). `battle_way_in_test` checks the choice, the brightness and the places.
+
+**Opening** (`apps::BattleOpening`, `apps::playOpening`). A single battle opens as the game's does. Its parts have
+their own clocks and run beside the lines. Times are frames from the battle's first picture, `confirmed` by
+`tools/harness/view_battle_opening.py` (wild 396 and trainer 195, 2026-12-24) for the sounds, the lines and the balls'
+opening, and read off the same runs' pictures and objects for the places; most steps come every second frame.
+
+| From | What |
+|---|---|
+| 0 | The ground and the platforms are white, the message box black. Sound 0x84F at 1, 0x850 at 44 |
+| 54 | The platforms come in 8 dots a step, 34 steps, the foe's from the left and the player's from the right, with who stands on them; the background drifts 4 dots a step to its rest |
+| 58, 102 | The ground's colours come back, then the box's, 2 sixteenths a step |
+| 121 | A wild Pokémon, till then half black, clears; it cries, its HP box comes in 24 dots a step, and its line (965) follows at 180 |
+| 97 | A trainer's battle: both rows of six balls come in, bars first, 18 dots a step, and spread out. Sound 0x711, then 0x712 for each Pokémon and 0x713 for each empty place as it stops. The line (969) is at 100 |
+
+Then a trainer's row goes, line 972 is said, the trainer steps off 5 dots a step and a ball opens where their Pokémon
+will stand (46 frames after the start of the throw, sound 0x706); it grows from nothing in 8 steps, wholly in its
+ball's colour (`kBallColors`, by item), which fades, and cries at full size; its box comes at 114. The player's part
+is the same after line 979: their picture throws in eight pictures (`poketool/trgra/trbgra.narc`, five members a
+player), the ball leaves the hand at 33, flies an arc of 20 steps that hangs 4 at its top, and opens at 94; the box
+comes at 98 and the menu 216 after the throw's start. The balls are `pl_batt_obj.narc`'s, four members an item
+(`kBalls`); the rows' pictures are its members 340 (tiles), 341 (cells) and 110 (colours).
+
+Which ball: the one the Pokémon was caught in where play caught it, else a Poké Ball. `battle_screen_opening_test.cpp`
+checks the places and sounds, and with `PT_OPENING_PICTURES=DIR` writes each frame to compare. Not drawn: the
+particles of the rush and of an opening ball, a double battle's opening, and a Frontier trainer's name in its lines.
+Beside the game's pictures of the player's house (trainer 195's, 2026-12-24) a trainer's slide is early: the player's
+half by 2 frames, the foe's by 4; a wild battle's is on the frame.
 
 **Messages.** The battle's message box is the field's ([play.md](play.md), Talking: frame style 0, the same tiles,
 colours and window, the text at the same place), with one change: where the field's frame is clear (its colour 0),
@@ -266,8 +375,8 @@ question. A member who can fight and is not out comes in as a switch does (985, 
 list are drawn in our one-screen form; the foe's sprite is not changed to the new Pokémon's, the trainer's sending-out
 line is not shown, and the question's frames are not measured. `battle_screen_test` checks the question's menu on synthetic data, and
 plays trainer 4 from a script under the new game's options: the question comes, the second member comes in and wins. `battle_screen_test` checks the menu and the beats on synthetic data, and plays the grass battle with a lead at 1
-HP that cannot hurt the foe: it faints, the members come up, the second member comes out and wins. In play the battle's place is not known, so the
-background is 0 and the platforms kind 2 (O41). `battle_screen_test` plays a battle from Route 201's grass start to
+HP that cannot hurt the foe: it faints, the members come up, the second member comes out and wins.
+`battle_screen_test` plays a battle from Route 201's grass start to
 end through the menu, and checks that the drawn scene is the screen's picture pixel for pixel.
 
 **Trainers' lines.** Before each turn's menu, once both sides are out and any fainted Pokémon is replaced (before the
@@ -322,11 +431,33 @@ game's frame counted from the throw's sound:
 |---|---|
 | line out + 8 | before it, the throw's line, bank 368 entry 857: buffer 0 the player's name, buffer 1 the ball's name (bank 392); then sound 0x70A |
 | 39 | sound 0x708, the ball opens |
-| 62 | the foe is drawn into the ball: its sprite is hidden |
+| 91-105 | the foe shrinks into the ball; from 105 its sprite is hidden |
 | 186, 200, 212, 220, 224 | sounds 0x5E6, 0x5E6, 0x5E7, 0x5E8, 0x5E9: the ball's drop and bounces |
 | 272, 342, 412 | sound 0x5FE, one shake each: as many as the shakes that passed, three at most, and three on a catch |
-| 285, 355, 425, 505 | after 0, 1, 2 or 3 shakes and no catch: sound 0x706, the foe shows again; 80 frames later the line 863 + shakes (no buffers) |
+| 285, 355, 425, 505 | after 0, 1, 2 or 3 shakes and no catch: sound 0x706, 2 frames later the foe grows out of the ball, and cries at its full size, 18 after the sound; 80 after it the line 863 + shakes (no buffers) |
 | 476 | on a catch: sound 0x709; 54 frames later the line 867, buffer 0 the foe's name, which waits for a press |
+
+With a Master Ball everything from the ball's shutting (130) on comes 4 frames sooner.
+
+The ball drawn (`apps::throwStage`), by frames from the throw's sound; places are its middle, a step is 2 frames:
+
+| Frame | What |
+|---|---|
+| 7-35 | it flies in 14 steps from (-3, 122) to (192, 55), highest (34) at x 122, an eighth of a turn a step |
+| 37, 44 | it stands unturned; its first picture |
+| 62, 82, 130 | half open (cell 8); open (cell 9, 64 x 64); shut again |
+| 91 | the foe shrinks about its picture's middle by 32 of 256 a step, to nothing |
+| 142-157 | it flashes toward colour 0x37F: 3, 6, 9, 12, 12, 9, 6, 3 of 16, a step each |
+| 166-228 | it falls 28 dots to y 86 and bounces four times, 17, 10, 3 and 2 dots high, half open where it strikes |
+| shake's sound - 6 | to the left for 2 steps, straight for 1, to the right for 2: 2 dots and 4 degrees at the first shake, 1 and 2 at the others |
+| click + 6, + 8 | darker by 7, then 10 of 16; it stays so |
+| break-out | open (cell 9), whiter by 2 of 16 a step up to 14, gone after 23 frames |
+
+`confirmed` for the ball's places, turns, pictures and colours: `view_battle_throw.py --places` reads its sprite's OAM
+entry and palette each frame, and the engine's table is held to them by `battle_screen_test`; `likely` for the foe's
+shrinking, read off the pictures under the particles. The game draws the first angle with the field's generator
+(`likely`); the engine shows one throw's. In the game the ball fades out after a catch's line; here it stays until the
+battle ends.
 
 After a failed throw the foe's move plays as in any turn; after a catch the battle ends and the Pokémon is in the
 party. `confirmed` for the lines, the sounds and their frames: `tools/harness/view_battle_throw.py` from
@@ -421,8 +552,6 @@ game is not measured here. The partner's name is in no line yet: the opening and
 double battle (O84). `battle_screen_test` runs Jubilife's multi battle (partner 613 against 414 and 415) from a
 script in play with A at each menu: the partner is never asked, the player's Turtwig wins and both prizes are paid.
 
-**Not drawn yet** (O41): the ball (battle/graphic/pl_batt_obj.narc), its throw, drop, shakes and fading, the foe's
-pull into the ball and its break-out (the sprite only hides and shows), the catch's jingle (sequence 0x467 in the
-game), the Pokédex line (871) and page and the nickname question that follow a catch; the shadow, the platforms' slide, the boxes' slide, a line's letters coming out one by one
-(the line shows whole for its time), stat changes, the stats and moves a level brings, the fainted Pokémon's drop (it stays until the end), the party's DS list in battle,
-the battle's own background and platforms in play, trainers' sprites and the bob.
+**Not drawn yet** (O41): the particles; after a catch, the ball's fading, the jingle (sequence 0x467 in the game), the
+Pokédex line (871) and page and the nickname question; stat changes, the stats and moves a level brings, the fainted
+Pokémon's drop (it stays until the end), the party's DS list in battle, a double battle's opening and the bob.

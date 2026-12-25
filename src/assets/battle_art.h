@@ -17,8 +17,8 @@ inline constexpr std::uint32_t kBattleWidth = 256, kBattleHeight = 192;
 
 // The background, battle/graphic/pl_batt_bg.narc: tiles member `background` + 3, the screen member 2 for every
 // background, colours member 0xAC + 3 x `background` + `timeIndex` (battle-view.md,
-// Background). The screen's top left 256 x 192, colour index 0 as the palette's colour 0 (the backdrop). The platforms
-// under the Pokémon are not in it (O41).
+// Background). The screen's top 192 rows at its full width, colour index 0 as the palette's colour 0 (the backdrop); a
+// battle rests on its left 256 columns and opens further right. The platforms under the Pokémon are not in it.
 inline constexpr std::uint16_t kBattleBackgrounds = 0xAC - 3;  // the tiles members before the first palette
 [[nodiscard]] rom::Result<formats::Image> battleBackground(const fs::Tree &tree, std::uint16_t background,
 														   std::uint8_t timeIndex = 0);
@@ -65,8 +65,12 @@ struct PokemonSprite {
 	formats::Image picture;
 	std::uint8_t height = 0;
 	std::int8_t rise = 0;
+	// The shadow under a front sprite, 64 x 16 (battle-view.md, Shadow), and how far right of the sprite's middle its
+	// own is; empty from behind and for a species without one.
+	formats::Image shadow{};
+	std::int8_t shadowShift = 0;
 };
-inline constexpr std::uint32_t kSpriteSize = 80;
+inline constexpr std::uint32_t kSpriteSize = 80, kShadowWidth = 64, kShadowHeight = 16;
 inline constexpr std::uint16_t kLastSpecies = 493;
 [[nodiscard]] rom::Result<PokemonSprite> pokemonSprite(const fs::Tree &tree, const SpriteChoice &choice);
 // The forms pl_otherpoke.narc has pictures of for `species`; 1 for a species of pl_pokegra.narc.

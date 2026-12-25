@@ -327,6 +327,66 @@ void fight(Player &p) {
 	p.wait(130);
 }
 
+// The window after TimePlay::Did::Went: every screen beside the game is made afresh.
+bool afresh(Player &p, const rom::Image &image, const fs::Tree &tree) {
+	auto steps = PlaySteps::create(image, tree, nullptr, {},
+								   {.tell = [](const std::string &, play::WentOn) {},
+									.write = [](std::span<const std::uint8_t>) { return rom::Result<void>{}; },
+									.replaced = [] {}});
+	PT_CHECK(steps.has_value());
+	if (!steps) {
+		return false;
+	}
+	p.steps.emplace(std::move(*steps));
+	p.steps->resume(*p.game);
+	if (const auto memory = p.time->takeMemory(); !memory.empty()) {
+		PT_CHECK(p.steps->remember(*p.game, memory));
+	}
+	return true;
+}
+
+// The time machine's screen while a battle starts, `into` steps after it began: cancel goes on with the start, confirm
+// goes to the field before it. What was left behind offers that field too: play cannot start from the middle of a start.
+void whileItStarts(const rom::Image &image, const fs::Tree &tree, const std::filesystem::path &data, int into) {
+	using Did = apps::TimePlay::Did;
+	auto p = begin(image, tree, data, walkOptions());
+	if (!p) {
+		return;
+	}
+	p->wait(120);
+	p->walkIntoBattle();
+	p->wait(into);
+	PT_CHECK(p->steps->battle->active(*p->game) && !p->steps->battle->atChoice());
+	const auto starting = p->game->save();
+	PT_CHECK(p->time->step(*p->game, only(Action::Rewind)) == Did::Has && p->time->open());
+	(void)p->time->step(*p->game, only(Action::Cancel));
+	PT_CHECK(!p->time->open() && p->game->save() == starting && p->steps->battle->active(*p->game));
+	p->step({});
+
+	(void)p->time->step(*p->game, only(Action::Rewind));
+	const auto moment = p->time->machine().moments().back();
+	PT_CHECK(!moment.place.battle && p->time->step(*p->game, only(Action::Confirm)) == Did::Went);
+	if (!afresh(*p, image, tree)) {
+		return;
+	}
+	PT_CHECK(p->game->save() == *moment.state && !p->steps->battle->active(*p->game));
+	p->walkIntoBattle();
+	p->untilChoice();
+	PT_CHECK(p->steps->battle->atChoice() && p->steps->battle->screen() && p->steps->battle->screen()->beats.empty());
+
+	(void)p->time->step(*p->game, only(Action::Rewind));
+	(void)p->time->step(*p->game, only(Action::Down));
+	PT_CHECK(p->time->screen() && p->time->screen()->source == 1);
+	PT_CHECK(p->time->step(*p->game, only(Action::Confirm)) == Did::Went);
+	if (!afresh(*p, image, tree)) {
+		return;
+	}
+	PT_CHECK(p->game->save() == *moment.state && !p->steps->battle->active(*p->game));
+	p->walkIntoBattle();
+	p->untilChoice();
+	fight(*p);
+}
+
 // The first trainer of a single battle with a line for the first hit: it is said once, which only the screen knows.
 void trainersBattle(const rom::Image &image, const fs::Tree &tree, const std::filesystem::path &data) {
 	constexpr std::uint16_t kTrainers = 928;
@@ -477,6 +537,8 @@ int main() {
 	if (image) {
 		const fs::Tree tree(*image);
 		playAgain(*image, data / "walk");
+		whileItStarts(*image, tree, data / "way-in", 30);
+		whileItStarts(*image, tree, data / "opening", 230);
 		trainersBattle(*image, tree, data / "trainer");
 		doubleBattle(*image, tree, data / "double");
 		mart(*image, tree, data / "mart");

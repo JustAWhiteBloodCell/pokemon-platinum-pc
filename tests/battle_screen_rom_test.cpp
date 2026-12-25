@@ -41,6 +41,11 @@ std::optional<bool> emptyBoxDrawn(apps::BattlePlay &play, const Screen &screen, 
 	if (screen.beats.empty() || screen.line || screen.menu != apps::BattleMenu::None || screen.learn) {
 		return std::nullopt;
 	}
+	if constexpr (requires { screen.opening; }) {
+		if (screen.opening) {
+			return std::nullopt;  // the box comes in with it
+		}
+	}
 	constexpr std::size_t kPaper = 4 * (168 * 256 + 128);  // a pixel in the box's middle
 	return drawnAsPicture(play, device) && play.drawn().rgba[kPaper] > 0;
 }
@@ -81,7 +86,7 @@ std::vector<std::uint8_t> playFromGrass(const rom::Image &image, const fs::Tree 
 	if (!play->screen()) {
 		return {};
 	}
-	PT_CHECK(play->screen()->line && play->screen()->line->entry == 965);
+	PT_CHECK(play->screen()->opening.has_value());
 	std::vector<std::uint16_t> lines;
 	int frames = 0, choices = 0;
 	bool drawnOnce = false, drawnRight = false;

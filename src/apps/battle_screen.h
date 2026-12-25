@@ -9,7 +9,9 @@
 #include <vector>
 
 #include "apps/battle_learn.h"
+#include "apps/battle_opening.h"
 #include "apps/battle_screen_trainer.h"
+#include "apps/battle_way_in.h"
 #include "apps/battle_view.h"
 #include "apps/game_audio.h"
 #include "formats/move_animation.h"
@@ -74,11 +76,14 @@ struct DrainClock {
 struct Beat {
 	// Sound: asks for sequence `number`; Foe: hides the foe's sprite (number 0) or shows it (1); Cry: asks for species
 	// `number`'s cry in mode `entry`, panned to `side`'s place; Stop: ends sequence `number`; Victory: its music starts.
-	// Away: hides battler `side`'s sprite between a two-turn move's turns (number 1) or shows it again (0). They take
-	// no frame. Learn: party member `side`'s level `number` brought a move that waits (MoveQuestion), and the beat stays
-	// until BattlePlay takes it away. Trainer: the foes' trainer `side`, 0 or 1, slides in (number 1) or out (0).
-	// Enter, no frame: `side`'s newcomer, `number` in BattleScreen::entering, takes its place.
-	enum class Kind : std::uint8_t { Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry, Stop, Victory, Trainer, Away, Learn, Enter };
+	// Away: hides battler `side`'s sprite between a two-turn move's turns (number 1) or shows it again (0). Opening: the
+	// OpeningPart `number` starts. Throw: ball `number` is thrown at the foe, `side` the shakes shown and `entry` whether
+	// it catches (1). They take no frame. Learn: party member `side`'s level `number` brought a move that waits
+	// (MoveQuestion), and the beat stays until BattlePlay takes it away. Trainer: the foes' trainer `side`, 0 or 1, slides
+	// in (number 1) or out (0). Enter, no frame: `side`'s newcomer, `number` in BattleScreen::entering, takes its place.
+	enum class Kind : std::uint8_t {
+		Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry, Stop, Victory, Opening, Throw, Trainer, Away, Learn, Enter
+	};
 	Kind kind = Kind::Line;
 	std::uint16_t bank = 0, entry = 0;  // Line: the message
 	std::uint8_t side = 0;              // Line: whose name buffer 0 holds, kPlayerSide the player's, kFoeTrainer
@@ -166,6 +171,9 @@ struct BattleScreen {
 	std::vector<std::uint16_t> playerName;  // character codes, for lines that name the player
 	bool foeHidden = false;                 // in the ball
 	std::array<bool, 2> away{};             // by battler: between a two-turn move's turns, its sprite gone
+	std::optional<BattleOpening> opening;   // while the battle opens, until its first menu
+	std::optional<BallThrow> thrown;        // the ball thrown at the foe, until it is gone; on a catch it stays
+	std::array<std::uint16_t, 2> balls{};   // the items the two Pokémon come out of
 	// The foe's trainer: class and name for the lines that name them, what they say in the battle, and how far their
 	// picture is off its place to the right, none while it is not shown (battle-view.md, Trainers' lines).
 	std::array<std::vector<std::uint16_t>, 2> trainerNames;
@@ -197,6 +205,10 @@ struct BattleScreen {
 // The screen for a battle that has begun: the wild Pokémon appears, the player sends theirs out, then the menu.
 [[nodiscard]] BattleScreen openBattle(const sim::battle::BattleState &state, const sim::battle::Data &data,
 									 const BattleText &text, const Pacing &pacing);
+// The opening as play shows it, in place of openBattle's beats (battle-view.md, Opening): the slide, the lines, the
+// trainers' rows of balls, `party`'s and the foe's of `foes`, and both Pokémon coming out.
+void playOpening(BattleScreen &screen, const std::vector<sim::battle::Battler> &party, std::size_t foes,
+				 const BattleText &text, const Pacing &pacing);
 // After the beats, the battle asks SHIFT's question about its next Pokémon, shown.battlers[1], which hides until
 // answered: Switch Pokémon opens the members (Cancel goes back), and Confirm on one standing and not out, or on Keep
 // battling, puts the answer in `answered`. `trainer` names the class and name.
@@ -244,10 +256,11 @@ void playBeaten(BattleScreen &screen, std::uint32_t prize, std::optional<std::ui
 																	 const BattleText &text);
 // The screen's picture: the battle art (background, platforms and sprites, from `art`), the HP boxes as drained, the
 // message box with the line shown or the menu's question, and the menu; the foe's trainer's picture `trainer` where
-// the screen shows it.
+// the screen shows it; `opening` is what the battle's opening draws, none: it is drawn as if over.
 [[nodiscard]] render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt &art,
 												  const assets::HpBoxArt &boxes, const BattleText &text,
-												  const formats::Image &trainer = {});
+												  const formats::Image &trainer = {},
+												  const OpeningArt *opening = nullptr);
 
 // A double battle as the player sees and drives it (battle-view.md, Double battles): each standing battler of the
 // player's, 0 then 2, is asked for a command; Fight leads to its moves, and a move that aims at one foe to the target
@@ -341,14 +354,11 @@ void playBeaten(DoubleScreen &screen, std::uint32_t prize, const std::array<std:
 [[nodiscard]] bool lowHp(const BattleScreen &screen);
 [[nodiscard]] bool lowHp(const DoubleScreen &screen);
 
-// The battle in pt_play's window: opens a BattleScreen when Game's battle begins (a DoubleScreen for a double one), steps it a frame at a time, plays the
-// menu's choices through Game::choose, and draws the screen's picture over the whole screen. The battle's place is not
-// known in play, so the background and platforms are kBackground's and kPlatformKind's (O41).
+// The battle in pt_play's window: opens a BattleScreen when Game's battle begins (a DoubleScreen for a double one), steps it a frame at a
+// time, plays the menu's choices through Game::choose, and draws the screen's picture over the whole screen. The background and
+// platforms are those of Game::battlePlace.
 class BattlePlay {
 public:
-	static constexpr std::uint16_t kBackground = 0;
-	static constexpr std::uint8_t kPlatformKind = 2;
-
 	[[nodiscard]] static rom::Result<BattlePlay> create(const rom::Image &image, const fs::Tree &tree);
 	// Whether the battle has the frame: Game has one, single or double, or the last one's messages are still shown.
 	[[nodiscard]] bool active(const Game &game) const {
@@ -360,18 +370,25 @@ public:
 	// `pointer` is over the battle's picture (stepBattleScreen).
 	[[nodiscard]] rom::Result<void> step(Game &game, const input::Actions &pressed, std::uint64_t now = 0,
 										 const input::Pointer &pointer = {});
-	// Whether scene() has a picture: the screen is open. A battle that began on this frame's field step has none
-	// until its first step().
-	[[nodiscard]] bool drawable() const { return screen_.has_value() || doubleScreen_.has_value(); }
+	// Plays the way into each battle before it opens (battle-view.md, The way in); without this a battle opens at once.
+	void playWaysIn() { waysIn_ = true; }
+	// Whether the way in still needs the field's last picture, which scene() then draws from.
+	[[nodiscard]] bool wantsField() const { return way_ && !wayDrawing_; }
+	[[nodiscard]] rom::Result<void> takeField(render::Renderer &renderer, const render::Picture &field);
+	// Opens the battle at its next step, for a way in that cannot be drawn.
+	void skipWayIn() { endWayIn(); }
+	// Whether scene() has a picture: the screen is open, or the way in has its field. A battle that began on this
+	// frame's field step has none until its first step().
+	[[nodiscard]] bool drawable() const { return screen_.has_value() || doubleScreen_.has_value() || wayDrawing_.has_value(); }
 	// The frame's scene: the screen's picture over the whole screen. Its texture is the renderer's; forget() lets go of
 	// it before the renderer goes.
 	[[nodiscard]] rom::Result<render::Scene> scene(render::Renderer &renderer, std::uint64_t now = 0);
 	void pictureEnded();
 	void forget();
 	// Closes the screen, for a battle play left (Game::leaveBattle).
-	void close() { screen_.reset(), doubleScreen_.reset(); }
+	void close() { screen_.reset(), doubleScreen_.reset(), way_.reset(), wayDrawing_.reset(), entered_ = false; }
 	// For a state loaded in the middle of a battle (time-machine.md): the screen closes, and the next step opens it at
-	// the player's choice, with no line of its start.
+	// the player's choice, with no way in, no opening and no line.
 	void resume() { close(), resuming_ = true, cursors_.reset(); }
 	// The same with the menu's cursors as they were at that choice, so that the next step takes a press.
 	void resume(const BattleCursors &cursors) { resume(), cursors_ = cursors; }
@@ -418,6 +435,11 @@ private:
 	[[nodiscard]] std::optional<sim::wild::Choice> stepPockets(const Game &game, const input::Actions &pressed);
 	// The front pictures of the trainers the battle opens against, 0 for none.
 	[[nodiscard]] rom::Result<void> loadTrainers(const std::array<std::uint16_t, 2> &trainers);
+	// The way in's frame; whether it still has the screen.
+	[[nodiscard]] bool stepWayIn(const Game &game);
+	void endWayIn();
+	// Starts the single battle's opening on `opened`, with its art.
+	[[nodiscard]] rom::Result<void> open(const Game &game, BattleScreen &opened);
 	// The trainer's line before the next turn's menu, once both sides are out.
 	void sayDue(const Game &game);
 	// The frame of a Learn beat at the front of `beats`: opens the question the game waits with, steps it and gives the
@@ -449,8 +471,18 @@ private:
 	DrainClock drain_{.mode = HpDrain::Fast};
 	std::optional<BattleScreen> screen_;
 	BattleArt art_;
+	OpeningArt opening_;  // for the battle that opens
+	struct WayIn {
+		std::uint8_t way = 0;
+		std::uint32_t elapsed = 0;
+		std::vector<std::uint16_t> name;  // the foe's trainer's
+		bool girl = false;                // the player
+	};
 	bool resuming_ = false;  // resume() was asked, and no screen has opened since
 	std::optional<BattleCursors> cursors_;  // with it
+	bool waysIn_ = false, entered_ = false;  // entered_: the battle on now has had its way in
+	std::optional<WayIn> way_;
+	std::optional<WayInDrawing> wayDrawing_, wayLeaving_, wayGone_;  // the last two as leaving_ and gone_
 	std::array<formats::Image, 2> trainerPictures_;  // the foes' trainers, empty without one
 	std::optional<DoubleScreen> doubleScreen_;
 	DoubleArt doubleArt_;

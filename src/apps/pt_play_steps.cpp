@@ -27,6 +27,7 @@ Result<PlaySteps> PlaySteps::create(const rom::Image &image, const fs::Tree &tre
 	}
 	auto battle = std::make_unique<apps::BattlePlay>(std::move(*made));
 	battle->setPlayerName(playerName);
+	battle->playWaysIn();
 	auto menus = apps::FieldMenus::create(tree, std::move(playerName), &battle->data());
 	if (!menus) {
 		return std::unexpected(menus.error());

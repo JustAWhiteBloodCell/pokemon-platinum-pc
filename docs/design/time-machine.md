@@ -50,7 +50,7 @@ shows the moments of all rings as one list by step, each step once. Two limits h
 A moment is taken only where the state, with the few values below, brings play back: standing or
 walking in the field, a script's wait, or
 the first choice of a battle's turn (`BattlePlay::atChoice`). A state from the middle of a battle opens the battle's
-screen at the choice, with no line of its start (`BattlePlay::resume`; F9 does the same). Some screens
+screen at the choice, with no way in, no opening and no line (`BattlePlay::resume`; F9 does the same). Some screens
 over the field keep their place outside the state (the bag, the party, a shop). While one is open, a ring that is due
 takes its moment as soon as it closes. The inputs, below, cover the time between.
 

@@ -82,6 +82,21 @@ void messageBox() {
 	PT_CHECK(pixel(first, 12, 20) == red(8) && pixel(first, 234, 20) == red(10) && pixel(first, 100, 44) == red(15));
 	PT_CHECK(pixel(first, 16, 39) == paper && pixel(first, 231, 39) == paper);
 
+	// Tall letters: rows 0 and 1 once, each other one twice; back to one line's height after.
+	const auto size = [](std::uint16_t percent) {
+		return formats::Token{formats::Token::Kind::Command, formats::text::letterSize, {percent}};
+	};
+	formats::Font column = font;
+	column.glyphs[0].fill(0);
+	for (std::size_t row : {1u, 2u, 15u}) {
+		column.glyphs[0][row * formats::Font::cell] = 1;
+	}
+	const render::Picture tall = apps::messagePicture({{size(200), letter1, size(100), letter1}, false}, 0, column, art);
+	const std::uint32_t after = 16u + column.widths[0];
+	PT_CHECK(pixel(tall, 16, 9) == ink && pixel(tall, 16, 10) == ink && pixel(tall, 16, 11) == ink && pixel(tall, 16, 12) == paper);
+	PT_CHECK(pixel(tall, 16, 36) == ink && pixel(tall, 16, 37) == ink && pixel(tall, 16, 38) == paper);
+	PT_CHECK(pixel(tall, after, 10) == ink && pixel(tall, after, 11) == paper && pixel(tall, after, 23) == ink);
+
 	// The arrow over the frame's right side, by a page that ends at a wait; its picture k is all colour k + 1.
 	art.arrows.bits = 4;
 	for (std::uint8_t k = 0; k < apps::kArrowPictures; ++k) {

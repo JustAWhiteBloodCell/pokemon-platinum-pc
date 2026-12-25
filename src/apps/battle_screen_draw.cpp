@@ -268,7 +268,7 @@ formats::Image sunkPicture(const formats::Image &picture, std::uint32_t rows) {
 }  // namespace battle_parts
 
 render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt &art, const assets::HpBoxArt &boxes,
-									const BattleText &text, const formats::Image &trainer) {
+									const BattleText &text, const formats::Image &trainer, const OpeningArt *opening) {
 	BattleArt drawn{art.background, art.platforms, art.sprites, {}, text.box.frameColors[kMessageFrameFill], {}};
 	if (screen.foeHidden) {
 		drawn.sprites[1] = {};
@@ -312,6 +312,7 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 		message = messageOf(text, screen.line->bank, screen.line->entry);
 		if (screen.line->side == kFoeTrainer) {
 			std::ranges::copy(screen.trainerNames, buffers.begin());
+			buffers[2] = battlerName(screen.shown.battlers[1], text);
 		} else {
 			const std::uint8_t side = screen.line->side;
 			const std::size_t member = side - std::min(side, kFirstMember);
@@ -336,6 +337,12 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 	// With no line the box is empty, as on a turn's first frame.
 	const std::uint16_t page = screen.learn ? screen.learn->page : screen.line ? screen.line->page : std::uint16_t{0};
 	drawn.message = messagePicture(message != nullptr ? *message : formats::Message{}, page, text.font, text.box, buffers);
+	if (screen.opening && opening != nullptr) {
+		drawn.stage = openingStage(*screen.opening, *opening, trainer, screen.balls);
+	}
+	if (screen.thrown && opening != nullptr) {
+		drawn.stage = throwStage(*screen.thrown, opening->thrown);
+	}
 	render::Picture out = battlePicture(drawn);
 	if (screen.trainerOff) {
 		drawTrainer(out, trainer, *screen.trainerOff);

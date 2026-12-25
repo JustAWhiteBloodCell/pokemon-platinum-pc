@@ -159,83 +159,159 @@ formats::Image doubleHpBoxPicture(const assets::HpBoxArt &art, const formats::Fo
 
 namespace {
 
+using Color = std::array<std::uint8_t, render::kColorChannels>;
+
 struct Placed {
 	const formats::Image *picture;
 	std::int64_t left, top;
+	Tint tint{};
+	std::uint8_t opacity = kMixParts;
+	std::uint32_t size = kFullPokemonSize;
+	std::int64_t foot = 0;  // the picture's row that stays where it is at another size; its middle column stays too
 };
 
-// The background, then each picture in order, then the message box with its clear pixels in `messageFill`.
-render::Picture compose(const formats::Image &background, std::span<const Placed> pictures, const render::Picture &box,
-						std::uint16_t messageFill) {
-	render::Picture out{{assets::kBattleWidth, assets::kBattleHeight},
-						std::vector<std::uint8_t>(std::size_t{assets::kBattleWidth} * assets::kBattleHeight * 4)};
-	if (background.width == assets::kBattleWidth && background.height == assets::kBattleHeight) {
-		std::ranges::copy(background.rgba, out.rgba.begin());
-	}
-	const auto paste = [&](const formats::Image &picture, std::int64_t left, std::int64_t top) {
-		if (picture.rgba.size() != std::size_t{picture.width} * picture.height * 4) {
-			return;
-		}
-		for (std::uint32_t y = 0; y < picture.height; ++y) {
-			for (std::uint32_t x = 0; x < picture.width; ++x) {
-				const std::uint8_t *p = &picture.rgba[(std::size_t{y} * picture.width + x) * 4];
-				const std::int64_t sx = left + x, sy = top + y;
-				if (p[3] == 0 || sx < 0 || sy < 0 || sx >= assets::kBattleWidth || sy >= assets::kBattleHeight) {
-					continue;
-				}
-				std::copy(p, p + 4, out.rgba.begin() + static_cast<std::ptrdiff_t>((static_cast<std::size_t>(sy) * assets::kBattleWidth + static_cast<std::size_t>(sx)) * 4));
-			}
-		}
-	};
-	for (const Placed &p : pictures) {
-		paste(*p.picture, p.left, p.top);
-	}
-	if (box.rgba.size() == std::size_t{box.extent.width} * box.extent.height * 4) {
-		const auto five = [&](int shift) {
-			return static_cast<std::uint8_t>((messageFill >> shift & 31) << 3 | (messageFill >> shift & 31) >> 2);
-		};
-		formats::Image filled{box.extent.width, box.extent.height, box.rgba};
-		for (std::size_t k = 0; k < filled.rgba.size(); k += 4) {
-			if (filled.rgba[k + 3] == 0) {
-				filled.rgba[k] = five(0);
-				filled.rgba[k + 1] = five(5);
-				filled.rgba[k + 2] = five(10);
-				filled.rgba[k + 3] = 255;
-			}
-		}
-		paste(filled, kMessageAt[0], kMessageAt[1]);
+// `from` mixed toward `to`, `amount` of kMixParts, in the DS's five bits a channel.
+Color mixed(Color from, Color to, std::uint8_t amount) {
+	Color out{};
+	for (std::size_t k = 0; k < out.size(); ++k) {
+		const int a = from[k] >> 3, b = to[k] >> 3;
+		const int five = (a * (kMixParts - amount) + b * amount) / kMixParts;
+		out[k] = static_cast<std::uint8_t>(five << 3 | five >> 2);
 	}
 	return out;
 }
 
-Placed platform(const formats::Image &p, std::size_t side) {
-	return {&p, kPlatformAt[side][0] - std::int64_t{p.width / 2}, kPlatformAt[side][1] - std::int64_t{p.height / 2}};
+Color colorOf(std::uint16_t c) {
+	const auto five = [&](int shift) { return static_cast<std::uint8_t>((c >> shift & 31) << 3 | (c >> shift & 31) >> 2); };
+	return {five(0), five(5), five(10)};
 }
 
-Placed sprite(const assets::PokemonSprite &s, std::array<std::int32_t, 2> at) {
-	return {&s.picture, at[0], at[1] + std::int64_t{s.height} - s.rise};
+constexpr std::uint16_t kWhite = 0x7FFF, kBlack = 0;
+
+void paste(render::Picture &out, const Placed &p) {
+	const formats::Image &picture = *p.picture;
+	if (picture.rgba.size() != std::size_t{picture.width} * picture.height * render::kRgbaBytes || p.size == 0) {
+		return;
+	}
+	const std::int64_t width = picture.width, height = picture.height;
+	// Each dot of the scaled picture shows the picture's dot under it, seen from the foot's middle.
+	const auto scaled = [&](std::int64_t v) { return v * std::int64_t{p.size} / std::int64_t{kFullPokemonSize}; };
+	const std::int64_t left = p.left + width / 2 - scaled(width / 2), top = p.top + p.foot - scaled(p.foot);
+	const Color tint = colorOf(p.tint.color);
+	for (std::int64_t y = 0; y < scaled(height); ++y) {
+		for (std::int64_t x = 0; x < scaled(width); ++x) {
+			const std::int64_t fromX = x * std::int64_t{kFullPokemonSize} / std::int64_t{p.size}, fromY = y * std::int64_t{kFullPokemonSize} / std::int64_t{p.size};
+			const std::uint8_t *from = &picture.rgba[static_cast<std::size_t>(fromY * width + fromX) * render::kRgbaBytes];
+			const std::int64_t sx = left + x, sy = top + y;
+			if (from[render::kAlpha] == 0 || sx < 0 || sy < 0 || sx >= assets::kBattleWidth || sy >= assets::kBattleHeight) {
+				continue;
+			}
+			std::uint8_t *to = &out.rgba[static_cast<std::size_t>(sy * assets::kBattleWidth + sx) * render::kRgbaBytes];
+			Color color{from[0], from[1], from[2]};
+			if (p.tint.amount != 0) {
+				color = mixed(color, tint, p.tint.amount);
+			}
+			if (p.opacity < kMixParts) {
+				color = mixed({to[0], to[1], to[2]}, color, p.opacity);
+			}
+			std::ranges::copy(color, to);
+			to[render::kAlpha] = render::kOpaque;
+		}
+	}
+}
+
+// The background, then each picture in order, then the message box with its clear pixels in `messageFill`.
+render::Picture compose(const formats::Image &background, std::span<const Placed> pictures, const render::Picture &box,
+						std::uint16_t messageFill, const BattleStage &stage = {}) {
+	render::Picture out{{assets::kBattleWidth, assets::kBattleHeight},
+						std::vector<std::uint8_t>(std::size_t{assets::kBattleWidth} * assets::kBattleHeight * render::kRgbaBytes)};
+	if (background.width >= assets::kBattleWidth && background.height == assets::kBattleHeight) {
+		const Color white = colorOf(kWhite);
+		for (std::size_t y = 0; y < assets::kBattleHeight; ++y) {
+			for (std::size_t x = 0; x < assets::kBattleWidth; ++x) {
+				// The screen goes round at its width.
+				const std::int64_t from = (static_cast<std::int64_t>(x) - stage.drift) % std::int64_t{background.width};
+				const auto column = static_cast<std::size_t>(from < 0 ? from + background.width : from);
+				const std::uint8_t *p = &background.rgba[(y * background.width + column) * render::kRgbaBytes];
+				std::uint8_t *to = &out.rgba[(y * assets::kBattleWidth + x) * render::kRgbaBytes];
+				std::copy(p, p + render::kRgbaBytes, to);
+				if (stage.white != 0) {
+					std::ranges::copy(mixed({p[0], p[1], p[2]}, white, stage.white), to);
+				}
+			}
+		}
+	}
+	for (const Placed &p : pictures) {
+		paste(out, p);
+	}
+	const Tint dim{kBlack, static_cast<std::uint8_t>(kMixParts - std::min(stage.box, kMixParts))};
+	if (box.rgba.size() == std::size_t{box.extent.width} * box.extent.height * render::kRgbaBytes && !box.rgba.empty()) {
+		formats::Image filled{box.extent.width, box.extent.height, box.rgba};
+		const Color fill = colorOf(messageFill);
+		for (std::size_t k = 0; k < filled.rgba.size(); k += render::kRgbaBytes) {
+			if (filled.rgba[k + render::kAlpha] == 0) {
+				std::ranges::copy(fill, &filled.rgba[k]);
+				filled.rgba[k + render::kAlpha] = render::kOpaque;
+			}
+		}
+		paste(out, {&filled, kMessageAt[0], kMessageAt[1], dim});
+	}
+	return out;
+}
+
+Placed platform(const formats::Image &p, std::size_t side, const BattleStage &stage = {}) {
+	const std::int64_t slide = side == 0 ? stage.slide : -stage.slide;
+	return {&p, kPlatformAt[side][0] - std::int64_t{p.width / 2} + slide, kPlatformAt[side][1] - std::int64_t{p.height / 2},
+			{kWhite, stage.white}};
+}
+
+Placed sprite(const assets::PokemonSprite &s, std::array<std::int32_t, 2> at, const PokemonShown &shown = {}, std::int64_t slide = 0) {
+	// Its feet are the last row with a dot, so its height above the frame's bottom.
+	const std::int64_t foot = shown.aboutMiddle ? std::int64_t{s.picture.height / 2} : std::int64_t{s.picture.height} - s.height;
+	return {&s.picture, at[0] + slide, at[1] + std::int64_t{s.height} - s.rise, shown.tint, kMixParts, shown.size, foot};
+}
+
+// Its shadow, from the sprite's place without its height and rise.
+constexpr std::int64_t kShadowLeft = (assets::kSpriteSize - assets::kShadowWidth) / 2, kShadowTop = 67;
+Placed shadow(const assets::PokemonSprite &s, std::array<std::int32_t, 2> at, const PokemonShown &shown = {}, std::int64_t slide = 0) {
+	return {&s.shadow, at[0] + slide + kShadowLeft + s.shadowShift, at[1] + kShadowTop, shown.tint, kMixParts, shown.size,
+			assets::kShadowHeight / 2};
 }
 
 }  // namespace
 
 render::Picture battlePicture(const BattleArt &art) {
+	const BattleStage &stage = art.stage;
 	std::vector<Placed> placed;
 	for (const std::size_t side : {1u, 0u}) {
-		placed.push_back(platform(art.platforms[side], side));
+		placed.push_back(platform(art.platforms[side], side, stage));
 	}
 	for (const std::size_t side : {1u, 0u}) {
-		placed.push_back(sprite(art.sprites[side], kSpriteAt[side]));
+		if (stage.pokemon[side].hidden) {
+			continue;
+		}
+		const std::int64_t slide = side == 1 ? -stage.slide : 0;  // the player's comes out of its ball
+		placed.push_back(shadow(art.sprites[side], kSpriteAt[side], stage.pokemon[side], slide));
+		placed.push_back(sprite(art.sprites[side], kSpriteAt[side], stage.pokemon[side], slide));
+	}
+	for (const StagePicture &p : stage.pictures) {
+		placed.push_back({&p.picture, p.left, p.top, p.tint, p.opacity});
 	}
 	for (const std::size_t side : {0u, 1u}) {
-		placed.push_back({&art.hpBoxes[side], kHpBoxAt[side][0], kHpBoxAt[side][1]});
+		if (const auto off = stage.hpBoxes[side]) {
+			placed.push_back({&art.hpBoxes[side], kHpBoxAt[side][0] + (side == 0 ? *off : -*off), kHpBoxAt[side][1]});
+		}
 	}
-	return compose(art.background, placed, art.message, art.messageFill);
+	return compose(art.background, placed, art.message, art.messageFill, stage);
 }
 
 render::Picture doubleBattlePicture(const DoubleArt &art) {
 	std::vector<Placed> placed;
 	for (const std::size_t side : {1u, 0u}) {
 		placed.push_back(platform(art.platforms[side], side));
+	}
+	for (const std::size_t b : {3u, 1u, 0u, 2u}) {
+		placed.push_back(shadow(art.sprites[b], kDoubleSpriteAt[b]));
 	}
 	for (const std::size_t b : {3u, 1u, 0u, 2u}) {
 		placed.push_back(sprite(art.sprites[b], kDoubleSpriteAt[b]));

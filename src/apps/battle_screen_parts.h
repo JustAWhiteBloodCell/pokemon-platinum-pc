@@ -33,7 +33,7 @@ using sim::battle::BattleState;
 
 // Entries of the battle's bank (battle-view.md, Playing). A message about a battler has three forms, the player's,
 // a wild one's and a trainer's, one after another.
-constexpr std::uint16_t kWildAppeared = 965, kGo = 979, kWhatWill = 921, kCommandWords = 924, kPpWord = 938,
+constexpr std::uint16_t kWildAppeared = 965, kChallenged = 969, kSentOut = 972, kGo = 979, kWhatWill = 921, kCommandWords = 924, kPpWord = 938,
 						kHpNumbers = 937, kMissed = 12, kNoEffect = 27, kFainted = 30, kCritical = 774,
 						kNotVery = 779, kSuper = 780, kGotAway = 781, kFoeFled = 784, kNoBallsLeft = 850, kWatching = 849, kNoRunning = 793, kGained = 1,
 						kNoItems = 593, kForfeitQuestion = 955, kForfeited = 956, kYesNoWords = 940,
@@ -102,6 +102,10 @@ constexpr EntryGrid kCommandGrid{{160, 208}, {156, 172}, 48}, kMoveGrid{{24, 96}
 	return out;
 }
 
+// From the end of the player's line in a wild battle to the throw, and how long a trainer without a name stands
+// (ours: a Frontier battle's opening is not measured).
+constexpr std::uint32_t kGoToThrow = 7, kUnnamedStands = 100;
+
 // The throw's sounds and its frames from the throw's sound (battle-view.md, Catching).
 constexpr std::uint16_t kThrowSound = 0x70A, kOpenSound = 0x708, kShakeSound = 0x5FE, kBreakSound = 0x706,
 						kClickSound = 0x709;
@@ -109,8 +113,7 @@ constexpr std::uint16_t kThrowSound = 0x70A, kOpenSound = 0x708, kShakeSound = 0
 constexpr std::array<std::pair<std::uint32_t, std::uint16_t>, 5> kDropSounds{
 	{{186, 0x5E6}, {200, 0x5E6}, {212, 0x5E7}, {220, 0x5E8}, {224, 0x5E9}}};
 
-constexpr std::uint32_t kThrowAfterLine = 8, kOpenAt = 39, kInBallAt = 62, kFirstShakeAt = 272, kShakeEvery = 70,
-						kClickAfterShake = 64, kCaughtLineAfter = 54, kBreakAfterLine = 80;
+constexpr std::uint32_t kThrowAfterLine = 8, kCaughtLineAfter = 54, kBreakAfterLine = 80;
 
 // A move's animation (play-audio.md, Move sounds): frames from its line's letters being out to its script's time 0,
 // as Tackle's and Growl's opening commands wait; and the frames a cry wait (command 66) stands for, Starly's cry in
@@ -125,9 +128,6 @@ constexpr std::uint32_t kDoubleCryGap = 30;
 
 // A hit's sound by its effectiveness (play-audio.md, Hits).
 constexpr std::uint16_t kHitSound = 1790, kNotVeryHitSound = 1789, kSuperHitSound = 1788;
-
-// When the ball breaks open after `shakes` shakes, from the throw's sound.
-constexpr std::array<std::uint32_t, 4> kBreakAt{285, 355, 425, 505};
 
 constexpr std::uint16_t kBattleBank = kBattleMessages;
 
@@ -285,24 +285,31 @@ inline void playThrow(BattleScreen &screen, const sim::battle::Turn::Throw &thro
 	threw.out = threw.frames;  // the throw is not cut short
 	screen.beats.push_back(threw);
 	const std::uint8_t shakes = thrown.caught ? 3 : std::min<std::uint8_t>(thrown.shakes, 3);
+	Beat ball{Beat::Kind::Throw};
+	ball.number = thrown.ball;
+	ball.side = shakes;
+	ball.entry = thrown.caught ? 1 : 0;
+	const std::uint32_t sooner = BallThrow{.ball = thrown.ball}.earlier();
 	// Each event at its frame from the throw's sound, in order; a Wait between each two.
-	std::vector<std::pair<std::uint32_t, Beat>> events{{0, sound(kThrowSound)}, {kOpenAt, sound(kOpenSound)},
-														{kInBallAt, {Beat::Kind::Foe, 0, 0, 0, 0, 0, 0, 0}}};
+	std::vector<std::pair<std::uint32_t, Beat>> events{{0, sound(kThrowSound)}, {0, ball}, {kOpenAt, sound(kOpenSound)},
+														{kFoeGoneAt, {Beat::Kind::Foe, 0, 0, 0, 0, 0, 0, 0}}};
 	for (const auto &[at, id] : kDropSounds) {
-		events.emplace_back(at, sound(id));
+		events.emplace_back(at - sooner, sound(id));
 	}
 	for (std::uint8_t k = 0; k < shakes; ++k) {
-		events.emplace_back(kFirstShakeAt + kShakeEvery * k, sound(kShakeSound));
+		events.emplace_back(kFirstShakeAt + kShakeEvery * k - sooner, sound(kShakeSound));
 	}
 	std::uint32_t end = 0;
 	if (thrown.caught) {
-		end = kFirstShakeAt + kShakeEvery * (shakes - 1) + kClickAfterShake;
+		end = kFirstShakeAt + kShakeEvery * (shakes - 1) + kClickAfterShake - sooner;
 		events.emplace_back(end, sound(kClickSound));
 		end += kCaughtLineAfter;
 	} else {
-		end = kBreakAt[shakes];
+		end = kBreakAt[shakes] - sooner;
 		events.emplace_back(end, sound(kBreakSound));
-		events.emplace_back(end, Beat{Beat::Kind::Foe, 0, 0, 0, 0, 0, 0, 1});
+		events.emplace_back(end + kOutAfterBreak, Beat{Beat::Kind::Foe, 0, 0, 0, 0, 0, 0, 1});
+		const Battler &foe = screen.shown.battlers[1];
+		events.emplace_back(end + kOutAfterBreak + kGrownAt, cry(cryOf(foe), appearingCry(foe), 1));
 		end += kBreakAfterLine;
 	}
 	std::uint32_t now = 0;

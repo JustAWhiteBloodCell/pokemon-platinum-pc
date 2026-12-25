@@ -37,6 +37,21 @@ using rom::Error;
 using rom::Result;
 using namespace parts;
 
+Game::BattlePlace Game::battlePlace() const {
+	constexpr std::uint16_t kSurfingBackground = 1;
+	constexpr std::uint8_t kDayFrom = 4, kEveningFrom = 17, kNightFrom = 20;
+	BattlePlace place;
+	place.time = hour_ < kDayFrom || hour_ >= kNightFrom ? 2 : hour_ >= kEveningFrom ? 1 : 0;
+	const std::vector<std::uint8_t> &backgrounds = wildWorld_->zoneBackgrounds;
+	const std::uint8_t own = state_.zone < backgrounds.size() ? backgrounds[state_.zone] : 0;
+	place.background = state_.ride == sim::Ride::Surf ? kSurfingBackground : own;
+	auto permission = world_->permission(state_.zone, state_.x, state_.z);
+	const bool tile = permission && *permission != sim::FieldWorld::none;
+	const auto behaviour = static_cast<std::uint8_t>(tile ? *permission & 0xFF : 0);
+	place.ground = sim::wild::terrainOf(*wildWorld_, behaviour, own).value_or(0);
+	return place;
+}
+
 rom::Result<sim::battle::Turn> Game::choose(const sim::wild::Choice &choice) {
 	sim::wild::State wild = wild_;
 	const bool marsh = wild.battle && wild.battle->marsh;

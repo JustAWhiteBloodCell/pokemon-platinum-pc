@@ -35,6 +35,7 @@ inline constexpr std::uint16_t newline = 0xE000;
 inline constexpr std::uint16_t pageWait = 0x25BC;
 inline constexpr std::uint16_t scrollWait = 0x25BD;
 inline constexpr std::uint16_t space = 0x1DE;  // the space character (text.md)
+inline constexpr std::uint16_t letterSize = 0xFF01, tallLetters = 200;  // a command and its number
 }  // namespace text
 
 // Reads a bank of `pl_msg.narc` or `msg.narc`. Every character code must be 1 to `glyphCount`.

@@ -100,18 +100,90 @@ Result<void> BattlePlay::loadTrainers(const std::array<std::uint16_t, 2> &traine
 	return {};
 }
 
+namespace {
+
+// The way into the battle that has just begun (battle-view.md, The way in).
+std::uint8_t wayOf(const Game &game, const sim::battle::Data &data) {
+	const sim::battle::BattleState *single = game.battle() ? &*game.battle() : nullptr;
+	const sim::battle::BattleState &state = single != nullptr ? *single : *game.doubles();
+	const std::uint16_t trainer = game.wild().trainer;
+	if (state.kind == sim::battle::Kind::Wild) {
+		const bool legend = wildBattleMusic(state.battlers[1].species) != wildBattleMusic(0);
+		return legend ? kLegendWay : wayIntoBattle(game.battlePlace().ground, state.battlers[1].level > state.battlers[0].level, false);
+	}
+	if (single == nullptr && game.wild().secondTrainer == 0) {
+		return kDoubleWay;
+	}
+	if (single == nullptr || trainer >= data.trainers.size()) {
+		return kTwoTrainersWay;
+	}
+	const auto own = ownWay(static_cast<std::uint8_t>(data.trainers[trainer].trainerClass));
+	return own ? *own : wayIntoBattle(game.battlePlace().ground, state.battlers[1].level > state.battlers[0].level, true);
+}
+
+}  // namespace
+
+bool BattlePlay::stepWayIn(const Game &game) {
+	if (!waysIn_ || entered_ || resuming_ || (!game.battle() && !game.doubles())) {
+		return false;
+	}
+	if (way_) {
+		++way_->elapsed;
+	} else {
+		way_ = WayIn{wayOf(game, data_), 0, trainerNames(game.wild().trainer, data_, text_)[1], game.scripts().gender == 1};
+	}
+	if (way_->elapsed < wayInFrames(way_->way)) {
+		return true;
+	}
+	endWayIn();
+	return false;
+}
+
+void BattlePlay::endWayIn() {
+	entered_ = true;
+	way_.reset();
+	wayLeaving_ = std::exchange(wayDrawing_, std::nullopt);
+}
+
+Result<void> BattlePlay::takeField(render::Renderer &renderer, const render::Picture &field) {
+	auto art = way_ ? readWayInArt(*tree_, way_->way, {way_->name, way_->girl}, text_.font) : std::unexpected(Error{"no way into a battle"});
+	auto drawing = art ? WayInDrawing::create(renderer, *art, field) : std::unexpected(art.error());
+	if (!drawing) {
+		return std::unexpected(drawing.error());
+	}
+	wayDrawing_ = std::move(*drawing);
+	return {};
+}
+
+Result<void> BattlePlay::open(const Game &game, BattleScreen &opened) {
+	const sim::wild::State &wild = game.wild();
+	const std::uint32_t lead = opened.shown.battlers[0].personality;
+	const auto caught = std::ranges::find(wild.caught, lead, &sim::wild::Catch::personality);
+	// A trainer's are in Poké Balls, as is one of the player's that has no record.
+	opened.balls = {caught != wild.caught.end() ? caught->ball : sim::battle::kPokeBall, sim::battle::kPokeBall};
+	auto art = readOpeningArt(*tree_, game.scripts().gender == 1, opened.balls);
+	if (!art) {
+		return std::unexpected(Error{"the battle's opening: " + art.error().message});
+	}
+	opening_ = std::move(*art);
+	const std::size_t foes = wild.trainer < data_.trainers.size() ? data_.trainers[wild.trainer].count : opened.shown.reserves + 1u;
+	playOpening(opened, wild.party, foes, text_, pacing_);
+	return {};
+}
+
 Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, const input::Pointer &pointer) {
 	if (!doubleScreen_) {
 		const sim::battle::BattleState &state = *game.doubles();
 		DoubleScreen opened = openDouble(state, data_);
 		cryFoes(opened);
-		auto ground = assets::battleBackground(*tree_, kBackground);
+		const Game::BattlePlace place = game.battlePlace();
+		auto ground = assets::battleBackground(*tree_, place.background, place.time);
 		if (!ground) {
 			return std::unexpected(Error{"the battle's background: " + ground.error().message});
 		}
 		DoubleArt art{std::move(*ground), {}, {}, {}, 0, {}};
 		for (std::uint8_t side = 0; side < 2; ++side) {
-			auto platform = assets::battlePlatform(*tree_, tables_, kPlatformKind, side);
+			auto platform = assets::battlePlatform(*tree_, tables_, place.ground, side, place.time);
 			if (!platform) {
 				return std::unexpected(Error{"the battle's art: " + platform.error().message});
 			}
@@ -202,6 +274,7 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 		}
 	}
 	if (doubleScreen_->done) {
+		entered_ = false;
 		doubleScreen_.reset();
 	}
 	return {};
@@ -213,6 +286,10 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		// The scene as the battle begins; the options cannot change during it.
 		const bool off = sim::options::fromWord(game.scripts().options).at(sim::options::Row::Scene) == sim::options::kSceneOff;
 		pacing_.move = off ? Pacing{}.moveNoScene : Pacing{}.move;
+		sounds_.clear(), cries_.clear(), panned_.clear(), stopped_.clear();
+		if (stepWayIn(game)) {
+			return {};
+		}
 	}
 	if (doubleScreen_ || (!screen_ && game.doubles())) {
 		return stepDouble(game, pressed, pointer);
@@ -229,13 +306,14 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		}
 		const BattleState &state = *game.battle();
 		BattleScreen opened = openBattle(state, data_, text_, pacing_);
-		auto ground = assets::battleBackground(*tree_, kBackground);
+		const Game::BattlePlace place = game.battlePlace();
+		auto ground = assets::battleBackground(*tree_, place.background, place.time);
 		if (!ground) {
 			return std::unexpected(Error{"the battle's background: " + ground.error().message});
 		}
 		BattleArt art{std::move(*ground), {}, {}, {}, 0, {}};
 		for (std::uint8_t side = 0; side < 2; ++side) {
-			auto platform = assets::battlePlatform(*tree_, tables_, kPlatformKind, side);
+			auto platform = assets::battlePlatform(*tree_, tables_, place.ground, side, place.time);
 			if (!platform) {
 				return std::unexpected(Error{"the battle's art: " + platform.error().message});
 			}
@@ -248,9 +326,13 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 			return loaded;
 		}
 		opened.facility = game.wild().keptParty.has_value();
+		if (auto started = open(game, opened); !started) {
+			return started;
+		}
 		opened.traded = state.battlers[0].trainerId != game.wild().trainerId;
 		if (std::exchange(resuming_, false)) {
 			opened.beats.clear();
+			opened.opening.reset();
 			opened.mustSwitch = sim::wild::waiting(game.wild());
 			opened.trainerDue = false;
 			if (game.wild().switchOffered) {
@@ -351,6 +433,13 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		}
 		screen_->beats.push_back({Beat::Kind::Foe, 0, 0, 0, 0, 0, 0, 1});
 	}
+	if (screen_->thrown && screen_->thrown->frames == 0) {
+		auto pictures = readBallPictures(*tree_, screen_->thrown->ball);
+		if (!pictures) {
+			return std::unexpected(Error{"the thrown ball: " + pictures.error().message});
+		}
+		opening_.thrown = std::move(*pictures);
+	}
 	sayDue(game);
 	for (std::uint8_t side = 0; side < 2; ++side) {
 		const Battler &shown = screen_->shown.battlers[side];
@@ -362,6 +451,7 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		}
 	}
 	if (screen_->done) {
+		entered_ = false;
 		screen_.reset();
 	}
 	return {};
@@ -456,6 +546,9 @@ void BattlePlay::sayDue(const Game &game) {
 }
 
 Result<render::Scene> BattlePlay::scene(render::Renderer &renderer, std::uint64_t now) {
+	if (way_ && wayDrawing_) {
+		return wayDrawing_->scene(way_->way, way_->elapsed);
+	}
 	if (screen_ || doubleScreen_) {
 		drain_.now = now;
 		render::Picture picture;
@@ -473,7 +566,7 @@ Result<render::Scene> BattlePlay::scene(render::Renderer &renderer, std::uint64_
 			picture = pocketPicture(pocketArt_, bag_, *pockets_, icon->second ? &*icon->second : nullptr);
 		} else {
 			showDrain(*screen_, drain_);
-			picture = battleScreenPicture(*screen_, art_, boxes_, text_, trainerPictures_[0]);
+			picture = battleScreenPicture(*screen_, art_, boxes_, text_, trainerPictures_[0], &opening_);
 		}
 		if (!texture_ || picture.rgba != drawn_.rgba) {
 			auto texture = renderer.makeTexture(picture, {render::Filter::Nearest, true});
@@ -505,9 +598,11 @@ Result<render::Scene> BattlePlay::scene(render::Renderer &renderer, std::uint64_
 
 void BattlePlay::pictureEnded() {
 	gone_ = std::exchange(leaving_, {});
+	wayGone_ = std::exchange(wayLeaving_, std::nullopt);
 }
 
 void BattlePlay::forget() {
+	wayDrawing_.reset(), wayLeaving_.reset(), wayGone_.reset();
 	texture_.reset();
 	leaving_.clear();
 	gone_.clear();

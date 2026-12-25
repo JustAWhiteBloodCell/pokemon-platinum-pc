@@ -63,7 +63,7 @@ two parameters, the second zero; groups 0x02 and 0xFF always take one. 8,377 + 1
 | 0x06xx | buffer number, 0 | The same for another family of values |
 | 0x02xx | one number | Layout: 0x0203's parameter (7-140) looks like a horizontal position in pixels; 0x0200-0x0202 are rare |
 | 0xFF00 | one number (small values, and 255) | Text colour; 255 likely goes back to the default |
-| 0xFF01 | 100 or 200 | Text size in percent |
+| 0xFF01 | 100 or 200 | The letters' size from there: at 200 each pixel row of a letter but its first two is drawn twice, into the line below, its width the same (`confirmed`, `tools/harness/message_tall.py`); 100 is likely back to normal |
 
 In `msg` the commands of group 0x01 take one parameter (6,257 uses), except four that take none and two that take
 two; there is no group 0x06 (`confirmed`). This is how the two sets differ most.

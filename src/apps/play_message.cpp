@@ -262,7 +262,9 @@ render::Picture messagePicture(const formats::Message &message, std::uint16_t pa
 		std::size_t glyph;
 		std::int64_t x;
 		std::array<std::uint8_t, 4> ink, shadow;
+		bool tall;
 	};
+	bool tall = false;
 	std::vector<std::vector<Letter>> lines(1);
 	std::size_t firstLine = 0;  // the line at the window's top
 	std::uint16_t at = 0;
@@ -273,7 +275,7 @@ render::Picture messagePicture(const formats::Message &message, std::uint16_t pa
 			return;
 		}
 		const std::size_t g = code - 1u;
-		lines.back().push_back({g, x, ink, shadow});
+		lines.back().push_back({g, x, ink, shadow, tall});
 		x += g < font.widths.size() ? font.widths[g] : formats::Font::cell;
 	};
 	const formats::Token *wait = nullptr;
@@ -307,6 +309,8 @@ render::Picture messagePicture(const formats::Message &message, std::uint16_t pa
 			const std::uint16_t p = t.params[0] == 255 ? 0 : t.params[0];
 			ink = rgbaOf(art.windowColors[(2u * p + 1) % 16]);
 			shadow = rgbaOf(art.windowColors[(2u * p + 2) % 16]);
+		} else if (t.kind == formats::Token::Kind::Command && t.code == formats::text::letterSize && !t.params.empty()) {
+			tall = t.params[0] == formats::text::tallLetters;
 		} else if (t.kind == formats::Token::Kind::Command && t.code >> 8 == 0x01 && !t.params.empty() &&
 				   t.params[0] < buffers.size()) {
 			for (const std::uint16_t code : buffers[t.params[0]]) {
@@ -331,9 +335,13 @@ render::Picture messagePicture(const formats::Message &message, std::uint16_t pa
 	for (std::size_t line = 0; line < lines.size(); ++line) {
 		const std::int64_t y = (static_cast<std::int64_t>(line) - static_cast<std::int64_t>(firstLine)) * kLine + down;
 		for (const Letter &l : lines[line]) {
-			for (int gy = 0; gy < formats::Font::cell; ++gy) {
+			// A tall letter's rows but the first two are each drawn twice, into the line below.
+			constexpr int kOnce = 2;
+			const int rows = l.tall ? 2 * formats::Font::cell - kOnce : formats::Font::cell;
+			for (int gy = 0; gy < rows; ++gy) {
+				const int from = l.tall && gy >= kOnce ? kOnce + (gy - kOnce) / 2 : gy;
 				for (int gx = 0; gx < formats::Font::cell; ++gx) {
-					const std::uint8_t v = font.glyphs[l.glyph][static_cast<std::size_t>(gy * formats::Font::cell + gx)];
+					const std::uint8_t v = font.glyphs[l.glyph][static_cast<std::size_t>(from * formats::Font::cell + gx)];
 					if ((v == 1 || v == 2) && y + gy >= 0 && y + gy < kWindow) {
 						put(left + l.x + gx, top + y + gy, v == 1 ? l.ink : l.shadow);
 					}

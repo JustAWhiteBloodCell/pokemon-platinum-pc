@@ -17,6 +17,36 @@ namespace pt::apps {
 // behind), 1 the other side's (from the front). A platform picture is assets::battlePlatform's, or empty for none.
 // The message box is the field's (apps::messagePicture, style 0), or empty for none; where it is clear, the frame's
 // colour 0, the battle draws `messageFill` (battle-view.md, Messages).
+// Where a battle's pictures stand while it opens (docs/design/battle-view.md, Opening); as made, the battle at rest.
+inline constexpr std::uint8_t kMixParts = 16;     // parts of a mix of two colours
+inline constexpr std::uint32_t kFullPokemonSize = 256;    // a Pokémon's own size
+struct Tint {
+	std::uint16_t color = 0;   // a 15-bit colour
+	std::uint8_t amount = 0;   // of kMixParts: this much of it
+};
+struct PokemonShown {
+	bool hidden = false;
+	std::uint32_t size = kFullPokemonSize;  // of kFullPokemonSize, its feet staying where they are
+	Tint tint{};
+	bool aboutMiddle = false;  // or its picture's middle, as it goes into a ball
+};
+// A picture over the Pokémon and under the HP boxes: a trainer, a ball.
+struct StagePicture {
+	formats::Image picture;
+	std::int32_t left = 0, top = 0;
+	std::uint8_t opacity = kMixParts;
+	Tint tint{};
+};
+struct BattleStage {
+	std::int32_t slide = 0;  // dots the platforms and the foe have to go: the foe's side to the right, the player's left
+	std::int32_t drift = 0;  // dots the background is right of its place
+	std::uint8_t white = 0;  // how white the background and the platforms are
+	std::uint8_t box = kMixParts;  // the message box's brightness, up from black
+	std::array<PokemonShown, 2> pokemon{};
+	std::array<std::optional<std::int32_t>, 2> hpBoxes{0, 0};  // dots each is outside its place; none: not there
+	std::vector<StagePicture> pictures;
+};
+
 struct BattleArt {
 	formats::Image background;
 	std::array<formats::Image, 2> platforms;
@@ -24,6 +54,7 @@ struct BattleArt {
 	render::Picture message;
 	std::uint16_t messageFill = 0;  // a 15-bit colour
 	std::array<formats::Image, 2> hpBoxes;  // hpBoxPicture's, or empty for none
+	BattleStage stage{};
 };
 
 // What an HP box shows of its Pokémon (battle-view.md, HP boxes). `female` is none for a genderless one; the EXP
@@ -60,7 +91,7 @@ inline constexpr std::uint16_t kBattleMessages = 368, kSpeciesNames = 412;
 inline constexpr std::array<std::int32_t, 2> kMessageAt{0, 144};
 
 // Where each platform's cell origin rests once the battle's opening slide is over: (64, 136) and (192, 88)
-// (battle-view.md); the slide itself is not drawn.
+// (battle-view.md, Opening).
 inline constexpr std::array<std::array<std::int32_t, 2>, 2> kPlatformAt{{{64, 136}, {192, 88}}};
 
 // Where a sprite's 80 x 80 frame is drawn, its top left on the DS's screen before it is lowered by its height less its
@@ -68,8 +99,8 @@ inline constexpr std::array<std::array<std::int32_t, 2>, 2> kPlatformAt{{{64, 13
 // The player's sprite then bobs 0-2 rows lower in the game; it is drawn at the top of its bob (O41).
 inline constexpr std::array<std::array<std::int32_t, 2>, 2> kSpriteAt{{{24, 73}, {152, 11}}};
 
-// The background, the platforms, then the other side's Pokémon, then the player's, the HP boxes, then the message
-// box, each placed as above.
+// The background, the platforms, the other side's shadow and Pokémon, then the player's Pokémon, the stage's pictures,
+// the HP boxes, then the message box, each placed as above and as the stage has it.
 render::Picture battlePicture(const BattleArt &art);
 
 // A double battle's picture: as BattleArt, with four sprites and four boxes by battler.

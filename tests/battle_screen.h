@@ -84,5 +84,8 @@ bool shownAsInGame(const apps::BattlePlay &play, const apps::Game &game);
 void playersRom();
 void playersGame();
 void formsInPlay();
+void openingParts();
+void thrownBall();
+void openingInPlay();
 
 }  // namespace pt::battle_screen_test

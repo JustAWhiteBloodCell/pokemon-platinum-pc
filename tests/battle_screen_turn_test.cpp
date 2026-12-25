@@ -139,16 +139,16 @@ void throwing() {
 		{0, 0x70A}, {39, 0x708}, {186, 0x5E6}, {200, 0x5E6}, {212, 0x5E7}, {220, 0x5E8}, {224, 0x5E9},
 		{272, 0x5FE}, {342, 0x5FE}, {425, 0x706}};
 	PT_CHECK(two.sounds == twoSounds);
-	PT_CHECK(two.hidden == 62u && two.shown == 425u);
+	PT_CHECK(two.hidden == 105u && two.shown == 427u);
 	PT_CHECK(two.lines.size() >= 3 && two.lines[0] == 857 && two.lines[1] == 865 && two.lines[2] == 3 * 45 + 1);
 	const Thrown none = playThrown({.ball = 4, .shakes = 0, .caught = false});
 	PT_CHECK(none.sounds.size() == 8 && none.sounds.back() == Heard(285, 0x706));
 	PT_CHECK(none.lines.size() >= 2 && none.lines[1] == 863);
 	// A catch: three shakes whatever the draws, the click, the catch's line; the foe stays in the ball.
 	const Thrown caught = playThrown({.ball = 1, .shakes = 0, .caught = true});
-	PT_CHECK(caught.sounds.size() == 11 && caught.sounds[9] == Heard(412, 0x5FE) &&
-			 caught.sounds[10] == Heard(476, 0x709));
-	PT_CHECK(caught.hidden == 62u && !caught.shown);
+	PT_CHECK(caught.sounds.size() == 11 && caught.sounds[9] == Heard(408, 0x5FE) &&
+			 caught.sounds[10] == Heard(472, 0x709));  // a Master Ball's come 4 frames sooner
+	PT_CHECK(caught.hidden == 105u && !caught.shown);
 	PT_CHECK(caught.lines == (std::vector<std::uint16_t>{857, 867}));
 }
 

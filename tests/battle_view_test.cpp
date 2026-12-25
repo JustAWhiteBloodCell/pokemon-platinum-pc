@@ -234,7 +234,8 @@ void playersRom() {
 	}
 	const fs::Tree tree(*image);
 	auto ground = assets::battleBackground(tree, 0);
-	PT_CHECK(ground && ground->width == 256 && ground->height == 192 && ground->rgba.size() == 256u * 192 * 4);
+	// Twice the screen's width: the opening slides it in.
+	PT_CHECK(ground && ground->width == 512 && ground->height == 192 && ground->rgba.size() == 512u * 192 * 4);
 	PT_CHECK(!assets::battleBackground(tree, assets::kBattleBackgrounds) && !assets::battleBackground(tree, 0, 3));
 	// Platform kinds 2 (wild-jit) and 0 (battle-jit), as the harness found them; every kind's two platforms draw.
 	auto tables = assets::readPlatformTables(*image);

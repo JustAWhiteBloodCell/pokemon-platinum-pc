@@ -113,6 +113,49 @@ BattleScreen openBattle(const BattleState &state, const sim::battle::Data &data,
 	return screen;
 }
 
+namespace {
+
+Beat part(OpeningPart which) {
+	return {.kind = Beat::Kind::Opening, .number = static_cast<std::uint32_t>(which)};
+}
+
+}  // namespace
+
+void playOpening(BattleScreen &screen, const std::vector<Battler> &party, std::size_t foes, const BattleText &text,
+				 const Pacing &pacing) {
+	const bool trainer = screen.shown.kind == sim::battle::Kind::Trainer;
+	BattleOpening opening;
+	opening.trainer = trainer;
+	opening.rows[0] = rowOf(party);
+	opening.rows[1].fill(RowBall::Empty);
+	std::fill_n(opening.rows[1].begin(), std::min(foes, kRowBalls), RowBall::Well);
+	opening.start(OpeningPart::Slide);
+	screen.opening = opening;
+	Beat go = line(screen, text, pacing, kBattleBank, kGo, 0, 0);
+	if (!trainer) {
+		screen.beats = {wait(kStandsAt + kStandsToLine), line(screen, text, pacing, kBattleBank, kWildAppeared, 1, pacing.hold)};
+		go.frames = go.out + kGoToThrow;
+		go.out = go.frames;  // the throw waits for the whole line
+		screen.beats.insert(screen.beats.end(), {go, part(OpeningPart::PlayerThrow), wait(kThrowToMenu)});
+		return;
+	}
+	screen.beats = {wait(kRowsAt), part(OpeningPart::Rows), wait(kRowsToLine)};
+	const auto &names = screen.trainerNames;
+	const auto says = [&](std::uint16_t entry, std::uint32_t frames) {
+		Beat said = line(text, pacing, kBattleBank, entry, kFoeTrainer, pacing.hold, names[0].size(), names[1].size());
+		if (frames != 0) {
+			said.frames = said.out = frames;
+		}
+		return said;
+	};
+	const bool named = !names[1].empty();  // a Frontier's trainer has no name in the bank
+	screen.beats.push_back(named ? says(kChallenged, 0) : wait(kUnnamedStands));
+	screen.beats.insert(screen.beats.end(), {part(OpeningPart::FoeRowGone), part(OpeningPart::FoeThrow)});
+	screen.beats.push_back(named ? says(kSentOut, kFoeSendsOut) : wait(kFoeSendsOut));
+	go.frames = go.out = kThrowToMenu;
+	screen.beats.insert(screen.beats.end(), {part(OpeningPart::PlayerRowGone), part(OpeningPart::PlayerThrow), go});
+}
+
 namespace battle_parts {
 
 std::uint32_t fastHp(std::optional<std::uint64_t> &start, std::uint32_t &from, std::uint32_t hp, const Beat &beat,
@@ -349,6 +392,19 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 		}
 		return std::nullopt;
 	}
+	if (screen.opening) {
+		const BattleOpening::Heard heardNow = screen.opening->step();
+		for (const PannedSound &sound : heardNow.sounds) {
+			hear(screen.sounds, screen.panned, battle_parts::sound(sound.sequence, sound.pan));
+		}
+		for (const std::uint8_t side : heardNow.cries) {
+			const Battler &out = screen.shown.battlers[side];
+			(void)heard(screen, cry(cryOf(out), appearingCry(out), side));
+		}
+	}
+	if (screen.thrown) {
+		++screen.thrown->frames;
+	}
 	// Sounds, cries, the foe's showing and who comes in take no frame of their own: they happen with the beat after them.
 	while (!screen.beats.empty()) {
 		const Beat &instant = screen.beats.front();
@@ -356,6 +412,12 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 			screen.foeHidden = instant.number == 0;
 		} else if (instant.kind == Beat::Kind::Enter) {
 			battle_parts::enter(screen, instant);
+		} else if (instant.kind == Beat::Kind::Opening) {
+			if (screen.opening) {
+				screen.opening->start(static_cast<OpeningPart>(instant.number));
+			}
+		} else if (instant.kind == Beat::Kind::Throw) {
+			screen.thrown = BallThrow{static_cast<std::uint16_t>(instant.number), instant.side, instant.entry != 0, 0};
 		} else if (!heard(screen, instant)) {
 			break;
 		}
@@ -363,6 +425,10 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 	}
 	if (screen.beats.empty()) {
 		screen.line.reset();
+		screen.opening.reset();
+		if (screen.thrown && !screen.thrown->caught) {
+			screen.thrown.reset();
+		}
 		if (screen.mustSwitch) {
 			screen.menu = BattleMenu::Members;
 			screen.member = screen.fighting;

@@ -38,7 +38,7 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | encounters | encounter table, species data, base stats | docs/re/encounter-tables.md docs/re/species.md tools/re/check_encounters.py tools/re/check_species.py src/formats/encounters.* src/formats/species.* tests/encounters_test.cpp tests/species_test.cpp |
 | cache | cache, user directory, settings | src/user/* src/cache/* tests/cache_test.cpp tests/user_test.cpp |
 | models | model, texture, 3d animation, nitro | docs/re/models.md docs/re/textures.md docs/re/animations-3d.md src/formats/model* src/convert/model* src/convert/texture* tests/model_test.cpp tests/texture_test.cpp tests/model_fixture.h tools/re/check_models.py tools/re/check_textures.py tools/harness/model_* |
-| text | text, message, character encoding | docs/re/text.md src/formats/text* tests/text_test.cpp tools/re/check_text.py tools/re/dump_text.py |
+| text | text, message, character encoding | docs/re/text.md src/formats/text* tests/text_test.cpp tools/re/check_text.py tools/re/dump_text.py tools/harness/message_tall.py |
 | maps | map, world grid, terrain, collision, height | docs/re/maps.md src/formats/map* tests/map_test.cpp tools/re/check_maps.py |
 | events | event data, game script, script command, flags, variables | docs/re/events.md docs/re/game-scripts.md docs/re/script-commands/* src/formats/event* src/formats/gamescript* tests/event_test.cpp tests/gamescript_test.cpp tools/re/check_events.py tools/re/check_game_scripts.py tools/re/survey_script_commands.py tools/re/rank_refused.py |
 | graphics-2d | tiles, palette, screen, cell, sprite, 2d animation | src/apps/pt_g2d* docs/re/graphics-2d.md src/formats/g2d* src/convert/g2d* tests/g2d_test.cpp tools/re/check_g2d.py |

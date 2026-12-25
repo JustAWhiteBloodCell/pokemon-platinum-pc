@@ -42,7 +42,10 @@ constexpr std::string_view kSprites = "poketool/pokegra/pl_pokegra.narc";
 constexpr std::string_view kHeights = "poketool/pokegra/height.narc";
 // One member of a record a species; the rise is its signed byte at kRiseAt (battle-view.md, Placement).
 constexpr std::string_view kSpeciesData = "poketool/poke_edit/pl_poke_data.narc";
-constexpr std::size_t kSpeciesDataSize = 0x59, kRiseAt = 0x56;
+constexpr std::size_t kSpeciesDataSize = 0x59, kRiseAt = 0x56, kShadowShiftAt = 0x57, kShadowSizeAt = 0x58;
+// The shadows' sheet in kFormSprites, small, middle and large one under the other, and its colours.
+constexpr std::uint32_t kShadows = 251, kShadowColors = 252;
+constexpr std::uint8_t kShadowSizes = 3;
 
 // The species whose pictures are in pl_otherpoke.narc by form (docs/design/battle-view.md, Forms).
 constexpr std::string_view kFormSprites = "poketool/pokegra/pl_otherpoke.narc";
@@ -252,10 +255,10 @@ Result<formats::Image> battleBackground(const fs::Tree &tree, std::uint16_t back
 	const std::array<std::uint8_t, 4> backdrop{static_cast<std::uint8_t>((c & 31) << 3 | (c & 31) >> 2),
 											   static_cast<std::uint8_t>((c >> 5 & 31) << 3 | (c >> 5 & 31) >> 2),
 											   static_cast<std::uint8_t>((c >> 10 & 31) << 3 | (c >> 10 & 31) >> 2), 255};
-	formats::Image out{kBattleWidth, kBattleHeight, std::vector<std::uint8_t>(std::size_t{kBattleWidth} * kBattleHeight * 4)};
+	formats::Image out{whole->width, kBattleHeight, std::vector<std::uint8_t>(std::size_t{whole->width} * kBattleHeight * 4)};
 	for (std::uint32_t y = 0; y < kBattleHeight; ++y) {
-		for (std::uint32_t x = 0; x < kBattleWidth; ++x) {
-			const std::size_t from = (std::size_t{y} * whole->width + x) * 4, to = (std::size_t{y} * kBattleWidth + x) * 4;
+		for (std::uint32_t x = 0; x < whole->width; ++x) {
+			const std::size_t from = (std::size_t{y} * whole->width + x) * 4, to = from;
 			for (std::size_t k = 0; k < 4; ++k) {
 				out.rgba[to + k] = whole->rgba[from + 3] == 0 ? backdrop[k] : whole->rgba[from + k];
 			}
@@ -307,6 +310,40 @@ Result<std::vector<bool>> spotsOf(const rom::Image &image, std::uint32_t persona
 	return in;
 }
 
+// Colour `c` of 15 bits as an opaque pixel at `p`.
+void putColor(std::uint8_t *p, std::uint16_t c) {
+	for (unsigned k = 0; k < 3; ++k) {
+		const auto five = static_cast<std::uint8_t>(c >> (5 * k) & 31);
+		p[k] = static_cast<std::uint8_t>(five << 3 | five >> 2);
+	}
+	p[3] = 255;
+}
+
+// The shadow of size `size`, 1 to kShadowSizes.
+Result<formats::Image> shadowPicture(const fs::Tree &tree, std::uint8_t size) {
+	auto tiles = read2d<formats::g2d::Tiles>(tree, kFormSprites, kShadows, formats::g2d::readTiles);
+	auto colors = read2d<formats::g2d::Palettes>(tree, kFormSprites, kShadowColors, formats::g2d::readPalettes);
+	if (!tiles || !colors) {
+		return std::unexpected(!tiles ? tiles.error() : colors.error());
+	}
+	auto plain = formats::g2d::unscramble(std::move(*tiles), false);
+	if (!plain) {
+		return std::unexpected(plain.error());
+	}
+	if (!plain->size || colors->colors.size() < 16) {
+		return fail<formats::Image>("the shadows' sheet: no size, or fewer than 16 colours");
+	}
+	formats::Image out{kShadowWidth, kShadowHeight, std::vector<std::uint8_t>(std::size_t{kShadowWidth} * kShadowHeight * 4)};
+	for (std::uint32_t y = 0; y < kShadowHeight; ++y) {
+		for (std::uint32_t x = 0; x < kShadowWidth; ++x) {
+			if (const std::uint8_t v = plain->imagePixel(x, (size - 1u) * kShadowHeight + y); v != 0) {
+				putColor(&out.rgba[(std::size_t{y} * kShadowWidth + x) * 4], colors->colors[v & 15]);
+			}
+		}
+	}
+	return out;
+}
+
 }  // namespace
 
 Result<PokemonSprite> pokemonSprite(const fs::Tree &tree, const SpriteChoice &choice) {
@@ -344,7 +381,7 @@ Result<PokemonSprite> pokemonSprite(const fs::Tree &tree, const SpriteChoice &ch
 	}
 	auto records = tree.member(kSpeciesData, 0);
 	const std::size_t riseAt = choice.species * kSpeciesDataSize + kRiseAt;
-	if (!records || records->size() <= riseAt) {
+	if (!records || records->size() <= riseAt - kRiseAt + kShadowSizeAt) {
 		return fail<PokemonSprite>("species " + std::to_string(choice.species) + "'s rise: " +
 								   (records ? std::string("past pl_poke_data's records") : records.error().message));
 	}
@@ -355,6 +392,15 @@ Result<PokemonSprite> pokemonSprite(const fs::Tree &tree, const SpriteChoice &ch
 	}
 	PokemonSprite out{{kSpriteSize, kSpriteSize, std::vector<std::uint8_t>(std::size_t{kSpriteSize} * kSpriteSize * 4)},
 					  (*heights)[0], static_cast<std::int8_t>((*records)[riseAt])};
+	const std::uint8_t shadow = (*records)[riseAt - kRiseAt + kShadowSizeAt];
+	if (!choice.back && shadow != 0 && shadow <= kShadowSizes) {
+		auto picture = shadowPicture(tree, shadow);
+		if (!picture) {
+			return fail<PokemonSprite>("a shadow: " + picture.error().message);
+		}
+		out.shadow = std::move(*picture);
+		out.shadowShift = static_cast<std::int8_t>((*records)[riseAt - kRiseAt + kShadowShiftAt]);
+	}
 	for (std::uint32_t y = 0; y < kSpriteSize; ++y) {
 		for (std::uint32_t x = 0; x < kSpriteSize; ++x) {
 			std::uint8_t v = plain->imagePixel(x, y);
@@ -364,13 +410,7 @@ Result<PokemonSprite> pokemonSprite(const fs::Tree &tree, const SpriteChoice &ch
 			if (!spots->empty() && v <= kLastSpottable && (*spots)[std::size_t{y} * kSpriteSize + x]) {
 				v += kSpotted;
 			}
-			const std::uint16_t c = colors->colors[v];
-			std::uint8_t *p = &out.picture.rgba[(std::size_t{y} * kSpriteSize + x) * 4];
-			for (unsigned k = 0; k < 3; ++k) {
-				const auto five = static_cast<std::uint8_t>(c >> (5 * k) & 31);
-				p[k] = static_cast<std::uint8_t>(five << 3 | five >> 2);
-			}
-			p[3] = 255;
+			putColor(&out.picture.rgba[(std::size_t{y} * kSpriteSize + x) * 4], colors->colors[v]);
 		}
 	}
 	return out;

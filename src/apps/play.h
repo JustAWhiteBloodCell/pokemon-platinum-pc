@@ -346,6 +346,13 @@ public:
 	[[nodiscard]] rom::Result<void> tickField(const sim::FieldState &state, const sim::FieldState &next,
 											  script::ScriptState &scripts, Garden &garden,
 											  sim::clock::Stored &clock, sim::Lcg &field) const;
+	// Where a battle begun now is fought (docs/design/battle-view.md, Place): its background, the kind of its platforms and
+	// the time of day of both, 0 day, 1 evening, 2 night.
+	struct BattlePlace {
+		std::uint16_t background = 0;
+		std::uint8_t ground = 0, time = 0;
+	};
+	[[nodiscard]] BattlePlace battlePlace() const;
 	// The game clock's hour, 0-23.
 	[[nodiscard]] std::uint8_t hour() const { return hour_; }
 	// What an encounter takes from the clock's last reading, the player's ride and today's swarm.

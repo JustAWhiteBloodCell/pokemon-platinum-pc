@@ -397,6 +397,14 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	bool broken = false;  // --stop-on-error: the rules failed, and the field waits until they are fixed
 	// The scene of this frame. One that cannot be made ends its battle, or puts the player back where it could.
 	const auto sceneNow = [&]() -> rom::Result<render::Scene> {
+		if (battle->wantsField()) {
+			auto field = fieldScene();
+			auto shown = field ? renderer->render(*field) : std::unexpected(render::Error{field.error().message});
+			if (auto taken = shown ? battle->takeField(*renderer, *shown) : std::unexpected(rom::Error{shown.error().message}); !taken) {
+				std::fprintf(stderr, "pt_play: %s\n", taken.error().message.c_str());
+				battle->skipWayIn();
+			}
+		}
 		const bool fighting = battle->active(game) && battle->drawable();
 		auto scene = fighting ? battle->scene(*renderer, stepper->battleClock()) : fieldScene();
 		if (scene || args.stopOnError) {
