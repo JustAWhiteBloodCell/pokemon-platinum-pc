@@ -20,6 +20,7 @@ from a new game has played the first 24 places, to Eterna City.
 - After the League, the Battle Factory ends when its first battle starts.
 - Pokémon evolve after a battle, by a stone or by a Rare Candy, but not yet by a trade, which needs link play.
 - The gym with the dark rooms, in Hearthome City, is fully lit.
+- Berry plants in the ground are not drawn.
 
 Most of the others were found by reading the code and wait for a test.
 
