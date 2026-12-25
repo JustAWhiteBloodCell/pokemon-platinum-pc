@@ -108,8 +108,8 @@ With no bit for a step, every frame has its value: there is nothing to interpola
 | Scale | the value and its inverse, 32-bit each, or 16-bit each with bit 29 |
 | Rotation | a 16-bit rotation index |
 
-`confirmed`: the values of different tracks never overlap, unless two tracks share the same values whole (261 do; no
-checker tests that count (O298)).
+`confirmed`: the values of different tracks never overlap, unless two tracks share the same values whole (261 do;
+`check_models.py` tests that count).
 
 ### Rotations
 
@@ -225,7 +225,7 @@ s' = (s - S) x scale S
 t' = (t + T) x scale T
 
 So where S falls the picture goes left on a texture whose s runs right, and where T falls, down. `confirmed` beside
-the game's pictures, 2026-12-25; no checker tests it (O298):
+the game's pictures, 2026-12-25 (O298); `check_models.py` tests the track values below, not the direction:
 
 | Model, zone | Tracks S, T over a round | In the game |
 |---|---|---|

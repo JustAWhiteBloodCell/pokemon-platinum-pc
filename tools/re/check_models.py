@@ -9,7 +9,7 @@ import struct
 import sys
 
 from check_textures import Claims, dictionary, header, instances, texture_set
-from ndsfs import Malformed, Rom, span, u16, u32
+from ndsfs import Malformed, Narc, Rom, lz10_member, span, u16, u32
 
 ONE = 4096  # 1.0 in the DS's fixed point, 12 fraction bits
 
@@ -26,6 +26,17 @@ GX_PARAMS = {0x00: 0, 0x10: 1, 0x11: 0, 0x12: 1, 0x13: 1, 0x14: 1, 0x15: 0, 0x16
              0x50: 1, 0x60: 1, 0x70: 3, 0x71: 2, 0x72: 1}
 VERTEX = {0x23, 0x24, 0x25, 0x26, 0x27, 0x28}
 BEGIN, NORMAL, COLOR, TEXCOORD, RESTORE = 0x40, 0x21, 0x20, 0x22, 0x14
+# Joint animation tracks whose values are those of an earlier track of the same animation, whole (animations-3d.md).
+SHARED_TRACKS = 261
+MODEL_ANIMATION_LIST = "arc/bm_anime_list.narc"  # an entry a member of build_model.narc (moving-models.md)
+MODEL_ANIMATIONS = "arc/bm_anime.narc"
+LIST_MEMBERS, LIST_SLOTS = 4, 4  # offset and count of the entry's 4-byte bm_anime members, -1 for none
+SRT_SCALE_S, SRT_SCALE_T, SRT_ROTATION, SRT_SHIFT_S, SRT_SHIFT_T = range(5)  # a material's five SRT0 tracks
+# The three models whose texture moves were compared with the game's pictures (animations-3d.md, Texture SRT
+# animation): model: (frames, S from and to, T from and to or None for none, both scales), in units of ONE.
+SRT_COMPARED = {242: (121, (0, -ONE), (0, -ONE), ONE),
+                158: (61, (0, 2 * ONE), None, ONE),
+                455: (450, (0, -ONE // 2), (0, -ONE // 2), 2 * ONE)}
 
 
 def s16(v):
@@ -322,6 +333,7 @@ def animation(d, a, end, claim, model_nodes):
 		if kind == "R":
 			for f in range(frames):
 				rotation(u16(d, a + offset + 2 * f))
+	shared = len(spans) - len(set(spans))
 	spans = sorted(set(spans))
 	claim(all(s[1] <= t[0] for s, t in zip(spans, spans[1:])), "tracks: data of tracks is shared whole or not at all")
 	if spans:
@@ -345,7 +357,7 @@ def animation(d, a, end, claim, model_nodes):
 		r0, r1 = v[0:3], [v[3], v[4], sx(low, 13)]
 		claim(all(abs(sum(x * y for x, y in zip(p, q)) - e * ONE * ONE) <= 2 * ONE
 		          for p, q, e in ((r0, r0, 1), (r1, r1, 1), (r0, r1, 0))), "matrix entry: the first two rows are orthonormal")
-	return len(rotation_used)
+	return len(rotation_used), shared
 
 
 def one_animation(d, claim, tag, block, magic):
@@ -432,6 +444,62 @@ def pattern_animation(d, claim, counts):
 		claim(all(t < textures and p < palettes for _, t, p in k), "PAT0 keys: texture and palette in the lists")
 
 
+def srt_tracks(d):
+	"""A BTA0's frame count and, for each material, its five tracks: a value for a constant one, else a list of a value a
+	frame, in units of ONE."""
+	a, _ = one_animation(d, Claims(), "BTA0", b"SRT0", b"M\0AT")
+	frames = u16(d, a + 4)
+	materials, _ = dictionary(d, a + 8, Claims(), 40)
+	out = []
+	for _, e in materials:
+		tracks = []
+		for k in range(5):
+			flags, value = u16(e, 8 * k + 2), u32(e, 8 * k + 4)
+			if flags & 0x2000:
+				tracks.append(sx(value, 32))
+			elif k == SRT_ROTATION:
+				tracks.append(None)  # not compared
+			elif flags & 0x1000:
+				tracks.append([s16(u16(d, a + value + 2 * f)) for f in range(frames)])
+			else:
+				tracks.append([i32(d, a + value + 4 * f) for f in range(frames)])
+		out.append(tracks)
+	return frames, out
+
+
+def compared_srt(rom, claim):
+	"""The texture moves compared with the game's pictures: each model's one BTA0 against SRT_COMPARED. Returns a line
+	a model, of the values read."""
+	ids = {path: i for i, path in rom.names.items()}
+	entries, files = Narc(rom.file(ids[MODEL_ANIMATION_LIST])), Narc(rom.file(ids[MODEL_ANIMATIONS]))
+	lines = []
+	for model, (want_frames, want_s, want_t, want_scale) in SRT_COMPARED.items():
+		e = entries.member(model)
+		members = [struct.unpack("<i", span(e, LIST_MEMBERS + 4 * k, 4))[0] for k in range(LIST_SLOTS)]
+		srt = []
+		for m in members:
+			if m >= 0:
+				d = files.member(m)
+				d = bytes(lz10_member(d) or d)
+				if d[:4] == b"BTA0":
+					srt.append((m, srt_tracks(d)))
+		if not claim(len(srt) == 1, f"texture moves compared: model {model} has one BTA0"):
+			lines.append(f"model {model}: {len(srt)} BTA0")
+			continue
+		member, (frames, materials) = srt[0]
+		ends = []
+		for tracks in materials:
+			s, t = tracks[SRT_SHIFT_S], tracks[SRT_SHIFT_T]
+			ends.append(((s[0], s[-1]) if isinstance(s, list) else s, (t[0], t[-1]) if isinstance(t, list) else t,
+			             tracks[SRT_SCALE_S], tracks[SRT_SCALE_T]))
+		want = (want_s, 0 if want_t is None else want_t, want_scale, want_scale)
+		claim(frames == want_frames and len(ends) == 1 and ends[0] == want,
+		      f"texture moves compared: model {model}'s frames, S, T and scales are the page's")
+		lines.append(f"model {model}: member {member}, {frames} frames, " + "; ".join(
+			f"S {s}, T {t}, scales {a}, {b}" for s, t, a, b in ends) + f" (units of {ONE})")
+	return lines
+
+
 def visibility_animation(d, claim, counts):
 	a, end = one_animation(d, claim, "BVA0", b"VIS0", b"V\0AV")
 	frames, nodes, size, zero = (u16(d, a + k) for k in (4, 6, 8, 10))
@@ -449,7 +517,7 @@ def main():
 	claim = Claims()
 	counts = collections.Counter()
 	models = embedded = in_box = boxed = anims = 0
-	matrices = 0
+	matrices = shared = 0
 	nodes_of = {}
 	for place, d, _ in instances(rom, (b"BMD0", "BMD0@")):
 		inside = str(place[-1]).startswith("@")
@@ -480,7 +548,8 @@ def main():
 			entries, _ = dictionary(d, j + 8, claim, 4)
 			claim(len(entries) == 1, "JNT0: one animation a file")
 			for _, e in entries:
-				matrices += animation(d, j + u32(e, 0), j + u32(d, j + 4), claim, None)
+				used, same = animation(d, j + u32(e, 0), j + u32(d, j + 4), claim, None)
+				matrices, shared = matrices + used, shared + same
 		except Malformed as e:
 			claim(False, f"reads stay inside the file ({e})")
 			continue
@@ -495,6 +564,12 @@ def main():
 				claim(False, f"reads stay inside the file ({e})")
 				continue
 			others[tag.decode()] += 1
+	claim(shared == SHARED_TRACKS, f"tracks: {SHARED_TRACKS} share an earlier track's values whole")
+	try:
+		moves = compared_srt(rom, claim)
+	except Malformed as e:
+		claim(False, f"reads stay inside the file ({e})")
+		moves = []
 	print(f"{models} models ({embedded} in map blocks), {anims} joint animations, "
 	      f"{', '.join(f'{n} {t}' for t, n in sorted(others.items()))}")
 	print(f"render commands used: {', '.join(f'{op:#04x}: {n}' for op, n in sorted((k, v) for k, v in counts.items() if isinstance(k, int)))}")
@@ -502,6 +577,9 @@ def main():
 		print(f"  {what}: {n}")
 	print(f"likely: vertices inside the model's box (2 raw units of slack): {in_box} of {boxed} models")
 	print(f"matrix table entries used by joint animations: {matrices}")
+	print(f"joint animation tracks on an earlier track's values: {shared}")
+	for line in moves:
+		print(f"texture move, {line}")
 	return claim.report()
 
 
