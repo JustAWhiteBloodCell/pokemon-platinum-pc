@@ -1178,12 +1178,14 @@ Growl or Leer, and for Magnemite and Ralts, six turns at 300 HP: 12 cases, 72 of
 
 ## Held items
 
-An item's hold effect and parameter are bytes 2 and 3 of its record (items.md). The engine plays three hold effects:
+An item's hold effect and parameter are bytes 2 and 3 of its record (items.md). The engine plays five hold effects:
 - 0: nothing in battle. 310 of the 468 items have it, among them every medicine, Repel, Escape Rope, the balls, the
   mail and the key items, so a party member given one fights as if it held nothing (`confirmed` for item 50, held by
   2 trainer Pokémon; `likely` for the others, which no battle reads by its number);
 - 0x0D, a share: item 158 (Sitrus Berry, 52 trainers' Pokémon), 25: max HP x 25 / 100, at least 1;
-- 0x01, flat: item 155 (Oran Berry), 10 HP.
+- 0x01, flat: item 155 (Oran Berry), 10 HP;
+- 0x33 (Exp. Share) and 0x42 (Lucky Egg), which act on the experience of a win (battle.md, Experience shared) and on
+  nothing in a turn (`likely`: only turns that won were run).
 
 A berry heals at half the maximum HP or less (HP <= max / 2) and is used up; there is no draw. It is checked:
 - after a move: the user's, then the target's (0x0224FFD0, 0x0224FFE8); the engine checks every battler the move

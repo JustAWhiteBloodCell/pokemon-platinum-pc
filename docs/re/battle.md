@@ -1170,8 +1170,7 @@ the next comes in, as for a win (`confirmed`: 11 cases, the player's Tackle knoc
 and levels 3, 5, 6, 8, 10 and 12, with the party entry's experience and effort values read after the turn; scratch copy
 of `battle_turns.py`, not kept): 40, 69, 82, 111, 138 and 166 gained, a rise to level 6 or 7 with the stats above.
 `battle_party_test` has the 8, 10 and 12 as three more rows: **14 of 14 the same**. `sim::wild` gives it there as at a
-win. Shared experience is in Switching. Not played (O44): items that change the experience, and the other-language
-bonus.
+win. Shared experience, and the items that change it, are in Switching. Not played (O44): the other-language bonus.
 
 ### A fifth move
 
@@ -1279,8 +1278,23 @@ by Mean Look; and any of them in a turn in which the trainer switches or uses an
 
 **Experience shared.** A won battle's experience is split equally between the members that were out against the foe
 and can still fight, each share rounded down (`confirmed`, one win: a 16 gain became 8 and 8 after a switch on the
-first turn; scratch script in `.harness/work/`, not kept). The effort values are not split (`guess`, not measured:
-the engine gives each member the full yield).
+first turn; scratch script in `.harness/work/`, not kept). The effort values are not split: each member that gains has
+the full yield (`confirmed` below for an Exp. Share's holder).
+
+**Items that change the experience.** `confirmed` by `tools/harness/battle_exp_items.py`, 16 of 16 cases of a member that
+wins alone, wild and against a trainer, with one or two others beside it (`~/pt-explainer/out/exp-share-pickup.txt` said
+where to look):
+- the foe's experience is its yield times its level over 7, rounded down. Of the members that can still fight, those
+  that were out are one group and those that hold an Exp. Share (hold effect 0x33, item 216) another;
+- with no holder the first group splits it all. With one or more it is halved, and each group splits a half; a member of
+  both has both shares. Each step is rounded down, and a share is at least 1 (`likely`);
+- then half again, each time rounded down, for a Lucky Egg (0x42, item 231) held by the member itself, for a trainer's
+  battle, and for a Pokémon of another trainer;
+- a holder has the foe's effort yield in full, an egg too. A fallen member holding an Exp. Share is not counted. One at
+  level 100 gains nothing, no effort values either, but is counted: the half it would have is lost.
+
+In the engine: `battle::gains` and `battle::gain` with its `GainTerms`. Several members out and an Exp. Share together are
+not run (`likely`). In a double battle only the battlers that are out gain: an Exp. Share on the bench gives nothing (O44).
 
 ## Fainting
 

@@ -15,7 +15,6 @@ from a new game has played the first 24 places, to Eterna City.
 
 **Known problems, being fixed.** Where something is not made yet, play drops it, says so and goes on.
 
-- Exp. Share and Lucky Egg do nothing.
 - Where a battle rule is not measured yet, mostly from Hearthome City on, the battle goes on by a simpler one than the
   game's: a move may do only its damage, and a trainer may choose otherwise.
 - After the League, the Battle Factory ends when its first battle starts.

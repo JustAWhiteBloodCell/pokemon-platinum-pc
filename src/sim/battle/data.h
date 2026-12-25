@@ -137,6 +137,8 @@ void comeBack(Battler &battler);
 // The move of a choice's slot: Struggle for `kStruggleSlot`.
 [[nodiscard]] std::uint16_t moveIn(const Battler &battler, std::uint8_t slot);
 
+// `item`'s hold effect; None for no item or one the data does not have.
+[[nodiscard]] HoldEffect holdOf(std::uint16_t item, const Data &data);
 // Whether the engine plays `item` held in battle: none, or one of the hold effects it plays (battle-moves.md,
 // Held items).
 [[nodiscard]] bool holdPlayed(std::uint16_t item, const Data &data);

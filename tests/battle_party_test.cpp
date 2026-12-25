@@ -85,8 +85,32 @@ void experience() {
 	g = gain(t, foe, Kind::Trainer, d);
 	PT_CHECK(g && g->experience == 40 && t.experience == 104);  // 27 × 3 / 2, not 65 × 3 × 1.5 / 7 = 41
 	Battler traded = me;
-	g = gain(traded, foe, Kind::Trainer, d, true);
+	g = gain(traded, foe, Kind::Trainer, d, {.traded = true});
 	PT_CHECK(g && g->experience == 60);  // traded: 40 × 3 / 2
+	// A held Exp. Share takes half of the 27, split by its holders and the rest by the members that were out; a Lucky Egg
+	// gives its holder half again, first (battle.md, Experience shared).
+	d.holds.assign(4, {});
+	d.holds[1] = {static_cast<std::uint8_t>(HoldEffect::ExpShare), 0};
+	d.holds[2] = {static_cast<std::uint8_t>(HoldEffect::LuckyEgg), 0};
+	const auto gained = [&](std::uint16_t item, const GainTerms &terms, Kind kind = Kind::Wild) {
+		Battler b = me;
+		b.item = item;
+		auto out = gain(b, foe, kind, d, terms);
+		return out ? out->experience : 0;
+	};
+	PT_CHECK(gained(0, {.holders = 1}) == 13 && gained(1, {.holders = 1, .wasOut = false}) == 13);
+	PT_CHECK(gained(1, {.holders = 1}) == 26 && gained(1, {.out = 2, .holders = 3}) == 6 + 4);
+	PT_CHECK(gained(2, {}) == 40 && gained(2, {.holders = 1}) == 19 && gained(2, {.traded = true}, Kind::Trainer) == 90);
+	PT_CHECK(gained(1, {.holders = 200, .wasOut = false}) == 1);
+	Battler bench = me;
+	PT_CHECK(gains(bench, true, d) && !gains(bench, false, d));
+	bench.item = 1;
+	PT_CHECK(gains(bench, false, d));
+	bench.level = kTopLevel;
+	PT_CHECK(!gains(bench, true, d));
+	bench = me;
+	bench.hp = 0;
+	PT_CHECK(!gains(bench, true, d));
 	// Up two levels: stats again at 6, HP up by the maximum's rise, 10 learnt at 5, 43 and 45 at 7 not reached.
 	Battler up = me;
 	up.hp = 7;
@@ -205,7 +229,7 @@ void gamesExperience() {
 		Battler b = c.before;
 		b.maxHp = static_cast<std::uint16_t>(c.level == b.level ? c.stats[0] : (c.before.level == 5 ? 21 : 23));
 		b.hp = c.hpBefore;
-		auto g = gain(b, c.foe, c.kind, *d, c.traded);
+		auto g = gain(b, c.foe, c.kind, *d, {.traded = c.traded});
 		const bool ok = g && b.experience == c.experience && b.level == c.level && b.effort == c.effort &&
 		                (b.level == c.before.level ||
 		                 (b.maxHp == c.stats[0] && b.attack == c.stats[1] && b.defence == c.stats[2] &&

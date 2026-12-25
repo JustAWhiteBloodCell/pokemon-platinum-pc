@@ -257,8 +257,28 @@ Result<std::optional<LearnPlace>> learnMoves(Battler &b, LearnPlace from, const 
 	return std::nullopt;
 }
 
-Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data, bool traded, std::uint8_t share,
-                  std::uint8_t place) {
+namespace {
+
+// `winner`'s experience for `foe` (battle.md, Experience shared), each step rounded down.
+std::uint32_t experienceFor(const Battler &winner, const Battler &foe, Kind kind, const Data &data, const GainTerms &terms) {
+	const std::uint32_t all = std::uint32_t{data.species[foe.species].experienceYield} * foe.level / 7;
+	const std::uint32_t pool = terms.holders != 0 ? all / 2 : all;
+	const auto split = [&](std::uint8_t among) { return std::max<std::uint32_t>(pool / std::max<std::uint32_t>(among, 1), 1); };
+	const HoldEffect held = holdOf(winner.item, data);
+	std::uint32_t out = (terms.wasOut ? split(terms.out) : 0) + (held == HoldEffect::ExpShare ? split(terms.holders) : 0);
+	for (const bool more : {held == HoldEffect::LuckyEgg, kind == Kind::Trainer, terms.traded}) {
+		out = more ? out * 3 / 2 : out;
+	}
+	return out;
+}
+
+}  // namespace
+
+bool gains(const Battler &member, bool wasOut, const Data &data) {
+	return member.hp > 0 && member.level < kTopLevel && (wasOut || holdOf(member.item, data) == HoldEffect::ExpShare);
+}
+
+Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data, const GainTerms &terms) {
 	if (winner.species == 0 || winner.species >= data.species.size() || foe.species == 0 ||
 	    foe.species >= data.species.size() || winner.species >= data.learnsets.size()) {
 		return fail(std::format("battle: no species record for {} or {}", winner.species, foe.species));
@@ -270,14 +290,8 @@ Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &da
 	const formats::ExperienceTable &table = data.growth[record.growthRate];
 	Battler next = winner;
 	Gain g;
-	g.experience = std::uint32_t{foes.experienceYield} * foe.level / 7 / std::max<std::uint32_t>(share, 1);
-	if (kind == Kind::Trainer) {
-		g.experience = g.experience * 3 / 2;
-	}
-	if (traded) {
-		g.experience = g.experience * 3 / 2;
-	}
-	next.experience = std::min(next.experience + g.experience, table[100]);
+	g.experience = experienceFor(winner, foe, kind, data, terms);
+	next.experience = std::min(next.experience + g.experience, table[kTopLevel]);
 	unsigned total = 0;
 	for (std::uint8_t e : next.effort) {
 		total += e;
@@ -287,10 +301,10 @@ Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &da
 		next.effort[i] = static_cast<std::uint8_t>(next.effort[i] + add);
 		total += add;
 	}
-	while (next.level < 100 && next.experience >= table[next.level + 1u]) {
+	while (next.level < kTopLevel && next.experience >= table[next.level + 1u]) {
 		next.level += 1;
 		g.levels += 1;
-		next.friendship = raised(next, kLevelUpFriendship, place);
+		next.friendship = raised(next, kLevelUpFriendship, terms.place);
 		const std::uint16_t oldMax = next.maxHp;
 		setStats(next, record);
 		if (next.hp > 0) {

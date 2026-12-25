@@ -452,6 +452,10 @@ Result<void> readHolds(const rom::Image &image, const fs::Tree &tree, Data &data
 
 }  // namespace
 
+HoldEffect holdOf(std::uint16_t item, const Data &data) {
+	return item != 0 && item < data.holds.size() ? static_cast<HoldEffect>(data.holds[item][0]) : HoldEffect::None;
+}
+
 bool holdPlayed(std::uint16_t item, const Data &data) {
 	if (item == 0) {
 		return true;
@@ -459,8 +463,8 @@ bool holdPlayed(std::uint16_t item, const Data &data) {
 	if (item >= data.holds.size()) {
 		return false;
 	}
-	const auto effect = static_cast<HoldEffect>(data.holds[item][0]);
-	return effect == HoldEffect::None || effect == HoldEffect::HealFlat || effect == HoldEffect::HealShare;
+	using enum HoldEffect;
+	return std::ranges::contains(std::array{None, HealFlat, HealShare, ExpShare, LuckyEgg}, holdOf(item, data));
 }
 
 bool ghostly(const Battler &b) {

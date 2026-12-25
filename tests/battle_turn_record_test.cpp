@@ -339,7 +339,7 @@ void gamesTurns() {
 				// as the entry's experience is written, before the battler's level rises: only the experience
 				// and effort values are compared then.
 				Battler risen = s.battlers[0];
-				PT_CHECK(gain(risen, s.battlers[1], s.kind, *d, false).has_value());
+				PT_CHECK(gain(risen, s.battlers[1], s.kind, *d).has_value());
 				if (sending) {
 					s.battlers[0] = risen;
 				} else {

@@ -88,16 +88,26 @@ inline constexpr std::array<int, 3> kLeaderFriendship{3, 2, 1};
 // where its egg was had (battle.md, Friendship).
 [[nodiscard]] std::uint8_t raised(const Battler &member, const std::array<int, 3> &steps, std::uint8_t place);
 
+// Who shares a foe's experience (battle.md, Experience shared): the members that were out against it and stand, and
+// those that hold an Exp. Share and stand. With one held, each group splits half of it, else the first splits all.
+inline constexpr std::uint8_t kTopLevel = 100;  // where experience ends
+struct GainTerms {
+	std::uint8_t out = 1, holders = 0;
+	bool wasOut = true;  // the winner is of the first group; its own item says whether it is of the second
+	bool traded = false;
+	std::uint8_t place = 0;  // the battle's (BattleState::place), for the friendship
+};
+// Whether `member` gains from a won battle: it stands below level 100, and was out or holds an Exp. Share.
+[[nodiscard]] bool gains(const Battler &member, bool wasOut, const Data &data);
+
 // Experience, effort values and level-ups for the side that beat `foe` (battle.md, Experience): the foe's yield ×
-// its level / 7, then × 3 / 2 in a trainer battle and × 3 / 2 again when `traded`; the foe's effort yield while
+// its level / 7, split by `terms`, then × 3 / 2 each for a held Lucky Egg, a trainer battle and a Pokémon of another
+// trainer; the foe's effort yield while
 // the total stays within 510; for each level reached, stats again from base stats, IVs, effort values and nature,
 // HP up by as much as its maximum, the friendship up by its band (kLevelUpFriendship), and the moves learnt at that
 // level into empty slots. Refused: a species or growth rate the data does not have.
 // A move that finds four known is not learnt, nor any after it: Gain::waits says where learnMoves goes on.
-// `share`: how many of the party took part and stand; each gets the experience / share, rounded down, before the
-// trainer and traded factors (battle.md, Switching). `place`: the battle's (BattleState::place), for the friendship.
-[[nodiscard]] Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data, bool traded = false,
-                                std::uint8_t share = 1, std::uint8_t place = 0);
+[[nodiscard]] Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data, const GainTerms &terms = {});
 
 // Goes through `b`'s learnset from `from` to the end of its level, level by level and each in the learnset's order
 // (battle.md, Experience): a known move is passed over, one with an empty slot is learnt, into `learnt`, and one that

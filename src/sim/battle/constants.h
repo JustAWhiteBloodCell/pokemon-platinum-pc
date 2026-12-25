@@ -746,7 +746,7 @@ inline constexpr std::uint16_t kLightClay = 269;
 // The held items' hold effects the engine plays (battle-moves.md, Held items): none, a flat heal (Oran
 // Berry's 10) and a share of the maximum HP in percent (Sitrus Berry's 25), each at half the maximum HP or
 // less, once.
-enum class HoldEffect : std::uint8_t { None = 0, HealFlat = 0x01, HealShare = 0x0D };
+enum class HoldEffect : std::uint8_t { None = 0, HealFlat = 0x01, HealShare = 0x0D, ExpShare = 0x33, LuckyEgg = 0x42 };
 inline constexpr std::uint32_t kHealPercent = 100, kBerryShare = 2;
 inline constexpr std::uint8_t kKlutz = 103;  // its holder's item does nothing (battle-moves.md, Held items)
 // Morning Sun's heal with no weather: the maximum HP over this (battle-moves.md, Morning Sun).

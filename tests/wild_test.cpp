@@ -328,6 +328,21 @@ void turnsAndReturn() {
 	const std::uint32_t half = 50u * foeLevel / 7 / 2;
 	PT_CHECK(pair.party[0].experience == half && pair.party[1].experience == half);
 
+	// A member on the bench that holds an Exp. Share gets half of it, and a fallen one nothing (battle.md, Experience
+	// shared).
+	wild::World sharing = w;
+	sharing.battle.holds.assign(2, {});
+	sharing.battle.holds[1] = {static_cast<std::uint8_t>(battle::HoldEffect::ExpShare), 0};
+	wild::State bench = walker(seedWhere(true));
+	bench.party = {member(200, 60), member(200, 60), member(200, 60)};
+	bench.party[1].item = bench.party[2].item = 1;
+	bench.party[2].hp = 0;
+	PT_CHECK(wild::arrive(bench, sharing, 0, grass, {12}));
+	const std::uint32_t shared = 50u * bench.battle->battlers[1].level / 7 / 2;
+	fight(bench, sharing);
+	PT_CHECK(bench.last == wild::Outcome::Won && bench.party[0].experience == shared);
+	PT_CHECK(bench.party[1].experience == shared && bench.party[2].experience == 0);
+
 	// Perish Song's counts at 0 for both: both faint at the turn's end and the battle is won, with no wait for the
 	// member left and no experience for the fallen fighter (battle-moves.md, Perish Song).
 	wild::State doomed = walker(seedWhere(true));

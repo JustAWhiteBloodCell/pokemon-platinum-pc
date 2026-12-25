@@ -275,17 +275,22 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	} else if (next.keptParty && out.hp == 0 && b.reserves == 0 && !lead(next)) {
 		next.last = Outcome::Lost;  // a Frontier battle's draw is a loss (frontier-scripts.md, The Frontier's battles)
 	} else {
-		std::uint8_t share = 0;
+		const auto wasOut = [&](std::size_t m) { return (unsigned{next.participants} >> m & 1u) != 0; };
+		battle::GainTerms terms{.out = 0, .place = b.place};
 		for (std::size_t m = 0; m < next.party.size(); ++m) {
-			share = static_cast<std::uint8_t>(share + ((unsigned{next.participants} >> m & 1u) != 0 && next.party[m].hp > 0 ? 1 : 0));
+			const battle::Battler &p = next.party[m];
+			const bool holds = battle::holdOf(p.item, world.battle) == battle::HoldEffect::ExpShare;
+			terms.out = static_cast<std::uint8_t>(terms.out + (p.hp > 0 && wasOut(m) ? 1 : 0));
+			terms.holders = static_cast<std::uint8_t>(terms.holders + (p.hp > 0 && holds ? 1 : 0));
 		}
 		for (std::size_t m = 0; m < next.party.size(); ++m) {
 			battle::Battler &p = next.party[m];
-			if ((unsigned{next.participants} >> m & 1u) == 0 || p.hp == 0 || next.keptParty) {
+			if (!battle::gains(p, wasOut(m), world.battle) || next.keptParty) {
 				continue;  // a Frontier facility's battle gives none (frontier-scripts.md, The Frontier's battles)
 			}
-			const bool traded = p.trainerId != next.trainerId;
-			auto gained = battle::gain(p, b.battlers[1], b.kind, world.battle, traded, share, b.place);
+			terms.wasOut = wasOut(m);
+			terms.traded = p.trainerId != next.trainerId;
+			auto gained = battle::gain(p, b.battlers[1], b.kind, world.battle, terms);
 			if (!gained) {
 				return std::unexpected(gained.error());
 			}
