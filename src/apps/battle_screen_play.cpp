@@ -341,9 +341,11 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::uint64_t now, const input::Pointer &pointer) {
 	drain_.now = now;
 	if (!screen_ && !doubleScreen_) {
-		// The scene as the battle begins; the options cannot change during it.
-		const bool off = sim::options::fromWord(game.scripts().options).at(sim::options::Row::Scene) == sim::options::kSceneOff;
+		// The scene and the text speed as the battle begins; the options cannot change during it.
+		const sim::options::Options options = sim::options::fromWord(game.scripts().options);
+		const bool off = options.at(sim::options::Row::Scene) == sim::options::kSceneOff;
 		pacing_.move = off ? Pacing{}.moveNoScene : Pacing{}.move;
+		pacing_.letter = sim::options::letterFrames(options.at(sim::options::Row::TextSpeed));
 		sounds_.clear(), cries_.clear(), panned_.clear(), stopped_.clear();
 		if (stepWayIn(game)) {
 			return {};

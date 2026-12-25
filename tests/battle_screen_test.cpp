@@ -254,6 +254,43 @@ void lowHp() {
 	PT_CHECK(apps::lowHp(d));
 }
 
+// view_battle_letters.py's frames: the second letter a frame sooner than the others, and the first after a line break.
+void letters() {
+	formats::Message message = text().battle[0];
+	message.tokens.clear();
+	const formats::Token letter{.kind = formats::Token::Kind::Character, .code = 1, .params = {}};
+	const formats::Token lineBreak{.kind = formats::Token::Kind::Layout, .code = formats::text::newline, .params = {}};
+	message.tokens = {letter, letter, letter, lineBreak, letter, letter};
+	const auto shownAt = [&](std::uint8_t each) {
+		std::vector<std::uint32_t> out;
+		for (std::uint32_t f = 1; f < 100; ++f) {
+			const std::size_t shown = apps::battle_parts::lettersAfter(message, 0, {}, each, f);
+			while (out.size() < shown) {
+				out.push_back(f);
+			}
+		}
+		return out;
+	};
+	using Frames = std::vector<std::uint32_t>;
+	PT_CHECK((shownAt(4) == Frames{1, 4, 8, 12, 15, 19}));
+	PT_CHECK((shownAt(8) == Frames{1, 8, 16, 24, 31, 39}));
+	PT_CHECK((shownAt(1) == Frames{1, 1, 2, 3, 3, 4}));
+	PT_CHECK(apps::battle_parts::lettersAfter(message, 0, {}, 4, 0) == 0);
+	// A line prints for its beat's frames; whole once the beat is over, and with a menu up.
+	apps::BattleScreen screen;
+	PT_CHECK(!apps::battle_parts::printingFor(screen));
+	screen.beats = {{.kind = apps::Beat::Kind::Line, .frames = 3, .out = 3}, {.kind = apps::Beat::Kind::Wait, .frames = 5}};
+	apps::Pacing slow;
+	slow.letter = 8;
+	(void)apps::stepBattleScreen(screen, {}, slow);
+	PT_CHECK(apps::battle_parts::printingFor(screen) == 1u && screen.letterFrames == 8);
+	(void)apps::stepBattleScreen(screen, {}, slow);
+	PT_CHECK(apps::battle_parts::printingFor(screen) == 2u);
+	(void)apps::stepBattleScreen(screen, {}, slow);
+	(void)apps::stepBattleScreen(screen, {}, slow);
+	PT_CHECK(screen.line && !apps::battle_parts::printingFor(screen));
+}
+
 void menu() {
 	const apps::Pacing pacing;
 	apps::BattleScreen s = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), pacing);
@@ -716,6 +753,7 @@ int main() {
 	lowHp();
 	trainersWords();
 	menu();
+	letters();
 	itemUse();
 	pointing();
 	turn();

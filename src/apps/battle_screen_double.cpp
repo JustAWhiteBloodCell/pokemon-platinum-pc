@@ -545,6 +545,7 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 	} else {
 		if (beat.kind == Beat::Kind::Line) {
 			screen.line = beat;
+			screen.letterFrames = static_cast<std::uint8_t>(pacing.letter);
 		}
 		const bool cut = (beat.kind == Beat::Kind::Line || beat.kind == Beat::Kind::Stats) && screen.beatFrame >= beat.out &&
 						 (input::has(pressed, Action::Confirm) || input::has(pressed, Action::Cancel));

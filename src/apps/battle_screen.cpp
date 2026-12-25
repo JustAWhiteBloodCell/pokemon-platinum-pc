@@ -164,7 +164,9 @@ void playOpening(BattleScreen &screen, const std::vector<Battler> &party, std::s
 	const auto says = [&](std::uint16_t entry, std::uint32_t frames) {
 		Beat said = line(text, pacing, kBattleBank, entry, kFoeTrainer, pacing.hold, names[0].size(), names[1].size());
 		if (frames != 0) {
-			said.frames = said.out = frames;
+			const std::size_t foe = battlerName(screen.shown.battlers[1], text).size();
+			const std::uint32_t letters = lettersOf(text, kBattleBank, entry, {names[0].size(), names[1].size(), foe, 0}) + 1;
+			said.frames = said.out = std::max(frames, letters * pacing.letter + kSentOutStays);
 		}
 		return said;
 	};
@@ -514,6 +516,7 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 	} else {
 		if (beat.kind == Beat::Kind::Line) {
 			screen.line = beat;
+			screen.letterFrames = static_cast<std::uint8_t>(pacing.letter);
 		}
 		const bool cut = (beat.kind == Beat::Kind::Line || beat.kind == Beat::Kind::Stats) && screen.beatFrame >= beat.out &&
 						 (input::has(pressed, Action::Confirm) || input::has(pressed, Action::Cancel));

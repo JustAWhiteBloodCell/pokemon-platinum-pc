@@ -159,6 +159,7 @@ struct BattleScreen {
 	std::optional<std::uint64_t> drainStart;   // Fast: when the drain began, and from what HP (1/256)
 	std::uint32_t drainFrom = 0;
 	std::optional<Beat> line;                  // the message the box shows
+	std::uint8_t letterFrames = 4;             // the frames its letters come apart, as Pacing::letter
 	BattleMenu menu = BattleMenu::None;
 	std::uint8_t command = 0, move = 0;        // the cursor: Fight, Bag, Pokémon, Run in rows of two; moves the same
 	std::uint8_t member = 0;                   // the cursor in the members, in rows of two
@@ -305,6 +306,7 @@ struct DoubleScreen {
 	std::optional<std::uint64_t> drainStart;
 	std::uint32_t drainFrom = 0;
 	std::optional<Beat> line;
+	std::uint8_t letterFrames = 4;            // as BattleScreen's
 	BattleMenu menu = BattleMenu::None;
 	std::uint8_t asking = 0;                  // the battler the menu is for: 0 or 2
 	std::uint8_t command = 0, move = 0;

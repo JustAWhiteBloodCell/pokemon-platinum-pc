@@ -160,6 +160,22 @@ inline const formats::Message *messageOf(const BattleText &text, std::uint16_t b
 	return b != nullptr && entry < b->size() ? &(*b)[entry] : nullptr;
 }
 
+// How many of a page's letters (apps::lettersOf) a box begun `frames` frames ago has printed, at `each` frames a letter
+// and with no key held.
+[[nodiscard]] std::size_t lettersAfter(const formats::Message &message, std::uint16_t page, const MessageBuffers &buffers,
+									   std::uint8_t each, std::uint32_t frames);
+
+// How many frames the message box has printed its line for (battle-view.md, Letters): the frames of the line's beat or
+// of the new move's question. None, the whole text, for what stays once the beat is over and for a menu's line.
+template <typename Screen>
+std::optional<std::uint32_t> printingFor(const Screen &screen) {
+	if (screen.learn) {
+		return screen.learn->answer || screen.learn->row ? std::nullopt : std::optional{screen.learn->frame};
+	}
+	const bool line = screen.beatFrame > 0 && !screen.beats.empty() && screen.beats.front().kind == Beat::Kind::Line;
+	return line ? std::optional{screen.beatFrame} : std::nullopt;
+}
+
 // The letters a line shows with buffers of these lengths.
 inline std::uint32_t lettersOf(const BattleText &text, std::uint16_t bank, std::uint16_t entry, std::array<std::size_t, 4> lengths) {
 	const formats::Message *m = messageOf(text, bank, entry);

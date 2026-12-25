@@ -221,6 +221,36 @@ void openingInPlay() {
 	const fs::Tree tree(*image);
 	const auto delays = assets::readCryDelays(tree);
 	PT_CHECK(delays && (*delays)[66].front == 10 && (*delays)[387].back == 13);  // view_battle_cry.py's
+	// The player's line after the foe's (battle-view.md, Letters): the ball sets it at MID and FAST for trainer 195's
+	// Geodude, the letters at SLOW for every trainer.
+	if (auto words = apps::readBattleText(tree); auto real = sim::battle::readData(*image)) {
+		constexpr std::uint16_t kSentOut = 972, kSendsOut = 979;
+		struct Seen {
+			std::uint16_t trainer, species;
+			std::uint32_t letter, frames;
+		};
+		for (const auto &[trainer, species, letter, frames] :
+		     {Seen{195, 74, 8, 244}, {195, 74, 4, 162}, {195, 74, 1, 162}, {246, 74, 8, 244}, {320, 135, 8, 260}, {1, 396, 8, 276},
+		      {261, 469, 8, 276}}) {
+			apps::Pacing pacing;
+			pacing.letter = letter;
+			pacing.cryDelays = *delays;
+			sim::battle::BattleState state = battle(sim::battle::Kind::Trainer);
+			state.battlers[1].species = species;
+			apps::BattleScreen screen = apps::openBattle(state, *real, *words, pacing);
+			screen.trainerNames = apps::trainerNames(trainer, *real, *words);
+			apps::playOpening(screen, {state.battlers[0]}, 2, *words, pacing);
+			std::uint32_t sent = 0, own = 0;
+			for (std::uint32_t f = 1; f < 2000 && own == 0; ++f) {
+				(void)apps::stepBattleScreen(screen, {}, pacing);
+				const std::uint16_t entry = screen.line ? screen.line->entry : std::uint16_t{0};
+				sent = sent == 0 && entry == kSentOut ? f : sent;
+				own = entry == kSendsOut ? f : own;
+			}
+			std::printf("battle_screen_test: trainer %u, a letter in %u frames: 979 follows 972 by %u\n", trainer, letter, own - sent);
+			PT_CHECK(own - sent + 1 >= frames && own - sent <= frames + 1);
+		}
+	}
 	// Every ball a Pokémon can be in has its pictures, and both players have theirs.
 	const auto colors = apps::readBallColors(*image);
 	PT_CHECK(colors.has_value());

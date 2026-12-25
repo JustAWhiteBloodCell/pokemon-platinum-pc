@@ -58,6 +58,9 @@ inline constexpr std::uint32_t kRowsAt = 97, kRowsToLine = 3, kStandsAt = 121, k
 // Those after a Pokémon stands there are for one that cries at once: its species' delay (cryWait) is added.
 // From the start of the foe's trainer's line about their Pokémon to the player's own.
 inline constexpr std::uint32_t kFoeSendsOut = 149;
+// And at least this long after its letters and its line break, which are out later at the slow text speed
+// (battle-view.md, Letters).
+inline constexpr std::uint32_t kSentOutStays = 4;
 
 // A row's balls from a party's: eggs and empty places are left out, and the rest move up.
 [[nodiscard]] std::array<RowBall, kRowBalls> rowOf(const std::vector<sim::battle::Battler> &party);

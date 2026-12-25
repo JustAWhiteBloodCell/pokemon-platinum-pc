@@ -305,6 +305,32 @@ clock, 250 ms by default (`pt_play --hp-drain game|fast --hp-drain-ms N`, and F4
 either way: the screen only holds the next choice until the bar is done. `battle_screen_test` plays the grass battle
 with each and checks Game's saved state is the same.
 
+**Letters** (`battle_parts::lettersAfter`, `printingFor`). A line prints one letter at a time at the player's text
+speed, by the field's rule ([options.md](../re/options.md), Letters), and the waits count from its last letter.
+`tools/harness/view_battle_letters.py` counts the box's ink each frame of a turn (`confirmed`; frames from the first letter's):
+
+| Text speed | A move's line of 19 letters and a line break: the last letter | The next line is read |
+|---|---|---|
+| SLOW | 150 | 235 |
+| MID | 74 | 155 |
+| FAST | 17 | 95 |
+| MID, A pressed at 20 and held | 34 | 113 |
+
+The command menu's line (921) is there whole at once. In a trainer's opening the player's line follows the foe's (972) by
+the longer of its ball's wait and 4 frames after its letters, a line break counted as one. Frames (`likely`: one run
+each; trainer 195 two runs, and 162 at FAST):
+
+| Trainer | 195 | 246 | 320 | 850 | 1 | 261 |
+|---|---|---|---|---|---|---|
+| Their Pokémon | 74 | 74 | 135 | 387 | 396 | 469 |
+| SLOW, set by the letters | 244 | 244 | 260 | 292 | 276 | 276 |
+| MID | 162 | 162 | 154 | 148 | 140 | 172 |
+
+The ball's wait by species is not known: 148 and 140 are the letters', and ours, 149 and the cry's delay, is right for 74
+and 178 for 135 (O324). Not built: a key that speeds
+a line up as in the field (O323: a letter a frame while held; the next lines then come earlier too), and the box emptied
+7 frames before the next line.
+
 Confirm or Cancel ends a line once its letters are out, but not a move's line. `likely`: one battle, a few lines each;
 the drop, the hold of the waiting lines and the effect of a press are not measured apart, and other moves' animations
 are not run (`apps::Pacing` holds these numbers).
@@ -681,7 +707,6 @@ game is not measured here. The partner's name is in no line yet: the opening and
 double battle (O84). `battle_screen_test` runs Jubilife's multi battle (partner 613 against 414 and 415) from a
 script in play with A at each menu: the partner is never asked, the player's Turtwig wins and both prizes are paid.
 
-**Not drawn yet** (O41): the particles; a line's letters one at a time (it waits for them, but shows whole); after a
-catch, the ball's fading, the jingle (sequence 0x467 in the game), the Pokédex line (871) and page and the nickname
-question; stat changes, the stats and moves a level brings, the fainted Pokémon's drop (it stays until the end), the
+**Not drawn yet** (O41): the particles; after a catch, the ball's fading, the jingle (sequence 0x467 in the game), the
+Pokédex line (871) and page and the nickname question; stat changes, the stats and moves a level brings, the fainted Pokémon's drop (it stays until the end), the
 party's DS list in battle, a multi battle's opening and the bob.

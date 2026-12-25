@@ -6,6 +6,8 @@
 #include "apps/party_medicine.h"
 
 #include <algorithm>
+#include <limits>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <span>
@@ -230,9 +232,32 @@ void drawLearn(render::Picture &out, const Pen &pen, const BattleText &text, con
 	}
 }
 
+// The message box, with the letters its line has printed (printingFor).
+template <typename Screen>
+render::Picture shownLine(const Screen &screen, const formats::Message *message, std::uint16_t page, const BattleText &text,
+						  const MessageBuffers &buffers) {
+	if (message == nullptr) {
+		return messagePicture({}, page, text.font, text.box, buffers);
+	}
+	const std::optional<std::uint32_t> frames = printingFor(screen);
+	return messagePicture(*message, page, text.font, text.box, buffers, {},
+						  frames ? lettersAfter(*message, page, buffers, screen.letterFrames, *frames)
+								 : std::numeric_limits<std::size_t>::max());
+}
+
 }  // namespace
 
 namespace battle_parts {
+
+std::size_t lettersAfter(const formats::Message &message, std::uint16_t page, const MessageBuffers &buffers,
+						 std::uint8_t each, std::uint32_t frames) {
+	MessageBox box;
+	box.breaks = lineBreaksOf(message, page, buffers);
+	for (std::uint32_t f = 0; f < frames && !box.printed(); ++f) {
+		printFrame(box, each, false);
+	}
+	return box.letters;
+}
 
 Leaving leavingOf(const std::deque<Beat> &beats, std::uint32_t beatFrame, std::uint8_t battler) {
 	constexpr std::uint32_t kSinks = 18, kStepFrames = 2, kStepRows = 8;  // the last frames before the line
@@ -348,7 +373,7 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 	}
 	// With no line the box is empty, as on a turn's first frame.
 	const std::uint16_t page = screen.learn ? screen.learn->page : screen.line ? screen.line->page : std::uint16_t{0};
-	drawn.message = messagePicture(message != nullptr ? *message : formats::Message{}, page, text.font, text.box, buffers);
+	drawn.message = shownLine(screen, message, page, text, buffers);
 	if (screen.opening && opening != nullptr) {
 		drawn.stage = openingStage(*screen.opening, *opening, {trainer, {}}, {screen.balls[0], screen.balls[1], 0, 0});
 	}
@@ -454,7 +479,7 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 	}
 	// With no line the box is empty, as on a turn's first frame.
 	const std::uint16_t page = screen.learn ? screen.learn->page : screen.line ? screen.line->page : std::uint16_t{0};
-	drawn.message = messagePicture(message != nullptr ? *message : formats::Message{}, page, text.font, text.box, buffers);
+	drawn.message = shownLine(screen, message, page, text, buffers);
 	const OpeningArt none;
 	if (screen.opening) {
 		drawn.stage = openingStage(*screen.opening, opening != nullptr ? *opening : none, trainers, screen.balls);
