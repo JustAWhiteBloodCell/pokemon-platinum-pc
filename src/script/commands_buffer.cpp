@@ -171,7 +171,7 @@ Result<Flow> onBufferFloor(Machine &m) {
 	return Flow::Continue;
 }
 
-// 830, 223, 224, 225 and 829 (script-commands/800-899.md, Commands 830 and 829; 200-299.md, Commands 223-225): a
+// 830, 223, 224, 225 and 829 (script-commands/800-899.md, Command 830 and Command 829; 200-299.md, Commands 223-225): a
 // buffer (a byte)
 // and an entry (a value) of the bank that `kind` names.
 Commands::Meaning bankBuffer(Command command, Text kind) {

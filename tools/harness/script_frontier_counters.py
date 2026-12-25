@@ -1,6 +1,7 @@
 """The Battle Hall's, Castle's and Arcade's counters (script-commands/700-799.md, Commands 716, 722 and 729, Commands
-720, 724 and 731, Command 734; 800-899.md, Commands 804, 806 and 810), from the house state of script_commands.py, each
-case patched over the test-bed script as 73 starts, with a cry after it. The parts, and what each checks:
+720, 724 and 731, Command 734; 800-899.md, Command 804, Commands 806 and 810), from the house state of
+script_commands.py, each case patched over the test-bed script as 73 starts, with a cry after it. The parts, and
+what each checks:
 - modes: with the Frontier records (save section 23) 1000 + id and every streak bit set, mode 1 gives the kind's bit,
   not the streak (0 with the bits clear), mode 2 of 716 record 0x24 + 12 kind, and
   mode 3 changes what 721, 725 and 732 do;

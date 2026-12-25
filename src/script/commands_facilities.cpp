@@ -1,6 +1,6 @@
 // The Battle Hall's, Castle's and Arcade's counters: what the engine does for each command (docs/design/script-runner.md).
 // What each command does, with its evidence, is in script-commands/700-799.md (Commands 716, 722 and 729; 720, 724 and
-// 731; 734) and 800-899.md (Commands 804, 806 and 810).
+// 731; 734) and 800-899.md (Command 804; Commands 806 and 810).
 
 #include <algorithm>
 #include <array>

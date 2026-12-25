@@ -1,4 +1,4 @@
-"""Commands 830, 223, 224, 225 and 829, a name into a buffer (script-commands/800-899.md, Commands 830 and 829;
+"""Commands 830, 223, 224, 225 and 829, a name into a buffer (script-commands/800-899.md, Command 830 and Command 829;
 200-299.md, Commands 223, 224 and 225), as script_buffer_floor.py runs 839, from the house state of script_commands.py: as the test-bed script's
 73 starts, the script after 73 is rewritten to the command and a cry, and the routines that fill a buffer and the
 message archive's bank loader (0x0200B144, as script_bank_message.py) are hooked. Checked, each from a fresh load:

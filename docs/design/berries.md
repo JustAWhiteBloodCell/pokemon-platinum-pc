@@ -1,7 +1,7 @@
 # Berry patches
 
 Save section 10's 128 patches: what is in each, how they grow with the clock, and the script commands that plant,
-mulch, water and pick them ([script-commands/300-399.md](../re/script-commands/300-399.md), Commands 381-389). Capability `berries`.
+mulch, water and pick them ([script-commands/300-399.md](../re/script-commands/300-399.md), Commands 381-385 and 386; Commands 387, 388 and 389). Capability `berries`.
 
 Evidence: the explainer's `berry-patches.txt` (2026-12-12) says where to look; each claim below becomes `confirmed`
 when its harness record runs (`tools/harness/berry_*.py`). Confirmed so far by `tools/harness/berry_growth.py`:
