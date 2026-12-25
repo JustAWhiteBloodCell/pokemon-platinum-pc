@@ -337,6 +337,14 @@ struct SoundLengths {
 void giveBag(script::Input &input, const sim::bag::Bag &bag, std::span<const std::uint8_t> pockets);
 // The honey trees' part of the input, none in a zone without a tree (play_berries.cpp).
 void giveHoney(script::Input &told, const sim::honey::Tables &tables, const sim::wild::State &wild, std::uint16_t zone);
+// The honey trees a Pokémon waits on that shake: each one's zone, and which of its model's animations it plays, from 1.
+struct TreeShake {
+	std::uint16_t zone = 0;
+	std::uint8_t kind = 0;
+	bool operator==(const TreeShake &) const = default;
+};
+using TreeShakes = std::vector<TreeShake>;
+[[nodiscard]] TreeShakes shakingTrees(const formats::Honey &honey, const sim::honey::Zones &zones);
 // What 480 and 484 read of save section 23 (script::Input::towerBest, frontierMarks and frontierByte): `save`'s, or a
 // new game's zeros where there is none (script-commands/400-499.md, Commands 480 and 484). 709 and 721 never clear
 // record 0.

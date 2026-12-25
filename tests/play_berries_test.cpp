@@ -302,11 +302,18 @@ void honeyTree(const rom::Image &image, const apps::PlayOptions &base) {
 	if (!bare || !ready) {
 		return;
 	}
+	PT_CHECK((*bare)->shakingTrees().empty() && (*ready)->shakingTrees().empty());  // it waits with kind 0
 	talkThrough(**bare, 0);
 	const formats::HoneyTree &tree = (*bare)->scripts().honey.trees[kTree];
 	PT_CHECK(sim::bag::count((*bare)->wild().bag, (*bare)->itemPockets(), kHoney) == 1 && !(*bare)->wild().battle);
 	PT_CHECK((*bare)->scripts().honey.last == kTree && (tree.group == 0 ? tree.minutes == 0 : tree.minutes > 1430));
 	PT_CHECK((*bare)->liveSave().honey.trees[kTree].minutes == tree.minutes);
+	formats::Honey honey;
+	honey.trees[kTree] = {.minutes = 1080, .shake = 2};
+	honey.trees[kTree + 1] = {.minutes = 1081, .shake = 2};  // no Pokémon yet
+	sim::honey::Zones zones{};
+	zones[kTree] = options.zone;
+	PT_CHECK((apps::shakingTrees(honey, zones) == apps::TreeShakes{{options.zone, 2}}));
 	talkThrough(**ready, 0);
 	PT_CHECK((*ready)->wild().battle && (*ready)->scripts().honey.trees[kTree].minutes == 0);
 }

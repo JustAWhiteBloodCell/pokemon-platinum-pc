@@ -5,7 +5,11 @@ gives for the area's building list when bit 0 of its byte 1 is clear. About 5 mi
 `step`: in zone 3 each slot's frame on every frame, then with the start menu open, and through a full-screen menu.
 `start`: the sea of zone 172 after warps at three times: the frames from the field's start to each change of its picture;
 then after a full-screen menu closed at two times.
-usage: run.sh moving_props.py ROM [areas] [step] [start]
+`tree`: the honey tree of zone 353 with each kind of shaking and the edges of the minutes: how many pictures it has in a
+round, 2 at most where it stands still (one is the field's coming).
+`slope`: the slope of zone 356 walked up and down: the frames from each step's start to that of its animation, and how
+long it plays. `tree` and `slope` take about 1 min.
+usage: run.sh moving_props.py ROM [areas] [step] [start] [tree] [slope]
 """
 import struct
 import sys
@@ -27,6 +31,11 @@ ONE, READY = 0x1000, 200
 RAM, RAM_END = 0x02000000, 0x02400000
 TOWN, SEA = (3, 176, 764), (172, 848, 599)
 SEA_PART, WIDTH = (130, 158), 256
+TREE, TREE_PLACE, TREE_PART = 3, (353, 311, 712), (90, 166, 0, 80)  # its record, a tile south of it, and its pixels
+RECORDS, RECORD = 0x0227E1B0 + 0x7F34 + 4, 8  # the save's honey trees
+SLOPE, COLUMN, ABOVE, BELOW = 356, 553, 677, 682
+BOTTOM, TOP = 20, 21  # bm_anime.narc members, for the tiles 0xDA and 0xD9
+PLAYER, MAP_OBJECT, TILE_Z, PLAYING = 0x3C, 0x30, 0x60, 0x290  # PLAYING: the manager's two records of slopes
 
 
 class Field:
@@ -143,6 +152,60 @@ def start(nds: Nds) -> None:
         print(f"menu {closed}: field started at {field.starts}, changes {sea(field)}", flush=True)
 
 
+class TreeField(Field):
+    """The player below the tree, whose record is `record` as its block loads."""
+    def __init__(self, nds: Nds, record: tuple):
+        self.record = struct.pack("<i4B", *record)
+        super().__init__(nds, *TREE_PLACE)
+
+    def started(self, addr, size):
+        self.nds.write(RECORDS + RECORD * TREE, self.record)
+        super().started(addr, size)
+
+
+def tree(nds: Nds) -> int:
+    failed = 0
+    for minutes, kind, shakes in ((500, 0, False), (500, 1, True), (500, 2, True), (500, 3, True), (1080, 2, True),
+                                  (1081, 2, False), (0, 2, False), (2, 2, True)):
+        field, seen = TreeField(nds, (minutes, 0, 0, 1, kind)), set()
+        for _ in range(52):
+            field.run(1, render=1)
+            screen, (left, right, top, bottom) = nds.screens(), TREE_PART
+            seen.add(zlib.crc32(b"".join(screen[(y * WIDTH + left) * 3:(y * WIDTH + right) * 3]
+                                         for y in range(top, bottom))))
+        ok = (len(seen) > 2) == shakes
+        failed += not ok
+        print("ok  " if ok else "FAIL", f"{minutes} minutes, kind {kind}: {len(seen)} pictures", flush=True)
+    return failed
+
+
+def slope(nds: Nds) -> int:
+    failed = 0
+    for key, z, want in (("up", BELOW, [BOTTOM]), ("down", ABOVE, [TOP, BOTTOM])):
+        field = Field(nds, SLOPE, COLUMN, z)
+        manager = nds.u32(field.at + MANAGER)
+        player = nds.u32(nds.u32(field.at + PLAYER) + MAP_OBJECT)
+        last, moved, on, plays = z, 0, {}, []
+        nds.hold(key)
+        for frame in range(68 if key == "up" else 80):
+            field.run(1)
+            words_ = [nds.u32(manager + PLAYING + 4 * k) for k in range(8)]
+            now = {words_[k + 3] for k in (0, 4) if words_[k]}
+            for member in now - on.keys():
+                on[member] = (frame, frame - moved)
+            for member in on.keys() - now:
+                began, after = on.pop(member)
+                plays.append((member, after, frame - began))
+            tile = nds.u32(player + TILE_Z)  # changes as a step ends and the next starts
+            if tile != last:
+                last, moved = tile, frame
+        nds.hold()
+        ok = [m for m, _, _ in plays] == want and all(a == 4 and 38 <= n <= 40 for _, a, n in plays)
+        failed += not ok
+        print("ok  " if ok else "FAIL", f"{key}: member, frames after the last tile, frames played {plays}", flush=True)
+    return failed
+
+
 def main() -> int:
     nds, failed = Nds(sys.argv[1], jit=False), 0
     if "step" in sys.argv:
@@ -150,7 +213,11 @@ def main() -> int:
     if "start" in sys.argv:
         start(nds)
     if "areas" in sys.argv:
-        failed = areas(nds, Rom(Path(sys.argv[1]).read_bytes()))
+        failed += areas(nds, Rom(Path(sys.argv[1]).read_bytes()))
+    if "tree" in sys.argv:
+        failed += tree(nds)
+    if "slope" in sys.argv:
+        failed += slope(nds)
     return 1 if failed else 0
 
 

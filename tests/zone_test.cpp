@@ -7,6 +7,7 @@
 
 #include "assets/zone.h"
 #include "assets/zone_animations.h"
+#include "assets/model_parts.h"
 #include "assets/posed_model.h"
 #include "assets/zone_camera.h"
 #include "formats/encounters.h"
@@ -188,20 +189,95 @@ void cameras() {
 }
 
 // Every zone of the player's ROM, when PT_ROM names it: each is drawn or refused with a reason, and none is empty.
-// The models that move by themselves (docs/re/moving-models.md): 75 by the list, less the three that something starts.
+// Every pose of every model that moves, put together from what differs from its first, is the pose made whole.
+void wholePoses(const fs::Tree &tree) {
+	constexpr std::uint32_t kModels = 590, kStillJoints = 496;
+	assets::PoseCache cache;
+	std::size_t compared = 0, wrong = 0, most = 0;
+	for (std::uint32_t model = 0; model < kModels; ++model) {
+		const auto plays = assets::playsOf(tree, model);
+		if (!plays) {
+			continue;
+		}
+		auto file = tree.member("fielddata/build_model/build_model.narc", model);
+		PT_CHECK(file.has_value());
+		if (!file) {
+			continue;
+		}
+		const std::vector<std::uint8_t> body(file->begin(), file->end());
+		const auto mesh = assets::meshOf(nullptr, body, false);
+		assets::Set own;
+		const auto read = assets::readSet(own, body);
+		PT_CHECK(mesh.has_value());
+		if (!mesh) {
+			continue;
+		}
+		std::vector<const formats::TextureSet *> sets;
+		std::vector<std::string> sources;
+		if (read && own.set) {
+			sets.push_back(&*own.set);
+			sources.push_back(own.source);
+		}
+		const auto poses = assets::posesOf(tree, nullptr, cache, model, *plays, *mesh, sets, sources);
+		std::vector<std::vector<std::uint8_t>> bytes;
+		const auto animations = assets::buildingAnimations(tree, model, bytes);
+		PT_CHECK(poses && animations);
+		if (!poses || !animations) {
+			continue;
+		}
+		most = std::max(most, (*poses)->bytes());
+		assets::ZoneBuilder whole(nullptr);
+		for (std::size_t r = 0; r < (*poses)->rounds.size(); ++r) {
+			const auto round = (*poses)->rounds[r];
+			for (std::uint32_t f = 0; f < round.count; ++f) {
+				const formats::JointAnimation *joints = nullptr;
+				assets::PoseOptions more;
+				for (std::size_t a = 0; a < animations->size(); ++a) {
+					if (*plays != assets::Plays::Always && a + 1 != r) {
+						continue;  // a round of its own
+					}
+					const assets::BuildingAnimation &one = (*animations)[a];
+					joints = one.joints ? &*one.joints : joints;
+					more.srt = one.srt ? &*one.srt : more.srt;
+					more.pattern = one.pattern ? &*one.pattern : more.pattern;
+				}
+				more.srtFrame = more.patternFrame = f;
+				PT_CHECK(whole.add(*mesh, {0, 0, 0}, sets, sources, joints, model == kStillJoints ? 0 : f, std::nullopt, more).has_value());
+				const assets::ZoneScene full = whole.shape();
+				const assets::ZonePoses::Pose &pose = (*poses)->poses.at(round.first + f);
+				std::vector<assets::ZoneVertex> together;
+				(*poses)->eachVertex(pose, [&](const assets::ZoneVertex &v) { together.push_back(v); });
+				const assets::ZonePoses::Shape &shape = (*poses)->shapes.at(pose.shape);
+				wrong += together != full.vertices || shape.indices != full.indices || shape.batches != full.batches ? 1u : 0u;
+				++compared;
+			}
+		}
+	}
+	PT_CHECK(wrong == 0 && compared > 0 && cache.held().empty());
+	std::printf("zone_test: %zu poses put together, %zu wrong; the largest model takes %.2f MB\n", compared, wrong, static_cast<double>(most) / 1e6);
+}
+
+// The models that move (docs/re/moving-models.md): 75 play by themselves by the list, less the three that something
+// starts; and the honey tree and two slopes, which have a round for each animation after the pose at rest.
 void movingModels(const rom::Image &image, const fs::Tree &tree) {
-	constexpr std::uint32_t kModels = 590, kMoving = 72, kStarted = 239, kDoorModel = 0;
+	constexpr std::uint32_t kModels = 590, kMoving = 72, kStarted = 239, kTree = 26, kSlope = 303, kTunnelSlope = 304;
 	std::uint32_t moving = 0;
 	for (std::uint32_t model = 0; model < kModels; ++model) {
-		moving += assets::movesByItself(tree, model) ? 1u : 0u;
+		moving += assets::playsOf(tree, model) == assets::Plays::Always ? 1u : 0u;
 	}
-	PT_CHECK(moving == kMoving && !assets::movesByItself(tree, kStarted) && !assets::movesByItself(tree, kModels));
-	PT_CHECK(!assets::movesByItself(tree, kDoorModel));
+	PT_CHECK(moving == kMoving && !assets::playsOf(tree, kStarted) && !assets::playsOf(tree, kModels) && !assets::playsOf(tree, 0));
+	PT_CHECK(assets::playsOf(tree, kTree) == assets::Plays::Tree && assets::playsOf(tree, kSlope) == assets::Plays::Slope &&
+			 assets::playsOf(tree, kTunnelSlope) == assets::Plays::Slope);
 	// Jubilife City: the same buildings with and without, the moving ones apart, each model's poses made once.
 	constexpr std::uint16_t kCity = 3;
 	assets::PoseCache cache;
 	assets::ZoneOptions options;
 	options.poses = &cache;
+	{
+		const auto left = assets::loadZone(image, tree, nullptr, kCity, options);
+		PT_CHECK(left && !cache.held().empty());
+	}
+	PT_CHECK(cache.held().empty());  // gone with the last scene that has them
 	const auto still = assets::loadZone(image, tree, nullptr, kCity);
 	const auto city = assets::loadZone(image, tree, nullptr, kCity, options);
 	const auto again = assets::loadZone(image, tree, nullptr, kCity, options);
@@ -213,16 +289,36 @@ void movingModels(const rom::Image &image, const fs::Tree &tree) {
 	PT_CHECK(still->vertices.size() > city->vertices.size() && again->movers.front().poses == city->movers.front().poses);
 	std::size_t vertices = 0;
 	for (const assets::ZoneMover &m : city->movers) {
-		vertices += m.poses->poses.front().count;
-		for (const assets::ZonePoses::Pose &pose : m.poses->poses) {
-			for (const assets::ZoneBatch &b : pose.batches) {
-				PT_CHECK(std::ranges::all_of(std::span(m.poses->scene.indices).subspan(b.first, b.count), [&](std::uint32_t i) {
-					return i >= pose.first && i < pose.first + pose.count;
-				}));
-			}
+		const assets::ZonePoses &poses = *m.poses;
+		vertices += poses.vertices.size();
+		PT_CHECK(poses.changes.size() < poses.poses.size() * poses.vertices.size());
+		for (const assets::ZonePoses::Pose &pose : poses.poses) {
+			PT_CHECK(pose.shape < poses.shapes.size() && pose.first + pose.count <= poses.changes.size());
+		}
+		for (const assets::ZonePoses::Shape &shape : poses.shapes) {
+			PT_CHECK(std::ranges::all_of(shape.indices, [&](std::uint32_t i) { return i < poses.vertices.size(); }));
 		}
 	}
 	PT_CHECK(vertices == still->vertices.size() - city->vertices.size());
+	// Route 207 (zone 353): a tree and a slope.
+	constexpr std::uint16_t kRoute = 353;
+	constexpr std::size_t kShake = 25, kSlide = 21;
+	const auto route = assets::loadZone(image, tree, nullptr, kRoute, options);
+	PT_CHECK(route.has_value());
+	const auto roundsOf = [&](assets::Plays plays) {
+		std::vector<std::size_t> out;
+		if (route) {
+			for (const assets::ZoneMover &m : route->movers) {
+				if (m.poses->plays == plays) {
+					out.clear();
+					std::ranges::transform(m.poses->rounds, std::back_inserter(out), &assets::ZonePoses::Round::count);
+				}
+			}
+		}
+		return out;
+	};
+	PT_CHECK((roundsOf(assets::Plays::Tree) == std::vector<std::size_t>{1, kShake, kShake, kShake, 0}));
+	PT_CHECK((roundsOf(assets::Plays::Slope) == std::vector<std::size_t>{1, kSlide, kSlide, 0, 0}));
 	std::printf("zone_test: %u models move by themselves; Jubilife places %zu\n", moving, city->movers.size());
 }
 
@@ -239,6 +335,7 @@ void playersRom() {
 	const auto cameras = assets::readCameras(*image);
 	PT_CHECK(cameras && cameras->of(342).offset[1] > 571 && cameras->of(415).flat);  // Route 201, and the bedroom
 	movingModels(*image, fs::Tree(*image));
+	wholePoses(fs::Tree(*image));
 	const fs::Tree tree(*image);
 	// Every zone takes about a minute under the sanitizers; by default a sample, and the zones docs/design/overworld-view.md
 	// names. PT_ZONE_TEST_ALL=1 draws them all.

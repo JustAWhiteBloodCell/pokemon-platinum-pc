@@ -373,7 +373,7 @@ rom::Result<PlayDrawing::Prepared> PlayDrawing::prepare(std::uint16_t zone, std:
 		}
 		out.movers.push_back({mover.poses, {}});
 		std::vector<std::uint64_t> &keys = out.moverKeys.emplace_back();
-		std::ranges::transform(mover.poses->scene.images, std::back_inserter(keys), keyOf);
+		std::ranges::transform(mover.poses->images, std::back_inserter(keys), keyOf);
 	}
 	for (const std::uint16_t look : looks) {
 		out.characters.emplace(look, characterOf(look, out.scene.notes));
@@ -440,7 +440,7 @@ rom::Result<bool> PlayDrawing::upload(Prepared &prepared, std::optional<std::chr
 				return false;
 			}
 			const std::size_t i = model.textures.size();
-			auto texture = textureOf(prepared.moverKeys[m][i], model.poses->scene.images[i]);
+			auto texture = textureOf(prepared.moverKeys[m][i], model.poses->images[i]);
 			if (!texture) {
 				return std::unexpected(texture.error());
 			}
@@ -521,10 +521,16 @@ rom::Result<void> PlayDrawing::swap(Prepared prepared) {
 	}
 	sceneDoors_ = std::move(scene.doors);
 	sceneAnchors_ = std::move(scene.anchors);
-	movers_.clear();
+	const std::vector<Mover> before = std::exchange(movers_, {});
 	for (const assets::ZoneMover &mover : scene.movers) {
 		const auto model = std::ranges::find(prepared.movers, mover.poses, &MoverModel::poses);
-		movers_.push_back({static_cast<std::size_t>(model - prepared.movers.begin()), mover.at});
+		// One that was there goes on with what it does.
+		const auto same = std::ranges::find_if(before, [&](const Mover &m) {
+			return m.at == mover.at && moverModels_[m.model].poses == mover.poses && prepared.grid == grid_;
+		});
+		Mover &added = movers_.emplace_back(same != before.end() ? *same : Mover{});
+		added.model = static_cast<std::size_t>(model - prepared.movers.begin());
+		added.at = mover.at;
 	}
 	moverModels_ = std::move(prepared.movers);
 	doorFrames_ = std::move(prepared.doors);

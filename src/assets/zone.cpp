@@ -510,8 +510,9 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 				}
 				doors.push_back(std::move(d));
 			}
-			if (options.poses != nullptr && !door && movesByItself(tree, p.model)) {
-				auto poses = posesOf(tree, store, *options.poses, p.model, instance, sets, sources);
+			const auto plays = options.poses != nullptr && !door ? playsOf(tree, p.model) : std::nullopt;
+			if (plays) {
+				auto poses = posesOf(tree, store, *options.poses, p.model, *plays, instance, sets, sources);
 				if (poses) {
 					movers.push_back({std::move(*poses), at});
 					++buildings;

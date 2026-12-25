@@ -684,7 +684,9 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		return std::unexpected(beams.error());
 	}
 	const render::Matrix view = assets::fieldView(camera_, focus, aspect);
-	drawMovers(state, view);
+	if (auto drawn = drawMovers(state, view); !drawn) {
+		return std::unexpected(drawn.error());
+	}
 	// Reflections are opaque and lie under the water: drawn first, as the DS draws opaque polygons before
 	// translucent ones, the water's surface mixes over them.
 	batches_.insert(batches_.begin(), reflections_.begin(), reflections_.end());

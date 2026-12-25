@@ -13,6 +13,16 @@ namespace pt::apps {
 
 namespace {
 
+constexpr float kTile = 16;
+constexpr std::uint64_t kPoseFrames = 2;
+// The slopes' two tiles, and the round of the model that each starts, of which it plays so many poses (`ZonePoses::rounds`).
+struct SlopeRound {
+	std::int64_t behaviour = 0;
+	std::size_t round = 0;
+};
+constexpr std::array<SlopeRound, 2> kSlopeRounds{{{0xDA, 1}, {0xD9, 2}}};
+constexpr std::uint64_t kSlopePlays = 20;
+
 // Whether a box of world space, `low` to `high`, may be in the picture: not all of it past one of its sides.
 bool inView(const render::Matrix &view, const std::array<float, 3> &low, const std::array<float, 3> &high) {
 	constexpr unsigned kCorners = 8, kSides = 6, kAll = (1u << kSides) - 1;
@@ -39,18 +49,101 @@ void PlayDrawing::startField(const sim::FieldState &state, std::uint16_t grid) {
 	if (left_ || lastGrid_ != grid || jumped || state.frames < started_) {
 		started_ = state.frames;
 	}
+	if (started_ == state.frames) {
+		for (Mover &mover : movers_) {
+			mover.shakes.reset();
+			mover.round = 0;
+		}
+	}
 	left_ = false;
 	lastGrid_ = grid;
 	lastTile_ = {state.x, state.z};
 }
 
-void PlayDrawing::drawMovers(const sim::FieldState &state, const render::Matrix &view) {
-	constexpr std::uint64_t kPoseFrames = 2;
+std::size_t PlayDrawing::poseBytes() const {
+	std::size_t out = 0;
+	for (const auto &poses : poseCache_.held()) {
+		out += poses->bytes();
+	}
+	return out;
+}
+
+rom::Result<void> PlayDrawing::stepOnSlope(const sim::FieldState &state) {
+	// The frames of a step before the game looks at its tile.
+	constexpr std::uint16_t kLooksAfter = 4;
+	const std::array<std::int32_t, 2> onto = tileEntered(asPerson(state));
+	const bool stepping = onto != std::array{state.x, state.z};
+	if (steppedOn_ == onto || (stepping && state.frame < kLooksAfter)) {
+		return {};
+	}
+	const bool first = !steppedOn_;
+	steppedOn_ = onto;
+	constexpr std::int64_t kBehaviourMask = 0xFF;
+	auto permission = tiles_->permission(state.zone, onto[0], onto[1]);
+	if (!permission) {
+		return std::unexpected(permission.error());
+	}
+	const auto kind = std::ranges::find(kSlopeRounds, *permission & kBehaviourMask, &SlopeRound::behaviour);
+	if (first || *permission == sim::FieldWorld::none || kind == kSlopeRounds.end()) {
+		return {};
+	}
+	// The slope stands between its two tiles.
+	const std::array<float, 2> middle{(static_cast<float>(onto[0]) + 0.5f) * kTile, (static_cast<float>(onto[1]) + 0.5f) * kTile};
+	for (Mover &mover : movers_) {
+		if (moverModels_[mover.model].poses->plays == assets::Plays::Slope && std::fabs(mover.at[0] - middle[0]) < kTile &&
+			std::fabs(mover.at[2] - middle[1]) < kTile) {
+			mover.round = kind->round;
+			mover.since = state.frames;
+		}
+	}
+	return {};
+}
+
+rom::Result<std::size_t> PlayDrawing::poseOf(const sim::FieldState &state, Mover &mover) {
+	const assets::ZonePoses &poses = *moverModels_[mover.model].poses;
+	const std::uint64_t frame = (state.frames - started_) / kPoseFrames;
+	const auto looped = [&](std::size_t round) {
+		const bool isThere = round < poses.rounds.size() && poses.rounds[round].count > 0;
+		const assets::ZonePoses::Round &r = poses.rounds[isThere ? round : 0];
+		return r.first + static_cast<std::size_t>(frame % r.count);
+	};
+	switch (poses.plays) {
+	case assets::Plays::Always:
+		return looped(0);
+	case assets::Plays::Tree: {
+		if (!mover.shakes) {
+			auto zone = tiles_->zoneAt(state.zone, static_cast<std::int32_t>(std::floor(mover.at[0] / kTile)),
+									   static_cast<std::int32_t>(std::floor(mover.at[2] / kTile)));
+			if (!zone) {
+				return std::unexpected(zone.error());
+			}
+			const auto shaking = std::ranges::find(trees_, *zone, &TreeShake::zone);
+			mover.shakes = shaking != trees_.end() ? shaking->kind : std::uint8_t{0};
+		}
+		return looped(*mover.shakes);
+	}
+	case assets::Plays::Slope: {
+		const std::uint64_t played = (state.frames - mover.since) / kPoseFrames;
+		if (mover.round == 0 || mover.round >= poses.rounds.size() || played >= kSlopePlays ||
+			played >= poses.rounds[mover.round].count) {
+			mover.round = 0;
+			return poses.rounds[0].first;
+		}
+		return poses.rounds[mover.round].first + static_cast<std::size_t>(played);
+	}
+	}
+	return std::size_t{0};
+}
+
+rom::Result<void> PlayDrawing::drawMovers(const sim::FieldState &state, const render::Matrix &view) {
+	if (auto stepped = stepOnSlope(state); !stepped) {
+		return stepped;
+	}
 	moversInView_ = 0;
-	for (const Mover &mover : movers_) {
+	for (Mover &mover : movers_) {
 		const MoverModel &model = moverModels_[mover.model];
 		const assets::ZonePoses &poses = *model.poses;
-		std::array<float, 3> low = poses.scene.low, high = poses.scene.high;
+		std::array<float, 3> low = poses.low, high = poses.high;
 		for (std::size_t k = 0; k < low.size(); ++k) {
 			low[k] += mover.at[k];
 			high[k] += mover.at[k];
@@ -59,18 +152,22 @@ void PlayDrawing::drawMovers(const sim::FieldState &state, const render::Matrix 
 			continue;
 		}
 		++moversInView_;
-		const auto &pose = poses.poses[(state.frames - started_) / kPoseFrames % poses.poses.size()];
+		const auto shown = poseOf(state, mover);
+		if (!shown) {
+			return std::unexpected(shown.error());
+		}
+		const auto &pose = poses.poses[*shown];
 		const auto base = static_cast<std::uint32_t>(vertices_.size());
-		for (std::uint32_t i = pose.first; i < pose.first + pose.count; ++i) {
-			const assets::ZoneVertex &v = poses.scene.vertices[i];
+		poses.eachVertex(pose, [&](const assets::ZoneVertex &v) {
 			const auto [x, y, z] = v.position;
 			vertices_.push_back({{x + mover.at[0], y + mover.at[1], z + mover.at[2]},
 								 assets::isLit(v) ? assets::lit(v, light_, light_.onZone) : v.color, v.uv});
-		}
-		for (const assets::ZoneBatch &b : pose.batches) {
+		});
+		const assets::ZonePoses::Shape &shape = poses.shapes[pose.shape];
+		for (const assets::ZoneBatch &b : shape.batches) {
 			const auto first = static_cast<std::uint32_t>(indices_.size());
 			for (std::uint32_t i = b.first; i < b.first + b.count; ++i) {
-				indices_.push_back(poses.scene.indices[i] - pose.first + base);
+				indices_.push_back(shape.indices[i] + base);
 			}
 			const render::Texture *texture = b.image ? model.textures[*b.image].get() : nullptr;
 			// What is not translucent goes before the zone's water, as the DS draws it.
@@ -78,6 +175,7 @@ void PlayDrawing::drawMovers(const sim::FieldState &state, const render::Matrix 
 				.push_back({first, b.count, {texture, b.blend ? render::Blend::Mix : render::Blend::None, b.polygonId, b.fogged}});
 		}
 	}
+	return {};
 }
 
 }  // namespace pt::apps

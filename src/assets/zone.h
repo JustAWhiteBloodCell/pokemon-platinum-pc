@@ -42,6 +42,7 @@ struct ZoneVertex {
 	std::array<float, 3> normal{};
 	std::uint8_t lights = 0;
 	std::array<std::uint8_t, 3> diffuse{}, ambient{}, specular{}, emission{};
+	bool operator==(const ZoneVertex &) const = default;
 };
 
 // A light of the DS: where it shines to, as a unit vector, and its color 0 to 31.
@@ -71,6 +72,7 @@ struct ZoneBatch {
 	std::uint8_t polygonId = 0;  // its material's (convert::MeshMaterial::polygonId)
 	bool fogged = false;         // its material's
 	bool translucent = false;    // drawn after what is not: its alpha, or its image's, is partial
+	bool operator==(const ZoneBatch &) const = default;
 };
 
 struct ZoneScene;
@@ -100,7 +102,7 @@ struct ZoneAnchor {
 	std::array<float, 3> at{};
 };
 
-// A placed building that moves by itself (docs/re/moving-models.md): its poses (zone_animations.h) and where it stands.
+// A placed building that moves (docs/re/moving-models.md): its poses (zone_animations.h) and where it stands.
 struct ZonePoses;
 struct ZoneMover {
 	std::shared_ptr<const ZonePoses> poses;
@@ -228,8 +230,8 @@ struct ZoneOptions {
 	std::vector<std::uint32_t> posed;
 	// Building models whose places the scene keeps (ZoneScene::anchors), as for what a script places by them.
 	std::vector<std::uint32_t> anchors;
-	// Where the models that move by themselves are kept once made: they become the scene's movers. None: they stand at
-	// rest among the buildings.
+	// Where the poses of the models that move are looked for and noted: these become the scene's movers. None: they
+	// stand at rest among the buildings.
 	PoseCache *poses = nullptr;
 };
 

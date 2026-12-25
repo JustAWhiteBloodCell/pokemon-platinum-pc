@@ -4,6 +4,7 @@
 
 #include "apps/play_grass.h"
 #include "apps/play_message.h"
+#include "apps/play_types.h"
 #include "assets/field_light.h"
 #include "assets/zone_animations.h"
 #include "convert/model.h"
@@ -152,6 +153,8 @@ public:
 	void showRadar(const sim::radar::Radar &radar) { radar_ = radar; }
 	// The player's badges, a bit each: the Hearthome Gym's dark is thinner with its own (play_dark.h).
 	void showBadges(std::uint8_t badges) { badges_ = badges; }
+	// The honey trees that shake (Game::shakingTrees), looked at as the field or the tree's block loads.
+	void showTrees(const TreeShakes &trees) { trees_ = trees; }
 	// The berry patches as play keeps them: nothing grows in one without them.
 	void showGarden(const sim::berries::Patches &patches) { patches_ = patches; }
 	// Draws the doors scripts open and shut (ScriptState::doors; O79) from now on.
@@ -181,6 +184,8 @@ public:
 	// itself then starts over (docs/re/moving-models.md). A picture over the whole field does the same, and so does a warp.
 	void fieldLeft() { left_ = true; }
 	// The models that move by themselves in the scene drawn last: placed, and in view.
+	// The memory of the moving models' poses, of all scenes kept.
+	std::size_t poseBytes() const;
 	std::array<std::size_t, 2> movers() const { return {movers_.size(), moversInView_}; }
 	// Tells the drawing a picture has ended (Renderer::endPicture): textures nothing has drawn since the picture
 	// before it ended can go, for the device is done with them.
@@ -223,6 +228,15 @@ private:
 		std::shared_ptr<const assets::ZonePoses> poses;
 		std::vector<std::shared_ptr<const render::Texture>> textures;  // by image
 	};
+	struct Mover {
+		std::size_t model = 0;  // of moverModels_
+		std::array<float, 3> at{};
+		// A honey tree: the way it shakes, 0 for none, looked at once after each load of the field or of the tree.
+		std::optional<std::uint8_t> shakes{};
+		// A slope: the round it plays, and the field's frame at which it began.
+		std::size_t round = 0;
+		std::uint64_t since = 0;
+	};
 	// Scenery and characters made on the worker, their textures uploaded a few at a time on the main thread.
 	struct Prepared {
 		std::uint16_t grid = 0;
@@ -264,7 +278,11 @@ private:
 	// Notes a start of the field (`started_`), as fieldLeft() and warps have it.
 	void startField(const sim::FieldState &state, std::uint16_t grid);
 	// The scene's movers in view, each at its pose of the frame.
-	void drawMovers(const sim::FieldState &state, const render::Matrix &view);
+	rom::Result<void> drawMovers(const sim::FieldState &state, const render::Matrix &view);
+	// Starts the slope the player steps onto, if any.
+	rom::Result<void> stepOnSlope(const sim::FieldState &state);
+	// The pose of a mover to draw now.
+	rom::Result<std::size_t> poseOf(const sim::FieldState &state, Mover &mover);
 	// The texture of an image: the one made before from the same texels, or a new one.
 	rom::Result<std::shared_ptr<const render::Texture>> textureOf(std::uint64_t key, const assets::ZoneImage &image);
 	// Draws the break shown, loading its frames the first time a kind is shown.
@@ -408,11 +426,9 @@ private:
 	// Drawn first of all, at the start of batches_ till the next scene: the reflections, and the opaque parts of what moves.
 	std::vector<render::Batch> reflections_;
 	// The zone's models that move by themselves (play_drawing_movers.cpp).
-	struct Mover {
-		std::size_t model = 0;  // of moverModels_
-		std::array<float, 3> at{};
-	};
 	std::vector<MoverModel> moverModels_;
+	TreeShakes trees_;
+	std::optional<std::array<std::int32_t, 2>> steppedOn_;  // the tile the player last stepped onto
 	std::vector<Mover> movers_;
 	std::size_t moversInView_ = 0;
 	mutable assets::PoseCache poseCache_;

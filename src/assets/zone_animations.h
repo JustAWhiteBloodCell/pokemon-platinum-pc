@@ -37,35 +37,73 @@ using BuildingAnimations = std::array<BuildingAnimation, kDoorAnimations>;
 [[nodiscard]] Result<BuildingAnimations> buildingAnimations(const fs::Tree &tree, std::uint32_t model,
 															std::vector<std::vector<std::uint8_t>> &bytes);
 
-// Whether the model's animations run from the moment the field starts, round and round.
-[[nodiscard]] bool movesByItself(const fs::Tree &tree, std::uint32_t model);
+// When a map's building plays its animations: from the moment the field starts, all at once and round and round; one of
+// them round and round while a honey tree shakes; or one once, as a person steps onto a slope.
+enum class Plays : std::uint8_t { Always, Tree, Slope };
+// None for a model with no animation, or one that something else starts.
+[[nodiscard]] std::optional<Plays> playsOf(const fs::Tree &tree, std::uint32_t model);
 
-// A model that moves by itself at every frame of its round, at the origin: `scene` holds each pose's vertices one after
-// another.
+// A model that moves at every frame of its animations, at the origin. A pose is kept as what differs from the first one,
+// as most of a building stands still.
 struct ZonePoses {
 	std::string key;  // the model and the textures it wears
-	ZoneScene scene;
-	struct Pose {
-		std::uint32_t first = 0, count = 0;  // vertices
+	Plays plays = Plays::Always;
+	std::vector<ZoneImage> images;
+	std::array<float, 3> low{}, high{};  // the bounds of all poses
+	std::vector<ZoneVertex> vertices;    // the first pose's
+	struct Change {
+		std::uint32_t vertex = 0;
+		ZoneVertex to;
+		bool operator==(const Change &) const = default;
+	};
+	std::vector<Change> changes;
+	// The triangles, and the batches of them: textures that change by turns have more than one.
+	struct Shape {
+		std::vector<std::uint32_t> indices;
 		std::vector<ZoneBatch> batches;
+		bool operator==(const Shape &) const = default;
+	};
+	std::vector<Shape> shapes;
+	struct Pose {
+		std::size_t first = 0, count = 0;  // of `changes`, in the vertices' order
+		std::size_t shape = 0;
 	};
 	std::vector<Pose> poses;
+	// Always: one round. Else first the pose at rest, then a round for each of the list's animations.
+	struct Round {
+		std::size_t first = 0, count = 0;  // of `poses`
+	};
+	std::vector<Round> rounds;
+
+	// Calls `use` with each vertex of a pose, in order.
+	void eachVertex(const Pose &pose, const auto &use) const {
+		std::span<const Change> left = std::span(changes).subspan(pose.first, pose.count);
+		for (std::uint32_t i = 0; i < vertices.size(); ++i) {
+			const bool isChanged = !left.empty() && left.front().vertex == i;
+			use(isChanged ? left.front().to : vertices[i]);
+			left = left.subspan(isChanged ? 1 : 0);
+		}
+	}
+	// The memory of its parts, images included.
+	[[nodiscard]] std::size_t bytes() const;
 };
 
-// The poses made so far, for the zones read after. Safe between threads.
+// The poses made and still in use by a scene, for the zones read after. Safe between threads.
 class PoseCache {
 public:
 	[[nodiscard]] std::shared_ptr<const ZonePoses> find(const std::string &key);
-	void keep(std::shared_ptr<const ZonePoses> poses);
+	void keep(const std::shared_ptr<const ZonePoses> &poses);
+	// Those still in use.
+	[[nodiscard]] std::vector<std::shared_ptr<const ZonePoses>> held();
 
 private:
 	std::mutex mutex_;
-	std::map<std::string, std::shared_ptr<const ZonePoses>> made_;
+	std::map<std::string, std::weak_ptr<const ZonePoses>> made_;
 };
 
 // The model's poses, from the cache or made now, wearing the first of `sets` that has a texture (ZoneBuilder::add).
 [[nodiscard]] Result<std::shared_ptr<const ZonePoses>> posesOf(const fs::Tree &tree, cache::Store *store,
-															   PoseCache &cache, std::uint32_t model,
+															   PoseCache &cache, std::uint32_t model, Plays plays,
 															   const convert::Mesh &mesh,
 															   std::span<const formats::TextureSet *const> sets,
 															   std::span<const std::string> sources);

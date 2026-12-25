@@ -158,6 +158,17 @@ std::optional<script::WarpTo> Game::returnWarp(const formats::LocationRecord &po
 	return script::WarpTo{zone, warp->x, warp->z, facing};
 }
 
+TreeShakes shakingTrees(const formats::Honey &honey, const sim::honey::Zones &zones) {
+	TreeShakes out;
+	for (std::size_t i = 0; i < zones.size(); ++i) {
+		const formats::HoneyTree &tree = honey.trees[i];
+		if (tree.shake != 0 && sim::honey::look(tree) == sim::honey::Tree::Ready) {
+			out.push_back({zones[i], tree.shake});
+		}
+	}
+	return out;
+}
+
 void giveHoney(script::Input &told, const sim::honey::Tables &tables, const sim::wild::State &wild, std::uint16_t zone) {
 	const auto tree = sim::honey::treeOf(tables.zones, zone);
 	if (!tree) {

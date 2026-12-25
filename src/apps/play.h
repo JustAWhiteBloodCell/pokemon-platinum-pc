@@ -328,6 +328,7 @@ public:
 	// The party, the field generator and the battle that is on, if one is: what battle drawing reads.
 	const sim::wild::State &wild() const { return wild_; }
 	const Garden &garden() const { return garden_; }
+	[[nodiscard]] TreeShakes shakingTrees() const { return apps::shakingTrees(scripts_.honey, honeyTables_.zones); }
 	const PoffinCase &poffinCase() const { return poffinCase_; }
 	const sim::clock::Stored &clock() const { return clock_; }
 	// The RTC now (docs/design/berries.md, The state clock): the reading play began with and the frames counted since.

@@ -1,6 +1,7 @@
 #include "assets/zone_animations.h"
 
 #include <algorithm>
+#include <map>
 #include <string_view>
 #include <utility>
 
@@ -16,6 +17,8 @@ constexpr std::string_view kSrtTag = "BTA0", kPatternTag = "BTP0";
 constexpr std::array<std::uint32_t, 3> kStarted{239, 240, 241};
 // The model whose joints stand still while its textures move (moving-models.md).
 constexpr std::uint32_t kStillJoints = 496;
+constexpr std::uint32_t kHoneyTree = 26;
+constexpr std::array<std::uint32_t, 2> kSlopes{303, 304};
 
 }  // namespace
 
@@ -73,29 +76,100 @@ Result<BuildingAnimations> buildingAnimations(const fs::Tree &tree, std::uint32_
 	return out;
 }
 
-bool movesByItself(const fs::Tree &tree, std::uint32_t model) {
-	// An entry: a byte that is 1 where the model has animations, then one that is 0 where they run by themselves.
+std::optional<Plays> playsOf(const fs::Tree &tree, std::uint32_t model) {
+	// An entry: a byte that is 1 where the model has animations, then one that is 0 where they run by themselves and 2
+	// for the honey tree and the slopes.
 	constexpr std::size_t kHas = 0, kHow = 1;
 	if (std::ranges::contains(kStarted, model)) {
-		return false;
+		return std::nullopt;
 	}
 	const auto entry = tree.member(kAnimationList, model);
-	return entry && entry->size() > kHow && (*entry)[kHas] == 1 && (*entry)[kHow] == 0;
+	if (!entry || entry->size() <= kHow || (*entry)[kHas] != 1) {
+		return std::nullopt;
+	}
+	if ((*entry)[kHow] == 0) {
+		return Plays::Always;
+	}
+	return model == kHoneyTree						  ? std::optional(Plays::Tree)
+		   : std::ranges::contains(kSlopes, model) ? std::optional(Plays::Slope)
+												   : std::nullopt;
 }
 
 std::shared_ptr<const ZonePoses> PoseCache::find(const std::string &key) {
 	const std::scoped_lock lock(mutex_);
 	const auto found = made_.find(key);
-	return found != made_.end() ? found->second : nullptr;
+	return found != made_.end() ? found->second.lock() : nullptr;
 }
 
-void PoseCache::keep(std::shared_ptr<const ZonePoses> poses) {
+void PoseCache::keep(const std::shared_ptr<const ZonePoses> &poses) {
 	const std::scoped_lock lock(mutex_);
-	made_[poses->key] = std::move(poses);
+	std::erase_if(made_, [](const auto &made) { return made.second.expired(); });
+	made_[poses->key] = poses;
 }
+
+std::vector<std::shared_ptr<const ZonePoses>> PoseCache::held() {
+	const std::scoped_lock lock(mutex_);
+	std::vector<std::shared_ptr<const ZonePoses>> out;
+	for (const auto &[key, made] : made_) {
+		if (auto poses = made.lock()) {
+			out.push_back(std::move(poses));
+		}
+	}
+	return out;
+}
+
+std::size_t ZonePoses::bytes() const {
+	const auto of = [](const auto &all) { return all.capacity() * sizeof(all[0]); };
+	std::size_t out = of(images) + of(vertices) + of(changes) + of(shapes) + of(poses) + of(rounds);
+	for (const ZoneImage &image : images) {
+		out += of(image.image.rgba);
+	}
+	for (const Shape &shape : shapes) {
+		out += of(shape.indices) + of(shape.batches);
+	}
+	return out;
+}
+
+namespace {
+
+// Adds a pose, drawn as `scene`, to those made.
+void addPose(ZonePoses &to, ZoneScene scene) {
+	if (to.poses.empty()) {
+		to.vertices = scene.vertices;
+		to.low = scene.low;
+		to.high = scene.high;
+	}
+	for (std::size_t k = 0; k < to.low.size(); ++k) {
+		to.low[k] = std::min(to.low[k], scene.low[k]);
+		to.high[k] = std::max(to.high[k], scene.high[k]);
+	}
+	std::vector<ZonePoses::Change> changes;
+	for (std::uint32_t i = 0; i < scene.vertices.size(); ++i) {
+		if (scene.vertices[i] != to.vertices[i]) {
+			changes.push_back({i, scene.vertices[i]});
+		}
+	}
+	ZonePoses::Shape shape{std::move(scene.indices), std::move(scene.batches)};
+	const auto drawn = static_cast<std::size_t>(std::ranges::find(to.shapes, shape) - to.shapes.begin());
+	if (drawn == to.shapes.size()) {
+		to.shapes.push_back(std::move(shape));
+	}
+	// A picture that stands for some frames, or comes back, is kept once.
+	const auto same = std::ranges::find_if(to.poses, [&](const ZonePoses::Pose &pose) {
+		return std::ranges::equal(std::span(to.changes).subspan(pose.first, pose.count), changes);
+	});
+	if (same != to.poses.end()) {
+		to.poses.push_back({same->first, same->count, drawn});
+		return;
+	}
+	to.poses.push_back({to.changes.size(), changes.size(), drawn});
+	to.changes.insert(to.changes.end(), changes.begin(), changes.end());
+}
+
+}  // namespace
 
 Result<std::shared_ptr<const ZonePoses>> posesOf(const fs::Tree &tree, cache::Store *store, PoseCache &cache,
-												 std::uint32_t model, const convert::Mesh &mesh,
+												 std::uint32_t model, Plays plays, const convert::Mesh &mesh,
 												 std::span<const formats::TextureSet *const> sets,
 												 std::span<const std::string> sources) {
 	std::string key = std::to_string(model);
@@ -110,36 +184,51 @@ Result<std::shared_ptr<const ZonePoses>> posesOf(const fs::Tree &tree, cache::St
 	if (!read) {
 		return std::unexpected(read.error());
 	}
-	// All of its animations run at once.
+	auto out = std::make_shared<ZonePoses>();
+	ZoneBuilder builder(store);
+	// Adds a round of `frames` poses.
+	const auto addRound = [&](const formats::JointAnimation *joints, PoseOptions more, std::uint32_t frames) -> Result<void> {
+		out->rounds.push_back({out->poses.size(), frames});
+		for (std::uint32_t f = 0; f < frames; ++f) {
+			more.srtFrame = more.patternFrame = f;
+			if (auto added = builder.add(mesh, {0, 0, 0}, sets, sources, joints, model == kStillJoints ? 0 : f, std::nullopt, more);
+				!added) {
+				return added;
+			}
+			addPose(*out, builder.shape());
+		}
+		return {};
+	};
 	const formats::JointAnimation *joints = nullptr;
-	PoseOptions more;
+	PoseOptions all;
 	std::uint32_t frames = 0;
 	for (const BuildingAnimation &a : *read) {
 		joints = a.joints ? &*a.joints : joints;
-		more.srt = a.srt ? &*a.srt : more.srt;
-		more.pattern = a.pattern ? &*a.pattern : more.pattern;
+		all.srt = a.srt ? &*a.srt : all.srt;
+		all.pattern = a.pattern ? &*a.pattern : all.pattern;
 		frames = std::max(frames, a.frames());
 	}
 	if (frames == 0) {
 		return std::unexpected(Error{"it has no animation"});
 	}
-	auto out = std::make_shared<ZonePoses>();
-	ZoneBuilder builder(store);
-	for (std::uint32_t f = 0; f < frames; ++f) {
-		more.srtFrame = more.patternFrame = f;
-		if (auto added = builder.add(mesh, {0, 0, 0}, sets, sources, joints, model == kStillJoints ? 0 : f, f, more); !added) {
+	if (plays == Plays::Always) {
+		if (auto added = addRound(joints, all, frames); !added) {
 			return std::unexpected(added.error());
+		}
+	} else {
+		if (auto rest = addRound(nullptr, {}, 1); !rest) {
+			return std::unexpected(rest.error());
+		}
+		for (const BuildingAnimation &a : *read) {
+			if (auto added = addRound(a.joints ? &*a.joints : nullptr, a.pose(), a.frames()); !added) {
+				return std::unexpected(added.error());
+			}
 		}
 	}
 	out->key = std::move(key);
-	out->scene = builder.finish();
-	const auto each = static_cast<std::uint32_t>(mesh.vertices.size());
-	for (std::uint32_t f = 0; f < frames; ++f) {
-		out->poses.push_back({f * each, each, {}});
-	}
-	for (const ZoneBatch &b : out->scene.batches) {
-		out->poses.at(b.group.value_or(0)).batches.push_back(b);
-	}
+	out->plays = plays;
+	out->images = builder.images();
+	out->changes.shrink_to_fit();
 	cache.keep(out);
 	return std::shared_ptr<const ZonePoses>(std::move(out));
 }
