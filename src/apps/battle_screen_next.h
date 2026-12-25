@@ -57,6 +57,10 @@ struct OwnSwitch {
 // turn's first move.
 inline constexpr std::uint32_t kBackToOutLine = 104, kOutLettersToOpen = 76, kOutLettersToTurn = 164;
 
+// The line that calls one of the player's back in a double battle, whatever the foes' HP; the next one's is 979, as in
+// the others' (battle-view.md, In a double battle).
+inline constexpr std::uint16_t kCallsBackInDouble = 985;
+
 // `ball` is what the one going back or coming out is in.
 void stageOwnSwitch(BattleStage &stage, const OwnSwitch &own, const OpeningArt &art, std::uint16_t ball);
 

@@ -52,6 +52,7 @@ AI_DRAWS = {FIRST_CHOICE, SETUP, 0x022201A9, 0x0221FF5D, 0x0221FFE9, 0x02220F49}
 PASS_CALLS = (0x0224FFA2, 0x02250618, 0x0224BAAE)   # where the 0x0225B88F passes are called (battle.md, A whole turn)
 MAGNEMITE_BOX = (190, 45)         # the top-right box of the target menu, battler 1
 FIGHT_BUTTON, FIRST_MOVE = (128, 90), (60, 45)   # the command menu's Fight, and the move menu's top-left box
+POKEMON_BUTTON = (215, 175)   # the command menu's Pokémon
 THIRD_PANEL, SHIFT = (60, 75), (128, 100)   # the party screen's third member, then its Shift button
 MULTI_PANEL = (190, 28)   # the party screen's second member, top right: a multi battle's reserve
 WAIT = 600    # frames with no draw while a player battler is down: the game waits for the replacement
@@ -90,6 +91,7 @@ class Case(NamedTuple):
 	aim_first: bool = False   # both player battlers aim at battler 1 while it stands, by touches, not A
 	idle: int = IDLE   # frames with no draw that end the record: more where faints and experience follow the last draw
 	bags: tuple = ()   # each foe's trainer's bag items, up to four, written into the AI's work area (set_bags)
+	swaps: int | None = None   # this player battler gives its place to the third member in the first turn; with `three`
 
 
 def fight_state(fight: tuple) -> str:
@@ -1487,6 +1489,13 @@ for i, (name, edits, fields) in enumerate((
 		("multi-first", {**fallen(0, 1, 2, 3), **LOW, (0, SPEED): u16(40)}, {"multi": True, "reserve_down": True}))):
 	CASES.update({f"out-{name}{k}": Case((0xCB000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 2, {**CALM, **edits},
 	                                     whole_hp=True, idle=9000, **fields) for k in range(4)})
+# The player's switch by choice (battle-doubles.md, A switch by choice): battler 0 or 2 gives its place to the third member
+# in the first turn, the foes with Tackle first, or with Quick Attack, whose priority is 1.
+QUICK = {**moves(1, 98, 98), **moves(3, 98, 98)}
+for i, (name, swaps, edits) in enumerate((("first", 0, PLAIN), ("second", 2, PLAIN), ("quick-first", 0, {**PLAYER, **QUICK}),
+                                          ("quick-second", 2, {**PLAYER, **QUICK}))):
+	CASES.update({f"pair-swap-{name}{k}": Case((0xCD000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 3, {**edits, **LONG},
+	                                           pair=True, three=True, swaps=swaps) for k in range(4)})
 # The same with hail, which battler 0's Hail starts, in place of poison: it takes a sixteenth of all four.
 HAILS, LITTLE = moves(0, HAIL, HAIL), u16(10)
 for i, (name, who, fields) in enumerate((
@@ -1905,6 +1914,17 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	for call in PASS_CALLS:
 		n.hook("exec", call, lambda a, s: st["draws"].append(f"call:{a:08x}"))
 	give_up = n.frame + 30000
+	if case.swaps is not None:
+		n.run(200)
+		for b in (0, 2):
+			swap = (POKEMON_BUTTON, THIRD_PANEL, SHIFT)
+			for spot in swap if b == case.swaps else (FIGHT_BUTTON, FIRST_MOVE, MAGNEMITE_BOX):
+				n.touch(*spot)
+				n.run(4)
+				n.touch(None)
+				n.run(90)
+		while not st["acted"] and n.frame < give_up:
+			n.run(1)
 	replaced = False
 	while len(turns) < case.turns and n.frame < give_up:
 		down = any(n.u16(BATTLERS + BATTLER_SIZE * b + HP) == 0 for b in (0, 2))

@@ -179,7 +179,7 @@ void gamesTurns() {
 	if (!d || d->trainers.size() <= kMultiPartner)
 		return;
 	std::size_t played = 0, same = 0, refused = 0, levels = 0, choices = 0, retargets = 0, spread = 0, misses = 0, criticals = 0,
-	            faints = 0, threes = 0, replacements = 0, unrecordedReplacements = 0,
+	            faints = 0, threes = 0, replacements = 0, unrecordedReplacements = 0, swaps = 0,
 	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, flinches = 0, statuses = 0, residuals = 0, squeezes = 0, drops = 0, bides = 0, inflicted = 0, strikes = 0, slept = 0, frozen = 0;
 	for (const Recorded &r : readRecord(path)) {
 		if (r.name.starts_with("natural"))
@@ -350,9 +350,18 @@ void gamesTurns() {
 				return (s.battlers[b].condition & (kBideTurns | kRecharging)) != 0 || calls;
 			};
 			const std::array<bool, 4> locked{false, aimless(1), false, aimless(3)};
-			auto t = step(s, {.player = {Choice{want.slots[0], want.targets[0]},
-			                             multi ? Choice{} : Choice{want.slots[2], want.targets[2]}}},
-			              *d);
+			TurnInput input{.player = {Choice{want.slots[0], want.targets[0]},
+			                           multi ? Choice{} : Choice{want.slots[2], want.targets[2]}}};
+			if (k == 0 && r.name.starts_with("pair-swap-")) {
+				// The third member as it came in: whole, its stages neutral; it does not act in the turn.
+				const std::size_t place = r.name.contains("second") ? 1 : 0;
+				Battler in = want.battlers[2 * place];
+				in.hp = in.maxHp;
+				in.stages.fill(kNeutralStage);
+				input.swaps[place] = in;
+				++swaps;
+			}
+			auto t = step(s, input, *d);
 			carried = s;
 			++played;
 			if (!t) {
@@ -489,9 +498,9 @@ void gamesTurns() {
 	std::printf("battle_doubles_test: %zu of %zu recorded turns the same, %zu refused; %zu levels gained, "
 	            "%zu enemy choices, %zu "
 	            "retargets, %zu spread hits, %zu misses, %zu critical hits, %zu faints, %zu turns with a battler down, "
-	            "%zu replacements (%zu not recorded), %zu kParalysed, %zu fully kParalysed, %zu confused, %zu hurt in confusion, %zu drains, %zu flinch chances passed, %zu kBurned or kPoisoned, %zu losses to poison or a burn, %zu to a hold, %zu stat drops by chance, %zu Bide releases, %zu put to sleep, kParalysed or confused by a status move, %zu strikes of multi-hit moves, %zu turns asleep, %zu turns frozen\n",
+	            "%zu replacements (%zu not recorded), %zu switches, %zu kParalysed, %zu fully kParalysed, %zu confused, %zu hurt in confusion, %zu drains, %zu flinch chances passed, %zu kBurned or kPoisoned, %zu losses to poison or a burn, %zu to a hold, %zu stat drops by chance, %zu Bide releases, %zu put to sleep, kParalysed or confused by a status move, %zu strikes of multi-hit moves, %zu turns asleep, %zu turns frozen\n",
 	            same, played, refused, levels, choices, retargets, spread, misses, criticals, faints, threes,
-	            replacements, unrecordedReplacements, paralyses, fullyParalysed, confused, hurt, drains, flinches, statuses, residuals, squeezes, drops, bides, inflicted, strikes, slept, frozen);
+	            replacements, unrecordedReplacements, swaps, paralyses, fullyParalysed, confused, hurt, drains, flinches, statuses, residuals, squeezes, drops, bides, inflicted, strikes, slept, frozen);
 	PT_CHECK(played > 0 && same == played);
 }
 

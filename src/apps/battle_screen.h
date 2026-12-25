@@ -317,6 +317,7 @@ struct DoubleScreen {
 	std::array<std::uint8_t, 2> out{};
 	std::uint8_t member = 0;                    // the cursor in the members
 	std::optional<std::uint8_t> sending;        // the member taken for shown.replacing, which the caller plays
+	bool switching = false;                     // the members are open for the asked battler's switch by choice
 	std::optional<sim::battle::BattleState> coming;  // the battle after the turn, drawn from its SendIn
 	std::vector<sim::battle::Battler> entering;      // who the Enter beats bring in, by the beat's number
 	// Who comes in for a fallen one (battle-view.md, In a double battle): the battlers, once every place of the player's

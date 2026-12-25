@@ -403,9 +403,12 @@ menu when both foes fall, as there the newcomer's ability has its line first. `l
 runs' pictures, battler 0's by the single battle's rule; and a partner's, from one run beside trainer 607. The wait
 after a foe's ball depends on its Pokémon's cry and animation: 78 was read before the player's line and 114 before the
 next row, and ours is 78. No single trainer of a double battle in the story has a third Pokémon, so one trainer's row,
-with both that are out first, was not seen in the game and is a `guess`. A switch by choice is not played in a double
-battle (O84); its lines are 985 and 979 (`likely`, not run). `battle_screen_doubles_test.cpp` checks the order, the
-empty places and the rows.
+with both that are out first, was not seen in the game and is a `guess`. A switch by choice
+(`DoubleNewcomers::switches`) is the single battle's, before any move: line 985, whatever the foes' HP, the ball, line
+979 and the next one's ball (one run each for battler 0 and battler 2: 985 to 979 in 182 frames, 979 to the ball in 126
+and to the first move in 238; `likely` for the lines at other HP). Pokémon opens the members, Cancel goes back, and the
+second battler cannot take the first's pick. `battle_screen_doubles_test.cpp` checks the order, the empty places and the
+rows.
 
 **Two-turn moves** (Fly, Dig, Dive, Bounce, Shadow Force, SolarBeam). The turn the user goes away or charges has no
 "used" line: its animation plays, then one line of its own shows, bank 368's 223 (Fly), 226 (Dig), 229 (Dive), 232

@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 
 #include "sim/battle/play_on.h"
 #include "sim/battle/turn.h"
@@ -11,6 +12,9 @@
 namespace pt::sim::battle {
 
 using formats::move::Move;
+
+// Shadow Tag, Arena Trap and Magnet Pull keep a foe from running or switching (battle.md, Abilities).
+inline constexpr std::array kTrappers{Ability::ShadowTag, Ability::ArenaTrap, Ability::MagnetPull};
 
 // The parts the files share (each is described where it is defined).
 void opening(BattleState &state);
@@ -31,7 +35,12 @@ std::uint8_t lockedTarget(const BattleState &s, std::uint8_t who);
 Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice &c, const Data &data);
 std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int, 4> &priority,
                                         const std::array<bool, 4> &usesItem = {});
-Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, const Data &data, Turn &turn);
+Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, const Data &data, Turn &turn,
+                   const std::array<std::optional<Battler>, 2> &swaps = {});
+void comeIn(BattleState &state, std::uint8_t battler, const Battler &member, const Data &data);
+// The member that takes `battler`'s place in this turn, or none.
+const Battler *swapOf(const std::array<std::optional<Battler>, 2> &swaps, std::uint8_t battler);
+Result<void> admittedSwaps(const BattleState &state, const TurnInput &input, const Data &data);
 Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input, const Data &data);
 Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &data);
 Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &data);

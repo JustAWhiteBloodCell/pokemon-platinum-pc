@@ -527,6 +527,31 @@ Result<void> shareWithBench(State &next, battle::Turn &turn, std::uint8_t place,
 	return {};
 }
 
+// The members that `input`'s choices put in a double battle's places: each into its place in `input`, and the one it
+// relieves back into its party entry.
+Result<void> swapMembers(State &next, battle::TurnInput &input, const World &world, std::size_t players) {
+	const auto before = next.doublesMembers;
+	for (std::size_t k = 0; k < players; ++k) {
+		const std::optional<std::uint8_t> &member = input.player[k].switchTo;
+		if (!member || next.doubles->battlers[2 * k].hp == 0) {
+			continue;
+		}
+		const auto isOut = [&](const auto &places) { return std::ranges::contains(std::span(places).first(players), *member); };
+		if (*member >= next.party.size() || !battle::able(next.party[*member]) || isOut(before) || isOut(next.doublesMembers)) {
+			return fail(std::format("wild: member {} cannot come in: out, fainted or not in the party", *member));
+		}
+		auto fighter = fighterOf(next.party[*member], world);
+		if (!fighter) {
+			return std::unexpected(fighter.error());
+		}
+		input.swaps[k] = std::move(*fighter);
+		giveBack(next.party[next.doublesMembers[k]], next.doubles->battlers[2 * k]);
+		next.doublesMembers[k] = *member;
+		next.participants = static_cast<std::uint8_t>(next.participants | 1u << *member);
+	}
+	return {};
+}
+
 }  // namespace
 
 Result<battle::Turn> chooseDouble(State &state, const World &world,
@@ -543,7 +568,7 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 	const std::size_t players = state.doubles->multi ? 1 : 2;  // a multi battle's battler 2 is the partner's
 	for (std::size_t k = 0; k < players; ++k) {
 		const auto b = static_cast<std::uint8_t>(2 * k);
-		if (state.doubles->battlers[b].hp != 0) {
+		if (state.doubles->battlers[b].hp != 0 && !choices[k].switchTo) {
 			if (auto ok = battle::aimed(*state.doubles, b, choices[k], world.battle); !ok) {
 				return std::unexpected(ok.error());
 			}
@@ -552,6 +577,9 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 	State next = state;
 	battle::BattleState d = *next.doubles;
 	battle::TurnInput input{.player = choices};
+	if (auto swapped = swapMembers(next, input, world, players); !swapped) {
+		return std::unexpected(swapped.error());
+	}
 	for (std::size_t m = 0; m < next.party.size(); ++m) {
 		input.benchHolders = static_cast<std::uint8_t>(input.benchHolders + (sharesFromBench(next, m, world.battle) ? 1 : 0));
 	}

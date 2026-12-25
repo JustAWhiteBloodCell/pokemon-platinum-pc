@@ -25,6 +25,7 @@ void flagsPerFoe();
 void turns();
 void statMoves();
 void replacements();
+void switchesByChoice();
 void allOthers();
 void menuChecks();
 void heldUntilReplaced();

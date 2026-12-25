@@ -190,6 +190,18 @@ pass from 0x0224BAAE (with all four standing) and its sort. The member's share o
 as for any standing battler. `confirmed`: 6 replacements, and every turn of the 6 cases the same in the engine's
 replay. Two player battlers down together with a member left is not run.
 
+**A switch by choice.** The player's battler 0 or 2 changes for the third member in turn 1 of the 16 `pair-swap-` cases
+(two single trainers with a third Turtwig; `quick` ones give a foe's lead Quick Attack). The turn opens and sorts as
+any; the switch comes before every move, one of priority 1 too, and before a faster foe's. It draws nothing of its own:
+the member takes the place, the closing pass of an action follows (4 draws with all four standing), then the other three
+act by speed. A foe that aimed at the place hits the newcomer. The one that left keeps its HP. `confirmed`: all 48 turns
+of the cases, 16 with a switch, come out the same (`battle_doubles_test` on the record of
+`tools/harness/battle_doubles.py`). With the switch after the moves 32 do, with one draw more 31, and with the foes'
+moves at the one that left 34. The engine (`TurnInput::swaps`, `comeIn`; `Choice::switchTo` in
+`sim::wild::chooseDouble`) refuses, as not measured: both battlers switching in one turn, Pursuit at a switch, a battler
+that is rooted, held or locked in a move or faces Shadow Tag, Arena Trap or Magnet Pull, and spikes or rocks on the
+player's side. In a multi battle the partner's battler takes no choice.
+
 **Experience.** When an enemy faints, each standing player battler gets its share at once, before the next move: the
 foe's yield × its level / 7, split between them, × 3 / 2 for a trainer battle, as in a single battle (battle.md,
 Experience, and Switching for the share). Ralts (yield 70, level 6) gave each Turtwig 60 / 2 × 3 / 2 = 45, and Magnemite

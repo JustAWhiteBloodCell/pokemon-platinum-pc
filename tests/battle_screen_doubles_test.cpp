@@ -275,4 +275,63 @@ void comersInADouble() {
 	}
 }
 
+// A switch by choice in a double battle: the members open on Pokémon and close on Cancel, the other's pick is not taken
+// again, and the turn's beats call one back and send the other out before any move.
+void switchInADouble() {
+	const apps::Pacing pacing;
+	const sim::battle::Data d = data();
+	const sim::battle::BattleState single = battle(sim::battle::Kind::Trainer);
+	sim::battle::BattleState state;
+	state.battlers = {single.battlers[0], single.battlers[1], single.battlers[0], single.battlers[1]};
+	state.battlers[0].pp = state.battlers[2].pp = {35, 40, 0, 0};
+	const auto step = [&](apps::DoubleScreen &s, std::initializer_list<Action> keys) {
+		return apps::stepDoubleScreen(s, press(keys), d, pacing);
+	};
+	apps::DoubleScreen s = apps::openDouble(state, d);
+	s.party = {state.battlers[0], state.battlers[2], state.battlers[0], state.battlers[0]};
+	s.party[2].species = 2;
+	s.party[3].species = 3;
+	s.out = {0, 1};
+	(void)step(s, {});
+	const auto members = [&] {
+		s.command = 2;
+		(void)step(s, {Action::Confirm});
+		return s.menu == apps::BattleMenu::Members;
+	};
+	PT_CHECK(members() && s.member == 0 && !step(s, {Action::Confirm}) && s.menu == apps::BattleMenu::Members);  // it is out
+	PT_CHECK(!step(s, {Action::Cancel}) && s.menu == apps::BattleMenu::Commands && s.asking == 0);
+	PT_CHECK(members());
+	s.member = 2;
+	PT_CHECK(!step(s, {Action::Confirm}) && s.asking == 2 && s.menu == apps::BattleMenu::Commands);
+	PT_CHECK(members());
+	s.member = 2;
+	PT_CHECK(!step(s, {Action::Confirm}) && s.menu == apps::BattleMenu::Members);  // the first's pick
+	(void)step(s, {Action::Cancel});
+	s.command = 0;
+	(void)step(s, {Action::Confirm});
+	(void)step(s, {Action::Confirm});
+	const auto chosen = step(s, {Action::Confirm});
+	PT_CHECK(chosen && (*chosen)[0].switchTo == 2 && !(*chosen)[1].switchTo && (*chosen)[1].target == 3);
+
+	sim::battle::Turn turn;
+	turn.actions = {{.battler = 1, .target = 0, .move = 33, .hit = true, .damage = 4}};
+	auto after = state;
+	after.battlers[0] = s.party[2];
+	after.battlers[0].hp = static_cast<std::uint16_t>(s.party[2].hp - 4);
+	apps::playDoubleTurn(s, turn, after, d, text(), pacing);
+	PT_CHECK(s.shown.battlers[0].species == state.battlers[0].species);
+	std::vector<std::uint16_t> lines;
+	std::uint16_t before = 0, struck = 0;
+	for (int f = 0; f < 10000 && s.menu == apps::BattleMenu::None; ++f) {
+		(void)step(s, {});
+		if (s.line && (lines.empty() || lines.back() != s.line->entry)) {
+			lines.push_back(s.line->entry);
+			before = s.line->entry == 985 ? s.shown.battlers[0].species : before;
+			struck = s.line->entry == 979 ? s.shown.battlers[0].species : struck;
+		}
+	}
+	PT_CHECK(lines.size() >= 3 && lines[0] == 985 && lines[1] == 979 && before == state.battlers[0].species && struck == 2);
+	PT_CHECK(s.menu == apps::BattleMenu::Commands && s.shown.battlers[0].hp == after.battlers[0].hp);
+}
+
 }  // namespace pt::battle_screen_test

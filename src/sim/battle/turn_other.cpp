@@ -267,6 +267,89 @@ void enter(BattleState &state, const Battler &newcomer, std::uint8_t side, const
 	}
 }
 
+// `member` in a double battle's place `battler`, as its party entry makes it, with nothing kept of the one before it.
+void comeIn(BattleState &state, std::uint8_t battler, const Battler &member, const Data &data) {
+	state.battlers[battler] = member;
+	let(state, battler);
+	arrive(state, battler, data);
+	state.trapper[battler] = kNoBattler;
+	unlock(state, battler);
+}
+
+const Battler *swapOf(const std::array<std::optional<Battler>, 2> &swaps, std::uint8_t battler) {
+	const auto &swap = swaps[battler / 2u & 1u];
+	return battler % kSides == 0 && swap ? &*swap : nullptr;
+}
+
+// Whether the double battle's player battlers that `input` switches can leave (battle-doubles.md, A switch by choice).
+Result<void> admittedSwaps(const BattleState &state, const TurnInput &input, const Data &data) {
+	std::uint8_t leaving = 0;
+	for (const std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
+		const Battler *in = swapOf(input.swaps, b);
+		if (in == nullptr) {
+			continue;
+		}
+		const Battler &out = state.battlers[b];
+		if (!standing(state, b) || in->hp == 0 || (state.multi && b != 0)) {
+			return fail("battle: a switch is from one of the player's that stands to one able to fight");
+		}
+		if (lockedSlot(out, data)) {
+			return fail("battle: a switch while a move holds the player's battler");
+		}
+		if ((out.moveEffects & kRooted) != 0 || (out.condition & kHeld) != 0) {
+			return fail("battle: a switch while rooted by Ingrain or held by Mean Look is not measured");
+		}
+		for (const std::uint8_t foe : {std::uint8_t{1}, std::uint8_t{3}}) {
+			if (standing(state, foe) && std::ranges::contains(kTrappers, static_cast<Ability>(state.battlers[foe].ability))) {
+				return fail("battle: a switch beside Shadow Tag, Arena Trap or Magnet Pull is not measured");
+			}
+		}
+		if (hazardous(state, b)) {
+			if (auto r = unmeasured(data, "battle: a switch onto Stealth Rock or Toxic Spikes is not measured"); !r) {
+				return r;
+			}
+		}
+		++leaving;
+	}
+	return leaving < 2 ? Result<void>{} : unmeasured(data, "battle: two switches in one turn are not measured");
+}
+
+Result<void> replace(BattleState &state, std::uint8_t battler, const Battler &member, const Data &data) {
+	if (state.count != 4 || state.replacing != battler || battler >= state.count) {
+		return fail(std::format("battle: battler {} does not wait for a member", battler));
+	}
+	if (member.hp == 0) {
+		return fail("battle: the member sent in has fainted");
+	}
+	comeIn(state, battler, member, data);
+	state.playerReserves -= 1;
+	state.replacing = kNoBattler;
+	if (state.toxicSpikes[battler % kSides] != 0) {
+		if (auto r = unmeasured(data,
+		                         "battle: a member sent in onto Toxic Spikes in a double battle is not measured"); !r) {
+			return r;
+		}
+	}
+	auto rocked = rocksIn(state, battler, data);  // battle-moves.md, Stealth Rock
+	if (!rocked && !past(data, rocked.error())) {
+		return std::unexpected(rocked.error());
+	}
+	state.battlers[battler].hp = static_cast<std::uint16_t>(state.battlers[battler].hp - rocked.value_or(0));
+	// Both down at once is not measured: with playing on the second waits after the first.
+	const auto other = static_cast<std::uint8_t>(battler ^ 2);
+	if (data.playOn && !state.multi && !standing(state, other) && state.playerReserves > 0) {
+		state.replacing = other;
+		return {};
+	}
+	if (twoFoes(state)) {
+		// The turn's second closing sort, with the newcomer (battle-doubles.md, Two single trainers).
+		(void)sortBySpeed(state);
+	}
+	pass(state);  // the turn's closing pass
+	(void)sortBySpeed(state);
+	return {};
+}
+
 Result<void> sendIn(BattleState &state, const Battler &newcomer, const Data &data, std::uint8_t side) {
 	if (side > 1 || (side == 1 && state.kind != Kind::Trainer) || !state.over || state.ran ||
 	    state.battlers[side].hp != 0 || newcomer.hp == 0 ||

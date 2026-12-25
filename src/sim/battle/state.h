@@ -287,6 +287,9 @@ struct Choice {
 	// With the player's Baton Pass: the party place of the member that comes in (battle-moves.md, Baton
 	// Pass)
 	std::optional<std::uint8_t> passTo{};
+	// In a double battle, in place of a move: the party place of the member that takes the battler's place
+	// (battle-doubles.md, A switch by choice).
+	std::optional<std::uint8_t> switchTo{};
 	bool operator==(const Choice &) const = default;
 };
 
@@ -311,6 +314,7 @@ struct TurnInput {
 	std::array<Choice, 2> player{};  // battlers 0 and 2; a fainted battler's is ignored
 	std::optional<std::uint8_t> enemySlot{};  // battler 1's, in a single battle
 	bool run = false;  // in place of a move
+	std::array<std::optional<Battler>, 2> swaps{};  // in a double battle: who takes battler 0's and 2's place
 	std::optional<Battler> switchTo{};  // in place of a move: the party's Pokémon to send in (wild battles)
 	std::optional<std::uint16_t> ball{};  // in place of a move: the ball's item thrown (wild battles)
 	std::optional<MarshAction> marsh{};  // the Great Marsh's battle: its only action

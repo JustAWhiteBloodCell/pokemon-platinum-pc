@@ -295,8 +295,8 @@ apps::PlayOptions battleOptions(std::uint16_t trainer) {
 }
 
 // The battle to its end. At the first turns' choices the cursor rests on another command for a moment, and in turn the
-// first and the second move are taken.
-void fight(Player &p) {
+// first and the second move are taken. `played` turns came before.
+void fight(Player &p, int played = 0) {
 	constexpr int kSlowTurns = 6, kIdle = 40;
 	int turns = 0, idle = 0;
 	for (int i = 0; i < kMostSteps && p.steps->battle->active(*p.game); ++i) {
@@ -323,7 +323,9 @@ void fight(Player &p) {
 			p.step(++idle % kIdle == 0 ? only(Action::Confirm) : input::Actions{});
 		}
 	}
-	PT_CHECK(turns > 1 && !p.steps->battle->active(*p.game) && p.game->wild().last == sim::wild::Outcome::Won);
+	PT_CHECK(played + turns > 1);
+	PT_CHECK(!p.steps->battle->active(*p.game));
+	PT_CHECK(p.game->wild().last == sim::wild::Outcome::Won);
 	p.wait(130);
 }
 
@@ -436,6 +438,43 @@ void doubleBattle(const rom::Image &image, const fs::Tree &tree, const std::file
 	}
 }
 
+// The first turn of a double battle switches battler 0 for the third member, by the buttons: the record holds no choice, and
+// a replay over the switch comes to the same state.
+void doubleSwitch(const rom::Image &image, const fs::Tree &tree, const std::filesystem::path &data) {
+	constexpr std::uint16_t kDoubleTrainer = 112;
+	const apps::PlayOptions options = battleOptions(kDoubleTrainer);
+	auto p = begin(image, tree, data, options);
+	if (!p) {
+		return;
+	}
+	p->step({});
+	p->untilChoice();
+	const auto &screen = p->steps->battle->doubleScreen();
+	PT_CHECK(p->steps->battle->atChoice() && screen.has_value());
+	if (!screen) {
+		return;
+	}
+	p->wait(70);  // a moment at this choice
+	p->step(only(Action::Down));
+	p->step(only(Action::Confirm));
+	PT_CHECK(screen->menu == apps::BattleMenu::Members);
+	p->step(only(Action::Down));  // the third member
+	p->step(only(Action::Confirm));
+	PT_CHECK(screen->menu == apps::BattleMenu::Commands && screen->asking == 2);
+	for (int i = 0; i < 3 && p->game->doubles() && p->game->wild().doublesMembers[0] == 0; ++i) {
+		p->step(only(Action::Confirm));  // Fight, its first move, the foe
+	}
+	PT_CHECK(p->game->doubles() && p->game->wild().doublesMembers[0] == 2);
+	p->untilChoice();
+	p->wait(70);
+	fight(*p, 1);
+	const auto incident = incidentOf(*p, data);
+	PT_CHECK(incident.has_value());
+	if (incident) {
+		sameFrom(image, tree, options, *incident, "a switch in a double battle");
+	}
+}
+
 // The mart twice, the second time by a state loaded: SELL opens where the bag's list stood, on the second item.
 void mart(const rom::Image &image, const fs::Tree &tree, const std::filesystem::path &data) {
 	constexpr std::uint16_t kEscapeRope = 78, kRepel = 79;
@@ -541,6 +580,7 @@ int main() {
 		whileItStarts(*image, tree, data / "opening", 230);
 		trainersBattle(*image, tree, data / "trainer");
 		doubleBattle(*image, tree, data / "double");
+		doubleSwitch(*image, tree, data / "double-switch");
 		mart(*image, tree, data / "mart");
 	}
 	std::filesystem::remove_all(data);

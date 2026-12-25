@@ -69,6 +69,7 @@ void doubles();
 void multi();
 void rowsOfTwo();
 void comersInADouble();
+void switchInADouble();
 void opening();
 void moveSounds();
 void menu();

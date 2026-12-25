@@ -134,6 +134,23 @@ void doubles() {
 	PT_CHECK(three.doubles && three.doubles->replacing == 0);
 	if (!three.doubles || three.doubles->replacing != 0)
 		return;
+	{  // a switch by choice: the one that leaves is in the party as it was, the other out and counted as out
+		wild::State swap = walker(1);
+		swap.party.push_back(member(2, 60));
+		swap.party.push_back(member(2, 60));
+		swap.party.push_back(member(2, 60));
+		PT_CHECK(wild::beginTrainer(swap, w, {.enemy1 = 4}) && swap.doubles);
+		if (!swap.doubles)
+			return;
+		swap.doubles->battlers[0].hp -= 1;
+		const wild::State unswapped = swap;
+		const auto to = [](std::uint8_t place) { return battle::Choice{.switchTo = place}; };
+		for (const std::uint8_t refused : {std::uint8_t{0}, std::uint8_t{1}, std::uint8_t{9}})
+			PT_CHECK(!wild::chooseDouble(swap, w, {to(refused), battle::Choice{0, 1}}) && swap == unswapped);
+		PT_CHECK(!wild::chooseDouble(swap, w, {to(2), to(0)}) && swap == unswapped);
+		PT_CHECK(wild::chooseDouble(swap, w, {to(2), battle::Choice{0, 1}}).has_value());
+		PT_CHECK(swap.doublesMembers[0] == 2 && swap.party[0].hp == unswapped.doubles->battlers[0].hp && (swap.participants & 7) == 7);
+	}
 	const wild::State waiting = three;
 	PT_CHECK(!wild::chooseDouble(three, w, {}) && three == waiting);
 	PT_CHECK(!wild::replaceDouble(three, w, 0) && !wild::replaceDouble(three, w, 1) && !wild::replaceDouble(three, w, 9));
