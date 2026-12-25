@@ -21,7 +21,7 @@ path, following the flow commands below:
 | Every member is whole words | the checker |
 | Every path reads only commands of the table, with their operands inside the member | the checker |
 | Every path lands its jumps inside the member | the checker |
-| Every path ends at command 4 | the checker tests only that a path stops at command 4, at a return (11) or at a command it has met before; no checker tests it (O316) |
+| Every path ends at command 4 | the checker: every return goes back to a call (up to 8 deep), and every point a path reaches can reach command 4 |
 
 Commands met on the way: 18,466 in we.arc, 949 in we_sub.
 
