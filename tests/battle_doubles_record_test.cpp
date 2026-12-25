@@ -36,8 +36,10 @@ struct Recorded {
 		std::uint32_t rng = 0;
 		std::array<std::uint8_t, 4> slots{}, targets{};
 		std::array<Battler, 4> battlers{};
+		std::uint32_t drawn = 0;  // how many draws the game made
 	};
 	std::string name;
+	std::array<std::optional<std::uint16_t>, 4> left{};  // a player battler's HP in the party after the battle
 	std::vector<std::uint32_t> money;  // the player's at the case's start and end, in records made since multi battles
 	std::array<Battler, 4> start{};
 	std::vector<After> turns;
@@ -137,6 +139,14 @@ std::vector<Recorded> readRecord(const char *path) {
 				x = std::uint8_t(v);
 			}
 			out.back().turns.push_back(a);
+		} else if (word == "draws" && !out.empty() && !out.back().turns.empty()) {
+			// "call:" marks a pass and "spent:" an item, which draw nothing.
+			for (std::string draw; in >> draw;)
+				out.back().turns.back().drawn += !draw.starts_with("call:") && !draw.starts_with("spent:");
+		} else if (word == "left" && !out.empty()) {
+			unsigned battler = 0, hp = 0;
+			PT_CHECK((in >> battler >> hp) && battler < 4);
+			out.back().left[battler & 3] = std::uint16_t(hp);
 		} else if (word == "end" && !out.empty() && !out.back().turns.empty()) {
 			unsigned i = 0;
 			in >> i;
@@ -178,9 +188,11 @@ void gamesTurns() {
 		// member in reserve unless the case put it down.
 		const bool forest = r.name.starts_with("forest");
 		const bool barry = r.name.starts_with("barry");
-		const bool multi = r.name.starts_with("multi") || forest || barry;
+		// The cases of a side out at the turn's end; their names say which battle.
+		const bool out = r.name.starts_with("out-") || r.name.starts_with("hailed-");
+		const bool multi = r.name.starts_with("multi") || (out && r.name.contains("-multi-")) || forest || barry;
 		// Two single trainers, 201 and 204, with no partner; the party has a third member.
-		const bool pair = r.name.starts_with("pair");
+		const bool pair = r.name.starts_with("pair") || r.name.starts_with("out-pair");
 		const bool two = multi || pair;
 		const auto foes = forest || pair ? kForestFoes : kMultiFoes;
 		const std::uint16_t partner = forest ? kForestPartner : barry ? kBarryPartner : kMultiPartner;
@@ -201,7 +213,8 @@ void gamesTurns() {
 		const bool three = r.name.starts_with("replace") || r.name.starts_with("rocks-foes") ||
 		                   r.name.starts_with("roar-three") ||
 		                   (pair && !r.name.starts_with("pair-items-down"));
-		std::uint8_t reserves = three || (multi && !r.name.starts_with("multi-lose")) ? 1 : 0;
+		const bool spent = r.name.starts_with("multi-lose") || out;
+		std::uint8_t reserves = (three || multi) && !spent ? 1 : 0;
 		// A roar-three case's third member, for Roar's pick: as it first comes in, found by its party's
 		// maximum HP where the battlers out have the case's (battle_doubles.py, BIG).
 		std::optional<Battler> third;
@@ -379,6 +392,27 @@ void gamesTurns() {
 				}
 			}
 			const bool beaten = s.battlers[0].hp == 0 && (multi || s.battlers[2].hp == 0);
+			if (out && s.over) {
+				// The draws up to the end, who won by the money, and what the player's battlers have left. The draws after
+				// a hit that ends the battle are not measured, so only a fall at the turn's end compares them.
+				const bool atEnd = !t->ends.empty() && t->ends.back().hp == 0;
+				pt::sim::Lcg end{want.rng};
+				for (std::uint32_t i = 0; i < want.drawn; ++i)
+					end.next();
+				if (atEnd && s.rng.state != end.state) {
+					ok = false;
+					why += std::format(" generator {:08x} for {:08x} after the end;", s.rng.state, end.state);
+				}
+				if (r.money.size() == 2 && beaten != (r.money[1] < r.money[0])) {
+					ok = false;
+					why += std::format(" {} for {};", beaten ? "lost" : "won", beaten ? "won" : "lost");
+				}
+				for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}})
+					if (r.left[b] && *r.left[b] != s.battlers[b].hp) {
+						ok = false;
+						why += std::format(" battler {} left {} HP for {};", b, s.battlers[b].hp, *r.left[b]);
+					}
+			}
 			if (two && s.over && !beaten && r.money.size() == 2) {
 				// A win pays both foes' prizes (battle-doubles.md, Multi battles).
 				auto one = prize(foes[0], *d), other = prize(foes[1], *d);

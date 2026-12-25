@@ -379,6 +379,48 @@ void noFoeLeft() {
 	PT_CHECK(fell);
 }
 
+// A side out by poison at the turn's end (battle-doubles.md, A side out at the turn's end): the battle ends as the first
+// side falls, so the slower side's losses do not come and no sort follows the first.
+void sideOutAtTheEnd() {
+	constexpr std::uint16_t kLittle = 1, kGrowl = 45;  // HP that a loss takes; a move that hurts nobody
+	const Data d = data();
+	const auto play = [&](std::initializer_list<std::size_t> sick, std::uint16_t mine, std::uint16_t foes, bool multi,
+	                      bool hail = false) {
+		BattleState s = four(mine, foes, mine, foes, 0x1234);
+		s.multi = multi;
+		s.partnerFlags = s.secondFlags = 1;
+		for (Battler &b : s.battlers) {
+			b.moves[0] = kGrowl;
+		}
+		for (const std::size_t b : sick) {
+			s.battlers[b].hp = kLittle;
+			s.battlers[b].status = hail ? 0 : kPoisoned;
+		}
+		if (hail) {
+			s.weather = Weather::Hail;
+			s.weatherLeft = 3;
+		}
+		auto t = step(s, {.player = {Choice{0, 1}, multi ? Choice{} : Choice{0, 1}}}, d);
+		PT_CHECK(t.has_value());
+		return std::pair{s, t ? *t : Turn{}};
+	};
+	const auto [won, win] = play({0, 1, 2, 3}, 10, 30, false);
+	PT_CHECK(won.over && won.battlers[1].hp == 0 && won.battlers[3].hp == 0 && won.battlers[0].hp >= kLittle &&
+	         won.battlers[2].hp >= kLittle && win.residual[0] == 0 && win.residual[2] == 0 && win.gains.size() == 4);
+	const auto [gone, loss] = play({0, 1, 2, 3}, 30, 10, false);
+	PT_CHECK(gone.over && gone.battlers[0].hp == 0 && gone.battlers[2].hp == 0 && gone.battlers[1].hp == kLittle &&
+	         gone.battlers[3].hp == kLittle && loss.gains.empty());
+	// Hail hurts all four before the end is judged: with nobody left on either side it is lost.
+	const auto [frozen, hailed] = play({0, 1, 2, 3}, 10, 30, false, true);
+	PT_CHECK(frozen.over && std::ranges::none_of(frozen.battlers, [](const Battler &b) { return b.hp > 0; }));
+	PT_CHECK(hailed.ends.size() == 5);  // the hail, then each battler's loss
+	// A multi battle ends as the player's own falls with no member left, the partner standing; not as the partner does.
+	const auto [own, alone] = play({0}, 30, 10, true);
+	PT_CHECK(own.over && own.battlers[2].hp > 0 && alone.gains.empty());
+	const auto [on, partner] = play({2}, 30, 10, true);
+	PT_CHECK(!on.over && on.battlers[2].hp == 0 && partner.gains.empty());
+}
+
 // Two single trainers' bag items (battle-doubles.md, The foes' bag items): each heals its own battler before any move,
 // the faster first, and makes no move; the other foe chooses one as it does alone.
 void foesItems() {
@@ -680,6 +722,7 @@ int main() {
 	statMoves();
 	replacements();
 	noFoeLeft();
+	sideOutAtTheEnd();
 	foesItems();
 	multis();
 	allOthers();

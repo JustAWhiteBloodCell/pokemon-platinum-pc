@@ -88,6 +88,7 @@ class Case(NamedTuple):
 	pair: bool = False     # from STATEP: two single trainers with no partner; `three` goes with it
 	fight: tuple | None = None   # from fight_state(): the partner and the two foes of a multi battle; goes with `multi`
 	aim_first: bool = False   # both player battlers aim at battler 1 while it stands, by touches, not A
+	idle: int = IDLE   # frames with no draw that end the record: more where faints and experience follow the last draw
 	bags: tuple = ()   # each foe's trainer's bag items, up to four, written into the AI's work area (set_bags)
 
 
@@ -1457,6 +1458,44 @@ for i, (name, turns, edits) in enumerate((
 # its place stays empty beside 201's.
 CASES.update({f"pair-next{k}": Case((0xC4000000 + 0x2F4051F * k) & 0xFFFFFFFF, 7, {**TWO_BASE, **LAST, **STRONG},
                                     three=True, pair=True, aim_first=True, whole_hp=True) for k in range(4)})
+# A side out at the turn's end (battle-doubles.md, A side out at the turn's end): Growl alone each side, and poison takes
+# the last HP of the foes, of the player's side or of all four. In the tick cases the players are poisoned and stand; in
+# the mixed ones foe 3 falls to a Tackle before foe 1 falls to poison. In a multi battle the player's own battler falls
+# with no member left, the partner standing, falling too, or both foes with it (first: it is the fastest).
+GROWL, POISONED = 45, 8
+CALM = {f: v for i in range(4) for f, v in moves(i, GROWL, GROWL).items()} | SOLID
+
+
+def fallen(*who: int) -> dict:
+	"""Poison takes the last HP of these battlers at the turn's end."""
+	return {(i, f): v for i in who for f, v in ((HP, u16(10)), (STATUS, POISONED.to_bytes(4, "little")))}
+
+
+# The foes at level 1, so no level gained rebuilds a player battler's HP.
+LOW = {(i, LEVEL): bytes([1]) for i in (1, 3)}
+SICK = {(i, STATUS): POISONED.to_bytes(4, "little") for i in (0, 2)} | LOW
+MIXED = {**moves(0, 33, 33), (3, HP): u16(1), **fallen(1), **LOW}
+for i, (name, edits, fields) in enumerate((
+		("foes", fallen(1, 3), {}), ("mine", fallen(0, 2), {}), ("all", {**fallen(0, 1, 2, 3), **LOW}, {}),
+		("tick", {**fallen(1, 3), **SICK}, {}), ("mixed", MIXED, {}),
+		("multi-foes", fallen(1, 3), {"multi": True}), ("multi-tick", {**fallen(1, 3), **SICK}, {"multi": True}),
+		("multi-own", fallen(0), {"multi": True, "reserve_down": True}),
+		("multi-mine", fallen(0, 2), {"multi": True, "reserve_down": True}),
+		("multi-all", {**fallen(0, 1, 2, 3), **LOW}, {"multi": True, "reserve_down": True}),
+		("multi-foes-own", {**fallen(0, 1, 3), **LOW}, {"multi": True, "reserve_down": True}),
+		("pair-mine", fallen(0, 2), {"pair": True, "three": True, "reserve_down": True}),
+		("multi-first", {**fallen(0, 1, 2, 3), **LOW, (0, SPEED): u16(40)}, {"multi": True, "reserve_down": True}))):
+	CASES.update({f"out-{name}{k}": Case((0xCB000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 2, {**CALM, **edits},
+	                                     whole_hp=True, idle=9000, **fields) for k in range(4)})
+# The same with hail, which battler 0's Hail starts, in place of poison: it takes a sixteenth of all four.
+HAILS, LITTLE = moves(0, HAIL, HAIL), u16(10)
+for i, (name, who, fields) in enumerate((
+		("foes", (1, 3), {}), ("mine", (0, 2), {}), ("all", (0, 1, 2, 3), {}),
+		("multi-foes", (1, 3), {"multi": True}), ("multi-own", (0,), {"multi": True, "reserve_down": True}),
+		("multi-all", (0, 1, 2, 3), {"multi": True, "reserve_down": True}))):
+	CASES.update({f"hailed-{name}{k}": Case((0xCC000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 2,
+	                                        {**CALM, **HAILS, **LOW, **{(b, HP): LITTLE for b in who}}, whole_hp=True,
+	                                        idle=9000, **fields) for k in range(4)})
 # Beat Up (251, effect 154; battle-doubles.md, Beat Up) in a multi battle: Eterna Forest's foe 1 (trainer 201, three
 # Pokémon) beside Tackle, so its own party strikes; and foe 3 (trainer 204, one) beside Tackle, so it strikes alone.
 BEAT_UP = 251
@@ -1651,16 +1690,21 @@ def party_match(n: Nds, i: int, slot: int | None = None, whole: bool = False) ->
 
 
 def held_after(n: Nds, pids: dict) -> list[str]:
-	"""After the battle, each player battler's held item in the field's party, found by its personality (saves.md, Party
-	entry): "held BATTLER ITEM". None while the battle has not ended."""
+	"""After the battle, each player battler's held item and HP in the field's party, found by its personality (saves.md,
+	Party entry): "held BATTLER ITEM" and "left BATTLER HP". The entry as before the battle while it has not ended. The
+	states' members are copies, so one entry stands for one battler alone."""
 	party = n.read(BLOCK0 + PARTY_SECTION, PARTY_BYTES)
-	out = []
+	out, taken = [], set()
 	for i, pid in pids.items():
-		at = next((k for k in range(0, PARTY_BYTES - 0x88, 4) if struct.unpack_from("<I", party, k)[0] == pid), None)
+		at = next((k for k in range(0, PARTY_BYTES - 0x88, 4)
+		           if k not in taken and struct.unpack_from("<I", party, k)[0] == pid), None)
 		if at is None:
 			continue
+		taken.add(at)
 		halves = crypt(list(struct.unpack_from("<64H", party, at + 8)), struct.unpack_from("<H", party, at + 6)[0])
 		out.append(f"held {i} {halves[16 * ORDERS[(pid >> 13 & 31) % 24].index('A') + 1]}")
+		stats = crypt(list(struct.unpack_from("<50H", party, at + 0x88)), pid)
+		out.append(f"left {i} {stats[3]}")
 	return out
 
 
@@ -1895,7 +1939,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			n.run(4)
 			n.touch(None)
 		n.run(26)
-		if n.frame - st["drawn"] > IDLE:
+		if n.frame - st["drawn"] > case.idle:
 			if st["draws"]:
 				close(ended=True)
 			break

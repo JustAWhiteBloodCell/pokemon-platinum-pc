@@ -297,8 +297,9 @@ Result<void> sapped(BattleState &state, std::uint8_t b, const Data &data, Turn &
 // effects' turns (battle-moves.md, Lucky Chant; Lock-On).
 Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const std::array<std::uint8_t, 4> &order) {
 	const std::span<const std::uint8_t> bySpeed(order.data(), state.count);
+	// A double battle ends as its first side is out (battle-doubles.md, A side out at the turn's end).
 	const auto ended = [&] {
-		return state.count == kSides && !(standing(state, 0) && standing(state, 1)) && battleEnds(state);
+		return state.count == kSides ? !(standing(state, 0) && standing(state, 1)) && battleEnds(state) : sideOut(state);
 	};
 	// An ability that acts with a status gained this turn, as Shed Skin's draw here (battle.md, Abilities).
 	for (std::uint8_t b = 0; b < state.count; ++b) {
@@ -653,8 +654,23 @@ bool sideOut(const BattleState &state) {
 	return player || foes;
 }
 
+// Whether each battler that stood in `stood` and is down now fell to a loss measured to end a double battle
+// (battle-doubles.md, A side out at the turn's end).
+bool fellMeasured(const BattleState &state, const Turn &turn, const std::array<bool, 4> &stood) {
+	constexpr std::array kMeasured{EndKind::Poison, EndKind::Burn, EndKind::Sand, EndKind::Hail};
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		if (stood[b] && !standing(state, b) && std::ranges::none_of(turn.ends, [&](const Turn::EndStep &step) {
+			    return step.battler == b && step.hp == 0 && std::ranges::contains(kMeasured, step.kind);
+		    })) {
+			return false;
+		}
+	}
+	return true;
+}
+
 // The turn's end after every battler acted: end-of-turn effects, the sorts the game makes, and a replacement wait.
 Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
+	const std::array<bool, 4> stood{standing(state, 0), standing(state, 1), standing(state, 2), standing(state, 3)};
 	const auto order = sortBySpeed(state);
 	// The end-of-turn effects come after the first sort: Future Sight's accuracy draw falls between the two
 	// (battle-moves.md, Future Sight).
@@ -671,6 +687,19 @@ Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
 	if (auto r = orLess(state, turn, data, ends, freed, [] {}); !r) {
 		return r;
 	}
+	// A double battle's side out ends it at once: no member comes in and nothing more draws (battle-doubles.md, A side
+	// out at the turn's end).
+	if (state.count != kSides && sideOut(state)) {
+		if (!fellMeasured(state, turn, stood)) {
+			if (auto r = unmeasured(data, "battle: a double battle's side out at the turn's end by this loss is not "
+			                              "measured"); !r) {
+				return r;
+			}
+		}
+		state.over = true;
+		state.turns += 1;
+		return {};
+	}
 	// A multi battle's replacements come before the second sort (battle-doubles.md, Multi battles: the partner's
 	// replacement).
 	if (twoFoes(state)) {
@@ -680,7 +709,7 @@ Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
 	}
 	// Against two trainers the player's member comes in before the second sort, as the foes' do: `replace` makes that
 	// sort (battle-doubles.md, Two single trainers).
-	const bool waits = twoFoes(state) && !sideOut(state) && state.playerReserves > 0 &&
+	const bool waits = twoFoes(state) && state.playerReserves > 0 &&
 	                   (!standing(state, 0) || (!state.multi && !standing(state, 2)));
 	if (!waits) {
 		(void)sortBySpeed(state);
@@ -688,14 +717,6 @@ Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
 	// A single battle's faint here ends it, or its side sends a member in, with no closing pair (battle.md, A faint at
 	// the turn's end).
 	if (state.count == kSides && (!standing(state, 0) || !standing(state, 1))) {
-		state.over = true;
-		state.turns += 1;
-		return {};
-	}
-	if (state.count != kSides && sideOut(state)) {
-		if (auto r = unmeasured(data, "battle: a double battle's side out at the turn's end is not measured"); !r) {
-			return r;
-		}
 		state.over = true;
 		state.turns += 1;
 		return {};

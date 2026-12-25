@@ -153,13 +153,32 @@ compared.
 
 **The end.** A battler that faints has its stat stages set back to 6 (`confirmed`: the record shows its stages
 neutral at the turn's end, in the win, loss and one-each cases). When both battlers of a side are down the battle
-ends after that move: the record's draws stop (the win and loss cases: each foe at 8 HP and defence 5, or each foe's
+ends after that move and nobody else moves (the win and loss cases: each foe at 8 HP and defence 5, or each foe's
 attack at 60 and the players at 12 HP). Turns with one battler down on each side (one-each: battlers 0 and 3 at 1 HP,
 Magnemite at 200) play by the rules above, with no passes while neither standing battler faces another.
 A battler that falls to poison or a burn at the turn's end faints there as one that falls to a move, and a strike
 of a multi-hit move that knocks its target out ends the strikes, with no pass after it, then the move's end pass.
 `confirmed`: the multi records (Multi battles), where the partner falls to poison and Stunky's Fury Swipes knocks a
 battler out: every such turn the same.
+
+**A side out at the turn's end.** Each battler's own losses are checked one battler at a time, in the order of the turn's
+end: the battle ends as soon as a side is out, and the losses still to come do not happen. So when both sides would
+fall to poison, the side that is out first loses. The weather is not checked so: it hurts all four first, and with both
+sides out after it the battle is lost. In a multi battle the player's side is out as the player's own battler falls with
+no member left, the partner standing or not (Multi battles). Each foe that falls gives its experience there, before the
+end. Nothing draws after the turn's end's first sort: no second sort, no pass, and nobody comes in. A win pays the prize
+(both in a multi battle) and a loss costs money as after a hit.
+
+`confirmed`: `battle_doubles.py`'s `out-` cases (poison) and `hailed-` cases (hail), each side at 10 of 300 HP and Growl
+alone: the foes out, the player's side, or both, in a double battle and a multi battle, and the player's side against
+two single trainers. The record keeps the money and the HP left in the party: 76 cases, 77 of 77 turns the same. With
+the losses going on past a side out 59, with hail judged battler by battler 62, and with the second sort made 1. Not
+measured: the foes out against two single trainers. The engine plays a burn and sand as poison and hail (`likely`: the
+same steps), and refuses this end by Perish Song or Future Sight; Leech Seed, a curse or a hold is refused for any faint
+in a double battle.
+
+After a hit that ends the battle in the middle of a turn the game goes on drawing for a moment (seen in one `out-mixed`
+case, a pass over the foes that began); what it draws is not measured, and the engine draws nothing there.
 
 **A replacement.** `state --three ROM` saves `doubles-three-interp.dst` the same way with a third Turtwig, a copy of
 the second, in the party (party count 3). In its replace cases battler 0 or 2 starts at 1 HP; once it falls `record`
