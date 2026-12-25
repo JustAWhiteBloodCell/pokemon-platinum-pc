@@ -9,6 +9,7 @@
 #include "formats/encounters.h"
 #include "fs/tree.h"
 #include "script/movement.h"
+#include "sim/clock.h"
 #include "sim/distortion.h"
 #include "sim/field_parts.h"
 
@@ -22,10 +23,12 @@ class RomSource final : public FieldSource {
 public:
 	RomSource(const rom::Image &image, std::vector<formats::Zone> zones, std::vector<Town> towns, GymGrid gym,
 			  WalkwayRooms walkways, ListedRecords listed, std::vector<Hole> holes, std::vector<HiddenItem> hidden,
-			  std::vector<formats::tornworld::ZoneRow> torn, std::map<std::uint16_t, std::uint16_t> below)
+			  std::vector<formats::tornworld::ZoneRow> torn, std::map<std::uint16_t, std::uint16_t> below,
+			  std::vector<std::uint8_t> calendar)
 		: tree_(image), zones_(std::move(zones)), towns_(std::move(towns)), gym_(std::move(gym)),
 		  walkways_(std::move(walkways)), listed_(std::move(listed)), holes_(std::move(holes)),
-		  hidden_(std::move(hidden)), torn_(std::move(torn)), below_(std::move(below)) {}
+		  hidden_(std::move(hidden)), torn_(std::move(torn)), below_(std::move(below)),
+		  calendar_(std::move(calendar)) {}
 
 	Result<std::optional<formats::tornworld::Tile>> origin(std::uint16_t zone) override {
 		const auto row = std::ranges::find(torn_, std::uint32_t{zone}, &formats::tornworld::ZoneRow::zone);
@@ -142,12 +145,12 @@ public:
 		}
 		return *read;
 	}
-	Result<std::uint8_t> weather(std::uint16_t zone) override {
+	Result<std::uint8_t> weather(std::uint16_t zone, std::uint16_t day) override {
 		if (zone >= zones_.size()) {
 			return fail("no zone " + std::to_string(zone));
 		}
 		constexpr std::size_t kWeatherByte = 2;  // of the bytes from 0x12
-		return zones_[zone].rest[kWeatherByte];
+		return weatherOn(calendar_, zones_[zone].rest[kWeatherByte], day);
 	}
 	Result<std::uint16_t> zoneFlags(std::uint16_t zone) override {
 		if (zone >= zones_.size()) {
@@ -188,6 +191,7 @@ private:
 	std::vector<HiddenItem> hidden_;
 	std::vector<formats::tornworld::ZoneRow> torn_;
 	std::map<std::uint16_t, std::uint16_t> below_;
+	std::vector<std::uint8_t> calendar_;  // kWeatherCalendar's bytes
 };
 
 // Overlay 9's listed records (`parseListed`).
@@ -312,11 +316,25 @@ Result<std::unique_ptr<FieldSource>> romFieldSource(const rom::Image &image) {
 	if (!below) {
 		return std::unexpected(below.error());
 	}
+	auto calendar = rom::codeAt(image, kWeatherCalendar, clock::kCalendarRows * kCalendarColumns);
+	if (!calendar) {
+		return fail("the weather's calendar: " + calendar.error().message);
+	}
 	return std::make_unique<RomSource>(image, std::move(*zones), std::move(towns), std::move(gym), std::move(*walkways),
 									   std::move(*listed), std::move(*holes), std::move(*hidden), std::move(*rows),
-									   std::move(*below));
+									   std::move(*below), std::vector<std::uint8_t>(calendar->begin(), calendar->end()));
 }
 
+Result<std::uint8_t> weatherOn(std::span<const std::uint8_t> calendar, std::uint8_t header, std::uint16_t day) {
+	if (header < kFirstCalendarWeather) {
+		return header;
+	}
+	const std::size_t column = header - kFirstCalendarWeather, at = day * kCalendarColumns + column;
+	if (column >= kCalendarColumns || at >= calendar.size()) {
+		return fail("the weather's calendar has no column " + std::to_string(column) + " on day " + std::to_string(day));
+	}
+	return calendar[at];
+}
 
 Result<std::vector<HiddenItem>> parseHiddenItems(std::span<const std::uint8_t> code) {
 	constexpr std::size_t kCount = 2, kZero = 4, kIndex = 6;

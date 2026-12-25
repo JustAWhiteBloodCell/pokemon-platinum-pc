@@ -191,9 +191,11 @@ public:
 			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});
 		return formats::ScriptRef{0, 3, 0};
 	}
-	Result<std::uint8_t> weather(std::uint16_t zone) override {
+	Result<std::uint8_t> weather(std::uint16_t zone, std::uint16_t day) override {
 		if (zone > 3)
 			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});
+		if (zone == 3)  // follows the calendar: snow on its row 59, 29 February
+			return static_cast<std::uint8_t>(day == 59 ? 6 : 0);
 		return static_cast<std::uint8_t>(zone == 1 ? 14 : 0);
 	}
 	// Zone 0 lets Fly and Teleport go, zone 1 is a cave Dig leaves, zone 2 is of map type 1.

@@ -245,6 +245,13 @@ inline constexpr std::uint16_t kFlashScript = 10015, kDefogScript = 10014, kChat
 inline constexpr std::uint16_t kPartySlotVariable = 0x8000;  // the member the scripts name and show
 inline constexpr std::uint16_t kCompanionFlag = 0x961;
 inline constexpr std::uint8_t kDarkWeather = 16, kFogWeather = 14;
+// The calendar (field-weather.md, The calendar): a header's weather from kFirstCalendarWeather on picks a column of
+// ARM9's table, a byte each, with a row for each day of a leap year. An error for a column or a day it has not.
+inline constexpr rom::CodeTable kWeatherCalendar{std::nullopt, 0xE98F4};
+inline constexpr std::size_t kCalendarColumns = 5;
+inline constexpr std::uint8_t kFirstCalendarWeather = 0x20;
+[[nodiscard]] Result<std::uint8_t> weatherOn(std::span<const std::uint8_t> calendar, std::uint8_t header,
+											 std::uint16_t day);
 // Set while Flash lights the dark and Defog holds the fog off, through every zone of the caves' map type.
 inline constexpr std::uint16_t kFlashFlag = 0x97A, kDefogFlag = 0x97B;
 inline constexpr std::uint16_t kMapTypeBits = 0x7F, kCaveMapType = 3;  // of the zone header's flags
@@ -364,8 +371,11 @@ struct FieldState {
 	std::optional<Climb> climb{};  // while 191 climbs a wall: the pad and the rules leave the player alone
 	std::optional<DoorExit> doorExit{};  // after a warp onto a door: the pad and the rules leave the player alone
 	std::optional<Passage> passage{};  // while a warp is left by and arrived from: the same
-	// The zone's weather: its header's, set on entering it; 195 and 196 clear it (script-commands/100-199.md, Commands
-	// 195 and 196).
+	// Today's row of the calendar (clock::calendarRow), which play sets from its clock each frame and entering a zone
+	// reads.
+	std::uint16_t calendarDay = 0;
+	// The zone's weather: its header's, or that day's by the calendar, set on entering it; 195 and 196 clear it
+	// (script-commands/100-199.md, Commands 195 and 196).
 	std::uint16_t weather = 0;
 	// Save section 6's record 2's zone (script-commands/500-599.md, Commands 512 and 284): the zone a map change left,
 	// set by every warp, 190 and party move but not by a walk across a border.
@@ -502,8 +512,8 @@ public:
 	virtual Result<std::vector<formats::Trigger>> triggers(std::uint16_t zone) = 0;
 	// The zone's own script file and message bank (its header's), for numbers 1-1999.
 	virtual Result<formats::ScriptRef> zoneScripts(std::uint16_t zone) = 0;
-	// The zone's weather, its header's byte 0x14 (encounter-tables.md).
-	virtual Result<std::uint8_t> weather(std::uint16_t zone) = 0;
+	// The zone's weather on that row of the calendar, by its header's byte 0x14 (`weatherOn`).
+	virtual Result<std::uint8_t> weather(std::uint16_t zone, std::uint16_t day) = 0;
 	// The zone header's u16 at +0x16: the map type in bits 0-6, Dig allowed bit 14, Fly and Teleport bit 15
 	// (field-movement.md, From the party menu).
 	virtual Result<std::uint16_t> zoneFlags(std::uint16_t zone) = 0;

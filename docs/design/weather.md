@@ -7,6 +7,9 @@ the simulation reads it.
 
 - The word is `sim::FieldState::weather`, or 717's effect while it holds. `FieldWorld::enter` applies Flash's and
   Defog's flags, and `entered` clears them on a warp out of the caves.
+- In the five zones that follow the calendar it is the day's, read on entering. The day is `FieldState::calendarDay`,
+  saved with the state; play sets it each frame from its own clock (berries.md, The state clock), whose first reading
+  is an input. The simulation does read the word: Flash's and Defog's use, command 789 and the battle's weather.
 - It goes a step every second frame of the field, as the game's (field-weather.md, Its clock); what stays over the ground
   moves with it every frame.
 - After a warp, seen by the camera's focus jumping, the weather is there at once; else the old one goes, then the new
@@ -23,4 +26,4 @@ Test: `weather_view`; with `PT_WEATHER_PICTURES=DIR` and `PT_ROM` it writes each
 ## Not done
 
 The lightning of 4 and 17, the glow of 20, the breath of 24 and 25, the slow closing of the dark in 16, 23's
-shake, the calendar's words, and the sounds of rain ([open-items.md](../open-items.md), O95).
+shake, and the sounds of rain ([open-items.md](../open-items.md), O95).

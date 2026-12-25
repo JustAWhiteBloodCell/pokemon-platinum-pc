@@ -2,6 +2,7 @@
 // same states across a save (field_test.cpp runs them).
 
 #include "field_test_parts.h"
+#include "sim/clock.h"
 
 void blocked() {
 	Run r;
@@ -481,6 +482,31 @@ void doors() {
 	PT_CHECK(!world.doorAt(9, 36, 5, table));  // no such zone
 }
 
+namespace {
+
+// A zone that follows the calendar takes the day's weather on entering it and keeps it when the day turns; the table's
+// columns go by the header's value, and there is none past its columns or its days.
+void calendarDays() {
+	Run r;
+	constexpr std::uint16_t kDatedZone = 3;  // TestSource::weather
+	for (const auto &[day, word] : {std::pair{58, 0}, {59, 6}, {60, 0}}) {
+		r.state.zone = kDatedZone;
+		r.state.calendarDay = static_cast<std::uint16_t>(day);
+		PT_CHECK(r.world.enter(r.state).has_value() && r.state.weather == word);
+		++r.state.calendarDay;
+		PT_CHECK(r.state.weather == word && sim::load(sim::save(r.state)) == r.state);
+	}
+	r.state.calendarDay = sim::clock::kCalendarRows;
+	PT_CHECK(!sim::load(sim::save(r.state)));
+	const std::array<std::uint8_t, 2 * sim::kCalendarColumns> table{1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+	constexpr std::uint8_t kFirst = sim::kFirstCalendarWeather;
+	PT_CHECK(sim::weatherOn(table, 14, 9) == 14 && sim::weatherOn(table, kFirst, 0) == 1);
+	PT_CHECK(sim::weatherOn(table, kFirst + 4, 1) == 10);
+	PT_CHECK(!sim::weatherOn(table, kFirst + 5, 0) && !sim::weatherOn(table, kFirst, 2) && !sim::weatherOn({}, kFirst, 0));
+}
+
+}  // namespace
+
 // A map load clears flags 0-63 and variables 0x4000-0x401F and nothing else (map-load.md).
 void mapLoadFlags() {
 	script::ScriptState s;
@@ -493,4 +519,5 @@ void mapLoadFlags() {
 	PT_CHECK(!*script::flag(s, 1) && !*script::flag(s, 63) && *script::flag(s, 64) && *script::flag(s, 0x4000));
 	PT_CHECK(*script::variable(s, 0x4000) == 0 && *script::variable(s, 0x401F) == 0);
 	PT_CHECK(*script::variable(s, 0x4020) == kMark && *script::variable(s, 0x8000) == kMark);
+	calendarDays();
 }

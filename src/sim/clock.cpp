@@ -24,6 +24,11 @@ std::uint32_t dayCount(const Moment &m) {
 	return year * kDaysInYear + leapDaysBefore + inYear;
 }
 
+std::uint16_t calendarRow(const Moment &m) {
+	constexpr std::uint8_t kLeapYear = 0;  // 2000: every day has its own row
+	return static_cast<std::uint16_t>(dayCount({.year = kLeapYear, .month = m.month, .day = m.day}));
+}
+
 std::uint64_t seconds(const Moment &m) {
 	return std::uint64_t{dayCount(m)} * kSecondsInDay + std::uint64_t{m.hour} * kSecondsInHour +
 		   std::uint64_t{m.minute} * kSecondsInMinute + m.second;

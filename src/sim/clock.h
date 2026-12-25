@@ -33,6 +33,11 @@ struct Passed {
 [[nodiscard]] std::uint32_t dayCount(const Moment &m);
 [[nodiscard]] std::uint64_t seconds(const Moment &m);
 
+// The day's row in a table with one for each day of a leap year, from 0 (tools/harness/weather_calendar.py): without a
+// 29 February its row is passed over.
+inline constexpr std::uint16_t kCalendarRows = 366;
+[[nodiscard]] std::uint16_t calendarRow(const Moment &m);
+
 // The flags a new day clears (tools/harness/berry_clock.py): 0xAA0-0xB5F.
 inline constexpr std::uint16_t kFirstDailyFlag = 0xAA0, kLastDailyFlag = 0xB5F;
 

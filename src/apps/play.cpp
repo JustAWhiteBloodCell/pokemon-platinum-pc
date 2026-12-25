@@ -135,6 +135,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	if (*y != sim::FieldWorld::noHeight) {
 		start.y = static_cast<std::int32_t>(*y);
 	}
+	start.calendarDay = sim::clock::calendarRow(startReading(options.date, options.hour, options.minute, options.second));
 	if (auto entered = game->world_->enter(start, options.scripts); !entered) {
 		return std::unexpected(entered.error());
 	}

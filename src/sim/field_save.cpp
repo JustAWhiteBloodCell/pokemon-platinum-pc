@@ -10,6 +10,7 @@
 #include "script/movement.h"
 #include "sim/field_parts.h"
 #include "sim/map_block.h"
+#include "sim/clock.h"
 
 namespace pt::sim {
 
@@ -23,7 +24,7 @@ constexpr std::size_t kDistortionSize = 1 + 2 + 3 + 7 + 8 + 4;
 // The Canalave Gym's lift ride (map_block::Ride): a flag, the lift and the frame.
 constexpr std::size_t kLiftRideSize = 1 + 1 + 2;
 constexpr std::uint64_t kMostRegion = 15;  // the game saves the region in 4 bits
-constexpr std::uint32_t kVersion = 54;
+constexpr std::uint32_t kVersion = 55;
 // 107's two shifts: three words each.
 constexpr std::size_t kShiftsSize = 2 * 3 * 4;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
@@ -74,6 +75,7 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, s.climb ? s.climb->next : 0, 2);
 	put(out, s.climb && s.climb->last ? 1 : 0, 1);
 	put(out, s.weather, 2);
+	put(out, s.calendarDay, 2);
 	put(out, s.push ? 1 : 0, 1);
 	put(out, s.push ? s.push->person : 0, 2);
 	put(out, s.push ? s.push->elapsed : 0, 2);
@@ -310,6 +312,10 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		s.climb = Climb{static_cast<std::uint16_t>(climbed), static_cast<std::uint16_t>(savedNext), savedLast == 1};
 	}
 	s.weather = static_cast<std::uint16_t>(get(bytes, at, 2));
+	s.calendarDay = static_cast<std::uint16_t>(get(bytes, at, 2));
+	if (s.calendarDay >= clock::kCalendarRows) {
+		return fail("the field state has a day the calendar has not");
+	}
 	const auto pushing = get(bytes, at, 1), pushed = get(bytes, at, 2), pushElapsed = get(bytes, at, 2);
 	const auto falling = get(bytes, at, 1), fallen = get(bytes, at, 2), fallKindByte = get(bytes, at, 1),
 			   fallValue = get(bytes, at, 1), fallElapsed = get(bytes, at, 2);

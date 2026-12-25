@@ -379,6 +379,7 @@ public:
 	void countFrame() {
 		sim::wild::advance(wild_.playTime, 1);
 		++clockFrames_;
+		state_.calendarDay = sim::clock::calendarRow(now());
 	}
 	const std::optional<sim::battle::BattleState> &battle() const { return wild_.battle; }
 	// The entry of a trainer's line of a kind, none when they have none (formats::trainerLine).

@@ -511,7 +511,7 @@ Result<void> FieldWorld::enter(FieldState &state, const script::ScriptState &scr
 	}
 	state.people = std::move(*p);
 	state.people.insert(state.people.end(), carried.begin(), carried.end());
-	auto weather = source_->weather(state.zone);
+	auto weather = source_->weather(state.zone, state.calendarDay);
 	if (!weather) {
 		return std::unexpected(weather.error());
 	}

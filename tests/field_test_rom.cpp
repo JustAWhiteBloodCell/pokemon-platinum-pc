@@ -79,6 +79,15 @@ void playersRom() {
 		if (!source)
 			return;
 	}
+	// The zones that follow the calendar, on rows tools/harness/weather_calendar.py warps to them on.
+	struct Dated {
+		std::uint16_t zone, day;
+		std::uint8_t weather;
+	};
+	for (const auto &[zone, day, weather] : {Dated{371, 62, 3}, {371, 63, 2}, {373, 72, 2}, {373, 105, 1}, {383, 254, 7},
+											 {383, 255, 6}, {340, 219, 5}, {340, 220, 6}, {165, 74, 11}, {165, 75, 5}}) {
+		PT_CHECK((*source)->weather(zone, day) == weather);
+	}
 	// The towns as tools/harness/field_fly.py flies to them: rows 1 and 6 open on entry, rows 15, 19 and 20 do not.
 	auto towns = (*source)->towns();
 	PT_CHECK(towns && towns->size() == sim::kTownCount);

@@ -16,6 +16,10 @@ void counts() {
 	PT_CHECK(sc::dayCount({26, 1, 1, 4, 0, 0, 0}) == 9497);  // the harness's 1 January 2026
 	PT_CHECK(sc::dayCount({0, 1, 1, 6, 0, 0, 0}) == 0 && sc::dayCount({0, 3, 1, 3, 0, 0, 0}) == 60);  // 2000 is leap
 	PT_CHECK(sc::dayCount({1, 3, 1, 4, 0, 0, 0}) == 366 + 59);
+	// The calendar's rows: 1 March has the same one in 2026 and in 2028, a leap year, and 31 December the last.
+	PT_CHECK(sc::calendarRow({26, 1, 1}) == 0 && sc::calendarRow({26, 2, 28}) == 58 && sc::calendarRow({28, 2, 29}) == 59);
+	PT_CHECK(sc::calendarRow({26, 3, 1}) == 60 && sc::calendarRow({28, 3, 1}) == 60);
+	PT_CHECK(sc::calendarRow({26, 12, 31}) == sc::kCalendarRows - 1 && sc::calendarRow({28, 12, 31}) == sc::kCalendarRows - 1);
 	PT_CHECK(sc::seconds({0, 1, 2, 0, 1, 2, 3}) == 86400 + 3723);
 	for (const sc::Moment m : {sc::Moment{26, 1, 1, 4, 12, 0, 0}, sc::Moment{24, 2, 29, 4, 23, 59, 59},
 							   sc::Moment{0, 1, 1, 6, 0, 0, 0}, sc::Moment{99, 12, 31, 4, 1, 2, 3}}) {

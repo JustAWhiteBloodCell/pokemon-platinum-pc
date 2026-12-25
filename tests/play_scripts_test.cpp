@@ -244,6 +244,31 @@ void giratinaOriginBattle(const rom::Image &image, apps::PlayOptions options) {
 	         foe.ability == kLevitate && foe.types[0] == kGhost && foe.types[1] == kDragon);
 }
 
+// Zone 373's weather follows the calendar by the date play begins on, and by play's own clock once its frames pass
+// midnight (tools/harness/weather_calendar.py: 2 on 13 March, 1 on 15 April).
+void calendarWeather(const rom::Image &image, apps::PlayOptions options) {
+	constexpr std::uint16_t kDatedZone = 373;
+	options.zone = kDatedZone;
+	options.at.reset();
+	options.scripts = {};
+	for (const auto &[month, day, word] : {std::tuple{3, 13, 2}, {4, 15, 1}}) {
+		options.date = {26, static_cast<std::uint8_t>(month), static_cast<std::uint8_t>(day)};
+		options.hour = 23;
+		options.minute = options.second = 59;
+		auto g = apps::Game::create(image, options);
+		PT_CHECK(g && (*g)->state().weather == word);
+		if (!g) {
+			continue;
+		}
+		const std::uint16_t today = (*g)->state().calendarDay;
+		constexpr int kPastMidnight = 120;  // frames, two seconds
+		for (int f = 0; f < kPastMidnight; ++f) {
+			(*g)->countFrame();
+		}
+		PT_CHECK((*g)->state().calendarDay == today + 1 && (*g)->state().weather == word);
+	}
+}
+
 // A zone's level scripts (field-movement.md, Level scripts): the Valley Windworks' entry script places Drifloon on a
 // Friday only, before its people are placed; Sandgem's row (variable 0x4071 at 1) starts script 3 on the first idle
 // frame, and with the variable 0 nothing starts; the Sunyshore Gym's sets its walkways up.

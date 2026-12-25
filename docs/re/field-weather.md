@@ -10,7 +10,10 @@ The names (rain, snow) say how a kind looks.
   warp or over a grid's edge. `confirmed` for warps by `tools/harness/weather_kinds.py`: Route 201's byte set to each
   of 0-30 before a warp gives that word, and that picture.
 - Values 0x20-0x24 (zones 371, 373, 383, 340 and 165) pick a column of a calendar: a row of 5 bytes for each day of the
-  year at 0x020E98F4, 366 rows; a year that is not a leap year skips February's last.
+  year at 0x020E98F4, 366 rows; a year that is not a leap year passes over the row of 29 February. `confirmed` by
+  `tools/harness/weather_calendar.py`: a warp to each zone on four dates of 2026 and 2028, 20 of 20 as the table says.
+  The date is the RTC's (its cache at 0x021BF5D8), not the last reading the save keeps, which changes nothing. While the
+  DS clock's change is punished the row is 1 (`likely`, the explainer's; the engine has no such time).
 - Flag 0x97A (command 464, Flash) makes the word 0 where it would be 16, and 0x97B (465, Defog) where it would be 14.
   Both hold through warps between zones of map type 3 (the header's u16 at 0x16, bits 0-6); a warp into any other type
   clears both, before the new zone's word is chosen. `confirmed` by `tools/harness/weather_zones.py`: zones 284 (16) and
