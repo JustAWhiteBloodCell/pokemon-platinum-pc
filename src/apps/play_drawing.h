@@ -308,10 +308,16 @@ private:
 	// The same for the tile at x, z.
 	rom::Result<float> sunkAt(std::uint16_t zone, std::int32_t x, std::int32_t z, bool isFree);
 	rom::Result<void> drawMovers(const sim::FieldState &state, const render::Matrix &view);
+	// A pose of a model that moves, `at` from its own origin.
+	void drawPose(const MoverModel &model, std::size_t shown, const std::array<float, 3> &at);
+	// The poses gone by since the field started.
+	std::uint64_t movedFor(const sim::FieldState &state) const;
 	// Starts the slope the player steps onto, if any.
 	rom::Result<void> stepOnSlope(const sim::FieldState &state);
 	// The pose of a mover to draw now.
 	rom::Result<std::size_t> poseOf(const sim::FieldState &state, Mover &mover);
+	// FNV-1a over an image's size, wrapping and texels: two images with the same key are the same texture.
+	static std::uint64_t keyOf(const assets::ZoneImage &image);
 	// The texture of an image: the one made before from the same texels, or a new one.
 	rom::Result<std::shared_ptr<const render::Texture>> textureOf(std::uint64_t key, const assets::ZoneImage &image);
 	// Draws the break shown, loading its frames the first time a kind is shown.
@@ -352,7 +358,7 @@ private:
 	// `loops`. Loaded the first time, kept by the first animation.
 	rom::Result<const Frame *> effectFrame(std::uint32_t model, std::span<const std::uint32_t> animations, std::size_t at,
 										   bool loops = false);
-	rom::Result<void> drawGymWater(std::uint16_t zone);
+	rom::Result<void> drawGymWater(const sim::FieldState &state);
 	// The berry patch a person is; null for another.
 	const sim::berries::Patch *patchOf(const sim::Person &person) const;
 	// The look a person has now: a berry patch's is its plant's.
@@ -495,8 +501,8 @@ private:
 	std::optional<script::Walkways> shownWalkways_;
 	std::optional<sim::WalkwayRooms> walkwayRooms_;  // read when walkways are first shown
 	std::optional<std::int32_t> shownWater_;
-	std::optional<std::uint16_t> waterZone_;  // the zone whose textures waterFrame_ wears
-	std::optional<Frame> waterFrame_;
+	std::optional<std::uint16_t> waterZone_;  // the zone whose textures waterModel_ wears
+	std::optional<MoverModel> waterModel_;
 	std::vector<sim::map_block::GymModel> shownModels_;
 	std::optional<std::uint16_t> gymModelZone_;       // the zone whose textures gymModelFrames_ wear
 	std::map<std::uint32_t, Frame> gymModelFrames_;  // by model

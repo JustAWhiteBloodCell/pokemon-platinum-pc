@@ -90,10 +90,13 @@ struct ZoneDoor {
 };
 
 // A building model loaded alone (ZoneOptions::props): `scene` holds the model at the origin, at rest, and for one of
-// ZoneOptions::posed, then at each frame of its first animation (as a door's are found).
+// ZoneOptions::posed, then at each frame of its first animation (as a door's are found). One that moves by itself has
+// its poses too, if ZoneOptions::poses is given.
+struct ZonePoses;
 struct ZoneProp {
 	std::uint32_t model = 0;
 	std::vector<ZoneScene> scene;
+	std::shared_ptr<const ZonePoses> poses{};
 };
 
 // Where a placed building of ZoneOptions::anchors stands, in the scene's units.
@@ -103,7 +106,6 @@ struct ZoneAnchor {
 };
 
 // A placed building that moves (docs/re/moving-models.md): its poses (zone_animations.h) and where it stands.
-struct ZonePoses;
 struct ZoneMover {
 	std::shared_ptr<const ZonePoses> poses;
 	std::array<float, 3> at{};

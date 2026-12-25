@@ -12,38 +12,39 @@ constexpr float kMiddle = 256;
 
 }  // namespace
 
-rom::Result<void> PlayDrawing::drawGymWater(std::uint16_t zone) {
+rom::Result<void> PlayDrawing::drawGymWater(const sim::FieldState &state) {
 	if (!shownWater_) {
 		return {};
 	}
-	if (waterZone_ != zone) {
+	if (waterZone_ != state.zone) {
 		assets::ZoneOptions options;
 		options.cells = false;
 		options.props = {kWaterModel};
-		auto loaded = assets::loadZone(image_, tree_, store_, zone, options);
+		options.poses = &poseCache_;
+		auto loaded = assets::loadZone(image_, tree_, store_, state.zone, options);
 		if (!loaded) {
-			return std::unexpected(rom::Error{"the water in zone " + std::to_string(zone) + ": " + loaded.error().message});
+			return std::unexpected(rom::Error{"the water in zone " + std::to_string(state.zone) + ": " + loaded.error().message});
 		}
-		waterFrame_.reset();
-		if (!loaded->props.empty()) {
-			auto frame = frameOf(loaded->props.front().scene.front(), true);
-			if (!frame) {
-				return std::unexpected(frame.error());
+		waterModel_.reset();
+		if (!loaded->props.empty() && loaded->props.front().poses) {
+			MoverModel model{loaded->props.front().poses, {}};
+			for (const assets::ZoneImage &image : model.poses->images) {
+				auto texture = textureOf(keyOf(image), image);
+				if (!texture) {
+					return std::unexpected(texture.error());
+				}
+				model.textures.push_back(std::move(*texture));
 			}
-			waterFrame_ = std::move(*frame);
+			waterModel_ = std::move(model);
 		}
-		waterZone_ = zone;
+		waterZone_ = state.zone;
 	}
-	if (!waterFrame_) {
+	if (!waterModel_) {
 		return {};  // refused when loaded, with a note
 	}
 	const float height = static_cast<float>(*shownWater_) / 4096;
-	addFrame(*waterFrame_, [&](render::Vertex v) {
-		v.position[0] += kMiddle;
-		v.position[1] += height;
-		v.position[2] += kMiddle;
-		return v;
-	}, batches_);
+	const assets::ZonePoses::Round &round = waterModel_->poses->rounds.front();
+	drawPose(*waterModel_, round.first + static_cast<std::size_t>(movedFor(state) % round.count), {kMiddle, height, kMiddle});
 	return {};
 }
 

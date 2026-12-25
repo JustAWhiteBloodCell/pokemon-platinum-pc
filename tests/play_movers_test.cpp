@@ -1,6 +1,7 @@
 // The models that move by themselves, drawn (docs/re/moving-models.md).
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -176,6 +177,32 @@ void switchesTurn(const rom::Image &image, const fs::Tree &tree, const apps::Pla
 	PT_CHECK(in != out && shown(0, script::WaterMove{1, 90}) == out && shown(0, script::WaterMove{1, 0}) == in);
 }
 
+// The Pastoria Gym (zone 122): its water moves a pose every 2 frames, 121 to a round.
+void gymWater(const rom::Image &image, const fs::Tree &tree, const apps::PlayOptions &base) {
+	auto stage = stageAt(image, tree, base, 122, {13, 30});
+	if (!stage) {
+		return;
+	}
+	constexpr std::int32_t kMiddleLevel = 0x20000;
+	constexpr std::uint64_t kRound = 242;
+	const auto dry = stage->shown(kStart);
+	stage->drawing->showGymWater(kMiddleLevel);
+	const auto first = stage->shown(kStart), same = stage->shown(kStart + 1), next = stage->shown(kStart + 2);
+	PT_CHECK(!first.empty() && first != dry && same == first && next != first);
+	PT_CHECK(stage->shown(kStart + kRound) == first);
+	// In 16 frames the lines move 2 pixels left and 2 down, as in the game's pictures.
+	const auto later = stage->shown(kStart + 16);
+	constexpr std::size_t kWide = 256, kLeft = 2, kDown = 2;
+	int same16 = 0, all = 0;
+	for (std::size_t y = 68; y < 104; ++y) {
+		for (std::size_t x = 152; x < 208; ++x, ++all) {
+			const std::size_t from = (y * kWide + x) * 4, to = ((y + kDown) * kWide + x - kLeft) * 4;
+			same16 += std::abs(first[from] - later[to]) <= 24 ? 1 : 0;
+		}
+	}
+	PT_CHECK(same16 * 10 > all * 9);
+}
+
 }  // namespace
 
 void modelsMove(const rom::Image &image, const apps::PlayOptions &base) {
@@ -185,6 +212,7 @@ void modelsMove(const rom::Image &image, const apps::PlayOptions &base) {
 	slopePlays(image, tree, base);
 	sunkInMud(image, tree, base);
 	switchesTurn(image, tree, base);
+	gymWater(image, tree, base);
 }
 
 }  // namespace pt::play_test

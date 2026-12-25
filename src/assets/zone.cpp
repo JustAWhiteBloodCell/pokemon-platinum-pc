@@ -561,6 +561,14 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 			}
 			scene.props.push_back({model, {}});
 			scene.props.back().scene.push_back(alone.finish());
+			if (options.poses != nullptr && playsOf(tree, model) == Plays::Always) {
+				auto poses = posesOf(tree, store, *options.poses, model, Plays::Always, *mesh, sets, sources);
+				if (poses) {
+					scene.props.back().poses = std::move(*poses);
+				} else {
+					notes.push_back("prop " + std::to_string(model) + " stands still: " + poses.error().message);
+				}
+			}
 			if (!std::ranges::contains(options.posed, model)) {
 				continue;
 			}

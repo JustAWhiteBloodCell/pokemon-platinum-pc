@@ -43,6 +43,11 @@ two moves of their textures, 21 frames each. 4 frames into a step onto 0xDA the 
 once, over 20 frames of it (38 to 40 of the DS), and then the slope is as before. Walking down, the second goes on as the
 first begins. `confirmed` (`slope`).
 
+## The Pastoria Gym's water
+
+242, the water's surface, has one move of its textures, 121 frames long, in the list as one that runs by itself. In the
+game's pictures of zone 122 it changes every 2 frames of the DS, 50 changes in 100 frames, as the others do.
+
 ## The water switches
 
 239, 240 and 241 are the Pastoria Gym's switches, for levels 2, 1 and 0 of its water

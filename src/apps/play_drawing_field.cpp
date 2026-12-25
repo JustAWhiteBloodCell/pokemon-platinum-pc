@@ -726,7 +726,7 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	if (auto drawn = drawGymModels(state.zone); !drawn) {
 		return std::unexpected(drawn.error());
 	}
-	if (auto drawn = drawGymWater(state.zone); !drawn) {
+	if (auto drawn = drawGymWater(state); !drawn) {
 		return std::unexpected(drawn.error());
 	}
 	if (auto drawn = drawBreak(state); !drawn) {

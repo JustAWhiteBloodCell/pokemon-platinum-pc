@@ -6,7 +6,11 @@ player's height (record + 0x74) may be written, and up is pressed for one step. 
 - from (13, 22), at 0, up onto (13, 21), behaviour 0x56: the player moves, at 0; at 32.0, written, they stay;
 - from the door, (13, 42) at 64.0, up 16 tiles: the player comes down the stairs to 32.0 at (13, 37) and stays at
   32.0, the water's height, to (13, 26), crossing the 0x57 tiles at z 35, 33, 29 and 27.
-The explainer named the rule (0x58 at 64.0 is its reading, not run). About 1 min. usage: run.sh field_water.py ROM
+- the switch on (3, 6) pressed (script_water_switch.py), which puts the water at level 2, then the player's record moved
+  beside a tile of behaviour 0x58: from (6, 28) up onto (6, 27) and from (6, 24) down onto (6, 25) they move at 64.0, and
+  stay at 32.0 and 0. The step the other way is the control: a record moved farther off, as to (1, 37), cannot walk at
+  all. With the water at level 0 they stay on (6, 28) at 64.0 too.
+The explainer named the rule. About 2 min. usage: run.sh field_water.py ROM
 """
 import struct
 import sys
@@ -14,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import script_commands as sc  # noqa: E402
+import script_water_switch  # noqa: E402
 from nds import ROOT, Nds  # noqa: E402
 from script_commands import words  # noqa: E402
 
@@ -54,6 +59,27 @@ def walked(nds: Nds, x: int, z: int, height, steps: int = 1) -> list:
     return trail
 
 
+def put(nds: Nds, x: int, z: int, height: int) -> None:
+    """Moves the player's record to a tile near by: its tile and the one before, and its place in 16.16."""
+    at = {0x58: x, 0x60: z, 0x64: x, 0x6C: z, 0x70: (x << 16) + 0x8000, 0x74: height, 0x78: (z << 16) + 0x8000}
+    for offset, value in at.items():
+        nds.w32(sc.PLAYER_RECORD + offset, value)
+    nds.run(4)
+
+
+def stepped(nds: Nds, x: int, z: int, height: int, key: str) -> tuple:
+    """Where a press of `key` takes the player, put on (x, z) at `height`."""
+    put(nds, x, z, height)
+    nds.hold(key)
+    for _ in range(40):
+        nds.run(1)
+        if where(nds)[:2] != (x, z):
+            break
+    nds.hold()
+    nds.run(20)
+    return where(nds)
+
+
 def main() -> int:
     nds = Nds(sys.argv[1], jit=False, battery=ROOT / ".harness/battery/field_timing")
     failed = 0
@@ -72,6 +98,16 @@ def main() -> int:
     tiles = [(t[0], t[1]) for t in got]
     check("up from the door", tiles == [(13, 42 - k) for k in range(17)] and got[0][2] == LEVEL[2]
           and all(t[2] == LEVEL[1] for t in got[5:]), got)
+    for level, switch in ((2, (3, 6)), (0, (9, 14))):
+        script_water_switch.pressed(nds, *switch, 1)
+        nds.run(120)
+        for (x, z), key, back, step in (((6, 28), "up", "down", -1), ((6, 24), "down", "up", 1)):
+            control = stepped(nds, x, z, LEVEL[2], back)
+            check(f"level {level}, the control from {(x, z)}", control[:2] == (x, z - step), control)
+            for height in LEVEL.values():
+                got = stepped(nds, x, z, height, key)
+                enters = level == 2 and height == LEVEL[2]
+                check(f"level {level}, {key} from {(x, z)} at {height}", got == (x, z + step * enters, height), got)
     return 1 if failed else 0
 
 

@@ -70,10 +70,7 @@ std::size_t characterFrame(const sim::Person &person, std::size_t frames) {
 	return characterFrame(as, frames);
 }
 
-namespace {
-
-// FNV-1a over an image's size, wrapping and texels: two images with the same key are the same texture.
-std::uint64_t keyOf(const assets::ZoneImage &image) {
+std::uint64_t PlayDrawing::keyOf(const assets::ZoneImage &image) {
 	std::uint64_t key = 14695981039346656037ull;
 	const auto mix = [&](std::uint64_t v) { key = (key ^ v) * 1099511628211ull; };
 	mix(image.image.width);
@@ -84,8 +81,6 @@ std::uint64_t keyOf(const assets::ZoneImage &image) {
 	}
 	return key;
 }
-
-}  // namespace
 
 rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &renderer, const rom::Image &image,
 															  const fs::Tree &tree, cache::Store *store,

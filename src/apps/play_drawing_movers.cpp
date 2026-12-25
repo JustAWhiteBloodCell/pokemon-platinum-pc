@@ -107,9 +107,13 @@ rom::Result<void> PlayDrawing::stepOnSlope(const sim::FieldState &state) {
 	return {};
 }
 
+std::uint64_t PlayDrawing::movedFor(const sim::FieldState &state) const {
+	return (state.frames - started_) / kPoseFrames;
+}
+
 rom::Result<std::size_t> PlayDrawing::poseOf(const sim::FieldState &state, Mover &mover) {
 	const assets::ZonePoses &poses = *moverModels_[mover.model].poses;
-	const std::uint64_t frame = (state.frames - started_) / kPoseFrames;
+	const std::uint64_t frame = movedFor(state);
 	const auto looped = [&](std::size_t round) {
 		const bool isThere = round < poses.rounds.size() && poses.rounds[round].count > 0;
 		const assets::ZonePoses::Round &r = poses.rounds[isThere ? round : 0];
@@ -146,6 +150,28 @@ rom::Result<std::size_t> PlayDrawing::poseOf(const sim::FieldState &state, Mover
 	return std::size_t{0};
 }
 
+void PlayDrawing::drawPose(const MoverModel &model, std::size_t shown, const std::array<float, 3> &at) {
+	const assets::ZonePoses &poses = *model.poses;
+	const assets::ZonePoses::Pose &pose = poses.poses[shown];
+	const auto base = static_cast<std::uint32_t>(vertices_.size());
+	poses.eachVertex(pose, [&](const assets::ZoneVertex &v) {
+		const auto [x, y, z] = v.position;
+		vertices_.push_back({{x + at[0], y + at[1], z + at[2]},
+							 assets::isLit(v) ? assets::lit(v, light_, light_.onZone) : v.color, v.uv});
+	});
+	const assets::ZonePoses::Shape &shape = poses.shapes[pose.shape];
+	for (const assets::ZoneBatch &b : shape.batches) {
+		const auto first = static_cast<std::uint32_t>(indices_.size());
+		for (std::uint32_t i = b.first; i < b.first + b.count; ++i) {
+			indices_.push_back(shape.indices[i] + base);
+		}
+		const render::Texture *texture = b.image ? model.textures[*b.image].get() : nullptr;
+		// What is not translucent goes before the zone's water, as the DS draws it.
+		(b.translucent ? batches_ : reflections_)
+			.push_back({first, b.count, {texture, b.blend ? render::Blend::Mix : render::Blend::None, b.polygonId, b.fogged}});
+	}
+}
+
 rom::Result<void> PlayDrawing::drawMovers(const sim::FieldState &state, const render::Matrix &view) {
 	if (auto stepped = stepOnSlope(state); !stepped) {
 		return stepped;
@@ -167,24 +193,7 @@ rom::Result<void> PlayDrawing::drawMovers(const sim::FieldState &state, const re
 		if (!shown) {
 			return std::unexpected(shown.error());
 		}
-		const auto &pose = poses.poses[*shown];
-		const auto base = static_cast<std::uint32_t>(vertices_.size());
-		poses.eachVertex(pose, [&](const assets::ZoneVertex &v) {
-			const auto [x, y, z] = v.position;
-			vertices_.push_back({{x + mover.at[0], y + mover.at[1], z + mover.at[2]},
-								 assets::isLit(v) ? assets::lit(v, light_, light_.onZone) : v.color, v.uv});
-		});
-		const assets::ZonePoses::Shape &shape = poses.shapes[pose.shape];
-		for (const assets::ZoneBatch &b : shape.batches) {
-			const auto first = static_cast<std::uint32_t>(indices_.size());
-			for (std::uint32_t i = b.first; i < b.first + b.count; ++i) {
-				indices_.push_back(shape.indices[i] + base);
-			}
-			const render::Texture *texture = b.image ? model.textures[*b.image].get() : nullptr;
-			// What is not translucent goes before the zone's water, as the DS draws it.
-			(b.translucent ? batches_ : reflections_)
-				.push_back({first, b.count, {texture, b.blend ? render::Blend::Mix : render::Blend::None, b.polygonId, b.fogged}});
-		}
+		drawPose(model, *shown, mover.at);
 	}
 	return {};
 }
