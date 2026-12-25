@@ -1,28 +1,55 @@
 # 3D models (BMD0)
 
-ROM `CPUE` rev 0. Evidence, static, checked 2026-12-06:
+The model files of the ROM: the container they share with texture sets and animations, the MDL0 block, and the
+geometry it draws. ROM `CPUE` rev 0. Evidence is static, checked 2026-12-06, except where a row names a harness run
+or the game's pictures.
 
-- `tools/re/check_models.py ROM.nds` reads 1,698 models: 1,032 `BMD0` files and 666 embedded in the map blocks of
-  `fielddata/land_data/land_data.narc` (found by their tag; the map block's own layout is B6's). It passes every claim
-  marked `confirmed` here. Every model decodes completely: nodes, render commands, materials, and every display list
-  to its last word.
+`tools/re/check_models.py ROM.nds`:
+
+| Fact | Value |
+|---|---|
+| Models read | 1,698 |
+| `BMD0` files | 1,032 |
+| Models embedded in the map blocks of `fielddata/land_data/land_data.narc` | 666, found by their tag; the map block's own layout is B6's |
+| Claims marked `confirmed` here | the tool passes every one |
+| Decoding | every model decodes completely: nodes, render commands, materials, and every display list to its last word |
 
 What the render commands and the geometry commands do when drawn is the DS's 3D engine. Where this file says so, it
 is `likely` from public hardware documentation, or a `guess` from public knowledge of the format, until a drawn frame
-is compared with the harness. Textures are in [textures.md](textures.md); joint animation in
-[animations-3d.md](animations-3d.md). Numbers in the DS's fixed point have 12 fraction bits: 4096 is 1.0.
+is compared with the harness.
+
+- Textures: [textures.md](textures.md). Joint animation: [animations-3d.md](animations-3d.md).
+- Fixed point: numbers in the DS's fixed point have 12 fraction bits.
+
+    4096 = 1.0
 
 ## The container
 
-Models, texture sets and animations share one container. `confirmed` for every line, on all 1,881 such files.
+Models, texture sets and animations share one container. `confirmed` for every line of this section, on all 1,881
+such files.
 
-**Header**, 16 bytes and then one offset a block: the four-byte tag (`BMD0`, `BTX0`, `BCA0`); the bytes FF FE; a
-version (2 for models, 1 for the others); the file's size; the header's size, 16; the number of blocks; then each
-block's offset. The first block follows the offsets. Each block begins with its tag and its size, and reaches exactly
-the next block or the end of the file. A model embedded in a map block is followed by the map block's other data, so
-there the size is the model's and not what follows it.
+### Header
 
-**Name dictionary.** A list of named entries, found throughout:
+16 bytes, then one offset a block. In order:
+
+| Field | Value |
+|---|---|
+| Tag | four bytes: `BMD0`, `BTX0`, `BCA0` |
+| Bytes | FF FE |
+| Version | 2 for models, 1 for the others |
+| File size | the file's size |
+| Header size | 16 |
+| Block count | the number of blocks |
+| Block offsets | each block's offset |
+
+- The first block follows the offsets.
+- Each block begins with its tag and its size, and reaches exactly the next block or the end of the file.
+- A model embedded in a map block is followed by the map block's other data. There the size is the model's and not
+  what follows it.
+
+### Name dictionary
+
+A list of named entries, found throughout:
 
 | Offset | Size | Field |
 |---|---|---|
@@ -38,8 +65,9 @@ there the size is the model's and not what follows it.
 | | entry size x count | The entries |
 | then | 16 x count | Names, 1-16 bytes, padded with zero bytes |
 
-The dictionary's size is exactly lookup, entries and names. Every file of these three kinds holds one item: one
-model, one animation; texture sets hold many textures.
+    dictionary size = lookup + entries + names   (exactly)
+
+Every file of these three kinds holds one item: one model, one animation; texture sets hold many textures.
 
 ## The model block (MDL0)
 
@@ -73,11 +101,17 @@ Offsets from the start of the model. `confirmed` unless said otherwise.
 | 0x3C | 4 | Its inverse |
 | 0x40 | | The node dictionary, then the nodes' data |
 
-The four counts are exactly those of the display lists (below), in every model. The box times its scale holds the
-vertex positions times the position scale (within 2 raw units) in 1,332 of 1,698 models, and in 1,274 of the 1,302
-whose nodes all leave positions where they are: `likely` that it bounds the model at rest.
+- The four counts are exactly those of the display lists (below), in every model.
+- Sections follow each other in the order of the offsets: nodes, render commands, materials, shapes, skinning
+  matrices.
 
-Sections follow each other in the order of the offsets: nodes, render commands, materials, shapes, skinning matrices.
+The box: `likely` that it bounds the model at rest. Evidence: the box times its scale holds the vertex positions times
+the position scale (within 2 raw units) in these models:
+
+| Models | Box holds them |
+|---|---|
+| All | 1,332 of 1,698 |
+| Those whose nodes all leave positions where they are | 1,274 of 1,302 |
 
 ### Nodes
 
@@ -85,21 +119,45 @@ The node dictionary's entries are 4 bytes: the node's offset from the start of t
 
 | Offset | Size | Field |
 |---|---|---|
-| 0 | 2 | Flags: bit 0 no translation, bit 1 no rotation, bit 2 no scale, bit 3 rotation is a pivot; bits 4-7 the pivot's index; bit 8 the pivot is -1; bits 9-10 flip the signs of C and D; bits 11-15 always set |
+| 0 | 2 | Flags (below) |
 | 2 | 2 | Without rotation: 1.0. With a full rotation: its first element |
 | then | 12 | Translation, x, y and z, 32-bit, if bit 0 is clear |
 | then | 4 or 16 | Rotation, if bit 1 is clear: a pivot (A and B, 16-bit) if bit 3 is set, else the other 8 elements of a 3x3 matrix, 16-bit, row by row |
 | then | 24 | Scale, if bit 2 is clear: x, y and z, then their inverses (0 for a scale of 0) |
 
-`confirmed`: the parts present add up so that the last node ends where the render commands begin, in every model;
-full rotations are orthonormal; scales are followed by their inverses.
+| Flag bits | Meaning |
+|---|---|
+| 0 | No translation |
+| 1 | No rotation |
+| 2 | No scale |
+| 3 | Rotation is a pivot |
+| 4-7 | The pivot's index |
+| 8 | The pivot is -1 |
+| 9-10 | Flip the signs of C and D |
+| 11-15 | Always set |
+
+`confirmed`:
+- The parts present add up so that the last node ends where the render commands begin, in every model.
+- Full rotations are orthonormal.
+- Scales are followed by their inverses.
+
+#### Rotation
 
 **Pivot rotations.** A rotation with one element ±1 and the rest of its row and column zero is stored as that
-element's position (0-8, row by row) and two numbers A and B. The four elements left, in reading order, are A, B, C,
-D, where C is B and D is A, each with its sign flipped by its bit. `confirmed` that A and B are a unit pair and that,
-built this way, every pivot rotation in the ROM (273 in models, 24,538 in animations) has determinant 1, as a
-rotation must. Which of a matrix's rows and columns are which, that is whether it is applied as written or transposed,
-is `likely` until a drawn frame settles it.
+element's position (0-8, row by row) and two numbers A and B. The four elements left, in reading order, are:
+
+| Element | Value |
+|---|---|
+| 1st | A |
+| 2nd | B |
+| 3rd | C: B, with its sign flipped by its bit |
+| 4th | D: A, with its sign flipped by its bit |
+
+| Claim | Confidence | Evidence |
+|---|---|---|
+| A and B are a unit pair | `confirmed` | |
+| Built this way, every pivot rotation in the ROM has determinant 1, as a rotation must | `confirmed` | 273 in models, 24,538 in animations |
+| Which of a matrix's rows and columns are which, that is whether it is applied as written or transposed | `likely` | until a drawn frame settles it |
 
 ### Render commands
 
@@ -121,69 +179,154 @@ with command 0x01, padded with zero bytes to a multiple of 4. Commands, with the
 | 0x0B, 0x2B | 0 | Scale positions up by the model's position scale, and back down |
 | 0x0C, 0x0D | 2 | Texture matrix for environment mapping; 2 of each in the ROM |
 
-`confirmed`: every command in every model is one of these, with these lengths. Counts in the ROM: 0x05 10,970,
-0x04 9,747, 0x02 2,724, 0x0B 2,695, 0x2B 2,676, 0x26 1,374, 0x24 863, 0x46 702, 0x06 629, 0x44 360, 0x66 269,
-0x07 102, 0x09 25 (one model), 0x03 9, and two each of 0x0C, 0x0D and 0x47.
+`confirmed`: every command in every model is one of these, with these lengths.
 
-**Skinning.** One model in the ROM is skinned. Its matrices section is 84 bytes a node (`confirmed`); what they are is
-a `guess` (a 4x3 and a 3x3 matrix). The engine refuses skinned models with an error that names this until it needs one.
+Counts in the ROM:
+
+| Command | Count |
+|---|---|
+| 0x05 | 10,970 |
+| 0x04 | 9,747 |
+| 0x02 | 2,724 |
+| 0x0B | 2,695 |
+| 0x2B | 2,676 |
+| 0x26 | 1,374 |
+| 0x24 | 863 |
+| 0x46 | 702 |
+| 0x06 | 629 |
+| 0x44 | 360 |
+| 0x66 | 269 |
+| 0x07 | 102 |
+| 0x09 | 25 (one model) |
+| 0x03 | 9 |
+| 0x0C, 0x0D, 0x47 | two each |
+
+**Skinning.** One model in the ROM is skinned.
+
+| Claim | Confidence |
+|---|---|
+| Its matrices section is 84 bytes a node | `confirmed` |
+| What they are: a 4x3 and a 3x3 matrix | `guess` |
+
+The engine refuses skinned models with an error that names this until it needs one.
 
 ### Materials
 
-At the materials offset: the offset of the texture pairing and of the palette pairing (2 bytes each, from the start
-of the section), then the material dictionary (4-byte entries: the material's offset from the start of the section),
-the texture pairing dictionary, the palette pairing dictionary, the lists of material ids they point to, and the
-materials. `confirmed`.
+At the materials offset, in order. `confirmed`.
+
+1. The offset of the texture pairing and of the palette pairing, 2 bytes each, from the start of the section.
+2. The material dictionary: 4-byte entries, the material's offset from the start of the section.
+3. The texture pairing dictionary.
+4. The palette pairing dictionary.
+5. The lists of material ids they point to.
+6. The materials.
 
 A pairing entry is 4 bytes: the offset of a list of material ids, the list's length, and a zero byte. Its name is a
 texture's (or a palette's) name. So a material learns its texture's and palette's names from the pairing that lists
-it. `confirmed`: lists name existing materials, a material is in one texture and one palette pairing at most, and the
-names are those of the model's own texture set when it has one.
+it. `confirmed`:
+- Lists name existing materials.
+- A material is in one texture and one palette pairing at most.
+- The names are those of the model's own texture set when it has one.
 
 A material:
 
-| Offset | Size | Field |
-|---|---|---|
-| 0 | 2 | Zero. `confirmed` |
-| 2 | 2 | Its size. `confirmed`: reaches the next material, the last one the shapes |
-| 4 | 4 | Diffuse and ambient colors, as the hardware's register. `guess` |
-| 8 | 4 | Specular and emission colors. `guess` |
-| 12 | 4 | Polygon attributes, as the hardware's register: which lights, which faces are drawn, whether fog covers it in bit 15, alpha in bits 16-20, the polygon ID that edge marking compares in bits 24-29. `guess`; the ID `likely` (overworld-view.md, Edge marking); bit 15 `confirmed` by `tools/harness/map_block_gloom.py` (`bit`): set or cleared in all 172 materials in memory, fog covers all or nothing |
-| 16 | 4 | A mask of the above. `guess` |
-| 20 | 4 | Texture parameters without an address: repeat and mirror in bits 16-19, as the hardware's register. `confirmed` that the address bits are zero; the rest `guess` |
-| 24 | 6 | Not known |
-| 30 | 2 | Flags: bit 0 the material has a texture matrix, bits 1-3 that it has no scale, rotation or translation of it, bit 13 a full 4x4 texture matrix. `confirmed` as the size below |
-| 32 | 4 | Width and height of the texture, 16-bit each. `guess`; 0 or not a power of 2 in 316 materials |
-| 36 | 8 | Two numbers, 1.0 in most. `guess`: texture size multipliers |
-| 44 | | Texture matrix parts named by the flags: scale (8 bytes), rotation (4), translation (8), then the 4x4 matrix (64) |
+| Offset | Size | Field | Confidence |
+|---|---|---|---|
+| 0 | 2 | Zero | `confirmed` |
+| 2 | 2 | Its size | `confirmed`: reaches the next material, the last one the shapes |
+| 4 | 4 | Diffuse and ambient colors, as the hardware's register ([Lighting](#lighting)) | `guess` |
+| 8 | 4 | Specular and emission colors | `guess` |
+| 12 | 4 | Polygon attributes, as the hardware's register (below) | `guess`, except where below says |
+| 16 | 4 | A mask of the above | `guess` |
+| 20 | 4 | Texture parameters without an address: repeat and mirror in bits 16-19, as the hardware's register | `confirmed` that the address bits are zero; the rest `guess` |
+| 24 | 6 | Not known | |
+| 30 | 2 | Flags (below) | `confirmed` as the size below |
+| 32 | 4 | Width and height of the texture, 16-bit each | `guess`; 0 or not a power of 2 in 316 materials |
+| 36 | 8 | Two numbers, 1.0 in most | `guess`: texture size multipliers |
+| 44 | | Texture matrix parts named by the flags: scale (8 bytes), rotation (4), translation (8), then the 4x4 matrix (64) | |
 
 `confirmed`: every material is 44 bytes plus exactly the parts its flags name.
 
-The scale and the translation are two 20.12 numbers each, the rotation a sine and a cosine of 4.12, and they move the
-texture as a frame of a texture SRT animation does ([animations-3d.md](animations-3d.md)); an animation that names the
-material is in their place. `confirmed` for the scale and the quarter turn beside the game's pictures at seven places,
-2026-12-25: the floors of zones 133 and 562 (scale 11.5) and the mud of the Great Marsh (zones 504 and 506, turned)
-look as the game's with them, and at each place more pixels differ without. 60 materials of the ROM have such a matrix.
-Those of `ship_demo`, `demo_tengan_gra`, `demo_climax`, `wifi_lobby`, `bucket`, `hiden_effect` and `fldeff` member 156 were not compared.
+Polygon attributes, the word at 12:
+
+| Bits | Meaning | Confidence | Evidence |
+|---|---|---|---|
+| | Which lights | `guess` | |
+| | Which faces are drawn | `guess` | |
+| 15 | Whether fog covers it | `confirmed` | `tools/harness/map_block_gloom.py` (`bit`): set or cleared in all 172 materials in memory, fog covers all or nothing |
+| 16-20 | Alpha | `guess` | |
+| 24-29 | The polygon ID that edge marking compares | `likely` | overworld-view.md, Edge marking |
+
+Flags, the halfword at 30:
+
+| Bits | Meaning |
+|---|---|
+| 0 | The material has a texture matrix |
+| 1-3 | It has no scale, rotation or translation of it |
+| 13 | A full 4x4 texture matrix |
+
+Texture matrix parts:
+
+| Part | Bytes | Numbers |
+|---|---|---|
+| Scale | 8 | two 20.12 numbers |
+| Rotation | 4 | a sine and a cosine of 4.12 |
+| Translation | 8 | two 20.12 numbers |
+| 4x4 matrix | 64 | |
+
+The scale, the rotation and the translation move the texture as a frame of a texture SRT animation does
+([animations-3d.md](animations-3d.md)); an animation that names the material is in their place. 60 materials of the
+ROM have such a matrix.
+
+`confirmed` for the scale and the quarter turn beside the game's pictures at seven places, 2026-12-25:
+
+| Place | Matrix | Result |
+|---|---|---|
+| The floors of zones 133 and 562 | scale 11.5 | look as the game's with it; more pixels differ without |
+| The mud of the Great Marsh, zones 504 and 506 | turned | look as the game's with it; more pixels differ without |
+
+Not compared: those of `ship_demo`, `demo_tengan_gra`, `demo_climax`, `wifi_lobby`, `bucket`, `hiden_effect` and
+`fldeff` member 156.
 
 ### Shapes
 
 A dictionary (4-byte entries: the shape's offset from the start of the section), then the shapes. A shape is 16
-bytes: two zero bytes, the size 16, flags, the offset of its display list (from the shape's start) and the list's
-size. Flags: bit 0 the list sets normals, bit 1 colors, bit 2 texture coordinates, bit 3 it restores matrices; each
-`confirmed` against what the list holds, in every shape. The last display list ends the section.
+bytes, in order: two zero bytes, the size 16, flags, the offset of its display list (from the shape's start) and the
+list's size. The last display list ends the section.
+
+Flags: each `confirmed` against what the list holds, in every shape.
+
+| Bit | The list |
+|---|---|
+| 0 | sets normals |
+| 1 | sets colors |
+| 2 | sets texture coordinates |
+| 3 | restores matrices |
 
 ### Display lists
 
 The DS's geometry commands, packed: a word of four command bytes (the first in the lowest byte), then the parameter
-words of those commands in order, 32 bits each. The command set, with parameter words, is the hardware's
-(`likely` for the meanings below). `confirmed`: every list in the ROM is made of these commands and ends exactly
-after the parameters of its last packed word.
+words of those commands in order, 32 bits each. The command set, with parameter words, is the hardware's (`likely`
+for the meanings below). `confirmed`: every list in the ROM is made of these commands and ends exactly after the
+parameters of its last packed word.
 
-Used in the ROM: 0x00 nothing (padding), 0x14 restore a matrix (1), 0x1B scale (3), 0x20 color (1), 0x21 normal (1),
-0x22 texture coordinate (1), 0x23 to 0x28 vertex (below), 0x40 begin primitives (1), 0x41 end (0).
+Used in the ROM:
 
-| Command | Words | Vertex position, in the model's raw units (times the position scale; 4096 is 1.0) |
+| Command | Parameter words | Meaning |
+|---|---|---|
+| 0x00 | | Nothing (padding) |
+| 0x14 | 1 | Restore a matrix |
+| 0x1B | 3 | Scale |
+| 0x20 | 1 | Color |
+| 0x21 | 1 | Normal |
+| 0x22 | 1 | Texture coordinate |
+| 0x23 to 0x28 | below | Vertex |
+| 0x40 | 1 | Begin primitives |
+| 0x41 | 0 | End |
+
+Vertex positions, in the model's raw units (times the position scale; 4096 is 1.0):
+
+| Command | Words | Vertex position |
 |---|---|---|
 | 0x23 | 2 | x and y in the first word's halves, z in the second's low half, 16-bit signed |
 | 0x24 | 1 | x, y, z in bits 0-9, 10-19, 20-29, 10-bit signed, times 64 |
@@ -192,23 +335,40 @@ Used in the ROM: 0x00 nothing (padding), 0x14 restore a matrix (1), 0x1B scale (
 | 0x27 | 1 | y and z; x as before |
 | 0x28 | 1 | The vertex before plus x, y, z differences in bits 0-9, 10-19, 20-29, 10-bit signed, in raw units |
 
-0x40's parameter, bits 0-1: separate triangles, separate quads, a triangle strip, a quad strip. Counting the vertices
-between 0x40 and 0x41 this way gives exactly each model's vertex, triangle and quad counts (`confirmed`, all 1,698).
-The difference unit of 0x28 is `likely`: of the 128 models with nodes that move nothing and that use it, all keep
-their vertices in the box when the differences are raw units, and 76 do not when they are eighths of them.
+0x40's parameter, bits 0-1: separate triangles, separate quads, a triangle strip, a quad strip.
 
-Texture coordinates (0x22): s in the low half, t in the high half, 16-bit signed, in texels with 4 fraction bits.
-Normals (0x21): x, y, z, 10-bit signed with 9 fraction bits. Colors (0x20): 15-bit, 5 bits each from red up.
-`likely` (hardware).
+| Claim | Confidence | Evidence |
+|---|---|---|
+| Counting the vertices between 0x40 and 0x41 this way gives exactly each model's vertex, triangle and quad counts | `confirmed` | all 1,698 |
+| The difference unit of 0x28 is raw units | `likely` | of the 128 models with nodes that move nothing and that use it, all keep their vertices in the box when the differences are raw units, and 76 do not when they are eighths of them |
+
+Other parameters, `likely` (hardware):
+
+| Command | Parameter |
+|---|---|
+| 0x22 texture coordinates | s in the low half, t in the high half, 16-bit signed, in texels with 4 fraction bits |
+| 0x21 normals | x, y, z, 10-bit signed with 9 fraction bits |
+| 0x20 colors | 15-bit, 5 bits each from red up |
 
 ### Lighting
 
-A shape is lit when its material turns lights on (polygon attribute bits 0-3, one per light) and its list sets normals
-(shape flag bit 0); then the vertex's color comes from the lights, not from 0x20 or the material's diffuse color. For
-each light on, each of red, green and blue adds the material's diffuse color times the light's, in 32nds with the
-fraction dropped, times how far the light faces the normal (−light · normal, at least 0), and the ambient color times
-the light's, in 32nds; the sum stops at 31. The field adds specular and emission colors, and its own colors stand for
-the material's ([field-light.md](field-light.md)). The material word at 4 holds diffuse in bits 0-14 and ambient in
-bits 16-30, 5 bits each from red up. `likely` (hardware), and in the trade demo's ball (trade.md, The demo, Light) the
-32nds are seen: its ambient (25, 25, 25) shows as 24 of 31 in the game's pictures, where 25 × 31 / 31 would be 25. The
-normal is turned by the node's matrix; in the trade demo the light is not turned by the camera (trade.md).
+`likely` (hardware) for the table, the formula and the cap at 31 below:
+
+| Fact | Rule |
+|---|---|
+| When a shape is lit | its material turns lights on (polygon attribute bits 0-3, one per light) and its list sets normals (shape flag bit 0) |
+| A lit vertex's color | comes from the lights, not from 0x20 or the material's diffuse color |
+| The material word at 4 | diffuse in bits 0-14, ambient in bits 16-30, 5 bits each from red up |
+| The field | adds specular and emission colors, and its own colors stand for the material's ([field-light.md](field-light.md)) |
+
+For each light on, each of red, green and blue adds:
+
+    diffuse × light's color, in 32nds with the fraction dropped, × max(0, −light · normal)
+    + ambient × light's color, in 32nds
+
+The sum stops at 31.
+
+Evidence for the 32nds: in the trade demo's ball (trade.md, The demo, Light), its ambient (25, 25, 25) shows as 24 of
+31 in the game's pictures, where 25 × 31 / 31 would be 25.
+
+The normal is turned by the node's matrix; in the trade demo the light is not turned by the camera (trade.md).
