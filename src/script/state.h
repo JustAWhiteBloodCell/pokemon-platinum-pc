@@ -363,6 +363,8 @@ struct ScriptState {
 	// The honey trees (script-commands/200-299.md, Commands 295-298): play gives the save's, takes the clock's minutes off
 	// them and writes them back.
 	formats::Honey honey{};
+	// The tree 298 made stand still, until 297 takes its Pokémon; the save does not hold it.
+	std::optional<std::uint8_t> stillTree{};
 	// Save section 27's group 1, which 568 reads, and group 2, which 566 writes.
 	std::array<Record, kGroupEntries> group1{}, group2{};
 	// Section 27's bytes that 568 gives for kinds 2, 7, 11, 13, 14 and 19, in that order (`kGroup1Kinds`); what

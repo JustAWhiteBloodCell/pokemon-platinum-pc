@@ -102,6 +102,11 @@ void honeyTreeShakes(const rom::Image &image, const fs::Tree &tree, const apps::
 	stage->drawing->fieldLeft();
 	static_cast<void>(stage->shown(now + 100));
 	PT_CHECK(stage->shown(now + 100 + kMidShake) == first);
+	// 298 stops this tree at once, and not for another's sake.
+	stage->drawing->showTrees({{kZone + 1, 0}});
+	PT_CHECK(stage->shown(now + 100 + kMidShake) == first);
+	stage->drawing->showTrees({{kZone, 0}});
+	PT_CHECK(stage->shown(now + 100 + kMidShake) == still);
 }
 
 // Route 209's slope (zone 356) plays once as the player steps on it, 20 poses of 2 frames, and is as it was after.

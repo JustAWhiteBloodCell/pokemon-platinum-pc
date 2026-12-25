@@ -74,6 +74,9 @@ Result<Flow> onHoneyTreeBattle(Machine &m) {
 	}
 	m.state().fieldSeed = *field;
 	tree.minutes = 0;
+	if (m.state().stillTree == (*honey)->tree) {
+		m.state().stillTree.reset();
+	}
 	if (auto counted = addToRecord(m, std::to_underlying(Command::HoneyTreeBattle), kHoneyRecord, 1); !counted) {
 		return std::unexpected(counted.error());
 	}
@@ -88,7 +91,11 @@ Result<Flow> onHoneyTreeBattle(Machine &m) {
 // 298: no operands; the tree stops shaking, which the engine does not draw (O251). Goes on at once.
 Result<Flow> onStillHoneyTree(Machine &m) {
 	auto honey = treeHere(m, Command::StillHoneyTree);
-	return honey ? Result<Flow>(Flow::Continue) : std::unexpected(honey.error());
+	if (!honey) {
+		return std::unexpected(honey.error());
+	}
+	m.state().stillTree = (*honey)->tree;
+	return Flow::Continue;
 }
 
 }  // namespace

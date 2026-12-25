@@ -180,7 +180,8 @@ public:
 		switchLevel_ = level;
 		switchPress_ = press;
 	}
-	// The honey trees that shake (Game::shakingTrees), looked at as the field or the tree's block loads.
+	// The honey trees that shake (Game::shakingTrees), looked at as the field or the tree's block loads,
+	// but one of kind 0 stands still at once.
 	void showTrees(const TreeShakes &trees) { trees_ = trees; }
 	// The berry patches as play keeps them: nothing grows in one without them.
 	void showGarden(const sim::berries::Patches &patches) { patches_ = patches; }

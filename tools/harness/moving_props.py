@@ -7,10 +7,11 @@ gives for the area's building list when bit 0 of its byte 1 is clear. About 5 mi
 then after a full-screen menu closed at two times.
 `tree`: the honey tree of zone 353 with each kind of shaking and the edges of the minutes: how many pictures it has in a
 round, 2 at most where it stands still (one is the field's coming).
+`still`: command 298 while that tree shakes: the frames until it looks as one that never shook.
 `slope`: the slope of zone 356 walked up and down: the frames from each step's start to that of its animation, and how
 long it plays. `switch`: the Pastoria Gym's water switches, each pressed by command 368 on its tile: the frame each shows, with the
 water at the level the gym starts with, and at each change from the press on. These three take about 2 min.
-usage: run.sh moving_props.py ROM [areas] [step] [start] [tree] [slope] [switch]
+usage: run.sh moving_props.py ROM [areas] [step] [start] [tree] [still] [slope] [switch]
 """
 import struct
 import sys
@@ -35,6 +36,7 @@ TOWN, SEA = (3, 176, 764), (172, 848, 599)
 SEA_PART, WIDTH = (130, 158), 256
 TREE, TREE_PLACE, TREE_PART = 3, (353, 311, 712), (90, 166, 0, 80)  # its record, a tile south of it, and its pixels
 RECORDS, RECORD = 0x0227E1B0 + 0x7F34 + 4, 8  # the save's honey trees
+STILL, STILL_WAIT = 298, 85  # the command, and command 3's count before it
 SLOPE, COLUMN, ABOVE, BELOW = 356, 553, 677, 682
 BOTTOM, TOP = 20, 21  # bm_anime.narc members, for the tiles 0xDA and 0xD9
 PLAYER, MAP_OBJECT, TILE_Z, PLAYING = 0x3C, 0x30, 0x60, 0x290  # PLAYING: the manager's two records of slopes
@@ -157,9 +159,14 @@ def start(nds: Nds) -> None:
 
 class TreeField(Field):
     """The player below the tree, whose record is `record` as its block loads."""
-    def __init__(self, nds: Nds, record: tuple):
+    def __init__(self, nds: Nds, record: tuple, then: tuple = ()):
         self.record = struct.pack("<i4B", *record)
-        super().__init__(nds, *TREE_PLACE)
+        super().__init__(nds, *TREE_PLACE, then=then)
+
+    def picture(self) -> int:
+        self.run(1, render=1)
+        screen, (left, right, top, bottom) = self.nds.screens(), TREE_PART
+        return zlib.crc32(b"".join(screen[(y * WIDTH + left) * 3:(y * WIDTH + right) * 3] for y in range(top, bottom)))
 
     def started(self, addr, size):
         self.nds.write(RECORDS + RECORD * TREE, self.record)
@@ -172,13 +179,33 @@ def tree(nds: Nds) -> int:
                                   (1081, 2, False), (0, 2, False), (2, 2, True)):
         field, seen = TreeField(nds, (minutes, 0, 0, 1, kind)), set()
         for _ in range(52):
-            field.run(1, render=1)
-            screen, (left, right, top, bottom) = nds.screens(), TREE_PART
-            seen.add(zlib.crc32(b"".join(screen[(y * WIDTH + left) * 3:(y * WIDTH + right) * 3]
-                                         for y in range(top, bottom))))
+            seen.add(field.picture())
         ok = (len(seen) > 2) == shakes
         failed += not ok
         print("ok  " if ok else "FAIL", f"{minutes} minutes, kind {kind}: {len(seen)} pictures", flush=True)
+    return failed
+
+
+def still(nds: Nds) -> int:
+    """298 while the tree shakes: the frames until its picture is, and stays, that of a tree that never shook."""
+    failed, rest = 0, None
+    for kind in (0, 1, 2, 3):
+        stopped = []
+        nds.load(str(sc.HOUSE))
+        nds.hook("exec", sc.handler(nds, STILL), lambda a, n: stopped.append(True))
+        field = TreeField(nds, (500, 0, 0, 1, kind), (3, STILL_WAIT, 0x800C, STILL))
+        before, after = [], []
+        for _ in range(180):
+            picture = field.picture()
+            (after if stopped else before).append(picture)
+        nds.hook("exec", sc.handler(nds, STILL), None)
+        if rest is None:
+            rest = after[-1]
+        moving = [k for k, picture in enumerate(after) if picture != rest]
+        frames = moving[-1] + 1 if moving else 0
+        ok = bool(stopped) and (len(set(before[1:])) > 1) == (kind != 0) and frames <= 4
+        failed += not ok
+        print("ok  " if ok else "FAIL", f"298 on kind {kind}: still {frames} frames after", flush=True)
     return failed
 
 
@@ -238,6 +265,8 @@ def main() -> int:
         failed += areas(nds, Rom(Path(sys.argv[1]).read_bytes()))
     if "tree" in sys.argv:
         failed += tree(nds)
+    if "still" in sys.argv:
+        failed += still(nds)
     if "slope" in sys.argv:
         failed += slope(nds)
     if "switch" in sys.argv:

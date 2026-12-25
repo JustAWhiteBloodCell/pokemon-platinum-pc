@@ -33,8 +33,9 @@ areas the slots that run are those of the area's building list with bit 0 clear.
 26 has three animations of its joints, 25 frames each. It shakes with 1 to 1,080 minutes left on the tree and a kind of
 shaking of 1, 2 or 3 in its record ([saves.md](saves.md#the-honey-trees)); with kind 0, no minutes or more of them it stands
 still, in the model's own pose. `confirmed` (`tree`). Kind 1 plays the entry's first animation, 2 the second and 3 the
-third, in step with the other models; the game looks once, as the tree's block loads, and command 298 stops it: `likely`, the
-explainer.
+third, in step with the other models; the game looks once, as the tree's block loads: `likely`, the
+explainer. Command 298 stops it in the middle of a shake: within 3 frames the tree looks as one that never shook, and
+stays so (`confirmed` for each kind, `moving_props.py still`).
 
 ## The slopes
 

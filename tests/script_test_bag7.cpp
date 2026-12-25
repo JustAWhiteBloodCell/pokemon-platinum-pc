@@ -724,6 +724,16 @@ void bag7() {
 		PT_CHECK(s.records[7] == 1);
 		auto back = script::load(script::save(s));
 		PT_CHECK(back && *back == s);
+		// 298's mark is kept with the state, and 297 takes it off.
+		s.battle.reset();
+		s.battleResult = script::battleEnd::kWon;
+		PT_CHECK(script::step(s, commands, one(file), in) && s.contexts.empty() && s.stillTree == 1);
+		back = script::load(script::save(s));
+		PT_CHECK(back && *back == s);
+		s.honey = {}, s.fieldSeed = kSeed;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in) && !s.stillTree);
+		s.stillTree = static_cast<std::uint8_t>(s.honey.trees.size());
+		PT_CHECK(!script::load(script::save(s)));
 		script::Input elsewhere = in;
 		elsewhere.honey.reset();  // no tree: the game stops
 		script::ScriptState t;

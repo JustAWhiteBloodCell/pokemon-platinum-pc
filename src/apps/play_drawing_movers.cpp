@@ -126,14 +126,17 @@ rom::Result<std::size_t> PlayDrawing::poseOf(const sim::FieldState &state, Mover
 		return poses.rounds[0].first + switchFrame(poses.model, switchLevel_.value_or(script::kStartingWaterLevel),
 												   switchPress_, poses.rounds[0].count);
 	case assets::Plays::Tree: {
-		if (!mover.shakes) {
+		const bool stops = mover.shakes.value_or(0) != 0 && std::ranges::contains(trees_, 0, &TreeShake::kind);
+		if (!mover.shakes || stops) {
 			auto zone = tiles_->zoneAt(state.zone, static_cast<std::int32_t>(std::floor(mover.at[0] / kTile)),
 									   static_cast<std::int32_t>(std::floor(mover.at[2] / kTile)));
 			if (!zone) {
 				return std::unexpected(zone.error());
 			}
 			const auto shaking = std::ranges::find(trees_, *zone, &TreeShake::zone);
-			mover.shakes = shaking != trees_.end() ? shaking->kind : std::uint8_t{0};
+			if (!mover.shakes || (shaking != trees_.end() && shaking->kind == 0)) {
+				mover.shakes = shaking != trees_.end() ? shaking->kind : std::uint8_t{0};
+			}
 		}
 		return looped(*mover.shakes);
 	}

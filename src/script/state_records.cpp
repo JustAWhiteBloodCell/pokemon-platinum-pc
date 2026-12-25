@@ -114,6 +114,8 @@ void saveRecords(std::vector<std::uint8_t> &out, const ScriptState &s) {
 			put(out, v, 1);
 		}
 	}
+	put(out, s.stillTree ? 1 : 0, 1);
+	put(out, s.stillTree.value_or(0), 1);
 	put(out, s.returnPoint ? 1 : 0, 1);
 	const ReturnPoint point = s.returnPoint.value_or(ReturnPoint{});
 	for (const std::uint16_t v : {point.zone, point.warp, point.x, point.z, point.facing}) {
@@ -366,6 +368,11 @@ Result<void> loadRecords(Reader &r, ScriptState &s) {
 			*v = static_cast<std::uint8_t>(r.get(1));
 		}
 	}
+	const auto stilled = r.get(1), stillTree = r.get(1);
+	if (stilled > 1 || (stilled == 1 ? stillTree >= s.honey.trees.size() : stillTree != 0)) {
+		return fail("the script state has a bad still honey tree");
+	}
+	s.stillTree = stilled == 1 ? std::optional(static_cast<std::uint8_t>(stillTree)) : std::nullopt;
 	const auto returning = r.get(1);
 	std::array<std::uint16_t, 5> point{};
 	for (std::uint16_t &v : point) {

@@ -314,6 +314,8 @@ void honeyTree(const rom::Image &image, const apps::PlayOptions &base) {
 	sim::honey::Zones zones{};
 	zones[kTree] = options.zone;
 	PT_CHECK((apps::shakingTrees(honey, zones) == apps::TreeShakes{{options.zone, 2}}));
+	const auto place = static_cast<std::uint8_t>(std::ranges::find(zones, options.zone) - zones.begin());
+	PT_CHECK((apps::shakingTrees(honey, zones, place) == apps::TreeShakes{{options.zone, 0}}));
 	talkThrough(**ready, 0);
 	PT_CHECK((*ready)->wild().battle && (*ready)->scripts().honey.trees[kTree].minutes == 0);
 }
