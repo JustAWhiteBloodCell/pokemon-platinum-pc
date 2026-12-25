@@ -31,7 +31,7 @@ counts from the first frame whose input the game sees.
 |---|---|
 | **The pad is read every other frame.** A press held for one frame is seen on one parity and lost on the other | `field_timing.py` |
 | In `grass-jit.dst` the odd frames after the load are read | `field_timing.py` |
-| In the rival's house state the even ones are read | no checker or named run (O320) |
+| In the rival's house state the even ones are read | `field_timing.py`: a press on frame 4 walks, on frame 5 nothing |
 | **Several keys held**: up wins over down, down over left, left over right | `field_timing.py` |
 
 Every motion below lasts an even number of frames, so decisions stay on the read frames.
@@ -54,7 +54,7 @@ So:
 - a 1-frame press in the facing direction walks a whole tile;
 - a press of 6 frames or less in another direction only turns.
 
-The drawn position, with no checker or named run (O320):
+The drawn position, `confirmed` by `field_timing.py` on Route 201 (a tile is 0x10000 in the position words):
 
 | Motion | Drawn position |
 |---|---|
@@ -70,10 +70,10 @@ A heap address, only for states from `make_states.py`'s run.
 | Facing | 0x022A1A40 | 0 up, 1 down, 2 left, 3 right | `field_timing.py` |
 | Tile x | 0x022A1A70 | | `field_timing.py` |
 | Tile z | 0x022A1A78 | | `field_timing.py` |
-| Position, 20.12 | 0x022A1A88 and 0x022A1A90 | | no checker or named run (O320) |
+| Position, 20.12 | 0x022A1A88 and 0x022A1A90 | x and z; at rest tile × 0x10000 + 0x8000, the tile's middle | `field_timing.py` |
 | A motion's counter | 0x022A1B12 | first seen as 16 for a bump, down one every 2 frames | `field_timing.py` (the bump's 16 and its 34-frame repeat) |
-| A motion's counter, first value | 0x022A1B12 | 7 for a walk, 2 for a turn | no checker or named run (O320) |
-| `make_states.py`'s tile words | 0x021C5CE6, 0x021C5CEE | follow the drawn position instead: they change halfway through a step | no checker or named run (O320) |
+| A motion's counter, first value | 0x022A1B12 | 7 for a walk, 2 for a turn | `field_timing.py` |
+| `make_states.py`'s tile words | 0x021C5CE6, 0x021C5CEE | follow the drawn position instead: they change halfway through a step (walk frame 9 of 2-16, run 5 of 2-8, going right on Route 201) | `field_timing.py`; walking up in the rival's house the word changed on frame 14 of 4-18, not halfway (one run) |
 
 ## Surfing
 

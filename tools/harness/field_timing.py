@@ -2,12 +2,13 @@
 """Checks the player's movement timings in the harness (docs/re/field-movement.md, Timings).
 
 From grass-jit.dst (Route 201, facing right, open ground left, right and down, two free tiles up then a blocked one),
-each case holds keys for a number of frames and traces the player's record every frame: facing, tile x and z, and the
-action counter. It then checks the frames on which the facing and the tile change against what field-movement.md
-claims. Frame numbers count from the load. In that state the pad is read on odd frames only (field-movement.md).
+each case holds keys for a number of frames and traces the player's record every frame: facing, tile x and z, the
+action counter and the position, and make_states.py's tile words. It then checks the frames on which they change, and
+their values, against what field-movement.md claims. Frame numbers count from the load. In that state the pad is read
+on odd frames only (field-movement.md).
 
-The exit mat cases start in the rival's house, standing on its mat just after coming in. That state is made here the
-first time, by make_states.py's own steps from newgame-jit.dst, and kept in .harness/work.
+The exit mat cases and the house's pad parity start in the rival's house, standing on its mat just after coming in.
+That state is made here the first time, by make_states.py's own steps from newgame-jit.dst, and kept in .harness/work.
 
 Prints one line a case and exits 1 if any differs. About 30 s, the first time 50. usage: run.sh
 tools/harness/field_timing.py ROM
@@ -27,6 +28,9 @@ DRAWN_X, DRAWN_Z = 0x021C5CE6, 0x021C5CEE
 # The player's record in this state (CPUE rev 0, JIT, make_states.py's run): found by tapping each direction and
 # walking, then checked by every case below. A heap address, so only for states from that same run.
 FACING, TILE_X, TILE_Z, COUNTER = 0x022A1A40, 0x022A1A70, 0x022A1A78, 0x022A1B12
+# The position, 20.12, in the same record: 16 units a tile, so a tile is 16 << 12, and at rest the tile's middle.
+POS_X, POS_Z = 0x022A1A88, 0x022A1A90
+TILE_UNITS = 16 << 12
 UP, DOWN, LEFT, RIGHT = 0, 1, 2, 3
 
 
@@ -52,8 +56,9 @@ def make_house(n: Nds) -> None:
     raise RuntimeError("the rival's house was not reached")
 
 
-def trace(n: Nds, keys: str, state: Path = STATE) -> list[tuple[int, int, int, int]]:
-    """(facing, tile x, tile z, counter) after every frame of `keys`, given as KEY[+KEY]:FRAMES,... (none: no key)."""
+def trace(n: Nds, keys: str, state: Path = STATE) -> list[tuple[int, ...]]:
+    """(facing, tile x, tile z, counter, position x, position z, tile word x, tile word z) after every frame of `keys`,
+    given as KEY[+KEY]:FRAMES,... (none: no key)."""
     n.load(str(state))
     rows = []
     for part in keys.split(","):
@@ -62,8 +67,10 @@ def trace(n: Nds, keys: str, state: Path = STATE) -> list[tuple[int, int, int, i
             n.hold()
         else:
             n.hold(*key.split("+"))
-        for r in n.run(int(frames), trace=[(FACING, 1), (TILE_X, 2), (TILE_Z, 2), (COUNTER, 2)]):
-            rows.append((r[0], *struct.unpack_from("<HHH", r, 1)))
+        fields = [(FACING, 1), (TILE_X, 2), (TILE_Z, 2), (COUNTER, 2), (POS_X, 4), (POS_Z, 4), (DRAWN_X, 2),
+                  (DRAWN_Z, 2)]
+        for r in n.run(int(frames), trace=fields):
+            rows.append((r[0], *struct.unpack_from("<HHHiiHH", r, 1)))
     return rows
 
 
@@ -134,6 +141,42 @@ def main() -> int:
     ok = z == [(22, z0 - 1), (38, z0 - 2)] and bumps[:3] == [40, 74, 108]
     failed += not ok
     print(f"{'ok  ' if ok else 'FAIL'} bump: tiles {z} bumps start {bumps[:3]}", flush=True)
+
+    # The position words: at rest, the middle of the record's tile.
+    middle = TILE_UNITS // 2
+    ok = start[4:6] == (x0 * TILE_UNITS + middle, z0 * TILE_UNITS + middle)
+    failed += not ok
+    print(f"{'ok  ' if ok else 'FAIL'} position at rest: {start[4]:#x}, {start[5]:#x} on tile {x0}, {z0}", flush=True)
+    # One tile of a held walk, decided on frame 2: the position moves 1/8 tile every 2 frames to the next tile's middle;
+    # make_states.py's tile words change halfway, on frame 9, 7 frames before the record's tile. A run: 1/4 tile every 2
+    # frames, its tile words on frame 5, 3 frames before the tile. Each stops before the next motion's first move.
+    for name, keys, steps, word in [("walk", "right:17", 8, 9), ("run", "right+b:9", 4, 5)]:
+        rows = trace(n, keys)
+        step = TILE_UNITS // steps
+        moves = [(2 + 2 * k, start[4] + (k + 1) * step) for k in range(steps)]
+        got_moves, got_word = changes(rows, 4), changes(rows, 6)
+        ok = got_moves == moves and got_word == [(word, x0 + 1)]
+        failed += not ok
+        print(f"{'ok  ' if ok else 'FAIL'} {name} drawn: position {[(i, hex(v)) for i, v in got_moves]}"
+              f" tile words {got_word}" + ("" if ok else f", expected {[(i, hex(v)) for i, v in moves]}"
+                                           f" and {[(word, x0 + 1)]}"), flush=True)
+    # The counter's first value, set on the frame of the decision: 7 for a walk, 2 for a turn.
+    for name, keys, expected in [("walk", "right:2,none:30", (2, 7)), ("turn", "left:2,none:30", (2, 2))]:
+        first = changes(trace(n, keys), 3)[0]
+        ok = first == expected
+        failed += not ok
+        print(f"{'ok  ' if ok else 'FAIL'} {name} counter: first {first}" + ("" if ok else f", expected {expected}"),
+              flush=True)
+
+    # The rival's house, facing up with open ground ahead: there the pad is read on even frames. A 1-frame press of up
+    # on frame 4 walks a tile (reached on frame 18); on frame 5 it does nothing.
+    hz0 = trace(n, "none:2", HOUSE)[-1][2]
+    for name, keys, tiles in [("house even frame read", "none:4,up:1,none:24", [(18, hz0 - 1)]),
+                              ("house odd frame not read", "none:5,up:1,none:24", [])]:
+        got = changes(trace(n, keys, HOUSE), 2)
+        ok = got == tiles
+        failed += not ok
+        print(f"{'ok  ' if ok else 'FAIL'} {name}: tiles {got}" + ("" if ok else f", expected {tiles}"), flush=True)
 
     # The exit mat at (6, 10): walking off it and back on does not warp; walking down off it (a turn first, facing up
     # as the player comes in) takes its warp outside, to the house's door at (105, 875).
