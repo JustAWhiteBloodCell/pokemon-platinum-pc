@@ -422,7 +422,7 @@ std::optional<std::array<render::Vertex, 4>> cornersAt(const render::Matrix &vie
 }
 
 rom::Result<void> PlayDrawing::drawQuad(render::Scene &scene, float x0, float y0, float width, float height,
-										const render::Texture *texture) {
+										const render::Texture *texture, render::Blend blend) {
 	const auto corners = overlayCorners(scene.main.transform, {x0, y0}, {width, height}, quads_++);
 	if (!corners) {
 		return std::unexpected(Error{"a picture over the field: the field's view has no inverse"});
@@ -434,7 +434,7 @@ rom::Result<void> PlayDrawing::drawQuad(render::Scene &scene, float x0, float y0
 		indices_.push_back(base + i);
 	}
 	over_.push_back({first, static_cast<std::uint32_t>(kQuadCorners.size()),
-					 {texture, render::Blend::Mix}});  // clear pixels show the field
+					 {texture, blend}});  // clear pixels show the field
 	scene.vertices = vertices_;
 	scene.indices = indices_;
 	scene.main.over = over_;

@@ -145,6 +145,19 @@ void testBasics(const render::Device &device, const render::Settings &settings, 
 	p = draw(*renderer, vertices, indices, {.blend = render::Blend::Mix});
 	check(p && near(pixel(*p, 1, 1), {128, 128, 128, 255}, 1), name + ": blended, the picture's alpha kept");
 
+	// Half of (99, 206, 0) added to (49, 206, 24), colors of 5 bits, up to white, then a mixed quad: each batch has its
+	// own blend.
+	vertices.clear();
+	indices.clear();
+	quad(vertices, indices, -1, -1, 1, 1, 0.5f, {49, 206, 24, 255});
+	quad(vertices, indices, -1, -1, 1, 1, 0.4f, {99, 206, 0, 128});
+	quad(vertices, indices, 0, -1, 1, 1, 0.3f, {255, 255, 255, 128});
+	const std::array blends{render::Batch{0, 6, {}}, render::Batch{6, 6, {.blend = render::Blend::Add}},
+							render::Batch{12, 6, {.blend = render::Blend::Mix}}};
+	p = renderer->render({vertices, indices, {blends}, {}});
+	check(p && near(pixel(*p, 1, 1), {99, 255, 24, 255}, 1), name + ": added");
+	check(p && near(pixel(*p, width - 2, 1), {177, 255, 140, 255}, 2), name + ": mixed over an added one");
+
 	// Textures: red, green over blue, white; nearest keeps them, linear mixes them in the middle.
 	const Picture four{{2, 2}, {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255}};
 	auto nearest = renderer->makeTexture(four, {render::Filter::Nearest, true});

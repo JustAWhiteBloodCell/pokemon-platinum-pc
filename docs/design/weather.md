@@ -18,6 +18,8 @@ the simulation reads it.
 - The layers of 8 and 13 lie behind the zone, just before the far plane, and show where nothing else is drawn. They come
   in from black. Beside the game at zone 220's (31, 12) the sky's rows have the same colors, and the fog in zones 288
   (110, 500) and 354 (391, 724) lies on the same ground.
+- The lightning of 4 and 17 is a picture of its own under the others (`WeatherView::light`), whose colors the renderer
+  adds (`render::Blend::Add`).
 - Sprites move by the game's speeds, starts and lives, not by its draw order, so a frame does not match pixel for pixel.
 
 Test: `weather_view`; with `PT_WEATHER_PICTURES=DIR` and `PT_ROM` it writes each kind over Route 201, to put beside
@@ -25,5 +27,5 @@ Test: `weather_view`; with `PT_WEATHER_PICTURES=DIR` and `PT_ROM` it writes each
 
 ## Not done
 
-The lightning of 4 and 17, the glow of 20, the breath of 24 and 25, the slow closing of the dark in 16, 23's
+The thunder's sounds, the glow of 20, the breath of 24 and 25, the slow closing of the dark in 16, 23's
 shake, and the sounds of rain ([open-items.md](../open-items.md), O95).

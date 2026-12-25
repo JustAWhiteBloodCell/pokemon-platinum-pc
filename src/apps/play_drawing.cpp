@@ -644,7 +644,7 @@ rom::Result<render::Scene> PlayDrawing::at(const sim::FieldState &state, float a
 	over_.clear();
 	if (made) {
 		for (const Overlay &o : under) {
-			if (auto drawn = drawQuad(*made, o.at[0], o.at[1], o.size[0], o.size[1], o.texture); !drawn) {
+			if (auto drawn = drawQuad(*made, o.at[0], o.at[1], o.size[0], o.size[1], o.texture, o.blend); !drawn) {
 				return std::unexpected(drawn.error());
 			}
 		}
@@ -652,7 +652,7 @@ rom::Result<render::Scene> PlayDrawing::at(const sim::FieldState &state, float a
 			return std::unexpected(drawn.error());
 		}
 		for (const Overlay &o : overlays) {
-			if (auto drawn = drawQuad(*made, o.at[0], o.at[1], o.size[0], o.size[1], o.texture); !drawn) {
+			if (auto drawn = drawQuad(*made, o.at[0], o.at[1], o.size[0], o.size[1], o.texture, o.blend); !drawn) {
 				return std::unexpected(drawn.error());
 			}
 		}

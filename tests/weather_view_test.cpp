@@ -71,6 +71,45 @@ void fades() {
 	}
 }
 
+// Lightning, in steps as the harness measured it: two up by the same 200 to 679 hundredths, then down by 36 or 200 to 0;
+// after a slow one at least 100 steps and at most 459, after a fast one 15 at most. None begins once it goes.
+void lightning() {
+	constexpr std::uint16_t kLightning = 17;
+	apps::WeatherShow show;
+	apps::begin(show, kLightning);
+	std::vector<std::int32_t> seen{0};
+	constexpr int kSteps = 20000;
+	for (int i = 0; i < kSteps; ++i) {
+		apps::step(show, kLightning);
+		seen.push_back(show.flash.strength);
+	}
+	int slow = 0, fast = 0;
+	for (std::size_t i = 1; i + 4 < seen.size(); ++i) {
+		if (seen[i - 1] != 0 || seen[i] == 0) {
+			continue;
+		}
+		const std::int32_t rise = seen[i], fall = seen[i + 1] - seen[i + 2];
+		PT_CHECK(rise >= 200 && rise < 680 && seen[i + 1] == 2 * rise && (fall == 36 || fall == 200));
+		std::size_t end = i;
+		while (end < seen.size() && seen[end] != 0) {
+			++end;
+		}
+		std::size_t next = end;
+		while (next < seen.size() && seen[next] == 0) {
+			++next;
+		}
+		if (next < seen.size()) {
+			(fall == 36 ? slow : fast) += 1;
+			PT_CHECK(fall == 36 ? next - end >= 100 && next - end < 463 : next - end <= 17);
+		}
+	}
+	PT_CHECK(slow > fast && fast > 5);
+	for (int i = 0; i < 100 && show.shown != 0; ++i) {
+		apps::step(show, 0);
+	}
+	PT_CHECK(show.shown == 0 && show.flash.strength == 0);
+}
+
 void bounds() {
 	for (std::uint16_t kind = 0; kind <= apps::kWeathers; ++kind) {
 		apps::WeatherShow show;
@@ -117,6 +156,29 @@ void playersRom() {
 		return;
 	}
 	const sim::FieldState &state = (*game)->state();
+	// The lightning brightens the picture and darkens no pixel of it.
+	if (auto storm = apps::WeatherView::create(tree)) {
+		constexpr std::uint16_t kLightning = 17;
+		constexpr std::uint64_t kMost = 1200;
+		std::optional<apps::PlayDrawing::Overlay> light;
+		for (std::uint64_t frame = 0; frame < kMost && !light; ++frame) {
+			PT_CHECK((*storm)->overlay(*renderer, kLightning, frame, (*drawing)->cameraOf(state.cameraZone),
+									   apps::parts::units(sim::cameraPosition(state))));
+			light = (*storm)->light();
+		}
+		PT_CHECK(light && light->blend == render::Blend::Add);
+		(*drawing)->setWeather({}, nullptr);
+		const auto shown = [&](std::span<const apps::PlayDrawing::Overlay> under) {
+			auto scene = (*drawing)->at(state, 4.0f / 3, {}, {}, under);
+			return scene ? renderer->render(*scene) : std::unexpected(render::Error{scene.error().message});
+		};
+		const auto dark = shown({}), lit = light ? shown({&*light, 1}) : dark;
+		PT_CHECK(dark && lit);
+		if (dark && lit) {
+			PT_CHECK(dark->rgba != lit->rgba);
+			PT_CHECK(std::ranges::equal(dark->rgba, lit->rgba, std::ranges::less_equal{}));
+		}
+	}
 	// It goes a step every second frame: the picture of the frame between is the same.
 	if (auto sandstorm = apps::WeatherView::create(tree)) {
 		constexpr std::uint16_t kSandstorm = 10;
@@ -154,6 +216,9 @@ void playersRom() {
 			continue;
 		}
 		std::vector<apps::PlayDrawing::Overlay> under;
+		if (const auto light = (*fresh)->light()) {
+			under.push_back(*light);
+		}
 		if (*sky) {
 			under.push_back(**sky);
 		}
@@ -181,6 +246,7 @@ int main() {
 	fog();
 	change();
 	fades();
+	lightning();
 	bounds();
 	playersRom();
 	return test::finish("weather_view_test");

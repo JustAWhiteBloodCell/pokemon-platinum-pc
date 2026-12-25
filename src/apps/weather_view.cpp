@@ -14,13 +14,14 @@ using Look = WeatherLook;
 constexpr float kScreenWide = 256, kScreenTall = 192;
 
 // The kinds' looks, from the game's table in overlay 5 (docs/re/field-weather.md). The slow closing of
-// 16's dark, 17's and 20's lights and 24's and 25's breath are not made (O95).
+// 16's dark, 20's light and 24's and 25's breath are not made (O95).
 constexpr std::array<Look, kWeathers> kLooks{{
 	{},
 	{.layer = WeatherLayer{.art = 5, .share = 4, .frames = 8}},
 	{.fog = WeatherFog{3, 0x726F, 0x6B5A, 1}, .fall = WeatherFall{0, {1, 8}, {4, 0}, 1, 1, 1, 20}},
 	{.fog = WeatherFog{3, 0x6F6F, 0x6B5A, 1}, .fall = WeatherFall{5, {1, 15}, {10, 0}, 3, 2, 1, 20}},
-	{.fog = WeatherFog{3, 0x6F6F, 0x6B5A, 1}, .fall = WeatherFall{5, {1, 15}, {10, 0}, 3, 2, 1, 20}},
+	{.fog = WeatherFog{3, 0x6F6F, 0x6B5A, 1}, .fall = WeatherFall{5, {1, 15}, {10, 0}, 3, 2, 1, 20},
+	 .glow = WeatherGlow::Lightning},
 	{.fog = WeatherFog{3, 0x726F, 0x6B5A, 1, 2}, .fall = WeatherFall{3, {1, 24}, {1, 14}, 5, 1, 0, 20}},
 	{.fog = WeatherFog{3, 0x6D6F, 0x6318, 2}, .fall = WeatherFall{1, {1, 30}, {6, 3}, 5, 2, 1, 20}},
 	{.fog = WeatherFog{3, 0x6B6F, 0x6318, 1},
@@ -39,7 +40,7 @@ constexpr std::array<Look, kWeathers> kLooks{{
 	{.fog = WeatherFog{6, 0x7555, 0x7FFF, 1}, .layer = WeatherLayer{.art = 6, .share = 9, .frames = 30}},
 	{.fog = WeatherFog{7, 0x764F, 0, 1}, .layer = WeatherLayer{.art = 6, .share = 9, .frames = 30}},
 	{.layer = WeatherLayer{.art = 7, .share = 16, .frames = 30}},
-	{},
+	{.glow = WeatherGlow::Lightning},
 	{.fog = WeatherFog{3, 0x716F, 0x6B5A, 2}},
 	{.fog = WeatherFog{3, 0x658F, 0x6B5A, 2}},
 	{},
@@ -260,6 +261,31 @@ void stepMakings(WeatherShow &show, const WeatherFall &fall) {
 	show.wait = show.pace.gap;
 }
 
+void strike(WeatherShow &show) {
+	constexpr std::int32_t kLeast = 200, kSpread = 480, kSlowFall = 36, kFastFall = 200;
+	constexpr std::uint32_t kKinds = 3;  // two of them slow
+	WeatherFlash &flash = show.flash;
+	flash.rise = kLeast + static_cast<std::int32_t>(draw(show, kSpread));
+	flash.rising = kFlashRise;
+	flash.fall = draw(show, kKinds) < kKinds - 1 ? kSlowFall : kFastFall;
+	flash.wait = flash.fall == kFastFall ? draw(show, 15)
+										 : static_cast<std::uint32_t>(flash.rise) / 2 + draw(show, 120);
+}
+
+void stepFlash(WeatherShow &show) {
+	WeatherFlash &flash = show.flash;
+	if (flash.rising > 0) {
+		--flash.rising;
+		flash.strength += flash.rise;
+	} else if (flash.strength > 0) {
+		flash.strength = std::max(flash.strength - flash.fall, 0);
+	} else if (flash.wait > 0) {
+		--flash.wait;
+	} else if (!show.going) {
+		strike(show);
+	}
+}
+
 void start(WeatherShow &show, std::uint16_t word) {
 	show.shown = word;
 	show.going = false;
@@ -268,12 +294,14 @@ void start(WeatherShow &show, std::uint16_t word) {
 	show.frame = show.wait = show.made = 0;
 	show.loading = 0;
 	show.sprites.clear();
+	show.flash = {};
 	show.pace = weatherLook(word).fall ? weatherLook(word).fall->first : WeatherPace{};
 }
 
 bool over(const WeatherShow &show) {
 	const Look &look = weatherLook(show.shown);
-	return (!look.fog || show.level >= kNoFog) && show.layer <= 0 && show.sprites.empty();
+	return (!look.fog || show.level >= kNoFog) && show.layer <= 0 && show.sprites.empty() &&
+		   show.flash.strength <= 0 && show.flash.rising == 0;
 }
 
 }  // namespace
@@ -347,6 +375,9 @@ void step(WeatherShow &show, std::uint16_t word) {
 		for (std::size_t k = 0; k < show.scrolled.size(); ++k) {
 			show.scrolled[k] += look.layer->scroll[k];
 		}
+	}
+	if (look.glow == WeatherGlow::Lightning) {
+		stepFlash(show);
 	}
 	if (look.fall) {
 		stepMakings(show, *look.fall);
@@ -468,6 +499,42 @@ rom::Result<void> WeatherView::makeBehind(render::Renderer &renderer) {
 	return {};
 }
 
+std::optional<PlayDrawing::Overlay> WeatherView::light() const {
+	return light_ ? std::optional(PlayDrawing::Overlay{{0, 0}, {kScreenWide, kScreenTall}, light_.get(), render::Blend::Add})
+				  : std::nullopt;
+}
+
+rom::Result<void> WeatherView::makeLight(render::Renderer &renderer) {
+	constexpr std::int32_t kSixteenths = 16, kHundredths = 100;
+	const auto now = static_cast<std::uint8_t>(std::min(show_.flash.strength / kHundredths, kSixteenths));
+	if (now == lightMade_) {
+		return {};
+	}
+	lightMade_ = now;
+	if (light_) {
+		leaving_.push_back(std::move(light_));
+	}
+	if (now == 0) {
+		return {};
+	}
+	auto whole = layer(kLightningArt);
+	if (!whole) {
+		return std::unexpected(whole.error());
+	}
+	const std::size_t bytes = std::size_t{render::kDsScreen.width} * render::kDsScreen.height * render::kRgbaBytes;
+	const auto from = (*whole)->rgba.begin();
+	render::Picture out{render::kDsScreen, {from, from + static_cast<std::ptrdiff_t>(bytes)}};
+	for (std::size_t i = render::kAlpha; i < out.rgba.size(); i += render::kRgbaBytes) {
+		out.rgba[i] = static_cast<std::uint8_t>(out.rgba[i] * now / kSixteenths);
+	}
+	auto texture = renderer.makeTexture(out, {render::Filter::Nearest, true});
+	if (!texture) {
+		return std::unexpected(rom::Error{"the lightning: " + texture.error().message});
+	}
+	light_ = std::make_shared<const render::Texture>(std::move(*texture));
+	return {};
+}
+
 rom::Result<std::optional<PlayDrawing::Overlay>> WeatherView::overlay(render::Renderer &renderer, std::uint16_t word,
 																	  std::uint64_t frame,
 																	  const assets::FieldCamera &camera,
@@ -497,6 +564,9 @@ rom::Result<std::optional<PlayDrawing::Overlay>> WeatherView::overlay(render::Re
 	}
 	const WeatherLook &look = weatherLook(show_.shown);
 	if (auto made = makeBehind(renderer); !made) {
+		return std::unexpected(made.error());
+	}
+	if (auto made = makeLight(renderer); !made) {
 		return std::unexpected(made.error());
 	}
 	const bool layered = look.layer && !look.layer->behind && show_.layer > 0;

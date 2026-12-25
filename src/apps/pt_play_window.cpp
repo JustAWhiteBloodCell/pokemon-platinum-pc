@@ -348,8 +348,13 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			if (auto left = leaveOut(sky.error()); !left) {
 				return std::unexpected(left.error());
 			}
-		} else if (*sky) {
-			under.push_back(**sky);
+		} else {
+			if (auto light = weather->light()) {
+				under.push_back(*light);
+			}
+			if (*sky) {
+				under.push_back(**sky);
+			}
 		}
 		drawing->setWeather(weather->fog(), weather->behind());
 		auto named = sign->overlay(*renderer, field, !g.scripts().contexts.empty());

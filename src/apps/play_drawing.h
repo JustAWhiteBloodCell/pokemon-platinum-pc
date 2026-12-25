@@ -130,6 +130,7 @@ public:
 	struct Overlay {
 		std::array<float, 2> at{}, size{};
 		const render::Texture *texture = nullptr;
+		render::Blend blend = render::Blend::Mix;
 	};
 	// The state's picture with the player, the state's people, the pictures `under`, the message box and the overlays in
 	// order. It views this object until the next call.
@@ -303,7 +304,7 @@ private:
 	// The weather's picture behind the zone, before every other batch.
 	rom::Result<void> drawBehind(const render::Matrix &view);
 	rom::Result<void> drawQuad(render::Scene &scene, float x0, float y0, float width, float height,
-							   const render::Texture *texture);
+							   const render::Texture *texture, render::Blend blend = render::Blend::Mix);
 	// The worker's result, if it is done or `wait`; none if no work is under way.
 	rom::Result<std::optional<Prepared>> collect(bool wait);
 	// Uploads textures of `prepared` until the clock passes `until` (or all, with none); true when all are up.

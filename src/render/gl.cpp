@@ -529,6 +529,18 @@ std::expected<void, Error> GlRenderer::draw(const Scene &scene) {
 	return noErrors(gl, "drawing");
 }
 
+namespace {
+
+// Whether what is drawn writes its polygon ID and its fog's flag.
+void writeFlags(const GlFunctions &gl, bool writes) {
+	const GLboolean mask = writes ? GL_TRUE : GL_FALSE;
+	for (const GLuint target : {1u, 2u}) {
+		gl.ColorMaski(target, mask, mask, mask, mask);
+	}
+}
+
+}  // namespace
+
 void GlRenderer::drawBatches(std::span<const Batch> batches) {
 	const GlFunctions &gl = device_->gl();
 	// Only what is not as in the batch before.
@@ -544,6 +556,10 @@ void GlRenderer::drawBatches(std::span<const Batch> batches) {
 		}
 		if (last == nullptr || last->blend != material.blend) {
 			(material.blend == Blend::None ? gl.Disablei : gl.Enablei)(GL_BLEND, 0);
+			// The color added leaves the ID and the fog's flag beneath: OpenGL 3.3 has one blending for all targets.
+			const bool adds = material.blend == Blend::Add;
+			gl.BlendFuncSeparate(GL_SRC_ALPHA, adds ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+			writeFlags(gl, !adds);
 		}
 		if (last == nullptr || last->polygonId != material.polygonId) {
 			gl.Uniform1ui(polygonId_, material.polygonId);
@@ -555,6 +571,7 @@ void GlRenderer::drawBatches(std::span<const Batch> batches) {
 						reinterpret_cast<const void *>(std::size_t{batch.first} * sizeof(std::uint32_t)));
 		last = &material;
 	}
+	writeFlags(gl, true);
 }
 
 void GlRenderer::drawOver(const Scene &scene) {

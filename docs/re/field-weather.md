@@ -87,6 +87,13 @@ Kinds 1, 15, 16, 18, 19, 21, 22, 23 and 26 to 30 are only taken to follow it. Of
 25 were seen to change by it. A step of the layer of 7 moves it 24 pixels left and 12 down, and of 10 12 and 6; the
 layer of 9 goes a pixel down in about 8 frames (`confirmed` by the best fit of each picture on the one before).
 
+**Lightning** (17, and 4 with 3's rain). The layer's strength, in hundredths of a sixteenth, goes up for two steps by 200
+to 679 a step, then down to 0, twice in three by 36 a step and else by 200. The next flash begins 0 to 14 steps after a
+fast one, and after a slow one half the step up plus 0 to 119 steps. `likely`: the explainer's numbers; 6 flashes of 17
+in 1,500 frames after a warp, by BLDALPHA, fit them. The colors are added to the picture's, which stays whole
+(BLDALPHA's second half is 31): between strengths 1 and 8 a color of 10 of 31 goes to 23, where a mix would give about
+20 (`confirmed`, 2026-12-25). It has sounds, 0x63D for the slow and 0x63C for the fast (`likely`).
+
 The layers of 8 and 13 show only where the zone draws nothing, and the fog goes by each pixel's own depth: `confirmed`
 2026-12-25 beside the same places with the header's byte set to 0 (`weather_kinds.py` takes such places as ZONE:X:Z).
 At zone 220's (31, 12), kind 13, every pixel that was black without the weather shows the layer, a purple sky, and no

@@ -41,6 +41,17 @@ struct WeatherLayer {
 	bool behind = false;  // it lies behind the zone and shows where nothing is drawn, darker as it comes and goes
 };
 
+// A light that comes and goes by itself, a layer whose colors are added to the picture's.
+enum class WeatherGlow { None, Lightning };
+inline constexpr std::uint8_t kLightningArt = 4;
+// Lightning's strength in hundredths of a sixteenth: up by `rise` for kFlashRise steps, down by `fall` a step to 0, and
+// after `wait` steps there the next flash.
+inline constexpr std::uint8_t kFlashRise = 2;
+struct WeatherFlash {
+	std::int32_t strength = 0, rise = 0, fall = 0;
+	std::uint32_t rising = 0, wait = 0;
+};
+
 // How sprites are made: `number` each `gap` frames from `first` to `full`; the gap goes down by gapStep a making, the
 // number up by numberStep every `makings`.
 struct WeatherPace {
@@ -56,6 +67,7 @@ struct WeatherLook {
 	std::optional<WeatherFog> fog{};
 	std::optional<WeatherLayer> layer{};
 	std::optional<WeatherFall> fall{};
+	WeatherGlow glow = WeatherGlow::None;
 };
 // Nothing for a word past the table.
 [[nodiscard]] const WeatherLook &weatherLook(std::uint16_t weather);
@@ -78,6 +90,7 @@ struct WeatherShow {
 	std::uint32_t frame = 0;      // since `shown` began
 	std::uint8_t loading = 0;     // steps until it begins to come in
 	float layer = 0;              // 0 to 1 of its share
+	WeatherFlash flash;
 	WeatherPace pace;
 	std::uint32_t wait = 0, made = 0, gust = 0;
 	std::array<float, 2> scrolled{};
@@ -114,6 +127,8 @@ public:
 	// the zone. The texture is kept as the overlay's is.
 	[[nodiscard]] std::optional<render::Fog> fog() const;
 	[[nodiscard]] const render::Texture *behind() const { return behind_.get(); }
+	// The light over the field, under overlay()'s picture; none when it is dark. Kept as the overlay is.
+	[[nodiscard]] std::optional<PlayDrawing::Overlay> light() const;
 	const WeatherShow &show() const { return show_; }
 	void pictureEnded() { gone_ = std::exchange(leaving_, {}); }
 
@@ -127,6 +142,7 @@ private:
 	rom::Result<const Sheet *> sprites(std::uint8_t art);
 	rom::Result<const render::Picture *> layer(std::uint8_t art);
 	rom::Result<void> makeBehind(render::Renderer &renderer);
+	rom::Result<void> makeLight(render::Renderer &renderer);
 	rom::Result<Sheet> read(std::uint32_t tiles, std::uint32_t colors) const;
 
 	const fs::Tree &tree_;
@@ -135,8 +151,9 @@ private:
 	std::optional<std::array<float, 3>> focus_;  // the last
 	std::array<std::optional<Sheet>, 10> sprites_;
 	std::array<std::optional<render::Picture>, 11> layers_;
-	std::shared_ptr<const render::Texture> texture_, behind_;
+	std::shared_ptr<const render::Texture> texture_, behind_, light_;
 	std::array<std::uint8_t, 2> behindMade_{};  // the row of the art and the sixteenths of behind_
+	std::uint8_t lightMade_ = 0;                 // the sixteenths of light_
 	std::vector<std::shared_ptr<const render::Texture>> leaving_, gone_;
 };
 

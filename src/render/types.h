@@ -68,9 +68,10 @@ struct Sampling {
 	bool clamp = false;  // else repeat
 };
 
-// How a color is combined with what is already drawn.
-enum class Blend { None, Mix };
-inline constexpr std::size_t kBlends = 2;
+// How a color is combined with what is already drawn: in its place, mixed with it by the color's alpha, or added to it
+// by that alpha, up to white.
+enum class Blend { None, Mix, Add };
+inline constexpr std::size_t kBlends = 3;
 
 struct Material {
 	const Texture *texture = nullptr;  // none: plain vertex colors. Made by the renderer that draws the scene.

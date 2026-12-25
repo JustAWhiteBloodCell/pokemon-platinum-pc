@@ -197,7 +197,12 @@ std::expected<void, Error> VulkanRenderer::makePipelines() {
 	info.pDynamicState = &dynamic;
 	info.layout = layout;
 	for (std::size_t i = 0; i < pipelines_.size(); ++i) {
-		attachments[0].blendEnable = static_cast<Blend>(i % kBlends) == Blend::None ? VK_FALSE : VK_TRUE;
+		const auto how = static_cast<Blend>(i % kBlends);
+		attachments[0].blendEnable = how == Blend::None ? VK_FALSE : VK_TRUE;
+		attachments[0].dstColorBlendFactor =
+			how == Blend::Add ? VK_BLEND_FACTOR_ONE : VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+		// The color added leaves the ID and the fog's flag beneath.
+		attachments[1].colorWriteMask = attachments[2].colorWriteMask = how == Blend::Add ? 0 : VK_COLOR_COMPONENT_R_BIT;
 		// A scene without fog has no target for its flags; what is over the finished picture has only the colors.
 		const bool over = i >= kOverPipelines;
 		blend.attachmentCount = rendering.colorAttachmentCount =
