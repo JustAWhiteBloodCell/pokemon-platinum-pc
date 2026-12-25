@@ -80,7 +80,7 @@ add_executable(field_light_test tests/field_light_test.cpp)
 target_link_libraries(field_light_test PRIVATE pt_assets)
 add_test(NAME field_light COMMAND field_light_test)
 # Encounter records, the zone table and species data (docs/re/encounter-tables.md, species.md).
-add_library(pt_species STATIC src/formats/encounters.cpp src/formats/species.cpp)
+add_library(pt_species STATIC src/formats/encounters.cpp src/formats/meeting_days.cpp src/formats/species.cpp)
 target_link_libraries(pt_species PUBLIC pt_rom)
 add_executable(encounters_test tests/encounters_test.cpp)
 target_link_libraries(encounters_test PRIVATE pt_species pt_fs)

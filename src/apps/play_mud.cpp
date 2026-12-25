@@ -40,9 +40,9 @@ rom::Result<void> Game::mudStep(const sim::FieldState &state, const sim::FieldSt
 	if (script::flag(scripts, script::kMarshFlag).value_or(false)) {
 		balls = scripts.marsh.balls;
 	}
-	auto met = pressed ? sim::wild::struggle(wild, *wildWorld_, next.zone, behaviour, hour_, balls)
-			   : balls ? sim::wild::beginMarsh(wild, *wildWorld_, next.zone, behaviour, hour_, *balls)
-					   : sim::wild::arrive(wild, *wildWorld_, next.zone, behaviour, hour_);
+	auto met = pressed ? sim::wild::struggle(wild, *wildWorld_, next.zone, behaviour, when(next), balls)
+			   : balls ? sim::wild::beginMarsh(wild, *wildWorld_, next.zone, behaviour, when(next), *balls)
+					   : sim::wild::arrive(wild, *wildWorld_, next.zone, behaviour, when(next));
 	return met ? rom::Result<void>{} : std::unexpected(met.error());
 }
 

@@ -16,7 +16,8 @@ std::uint32_t bucket(std::uint16_t value) {
 constexpr std::array<std::uint8_t, 11> slotStarts{20, 40, 50, 60, 70, 80, 85, 90, 94, 98, 99};
 
 constexpr std::uint32_t firstStepsGate = 5;  // percent, while the step counter is below 5
-constexpr std::uint32_t firstRateCheck = 30;  // percent; not the record's rate (encounters.md: where it comes from is open)
+// The general check, in percent (encounters.md, The general check).
+constexpr std::int32_t kGeneral = 40, kMoreOften = 30, kGeneralAtMost = 100;
 
 // The hours of the clock's periods for slots 2 and 3 (encounters.md, The hour): from 4 the record's own species,
 // from 10 the day pair, from 20 the night pair, which holds until 4.
@@ -46,7 +47,6 @@ WildEncounter slotOf(Lcg &field, const formats::EncounterRecord &record, std::ui
 
 // Bucket to water slot: the first bucket of each slot 1-4 (weights 60, 30, 5, 4, 1).
 constexpr std::array<std::uint8_t, 4> waterSlotStarts{60, 90, 95, 99};
-constexpr std::uint32_t kWaterSecondCheck = firstRateCheck;  // percent: the same check as grass's (encounters.md)
 constexpr std::uint32_t kGateSteps = 8, kGateRatePerStep = 10;  // the gate's end: 8 - rate / 10 steps
 
 // The water slot draw, then the level draw: the slot's lowest level plus the draw modulo its range.
@@ -71,6 +71,12 @@ rom::Result<void> measured(std::uint8_t hour) {
 
 }  // namespace
 
+std::uint32_t generalCheck(const formats::MeetingDays &days, std::uint8_t month, std::uint8_t day, bool often) {
+	const auto listed = std::ranges::find_if(days, [&](const auto &d) { return d.month == month && d.day == day; });
+	const std::int32_t change = listed == days.end() ? 0 : listed->change;
+	return static_cast<std::uint32_t>(std::clamp(kGeneral + (often ? kMoreOften : 0) + change, 1, kGeneralAtMost));
+}
+
 rom::Result<std::optional<WildEncounter>> scentDraw(Lcg &field, const formats::EncounterRecord &record,
 													std::uint8_t hour) {
 	if (record.grassRate == 0) {
@@ -83,7 +89,8 @@ rom::Result<std::optional<WildEncounter>> scentDraw(Lcg &field, const formats::E
 }
 
 rom::Result<std::optional<WildEncounter>> grassStep(Lcg &field, std::uint8_t &steps,
-                                                    const formats::EncounterRecord &record, std::uint8_t hour) {
+                                                    const formats::EncounterRecord &record, std::uint8_t hour,
+                                                    std::uint32_t general) {
 	if (record.grassRate == 0) {
 		return std::optional<WildEncounter>{};
 	}
@@ -97,13 +104,14 @@ rom::Result<std::optional<WildEncounter>> grassStep(Lcg &field, std::uint8_t &st
 	if (early && bucket(field.next()) >= firstStepsGate) {
 		return std::optional<WildEncounter>{};
 	}
-	if (bucket(field.next()) >= firstRateCheck || bucket(field.next()) >= record.grassRate) {
+	if (bucket(field.next()) >= general || bucket(field.next()) >= record.grassRate) {
 		return std::optional<WildEncounter>{};
 	}
 	return slotOf(field, record, hour);
 }
 
-std::optional<WildEncounter> waterStep(Lcg &field, std::uint8_t &steps, const formats::WaterTable &table) {
+std::optional<WildEncounter> waterStep(Lcg &field, std::uint8_t &steps, const formats::WaterTable &table,
+									   std::uint32_t general) {
 	if (table.rate == 0) {
 		return std::nullopt;
 	}
@@ -116,7 +124,7 @@ std::optional<WildEncounter> waterStep(Lcg &field, std::uint8_t &steps, const fo
 	if (early && bucket(field.next()) >= firstStepsGate) {
 		return std::nullopt;
 	}
-	if (bucket(field.next()) >= kWaterSecondCheck || bucket(field.next()) >= table.rate) {
+	if (bucket(field.next()) >= general || bucket(field.next()) >= table.rate) {
 		return std::nullopt;
 	}
 	return waterSlotOf(field, table);

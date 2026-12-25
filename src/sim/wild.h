@@ -51,6 +51,7 @@ struct World {
 	std::array<std::uint8_t, 256> tiles{};
 	std::vector<std::uint16_t> zoneRecords;  // by zone: a member of pl_enc_data.narc, or Zone::noEncounters
 	std::vector<std::optional<formats::EncounterRecord>> records;  // by member; none if the member does not read
+	formats::MeetingDays meetingDays;  // the days that change how often wild Pokémon are met
 	battle::Data battle;
 	std::vector<Respawn> respawns;  // by id - 1
 	std::vector<std::uint8_t> itemPockets;  // by item: its bag pocket (sim::bag)
@@ -60,6 +61,12 @@ struct World {
 	std::vector<std::uint8_t> zoneBackgrounds;  // by zone: the battle background (the header's +0x16, bits 7-11)
 	std::array<std::uint8_t, 23> backgroundTerrains{};  // by background: a catch's terrain where the tile has none
 	std::array<std::uint16_t, formats::item::machineCount> machineMoves{};  // by item - formats::item::firstMachine
+};
+// What the clock and the player's way of moving add to a step's encounter check: the hour as sim::grassStep, the date
+// and the bike as sim::generalCheck.
+struct When {
+	std::uint8_t hour = 12, month = 1, day = 1;
+	bool bike = false;
 };
 [[nodiscard]] Result<World> readWorld(const rom::Image &image);
 
@@ -165,14 +172,14 @@ inline constexpr std::uint16_t repelEndScript = 2032;
 // After the field's step: the player arrived on a tile of `zone` with `behaviour`. On a tile that meets wild Pokémon
 // with a party member able to fight, the encounter rule draws (sim::grassStep on land, sim::waterStep on water); if it
 // starts a battle, the wild Pokémon is built and the battle begins; while a repel works, not when the wild level is
-// below the lead's. `hour` as sim::grassStep. Returns whether a battle began. On an error the state is unchanged.
+// below the lead's. Returns whether a battle began. On an error the state is unchanged.
 [[nodiscard]] Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
-                                  std::uint8_t hour);
+                                  const When &when);
 
 // A press that turns the player while deep mud holds them (sim::FieldState::mud; field-movement.md, Deep mud): as arrive,
 // but when nothing is met a wild Pokémon is still drawn and dropped. With `marshBalls` a battle is beginMarsh's.
 [[nodiscard]] Result<bool> struggle(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
-                                    std::uint8_t hour, std::optional<std::uint16_t> marshBalls);
+                                    const When &when, std::optional<std::uint16_t> marshBalls);
 
 // A rod used in `zone` (field-movement.md, Fishing): the draws of the bite, the wild Pokémon built at once if one bites,
 // and `cast` set. Refused: a battle or another cast on, a zone past the table or a record that does not read.
@@ -195,7 +202,7 @@ inline constexpr std::uint16_t repelEndScript = 2032;
 // Pokémon flees or the last ball misses, which Turn::marsh's `fled` and `ballsOut` tell apart. Refused: a
 // lead and wild Pokémon of equal speed (the start's sorts there are not measured), and what arrive refuses.
 [[nodiscard]] Result<bool> beginMarsh(State &state, const World &world, std::uint16_t zone,
-                                      std::uint8_t behaviour, std::uint8_t hour, std::uint16_t balls);
+                                      std::uint8_t behaviour, const When &when, std::uint16_t balls);
 
 // Command 701's wild battle (battle.md, A scripted wild battle): `species` at `level`, built from the field generator
 // as an encounter's wild Pokémon is (its 16 draws for seed 0x12345678 confirmed), against the party's first member

@@ -118,20 +118,20 @@ void repel() {
 	kept.repel = 1;
 	PT_CHECK(wild::load(wild::save(kept)) == kept);
 	const wild::State before = kept;
-	auto r = wild::arrive(kept, w, 0, grass, 12);  // the wild level 3, the lead's 20
+	auto r = wild::arrive(kept, w, 0, grass, {12});  // the wild level 3, the lead's 20
 	Lcg three{seedWhere(true)};
 	for (int i = 0; i < 3; ++i)
 		three.next();
 	PT_CHECK(r && !*r && !kept.battle && kept.field == three && kept.repel == before.repel);
 	wild::State low = before;
 	low.party[0].level = 3;
-	r = wild::arrive(low, w, 0, grass, 12);
+	r = wild::arrive(low, w, 0, grass, {12});
 	PT_CHECK(r && *r && low.battle);
 	wild::State fainted = before;
 	fainted.party.insert(fainted.party.begin(), fainted.party[0]);
 	fainted.party[0].level = 3;
 	fainted.party[0].hp = 0;
-	r = wild::arrive(fainted, w, 0, grass, 12);
+	r = wild::arrive(fainted, w, 0, grass, {12});
 	PT_CHECK(r && !*r && !fainted.battle);
 }
 
@@ -139,32 +139,32 @@ void tiles() {
 	const wild::World w = world();
 	wild::State s = walker(seedWhere(true));
 	const wild::State before = s;
-	auto r = wild::arrive(s, w, 0, plain, 12);
+	auto r = wild::arrive(s, w, 0, plain, {12});
 	PT_CHECK(r && !*r && s == before);
-	r = wild::arrive(s, w, 0, water, 12);  // the record's surf table is empty: rate 0 (encounters.md, On water)
+	r = wild::arrive(s, w, 0, water, {12});  // the record's surf table is empty: rate 0 (encounters.md, On water)
 	PT_CHECK(r && !*r && s == before);
-	r = wild::arrive(s, w, 1, grass, 12);  // a zone without wild Pokémon
+	r = wild::arrive(s, w, 1, grass, {12});  // a zone without wild Pokémon
 	PT_CHECK(r && !*r && s == before);
-	r = wild::arrive(s, w, 1, water, 12);  // its water too, as the Distortion World's void: no draw, no refusal
+	r = wild::arrive(s, w, 1, water, {12});  // its water too, as the Distortion World's void: no draw, no refusal
 	PT_CHECK(r && !*r && s == before);
-	PT_CHECK(!wild::arrive(s, w, 2, grass, 12) && s == before);  // past the zone table
+	PT_CHECK(!wild::arrive(s, w, 2, grass, {12}) && s == before);  // past the zone table
 	wild::State nobody = before;
 	nobody.party[0].hp = 0;
-	r = wild::arrive(nobody, w, 0, grass, 12);
+	r = wild::arrive(nobody, w, 0, grass, {12});
 	PT_CHECK(r && !*r && nobody.field == before.field);
-	PT_CHECK(!wild::arrive(s, w, 0, grass, 24) && s == before);  // no such hour
+	PT_CHECK(!wild::arrive(s, w, 0, grass, {24}) && s == before);  // no such hour
 }
 
 void meeting() {
 	const wild::World w = world();
 	wild::State s = walker(seedWhere(false));
-	auto r = wild::arrive(s, w, 0, grass, 12);
+	auto r = wild::arrive(s, w, 0, grass, {12});
 	Lcg one{seedWhere(false)};
 	one.next();  // the first rate check fails, and the second is not drawn
 	PT_CHECK(r && !*r && !s.battle && s.field == one);
 
 	s = walker(seedWhere(true));
-	r = wild::arrive(s, w, 0, grass, 12);
+	r = wild::arrive(s, w, 0, grass, {12});
 	PT_CHECK(r && *r && s.battle && s.steps == 0);
 	if (!s.battle)
 		return;
@@ -180,11 +180,11 @@ void meeting() {
 		battleRng.next();
 	PT_CHECK(s.battle->rng == battleRng && s.battle->kind == battle::Kind::Wild && s.battle->criticals);
 	PT_CHECK(s.battle->battlers[0].types == (std::array<std::uint8_t, 2>{1, 1}) && s.fighting == 0);
-	PT_CHECK(!wild::arrive(s, w, 0, grass, 12));  // no field step during a battle
+	PT_CHECK(!wild::arrive(s, w, 0, grass, {12}));  // no field step during a battle
 
 	wild::State pinned = walker(seedWhere(true));
 	pinned.battleSeed = 0x310CFF19;
-	PT_CHECK(wild::arrive(pinned, w, 0, grass, 12) && pinned.battle && !pinned.battleSeed);
+	PT_CHECK(wild::arrive(pinned, w, 0, grass, {12}) && pinned.battle && !pinned.battleSeed);
 	Lcg fromPin{0x310CFF19};
 	for (int i = 0; i < 6; ++i)
 		fromPin.next();
@@ -239,7 +239,7 @@ int fight(wild::State &s, const wild::World &w) {
 void turnsAndReturn() {
 	const wild::World w = world();
 	wild::State s = walker(seedWhere(true));
-	PT_CHECK(wild::arrive(s, w, 0, grass, 12));
+	PT_CHECK(wild::arrive(s, w, 0, grass, {12}));
 	const wild::State before = s;
 
 	// Faster than the foe, the player gets away at once: the battle ends ran, HP and PP back in the party.
@@ -264,7 +264,7 @@ void turnsAndReturn() {
 	weak.party[0].friendship = 150;
 	weak.money = 3500;
 	weak.badges = 0x03;
-	PT_CHECK(wild::arrive(weak, w, 0, grass, 12));
+	PT_CHECK(wild::arrive(weak, w, 0, grass, {12}));
 	wild::State lost = weak;
 	std::uint32_t paid = 0;
 	for (int i = 0; i < 20 && lost.battle; ++i) {
@@ -285,7 +285,7 @@ void turnsAndReturn() {
 	// refused; the newcomer then wins, and the experience goes to it alone, the fainted one having none.
 	wild::State two = walker(seedWhere(true));
 	two.party = {member(1, 1), member(200, 60)};
-	PT_CHECK(wild::arrive(two, w, 0, grass, 12));
+	PT_CHECK(wild::arrive(two, w, 0, grass, {12}));
 	for (int i = 0; i < 10 && !wild::waiting(two); ++i)
 		PT_CHECK(wild::choose(two, w, {}));
 	PT_CHECK(wild::waiting(two) && two.party[0].hp == 0);
@@ -311,7 +311,7 @@ void turnsAndReturn() {
 	// A switch as the turn's action: both members fought, so the win's experience is split between them.
 	wild::State pair = walker(seedWhere(true));
 	pair.party = {member(200, 60), member(200, 60)};
-	PT_CHECK(wild::arrive(pair, w, 0, grass, 12));
+	PT_CHECK(wild::arrive(pair, w, 0, grass, {12}));
 	const std::uint32_t foeLevel = pair.battle->battlers[1].level;
 	auto swapped = wild::choose(pair, w, {.kind = wild::Choice::Kind::Switch, .member = 1});
 	PT_CHECK(swapped && pair.battle && pair.fighting == 1 && pair.participants == 3);
@@ -332,7 +332,7 @@ void turnsAndReturn() {
 	// member left and no experience for the fallen fighter (battle-moves.md, Perish Song).
 	wild::State doomed = walker(seedWhere(true));
 	doomed.party = {member(1, 200), member(200, 60)};
-	PT_CHECK(wild::arrive(doomed, w, 0, grass, 12));
+	PT_CHECK(wild::arrive(doomed, w, 0, grass, {12}));
 	for (Battler &b : doomed.battle->battlers) {
 		b.moveEffects |= battle::kPerishing;
 	}

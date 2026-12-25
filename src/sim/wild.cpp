@@ -108,6 +108,11 @@ Result<World> readWorld(const rom::Image &image) {
 		}
 		world.backgroundTerrains[i] = static_cast<std::uint8_t>(v);
 	}
+	auto meetingDays = formats::readMeetingDays(image);
+	if (!meetingDays) {
+		return std::unexpected(meetingDays.error());
+	}
+	world.meetingDays = std::move(*meetingDays);
 	const fs::Tree tree(image);
 	auto records = tree.archive("fielddata/encountdata/pl_enc_data.narc");
 	if (!records) {

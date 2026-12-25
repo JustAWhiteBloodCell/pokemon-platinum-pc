@@ -63,7 +63,7 @@ Result<void> startWild(State &next, const World &world, std::size_t fighter, std
 }
 
 // arrive and scent: the tile's checks, then the draw `how` names, then the battle.
-Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, std::uint8_t hour,
+Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, const When &when,
                   Draw how, std::optional<std::uint16_t> marshBalls) {
 	if (state.battle || state.doubles) {
 		return fail(how == Draw::Scent ? "wild: Sweet Scent during a battle" : "wild: the field stepped during a battle");
@@ -95,17 +95,21 @@ Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uin
 	// Water draws from the record's surf table (encounters.md, On water), land from its grass slots.
 	const formats::EncounterRecord &record = *world.records[id];
 	Result<std::optional<WildEncounter>> met;
+	constexpr std::uint8_t kDeepGrass = 3;
+	const std::uint32_t general =
+		generalCheck(world.meetingDays, when.month, when.day, when.bike || behaviour == kDeepGrass);
 	if ((attributes & waterBit) != 0) {
-		met = how == Draw::Scent ? waterScent(next.field, record.surf) : waterStep(next.field, next.steps, record.surf);
+		met = how == Draw::Scent ? waterScent(next.field, record.surf) : waterStep(next.field, next.steps, record.surf, general);
 	} else {
-		met = how == Draw::Scent ? scentDraw(next.field, record, hour) : grassStep(next.field, next.steps, record, hour);
+		met = how == Draw::Scent ? scentDraw(next.field, record, when.hour)
+								 : grassStep(next.field, next.steps, record, when.hour, general);
 	}
 	if (!met) {
 		return std::unexpected(met.error());
 	}
 	if (how == Draw::Mud && !*met) {
 		// The game builds a wild Pokémon all the same, and drops it (field-movement.md, Deep mud).
-		auto dropped = scentDraw(next.field, *world.records[id], hour);
+		auto dropped = scentDraw(next.field, *world.records[id], when.hour);
 		if (!dropped) {
 			return std::unexpected(dropped.error());
 		}
@@ -187,22 +191,22 @@ bool repelStep(State &state) {
 	return state.repel == 0;
 }
 
-Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, std::uint8_t hour) {
-	return meet(state, world, zone, behaviour, hour, Draw::Step);
+Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, const When &when) {
+	return meet(state, world, zone, behaviour, when, Draw::Step);
 }
 
-Result<bool> struggle(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, std::uint8_t hour,
+Result<bool> struggle(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, const When &when,
                       std::optional<std::uint16_t> marshBalls) {
-	return meet(state, world, zone, behaviour, hour, Draw::Mud, marshBalls);
+	return meet(state, world, zone, behaviour, when, Draw::Mud, marshBalls);
 }
 
 Result<bool> scent(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, std::uint8_t hour) {
-	return meet(state, world, zone, behaviour, hour, Draw::Scent);
+	return meet(state, world, zone, behaviour, {.hour = hour}, Draw::Scent);
 }
 
 Result<bool> beginMarsh(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
-                        std::uint8_t hour, std::uint16_t balls) {
-	return meet(state, world, zone, behaviour, hour, Draw::Step, balls);
+                        const When &when, std::uint16_t balls) {
+	return meet(state, world, zone, behaviour, when, Draw::Step, balls);
 }
 
 Result<void> beginScripted(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,

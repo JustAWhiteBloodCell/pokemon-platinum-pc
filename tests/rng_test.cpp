@@ -13,6 +13,7 @@
 #include <sstream>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "fs/tree.h"
 #include "rom/rom.h"
@@ -62,6 +63,9 @@ void generator() {
 	}
 }
 
+// The harness's trials ran on its clock's 1 January, whose general check is 30 (encounters.md, The general check).
+constexpr std::uint32_t kNewYear = 30;
+
 void edges() {
 	const auto rec = record(30);
 	// The first-steps gate: bucket < 5 passes (values up to 3279).
@@ -69,7 +73,7 @@ void edges() {
 		Lcg r{before(static_cast<std::uint16_t>(value))};
 		const std::uint32_t start = r.state;
 		std::uint8_t steps = 0;
-		auto e = sim::grassStep(r, steps, rec, 12);
+		auto e = sim::grassStep(r, steps, rec, 12, kNewYear);
 		PT_CHECK(e.has_value() && steps == 1);
 		PT_CHECK(passes ? draws(start, r.state) >= 2 : draws(start, r.state) == 1);
 	}
@@ -78,7 +82,7 @@ void edges() {
 		Lcg r{before(static_cast<std::uint16_t>(value))};
 		const std::uint32_t start = r.state;
 		std::uint8_t steps = 5;
-		auto e = sim::grassStep(r, steps, rec, 12);
+		auto e = sim::grassStep(r, steps, rec, 12, kNewYear);
 		PT_CHECK(e.has_value() && steps == 5);
 		PT_CHECK(passes ? draws(start, r.state) >= 2 : draws(start, r.state) == 1);
 	}
@@ -95,7 +99,7 @@ void slots() {
 		Lcg r{seed * 2654435761u};
 		Lcg copy = r;
 		std::uint8_t steps = 5;
-		auto e = sim::grassStep(r, steps, rec, 12);
+		auto e = sim::grassStep(r, steps, rec, 12, kNewYear);
 		PT_CHECK(e.has_value());
 		const bool battle = copy.next() / 656u < 30;
 		copy.next();  // rate 100: always passes
@@ -120,8 +124,8 @@ void slots() {
 void refuses() {
 	Lcg r{1};
 	std::uint8_t steps = 0;
-	PT_CHECK(!sim::grassStep(r, steps, record(30), 24));
-	auto none = sim::grassStep(r, steps, record(0), 12);
+	PT_CHECK(!sim::grassStep(r, steps, record(30), 24, kNewYear));
+	auto none = sim::grassStep(r, steps, record(0), 12, kNewYear);
 	PT_CHECK(none && !none->has_value() && r.state == 1);
 }
 
@@ -191,7 +195,7 @@ void gamesTrials() {
 		}
 		Lcg r{value};
 		std::uint8_t steps = 1;  // the trials' second step
-		auto e = sim::grassStep(r, steps, *rec, 12);
+		auto e = sim::grassStep(r, steps, *rec, 12, kNewYear);
 		const std::string got = e && e->has_value() ? std::to_string((*e)->slot) : "None";
 		++trials;
 		const bool ok = e && "observed=" + got == observed;
@@ -201,6 +205,85 @@ void gamesTrials() {
 	}
 	PT_CHECK(trials > 0 && same == trials);
 	std::printf("rng_test: the game's trials: %d played, %d the same\n", trials, same);
+}
+
+// The general check (tools/harness/encounter_date.py): 40, 70 in deep grass or on the bike, changed on a listed day.
+void general() {
+	const formats::MeetingDays days{{1, 1, -10}, {4, 26, -5}, {1, 11, 5}, {1, 12, 10},
+									{2, 14, 0}, {5, 5, 100}, {6, 6, -100}};
+	PT_CHECK(sim::generalCheck(days, 1, 1, false) == 30 && sim::generalCheck(days, 1, 1, true) == 60);
+	PT_CHECK(sim::generalCheck(days, 1, 2, false) == 40 && sim::generalCheck(days, 1, 2, true) == 70);
+	PT_CHECK(sim::generalCheck(days, 4, 26, false) == 35 && sim::generalCheck(days, 1, 11, false) == 45);
+	PT_CHECK(sim::generalCheck(days, 1, 12, false) == 50 && sim::generalCheck(days, 2, 14, false) == 40);
+	PT_CHECK(sim::generalCheck(days, 5, 5, false) == 100 && sim::generalCheck(days, 6, 6, false) == 1);  // its bounds
+	PT_CHECK(sim::generalCheck({}, 1, 1, false) == 40);
+	const auto rec = record(30);
+	formats::WaterTable table;
+	table.rate = 10;
+	for (const std::uint32_t bound : {30u, 40u, 70u}) {  // the draw in the bucket below goes on, the one in it ends
+		for (const std::uint32_t bucket : {bound - 1, bound}) {
+			const std::uint32_t seed = before(static_cast<std::uint16_t>(bucket * 656));
+			sim::Lcg land{seed}, water{seed};
+			std::uint8_t steps = 8;
+			PT_CHECK(sim::grassStep(land, steps, rec, 12, bound));
+			(void)sim::waterStep(water, steps, table, bound);
+			PT_CHECK((draws(seed, land.state) >= 2) == (bucket < bound) && (draws(seed, water.state) >= 2) == (bucket < bound));
+		}
+	}
+}
+
+// Overlay 6's list of days: a made one, then what a corrupt one refuses.
+void meetingDays() {
+	constexpr std::uint32_t kRam = 0x02000000, kList = 0x100, kMonthRow = 8;
+	std::vector<std::uint8_t> overlay(formats::kMeetingMonths.offset + 12 * kMonthRow);
+	const auto put = [&](std::size_t at, std::uint32_t v, std::size_t bytes) {
+		for (std::size_t i = 0; i < bytes; ++i) {
+			overlay[at + i] = static_cast<std::uint8_t>(v >> 8 * i);
+		}
+	};
+	const auto read = [&] { return formats::parseMeetingDays(overlay, kRam); };
+	for (std::size_t m = 0; m < 12; ++m) {
+		put(formats::kMeetingMonths.offset + m * kMonthRow + 4, kRam + kList, 4);
+	}
+	put(formats::kMeetingChanges.offset + 4, static_cast<std::uint32_t>(-7), 4);
+	const std::size_t march = formats::kMeetingMonths.offset + 2 * kMonthRow;
+	put(march, 2, 4);
+	put(kList, 5 << 8 | 1, 2);
+	put(kList + 2, 31 << 8, 2);
+	const formats::MeetingDays want{{3, 5, -7}, {3, 31, 0}};
+	PT_CHECK(read() && *read() == want);
+	const auto refused = [&](std::size_t at, std::uint32_t v, std::size_t bytes) {
+		const auto kept = overlay;
+		put(at, v, bytes);
+		PT_CHECK(!read());
+		overlay = kept;
+	};
+	refused(kList, 5 << 8 | 5, 2);                                        // a change past the five
+	refused(kList, 1, 2);                                                 // day 0
+	refused(kList, 32 << 8, 2);                                           // day 32
+	refused(march, 32, 4);                                                // too many days
+	refused(march + 4, kRam - 2, 4);                                      // a list before the overlay
+	refused(march + 4, kRam + static_cast<std::uint32_t>(overlay.size()) - 2, 4);  // and one past its end
+	refused(formats::kMeetingChanges.offset, 101, 4);
+	overlay.pop_back();
+	PT_CHECK(!read());
+}
+
+// The list in the player's ROM: 1 January, the harness's date, and a day it does not list (encounter_date.py).
+void romsMeetingDays() {
+	const char *rom = std::getenv("PT_ROM");
+	if (rom == nullptr) {
+		return;
+	}
+	auto image = rom::Image::load(rom);
+	PT_CHECK(image.has_value());
+	if (!image) {
+		return;
+	}
+	const auto days = formats::readMeetingDays(*image);
+	PT_CHECK(days && days->size() == 43 && sim::generalCheck(*days, 1, 1, false) == kNewYear);
+	PT_CHECK(days && sim::generalCheck(*days, 1, 2, false) == 40);
+	std::printf("rng_test: the ROM lists %zu days\n", days ? days->size() : 0);
 }
 
 // Water (encounters.md, On water): seeds from tools/harness/script_surf_encounters.py on a table with Route 218's
@@ -227,7 +310,7 @@ void water() {
 	for (const Trial &t : trials) {
 		sim::Lcg r{t.seed};
 		std::uint8_t steps = 0;
-		PT_CHECK(sim::waterStep(r, steps, table) == t.want && steps == 1);
+		PT_CHECK(sim::waterStep(r, steps, table, kNewYear) == t.want && steps == 1);
 	}
 	// Past the steps gate's end (7 at rate 10) the gate draws nothing and the counter stays; at 6 the first bucket is
 	// the gate's (encounters.md, On water: the seeds of script_surf_encounters.py's `cap` trials).
@@ -240,15 +323,15 @@ void water() {
 	for (const Trial &t : past) {
 		sim::Lcg r{t.seed};
 		std::uint8_t steps = kGateEnd;
-		PT_CHECK(sim::waterStep(r, steps, table) == t.want && steps == kGateEnd);
+		PT_CHECK(sim::waterStep(r, steps, table, kNewYear) == t.want && steps == kGateEnd);
 		sim::Lcg early{t.seed};
 		steps = static_cast<std::uint8_t>(kGateEnd - 1);
-		PT_CHECK(!sim::waterStep(early, steps, table) && steps == kGateEnd);
+		PT_CHECK(!sim::waterStep(early, steps, table, kNewYear) && steps == kGateEnd);
 	}
 	std::uint8_t steps = kGateEnd;
 	formats::WaterTable none;
 	sim::Lcg q{0x0172422D};
-	PT_CHECK(!sim::waterStep(q, steps, none) && q.state == 0x0172422D && !sim::waterScent(q, none));
+	PT_CHECK(!sim::waterStep(q, steps, none, kNewYear) && q.state == 0x0172422D && !sim::waterScent(q, none));
 	sim::Lcg scent{0x12345678};
 	const auto drawn = sim::waterScent(scent, table);
 	sim::Lcg twice{0x12345678};
@@ -262,6 +345,9 @@ void water() {
 int main() {
 	generator();
 	edges();
+	general();
+	meetingDays();
+	romsMeetingDays();
 	slots();
 	refuses();
 	scent();

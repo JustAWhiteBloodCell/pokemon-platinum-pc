@@ -4,6 +4,7 @@
 #include <optional>
 
 #include "formats/encounters.h"
+#include "formats/meeting_days.h"
 #include "rom/rom.h"
 #include "sim/rng.h"
 
@@ -17,12 +18,16 @@ struct WildEncounter {
 	bool operator==(const WildEncounter &) const = default;
 };
 
+// The general check of a step, in percent (encounters.md, The general check): 40, or 70 where `often` (deep grass, or
+// on the bike), and the change of the day where `days` lists it; 1 to 100.
+[[nodiscard]] std::uint32_t generalCheck(const formats::MeetingDays &days, std::uint8_t month, std::uint8_t day, bool often);
+
 // The encounter draws of one step onto grass, from the field's generator, on the frame the player arrives. `steps` is
 // the game's step counter (encounters.md, The rule): below 5 the first-steps gate draws too, and the step adds one up to 5. `hour`
-// picks the time-of-day species; only 12:00 is measured, other hours are refused.
+// picks the time-of-day species. `general` is the second check's bound (generalCheck).
 [[nodiscard]] rom::Result<std::optional<WildEncounter>> grassStep(Lcg &field, std::uint8_t &steps,
                                                                   const formats::EncounterRecord &record,
-                                                                  std::uint8_t hour);
+                                                                  std::uint8_t hour, std::uint32_t general);
 
 // Sweet Scent's draw on grass (field-movement.md, From the party menu): the slot draw alone, with no gate or rate
 // check, none when the record's grass rate is 0. `hour` as grassStep.
@@ -30,9 +35,10 @@ struct WildEncounter {
 																  std::uint8_t hour);
 
 // The encounter draws of one surfing step onto water (encounters.md, On water), from the field's generator: the steps
-// gate (below 5) while `steps` is below 8 - rate / 10, which then adds one; below 30; below the table's rate; then the
-// slot and the level. None when the table's rate is 0.
-[[nodiscard]] std::optional<WildEncounter> waterStep(Lcg &field, std::uint8_t &steps, const formats::WaterTable &table);
+// gate (below 5) while `steps` is below 8 - rate / 10, which then adds one; below `general` (generalCheck); below the
+// table's rate; then the slot and the level. None when the table's rate is 0.
+[[nodiscard]] std::optional<WildEncounter> waterStep(Lcg &field, std::uint8_t &steps, const formats::WaterTable &table,
+													 std::uint32_t general);
 
 // Sweet Scent's draw on water: the slot and the level alone, none when the table's rate is 0.
 [[nodiscard]] std::optional<WildEncounter> waterScent(Lcg &field, const formats::WaterTable &table);

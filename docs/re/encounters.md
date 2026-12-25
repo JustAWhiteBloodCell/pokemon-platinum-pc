@@ -15,15 +15,16 @@ On a step onto tall grass, the encounter code makes up to four draws, in this or
 | # | Check | Passes when | Code returns to | Confidence |
 |---|---|---|---|---|
 | 1 | First-steps gate, only while the step counter is below 5 | bucket < 5 | 0x022417ED | `confirmed` |
-| 2 | Rate check | bucket < 30 | 0x02241849 | `confirmed` at rate 30 |
+| 2 | General check | bucket < 40, changed by the ground and the date ([below](#the-general-check)); 30 on the harness clock's 1 January | 0x02241849 | `confirmed` |
 | 3 | Rate check | bucket < the record's grass rate | 0x022418E5 | `confirmed` |
 | 4 | Slot | slot by bucket, table below | 0x0224190B | `confirmed` |
 
 A battle starts only if every check made passes; the first that fails ends the step's encounter code. Then the wild
 Pokémon is built: 9 to 284 more draws seen (a fifth caller returns to 0x02241B23).
 
-Chance per step, record 140 (rate 30): first five steps 5 % × 30 % × 30 % = **0.45 %**; after that 30 % × 30 % =
-**9 %**. That explains the 0.3 % of the first run below: every trial was the state's second step.
+Chance per step, record 140 (rate 30), on 1 January: first five steps 5 % × 30 % × 30 % = **0.45 %**; after that
+30 % × 30 % = **9 %**. On a day not listed the 30 of check 2 is 40, and the second is 12 %. The first explains
+the 0.3 % of the first run below: every trial was the state's second step.
 
 **Evidence.**
 - *Order and callers*: interpreter, a write hook on the LCG reading `r14`; a battle seed and three quiet seeds. The
@@ -33,12 +34,27 @@ Chance per step, record 140 (rate 30): first five steps 5 % × 30 % × 30 % = **
   v; it passes when the next check is reached. Binary search for v: check 1 passes for 0-3279 and fails from 3280
   (5 × 656); checks 2 and 3 pass for 0-19679 and fail from 19680 (30 × 656). With the record's rate word in RAM set to
   60 before the step, check 3's edge moves to 39360 (60 × 656) and checks 1 and 2 stay. So check 3 reads the record's
-  rate as loaded at 0x022A1580. Check 2's 30 does not follow that word: a constant or a copy taken at load is a `guess`.
+  rate as loaded at 0x022A1580. Check 2's 30 does not follow that word:
+  it is the general check's.
 - *Step counter* at **0x0229F9F0** (one byte seen): 0 in the state, +1 per step, stays at 5. Steps 1-5 call check 1,
   step 6 on does not, walking back over the same tiles included. Written to 5 before the first step, check 1 is not
   called on steps 1-6; written to 0 before step 7, it is called again on steps 7 and 8. What sets it back to 0
   (a battle, a map change, or something else) is not known.
 - *First steps*: check 1's edge is 3280 for the step that enters the grass and for steps 2 to 5.
+
+### The general check
+
+`confirmed` by `tools/harness/encounter_date.py` (26 of 26): 40; 70 instead in deep grass (behaviour 3) or on the bike;
+then the day's change. Overlay 6 lists 43 days: 12 rows at 0x0224954C (file 0xB40C), a month each, of a count and the
+address of that many u16s, the day in the high byte and which of the five changes in the low one, and the changes at
+0x02249538 (file 0xB3F8), i32 each: 0, -5, +5, -10, +10. A day not listed changes nothing. The change is left out while
+the minutes at block 0 + 0x44, which the game sets to 1440 when the console's clock was changed, are not 0.
+Each case put the first draw in the bucket just below the bound, which met a Pokémon, and in the bound's own, which
+did not: on water 1 January, a listed day for each of the five changes, 2 January (not listed) and 1 January with
+those minutes at 100; on grass, on the bike there and in deep grass (zone 407) 1 and 2 January. The bounds 1 and 100
+are the explainer's reading (`likely`): no listed day reaches them.
+`sim::generalCheck` is this rule and `formats::readMeetingDays` reads the list from the ROM. Play does
+not read the minutes at 0x44: a save whose console clock was changed within the last day gets the day's change anyway.
 
 ## Slots
 
@@ -143,13 +159,13 @@ Pokémon comes only when each bucket (value / 656) is below its bound:
   bucket must be below 5. At rate 10 the gate ends at 7: at count 7 the 5 `cap` seeds each met a Pokémon after two
   draws and the counter stayed 7; at count 6 none did and it went to 7. Grass's rate 30 gives 5, its measured end. The
   same rule for the other rates (the two zones with 15, grass records not 30) is the explainer's reading, `likely`.
-- 30, the same check as grass's, then the record's surf rate (+ 0xCC).
+- the [general check](#the-general-check), as on grass (30 on the harness clock's 1 January), then the record's surf
+  rate (+ 0xCC).
 The slot is the next draw's bucket over the weights 60, 30, 5, 4, 1. With `slots`, the draw pinned at each edge gave the
 species of slot 0 at 0 and 59, slot 1 at 60 and 89, slots 2 or 3 at 90, 94, 95 and 98, slot 4 at 99: 9 of 9. Slots 2
 and 3 hold the same species and levels there, so the edge between them, 95, is `likely`. The level is the slot's lowest
 plus the next draw modulo (highest - lowest + 1): 15 of 15 battles.
-The counter read 0 once a battle began. The 30 is 40 changed by the date in the explainer's reading (the harness clock's
-1 January lowers it by 10, `likely`; O276), as on grass. Sweet Scent on water takes the surf table's slot and level
+The counter read 0 once a battle began. Sweet Scent on water takes the surf table's slot and level
 draws alone (the explainer's reading, `likely`; not run). `sim::waterStep` and `sim::waterScent`
 (`src/sim/encounter.cpp`) are this rule; a zone with no record meets nothing on water, as on grass.
 
@@ -167,6 +183,5 @@ to 0 after a Sweet Scent battle, as after a step's, is a `guess`; `wild_test` (s
 ## Not tried
 
 - What resets the step counter; whether it counts steps anywhere or only in grass.
-- Where check 2's 30 comes from (a record with another rate, or one loaded after the change).
-- The lead Pokémon (abilities, items), repels, the bike, night and other replacements, other terrain; the rods.
+- The lead Pokémon (abilities, items), repels, night and other replacements, other terrain; the rods.
 - Other zones and records.

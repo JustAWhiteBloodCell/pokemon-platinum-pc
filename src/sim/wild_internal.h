@@ -36,7 +36,7 @@ Result<void> startWild(State &next, const World &world, std::size_t fighter, std
                        std::uint8_t level, std::uint16_t zone, std::uint8_t behaviour,
                        std::optional<WildForm> form = std::nullopt);
 Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
-                  std::uint8_t hour, Draw how, std::optional<std::uint16_t> marshBalls = std::nullopt);
+                  const When &when, Draw how, std::optional<std::uint16_t> marshBalls = std::nullopt);
 Result<void> beginDouble(State &state, const World &world, std::uint16_t number,
                          const formats::trainer::Trainer &trainer);
 Result<void> beginTwoFoes(State &state, const World &world, const TrainerStart &start);

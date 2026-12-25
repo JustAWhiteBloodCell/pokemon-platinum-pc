@@ -125,7 +125,7 @@ void saveAndLoad() {
 	const wild::World w = world();
 	wild::State s = walker(seedWhere(true));
 	s.party.push_back(member(5, 5));
-	PT_CHECK(wild::arrive(s, w, 0, grass, 12));
+	PT_CHECK(wild::arrive(s, w, 0, grass, {12}));
 	s.battleSeed = 0x1234;
 	s.last = wild::Outcome::Lost;
 	s.trainerId = 0xC8CE7175;
@@ -181,12 +181,12 @@ void saveAndLoad() {
 void marsh() {
 	wild::World w = world();
 	wild::State s = walker(seedWhere(true));
-	auto r = wild::beginMarsh(s, w, 0, grass, 12, 3);
+	auto r = wild::beginMarsh(s, w, 0, grass, {12}, 3);
 	PT_CHECK(r && *r && s.battle && s.battle->marsh && s.battle->balls == 3);
 	if (!s.battle)
 		return;
 	wild::State normal = walker(seedWhere(true));
-	PT_CHECK(wild::arrive(normal, w, 0, grass, 12) && normal.battle && !normal.battle->marsh);
+	PT_CHECK(wild::arrive(normal, w, 0, grass, {12}) && normal.battle && !normal.battle->marsh);
 	if (!normal.battle)
 		return;
 	Lcg fleeTest = normal.battle->rng;  // as arrive's start, then one draw
@@ -231,7 +231,7 @@ void catching() {
 	s.bag[1] = {{17, 2}};
 	s.bag[2] = {{battle::kPokeBall, 30}, {battle::kMasterBall, 1}};
 	PT_CHECK(!wild::usable(s, w, battle::kPokeBall));  // no battle
-	PT_CHECK(wild::arrive(s, w, 0, grass, 12));
+	PT_CHECK(wild::arrive(s, w, 0, grass, {12}));
 	PT_CHECK(wild::usable(s, w, battle::kPokeBall) && wild::usable(s, w, battle::kMasterBall));
 	PT_CHECK(!wild::usable(s, w, battle::kGreatBall));  // none in the bag
 	PT_CHECK(!wild::usable(s, w, 17));                 // no party use in its record
@@ -351,7 +351,7 @@ void healingItems() {
 	for (std::uint16_t id = kPotion; id < 60; ++id)
 		if (w.items[id].partyUse != 0)
 			s.bag[1].push_back({id, 2});
-	PT_CHECK(wild::arrive(s, w, 0, grass, 12));
+	PT_CHECK(wild::arrive(s, w, 0, grass, {12}));
 	if (!s.battle)
 		return;
 	const auto use = [&](wild::State &on, std::uint16_t id, std::uint8_t who, std::uint8_t slot = 0) {

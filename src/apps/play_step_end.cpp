@@ -112,8 +112,8 @@ rom::Result<void> Game::endStep(const sim::FieldState &state, sim::FieldState &n
 			const auto behaviour = static_cast<std::uint8_t>(*permission & 0xFF);
 			// In the Great Marsh a battle that begins is the Marsh's, with the visit's balls (O123).
 			auto met = script::flag(scripts, script::kMarshFlag).value_or(false)
-						   ? sim::wild::beginMarsh(wild, *wildWorld_, next.zone, behaviour, hour_, scripts.marsh.balls)
-						   : sim::wild::arrive(wild, *wildWorld_, next.zone, behaviour, hour_);
+						   ? sim::wild::beginMarsh(wild, *wildWorld_, next.zone, behaviour, when(next), scripts.marsh.balls)
+						   : sim::wild::arrive(wild, *wildWorld_, next.zone, behaviour, when(next));
 			if (!met) {
 				return std::unexpected(met.error());
 			}
