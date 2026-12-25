@@ -12,12 +12,12 @@ Last updated 2026-12-25.
 **Overall: 108 of 124 places in story order (87%) have no trainer, wild Pokémon or script command that play refuses**
 (`pt_story`; [story](docs/re/battle.md#coverage)). This does not mean that 87% can be played through: an automatic
 [story walk](docs/design/story-walk.md) has played through 20 of the 124 without help, from a new game to Eterna City,
-on 5 of 5 seeds. Two battle rules were simpler than the game's on those runs; one of them is right since.
+on 5 of 5 seeds. No battle rule was replaced by a simpler one on those runs.
 
 **Known problems, being fixed.** Where something is not made yet, play drops it, says so and goes on.
 
-- Where a battle rule is not measured yet, the first known one in Eterna Forest, the battle goes on by a simpler one
-  than the game's: a move may do only its damage, and a trainer may choose otherwise.
+- Where a battle rule is not measured yet, the battle goes on by a simpler one than the game's; none is known on the
+  way to Eterna City: a move may do only its damage, and a trainer may choose otherwise.
 - After the League, the Battle Factory ends when its first battle starts.
 - Pokémon evolve after a battle, by a stone or by a Rare Candy, but not yet by a trade, which needs link play.
 
