@@ -1607,6 +1607,14 @@ GROUND = {
 for i, (name, edits) in enumerate(GROUND.items()):
 	CASES.update({f"ground-{name}-{k}": Case((0xC7000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 5,
 	                                         {**TOUGH, **edits}) for k in range(3)})
+# The foes' Surf beside Tackle, with a partner that Water Absorb or Dry Skin keeps, one of a type weak to it and one that
+# only takes it (battle-doubles.md, Surf): foe 1 chooses beside foe 3.
+SURF_FOES = {**TOUGH, **moves(1, 33, SURF), **moves(3, 33), (3, ABILITY): bytes([RUN_AWAY])}
+SURF_BESIDE = {"absorb": {(3, ABILITY): bytes([11])}, "dry": {(3, ABILITY): bytes([87])}, "fire": {(3, TYPES): bytes([10, 10])},
+               "ground": {(3, TYPES): bytes([4, 4])}, "plain": {(3, TYPES): bytes([0, 0])}}
+for i, (name, edits) in enumerate(SURF_BESIDE.items()):
+	CASES.update({f"surf-{name}-{k}": Case((0xC7800000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 5,
+	                                       {**SURF_FOES, **edits}) for k in range(3)})
 # A multi battle's switch-out test against the last move at the battler (battle-doubles.md, The switch-out check):
 # Barry's lead struck by Mud-Slap (189), which some of his others resist, from Dark foes that act after it or before
 # it, and by the player's Earthquake.

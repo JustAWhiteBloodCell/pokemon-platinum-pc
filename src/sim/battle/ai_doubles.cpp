@@ -32,6 +32,18 @@ Result<int> dischargePartner(const Battler *partner) {
 	return has(Type::Ground) ? score::kPartnerSafe : score::kPartnerHit;
 }
 
+// Flag 7's term for Surf, which also hits the AI's partner (battle-doubles.md, Surf): no draw.
+Result<int> surfPartner(const Battler *partner) {
+	if (partner == nullptr) {
+		return fail("battle: trainer AI flag 7 with Surf and no partner standing is not measured");
+	}
+	const auto has = [&](Type t) { return std::ranges::contains(partner->types, raw(t)); };
+	if (partner->ability == Ability::DrySkin || partner->ability == Ability::WaterAbsorb) {
+		return score::kPartnerSafe;
+	}
+	return has(Type::Ground) || has(Type::Fire) ? score::kPartnerWeak : score::kPartnerHit;
+}
+
 // Flag 7's partner branch for Future Sight (battle-moves.md, Future Sight), not decoded: refused beside a
 // partner that knows Future Sight or Doom Desire.
 Result<int> futureSightPartner(const Battler *partner) {

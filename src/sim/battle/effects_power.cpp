@@ -78,8 +78,7 @@ Result<std::uint16_t> brinePower(const Context &c, const Move &m, std::uint8_t t
 	return static_cast<std::uint16_t>(low ? m.power * kBrineTenths / kTenths : m.power);
 }
 
-// Surf's and Whirlpool's power: doubled at a battler under water (battle-moves-2.md, Dive). Surf in a double battle
-// hits every other battler, not measured (battle-moves.md, Surf).
+// Surf's and Whirlpool's power: doubled at a battler under water (battle-moves-2.md, Dive).
 Result<std::uint16_t> surfPower(const Context &c, const Move &m, std::uint8_t target) {
 	const bool down = underwater(c.state.battlers[target], c.data);
 	return static_cast<std::uint16_t>(down ? m.power * kAloftTenths / kTenths : m.power);

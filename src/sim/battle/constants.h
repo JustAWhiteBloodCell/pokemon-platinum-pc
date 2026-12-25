@@ -402,6 +402,7 @@ enum class MoveId : std::uint16_t {
 	Imprison = 286,
 	DoomDesire = 353,
 	Discharge = 435,
+	Surf = 57,
 	Protect = 182,
 	Endure = 203,
 	Detect = 197,
@@ -738,8 +739,7 @@ inline constexpr std::array<std::uint16_t, 6> kGrounded{19, 340, 26, 136, 150, 3
 inline constexpr std::array<std::uint16_t, 5> kUnmimicable{118, 165, 166, 102, 448};
 // The last moves Sketch cannot copy: Struggle, Sketch and Chatter (battle-moves.md, Sketch).
 inline constexpr std::array<std::uint16_t, 3> kUnsketchable{165, 166, 448};
-// Mimic's copy: at most this PP; the copied slot's bit, kMimickedFirst << slot, in the counter word
-// (battle-moves.md, Mimic).
+// Mimic's copy: at most this PP; the copied slot's bit, kMimickedFirst << slot, in the counter word (battle-moves.md, Mimic).
 inline constexpr std::uint8_t kMimicPp = 5;
 inline constexpr std::uint32_t kMimickedFirst = 0x04, kMimicked = 0x3C;
 inline constexpr std::uint16_t kLightClay = 269;
@@ -757,8 +757,7 @@ inline constexpr std::uint16_t kChatot = 441;
 inline constexpr std::uint8_t kFoeChatterChance = 0;
 // A screen halves the damage, or in a double battle with both battlers of the defender's side standing takes it to 2/3.
 inline constexpr std::uint64_t kScreenShare = 2, kDoubleScreenTop = 2, kDoubleScreenShare = 3;
-// Future Sight's countdown, set at use and lowered at each turn's end: it lands at 0 (battle-moves.md, Future
-// Sight).
+// Future Sight's countdown, set at use and lowered at each turn's end: it lands at 0 (battle-moves.md, Future Sight).
 inline constexpr std::uint8_t kForeseeTurns = 3;
 // SonicBoom's damage (battle.md, Fixed damage).
 inline constexpr std::uint16_t kSonicBoomDamage = 20;

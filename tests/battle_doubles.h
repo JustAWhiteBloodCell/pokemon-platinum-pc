@@ -27,6 +27,7 @@ void statMoves();
 void replacements();
 void switchesByChoice();
 void allOthers();
+void surfDoubles();
 void menuChecks();
 void heldUntilReplaced();
 void saveAndLoad();

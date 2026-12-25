@@ -1713,15 +1713,15 @@ Tackle against a grounded player, one made Flying, and one as Bidoof (two abilit
 ## Surf
 
 **Effect 257** (Surf 57, Water, special, power 95) hits every other battler, the user's partner too, and doubles its
-power at a battler under water from Dive (`~/pt-explainer/out/story-batch4-league-225-227.txt`). Dive is not played,
-so in a single battle it is plain damage, with its accuracy, critical hit and damage roll and no draw of its own. The
+power at a battler under water from Dive (`~/pt-explainer/out/story-batch4-league-225-227.txt`; battle-moves-2.md, Dive).
+In a single battle it is else plain damage, with its accuracy, critical hit and damage roll and no draw of its own. The
 AI has no block for it under flags 0, 1 and 2.
 
 `confirmed` by `battle_turns.py`'s surf cases, the player's against the wild Starly, and the trainer's beside Tackle
 under flags 0x07 at the Turtwig and at a Fire one: 15 cases, 49 of 49 turns the same, the trainer's Surf used on 25 of
 33.
 
-**Not measured, refused by the engine:** Surf in a double battle (its hits on three battlers, and flag 7's terms).
+In a double battle: [battle-doubles.md](battle-doubles.md), Surf.
 
 ## Earthquake
 

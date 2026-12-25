@@ -151,7 +151,20 @@ Away in every case.
 - The players' Discharge at foes of 8 HP, so a foe falls mid-move.
 
 The order, the 3/4 rule and the partner term are the explainer's reading (`likely`), which these cases agree with.
-Earthquake and Surf are `likely` the same: no case used them.
+Surf is the same (below); Earthquake is `likely` so: no case that replays used it.
+
+**Surf.** As Discharge, with no draw of its own after the damage's: every other battler standing is hit, the user's
+partner too, at 3/4. `confirmed` by the ground-surf cases, the player's Surf and the foes', 6 cases, 30 of 30 turns the
+same.
+
+Flag 7's term for it, from the AI's partner, with no draw. The first that holds:
+
+1. Dry Skin or Water Absorb: +3.
+2. A Ground or Fire type: -10.
+3. Otherwise: -3.
+
+`confirmed` by `battle_doubles.py`'s surf cases, foe 1 with Tackle and Surf beside a partner with Water
+Absorb, Dry Skin, a Fire type, a Ground type or none of these: 15 cases, 75 of 75 turns the same.
 
 Refused:
 
@@ -799,7 +812,7 @@ with their own moves (Pachirisu's Bide, Quick Attack, Charm and Spark; Chansey's
 ## The old records: what still differs
 
 `battle_doubles_record_test` over all 11,262 turns of the kept records, the old files under the names their cases have
-now: 10,792 the same, 86 differ, 384 are refused (O322). Before the replay knew the battles in Veilstone City (848 and
+now: 10,822 the same, 86 differ, 354 are refused (O322). Before the replay knew the battles in Veilstone City (848 and
 849 beside 624) and on the Spear Pillar (528 and 407 beside 619) and Hidden Power's type in the switch-out check, 344
 differed and 403 were refused.
 
@@ -832,7 +845,6 @@ The record holds the target of the move the partner's Metronome called, and the 
 | a Ground move beside Levitate | 120 |
 | the switch-out check with a reserve's super-effective move | 74 |
 | a recharge move at a speed tie | 40 |
-| Surf | 30 |
 | a move whose type cannot touch its battler (24 at a Ground Lightning Rod) | 29 |
 | the AI with an Electric move beside a Ground Lightning Rod | 24 |
 | a Ground move under Gravity beside Flying or Levitate | 15 |

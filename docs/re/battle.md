@@ -34,7 +34,7 @@ are foes with two abilities, for each of its moves.
 | Not followed | does not follow a script called by a variable, nor test a command's operands |
 
 **Refusals by the battle's kind.** A move or an ability is refused in the battles play measures it in only (`Battles`
-in `effects_internal.h`; Surf and Assurance in singles). `pt_story` takes a trainer of battle kind 2, or in a multi
+in `effects_internal.h`; Assurance in singles). `pt_story` takes a trainer of battle kind 2, or in a multi
 battle, as a double battle, and a place's wild Pokémon as a double battle where the companion walks.
 
 **Records.** Singles, trainers' bag items among them, double battles and multi battles with the foes' replacements
@@ -3522,10 +3522,10 @@ The engine keeps the byte in its state and stores, clears and reads it as above,
 |---|---|---|
 | seen- | each ability of the first three rows and those not stored, against one move of the trainer's | 172 of 172 the engine plays; without the memory, 105 of 148 |
 | seen-in-, seen-out | the player's member with each ability coming in, a shown one leaving by U-turn | 106 of 106 |
-| seen-down | a shown one fainting, and the member after it | recorded, not replayed yet |
+| seen-down | a shown one fainting, and the member after it | 18 of 18 |
 | seen-seed, seen-role | Worry Seed, Role Play | 20 of 20 |
 | seen-first, seen-second, seen-none | a double battle: Rough Skin at one player battler, the other or none | 45 of 45 |
-| seen-both | Rough Skin at both | recorded, not replayed yet |
+| seen-both | Rough Skin at both | 15 of 15 |
 
 The engine refuses 28 more turns, of rules it does not play: Clear Body and Hyper Cutter at Growl, Colour Change, Flash
 Fire, Motor Drive, Insomnia, Immunity, Limber, Water Veil, Own Tempo and Synchronize at a status move, Oblivious, Sturdy,

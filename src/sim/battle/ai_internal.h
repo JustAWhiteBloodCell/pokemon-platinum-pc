@@ -164,6 +164,7 @@ Result<void> scoreStatus(Scoring &c, std::size_t s, const Move &m);
 Result<int> dischargePartner(const Battler *partner);
 Result<int> futureSightPartner(const Battler *partner);
 Result<int> quakePartner(const Battler *partner);
+Result<int> surfPartner(const Battler *partner);
 Result<void> partnerTerm(Scoring &c, std::size_t s);
 std::size_t followBand(const Battler *b);
 Result<void> followTerm(Scoring &c, std::size_t s);
@@ -180,10 +181,11 @@ Result<Aim> bestAgainst(BattleState &state, std::uint8_t battler, std::uint8_t i
 Result<int> helpTerm(Lcg &rng, const Battler &partner);
 Result<int> pressTerm(Lcg &rng, const Battler &partner);
 Result<Aim> allyBest(BattleState &state, std::uint8_t battler);
-constexpr std::array<std::pair<MoveId, PartnerTerm>, 4> kPartnerTerms{{{MoveId::Discharge, dischargePartner},
+constexpr std::array<std::pair<MoveId, PartnerTerm>, 5> kPartnerTerms{{{MoveId::Discharge, dischargePartner},
                                                                        {MoveId::FutureSight, futureSightPartner},
                                                                        {MoveId::Earthquake, quakePartner},
-                                                                       {MoveId::Magnitude, quakePartner}}};
+                                                                       {MoveId::Magnitude, quakePartner},
+                                                                       {MoveId::Surf, surfPartner}}};
 
 // The score steps of flags 2, 3, 5 and 10 (battle.md, Flag 2; Flag 3; Flag 5; Flag 10).
 constexpr int kFavour = 2, kDisfavour = -2, kSlowerDrop = -3;

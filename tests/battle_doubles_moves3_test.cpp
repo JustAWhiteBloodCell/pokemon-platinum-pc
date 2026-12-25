@@ -18,6 +18,7 @@
 #include "rom/rom.h"
 #include "rom_fixture.h"
 #include "sim/battle.h"
+#include "sim/battle/ai_internal.h"
 
 using namespace pt;
 using namespace pt::sim::battle;
@@ -553,4 +554,32 @@ void pressureDoubles() {
 		auto t = step(s, {.player = {Choice{0, target}, Choice{0, 1}}}, d);
 		PT_CHECK(t && s.battlers[0].pp[0] == (target == 1 ? 28 : 29));
 	}
+}
+
+// Surf in a double battle (battle-doubles.md, Surf): every other battler is hit, the partner too; the trainer's AI
+// weighs its partner by ability, then type.
+void surfDoubles() {
+	Data d = data();
+	d.moves[raw(MoveId::Surf)] = mv(raw(Effect::Surf), raw(MoveKind::Special), 100, 0x08);
+	d.moves[raw(MoveId::Surf)].power = 40;
+	d.moves[raw(MoveId::Surf)].type = raw(Type::Water);
+	BattleState s = four(20, 10, 19, 9, 0x5A6F);
+	s.battlers[0].moves = {raw(MoveId::Surf), 0, 0, 0};
+	auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	std::set<std::uint8_t> struck;
+	for (std::size_t i = 0; t && i < t->actions.size(); ++i) {
+		if (t->actions[i].battler == 0) {
+			struck.insert(t->actions[i].target);
+		}
+	}
+	PT_CHECK((struck == std::set<std::uint8_t>{1, 2, 3}));
+	const auto term = [](Ability ability, Type type) {
+		Battler partner;
+		partner.ability = raw(ability);
+		partner.types = {raw(type), raw(type)};
+		return surfPartner(&partner).value_or(0);
+	};
+	PT_CHECK(term(Ability::WaterAbsorb, Type::Fire) == 3 && term(Ability::DrySkin, Type::Normal) == 3);
+	PT_CHECK(term(Ability::KeenEye, Type::Fire) == -10 && term(Ability::KeenEye, Type::Ground) == -10);
+	PT_CHECK(term(Ability::KeenEye, Type::Normal) == -3 && !surfPartner(nullptr));
 }

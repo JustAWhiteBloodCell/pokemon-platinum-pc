@@ -70,7 +70,7 @@ inline constexpr int kHelpWell = 2, kHelpPoorly = -1, kAllyMove = -30;
 inline constexpr int kPressLow = -1, kPressWell = 2;
 // Flag 0's Acupressure with one of the AI's own stages at +6 (battle-moves.md, Acupressure).
 inline constexpr int kPressTop = -10;
-// Flag 7's partner term for Discharge (battle-doubles.md, Discharge): a partner it cannot hurt, one weak to
+// Flag 7's partner term for Discharge and Surf (battle-doubles.md, Discharge; Surf): a partner it cannot hurt, one weak to
 // it, any other.
 inline constexpr int kPartnerSafe = 3, kPartnerWeak = -10, kPartnerHit = -3;
 // Flag 7's partner term for Earthquake (battle-moves.md, Earthquake): a partner that floats, one it hurts
