@@ -20,6 +20,8 @@ since.
 - Where a battle rule is not measured yet, the battle goes on by a simpler one than the game's: a move may do only
   its damage, and a trainer may choose otherwise. Two are known on the way to Veilstone
   City: Curse by a Ghost with half its HP or less, and Aftermath.
+- In a single battle, when a Pokémon faints from a move and another is to come, the turn ends too soon: the one left
+  standing takes no loss from a curse that turn, and by the code none from poison, a burn or the weather.
 - In a battle, a line of text appears whole; the game writes it letter by letter.
 - After the League, the Battle Factory ends when its first battle starts.
 - Pokémon evolve after a battle, by a stone or by a Rare Candy, but not yet by a trade, which needs link play.
