@@ -35,6 +35,16 @@ bool drawnAsPicture(apps::BattlePlay &play, const render::Device &device) {
 	return right && differ == 0;
 }
 
+// A frame with beats to come and no line yet, as a turn's first (battle-view.md, Messages): whether the box is drawn.
+template <class Screen>
+std::optional<bool> emptyBoxDrawn(apps::BattlePlay &play, const Screen &screen, const render::Device &device) {
+	if (screen.beats.empty() || screen.line || screen.menu != apps::BattleMenu::None || screen.learn) {
+		return std::nullopt;
+	}
+	constexpr std::size_t kPaper = 4 * (168 * 256 + 128);  // a pixel in the box's middle
+	return drawnAsPicture(play, device) && play.drawn().rgba[kPaper] > 0;
+}
+
 // Walks right into the grass until its battle shows. The people nearby draw from the field's generator too, so it is
 // pinned at every update.
 void walkToBattle(apps::Game &g, const apps::BattlePlay &play) {
@@ -416,7 +426,11 @@ void fifthMovesInDouble(const rom::Image &image, const fs::Tree &tree, const ren
 	std::vector<std::uint8_t> asked;  // the members that ask about Absorb, in order
 	bool drawnRight = false, fromBench = false;
 	std::string refused;
+	std::optional<bool> emptyBox;
 	for (int frames = 0; frames < 40000 && refused.empty() && play->active(g); ++frames) {
+		if (play->doubleScreen() && !emptyBox) {
+			emptyBox = emptyBoxDrawn(*play, *play->doubleScreen(), device);
+		}
 		const auto &screen = play->doubleScreen();
 		input::Actions keys;
 		fromBench = fromBench || (screen && screen->line && screen->line->side == apps::kFirstMember + 2);
@@ -435,6 +449,7 @@ void fifthMovesInDouble(const rom::Image &image, const fs::Tree &tree, const ren
 		auto stepped = play->step(g, keys);
 		refused = stepped ? "" : stepped.error().message;
 	}
+	PT_CHECK(emptyBox == true);
 	const auto &party = g.wild().party;
 	PT_CHECK(refused.empty() && !play->active(g) && g.wild().last == sim::wild::Outcome::Won && !g.moveWaiting());
 	PT_CHECK(drawnRight && asked == (std::vector<std::uint8_t>{0, 1, 2}) && fromBench && party[0].level > kBefore && party[1].level > kBefore);
@@ -523,7 +538,11 @@ void shiftFromScript(const rom::Image &image, const fs::Tree &tree, const render
 	PT_CHECK(g.step({}) && g.battle() && g.wild().shift && play->active(g));
 	play->setDrain(apps::HpDrain::Game, 0);
 	bool asked = false, drawnRight = false;
+	std::optional<bool> emptyBox;
 	for (int frames = 0; frames < 40000 && play->active(g); ++frames) {
+		if (play->screen() && !emptyBox) {
+			emptyBox = emptyBoxDrawn(*play, *play->screen(), device);
+		}
 		const auto &screen = play->screen();
 		input::Actions keys;
 		if (screen && screen->menu == apps::BattleMenu::Question && !asked) {
@@ -544,6 +563,7 @@ void shiftFromScript(const rom::Image &image, const fs::Tree &tree, const render
 		}
 		PT_CHECK(shownAsInGame(*play, g));
 	}
+	PT_CHECK(emptyBox == true);
 	PT_CHECK(asked && drawnRight && !play->active(g) && g.wild().last == sim::wild::Outcome::Won);
 	PT_CHECK(g.wild().fighting == 1 && g.wild().party[0].hp == 90);
 	std::printf("battle_screen_test: trainer 4 under SHIFT, asked and switched to the second member\n");

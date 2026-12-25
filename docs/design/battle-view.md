@@ -92,7 +92,8 @@ the battle's shows the frame's colour 10. `confirmed` in both battles: BG1's fra
 palette 11 holds `graphic/pl_font.narc` member 7's, and the engine's box with message 921 of bank 368 ("What will
 {0} do?") and buffer 0 the species' name equals the game's in every pixel. Bank 368 of `msgdata/pl_msg.narc` is the
 battle's: the game fetched entries 921 and 924-927 (the command words) from it while asking for the command, seen
-by a harness hook on the message-fetch routine. Bank 412 entry s is species s's name: `confirmed` for Turtwig, 387,
+by a harness hook on the message-fetch routine. With no line to show, as on a turn's
+first frame, our box is drawn empty. Bank 412 entry s is species s's name: `confirmed` for Turtwig, 387,
 whose name in buffer 0 the box shows (a nickname would take its place; not run). Whether the box follows the
 player's frame style option is not known: the saves run have style 0. `pt_battle_view --message N` draws message N
 of the battle's bank with the player's species' name.

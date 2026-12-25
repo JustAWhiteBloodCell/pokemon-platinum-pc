@@ -330,10 +330,9 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 		message = messageOf(text, kBattleBank, std::to_underlying(screen.learn->line));
 		buffers = learnBuffers(*screen.learn);
 	}
-	if (message != nullptr) {
-		const std::uint16_t page = screen.learn ? screen.learn->page : screen.line ? screen.line->page : std::uint16_t{0};
-		drawn.message = messagePicture(*message, page, text.font, text.box, buffers);
-	}
+	// With no line the box is empty, as on a turn's first frame.
+	const std::uint16_t page = screen.learn ? screen.learn->page : screen.line ? screen.line->page : std::uint16_t{0};
+	drawn.message = messagePicture(message != nullptr ? *message : formats::Message{}, page, text.font, text.box, buffers);
 	render::Picture out = battlePicture(drawn);
 	if (screen.trainerOff) {
 		drawTrainer(out, trainer, *screen.trainerOff);
@@ -420,10 +419,9 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 		message = messageOf(text, kBattleBank, std::to_underlying(screen.learn->line));
 		buffers = learnBuffers(*screen.learn);
 	}
-	if (message != nullptr) {
-		const std::uint16_t page = screen.learn ? screen.learn->page : screen.line ? screen.line->page : std::uint16_t{0};
-		drawn.message = messagePicture(*message, page, text.font, text.box, buffers);
-	}
+	// With no line the box is empty, as on a turn's first frame.
+	const std::uint16_t page = screen.learn ? screen.learn->page : screen.line ? screen.line->page : std::uint16_t{0};
+	drawn.message = messagePicture(message != nullptr ? *message : formats::Message{}, page, text.font, text.box, buffers);
 	render::Picture out = doubleBattlePicture(drawn);
 	if (screen.trainerOff) {
 		drawTrainer(out, trainers[screen.trainerShown & 1], *screen.trainerOff);
