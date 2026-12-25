@@ -25,6 +25,16 @@ SCRAMBLED = {
 # The first four members of each sprite archive are blank under another key; the rule reads them as noise.
 OTHER_KEY = {(a, k) for a in ("poketool/pokegra/pl_pokegra.narc", "poketool/pokegra/pokegra.narc") for k in range(4)}
 LINEAR = 1  # the tile chunk's layout word for an image stored row by row (scrambled ones are)
+KEY_STEP = 0x4E6D
+KEY_ADD = 0x6073
+OTHER_KEY_ADD = 0xEDF9  # the constant under which the OTHER_KEY members unscramble to blank
+BLANK_SHARE = 0.25  # unscrambled under the right key, at least this share of the words are 0
+VERSION_1_0 = 0x0100  # the version of every palette, screen, cell and animation file
+# Counts the page states, read off the ROM once and checked on each run.
+PALETTES_WITH_10 = 2148  # palettes with 10 at offset 2 of TTLP, all battle sprite palettes
+BATTLE_SPRITES = {a for a in SCRAMBLED if a.startswith("poketool/pokegra/")}
+PALETTES_WITH_1 = 64  # palettes with 1 at offset 4 of TTLP, all of depth 4
+ANIMATIONS_WITH_FRAME_VALUES = 10  # animation files with a non-zero TAAU frame value
 
 
 class Bad(Exception):
@@ -140,7 +150,10 @@ def palettes(b, cov, stats):
 		stats["palettes with PMCP"] += 1
 	else:
 		need(have in (32, 512, 8192), "palettes without PMCP: 16, 256 or 16 x 256 colours")
-	return have // 2
+	stats["palettes with 10 at offset 2"] += high == 10
+	stats["palettes with 1 at offset 4"] += ext == 1
+	stats["palettes with 1 at offset 4, depth 4"] += ext == 1 and depth == 4
+	return high
 
 
 def screen(b, cov, stats):
@@ -295,6 +308,7 @@ def animations(b, cov, stats):
 		u = d + user
 		tag, size = b[u:u + 4], u32(b, u + 4)
 		ud = u + 8
+		any_value = False
 		need(tag == b"TAAU" and u16(b, ud) == n and u16(b, ud + 2) == 1 and u32(b, ud + 4) == 8, "TAAU header")
 		cov.take(u, ud + 8 + 12 * n, "TAAU table")
 		for i in range(n):
@@ -305,22 +319,28 @@ def animations(b, cov, stats):
 			for f in range(count):
 				o = u32(b, ud + listed + 4 * f)
 				stats["TAAU frame values not zero"] += u32(b, ud + o) != 0
+				any_value = any_value or u32(b, ud + o) != 0
 				cov.take(ud + o, ud + o + 4, "TAAU frame value")
 		need(u + size == e, "TAAU: to the chunk's end")
 		stats["animations with TAAU"] += 1
+		stats["animations with a non-zero TAAU frame value"] += any_value
 	tail(b, cov, ch)
 	stats["animation frames"] += frames
 
 
-def unscramble(words, backward):
-	"""The 16-bit key: starts at the first stored word (or the last, backward) and steps k = k * 0x4E6D + 0x6073."""
+def unscramble(words, backward, add=KEY_ADD):
+	"""The 16-bit key: starts at the first stored word (or the last, backward) and steps k = k * 0x4E6D + add."""
 	out = list(words)
 	order = range(len(out) - 1, -1, -1) if backward else range(len(out))
 	k = out[order[0]]
 	for i in order:
 		out[i] ^= k
-		k = (k * 0x4E6D + 0x6073) & 0xFFFF
+		k = (k * KEY_STEP + add) & 0xFFFF
 	return out
+
+
+def zero_share(words):
+	return sum(1 for x in words if x == 0) / len(words)
 
 
 def instances(rom):
@@ -371,23 +391,32 @@ def main():
 				backward = SCRAMBLED.get(archive)
 				if backward is not None and layout == LINEAR:
 					need(depth == 3, "scrambled tiles are 4 bits")
-					plain = unscramble(struct.unpack(f"<{len(data) // 2}H", data), backward)
-					zero = sum(1 for x in plain if x == 0) / len(plain)
+					words = struct.unpack(f"<{len(data) // 2}H", data)
+					zero = zero_share(unscramble(words, backward))
 					if (archive, index) in OTHER_KEY:
 						claim(zero < 0.01, "scrambled tiles: the blank members of another key read as noise")
+						other = zero_share(unscramble(words, backward, OTHER_KEY_ADD))
+						claim(other >= BLANK_SHARE, "scrambled tiles: the blank members, under 0xEDF9 in place of 0x6073, at least a quarter 0")
 					else:
-						claim(zero >= 0.25, "scrambled tiles: unscrambled, at least a quarter of the words are 0 (a wrong key: about none)")
+						claim(zero >= BLANK_SHARE, "scrambled tiles: unscrambled, at least a quarter of the words are 0 (a wrong key: about none)")
 					stats["scrambled", archive.rsplit("/", 1)[-1]] += 1
 				elif backward is not None:
 					stats["unscrambled in a scrambling archive"] += 1
 			else:
-				readers[tag](b, cov, stats)
+				claim(u16(b, 6) == VERSION_1_0, "palettes, screens, cells and animations: version 1.0")
+				if readers[tag](b, cov, stats) == 10 and tag == b"RLCN":
+					claim(archive in BATTLE_SPRITES, "palettes with 10 at offset 2: all in the battle sprite archives")
 			cov.done()
 			claim(True, f"{tag.decode()}: read to the last byte")
 		except (Bad, Malformed, struct.error, IndexError) as e:
 			claim(False, f"{tag.decode()}: read to the last byte")
 			failures.append((where, str(e)))
 		claim(compressed is False or tag != b"RLCN", "palettes are never compressed")
+	claim(stats["palettes with 10 at offset 2"] == PALETTES_WITH_10, f"palettes with 10 at offset 2: {PALETTES_WITH_10}")
+	claim(stats["palettes with 1 at offset 4"] == PALETTES_WITH_1, f"palettes with 1 at offset 4: {PALETTES_WITH_1}")
+	claim(stats["palettes with 1 at offset 4, depth 4"] == stats["palettes with 1 at offset 4"], "palettes with 1 at offset 4: all depth 4")
+	claim(stats["animations with a non-zero TAAU frame value"] == ANIMATIONS_WITH_FRAME_VALUES,
+		f"animations with a non-zero TAAU frame value: {ANIMATIONS_WITH_FRAME_VALUES}")
 	for k, v in sorted(stats.items(), key=str):
 		print(f"  {k}: {v}")
 	for where, why in failures[:60]:
