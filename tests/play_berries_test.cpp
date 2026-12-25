@@ -2,9 +2,13 @@
 // (docs/design/berries.md, Commands).
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
+#include <thread>
 
 #include "apps/play.h"
+#include "apps/play_drawing.h"
+#include "render/renderer.h"
 #include "rom_fixture.h"
 #include "sim/bag.h"
 #include "sim/berries.h"
@@ -269,6 +273,77 @@ void starsCounted() {
 	PT_CHECK(apps::savedStars(caught, seen, values, 49 | 0xFFF00000u) == 0);
 	values[8] = 100;
 	PT_CHECK(apps::savedStars(caught, seen, values, 50) == 2 && apps::savedStars({}, {}, {}, 0) == 0);
+}
+
+// Zone 120's four patches: what is planted adds to the picture, and the plants sway together, 64 frames a picture.
+void plantsDrawn(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::size_t kFirst = 58, kPatches = 4;
+	apps::PlayOptions options = base;
+	options.zone = 120;
+	options.at = std::array<std::int32_t, 2>{609, 830};
+	options.facing = sim::Facing::Right;
+	auto game = apps::Game::create(image, options);
+	const fs::Tree tree(image);
+	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
+	auto renderer = device ? render::Renderer::create(**device, render::Settings::accurate())
+						   : std::unexpected(device.error());
+	PT_CHECK(game.has_value() && renderer.has_value());
+	if (!game || !renderer) {
+		return;
+	}
+	auto drawing = apps::PlayDrawing::create(*renderer, image, tree, nullptr, options);
+	PT_CHECK(drawing.has_value());
+	if (!drawing) {
+		return;
+	}
+	sim::FieldState state = (*game)->state();
+	const auto shown = [&](const std::array<fb::Patch, kPatches> &patches) {
+		sim::berries::Patches garden{};
+		std::ranges::copy(patches, garden.begin() + kFirst);
+		(*drawing)->showGarden(garden);
+		auto scene = (*drawing)->at(state, 4.0f / 3);
+		auto picture = scene ? renderer->render(*scene) : std::unexpected(render::Error{"no scene"});
+		PT_CHECK(picture.has_value());
+		return picture ? std::pair{scene->indices.size(), picture->rgba}
+					   : std::pair{std::size_t{0}, std::vector<std::uint8_t>{}};
+	};
+	const auto patch = [](std::uint8_t berry, std::uint8_t stage, std::uint8_t moisture) {
+		fb::Patch p;
+		p.berry = berry;
+		p.stage = stage;
+		p.moisture = moisture;
+		return p;
+	};
+	const auto empty = shown({});
+	const auto seeds = shown({patch(7, 1, 0), patch(7, 1, 1), patch(7, 1, 51), {}});
+	const std::array<fb::Patch, kPatches> plants{patch(7, 2, 100), patch(7, 3, 100), patch(7, 4, 100),
+												 patch(7, 5, 100)};
+	// A new look waits for the zones that are being read.
+	constexpr int kTries = 500;
+	constexpr std::size_t kQuad = 6;
+	const std::size_t soil = (seeds.first - empty.first) / 3, whole = empty.first + kPatches * (soil + kQuad);
+	auto grown = shown(plants);
+	for (int n = 0; n < kTries && grown.first < whole; ++n) {
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		grown = shown(plants);
+	}
+	PT_CHECK(soil > 0 && seeds.first == empty.first + 3 * soil && grown.first == whole);
+	// The plants' part of the screen: the map's own pictures move elsewhere.
+	const auto swayed = [&](std::uint64_t frames) {
+		constexpr std::size_t kWide = 256, kLeft = 106, kRight = 166, kTop = 46, kBottom = 70;
+		state.frames = frames;
+		const auto rgba = shown(plants).second;
+		std::vector<std::uint8_t> part;
+		for (std::size_t y = kTop; y < kBottom && !rgba.empty(); ++y) {
+			const auto row = rgba.begin() + static_cast<std::ptrdiff_t>(4 * y * kWide);
+			part.insert(part.end(), row + 4 * kLeft, row + 4 * kRight);
+		}
+		return part;
+	};
+	constexpr std::uint64_t kSway = 64;
+	const auto left = swayed(0), right = swayed(kSway);
+	PT_CHECK(!left.empty() && left != right && swayed(kSway - 1) == left);
+	PT_CHECK(swayed(2 * kSway - 1) == right && swayed(2 * kSway) == left);
 }
 
 }  // namespace pt::play_test

@@ -307,8 +307,8 @@ rom::Result<std::vector<std::uint16_t>> PlayDrawing::newLooks(std::uint16_t zone
 }
 
 assets::Character PlayDrawing::characterOf(std::uint16_t look, std::vector<std::string> &notes) const {
-	if (look == sim::kSnowballLook || look == sim::map_block::kBagLook) {
-		return {};  // drawSnowballs or drawBags draws it
+	if (look == sim::kSnowballLook || look == sim::map_block::kBagLook || look == sim::berries::kPatchLook) {
+		return {};  // drawSnowballs or drawBags draws it; a berry patch is drawn as its plant, if it has one
 	}
 	const auto board = boards_.find(look);
 	if (!looks_.contains(look) && board == boards_.end()) {
@@ -327,19 +327,20 @@ assets::Character PlayDrawing::characterOf(std::uint16_t look, std::vector<std::
 
 rom::Result<void> PlayDrawing::takePresentLooks(const sim::FieldState &state) {
 	for (const sim::Person &person : state.people) {
-		if (working_ || characters_.contains(person.look) || !sim::drawn(person)) {
+		const std::uint16_t look = shownLook(person);
+		if (working_ || characters_.contains(look) || !sim::drawn(person)) {
 			continue;
 		}
-		const assets::Character character = characterOf(person.look, notes_);
+		const assets::Character character = characterOf(look, notes_);
 		std::vector<Frame> frames;
 		for (const assets::ZoneScene &scene : character.frames) {
-			auto frame = frameOf(scene, boards_.contains(person.look) || !character.facesCamera);
+			auto frame = frameOf(scene, boards_.contains(look) || !character.facesCamera);
 			if (!frame) {
 				return std::unexpected(frame.error());
 			}
 			frames.push_back(std::move(*frame));
 		}
-		characters_.emplace(person.look, std::move(frames));
+		characters_.emplace(look, std::move(frames));
 	}
 	return {};
 }

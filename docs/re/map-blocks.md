@@ -83,7 +83,7 @@ the person on it, less 1 tile, in tenths rounded down, and place and size lie in
 table's; that one, as the step ends, is up to 2 units off. Up and down before a wall, and people in the way, are `likely`.
 
 Ours beside the game's pictures, four ways in zone 95: the floor's colors are the game's, and the beams lie in the same
-place by eye. The lamps' eyes, which glow and fade in the game, do not in ours (O283).
+place by eye. The lamps' eyes glow and fade in both: a moving texture, `yomawaru.1` (moving-textures.md).
 
 ## Kind 3: the Canalave Gym
 

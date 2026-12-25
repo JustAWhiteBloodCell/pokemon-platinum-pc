@@ -137,11 +137,14 @@ The patch is the talked-to person's parameter 0. Whoever keeps the save gives it
 (`commands_berries.cpp`). 386 (mulch), 387 (plant) and 389 (pick) are requests in `ScriptState` (`mulchLaid`,
 `berriesPlanted`, `berriesPicked`) for play to apply at the step's end, the pick first, then the mulch, then the
 planting. The script makes the rest itself: 387's game record 4, and 389's berries (a bag change) and score event 0.
-388 turns the watering can on and off, and play waters the patch beside the player on each step. Play gives
+388 turns the watering can on and off; in the game each step then waters the patch beside the player. Play gives
 `Input::berryTree` for the person talked to and makes the requests at the step's end (`apps::takeTreeChanges`). It
-does not yet grow the patches, water them or draw them (O150).
+does not water them yet (O150).
 
 ## Sprites
+
+`PlayDrawing::showGarden` gives the drawing the patches; `sim::berries::plantLook` and `soilOf` say what each shows
+(looks.md, Look 100): the plant, swaying, and the soil under it.
 
 A patch object (movement type 100) draws nothing at stages 0-1, the sprout (graphics id 0x1000) at 2, and its
 berry's three pictures at 3-5 from the overlay table the game reads (row = berry index - 1).
@@ -152,4 +155,4 @@ berry's three pictures at 3-5 from the overlay table the game reads (row = berry
 2. sim/berries: Garden, grow, plant, mulch, water, pick, with unit tests of each rule.
 3. script: 376-389 on `Input::berryTree` and the requests (done); the ROM pass gives a patch.
 4. play: the garden in the state and the save, the requests (done); growth by the state's clock, the watering can.
-5. field: the patch sprites by stage.
+5. field: the patch sprites by stage (done).

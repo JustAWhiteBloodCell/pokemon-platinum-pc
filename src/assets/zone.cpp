@@ -691,6 +691,13 @@ Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, const
 		return std::unexpected(Error{"character textures " + std::to_string(textures) + ": no palette"});
 	}
 	const std::string palette = set.set->palettes()[0].name;
+	// Frame k's palette: the set's own for it (NAME.k or NAME.k_pl), as a berry plant's, else the first.
+	const auto paletteOf = [&](const std::string &suffix) {
+		const auto own = std::ranges::find_if(set.set->palettes(), [&](const formats::Palette &p) {
+			return p.name.ends_with(suffix) || p.name.ends_with(suffix + "_pl");
+		});
+		return own != set.set->palettes().end() ? own->name : palette;
+	};
 	const formats::TextureSet *sets[] = {&*set.set};
 	const std::string sources[] = {set.source};
 	Character out;
@@ -715,7 +722,7 @@ Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, const
 				}
 			} else if (!m.texture.empty() && (isNumbered(m.texture) || set.set->texture(m.texture) == nullptr)) {
 				m.texture = found->name;
-				m.palette = palette;
+				m.palette = paletteOf(suffix);
 			}
 		}
 		ZoneBuilder builder(store);

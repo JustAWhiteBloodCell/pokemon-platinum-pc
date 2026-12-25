@@ -22,6 +22,15 @@ inline constexpr std::uint8_t kStagePlanted = 1, kStageSprouted = 2, kStageBerri
 inline constexpr std::uint16_t kMulchBase = 94;
 inline constexpr std::uint8_t kGrowthMulch = 1, kDampMulch = 2, kStableMulch = 3, kGooeyMulch = 4;
 
+// How the field shows a patch (docs/re/looks.md, Look 100). The look of its plant: none before it has sprouted.
+inline constexpr std::uint16_t kSproutLook = 0x1000;
+[[nodiscard]] std::optional<std::uint16_t> plantLook(const Patch &p);
+// Whether a look is a plant's.
+[[nodiscard]] bool isPlant(std::uint16_t look);
+// The soil under what is planted, by its moisture: none in a patch with nothing in it.
+enum class Soil : std::uint8_t { Dry, Damp, Wet };
+[[nodiscard]] std::optional<Soil> soilOf(const Patch &p);
+
 // A stage's length in minutes: the berry's hours, 3/4 of it with kGrowthMulch and 3/2 with kDampMulch.
 [[nodiscard]] std::uint32_t stageMinutes(const Growth &g, std::uint8_t mulch);
 // The moisture lost each hour: the berry's, 3/2 of it with kGrowthMulch and half with kDampMulch.

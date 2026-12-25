@@ -670,6 +670,7 @@ void playersRom(Part &part) {
 	part.run(grassInPlay, *image, options);
 	part.run(shadowInPlay, *image, options);
 	part.run(darkRoomInPlay, *image, options);
+	part.run(plantsDrawn, *image, options);
 	part.run(servedAtOnce);
 	part.run(swirlServed);
 	part.run(frontierGiven);

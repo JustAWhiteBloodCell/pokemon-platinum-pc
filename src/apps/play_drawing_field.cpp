@@ -450,6 +450,7 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	const std::array<float, 3> toward{o[0] / distance, o[1] / distance, o[2] / distance};
 	std::optional<rom::Error> failed;
 	reflections_.clear();
+	constexpr std::uint64_t kSwayFrames = 64;  // a plant shows each of its two pictures so long
 	const auto draw = [&](std::uint16_t look, const auto &s, std::array<float, 3> shift = {}) {
 		// Fog covers people whatever their models say, but not the player in a dark room.
 		constexpr bool isPlayer = std::is_same_v<std::remove_cvref_t<decltype(s)>, sim::FieldState>;
@@ -458,7 +459,9 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 			return;
 		}
 		const std::vector<Frame> &frames = found->second;
-		const Frame &frame = frames[std::min(characterFrame(s, frames.size()), frames.size() - 1)];
+		const std::size_t picture = sim::berries::isPlant(look) ? static_cast<std::size_t>(state.frames / kSwayFrames % 2)
+															   : characterFrame(s, frames.size());
+		const Frame &frame = frames[std::min(picture, frames.size() - 1)];
 		auto feet = focusOf(s);
 		for (std::size_t i = 0; i < 3; ++i) {
 			feet[i] += shift[i];
@@ -492,12 +495,15 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	if (auto shadows = drawShadows(state, focus, kRadius); !shadows) {
 		return std::unexpected(shadows.error());
 	}
+	if (auto soils = drawSoils(state, focus, kRadius); !soils) {
+		return std::unexpected(soils.error());
+	}
 	for (const sim::Person &person : state.people) {
 		if (sim::drawn(person) && from(focusOf(person)) <= kRadius) {
 			// 617's shake moves only the sprite (script-commands/600-699.md, Command 617).
 			const bool shaken = shownShake_ && sim::namedBy(person, shownShake_->person);
 			const auto [x, z] = shaken ? script::shakeOffset(*shownShake_) : std::array<std::int32_t, 2>{};
-			draw(person.look, person, units({x, sim::riseOf(state, person), z}));
+			draw(shownLook(person), person, units({x, sim::riseOf(state, person), z}));
 		}
 	}
 	if (failed) {

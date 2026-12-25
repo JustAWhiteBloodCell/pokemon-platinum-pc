@@ -19,7 +19,7 @@ from a new game has reached Eterna City, the 24th place, once, with 11 free Repe
   game's: a move may do only its damage, and a trainer may choose otherwise.
 - After the League, the Battle Factory ends when its first battle starts.
 - Pokémon evolve after a battle, by a stone or by a Rare Candy, but not yet by a trade, which needs link play.
-- Berry plants in the ground are not drawn.
+- On the maps, lamps, fountains and screens that move in the game stand still.
 
 Most of the others were found by reading the code and wait for a test.
 

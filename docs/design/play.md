@@ -149,8 +149,8 @@ look, resolved when the person is placed. The field places people by `Game`'s sc
 and its variables give them their looks. A zone's level scripts run as the game runs them, the entry's before its
 people are placed ([field-movement.md](../re/field-movement.md#level-scripts)), so a variable one sets on entering (as
 Route 201 sets 0x4020) gives its look. The field keeps the variable's look, so the drawing takes the variable's value now
-and reads that look's pictures when a person first has it (`play_test`, `drawnVariableLook`). Berry plants (look 100)
-are not drawn, with a note ([O32](../open-items.md)).
+and reads that look's pictures when a person first has it (`play_test`, `drawnVariableLook`). A berry patch (look 100)
+is drawn as its plant, with the soil under it ([berries.md](berries.md#sprites)).
 
 A set is drawn on the model that the game's tables give its look ([looks.md](../re/looks.md#models),
 `assets::readLookModels`): a person's billboard, an item ball's of half the size, a painting that does not face the

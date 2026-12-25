@@ -6,6 +6,7 @@
 #include "apps/play_message.h"
 #include "assets/field_light.h"
 #include "convert/model.h"
+#include "sim/berries.h"
 #include "sim/distortion.h"
 #include "sim/map_block.h"
 
@@ -144,6 +145,8 @@ public:
 	void showRadar(const sim::radar::Radar &radar) { radar_ = radar; }
 	// The player's badges, a bit each: the Hearthome Gym's dark is thinner with its own (play_dark.h).
 	void showBadges(std::uint8_t badges) { badges_ = badges; }
+	// The berry patches as play keeps them: nothing grows in one without them.
+	void showGarden(const sim::berries::Patches &patches) { patches_ = patches; }
 	// Draws the doors scripts open and shut (ScriptState::doors; O79) from now on.
 	void showDoors(std::span<const script::Door> doors) { shownDoors_.assign(doors.begin(), doors.end()); }
 	// Draws the animation 572 started on the zone's prop of kAnimatedPropModel (ScriptState::propAnimation), from now on.
@@ -270,6 +273,12 @@ private:
 	rom::Result<const Frame *> effectFrame(std::uint32_t model, std::span<const std::uint32_t> animations, std::size_t at,
 										   bool loops = false);
 	rom::Result<void> drawGymWater(std::uint16_t zone);
+	// The berry patch a person is; null for another.
+	const sim::berries::Patch *patchOf(const sim::Person &person) const;
+	// The look a person has now: a berry patch's is its plant's.
+	std::uint16_t shownLook(const sim::Person &person) const;
+	// Draws the soil of each berry patch near `focus` with something planted.
+	rom::Result<void> drawSoils(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
 	// Draws the floors and lifts shown, bobbing and fading by the frames since the last picture.
 	rom::Result<void> drawFloating(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
 	// A frame's vertices under the field's light.
@@ -328,6 +337,7 @@ private:
 	bool fishing_ = false;
 	sim::radar::Radar radar_{};
 	std::uint8_t badges_ = 0;
+	sim::berries::Patches patches_{};
 	std::optional<std::uint32_t> bite_;  // the frames since the "!" rose
 	formats::Font font_;
 	std::array<MessageArt, kFrameStyles> arts_;  // by frame

@@ -143,6 +143,24 @@ void startsGarden() {
 	PT_CHECK(!fb::startingGarden(pairs, table()));
 }
 
+// What the field shows of a patch, as tools/harness/berry_plants.py and looks.md (Look 100) have it.
+void shows() {
+	namespace sb = sim::berries;
+	const auto patch = [](std::uint8_t berry, std::uint8_t stage, std::uint8_t moisture) {
+		fb::Patch p;
+		p.berry = berry;
+		p.stage = stage;
+		p.moisture = moisture;
+		return p;
+	};
+	PT_CHECK(!sb::plantLook({}) && !sb::plantLook(patch(7, 1, 100)));
+	PT_CHECK(sb::plantLook(patch(7, 2, 0)) == 0x1000 && sb::plantLook(patch(1, 3, 0)) == 0x1001);
+	PT_CHECK(sb::plantLook(patch(9, 4, 0)) == 0x101A && sb::plantLook(patch(64, 5, 0)) == 0x10C0);
+	PT_CHECK(sb::isPlant(0x1000) && sb::isPlant(0x10C0) && !sb::isPlant(0x10C1) && !sb::isPlant(sb::kPatchLook));
+	PT_CHECK(!sb::soilOf({}) && sb::soilOf(patch(7, 1, 0)) == sb::Soil::Dry && sb::soilOf(patch(7, 1, 1)) == sb::Soil::Damp);
+	PT_CHECK(sb::soilOf(patch(7, 5, 50)) == sb::Soil::Damp && sb::soilOf(patch(7, 5, 51)) == sb::Soil::Wet);
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -175,6 +193,7 @@ int main() {
 	mulchAndRegrowth();
 	plantsAndPicks();
 	startsGarden();
+	shows();
 	playersRom();
 	return test::finish("berries_test");
 }

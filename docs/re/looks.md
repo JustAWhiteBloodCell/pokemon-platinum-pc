@@ -140,6 +140,16 @@ plant, state 2 a sprout, state 0 nothing but the ground's sparkle. Changing the 
 nothing until the state changes (seen). That these are berries and growth stages is a `guess` from the pictures; how
 the game moves a patch from state to state is not known.
 
+`confirmed`, `tools/harness/berry_plants.py`, zone 120's patches 58 to 61, their records written before the warp:
+
+- A plant shows its set's two pictures in turn, 64 frames each, all plants in step (stages 2 to 5; berries 1, 7, 22, 43
+  and 64).
+- Under anything planted, stage 1 on, lies a square of soil by the record's moisture (+10): white at 0, orange at 1, 25
+  and 50, dark at 51, 75 and 100. An empty patch has none, whatever its mulch, and mulch changes no picture. At stage 1
+  the soil is all there is.
+- `likely`: the soils are models 75 (dark), 76 (orange) and 77 (white) of `fldeff.narc`, `seed_ground01` to `03`: ours,
+  drawn with them, have the game's pictures and places by eye.
+
 ## Looks 117 to 119
 
 - 118: made as an object of its own and drawn as a round white thing on its tile (seen on the ROM copy with person 6

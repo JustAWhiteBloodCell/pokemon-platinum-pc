@@ -205,6 +205,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		drawing->showCast(g.wild().cast);
 		drawing->showRadar(g.wild().radar);
 		drawing->showBadges(g.wild().badges);
+		drawing->showGarden(g.garden().patches);
 		drawing->showDoors(g.scripts().doors);
 		drawing->showPropAnimation(g.scripts().propAnimation);
 		drawing->showLeagueProp(g.scripts().leagueProp);

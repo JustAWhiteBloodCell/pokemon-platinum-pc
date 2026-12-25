@@ -68,6 +68,30 @@ void advance(Patch &p, const Growth &g) {
 
 }  // namespace
 
+std::optional<std::uint16_t> plantLook(const Patch &p) {
+	constexpr std::uint8_t kFirstGrown = kStageSprouted + 1, kGrownStages = kStageBerries - kStageSprouted;
+	if (p.berry == 0 || p.stage < kStageSprouted) {
+		return std::nullopt;
+	}
+	if (p.stage == kStageSprouted) {
+		return kSproutLook;
+	}
+	return static_cast<std::uint16_t>(kSproutLook + 1 + kGrownStages * (p.berry - 1) + (p.stage - kFirstGrown));
+}
+
+bool isPlant(std::uint16_t look) {
+	constexpr std::uint16_t kGrownLooks = formats::berries::kBerries * (kStageBerries - kStageSprouted);
+	return look >= kSproutLook && look <= kSproutLook + kGrownLooks;
+}
+
+std::optional<Soil> soilOf(const Patch &p) {
+	constexpr std::uint8_t kMostDamp = 50;
+	if (p.berry == 0 || p.stage < kStagePlanted) {
+		return std::nullopt;
+	}
+	return p.moisture == 0 ? Soil::Dry : p.moisture <= kMostDamp ? Soil::Damp : Soil::Wet;
+}
+
 std::uint32_t stageMinutes(const Growth &g, std::uint8_t mulch) {
 	const std::uint32_t base = g.hours * kHourMinutes;
 	return mulch == kGrowthMulch ? kGrowthStage.of(base) : mulch == kDampMulch ? kDampStage.of(base) : base;
