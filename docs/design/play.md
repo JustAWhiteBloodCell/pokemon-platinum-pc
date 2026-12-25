@@ -132,7 +132,7 @@ one value 10:
 | Open ground and rooms, behind and before people, the door and painting below (nine places) | as in the game | the same in the one compared |
 | A building's door in Jubilife City (zone 3) | the face is hidden as in the game, but the top of the cap shows above the door | more of the face shows |
 
-No distance from 16 to 0 hides that cap: the game's door is larger there than ours ([O286](../open-items.md)). Where 10
+No distance from 16 to 0 hides that cap: the game's door is a pixel or two larger there than ours, as all its shapes are ([O286](../open-items.md)). Where 10
 comes from in the game is not known: its code is read to add only the 6 south ([O31](../open-items.md)).
 Models that do not face the camera are moved the same: beside the game's pictures a door (look 202, zone 305) stands in
 the same place to the pixel, and a painting (look 203, zone 208) within a pixel. Without it the door was 5 pixels too

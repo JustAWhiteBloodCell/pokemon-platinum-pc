@@ -188,6 +188,11 @@ blending, antialiasing and edge marking on, fog off; O11); and the trees' shadin
 Route 201's blocks are all polygon ID 0, so edge marking (below) changes nothing there. The best shift being one pixel to the right means the engine's pixels sit about a pixel left of the DS's: a
 rasterization rule, not the camera, as the edges agree within a pixel everywhere (O22).
 
+The game's shapes are also one or two pixels larger than ours, mostly at the right and the bottom, 2026-12-25, zones 3
+and 411: a sign's post is 4 pixels wide and ours 2, its board 16 and 15, a door 20 by 17 and ours 19 by 15, and a whole
+building is as wide as ours. It is the same with antialiasing and edge marking off (DISP3DCNT 0x0009, written each
+frame). So it is no scale but how the DS, or the emulator, fills a polygon's edges: `likely` (O286).
+
 The comparison found one real difference, now fixed: the DS draws nothing for a texel of alpha 0, not even its depth,
 so what lies behind shows through. The renderer used to write the depth of such texels, and the trees behind others were
 lost (the first row above). Both renderers now skip them (`tests/render_test.cpp`).
