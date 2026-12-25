@@ -40,6 +40,18 @@ using rom::Error;
 using rom::Result;
 using namespace parts;
 
+namespace {
+// The tile the player stands on, or the one a script's walk is taking them to.
+std::array<std::int32_t, 2> scriptTile(const sim::FieldState &state) {
+	constexpr std::array<std::array<std::int32_t, 2>, 4> kWays{{{0, -1}, {0, 1}, {-1, 0}, {1, 0}}};  // by sim::Facing
+	// Frame 0 of a list's walk is the end of the tile before.
+	const bool walks = state.motion == sim::Motion::Walk && state.frame > 0 &&
+					   std::ranges::contains(state.scripted, script::kPlayerObject, &sim::Scripted::object);
+	const auto way = walks ? kWays[static_cast<std::size_t>(sim::motionWay(state))] : std::array<std::int32_t, 2>{};
+	return {state.x + way[0], state.z + way[1]};
+}
+}  // namespace
+
 // One frame of the field, in phases: the message box, the scripts, what they changed, the field's step, what is heard,
 // and what the step ends on.
 rom::Result<void> Game::frame(const sim::FieldInput &input, bool confirm, bool held, Starts starts) {
@@ -435,6 +447,7 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 		refuse("command 634: " + viewed.error().message);
 	}
 	stepLegendScene(scripts, legendTargets_, wild_.field.state, taken);
+	const auto tileBefore = scriptTile(state);
 	world_->follow(state, scripts);
 	const std::uint16_t zoneBefore = state.zone;
 	if (scripts.warpTo) {
@@ -457,6 +470,8 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 		if (auto started = startField(state, scripts); !started) {
 			return started;
 		}
+	} else if (auto crossed = crossBorder(state, scripts, tileBefore); !crossed) {
+		return crossed;
 	}
 	keepStart(state, scripts);
 	return dropped ? putBack(state, scripts, *dropped) : rom::Result<void>{};
@@ -701,7 +716,7 @@ rom::Result<void> Game::enterFrom(const sim::FieldState &state, sim::FieldState 
 		if (auto told = journalZone(state.zone, next.zone, walked, scripts); !told) {
 			return told;
 		}
-		if (auto entered = enterZone(next, scripts); !entered) {
+		if (auto entered = enterZone(next, scripts, next.arrived == sim::Arrival::Walked ? &state : nullptr); !entered) {
 			return entered;
 		}
 		if (!walked) {
@@ -711,6 +726,31 @@ rom::Result<void> Game::enterFrom(const sim::FieldState &state, sim::FieldState 
 		}
 	}
 	return {};
+}
+
+rom::Result<void> Game::crossBorder(sim::FieldState &state, script::ScriptState &scripts,
+									 std::array<std::int32_t, 2> from) const {
+	const auto to = scriptTile(state);
+	if (to == from) {
+		return {};
+	}
+	auto zone = world_->zoneAt(state.zone, to[0], to[1]);
+	if (!zone) {
+		return std::unexpected(zone.error());
+	}
+	if (*zone == state.zone) {
+		return {};
+	}
+	const sim::FieldState left = state;
+	state.zone = static_cast<std::uint16_t>(*zone);
+	state.arrived = sim::Arrival::Walked;
+	state.push.reset();
+	state.brokenSnowballs.clear();
+	script::zoneMusicStarts(scripts);
+	if (auto told = journalZone(left.zone, state.zone, true, scripts); !told) {
+		return told;
+	}
+	return enterZone(state, scripts, &left);
 }
 
 void Game::keepBoxes(sim::FieldState &next, script::ScriptState &scripts) const {

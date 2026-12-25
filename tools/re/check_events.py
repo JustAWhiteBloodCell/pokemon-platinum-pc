@@ -176,12 +176,28 @@ def main():
 				unresolved.add((z, kind, number))
 			counts["script numbers"] += 1
 		counts["zones"] += 1
+	# A person with no script (0xFFFF) stands for one of the zone word 8 names (field-movement.md, A script's walk over a
+	# border).
+	zone_people = {}
+	for z in range(ZONES):
+		f = files[struct.unpack_from("<H", arm9, base + ZONE_SIZE * z + 0x10)[0]]
+		zone_people[z] = [struct.unpack("<16H", r) for r in f["people"]] if f else []
+	same_tile = 0
+	for z, listed in zone_people.items():
+		for p in listed:
+			if p[5] != NONE:
+				continue
+			real = [q for q in zone_people.get(p[4], []) if q[0] == p[0] and q[5] != NONE]
+			claim(p[4] != z and len(real) == 1 and real[0][4] == 0,
+			      "people with script FFFF: word 8 is another zone, with one person of their id, whose flag is 0")
+			same_tile += len(real) == 1 and real[0][12:14] == p[12:14]
 	claim(unresolved == DANGLING, "script numbers: every one names an entry of its file, but one sign of zone 45")
 	claim(used_files == set(range(events.count)), "every event file is some zone's")
 	totals = {name: sum(len(f[name]) for f in files if f) for name, _ in SECTIONS}
 	print(f"{events.count} event files: " + ", ".join(f"{n} {k}" for k, n in totals.items()) +
 	      f"; {counts['script numbers']} script numbers resolved; {counts['people without a script']} people without "
 	      f"a script; {counts['warps to elsewhere']} warps to FFF")
+	print(f"  {same_tile} people with script FFFF stand on the tile of the one they stand for")
 	for what, n in seen.items():
 		print(f"  {'ok ' if not bad[what] else 'BAD'} {what}: {n - bad[what]} of {n}")
 	for line in ends_unmet:

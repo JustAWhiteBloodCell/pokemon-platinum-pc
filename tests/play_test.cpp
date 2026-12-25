@@ -752,6 +752,7 @@ void playersRom(Part &part) {
 	part.run(windworksDrifloon, *image, options);
 	part.run(levelScripts, *image, options);
 	part.run(entryMoves, *image, options);
+	part.run(borderWalked, *image, options);
 	part.run(giratinaFormed, *image, options);
 	part.run(deoxysFormed, *image, options);
 	part.run(rematchTable, *image);

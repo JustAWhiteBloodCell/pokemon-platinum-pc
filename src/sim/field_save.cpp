@@ -617,9 +617,9 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 			}
 			m.steps.push_back(st);
 		}
-		const bool known = m.object == kPlayerId || std::ranges::any_of(s.people, [&](const Person &p) {
-			return p.index == m.object;
-		});
+		// The stand-in's number may name no one: a person a border took away (FieldWorld::enter).
+		const bool known = m.object == kPlayerId || m.object == kStandInIndex ||
+						   std::ranges::contains(s.people, m.object, &Person::index);
 		if (!known) {
 			return fail("the field state moves an object it does not have");
 		}

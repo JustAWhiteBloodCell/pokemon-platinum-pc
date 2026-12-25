@@ -73,6 +73,7 @@ are 32 tiles per block of the grid ([maps.md](maps.md)). `confirmed`.
 |---|---|---|
 | Word 4 | held in the person's record at +0x14 and read by script command 685 | `confirmed`: `field_people.py` and game-scripts.md |
 | Words 20 and 22 | the tiles they may walk from this one | `confirmed` by `field_own_movement.py` |
+| Words 8 and 10 | script 0xFFFF: the person stands for one of another zone; word 8 is that zone, and the one person there with the same id has flag 0 | `confirmed` by `check_events.py`: all 47, of which 42 stand on that person's tile |
 | Word 30 | 0x10000 of the person's y each tile; the person then stands on the ground nearest it | `confirmed` by `tools/harness/person_heights.py`, zones 35, 65, 350 and 363 |
 | Word 30, far person | one far from the player keeps the height as it is until their map block is held | field-movement.md, Far people |
 

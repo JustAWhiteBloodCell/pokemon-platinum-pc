@@ -216,6 +216,7 @@ void deoxysFormed(const rom::Image &image, apps::PlayOptions options);
 void rematchTable(const rom::Image &image);
 void giratinaOriginBattle(const rom::Image &image, apps::PlayOptions options);
 void entryMoves(const rom::Image &image, const apps::PlayOptions &base);
+void borderWalked(const rom::Image &image, const apps::PlayOptions &base);
 void levelScripts(const rom::Image &image, apps::PlayOptions options);
 void opening(const rom::Image &image, apps::PlayOptions options);
 void saveScript(const rom::Image &image, apps::PlayOptions options);

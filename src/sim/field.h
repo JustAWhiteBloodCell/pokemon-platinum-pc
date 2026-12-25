@@ -642,9 +642,9 @@ public:
 	// zones 573-583, adds the listed people whose condition holds and who are not up, by their zone and id, as entry
 	// places them; takes no one away. Elsewhere it does nothing.
 	Result<void> placeListed(FieldState &state, const script::ScriptState &scripts);
-	// Fills `state.people` and `state.weather` for its zone: for a state made by hand, as a game's start. `carried`
-	// are people 108 kept, walked in from the zone before; they follow the zone's own.
-	Result<void> enter(FieldState &state, const script::ScriptState &scripts, std::span<const Person> carried = {});
+	// Fills `state.people` and `state.weather` for its zone: for a state made by hand, as a game's start. `left`
+	// is the field before a walk over the border from another zone, whose people 108 kept, and those both zones list, go on.
+	Result<void> enter(FieldState &state, const script::ScriptState &scripts, const FieldState *left = nullptr);
 	// As above with a new game's script state (no flag set, every variable 0), for callers that keep none yet.
 	Result<void> enter(FieldState &state);
 

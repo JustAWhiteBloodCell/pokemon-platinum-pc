@@ -293,4 +293,71 @@ void walksOutOfDoor(const rom::Image &image, const apps::PlayOptions &base) {
 	nextStepCounts(g, {.dz = 1});
 }
 
+// The player walks from Route 201 into Twinleaf Town while a person walks too, by a script's lists and by the pad
+// (field-movement.md, A script's walk over a border; tools/harness/script_border.py).
+void borderWalked(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kRoute = 342, kTown = 411, kPlayer = 255, kDown = 13, kLeft = 14, kSteps = 12, kPlayerSteps = 6;
+	constexpr std::uint16_t kBoth = 3, kRouteOnly = 2, kTownOnly = 4, kTownFlag = 372;
+	constexpr std::int32_t kX = 111, kZ = 861, kBorder = 864;
+	struct Case {
+		std::uint16_t who;  // walks 12 tiles left
+		bool kept, stays;
+		std::int32_t x, z;  // where they start
+	};
+	for (const Case &c : {Case{kBoth, false, true, 109, 856}, Case{kRouteOnly, true, true, 112, 855},
+						  Case{kRouteOnly, false, false, 112, 855}}) {
+		apps::PlayOptions options = base;
+		options.zone = kRoute;
+		options.at = std::array<std::int32_t, 2>{kX, kZ};
+		options.scripts.moves = {{c.who, {{kLeft, kSteps}}}, {kPlayer, {{kDown, kPlayerSteps}}}};
+		options.scripts.moving = 2;
+		options.scripts.keeps = {{c.who, c.kept}};
+		PT_CHECK(script::setFlag(options.scripts, kTownFlag, true).has_value());
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		if (!game) {
+			continue;
+		}
+		const sim::FieldState &s = (*game)->state();
+		const auto person = [&](std::uint16_t id) { return std::ranges::find(s.people, id, &sim::Person::id); };
+		// By the look too: Twinleaf Town has a person of its own with the id of the one both zones list.
+		const std::uint16_t look = person(c.who)->look;
+		const auto walker = [&] {
+			return std::ranges::find_if(s.people, [&](const sim::Person &p) { return p.id == c.who && p.look == look; });
+		};
+		std::uint16_t zone = kRoute;
+		for (int frame = 0; frame < 300 && (frame < 2 || (*game)->scripts().moving > 0); ++frame) {
+			PT_CHECK((*game)->step({}).has_value());
+			if (std::exchange(zone, s.zone) != s.zone) {
+				// As the step over the border begins, and the person is on the third tile of their own walk.
+				PT_CHECK(s.zone == kTown && s.z == kBorder - 1 && s.motion == sim::Motion::Walk && s.frame == 1);
+				PT_CHECK(person(kTownOnly) != s.people.end() && (walker() != s.people.end()) == c.stays);
+				PT_CHECK(!c.stays || (walker()->x == c.x - 2 && walker()->z == c.z && walker()->frame == 1));
+				PT_CHECK(sim::load(sim::save(s)) == s);
+			}
+		}
+		PT_CHECK(zone == kTown && s.x == kX && s.z == kZ + kPlayerSteps && (*game)->scripts().moving == 0 && s.scripted.empty());
+		PT_CHECK(!c.stays || (walker() != s.people.end() && walker()->x == c.x - kSteps && walker()->z == c.z));
+	}
+	// By the pad, a person both zones list stays where they had walked to.
+	apps::PlayOptions options = base;
+	options.zone = kRoute;
+	options.at = std::array<std::int32_t, 2>{kX, kBorder - 1};
+	options.scripts.moves = {{kBoth, {{kLeft, 2}}}};
+	options.scripts.moving = 1;
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		return;
+	}
+	const sim::FieldState &s = (*game)->state();
+	const std::uint16_t look = std::ranges::find(s.people, kBoth, &sim::Person::id)->look;
+	for (int frame = 0; frame < 120 && s.zone == kRoute; ++frame) {
+		PT_CHECK((*game)->step(frame < 40 ? sim::FieldInput{} : sim::FieldInput{0, 1}).has_value());
+	}
+	const auto who = std::ranges::find_if(
+		s.people, [&](const sim::Person &p) { return p.id == kBoth && p.look == look; });
+	PT_CHECK(s.zone == kTown && who != s.people.end() && who->x == 107 && who->z == 856 && who->scriptless);
+}
+
 }  // namespace pt::play_test

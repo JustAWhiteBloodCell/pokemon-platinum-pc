@@ -1399,6 +1399,36 @@ In the engine:
 - Not made: the frames a border crossing adds to the step (O32), and the dark screen of a load that play does not
   model ([Fades of a warp](#fades-of-a-warp), O25).
 
+## A script's walk over a border
+
+`confirmed` by `tools/harness/script_border.py`: a script walks the player from Route 201 (342) down into Twinleaf Town
+(411), alone or while a person walks 12 tiles left. Frames count from the player's 94.
+
+| Frame | What changes |
+|---|---|
+| 34 | the third step begins: the player's location takes the tile over the border and the zone's number changes; the player's own record is still on the tile before |
+| 35 | variables 0x4000-0x401F are cleared, the type 2 level script runs (no type 4 or 3), and the people are exchanged |
+| 36 | the last of the new zone's people are up |
+| 157 | the old zone's music has faded out, 123 frames after the change; the new zone's starts |
+
+The walk does not stop, and the script goes on in both zones.
+
+People on a walk over a border:
+
+| A person | What happens | Evidence |
+|---|---|---|
+| Both zones list: the same id, and one of the two has script 0xFFFF and names the other's zone ([events.md](events.md)) | stays where they are and goes on with their movement list; the script waits for it | `confirmed`, id 3 of Route 201 |
+| Kept by 108 | the same | `confirmed`, id 2 of Route 201 |
+| Of the old zone only | gone. The rest of their list moves whoever takes their record, and the script still ends | `confirmed`, id 2 of Route 201; the new person walked off in their place |
+
+By a static scan of the ROM's scripts, following each walk (94) of the player from every trigger, person, sign and level
+script row, only the Great Marsh tram's six stop scripts (8803-8808) cross a border: `likely`. The scan does not follow
+Surf, Rock Climb, Waterfall, or a person named by a variable. The place name shown on entering was not looked at.
+
+In the engine: `Game::crossBorder` for a step a script makes, `sim::FieldWorld::enter` for the people, on a step from the
+pad too. The zone, the clear and the people change in one frame. The list of a person who goes ends at once, and no one
+takes it over. A step from the pad changes the zone at its end (O288).
+
 ## Listed people
 
 The Distortion World's zones 573-577 and 579-583 have people outside their event files: commands 785 and 786 add and

@@ -540,9 +540,6 @@ Result<void> Field::changeZone(const FieldState &state, FieldState &next, const 
 	next.brokenSnowballs.clear();
 	next.talking.reset();
 	next.scripted.clear();  // the zone's people are placed anew; a list left running is dropped (O40)
-	// A walk across the border keeps the people 108 kept; a warp places everyone anew (script-commands/100-199.md,
-	// Command 108).
-	std::vector<Person> carried;
 	const bool walked = std::abs(next.x - state.x) + std::abs(next.z - state.z) == 1;
 	next.arrived = walked ? Arrival::Walked : Arrival::Warped;
 	if (!walked) {
@@ -560,10 +557,7 @@ Result<void> Field::changeZone(const FieldState &state, FieldState &next, const 
 			next.cycle = static_cast<std::uint8_t>(next.cycle >= kRunning ? 0 : next.cycle / kStride * kStride);
 		}
 	}
-	if (walked) {
-		std::ranges::copy_if(state.people, std::back_inserter(carried), [](const Person &p) { return p.kept; });
-	}
-	if (auto entered = world_->enter(next, scripts, carried); !entered) {
+	if (auto entered = world_->enter(next, scripts, walked ? &state : nullptr); !entered) {
 		return std::unexpected(entered.error());
 	}
 	return {};

@@ -652,7 +652,8 @@ rom::Result<void> Game::runAtOnce(const sim::FieldState &state, script::ScriptSt
 	return {};
 }
 
-rom::Result<void> Game::enterZone(sim::FieldState &state, script::ScriptState &scripts) const {
+rom::Result<void> Game::enterZone(sim::FieldState &state, script::ScriptState &scripts,
+								   const sim::FieldState *left) const {
 	// A zone entry drops 703's held music, and a warp's rebuilt avatar 201's slope ride (script-commands/700-799.md,
 	// Command 703; 200-299.md, Command 201); every map load clears flags 0-63 and variables 0x4000-0x401F (map-load.md).
 	scripts.heldMusic = 0;
@@ -663,9 +664,7 @@ rom::Result<void> Game::enterZone(sim::FieldState &state, script::ScriptState &s
 	if (auto ran = runLevel(state, scripts, sim::LevelKind::Entry); !ran) {
 		return ran;
 	}
-	std::vector<sim::Person> carried;
-	std::ranges::copy_if(state.people, std::back_inserter(carried), [](const sim::Person &p) { return p.kept; });
-	return world_->enter(state, scripts, carried);
+	return world_->enter(state, scripts, left);
 }
 
 rom::Result<void> applyItems(sim::bag::Bag &bag, std::span<const std::uint8_t> pockets,

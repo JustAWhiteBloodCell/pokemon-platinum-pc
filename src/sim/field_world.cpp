@@ -548,13 +548,58 @@ Result<void> FieldWorld::enter(FieldState &state) {
 	return enter(state, script::ScriptState{});
 }
 
-Result<void> FieldWorld::enter(FieldState &state, const script::ScriptState &scripts, std::span<const Person> carried) {
+namespace {
+// The people of `left` that go on after a walk over the border into `state.zone`, whose own are placed (field-movement.md,
+// People on a walk over a border): one both zones list stays as they are, with the new zone's event; those 108 kept
+// follow the zone's own. The lists of those who stay go on, and the lists of the others name no one, which ends them.
+void carryPeople(FieldState &state, const FieldState &left) {
+	// An event with no script names in its word 8 the zone the person is of (events.md, People).
+	const auto homeOf = [](const Person &p, std::uint16_t in) { return p.scriptless ? p.flag : in; };
+	std::map<std::uint16_t, std::uint16_t> now;  // each one's index in the zone left, and here
+	for (Person &p : state.people) {
+		const auto old = std::ranges::find_if(left.people, [&](const Person &o) {
+			return o.id == p.id && !o.hidden && homeOf(o, left.zone) == homeOf(p, state.zone);
+		});
+		if (old == left.people.end()) {
+			continue;
+		}
+		now[old->index] = p.index;
+		const Person event = std::exchange(p, *old);
+		p.index = event.index;
+		p.flag = event.flag;
+		p.scriptless = event.scriptless;
+		p.script = event.script;
+		p.sight = event.sight;
+		p.range = event.range;
+	}
+	for (const Person &p : left.people) {
+		if (p.kept && !now.contains(p.index)) {
+			now[p.index] = p.index;
+			state.people.push_back(p);
+		}
+	}
+	for (Scripted &m : state.scripted) {
+		if (m.object != kPlayerId) {
+			const auto at = now.find(m.object);
+			m.object = at != now.end() ? at->second : kStandInIndex;  // 776's stand-in goes too
+		}
+	}
+	if (state.talking) {
+		const auto at = now.find(*state.talking);
+		state.talking = at != now.end() ? std::optional{at->second} : std::nullopt;
+	}
+}
+}  // namespace
+
+Result<void> FieldWorld::enter(FieldState &state, const script::ScriptState &scripts, const FieldState *left) {
 	auto p = people(state.zone, scripts, state.distortion);
 	if (!p) {
 		return std::unexpected(p.error());
 	}
 	state.people = std::move(*p);
-	state.people.insert(state.people.end(), carried.begin(), carried.end());
+	if (left != nullptr) {
+		carryPeople(state, *left);
+	}
 	auto weather = source_->weather(state.zone, state.calendarDay);
 	if (!weather) {
 		return std::unexpected(weather.error());
@@ -575,10 +620,12 @@ Result<void> FieldWorld::enter(FieldState &state, const script::ScriptState &scr
 			state.weather = 0;
 		}
 	}
-	// A warp drops 107's shifts (tools/harness/script_player_shift.py).
-	state.drawShift = {};
-	state.unseen = false;
-	state.cameraShift = {};
+	// A warp drops 107's shifts (tools/harness/script_player_shift.py); a walk over a border leaves the player as they are.
+	if (left == nullptr) {
+		state.drawShift = {};
+		state.unseen = false;
+		state.cameraShift = {};
+	}
 	state.templates.clear();
 	state.warps.clear();
 	state.movedWarps.clear();
