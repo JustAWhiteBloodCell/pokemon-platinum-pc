@@ -100,6 +100,7 @@ void record() {
 	rich.pointer = {std::array{0.25f, 1.0f}, true, false, true};
 	rich.confirm = rich.stoodStill = true;
 	rich.speed = 10;
+	rich.drainMs = 0;
 	rich.typed = "Ab1";
 	r.push(rich);
 	r.push(rich);
@@ -128,6 +129,33 @@ void record() {
 		const auto got = apps::InputRecord::load(changed);
 		PT_CHECK(!got || *got != r);
 	}
+	// Speed 0, which a step would divide by.
+	apps::InputRecord still;
+	still.push({.speed = 0});
+	PT_CHECK(!apps::InputRecord::load(still.save()));
+}
+
+// What replaced the state lies before or after the moment of its step, and goes with the steps it belongs to.
+void replaced() {
+	TimeMachine t;
+	run(t, 60);
+	t.replaced({1});
+	run(t, 1);  // which takes a moment at step 61, a second after the first
+	PT_CHECK(t.moments().back().step == 61);
+	t.replaced({1});
+	run(t, 30);
+	t.replaced({2});
+	const auto &r = t.replacements();
+	PT_CHECK(r.size() == 3 && r[0].step == 60 && !r[0].afterMoment && r[1].step == 61 && r[1].afterMoment);
+	PT_CHECK(r.size() == 3 && *r[0].state == *r[1].state && r[2].step == 91 && *r[2].state == std::vector<std::uint8_t>{2});
+	t.goBack(61);
+	PT_CHECK(r.size() == 1 && !r[0].afterMoment);
+	for (std::size_t i = 0; i < 2 * apps::kMostReplaced; ++i) {
+		t.replaced({3});
+	}
+	PT_CHECK(r.size() == apps::kMostReplaced);
+	t.startAt(7);
+	PT_CHECK(r.empty());
 }
 
 void screen() {
@@ -176,6 +204,7 @@ int main() {
 	limit();
 	goingBack();
 	record();
+	replaced();
 	screen();
 	return test::finish("time_machine_test");
 }

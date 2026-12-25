@@ -243,6 +243,12 @@ rom::Result<Args> parseArgs(int argc, char **argv) {
 			drainMs = std::strtoull(value.c_str(), nullptr, 10);
 		} else if (arg == "--bench") {
 			benchSeconds = std::strtod(value.c_str(), nullptr);
+		} else if (arg == "--incident") {
+			a.incident = value;
+		} else if (arg == "--replay") {
+			a.replay = value;
+		} else if (arg == "--from") {
+			a.fromStep = std::strtoull(value.c_str(), nullptr, 10);
 		} else if (arg == "--pace") {
 			pace = std::strtod(value.c_str(), nullptr);
 		} else if (arg == "--frame") {

@@ -8,6 +8,7 @@
 #include <string>
 
 #include "apps/menu_draw.h"
+#include "apps/poketch_parts.h"
 
 namespace pt::apps {
 
@@ -84,6 +85,17 @@ bool PoketchView::step(Game &game, const input::Actions &pressed, const input::P
 		stopped(screen_, game.watchDraw());
 	}
 	return screen_.focused;
+}
+
+void PoketchView::remember(const PanelMemory &memory, script::watch::App app) {
+	screen_ = {};
+	screen_.shown = memory.shown;
+	screen_.roulette = memory.roulette;
+	// The marking map has no buttons but its marks.
+	const std::size_t buttons = app == script::watch::App::MarkingMap
+									? script::watch::kMarks
+									: static_cast<std::size_t>(poketch_parts::appPanel(app).buttons.count());
+	screen_.button = memory.button < buttons ? memory.button : std::uint8_t{0};
 }
 
 PoketchText PoketchView::text(const Game &game) const {

@@ -3,6 +3,8 @@
 #include <cstdio>
 #include <utility>
 
+#include "apps/naming_screen.h"
+#include "apps/time_machine_memory.h"
 #include "input/field_input.h"
 
 namespace pt::play {
@@ -69,7 +71,9 @@ void PlaySteps::goBack(apps::Game &game, const std::string &error) {
 	}
 	if (auto loaded = game.load(lastGood_); !loaded) {
 		std::fprintf(stderr, "pt_play: the last good state: %s\n", loaded.error().message.c_str());
+		return;
 	}
+	outside_.replaced();
 }
 
 void PlaySteps::leaveBattle(apps::Game &game, const std::string &error) {
@@ -79,6 +83,43 @@ void PlaySteps::leaveBattle(apps::Game &game, const std::string &error) {
 	}
 	battle->close();
 	outside_.tell(error, WentOn::LeftBattle);
+	outside_.replaced();
+}
+
+void PlaySteps::resume(const apps::Game &game) {
+	battle->close();
+	if (game.battle() || game.doubles()) {
+		battle->resume();
+	}
+}
+
+void PlaySteps::replaced(const apps::Game &game) {
+	resume(game);
+	outside_.replaced();
+}
+
+std::vector<std::uint8_t> PlaySteps::memory(const apps::Game &game) const {
+	const auto [entry, bag] = menus.memory();
+	apps::PlayMemory out{entry, bag, shop.pocketMemory(), battle->pocketMemory(), std::nullopt, poketch.memory()};
+	if (battle->active(game) && battle->atChoice()) {
+		out.battle = battle->cursors();
+	}
+	return out.save();
+}
+
+Result<void> PlaySteps::remember(const apps::Game &game, std::span<const std::uint8_t> memory) {
+	auto read = apps::PlayMemory::load(memory);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	menus.remember(read->entry, read->bag);
+	shop.setPocketMemory(read->shop);
+	battle->setPocketMemory(read->battleBag);
+	poketch.remember(read->panel, game.scripts().watch.shown);
+	if (read->battle && (game.battle() || game.doubles())) {
+		battle->resume(*read->battle);
+	}
+	return {};
 }
 
 void PlaySteps::refusedChoice(apps::Game &game, const std::string &error) {
@@ -99,7 +140,7 @@ void PlaySteps::keepGood(const apps::Game &game) {
 }
 
 bool PlaySteps::whole(const apps::Game &game, const Stepped &did) const {
-	return battle->active(game) ? battle->atChoice() : did.field && !did.trade && !evolution.screen();
+	return battle->active(game) ? battle->atChoice() : did.field && !did.trade && !evolution.screen() && poketch.resting();
 }
 
 // The battle has the frame: the field waits (pc.md R2, R3).
@@ -158,6 +199,12 @@ void PlaySteps::writeSave(apps::Game &game) {
 }
 
 Result<Stepped> PlaySteps::step(apps::Game &game, const apps::StepInput &in, const apps::StarterText &starterText) {
+	for (const char c : in.typed) {
+		if (const auto code = apps::typedCode(static_cast<unsigned char>(c))) {
+			menus.type(*code);
+		}
+	}
+	battle->setDrain(in.drainMs == 0 ? apps::HpDrain::Game : apps::HpDrain::Fast, std::uint64_t{in.drainMs} * 1'000'000);
 	battleClock_ += kStepNs / in.speed;
 	game.countFrame();
 	// The Pokétch's panel steps with the field, and has the presses while it has focus: the field then stands

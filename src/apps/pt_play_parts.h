@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
@@ -31,6 +32,8 @@ inline constexpr float kAspect = 4.0f / 3;  // the DS's screen
 
 // The girl's look in the look table (docs/design/play.md, People).
 inline constexpr std::uint16_t kGirlLook = 263;
+
+class Replay;
 
 int fail(const std::string &message);
 
@@ -63,6 +66,8 @@ struct Args {
 	std::vector<platform::Window::PadPress> padPresses;  // --pad
 	int speed = 1;
 	std::uint64_t quitAfter = 0, frame = 10;
+	std::string incident, replay;  // --incident's and --replay's folders
+	std::uint64_t fromStep = 0;    // --from
 	double benchSeconds = 0, pace = 0;
 	apps::HpDrain hpDrain = apps::HpDrain::Fast;
 	std::uint64_t drainMs = 250;
@@ -122,7 +127,15 @@ struct InWindow {
 	Speaker &speaker;
 	apps::TimePlay &time;
 	bool padding = false;  // --pad: the field, its menu and battles are printed as they start
+	Replay *replay = nullptr;  // --incident: gives the steps their inputs until it is done or the player takes over
 };
+
+// What play in the window has beyond the options' defaults.
+void playedInWindow(apps::PlayOptions &options);
+
+// --replay, or --incident with `inWindow` to play it.
+int runIncident(const rom::Image &image, const fs::Tree &tree, cache::Store *cache, Args &args,
+				const std::function<int(apps::Game &, Replay &)> &inWindow);
 
 Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cache::Store *cache, Args &args,
 				apps::Game &game);

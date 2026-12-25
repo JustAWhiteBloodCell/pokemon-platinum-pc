@@ -520,11 +520,12 @@ add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_zone_music.cpp s
 	src/apps/play_distortion.cpp src/apps/play_map_block.cpp src/apps/play_frontier.cpp src/apps/play_facility.cpp)
 target_link_libraries(pt_play_core PUBLIC pt_frontier pt_contest pt_berries pt_sim pt_wild pt_eggs pt_day_care pt_mart pt_assets pt_render pt_save pt_text pt_player_options pt_new_game pt_trade)
 # One step of play in the window, without the window.
-add_library(pt_play_steps STATIC src/apps/pt_play_steps.cpp src/apps/pt_play_hear.cpp)
+add_library(pt_play_steps STATIC src/apps/pt_play_steps.cpp src/apps/pt_play_hear.cpp src/apps/incident_replay.cpp
+	src/apps/time_machine_memory.cpp)
 target_link_libraries(pt_play_steps PUBLIC pt_battle_screen pt_evolution_play pt_field_menu pt_game_audio pt_input pt_play_core
 	pt_play_notice pt_poketch_view pt_records_screen pt_shop_screen pt_starter_screen pt_time_machine pt_trade_play)
 add_executable(pt_play src/apps/pt_play.cpp src/apps/pt_play_args.cpp src/apps/pt_play_still.cpp src/apps/pt_play_title.cpp
-	src/apps/pt_play_window.cpp src/apps/rom_pick.cpp)
+	src/apps/pt_play_incident.cpp src/apps/pt_play_window.cpp src/apps/rom_pick.cpp)
 target_link_libraries(pt_play PRIVATE pt_play_steps pt_new_game pt_poketch_view pt_cut_in pt_intro_screen pt_naming_screen pt_title_screen pt_starter_screen pt_swirl_screen pt_legend_view pt_battle_screen pt_field_menu pt_shop_screen pt_records_screen pt_frontier_view pt_trade_play pt_evolution_play pt_game_audio pt_play_core pt_play_notice pt_time_machine_play pt_controls_screen pt_input pt_user pt_platform pt_rom)
 # A new game's save as play writes it, for tools/harness/save_new_game_load.py (docs/re/new-game.md).
 add_executable(pt_new_save src/apps/pt_new_save.cpp)
@@ -674,6 +675,10 @@ add_executable(time_machine_play_test tests/time_machine_play_test.cpp)
 target_link_libraries(time_machine_play_test PRIVATE pt_time_machine_play)
 target_compile_definitions(time_machine_play_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME time_machine_play COMMAND time_machine_play_test)
+add_executable(time_machine_replay_test tests/time_machine_replay_test.cpp)
+target_link_libraries(time_machine_replay_test PRIVATE pt_play_steps pt_time_machine_play)
+target_compile_definitions(time_machine_replay_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+add_test(NAME time_machine_replay COMMAND time_machine_replay_test)
 set_tests_properties(time_machine_play PROPERTIES ENVIRONMENT "VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING=1;LIBGL_ALWAYS_SOFTWARE=1")
 # Which commit an incident comes from: -DPT_COMMIT, or git's, as the build was configured.
 if(NOT PT_COMMIT)

@@ -150,6 +150,13 @@ std::vector<std::uint8_t> Game::save() const {
 	return out;
 }
 
+rom::Result<sim::FieldState> Game::fieldOf(std::span<const std::uint8_t> bytes) {
+	if (bytes.size() < 4 || get32(bytes, 0) > bytes.size() - 4) {
+		return std::unexpected(Error{"a game's state: cut off in its field"});
+	}
+	return sim::load(bytes.subspan(4, get32(bytes, 0)));
+}
+
 rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	const auto fail = [](const std::string &why) { return std::unexpected(Error{"a game's state: " + why}); };
 	if (bytes.size() < 4) {

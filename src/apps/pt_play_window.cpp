@@ -1,13 +1,17 @@
 // pt_play's play in the window: the field, its scripts' screens and menus, battles, the audio's cues, and the keys
 // that change speed, layout, the HP drain and the state in memory.
 
+#include <algorithm>
 #include <cstdio>
+#include <initializer_list>
+#include <limits>
 #include <span>
 
 #include "apps/battle_screen.h"
 #include "apps/controls_screen.h"
 #include "apps/cut_in.h"
 #include "apps/field_menu.h"
+#include "apps/incident_replay.h"
 #include "apps/legend_drawing.h"
 #include "apps/naming_screen.h"
 #include "apps/play_frontier_view.h"
@@ -30,6 +34,27 @@
 
 namespace pt::play {
 
+namespace {
+
+// Presses that change only the window, or that open the time machine: an incident's inputs go on.
+constexpr input::Actions actions(std::initializer_list<input::Action> list) {
+	unsigned long long bits = 0;
+	for (const input::Action a : list) {
+		bits |= 1ULL << static_cast<unsigned>(a);
+	}
+	return input::Actions(bits);
+}
+constexpr input::Actions kNotThePlayers =
+	actions({input::Action::Quit, input::Action::Fullscreen, input::Action::Faster, input::Action::Slower,
+			 input::Action::Screens, input::Action::Mode, input::Action::Controls, input::Action::Rewind});
+
+// 0 is the game's rate, so a fast drain takes 1 ms at least.
+std::uint16_t recordedDrain(std::uint64_t ms) {
+	return static_cast<std::uint16_t>(std::clamp<std::uint64_t>(ms, 1, std::numeric_limits<std::uint16_t>::max()));
+}
+
+}  // namespace
+
 Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cache::Store *cache, Args &args,
 				apps::Game &game) {
 	const auto failed = [](const std::string &message) {
@@ -41,6 +66,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	Speaker &speaker = in.speaker;
 	const bool padding = in.padding;
 	apps::TimePlay &time = in.time;
+	Replay *replay = in.replay;
 	auto &settings = args.settings;
 	auto &options = args.options;
 	auto &savePath = args.savePath;
@@ -78,12 +104,16 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			 },
 		 .write =
 			 [&](std::span<const std::uint8_t> bytes) {
+				 if (replay != nullptr) {
+					 return rom::Result<void>{};  // written when it was played
+				 }
 				 auto written = writeAtomically(savePath, bytes);
 				 if (written) {
 					 time.saved();
 				 }
 				 return written;
 			 },
+		 .replaced = [&] { time.replaced(game); },
 		 .stopOnError = args.stopOnError,
 		 .touring = touring});
 	if (!stepper) {
@@ -341,12 +371,18 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	}
 	platform::Pacer pacer(platform::Window::now(), speed);
 	// A state loaded in the middle of a battle: the screen opens at the player's choice.
-	const auto resumeBattle = [&] {
-		if (game.battle() || game.doubles()) {
-			battle->resume();
+	stepper->resume(game);
+	if (const auto memory = time.takeMemory(); !memory.empty()) {
+		if (auto known = stepper->remember(game, memory); !known) {
+			std::fprintf(stderr, "pt_play: %s\n", known.error().message.c_str());
 		}
-	};
-	resumeBattle();
+	}
+	if (replay != nullptr) {
+		if (auto started = replay->start(game, *stepper, args.fromStep); !started) {
+			return failed(started.error().message);
+		}
+		time.startAt(replay->step());
+	}
 	if (time.quick.empty()) {
 		time.quick = game.save();
 	}
@@ -417,7 +453,6 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			} else if (typing && event.kind == platform::Event::Kind::Text) {
 				for (const char c : event.key) {
 					if (const auto code = apps::typedCode(static_cast<unsigned char>(c))) {
-						menus->type(*code);
 						typed.push_back(c);
 					}
 				}
@@ -459,6 +494,13 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 				pressed &= input::Actions{}.set(static_cast<std::size_t>(Action::Quit)).set(static_cast<std::size_t>(Action::Fullscreen));
 			}
 		}
+		// Any press of the game's own takes over from an incident's inputs.
+		const bool playersOwn = (pressed & ~kNotThePlayers).any() || pointer.clicked || !typed.empty();
+		if (replay != nullptr && !time.open() && !controlsView->open() && (replay->done() || playersOwn)) {
+			std::printf("pt_play: you play on from step %llu%s\n", static_cast<unsigned long long>(replay->step()),
+						replay->difference() ? "; the states differ from the incident's" : "");
+			replay = nullptr;
+		}
 		confirm = confirm || input::has(pressed, Action::Confirm);
 		if (input::has(pressed, Action::Quit)) {
 			running = false;
@@ -482,8 +524,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 				std::fprintf(stderr, "pt_play: the saved state: %s\n", loaded.error().message.c_str());
 			} else {
 				time.note("a saved state was loaded");
-				battle->close();
-				resumeBattle();
+				stepper->replaced(game);
 			}
 		}
 		if (input::has(pressed, Action::Screens) || input::has(pressed, Action::Mode)) {
@@ -518,15 +559,28 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			due = 0;  // the steps due while one is open are dropped: the game waits
 		}
 		for (std::uint64_t i = 0; i < due && running; ++i) {
-			const apps::StepInput given{controls->held(), i == 0 ? pressed : input::Actions{}, i == 0 ? pointer : input::Pointer{},
-									 std::exchange(confirm, false), !stepper->fieldHadStep(),
-									 static_cast<std::uint8_t>(pacer.speed()), std::exchange(typed, {})};
+			const std::uint16_t drain = battle->drain() == apps::HpDrain::Fast ? recordedDrain(drainMs) : std::uint16_t{0};
+			apps::StepInput given{controls->held(), i == 0 ? pressed : input::Actions{}, i == 0 ? pointer : input::Pointer{},
+								  std::exchange(confirm, false), !stepper->fieldHadStep(),
+								  static_cast<std::uint8_t>(pacer.speed()), drain, std::exchange(typed, {})};
+			if (replay != nullptr) {
+				const auto its = replay->input();
+				if (!its) {
+					break;  // it is done: the player's own from the next picture on
+				}
+				given = *its;
+			}
 			time.record(given);
 			auto did = stepper->step(game, given, starterDrawing->text());
 			if (!did) {
 				std::fprintf(stderr, "pt_play: the rules failed; fix them and save: %s\n", did.error().message.c_str());
 				broken = true;
 				break;
+			}
+			if (replay != nullptr) {
+				if (auto done = replay->stepped(game, *stepper); !done) {
+					return failed(done.error().message);
+				}
 			}
 			if (cues) {
 				speaker.hear(cueOf(*cues, game, stepper->heard(), *did));
@@ -543,7 +597,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			if (auto drawn = renderer->draw(notices->over(*renderer, *scene, platform::Window::now())); !drawn) {
 				return failed(drawn.error().message);
 			}
-			time.stepped(game, stepper->whole(game, *did));
+			time.stepped(game, stepper->whole(game, *did), [&] { return stepper->memory(game); });
 			if (did->field && !notices->showing(platform::Window::now())) {
 				stepper->keepGood(game);
 			}

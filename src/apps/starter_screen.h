@@ -30,6 +30,9 @@ struct StarterText {
 	std::array<bool, 8> waitsAtEnd{};
 };
 
+// From the ROM's messages.
+[[nodiscard]] rom::Result<StarterText> readStarterText(const fs::Tree &tree);
+
 enum class StarterStage : std::uint8_t {
 	Opening,   // before the game's first tick, and its fade in
 	Wait,      // the case shut (37 ticks)

@@ -15,11 +15,11 @@ using rom::Result;
 namespace {
 
 // inputs.bin: magic, version, the first step, the end, the count of runs, then the runs: the first step, the actions
-// held and pressed, the marks, the speed, the pointer's place if its mark is set, then the letters' count and them.
+// held and pressed, the marks, the speed, the HP drain's time, the pointer's place if its mark is set, then the letters' count and them.
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'I', 'N'};
-constexpr std::uint32_t kVersion = 1;
+constexpr std::uint32_t kVersion = 2;
 constexpr std::size_t kHeaderBytes = 4 + 4 + 8 + 8 + 4;
-constexpr std::size_t kRunBytes = 8 + 8 + 8 + 1 + 1 + 1;  // without a pointer or letters
+constexpr std::size_t kRunBytes = 8 + 8 + 8 + 1 + 1 + 2 + 1;  // without a pointer or letters
 constexpr std::size_t kPlaceBytes = 8;
 constexpr std::uint8_t kConfirm = 1, kStoodStill = 2, kPointed = 4, kMoved = 8, kClicked = 0x10, kPointerHeld = 0x20,
 					   kAllMarks = 0x3F;
@@ -129,6 +129,7 @@ std::vector<std::uint8_t> InputRecord::save() const {
 		put(out, run.in.pressed.to_ullong(), 8);
 		put(out, marksOf(run.in), 1);
 		put(out, run.in.speed, 1);
+		put(out, run.in.drainMs, 2);
 		if (run.in.pointer.at) {
 			for (const float v : *run.in.pointer.at) {
 				put(out, std::bit_cast<std::uint32_t>(v), 4);
@@ -163,8 +164,12 @@ Result<InputRecord> InputRecord::load(std::span<const std::uint8_t> bytes) {
 		const std::uint64_t held = r.get(8), pressed = r.get(8);
 		const auto marks = static_cast<std::uint8_t>(r.get(1));
 		run.in.speed = static_cast<std::uint8_t>(r.get(1));
+		run.in.drainMs = static_cast<std::uint16_t>(r.get(2));
 		if (marks > kAllMarks || held >> input::kActions != 0 || pressed >> input::kActions != 0) {
 			return fail("a step's actions or marks are out of range");
+		}
+		if (run.in.speed == 0 && !r.cut) {
+			return fail("a step's speed is 0");
 		}
 		run.in.held = input::Actions(held);
 		run.in.pressed = input::Actions(pressed);
@@ -215,9 +220,9 @@ std::size_t TimeMachine::places(std::size_t r, std::size_t size) const {
 	return fit >= all ? kRings[r].places : std::max<std::size_t>(1, kRings[r].places * fit / all);
 }
 
-void TimeMachine::take(std::vector<std::uint8_t> state, const MomentPlace &place) {
+void TimeMachine::take(std::vector<std::uint8_t> state, const MomentPlace &place, std::vector<std::uint8_t> memory) {
 	const std::size_t size = state.size();
-	const Moment moment{step(), place, std::make_shared<const std::vector<std::uint8_t>>(std::move(state))};
+	const Moment moment{step(), place, std::make_shared<const std::vector<std::uint8_t>>(std::move(state)), std::move(memory)};
 	for (std::size_t r = 0; r < rings_.size(); ++r) {
 		Ring &ring = rings_[r];
 		if (step() < ring.next) {
@@ -234,6 +239,21 @@ void TimeMachine::take(std::vector<std::uint8_t> state, const MomentPlace &place
 		oldest = ring.moments.empty() ? oldest : std::min(oldest, ring.moments.front().step);
 	}
 	inputs_.dropBefore(oldest);
+	// The oldest moment holds what replaced the state before it was taken.
+	while (!replaced_.empty() && (replaced_.front().step < oldest || (replaced_.front().step == oldest && !replaced_.front().afterMoment))) {
+		replaced_.pop_front();
+	}
+}
+
+void TimeMachine::replaced(std::vector<std::uint8_t> state) {
+	const bool taken = std::ranges::any_of(
+		rings_, [this](const Ring &ring) { return !ring.moments.empty() && ring.moments.back().step == step(); });
+	const bool again = !replaced_.empty() && *replaced_.back().state == state;
+	replaced_.push_back({step(), taken,
+						 again ? replaced_.back().state : std::make_shared<const std::vector<std::uint8_t>>(std::move(state))});
+	if (replaced_.size() > kMostReplaced) {
+		replaced_.pop_front();
+	}
 }
 
 std::vector<Moment> TimeMachine::moments() const {
@@ -260,6 +280,9 @@ void TimeMachine::goBack(std::uint64_t step) {
 		ring.next = ring.moments.empty() ? step : ring.moments.back().step + kRings[r].spacing;
 	}
 	inputs_.cutTo(step);
+	while (!replaced_.empty() && (replaced_.back().step > step || (replaced_.back().step == step && replaced_.back().afterMoment))) {
+		replaced_.pop_back();
+	}
 }
 
 void TimeMachine::startAt(std::uint64_t step) {
@@ -267,6 +290,7 @@ void TimeMachine::startAt(std::uint64_t step) {
 		ring.moments.clear();
 		ring.next = step;
 	}
+	replaced_.clear();
 	inputs_.startAt(step);
 }
 

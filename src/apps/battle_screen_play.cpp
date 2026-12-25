@@ -130,6 +130,10 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 		}
 		if (std::exchange(resuming_, false)) {
 			opened.beats.clear();
+			if (const auto at = std::exchange(cursors_, std::nullopt); at && battle_parts::ask(opened, 0)) {
+				opened.command = at->command;
+				opened.move = at->move;
+			}
 		}
 		doubleScreen_ = std::move(opened);
 		doubleArt_ = std::move(art);
@@ -251,6 +255,12 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 			opened.trainerDue = false;
 			if (game.wild().switchOffered) {
 				askSwitch(opened, game.wild().trainer, data_, text_, pacing_);
+			}
+			if (const auto at = std::exchange(cursors_, std::nullopt)) {
+				opened.menu = BattleMenu::Commands;
+				opened.command = at->command;
+				opened.move = at->move;
+				opened.trainerLines.resume(at->said);
 			}
 		}
 		screen_ = std::move(opened);
@@ -533,6 +543,13 @@ bool BattlePlay::atChoice() const {
 		return doubleScreen_->menu == BattleMenu::Commands && doubleScreen_->asking == first;
 	}
 	return screen_ && screen_->menu == BattleMenu::Commands;
+}
+
+BattleCursors BattlePlay::cursors() const {
+	if (doubleScreen_) {
+		return {doubleScreen_->command, doubleScreen_->move, {}};
+	}
+	return screen_ ? BattleCursors{screen_->command, screen_->move, screen_->trainerLines.said()} : BattleCursors{};
 }
 
 bool BattlePlay::won() const { return doubleScreen_ ? doubleScreen_->won : screen_ && screen_->won; }

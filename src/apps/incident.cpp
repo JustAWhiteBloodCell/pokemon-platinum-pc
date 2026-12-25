@@ -20,10 +20,19 @@ namespace files = std::filesystem;
 
 namespace {
 
-constexpr std::string_view kFirstLine = "pokemon-platinum-pc incident 1";
+constexpr std::string_view kFirstLine = "pokemon-platinum-pc incident 2";
+constexpr std::size_t kMostMemory = 4096;  // bytes a moment holds beside its state
 constexpr int kMostNames = 100;  // "-2" to "-100" after a name that is taken
 
 std::string stateFile(std::uint64_t step) { return std::format("{}/{}.state", kIncidentStates, step); }
+
+// What replaced the state is named by its hash: many replacements are often of one state.
+std::string replacedFile(std::string_view hash) { return std::format("{}/{}.replaced", kIncidentStates, hash); }
+
+bool isHash(std::string_view text) {
+	return text.size() == 2 * cache::Digest{}.size() &&
+		   std::ranges::all_of(text, [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); });
+}
 
 Result<void> write(const files::path &path, std::span<const std::uint8_t> bytes) {
 	std::ofstream out(path, std::ios::binary | std::ios::trunc);
@@ -61,6 +70,34 @@ std::string oneLine(std::string text) {
 	return text;
 }
 
+std::string hexOf(const std::vector<std::uint8_t> &bytes) {
+	std::string out;
+	for (const std::uint8_t b : bytes) {
+		out += std::format("{:02x}", b);
+	}
+	return out.empty() ? "-" : out;
+}
+
+// hexOf's bytes back; none when it is not that, or longer than kMostMemory.
+std::optional<std::vector<std::uint8_t>> bytesOf(std::string_view hex) {
+	std::vector<std::uint8_t> out;
+	if (hex == "-") {
+		return out;
+	}
+	if (hex.empty() || hex.size() % 2 != 0 || hex.size() > 2 * kMostMemory) {
+		return std::nullopt;
+	}
+	for (std::size_t i = 0; i < hex.size(); i += 2) {
+		std::uint8_t b = 0;
+		const auto [end, bad] = std::from_chars(hex.data() + i, hex.data() + i + 2, b, 16);
+		if (bad != std::errc{} || end != hex.data() + i + 2) {
+			return std::nullopt;
+		}
+		out.push_back(b);
+	}
+	return out;
+}
+
 std::string textOf(const Incident &incident) {
 	std::string out(kFirstLine);
 	out += "\nwhy: " + oneLine(incident.why) + "\nengine: " + oneLine(incident.engine) + "\nrom: " +
@@ -68,10 +105,14 @@ std::string textOf(const Incident &incident) {
 	for (const std::string &note : incident.notes) {
 		out += "note: " + oneLine(note) + "\n";
 	}
-	// step, zone, battle, saves, whole, the state's SHA-256
+	// step, zone, battle, saves, whole, what the screens remember in hex or "-", the state's SHA-256
 	for (const IncidentMoment &m : incident.moments) {
-		out += std::format("moment: {} {} {} {} {} {}\n", m.moment.step, m.moment.place.zone, m.moment.place.battle ? 1 : 0,
-						   m.moment.place.saves, m.whole ? 1 : 0, cache::hex(cache::sha256(*m.moment.state)));
+		out += std::format("moment: {} {} {} {} {} {} {}\n", m.moment.step, m.moment.place.zone, m.moment.place.battle ? 1 : 0,
+						   m.moment.place.saves, m.whole ? 1 : 0, hexOf(m.moment.memory), cache::hex(cache::sha256(*m.moment.state)));
+	}
+	// step, after the moment of that step, the state's SHA-256
+	for (const Replaced &r : incident.replaced) {
+		out += std::format("replaced: {} {} {}\n", r.step, r.afterMoment ? 1 : 0, cache::hex(cache::sha256(*r.state)));
 	}
 	return out;
 }
@@ -94,14 +135,28 @@ std::string_view word(std::string_view &line) {
 std::optional<std::pair<IncidentMoment, std::string>> momentOf(std::string_view line) {
 	IncidentMoment m;
 	unsigned battle = 0, whole = 0;
+	std::optional<std::vector<std::uint8_t>> memory;
 	const bool good = number(word(line), m.moment.step) && number(word(line), m.moment.place.zone) &&
-					  number(word(line), battle) && number(word(line), m.moment.place.saves) && number(word(line), whole);
-	if (!good || battle > 1 || whole > 1 || line.size() != 2 * cache::Digest{}.size()) {
+					  number(word(line), battle) && number(word(line), m.moment.place.saves) && number(word(line), whole) &&
+					  (memory = bytesOf(word(line)));
+	if (!good || battle > 1 || whole > 1 || !isHash(line)) {
 		return std::nullopt;
 	}
 	m.moment.place.battle = battle == 1;
 	m.whole = whole == 1;
+	m.moment.memory = std::move(*memory);
 	return std::pair{m, std::string(line)};
+}
+
+// A "replaced:" line, without its state; and the hash its state must have.
+std::optional<std::pair<Replaced, std::string>> replacedOf(std::string_view line) {
+	Replaced r;
+	unsigned after = 0;
+	if (!number(word(line), r.step) || !number(word(line), after) || after > 1 || !isHash(line)) {
+		return std::nullopt;
+	}
+	r.afterMoment = after == 1;
+	return std::pair{r, std::string(line)};
 }
 
 Result<void> writeAll(const files::path &folder, const Incident &incident) {
@@ -112,6 +167,16 @@ Result<void> writeAll(const files::path &folder, const Incident &incident) {
 	}
 	for (const IncidentMoment &m : incident.moments) {
 		if (auto done = write(folder / stateFile(m.moment.step), *m.moment.state); !done) {
+			return done;
+		}
+	}
+	const std::vector<std::uint8_t> *last = nullptr;
+	for (const Replaced &r : incident.replaced) {
+		if (r.state.get() == last) {
+			continue;
+		}
+		last = r.state.get();
+		if (auto done = write(folder / replacedFile(cache::hex(cache::sha256(*r.state))), *r.state); !done) {
 			return done;
 		}
 	}
@@ -171,6 +236,7 @@ Result<Incident> readIncident(const files::path &path) {
 	const std::string all(text->begin(), text->end());
 	std::string_view rest = all;
 	Incident out;
+	std::string lastReplaced;
 	for (bool first = true; !rest.empty(); first = false) {
 		const std::size_t end = rest.find('\n');
 		if (end == std::string_view::npos) {
@@ -210,12 +276,32 @@ Result<Incident> readIncident(const files::path &path) {
 			}
 			m->first.moment.state = std::make_shared<const std::vector<std::uint8_t>>(std::move(*state));
 			out.moments.push_back(std::move(m->first));
+		} else if (key == "replaced:") {
+			auto r = replacedOf(line);
+			if (!r || out.replaced.size() == kMostReplaced || (!out.replaced.empty() && r->first.step < out.replaced.back().step)) {
+				return fail("a replaced state's line is damaged");
+			}
+			if (r->second == lastReplaced) {
+				r->first.state = out.replaced.back().state;
+			} else {
+				auto state = read(path / replacedFile(r->second));
+				if (!state || cache::hex(cache::sha256(*state)) != r->second) {
+					return fail(std::format("the state that replaced step {}'s is missing or damaged", r->first.step));
+				}
+				r->first.state = std::make_shared<const std::vector<std::uint8_t>>(std::move(*state));
+				lastReplaced = r->second;
+			}
+			out.replaced.push_back(std::move(r->first));
 		} else {
 			return fail("a line it does not know");
 		}
 	}
 	if (out.moments.empty()) {
 		return fail("it has no moment");
+	}
+	if (!out.replaced.empty() && (out.replaced.front().step < out.moments.front().moment.step ||
+								  out.replaced.back().step > out.moments.back().moment.step)) {
+		return fail("a state was replaced outside its moments");
 	}
 	auto inputs = read(path / kIncidentInputs);
 	auto record = inputs ? InputRecord::load(*inputs) : std::unexpected(inputs.error());

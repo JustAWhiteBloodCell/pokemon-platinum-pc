@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <iterator>
 #include <utility>
 
 #include "apps/field_menu.h"
@@ -52,9 +53,10 @@ Result<TimePlay> TimePlay::create(const rom::Image &image, const fs::Tree &tree,
 	return out;
 }
 
-void TimePlay::stepped(const Game &game, bool whole) {
+void TimePlay::stepped(const Game &game, bool whole, const std::function<std::vector<std::uint8_t>()> &memory) {
 	if (whole && machine_.due()) {
-		machine_.take(game.save(), {game.state().zone, game.battle() || game.doubles(), saves_});
+		machine_.take(game.save(), {game.state().zone, game.battle() || game.doubles(), saves_},
+					  memory ? memory() : std::vector<std::uint8_t>{});
 	}
 }
 
@@ -144,17 +146,22 @@ Result<std::filesystem::path> TimePlay::leave(const Game &game, std::uint64_t fr
 	out.rulesHash = hashFolder(game.rules());
 	out.notes.assign(notes_.begin(), notes_.end());
 	bool nowIsWhole = false;
+	std::vector<std::uint8_t> memory;
 	for (Moment &m : machine_.moments()) {
 		if (m.step == machine_.step()) {
 			nowIsWhole = true;  // taken after the last step: now can be gone back to as well
+			memory = std::move(m.memory);
 		} else if (m.step >= from) {
 			out.moments.push_back({std::move(m), true});
 		}
 	}
 	const MomentPlace place{game.state().zone, game.battle() || game.doubles(), saves_};
 	out.moments.push_back(
-		{{machine_.step(), place, std::make_shared<const std::vector<std::uint8_t>>(game.save())}, nowIsWhole});
+		{{machine_.step(), place, std::make_shared<const std::vector<std::uint8_t>>(game.save()), std::move(memory)}, nowIsWhole});
 	out.inputs = machine_.inputs().between(out.moments.front().moment.step, machine_.step());
+	const std::uint64_t first = out.moments.front().moment.step;
+	std::ranges::copy_if(machine_.replacements(), std::back_inserter(out.replaced),
+						 [&](const Replaced &r) { return r.step > first || (r.step == first && r.afterMoment); });
 	if (viewer_ && viewer_->load(*out.moments.front().moment.state)) {
 		if (auto save = viewer_->saveBytes()) {
 			out.startSave = std::move(*save);
@@ -190,6 +197,7 @@ bool TimePlay::goBack(Game &game) {
 	} else {
 		machine_.startAt(to.step);
 	}
+	memory_ = to.memory;
 	note("went back to step " + std::to_string(to.step));
 	screen_.reset();
 	showing_ = inBattle_ = false;

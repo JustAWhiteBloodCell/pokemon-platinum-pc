@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <deque>
 #include <filesystem>
+#include <utility>
+#include <functional>
 #include <future>
 #include <memory>
 #include <optional>
@@ -30,8 +32,12 @@ public:
 
 	// A step is about to run with `in`.
 	void record(const StepInput &in) { machine_.record(in); }
-	// The step has run. `whole`: the game's state alone brings play back from here.
-	void stepped(const Game &game, bool whole);
+	// The step has run. `whole`: the game's state, with what `memory` gives, brings play back from here.
+	void stepped(const Game &game, bool whole, const std::function<std::vector<std::uint8_t>()> &memory = {});
+	// The game's state was replaced outside a step's rules: loaded, or play's own way out of an error.
+	void replaced(const Game &game) { machine_.replaced(game.save()); }
+	// Play starts at step `step` of an incident.
+	void startAt(std::uint64_t step) { machine_.startAt(step); }
 	// The game was saved to the disk.
 	void saved() { ++saves_; }
 	// A notice or a script's error, for the incident's text; the last few are kept.
@@ -55,6 +61,9 @@ public:
 	[[nodiscard]] const TimeMachine &machine() const { return machine_; }
 	[[nodiscard]] const std::optional<TimeScreen> &screen() const { return screen_; }
 
+	// What the screens remembered at the moment play went to (Moment::memory); empty when it is not known.
+	[[nodiscard]] std::vector<std::uint8_t> takeMemory() { return std::exchange(memory_, {}); }
+
 	// The save-state keys' state (F5 and F9), which outlives the window's screens.
 	std::vector<std::uint8_t> quick;
 
@@ -77,6 +86,7 @@ private:
 	std::uint32_t saves_ = 0;
 	std::deque<std::string> notes_;
 	TimeMachine machine_;
+	std::vector<std::uint8_t> memory_;
 	std::optional<TimeScreen> screen_;
 	std::vector<std::filesystem::path> incidents_;
 	bool unkept_ = false;  // what is left behind could not be written, and the player was told: the next confirm goes

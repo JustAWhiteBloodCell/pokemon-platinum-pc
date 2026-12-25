@@ -15,6 +15,14 @@
 // player's presses and drawn as an overlay; what the game keeps changes through the Game.
 namespace pt::apps {
 
+// The panel's part of a time machine's moment (time-machine.md, The moments kept).
+struct PanelMemory {
+	bool shown = false;
+	std::uint8_t button = 0;
+	Roulette roulette;
+	bool operator==(const PanelMemory &) const = default;
+};
+
 class PoketchView {
 public:
 	// Reads the font and the names the panel shows: the apps' (bank 457) and the species' (bank 412).
@@ -26,6 +34,11 @@ public:
 	// The panel's overlay while it is shown, the Pokétch given.
 	[[nodiscard]] rom::Result<std::optional<PlayDrawing::Overlay>> overlay(render::Renderer &renderer, const Game &game);
 	[[nodiscard]] const PoketchScreen &screen() const { return screen_; }
+	// Whether memory() is all of the panel that the game can feel: no key or mouse is at work on it.
+	[[nodiscard]] bool resting() const { return !screen_.focused && !screen_.lastDot && !screen_.markHeld; }
+	[[nodiscard]] PanelMemory memory() const { return {screen_.shown, screen_.button, screen_.roulette}; }
+	// The rest of the panel, such as a memo or a sum, starts afresh.
+	void remember(const PanelMemory &memory, script::watch::App app);
 	// The renderer's picture ended: textures replaced before it may go. And a new renderer: drop every texture.
 	void pictureEnded() { gone_ = std::exchange(leaving_, {}); }
 	void forget();

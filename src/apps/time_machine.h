@@ -21,14 +21,17 @@ namespace pt::apps {
 // Time is counted in steps of play, 60 of them taken as a second.
 inline constexpr std::uint64_t kPlayStepsPerSecond = 60;
 
+inline constexpr std::uint16_t kDrainMs = 250;  // the fast HP drain's time by default
+
 // What one step was given from outside its state.
 struct StepInput {
-	input::Actions held, pressed;
-	input::Pointer pointer;
+	input::Actions held{}, pressed{};
+	input::Pointer pointer{};
 	bool confirm = false;    // a Confirm kept from a picture without a step
 	bool stoodStill = false;  // the field had no step before this one (the Pokétch's panel then waits)
 	std::uint8_t speed = 1;  // which times the battle's fast HP drain
-	std::string typed;       // the letters typed into a naming screen
+	std::uint16_t drainMs = kDrainMs;  // how long the fast HP drain takes; 0: the game's rate
+	std::string typed{};       // the letters typed into a naming screen
 
 	bool operator==(const StepInput &) const = default;
 };
@@ -78,7 +81,17 @@ struct Moment {
 	std::uint64_t step = 0;
 	MomentPlace place;
 	std::shared_ptr<const std::vector<std::uint8_t>> state;  // Game::save
+	std::vector<std::uint8_t> memory{};  // what play's screens keep outside it (PlaySteps::memory); empty: not known
 };
+
+// The state was put in place of play's own, not stepped to: a saved state loaded, or play's own way out of an error.
+struct Replaced {
+	std::uint64_t step = 0;    // before this step ran
+	bool afterMoment = false;  // and after the moment of this step, if one was taken
+	std::shared_ptr<const std::vector<std::uint8_t>> state;  // Game::save
+};
+// Older ones are let go: an error at every step would fill the memory.
+inline constexpr std::size_t kMostReplaced = 200;
 
 struct RingSize {
 	std::uint64_t spacing = 0;  // in steps
@@ -101,9 +114,12 @@ public:
 	void record(const StepInput &in) { inputs_.push(in); }
 	// Whether a ring's spacing has passed, so that the caller makes the state and gives it to take().
 	[[nodiscard]] bool due() const;
-	void take(std::vector<std::uint8_t> state, const MomentPlace &place);
+	void take(std::vector<std::uint8_t> state, const MomentPlace &place, std::vector<std::uint8_t> memory = {});
 	// The moments of all rings, the oldest first, each step once.
 	[[nodiscard]] std::vector<Moment> moments() const;
+	// The state was replaced since the last step.
+	void replaced(std::vector<std::uint8_t> state);
+	[[nodiscard]] const std::deque<Replaced> &replacements() const { return replaced_; }
 	// Play goes on from `step`: what came after it is dropped, and so is its record.
 	void goBack(std::uint64_t step);
 	// Play goes on from a moment of an incident: everything here is dropped, and the steps go on from `step`.
@@ -123,6 +139,7 @@ private:
 	std::size_t most_;
 	std::array<Ring, kRings.size()> rings_;
 	InputRecord inputs_;
+	std::deque<Replaced> replaced_;  // none from before the oldest moment
 };
 
 }  // namespace pt::apps

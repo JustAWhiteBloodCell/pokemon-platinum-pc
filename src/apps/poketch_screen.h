@@ -67,6 +67,7 @@ struct Roulette {
 	std::uint32_t angle = 0;  // in kRouletteTurn parts, clockwise from up
 	std::uint32_t speed = 0;
 	std::uint8_t delay = 0;   // steps left before it brakes
+	bool operator==(const Roulette &) const = default;
 };
 
 // The kitchen timer (app 20): four digits, minutes and seconds, each set by its own up and down button and wrapping

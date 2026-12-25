@@ -30,6 +30,7 @@ struct Incident {
 	std::vector<std::string> notes;       // the last notices and script errors, a line each
 	std::vector<IncidentMoment> moments;  // the oldest first
 	InputRecord inputs;                   // from the first moment to the last
+	std::vector<Replaced> replaced;       // between them, in order
 	std::vector<std::uint8_t> startSave;  // the battery save of the first moment; empty where it could not be made
 };
 

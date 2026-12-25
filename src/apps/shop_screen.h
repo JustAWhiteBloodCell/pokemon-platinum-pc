@@ -163,6 +163,9 @@ public:
 	// is closed, so its script goes on.
 	[[nodiscard]] rom::Result<bool> step(Game &game, const input::Actions &pressed);
 	[[nodiscard]] bool open() const { return screen_.has_value(); }
+	// The bag's places, kept between marts.
+	[[nodiscard]] const PocketMemory &pocketMemory() const { return pocketMemory_; }
+	void setPocketMemory(const PocketMemory &memory) { pocketMemory_ = memory; }
 	// The picture over the field while open. Its texture is the renderer's, kept until the picture after the one that
 	// draws it has ended; forget() lets go of it before the renderer goes.
 	[[nodiscard]] rom::Result<std::span<const PlayDrawing::Overlay>> overlays(render::Renderer &renderer, const Game &game);

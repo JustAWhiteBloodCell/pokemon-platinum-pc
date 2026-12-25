@@ -30,6 +30,9 @@ apps::Incident made() {
 	for (int i = 0; i < 70; ++i) {
 		out.inputs.push({});
 	}
+	const auto loaded = std::make_shared<const std::vector<std::uint8_t>>(50, 9);
+	out.replaced = {{70, false, loaded}, {120, true, loaded}, {120, true, std::make_shared<const std::vector<std::uint8_t>>(5, 8)}};
+	out.moments[0].moment.memory = {0, 0xAB, 0xFF};
 	out.startSave = {9, 8, 7};
 	return out;
 }
@@ -59,9 +62,14 @@ void roundTrip(const files::path &root) {
 	PT_CHECK(read->why == "the player went back" && read->engine == want.engine && read->romHash == want.romHash &&
 			 read->rulesHash == want.rulesHash && read->notes == want.notes && read->startSave == want.startSave);
 	PT_CHECK(read->inputs == want.inputs && read->moments.size() == want.moments.size());
+	PT_CHECK(read->replaced.size() == want.replaced.size());
+	for (std::size_t i = 0; i < want.replaced.size() && i < read->replaced.size(); ++i) {
+		const auto &a = read->replaced[i], &b = want.replaced[i];
+		PT_CHECK(a.step == b.step && a.afterMoment == b.afterMoment && *a.state == *b.state);
+	}
 	for (std::size_t i = 0; i < want.moments.size() && i < read->moments.size(); ++i) {
 		const auto &a = read->moments[i], &b = want.moments[i];
-		PT_CHECK(a.whole == b.whole && a.moment.step == b.moment.step && a.moment.place == b.moment.place &&
+		PT_CHECK(a.whole == b.whole && a.moment.step == b.moment.step && a.moment.place == b.moment.place && a.moment.memory == b.moment.memory &&
 				 *a.moment.state == *b.moment.state);
 	}
 }
@@ -84,6 +92,30 @@ void damage(const files::path &root) {
 		PT_CHECK(!apps::readIncident(*at));
 		put(file, whole);
 		PT_CHECK(apps::readIncident(*at).has_value());
+	}
+	const files::path text = *at / "incident.txt";
+	const std::string good = bytesOf(text);
+	const auto changedText = [&](const std::string &from, const std::string &to) {
+		std::string bad = good;
+		const std::size_t where = bad.find(from);
+		PT_CHECK(where != std::string::npos);
+		put(text, where == std::string::npos ? bad : bad.replace(where, from.size(), to));
+		PT_CHECK(!apps::readIncident(*at));
+	};
+	changedText("replaced: 70 0", "replaced: 170 0");  // outside the moments, and out of order
+	changedText("replaced: 70 0", "replaced: 70 2");
+	changedText("replaced: 70 0 ", "replaced: 70 0 ../");  // a file's name is made of it
+	changedText(" 00abff ", " 00abf ");
+	changedText(" 00abff ", " 00abfg ");
+	put(text, good);
+	PT_CHECK(apps::readIncident(*at).has_value());
+	for (const auto &file : files::directory_iterator(*at / "states")) {
+		if (file.path().extension() == ".replaced") {
+			const std::string whole = bytesOf(file.path());
+			put(file.path(), whole + "x");
+			PT_CHECK(!apps::readIncident(*at));
+			put(file.path(), whole);
+		}
 	}
 	const files::path state = *at / "states/120.state";
 	std::string changed = bytesOf(state);

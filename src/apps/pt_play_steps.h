@@ -37,6 +37,8 @@ public:
 		std::function<void(const std::string &error, WentOn how)> tell;
 		// The save script's file, written at once.
 		std::function<rom::Result<void>(std::span<const std::uint8_t> bytes)> write;
+		// The game's state was put back, or its battle left, after an error.
+		std::function<void()> replaced;
 		bool stopOnError = false;
 		bool touring = false;  // the field's input is the tour's
 	};
@@ -45,8 +47,9 @@ public:
 													   std::vector<std::uint16_t> playerName, Outside outside);
 
 	// Which screen had the step; an error only with stopOnError, when the field's rules failed.
+	// The letters typed go to the naming screen first.
 	[[nodiscard]] rom::Result<Stepped> step(apps::Game &game, const apps::StepInput &in, const apps::StarterText &starterText);
-	// After the step `did`: whether the game's state alone brings play back from here.
+	// After the step `did`: whether the game's state and memory() bring play back from here.
 	[[nodiscard]] bool whole(const apps::Game &game, const Stepped &did) const;
 
 	// The field stepped and was drawn: its state is kept, once a second at most, when the player stands free.
@@ -54,6 +57,13 @@ public:
 	// Back to the last state kept, for an error play cannot step past.
 	void goBack(apps::Game &game, const std::string &error);
 	void leaveBattle(apps::Game &game, const std::string &error);
+	// The game was given another state: its battle, if it is in one, opens at the player's choice.
+	void resume(const apps::Game &game);
+	// The same for a state that replaced play's own, which the time machine records.
+	void replaced(const apps::Game &game);
+	// What the screens keep outside the game's state, for a moment (apps::PlayMemory); and it back, after resume.
+	[[nodiscard]] std::vector<std::uint8_t> memory(const apps::Game &game) const;
+	[[nodiscard]] rom::Result<void> remember(const apps::Game &game, std::span<const std::uint8_t> memory);
 
 	// The field had the last step: no screen covers it, so the Pokétch may step.
 	[[nodiscard]] bool fieldHadStep() const { return fieldHadStep_; }

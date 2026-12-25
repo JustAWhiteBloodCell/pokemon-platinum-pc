@@ -1,8 +1,8 @@
 # The time machine
 
 Going back in play, to get out of a bug that stops the game, and keeping what was left behind so that the bug can be
-played again and fixed. The user asked for it on 2026-12-24. Status: step 1 is built (below): the moments, the input
-record, the screen, and an incident for each time the player goes back.
+played again and fixed. The user asked for it on 2026-12-24. Status: steps 1 and 2 are built (below): the moments, the
+input record, the screen, an incident for each time the player goes back, and playing an incident again.
 
 It stands on what play has: `Game::save()` and `Game::load()` carry the whole simulation state, and the same state
 with the same inputs gives the same next state ([sim.md](../steering/sim.md)).
@@ -48,23 +48,30 @@ shows the moments of all rings as one list by step, each step once. Two limits h
   states' size and time. Its `--no-moments` leaves them out; the two are not compared yet. One state took 0.1 to 0.6
   ms on average and 8.8 ms at worst, on a machine at load 25; it is taken once a second.
 
-A moment is taken only where the state alone brings play back: standing or walking in the field, a script's wait, or
+A moment is taken only where the state, with the few values below, brings play back: standing or
+walking in the field, a script's wait, or
 the first choice of a battle's turn (`BattlePlay::atChoice`). A state from the middle of a battle opens the battle's
 screen at the choice, with no line of its start (`BattlePlay::resume`; F9 does the same). Some screens
 over the field keep their place outside the state (the bag, the party, a shop). While one is open, a ring that is due
 takes its moment as soon as it closes. The inputs, below, cover the time between.
 
+Beside its state a moment holds what the screens remember between openings (`PlayMemory`, 73 bytes): the field menu's
+entry chosen last, where the bag's lists stood, a battle's cursors and what its trainer has said, and whether the
+Pokétch's panel is shown, its button and its roulette. Going back puts them back. The rest of the panel, such as a memo
+or a sum, starts afresh: it changes nothing of the game. No moment is taken while the panel has the keys.
+
 ## The input record
 
 Beside the moments, play records what each step was given since the oldest moment in any ring: the actions held and
-newly pressed, the pointer, letters typed, and play's speed, which times the battle's fast HP drain. That drain runs on
+newly pressed, the pointer, letters typed, and play's speed and the HP drain's mode (F4) and time, which say how many
+steps a battle's bar takes. That drain runs on
 a clock that goes with the steps, not on the host's, so the same steps end it alike. Equal steps in a row are one entry
 with a count, about 90 bytes, so two hours take 40 MB at the very most, with the mouse never still. A moment names its
 place in the record. So any moment and the record after it play again, step by step, to the bug, also inside a screen
 where no moment is taken.
 
-Not in the record yet: a state loaded with F9, and the times play goes back by itself after an error. The incident's
-notes name them; step 2 must have them in the record, as the replay cannot pass them.
+Sometimes a state is put in place of play's own: F9 loads one, and play goes back by itself, or leaves a battle, after
+an error. The record holds each such state with its step (the last 200), and the replay loads it there.
 
 A step that reads something from outside the state and the record is a bug of the time machine: the replay finds it,
 as each moment on the way must equal the one kept.
@@ -78,6 +85,7 @@ beside its place and renamed into it:
 |---|---|
 | `incident.txt` | why it was made, the engine's commit, the ROM's SHA-256, the rules' hash, the last notices and script errors, and each moment's step, place and SHA-256 |
 | `states/STEP.state` | the moments from the one gone back to up to now, and now itself, with their versions in them |
+| `states/HASH.replaced` | the states put in place of play's own on the way, named by their SHA-256 |
 | `inputs.bin` | the input record over the same stretch |
 | `start.sav` | the battery save bytes of the first moment (`Game::saveBytes`), where it can be made |
 
@@ -95,10 +103,13 @@ beside its place and renamed into it:
 
 ## Finding the fix
 
-- `pt_play --incident DIR` opens an incident at its first moment, in the window, with its inputs playing; any key
-  takes over from there. `--at STEP` starts at another moment.
-- `pt_play --replay DIR` plays it with no window as fast as it goes, compares each kept moment, and prints the first
-  step that differs, the notices, and where it ended.
+- `pt_play --incident DIR` opens an incident at its first moment, in the window, with its inputs playing. Any press of
+  the game's, a click or a letter takes over from there; the keys for the window, the speed and F6 do not. SAVE then
+  writes `played.sav` into the incident's folder, unless `--save` names a file: never the player's own.
+- `pt_play --replay DIR` plays it with no window as fast as it goes, compares each kept moment, and prints the step and
+  byte of the first that differs, the notices, and where it ended. It exits 1 when one differs.
+- `--from STEP`, with either, starts at the last whole moment not after that step.
+- Both refuse an incident made with another ROM, and say when the rules have changed.
 - **On the commit that made it** the replay shows the bug again. **On the fix** the states before the bug must still
   be equal, and the replay goes on past it.
 - **When a state's version has changed** since, the states do not load. Then the replay starts from `start.sav`, and
@@ -113,6 +124,9 @@ beside its place and renamed into it:
 | `src/apps/incident.*` | writing, reading and checking an incident's folder |
 | `src/apps/time_machine_screen.*` | the screen: the list, the line of text, the keys |
 | `src/apps/time_machine_play.*` | `TimePlay`: takes the moments, records the inputs, works the screen, makes incidents |
+| `src/apps/time_machine_memory.*` | `PlayMemory`: what the screens remember, as bytes |
+| `src/apps/incident_replay.*` | `Replay`: an incident's inputs step by step, and the moments compared |
+| `src/apps/pt_play_incident.cpp` | `--incident` and `--replay` |
 | `src/apps/pt_play_steps.*` | `PlaySteps`: one step of play, with no window, clock or drawing |
 | `pt_play_window.cpp` | runs the steps, gives it each step's input and the presses, and draws the moment |
 
@@ -122,6 +136,6 @@ F5 and F9 stay as they are, but for a state from the middle of a battle (above).
 
 1. The rings, the input record, the screen, and an incident for each time the player goes back. Done when a player
    can leave a script that hangs, and the incident holds what was left behind.
-2. `--incident` and `--replay`, with a test that records a walk, a talk and a battle, replays them and finds each
-   moment equal.
+2. `--incident` and `--replay`. `tests/time_machine_replay_test.cpp` records walks, battles, the field menu, a state
+   loaded and play's own ways out of an error, and finds each moment equal from the first moment and from later ones.
 3. Incidents that play makes by itself, and the one after a crash.

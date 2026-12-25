@@ -252,12 +252,12 @@ public:
 	// The field menu on X: one frame of the player's presses. Opens the menu on Menu when the field is still (no
 	// battle, script, message or motion), on the entry chosen last. Returns whether the menu has the frame, the field
 	// then waiting. Pokémon opens the party screen; entries other than Exit say they are not there yet.
-	// `held` moves the town map's cursor.
-	// `pointer`: the mouse, which the open screen turns into presses (controls.md, Party, bag, Pokédex, boxes, the
-	// trainer card).
+	// `held` moves the town map's cursor. `pointer`: the mouse, which the open screen turns into presses (controls.md).
 	bool step(const Game &game, const input::Actions &pressed, const input::Actions &held = {},
 			  const input::Pointer &pointer = {});
 	[[nodiscard]] const std::optional<FieldMenu> &menu() const { return open_; }
+	[[nodiscard]] std::pair<FieldEntry, PocketMemory> memory() const { return {last_, pocketMemory_}; }
+	void remember(FieldEntry entry, const PocketMemory &bag) { last_ = entry, pocketMemory_ = bag; }
 	// The sounds the last step asked for (play-audio.md, Menus): the menu opening, its cursor moving, an entry chosen.
 	[[nodiscard]] const std::vector<std::uint16_t> &sounds() const { return sounds_; }
 	// The party screen's cursor while it is open: a member, or the member count for CANCEL.

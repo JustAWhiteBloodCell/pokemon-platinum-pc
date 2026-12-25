@@ -69,7 +69,30 @@ void enter(StarterScreen &s, StarterStage stage) {
 	s.ticks = 0;
 }
 
+StarterText textOf(const std::vector<formats::Message> &messages) {
+	StarterText out;
+	for (std::size_t m = 0; m < out.pages.size() && m < messages.size(); ++m) {
+		out.pages[m] = pagesOf(messages[m]);
+	}
+	// Entry 0 waits for A at its end; entry 7 leaves the choice open; the questions wait for the YES/NO.
+	out.waitsAtEnd[kStarterIntro] = true;
+	return out;
+}
+
 }  // namespace
+
+Result<StarterText> readStarterText(const fs::Tree &tree) {
+	auto fonts = tree.archive("graphic/pl_font.narc");
+	auto fontFile = fonts ? fonts->member(0) : std::unexpected(fonts.error());
+	auto font = fontFile ? formats::readFont(*fontFile) : std::unexpected(fontFile.error());
+	auto banks = font ? tree.archive("msgdata/pl_msg.narc") : std::unexpected(font.error());
+	auto file = banks ? banks->member(kStarterBank) : std::unexpected(banks.error());
+	auto messages = file ? formats::readBank(*file, font->glyphs.size()) : std::unexpected(file.error());
+	if (!messages) {
+		return std::unexpected(Error{"the starter screen's text: " + messages.error().message});
+	}
+	return textOf(*messages);
+}
 
 void stepStarter(StarterScreen &s, input::Actions pressed, const StarterText &text) {
 	s.sounds.clear();
@@ -288,11 +311,7 @@ Result<std::unique_ptr<StarterDrawing>> StarterDrawing::create(render::Renderer 
 	out->yes_ = characters((*yesNo)[kYesEntry]);
 	out->no_ = characters((*yesNo)[kNoEntry]);
 	out->messages_ = std::move(*bank);
-	for (std::size_t m = 0; m < out->text_.pages.size(); ++m) {
-		out->text_.pages[m] = pagesOf(out->messages_[m]);
-	}
-	// Entry 0 waits for A at its end; entry 7 leaves the choice open; the questions wait for the YES/NO.
-	out->text_.waitsAtEnd[kStarterIntro] = true;
+	out->text_ = textOf(out->messages_);
 	return out;
 }
 

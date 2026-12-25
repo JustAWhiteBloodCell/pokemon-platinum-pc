@@ -44,13 +44,13 @@ void pay(std::deque<Beat> &beats, std::uint32_t prize, std::size_t playerName, c
 
 void TrainerLines::played(const sim::battle::Turn &turn, bool foeCameIn) {
 	if (foeCameIn) {
-		hits_ = 0;
-		halfSaid_ = lastSaid_ = lastHalfSaid_ = false;
+		said_.hits = 0;
+		said_.half = said_.last = said_.lastHalf = false;
 		return;
 	}
 	for (const sim::battle::Action &action : turn.actions) {
 		if (action.hit && action.damage > 0) {
-			hits_ += std::max<unsigned>(action.strikes, 1);
+			said_.hits += std::max<std::uint32_t>(action.strikes, 1);
 		}
 	}
 }
@@ -67,17 +67,17 @@ std::optional<std::uint16_t> TrainerLines::due(const sim::battle::BattleState &s
 		bool *said;
 	};
 	const std::array<Test, 4> tests{{
-		{TrainerSays::HitOnce, hits_ == 1 && !hitSaid_, &hitSaid_},
-		{TrainerSays::Half, half && !halfSaid_, &halfSaid_},
-		{TrainerSays::Last, last && !lastSaid_ && !halfSaid_, &lastSaid_},
-		{TrainerSays::LastHalf, last && half && !lastHalfSaid_, &lastHalfSaid_},
+		{TrainerSays::HitOnce, said_.hits == 1 && !said_.hit, &said_.hit},
+		{TrainerSays::Half, half && !said_.half, &said_.half},
+		{TrainerSays::Last, last && !said_.last && !said_.half, &said_.last},
+		{TrainerSays::LastHalf, last && half && !said_.lastHalf, &said_.lastHalf},
 	}};
 	for (const Test &test : tests) {
 		const auto found = test.holds ? entry(test.kind) : std::nullopt;
 		if (found) {
 			*test.said = true;
 			// The game keeps one mark for both: the half's stops the last one's line too, and the other way round.
-			halfSaid_ = halfSaid_ || test.kind == TrainerSays::Last;
+			said_.half = said_.half || test.kind == TrainerSays::Last;
 			return found;
 		}
 	}

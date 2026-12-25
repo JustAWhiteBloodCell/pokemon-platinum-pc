@@ -353,6 +353,8 @@ public:
 	// The whole simulation state, the field's, the scripts' and the wild one's, as bytes; load() takes them back whole
 	// or not at all.
 	[[nodiscard]] std::vector<std::uint8_t> save() const;
+	// The field's part of save()'s bytes.
+	[[nodiscard]] static rom::Result<sim::FieldState> fieldOf(std::span<const std::uint8_t> bytes);
 	[[nodiscard]] rom::Result<void> load(std::span<const std::uint8_t> bytes);
 	const std::filesystem::path &rules() const { return rules_; }
 	// The battery save play started from (PlayOptions::startSave), or null for a new game.

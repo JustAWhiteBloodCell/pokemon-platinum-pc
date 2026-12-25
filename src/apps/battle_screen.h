@@ -284,6 +284,12 @@ struct DoubleScreen {
 	std::uint8_t trainerShown = 0;
 	std::optional<MoveQuestion> learn;  // as BattleScreen's
 };
+// What a battle's screen keeps from one turn's choice to the next, beside the battle's state.
+struct BattleCursors {
+	std::uint8_t command = 0, move = 0;
+	TrainerLines::Said said;
+	bool operator==(const BattleCursors &) const = default;
+};
 // The target grid by cursor: top left, top right, bottom left, bottom right.
 inline constexpr std::array<std::uint8_t, 4> kDoubleTargets{3, 1, 0, 2};
 
@@ -359,7 +365,14 @@ public:
 	void close() { screen_.reset(), doubleScreen_.reset(); }
 	// For a state loaded in the middle of a battle (time-machine.md): the screen closes, and the next step opens it at
 	// the player's choice, with no line of its start.
-	void resume() { close(), resuming_ = true; }
+	void resume() { close(), resuming_ = true, cursors_.reset(); }
+	// The same with the menu's cursors as they were at that choice, so that the next step takes a press.
+	void resume(const BattleCursors &cursors) { resume(), cursors_ = cursors; }
+	// At the choice (atChoice): what resume takes.
+	[[nodiscard]] BattleCursors cursors() const;
+	// The bag's places, kept between openings.
+	[[nodiscard]] const PocketMemory &pocketMemory() const { return pocketMemory_; }
+	void setPocketMemory(const PocketMemory &memory) { pocketMemory_ = memory; }
 	// Whether the player is at a battle's first choice of a turn, where the game's state alone brings the battle back.
 	[[nodiscard]] bool atChoice() const;
 	void setDrain(HpDrain mode, std::uint64_t fastNs) { drain_.mode = mode, drain_.fastNs = fastNs; }
@@ -430,6 +443,7 @@ private:
 	std::optional<BattleScreen> screen_;
 	BattleArt art_;
 	bool resuming_ = false;  // resume() was asked, and no screen has opened since
+	std::optional<BattleCursors> cursors_;  // with it
 	std::array<formats::Image, 2> trainerPictures_;  // the foes' trainers, empty without one
 	std::optional<DoubleScreen> doubleScreen_;
 	DoubleArt doubleArt_;

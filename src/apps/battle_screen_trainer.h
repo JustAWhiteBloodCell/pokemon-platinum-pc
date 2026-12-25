@@ -26,11 +26,19 @@ public:
 	// The line due now, before the menu for the next turn: the first kind that holds, was not said and has an entry.
 	[[nodiscard]] std::optional<std::uint16_t> due(const sim::battle::BattleState &state, const TrainerEntry &entry);
 
+	// What decides the next line.
+	struct Said {
+		std::uint32_t hits = 0;  // by either side, since the foe's Pokémon came in
+		bool hit = false;        // once a battle
+		bool half = false;       // these once for each of the foe's Pokémon
+		bool last = false, lastHalf = false;
+		bool operator==(const Said &) const = default;
+	};
+	[[nodiscard]] const Said &said() const { return said_; }
+	void resume(const Said &said) { said_ = said; }
+
 private:
-	unsigned hits_ = 0;      // by either side, since the foe's Pokémon came in
-	bool hitSaid_ = false;   // once a battle
-	bool halfSaid_ = false;  // these once for each of the foe's Pokémon
-	bool lastSaid_ = false, lastHalfSaid_ = false;
+	Said said_;
 };
 
 }  // namespace pt::apps

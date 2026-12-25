@@ -8,6 +8,7 @@
 //                [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now] [--no-moments]]
 //                [--software] [--hp-drain game|fast] [--hp-drain-ms N] [--mute]
 //                [--keys S[-E]:K,... with --picture --talk] [--clock YYYY-MM-DDTHH:MM:SS]
+//                [--incident DIR | --replay DIR] [--from STEP]
 //   --rom       the player's ROM; PT_ROM by default
 //   The window opens on the title, then the main menu: CONTINUE starts from --save's file, NEW GAME plays Rowan's
 //   talk and starts a new game (title-screen.md, Flow; intro.md). --zone, --at, --tour and --new-game skip the title.
@@ -57,6 +58,12 @@
 //   --clock     the game clock's start (docs/design/berries.md, The state clock). By default a window's play takes the
 //               host's local time; --picture, --keys, --pad, --steps and --bench runs take 2026-01-01 12:00:00, so
 //               they repeat
+//   --incident  opens an incident the time machine kept (docs/design/time-machine.md) in the window, at its first
+//               moment, with its inputs playing; any press of the game's takes over. SAVE writes played.sav into its
+//               folder, unless --save names a file
+//   --replay    plays an incident's inputs without a window and says at which moment the states first differ; exits 1
+//               if they do
+//   --from      with either, starts at the last moment not after this step
 //   --mute      plays no audio (docs/design/play-audio.md): the talk's, the zone's music, the sounds and cries the
 //               game asks for
 // Controls are the player's bindings (docs/design/controls.md; pt_controls changes them). By default: arrows, WASD, a
@@ -144,6 +151,17 @@ rom::Result<std::optional<std::pair<formats::Save, std::vector<std::uint8_t>>>> 
 
 }  // namespace
 
+namespace pt::play {
+
+void playedInWindow(apps::PlayOptions &options) {
+	options.passages = true;
+	options.playOn = true;  // no battle stops at a rule not measured (sim/battle/play_on.h)
+	options.contestScreen = true;  // the field menus open it
+	options.evolutionScene = true;
+}
+
+}  // namespace pt::play
+
 int main(int argc, char **argv) {
 	auto parsed = parseArgs(argc, argv);
 	if (!parsed) {
@@ -166,7 +184,8 @@ int main(int argc, char **argv) {
 	}
 	// With a window, the player's own save file unless one is named, so that SAVE has somewhere to write and the next
 	// run offers CONTINUE (docs/design/release.md, The sandbox).
-	if (args.savePath.empty() && !args.placed && args.picture.empty() && args.benchSeconds <= 0) {
+	const bool ofIncident = !args.incident.empty() || !args.replay.empty();
+	if (args.savePath.empty() && !args.placed && !ofIncident && args.picture.empty() && args.benchSeconds <= 0) {
 		if (const auto data = user::dataDirectory(user::processEnvironment())) {
 			std::error_code made;
 			std::filesystem::create_directories(*data, made);
@@ -196,7 +215,7 @@ int main(int argc, char **argv) {
 	}
 
 	// The window and the controls come before the game, which the title decides.
-	const bool windowed = args.picture.empty() && args.benchSeconds <= 0;
+	const bool windowed = args.picture.empty() && args.benchSeconds <= 0 && args.replay.empty();
 	bool padding = false;  // --pad: the field, its menu and battles are printed as they start
 	bool titled = windowed && !args.placed && !args.newGame;
 	if (args.newGame && !windowed && args.newName.empty()) {
@@ -229,6 +248,25 @@ int main(int argc, char **argv) {
 	}
 	// The runs without a window play nothing, so they open no audio device.
 	Speaker speaker(tree, args.mute || !windowed);
+	// Play in the window from `game` on; again each time the time machine went back.
+	const auto playOn = [&](apps::Game &game, Replay *replay) -> rom::Result<Ended> {
+		auto time = apps::TimePlay::create(*image, tree, user::dataDirectory(user::processEnvironment()), args.options);
+		if (!time) {
+			return std::unexpected(time.error());
+		}
+		Ended ended = Ended::WentBack;
+		while (ended == Ended::WentBack) {
+			ended = runWindow({*window, *controls, speaker, *time, padding, std::exchange(replay, nullptr)}, *image, tree, cache, args,
+							  game);
+		}
+		return ended;
+	};
+	if (ofIncident) {
+		return runIncident(*image, tree, cache, args, [&](apps::Game &game, Replay &replay) {
+			const auto ended = playOn(game, &replay);
+			return ended ? (*ended == Ended::Failed ? 1 : 0) : fail(ended.error().message);
+		});
+	}
 	const apps::PlayOptions asked = args.options;
 	// Each time round, a game from the title, a new game or the save; the credits' end comes back to the title with the
 	// save as it is then (field-menus.md, The credits).
@@ -300,9 +338,7 @@ int main(int argc, char **argv) {
 			args.options.saveFile = saveBytes;
 		}
 		args.options.newGame = newGame;
-		args.options.passages = true;
-		args.options.playOn = true;  // no battle stops at a rule not measured (sim/battle/play_on.h)
-		args.options.contestScreen = true;  // the field menus open it
+		playedInWindow(args.options);
 		args.options.evolutionScene = args.picture.empty() && args.benchSeconds == 0;  // the window shows it
 		if (!args.clockGiven && args.picture.empty() && args.keysAt.empty() && args.padPresses.empty() &&
 			args.quitAfter == 0 && args.benchSeconds == 0) {
@@ -318,16 +354,12 @@ int main(int argc, char **argv) {
 		if (!args.picture.empty()) {
 			return runPicture(*image, tree, cache, args, **game);
 		}
-		auto time = apps::TimePlay::create(*image, tree, user::dataDirectory(user::processEnvironment()), args.options);
-		if (!time) {
-			return fail(time.error().message);
+		const auto ended = playOn(**game, nullptr);
+		if (!ended) {
+			return fail(ended.error().message);
 		}
-		Ended ended = Ended::WentBack;
-		while (ended == Ended::WentBack) {
-			ended = runWindow({*window, *controls, speaker, *time, padding}, *image, tree, cache, args, **game);
-		}
-		if (ended != Ended::Title) {
-			return ended == Ended::Failed ? 1 : 0;
+		if (*ended != Ended::Title) {
+			return *ended == Ended::Failed ? 1 : 0;
 		}
 		if (padding) {
 			std::printf("pt_play --pad: the credits end at poll %llu\n", static_cast<unsigned long long>(window->polls()));
