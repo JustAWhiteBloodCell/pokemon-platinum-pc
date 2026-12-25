@@ -352,8 +352,7 @@ Result<void> replace(BattleState &state, std::uint8_t battler, const Battler &me
 
 Result<void> sendIn(BattleState &state, const Battler &newcomer, const Data &data, std::uint8_t side) {
 	if (side > 1 || (side == 1 && state.kind != Kind::Trainer) || !state.over || state.ran ||
-	    state.battlers[side].hp != 0 || newcomer.hp == 0 ||
-	    (state.battlers[1 - side].hp == 0 && !(data.playOn && side == 1))) {
+	    state.battlers[side].hp != 0 || newcomer.hp == 0 || (state.battlers[1 - side].hp == 0 && side != 1)) {
 		return fail("battle: a Pokémon is sent in only after its side's fainted, to one able to fight");
 	}
 	if (state.rocks[side]) {
@@ -366,9 +365,11 @@ Result<void> sendIn(BattleState &state, const Battler &newcomer, const Data &dat
 	if (auto r = spikesIn(state, side); !r && !past(data, r.error())) {
 		return r;
 	}
-	state.over = state.battlers[1 - side].hp == 0;  // both down: the other side sends in next
-	state.rng.next();  // its ability pass
-	state.rng.next();
+	state.over = state.battlers[1 - side].hp == 0;  // both down: the player's comes in next
+	if (!state.over) {  // the ability pass, one for both newcomers (battle.md, The turn's end after a knock-out)
+		state.rng.next();
+		state.rng.next();
+	}
 	return {};
 }
 

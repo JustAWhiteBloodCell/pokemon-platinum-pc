@@ -93,6 +93,7 @@ void hold(Lcg &rng, Battler &target);
 // battlers of that side stand, else a half (battle-moves.md, Reflect and Light Screen).
 [[nodiscard]] Screens screensAt(const BattleState &state, std::uint8_t target);
 void pass(BattleState &state);
+void passFallen(BattleState &state);
 // The foe a move with no chosen target strikes, one draw while both stand (effects_conditions.cpp).
 std::uint8_t pickFoe(BattleState &s, std::uint8_t who);
 

@@ -1998,13 +1998,17 @@ In the engine: `battle::findItems`; the tables come from the player's overlay (`
 When a move brings its target to 0 HP:
 
 1. The move draws one value after itself (0x0225B88F) in place of its two pairs or one pair.
-2. A second mover that fainted before acting draws one value for its lost action.
-3. Where the fallen side has a member to send in, the turn's end still comes for the battler left standing, after the
-   experience a fallen foe gives: [the turn's end after a knock-out](#the-turns-end-after-a-knock-out), below.
-4. The turn ends with one draw in place of the closing pair.
+2. The action ends with the experience a fallen foe gives, then one draw. A knock-out that ends the battle has none.
+3. A second mover that fainted before acting draws one value for its lost action.
+4. Where the fallen side has a member to send in, the turn's end still comes for the battler left standing: [the turn's
+   end after a knock-out](#the-turns-end-after-a-knock-out), below. There is no closing pair after it.
 5. When the player's Pokémon fainted and another can fight, the game asks whether to use the next Pokémon (touch
    (128, 60); Flee below it is not played). The chosen member comes in with one pair (its ability pass), and the next
    turn's choice follows.
+
+The three draws are ability passes: each is one draw for the battler left standing, and none when both are down
+(`likely`, from `~/pt-explainer/out/double-faint-draws.txt`, with none for a standing battler with ability 36, 59 or 121;
+both down: Aftermath, below).
 
 `confirmed` by the turn replay below, where the generator is compared after each send-in:
 
@@ -2045,17 +2049,19 @@ sand and Speed Boost first touch it at the end of its own first turn.
 |---|---|---|---|
 | outlast, 33: a loss on the one left standing, on either side, and the player's last falling to its poison | 103 of 103 turns | 25 of 51 | 8 of 37 |
 | counts, 56: each count, over the player's knock-out by a wild foe | 490 of 490 | 423 of 438 | 195 of 244 |
-| atend, 20: a bad poison, Speed Boost, and a foe that its poison takes after the player's fell | 46 of 50 | 4 of 24 | 6 of 22 |
+| atend, 20: a bad poison, Speed Boost, and a foe that its poison takes after the player's fell | 52 of 54 | 4 of 24 | 6 of 22 |
 
 - A case stops at a turn it cannot go on from, so a wrong rule plays fewer turns.
-- Of atend's other four turns, two are refused (Speed Boost, below) and two are atend-dies-behind, below.
+- Atend's other two turns are refused (Speed Boost, below).
 - Records made before these did not show the rule: in none of them did the one left standing have a loss to take.
   All of the older single-battle records were played again; five turns came out otherwise, each recorded in the middle
   of a level gained.
 
-**Not known:** the draws after both have fallen, one to a hit and the other at that turn's end. The game had made one
-more than the engine when both next members stood (atend-dies-behind, 2 cases), and two more in a wild battle
-(atend-dies-wild, 2 cases). Who falls and who comes in is the same.
+**Both fall in one turn**, one to a hit and the other at that turn's end. The second fall changes no draw. With a member
+to come on each side both newcomers come in together, with one pair of draws for the two (`confirmed`,
+atend-dies-behind: 2 cases, the fall and the two turns after it; the explainer's reading said where to look). A wild
+battle ends there and draws nothing more (`likely`: the replay compares no draws in atend-dies-wild, whose number of
+draws fits).
 
 **The trainer's side.** A trainer's Pokémon that faints with one more in the party is followed by it with no prompt in
 `battle-jit.dst`, and the same draws: one pair as it comes in, then the next choice (`confirmed`, 6 cases,

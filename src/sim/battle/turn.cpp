@@ -47,14 +47,16 @@ void afterMove(BattleState &state, std::uint8_t who, std::size_t from, const Dat
 	}
 }
 
-// A single battle ends when a battler faints: one draw, in place of the passes a standing pair would draw (battle.md,
-// Fainting). None when neither stands any more; a bonded foe's victim falls after it (battle-moves.md, Destiny Bond).
+// A single battle ends when a battler faints: its move's pass is one draw for the one left standing (battle.md,
+// Fainting). A bonded foe's victim falls after the pass (battle-moves.md, Destiny Bond).
 bool faintEnds(BattleState &state, const Turn &turn) {
 	if (state.count != 2 || (standing(state, 0) && standing(state, 1))) {
 		return false;
 	}
-	if (standing(state, 0) || standing(state, 1) || turn.bonded[0] || turn.bonded[1]) {
+	if (turn.bonded[0] || turn.bonded[1]) {
 		state.rng.next();
+	} else {
+		passFallen(state);
 	}
 	state.over = true;
 	return true;
@@ -405,7 +407,7 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 				moveAtNothing(state, other, choice[other], turn);
 			} else if (i == 0) {
 				if (!ends) {
-					state.rng.next();  // the fainted side's action, not made
+					passFallen(state);  // the fainted side's action, not made
 				}
 				// A first mover down by its own Memento or Self-Destruct (battle-moves.md, those sections; Recoil) or
 				// by its recoil or its Curse in a battle that goes on leaves the other's PP spent; one down by

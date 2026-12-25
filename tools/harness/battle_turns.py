@@ -321,6 +321,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	last = ""   # a `closing` case's record of the frame before
 	switched = False
 	coming = [False]
+	both_down = False   # the trainer's next one comes in with the player's: the turn goes on until both stand
 	lead = n.u16(BATTLERS)
 	baton_pp = n.read(BATTLERS + 0x2C, 1)[0]
 	# No party screen comes after a U-turn that ends a wild battle (battle-moves.md, U-turn).
@@ -394,7 +395,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		waited = n.frame - state["drawn"] >= case.send_after
 		if case.switch == "faint" and not switched and ended is not None and hp(0) == 0 and waited:
 			touches(NEXT_BUTTON, SECOND_MEMBER, SHIFT_BUTTON)
-			switched, ended = True, None
+			switched, ended, both_down = True, None, hp(1) == 0 and bool(case.reserves)
 			continue
 		switched = switched or passed() and n.u16(BATTLERS) != lead
 		if passed() and not switched and not state["in_choice"] and n.frame - state["drawn"] >= 240:
@@ -438,7 +439,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				continue
 			if case.switch == "baton" and case.reserves and hp(0) > 0:
 				continue   # the trainer's next comes in by itself
-			if ended is None and (hp(0) == 0 or hp(1) == 0):
+			both_down = both_down and (hp(0) == 0 or hp(1) == 0)
+			if ended is None and not both_down and (hp(0) == 0 or hp(1) == 0):
 				ended = n.frame
 				bonded = any(hp(i) == 0 and n.u32(BATTLERS + BATTLER_SIZE * i + CONDITION) & DESTINY_BOUND
 				             for i in (0, 1))

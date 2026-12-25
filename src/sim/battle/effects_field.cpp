@@ -237,6 +237,14 @@ void showAbility(BattleState &state, std::uint8_t battler) {
 	state.shownAbility[battler] = state.battlers[battler].ability;
 }
 
+// A pass once a battler of a single battle is down (battle.md, Fainting): one draw for the one left standing, none when
+// both are down.
+void passFallen(BattleState &state) {
+	if (traceable(state, 0) || traceable(state, 1)) {
+		state.rng.next();
+	}
+}
+
 void let(BattleState &state, std::uint8_t battler) {
 	state.arrived[battler] = state.turns;
 	// `guess`: the slot's last move is cleared as a battler comes in (battle-moves.md, Mimic)

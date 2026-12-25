@@ -365,7 +365,12 @@ void gamesTurns() {
 				++sentIn;
 			}
 			switchedOut += t && t->enemySwitched.has_value();
-			if (t && r.action == "faint" && r.member && s.over && s.battlers[0].hp == 0 && s.battlers[1].hp > 0) {
+			const bool faller = t && r.action == "faint" && r.member && s.over && s.battlers[0].hp == 0;
+			if (faller && s.battlers[1].hp == 0 && s.reserves > 0) {  // both fell: the trainer's next comes in too
+				PT_CHECK(sendInNext(s, *d).has_value());
+				++sentIn;
+			}
+			if (faller && s.battlers[1].hp > 0) {
 				PT_CHECK(sendIn(s, r.mine.empty() ? *r.member : incoming, *d).has_value());
 				++sentIn;
 			}

@@ -689,13 +689,14 @@ Result<void> endsPlayed(BattleState &state, const Data &data, Turn &turn, const 
 }
 
 // The end of a single battle's turn that a faint cut short. Where the fallen side has a member to send in, the turn's
-// end still comes for the battler left standing, after the experience a fallen foe gives; then one draw, in place of
-// the closing pair, unless that battler fell too (battle.md, Fainting).
+// end still comes for the battler left standing, after the pass of the last action and the experience a fallen foe gives;
+// nothing draws after it (battle.md, Fainting).
 Result<void> closeFallen(BattleState &state, const Data &data, Turn &turn) {
 	if (battleEnds(state)) {
 		state.turns += 1;
 		return {};
 	}
+	passFallen(state);
 	const std::array<std::uint8_t, 4> order{0, 1, 2, 3};  // one stands, so none comes before another
 	const auto ends = [&](const Data &by) -> Result<void> {
 		if (!standing(state, 1)) {
@@ -707,9 +708,6 @@ Result<void> closeFallen(BattleState &state, const Data &data, Turn &turn) {
 	};
 	if (auto r = endsPlayed(state, data, turn, ends); !r) {
 		return r;
-	}
-	if (standing(state, 0) || standing(state, 1)) {
-		state.rng.next();
 	}
 	state.turns += 1;
 	return {};

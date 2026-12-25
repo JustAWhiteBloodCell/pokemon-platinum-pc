@@ -375,8 +375,7 @@ BattleState nearFaint(std::uint8_t falls) {
 }
 
 // A knock-out that leaves the fallen side a member (battle.md, Fainting): the turn's end still comes for the one left
-// standing, after a fallen foe's experience, and one draw in place of the closing pair; none when that one falls too.
-// With no member left it does not come.
+// standing, after one draw and a fallen foe's experience. With no member left it does not come.
 void endsAfterAFaint() {
 	const Data d = data();
 	using Step = Turn::EndStep::Kind;
@@ -404,9 +403,15 @@ void endsAfterAFaint() {
 		PT_CHECK(falls == 0 || before == 160);
 		PT_CHECK(t && t->ends.size() == (falls == 1 ? 3u : 2u) && t->ends.back().kind == Step::Poison &&
 				 (falls == 0 || t->ends.front().kind == Step::Gains));
-		PT_CHECK(step(dies, input, d) && dies.over && dies.battlers[stays].hp == 0);
-		dies.rng.next();
-		PT_CHECK(dies.rng == well.rng);
+		PT_CHECK(step(dies, input, d) && dies.over && dies.battlers[stays].hp == 0 && dies.rng == well.rng);
+		Lcg pair = dies.rng;  // one for both newcomers
+		pair.next();
+		pair.next();
+		const Battler next = well.battlers[stays];
+		dies.reserves = 1;
+		dies.reserve[0] = next;
+		PT_CHECK(!sendIn(dies, next, d) && sendInNext(dies, d) && dies.over && sendIn(dies, next, d) && !dies.over);
+		PT_CHECK(dies.rng == pair);
 		const auto ended = step(last, input, d);
 		PT_CHECK(ended && last.over && last.battlers[stays].hp == 160 && ended->ends.empty() && last.weatherLeft == 3);
 	}
