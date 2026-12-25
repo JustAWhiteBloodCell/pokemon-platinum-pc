@@ -220,6 +220,8 @@ public:
 	}
 	// What is behind the Distortion World (Game::backdrop); none elsewhere.
 	void showBackdrop(std::optional<DistortionBackdrop::Look> shown) { shownBackdrop_ = shown; }
+	// Moves the field's picture in bands, as on a step where poison hurts (Game::poisonShake).
+	void showPoison(render::Shake shown) { shownPoison_ = shown; }
 	// Draws the lift of 603 and 604 (sim::FieldState::lift) at its height, from now on; none leaves it where the map
 	// places it (field-movement.md, Lifts).
 	void showLift(std::optional<sim::LiftRide> shown) { shownLift_ = shown; }
@@ -572,6 +574,7 @@ private:
 	};
 	std::map<std::uint16_t, ZoneBelow> below_;
 	std::optional<DistortionBackdrop::Look> shownBackdrop_;
+	render::Shake shownPoison_;
 	std::unique_ptr<DistortionBackdrop> backdrop_;  // made when first needed
 	std::vector<sim::distortion::Floating> shownFloating_;
 	std::vector<Afloat> afloat_;  // by shownFloating_'s order, for zone afloatZone_ at frame afloatFrame_

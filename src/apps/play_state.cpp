@@ -351,6 +351,7 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	// Kept beside the state, and of the play it replaces.
 	heard_ = {};
 	ropeEnded_.reset();
+	poisonHurt_.reset();
 	scriptError_.clear();
 	return {};
 }

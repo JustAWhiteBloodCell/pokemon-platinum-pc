@@ -74,7 +74,12 @@ rom::Result<void> Game::endStep(const sim::FieldState &state, sim::FieldState &n
 		script::watch::countStep(scripts.watch);
 		// Poison is the chain's first link (field-movement.md, Poison): a member left at 1 HP starts its script, and
 		// nothing else follows the step.
-		poisonEnd = sim::poison::step(wild.party, scripts.poisonSteps) == sim::poison::Hurt::AtEnd;
+		const sim::poison::Hurt hurt = sim::poison::step(wild.party, scripts.poisonSteps);
+		poisonEnd = hurt == sim::poison::Hurt::AtEnd;
+		if (hurt != sim::poison::Hurt::None) {
+			poisonHurt_ = next.frames;
+			scripts.sounds.push_back(sim::poison::kSound);
+		}
 	}
 	if (counts) {
 		if (auto charged = chargeRadar(wild); !charged) {

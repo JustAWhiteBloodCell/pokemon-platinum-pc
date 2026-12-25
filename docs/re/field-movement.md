@@ -1215,7 +1215,7 @@ The picture's shake on such a step: `confirmed` by `tools/harness/poison_shake.p
 | The field | does not wait for it |
 
 Play keeps the count in the script state (`ScriptState::poisonSteps`) and runs the rule in `sim::poison::step`; the
-shake is not drawn and the count is not yet written to a save's field block (O200).
+shake is drawn (`apps::poisonShake`) and sound 1552 played, and the count is not yet written to a save's field block (O200).
 
 ## Friendship by walking
 

@@ -65,12 +65,12 @@ Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool held) {
 
 // The frame works on copies of the large parts of the state. These it changes in place, so they are put back.
 Result<void> Game::wholeStep(const sim::FieldInput &input, bool confirm, bool held, Starts starts) {
-	const auto kept = std::tuple(held_, passSecond_, passHeld_, passNew_, ropeEnded_, goodsHeld_, storeSecond_,
+	const auto kept = std::tuple(held_, passSecond_, passHeld_, passNew_, ropeEnded_, poisonHurt_, goodsHeld_, storeSecond_,
 								 storeThird_, storeThirdPairs_, dayCare_, eggSteps_, scriptError_);
 	const bool keptSave = startSave_ && startSave_->extraSaveMade;
 	auto done = frame(input, confirm, held, starts);
 	if (!done) {
-		std::tie(held_, passSecond_, passHeld_, passNew_, ropeEnded_, goodsHeld_, storeSecond_, storeThird_,
+		std::tie(held_, passSecond_, passHeld_, passNew_, ropeEnded_, poisonHurt_, goodsHeld_, storeSecond_, storeThird_,
 				 storeThirdPairs_, dayCare_, eggSteps_, scriptError_) = kept;
 		if (startSave_) {
 			startSave_->extraSaveMade = keptSave;

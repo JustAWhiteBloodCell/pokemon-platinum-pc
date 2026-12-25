@@ -708,6 +708,7 @@ void playersRom(Part &part) {
 	part.run(walkwayPlaced);
 	part.run(useFades);
 	part.run(conditionsGiven);
+	part.run(poisonShakes, *image, options);
 	part.run(fromSave, *image, options);
 	part.run(gardenStarts, *image, options);
 	part.run(clockTicks, *image, options);

@@ -131,6 +131,8 @@ void shadowInPlay(const rom::Image &image, const apps::PlayOptions &base);
 // The Hearthome Gym's dark rooms (play_dark_test.cpp).
 void beamsAndFog();
 void darkRoomInPlay(const rom::Image &image, const apps::PlayOptions &base);
+// The picture shakes after a step on which poison hurts, and the sound is heard once.
+void poisonShakes(const rom::Image &image, const apps::PlayOptions &base);
 void servedAtOnce();
 void towerRest();
 void frontierGiven();

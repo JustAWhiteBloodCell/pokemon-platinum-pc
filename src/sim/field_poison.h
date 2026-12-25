@@ -15,6 +15,7 @@ inline constexpr std::uint16_t kStride = 4;
 inline constexpr std::array<int, 3> kAtEndFriendship{-5, -5, -10};
 // The script that cures and tells (file 211, entry 3).
 inline constexpr std::uint16_t kScript = 2003;
+inline constexpr std::uint16_t kSound = 1552;  // on each step that hurts
 
 enum class Hurt : std::uint8_t {
 	None,   // nobody poisoned, or not a hurting step: the chain goes on

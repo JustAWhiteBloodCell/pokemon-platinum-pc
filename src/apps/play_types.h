@@ -324,6 +324,9 @@ struct UseFade {
 // The fades now: those of the Escape Rope, Dig, Teleport or Fly in use, or the Escape Rope's white going back after it
 // ended on field frame `ropeEndedOn`.
 [[nodiscard]] UseFade useFade(const sim::FieldState &state, std::optional<std::uint64_t> ropeEndedOn);
+// The shake of the field's picture now, after poison hurt the party on field frame `hurtOn` (field-movement.md, Poison).
+[[nodiscard]] render::Shake poisonShake(const sim::FieldState &state, std::optional<std::uint64_t> hurtOn);
+
 inline constexpr std::uint16_t kPropFirstFrame = 5, kPropPoseFrames = 2;
 [[nodiscard]] rom::Result<std::vector<std::uint32_t>> doorModels(const rom::Image &image);
 // Each sound's player and length, and each species' cry's, from the ROM's sound archive (docs/re/sound.md, Length).

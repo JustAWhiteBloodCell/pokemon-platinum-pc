@@ -99,6 +99,17 @@ UseFade useFade(const sim::FieldState &state, std::optional<std::uint64_t> ropeE
 	return {0, static_cast<std::uint8_t>(kFadeLevels - level(std::min<std::uint64_t>(since + 1, kFadeLevels)))};
 }
 
+render::Shake poisonShake(const sim::FieldState &state, std::optional<std::uint64_t> hurtOn) {
+	constexpr std::uint64_t kFirstFrame = 4;
+	constexpr std::uint8_t kLines = 10;
+	constexpr std::array<std::uint8_t, 9> kPixels{1, 0, 2, 0, 3, 0, 2, 0, 1};  // a frame each
+	if (!hurtOn || state.frames < *hurtOn + kFirstFrame) {
+		return {};
+	}
+	const std::uint64_t since = state.frames - *hurtOn - kFirstFrame;
+	return since < kPixels.size() ? render::Shake{kLines, kPixels[since]} : render::Shake{};
+}
+
 void giveUsedRecords(script::Input &input, const formats::Save *save) {
 	input.usedRecords = save ? save->usedRecords : 0;
 	input.usedPhotos = save ? save->usedPhotos : 0;

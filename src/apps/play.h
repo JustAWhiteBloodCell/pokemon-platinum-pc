@@ -329,6 +329,8 @@ public:
 	const sim::FieldState &state() const { return state_; }
 	// The Escape Rope's and Dig's fades now (apps::useFade). The frame the rope ended on is not in the saved state.
 	[[nodiscard]] UseFade useFade() const { return apps::useFade(state_, ropeEnded_); }
+	// The picture's shake after poison hurt the party (apps::poisonShake); its frame is not in the saved state either.
+	[[nodiscard]] render::Shake poisonShake() const { return apps::poisonShake(state_, poisonHurt_); }
 	const script::ScriptState &scripts() const { return scripts_; }
 	const MessageBox &box() const { return box_; }
 	// The party, the field generator and the battle that is on, if one is: what battle drawing reads.
@@ -716,6 +718,7 @@ private:
 	std::vector<std::uint8_t> saveFile_;
 	bool passages_ = false;  // PlayOptions::passages
 	std::function<void(const std::string &)> passedOver_;  // PlayOptions::passedOver
+	std::optional<std::uint64_t> poisonHurt_;  // the field frame poison last hurt the party on (poisonShake)
 	std::optional<std::uint64_t> ropeEnded_;  // the field frame the last Escape Rope ended on (useFade)
 	Heard heard_;
 	mutable std::string scriptError_;  // a record for the player, not state: kept by const runs of level scripts too
