@@ -7,8 +7,10 @@ the simulation reads it.
 
 - The word is `sim::FieldState::weather`, or 717's effect while it holds. `FieldWorld::enter` applies Flash's and
   Defog's flags, and `entered` clears them on a warp out of the caves.
+- It goes a step every second frame of the field, as the game's (field-weather.md, Its clock); what stays over the ground
+  moves with it every frame.
 - After a warp, seen by the camera's focus jumping, the weather is there at once; else the old one goes, then the new
-  one comes.
+  one comes, 15 steps after. The game waits 3 to 6 steps before the old one goes, which is not made.
 - The fog is the renderer's (`render::Fog`), by each pixel's depth, with the kind's density table at its level.
 - The layers of 8 and 13 lie behind the zone, just before the far plane, and show where nothing else is drawn. They come
   in from black. Beside the game at zone 220's (31, 12) the sky's rows have the same colors, and the fog in zones 288

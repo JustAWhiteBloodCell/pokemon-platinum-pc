@@ -24,8 +24,9 @@ A kind's parts: the DS's fog, one background layer over the 3D picture, and up t
 background; the background rows at 0x021F8D90 name palette, tiles and map in `data/weather_sys.narc`, and its members
 61-64 the sprites'.
 
-Fog: `slope, offset, color`, faded a level each N frames. Entry i of the 32-entry density table is 4 (i - level / 4),
-not below 0, and the level goes from 127 to 0. Layers: `row at a/b`, a sixteenths of the layer over b of the picture.
+Fog: `slope, offset, color`, faded a level each N steps. Entry i of the 32-entry density table is 4 (i - level / 4),
+not below 0, and the level goes from 127 to 0. On the way out it goes a level each step, in kind 5 each second one.
+Layers: `row at a/b`, a sixteenths of the layer over b of the picture.
 
 | Kind | Sprites | Layer | Fog, N |
 |---|---|---|---|
@@ -38,7 +39,7 @@ not below 0, and the level goes from 127 to 0. Layers: `row at a/b`, a sixteenth
 | 6 | snow | | 3, 0x6D6F, 0x6318, 2 |
 | 7 | blizzard | 0, moving | 3, 0x6B6F, 0x6318, 1 |
 | 8 | | 6 at 16/0, behind the zone | 5, 0x7A0F, 0x7FFF, 2 |
-| 9 | falling ash | 3, moving | 3, 0x6F2F, 0x3A94, 1 |
+| 9 | falling ash | 3, slowly down | 3, 0x6F2F, 0x3A94, 1 |
 | 10 | sandstorm | 1, moving | 3, 0x6EEF, 0x169A, 1 |
 | 11 | glitter | | 3, 0x716F, 0x6B5A, 1 |
 | 12 | rising motes | | |
@@ -49,7 +50,7 @@ not below 0, and the level goes from 127 to 0. Layers: `row at a/b`, a sixteenth
 | 17 | | 4, lightning | |
 | 18, 19 | | | 3, 0x716F or 0x658F, 0x6B5A, 2 |
 | 20 | | 2, a glow | |
-| 21 | 6's | 0, moving | 3, 0x6F6F, 0x6318, 2 |
+| 21 | 6's | none seen in 130 frames after a warp; 0 by the table | 3, 0x6F6F, 0x6318, 2 |
 | 22 | 10's | | |
 | 23 | | 9 at 7/9 | 3, 0x692F, 0x7FFF, 1 |
 | 24, 25 | | 10, breathing | 5, 0x6FAF, 0, with a table of its own |
@@ -59,6 +60,29 @@ not below 0, and the level goes from 127 to 0. Layers: `row at a/b`, a sixteenth
 
 Asked for by a warp, a kind is complete at once, its sprites run ahead; over an edge the old one fades out, then the
 new one in. Sprites are drawn from the Mersenne twister, never the main generator (`likely`).
+
+## Its clock
+
+The weather goes a step every second frame. `confirmed` 2026-12-25 by `tools/harness/weather_steps.py`, on the edge
+between Routes 206 and 207 with weather words set in their headers:
+
+| What | Kinds | In frames |
+|---|---|---|
+| The sprites change | 2, 3, 5, 6, 9, 11, 12 (over the edge); 2, 6, 7, 9, 10 (after a warp) | every second one |
+| A layer comes and goes | 8 and 14; 13 | 60; 16 |
+| The old fog goes | 2, 6, 8, 14 | about 254 |
+| A new weather begins after the word changes | 2, 3, 5, 6, 8, 9, 11, 14 | 31 |
+| An old one begins to go after it | 8, 13, 14 | 7 to 13 |
+
+One film of the same edge, not kept as a check: the fog of 3 goes as 2's, of 9 and 11 in 277 and 299 frames, and of 5
+is still there after 580 (`likely`; by the table 5 takes 508). It also counted the entries of sprite memory each kind
+had used so far. They grow as our sprites do when both go at this pace, within about 50 frames: 28 in both for kind 2,
+and 48, 47, 42 and 17 for 6, 10, 11 and 12 where we make 52, 52, 50 and 20, off the screen included. Kind 3 uses 70
+where we make 49 sprites; why is not known. How many show at once was not counted, as used entries stay in the memory.
+
+Kinds 1, 15, 16, 18, 19, 21, 22, 23 and 26 to 30 are only taken to follow it. Of the lights and breaths, 17, 20, 24 and
+25 were seen to change by it. A step of the layer of 7 moves it 24 pixels left and 12 down, and of 10 12 and 6; the
+layer of 9 goes a pixel down in about 8 frames (`confirmed` by the best fit of each picture on the one before).
 
 The layers of 8 and 13 show only where the zone draws nothing, and the fog goes by each pixel's own depth: `confirmed`
 2026-12-25 beside the same places with the header's byte set to 0 (`weather_kinds.py` takes such places as ZONE:X:Z).

@@ -21,17 +21,17 @@ constexpr std::array<Look, kWeathers> kLooks{{
 	{.fog = WeatherFog{3, 0x726F, 0x6B5A, 1}, .fall = WeatherFall{0, {1, 8}, {4, 0}, 1, 1, 1, 20}},
 	{.fog = WeatherFog{3, 0x6F6F, 0x6B5A, 1}, .fall = WeatherFall{5, {1, 15}, {10, 0}, 3, 2, 1, 20}},
 	{.fog = WeatherFog{3, 0x6F6F, 0x6B5A, 1}, .fall = WeatherFall{5, {1, 15}, {10, 0}, 3, 2, 1, 20}},
-	{.fog = WeatherFog{3, 0x726F, 0x6B5A, 1}, .fall = WeatherFall{3, {1, 24}, {1, 14}, 5, 1, 0, 20}},
+	{.fog = WeatherFog{3, 0x726F, 0x6B5A, 1, 2}, .fall = WeatherFall{3, {1, 24}, {1, 14}, 5, 1, 0, 20}},
 	{.fog = WeatherFog{3, 0x6D6F, 0x6318, 2}, .fall = WeatherFall{1, {1, 30}, {6, 3}, 5, 2, 1, 20}},
 	{.fog = WeatherFog{3, 0x6B6F, 0x6318, 1},
-	 .layer = WeatherLayer{.art = 0, .share = 8, .frames = 8, .scroll = {12, -6}},
+	 .layer = WeatherLayer{.art = 0, .share = 8, .frames = 8, .scroll = {24, -12}},
 	 .fall = WeatherFall{9, {1, 30}, {10, 1}, 4, 2, 3, 48}},
 	{.fog = WeatherFog{5, 0x7A0F, 0x7FFF, 2}, .layer = WeatherLayer{.art = 6, .share = 16, .frames = 30, .behind = true}},
 	{.fog = WeatherFog{3, 0x6F2F, 0x3A94, 1},
-	 .layer = WeatherLayer{.art = 3, .share = 8, .frames = 8, .scroll = {0, 1}, .ground = true},
+	 .layer = WeatherLayer{.art = 3, .share = 8, .frames = 8, .scroll = {0, -0.25f}, .ground = true},
 	 .fall = WeatherFall{6, {1, 12}, {1, 6}, 1, 4, 0, 20}},
 	{.fog = WeatherFog{3, 0x6EEF, 0x169A, 1},
-	 .layer = WeatherLayer{.art = 1, .share = 8, .frames = 8, .scroll = {6, -3}, .ground = true},
+	 .layer = WeatherLayer{.art = 1, .share = 8, .frames = 8, .scroll = {12, -6}, .ground = true},
 	 .fall = WeatherFall{2, {1, 15}, {8, 1}, 2, 4, 2, 24}},
 	{.fog = WeatherFog{3, 0x716F, 0x6B5A, 1}, .fall = WeatherFall{4, {2, 16}, {20, 2}, 2, 4, 2, 20}},
 	{.fall = WeatherFall{7, {1, 35}, {4, 15}, 2, 5, 1, 16}},
@@ -43,9 +43,7 @@ constexpr std::array<Look, kWeathers> kLooks{{
 	{.fog = WeatherFog{3, 0x716F, 0x6B5A, 2}},
 	{.fog = WeatherFog{3, 0x658F, 0x6B5A, 2}},
 	{},
-	{.fog = WeatherFog{3, 0x6F6F, 0x6318, 2},
-	 .layer = WeatherLayer{.art = 0, .share = 8, .frames = 8, .scroll = {6, -6}},
-	 .fall = WeatherFall{1, {1, 30}, {6, 3}, 5, 2, 1, 20}},
+	{.fog = WeatherFog{3, 0x6F6F, 0x6318, 2}, .fall = WeatherFall{1, {1, 30}, {6, 3}, 5, 2, 1, 20}},
 	{.fall = WeatherFall{2, {1, 15}, {8, 1}, 2, 4, 2, 24}},
 	{.fog = WeatherFog{3, 0x692F, 0x7FFF, 1}, .layer = WeatherLayer{.art = 9, .share = 7, .frames = 8, .ground = true}},
 	{.fog = WeatherFog{5, 0x6FAF, 0, 1}},
@@ -215,7 +213,7 @@ void make(WeatherShow &show, std::uint32_t number) {
 	++show.made;
 }
 
-void moveSprites(WeatherShow &show, std::array<float, 2> ground) {
+void moveSprites(WeatherShow &show) {
 	const Sprites &kind = kSprites.at(show.shown);
 	for (WeatherSprite &s : show.sprites) {
 		++s.age;
@@ -223,10 +221,6 @@ void moveSprites(WeatherShow &show, std::array<float, 2> ground) {
 			kind.move(s, show);
 		} else if (s.splashes && s.age == s.life) {
 			s.picture = kSplash;
-		}
-		if (kind.ground) {
-			s.x += ground[0];
-			s.y += ground[1];
 		}
 		constexpr float kLeft = -64, kWide = 384, kTop = -100, kBottom = 256;
 		s.x = s.x < kLeft ? s.x + kWide : s.x >= kLeft + kWide ? s.x - kWide : s.x;
@@ -272,6 +266,7 @@ void start(WeatherShow &show, std::uint16_t word) {
 	show.level = kNoFog;
 	show.layer = 0;
 	show.frame = show.wait = show.made = 0;
+	show.loading = 0;
 	show.sprites.clear();
 	show.pace = weatherLook(word).fall ? weatherLook(word).fall->first : WeatherPace{};
 }
@@ -309,34 +304,53 @@ void begin(WeatherShow &show, std::uint16_t word) {
 		constexpr int kAhead = 64;
 		for (int i = 0; i < kAhead; ++i) {
 			stepMakings(show, *look.fall);
-			moveSprites(show, {});
+			moveSprites(show);
 		}
 	}
 }
 
-void step(WeatherShow &show, std::uint16_t word, std::array<float, 2> ground) {
+void moveGround(WeatherShow &show, std::array<float, 2> ground) {
+	const Look &look = weatherLook(show.shown);
+	if (look.layer && look.layer->ground) {
+		show.scrolled[0] -= ground[0];
+		show.scrolled[1] -= ground[1];
+	}
+	if (kSprites.at(show.shown).ground) {
+		for (WeatherSprite &s : show.sprites) {
+			s.x += ground[0];
+			s.y += ground[1];
+		}
+	}
+}
+
+void step(WeatherShow &show, std::uint16_t word) {
 	show.wanted = word < kWeathers ? word : std::uint16_t{0};
 	if (show.wanted != show.shown) {
 		show.going = true;
 		if (over(show)) {
 			start(show, show.wanted);
+			show.loading = show.wanted != 0 ? kWeatherLoadSteps : std::uint8_t{0};
 		}
+	}
+	if (show.loading > 0) {
+		--show.loading;
+		return;
 	}
 	++show.frame;
 	const Look &look = weatherLook(show.shown);
-	if (look.fog && show.frame % look.fog->every == 0) {
+	if (look.fog && show.frame % (show.going ? look.fog->out : look.fog->every) == 0) {
 		show.level = std::clamp(show.level + (show.going ? 1 : -1), 0, kNoFog);
 	}
 	if (look.layer) {
 		const float part = 1.0f / look.layer->frames;
 		show.layer = std::clamp(show.layer + (show.going ? -part : part), 0.0f, 1.0f);
 		for (std::size_t k = 0; k < show.scrolled.size(); ++k) {
-			show.scrolled[k] += look.layer->scroll[k] - (look.layer->ground ? ground[k] : 0);
+			show.scrolled[k] += look.layer->scroll[k];
 		}
 	}
 	if (look.fall) {
 		stepMakings(show, *look.fall);
-		moveSprites(show, ground);
+		moveSprites(show);
 	}
 }
 
@@ -469,12 +483,15 @@ rom::Result<std::optional<PlayDrawing::Overlay>> WeatherView::overlay(render::Re
 	const float pixels = kScreenTall / 2 * camera.cos / (camera.sin * distance);
 	const std::array<float, 2> ground{((*focus_)[0] - focus[0]) * pixels,
 									  ((*focus_)[2] - focus[2]) * pixels * camera.offset[1] / distance};
-	constexpr std::uint64_t kMostSteps = 8;
-	const std::uint64_t steps = std::min(frame > frame_ ? frame - frame_ : 0, kMostSteps);
-	for (std::uint64_t i = 0; i < steps; ++i) {
-		step(show_, word, i == 0 ? ground : std::array<float, 2>{});
+	if (frame > frame_) {
+		moveGround(show_, ground);
 	}
-	if (steps > 0 || frame < frame_) {
+	constexpr std::uint64_t kMostSteps = 4;
+	const std::uint64_t now = frame / kWeatherStepFrames, before = frame_ / kWeatherStepFrames;
+	for (std::uint64_t steps = std::min(now > before ? now - before : 0, kMostSteps); steps > 0; --steps) {
+		step(show_, word);
+	}
+	if (frame != frame_) {
 		focus_ = focus;
 		frame_ = frame;
 	}

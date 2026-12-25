@@ -30,20 +30,45 @@ void change() {
 	constexpr std::uint16_t kRain = 2;
 	apps::WeatherShow show;
 	apps::begin(show, 0);
-	apps::step(show, kRain, {});
+	apps::step(show, kRain);
 	PT_CHECK(show.shown == kRain && show.sprites.size() <= 1 && show.level > 100);
 	constexpr int kIn = 200, kOut = 600;
 	for (int i = 0; i < kIn; ++i) {
-		apps::step(show, kRain, {});
+		apps::step(show, kRain);
 	}
 	PT_CHECK(show.level == 0 && show.sprites.size() > 4);
 	int out = 0;
 	for (; out < kOut && show.shown == kRain; ++out) {
-		apps::step(show, 0, {});
+		apps::step(show, 0);
 	}
 	PT_CHECK(show.shown == 0 && show.sprites.empty() && out > 100);
 	apps::begin(show, kRain);
 	PT_CHECK(show.level == 0 && !show.sprites.empty());
+}
+
+// Fades over a zone's edge, in steps, as the harness measured them: the old one's fog goes a level a step whatever it
+// came by, but light snow's in two; a layer fades over its own steps; and the new one starts kWeatherLoadSteps later.
+void fades() {
+	const auto stepsUntil = [](apps::WeatherShow &show, std::uint16_t word, auto done) {
+		int steps = 0;
+		for (constexpr int kMost = 1000; steps < kMost && !done(show); ++steps) {
+			apps::step(show, word);
+		}
+		return steps;
+	};
+	const auto clear = [](const apps::WeatherShow &s) { return s.level >= apps::kNoFog; };
+	for (const auto &[kind, steps] : {std::pair{2, 127}, {6, 127}, {8, 127}, {14, 127}, {5, 254}}) {
+		apps::WeatherShow show;
+		apps::begin(show, static_cast<std::uint16_t>(kind));
+		const int out = stepsUntil(show, 0, clear);
+		PT_CHECK(out >= steps - 1 && out <= steps + 1);
+	}
+	for (const auto &[kind, steps] : {std::pair{8, 30}, {13, 8}, {14, 30}}) {
+		apps::WeatherShow show;
+		apps::begin(show, 0);
+		const int in = stepsUntil(show, static_cast<std::uint16_t>(kind), [](const auto &s) { return s.layer >= 1; });
+		PT_CHECK(in >= apps::kWeatherLoadSteps + steps && in <= apps::kWeatherLoadSteps + steps + 1);
+	}
 }
 
 void bounds() {
@@ -53,7 +78,8 @@ void bounds() {
 		PT_CHECK(show.shown == (kind < apps::kWeathers ? kind : 0));
 		constexpr int kFrames = 1000;
 		for (int i = 0; i < kFrames; ++i) {
-			apps::step(show, kind, {1, -1});
+			apps::moveGround(show, {1, -1});
+			apps::step(show, kind);
 			PT_CHECK(show.sprites.size() <= apps::kMostWeatherSprites);
 			PT_CHECK(std::ranges::all_of(show.sprites, [](const apps::WeatherSprite &s) {
 				return s.x >= -64 && s.x < 320 && s.y <= 256;
@@ -91,6 +117,19 @@ void playersRom() {
 		return;
 	}
 	const sim::FieldState &state = (*game)->state();
+	// It goes a step every second frame: the picture of the frame between is the same.
+	if (auto sandstorm = apps::WeatherView::create(tree)) {
+		constexpr std::uint16_t kSandstorm = 10;
+		const auto show = [&](std::uint64_t frame) {
+			const auto sky = (*sandstorm)->overlay(*renderer, kSandstorm, frame, (*drawing)->cameraOf(state.zone),
+												   apps::parts::units(sim::cameraPosition(state)));
+			PT_CHECK(sky && *sky);
+			return (*sandstorm)->show();
+		};
+		const apps::WeatherShow first = show(0), between = show(1), second = show(2);
+		PT_CHECK(between.frame == first.frame && between.scrolled == first.scrolled);
+		PT_CHECK(second.frame == first.frame + 1 && second.scrolled[0] == first.scrolled[0] + 12);
+	}
 	const char *folder = std::getenv("PT_WEATHER_PICTURES");
 	constexpr float kAspect = 4.0f / 3;
 	for (std::uint16_t kind = 0; kind < apps::kWeathers; ++kind) {
@@ -141,6 +180,7 @@ void playersRom() {
 int main() {
 	fog();
 	change();
+	fades();
 	bounds();
 	playersRom();
 	return test::finish("weather_view_test");
