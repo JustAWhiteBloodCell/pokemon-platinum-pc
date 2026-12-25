@@ -78,4 +78,4 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | story-walk | story walk, played through, goal list | src/apps/story_walk* src/apps/story_goals* src/apps/pt_walk_story* tools/story/* tests/story_walk* tests/story_goals* docs/design/story-walk.md |
 | story-report | story order, refusal report by place | src/apps/pt_story* docs/re/story-order.md tools/harness/story_* |
 | boxes | pc box, box storage, deposit, withdraw, release a Pokémon | docs/re/boxes* docs/design/boxes* src/sim/boxes* src/apps/box_screen* src/apps/box_view* tests/boxes* tests/box_screen* tools/harness/box_* |
-| page-rewrite | page rewrite, compare a page | tools/re/compare_page.py tools/re/test_compare_page.py |
+| page-rewrite | page rewrite, compare a page | tools/re/compare_page.py tools/re/test_compare_page.py docs/re/battle-moves-3.md |

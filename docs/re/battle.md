@@ -140,9 +140,9 @@ Bits of the four words. Other bits of the status, condition and move-effect word
 | Status +0x6C | 0x10 | burned (Burn and poison) | `confirmed` |
 | Status +0x6C | 0x40 | paralysed (Paralysis) | `confirmed` |
 | Condition +0x70 | 0-2 | the confusion counter (Confusion) | `confirmed` |
-| Condition +0x70 | 8-9 | Bide's counter (battle-moves.md, Bide) | `confirmed` |
-| Condition +0x70 | 0x1000 | Bide's lock (battle-moves.md, Bide) | `confirmed` |
-| Condition +0x70 | 13-15 | the hold's counter (battle-moves.md, Wrap and Bind) | `confirmed` |
+| Condition +0x70 | 8-9 | Bide's counter (battle-moves-3.md, Bide) | `confirmed` |
+| Condition +0x70 | 0x1000 | Bide's lock (battle-moves-3.md, Bide) | `confirmed` |
+| Condition +0x70 | 13-15 | the hold's counter (battle-moves-3.md, Wrap and Bind) | `confirmed` |
 | Condition +0x70 | 0x40000000 | set by Defense Curl (effect 156); its use: Rollout's doubling, `guess` | `confirmed` that Defense Curl sets it (stat-defense-curl cases) |
 | Move effects +0x80 | 0x2000 | Imprison's user (battle-moves.md, Imprison) | `confirmed` (imprison cases) |
 | Move effects +0x80 | 0x40000000 | the mark every Imprison leaves on its foes (battle-moves.md, Imprison) | `confirmed` (imprison cases) |
@@ -1182,7 +1182,7 @@ without the draw, 115 of 126. Each listed effect is measured under flag 4 only w
 ### The last move's class
 
 The class flag 2 reads for an attack drop is that of the move the target last used, as the battle keeps it
-(battle-moves.md, Mimic; Spite): 0 for none, whose record reads as physical.
+(battle-moves-3.md, Mimic; battle-moves.md, Spite): 0 for none, whose record reads as physical.
 
 - A special attack drop takes the same steps with stage 4 and the draw when that class is physical (the explainer's
   reading, `~/pt-explainer/out/ai-cmd94-move.txt`; no move in the ROM has those effects, so it is not run).
@@ -2440,7 +2440,7 @@ After these, no record meets a refusal. The refusals play has still to meet are 
 | Format | Confidence | Evidence |
 |---|---|---|
 | 3 | `confirmed` | the confko, pick-level, trainer-next and ingrain cases, 283 of 283 turns the same |
-| 4 | `confirmed` | the embargo cases (battle-moves.md, Embargo) |
+| 4 | `confirmed` | the embargo cases (battle-moves-3.md, Embargo) |
 
 ### What the engine plays
 
