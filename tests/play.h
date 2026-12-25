@@ -157,6 +157,7 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base);
 void playersSaveCatch(const rom::Image &image, const apps::PlayOptions &base);
 void messageBox();
 void talking(const rom::Image &image, apps::PlayOptions options);
+void itemBall(const rom::Image &image, apps::PlayOptions options);
 void sweetScent(const rom::Image &image);
 void marshBattle(const rom::Image &image, std::uint16_t balls);
 void eggHatched(const rom::Image &image);

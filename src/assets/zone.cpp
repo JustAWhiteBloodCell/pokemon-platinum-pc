@@ -697,6 +697,10 @@ Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, const
 				if (!m.texture.empty() && set.set->palette(m.palette) == nullptr) {
 					m.palette = palette;
 				}
+				// A set of one picture under its own name, as an item ball's: the billboard wears it.
+				if (!m.texture.empty() && set.set->textures().size() == 1) {
+					m.texture = set.set->textures()[0].name;
+				}
 			} else if (!m.texture.empty() && set.set->texture(m.texture) == nullptr) {
 				m.texture = found->name;
 				m.palette = palette;

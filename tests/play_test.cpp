@@ -509,6 +509,18 @@ void artAndTables(const rom::Image &image, const fs::Tree &tree, apps::PlayOptio
 	PT_CHECK(shadowless && shadowless->size() == 29 && shadowless->contains(91) && !shadowless->contains(0));
 	auto table = assets::readLooks(image, tree);
 	PT_CHECK(table && table->size() == 440 && table->at(0) == 90 && table->at(263) == 91);
+	// Every look of the table loads: an item ball (87) too, whose set is one picture under its own name. All but 203, an
+	// object of zone 208: its set has more than one picture and none numbered.
+	constexpr std::uint16_t kNotDrawnYet = 203;
+	const auto members = assets::characterModels(tree);
+	PT_CHECK(members.has_value());
+	for (const auto &[look, member] : table && members ? *table : std::map<std::uint16_t, std::uint32_t>{}) {
+		const auto loaded = assets::loadLook(tree, nullptr, member, *members);
+		if (!loaded && look != kNotDrawnYet) {
+			std::fprintf(stderr, "play_test: look %u: %s\n", static_cast<unsigned>(look), loaded.error().message.c_str());
+		}
+		PT_CHECK((loaded && !loaded->frames.empty()) || look == kNotDrawnYet);
+	}
 	options.zone = 3;
 	auto game = apps::Game::create(image, options);
 	PT_CHECK(game && !(*game)->state().people.empty());
@@ -656,6 +668,7 @@ void playersRom(Part &part) {
 	part.run(savesFromPlay, *image, options);
 	part.run(playersSaveCatch, *image, options);
 	part.run(talking, *image, options);
+	part.run(itemBall, *image, options);
 	part.run(textSpeed, *image, options);
 	part.run(fieldMoveStart, *image, options);
 	part.run(strengthPush, *image, options);

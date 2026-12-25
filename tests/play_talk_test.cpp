@@ -15,9 +15,12 @@
 
 #include "apps/field_menu.h"
 #include "apps/play.h"
+#include "apps/play_drawing.h"
 #include "apps/pocket_screen_menu.h"
 #include "apps/swirl_screen.h"
 #include "assets/zone_people.h"
+#include "fs/tree.h"
+#include "render/renderer.h"
 #include "rom_fixture.h"
 #include "sim/eggs.h"
 
@@ -453,6 +456,60 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		std::printf("play_test: zone 33's board opens again %d frames after A\n", after);
 		PT_CHECK(after == 5 && g.scriptError().empty());
 	}
+}
+
+// An item ball of Wayward Cave: drawn while it lies there, and gone with its shadow once it is picked up.
+void itemBall(const rom::Image &image, apps::PlayOptions options) {
+	constexpr std::uint16_t kZone = 285, kBallLook = 87;
+	constexpr std::int32_t kX = 31, kZ = 16;
+	options.zone = kZone;
+	options.at = std::array<std::int32_t, 2>{kX, kZ + 1};
+	options.facing = sim::Facing::Up;
+	options.scripts = {};
+	auto game = apps::Game::create(image, options);
+	const fs::Tree tree(image);
+	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
+	auto renderer = device ? render::Renderer::create(**device, render::Settings::accurate())
+						   : std::unexpected(device.error());
+	PT_CHECK(game.has_value() && renderer.has_value());
+	if (!game || !renderer) {
+		return;
+	}
+	auto drawing = apps::PlayDrawing::create(*renderer, image, tree, nullptr, options);
+	PT_CHECK(drawing.has_value());
+	if (!drawing) {
+		return;
+	}
+	apps::Game &g = **game;
+	const auto lies = [&] {
+		return std::ranges::any_of(g.state().people, [](const sim::Person &p) {
+			return p.look == kBallLook && p.x == kX && p.z == kZ && sim::drawn(p);
+		});
+	};
+	const auto triangles = [&](const sim::FieldState &state) {
+		auto scene = (*drawing)->at(state, 4.0f / 3);
+		PT_CHECK(scene.has_value());
+		std::size_t count = 0;
+		for (const auto &batch : scene ? scene->main.batches : std::span<const render::Batch>{}) {
+			count += batch.count / 3;
+		}
+		return count;
+	};
+	PT_CHECK(lies());
+	// A ball under another look, one not in the table, has the shadow alone.
+	constexpr std::uint16_t kNoLook = 0x7FFF;
+	sim::FieldState bare = g.state();
+	for (sim::Person &p : bare.people) {
+		p.look = p.look == kBallLook && p.x == kX && p.z == kZ ? kNoLook : p.look;
+	}
+	const std::size_t whole = triangles(g.state()), shadow = triangles(bare);
+	PT_CHECK(whole > shadow);
+	PT_CHECK(g.step({}, true).has_value() && g.state().talking.has_value());
+	for (int k = 0; k < 3000 && !g.scripts().contexts.empty(); ++k) {
+		PT_CHECK(g.step({}, k % 8 == 0).has_value());
+	}
+	PT_CHECK(g.scripts().contexts.empty() && g.scriptError().empty() && !lies());
+	PT_CHECK(triangles(g.state()) < shadow);
 }
 
 // Into Route 201's grass from the tile beside it (zone 342, harness.md's grass-jit.dst) with a field seed whose rate
