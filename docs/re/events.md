@@ -45,7 +45,7 @@ are 32 tiles per block of the grid ([maps.md](maps.md)). `confirmed`.
 | 4 | 4 | | x | |
 | 8 | 4 | | z | |
 | 12 | 4 | zero | height | `guess` |
-| 16 | 2 | 0-5 | which way the player must face to read it ([talking.md](talking.md), Signs) | 0-4 `confirmed`, 5 `guess` |
+| 16 | 2 | 0-5 | which way the player must face to read it ([talking.md](talking.md), Signs) | 0-4 `confirmed`; 5 `confirmed` for left and right (`field_signs.py`, zone 384) |
 | 18 | 2 | zero | | |
 
 ### People (32 bytes)
