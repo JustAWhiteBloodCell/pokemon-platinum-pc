@@ -95,7 +95,8 @@ bool StoryWalk::busy() const {
 	const Game &g = *game_;
 	const sim::FieldState &s = g.state();
 	return !g.scripts().contexts.empty() || g.box().shown || g.battle() || g.doubles() || g.wild().evolving ||
-		   g.moveWaiting() || s.motion != sim::Motion::Stand || s.doorExit || s.passage || !s.scripted.empty();
+		   g.moveWaiting() || s.motion != sim::Motion::Stand || s.doorExit || s.passage || s.bagSlide ||
+		   !s.scripted.empty();
 }
 
 bool StoryWalk::weak() const {
@@ -190,6 +191,9 @@ Result<bool> StoryWalk::answerScreen() {
 	}
 	if (s.screen == script::Screen::TownMapView) {
 		return answered(g.closeTownMapView());
+	}
+	if (s.screen == script::Screen::Hatch) {
+		return answered(g.closeHatch({}));  // no nickname
 	}
 	return false;
 }

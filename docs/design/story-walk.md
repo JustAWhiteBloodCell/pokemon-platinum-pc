@@ -148,5 +148,8 @@ Numbers only, no text of the game.
 ## Limits
 
 Battles and screens are answered through `Game`'s calls, not through the drawn screens and their keys, so a fault of a
-screen does not show here. A choice box takes its first answer, SHIFT's question a no. A shop is closed with nothing
-bought, which the report lists, so there are no bought Potions or Balls.
+screen does not show here. A choice box takes its first answer, SHIFT's question a no, and a Pokémon that hatches gets
+no nickname. A shop is closed with nothing bought, which the report lists, so there are no bought Potions or Balls.
+
+The way through a puzzle is in the list, not found by the walk: in Veilstone City's gym each bag to push, from which
+tile and which way. The walk waits while a bag slides.

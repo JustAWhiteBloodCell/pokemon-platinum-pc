@@ -1,13 +1,25 @@
 // The goal list's reader, and with a ROM the story's first stretch on one seed (docs/design/story-walk.md).
+#include <algorithm>
+#include <array>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
+#include <ios>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
+
+#include <unistd.h>
 
 #include "apps/story_goals.h"
 #include "rom_fixture.h"
+#include "sim/eggs.h"
+#include "sim/map_block.h"
+#include "sim/wild.h"
 
 using namespace pt;
 
@@ -56,6 +68,83 @@ void repelNeedsOne(const rom::Image &image) {
 	}
 }
 
+// A walk that goes on from `game`, or none where that failed.
+std::unique_ptr<apps::StoryWalk> walkFrom(const rom::Image &image, const apps::Game &game) {
+	apps::StoryWalkOptions options;
+	options.rules = PT_SOURCE_DIR "/scripts/field";
+	auto walk = apps::StoryWalk::create(image, options);
+	PT_CHECK(walk.has_value());
+	if (!walk) {
+		return nullptr;
+	}
+	const auto file = std::filesystem::temp_directory_path() / ("pt_story_walk_test_" + std::to_string(::getpid()));
+	const auto bytes = game.save();
+	std::ofstream(file, std::ios::binary)
+		.write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+	const auto on = (*walk)->goOn(file);
+	std::filesystem::remove(file);
+	PT_CHECK(on.has_value());
+	return on ? std::move(*walk) : nullptr;
+}
+
+// An egg that hatches on the way: the walk closes the scene with no nickname, and the step ends.
+void hatchesOnTheWay(const rom::Image &image) {
+	constexpr std::uint16_t kRoute201 = 342;
+	sim::battle::Battler lead;
+	lead.species = 393;
+	lead.level = 6;
+	lead.hp = lead.maxHp = 23;
+	sim::battle::Battler egg;
+	egg.species = 387;
+	egg.level = sim::wild::kEggLevel;
+	egg.hp = egg.maxHp = 11;
+	egg.egg = true;
+	apps::PlayOptions options;
+	options.rules = PT_SOURCE_DIR "/scripts/field";
+	options.zone = kRoute201;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.facing = sim::Facing::Right;
+	options.party = {lead, egg};
+	options.eggSteps = sim::eggs::kCycleSteps - 1;
+	const auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	const auto walk = game ? walkFrom(image, **game) : nullptr;
+	if (!walk) {
+		return;
+	}
+	const auto end = walk->step(sim::Facing::Right);
+	PT_CHECK(end.has_value() && *end == apps::WalkEnd::Done);
+	const auto &party = walk->game().wild().party;
+	PT_CHECK(party.size() == 2 && !party[1].egg && walk->passedOver().empty());
+}
+
+// A push of a bag in the Veilstone Gym ends with the bag at rest and the player where it stood.
+void waitsForTheBag(const rom::Image &image) {
+	constexpr std::uint16_t kGym = 133;
+	constexpr int kArriving = 10;
+	apps::PlayOptions options;
+	options.rules = PT_SOURCE_DIR "/scripts/field";
+	options.zone = kGym;
+	options.at = std::array<std::int32_t, 2>{15, 10};
+	options.facing = sim::Facing::Up;
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	for (int k = 0; game && k < kArriving; ++k) {
+		PT_CHECK((*game)->step({}).has_value());
+	}
+	const auto walk = game ? walkFrom(image, **game) : nullptr;
+	if (!walk) {
+		return;
+	}
+	const auto end = walk->step(sim::Facing::Right);
+	PT_CHECK(end.has_value() && *end == apps::WalkEnd::Done);
+	const sim::FieldState &at = walk->game().state();
+	PT_CHECK(!at.bagSlide && at.x == 15 && at.z == 10);
+	PT_CHECK(std::ranges::any_of(at.people, [](const sim::Person &p) {
+		return p.id == sim::map_block::kBagId && p.x == 18 && p.z == 10;
+	}));
+}
+
 void playsFirstStretch(const char *rom) {
 	const auto image = rom::Image::load(rom);
 	PT_CHECK(image.has_value());
@@ -67,6 +156,8 @@ void playsFirstStretch(const char *rom) {
 		return;
 	}
 	repelNeedsOne(*image);
+	hatchesOnTheWay(*image);
+	waitsForTheBag(*image);
 	apps::StoryWalkOptions options;
 	options.rules = PT_SOURCE_DIR "/scripts/field";
 	options.seed = kSeed;

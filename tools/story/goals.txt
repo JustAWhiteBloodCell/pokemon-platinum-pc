@@ -241,3 +241,67 @@ goal
 	to 354
 	to 109
 	to 86
+
+stretch  # Hearthome City, its gym
+goal var 0x40F6 1
+	at 460 727 r
+goal
+	nurse 101 8 6 u
+	heal
+	to 86
+	to 354
+	grass 354 435 725 u  # Route 209 is shut until the gym is beaten
+goal flag 397  # the gym's door is shut until its leader has been met in the Contest Hall
+	to 86
+	to 117
+	talk 10
+goal badge 4
+	to 86
+	to 88
+	to 89
+	to 90
+	to 91
+	talk 0
+
+stretch  # Route 209, Solaceon Town
+goal var 0x407B 2
+	to 86
+	to 110
+	at 4 7 r
+goal var 0x4073 1
+	to 356
+	to 433
+	at 559 668 d
+
+stretch  # Route 210, Route 215, Veilstone City
+goal
+	nurse 435 8 6 u
+	heal
+	to 433
+	to 362
+	grass 362 553 607 u
+	to 382
+goal var 0x40F5 1
+	to 149
+	to 132
+	at 682 616
+
+stretch  # Veilstone City, its gym
+goal badge 2
+	nurse 134 8 6 u
+	heal
+	to 132
+	to 133  # its bags are in their places at each visit; the pushes that open a way through
+	at 14 26 r
+	at 3 9 d
+	at 2 14 r
+	at 8 21 u
+	at 9 17 l
+	at 3 16 d
+	at 4 23 u
+	at 3 12 r
+	at 20 18 u
+	at 17 10 l
+	at 14 10 l
+	at 7 7 r
+	talk 0
