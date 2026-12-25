@@ -344,13 +344,11 @@ public:
 	// GIVE while the party screen is open for it (field-menus.md, Giving an item).
 	[[nodiscard]] const std::optional<Give> &give() const { return give_; }
 	// The member and the item GIVE gave since the last call: the caller makes the exchange (Game::giveItem).
-	[[nodiscard]] std::optional<std::pair<std::uint8_t, std::uint16_t>> takeGive() {
-		return std::exchange(given_, std::nullopt);
-	}
+	[[nodiscard]] std::optional<std::pair<std::uint8_t, std::uint16_t>> takeGive() { return std::exchange(given_, {}); }
 	// USE on medicine while the party screen is open for it (field-menus.md, Medicine).
 	[[nodiscard]] const std::optional<Medicine> &medicine() const { return medicine_; }
-	// What USE used since the last call: the caller makes its effect (Game::useMedicine).
-	[[nodiscard]] std::optional<MedicineUsed> takeMedicine() { return std::exchange(medicineUsed_, std::nullopt); }
+	[[nodiscard]] std::optional<MedicineUsed> takeMedicine() { return std::exchange(medicineUsed_, {}); }  // used now
+	void answerLevel(const sim::battle::Battler &after, const rom::Result<LevelMoves> &moves);  // Level, LevelMove
 	// USE on a TM or HM: the bag's questions, then the party screen (field-menus.md, TMs and HMs).
 	[[nodiscard]] const std::optional<Teach> &teach() const { return teach_; }
 	// The move taught since the last call: the caller writes it (Game::teachMachine).
@@ -467,9 +465,11 @@ private:
 	void stepGiveInParty(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed);
 	void openMedicine(std::uint16_t item);
 	void giveMedicine(const sim::battle::Battler &before, std::uint8_t member);
+	void levelGoesOn(std::optional<MedicineEnd> end, const sim::battle::Battler &b);
 	std::optional<MedicineEnd> stepAsh(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed);
 	void stepMedicineInParty(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed);
-	void startTeach(std::uint16_t item);
+	void startTeach(std::uint16_t item, std::uint16_t move);
+	TeachPick teachPick(const sim::battle::Battler &b, std::uint8_t member) const;
 	void stepTeachInMenus(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed);
 	rom::Result<render::Picture> boardOf(const script::Board &board, const MessageBox &box);
 	rom::Result<void> keep(render::Renderer &renderer, std::shared_ptr<const render::Texture> &texture,

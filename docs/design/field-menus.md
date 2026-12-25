@@ -874,7 +874,7 @@ ENTRY,HP,POINTS`) against the game's upper screen at frame 160: the message box 
 but the Potion at 5 HP, still printing there; the icons differ only by their frame. Where to look came from the
 explainer (field use 1, the record's bytes). Not run: Max Revive, a revive or Full Restore on a fainted member past
 Revive, an egg, confusion's cure (not a field status). Berries, vitamins and herbs: `tools/harness/menu_bag_items.py`,
-same state and speed. Not played, so the bag stays: PP Up, PP Max and Rare Candy (O265).
+same state and speed. Not played, so the bag stays: PP Up and PP Max (O265).
 
 **Evolution items** (field use 20, byte 1's 0x08; `sim::medicine::evolves`). Each panel says ABLE! or UNABLE! (entries
 178 and 179) in place of its HP. A on a member plays 0x5DC. One that cannot gets entry 105, and the item is kept. One
@@ -882,6 +882,21 @@ that can: the item leaves the bag on the next frame, the screen fades out, the e
 the A, and the bag's list comes back after it (`confirmed` for one member: 25 with items 83 and 84, by
 `tools/harness/evolution_items.py`'s cases with the sounds, the messages and the pictures watched). Ours begins the
 scene at once, with no fade. An egg shows UNABLE! (`guess`).
+
+**A level** (Rare Candy: byte 1's 0x04; `sim::medicine::raisesLevel`, `Game::useLevelItem`). A on a member below
+level 100, a fainted one too, takes the item and gives the level at once ([evolution.md](../re/evolution.md#by-an-item));
+at level 100 entry 105 prints and nothing is taken. Then, each going on with A or B, which plays 0x5DC:
+
+1. Entry 193, the member and its new level, prints from frame 4 or 5. Its jingle (code 0x0202) is not played, and the
+   game takes no press before the jingle ends.
+2. A window of 14 by 12 tiles at the top left: HP, Attack, Defence, Sp. Atk, Sp. Def and Speed, entries 185 to 190,
+   each with a plus and what it gained; then the same with the new values.
+3. For each move of the level in the learnset's order: entry 194 for one that took an empty slot. With four known, the
+   machines' screens ask (entries 52 to 61, TMs and HMs), and "no" gives the move up.
+4. The member evolves if it does at that level, by the scene, which B stops. Then the bag.
+
+`confirmed` by `tools/harness/menu_candy.py`, 6 cases: a free slot, four moves with yes and with no, no move, a
+fainted member (13 of 43 HP after a rise of 13) and level 100. Ours starts the line on the A's own frame, 3 or 4 earlier (from the code, not run side by side).
 
 **PP items.** A on a member for an Ether, a Max Ether or a Leppa Berry plays 0x5DC and prints entry 40, which move,
 over the list of its moves. A on a move plays 0x5DC; on the next frame the item leaves the bag, the PP rises, 0x5EC

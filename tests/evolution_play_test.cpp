@@ -1,5 +1,6 @@
 // The evolution scene (docs/design/evolution.md): its course on lines built here, and with PT_ROM a member that
-// evolves after a battle in play, by the scene, stopped by B, and saved; and by a stone from the bag.
+// evolves after a battle in play, by the scene, stopped by B, and saved; and by a stone and a Rare Candy from
+// the bag.
 
 #include <algorithm>
 #include <array>
@@ -359,6 +360,73 @@ void stoneInPlay(const rom::Image &image, bool scene) {
 	PT_CHECK(errors.empty());
 }
 
+// A Rare Candy in play (field-menus.md, A level): nothing at level 100; a fainted Turtwig stands up at 17 with the HP its
+// maximum gained, and is asked about the level's move, which takes the first place; the next one makes it evolve, which B
+// stops, and the candy stays used.
+void candyInPlay(const rom::Image &image) {
+	constexpr std::uint16_t kRareCandy = 50, kTurtwig = 387, kCurse = 174, kStack = 3;
+	constexpr std::uint8_t kCursePp = 10;
+	const fs::Tree tree(image);
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.evolutionScene = true;
+	options.bag[static_cast<std::size_t>(formats::Pocket::medicine)] = {{kRareCandy, kStack}};
+	const auto turtwig = [](std::uint8_t level, std::uint16_t hp) {
+		return sim::battle::Battler{.species = kTurtwig, .level = level, .hp = hp, .maxHp = 42,
+									.moves = {33, 110, 71, 45}, .pp = {35, 40, 25, 40}, .friendship = 70};
+	};
+	options.party = {turtwig(16, 0), turtwig(100, 42)};
+	auto game = apps::Game::create(image, options);
+	auto menus = apps::FieldMenus::create(tree);
+	auto play = apps::EvolutionPlay::create(tree);
+	PT_CHECK(game && menus && play);
+	if (!game || !menus || !play) {
+		return;
+	}
+	apps::Game &g = **game;
+	std::vector<std::string> errors;
+	const auto step = [&](Action a) { return apps::stepMenusInPlay(*menus, g, press(a), {}, errors); };
+	const auto count = [&] { return sim::bag::count(g.wild().bag, g.itemPockets(), kRareCandy).value_or(0); };
+	const auto use = [&] {
+		(void)step(Action::Confirm);
+		(void)step(Action::Confirm);
+		return menus->medicine().has_value();
+	};
+	// A on every other frame until the bag is back; the stages passed through.
+	const auto goThrough = [&] {
+		std::vector<apps::MedicineStage> stages;
+		for (std::uint32_t f = 0; f < kLongest && menus->medicine(); ++f) {
+			const apps::MedicineStage stage = menus->medicine()->stage;
+			if (stages.empty() || stages.back() != stage) {
+				stages.push_back(stage);
+			}
+			(void)apps::stepMenusInPlay(*menus, g, f % 2 == 0 ? input::Actions{} : press(Action::Confirm), {}, errors);
+		}
+		return stages;
+	};
+	using Stage = apps::MedicineStage;
+	PT_CHECK(step(Action::Menu) && step(Action::Down) && step(Action::Confirm) && step(Action::Right) && menus->pockets());
+	PT_CHECK(use() && step(Action::Down) && step(Action::Confirm));
+	PT_CHECK(goThrough() == std::vector{Stage::NoEffect} && count() == kStack && g.wild().party[1].level == 100);
+	PT_CHECK(use() && step(Action::Confirm));
+	PT_CHECK(count() == kStack - 1 && g.wild().party[0].level == 17 && g.wild().party[0].friendship == 75);
+	const std::uint16_t maxHp = g.wild().party[0].maxHp;
+	PT_CHECK(goThrough() == (std::vector{Stage::Elevated, Stage::Gains, Stage::Totals, Stage::Asking}));
+	const sim::battle::Battler &b = g.wild().party[0];
+	PT_CHECK(b.moves == (std::array<std::uint16_t, 4>{kCurse, 110, 71, 45}) && b.pp[0] == kCursePp && b.hp == maxHp - 42);
+	PT_CHECK(!menus->teach() && menus->pockets() && !g.wild().evolving && errors.empty());
+	PT_CHECK(use() && step(Action::Confirm));
+	PT_CHECK(goThrough() == (std::vector{Stage::Elevated, Stage::Gains, Stage::Totals}) && menus->pockets());
+	PT_CHECK(b.level == 18 && count() == kStack - 2 && g.wild().evolving && sim::evolution::stoppable(*g.wild().evolving));
+	playScene(*play, g, true);
+	PT_CHECK(b.species == kTurtwig && b.level == 18 && count() == kStack - 2 && errors.empty());
+	for (const std::string &e : errors) {
+		std::printf("%s\n", e.c_str());
+	}
+}
+
 }  // namespace
 
 int main() {
@@ -372,6 +440,7 @@ int main() {
 			inPlay(*image);
 			stoneInPlay(*image, true);
 			stoneInPlay(*image, false);
+			candyInPlay(*image);
 		}
 	} else {
 		std::printf("evolution_play_test: PT_ROM not set, the player's ROM not read\n");

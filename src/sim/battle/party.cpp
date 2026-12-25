@@ -323,6 +323,51 @@ Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &da
 	return g;
 }
 
+Result<std::optional<LearnPlace>> answerMove(Battler &b, LearnPlace place, std::optional<std::uint8_t> slot,
+                                             const Data &data, std::vector<Learnt> &learnt) {
+	if (b.species >= data.learnsets.size() || place.entry >= data.learnsets[b.species].size()) {
+		return fail(std::format("battle: no move at {} in the learnset of {}", place.entry, b.species));
+	}
+	const std::uint16_t move = data.learnsets[b.species][place.entry].move;
+	if (move >= data.moves.size() || (slot && *slot >= b.moves.size())) {
+		return fail(std::format("battle: move {} cannot take slot {}", move, slot.value_or(0)));
+	}
+	Battler next = b;
+	if (slot) {
+		next.moves[*slot] = move;
+		next.pp[*slot] = data.moves[move].pp;
+	}
+	++place.entry;
+	auto waits = learnMoves(next, place, data, learnt);
+	if (waits) {
+		b = std::move(next);
+	}
+	return waits;
+}
+
+Result<Gain> levelUp(Battler &b, const Data &data) {
+	if (b.level >= kTopLevel || b.species == 0 || b.species >= data.species.size() ||
+	    data.species[b.species].growthRate >= data.growth.size()) {
+		return fail(std::format("battle: no level above {} for species {}", b.level, b.species));
+	}
+	const formats::SpeciesRecord &record = data.species[b.species];
+	Battler next = b;
+	Gain g;
+	g.levels = 1;
+	next.level += 1;
+	next.experience = data.growth[record.growthRate][next.level];
+	g.experience = next.experience - std::min(b.experience, next.experience);
+	setStats(next, record);
+	next.hp = static_cast<std::uint16_t>(std::min<int>(next.hp + std::max(next.maxHp - b.maxHp, 0), next.maxHp));
+	auto waits = learnMoves(next, {.level = next.level}, data, g.learnt);
+	if (!waits) {
+		return std::unexpected(waits.error());
+	}
+	g.waits = *waits;
+	b = std::move(next);
+	return g;
+}
+
 Result<std::uint32_t> catchValue(const Battler &foe, std::uint32_t tenths, std::uint32_t rate,
                                  std::uint32_t status) {
 	if (foe.maxHp == 0 || foe.hp > foe.maxHp) {

@@ -8,6 +8,7 @@
 #include "formats/species.h"
 
 #include <algorithm>
+#include <functional>
 #include <bit>
 #include <optional>
 #include <string>
@@ -396,6 +397,28 @@ void FieldMenus::forget() {
 	overlays_.clear();
 }
 
+namespace {
+
+// What the party screen's item mode asks of play; a level's answers may ask for more at once.
+void useMedicineInPlay(FieldMenus &menus, Game &game, const std::function<void(const rom::Result<void> &)> &failed) {
+	using Kind = MedicineUsed::Kind;
+	const auto level = [&](std::uint8_t member, const rom::Result<LevelMoves> &moves) {
+		failed(moves.transform([](const LevelMoves &) {}));
+		menus.answerLevel(game.wild().party.at(member), moves);
+	};
+	while (const auto used = menus.takeMedicine()) {
+		switch (used->kind) {
+		case Kind::Effect: failed(game.useMedicine(used->member, used->item, used->slot)); break;
+		case Kind::Evolution: failed(game.useEvolutionItem(used->member, used->item)); break;
+		case Kind::Level: level(used->member, game.useLevelItem(used->member, used->item)); break;
+		case Kind::LevelMove: level(used->member, game.answerLevelMove(used->member, used->place, used->answer)); break;
+		case Kind::LevelEnd: failed(game.endLevelItem()); break;
+		}
+	}
+}
+
+}  // namespace
+
 bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &pressed, const input::Actions &held,
 					 std::vector<std::string> &errors, const input::Pointer &pointer) {
 	if (!menus.step(game, pressed, held, pointer)) {
@@ -547,10 +570,7 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 	if (const auto given = menus.takeGive()) {
 		failed(game.giveItem(given->first, given->second));
 	}
-	if (const auto used = menus.takeMedicine()) {
-		failed(used->evolves ? game.useEvolutionItem(used->member, used->item)
-							 : game.useMedicine(used->member, used->item, used->slot));
-	}
+	useMedicineInPlay(menus, game, failed);
 	if (const auto taught = menus.takeTaught()) {
 		failed(game.teachMachine(taught->member, taught->item, taught->slot));
 	}

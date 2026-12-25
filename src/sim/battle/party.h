@@ -119,5 +119,13 @@ void findItems(std::span<Battler> party, Lcg &rng, const Data &data);
 // finds four known ends it: its place is returned. Refused: a species with no learnset or a move the data does not have.
 [[nodiscard]] Result<std::optional<LearnPlace>> learnMoves(Battler &b, LearnPlace from, const Data &data,
                                                            std::vector<Learnt> &learnt);
+// The move at `place`, for which learnMoves found four known, takes `slot` at full PP, or is given up with none; then
+// learnMoves goes on after it. Refused, and `b` unchanged: a place with no move, a slot past the fourth.
+[[nodiscard]] Result<std::optional<LearnPlace>> answerMove(Battler &b, LearnPlace place, std::optional<std::uint8_t> slot,
+                                                           const Data &data, std::vector<Learnt> &learnt);
+// One level from an item (items.md, Party use): the experience that level begins with, the stats again, HP up by as
+// much as its maximum, for a fainted one too, and the level's moves as by gain. Refused, and `b` unchanged: at
+// kTopLevel, a species or growth rate the data does not have.
+[[nodiscard]] Result<Gain> levelUp(Battler &b, const Data &data);
 
 }  // namespace pt::sim::battle

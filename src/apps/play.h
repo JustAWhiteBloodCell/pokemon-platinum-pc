@@ -31,6 +31,14 @@ namespace pt::apps {
 [[nodiscard]] sim::contest::PlayerPlay defaultContestPlay(const sim::wild::State &wild, const script::ScriptState &scripts);
 
 // The simulation: the field's state and its step. Knows nothing of drawing.
+// The moves a level from an item brought: those that took an empty slot, and the one that finds four known, with its
+// place in the learnset, for the player to answer (Game::answerLevelMove).
+struct LevelMoves {
+	std::vector<std::uint16_t> learnt;
+	std::optional<sim::battle::LearnPlace> waits;
+	std::uint16_t move = 0;
+};
+
 class Game {
 	// A key only the class can make: its factory constructs through make_unique, which needs a public constructor.
 	struct Made {
@@ -241,6 +249,13 @@ public:
 	[[nodiscard]] bool evolvesWith(std::uint8_t member, std::uint16_t item) const;
 	// It does: one leaves the bag and wild().evolving is set; without the scene it evolves at once.
 	[[nodiscard]] rom::Result<void> useEvolutionItem(std::uint8_t member, std::uint16_t item);
+	// A Rare Candy (field-menus.md, A level): one leaves the bag and the member gains a level. The moves it then learnt,
+	// and the place of one that finds four known, which answerLevelMove takes; with none left, endLevelItem.
+	[[nodiscard]] rom::Result<LevelMoves> useLevelItem(std::uint8_t member, std::uint16_t item);
+	[[nodiscard]] rom::Result<LevelMoves> answerLevelMove(std::uint8_t member, sim::battle::LearnPlace place,
+														  std::optional<std::uint8_t> slot);
+	// The member that gained the level evolves, if it does (evolution.md, By an item).
+	[[nodiscard]] rom::Result<void> endLevelItem();
 	// Each of the member's moves' full PP, 0 for an empty slot.
 	[[nodiscard]] std::array<std::uint8_t, sim::medicine::kMoves> fullPp(std::uint8_t member) const;
 	// USE on a TM or HM (field-menus.md, TMs and HMs): its move into `member`'s `slot` with its base PP, a TM used up
@@ -406,6 +421,8 @@ private:
 															   const sim::trade::Traded &t) const;
 	// The next evolution of a member of `wild` that levelled in its last battle, if any.
 	void beginEvolution(sim::wild::State &wild) const;
+	[[nodiscard]] LevelMoves levelMoves(std::uint8_t member, std::span<const sim::battle::Learnt> learnt,
+										std::optional<sim::battle::LearnPlace> waits) const;
 	// What evolving in play changed in `b`'s entry `m` (evolution.md, The saved entry); nothing if it did not evolve.
 	[[nodiscard]] rom::Result<void> evolvedEntry(formats::PartyMember &m, const sim::battle::Battler &b) const;
 	static constexpr std::uint16_t speciesNameBank = 412;

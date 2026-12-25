@@ -6,6 +6,7 @@
 #include "apps/menu_draw.h"
 #include "apps/party_screen.h"
 #include "apps/pointing.h"
+#include "sim/battle/party.h"
 #include "sim/eggs.h"
 #include "assets/battle_art.h"
 #include "formats/encounters.h"
@@ -79,11 +80,12 @@ void FieldMenus::stepItemMenuInBag(const input::Actions &pressed) {
 	const ItemMenu chosenMenu = *itemMenu_;
 	itemMenu_.reset();
 	const bool medicine = item < itemMenuArt_->records.size() && (sim::medicine::played(itemMenuArt_->records[item]) ||
-																  sim::medicine::evolves(itemMenuArt_->records[item]));
+																  sim::medicine::evolves(itemMenuArt_->records[item]) ||
+																  sim::medicine::raisesLevel(itemMenuArt_->records[item]));
 	if (*chosen == ItemChoice::Use && medicine) {
 		openMedicine(item);
 	} else if (*chosen == ItemChoice::Use && sim::machine::index(item)) {
-		startTeach(item);
+		startTeach(item, machines_[*sim::machine::index(item)]);
 	} else if (*chosen == ItemChoice::Use || *chosen == ItemChoice::Walk) {
 		itemUse_ = item;
 		usedItem_ = item;
@@ -137,7 +139,7 @@ void FieldMenus::openMedicine(std::uint16_t item) {
 	partyFrames_ = 0;
 }
 
-void FieldMenus::startTeach(std::uint16_t item) {
+void FieldMenus::startTeach(std::uint16_t item, std::uint16_t move) {
 	if (!machineArt_) {
 		auto art = readMachineArt(*tree_, pocketArt_.font.glyphs.size());
 		if (!art) {
@@ -145,9 +147,28 @@ void FieldMenus::startTeach(std::uint16_t item) {
 		}
 		machineArt_ = std::move(*art);
 	}
-	const std::uint16_t move = machines_[*sim::machine::index(item)];
 	const auto name = move < moveNames_.size() ? characters(moveNames_[move]) : std::vector<std::uint16_t>{};
 	teach_ = openTeach(*machineArt_, item, move, sim::machine::hidden(machines_, move), name, letterFrames_);
+}
+
+// Member `member`, `b`, as the machines' screens need it.
+TeachPick FieldMenus::teachPick(const sim::battle::Battler &b, std::uint8_t member) const {
+	TeachPick picked;
+	picked.member = member;
+	picked.free = sim::machine::freeSlot(b);
+	picked.egg = b.egg;
+	if (member < teachFits_.size() && teachFits_[member]) {
+		picked.fit = *teachFits_[member];
+	}
+	if (member < members_.size() && members_[member]) {
+		picked.name = members_[member]->name;
+	}
+	for (std::size_t n = 0; n < picked.knownNames.size(); ++n) {
+		const std::uint16_t move = b.moves[n];
+		picked.knownNames[n] = move < moveNames_.size() ? characters(moveNames_[move]) : std::vector<std::uint16_t>{};
+		picked.knownHidden[n] = sim::machine::hidden(machines_, move);
+	}
+	return picked;
 }
 
 // The bag's questions, then the party screen's pick and the answer (field-menus.md, TMs and HMs).
@@ -160,23 +181,7 @@ void FieldMenus::stepTeachInMenus(const std::vector<sim::battle::Battler> &party
 		if (back) {
 			end = TeachEnd::Back;
 		} else if (pick && member < party.size()) {
-			const sim::battle::Battler &b = party[member];
-			TeachPick picked;
-			picked.member = member;
-			picked.free = sim::machine::freeSlot(b);
-			picked.egg = b.egg;
-			if (member < teachFits_.size() && teachFits_[member]) {
-				picked.fit = *teachFits_[member];
-			}
-			if (member < members_.size() && members_[member]) {
-				picked.name = members_[member]->name;
-			}
-			for (std::size_t n = 0; n < picked.knownNames.size(); ++n) {
-				const std::uint16_t move = b.moves[n];
-				picked.knownNames[n] = move < moveNames_.size() ? characters(moveNames_[move]) : std::vector<std::uint16_t>{};
-				picked.knownHidden[n] = sim::machine::hidden(machines_, move);
-			}
-			end = pickForTeach(*teach_, *machineArt_, std::move(picked), letterFrames_);
+			end = pickForTeach(*teach_, *machineArt_, teachPick(party[member], member), letterFrames_);
 		}
 	} else {
 		if (teach_->stage > TeachStage::Choosing) {
@@ -199,6 +204,13 @@ void FieldMenus::stepTeachInMenus(const std::vector<sim::battle::Battler> &party
 	if (end == TeachEnd::Choose) {
 		partyCursor_ = 0;
 		partyFrames_ = 0;
+	} else if (end == TeachEnd::Taught && medicine_) {
+		medicine_->level->slot = teach_->slot;
+	} else if (end == TeachEnd::Back && medicine_) {
+		// The answer to a level's fifth move: play writes it, and answerLevel goes on.
+		medicineUsed_ = MedicineUsed{.kind = MedicineUsed::Kind::LevelMove, .member = medicine_->member,
+									 .place = *medicine_->level->waits, .answer = medicine_->level->slot};
+		teach_.reset();
 	} else if (end == TeachEnd::Taught) {
 		taught_ = Taught{teach_->member, teach_->slot, teach_->item};
 	} else if (end == TeachEnd::Back) {
@@ -278,9 +290,17 @@ void FieldMenus::stepMedicineInParty(const std::vector<sim::battle::Battler> &pa
 					std::move(names), letterFrames_);
 		} else if (pick && member < members_.size() && members_[member] && members_[member]->able.value_or(false)) {
 			// The item is used at once; the scene has the frame, and the bag comes after it.
-			medicineUsed_ = MedicineUsed{.member = member, .item = medicine_->item, .evolves = true};
+			medicineUsed_ = MedicineUsed{.kind = MedicineUsed::Kind::Evolution, .member = member, .item = medicine_->item};
 			medicine_->sounds = {kPocketChoiceSound};
 			end = MedicineEnd::Back;
+		} else if (pick && sim::medicine::raisesLevel(record) && !party[member].egg &&
+				   party[member].level < sim::battle::kTopLevel) {
+			// Play gives the level, and answerLevel goes on.
+			medicine_->member = member;
+			medicine_->level = MedicineLevel{.before = levelStatsOf(party[member])};
+			medicine_->stage = MedicineStage::Asking;
+			medicineUsed_ = MedicineUsed{.kind = MedicineUsed::Kind::Level, .member = member, .item = medicine_->item};
+			medicine_->sounds = {kPocketChoiceSound};
 		} else if (pick) {
 			giveMedicine(party[member], member);
 		}
@@ -305,8 +325,62 @@ void FieldMenus::stepMedicineInParty(const std::vector<sim::battle::Battler> &pa
 		return;
 	}
 	if (*end == MedicineEnd::Used) {
-		medicineUsed_ = MedicineUsed{medicine_->member, medicine_->item, medicine_->row};
+		medicineUsed_ = MedicineUsed{.member = medicine_->member, .item = medicine_->item, .slot = medicine_->row};
+	} else if (*end == MedicineEnd::Asks || *end == MedicineEnd::LevelDone) {
+		levelGoesOn(end, party[medicine_->member]);
 	} else if (*end == MedicineEnd::Back) {
+		medicine_.reset();
+		partyCursor_.reset();
+	}
+}
+
+void FieldMenus::answerLevel(const sim::battle::Battler &after, const rom::Result<LevelMoves> &moves) {
+	if (!medicine_ || !medicine_->level) {
+		return;
+	}
+	if (!moves) {
+		medicine_.reset();  // back to the bag
+		partyCursor_.reset();
+		return;
+	}
+	MedicineLevel level = *medicine_->level;
+	const bool first = level.level == 0;
+	level.level = after.level;
+	level.after = levelStatsOf(after);
+	level.learnt.clear();
+	for (const std::uint16_t move : moves->learnt) {
+		level.learnt.push_back(move < moveNames_.size() ? characters(moveNames_[move]) : std::vector<std::uint16_t>{});
+	}
+	level.waits = moves->waits;
+	level.asked = moves->move;
+	level.slot.reset();
+	if (first) {
+		const std::uint8_t member = medicine_->member;
+		const bool shown = member < members_.size() && members_[member];
+		startLevel(*medicine_, *medicineArt_, member, shown ? members_[member]->name : std::vector<std::uint16_t>{},
+				   std::move(level), letterFrames_);
+		return;
+	}
+	medicine_->level = std::move(level);
+	levelGoesOn(nextLevelMove(*medicine_, *medicineArt_, letterFrames_), after);
+}
+
+// After the moves told: the question about a fifth one, by the machines' screens, or the level's end and the bag.
+void FieldMenus::levelGoesOn(std::optional<MedicineEnd> end, const sim::battle::Battler &b) {
+	const std::uint8_t member = medicine_->member;
+	if (end == MedicineEnd::Asks) {
+		startTeach(medicine_->item, medicine_->level->asked);
+		if (teach_) {
+			TeachPick pick = teachPick(b, member);
+			pick.fit = sim::machine::Fit::Able;
+			(void)pickForTeach(*teach_, *machineArt_, std::move(pick), letterFrames_);
+			teach_->sounds.clear();  // the press before it has played its own
+			return;
+		}
+		// Without the machines' art nothing asks: the move is given up.
+		medicineUsed_ = MedicineUsed{.kind = MedicineUsed::Kind::LevelMove, .member = member, .place = *medicine_->level->waits};
+	} else if (end == MedicineEnd::LevelDone) {
+		medicineUsed_ = MedicineUsed{.kind = MedicineUsed::Kind::LevelEnd, .member = member};
 		medicine_.reset();
 		partyCursor_.reset();
 	}

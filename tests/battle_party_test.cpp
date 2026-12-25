@@ -166,6 +166,46 @@ void experience() {
 	PT_CHECK(!gain(full, foe, Kind::Wild, d));
 }
 
+// A level from an item (items.md, Party use): the level's first experience, HP up with its maximum for a fainted one
+// too, a free slot's move learnt, and a fifth one asked about, by its place in the learnset.
+void itemLevel() {
+	Data d = data();
+	d.species.resize(2);
+	d.learnsets.resize(2);
+	d.species[1].baseStats = {50, 50, 50, 50, 50, 50};
+	d.species[1].growthRate = 0;
+	d.learnsets[1] = {{5, 10}, {5, 43}, {5, 45}, {6, 52}};
+	formats::ExperienceTable table{};
+	for (std::size_t l = 2; l <= kTopLevel; ++l) {
+		table[l] = static_cast<std::uint32_t>(l * l * l);
+	}
+	d.growth = {table};
+	Battler b;
+	b.species = 1;
+	b.level = 4;
+	b.experience = 70;
+	b.moves = {33, 98, 0, 0};
+	setStats(b, d.species[1]);
+	const std::uint16_t oldMax = b.maxHp;
+	b.hp = 0;
+	const Battler before = b;
+	auto g = levelUp(b, d);
+	PT_CHECK(g && b.level == 5 && b.experience == 125 && g->experience == 55 && b.maxHp > oldMax && b.hp == b.maxHp - oldMax);
+	PT_CHECK(b.friendship == before.friendship && b.moves == (std::array<std::uint16_t, 4>{33, 98, 10, 43}));
+	PT_CHECK(g && g->learnt == (std::vector<Learnt>{{10, 5}, {43, 5}}) && g->waits == (LearnPlace{5, 2}));
+	std::vector<Learnt> learnt;
+	Battler given = b;
+	auto waits = answerMove(given, {5, 2}, std::uint8_t{1}, d, learnt);
+	PT_CHECK(waits && !*waits && given.moves[1] == 45 && given.pp[1] == d.moves[45].pp && learnt.empty());
+	waits = answerMove(given, {5, 2}, std::uint8_t{4}, d, learnt);
+	PT_CHECK(!waits && given.moves[1] == 45 && !answerMove(given, {5, 9}, std::nullopt, d, learnt));
+	waits = answerMove(b, {5, 2}, std::nullopt, d, learnt);
+	PT_CHECK(waits && !*waits && b.moves == (std::array<std::uint16_t, 4>{33, 98, 10, 43}));
+	b.level = kTopLevel;
+	const Battler top = b;
+	PT_CHECK(!levelUp(b, d) && b == top);
+}
+
 // The game's experience (battle.md, Experience): the player's Turtwig of wild-jit.dst and battle-jit.dst, as the harness
 // saw it after each win.
 void gamesExperience() {
@@ -573,6 +613,7 @@ int main() {
 	findsItems();
 	shakeDistribution();
 	experience();
+	itemLevel();
 	gamesExperience();
 	gamesLosses();
 	wildBuild();

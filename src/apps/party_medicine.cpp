@@ -17,6 +17,16 @@ namespace {
 constexpr char kMessages[] = "msgdata/pl_msg.narc";
 constexpr std::uint16_t kPartyMessages = 453, kStatNames = 551;  // 551's entries 0-5 in the effort values' order
 
+std::vector<std::uint16_t> digitsOf(unsigned n) {
+	std::vector<std::uint16_t> out;
+	for (const char d : std::to_string(n)) {
+		out.push_back(static_cast<std::uint16_t>(kFirstDigit + (d - '0')));
+	}
+	return out;
+}
+
+constexpr std::uint16_t kPlus = 0x1BD;  // the font's
+
 // A single status's cure and its answer.
 struct CureAnswer {
 	std::uint8_t bit;
@@ -90,7 +100,7 @@ rom::Result<MedicineArt> readMedicineArt(const fs::Tree &tree, std::size_t glyph
 		return std::unexpected(rom::Error{"USE: bank 453: " + bank.error().message});
 	}
 	if (bank->size() <= std::max({kMedicinePromptEntry, kNoEffectEntry, kRestoredEntry, kRevivedEntry, kHealthyEntry,
-								  kSleepCuredEntry, kFriendlierEntry, kNotEvolvesLabelEntry})) {
+								  kSleepCuredEntry, kFriendlierEntry, kLevelLearnedEntry})) {
 		return std::unexpected(rom::Error{"USE: bank 453 has too few entries"});
 	}
 	MedicineArt out;
@@ -98,6 +108,9 @@ rom::Result<MedicineArt> readMedicineArt(const fs::Tree &tree, std::size_t glyph
 	out.evolves = characters((*bank)[kEvolvesLabelEntry]);
 	out.notEvolves = characters((*bank)[kNotEvolvesLabelEntry]);
 	out.entries = std::move(*bank);
+	for (std::size_t row = 0; row < out.levelStats.size(); ++row) {
+		out.levelStats[row] = characters(out.entries[kFirstStatEntry + row]);
+	}
 	auto statBytes = tree.member(kMessages, kStatNames);
 	auto stats = statBytes ? formats::readBank(*statBytes, glyphs) : std::unexpected(rom::Error{statBytes.error().message});
 	if (!stats || stats->size() < out.stats.size()) {
@@ -150,7 +163,51 @@ void askMove(Medicine &medicine, const MedicineArt &art, std::uint8_t member, st
 	startAnswer(medicine, art, MedicineStage::Picking, kWhichMoveEntry, each);
 }
 
+LevelStats levelStatsOf(const sim::battle::Battler &b) {
+	return {b.maxHp, b.attack, b.defence, b.spAttack, b.spDefence, b.speed};
+}
+
+void startLevel(Medicine &medicine, const MedicineArt &art, std::uint8_t member, std::vector<std::uint16_t> name,
+				MedicineLevel level, std::uint8_t each) {
+	medicine.member = member;
+	medicine.name = std::move(name);
+	medicine.level = std::move(level);
+	startAnswer(medicine, art, MedicineStage::Elevated, kElevatedEntry, each);
+}
+
+std::optional<MedicineEnd> nextLevelMove(Medicine &medicine, const MedicineArt &art, std::uint8_t each) {
+	MedicineLevel &level = *medicine.level;
+	if (!level.learnt.empty()) {
+		level.move = std::move(level.learnt.front());
+		level.learnt.erase(level.learnt.begin());
+		startAnswer(medicine, art, MedicineStage::Learned, kLevelLearnedEntry, each);
+		return std::nullopt;
+	}
+	medicine.stage = MedicineStage::Asking;
+	return level.waits ? MedicineEnd::Asks : MedicineEnd::LevelDone;
+}
+
 namespace {
+
+// A level's lines and windows: A or B goes on, from a line once it is out.
+std::optional<MedicineEnd> stepLevel(Medicine &medicine, const MedicineArt &art, const input::Actions &pressed,
+									 std::uint8_t each) {
+	const bool window = medicine.stage == MedicineStage::Gains || medicine.stage == MedicineStage::Totals;
+	const bool goes = input::has(pressed, input::Action::Confirm) || input::has(pressed, input::Action::Cancel);
+	if (!goes || medicine.stage == MedicineStage::Asking ||
+		!(window || (medicine.print.box.printed() && medicine.print.after >= each))) {
+		if (!window) {
+			(void)bagPrintingFrame(medicine.print, each);
+		}
+		return std::nullopt;
+	}
+	medicine.sounds.push_back(kPocketChoiceSound);
+	switch (medicine.stage) {
+	case MedicineStage::Elevated: medicine.stage = MedicineStage::Gains; return std::nullopt;
+	case MedicineStage::Gains: medicine.stage = MedicineStage::Totals; return std::nullopt;
+	default: return nextLevelMove(medicine, art, each);
+	}
+}
 
 // The list of moves: Up and Down go over the ones known, not round; A picks, and B asks for a member again.
 std::optional<MedicineEnd> stepMoves(Medicine &medicine, const input::Actions &pressed, std::uint8_t each) {
@@ -188,6 +245,9 @@ std::optional<MedicineEnd> stepMedicine(Medicine &medicine, const MedicineArt &a
 	if (medicine.stage == MedicineStage::Picking) {
 		return stepMoves(medicine, pressed, each);
 	}
+	if (medicine.level) {
+		return stepLevel(medicine, art, pressed, each);
+	}
 	++medicine.frames;
 	const bool answering = medicine.stage == MedicineStage::NoEffect || medicine.stage == MedicineStage::Answer;
 	if (answering && medicine.print.box.printed() && medicine.print.after >= each &&
@@ -224,15 +284,43 @@ std::optional<std::uint16_t> medicineHpShown(const Medicine &m) {
 MessageBuffers medicineBuffers(const Medicine &medicine) {
 	MessageBuffers out;
 	out[0] = medicine.name;
+	if (medicine.level) {
+		out[1] = medicine.stage == MedicineStage::Learned ? medicine.level->move : digitsOf(medicine.level->level);
+		return out;
+	}
 	if (!medicine.stat.empty()) {
 		out[1] = medicine.stat;
 		return out;
 	}
-	for (const char d : std::to_string(std::max(0, medicine.to - medicine.from))) {
-		out[1].push_back(static_cast<std::uint16_t>(kFirstDigit + (d - '0')));
+	out[1] = digitsOf(static_cast<unsigned>(std::max(0, medicine.to - medicine.from)));
+	return out;
+}
+
+namespace {
+
+// A level's window (field-menus.md, A level): a row a stat, its name, and right-aligned the points, after a plus for
+// those gained.
+render::Picture levelWindow(const MedicineArt &art, const PartyArt &party, const MenuArt &frame, const MedicineLevel &level,
+							bool gained) {
+	constexpr std::uint32_t kColumns = 14, kRowTiles = 2;
+	constexpr std::int64_t kTile = 8, kPlusAt = 88, kRight = 112;  // in the window's picture, its frame a tile wide
+	constexpr std::size_t kInk = 1, kShadow = 2;
+	render::Picture out = menuWindow(frame, kColumns, kRowTiles * static_cast<std::uint32_t>(kLevelStats));
+	const std::uint16_t ink = party.colors.colors[kInk], shadow = party.colors.colors[kShadow];
+	for (std::size_t row = 0; row < kLevelStats; ++row) {
+		const std::int64_t y = kTile + kRowTiles * kTile * static_cast<std::int64_t>(row);
+		writeLetters(out, party.font, art.levelStats[row], kTile, y, ink, shadow);
+		const int points = gained ? level.after[row] - level.before[row] : level.after[row];
+		const std::vector<std::uint16_t> digits = digitsOf(static_cast<unsigned>(std::max(points, 0)));
+		writeLetters(out, party.font, digits, kRight - lettersWidth(party.font, digits), y, ink, shadow);
+		if (gained) {
+			writeLetters(out, party.font, std::array{kPlus}, kPlusAt, y, ink, shadow);
+		}
 	}
 	return out;
 }
+
+}  // namespace
 
 void drawMedicine(render::Picture &out, const MedicineArt &art, const PartyArt &party, const MenuArt &frame,
 				  const Medicine &medicine, std::span<const std::optional<PartyMemberShown>> members) {
@@ -242,7 +330,9 @@ void drawMedicine(render::Picture &out, const MedicineArt &art, const PartyArt &
 		}
 	}
 	const bool picking = medicine.stage == MedicineStage::Picking;
-	const bool saying = picking || medicine.stage == MedicineStage::NoEffect || medicine.stage == MedicineStage::Answer;
+	const bool window = medicine.stage == MedicineStage::Gains || medicine.stage == MedicineStage::Totals;
+	const bool saying = picking || window || medicine.stage == MedicineStage::Elevated ||
+						medicine.stage == MedicineStage::Learned || medicine.stage == MedicineStage::NoEffect || medicine.stage == MedicineStage::Answer;
 	if (!saying || medicine.entry >= art.entries.size()) {
 		return;
 	}
@@ -250,6 +340,9 @@ void drawMedicine(render::Picture &out, const MedicineArt &art, const PartyArt &
 				messagePicture(art.entries[medicine.entry], 0, party.font, party.box, medicineBuffers(medicine), {},
 							   bagLettersShown(medicine.print)),
 				kMessageBoxAt[0], kMessageBoxAt[1]);
+	if (window && medicine.level) {
+		pasteOpaque(out, levelWindow(art, party, frame, *medicine.level, medicine.stage == MedicineStage::Gains), 0, 0);
+	}
 	if (picking) {
 		const auto known = static_cast<std::size_t>(
 			std::ranges::count_if(medicine.moves, [](const std::vector<std::uint16_t> &name) { return !name.empty(); }));

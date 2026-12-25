@@ -5,9 +5,13 @@
 
 #include <algorithm>
 #include <format>
+#include <iterator>
+#include <span>
 #include <utility>
 
+#include "sim/battle/party.h"
 #include "sim/evolution.h"
+#include "sim/medicine.h"
 
 namespace pt::apps {
 
@@ -132,6 +136,57 @@ Result<void> Game::useEvolutionItem(std::uint8_t member, std::uint16_t item) {
 	}
 	wild_.bag = std::move(bag);
 	sim::evolution::beginWithItem(wild_, evolutions_, wildWorld_->battle, member, item);
+	return evolutionScene_ ? Result<void>{} : evolveAtOnce();
+}
+
+Result<LevelMoves> Game::useLevelItem(std::uint8_t member, std::uint16_t item) {
+	if (wild_.evolving || member >= wild_.party.size() || wild_.party[member].egg || item >= wildWorld_->items.size() ||
+		!sim::medicine::raisesLevel(wildWorld_->items[item])) {
+		return std::unexpected(Error{std::format("USE: item {} gives party member {} no level", item, member)});
+	}
+	sim::battle::Battler b = wild_.party[member];
+	sim::bag::Bag bag = wild_.bag;
+	const int friendship = sim::medicine::friendshipStep(b, wildWorld_->items[item]);
+	auto gained = sim::battle::levelUp(b, wildWorld_->battle);
+	if (!gained) {
+		return std::unexpected(Error{"USE: " + gained.error().message});
+	}
+	if (auto taken = sim::bag::take(bag, itemPockets(), item, 1); !taken) {
+		return std::unexpected(Error{"USE: " + taken.error().message});
+	}
+	befriend(b, friendship);
+	wild_.bag = std::move(bag);
+	wild_.party[member] = std::move(b);
+	wild_.levelled = static_cast<std::uint8_t>(wild_.levelled | 1u << member);
+	return levelMoves(member, gained->learnt, gained->waits);
+}
+
+Result<LevelMoves> Game::answerLevelMove(std::uint8_t member, sim::battle::LearnPlace place,
+										 std::optional<std::uint8_t> slot) {
+	if (member >= wild_.party.size()) {
+		return std::unexpected(Error{std::format("USE: no party member {}", member)});
+	}
+	std::vector<sim::battle::Learnt> learnt;
+	auto waits = sim::battle::answerMove(wild_.party[member], place, slot, wildWorld_->battle, learnt);
+	if (!waits) {
+		return std::unexpected(Error{"USE: " + waits.error().message});
+	}
+	return levelMoves(member, learnt, *waits);
+}
+
+LevelMoves Game::levelMoves(std::uint8_t member, std::span<const sim::battle::Learnt> learnt,
+							std::optional<sim::battle::LearnPlace> waits) const {
+	LevelMoves out;
+	std::ranges::transform(learnt, std::back_inserter(out.learnt), &sim::battle::Learnt::move);
+	if (waits) {
+		out.waits = waits;
+		out.move = wildWorld_->battle.learnsets[wild_.party[member].species][waits->entry].move;
+	}
+	return out;
+}
+
+Result<void> Game::endLevelItem() {
+	beginEvolution(wild_);
 	return evolutionScene_ ? Result<void>{} : evolveAtOnce();
 }
 

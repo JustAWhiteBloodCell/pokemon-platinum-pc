@@ -57,6 +57,20 @@ bool evolves(const formats::item::Item &item) {
 	return item.partyUse && item.fieldUse == kEvolutionItem && (item.partyParameters[kKinds] & kEvolves) != 0;
 }
 
+bool raisesLevel(const formats::item::Item &item) {
+	return item.partyUse && item.fieldUse == kPartyMedicine && (item.partyParameters[kKinds] & kRaisesLevel) != 0;
+}
+
+int friendshipStep(const battle::Battler &member, const formats::item::Item &item) {
+	constexpr std::uint8_t kFirstBand = 0x02;
+	const auto &p = item.partyParameters;
+	std::array<int, 3> steps{};
+	for (std::size_t band = 0; band < steps.size(); ++band) {
+		steps[band] = (p[kFriendKinds] & kFirstBand << band) != 0 ? static_cast<std::int8_t>(p[kFriendSteps + band]) : 0;
+	}
+	return battle::befriended(member.friendship, steps) - member.friendship;
+}
+
 bool wholeParty(const formats::item::Item &item) { return (item.partyParameters[kKinds] & kWholeParty) != 0; }
 
 bool played(const formats::item::Item &item) {
@@ -87,16 +101,6 @@ std::uint8_t trained(const battle::Battler &member, std::size_t stat, int amount
 	const int all = std::accumulate(member.effort.begin(), member.effort.end(), 0);
 	const int room = std::max(std::min(kItemEffort - now, kAllEffort - all), 0);
 	return static_cast<std::uint8_t>(now + std::min(amount, room));
-}
-
-int friendshipStep(const battle::Battler &member, const formats::item::Item &item) {
-	constexpr std::uint8_t kFirstBand = 0x02;
-	const auto &p = item.partyParameters;
-	std::array<int, 3> steps{};
-	for (std::size_t band = 0; band < steps.size(); ++band) {
-		steps[band] = (p[kFriendKinds] & kFirstBand << band) != 0 ? static_cast<std::int8_t>(p[kFriendSteps + band]) : 0;
-	}
-	return battle::befriended(member.friendship, steps) - member.friendship;
 }
 
 }  // namespace

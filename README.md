@@ -18,7 +18,7 @@ from a new game has played the first 24 places, to Eterna City.
 - Where a battle rule is not measured yet, mostly from Hearthome City on, the battle goes on by a simpler one than the
   game's: a move may do only its damage, and a trainer may choose otherwise.
 - After the League, the Battle Factory ends when its first battle starts.
-- Pokémon evolve after a battle or by a stone, but not yet by a Rare Candy, nor by a trade, which needs link play.
+- Pokémon evolve after a battle, by a stone or by a Rare Candy, but not yet by a trade, which needs link play.
 - Item balls on the ground are not drawn. You can still pick them up.
 - A trainer's next Pokémon comes in with an empty HP bar until it is hit.
 - Poison, burns and weather hurt your side first, not the faster one, which can decide a battle the wrong way.
