@@ -29,7 +29,7 @@ struct Incident {
 	std::string rulesHash;
 	std::vector<std::string> notes;       // the last notices and script errors, a line each
 	std::vector<IncidentMoment> moments;  // the oldest first
-	InputRecord inputs;                   // from the first moment to the last
+	InputRecord inputs;                   // from the first moment to the last, and on to a crash
 	std::vector<Replaced> replaced;       // between them, in order
 	std::vector<std::uint8_t> startSave;  // the battery save of the first moment; empty where it could not be made
 };
@@ -42,8 +42,12 @@ inline constexpr std::uintmax_t kMostIncidentFile = std::uintmax_t{64} << 20;
 
 // Where play keeps them, under the player's data folder.
 [[nodiscard]] std::filesystem::path incidentsFolder(const std::filesystem::path &data);
-// "20261224-162530-zone201": the seconds since 1970 as UTC, and the zone.
-[[nodiscard]] std::string incidentName(std::int64_t seconds, std::uint16_t zone);
+// "20261224-162530-zone201": the seconds since 1970 as UTC, and the zone; with "-auto" after it for one that play made
+// by itself.
+[[nodiscard]] std::string incidentName(std::int64_t seconds, std::uint16_t zone, bool byPlay = false);
+[[nodiscard]] bool madeByPlay(const std::filesystem::path &incident);
+// Where play writes down what it does while it runs (incident_running.h), among the incidents.
+inline constexpr std::string_view kRunning = "running";
 
 // Writes it to `folder`/`name`, beside its place first and then renamed into it; a name that is taken gets "-2" and so
 // on. Returns the folder made. On an error nothing is left at its place.

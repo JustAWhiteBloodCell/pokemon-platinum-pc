@@ -22,6 +22,7 @@ namespace {
 
 constexpr std::string_view kFirstLine = "pokemon-platinum-pc incident 2";
 constexpr std::size_t kMostMemory = 4096;  // bytes a moment holds beside its state
+constexpr std::string_view kByPlay = "-auto";
 constexpr int kMostNames = 100;  // "-2" to "-100" after a name that is taken
 
 std::string stateFile(std::uint64_t step) { return std::format("{}/{}.state", kIncidentStates, step); }
@@ -196,9 +197,21 @@ Result<void> writeAll(const files::path &folder, const Incident &incident) {
 
 files::path incidentsFolder(const files::path &data) { return data / "incidents"; }
 
-std::string incidentName(std::int64_t seconds, std::uint16_t zone) {
+std::string incidentName(std::int64_t seconds, std::uint16_t zone, bool byPlay) {
 	const std::chrono::sys_seconds at{std::chrono::seconds(seconds)};
-	return std::format("{:%Y%m%d-%H%M%S}-zone{}", at, zone);
+	return std::format("{:%Y%m%d-%H%M%S}-zone{}{}", at, zone, byPlay ? kByPlay : "");
+}
+
+bool madeByPlay(const files::path &incident) {
+	const std::string name = incident.filename().string();
+	const std::size_t at = name.rfind(kByPlay);
+	if (at == std::string::npos) {
+		return false;
+	}
+	// Its end, or the "-2" of a name that was taken.
+	const std::string_view rest = std::string_view(name).substr(at + kByPlay.size());
+	int n = 0;
+	return rest.empty() || (rest.front() == '-' && number(rest.substr(1), n));
 }
 
 Result<files::path> writeIncident(const files::path &folder, const std::string &name, const Incident &incident) {
@@ -308,8 +321,8 @@ Result<Incident> readIncident(const files::path &path) {
 	if (!record) {
 		return fail(record.error().message);
 	}
-	if (record->first() != out.moments.front().moment.step || record->end() != out.moments.back().moment.step) {
-		return fail("its input record is not from its first moment to its last");
+	if (record->first() != out.moments.front().moment.step || record->end() < out.moments.back().moment.step) {
+		return fail("its input record is not from its first moment to its last or on from there");
 	}
 	out.inputs = std::move(*record);
 	std::error_code bad;
@@ -328,7 +341,8 @@ std::vector<files::path> listIncidents(const files::path &folder) {
 	std::error_code bad;
 	for (files::directory_iterator at(folder, bad), end; !bad && at != end; at.increment(bad)) {
 		std::error_code none;
-		if (at->is_directory(none) && !at->path().filename().string().starts_with('.')) {
+		const std::string name = at->path().filename().string();
+		if (at->is_directory(none) && !name.starts_with('.') && name != kRunning) {
 			out.push_back(at->path());
 		}
 	}

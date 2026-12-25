@@ -26,6 +26,9 @@ constexpr std::size_t kNotesKept = 20;
 constexpr std::size_t kTexturesKept = 3;
 // An incident made on leaving play's line for another incident's holds this much of it.
 constexpr std::uint64_t kLeftBehind = 5 * 60 * kPlayStepsPerSecond;
+// The record for a crash is begun anew this often, with moments this far apart: it is written again and again.
+constexpr std::uint64_t kRunningEvery = 60 * kPlayStepsPerSecond, kRunningApart = 30 * kPlayStepsPerSecond;
+constexpr std::uint64_t kKeptApart = 10 * kPlayStepsPerSecond;  // between two errors' incidents
 
 }  // namespace
 
@@ -57,6 +60,80 @@ void TimePlay::stepped(const Game &game, bool whole, const std::function<std::ve
 	if (whole && machine_.due()) {
 		machine_.take(game.save(), {game.state().zone, game.battle() || game.doubles(), saves_},
 					  memory ? memory() : std::vector<std::uint8_t>{});
+		if (running_ && machine_.step() >= runningDue_) {
+			writeRunning(game);
+		}
+	}
+	if (const auto error = std::exchange(wrong_, std::nullopt); error && keeper_->keep(gathered(game, oldest(), "an error: " + *error), game.rules())) {
+		kept_[*error] = machine_.step();
+		keptNext_ = machine_.step() + kKeptApart;
+	}
+}
+
+void TimePlay::watch(const Game &game) {
+	if (!folder_) {
+		return;
+	}
+	keeper_ = std::make_unique<IncidentKeeper>(*image_, options_, *folder_, romHash_);
+	running_ = RunningRecord::take(*folder_ / kRunning);
+	if (!running_) {
+		return;
+	}
+	if (auto crashed = running_->leftOver()) {
+		crashed->why = "play stopped without coming to its end";
+		const bool same = crashed->romHash == romHash_.get();
+		if (auto at = same ? keeper_->write(std::move(*crashed), game.rules()) : std::unexpected(Error{"another ROM's"})) {
+			std::printf("pt_play: the last time play stopped without coming to its end; what led to it is in %s\n", at->string().c_str());
+			offered_ = std::move(*at);
+		} else {
+			std::fprintf(stderr, "pt_play: what a stop of play left was not kept: %s\n", at.error().message.c_str());
+		}
+	}
+	running_->clear();
+}
+
+void TimePlay::left() {
+	finishWriting();
+	if (running_) {
+		running_->clear();
+		running_.reset();
+	}
+}
+
+void TimePlay::finishWriting() {
+	if (keeper_) {
+		keeper_->finish();
+	}
+}
+
+void TimePlay::record(const StepInput &in) {
+	machine_.record(in);
+	if (running_) {
+		running_->step(in);
+	}
+}
+
+void TimePlay::replaced(const Game &game) {
+	machine_.replaced(game.save());
+	if (running_) {
+		running_->cut();
+		runningDue_ = 0;
+	}
+}
+
+void TimePlay::writeRunning(const Game &game) {
+	keeper_->run(running_->begin(gathered(game, oldest(), "", kRunningApart), romHash_));
+	runningDue_ = machine_.step() + kRunningEvery;
+}
+
+std::uint64_t TimePlay::oldest() const { return machine_.step() - std::min(machine_.step(), kLeftBehind); }
+
+void TimePlay::wrong(const std::string &error) {
+	note(error);
+	const auto last = kept_.find(error);
+	const bool again = last != kept_.end() && machine_.step() < last->second + kLeftBehind && machine_.step() >= last->second;
+	if (keeper_ && !wrong_ && !again && machine_.step() >= keptNext_) {
+		wrong_ = error;
 	}
 }
 
@@ -93,7 +170,7 @@ void TimePlay::source() {
 		screen_->now = machine_.step();
 		screen_->saves = saves_;
 	} else if (auto read = readIncident(incidents_[screen_->source - 1]); read) {
-		screen_->now = read->moments.back().moment.step;
+		screen_->now = read->inputs.end();
 		screen_->saves = read->moments.back().moment.place.saves;
 		for (IncidentMoment &m : read->moments) {
 			if (m.whole) {
@@ -135,15 +212,10 @@ void TimePlay::showMoment() {
 	inBattle_ = opened && battle_->drawable();
 }
 
-Result<std::filesystem::path> TimePlay::leave(const Game &game, std::uint64_t from, const std::string &why) {
-	if (!folder_) {
-		return std::unexpected(Error{"there is no folder for the player's data"});
-	}
+Incident TimePlay::gathered(const Game &game, std::uint64_t from, const std::string &why, std::uint64_t apart) const {
 	Incident out;
 	out.why = why;
 	out.engine = PT_COMMIT;
-	out.romHash = romHash_.get();
-	out.rulesHash = hashFolder(game.rules());
 	out.notes.assign(notes_.begin(), notes_.end());
 	bool nowIsWhole = false;
 	std::vector<std::uint8_t> memory;
@@ -151,7 +223,7 @@ Result<std::filesystem::path> TimePlay::leave(const Game &game, std::uint64_t fr
 		if (m.step == machine_.step()) {
 			nowIsWhole = true;  // taken after the last step: now can be gone back to as well
 			memory = std::move(m.memory);
-		} else if (m.step >= from) {
+		} else if (m.step >= from && (out.moments.empty() || m.step >= out.moments.back().moment.step + apart)) {
 			out.moments.push_back({std::move(m), true});
 		}
 	}
@@ -162,21 +234,31 @@ Result<std::filesystem::path> TimePlay::leave(const Game &game, std::uint64_t fr
 	const std::uint64_t first = out.moments.front().moment.step;
 	std::ranges::copy_if(machine_.replacements(), std::back_inserter(out.replaced),
 						 [&](const Replaced &r) { return r.step > first || (r.step == first && r.afterMoment); });
+	return out;
+}
+
+Result<std::filesystem::path> TimePlay::leave(const Game &game, std::uint64_t from, const std::string &why) {
+	if (!folder_) {
+		return std::unexpected(Error{"there is no folder for the player's data"});
+	}
+	Incident out = gathered(game, from, why);
+	out.romHash = romHash_.get();
+	out.rulesHash = hashFolder(game.rules());
 	if (viewer_ && viewer_->load(*out.moments.front().moment.state)) {
 		if (auto save = viewer_->saveBytes()) {
 			out.startSave = std::move(*save);
 		}
 	}
 	const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-	return writeIncident(*folder_, incidentName(now.time_since_epoch().count(), place.zone), out);
+	return writeIncident(*folder_, incidentName(now.time_since_epoch().count(), game.state().zone), out);
 }
 
 bool TimePlay::goBack(Game &game) {
 	const Moment to = screen_->moments[screen_->at];
 	const bool own = screen_->source == 0;
-	const std::uint64_t oldest = machine_.step() - std::min(machine_.step(), kLeftBehind);
-	if (!unkept_) {
-		auto left = leave(game, own ? to.step : oldest, own ? "the player went back" : "the player went to another incident");
+	const bool played = machine_.inputs().first() != machine_.step();  // else nothing is left behind
+	if (!unkept_ && played) {
+		auto left = leave(game, own ? to.step : oldest(), own ? "the player went back" : "the player went to another incident");
 		if (!left) {
 			std::fprintf(stderr, "pt_play: what is left behind was not kept: %s\n", left.error().message.c_str());
 			screen_->notice = "Not kept   Confirm goes back without it";
@@ -197,6 +279,12 @@ bool TimePlay::goBack(Game &game) {
 	} else {
 		machine_.startAt(to.step);
 	}
+	if (running_) {
+		running_->cut();
+		runningDue_ = 0;
+	}
+	kept_.clear();
+	keptNext_ = 0;
 	memory_ = to.memory;
 	note("went back to step " + std::to_string(to.step));
 	screen_.reset();
@@ -206,10 +294,18 @@ bool TimePlay::goBack(Game &game) {
 
 TimePlay::Did TimePlay::step(Game &game, const input::Actions &pressed) {
 	if (!screen_) {
-		if (!input::has(pressed, input::Action::Rewind)) {
+		const auto offered = std::exchange(offered_, std::nullopt);
+		if (!offered && !input::has(pressed, input::Action::Rewind)) {
 			return Did::Nothing;
 		}
 		openScreen();
+		if (const auto at = offered ? std::ranges::find(incidents_, *offered) : incidents_.end(); at != incidents_.end()) {
+			screen_->source = 1 + static_cast<std::size_t>(std::distance(incidents_.begin(), at));
+			source();
+			if (screen_->notice.empty()) {
+				screen_->notice = "Play stopped here   Confirm goes on from it";
+			}
+		}
 		return Did::Has;
 	}
 	const std::size_t before = screen_->at;
@@ -221,7 +317,7 @@ TimePlay::Did TimePlay::step(Game &game, const input::Actions &pressed) {
 	case TimeAsk::Go:
 		return goBack(game) ? Did::Went : Did::Has;
 	case TimeAsk::Keep: {
-		auto kept = leave(game, machine_.step() - std::min(machine_.step(), kLeftBehind), "the player kept it");
+		auto kept = leave(game, oldest(), "the player kept it");
 		if (kept) {
 			std::printf("pt_play: kept in %s\n", kept->string().c_str());
 		} else {

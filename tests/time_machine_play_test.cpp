@@ -2,7 +2,9 @@
 // and from there into the battle left behind.
 #include "apps/time_machine_play.h"
 #include "battle_screen.h"
+#include "formats/save.h"
 #include "rom_fixture.h"
+#include "sim/new_game.h"
 
 #include <chrono>
 #include <cstdio>
@@ -172,6 +174,99 @@ void play(const rom::Image &image, const render::Device &device, const std::file
 	PT_CHECK(alone->step(g, press({Action::Confirm})) == TimePlay::Did::Went && g.save() == then);
 }
 
+// What play keeps by itself: after an error, once for the same one, and after a stop that was not its end.
+void byItself(const rom::Image &image, const std::filesystem::path &data) {
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	const fs::Tree tree(image);
+	const auto tables = sim::new_game::readRomTables(tree);
+	constexpr std::uint16_t kLetterA = 0x12B;
+	auto file = tables ? sim::new_game::newGameFile(*tables, {}, {.name = {kLetterA}}) : std::unexpected(tables.error());
+	auto save = file ? formats::readSave(*file) : std::unexpected(file.error());
+	PT_CHECK(save.has_value());
+	if (!save) {
+		return;
+	}
+	options.startSave = *save;  // what a save writes into: the player stands at the place above
+	options.saveFile = *file;
+	auto made = apps::Game::create(image, options);
+	auto battle = apps::BattlePlay::create(image, tree);
+	auto time = TimePlay::create(image, tree, data, options);
+	PT_CHECK(made && battle && time);
+	if (!made || !battle || !time) {
+		return;
+	}
+	apps::Game &g = **made;
+	const auto folder = apps::incidentsFolder(data);
+	const auto steps = [&](int count) {
+		for (int i = 0; i < count; ++i) {
+			step(g, *battle, *time, {});
+		}
+	};
+	time->wrong("before watch");
+	steps(2);
+	time->finishWriting();
+	PT_CHECK(apps::listIncidents(folder).empty());
+
+	time->watch(g);
+	steps(90);
+	time->wrong("the test's error");
+	time->wrong("another at the same step");
+	steps(1);
+	const auto then = g.save();
+	time->finishWriting();
+	auto kept = apps::listIncidents(folder);
+	PT_CHECK(kept.size() == 1 && apps::madeByPlay(kept.front()));
+	auto incident = kept.empty() ? std::unexpected(rom::Error{"no incident"}) : apps::readIncident(kept.front());
+	PT_CHECK(incident && incident->why == "an error: the test's error" && *incident->moments.back().moment.state == then);
+	PT_CHECK(incident && !incident->romHash.empty() && incident->rulesHash == apps::hashFolder(g.rules()));
+	const auto its = incident ? formats::readSave(incident->startSave) : std::unexpected(rom::Error{"none"});
+	PT_CHECK(its && its->zone == 342);
+	time->wrong("the test's error");
+	steps(1);
+	time->wrong("a third, too soon after the first");
+	steps(1);
+	time->finishWriting();
+	PT_CHECK(apps::listIncidents(folder).size() == 1);
+
+	// The program stops here, with no left(): the next one offers it, and nothing is pressed for that.
+	steps(30);
+	const std::uint64_t stopped = time->machine().step();
+	time->finishWriting();
+	time = TimePlay::create(image, tree, data, options);
+	PT_CHECK(time.has_value());
+	if (!time) {
+		return;
+	}
+	time->watch(g);
+	kept = apps::listIncidents(folder);
+	PT_CHECK(kept.size() == 2);
+	std::optional<apps::Incident> crashed;
+	for (const auto &path : kept) {
+		if (auto read = apps::readIncident(path); read && read->inputs.end() == stopped) {
+			crashed = std::move(*read);
+		}
+	}
+	PT_CHECK(crashed.has_value());
+	PT_CHECK(time->step(g, {}) == TimePlay::Did::Has && time->open() && time->screen()->source != 0 && !time->screen()->notice.empty());
+	PT_CHECK(crashed && time->shown() != nullptr && time->shown()->save() == *crashed->moments.back().moment.state);
+	PT_CHECK(time->step(g, press({Action::Confirm})) == TimePlay::Did::Went);
+	PT_CHECK(crashed && g.save() == *crashed->moments.back().moment.state);
+	PT_CHECK(apps::listIncidents(folder).size() == 2);  // no step was played: nothing is left behind
+
+	// Play that ends well leaves nothing to offer.
+	steps(70);
+	time->left();
+	time = TimePlay::create(image, tree, data, options);
+	PT_CHECK(time.has_value());
+	if (time) {
+		time->watch(g);
+		PT_CHECK(time->step(g, {}) == TimePlay::Did::Nothing && apps::listIncidents(folder).size() == 2);
+	}
+}
+
 }  // namespace
 
 int main() {
@@ -187,6 +282,7 @@ int main() {
 	std::filesystem::remove_all(data);
 	if (image && device) {
 		play(*image, **device, data);
+		byItself(*image, data / "by-itself");
 	}
 	std::filesystem::remove_all(data);
 	return test::finish("time_machine_play_test");

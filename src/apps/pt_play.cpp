@@ -254,10 +254,18 @@ int main(int argc, char **argv) {
 		if (!time) {
 			return std::unexpected(time.error());
 		}
+		// The runs of a test or an incident keep nothing by themselves and offer nothing.
+		const bool watched = replay == nullptr && !padding && args.quitAfter == 0;
+		if (watched) {
+			time->watch(game);
+		}
 		Ended ended = Ended::WentBack;
 		while (ended == Ended::WentBack) {
 			ended = runWindow({*window, *controls, speaker, *time, padding, std::exchange(replay, nullptr)}, *image, tree, cache, args,
 							  game);
+		}
+		if (watched && ended != Ended::Failed) {
+			time->left();
 		}
 		return ended;
 	};

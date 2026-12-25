@@ -99,7 +99,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			 [&](const std::string &error, WentOn how) {
 				 notices->tell(error, how, platform::Window::now());
 				 if (how == WentOn::Back || how == WentOn::LeftBattle) {
-					 time.note(error);
+					 time.wrong(error);
 				 }
 			 },
 		 .write =
@@ -592,7 +592,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			}
 			if (game.scriptError() != scriptError) {
 				scriptError = game.scriptError();
-				time.note(scriptError);
+				time.wrong(scriptError);
 				notices->tell("a script was dropped: " + scriptError, WentOn::Here, platform::Window::now());
 			}
 			if (auto drawn = renderer->draw(notices->over(*renderer, *scene, platform::Window::now())); !drawn) {

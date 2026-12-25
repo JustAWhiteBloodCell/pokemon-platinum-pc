@@ -127,6 +127,13 @@ void damage(const files::path &root) {
 
 void names(const files::path &root) {
 	PT_CHECK(apps::incidentName(0, 7) == "19700101-000000-zone7");
+	PT_CHECK(apps::incidentName(0, 7, true) == "19700101-000000-zone7-auto");
+	for (const char *name : {"19700101-000000-zone7-auto", "19700101-000000-zone7-auto-2"}) {
+		PT_CHECK(apps::madeByPlay(root / name));
+	}
+	for (const char *name : {"19700101-000000-zone7", "19700101-000000-zone7-2", "a-auto-b", "a-automatic"}) {
+		PT_CHECK(!apps::madeByPlay(root / name));
+	}
 	PT_CHECK(apps::listIncidents(root / "none").empty());
 	// What cannot be written leaves nothing behind.
 	put(root / "file", "x");

@@ -53,7 +53,7 @@ Most of the others were found by reading the code and wait for a test.
 | 🟡 | Trainer card | 3 of 3 views | Front and back from the player entry, built from the save, turned with A; Down shows the badge case ([card](docs/design/trainer-card.md)) |
 | ✅ | Options | 6 of 6 settings | The options screen as the game's, kept in the save; play uses every setting, timed as the game's ([options](docs/design/options.md)) |
 | ✅ | Controls | 7 of 7 lower-screen parts | Keyboard, gamepad and mouse in battle, the field's screens, its prompts and the Pokétch's 23 apps; F1 or View rebinds ([controls](docs/design/controls.md), [Pokétch](docs/design/poketch.md)) |
-| 🟡 | Time machine | 2 of 3 steps | F6 goes back up to two hours, out of a bug too; what you leave behind is kept and can be played again ([time machine](docs/design/time-machine.md)) |
+| 🟡 | Time machine | 3 of 3 steps | F6 goes back up to two hours, out of a bug too; after a crash play offers its last minute; what led there is kept to play again ([time machine](docs/design/time-machine.md)) |
 | 🟡 | Release | 6 of 11 checks | A Flatpak bundle for Linux and the Steam Deck; it finds your ROM, or asks for it once ([release](docs/design/release.md)) |
 
 ## Play

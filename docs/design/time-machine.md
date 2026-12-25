@@ -1,8 +1,7 @@
 # The time machine
 
 Going back in play, to get out of a bug that stops the game, and keeping what was left behind so that the bug can be
-played again and fixed. The user asked for it on 2026-12-24. Status: steps 1 and 2 are built (below): the moments, the
-input record, the screen, an incident for each time the player goes back, and playing an incident again.
+played again and fixed. The user asked for it on 2026-12-24. Status: its three steps are built (below).
 
 It stands on what play has: `Game::save()` and `Game::load()` carry the whole simulation state, and the same state
 with the same inputs gives the same next state ([sim.md](../steering/sim.md)).
@@ -91,11 +90,19 @@ beside its place and renamed into it:
 
 - **When:** each time the player goes back; when play falls back by itself (`goBack`, a battle left, a script
   dropped); and with `item` on the screen, without going back. Those that play makes by itself hold the last five
-  minutes.
-- **After a crash:** once a minute the moments and the record are written to `incidents/running/`, off the step's
-  thread. A start that finds that folder left over turns it into an incident and offers its last moment.
-- **Room:** 512 MiB. Over it, the oldest that play made by itself go first. One the player made is never deleted by
-  us.
+  minutes, and their names end in `-auto`. They are written on a thread beside play. The same error is kept once in
+  five minutes, and any two are 10 seconds apart, so an error at every step does not fill the folder.
+- **After a crash:** once a minute the last five minutes, with moments 30 seconds apart, are written to
+  `incidents/running/`, beside play. Between, each step's input goes to a file there before the step runs. A start
+  that finds these left over makes them an incident, whose inputs go on from its last moment to the step play stopped
+  in, and opens the time machine at that moment. Confirm goes on from it, cancel starts as usual.
+  - After a state was replaced (F9, a way out of an error) the inputs are only written again from the next moment on.
+  - Whatever ends the program without its own end counts: a crash, a kill, the power.
+  - `incidents/running/lock` is held by the program that runs (`flock`). A second one beside it writes no such record.
+    Windows has no such lock here yet, so there is none after a crash ([open-items.md](../open-items.md) O10).
+  - `--pad`, `--steps`, `--incident` and runs without a window make none and offer none.
+- **Room:** 512 MiB, and at most 20 that play made by itself. Over either, the oldest of those go first, but never the
+  newest. One the player made, by `item` or by going back, is never deleted by us, so these can pass 512 MiB.
 - **Private.** An incident holds a state of the player's game. It stays on their machine: never in this repository,
   never sent anywhere by the engine.
 - **A player's report** is one such folder, which the player sends if they choose to: `incidents/DATE-TIME-ZONE/` in the
@@ -132,6 +139,8 @@ beside its place and renamed into it:
 | `src/apps/time_machine_screen.*` | the screen: the list, the line of text, the keys |
 | `src/apps/time_machine_play.*` | `TimePlay`: takes the moments, records the inputs, works the screen, makes incidents |
 | `src/apps/time_machine_memory.*` | `PlayMemory`: what the screens remember, as bytes |
+| `src/apps/incident_keeper.*` | `IncidentKeeper`: writes play's own incidents on a thread beside it; the room they have |
+| `src/apps/incident_running.*` | `RunningRecord`: the record for a crash, and reading what one left |
 | `src/apps/incident_replay.*` | `Replay`: an incident's inputs step by step, and the moments compared |
 | `src/apps/pt_play_incident.cpp` | `--incident` and `--replay` |
 | `src/apps/pt_play_steps.*` | `PlaySteps`: one step of play, with no window, clock or drawing |
@@ -147,4 +156,6 @@ F5 and F9 stay as they are, but for a state from the middle of a battle (above).
    field menu, the mouse, a state loaded and play's own ways out of an error; a trainer's battle; a double battle; and
    the mart. It finds each moment equal from the first moment and from later ones, and that a replay goes wrong when
    the moments do not hold what the screens remember. Not in it: the Pokétch's panel.
-3. Incidents that play makes by itself, and the one after a crash.
+3. Incidents that play makes by itself, and the one after a crash. `incident_running_test` kills a program in the
+   middle and finds every step it began, and cuts the input file at each byte. `time_machine_play_test` makes both
+   kinds with the ROM and goes on from the one after a stop. Not tested: a crash of `pt_play` itself in a window.
