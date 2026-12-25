@@ -176,6 +176,9 @@ Result<void> ZoneBuilder::add(const convert::Mesh &mesh, std::array<float, 3> of
 		if (more.srt != nullptr) {
 			moves[i] = more.srt->sample(m.name, more.srtFrame.value_or(frame));
 		}
+		if (!moves[i]) {
+			moves[i] = m.move;
+		}
 		if (m.texture.empty()) {
 			continue;
 		}

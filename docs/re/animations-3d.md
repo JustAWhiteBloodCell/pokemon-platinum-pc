@@ -125,7 +125,8 @@ down. `confirmed` beside the game's pictures, 2026-12-25:
 
 That the scale is from the texture's corner, not its middle, is `likely`: the pool's picture lies so on both
 axes if its round is about 55 frames in as the film begins, which is not measured. Every scale in the ROM's files is constant. That a turn is about
-the middle, and comes before the shift, is a `guess`.
+the middle, and comes before the shift, is a `guess`: the only turn compared, the Great Marsh's mud by its materials'
+own matrix (models.md), is a quarter, and its picture is the same turned about the corner or the other way.
 
 ## Texture pattern animation (BTP0, block PAT0)
 

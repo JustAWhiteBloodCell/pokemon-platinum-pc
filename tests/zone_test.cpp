@@ -451,6 +451,36 @@ void textureMoves() {
 	PT_CHECK((assets::moveTexture(along, at) == std::array{0.25f, 2.5f}));
 }
 
+// A material's own texture matrix moves its texture, unless an animation that names the material does.
+void ownTextureMoves() {
+	const Blob file = textureFile("tex", "pal"), srtFile = test::syntheticSrtAnimationFile();
+	const auto set = formats::TextureSet::readFile(file);
+	const auto srt = formats::TextureSrtAnimation::readFile(srtFile);
+	PT_CHECK(set && srt);
+	if (!set || !srt) {
+		return;
+	}
+	const std::vector<const formats::TextureSet *> sets{&*set};
+	const std::vector<std::string> sources{"synthetic"};
+	formats::TextureMove own;
+	own.scaleS = 3;
+	const auto uvOf = [&](const std::string &name, const formats::TextureSrtAnimation *moved) {
+		convert::Mesh mesh = twoTriangles("tex");
+		mesh.materials[0].name = name;
+		mesh.materials[0].move = own;
+		assets::PoseOptions more;
+		more.srt = moved;
+		assets::ZoneBuilder builder(nullptr);
+		PT_CHECK(builder.add(mesh, {}, sets, sources, nullptr, 0, std::nullopt, more).has_value());
+		return builder.finish().vertices.at(1).uv;
+	};
+	const std::array<float, 2> corner{1, 0};  // of the second vertex, without a matrix
+	const auto animated = srt->sample("mat0", 0);
+	PT_CHECK(uvOf("mat0", nullptr) == assets::moveTexture(own, corner));
+	PT_CHECK(animated && uvOf("mat0", &*srt) == assets::moveTexture(*animated, corner));
+	PT_CHECK(uvOf("other", &*srt) == assets::moveTexture(own, corner));
+}
+
 }  // namespace
 
 // The camera settings of a synthetic table: row 0 Route 201's numbers and row 4 the insides', as the game's camera blocks
@@ -522,6 +552,7 @@ int main() {
 	cameraTable();
 	lights();
 	textureMoves();
+	ownTextureMoves();
 	playersRom();
 	return test::finish("zone_test");
 }

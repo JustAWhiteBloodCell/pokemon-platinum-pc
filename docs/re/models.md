@@ -159,6 +159,13 @@ A material:
 
 `confirmed`: every material is 44 bytes plus exactly the parts its flags name.
 
+The scale and the translation are two 20.12 numbers each, the rotation a sine and a cosine of 4.12, and they move the
+texture as a frame of a texture SRT animation does ([animations-3d.md](animations-3d.md)); an animation that names the
+material is in their place. `confirmed` for the scale and the quarter turn beside the game's pictures at seven places,
+2026-12-25: the floors of zones 133 and 562 (scale 11.5) and the mud of the Great Marsh (zones 504 and 506, turned)
+look as the game's with them, and at each place more pixels differ without. 60 materials of the ROM have such a matrix.
+Those of `ship_demo`, `demo_tengan_gra`, `demo_climax`, `wifi_lobby`, `bucket`, `hiden_effect` and `fldeff` member 156 were not compared.
+
 ### Shapes
 
 A dictionary (4-byte entries: the shape's offset from the start of the section), then the shapes. A shape is 16

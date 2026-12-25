@@ -215,6 +215,7 @@ Result<Mesh> toMesh(const formats::Model &model) {
 		added.lights = static_cast<std::uint8_t>(m.polygon & kLightBits);
 		added.polygonId = static_cast<std::uint8_t>(m.polygon >> kPolygonIdAt & kPolygonIdBits);
 		added.fogged = (m.polygon & kFogBit) != 0;
+		added.move = m.move;
 		for (std::size_t k = 0; k < 3; ++k) {
 			added.diffuse[k] = static_cast<std::uint8_t>(m.diffuseAmbient >> (5 * k) & 31);
 			added.ambient[k] = static_cast<std::uint8_t>(m.diffuseAmbient >> (kAmbientAt + 5 * k) & 31);
@@ -319,6 +320,12 @@ std::vector<std::uint8_t> save(const Mesh &mesh) {
 		w.raw(m.ambient.data(), 3);
 		w.raw(m.specular.data(), 3);
 		w.raw(m.emission.data(), 3);
+		const formats::TextureMove move = m.move.value_or(formats::TextureMove{});
+		const std::uint8_t hasMove = m.move ? 1 : 0;
+		w.raw(&hasMove, 1);
+		for (const float part : {move.scaleS, move.scaleT, move.sine, move.cosine, move.translateS, move.translateT}) {
+			w.raw(&part, sizeof(part));
+		}
 	}
 	w.vector(mesh.links);
 	w.vector(mesh.billboards);
@@ -366,6 +373,15 @@ Result<Mesh> loadMesh(std::span<const std::uint8_t> bytes) {
 		r.raw(m.ambient.data(), 3);
 		r.raw(m.specular.data(), 3);
 		r.raw(m.emission.data(), 3);
+		formats::TextureMove move;
+		std::uint8_t hasMove = 0;
+		r.raw(&hasMove, 1);
+		for (float *part : {&move.scaleS, &move.scaleT, &move.sine, &move.cosine, &move.translateS, &move.translateT}) {
+			r.raw(part, sizeof(*part));
+		}
+		if (hasMove != 0) {
+			m.move = move;
+		}
 		mesh.materials.push_back(std::move(m));
 	}
 	r.vector(mesh.links);

@@ -53,12 +53,6 @@ struct MaterialLook {
 	bool operator==(const MaterialLook &) const = default;
 };
 
-// A texture's place on a material at a frame of a texture SRT animation, in units of the texture's size.
-struct TextureMove {
-	float scaleS = 1, scaleT = 1, sine = 0, cosine = 1, translateS = 0, translateT = 0;
-	bool operator==(const TextureMove &) const = default;
-};
-
 // The texture and palette a material wears at a frame of a texture pattern animation.
 struct TexturePick {
 	std::string texture, palette;

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -37,6 +38,7 @@ struct MeshMaterial {
 	std::array<std::uint8_t, 3> diffuse{}, ambient{}, specular{}, emission{};  // red, green, blue, 0 to 31
 	std::uint8_t polygonId = 0;  // polygon attribute bits 24-29, which edge marking compares (models.md, Materials)
 	bool fogged = false;         // bit 15 of them: fog covers it
+	std::optional<formats::TextureMove> move{};  // its own texture matrix, where no animation moves it
 	bool operator==(const MeshMaterial &) const = default;
 };
 
@@ -64,7 +66,7 @@ struct Mesh {
 };
 
 // The converter's name and version in cache keys: raise the version with any change to what toMesh makes.
-inline constexpr cache::Converter kMeshConverter{"model-mesh", 7};
+inline constexpr cache::Converter kMeshConverter{"model-mesh", 8};
 
 // Skinned models (render command 0x09) are refused: one model of the ROM is, and nothing needs it yet.
 [[nodiscard]] Result<Mesh> toMesh(const formats::Model &model);

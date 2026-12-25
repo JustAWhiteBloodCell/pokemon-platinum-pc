@@ -179,6 +179,30 @@ void visibilityAnimations() {
 	}
 }
 
+// A material's own texture matrix: each part only where its flag does not say it has none, and refused when cut short.
+void ownMoves() {
+	Blob material(44, 0);
+	const auto withFlags = [&](std::uint32_t flags, std::initializer_list<std::uint32_t> parts) {
+		Blob out = material;
+		test::put16(out, 30, flags);
+		for (const std::uint32_t part : parts) {
+			test::append(out, test::word(part));
+		}
+		return formats::ownTextureMove(out);
+	};
+	const auto none = withFlags(0x1FCE, {});
+	PT_CHECK(none && !*none);
+	const auto scaled = withFlags(0x1FCD, {0x2000, 0x1000});
+	PT_CHECK(scaled && *scaled == (formats::TextureMove{2, 1, 0, 1, 0, 0}));
+	const auto turned = withFlags(0x1FCB, {0x1000});  // sine 1, cosine 0
+	PT_CHECK(turned && *turned == (formats::TextureMove{1, 1, 1, 0, 0, 0}));
+	const auto whole = withFlags(0x1FC1, {0x2000, 0x1000, 0x10000000, 0xFFFFF000, 0x800});
+	PT_CHECK(whole && *whole == (formats::TextureMove{2, 1, 0, 1, -1, 0.5f}));
+	PT_CHECK(!withFlags(0x1FC1, {0x2000, 0x1000, 0x10000000, 0xFFFFF000}));
+	PT_CHECK(!withFlags(0x1FCB, {}));
+	PT_CHECK(!formats::ownTextureMove(std::span(material).first(31)));
+}
+
 void truncatedAndCorrupt() {
 	for (const Blob &good : {test::syntheticModelFile(), test::syntheticAnimationFile()}) {
 		const bool isModel = good[1] == 'M';
@@ -254,6 +278,7 @@ void converts() {
 	}
 
 	// Saved and loaded whole; any cut refused.
+	mesh->materials[0].move = formats::TextureMove{2, 0.5f, 1, 0, 0.25f, -1};
 	const auto bytes = convert::save(*mesh);
 	auto loaded = convert::loadMesh(bytes);
 	PT_CHECK(loaded && *loaded == *mesh);
@@ -384,6 +409,7 @@ int main() {
 	materialAnimations();
 	visibilityAnimations();
 	truncatedAndCorrupt();
+	ownMoves();
 	converts();
 	convertsNormals();
 	playersRom();

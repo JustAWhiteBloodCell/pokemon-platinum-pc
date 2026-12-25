@@ -1,11 +1,14 @@
 #include "formats/model.h"
 
+#include <algorithm>
 
 #include "rom/bytes.h"
 
 namespace pt::formats {
 
 namespace {
+
+constexpr std::size_t kMaterialSize = 44;  // without its texture matrix
 
 // Parameter bytes of each render command (models.md); 0x09 counts its own.
 constexpr int renderParams(std::uint8_t op) {
@@ -112,6 +115,39 @@ Result<std::vector<GeometryCommand>> readDisplayList(Bytes list) {
 }
 
 }  // namespace
+
+Result<std::optional<TextureMove>> ownTextureMove(std::span<const std::uint8_t> material) {
+	// Of the flags: it has a matrix, and that this has no scale, turn or shift.
+	constexpr unsigned kHas = 1, kNoScale = 2, kNoTurn = 4, kNoShift = 8;
+	constexpr float kUnits = 4096;
+	const Reader r(material);
+	PT_TRY(flags, r.u16(30));
+	if ((*flags & kHas) == 0) {
+		return std::optional<TextureMove>{};
+	}
+	TextureMove move;
+	std::size_t at = kMaterialSize;
+	const auto pair = [&](float &a, float &b) -> Result<void> {
+		PT_TRY(words, r.span(at, 8));
+		a = static_cast<float>(static_cast<std::int32_t>(rom::le32(*words, 0))) / kUnits;
+		b = static_cast<float>(static_cast<std::int32_t>(rom::le32(*words, 4))) / kUnits;
+		at += 8;
+		return {};
+	};
+	if ((*flags & kNoScale) == 0) {
+		PT_TRY(scale, pair(move.scaleS, move.scaleT));
+	}
+	if ((*flags & kNoTurn) == 0) {
+		PT_TRY(turn, r.span(at, 4));
+		move.sine = static_cast<float>(static_cast<std::int16_t>(rom::le16(*turn, 0))) / kUnits;
+		move.cosine = static_cast<float>(static_cast<std::int16_t>(rom::le16(*turn, 2))) / kUnits;
+		at += 4;
+	}
+	if ((*flags & kNoShift) == 0) {
+		PT_TRY(shift, pair(move.translateS, move.translateT));
+	}
+	return std::optional(move);
+}
 
 std::array<std::int32_t, 9> pivotRotation(unsigned index, bool negative, bool flipC, bool flipD, std::int32_t a, std::int32_t b) {
 	std::array<std::int32_t, 9> m{};
@@ -220,7 +256,7 @@ Result<Model> Model::read(Bytes block, std::size_t at, std::string name) {
 	}
 	for (const Named &entry : *named) {
 		const std::size_t o = materials + rom::le32(entry.entry, 0);
-		PT_TRY(m, r.span(o, 44));
+		PT_TRY(m, r.span(o, kMaterialSize));
 		Material material;
 		material.name = entry.name;
 		material.diffuseAmbient = rom::le32(*m, 4);
@@ -228,6 +264,12 @@ Result<Model> Model::read(Bytes block, std::size_t at, std::string name) {
 		material.polygon = rom::le32(*m, 12);
 		material.textureParameters = rom::le32(*m, 20);
 		material.flags = rom::le16(*m, 30);
+		PT_TRY(record, r.span(o, std::max<std::size_t>(rom::le16(*m, 2), kMaterialSize)));
+		auto move = ownTextureMove(*record);
+		if (!move) {
+			return std::unexpected(within("material " + entry.name, move.error()));
+		}
+		material.move = *move;
 		model.materials.push_back(std::move(material));
 	}
 	for (const auto &[offset, texture] : {std::pair{std::size_t{*texturePairs}, true}, {std::size_t{*palettePairs}, false}}) {
