@@ -210,8 +210,11 @@ std::optional<MedicineEnd> stepMedicine(Medicine &medicine, const MedicineArt &a
 	return medicine.frames == medicine.usedAt ? std::optional(MedicineEnd::Used) : std::nullopt;
 }
 
-std::uint16_t medicineHpShown(const Medicine &m) {
-	if (m.stage == MedicineStage::Choosing || m.stage == MedicineStage::Picking || m.stage == MedicineStage::NoEffect || m.frames < kCountFrom) {
+std::optional<std::uint16_t> medicineHpShown(const Medicine &m) {
+	if (m.stage != MedicineStage::Counting && m.stage != MedicineStage::Answer) {
+		return std::nullopt;
+	}
+	if (m.frames < kCountFrom) {
 		return m.from;
 	}
 	const int counted = (m.frames - kCountFrom) / kCountEvery + 1;  // a point on kCountFrom, then every kCountEvery

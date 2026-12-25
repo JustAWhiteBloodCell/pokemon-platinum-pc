@@ -553,6 +553,7 @@ void medicineTiming(const fs::Tree &tree) {
 		const formats::item::Item &record = items->records[c.item];
 		apps::Medicine m;
 		m.item = c.item;
+		PT_CHECK(!apps::medicineHpShown(m));  // each panel shows its own HP while a member is chosen
 		apps::pickForMedicine(m, *art, record, 0, member, sim::medicine::effect(member, record), {1, 2, 3}, kMid);
 		PT_CHECK(m.sounds == std::vector<std::uint16_t>{apps::kPocketChoiceSound});
 		int sound = 0, letters = 0, used = 0, full = 0;

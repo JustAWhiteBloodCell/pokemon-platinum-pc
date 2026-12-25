@@ -97,8 +97,8 @@ void askMove(Medicine &medicine, const MedicineArt &art, std::uint8_t member, st
 // One frame after the pick.
 [[nodiscard]] std::optional<MedicineEnd> stepMedicine(Medicine &medicine, const MedicineArt &art,
 													  const input::Actions &pressed, std::uint8_t each);
-// The HP the member's panel shows.
-[[nodiscard]] std::uint16_t medicineHpShown(const Medicine &medicine);
+// The HP the member's panel shows while an item's effect is told; none when it shows its own.
+[[nodiscard]] std::optional<std::uint16_t> medicineHpShown(const Medicine &medicine);
 // The buffers of the answer: the member's name, and the points restored.
 [[nodiscard]] MessageBuffers medicineBuffers(const Medicine &medicine);
 // The message over the party screen's picture `out`, in the field's message box, and for an item that makes a member

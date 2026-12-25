@@ -402,7 +402,7 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		}
 		std::vector<std::optional<PartyMemberShown>> shown = members_;
 		if (medicine_ && medicine_->member < shown.size() && shown[medicine_->member]) {
-			shown[medicine_->member]->hp = medicineHpShown(*medicine_);
+			shown[medicine_->member]->hp = medicineHpShown(*medicine_).value_or(shown[medicine_->member]->hp);
 		}
 		const bool labelled = std::ranges::any_of(shown, [](const auto &m) { return m && m->able; });
 		const bool contest = (labelled && !team_ && !medicine_) || (contestMenu_ && contestMenu_->dayCare);
