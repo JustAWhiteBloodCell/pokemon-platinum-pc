@@ -101,7 +101,7 @@ void experience() {
 	setStats(shedinja, d.species[1]);
 	PT_CHECK(shedinja.maxHp == 1 && shedinja.attack == up.attack);
 	PT_CHECK(up.maxHp == (100 + 0) * 6 / 100 + 6 + 10 && up.attack == 100 * 6 / 100 + 5 && up.hp == 7 + up.maxHp - 20);
-	PT_CHECK(g && g->learnt == std::vector<std::uint16_t>{10} && up.moves[1] == 10 && up.pp[1] == d.moves[10].pp);
+	PT_CHECK(g && g->learnt == (std::vector<Learnt>{{10, 5}}) && !g->waits && up.moves[1] == 10 && up.pp[1] == d.moves[10].pp);
 	PT_CHECK(up.friendship == me.friendship + 10);  // +5 at each of the two levels, below 100
 	// Friendship's bands (battle.md, Friendship): the step is by the value before it, and stops at 255.
 	PT_CHECK(befriended(99, kLevelUpFriendship) == 104 && befriended(100, kLevelUpFriendship) == 103);
@@ -127,6 +127,14 @@ void experience() {
 	g = gain(full, foe, Kind::Wild, d);
 	PT_CHECK(g && full.level == 8 && g->learnt.empty() && full.moves == (std::array<std::uint16_t, 4>{33, 10, 52, 98}));
 	PT_CHECK(full.effort == (std::array<std::uint8_t, 6>{255, 254, 0, 1, 0, 0}));
+	// The first move of level 7 waits; from the next entry on the other one does, and with it known none.
+	PT_CHECK(g && g->waits == (LearnPlace{7, 1}));
+	std::vector<Learnt> learnt;
+	auto waits = learnMoves(full, {7, 2}, d, learnt);
+	PT_CHECK(waits && *waits == (LearnPlace{7, 2}) && learnt.empty());
+	full.moves[3] = 45;
+	waits = learnMoves(full, {7, 2}, d, learnt);
+	PT_CHECK(waits && !*waits && learnt.empty());
 	foe.species = 9;
 	PT_CHECK(!gain(full, foe, Kind::Wild, d));
 }
@@ -202,7 +210,7 @@ void gamesExperience() {
 		                (b.level == c.before.level ||
 		                 (b.maxHp == c.stats[0] && b.attack == c.stats[1] && b.defence == c.stats[2] &&
 		                  b.speed == c.stats[3] && b.spAttack == c.stats[4] && b.spDefence == c.stats[5])) &&
-		                b.hp == c.hpAfter && (c.learnt == 0 ? g->learnt.empty() : g->learnt == std::vector{c.learnt});
+		                b.hp == c.hpAfter && (c.learnt == 0 ? g->learnt.empty() : (g->learnt.size() == 1 && g->learnt[0].move == c.learnt));
 		same += ok;
 		if (!ok)
 			std::printf("battle_party_test: experience from %u to %u (game %u), level %u (game %u), hp %u (game %u)\n",

@@ -202,7 +202,78 @@ void playBerry(std::deque<Beat> &beats, const BattleText &text, const Pacing &pa
 	beats.push_back(said);
 }
 
+std::vector<std::uint16_t> secondBuffer(const Beat &line, const BattleText &text) {
+	if (line.move != 0) {
+		return line.move < text.moves.size() ? characters(text.moves[line.move]) : std::vector<std::uint16_t>{};
+	}
+	return line.item != 0 ? itemName(text, line.item) : numberCodes(line.number);
+}
+
+void playLearnt(std::deque<Beat> &beats, const sim::battle::Gain &gain, std::uint8_t level, std::uint8_t side,
+				std::size_t nameLength, std::uint8_t member, const BattleText &text, const Pacing &pacing) {
+	for (const sim::battle::Learnt &learnt : gain.learnt) {
+		if (learnt.level != level) {
+			continue;
+		}
+		Beat named{.move = learnt.move};
+		const std::size_t moveLength = secondBuffer(named, text).size();
+		Beat said = line(text, pacing, kBattleBank, kLearnt, side, pacing.hold, nameLength, moveLength);
+		said.move = learnt.move;
+		beats.push_back(said);
+	}
+	if (gain.waits && level >= gain.waits->level) {
+		beats.push_back({.kind = Beat::Kind::Learn, .side = member, .number = level});
+	}
+}
+
 }  // namespace battle_parts
+
+namespace {
+
+// Party member `member`'s experience (battle-view.md, Playing): its line, then each level reached and the moves it
+// brings. The fighter's bar fills on the way; one on the bench has the lines alone.
+void playGain(BattleScreen &screen, const sim::battle::Gain &gain, std::uint8_t member, const BattleText &text,
+			  const Pacing &pacing) {
+	const bool fighter = member == screen.fighting && !screen.coming;
+	if (gain.experience == 0 || (!fighter && member >= screen.party.size())) {
+		return;
+	}
+	const Battler &gainer = fighter ? screen.shown.battlers[0] : screen.party[member];
+	const auto side = static_cast<std::uint8_t>(fighter ? 0 : kFirstMember + member);
+	const std::size_t nameLength = battlerName(gainer, text).size();
+	const bool traded = fighter ? screen.traded : gainer.trainerId != screen.trainerId;
+	std::uint8_t level = gainer.level;
+	Beat gained = line(text, pacing, kBattleBank, traded ? kBoosted : kGained, side, pacing.hold, nameLength);
+	gained.number = gain.experience;
+	screen.beats.push_back(gained);
+	const auto reach = [&] {
+		++level;
+		if (fighter) {
+			screen.beats.push_back({Beat::Kind::Level, 0, 0, 0, 0, 0, 0, 0});
+		}
+		Beat grew = line(text, pacing, kBattleBank, kGrew, side, pacing.hold, nameLength);
+		grew.number = level;
+		screen.beats.push_back(grew);
+		playLearnt(screen.beats, gain, level, side, nameLength, member, text, pacing);
+	};
+	if (!fighter) {
+		for (std::uint8_t k = 0; k < gain.levels; ++k) {
+			reach();
+		}
+		return;
+	}
+	const std::uint32_t to = screen.exp + gain.experience;
+	while (screen.growth && level < 100) {
+		const std::uint32_t next = (*screen.growth)[level + 1];
+		screen.beats.push_back({Beat::Kind::Exp, 0, 0, 0, 0, 0, 0, std::min(to, next)});
+		if (to < next) {
+			break;
+		}
+		reach();
+	}
+}
+
+}  // namespace
 
 void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::optional<BattleState> &after,
 			  std::optional<sim::wild::Outcome> outcome, const sim::battle::Data &data, const BattleText &text,
@@ -286,25 +357,12 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 	if (won && wild) {
 		screen.beats.push_back({Beat::Kind::Victory});
 	}
-	if (turn.gain && turn.gain->experience > 0) {
-		std::uint8_t level = screen.shown.battlers[0].level;
-		std::uint32_t total = screen.exp;
-		Beat gained = line(screen, text, pacing, kBattleBank, screen.traded ? kBoosted : kGained, 0, pacing.hold);
-		gained.number = turn.gain->experience;
-		screen.beats.push_back(gained);
-		const std::uint32_t to = total + turn.gain->experience;
-		while (screen.growth && level < 100) {
-			const std::uint32_t next = (*screen.growth)[level + 1];
-			screen.beats.push_back({Beat::Kind::Exp, 0, 0, 0, 0, 0, 0, std::min(to, next)});
-			if (to < next) {
-				break;
-			}
-			++level;
-			screen.beats.push_back({Beat::Kind::Level, 0, 0, 0, 0, 0, 0, 0});
-			Beat grew = line(screen, text, pacing, kBattleBank, kGrew, 0, pacing.hold);
-			grew.number = level;
-			screen.beats.push_back(grew);
+	if (!turn.gains.empty()) {
+		for (const sim::battle::Turn::MemberGain &g : turn.gains) {
+			playGain(screen, g.gain, g.member, text, pacing);
 		}
+	} else if (turn.gain) {
+		playGain(screen, *turn.gain, screen.fighting, text, pacing);
 	}
 	if (won && !wild) {
 		screen.beats.push_back({Beat::Kind::Victory});
@@ -318,6 +376,9 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		screen.shown = *after;
 		screen.shown.battlers[0].hp = before.battlers[0].hp;
 		screen.shown.battlers[1].hp = before.battlers[1].hp;
+		if (!screen.coming && screen.growth && turn.gain) {
+			screen.shown.battlers[0].level = before.battlers[0].level;  // its Level beats raise it
+		}
 		if (screen.coming) {
 			// The fighter stays drawn until its SendIn beat.
 			const std::uint16_t comingHp = screen.coming->hp;

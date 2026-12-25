@@ -8,6 +8,7 @@
 #include <optional>
 #include <vector>
 
+#include "apps/battle_learn.h"
 #include "apps/battle_screen_trainer.h"
 #include "apps/battle_view.h"
 #include "apps/game_audio.h"
@@ -74,8 +75,9 @@ struct Beat {
 	// Sound: asks for sequence `number`; Foe: hides the foe's sprite (number 0) or shows it (1); Cry: asks for species
 	// `number`'s cry in mode `entry`, panned to `side`'s place; Stop: ends sequence `number`; Victory: its music starts.
 	// Away: hides battler `side`'s sprite between a two-turn move's turns (number 1) or shows it again (0). They take
-	// no frame. Trainer: the foes' trainer `side`, 0 or 1, slides in (number 1) or out (0).
-	enum class Kind : std::uint8_t { Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry, Stop, Victory, Trainer, Away };
+	// no frame. Learn: party member `side`'s level `number` brought a move that waits (MoveQuestion), and the beat stays
+	// until BattlePlay takes it away. Trainer: the foes' trainer `side`, 0 or 1, slides in (number 1) or out (0).
+	enum class Kind : std::uint8_t { Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry, Stop, Victory, Trainer, Away, Learn };
 	Kind kind = Kind::Line;
 	std::uint16_t bank = 0, entry = 0;  // Line: the message
 	std::uint8_t side = 0;              // Line: whose name buffer 0 holds, kPlayerSide the player's, kFoeTrainer
@@ -88,10 +90,12 @@ struct Beat {
 	std::int8_t pan = 0;                // Sound: the game's pan, -127 (left) to 127; 0 plays it unpanned
 	formats::move_animation::Sweep sweep{};  // Sound: how the pan moves
 	std::uint16_t page = 0;                  // Line: the message's page
+	std::uint16_t move = 0;                  // Line: when not 0, buffer 1 holds this move's name in place of `number`
 	bool operator==(const Beat &) const = default;
 };
 
 inline constexpr std::uint8_t kPlayerSide = 4, kFoeTrainer = 5;  // past a double battle's battlers
+inline constexpr std::uint8_t kFirstMember = 6;                  // and party member m is kFirstMember + m
 
 // Pockets: the field's pocket screen, which BattlePlay steps and draws while it is up. Targets: a double battle's
 // choice of the battler a move aims at.
@@ -131,6 +135,7 @@ struct BattleScreen {
 	// entry is drawn with the battle's HP.
 	std::vector<sim::battle::Battler> party;
 	std::uint8_t fighting = 0;
+	std::uint32_t trainerId = 0;               // the player's: another's Pokémon has the boosted experience line
 	bool mustSwitch = false;                   // the fighter fainted: the members, with no way back, until one is sent
 	// Baton Pass's move slot while the members are open to pick who it passes to (battle-moves.md, Baton Pass).
 	std::optional<std::uint8_t> passing;
@@ -161,6 +166,7 @@ struct BattleScreen {
 	bool trainerDue = true;  // the pass before the next turn's menu, when they may speak, has not come yet
 	std::optional<std::uint32_t> trainerOff;
 	std::uint8_t trainerShown = 0;  // which trainer it is: 0, a single battle has one
+	std::optional<MoveQuestion> learn;     // while a Learn beat is first
 	std::vector<std::uint16_t> sounds;      // what the last step's Sound beats asked for
 	std::vector<Cry> cries;                 // and its Cry beats
 	std::vector<PannedSound> panned;        // and its Sound beats with a pan
@@ -276,6 +282,7 @@ struct DoubleScreen {
 	std::array<std::array<std::vector<std::uint16_t>, 2>, 2> trainerNames;
 	std::optional<std::uint32_t> trainerOff;
 	std::uint8_t trainerShown = 0;
+	std::optional<MoveQuestion> learn;  // as BattleScreen's
 };
 // The target grid by cursor: top left, top right, bottom left, bottom right.
 inline constexpr std::array<std::uint8_t, 4> kDoubleTargets{3, 1, 0, 2};
@@ -332,7 +339,8 @@ public:
 	[[nodiscard]] static rom::Result<BattlePlay> create(const rom::Image &image, const fs::Tree &tree);
 	// Whether the battle has the frame: Game has one, single or double, or the last one's messages are still shown.
 	[[nodiscard]] bool active(const Game &game) const {
-		return screen_.has_value() || doubleScreen_.has_value() || game.battle().has_value() || game.doubles().has_value();
+		return screen_.has_value() || doubleScreen_.has_value() || game.battle().has_value() || game.doubles().has_value() ||
+			   game.moveWaiting().has_value();
 	}
 	// One frame: opens the screen if a battle began, steps it, and plays a choice. When Game refuses a choice, the menu
 	// stays up and the error is returned.
@@ -392,6 +400,12 @@ private:
 	[[nodiscard]] rom::Result<void> loadTrainers(const std::array<std::uint16_t, 2> &trainers);
 	// The trainer's line before the next turn's menu, once both sides are out.
 	void sayDue(const Game &game);
+	// The frame of a Learn beat at the front of `beats`: opens the question the game waits with, steps it and gives the
+	// game its answer; a beat nobody asks about goes. Returns whether a question had the frame.
+	[[nodiscard]] rom::Result<bool> stepLearning(Game &game, std::deque<Beat> &beats, std::optional<MoveQuestion> &learn,
+												 const input::Actions &pressed);
+	// The player's battlers' moves on the open screen as the game has them now.
+	void showMoves(const Game &game);
 	// step for a double battle: opens its screen and art, steps it, and plays both choices through Game::chooseDouble.
 	[[nodiscard]] rom::Result<void> stepDouble(Game &game, const input::Actions &pressed, const input::Pointer &pointer);
 

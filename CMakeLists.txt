@@ -460,11 +460,11 @@ add_test(NAME rng COMMAND rng_test)
 add_executable(fishing_test tests/fishing_test.cpp)
 target_link_libraries(fishing_test PRIVATE pt_encounter pt_battle)
 add_test(NAME fishing COMMAND fishing_test)
-add_library(pt_wild STATIC src/sim/wild.cpp src/sim/wild_begin.cpp src/sim/wild_choose.cpp src/sim/wild_save.cpp
+add_library(pt_wild STATIC src/sim/wild.cpp src/sim/wild_begin.cpp src/sim/wild_choose.cpp src/sim/wild_learn.cpp src/sim/wild_save.cpp
 	src/sim/bag.cpp src/sim/medicine.cpp src/sim/battle_medicine.cpp src/sim/machine.cpp src/sim/form.cpp
 	src/sim/evolution.cpp)
 target_link_libraries(pt_wild PUBLIC pt_battle pt_boxes pt_encounter pt_fs pt_save)
-add_executable(wild_test tests/wild_test.cpp tests/wild_items_test.cpp tests/wild_kinds_test.cpp)
+add_executable(wild_test tests/wild_test.cpp tests/wild_learn_test.cpp tests/wild_items_test.cpp tests/wild_kinds_test.cpp)
 target_link_libraries(wild_test PRIVATE pt_wild)
 add_test(NAME wild COMMAND wild_test)
 add_executable(battle_play_on_test tests/battle_play_on_test.cpp)
@@ -548,7 +548,7 @@ endforeach()
 # A battle drawn on one screen (docs/design/battle-view.md).
 add_library(pt_battle_view_core STATIC src/apps/battle_view.cpp)
 target_link_libraries(pt_battle_view_core PUBLIC pt_assets pt_render pt_text)
-add_library(pt_battle_screen STATIC src/apps/battle_screen.cpp src/apps/battle_screen_double.cpp
+add_library(pt_battle_screen STATIC src/apps/battle_learn.cpp src/apps/battle_screen.cpp src/apps/battle_screen_double.cpp
 	src/apps/battle_screen_draw.cpp src/apps/battle_screen_play.cpp src/apps/battle_screen_trainer.cpp
 	src/apps/battle_screen_turn.cpp)
 target_link_libraries(pt_battle_screen PUBLIC pt_battle_view_core pt_play_core pt_pocket_screen pt_input)

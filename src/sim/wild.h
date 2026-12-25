@@ -103,6 +103,14 @@ inline constexpr std::uint32_t cyclesPerFrame = 560190, cyclesPerSecond = 335139
 // `frames` more of play.
 void advance(PlayTime &time, std::uint32_t frames);
 
+// A move a member's level brings while it knows four (battle.md, A fifth move): the player says which it takes the place
+// of (learn). `place` is where the member's learnset stands.
+struct Learning {
+	std::uint8_t member = 0;
+	battle::LearnPlace place;
+	bool operator==(const Learning &) const = default;
+};
+
 // Everything of this part of the game that the simulation reads, saved with the rest of the state.
 struct State {
 	// The field's generator (rng.md, G1). Only the encounter's draws and the wild Pokémon's are made: the other draws
@@ -159,6 +167,9 @@ struct State {
 	std::uint8_t levelled = 0;
 	std::optional<evolution::Evolving> evolving;
 	std::vector<evolution::Evolved> evolved;
+	// The members with a move that waits for the player's answer (learn), in the order they gained; until none does, the
+	// battle takes no choice, and one that has ended keeps the field and evolution waiting. A lost battle clears them.
+	std::vector<Learning> learning;
 	// The rod in the water (fishing.h): the field waits while it is out.
 	std::optional<fishing::Cast> cast;
 	bool operator==(const State &) const = default;
@@ -289,7 +300,7 @@ struct Choice {
 // Caught, and the wild Pokémon joins the party (catch), its gains none. In a Frontier facility's battle (beginFacility)
 // no experience is given and no money paid or lost; Run forfeits, ending it at once as Lost; both sides' last Pokémon
 // fainting together is Lost; at the end the party set aside comes back as it was. Refused: anything but a Switch while
-// waiting, an Item in a Frontier facility's battle, a question waiting (State::switchOffered), and whatever
+// waiting, an Item in a Frontier facility's battle, a question waiting (State::switchOffered, State::learning), and whatever
 // battle::step refuses. On an error the state is unchanged. Under SHIFT, when the trainer sends in its next Pokémon and
 // another party member can fight, the battle asks whether to switch (State::switchOffered).
 [[nodiscard]] Result<battle::Turn> choose(State &state, const World &world, const Choice &choice);
@@ -299,6 +310,13 @@ struct Choice {
 // the fighter in. Refused: no question waiting, and a member that is out, has fainted or does not exist. On an error
 // the state is unchanged.
 [[nodiscard]] Result<void> answer(State &state, const World &world, std::optional<std::uint8_t> member);
+
+// The move State::learning's first asks about; none when nothing is asked.
+[[nodiscard]] std::optional<std::uint16_t> moveWaiting(const State &state, const battle::Data &data);
+// Answers it: the move takes `slot` of the member, at full PP, in the party and in the battle that is on; with none it
+// is given up. The member's next move that finds four known then waits, or the next member's. A slot under Mimic keeps
+// the copied move in the battle. Refused: no move waits, a slot past the fourth. On an error the state is unchanged.
+[[nodiscard]] Result<void> learn(State &state, const battle::Data &data, std::optional<std::uint8_t> slot);
 
 // A turn of the double battle that is on (battle::step): the moves of battlers 0 and 2, in that order, a
 // fainted one's ignored. Each battler's experience is given as a foe falls. When it ends, the members out take back

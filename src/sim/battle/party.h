@@ -93,9 +93,16 @@ inline constexpr std::array<int, 3> kLeaderFriendship{3, 2, 1};
 // the total stays within 510; for each level reached, stats again from base stats, IVs, effort values and nature,
 // HP up by as much as its maximum, the friendship up by its band (kLevelUpFriendship), and the moves learnt at that
 // level into empty slots. Refused: a species or growth rate the data does not have.
+// A move that finds four known is not learnt, nor any after it: Gain::waits says where learnMoves goes on.
 // `share`: how many of the party took part and stand; each gets the experience / share, rounded down, before the
 // trainer and traded factors (battle.md, Switching). `place`: the battle's (BattleState::place), for the friendship.
 [[nodiscard]] Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data, bool traded = false,
                                 std::uint8_t share = 1, std::uint8_t place = 0);
+
+// Goes through `b`'s learnset from `from` to the end of its level, level by level and each in the learnset's order
+// (battle.md, Experience): a known move is passed over, one with an empty slot is learnt, into `learnt`, and one that
+// finds four known ends it: its place is returned. Refused: a species with no learnset or a move the data does not have.
+[[nodiscard]] Result<std::optional<LearnPlace>> learnMoves(Battler &b, LearnPlace from, const Data &data,
+                                                           std::vector<Learnt> &learnt);
 
 }  // namespace pt::sim::battle

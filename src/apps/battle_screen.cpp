@@ -375,6 +375,9 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 		return std::nullopt;
 	}
 	Beat &beat = screen.beats.front();
+	if (beat.kind == Beat::Kind::Learn) {
+		return std::nullopt;
+	}
 	bool finished = false;
 	if (beat.kind == Beat::Kind::SendIn) {
 		if (screen.coming) {

@@ -34,7 +34,7 @@ constexpr std::uint16_t kWildAppeared = 965, kGo = 979, kWhatWill = 921, kComman
 						kHpNumbers = 937, kMissed = 12, kNoEffect = 27, kFainted = 30, kCritical = 774,
 						kNotVery = 779, kSuper = 780, kGotAway = 781, kNoRunning = 793, kGained = 1,
 						kNoItems = 593, kForfeitQuestion = 955, kForfeited = 956, kYesNoWords = 940,
-						kBoosted = 2, kGrew = 3, kComeBack = 985, kSwitchQuestion = 835, kSwitchWords = 1215, kCancelWord = 928, kThrew = 857, kBrokeFree = 863, kCaught = 867;
+						kBoosted = 2, kGrew = 3, kLearnt = 4, kComeBack = 985, kSwitchQuestion = 835, kSwitchWords = 1215, kCancelWord = 928, kThrew = 857, kBrokeFree = 863, kCaught = 867;
 
 // Where a menu's four entries are drawn, in rows of two (Fight and Bag over Pokémon and Run; the moves; the double
 // battle's targets): each column's and row's text, its left edge and top. The cursor is drawn kCursorLead to the left
@@ -387,6 +387,14 @@ std::optional<std::uint16_t> berryHeal(const Battler &shown, const std::optional
 
 void playBerry(std::deque<Beat> &beats, const BattleText &text, const Pacing &pacing, std::uint8_t battler,
 			   std::uint16_t form, std::size_t nameLength, std::uint16_t item, std::uint16_t hp);
+
+// The moves of `gain` that level `level` brought: a line for each learnt, and a Learn beat of party member `member` from
+// the first that waits on. `side` and `nameLength` are the lines'.
+void playLearnt(std::deque<Beat> &beats, const sim::battle::Gain &gain, std::uint8_t level, std::uint8_t side,
+				std::size_t nameLength, std::uint8_t member, const BattleText &text, const Pacing &pacing);
+
+// A line's buffer 1: its item's or move's name, else its number.
+std::vector<std::uint16_t> secondBuffer(const Beat &line, const BattleText &text);
 
 // The menu for the first standing battler of the player's from `from` on, or the end of asking. In a multi battle
 // the partner's battler 2 chooses for itself (battle-doubles.md, Multi battles): only battler 0 is asked.

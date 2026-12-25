@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "sim/battle_medicine.h"
+#include "sim/machine.h"
 #include "sim/options.h"
 
 #include "apps/battle_screen_parts.h"
@@ -140,7 +141,15 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 	cries_.clear();
 	doubleScreen_->party = game.wild().party;
 	doubleScreen_->out = game.wild().doublesMembers;
-	const auto choices = stepDoubleScreen(*doubleScreen_, pressed, data_, pacing_, drain_, pointer);
+	doubleScreen_->sounds.clear();
+	doubleScreen_->cries.clear();
+	doubleScreen_->panned.clear();
+	doubleScreen_->stopped.clear();
+	auto asked = stepLearning(game, doubleScreen_->beats, doubleScreen_->learn, pressed);
+	if (!asked) {
+		return std::unexpected(asked.error());
+	}
+	const auto choices = *asked ? std::nullopt : stepDoubleScreen(*doubleScreen_, pressed, data_, pacing_, drain_, pointer);
 	sounds_ = doubleScreen_->sounds;
 	cries_ = doubleScreen_->cries;
 	panned_ = doubleScreen_->panned;
@@ -206,6 +215,12 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 	}
 	if (!screen_) {
 		if (!game.battle()) {
+			// A state loaded among the questions after the battle's end has no screen for them: the moves are given up.
+			while (game.moveWaiting()) {
+				if (auto kept = game.learnMove(std::nullopt); !kept) {
+					return kept;
+				}
+			}
 			return {};
 		}
 		const BattleState &state = *game.battle();
@@ -246,6 +261,7 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 	}
 	screen_->party = game.wild().party;
 	screen_->fighting = game.wild().fighting;
+	screen_->trainerId = game.wild().trainerId;
 	screen_->playerName = playerName_;
 	bag_ = game.wild().bag;
 	sounds_.clear();
@@ -254,7 +270,12 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 	screen_->cries.clear();
 	screen_->panned.clear();
 	screen_->stopped.clear();
-	std::optional<sim::wild::Choice> choice = screen_->menu == BattleMenu::Pockets
+	auto asked = stepLearning(game, screen_->beats, screen_->learn, pressed);
+	if (!asked) {
+		return std::unexpected(asked.error());
+	}
+	std::optional<sim::wild::Choice> choice = *asked ? std::nullopt
+											  : screen_->menu == BattleMenu::Pockets
 												  ? stepPockets(game, pressed)
 												  : stepBattleScreen(*screen_, pressed, pacing_, drain_, pointer);
 	sounds_.insert(sounds_.end(), screen_->sounds.begin(), screen_->sounds.end());
@@ -301,6 +322,7 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 			const Battler &in = game.battle()->battlers[0];
 			screen_->look(fighterLooks(in, data_, in.trainerId != game.wild().trainerId));
 		}
+		showMoves(game);
 		screen_->mustSwitch = sim::wild::waiting(game.wild());
 		if (game.wild().switchOffered) {
 			askSwitch(*screen_, game.wild().trainer, data_, text_, pacing_);
@@ -337,6 +359,77 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		screen_.reset();
 	}
 	return {};
+}
+
+Result<bool> BattlePlay::stepLearning(Game &game, std::deque<Beat> &beats, std::optional<MoveQuestion> &learn,
+									  const input::Actions &pressed) {
+	const auto asks = [&] { return !beats.empty() && beats.front().kind == Beat::Kind::Learn; };
+	const sim::wild::State &wild = game.wild();
+	if (!learn && game.moveWaiting() && std::ranges::none_of(beats, [](const Beat &b) { return b.kind == Beat::Kind::Learn; })) {
+		const auto &[member, place] = wild.learning.front();  // a state loaded among the questions
+		beats.push_back({.kind = Beat::Kind::Learn, .side = member, .number = place.level});
+	}
+	while (!learn && asks()) {
+		const std::optional<std::uint16_t> move = game.moveWaiting();
+		if (!move || wild.learning.front().member != beats.front().side ||
+			wild.learning.front().place.level != beats.front().number) {
+			beats.pop_front();
+			continue;
+		}
+		const auto nameOf = [&](std::uint16_t id) {
+			return id < text_.moves.size() ? characters(text_.moves[id]) : std::vector<std::uint16_t>{};
+		};
+		const Battler &member = wild.party[wild.learning.front().member];
+		learn.emplace();
+		learn->name = battlerName(member, text_);
+		learn->move = nameOf(*move);
+		learn->hidden[kLearnMoves] = sim::machine::hidden(game.machineMoves(), *move);
+		for (std::size_t k = 0; k < kLearnMoves; ++k) {
+			learn->known[k] = nameOf(member.moves[k]);
+			learn->hidden[k] = sim::machine::hidden(game.machineMoves(), member.moves[k]);
+		}
+		return true;
+	}
+	if (!learn) {
+		return false;
+	}
+	const std::uint16_t entry = std::to_underlying(learn->line);
+	const formats::Message *message = messageOf(text_, kBattleBank, entry);
+	const std::uint16_t pages = message != nullptr ? pagesOf(*message) : std::uint16_t{0};
+	const Beat time = line(text_, pacing_, kBattleBank, entry, 0, pacing_.hold, learn->name.size(), learn->move.size());
+	stepLearn(*learn, pressed, pages, {time.out, time.frames});
+	if (learn->answered) {
+		if (auto taken = game.learnMove(*learn->answered); !taken) {
+			learn.reset();
+			beats.pop_front();
+			return std::unexpected(Error{"the battle refused the new move: " + taken.error().message});
+		}
+		showMoves(game);
+	}
+	if (learn->done) {
+		learn.reset();  // the beat stays: the level may bring another
+	}
+	return true;
+}
+
+void BattlePlay::showMoves(const Game &game) {
+	if (screen_ && game.battle() && !screen_->coming) {
+		const Battler &fighter = game.battle()->battlers[0];
+		screen_->shown.battlers[0].moves = fighter.moves;
+		screen_->shown.battlers[0].pp = fighter.pp;
+		const FighterLooks looks = fighterLooks(fighter, data_, screen_->traded);
+		screen_->moveTypes = looks.moveTypes;
+		screen_->maxPp = looks.maxPp;
+		screen_->sendsBack = looks.sendsBack;
+	}
+	if (doubleScreen_ && game.doubles()) {
+		for (std::size_t k = 0; k < doubleScreen_->looks.size(); ++k) {
+			const Battler &out = game.doubles()->battlers[2 * k];
+			doubleScreen_->shown.battlers[2 * k].moves = out.moves;
+			doubleScreen_->shown.battlers[2 * k].pp = out.pp;
+			doubleScreen_->looks[k] = fighterLooks(out, data_, false);
+		}
+	}
 }
 
 void BattlePlay::sayDue(const Game &game) {

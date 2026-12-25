@@ -42,6 +42,7 @@ Result<void> beginDouble(State &state, const World &world, std::uint16_t number,
 Result<void> beginTwoFoes(State &state, const World &world, const TrainerStart &start);
 Result<battle::Turn> chooseMarsh(State &state, const World &world, const Choice &choice);
 void giveBack(battle::Battler &entry, const battle::Battler &out);
+void asksFor(State &state, std::uint8_t member, const battle::Gain &gain);
 
 
 

@@ -104,12 +104,20 @@ void begins() {
 	PT_CHECK(wild::beginFacility(none, w, fainted) && none.fighting == 1);
 }
 
-// Won: the three foes come in turn; no experience, prize or Pokédex mark; the party comes back as it was.
+// Won: the three foes come in turn; no experience, prize or Pokédex mark, and no move asked about, though each level
+// brings one and four are known; the party comes back as it was.
 void won() {
-	const wild::World w = world();
+	wild::World w = world();
+	for (std::uint8_t level = 1; level <= 100; ++level) {
+		w.battle.learnsets[kOwnSpecies].push_back({level, 5});
+	}
 	wild::State s = player();
 	const wild::State before = s;
-	PT_CHECK(wild::beginFacility(s, w, start(200, 60, 1)));
+	wild::FacilityStart f = start(200, 60, 1);
+	for (Battler &b : f.party) {
+		b.moves = {kTackle, 1, 2, 3};
+	}
+	PT_CHECK(wild::beginFacility(s, w, f));
 	std::uint8_t seen = 0;
 	std::size_t gains = 0;
 	for (int i = 0; i < 60 && s.battle; ++i) {
@@ -120,7 +128,7 @@ void won() {
 		}
 		seen = static_cast<std::uint8_t>(seen | 1u << s.enemyMember);
 	}
-	PT_CHECK(!s.battle && s.last == wild::Outcome::Won && seen == 7 && gains == 0);
+	PT_CHECK(!s.battle && s.last == wild::Outcome::Won && seen == 7 && gains == 0 && s.learning.empty());
 	PT_CHECK(!s.keptParty && s.party == before.party && s.money == before.money && s.dexSeen == before.dexSeen);
 	PT_CHECK(s.trainer == 0 && s.participants == 0);
 }

@@ -12,6 +12,8 @@
 namespace pt::sim::wild {
 namespace {
 
+constexpr const char *kLearnFirst = "wild: answer the question about the new move first";
+
 std::unexpected<Error> fail(std::string message) {
 	return std::unexpected(Error{std::move(message)});
 }
@@ -26,6 +28,7 @@ void endBattle(State &next) {
 	next.shift = false;
 	if (next.last == Outcome::Lost) {
 		next.levelled = 0;
+		next.learning.clear();
 	}
 	if (next.keptParty) {
 		next.foughtParty = std::move(next.party);
@@ -104,6 +107,9 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	}
 	if (state.battle->marsh) {
 		return chooseMarsh(state, world, choice);
+	}
+	if (moveWaiting(state, world.battle)) {
+		return fail(kLearnFirst);
 	}
 	if (state.switchOffered) {
 		return fail("wild: answer the question whether to switch first");
@@ -289,6 +295,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			if (gained->levels > 0) {
 				next.levelled = static_cast<std::uint8_t>(next.levelled | 1u << m);
 			}
+			asksFor(next, static_cast<std::uint8_t>(m), *gained);
 			turn->gains.push_back({.gain = std::move(*gained), .member = static_cast<std::uint8_t>(m)});
 		}
 		if (next.trainer != 0 && b.reserves > 0) {
@@ -335,6 +342,9 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 Result<void> answer(State &state, const World &world, std::optional<std::uint8_t> member) {
 	if (!state.switchOffered || !state.battle) {
 		return fail("wild: no question whether to switch is waiting");
+	}
+	if (moveWaiting(state, world.battle)) {
+		return fail(kLearnFirst);
 	}
 	State next = state;
 	next.switchOffered = false;
@@ -392,6 +402,9 @@ Result<void> replaceDouble(State &state, const World &world, std::uint8_t member
 	if (!state.doubles || state.doubles->replacing == battle::kNoBattler) {
 		return fail("wild: no battler waits for a member to come in");
 	}
+	if (moveWaiting(state, world.battle)) {
+		return fail(kLearnFirst);
+	}
 	if (member >= state.party.size() || !battle::able(state.party[member]) || member == state.doublesMembers[0] ||
 	    member == state.doublesMembers[1]) {
 		return fail(std::format("wild: member {} cannot come in: out, fainted or not in the party", member));
@@ -416,6 +429,9 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
                                            const std::array<battle::Choice, 2> &choices) {
 	if (!state.doubles) {
 		return fail("wild: no double battle is on");
+	}
+	if (moveWaiting(state, world.battle)) {
+		return fail(kLearnFirst);
 	}
 	if (state.doubles->replacing != battle::kNoBattler) {
 		return fail("wild: a member must come in before the next turn");
@@ -444,6 +460,7 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 		if (g.gain.levels > 0) {
 			next.levelled = static_cast<std::uint8_t>(next.levelled | 1u << next.doublesMembers[g.battler / 2]);
 		}
+		asksFor(next, next.doublesMembers[g.battler / 2], g.gain);
 	}
 	// A foe sent in at the turn's end is seen (battle-doubles.md, Multi battles: a foe's replacement).
 	for (const std::uint8_t foe : {std::uint8_t{1}, std::uint8_t{3}}) {
@@ -464,6 +481,7 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 		const std::uint32_t lost = battle::moneyLost(next.party, next.badges, next.money, world.battle);
 		next.money -= lost;
 		next.levelled = 0;
+		next.learning.clear();
 	} else {
 		constexpr std::uint32_t moneyLimit = 999999;
 		// A multi battle pays both trainers' prizes (battle-doubles.md, Multi battles).

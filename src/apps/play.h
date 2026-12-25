@@ -77,6 +77,12 @@ public:
 	// The answer to SHIFT's question after a trainer's send-in (sim::wild::answer): a member to send in, or none. On an
 	// error the state is unchanged.
 	[[nodiscard]] rom::Result<void> answer(std::optional<std::uint8_t> member);
+	// The move that a member's new level brings while it knows four (sim::wild::moveWaiting), for the player to answer
+	// with learnMove; the battle, or the field and evolution after its end, wait for it. Without the evolution's scene
+	// (PlayOptions::evolutionScene) nobody is asked and the move is given up.
+	[[nodiscard]] std::optional<std::uint16_t> moveWaiting() const;
+	// It takes `slot`, or is given up with none (sim::wild::learn). On an error the state is unchanged.
+	[[nodiscard]] rom::Result<void> learnMove(std::optional<std::uint8_t> slot);
 	// The mart a script opened (commands 327 and 328), which waits until closeShop(): what it sells, by the badges
 	// now (script::shopItems). An error when no shop is open or the ROM's list is refused.
 	[[nodiscard]] rom::Result<std::vector<std::uint16_t>> shopStock() const;

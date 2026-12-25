@@ -231,6 +231,32 @@ std::uint32_t moneyLost(std::span<const Battler> party, std::uint8_t badges, std
 	return std::min(loss, money);
 }
 
+Result<std::optional<LearnPlace>> learnMoves(Battler &b, LearnPlace from, const Data &data, std::vector<Learnt> &learnt) {
+	if (b.species >= data.learnsets.size()) {
+		return fail(std::format("battle: no learnset for {}", b.species));
+	}
+	const std::vector<formats::LearnedMove> &learnset = data.learnsets[b.species];
+	for (; from.level <= b.level; from = {.level = static_cast<std::uint8_t>(from.level + 1)}) {
+		for (; from.entry < learnset.size(); ++from.entry) {
+			const formats::LearnedMove &m = learnset[from.entry];
+			if (m.level != from.level || std::ranges::contains(b.moves, m.move)) {
+				continue;
+			}
+			if (m.move >= data.moves.size()) {
+				return fail(std::format("battle: no move {}", m.move));
+			}
+			const auto empty = std::ranges::find(b.moves, std::uint16_t{0});
+			if (empty == b.moves.end()) {
+				return from;
+			}
+			*empty = m.move;
+			b.pp[static_cast<std::size_t>(empty - b.moves.begin())] = data.moves[m.move].pp;
+			learnt.push_back({m.move, from.level});
+		}
+	}
+	return std::nullopt;
+}
+
 Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data, bool traded, std::uint8_t share,
                   std::uint8_t place) {
 	if (winner.species == 0 || winner.species >= data.species.size() || foe.species == 0 ||
@@ -270,20 +296,12 @@ Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &da
 		if (next.hp > 0) {
 			next.hp = static_cast<std::uint16_t>(std::min<unsigned>(next.hp + unsigned(next.maxHp) - oldMax, next.maxHp));
 		}
-		for (const formats::LearnedMove &m : data.learnsets[next.species]) {
-			if (m.level != next.level || std::find(next.moves.begin(), next.moves.end(), m.move) != next.moves.end()) {
-				continue;
+		if (!g.waits) {
+			auto waits = learnMoves(next, {.level = next.level}, data, g.learnt);
+			if (!waits) {
+				return std::unexpected(waits.error());
 			}
-			if (m.move >= data.moves.size()) {
-				return fail(std::format("battle: no move {}", m.move));
-			}
-			const auto empty = std::find(next.moves.begin(), next.moves.end(), std::uint16_t{0});
-			if (empty == next.moves.end()) {
-				continue;  // the game asks which move to forget: not played (O44)
-			}
-			*empty = m.move;
-			next.pp[static_cast<std::size_t>(empty - next.moves.begin())] = data.moves[m.move].pp;
-			g.learnt.push_back(m.move);
+			g.waits = *waits;
 		}
 	}
 	winner = std::move(next);

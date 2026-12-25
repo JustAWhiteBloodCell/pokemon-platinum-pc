@@ -92,6 +92,20 @@ rom::Result<void> Game::answer(std::optional<std::uint8_t> member) {
 	return afterTurn(std::move(wild));
 }
 
+std::optional<std::uint16_t> Game::moveWaiting() const {
+	return sim::wild::moveWaiting(wild_, wildWorld_->battle);
+}
+
+rom::Result<void> Game::learnMove(std::optional<std::uint8_t> slot) {
+	if (auto learnt = sim::wild::learn(wild_, wildWorld_->battle, slot); !learnt) {
+		return std::unexpected(Error{learnt.error().message});
+	}
+	if (!wild_.battle && !wild_.doubles) {
+		beginEvolution(wild_);
+	}
+	return {};
+}
+
 rom::Result<void> Game::replaceDouble(std::uint8_t member) {
 	sim::wild::State wild = wild_;
 	if (auto sent = sim::wild::replaceDouble(wild, *wildWorld_, member); !sent) {
@@ -101,6 +115,11 @@ rom::Result<void> Game::replaceDouble(std::uint8_t member) {
 }
 
 rom::Result<void> Game::afterTurn(sim::wild::State wild) {
+	while (!evolutionScene_ && sim::wild::moveWaiting(wild, wildWorld_->battle)) {
+		if (auto kept = sim::wild::learn(wild, wildWorld_->battle, std::nullopt); !kept) {
+			return std::unexpected(Error{kept.error().message});
+		}
+	}
 	const bool asked = scripts_.battle.has_value();
 	const bool facility = scripts_.frontier && scripts_.frontier->battle;
 	const bool on = wild.battle || wild.doubles;

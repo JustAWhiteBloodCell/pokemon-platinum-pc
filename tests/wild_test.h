@@ -26,6 +26,7 @@ void meeting();
 void sweetScent();
 int fight(wild::State &s, const wild::World &w);
 void turnsAndReturn();
+void learnsFifth();
 void trainers();
 void roared();
 void fishes();

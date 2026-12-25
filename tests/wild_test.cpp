@@ -492,6 +492,7 @@ int main() {
 	repel();
 	sweetScent();
 	turnsAndReturn();
+	learnsFifth();
 	trainers();
 	roared();
 	fishes();

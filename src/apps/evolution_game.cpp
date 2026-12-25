@@ -35,6 +35,9 @@ bool nameless(const sim::battle::Battler &b) {
 }  // namespace
 
 void Game::beginEvolution(sim::wild::State &wild) const {
+	if (sim::wild::moveWaiting(wild, wildWorld_->battle)) {
+		return;  // the last answer begins it (learnMove)
+	}
 	std::vector<std::uint8_t> beauties;
 	for (const sim::battle::Battler &b : wild.party) {
 		const auto traded = std::ranges::find(wild.traded, b.personality, &sim::trade::Traded::personality);

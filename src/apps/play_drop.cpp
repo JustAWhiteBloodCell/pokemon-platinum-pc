@@ -48,6 +48,7 @@ void leave(sim::wild::State &wild) {
 	wild.trainer = wild.secondTrainer = wild.partner = 0;
 	wild.enemyMember = wild.participants = 0;
 	wild.shift = wild.switchOffered = false;
+	wild.learning.clear();
 	if (wild.keptParty) {
 		wild.party = std::move(*wild.keptParty);
 		wild.keptParty.reset();
@@ -182,6 +183,9 @@ bool Game::battleStuck() const {
 		return false;
 	}
 	const sim::wild::World world = untold(*wildWorld_);
+	if (sim::wild::moveWaiting(wild_, world.battle)) {
+		return false;
+	}
 	if (wild_.battle) {
 		const auto takes = [&](const Choice &choice) {
 			sim::wild::State tried = wild_;

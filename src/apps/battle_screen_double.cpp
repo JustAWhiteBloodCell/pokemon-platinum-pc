@@ -217,6 +217,9 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 		return std::nullopt;
 	}
 	Beat &beat = screen.beats.front();
+	if (beat.kind == Beat::Kind::Learn) {
+		return std::nullopt;
+	}
 	bool finished = false;
 	if (beat.kind == Beat::Kind::SendIn) {
 		if (screen.coming) {
@@ -357,6 +360,8 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 			Beat grew = doubleLine(screen, text, pacing, kBattleBank, kGrew, b, pacing.hold);
 			grew.number = ++level[b];
 			screen.beats.push_back(grew);
+			playLearnt(screen.beats, g.gain, level[b], b, battlerName(screen.shown.battlers[b], text).size(),
+					   screen.out[b / 2u], text, pacing);
 		}
 	}
 	if (won) {

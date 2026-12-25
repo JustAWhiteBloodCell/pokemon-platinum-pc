@@ -195,6 +195,40 @@ void drawMembers(render::Picture &out, const Pen &pen, const BattleText &text, s
 	}
 }
 
+// The new move's question: its two buttons over the message box, or the list of moves to forget one from.
+void drawLearn(render::Picture &out, const Pen &pen, const BattleText &text, const MoveQuestion &learn) {
+	constexpr std::int64_t kTile = 8, kRow = 16;
+	constexpr std::uint32_t kBottom = 18;  // the message box's top row
+	const auto window = [&](std::uint32_t left, std::span<const std::vector<std::uint16_t>> rows, std::uint8_t cursor) {
+		const auto height = static_cast<std::uint32_t>(2 * rows.size() + 2);
+		const std::uint32_t top = kBottom - height;
+		panel(out, text.box, left, top, kScreenWidth / 8 - left, height);
+		for (std::size_t k = 0; k < rows.size(); ++k) {
+			const std::int64_t x = kTile * (left + 3), y = kTile * (top + 1) + kRow * static_cast<std::int64_t>(k);
+			pen.write(rows[k], x, y);
+			if (k == cursor) {
+				pen.cursor(x - kCursorLead, y + 4);
+			}
+		}
+	};
+	if (learn.answer) {
+		const MessageBuffers buffers = learnButtonBuffers(learn);
+		std::array<std::vector<std::uint16_t>, 2> buttons;
+		for (std::size_t k = 0; k < buttons.size(); ++k) {
+			const auto entry = static_cast<std::uint16_t>(std::to_underlying(learn.line) + 1 + k);
+			if (const formats::Message *word = messageOf(text, kBattleBank, entry)) {
+				buttons[k] = characters(*word, buffers);
+			}
+		}
+		window(4, buttons, *learn.answer);
+	} else if (learn.row) {
+		std::array<std::vector<std::uint16_t>, kLearnRows> rows;
+		std::ranges::copy(learn.known, rows.begin());
+		rows[kLearnMoves] = learn.move;
+		window(16, rows, *learn.row);
+	}
+}
+
 }  // namespace
 
 render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt &art, const assets::HpBoxArt &boxes,
@@ -241,9 +275,12 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 		if (screen.line->side == kFoeTrainer) {
 			std::ranges::copy(screen.trainerNames, buffers.begin());
 		} else {
-			buffers[0] = screen.line->side == kPlayerSide ? screen.playerName
-						 : battlerName(screen.shown.battlers[screen.line->side & 1], text);
-			buffers[1] = screen.line->item != 0 ? itemName(text, screen.line->item) : numberCodes(screen.line->number);
+			const std::uint8_t side = screen.line->side;
+			const std::size_t member = side - std::min(side, kFirstMember);
+			buffers[0] = side == kPlayerSide										 ? screen.playerName
+						 : side >= kFirstMember && member < screen.party.size() ? battlerName(screen.party[member], text)
+																				 : battlerName(screen.shown.battlers[side & 1], text);
+			buffers[1] = secondBuffer(*screen.line, text);
 		}
 	} else if (screen.menu == BattleMenu::Forfeit) {
 		message = messageOf(text, kBattleBank, kForfeitQuestion);
@@ -251,14 +288,22 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 		message = messageOf(text, kBattleBank, kWhatWill);
 		buffers[0] = battlerName(screen.shown.battlers[0], text);
 	}
+	if (screen.learn) {
+		message = messageOf(text, kBattleBank, std::to_underlying(screen.learn->line));
+		buffers = learnBuffers(*screen.learn);
+	}
 	if (message != nullptr) {
-		drawn.message = messagePicture(*message, screen.line ? screen.line->page : std::uint16_t{0}, text.font, text.box, buffers);
+		const std::uint16_t page = screen.learn ? screen.learn->page : screen.line ? screen.line->page : std::uint16_t{0};
+		drawn.message = messagePicture(*message, page, text.font, text.box, buffers);
 	}
 	render::Picture out = battlePicture(drawn);
 	if (screen.trainerOff) {
 		drawTrainer(out, trainer, *screen.trainerOff);
 	}
 	const Pen pen{out, text.font, rgba(text.box.windowColors[1]), rgba(text.box.windowColors[2])};
+	if (screen.learn) {
+		drawLearn(out, pen, text, *screen.learn);
+	}
 	if (screen.menu == BattleMenu::Commands) {
 		drawCommands(out, pen, text, screen.command, false, screen.shown.marsh);
 	} else if (screen.menu == BattleMenu::Moves) {
@@ -320,20 +365,28 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 		} else {
 			buffers[0] = screen.line->side == kPlayerSide ? screen.playerName
 						 : battlerName(screen.shown.battlers[screen.line->side & 3], text);
-			buffers[1] = screen.line->item != 0 ? itemName(text, screen.line->item) : numberCodes(screen.line->number);
+			buffers[1] = secondBuffer(*screen.line, text);
 		}
 	} else if (screen.menu != BattleMenu::None) {
 		message = messageOf(text, kBattleBank, kWhatWill);
 		buffers[0] = battlerName(screen.shown.battlers[screen.asking & 3], text);
 	}
+	if (screen.learn) {
+		message = messageOf(text, kBattleBank, std::to_underlying(screen.learn->line));
+		buffers = learnBuffers(*screen.learn);
+	}
 	if (message != nullptr) {
-		drawn.message = messagePicture(*message, screen.line ? screen.line->page : std::uint16_t{0}, text.font, text.box, buffers);
+		const std::uint16_t page = screen.learn ? screen.learn->page : screen.line ? screen.line->page : std::uint16_t{0};
+		drawn.message = messagePicture(*message, page, text.font, text.box, buffers);
 	}
 	render::Picture out = doubleBattlePicture(drawn);
 	if (screen.trainerOff) {
 		drawTrainer(out, trainers[screen.trainerShown & 1], *screen.trainerOff);
 	}
 	const Pen pen{out, text.font, rgba(text.box.windowColors[1]), rgba(text.box.windowColors[2])};
+	if (screen.learn) {
+		drawLearn(out, pen, text, *screen.learn);
+	}
 	const std::size_t k = screen.asking / 2u & 1u;
 	if (screen.menu == BattleMenu::Commands) {
 		drawCommands(out, pen, text, screen.command, screen.asking == 2 && screen.shown.battlers[0].hp > 0,

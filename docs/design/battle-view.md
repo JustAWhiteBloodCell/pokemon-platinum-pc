@@ -155,7 +155,16 @@ the player's EXP bar fills one pixel of the level's 96 a frame toward the new to
 box's level and shows its line (3, buffer 1 the level), and the bar starts again from empty. The line's buffers are
 read from the ROM's message, `confirmed` by drawing it; the bar's pace is a `guess` from the explainer's reading,
 not run. A Pokémon whose original trainer is not the player (its trainer id against the save's) shows entry 2, the boosted
-experience line, instead.
+experience line, instead. Each member that gains has its lines, in party order; one on the bench has no bar.
+
+**A fifth move** ([battle.md](../re/battle.md), A fifth move). After a level's line come its new moves: a line (4) for one
+that takes an empty slot, and the question for one that finds four known (`apps::MoveQuestion`, single and double
+battles): the lines, YES or NO over the message box, and the list of the four moves and the new one, in our own one-screen
+form of the game's lower-screen page. A line goes on by itself or with Confirm or Cancel, as the battle's others. The
+list does nothing on an HM's move: the game's line for it is not shown, nor are the sounds, which are not measured. The
+game waits for the answers, in the battle and after its end, before the field or an evolution goes on; a state loaded
+among the questions asks again if the battle is on, and gives the moves up if it has ended. Without the evolution's scene
+(`PlayOptions::evolutionScene`) nobody is asked and the moves are given up.
 
 The HP drain is a drawing setting (pc.md R5): Game drains as above, a step every 2 DS frames, so it is faster at a
 higher speed; Fast, the default, moves the bar and its digits from the old HP to the new in a fixed time of the wall

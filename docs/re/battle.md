@@ -1170,9 +1170,36 @@ the next comes in, as for a win (`confirmed`: 11 cases, the player's Tackle knoc
 and levels 3, 5, 6, 8, 10 and 12, with the party entry's experience and effort values read after the turn; scratch copy
 of `battle_turns.py`, not kept): 40, 69, 82, 111, 138 and 166 gained, a rise to level 6 or 7 with the stats above.
 `battle_party_test` has the 8, 10 and 12 as three more rows: **14 of 14 the same**. `sim::wild` gives it there as at a
-win. Shared experience is in Switching. Not played (O44): a move learnt with four already
-known (the game asks which to forget; the engine keeps the four), items that change the
-experience, and the other-language bonus.
+win. Shared experience is in Switching. Not played (O44): items that change the experience, and the other-language
+bonus.
+
+### A fifth move
+
+A move that a new level brings while four are known (`confirmed`: `tools/harness/battle_fifth_move.py`, 7 of 7 cases
+of a wild battle: a slot picked, the new move's row, Cancel, no and give up, no twice, and an HM's move, with the
+entries read and the moves, PP and PP Ups after; `likely`, the explainer's reading: several moves or members, and
+Mimic). At each level, after its line, the moves of exactly that level are gone through in the learnset's order: a
+known one is passed over, one with an empty slot is learnt with entry 4 of bank 368, and one that finds four known is
+asked about before the next level. Then comes the next member that gains. The entries of bank 368, with the name in
+buffer 0 and the move in buffer 1 (1186 and 1187 have the move in buffer 0):
+
+| Entry | What it is | Then |
+|---|---|---|
+| 1178, 1179 | wants to learn it; knows four | 1180 |
+| 1180 (1181 yes, 1182 no) | forget one? | yes: 1183 and the list; no: 1184 |
+| the list | the four, then the new one | one of the four: 1189; the new one or Cancel: 1184 |
+| 1184, 1185 (1186 yes, 1187 no) | give up? | yes: 1188, nothing changes; no: 1178 again |
+| 1189, 1190, 1191, 1192 | forgotten (buffer 1 of 1190 is the old move), learnt | the next move |
+
+The move takes the slot with its base PP and no PP Ups, as 1192 comes up; the other three stay in their places. The
+battler that is out takes it too, but keeps a move copied by Mimic in its slot. The list refuses an HM's move, the new
+one's row included. No generator draws. An evolution's questions have entries of their own (evolution.md).
+
+`battle::gain` stops at the first such move (`Gain::waits`), `sim::wild::State::learning` holds the members that wait and
+`sim::wild::learn` takes each answer: the engine gives all the levels first and asks after them, which changes nothing it
+writes. In a double battle the answer comes after the turn, not as the foe falls, so a move forgotten there is still
+used if it was chosen for that turn. `tests/wild_learn_test.cpp` has the rules, `battle_screen_test` a battle with a slot
+picked and one given up.
 
 ## Friendship
 

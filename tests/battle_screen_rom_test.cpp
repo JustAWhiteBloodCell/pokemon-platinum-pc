@@ -100,6 +100,70 @@ std::vector<std::uint8_t> playFromGrass(const rom::Image &image, const fs::Tree 
 	return g.save();
 }
 
+// The same grass with a Turtwig one point below level 9, which brings Absorb, and four moves: the question comes after
+// the level's line. Its answers are played by `slot`: the slot in the list, or none for no and then to give up.
+void fifthMove(const rom::Image &image, const fs::Tree &tree, const render::Device &device, std::optional<std::uint8_t> slot) {
+	constexpr std::uint16_t kTurtwig = 387, kAbsorb = 71;
+	constexpr std::uint8_t kBefore = 8, kAbsorbPp = 25;
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.facing = sim::Facing::Right;
+	options.evolutionScene = true;
+	auto play = apps::BattlePlay::create(image, tree);
+	PT_CHECK(play.has_value());
+	if (!play) {
+		return;
+	}
+	const sim::battle::Data &data = play->data();
+	const std::uint32_t next = data.growth[data.species[kTurtwig].growthRate][kBefore + 1];
+	options.party = {{.species = kTurtwig, .level = kBefore, .attack = 40, .defence = 30, .speed = 30, .spAttack = 20,
+					  .spDefence = 30, .hp = 60, .maxHp = 60, .moves = {33, 110, 45, 98}, .pp = {35, 40, 40, 30},
+					  .experience = next - 1}};
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made) {
+		return;
+	}
+	apps::Game &g = **made;
+	walkToBattle(g, *play);
+	play->setDrain(apps::HpDrain::Game, 0);  // the fast one goes by a clock the test does not move
+	PT_CHECK(play->active(g));
+	std::vector<apps::LearnLine> lines;
+	bool drawnRight = false;
+	for (int frames = 0; frames < 40000 && play->active(g); ++frames) {
+		const auto &screen = play->screen();
+		input::Actions keys;
+		if (screen && screen->learn) {
+			const apps::MoveQuestion &q = *screen->learn;
+			if (lines.empty() || lines.back() != q.line) {
+				lines.push_back(q.line);
+			}
+			PT_CHECK(g.moveWaiting() == kAbsorb || q.line == apps::LearnLine::Learnt || q.line == apps::LearnLine::NotLearnt);
+			if (q.row) {
+				drawnRight = drawnRight || drawnAsPicture(*play, device);
+				keys = *q.row < *slot ? press({Action::Down}) : press({Action::Confirm});
+			} else if (q.answer) {
+				keys = press({slot || q.line == apps::LearnLine::GiveUpAsk ? Action::Confirm : Action::Cancel});
+			}
+		} else if (screen && screen->menu != apps::BattleMenu::None) {
+			keys = press({Action::Confirm});
+		}
+		PT_CHECK(play->step(g, keys).has_value());
+	}
+	using enum apps::LearnLine;
+	const sim::battle::Battler &after = g.wild().party[0];
+	PT_CHECK(!play->active(g) && g.wild().last == sim::wild::Outcome::Won && after.level == kBefore + 1 && !g.moveWaiting());
+	if (slot) {
+		PT_CHECK(drawnRight && after.moves[*slot] == kAbsorb && after.pp[*slot] == kAbsorbPp);
+		PT_CHECK((lines == std::vector{WantsMove, KnowsFour, DeleteAsk, Which, Poof, Forgot, And, Learnt}));
+	} else {
+		PT_CHECK((after.moves == std::array<std::uint16_t, 4>{33, 110, 45, 98}));
+		PT_CHECK((lines == std::vector{WantsMove, KnowsFour, DeleteAsk, StopTrying, GiveUpAsk, NotLearnt}));
+	}
+}
+
 // The same grass with a lead that cannot hurt the foe and has 1 HP: it faints, the members' menu comes up with no way
 // back, the second member is sent in and wins.
 void faintThenSwitch(const rom::Image &image, const fs::Tree &tree, const render::Device &device) {
@@ -573,6 +637,8 @@ void playersGame() {
 		PT_CHECK(!game.empty() && game == fast);
 		faintThenSwitch(*image, tree, **device);
 		batonPassBattle(*image, tree);
+		fifthMove(*image, tree, **device, std::uint8_t{1});
+		fifthMove(*image, tree, **device, std::nullopt);
 		catchFromGrass(*image, tree, **device);
 		doubleFromScript(*image, tree, **device);
 		multiFromScript(*image, tree);

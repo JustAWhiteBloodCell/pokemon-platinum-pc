@@ -18,7 +18,7 @@ std::unexpected<Error> fail(std::string message) {
 }  // namespace
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 40;
+constexpr std::uint32_t kVersion = 41;
 constexpr unsigned kShiftBit = 1, kOfferedBit = 2;  // the save's style byte
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
@@ -100,8 +100,14 @@ Result<void> loadBoxes(Reader &r, boxes::Boxes &b) {
 	return {};
 }
 
-// The members to check for evolution, the one that evolves (a byte says whether) and the evolutions made.
+// The members with a move that waits, the members to check for evolution, the one that evolves (a byte says whether) and the evolutions made.
 void saveEvolutions(std::vector<std::uint8_t> &out, const State &s) {
+	put(out, s.learning.size(), 1);
+	for (const Learning &l : s.learning) {
+		put(out, l.member, 1);
+		put(out, l.place.level, 1);
+		put(out, l.place.entry, 1);
+	}
 	put(out, s.levelled, 1);
 	const evolution::Evolving e = s.evolving.value_or(evolution::Evolving{});
 	put(out, s.evolving ? 1 : 0, 1);
@@ -124,6 +130,17 @@ void saveEvolutions(std::vector<std::uint8_t> &out, const State &s) {
 }
 
 Result<void> loadEvolutions(Reader &r, State &s) {
+	const auto learning = r.get(1);
+	for (std::uint64_t i = 0; i < learning && !r.cut; ++i) {
+		Learning l;
+		l.member = static_cast<std::uint8_t>(r.get(1));
+		l.place.level = static_cast<std::uint8_t>(r.get(1));
+		l.place.entry = static_cast<std::uint8_t>(r.get(1));
+		if (l.member >= s.party.size() || std::ranges::contains(s.learning, l.member, &Learning::member)) {
+			return fail("the wild state has a damaged move to learn");
+		}
+		s.learning.push_back(l);
+	}
 	s.levelled = static_cast<std::uint8_t>(r.get(1));
 	const auto on = r.get(1);
 	evolution::Evolving e;

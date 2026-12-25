@@ -331,11 +331,25 @@ struct Action {
 	bool operator==(const Action &) const = default;
 };
 
-// What beating `foe` gave `winner`: experience and the levels it rose to, with the moves learnt on the way.
+// A place in a species' learnset, which a level-up goes through: the moves of `level`, from entry `entry` on.
+struct LearnPlace {
+	std::uint8_t level = 0;
+	std::uint8_t entry = 0;
+	bool operator==(const LearnPlace &) const = default;
+};
+// A move that took an empty slot, and the level that brought it.
+struct Learnt {
+	std::uint16_t move = 0;
+	std::uint8_t level = 0;
+	bool operator==(const Learnt &) const = default;
+};
+// What beating `foe` gave `winner`: experience and the levels it rose to, with the moves learnt on the way, and the
+// first move that found four known, from which on the player is asked (sim::wild::State::learning).
 struct Gain {
 	std::uint32_t experience = 0;
 	std::uint8_t levels = 0;
-	std::vector<std::uint16_t> learnt;
+	std::vector<Learnt> learnt;
+	std::optional<LearnPlace> waits{};
 	bool operator==(const Gain &) const = default;
 };
 
