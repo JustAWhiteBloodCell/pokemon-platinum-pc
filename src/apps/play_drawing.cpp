@@ -173,10 +173,10 @@ rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &
 		return std::unexpected(Error{"the player's character is not one textured quad a frame"});
 	}
 	out->characters_[options.look] = std::move(*frames);
-	constexpr std::uint16_t kBoy = 0, kBoySaving = 198, kBoyFishing = 188, kBoyWatering = 180;
+	constexpr std::uint16_t kBoy = 0, kBoySaving = 198, kBoyFishing = 188, kBoyWatering = 180, kBoyHandingOver = 200;
 	if (options.look == kBoy) {
 		for (const auto &[look, wears] : {std::pair{kBoySaving, &out->savingLook_}, {kBoyFishing, &out->fishingLook_},
-										  {kBoyWatering, &out->wateringLook_}}) {
+										  {kBoyWatering, &out->wateringLook_}, {kBoyHandingOver, &out->handOverLook_}}) {
 			auto loaded = assets::loadLook(tree, store, look, out->looks_, out->models_);
 			auto worn = loaded ? out->framesOf(*loaded) : std::unexpected(loaded.error());
 			if (!worn || worn->empty()) {
@@ -362,7 +362,8 @@ rom::Result<PlayDrawing::Prepared> PlayDrawing::prepare(std::uint16_t zone, std:
 	options.doors = doorModels_;
 	options.doors.push_back(kAnimatedPropModel);
 	options.doors.insert(options.doors.end(), kLiftModels.begin(), kLiftModels.end());
-	options.anchors.push_back(kLeagueMachineModel);
+	options.doors.push_back(kHealMonitorModel);
+	options.anchors = {kLeagueMachineModel, kHealMachineModel};
 	options.poses = &poseCache_;
 	auto scene = assets::loadZone(image_, tree_, store_, zone, options);
 	if (!scene) {

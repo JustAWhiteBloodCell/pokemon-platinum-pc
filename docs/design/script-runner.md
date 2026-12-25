@@ -102,10 +102,10 @@ and 237 put whether `battleResult` is not 2 or 3, and not 1 or 4, into a variabl
 request (4 removes the board and its message); 57 waits (`Until::Board`, the request in `answer`) while one is posted
 and goes on 4 frames after an open or a close is served, at once after a build or when none is posted; 59 waits (`Until::Leave`) and 58 shows a page as 44 does and waits (`Until::Page`), keeping the variable
 in the context's `answer`, until the input's keys or the page being out give the answer, which the runner writes;
-203 gathers changes to the player's look in `playerChanges` and goes on two steps later, 204 hands them
-to the field as `playerChange`; 334 sets `heal`, for whoever holds the party; 347, 410 and 513 write a badge, the
+203 gathers changes to the player's look in `playerChanges` and goes on two steps later, 204 makes them:
+`handingOver`; 334 sets `heal`, for whoever holds the party; 347, 410 and 513 write a badge, the
 party's count of non-eggs and the zone from `Input::badges`, `hatched` and `zone`, and fail without them; 571 sets
-`healMachine` and waits 180 + 34 × balls steps; 3 sets its variable to the count and waits (`Until::Count`): the runner lowers the variable
+`healMachine`, whose `elapsed` the runner counts and whose balls it sounds, and waits 180 + 34 × balls steps; 3 sets its variable to the count and waits (`Until::Count`): the runner lowers the variable
 every other step and lets the script go on at the next of them after it reaches 0; 188 sets `fade` (kind, black or white, steps, step frames), whose `elapsed` the runner counts each step, and goes
 on; 189 waits (`Until::Fade`) until `elapsed` reaches `fadeFrames`, or `fadeTail` steps when no fade runs; 53 clears `windowOpen` and keeps `message`, as the box's picture stays on the screen; 105 writes the
 player's tile from `Input::playerAt`, and fails without one; 62 sets `choice` (the YES/NO menu's cursor) and waits (`Until::Choice`) until A or B answers, the runner moving the

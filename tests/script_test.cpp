@@ -75,8 +75,8 @@ void saveAndLoad() {
 	s.fade = script::Fade{true, true, 4, 2, 9};
 	s.heal = true;
 	s.playerChanges = 0x101;
-	s.playerChange = 0x100;
-	s.healMachine = 3;
+	s.handingOver = true;
+	s.healMachine = script::HealMachine{3, 40};
 	s.playing = {0, 0, 5, 0, script::kEndless, 0, 0, 9};
 	s.soundCycles = 1234;
 	s.jingleWait = 15;

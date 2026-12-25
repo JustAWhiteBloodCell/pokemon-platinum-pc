@@ -111,10 +111,10 @@ void saveScreens(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.cures, 1);
 	put(out, s.poisonSteps, 2);
 	put(out, s.playerChanges, 2);
-	put(out, s.playerChange ? 1 : 0, 1);
-	put(out, s.playerChange.value_or(0), 2);
+	put(out, s.handingOver ? 1 : 0, 1);
 	put(out, s.healMachine ? 1 : 0, 1);
-	put(out, s.healMachine.value_or(0), 1);
+	put(out, s.healMachine ? s.healMachine->balls : 0, 1);
+	put(out, s.healMachine ? s.healMachine->elapsed : 0, 2);
 	for (const std::uint32_t left : s.playing) {
 		put(out, left, 4);
 	}
@@ -300,16 +300,15 @@ Result<void> loadScreens(Reader &r, ScriptState &s) {
 		return fail("the script state has a poison step count past its top");
 	}
 	s.playerChanges = static_cast<std::uint16_t>(r.get(2));
-	const auto changing = r.get(1), change = r.get(2), machine = r.get(1), balls = r.get(1);
-	if (heal > 1 || changing > 1 || (changing == 0 && change != 0) || machine > 1 || (machine == 0 && balls != 0)) {
+	const auto handing = r.get(1), machine = r.get(1), balls = r.get(1), healing = r.get(2);
+	if (heal > 1 || handing > 1 || machine > 1 || (machine == 0 && (balls != 0 || healing != 0)) ||
+		(machine == 1 && healing >= healMachineFrames(static_cast<std::uint8_t>(balls)))) {
 		return fail("the script state has a bad request to the party or the player");
 	}
 	s.heal = heal == 1;
-	if (changing == 1) {
-		s.playerChange = static_cast<std::uint16_t>(change);
-	}
+	s.handingOver = handing == 1;
 	if (machine == 1) {
-		s.healMachine = static_cast<std::uint8_t>(balls);
+		s.healMachine = HealMachine{static_cast<std::uint8_t>(balls), static_cast<std::uint16_t>(healing)};
 	}
 	for (std::uint32_t &left : s.playing) {
 		left = static_cast<std::uint32_t>(r.get(4));

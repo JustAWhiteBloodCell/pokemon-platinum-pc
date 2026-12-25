@@ -483,8 +483,15 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 			return;
 		}
 		const std::vector<Frame> &frames = found->second;
+		std::optional<std::size_t> gesture;
+		if constexpr (isPlayer) {
+			gesture = look == handOverLook_ ? handOverPicture(state.scripted) : std::nullopt;
+		} else {
+			gesture = bowPicture(state.scripted, s.index, frames.size());
+		}
 		const std::size_t picture = sim::berries::isPlant(look) ? static_cast<std::size_t>(state.frames / kSwayFrames % 2)
 									: isPlayer && canPicture_ && look == wateringLook_ ? *canPicture_
+									: gesture								   ? *gesture
 																					 : characterFrame(s, frames.size());
 		const Frame &frame = frames[std::min(picture, frames.size() - 1)];
 		auto feet = focusOf(s);
@@ -584,6 +591,7 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		draw(canPicture_ && wateringLook_ ? *wateringLook_
 			 : fishing_ && fishingLook_ ? *fishingLook_
 			 : saving_ && savingLook_ ? *savingLook_
+			 : handsOver_ && handOverLook_ ? *handOverLook_
 									  : playerLook_,
 			 state);
 	}
@@ -675,6 +683,15 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 			const auto &poses = doorFrames_[d][shownProp_->animation];
 			if (sceneDoors_[d].model == kAnimatedPropModel && !poses.empty()) {
 				pose(d, poses[std::min(step, poses.size() * shownProp_->set) % poses.size()]);
+			}
+		}
+	}
+	// The healing machine's monitor, through its poses once with the balls' animation.
+	if (const auto glow = shownHeal_ ? script::healGlowFrame(*shownHeal_) : std::nullopt) {
+		const std::size_t step = *glow / kPropPoseFrames;
+		for (std::size_t d = 0; d < sceneDoors_.size() && d < doorFrames_.size(); ++d) {
+			if (sceneDoors_[d].model == kHealMonitorModel && step < doorFrames_[d][0].size()) {
+				pose(d, doorFrames_[d][0][step]);
 			}
 		}
 	}

@@ -34,6 +34,11 @@ struct RideLook {
 // The boy's 0, and the girl's 97 and 263, which name the same texture set (re/field-moves.md, Surfing).
 inline constexpr std::array<RideLook, 3> kSurfLooks{{{0, 178}, {97, 179}, {263, 179}}};
 [[nodiscard]] std::optional<std::uint16_t> surfLookOf(std::uint16_t walking);
+// The picture a movement action under way has a body show, of a look with `pictures` (docs/design/overworld-view.md,
+// At a Pokémon Center): the player's hands with the Pokémon, in the look for it, and a nurse's bow. None otherwise.
+[[nodiscard]] std::optional<std::size_t> handOverPicture(std::span<const sim::Scripted> moves);
+[[nodiscard]] std::optional<std::size_t> bowPicture(std::span<const sim::Scripted> moves, std::int32_t person,
+													std::size_t pictures);
 // On the bike: the boy's 21, the girl's 98 (re/field-movement.md, The bicycle).
 inline constexpr std::array<RideLook, 3> kBikeLooks{{{0, 21}, {97, 98}, {263, 98}}};
 [[nodiscard]] std::optional<std::uint16_t> bikeLookOf(std::uint16_t walking);
@@ -177,6 +182,12 @@ public:
 	void showPropAnimation(std::optional<script::PropAnimation> shown) { shownProp_ = shown; }
 	// Draws 602's balls on the zone's machine of kLeagueMachineModel (ScriptState::leagueProp), from now on.
 	void showLeagueProp(std::optional<script::LeagueProp> shown) { shownLeague_ = shown; }
+	// Draws 571's balls and the machine's monitor (ScriptState::healMachine), and the player's look of handing over the
+	// Pokémon (ScriptState::handingOver), from now on. The boy's is look 200; the girl keeps her look (O53).
+	void showHealing(std::optional<script::HealMachine> machine, bool handingOver) {
+		shownHeal_ = machine;
+		handsOver_ = handingOver;
+	}
 	// Draws the Sunyshore Gym's walkway props (ScriptState::walkways) at rest at their rotation, from now on; none draws
 	// none (field-movement.md, Walkways).
 	void showWalkways(std::optional<script::Walkways> shown) { shownWalkways_ = shown; }
@@ -333,6 +344,9 @@ private:
 	rom::Result<void> drawWalkways(std::uint16_t zone);
 	// Draws 602's balls shown, loading their poses with the zone's textures the first time.
 	rom::Result<void> drawLeagueBalls(std::uint16_t zone);
+	// `shown` balls on the scene's machine of `model`: at rest, or `glow` frames into their animation.
+	rom::Result<void> drawBalls(std::uint16_t zone, std::uint32_t model, std::size_t shown,
+								std::optional<std::uint16_t> glow);
 	// Draws the Canalave Gym's models shown, each loaded with the zone's textures the first time.
 	rom::Result<void> drawGymModels(std::uint16_t zone);
 	// Draws the Veilstone Gym's bags and stacks near `focus`, the one pushed and the one breaking as they are now.
@@ -474,7 +488,10 @@ private:
 	std::vector<script::Door> shownDoors_;
 	std::optional<script::PropAnimation> shownProp_;
 	std::optional<script::LeagueProp> shownLeague_;
-	std::vector<assets::ZoneAnchor> sceneAnchors_;  // the drawn scene's machines of kLeagueMachineModel
+	std::optional<script::HealMachine> shownHeal_;
+	bool handsOver_ = false;
+	std::optional<std::uint16_t> handOverLook_;  // the boy's look 200; none for the girl (O53)
+	std::vector<assets::ZoneAnchor> sceneAnchors_;  // the drawn scene's machines the balls stand on
 	std::optional<std::uint16_t> leagueZone_;       // the zone whose textures leagueFrames_ wear
 	std::vector<Frame> leagueFrames_;               // the ball at rest, then each frame of its animation
 	std::optional<sim::LiftRide> shownLift_;

@@ -102,6 +102,25 @@ half (to 67), about 4,200-4,400 pixels each, a 1/64 turn a step. As for 572's pr
 state two frames before: a step 3 frames after the 374 and every 2 frames on, the last on frame 33 (65), the frame
 before the turn ends at 34 (66). That two-frame lag is `likely`.
 
+### At a Pokémon Center
+
+The heal of common script 2021, from `whiteout-center.dst`, filmed every 2 frames with parties of 1, 2 and 6 and of three
+with an egg. The commands and movements are `confirmed` by `tools/harness/script_center.py` (`scene`); the times of pictures
+are read off the film and are good to 2 frames.
+
+- **The player** wears look 200 from 203 0x100 and 204 to 203 0x0001 and 204. In it movement action 102 shows
+  pictures 0 to 4 of its twelve: from the side twice, the arms up twice, then half down, 8 frames each but the first, 6.
+  Action 104 shows pictures 6 to 10, the same the other way about. At rest the arms are down: 5 (11 is the same).
+- **The nurse** bows by action 100: picture 16 of her look for 16 of its 20 frames.
+- **The balls** (model 0x205) stand on the machine (0x7B) in 602's places: ball n shows with sound 0x5FE, 4 + 34 n frames
+  after 571. An egg has none: 571 gets the count of 410.
+- **The glow**: from 32 frames after the last ball, the balls and the monitor (0x7C) go once through their animations, a
+  frame every 2. The balls then rest until the script goes on.
+
+The engine: `ScriptState::handingOver` and `healMachine` (the balls and the frames since 571) are in the saved state; the
+pictures come from the movement under way, so nothing more is kept. The balls are `drawBalls`, shared with 602. The girl
+keeps her look: with the gender byte set to 1 in RAM the record still had 200, so her look is not known (O53).
+
 ## The field camera
 
 Read in the harness on Route 201 (`grass-jit.dst`, zone 342) by `tools/harness/zone_camera.py`. The game keeps a camera

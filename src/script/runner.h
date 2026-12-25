@@ -622,6 +622,8 @@ void zoneMusicStarts(ScriptState &state);
 void stepFlashes(ScriptState &state);
 // A frame of the Pastoria Gym's water on its way to its level (368).
 void moveWater(ScriptState &state);
+// 602's balls and 571's, a step on.
+void moveBalls(ScriptState &state);
 // Sound `n` is heard this frame, and starts on its player when `input` knows its length.
 Result<void> askSound(ScriptState &state, const Input &input, std::uint16_t n);
 // Sound `n` stops this frame, and its player is quiet when `input` knows it.

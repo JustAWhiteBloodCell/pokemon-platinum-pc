@@ -280,11 +280,11 @@ struct ScriptState {
 	std::optional<std::uint8_t> summaryShown;
 	// Changes to the player's look gathered by 203 (bits of the game's request word), until 204 hands them over.
 	std::uint16_t playerChanges = 0;
-	// Handed over by 204, for the field to make and clear: bit 8 the pose of handing over the Pokémon, bit 0 back to
-	// the usual look (script-commands/200-299.md, Commands 203 and 204).
-	std::optional<std::uint16_t> playerChange;
-	// Asked by 571: the healing machine's animation with this many balls, for whoever draws it to take.
-	std::optional<std::uint8_t> healMachine;
+	// Whether the player wears the look of handing over the Pokémon: 204 sets it by bit 8 of its changes, and clears it
+	// by bit 0 (script-commands/200-299.md, Commands 203 and 204).
+	bool handingOver = false;
+	// The healing machine at work, from 571 until its script goes on.
+	std::optional<HealMachine> healMachine;
 	// The sequencer updates each sound player has left to play, 0 when quiet, `kEndless` for a sequence that never
 	// ends. 73 and 78 start them, and whoever plays other sounds starts theirs too (`startSound`).
 	std::array<std::uint32_t, kSoundPlayers> playing{};

@@ -356,6 +356,31 @@ struct Fade {
 };
 // 571 lets the script go on this many frames after it, and this many more for each ball.
 inline constexpr std::uint16_t kHealMachineFrames = 180, kHealMachineBallFrames = 34;
+// 571's balls on the healing machine (script-commands/200-299.md, A Pokémon Center's commands), for whoever draws them:
+// the balls and the frames since 571. Ball n shows, with kHealBallSound, at kHealBallFrom + kHealMachineBallFrames n;
+// kHealGlowAfter frames after the last one the balls' and the monitor's animations start, a frame of them every
+// kLeagueGlowStep. The balls stay until the script goes on.
+inline constexpr std::uint16_t kHealBallFrom = 4, kHealBallSound = 0x5FE, kHealGlowAfter = 32;
+inline constexpr std::uint8_t kHealBalls = 6;  // the machine's places
+struct HealMachine {
+	std::uint8_t balls = 0;
+	std::uint16_t elapsed = 0;
+	bool operator==(const HealMachine &) const = default;
+};
+constexpr std::uint16_t healMachineFrames(std::uint8_t balls) {
+	return static_cast<std::uint16_t>(kHealMachineFrames + kHealMachineBallFrames * balls);
+}
+constexpr std::uint8_t healBallsShown(const HealMachine &m) {
+	if (m.elapsed < kHealBallFrom) {
+		return 0;
+	}
+	return static_cast<std::uint8_t>(std::min<int>({m.balls, kHealBalls, (m.elapsed - kHealBallFrom) / kHealMachineBallFrames + 1}));
+}
+// The frames since the animations started; none before.
+constexpr std::optional<std::uint16_t> healGlowFrame(const HealMachine &m) {
+	const int from = kHealBallFrom + kHealMachineBallFrames * (m.balls - 1) + kHealGlowAfter;
+	return m.balls == 0 || m.elapsed < from ? std::nullopt : std::optional(static_cast<std::uint16_t>(m.elapsed - from));
+}
 // 189 lets the script go on this many frames after the fade's last step.
 inline constexpr std::uint32_t kFadeTail = 3;
 // The frames from 188 until 189 lets the script go on.

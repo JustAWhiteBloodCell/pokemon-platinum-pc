@@ -190,9 +190,12 @@ Result<Flow> onChangePlayer(Machine &m) {
 }
 
 Result<Flow> onApplyPlayer(Machine &m) {
-	if (m.state().playerChanges != 0) {
-		m.state().playerChange = m.state().playerChanges;
-		m.state().playerChanges = 0;
+	constexpr std::uint16_t kUsualChange = 1u << 0, kHandOverChange = 1u << 8;
+	const std::uint16_t changes = std::exchange(m.state().playerChanges, std::uint16_t{0});
+	if ((changes & kHandOverChange) != 0) {
+		m.state().handingOver = true;
+	} else if ((changes & kUsualChange) != 0) {
+		m.state().handingOver = false;
 	}
 	return Flow::Continue;
 }

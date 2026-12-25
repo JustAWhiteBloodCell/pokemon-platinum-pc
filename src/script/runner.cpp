@@ -683,9 +683,7 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 		state.propRounds->elapsed < std::numeric_limits<std::uint16_t>::max()) {
 		++state.propRounds->elapsed;
 	}
-	if (state.leagueProp && ++state.leagueProp->elapsed >= leaguePropFrames(state.leagueProp->balls)) {
-		state.leagueProp.reset();
-	}
+	moveBalls(state);
 	moveWater(state);
 	if (state.propAnimation) {
 		const std::uint16_t elapsed = ++state.propAnimation->elapsed;

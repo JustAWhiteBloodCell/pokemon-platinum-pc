@@ -522,7 +522,7 @@ add_test(NAME day_care COMMAND day_care_test)
 
 # The first playable build: the field, the zone around the player and the player (docs/design/play.md).
 add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_zone_music.cpp src/apps/play_actions.cpp src/apps/play_battle.cpp
-	src/apps/play_drawing.cpp src/apps/play_drawing_field.cpp src/apps/play_drawing_league.cpp src/apps/play_drawing_marks.cpp
+	src/apps/play_drawing.cpp src/apps/play_drawing_field.cpp src/apps/play_drawing_league.cpp src/apps/play_drawing_center.cpp src/apps/play_drawing_marks.cpp
 	src/apps/play_drawing_grass.cpp src/apps/play_grass.cpp src/apps/play_drawing_shadow.cpp src/apps/play_drawing_dark.cpp
 	src/apps/play_drawing_plants.cpp src/apps/play_drawing_prints.cpp src/apps/play_prints.cpp
 	src/apps/play_drawing_traces.cpp src/apps/play_traces.cpp
@@ -561,7 +561,7 @@ add_executable(play_test tests/play_test.cpp tests/play_movers_test.cpp tests/pl
 	tests/play_screens_test.cpp tests/play_day_care_test.cpp tests/play_scripts_test.cpp tests/play_served_test.cpp tests/play_talk_test.cpp tests/play_distortion_test.cpp
 	tests/play_map_block_test.cpp tests/play_boxes_test.cpp tests/play_frontier_test.cpp tests/play_drop_test.cpp tests/play_radar_test.cpp
 	tests/play_grass_test.cpp tests/play_shadow_test.cpp tests/play_dark_test.cpp
-	tests/play_prints_test.cpp tests/play_traces_test.cpp)
+	tests/play_prints_test.cpp tests/play_traces_test.cpp tests/play_center_test.cpp)
 target_link_libraries(play_test PRIVATE pt_play_core pt_play_notice pt_field_menu pt_swirl_screen pt_poketch_view)
 target_compile_definitions(play_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 # The longest test by far, so its cases run in parts side by side. It draws on a software device too.

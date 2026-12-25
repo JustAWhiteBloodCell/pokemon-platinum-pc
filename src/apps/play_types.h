@@ -293,6 +293,9 @@ inline constexpr std::uint32_t kDoorModelCount = 20;
 inline constexpr std::uint32_t kAnimatedPropModel = 0x1F2;
 // 602's Hall of Fame machine and the balls it places on it (script-commands/600-699.md, Command 602).
 inline constexpr std::uint32_t kLeagueMachineModel = 0x1FB, kLeagueBallModel = 0x205;
+// A Pokémon Center's healing machine, on which 571 places the same balls, and its monitor, loaded with its poses as
+// doors are (script-commands/200-299.md, A Pokémon Center's commands).
+inline constexpr std::uint32_t kHealMachineModel = 0x7B, kHealMonitorModel = 0x7C;
 // The models of 604's lifts (field-movement.md, Lifts): Iron Island's and the League's. The ride moves the first
 // placed in the scene.
 inline constexpr std::array<std::uint32_t, 2> kLiftModels{0x102, 0x1F6};

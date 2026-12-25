@@ -419,8 +419,8 @@ Result<Flow> onHealMachine(Machine &m) {
 		return std::unexpected(balls.error());
 	}
 	const auto count = static_cast<std::uint8_t>(*balls);
-	m.state().healMachine = count;
-	m.context().wait = static_cast<std::uint16_t>(kHealMachineFrames + kHealMachineBallFrames * count - 1);
+	m.state().healMachine = HealMachine{count, 0};
+	m.context().wait = static_cast<std::uint16_t>(healMachineFrames(count) - 1);
 	return Flow::Yield;
 }
 

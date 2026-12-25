@@ -511,6 +511,22 @@ void moveWater(ScriptState &state) {
 	}
 }
 
+void moveBalls(ScriptState &state) {
+	if (state.leagueProp && ++state.leagueProp->elapsed >= leaguePropFrames(state.leagueProp->balls)) {
+		state.leagueProp.reset();
+	}
+	if (!state.healMachine) {
+		return;
+	}
+	HealMachine &heal = *state.healMachine;
+	const std::uint8_t before = healBallsShown(heal);
+	if (++heal.elapsed >= healMachineFrames(heal.balls)) {
+		state.healMachine.reset();
+	} else if (healBallsShown(heal) > before) {
+		state.sounds.push_back(kHealBallSound);
+	}
+}
+
 void addMapCommands(Commands &c) {
 	c.set(Command::SetRespawn, onSetRespawn);
 	c.set(Command::DrawWeather, onDrawWeather);

@@ -52,16 +52,28 @@ void flow3() {
 	atCenter.hatched = 2;
 	atCenter.badges = 0x05;
 	PT_CHECK(script::start(center, one(pcf), {0, 0, 0}) && script::step(center, commands, one(pcf), atCenter));
-	PT_CHECK(center.playerChanges == 0x100 && !center.playerChange);
+	PT_CHECK(center.playerChanges == 0x100 && !center.handingOver);
 	PT_CHECK(script::step(center, commands, one(pcf), atCenter) && center.playerChanges == 0x100);
-	PT_CHECK(script::step(center, commands, one(pcf), atCenter) && center.playerChange == 0x100 && center.playerChanges == 0);
+	PT_CHECK(script::step(center, commands, one(pcf), atCenter) && center.handingOver && center.playerChanges == 0);
 	PT_CHECK(script::variable(center, 0x8004) == 420 && script::variable(center, 0x8005) == 2 &&
-			 script::variable(center, 0x8006) == 1 && center.healMachine == 2 && !center.heal);
+			 script::variable(center, 0x8006) == 1 && center.healMachine && center.healMachine->balls == 2 && !center.heal);
 	int machine = 0;
+	std::vector<int> soundsAt;
 	for (; machine < 400 && !center.heal; ++machine) {
+		center.sounds.clear();
 		PT_CHECK(script::step(center, commands, one(pcf), atCenter));
+		if (!center.sounds.empty()) {
+			PT_CHECK(center.sounds.size() == 1 && center.healMachine && center.sounds[0] == 0x5FE);
+			soundsAt.push_back(center.healMachine ? center.healMachine->elapsed : 0);
+		}
 	}
-	PT_CHECK(machine == 180 + 34 * 2 && center.contexts.empty());
+	PT_CHECK(machine == 180 + 34 * 2 && center.contexts.empty() && !center.healMachine);
+	PT_CHECK((soundsAt == std::vector<int>{4, 38}));
+	// The balls show with their sounds; their animation starts 32 frames after the last.
+	using script::HealMachine;
+	PT_CHECK(script::healBallsShown(HealMachine{2, 3}) == 0 && script::healBallsShown(HealMachine{2, 37}) == 1);
+	PT_CHECK(script::healBallsShown(HealMachine{2, 247}) == 2 && script::healBallsShown(HealMachine{0, 90}) == 0);
+	PT_CHECK(!script::healGlowFrame(HealMachine{2, 69}) && script::healGlowFrame(HealMachine{2, 70}) == 0);
 	for (const auto &[badge, gives] : {std::pair{0, 1}, {1, 0}, {2, 1}}) {
 		Builder bg(1);
 		bg.entry(0);

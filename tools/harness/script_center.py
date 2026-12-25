@@ -9,7 +9,11 @@ load:
   with the badge byte (0x0227E232) 0, 1 and 2;
 - 334 with member 0 poisoned, and with a second member at 5 HP with status 0x40: all restored;
 - 571 with 1, 2 and 6 balls: the frame the 94 after it starts.
-Docs: game-scripts.md, "A Pokémon Center's commands". About 2 min. usage: run.sh script_center.py ROM
+`scene` runs only what shows of the heal, each from a fresh load:
+- the movement actions the 94s give the player and the nurse, and the frames they start;
+- the machine's sounds (0x5FE a ball) and its end, by the frames since 571, with parties of 1, 2 and 6 and of three
+  with an egg second (member 0 copied, the egg's bit set): what the script gives 571 leaves the egg out.
+Docs: game-scripts.md, "A Pokémon Center's commands". About 2 min. usage: run.sh script_center.py ROM [scene]
 """
 import struct
 import sys
@@ -23,6 +27,8 @@ from script_commands import words  # noqa: E402
 STATE = ROOT / ".harness/states/whiteout-center.dst"
 BLOCK0 = 0x0227E1B0
 PARTY, COUNT, BADGES, ZONE = BLOCK0 + 0xA0, BLOCK0 + 0x9C, BLOCK0 + 0x82, 0x0227F430
+PLAY_SOUND, BALL_SOUND = 0x02005748, 0x5FE
+EGG_HALF, EGG_BIT = 9, 1 << 14  # saves.md, Party entry: bit 30 of section B's word at +0x10
 ORDERS = ["ABCD", "ABDC", "ACBD", "ACDB", "ADBC", "ADCB", "BACD", "BADC", "BCAD", "BCDA", "BDAC", "BDCA",
           "CABD", "CADB", "CBAD", "CBDA", "CDAB", "CDBA", "DABC", "DACB", "DBAC", "DBCA", "DCAB", "DCBA"]
 COMMANDS = (203, 204, 513, 410, 571, 94, 334, 347)
@@ -123,6 +129,62 @@ def looked(nds: Nds, mask: int | None) -> int:
     return nds.u32(sc.PLAYER_RECORD + 0x10)
 
 
+def lay(nds: Nds, eggs: tuple[bool, ...]) -> None:
+    """The party becomes copies of member 0, eggs where `eggs` says."""
+    whole = nds.read(PARTY, 0xEC)
+    for i, egg in enumerate(eggs):
+        entry = bytearray(whole)
+        if egg:
+            pid, _, check = struct.unpack_from("<IHH", entry, 0)
+            halves = crypt(list(struct.unpack_from("<64H", entry, 8)), check)
+            halves[16 * ORDERS[(pid >> 13 & 31) % 24].index("B") + EGG_HALF] |= EGG_BIT
+            check = sum(halves) & 0xFFFF
+            struct.pack_into("<H", entry, 6, check)
+            struct.pack_into("<64H", entry, 8, *crypt(halves, check))
+        nds.write(PARTY + 0xEC * i, bytes(entry))
+    nds.w32(COUNT, len(eggs))
+
+
+def heal(nds: Nds, before) -> dict:
+    """The nurse's script to its end, `before(nds)` first: frames of 571 and what is seen (`main`, scene)."""
+    nds.load(str(STATE))
+    before(nds)
+    now, seen = [0], {"moves": [], "sounds": [], 571: None, "end": None}
+
+    def on94(a, n):
+        p = nds.u32(nds.register("r0") + 8)
+        who, off = struct.unpack("<Hi", nds.read(p, 6))
+        seen["moves"].append((now[0], who, struct.unpack("<H", nds.read(p + 6 + off, 2))[0]))
+        if seen[571] is not None and seen["end"] is None:
+            seen["end"] = now[0] - seen[571]
+
+    def on571(a, n):
+        seen[571] = now[0]
+
+    def on_sound(a, n):
+        if seen[571] is not None and nds.register("r0") == BALL_SOUND:
+            seen["sounds"].append(now[0] - seen[571])
+
+    hooks = {sc.handler(nds, 94): on94, sc.handler(nds, 571): on571, PLAY_SOUND: on_sound}
+    for a, f in hooks.items():
+        nds.hook("exec", a, f)
+    for now[0] in range(1000):
+        nds.hold(*(("a",) if now[0] % 20 < 2 else ()))
+        nds.run(1)
+    for a in hooks:
+        nds.hook("exec", a, None)
+    return seen
+
+
+def scene(nds: Nds, check) -> None:
+    one = heal(nds, lambda n: lay(n, (False,)))
+    check("the movements", [m[2] for m in one["moves"]] == [102, 2, 1, 104, 100], one["moves"])
+    for eggs, balls in (((False,), 1), ((False,) * 2, 2), ((False,) * 6, 6), ((False, True, False), 2)):
+        got = heal(nds, lambda n, e=eggs: lay(n, e))
+        check(f"{len(eggs)} members, {sum(eggs)} eggs: {balls} balls",
+              got["sounds"] == [4 + 34 * k for k in range(balls)] and got["end"] == 180 + 34 * balls, [got["sounds"], got["end"]])
+
+
 def main() -> int:
     if not STATE.exists():
         print(f"{STATE} is missing: it is made by the white-out runs (battle.md, Losing)")
@@ -135,6 +197,9 @@ def main() -> int:
         failed += not ok
         print(f"{'ok  ' if ok else 'FAIL'} {name}: {got}", flush=True)
 
+    if sys.argv[2:] == ["scene"]:
+        scene(nds, check)
+        return 1 if failed else 0
     starts, _, healed = center(nds)
     order = [starts.get(c, [None])[0] for c in COMMANDS if c != 94] + [after(starts, 94, 571)]
     check("the nurse's script as found", order == [95, 97, 313, 321, 321, 543, 544, 535]

@@ -212,6 +212,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		drawing->showDoors(g.scripts().doors);
 		drawing->showPropAnimation(g.scripts().propAnimation);
 		drawing->showLeagueProp(g.scripts().leagueProp);
+		drawing->showHealing(g.scripts().healMachine, g.scripts().handingOver);
 		drawing->showWalkways(g.scripts().walkways);
 		if (const auto level = g.scripts().waterLevel) {
 			drawing->showGymWater(script::waterHeight(*level, g.scripts().waterMove));
