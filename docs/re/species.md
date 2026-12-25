@@ -60,7 +60,7 @@ the regional Pokédex, or 0 for none.
 | Fact | Confidence | Evidence |
 |---|---|---|
 | Species 0 has none | `confirmed` | `tools/re/check_species.py` |
-| The numbers run 1 to 210, each once | `confirmed`; no checker tests the 210 (O294) | `tools/re/check_species.py` |
+| The numbers run 1 to 210, each once | `confirmed` | `tools/re/check_species.py` |
 | They are the regional numbers | `confirmed` | `tools/harness/script_party_dex.py`: command 286 counts a seen species only where its word is not 0, 210 with every seen bit set (script-commands/400-499.md, Commands 408 and 286) |
 
 ## Experience tables

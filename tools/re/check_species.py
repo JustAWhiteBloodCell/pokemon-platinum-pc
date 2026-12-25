@@ -15,6 +15,7 @@ LEARNSETS = "poketool/personal/wotbl.narc"
 MOVES = "poketool/waza/pl_waza_tbl.narc"
 ITEMS = "itemtool/itemdata/pl_item_data.narc"
 REGIONAL = "poketool/pl_pokezukan.narc"
+REGIONAL_COUNT = 210  # the regional numbers run 1 to this
 SPECIES = 493
 RECORD = 44
 TYPES = 18  # ids 0-17
@@ -97,7 +98,10 @@ def main():
 	numbers = sorted(x for x in v if x)
 	claim(bool(v) and v[0] == 0 and numbers == list(range(1, len(numbers) + 1)),
 	      "regional numbers: species 0 has none; the others run 1 to their count, each once")
+	claim(len(numbers) == REGIONAL_COUNT and numbers[-1:] == [REGIONAL_COUNT],
+	      f"regional numbers: {REGIONAL_COUNT} of them, the last {REGIONAL_COUNT}")
 	print(f"{records} species records ({SPECIES} species), {growth.count} experience tables, {moves} moves, {items} items")
+	print(f"  regional numbers: {len(numbers)}, highest {max(numbers, default=0)}")
 	for what, n in seen.items():
 		print(f"  {'ok ' if not bad[what] else 'BAD'} {what}: {n - bad[what]} of {n}")
 	return 1 if bad else 0
