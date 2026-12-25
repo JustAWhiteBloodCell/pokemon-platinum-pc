@@ -353,7 +353,7 @@ Result<void> playProtect(Context &c) {
 constexpr std::array<std::pair<Stage, std::int8_t>, 3> kCurseStages{{{Speed, -1}, {Attack, 1}, {Defence, 1}}};
 
 // Curse (battle-moves.md, Curse), no accuracy draw. A Ghost user pays half its maximum HP to curse the
-// target, which fails at a target already cursed or protected; any other user's stages change, with no
+// target, or what it has left, which knocks it out; it fails at a target already cursed or protected; any other user's stages change, with no
 // failure. A pass if it takes, and one at the end.
 Result<void> playCurse(Context &c) {
 	BattleState &s = c.state;
@@ -375,13 +375,13 @@ Result<void> playCurse(Context &c) {
 	Action a = actionOf(c, target);
 	a.hit = !c.turn.shielded[target] && (foe.condition & kCursed) == 0;
 	if (a.hit) {
-		const auto cost = static_cast<std::uint16_t>(std::max(self.maxHp / kCurseCostShare, 1));
-		if (cost >= self.hp) {
-			return fail("battle: a Ghost's Curse that knocks out its user is not measured");
-		}
+		const auto cost = static_cast<std::uint16_t>(std::clamp<int>(self.maxHp / kCurseCostShare, 1, self.hp));
 		foe.condition |= kCursed;
 		self.hp = static_cast<std::uint16_t>(self.hp - cost);
 		a.recoiled = cost;
+		if (auto r = knockedOut(s, c.who, c.data, c.turn); !r) {
+			return r;
+		}
 		pass(s);
 	}
 	c.turn.actions.push_back(a);

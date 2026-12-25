@@ -772,6 +772,7 @@ int main() {
 	actionsBesideStatus();
 	faintsAtTheEnd();
 	endsAfterAFaint();
+	cursesToDeath();
 	reachAloft();
 	hiddenBattlers();
 	gamesTurns();

@@ -2391,10 +2391,11 @@ word, +0x2C, the explainer did not place).
 | not a Ghost type | its Speed stage falls by 1, then its Attack and Defence stages rise by 1; a stage at its limit stays, with no failure; a pass, then the pass at the end |
 | a Ghost type (either type) | fails at a target already cursed or protected (Protect stops only a Ghost's Curse) |
 | a Ghost type | else the target is cursed (bit 0x10000000 of the condition word +0x70) and the user loses its maximum HP / 2, rounded down, at least 1; a pass, then the pass at the end |
-| a Ghost type | the engine refuses a cost that would knock the user out |
+| a Ghost type | with no more than that left it loses what it has and faints; the target is cursed all the same |
+| a Ghost type | when it moved first and fainted so, the target's move is not made; its PP is spent if the battle goes on, and kept if it ends |
 
 At each turn's end a cursed battler loses its maximum HP / 4, at least 1, after poison and a burn and before a hold;
-Magic Guard keeps it off. No draw. The engine refuses a loss that would knock it out. The curse lasts until the battler
+Magic Guard keeps it off. No draw. A loss may knock it out (battle.md, A faint at the turn's end). The curse lasts until the battler
 leaves (`guess` from the code: a Baton Pass keeps it).
 
 The AI (`~/pt-explainer/out/effect-109.txt`):
@@ -2417,6 +2418,18 @@ three turns: 16 cases, 48 of 48 turns the same.
 | no stage change | 29 |
 | without the pass when a Ghost's Curse takes | 11 |
 
+`confirmed` for a cost that knocks the user out: the cursefaint cases, half of the maximum HP left or 1 HP, by either
+side, moving first or last, with a member to come or none.
+
+| Cases | Same |
+|---|---|
+| `battle_turns.py`, 48 cases | 120 of 120 turns |
+| the same with the target's PP kept when the battle goes on | 72 of 84 |
+| `battle_doubles.py`, 20 cases: each of the four, and the player's with a third member to come | 52 of 52 turns |
+
+With a member to come the target takes the curse's loss at that same turn's end, before the next one is in (battle.md,
+The turn's end after a knock-out).
+
 Flag 2 (`~/pt-explainer/out/effect-109.txt`, no draws for a Ghost):
 - a Ghost: -1 at its own HP of 80% or less, else nothing;
 - another, at Defense +4 or more: nothing; else, when it knows Gyro Ball (360) or Trick Room (433), a draw at 32 for +1
@@ -2429,7 +2442,6 @@ block not read, 33 of 46.
 
 **Not measured:**
 - a stage at its limit;
-- Curse knocking out its user or a cursed battler (refused);
 - a cursed battler switching out or Baton Pass;
 - the AI's -10 at a target already cursed (`likely`: no record's choice turned on it);
 - Simple and Magic Guard (refused), and flag 3.

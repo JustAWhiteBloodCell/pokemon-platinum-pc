@@ -406,11 +406,11 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 					state.rng.next();  // the fainted side's action, not made
 				}
 				// A first mover down by its own Memento or Self-Destruct (battle-moves.md, those sections; Recoil) or
-				// by its recoil in a battle that goes on leaves the other's PP spent; one down by
+				// by its recoil or its Curse in a battle that goes on leaves the other's PP spent; one down by
 				// its crash does not.
 				constexpr std::array kSpending{raw(Effect::Memento), raw(Effect::Selfdestruct)};
 				constexpr std::array kRecoiling{raw(Effect::Recoil), raw(Effect::RecoilThird), raw(Effect::HeadSmash),
-				                                raw(Effect::FlareBlitz)};
+				                                raw(Effect::FlareBlitz), raw(Effect::Curse)};
 				if (!standing(state, who) && chosen < data.moves.size() &&
 				    (std::ranges::contains(kSpending, data.moves[chosen].effect) ||
 				     (!ends && std::ranges::contains(kRecoiling, data.moves[chosen].effect)))) {

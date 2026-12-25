@@ -412,6 +412,31 @@ void endsAfterAFaint() {
 	}
 }
 
+// A Ghost's Curse at half its HP or less takes what is left (battle-moves.md, Curse): its user falls, the target is
+// cursed and with a member to come loses a quarter at that turn's end; then the target's own action is lost, its PP
+// spent, and kept when the battle ends.
+void cursesToDeath() {
+	Data d = data();
+	constexpr std::uint16_t kCurse = 174;
+	d.moves.resize(std::max<std::size_t>(d.moves.size(), kCurse + 1));
+	d.moves[kCurse] = mv(raw(Effect::Curse), raw(MoveKind::Status), 0, 0, 0);
+	for (const std::uint8_t reserves : {std::uint8_t{0}, std::uint8_t{1}}) {
+		for (const std::uint16_t hp : {std::uint16_t{80}, std::uint16_t{1}}) {
+			BattleState s = nearFaint(0);
+			s.playerReserves = reserves;
+			s.battlers[0].hp = hp;
+			s.battlers[0].speed = 200;
+			s.battlers[0].types = {raw(Type::Ghost), raw(Type::Ghost)};
+			s.battlers[0].moves = {kCurse, 0, 0, 0};
+			s.battlers[0].stages[Attack] = 4;
+			PT_CHECK(step(s, {}, d) && s.over && s.battlers[0].hp == 0 && s.battlers[0].stages[Attack] == kNeutralStage);
+			PT_CHECK((s.battlers[1].condition & kCursed) != 0);
+			PT_CHECK(s.battlers[1].hp == (reserves == 0 ? 160 : 120));
+			PT_CHECK(s.battlers[1].pp[0] == (reserves == 0 ? 30 : 29));
+		}
+	}
+}
+
 // Each ball's factor in tenths (battle.md, Catching), as the harness measured it.
 void ballFactors() {
 	constexpr std::uint16_t kNet = 6, kDive = 7, kNest = 8, kRepeat = 9, kTimer = 10, kPremier = 12, kDusk = 13,
