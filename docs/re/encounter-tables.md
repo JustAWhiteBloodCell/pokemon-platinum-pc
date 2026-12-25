@@ -4,8 +4,9 @@ The wild encounter tables, one record per area, and how a zone (one map of the g
 [rom.md](rom.md). Species ids point at [species.md](species.md). No table contents are written here: ids, offsets and
 counts only.
 
-**Evidence.** `tools/re/check_encounters.py ROM.nds` (static, 2026-12-06) passes every claim marked `confirmed` here
-on every record of the three encounter archives and every zone.
+**Evidence.** `tools/re/check_encounters.py ROM.nds` (static, 2026-12-06) checks the records of the three encounter
+archives and the zone header table, on every record and every zone: the `confirmed` claims on their layout, ranges and
+fields zero together, and that no record serves two zones. Every other `confirmed` row names its own run or test.
 
 | Kind of claim | Confidence |
 |---|---|
@@ -174,7 +175,7 @@ Today's zone, and its species:
 
 | Fact | Confidence |
 |---|---|
-| Zone **342** names encounter record **140** | `confirmed`, static |
+| Zone **342** names encounter record **140** | `confirmed`, static; no checker tests it (O291) |
 | Record 140: grass rate 30, no water, the lowest grass levels of any record (2 and 3) | |
 | Zone 342 is on map matrix 0, which 84 zones share (49 of them with an encounter record): likely the outdoor world | |
 | Zone 343, beside it, names record 141, also of levels 2-4 | |
