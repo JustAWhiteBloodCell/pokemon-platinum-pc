@@ -1,4 +1,4 @@
-"""The trade demo's phase 1 (docs/re/trade.md, Phase 1): as trade_ball.py, trade 2 from the house state. Logs, by
+"""The trade demo's phase 1 (docs/re/trade.md, The ball in phase 1): as trade_ball.py, trade 2 from the house state. Logs, by
 the engine's frame (the picture after the game runs demo frame d is the engine's d + 1), how many times each of phase
 1's tasks runs: BG2's zoom (0x0224732C), the waves' spawner (0x02247060) and each wave (0x02247254), the ball's path
 step (0x022492DC), the scroll (0x02249020) and the swap (0x02248E00); each sequence started; each change of either

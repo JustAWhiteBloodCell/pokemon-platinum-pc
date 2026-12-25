@@ -23,7 +23,7 @@ constexpr float kScreenWidth = 256, kScreenHeight = 192;
 
 std::int32_t fx(double v) { return static_cast<std::int32_t>(std::lround(v * kFx32One)); }
 
-// Light 0 of the DS as every phase sets it: white, shining down, left and away (trade.md, The ball's light).
+// Light 0 of the DS as every phase sets it: white, shining down, left and away (trade.md, Light).
 constexpr float kLightAxis = -296.0f / 512;
 constexpr std::array<assets::Light, 4> kLights{{{{kLightAxis, kLightAxis, kLightAxis}, {31, 31, 31}}}};
 

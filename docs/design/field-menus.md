@@ -733,7 +733,7 @@ on an encounter tile a battle starts, otherwise script 2028 runs; `play_test` fi
 
 ### A member's item
 
-ITEM asks "Do what with an item?" (bank 453, 38) over a menu of three: GIVE (160), TAKE (161) and CANCEL. B or CANCEL
+ITEM asks its question (bank 453, 38) over a menu of three: GIVE (160), TAKE (161) and CANCEL. B or CANCEL
 goes back to the members with the cursor on the same one.
 
 - TAKE prints one answer: 81, the member holds nothing; 82, taken, buffer 0 its name and buffer 1 the item's; 83, no
@@ -753,7 +753,7 @@ back to the bag (51). Not built: play's state has no letters (O49).
 
 ### Switching two members
 
-SWITCH asks "Move to where?" (bank 453, 30) with the picked member's panel green (member 16's row 10) and a thin light
+SWITCH asks its question (bank 453, 30) with the picked member's panel green (member 16's row 10) and a thin light
 line round it, over the cursor's frame (member 6's cells 2, and 3 for the first panel); the panel under the cursor is
 green too, a fainted member's as well. B, A on the same member and A on CANCEL give up, with the cursor on the picked
 member. A on another member trades their places. Both panels slide out, those of the left column to the left and those
@@ -1089,7 +1089,7 @@ frame 25 (its display shows no picture; ours is black).
 
 Command 541's mode 4 (script-commands/500-599.md, Command 541), from a person in Jubilife City (script 9300, file 406),
 opens the same naming screen for record 0's group name, starting with that name: seven letters, the prompt bank 422
-entry 5 ("Group name?"), and bank 422 entry 7 ("Group") right of the name's window (`groupNamePicture`). OK with nothing
+entry 5, and bank 422 entry 7, the label, right of the name's window (`groupNamePicture`). OK with nothing
 typed, only spaces, or the name as it started closes it and the script's variable keeps 1; another name goes to
 `Game::nameGroup`, which answers the script by `script::groupNamed`. The game's kind, length, prompt, word and its
 behaviour with nothing typed are the explainer's reading of the code (naming kind 5, `likely`); the harness showed
