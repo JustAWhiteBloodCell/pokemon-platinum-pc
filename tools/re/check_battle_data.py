@@ -3,7 +3,8 @@
 
 The game's table of archive paths names the files; each record of the move table, the item table, the trainer table
 and every trainer's party is checked field by field against the stated layout, every byte included; the type table
-in the battle overlay is read to its end mark. Cross-references between tables are checked too.
+in the battle overlay is read to its end mark. Cross-references between tables are checked too, and so are the files'
+FAT ids and the counts the pages give.
 
 Prints ids and counts only, never the data. Usage: check_battle_data.py ROM.nds"""
 import collections
@@ -19,8 +20,17 @@ MACHINE_MOVES = 0x020F0BFC  # items.md, TMs' moves
 FILES = {"moves": (9, "poketool/waza/pl_waza_tbl.narc"), "items": (15, "itemtool/itemdata/pl_item_data.narc"),
          "trainers": (57, "poketool/trainer/trdata.narc"), "parties": (58, "poketool/trainer/trpoke.narc")}
 LEFTOVERS = ("poketool/waza/waza_tbl.narc", "itemtool/itemdata/item_data.narc")
-EFFECTS = "battle/skill/be_seq.narc"
-BATTLE_OVERLAY, TYPE_TABLE = 16, 0x0226ECD4
+# Which file, on each page: the FAT id of each path.
+FAT_IDS = {
+	"moves": {"poketool/waza/pl_waza_tbl.narc": 445, "poketool/waza/waza_tbl.narc": 446},
+	"items": {"itemtool/itemdata/pl_item_data.narc": 402, "itemtool/itemdata/item_data.narc": 399},
+	"trainers": {"poketool/trainer/trdata.narc": 439, "poketool/trainer/trpoke.narc": 440},
+}
+OLD_MOVES_CHANGED = 1  # moves.md: records of waza_tbl.narc that differ from pl_waza_tbl.narc
+EFFECTS, EFFECT_SCRIPTS = "battle/skill/be_seq.narc", 277
+BATTLE_OVERLAY, BATTLE_OVERLAY_RAM, TYPE_TABLE = 16, 0x0223B140, 0x0226ECD4
+TYPE_ROWS, ROWS_BEFORE_SPLIT = 110, 108  # moves.md, Type table: rows that are not end marks
+TRAINER_COUNT = 928
 TYPES, NO_TYPE = 18, 31
 SPECIES = 493
 MOVE_SIZE, ITEM_SIZE, TRAINER_SIZE = 16, 34, 20
@@ -56,6 +66,9 @@ def main():
 	for number, path in FILES.values():
 		claim(paths[number] == path, "the path table names the move, item, trainer and party files")
 	claim(not set(LEFTOVERS) & set(paths), "the path table does not name the older move and item files")
+	for page, files in FAT_IDS.items():
+		for path, fat in files.items():
+			claim(ids.get(path) == fat, f"{page}: the FAT ids of the files")
 
 	def records(path, size=None):
 		n = Narc(rom.file(ids[path]))
@@ -65,7 +78,12 @@ def main():
 		return out
 
 	effects = Narc(rom.file(ids[EFFECTS])).count
+	claim(effects == EFFECT_SCRIPTS, f"moves: the effect archive has {EFFECT_SCRIPTS} scripts")
 	moves = records(FILES["moves"][1], MOVE_SIZE)
+	old = records(LEFTOVERS[0])
+	changed = sum(a != b for a, b in zip(old, moves))
+	claim(len(old) == len(moves) and changed == OLD_MOVES_CHANGED,
+	      f"moves: waza_tbl.narc differs from pl_waza_tbl.narc in {OLD_MOVES_CHANGED} record")
 	claim(not any(moves[0]), "move 0: all zero")
 	for m in moves[1:]:
 		effect, kind, power, type_, accuracy, pp, chance, target, priority, flags, contest, appeal, pad = \
@@ -106,6 +124,8 @@ def main():
 	trainers = records(FILES["trainers"][1], TRAINER_SIZE)
 	parties = records(FILES["parties"][1])
 	claim(len(trainers) == len(parties), "a party for each trainer, by the same number")
+	claim(len(trainers) == TRAINER_COUNT and len(parties) == TRAINER_COUNT,
+	      f"trainers: both archives have {TRAINER_COUNT} members")
 	kinds = collections.Counter()
 	for t, p in zip(trainers, parties):
 		form, klass, zero, count, *rest = struct.unpack("<BBBB4HIB3B", t)
@@ -131,6 +151,7 @@ def main():
 
 	ov = next(o for o in rom.overlays if o.id == BATTLE_OVERLAY)
 	code, ram = rom.file(ov.file_id), ov.ram
+	claim(ram == BATTLE_OVERLAY_RAM, f"overlay {BATTLE_OVERLAY} is loaded at 0x{BATTLE_OVERLAY_RAM:08X}")
 	claim(struct.pack("<I", TYPE_TABLE) in code, "the type table's address is in the battle overlay's code")
 	at, rows, marks = TYPE_TABLE - ram, [], []
 	while code[at] != 0xFF:
@@ -141,6 +162,10 @@ def main():
 		at += 3
 	claim(code[at + 1] == 0xFF, "the type table ends with FF FF")
 	claim(len(marks) == 1 and code[TYPE_TABLE - ram + 3 * marks[0] + 1] == 0xFE, "one FE FE row splits the type table")
+	claim(len(rows) == TYPE_ROWS and marks == [ROWS_BEFORE_SPLIT],
+	      f"the type table: {TYPE_ROWS} rows, {ROWS_BEFORE_SPLIT} before the FE FE row")
+	claim(bool(marks) and code[TYPE_TABLE - ram + 3 * marks[0] + 2] == 0 and code[at + 2] == 0,
+	      "the type table: the FE and FF rows' third byte is 00")
 	claim(all(a < TYPES and d < TYPES and m in (0, 5, 20) for a, d, m in rows), "type rows: two types and 0, 5 or 20")
 	claim(len({(a, d) for a, d, _ in rows}) == len(rows), "type rows: no pair twice")
 	print(f"{len(moves)} moves, {len(items)} item records, {len(trainers)} trainers (formats {dict(sorted(kinds.items()))}), "

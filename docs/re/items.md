@@ -15,7 +15,7 @@ name their run. The checker's `confirmed` covers which file, the layout and the 
 |---|---|---|
 | Entry 15 of the game's table of archive paths (ARM9 0x02100498, see [moves.md](moves.md)) is `itemtool/itemdata/pl_item_data.narc` | `confirmed` | static, the checker |
 | No entry names the older `itemtool/itemdata/item_data.narc` | `confirmed` | static, the checker |
-| FAT ids: pl_item_data.narc 402, item_data.narc 399 | `confirmed`; no checker tests it (O312) | static |
+| FAT ids: pl_item_data.narc 402, item_data.narc 399 | `confirmed`; `check_battle_data.py` | static |
 | The game reads only pl_item_data.narc | `likely` | |
 
 ### Item numbers and records

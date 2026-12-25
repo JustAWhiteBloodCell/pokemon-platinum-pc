@@ -18,8 +18,8 @@ The game keeps a table of archive paths in the ARM9 code at 0x02100498, indexed 
 |---|---|---|
 | Entry 9 is `poketool/waza/pl_waza_tbl.narc` | `confirmed` | static, the checker |
 | No entry names the older `poketool/waza/waza_tbl.narc` | `confirmed` | static, the checker |
-| FAT ids: pl_waza_tbl.narc 445, waza_tbl.narc 446 | `confirmed`; no checker tests it (O313) | static |
-| waza_tbl.narc differs from pl_waza_tbl.narc in one record | `confirmed`; no checker tests it (O313) | static |
+| FAT ids: pl_waza_tbl.narc 445, waza_tbl.narc 446 | `confirmed`; `check_battle_data.py` | static |
+| waza_tbl.narc differs from pl_waza_tbl.narc in one record | `confirmed`; `check_battle_data.py` | static |
 | The game reads only pl_waza_tbl.narc | `likely` | a harness watch of the file system would confirm it |
 
 ## Move record
@@ -42,8 +42,8 @@ The game keeps a table of archive paths in the ARM9 code at 0x02100498, indexed 
 | 0x0D | 1 | Contest kind | 0-4 |
 | 0x0E | 2 | Unused | zero |
 
-The checker tests the effect against the size of `battle/skill/be_seq.narc`. That the size is 277 is `confirmed`; no
-checker tests it (O313).
+The checker tests the effect against the size of `battle/skill/be_seq.narc`. That the size is 277 is `confirmed`, and
+the checker tests it.
 
 Reader: `formats::move::readMove` (`src/formats/move.h`).
 
@@ -54,9 +54,9 @@ Rows of three bytes: attacking type, defending type, factor in tenths.
 | Fact | Confidence | Evidence |
 |---|---|---|
 | In the battle overlay (overlay 16), at 0x0226ECD4; the overlay's code holds that address | `confirmed` | static, the checker |
-| Overlay 16 is loaded at 0x0223B140 | `confirmed`; no checker tests it (O313) | static |
+| Overlay 16 is loaded at 0x0223B140 | `confirmed`; `check_battle_data.py` | static |
 | One row FE FE splits the table, and it ends with FF FF | `confirmed` | static, the checker |
-| 110 rows: 108, then the row FE FE 00, then 2 more, then the end row FF FF 00 | `confirmed`; no checker tests it (O313) | static; the checker prints the 110 and the 108 |
+| 110 rows: 108, then the row FE FE 00, then 2 more, then the end row FF FF 00 | `confirmed`; `check_battle_data.py` tests the 110, the 108 and the 00 bytes | static |
 | Types are below 18 and factors are 0, 5 or 20 | `confirmed` | static, the checker |
 | No pair appears twice | `confirmed` | static, the checker |
 | A pair that is not in the table is neutral | `guess` | |

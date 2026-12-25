@@ -14,8 +14,8 @@ unless marked. [Building a trainer's Pokémon](#building-a-trainers-pokémon) re
 | Fact | Confidence | Evidence |
 |---|---|---|
 | Entries 57 and 58 of the game's table of archive paths (ARM9 0x02100498) are `poketool/trainer/trdata.narc` and `poketool/trainer/trpoke.narc` | `confirmed` | static, the checker |
-| FAT ids: trdata.narc 439, trpoke.narc 440 | `confirmed`; no checker tests it (O314) | static |
-| Both have 928 members | `confirmed`; no checker tests it (O314) | static; the checker tests that the counts are equal, and prints the trainers' |
+| FAT ids: trdata.narc 439, trpoke.narc 440 | `confirmed`; `check_battle_data.py` | static |
+| Both have 928 members | `confirmed`; `check_battle_data.py` tests both counts | static |
 | Trainer *n*'s party is member *n* of trpoke.narc: every party's size matches its trainer's format and count | `confirmed` | static, the checker |
 
 ## Trainer record
