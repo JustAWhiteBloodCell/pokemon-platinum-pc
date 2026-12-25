@@ -510,6 +510,9 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	game->hour_ = game->clock_.last.hour;
 	game->date_ = {game->clock_.last.year, game->clock_.last.month, game->clock_.last.day};
 	game->infected_ = options.infected;
+	if (auto followed = game->world_->followGround(start, start); !followed) {
+		return std::unexpected(followed.error());
+	}
 	game->state_ = std::move(start);
 	game->scripts_ = options.scripts;
 	if (!game->scripts_.coins) {

@@ -1,4 +1,5 @@
 // The models that move by themselves, drawn (docs/re/moving-models.md).
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdlib>
@@ -208,6 +209,37 @@ void gymWater(const rom::Image &image, const fs::Tree &tree, const apps::PlayOpt
 	PT_CHECK(same16 * 10 > all * 9);
 }
 
+// Running down that slope, two tiles high: the player's height follows the ground within a step, and the camera has it
+// 12 frames later, though its place at once (tools/harness/zone_camera_late.py).
+void slopeHeights(const rom::Image &image, const apps::PlayOptions &base) {
+	apps::PlayOptions options = base;
+	options.zone = 356;
+	options.at = {553, 677};
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		return;
+	}
+	constexpr std::int32_t kTile = sim::FieldWorld::kTileUnits, kFoot = 681 * kTile, kTop = 679 * kTile, kFine = 1 << 8;
+	constexpr int kFrames = 110;
+	std::vector<std::int32_t> heights;
+	std::size_t within = 0, wrong = 0;
+	for (int f = 0; f < kFrames; ++f) {
+		PT_CHECK((*game)->step({.dz = 1}).has_value());
+		const sim::FieldState &state = (*game)->state();
+		const auto at = sim::position(state), camera = sim::cameraPosition(state);
+		const std::int32_t ground = std::clamp(kFoot - at[2], 0, kFoot - kTop);
+		wrong += std::abs(at[1] - ground) > kFine;
+		within += at[1] % kTile != 0;
+		heights.push_back(at[1]);
+		const std::size_t before = heights.size() - 1;
+		wrong += camera[1] != heights[before - std::min(before, sim::CameraHeights::kLate)] || camera[2] != at[2];
+		auto kept = sim::load(sim::save(state));
+		wrong += !kept || !(*kept == state);
+	}
+	PT_CHECK(wrong == 0 && within > 4 && heights.front() == 2 * kTile && heights.back() == 0);
+}
+
 }  // namespace
 
 void modelsMove(const rom::Image &image, const apps::PlayOptions &base) {
@@ -215,6 +247,7 @@ void modelsMove(const rom::Image &image, const apps::PlayOptions &base) {
 	lampsAndScreens(image, tree, base);
 	honeyTreeShakes(image, tree, base);
 	slopePlays(image, tree, base);
+	slopeHeights(image, base);
 	sunkInMud(image, tree, base);
 	switchesTurn(image, tree, base);
 	gymWater(image, tree, base);

@@ -41,13 +41,20 @@ std::array<std::int32_t, 3> drawnAt(std::int32_t x, std::int32_t z, std::int32_t
 
 }  // namespace
 
-std::array<std::int32_t, 3> cameraPosition(const FieldState &state) {
-	std::array<std::int32_t, 3> at = position(state);
+std::array<std::int32_t, 3> cameraFocus(const FieldState &state) {
 	if (state.focusStandIn) {
 		const auto standIn = std::ranges::find(state.people, kStandInIndex, &Person::index);
 		if (standIn != state.people.end()) {
-			at = position(*standIn);
+			return position(*standIn);
 		}
+	}
+	return position(state);
+}
+
+std::array<std::int32_t, 3> cameraPosition(const FieldState &state) {
+	std::array<std::int32_t, 3> at = cameraFocus(state);
+	if (state.cameraHeights.begun) {
+		at[1] = state.cameraHeights.seen.front();
 	}
 	for (std::size_t k = 0; k < at.size(); ++k) {
 		at[k] += state.cameraShift[k];
@@ -71,7 +78,7 @@ std::array<std::int32_t, 3> position(const FieldState &s) {
 		const auto done = static_cast<std::uint16_t>(length - std::min<std::uint16_t>(length, c.next - c.elapsed));
 		return drawnAt(s.x, s.z, s.y, s.facing, Motion::Walk, done, length);
 	}
-	return drawnAt(s.x, s.z, s.y, motionWay(s), s.motion, s.frame, s.length);
+	return drawnAt(s.x, s.z, s.y + s.groundRise, motionWay(s), s.motion, s.frame, s.length);
 }
 
 Facing motionWay(const FieldState &s) {

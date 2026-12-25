@@ -190,6 +190,9 @@ rom::Result<void> Game::frame(const sim::FieldInput &input, bool confirm, bool h
 		const bool rode = distortion_ && sim::distortion::carries(*distortion_, state.distortionField);
 		putUpFloors(next->zone, rode ? std::optional(state.zone) : std::nullopt, wild.field);
 	}
+	if (auto followed = world_->followGround(state, *next); !followed) {
+		return followed;
+	}
 	journalGiven(*next, scripts);
 	state_ = std::move(*next);
 	clock_ = clock;

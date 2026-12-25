@@ -1,6 +1,7 @@
 #include "sim/field.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <format>
 #include <limits>
 #include <string>
@@ -202,7 +203,7 @@ Result<std::int64_t> FieldWorld::height(std::uint16_t zone, std::int32_t x, std:
 }
 
 Result<std::int64_t> FieldWorld::rise(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int32_t y, Facing way) {
-	constexpr std::int32_t kToEdge = kTileSize / 2 - 1;  // the last unit inside the tile
+	constexpr auto kToEdge = static_cast<std::int32_t>((kTileSize / 2 - 1) * kOneUnit);  // the last unit inside the tile
 	const auto [dx, dz] = field_parts::ahead(way);
 	auto middle = heightAt(zone, x, z, y, 0, 0);
 	auto edge = middle ? heightAt(zone, x, z, y, dx * kToEdge, dz * kToEdge) : middle;
@@ -225,7 +226,7 @@ Result<std::int64_t> FieldWorld::heightAt(std::uint16_t zone, std::int32_t x, st
 	const formats::HeightMap &h = (*g)->blocks[at->cell]->heights;
 	// From the block's centre (maps.md: plates are in the block's own units, from its centre).
 	const auto place = [](std::int64_t t, std::int32_t off) {
-		return (t * kTileSize + kTileSize / 2 + off - kHalfBlock) * (std::int64_t{1} << kFractionBits);
+		return (t * kTileSize + kTileSize / 2 - kHalfBlock) * kOneUnit + off;
 	};
 	const std::int64_t px = place(at->lx, offX), pz = place(at->lz, offZ);
 	const auto strip = std::ranges::find_if(h.strips, [&](const formats::Strip &s) { return s.value >= pz; });
@@ -258,6 +259,49 @@ Result<std::int64_t> FieldWorld::heightAt(std::uint16_t zone, std::int32_t x, st
 		}
 	}
 	return best;
+}
+
+Result<void> FieldWorld::followGround(const FieldState &before, FieldState &state) {
+	const std::int32_t height0 = before.zone == state.zone ? before.y + before.groundRise : state.y;
+	state.groundRise = 0;
+	if (state.length > 0 && !state.climb) {
+		auto own = height(state.zone, state.x, state.z, state.y);
+		if (!own) {
+			return std::unexpected(own.error());
+		}
+		if (*own == state.y) {  // not on a lift or on another floor that is not the ground's
+			const auto at = position(state);
+			const auto tile = [](std::int32_t v) {
+				return v >= 0 ? v / kTileUnits : (v - kTileUnits + 1) / kTileUnits;
+			};
+			const auto fromMiddle = [&](std::int32_t v) {
+				return v - tile(v) * kTileUnits - kTileUnits / 2;
+			};
+			auto under = heightAt(state.zone, tile(at[0]), tile(at[2]), height0, fromMiddle(at[0]), fromMiddle(at[2]));
+			if (!under) {
+				return std::unexpected(under.error());
+			}
+			if (*under != noHeight) {
+				state.groundRise = static_cast<std::int32_t>(*under) - state.y;
+			}
+		}
+	}
+	constexpr std::int64_t kJump = std::int64_t{4} * kTileUnits;  // farther than any motion goes in a frame
+	const auto was = cameraFocus(before), now = cameraFocus(state);
+	const bool jumped = std::abs(std::int64_t{now[0]} - was[0]) + std::abs(std::int64_t{now[2]} - was[2]) > kJump;
+	CameraHeights &heights = state.cameraHeights;
+	if (state.zone != before.zone && state.distortionField.ride) {
+		// A lift of the Distortion World goes on in the next zone, whose heights count from another floor.
+		for (std::int32_t &h : heights.seen) {
+			h += now[1] - was[1];
+		}
+	} else if (!heights.begun || jumped) {
+		heights.seen.fill(now[1]);
+	}
+	heights.begun = true;
+	std::ranges::rotate(heights.seen, heights.seen.begin() + 1);
+	heights.seen.back() = now[1];
+	return {};
 }
 
 Result<std::int64_t> FieldWorld::zoneAt(std::uint16_t zone, std::int32_t x, std::int32_t z) {

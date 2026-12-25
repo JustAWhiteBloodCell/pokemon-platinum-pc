@@ -24,7 +24,7 @@ constexpr std::size_t kDistortionSize = 1 + 2 + 3 + 7 + 8 + 4;
 // The Canalave Gym's lift ride (map_block::Ride): a flag, the lift and the frame.
 constexpr std::size_t kLiftRideSize = 1 + 1 + 2;
 constexpr std::uint64_t kMostRegion = 15;  // the game saves the region in 4 bits
-constexpr std::uint32_t kVersion = 56;
+constexpr std::uint32_t kVersion = 57;
 // 107's two shifts: three words each.
 constexpr std::size_t kShiftsSize = 2 * 3 * 4;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
@@ -123,6 +123,11 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, static_cast<std::uint8_t>(s.arrived), 1);
 	put(out, s.previousZone, 2);
 	put(out, s.cameraZone, 2);
+	put(out, static_cast<std::uint32_t>(s.groundRise), 4);
+	put(out, s.cameraHeights.begun ? 1 : 0, 1);
+	for (const std::int32_t h : s.cameraHeights.seen) {
+		put(out, static_cast<std::uint32_t>(h), 4);
+	}
 	for (const std::uint32_t word : {s.returnPoint.zone, s.returnPoint.warp, s.returnPoint.x, s.returnPoint.z,
 									 s.returnPoint.facing}) {
 		put(out, word, 4);
@@ -425,6 +430,15 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	s.arrived = static_cast<Arrival>(arrived);
 	s.previousZone = static_cast<std::uint16_t>(get(bytes, at, 2));
 	s.cameraZone = static_cast<std::uint16_t>(get(bytes, at, 2));
+	s.groundRise = static_cast<std::int32_t>(get(bytes, at, 4));
+	const auto heightsBegun = get(bytes, at, 1);
+	if (heightsBegun > 1) {
+		return fail("the field state has damaged camera heights");
+	}
+	s.cameraHeights.begun = heightsBegun == 1;
+	for (std::int32_t &h : s.cameraHeights.seen) {
+		h = static_cast<std::int32_t>(get(bytes, at, 4));
+	}
 	for (std::uint32_t *word : {&s.returnPoint.zone, &s.returnPoint.warp, &s.returnPoint.x, &s.returnPoint.z,
 								&s.returnPoint.facing}) {
 		*word = static_cast<std::uint32_t>(get(bytes, at, 4));

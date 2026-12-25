@@ -175,8 +175,14 @@ was not looked at. Only Sunyshore, the League and its shore (zones 150, 468, 172
 around them.
 
 `assets::readCameras` reads the settings, and the drawing takes that of `FieldState::cameraZone`, which every entry of a
-zone but a walk sets; a game begins with its zone's. One thing differs from the game (O22): its target follows the
-player's height late (13 frames after the height was written in RAM: `confirmed` once).
+zone but a walk sets; a game begins with its zone's.
+
+**Its height comes late.** The point it looks at has the player's x and z a frame or two later, as they move on every
+other frame, but their height 12 frames after that; the player's own height is the ground's at their very place, not
+the tile's. `confirmed` by `tools/harness/zone_camera_late.py` on every frame of a slope down and up and of a lift's
+ride; running down the slope of zone 356 the picture is up to two tiles of height behind. A ledge's jump moves neither.
+The engine does the same: `FieldWorld::followGround` ends each frame of play with `groundRise` and `cameraHeights`, in
+the field's state, so a rewind shows them right. Of people other than the player only the tile's height is drawn (O22).
 
 ## Compared with the game
 

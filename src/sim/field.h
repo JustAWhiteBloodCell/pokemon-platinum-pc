@@ -335,6 +335,15 @@ struct Using {
 	bool operator==(const Using &) const = default;
 };
 
+// The heights the camera has yet to come to, a frame each, the next first (overworld-view.md, The field camera): its
+// height comes 12 frames after its place. Before the first frame of a place it has the height at once.
+struct CameraHeights {
+	static constexpr std::size_t kLate = 12;
+	bool begun = false;
+	std::array<std::int32_t, kLate + 1> seen{};
+	bool operator==(const CameraHeights &) const = default;
+};
+
 struct FieldState {
 	std::uint16_t zone = 0;
 	std::int32_t x = 0, z = 0;  // tile on the zone's grid, from its top-left corner
@@ -383,6 +392,10 @@ struct FieldState {
 	// The zone whose camera setting the view keeps: the last one a warp led into, or play began in; a walk across a border
 	// leaves it (overworld-view.md, The field camera). For drawing only.
 	std::uint16_t cameraZone = 0;
+	// For drawing only: how far the ground under the player within a step is above `y`, and the camera's heights
+	// (FieldWorld::followGround).
+	std::int32_t groundRise = 0;
+	CameraHeights cameraHeights{};
 	// Save section 6's record 3, the return point: where a warp that leads back takes the player. Arriving on such a
 	// warp keeps the warp taken there; 283 sets it (field-movement.md, Warps that lead back).
 	formats::LocationRecord returnPoint{};
@@ -481,6 +494,8 @@ struct FieldInput {
 [[nodiscard]] std::array<std::int32_t, 3> position(const Person &person);
 // Where the camera looks: the stand-in's position while `focusStandIn` holds and it is present, else the player's.
 [[nodiscard]] std::array<std::int32_t, 3> cameraPosition(const FieldState &state);
+// Whom it looks at, before the shifts and at the height they have now.
+[[nodiscard]] std::array<std::int32_t, 3> cameraFocus(const FieldState &state);
 
 // A grid with what the field needs from it (docs/re/maps.md): blocks by cell, and the zone of each cell if it has a
 // zone plane.
@@ -691,6 +706,10 @@ public:
 	// - last makes 190's warp, entering its zone, which clears it too.
 	Result<void> place(FieldState &state, script::ScriptState &scripts);
 
+	// The frame's last: sets what the drawing needs of the ground, `groundRise` and `cameraHeights`; `before` is the state
+	// the frame began with.
+	Result<void> followGround(const FieldState &before, FieldState &state);
+
 	// The functions rules call, by these names.
 	std::vector<lua::HostFunction> hostFunctions();
 
@@ -699,7 +718,7 @@ public:
 
 private:
 	Result<const FieldGrid *> gridFor(std::uint16_t zone);
-	// height(), `offX` and `offZ` units from the tile's middle.
+	// height(), `offX` and `offZ` from the tile's middle, 20.12.
 	Result<std::int64_t> heightAt(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int32_t y, std::int32_t offX,
 								  std::int32_t offZ);
 	Result<const std::vector<formats::Warp> *> warpsOf(std::uint16_t zone);
