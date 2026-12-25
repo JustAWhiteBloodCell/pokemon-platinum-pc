@@ -155,6 +155,7 @@ void lintelHides(const rom::Image &image, const apps::PlayOptions &base);
 void watersInPlay(const rom::Image &image, const apps::PlayOptions &base);
 void tracesInPlay(const rom::Image &image, const apps::PlayOptions &base);
 void printsInPlay(const rom::Image &image, const apps::PlayOptions &base);
+void boulderSettles();
 void modelsMove(const rom::Image &image, const apps::PlayOptions &base);
 void patchPlanted(const rom::Image &image, const apps::PlayOptions &base);
 void honeyTree(const rom::Image &image, const apps::PlayOptions &base);

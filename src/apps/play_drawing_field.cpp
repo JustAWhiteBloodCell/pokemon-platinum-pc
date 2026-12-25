@@ -579,7 +579,8 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 			// 617's shake moves only the sprite (script-commands/600-699.md, Command 617).
 			const bool shaken = shownShake_ && sim::namedBy(person, shownShake_->person);
 			const auto [x, z] = shaken ? script::shakeOffset(*shownShake_) : std::array<std::int32_t, 2>{};
-			draw(shownLook(person), person, units({x, sim::riseOf(state, person), z}));
+			const auto [fellX, fellY, fellZ] = fallenFrom(state, person);
+			draw(shownLook(person), person, units({x + fellX, sim::riseOf(state, person) + fellY, z + fellZ}));
 		}
 	}
 	if (failed) {

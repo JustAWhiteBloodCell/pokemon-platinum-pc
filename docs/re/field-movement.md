@@ -484,6 +484,7 @@ explainer named the routines.
 | Without flag 0x962, walking into the boulder | moves neither the boulder nor the player: a boulder is a person, and a person blocks | `field_strength.py` |
 | Held against a person | the player bumps every 34 frames, as against a wall | `tools/harness/field_bump_person.py`, the test-bed person in the rival's house |
 | With the flag, held down | the boulder's tile changes every 50 frames, the player's 18 frames after each | `field_strength.py` |
+| The same | the player's feet move as in a walk of 16 frames (the animation's frame rises 8), from the frame after the push begins, and are then still | `tools/harness/boulder_looks.py` |
 | The same | the boulder's drawn position slides 1/16 tile every 2 frames over the 32 frames before its tile changes; the player stands still meanwhile, then walks into the tile it left (a walk's 16 frames) | `field_strength.py` |
 
 So the push is a motion of 34 frames, as a bump, with the boulder on its new tile 31 frames in.

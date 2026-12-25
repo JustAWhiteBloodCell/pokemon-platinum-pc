@@ -327,6 +327,17 @@ struct UseFade {
 // The shake of the field's picture now, after poison hurt the party on field frame `hurtOn` (field-movement.md, Poison).
 [[nodiscard]] render::Shake poisonShake(const sim::FieldState &state, std::optional<std::uint64_t> hurtOn);
 
+// How far the picture of a boulder falling is from its place: `along` the way it was pushed, and `up`. Filling a hole it
+// slides on through the first stage's updates, until it is on the next tile; then it goes up and down a pixel by turns
+// (tools/harness/field_fill.py, boulder_looks.py).
+struct FallShift {
+	std::int32_t along = 0, up = 0;
+	bool operator==(const FallShift &) const = default;
+};
+[[nodiscard]] FallShift fallShift(const sim::Fall &fall);
+// The same for a person of the field, by the way they face: x, y and z; 0 for who does not fall.
+[[nodiscard]] std::array<std::int32_t, 3> fallenFrom(const sim::FieldState &state, const sim::Person &person);
+
 inline constexpr std::uint16_t kPropFirstFrame = 5, kPropPoseFrames = 2;
 [[nodiscard]] rom::Result<std::vector<std::uint32_t>> doorModels(const rom::Image &image);
 // Each sound's player and length, and each species' cry's, from the ROM's sound archive (docs/re/sound.md, Length).

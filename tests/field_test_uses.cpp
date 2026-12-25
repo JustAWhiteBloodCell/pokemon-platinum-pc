@@ -19,6 +19,7 @@ void strength() {
 			r.step({});
 	};
 	even();
+	const std::uint8_t stood = r.state.cycle;
 	r.step(right);
 	PT_CHECK(r.state.motion == Motion::Push && r.state.push == (sim::Push{50, 0}));
 	PT_CHECK(sim::load(sim::save(r.state)) == r.state);
@@ -30,6 +31,8 @@ void strength() {
 		++frames;
 		movedAt = movedAt == 0 && r.state.people.back().x == 22 ? frames - 1 : movedAt;
 		drawn.push_back(sim::position(r.state.people.back())[0]);
+		// The player's feet: a stride over the first 16 frames, as a walk's, then still.
+		PT_CHECK(r.state.cycle == (stood + std::min(frames, 16) / 2) % 16);
 		if (frames == 10) {
 			PT_CHECK(sim::load(sim::save(r.state)) == r.state);
 		}

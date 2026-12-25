@@ -30,6 +30,7 @@
 #include "sim/new_game.h"
 #include "sim/options.h"
 #include "sim/trade.h"
+#include "sim/field_parts.h"
 #include "apps/play_parts.h"
 
 namespace pt::apps {
@@ -59,6 +60,33 @@ std::array<float, 3> focusOf(const sim::FieldState &state) {
 
 std::array<float, 3> focusOf(const sim::Person &person) {
 	return units(sim::position(person));
+}
+
+FallShift fallShift(const sim::Fall &fall) {
+	constexpr std::int32_t kFillSlide = 0x2000, kSettleShake = 0x1000;  // an update
+	constexpr std::uint32_t kSettleShakes = 7;                          // updates
+	if (fall.kind != sim::FallKind::Fill || fall.elapsed < sim::kFallFrom) {
+		return {};
+	}
+	const std::uint32_t done = static_cast<std::uint32_t>(fall.elapsed - sim::kFallFrom) / sim::kFallEvery + 1;
+	const std::uint32_t drops = sim::updatesOf(sim::kFillStages);
+	if (done < drops) {
+		return {.along = static_cast<std::int32_t>(std::min<std::uint32_t>(done, sim::kFillStages[0].updates)) * kFillSlide};
+	}
+	const std::uint32_t settled = done - drops;
+	if (settled == 0 || settled > kSettleShakes) {
+		return {};
+	}
+	return {.up = settled % 2 == 1 ? kSettleShake : -kSettleShake};
+}
+
+std::array<std::int32_t, 3> fallenFrom(const sim::FieldState &state, const sim::Person &person) {
+	if (!state.fall || state.fall->person != person.index) {
+		return {};
+	}
+	const FallShift fell = fallShift(*state.fall);
+	const auto [dx, dz] = sim::field_parts::ahead(person.facing);
+	return {dx * fell.along, fell.up, dz * fell.along};
 }
 
 std::size_t characterFrame(const sim::Person &person, std::size_t frames) {

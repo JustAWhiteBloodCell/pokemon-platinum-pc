@@ -684,6 +684,7 @@ void playersRom(Part &part) {
 	part.run(lintelHides, *image, options);
 	part.run(darkRoomInPlay, *image, options);
 	part.run(plantsDrawn, *image, options);
+	part.run(boulderSettles);
 	part.run(modelsMove, *image, options);
 	part.run(printsInPlay, *image, options);
 	part.run(tracesInPlay, *image, options);
@@ -707,8 +708,8 @@ void playersRom(Part &part) {
 	part.run(battleWords);
 	part.run(walkwayPlaced);
 	part.run(useFades);
-	part.run(conditionsGiven);
 	part.run(poisonShakes, *image, options);
+	part.run(conditionsGiven);
 	part.run(fromSave, *image, options);
 	part.run(gardenStarts, *image, options);
 	part.run(clockTicks, *image, options);

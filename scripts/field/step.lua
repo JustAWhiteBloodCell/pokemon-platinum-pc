@@ -297,10 +297,11 @@ end
 -- The animation counter (docs/design/play.md, "Which frame, when"; tools/harness/character_cycle.py): the frame within
 -- the facing's 16-frame walk sequence, or 16 + the frame within the run sequence. The game's objects tick every other
 -- frame; on the odd frames of a motion a walk or run adds 1 (8 a walk, 4 a run), a turn 4 up to 8, and a bump 1 on
--- every fourth frame (8 a bump).
+-- every fourth frame (8 a bump). A push adds a walk's 8 in its first 16 frames (tools/harness/boulder_looks.py).
 local RUNNING = 16
 local HALF = 8  -- a walk sequence's half: a stride
 local TURN_STEP, RUN_STEP = 4, 4  -- a turn's step through the walk sequence; a run keeps the stride by fours
+local PUSH_STRIDE = 16  -- the frames of a push the player's feet move in
 local BUMP_TICK = 4  -- a bump adds 1 on the last frame of every four
 
 -- Standing: a walk keeps a whole half of its sequence; a run goes back to the walk's at its start
@@ -333,6 +334,9 @@ local ADVANCE = {
 	[BUMP] = function(state)
 		if state.frame % BUMP_TICK == BUMP_TICK - 1 then state.cycle = (state.cycle + 1) % RUNNING end
 	end,
+	[PUSH] = function(state)
+		if state.frame < PUSH_STRIDE then stride(state) end
+	end,
 }
 
 local function from_walk(state)
@@ -347,6 +351,7 @@ local BEGIN = {
 	end,
 	[WALK] = from_walk,
 	[BUMP] = from_walk,
+	[PUSH] = from_walk,
 }
 
 local function advance(state)

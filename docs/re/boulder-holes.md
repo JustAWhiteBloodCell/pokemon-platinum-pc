@@ -101,12 +101,10 @@ On the last of those 12 updates (25 frames after the boulder reached the tile):
 
 The scripts are in script file 387: a cry, a message, and a figure leaves.
 
-`likely`, by the explainer's reading:
-
-| Fact | Value |
-|---|---|
-| Shake | 7 of those 32 updates |
-| Flag 0x9AD | set on the update after the script starts, with bits 6, 7 and 8 all set |
+| Fact | Value | Confidence |
+|---|---|---|
+| Shake | the picture is up and down one pixel (the record's +0x8C, 0x1000) by turns, up first, for the first 7 of those 32 updates: frames 27 to 40 | `confirmed`, `tools/harness/boulder_looks.py` |
+| Flag 0x9AD | set on the update after the script starts, with bits 6, 7 and 8 all set | `likely`, the explainer's reading |
 
 ### Falls through
 
@@ -140,4 +138,4 @@ On the last (105 frames after the boulder reached the tile):
 | `FieldState::distortion` | the progress word: kept and saved, starts at bits 0-2 (as after a first warp), decides which listed people are up |
 | `apps::AudioCues` | play sounds 0x627 and 0x623 |
 
-Not copied (O96): the fill's slide and shake in the drawing, and game record 0x37.
+The drawing slides and shakes a filled hole's boulder (`apps::fallShift`). Not copied (O96): game record 0x37.

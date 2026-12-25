@@ -46,8 +46,8 @@ enum class FallKind : std::uint8_t { Sink, Fill, Through };
 // - Filling: it drops by kFillStages; on the last of those updates it moves on a tile the way it was pushed, is
 //   kFillDepth below where it started, takes id kFilledId + k, sets progress bit `value` and clears bit kSunkBits + k,
 //   and sound kFallSound plays. kSettleUpdates later progress bit kFigureBit - value is cleared and the zone's
-//   script kFillScripts[value - kFirstFillValue] starts (FieldState::holeScript). The game's draw also slides it a
-//   tile through the first stage and shakes it as it settles (the explainer's reading, `likely`), not copied.
+//   script kFillScripts[value - kFirstFillValue] starts (FieldState::holeScript). Its picture slides a tile through the
+//   first stage and shakes as it settles (apps::fallShift).
 // - Falling through: it drops by kThroughStages; on their last update progress bit k is set, bit kSunkBits + k
 //   cleared, and it is gone. No sound plays; the hole stays.
 struct Fall {

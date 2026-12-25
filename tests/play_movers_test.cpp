@@ -334,6 +334,19 @@ void rodShows(const rom::Image &image, const fs::Tree &tree, const apps::PlayOpt
 
 }  // namespace
 
+// The picture of a boulder that fills a hole (boulder-holes.md): it slides a tile, 0x2000 with each of the first 8 drops,
+// until the boulder is on it; then it is up and down a pixel by turns from frame 27 to 40.
+void boulderSettles() {
+	for (std::uint16_t at = 0; at < 90; ++at) {
+		const int slid = at < 3 || at >= 25 ? 0 : std::min((at - 1) / 2, 8);
+		const int up = at < 27 || at >= 41 ? 0 : (at - 27) / 2 % 2 == 0 ? 0x1000 : -0x1000;
+		PT_CHECK((apps::fallShift({.kind = sim::FallKind::Fill, .value = 8, .elapsed = at}) ==
+				  apps::FallShift{slid * 0x2000, up}));
+		PT_CHECK(apps::fallShift({.kind = sim::FallKind::Sink, .elapsed = at}) == apps::FallShift{} &&
+				 apps::fallShift({.kind = sim::FallKind::Through, .elapsed = at}) == apps::FallShift{});
+	}
+}
+
 void modelsMove(const rom::Image &image, const apps::PlayOptions &base) {
 	const fs::Tree tree(image);
 	lampsAndScreens(image, tree, base);

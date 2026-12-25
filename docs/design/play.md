@@ -107,7 +107,8 @@ the first frame of a step, the one before the position first moves:
 - A run uses sequence 4 + the facing (pictures 17-32) at 1 every 2 DS frames, 4 a step, so a run step holds one
   picture; starting a run keeps the place in the stride (walk frame 24 became run frame 89), stopping goes back to the
   walk's frame 0. Walking into a wall the player does not move and the frame rises 1 every 4 DS frames (`confirmed`,
-  the same script).
+  the same script). Pushing a boulder it rises as a walk's 8 and then stays (`confirmed`,
+  `tools/harness/boulder_looks.py`).
 - The field's state keeps the counter (`cycle` in `sim::FieldState` and `sim::Person`, 0-15 the walk's sequence, 16-31
   the run's), stepped by `scripts/field/step.lua` as above, and the drawing shows its picture: `cycle / 4` within the
   facing's group, standing on a whole half. A walk straight after a run starts at the walk's frame 0 like a stop, which
