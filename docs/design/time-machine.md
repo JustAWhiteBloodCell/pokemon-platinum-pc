@@ -83,7 +83,7 @@ beside its place and renamed into it:
 
 | File | What |
 |---|---|
-| `incident.txt` | why it was made, the engine's commit, the ROM's SHA-256, the rules' hash, the last notices and script errors, and each moment's step, place and SHA-256 |
+| `incident.txt` | why it was made, the engine's commit, the ROM's SHA-256, the rules' hash, the last notices and script errors, and each moment's step, place, what the screens remember and SHA-256 |
 | `states/STEP.state` | the moments from the one gone back to up to now, and now itself, with their versions in them |
 | `states/HASH.replaced` | the states put in place of play's own on the way, named by their SHA-256 |
 | `inputs.bin` | the input record over the same stretch |
@@ -98,6 +98,13 @@ beside its place and renamed into it:
   us.
 - **Private.** An incident holds a state of the player's game. It stays on their machine: never in this repository,
   never sent anywhere by the engine.
+- **A player's report** is one such folder, which the player sends if they choose to: `incidents/DATE-TIME-ZONE/` in the
+  data folder ([release.md](release.md)). Its name and `pt_play`'s line on going back say which.
+- **What the sender gives away:** their whole battery save (`start.sav`, and `played.sav` if `--incident` wrote one),
+  with their name, trainer ID, boxes and mail; the same from the states, with their autograph and the sound they
+  recorded for Chatter, if any; the letters they typed; the time; and error lines, which can name a file on their disk.
+- **What it holds of the ROM:** its SHA-256 and no file of it. The states name maps, scripts, messages, species and
+  moves by number; what a running script had asked for, such as people's steps, is in them as numbers too.
 - **Hostile input.** Files are checked in full before use (lengths, hashes, versions), with tests for cut and changed
   ones.
 
@@ -136,6 +143,8 @@ F5 and F9 stay as they are, but for a state from the middle of a battle (above).
 
 1. The rings, the input record, the screen, and an incident for each time the player goes back. Done when a player
    can leave a script that hangs, and the incident holds what was left behind.
-2. `--incident` and `--replay`. `tests/time_machine_replay_test.cpp` records walks, battles, the field menu, a state
-   loaded and play's own ways out of an error, and finds each moment equal from the first moment and from later ones.
+2. `--incident` and `--replay`. `tests/time_machine_replay_test.cpp` records a walk with a wild battle, the
+   field menu, the mouse, a state loaded and play's own ways out of an error; a trainer's battle; a double battle; and
+   the mart. It finds each moment equal from the first moment and from later ones, and that a replay goes wrong when
+   the moments do not hold what the screens remember. Not in it: the Pokétch's panel.
 3. Incidents that play makes by itself, and the one after a crash.

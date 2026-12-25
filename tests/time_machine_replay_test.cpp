@@ -1,7 +1,9 @@
-// An incident played again with the player's ROM (docs/design/time-machine.md, Finding the fix): a walk, a battle, the
-// menus, a state loaded and play's own ways out of an error, recorded as the window records them; then the inputs alone
-// must give every moment again, from the first moment and from later ones. And what the screens remember, as bytes.
+// Incidents played again with the player's ROM (docs/design/time-machine.md, Finding the fix): a walk with a battle, the
+// menus, a state loaded and play's own ways out of an error; a trainer's battle; a double battle; and the mart. Each is
+// recorded as the window records it; then the inputs alone must give every moment again, from the first moment and from
+// later ones. And what the screens remember, as bytes.
 #include "apps/incident_replay.h"
+#include "apps/menu_window.h"
 #include "apps/time_machine_memory.h"
 #include "apps/time_machine_play.h"
 #include "rom_fixture.h"
@@ -45,7 +47,7 @@ void memory() {
 	}
 }
 
-apps::PlayOptions options() {
+apps::PlayOptions walkOptions() {
 	apps::PlayOptions out;
 	out.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
 	out.zone = 342;
@@ -108,10 +110,11 @@ struct Player {
 	}
 };
 
-std::optional<Player> begin(const rom::Image &image, const fs::Tree &tree, const std::filesystem::path &data) {
+std::optional<Player> begin(const rom::Image &image, const fs::Tree &tree, const std::filesystem::path &data,
+							const apps::PlayOptions &options) {
 	Player out;
-	auto game = apps::Game::create(image, options());
-	auto time = apps::TimePlay::create(image, tree, data, options());
+	auto game = apps::Game::create(image, options);
+	auto time = apps::TimePlay::create(image, tree, data, options);
 	auto text = apps::readStarterText(tree);
 	PT_CHECK(game && time && text);
 	if (!game || !time || !text) {
@@ -132,9 +135,17 @@ std::optional<Player> begin(const rom::Image &image, const fs::Tree &tree, const
 	return out;
 }
 
+// What the player keeps now from the time machine's screen.
+rom::Result<apps::Incident> incidentOf(Player &p, const std::filesystem::path &data) {
+	(void)p.time->step(*p.game, only(Action::Rewind));
+	(void)p.time->step(*p.game, only(Action::Item));
+	const auto incidents = apps::listIncidents(apps::incidentsFolder(data));
+	return incidents.empty() ? std::unexpected(rom::Error{"no incident"}) : apps::readIncident(incidents.front());
+}
+
 // The walk, and all that a record must hold. Its incident.
 rom::Result<apps::Incident> recorded(const rom::Image &image, const fs::Tree &tree, const std::filesystem::path &data) {
-	auto made = begin(image, tree, data);
+	auto made = begin(image, tree, data, walkOptions());
 	if (!made) {
 		return std::unexpected(rom::Error{"no game"});
 	}
@@ -212,16 +223,13 @@ rom::Result<apps::Incident> recorded(const rom::Image &image, const fs::Tree &tr
 	PT_CHECK(!p.steps->battle->active(*p.game));
 	p.wait(130);
 	PT_CHECK(p.time->machine().replacements().size() == 3);
-	(void)p.time->step(*p.game, only(Action::Rewind));
-	(void)p.time->step(*p.game, only(Action::Item));
-	const auto incidents = apps::listIncidents(apps::incidentsFolder(data));
-	return incidents.empty() ? std::unexpected(rom::Error{"no incident"}) : apps::readIncident(incidents.front());
+	return incidentOf(p, data);
 }
 
 // Plays it from the moment at `from`, in a game and screens of its own; the replay, done.
-std::optional<play::Replay> replayed(const rom::Image &image, const fs::Tree &tree, const apps::Incident &incident,
-									 std::uint64_t from) {
-	auto game = apps::Game::create(image, options());
+std::optional<play::Replay> replayed(const rom::Image &image, const fs::Tree &tree, const apps::PlayOptions &options,
+									 const apps::Incident &incident, std::uint64_t from) {
+	auto game = apps::Game::create(image, options);
 	auto text = apps::readStarterText(tree);
 	auto steps = PlaySteps::create(image, tree, nullptr, {},
 								   {.tell = [](const std::string &, play::WentOn) {},
@@ -242,6 +250,171 @@ std::optional<play::Replay> replayed(const rom::Image &image, const fs::Tree &tr
 	return replay;
 }
 
+// From the first moment, from each in a battle, and from every eighth, every later moment is the same.
+void sameFrom(const rom::Image &image, const fs::Tree &tree, const apps::PlayOptions &options, const apps::Incident &incident,
+			  const char *name) {
+	const auto &moments = incident.moments;
+	std::size_t starts = 0;
+	for (std::size_t i = 0; i + 1 < moments.size(); ++i) {
+		if (i % 8 != 0 && !moments[i].moment.place.battle) {
+			continue;
+		}
+		++starts;
+		const auto replay = replayed(image, tree, options, incident, moments[i].moment.step);
+		PT_CHECK(replay && !replay->forgot() && !replay->difference() && replay->same() == moments.size() - 1 - i);
+		if (replay && replay->difference()) {
+			std::printf("%s: from step %llu%s: differs at %llu, byte %zu\n", name, static_cast<unsigned long long>(moments[i].moment.step),
+						moments[i].moment.place.battle ? " in battle" : "",
+						static_cast<unsigned long long>(replay->difference()->step), replay->difference()->at);
+		}
+	}
+	std::printf("time_machine_replay_test: %s: %zu moments over %llu steps, the same from %zu of them\n", name, moments.size(),
+				static_cast<unsigned long long>(incident.inputs.end() - incident.inputs.first()), starts);
+}
+
+// Whether a replay from some moment goes wrong when the moments do not hold what the screens remember.
+bool forgettingShows(const rom::Image &image, const fs::Tree &tree, const apps::PlayOptions &options, apps::Incident incident) {
+	for (std::size_t i = 0; i + 1 < incident.moments.size(); ++i) {
+		incident.moments[i].moment.memory.clear();
+		const auto forgetful = replayed(image, tree, options, incident, incident.moments[i].moment.step);
+		PT_CHECK(forgetful && forgetful->forgot());
+		if (forgetful && forgetful->difference()) {
+			return true;
+		}
+	}
+	return false;
+}
+
+apps::PlayOptions battleOptions(std::uint16_t trainer) {
+	apps::PlayOptions out = walkOptions();
+	const sim::battle::Battler strong{.species = 387, .level = 40, .attack = 90, .defence = 200, .speed = 90, .spAttack = 60,
+									  .spDefence = 200, .hp = 300, .maxHp = 300, .moves = {33, 110, 0, 0}, .pp = {35, 40, 0, 0}};
+	out.party = {strong, strong, strong};
+	out.scripts.battle = script::BattleRequest{.enemy1 = trainer};
+	return out;
+}
+
+// The battle to its end. At the first turns' choices the cursor rests on another command for a moment, and in turn the
+// first and the second move are taken.
+void fight(Player &p) {
+	constexpr int kSlowTurns = 6, kIdle = 40;
+	int turns = 0, idle = 0;
+	for (int i = 0; i < kMostSteps && p.steps->battle->active(*p.game); ++i) {
+		const auto &one = p.steps->battle->screen();
+		const auto &two = p.steps->battle->doubleScreen();
+		const apps::BattleMenu menu = one ? one->menu : two ? two->menu : apps::BattleMenu::None;
+		if (p.steps->battle->atChoice() && turns < kSlowTurns) {
+			p.step(only(Action::Right));
+			p.wait(70);
+			p.step(only(Action::Left));
+			p.step(only(Action::Confirm));
+			if (++turns % 2 == 0) {
+				p.step(only(Action::Right));
+			}
+			p.step(only(Action::Confirm));
+		} else if (menu == apps::BattleMenu::Question && one && one->answerCursor == 0) {
+			p.step(only(Action::Down));  // no other member
+		} else if (menu == apps::BattleMenu::Members) {
+			p.step(only(Action::Down));  // the third member: the first has fallen, the second is out
+			p.step(only(Action::Confirm));
+		} else if (menu != apps::BattleMenu::None) {
+			p.step(only(Action::Confirm));
+		} else {
+			p.step(++idle % kIdle == 0 ? only(Action::Confirm) : input::Actions{});
+		}
+	}
+	PT_CHECK(turns > 1 && !p.steps->battle->active(*p.game) && p.game->wild().last == sim::wild::Outcome::Won);
+	p.wait(130);
+}
+
+// The first trainer of a single battle with a line for the first hit: it is said once, which only the screen knows.
+void trainersBattle(const rom::Image &image, const fs::Tree &tree, const std::filesystem::path &data) {
+	constexpr std::uint16_t kTrainers = 928;
+	auto any = apps::Game::create(image, walkOptions());
+	PT_CHECK(any.has_value());
+	for (std::uint16_t t = 1; any && t < kTrainers; ++t) {
+		if (!(*any)->trainerLine(t, std::to_underlying(apps::TrainerSays::HitOnce))) {
+			continue;
+		}
+		const apps::PlayOptions options = battleOptions(t);
+		auto p = begin(image, tree, data, options);
+		if (!p) {
+			return;
+		}
+		p->step({});
+		if (!p->game->battle()) {
+			continue;
+		}
+		fight(*p);
+		const auto incident = incidentOf(*p, data);
+		PT_CHECK(incident.has_value());
+		if (incident) {
+			sameFrom(image, tree, options, *incident, ("trainer " + std::to_string(t)).c_str());
+			PT_CHECK(forgettingShows(image, tree, options, *incident));
+		}
+		return;
+	}
+	PT_CHECK(false);  // no such trainer
+}
+
+void doubleBattle(const rom::Image &image, const fs::Tree &tree, const std::filesystem::path &data) {
+	constexpr std::uint16_t kDoubleTrainer = 112;
+	apps::PlayOptions options = battleOptions(kDoubleTrainer);
+	options.party[0].hp = 1;  // a member comes in for it
+	auto p = begin(image, tree, data, options);
+	if (!p) {
+		return;
+	}
+	p->step({});
+	PT_CHECK(p->game->doubles().has_value());
+	fight(*p);
+	const auto incident = incidentOf(*p, data);
+	PT_CHECK(incident.has_value());
+	if (incident) {
+		sameFrom(image, tree, options, *incident, "a double battle");
+		PT_CHECK(forgettingShows(image, tree, options, *incident));
+	}
+}
+
+// The mart twice, the second time by a state loaded: SELL opens where the bag's list stood, on the second item.
+void mart(const rom::Image &image, const fs::Tree &tree, const std::filesystem::path &data) {
+	constexpr std::uint16_t kEscapeRope = 78, kRepel = 79;
+	apps::PlayOptions options = walkOptions();
+	options.bag[static_cast<std::size_t>(formats::Pocket::items)] = {{kEscapeRope, 1}, {kRepel, 1}};
+	options.scripts.shop = script::Shop{.byBadges = true};
+	auto p = begin(image, tree, data, options);
+	if (!p) {
+		return;
+	}
+	const auto atTheMart = p->game->save();
+	const auto leave = [&] {
+		for (int i = 0; i < 20 && p->game->scripts().shop; ++i) {
+			p->step(only(Action::Cancel));
+		}
+		PT_CHECK(!p->game->scripts().shop);
+		p->wait(130);
+	};
+	const auto press = [&](std::initializer_list<Action> keys) {
+		for (const Action a : keys) {
+			p->step(only(a));
+		}
+	};
+	press({Action::Down, Action::Confirm, Action::Down, Action::Cancel});
+	leave();
+	PT_CHECK(p->game->load(atTheMart));
+	p->steps->replaced(*p->game);
+	press({Action::Down, Action::Confirm, Action::Confirm, Action::Confirm, Action::Confirm});
+	const auto &items = p->game->wild().bag[static_cast<std::size_t>(formats::Pocket::items)];
+	PT_CHECK(items.size() == 1 && items[0].item == kEscapeRope && p->game->wild().money > 0);
+	leave();
+	const auto incident = incidentOf(*p, data);
+	PT_CHECK(incident.has_value());
+	if (incident) {
+		sameFrom(image, tree, options, *incident, "the mart");
+		PT_CHECK(forgettingShows(image, tree, options, *incident));
+	}
+}
+
 void playAgain(const rom::Image &image, const std::filesystem::path &data) {
 	const fs::Tree tree(image);
 	auto made = recorded(image, tree, data);
@@ -251,29 +424,13 @@ void playAgain(const rom::Image &image, const std::filesystem::path &data) {
 		return;
 	}
 	const apps::Incident &incident = *made;
-	const auto &moments = incident.moments;
-	// From the first moment, from each in a battle, and from every eighth.
-	std::size_t starts = 0;
-	for (std::size_t i = 0; i + 1 < moments.size(); ++i) {
-		if (i % 8 != 0 && !moments[i].moment.place.battle) {
-			continue;
-		}
-		++starts;
-		const auto replay = replayed(image, tree, incident, moments[i].moment.step);
-		PT_CHECK(replay && !replay->forgot() && !replay->difference() && replay->same() == moments.size() - 1 - i);
-		if (replay && replay->difference()) {
-			std::printf("from step %llu%s: differs at %llu, byte %zu\n", static_cast<unsigned long long>(moments[i].moment.step),
-						moments[i].moment.place.battle ? " in battle" : "",
-						static_cast<unsigned long long>(replay->difference()->step), replay->difference()->at);
-		}
-	}
-	std::printf("time_machine_replay_test: %zu moments over %llu steps, the same from %zu of them\n", moments.size(),
-				static_cast<unsigned long long>(incident.inputs.end() - incident.inputs.first()), starts);
+	const apps::PlayOptions options = walkOptions();
+	sameFrom(image, tree, options, incident, "a walk");
 
 	// It can tell: without the states that replaced play's, and with one step's input changed.
 	apps::Incident less = incident;
 	less.replaced.clear();
-	const auto without = replayed(image, tree, less, 0);
+	const auto without = replayed(image, tree, options, less, 0);
 	PT_CHECK(without && without->difference() && !incident.replaced.empty() &&
 			 without->difference()->step >= incident.replaced.front().step);
 	apps::Incident other = incident;
@@ -285,26 +442,15 @@ void playAgain(const rom::Image &image, const std::filesystem::path &data) {
 		}
 		other.inputs.push(in);
 	}
-	const auto changed = replayed(image, tree, other, 0);
+	const auto changed = replayed(image, tree, options, other, 0);
 	PT_CHECK(changed && changed->difference() && changed->difference()->step > incident.inputs.first() + 40);
 
-	// And what the screens remember is needed: without it a battle's second turn takes the first move, not the second.
-	apps::Incident blank = incident;
-	bool needed = false;
-	for (apps::IncidentMoment &m : blank.moments) {
-		m.moment.memory.clear();
-		if (m.moment.place.battle && m.whole && !needed) {
-			const auto forgetful = replayed(image, tree, blank, m.moment.step);
-			PT_CHECK(forgetful && forgetful->forgot());
-			needed = forgetful && forgetful->difference();
-		}
-	}
-	PT_CHECK(needed);
+	PT_CHECK(forgettingShows(image, tree, options, incident));
 
 	// A state of another version, and no battery save to start from.
 	apps::Incident old = incident;
 	old.moments.front().moment.state = std::make_shared<const std::vector<std::uint8_t>>(100, std::uint8_t{0xFF});
-	auto game = apps::Game::create(image, options());
+	auto game = apps::Game::create(image, options);
 	auto steps = PlaySteps::create(image, tree, nullptr, {}, {});
 	PT_CHECK(game && steps);
 	if (game && steps) {
@@ -329,7 +475,11 @@ int main() {
 	const auto data = std::filesystem::temp_directory_path() / "pt-time-machine-replay-test";
 	std::filesystem::remove_all(data);
 	if (image) {
-		playAgain(*image, data);
+		const fs::Tree tree(*image);
+		playAgain(*image, data / "walk");
+		trainersBattle(*image, tree, data / "trainer");
+		doubleBattle(*image, tree, data / "double");
+		mart(*image, tree, data / "mart");
 	}
 	std::filesystem::remove_all(data);
 	return test::finish("time_machine_replay_test");
