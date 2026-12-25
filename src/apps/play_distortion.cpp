@@ -18,6 +18,14 @@ std::vector<distortion::Floating> Game::floating() const {
 	return distortion_ ? distortion::floating(*distortion_, state_.zone, state_, scripts_) : std::vector<distortion::Floating>{};
 }
 
+std::optional<DistortionBackdrop::Look> Game::backdrop() const {
+	constexpr std::uint16_t kStory = 0x4055;
+	const distortion::Zone *zone = distortionZone(state_.zone);
+	return zone == nullptr ? std::nullopt
+						   : std::optional(DistortionBackdrop::Look{distortion::tileOf(*zone, state_).y,
+																	 script::variable(scripts_, kStory).value_or(0)});
+}
+
 void Game::putUpFloors(std::uint16_t zone, std::optional<std::uint16_t> from, sim::Lcg &rng) const {
 	if (!distortion_) {
 		return;

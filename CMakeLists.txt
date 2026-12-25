@@ -526,7 +526,7 @@ add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_zone_music.cpp s
 	src/apps/play_drawing_grass.cpp src/apps/play_grass.cpp src/apps/play_drawing_shadow.cpp src/apps/play_drawing_dark.cpp
 	src/apps/play_drawing_plants.cpp src/apps/play_drawing_prints.cpp src/apps/play_prints.cpp
 	src/apps/play_drawing_traces.cpp src/apps/play_traces.cpp
-	src/apps/play_drawing_water.cpp src/apps/play_drawing_movers.cpp src/apps/play_drawing_bags.cpp src/apps/play_drawing_floating.cpp src/apps/play_drawing_canalave.cpp src/apps/play_message.cpp
+	src/apps/play_drawing_water.cpp src/apps/play_drawing_movers.cpp src/apps/play_drawing_bags.cpp src/apps/play_drawing_floating.cpp src/apps/distortion_backdrop.cpp src/apps/play_drawing_canalave.cpp src/apps/play_message.cpp
 	src/apps/play_berries.cpp src/apps/play_roamers.cpp src/apps/play_party.cpp src/apps/play_contest.cpp
 	src/apps/play_save.cpp src/apps/play_watch.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp src/apps/play_step_end.cpp src/apps/play_tv.cpp src/apps/play_heard.cpp src/apps/play_mud.cpp src/apps/play_drop.cpp src/apps/play_fishing.cpp src/apps/play_radar.cpp src/apps/play_journal.cpp
 	src/apps/play_day_care.cpp src/apps/evolution_game.cpp src/apps/play_boxes.cpp src/apps/box_screen.cpp

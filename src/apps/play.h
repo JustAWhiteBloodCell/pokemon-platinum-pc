@@ -1,5 +1,6 @@
 #pragma once
 
+#include "apps/distortion_backdrop.h"
 #include "apps/box_screen.h"
 #include "apps/play_drawing.h"
 #include "apps/play_frontier.h"
@@ -236,6 +237,8 @@ public:
 	[[nodiscard]] std::vector<sim::map_block::GymModel> gymModels() const;
 	// The Distortion World's floating floors and lifts to draw; none elsewhere.
 	[[nodiscard]] std::vector<sim::distortion::Floating> floating() const;
+	// How what is behind the Distortion World looks (DistortionBackdrop::Look); none elsewhere.
+	[[nodiscard]] std::optional<DistortionBackdrop::Look> backdrop() const;
 	// The bag's TRASH: takes `count` of `item` out of the bag (pocket-screen.md, Trash).
 	[[nodiscard]] rom::Result<void> throwAway(std::uint16_t item, std::uint16_t count);
 	// GIVE (field-menus.md, Giving an item): 1 of `item` leaves the bag for party member `member`, whose old item goes

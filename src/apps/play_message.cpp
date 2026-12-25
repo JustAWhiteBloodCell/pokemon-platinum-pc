@@ -396,6 +396,13 @@ std::optional<std::array<render::Vertex, 4>> overlayCorners(const render::Matrix
 
 std::optional<std::array<render::Vertex, 4>> cornersAt(const render::Matrix &view, std::array<float, 2> at,
 													  std::array<float, 2> size, float depth) {
+	const auto [x0, y0] = at;
+	const float x1 = x0 + size[0], y1 = y0 + size[1];
+	return cornersAt(view, ScreenCorners{{{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}}}, depth);
+}
+
+std::optional<std::array<render::Vertex, 4>> cornersAt(const render::Matrix &view, const ScreenCorners &corners,
+													  float depth) {
 	const auto undo = inverse(view);
 	if (!undo) {
 		return std::nullopt;
@@ -411,13 +418,11 @@ std::optional<std::array<render::Vertex, 4>> cornersAt(const render::Matrix &vie
 		}
 		return std::array<float, 3>{p[0] / p[3], p[1] / p[3], p[2] / p[3]};
 	};
-	const auto [x0, y0] = at;
-	const float x1 = x0 + size[0], y1 = y0 + size[1];
 	constexpr std::array<std::uint8_t, 4> white{255, 255, 255, 255};
-	return std::array<render::Vertex, 4>{{{place(x0, y0), white, {0, 0}},
-										  {place(x1, y0), white, {1, 0}},
-										  {place(x1, y1), white, {1, 1}},
-										  {place(x0, y1), white, {0, 1}}}};
+	return std::array<render::Vertex, 4>{{{place(corners[0][0], corners[0][1]), white, {0, 0}},
+										  {place(corners[1][0], corners[1][1]), white, {1, 0}},
+										  {place(corners[2][0], corners[2][1]), white, {1, 1}},
+										  {place(corners[3][0], corners[3][1]), white, {0, 1}}}};
 }
 
 rom::Result<void> PlayDrawing::drawQuad(render::Scene &scene, float x0, float y0, float width, float height,
@@ -440,24 +445,44 @@ rom::Result<void> PlayDrawing::drawQuad(render::Scene &scene, float x0, float y0
 	return {};
 }
 
-rom::Result<void> PlayDrawing::drawBehind(const render::Matrix &view) {
-	constexpr float kFarthest = 1 - 1.0f / 4096;  // just before the far plane, which would cut it
-	if (behind_ == nullptr) {
-		return {};
+rom::Result<void> PlayDrawing::drawBehind(const render::Matrix &view, const sim::FieldState &state) {
+	// The first just before the far plane, which would cut it, and each next one nearer.
+	constexpr float kFarthest = 1 - 1.0f / 4096, kNearer = 1.0f / 65536;
+	std::vector<DistortionBackdrop::Shown> shown;
+	if (shownBackdrop_) {
+		if (!backdrop_) {
+			auto made = DistortionBackdrop::create(tree_);
+			if (!made) {
+				return std::unexpected(made.error());
+			}
+			backdrop_ = std::move(*made);
+		}
+		auto pictures = backdrop_->shown(renderer_, state.zone, *shownBackdrop_, state.frames);
+		if (!pictures) {
+			return std::unexpected(pictures.error());
+		}
+		shown = std::move(*pictures);
+	} else if (behind_ != nullptr) {
+		constexpr float kWide = render::kDsScreen.width, kTall = render::kDsScreen.height;
+		shown.push_back({behind_, {{{0, 0}, {kWide, 0}, {kWide, kTall}, {0, kTall}}}});
 	}
-	const auto corners = cornersAt(view, {0, 0}, {render::kDsScreen.width, render::kDsScreen.height}, kFarthest);
-	if (!corners) {
-		return std::unexpected(Error{"the picture behind the zone: the field's view has no inverse"});
-	}
-	const auto base = static_cast<std::uint32_t>(vertices_.size());
-	const auto first = static_cast<std::uint32_t>(indices_.size());
-	vertices_.insert(vertices_.end(), corners->begin(), corners->end());
-	for (const std::uint32_t i : kQuadCorners) {
-		indices_.push_back(base + i);
+	std::vector<render::Batch> behind;
+	for (const auto &[texture, at] : shown) {
+		const auto corners = cornersAt(view, at, kFarthest - kNearer * static_cast<float>(behind.size()));
+		if (!corners) {
+			return std::unexpected(Error{"the pictures behind the zone: the field's view has no inverse"});
+		}
+		const auto base = static_cast<std::uint32_t>(vertices_.size());
+		const auto first = static_cast<std::uint32_t>(indices_.size());
+		vertices_.insert(vertices_.end(), corners->begin(), corners->end());
+		for (const std::uint32_t i : kQuadCorners) {
+			indices_.push_back(base + i);
+		}
+		behind.push_back({first, static_cast<std::uint32_t>(kQuadCorners.size()),
+						  {texture, render::Blend::None, kFieldEdges.clearId}});
 	}
 	// Among the reflections, which go before all else and are taken out again.
-	reflections_.insert(reflections_.begin(), {first, static_cast<std::uint32_t>(kQuadCorners.size()),
-											   {behind_, render::Blend::None, kFieldEdges.clearId}});
+	reflections_.insert(reflections_.begin(), behind.begin(), behind.end());
 	return {};
 }
 

@@ -264,7 +264,36 @@ puts up only the next zone's below, a ride up the new zone's own (`likely`).
 583, and at (15, 1, 12) in 582 once 0x4055 is 14 or more; and a waterfall, kind 21 by animation 200, at (106, 153, 78) in
 579. Their animations loop.
 
-The overlay draws more that the engine does not: the map, the floors and the people of the zone below; and behind everything a picture with nine turning sprites (O274).
+The overlay draws more that the engine does not: the map, the floors and the people of the zone below (O274).
+
+## The backdrop
+
+Behind everything, in every zone: a still picture on background layer 2 and nine sprites over it, all from
+`data/tw_arc_etc.narc`. `confirmed` by `tools/harness/distortion_backdrop.py` in 573, 580 and 582.
+
+| Members | Hold |
+|---|---|
+| 0, 1, 2 | the picture's tiles, colours and map, 256 x 256; its first 192 lines show |
+| 3 to 23, by threes | seven sprites: a cell, its tiles, an animation of one frame. The first is not used |
+| 24 | the sprites' colours, 5 rows |
+
+Each sprite goes round a circle and turns with it, a step every 2 frames. Angles are clockwise from the right; a
+picture's turn is its angle on the circle and the rest.
+
+| Cells | Centre | Radius | Start | Rest | Size | Degrees a step | 582 at 0x4055 = 10-12 | at 13 |
+|---|---|---|---|---|---|---|---|---|
+| 21, four times | (128, 108) | 104 | 0, 90, 180, 270 | 135 | double | 1.25 | +5 | -12.5 |
+| 6; 9 | (128, 128) | 60 | 0; 180 | 90 | 1 | 1 | +3 | -7 |
+| 12; 15 | (128, 128) | 42 | 315; 135 | 90 | 1 | 0.75 | +1.5 | -4.5 |
+| 18 | (128, 128) | 0 | 0 | 90 | 1 | 0.5 | +0.5 | -2 |
+
+The speeds are those of the value as the zone is put up (11 and 13 were run; that 10 and 12 are as 11 is `likely`, the
+explainer's reading); a new value alone changes none. That the story's scene changes them by 0.125 degrees a step is
+`likely`, the same reading, and not made (O274).
+
+The colours get darker with height. Level = (tile - 65) x 3 / 56, rounded down, from 0 to 12, with the player's tile in
+the shared space; in 582 at 0x4055 = 13 it is 12. A colour's part goes from the file's by (goal - part) x level / 16,
+rounded down; the goal is (4, 4, 8) for the picture and (6, 6, 8) for the sprites, of 31. Levels 0, 2 and 12 were run.
 
 ## Fixed spots
 

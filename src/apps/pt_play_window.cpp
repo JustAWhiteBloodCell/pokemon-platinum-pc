@@ -221,6 +221,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		}
 		drawing->showGymModels(g.gymModels());
 		drawing->showFloating(g.floating());
+		drawing->showBackdrop(g.backdrop());
 		drawing->showLift(g.state().lift);
 		drawing->showBreak(g.scripts().breakEffect);
 		drawing->showShake(g.scripts().personShake);

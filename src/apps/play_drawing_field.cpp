@@ -739,7 +739,7 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	if (auto drawn = drawMovers(state, view); !drawn) {
 		return std::unexpected(drawn.error());
 	}
-	if (auto drawn = drawBehind(view); !drawn) {
+	if (auto drawn = drawBehind(view, state); !drawn) {
 		return std::unexpected(drawn.error());
 	}
 	// Reflections are opaque and lie under the water: drawn first, as the DS draws opaque polygons before

@@ -2,6 +2,7 @@
 
 #include <set>
 
+#include "apps/distortion_backdrop.h"
 #include "apps/play_grass.h"
 #include "apps/play_prints.h"
 #include "apps/play_traces.h"
@@ -206,6 +207,8 @@ public:
 	void showGymModels(std::vector<sim::map_block::GymModel> shown) { shownModels_ = std::move(shown); }
 	// The Distortion World's floating floors and lifts to draw (Game::floating); none elsewhere.
 	void showFloating(std::vector<sim::distortion::Floating> shown) { shownFloating_ = std::move(shown); }
+	// What is behind the Distortion World (Game::backdrop); none elsewhere.
+	void showBackdrop(std::optional<DistortionBackdrop::Look> shown) { shownBackdrop_ = shown; }
 	// Draws the lift of 603 and 604 (sim::FieldState::lift) at its height, from now on; none leaves it where the map
 	// places it (field-movement.md, Lifts).
 	void showLift(std::optional<sim::LiftRide> shown) { shownLift_ = shown; }
@@ -303,7 +306,7 @@ private:
 	// Adds the box over the scene, in screen space through the inverse of the scene's view.
 	rom::Result<void> drawBox(const MessageBox &box, render::Scene &scene);
 	// The weather's picture behind the zone, before every other batch.
-	rom::Result<void> drawBehind(const render::Matrix &view);
+	rom::Result<void> drawBehind(const render::Matrix &view, const sim::FieldState &state);
 	rom::Result<void> drawQuad(render::Scene &scene, float x0, float y0, float width, float height,
 							   const render::Texture *texture, render::Blend blend = render::Blend::Mix);
 	// The worker's result, if it is done or `wait`; none if no work is under way.
@@ -547,6 +550,8 @@ private:
 		int halfSteps = 0;
 		bool rising = false;
 	};
+	std::optional<DistortionBackdrop::Look> shownBackdrop_;
+	std::unique_ptr<DistortionBackdrop> backdrop_;  // made when first needed
 	std::vector<sim::distortion::Floating> shownFloating_;
 	std::vector<Afloat> afloat_;  // by shownFloating_'s order, for zone afloatZone_ at frame afloatFrame_
 	std::optional<std::uint16_t> afloatZone_;

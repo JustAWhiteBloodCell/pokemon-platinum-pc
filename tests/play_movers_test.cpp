@@ -7,6 +7,7 @@
 #include <optional>
 #include <vector>
 
+#include "apps/distortion_backdrop.h"
 #include "apps/play.h"
 #include "apps/play_drawing.h"
 #include "render/renderer.h"
@@ -240,6 +241,49 @@ void slopeHeights(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(wrong == 0 && within > 4 && heights.front() == 2 * kTile && heights.back() == 0);
 }
 
+// Behind the Distortion World (tools/harness/distortion_backdrop.py): its picture shows where the map has nothing, its
+// sprites move a step each 2 frames and back when the frames go back, and it is darker higher up.
+void behindTheWorld(const rom::Image &image, const fs::Tree &tree, const apps::PlayOptions &base) {
+	using Backdrop = apps::DistortionBackdrop;
+	constexpr std::uint16_t kZone = 582, kUpper = 573;
+	PT_CHECK(Backdrop::level(kUpper, {289, 1}) == 12 && Backdrop::level(580, {115, 6}) == 2);
+	PT_CHECK(Backdrop::level(kZone, {1, 9}) == 0 && Backdrop::level(kZone, {1, 13}) == 12);
+	PT_CHECK((Backdrop::speeds(kZone, {1, 9}) == std::array{0.5f, 0.75f, 1.0f, 1.25f}));
+	PT_CHECK((Backdrop::speeds(kZone, {1, 11}) == std::array{1.0f, 2.25f, 4.0f, 6.25f}));
+	PT_CHECK((Backdrop::speeds(kZone, {1, 13}) == std::array{-1.5f, -3.75f, -6.0f, -11.25f}));
+	PT_CHECK(Backdrop::speeds(kUpper, {1, 13}) == Backdrop::speeds(kZone, {1, 9}));
+	auto stage = stageAt(image, tree, base, kZone, {15, 25});
+	if (!stage) {
+		return;
+	}
+	const auto light = [](const std::vector<std::uint8_t> &picture) {
+		std::size_t all = 0;
+		for (std::size_t i = 0; i < picture.size(); ++i) {
+			all += i % render::kRgbaBytes == render::kAlpha ? std::size_t{0} : std::size_t{picture[i]};
+		}
+		return all;
+	};
+	const auto differ = [](const std::vector<std::uint8_t> &a, const std::vector<std::uint8_t> &b) {
+		std::size_t count = 0;
+		for (std::size_t i = 0; i < std::min(a.size(), b.size()); i += render::kRgbaBytes) {
+			count += !std::equal(a.begin() + static_cast<std::ptrdiff_t>(i),
+								 a.begin() + static_cast<std::ptrdiff_t>(i + render::kRgbaBytes),
+								 b.begin() + static_cast<std::ptrdiff_t>(i));
+		}
+		return count;
+	};
+	const auto without = stage->shown(kStart);
+	stage->drawing->showBackdrop(Backdrop::Look{1, 9});
+	const auto first = stage->shown(kStart), same = stage->shown(kStart + 1), later = stage->shown(kStart + 40);
+	const auto back = stage->shown(kStart);
+	PT_CHECK(first.size() == without.size() && first[2] > 100 && without[2] == 0);  // the blue of the first pixel
+	PT_CHECK(first == same && differ(first, later) > 2000 && differ(first, back) < 100);
+	stage->drawing->showBackdrop(Backdrop::Look{289, 9});
+	PT_CHECK(light(stage->shown(kStart)) * 4 < light(first) * 3);
+	stage->drawing->showBackdrop(std::nullopt);
+	PT_CHECK(stage->shown(kStart) == without);
+}
+
 }  // namespace
 
 void modelsMove(const rom::Image &image, const apps::PlayOptions &base) {
@@ -248,6 +292,7 @@ void modelsMove(const rom::Image &image, const apps::PlayOptions &base) {
 	honeyTreeShakes(image, tree, base);
 	slopePlays(image, tree, base);
 	slopeHeights(image, base);
+	behindTheWorld(image, tree, base);
 	sunkInMud(image, tree, base);
 	switchesTurn(image, tree, base);
 	gymWater(image, tree, base);

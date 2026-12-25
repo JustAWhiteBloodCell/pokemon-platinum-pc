@@ -259,6 +259,7 @@ int runPicture(const rom::Image &image, const fs::Tree &tree, cache::Store *cach
 		(*drawing)->showShake(game.scripts().personShake);
 		(*drawing)->showLift(game.state().lift);
 		(*drawing)->showFloating(game.floating());
+		(*drawing)->showBackdrop(game.backdrop());
 		(*drawing)->showBadges(game.wild().badges);
 		(*drawing)->showTrees(game.shakingTrees());
 		(*drawing)->showSwitches(game.scripts().waterLevel, game.scripts().waterMove);

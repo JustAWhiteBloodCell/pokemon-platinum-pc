@@ -1,8 +1,10 @@
 #pragma once
 
+#include "apps/distortion_backdrop.h"
 #include "apps/play_types.h"
 
 // The field's message box: its state, art, picture and printing (play.md, Talking).
+
 namespace pt::apps {
 
 // The inverse of a column-major 4x4 matrix, by elimination; none if it has none.
@@ -14,6 +16,9 @@ namespace pt::apps {
 // The same at a depth, 0 to 1.
 [[nodiscard]] std::optional<std::array<render::Vertex, 4>> cornersAt(const render::Matrix &view, std::array<float, 2> at,
 																	std::array<float, 2> size, float depth);
+// Any four corners of the DS screen's pixels, from the texture's top left clockwise.
+[[nodiscard]] std::optional<std::array<render::Vertex, 4>> cornersAt(const render::Matrix &view,
+																	const ScreenCorners &corners, float depth);
 inline constexpr std::array<std::uint32_t, 6> kQuadCorners{0, 1, 2, 0, 2, 3};
 
 // The message box as the simulation sees it (play.md, Talking): the message the scripts asked for, its page and how
