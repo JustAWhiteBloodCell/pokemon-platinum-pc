@@ -39,7 +39,7 @@ void press(apps::NamingScreen &s, const apps::NamingKeys &k, std::initializer_li
 
 std::pair<int, int> at(const apps::NamingScreen &s) { return {s.column, s.row}; }
 
-// The moves the harness recorded (intro.md, Cursor).
+// The moves the harness recorded (intro.md, Cursor and keys).
 void cursor() {
 	const auto k = numbered();
 	apps::NamingScreen s;

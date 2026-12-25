@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks how the game draws the surfing player (docs/re/field-moves.md, Surf; docs/design/field-moves.md).
+"""Checks how the game draws the surfing player (docs/re/field-moves.md, Surfing; docs/design/field-moves.md).
 
 From the house state of script_commands.py, as the test-bed script's 73 starts, the test-bed script after 73 is
 rewritten to `150 387 5 0 0x800D` (Surf's cut-in), `190 411 0 108 890 1` (Twinleaf, on the pond's bank, facing down),
