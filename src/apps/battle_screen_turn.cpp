@@ -209,6 +209,9 @@ std::vector<std::uint16_t> secondBuffer(const Beat &line, const BattleText &text
 	if (line.species != 0) {
 		return line.species < text.species.size() ? characters(text.species[line.species]) : std::vector<std::uint16_t>{};
 	}
+	if (line.ability != 0) {
+		return line.ability < text.abilities.size() ? characters(text.abilities[line.ability]) : std::vector<std::uint16_t>{};
+	}
 	return line.item != 0 ? itemName(text, line.item) : numberCodes(line.number);
 }
 

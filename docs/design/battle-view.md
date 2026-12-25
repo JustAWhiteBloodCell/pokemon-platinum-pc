@@ -494,18 +494,32 @@ line being out; the foe's lines are the entry + 1 (wild) or + 2 (a trainer's):
 | poison | 73 | 1979 at 56 | 148 |
 | a burn | 95 | 2010 at 54 | 116 |
 | Aqua Ring | 1030, the move's name in buffer 1 | 1956 at 55 | 150 |
-| the weather goes on | 805 sand, 811 hail | 2022 at 52, 2052 at 80 | the next step at 172, 258 |
+| Wish | 533, then 184 as the bar stops; at full HP 187 at 69 in its place | 1956 at 55 | 150 |
+| the weather goes on | 801 rain, 805 sand, 808 sun, 811 hail | 2044 at 70, 2022 at 52, 1532 at 53, 2052 at 80 | the next step at 208, 172, 200, 258 |
+| the weather stops | 803 rain, 806 sand, 809 sun, 812 hail | | |
 | sand and hail hurt | 285, the move's name in buffer 0, whose it is in buffer 1 | 1790 at 39 | 78 |
+| Dry Skin | sun: 1090; rain: 635 as the bar stops; the ability's name in buffer 1 | sun: 1790 at 39 | sun: 78 |
+| roots (Ingrain) | 539, after the animation: 1908 at 37, 73 and 213, 1999 at 91, the line at 274 | | 41 |
+| a hold | 262, the move's name in buffer 1, after the move's animation (below) | | 41 |
+| a hold lets go | 265, the move's name in buffer 1 | | |
+| Perish Song | 439, the count before it falls in buffer 1: 3 at the first end, and at 0 the bar and the fall | | 40 |
 | a curse | 424, after the animation: 1830 at 43, 69 and 95, the line at 168 | | 41 |
 | Leech Seed | 296, after both bars; the animation: 2003 at 43, 1956 at 185 | | the loser's at 297 from the start, then the other's |
+
+A line with no bar after it stays 40 frames to the next step. A hold's animation, its sounds and then its line, in frames
+from its start: Wrap (35) 1919 at 17, line at 149; Bind (20) 1919 at 41, 107; Fire Spin (83) 2034 at 15, 169; Clamp (128)
+1833 at 15, 1909 at 39, 1827 at 67, 115; Whirlpool (250) 2045 at 55, 265; Sand Tomb (328) 1923 at 17, 197; Magma Storm
+(463) 2104 at 77, 271. The state keeps who holds and not with what, so the line names the first such move that the holder
+knows, and is left out when it knows none (after Metronome). Wish's line names who stands there, where the game may name
+who wished (not run after a switch).
 
 A Pokémon that falls there has its cry 7 frames after its bar, then the drop and the line 30 as after a hit; the
 experience for a trainer's Pokémon with a member left shows before the next battler's steps, or after the weather has
 hurt both. The next step's line comes as the bar stops. `confirmed` by
 `tools/harness/view_battle_end.py`, one run a case at level 6 and below, both sides, the weather's animation frames by a
-trace of the same runs. Not run: a Pokémon with a badly low bar's alarm beside these sounds, the lines of rain and sun,
-and all of it with the battle scene OFF, where the engine leaves the animations' sounds out (a guess). Ingrain, Wish, a
-hold, Dry Skin and Perish Song move the bar with no line (O41), and Future Sight's landing is shown as before.
+trace of the same runs. Not run: a Pokémon with a badly low bar's alarm beside these sounds,
+and all of it with the battle scene OFF, where the engine leaves the animations' sounds out (a guess). Wish, the
+weathers' ends and all holds but Wrap are from one trace each of the same runs. Future Sight's landing is shown as before.
 Animations are not drawn. `battle_screen_end_test.cpp` checks the beats on synthetic turns, in single and double battles.
 
 **Double battles** (`apps::doubleBattlePicture`, `apps::doubleHpBoxPicture`). Battlers 0 and 2 are the player's (left

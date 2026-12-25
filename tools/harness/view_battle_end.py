@@ -28,6 +28,7 @@ BOX = {0: (130, 100, 256, 144), 1: (0, 18, 120, 56)}   # left, top, right, botto
 # Entries of bank 368: the command menu, the moves' menu, a level, a member's choice, the loss, the
 # trainer beaten.
 MENU, PICK, LEVEL_UP, SEND, LOST, BEATEN = 921, 929, 3, 11, 36, 839
+MENUS = {0, *range(921, 940)}   # everything the menus read
 OVER = 0   # none of them: the battle's memory went
 FAST, SLOW, EVEN = 200, 50, 100
 MOST = {"press": 6000, "turn": 6000}
@@ -43,6 +44,10 @@ SHOWN = {
 	"own-seed": [(0, 296, 2003, -290, -36)], "foe-seed": [(1, 297, 2003, -278, -24)],
 	"own-ring": [(0, 1030, 1956, 179, 274)], "foe-ring": [(1, 1031, 1956, 211, 306)],
 	"both-sand": [(0, 285, 1790, 183, 222), (1, 286, 1790, 215, 254)],
+	"both-rain": [(0, 801, 2044, 162, None)], "both-sun": [(0, 808, 1532, 145, None)],
+	"own-hold": [(0, 262, 1919, -132, 132)], "foe-hold": [(1, 263, 1919, -132, 167)],
+	"both-dry": [(0, 808, 1532, 145, None), (0, 1090, 1790, 163, 202), (1, 1091, 1790, 195, 234)],
+	"both-roots": [(0, 539, 1908, -237, 205), (1, 540, 1908, -237, 237)],
 	"both-hail": [(0, 285, 1790, 163, 202), (1, 286, 1790, 195, 234)],
 }
 
@@ -59,8 +64,11 @@ class Order(NamedTuple):
 	foe_move: int = SPLASH
 	own_move: int = SPLASH   # unless a weather is called
 	reserve: bool = False   # the trainer has a second member
+	ability: int = 0        # both sides', when not their own
+	turns: int = 1
 
 
+WRAP, INGRAIN, SUNNY_DAY, PERISH_SONG, WISH, DRY_SKIN = 35, 275, 241, 195, 273, 87
 FOE_FIRST, ONE, BIG = (SLOW, FAST), (1, 1), (150, 150)
 ORDERS = {
 	"foe-falls": Order(bt.TWO, ("poison",), ONE, [(1, 0)], OVER, FOE_FIRST),
@@ -96,9 +104,22 @@ ORDERS = {
 	"ring": Order(bt.TWO, ("ring", "poison"), BIG, [(1, 162), (1, 137), (0, 162), (0, 137)], MENU, FOE_FIRST, 200),
 	"seeds": Order(bt.TWO, ("seed", "poison"), BIG, [(1, 125), (0, 175), (1, 100), (0, 150), (1, 125), (0, 125)], MENU,
 	               FOE_FIRST, 200),
+	# Both use the move at each end's menu again; Wish heals at the second end, Perish Song takes both at the fourth.
+	"wish": Order(bt.TWO, (), (20, 20), [(0, 70), (1, 70)], MENU, max_hp=100, own_move=WISH, foe_move=WISH, turns=2),
+	"perish": Order(bt.TWO, (), (), [(0, 0), (1, 0)], OVER, own_move=PERISH_SONG, turns=4),
 	"double": Order(STATE3, ("poison",), (150,) * 4, [(1, 125), (3, 125), (0, 125), (2, 125)], MENU, (60, 90, 50, 80), 200),
 	**{f"tie-{k}": Order(bt.TWO, ("poison",), BIG, [(b, 125), (1 - b, 125)], MENU, (EVEN, EVEN), 200)
 	   for k, b in enumerate((1, 1, 0, 0, 1, 1))},
+}
+# SHOWN's cases that need more than their name says.
+HURT = (80, 80)
+SETTINGS = {
+	"both-rain": Order(bt.TWO, (), (), [], 0, own_move=240),
+	"both-sun": Order(bt.TWO, (), (), [], 0, own_move=SUNNY_DAY),
+	"own-hold": Order(bt.TWO, (), HURT, [], 0, max_hp=100, foe_move=WRAP),
+	"foe-hold": Order(bt.TWO, (), HURT, [], 0, max_hp=100, own_move=WRAP),
+	"both-dry": Order(bt.TWO, (), HURT, [], 0, max_hp=100, own_move=SUNNY_DAY, ability=DRY_SKIN),
+	"both-roots": Order(bt.TWO, (), HURT, [], 0, max_hp=100, own_move=INGRAIN, foe_move=INGRAIN),
 }
 CASES = {**SHOWN, **ORDERS}
 # The tie cases' seeds: in "tie-1" and "tie-3" the side that moved first is hurt second.
@@ -117,6 +138,8 @@ def starts(frames: list) -> list:
 
 def shown_as_order(label: str) -> Order:
 	"""A SHOWN case's setting: every battler 4 HP below its maximum (hp unused), hurt as its name says."""
+	if label in SETTINGS:
+		return SETTINGS[label]
 	what = label.split("-")[1]
 	return Order(bt.TWO, (what,), (), [], 0, FOE_FIRST if label.endswith("-slow") else (FAST, SLOW))
 
@@ -140,6 +163,8 @@ def prepare(n: Nds, label: str, c: Order) -> None:
 		if c.max_hp:
 			n.write(at + bt.MAX_HP, bt.u16(c.max_hp))
 		n.write(at + bt.HP, bt.u16(c.hp[b] if c.hp else n.u16(at + bt.MAX_HP) - 4))
+		if c.ability:
+			n.write(at + bt.ABILITY, bytes([c.ability]))
 		words = {}
 		for hurt in (*(c.hurts if b in sides else ()), *(c.own if b == 0 else ())):
 			if hurt in SET:
@@ -171,12 +196,18 @@ def run(rom: str, label: str) -> bool:
 	last, picture, heard = opened, None, {s for s, _ in playing(n)}
 	hurt, sounds, moved = [], [], {0: [], 1: []}
 	ends = {MENU} if look else {MENU, SEND, LOST, BEATEN}
-	over = None
-	while n.frame < begun + MOST["turn"] and over is None:
+	left, over = c.turns, None
+	while n.frame < begun + MOST["turn"] * c.turns and over is None:
+		menus = [i for i, (_, e) in enumerate(read) if i >= base and e == MENU]
+		if left > 1 and menus:   # the same moves again, until a line that is no menu's
+			said = [i for i in range(menus[0], len(read)) if read[i][1] not in MENUS]
+			n.hold(*(("a",) if n.frame % 24 < 4 and not said else ()))
+			if said:
+				left, base = left - 1, said[0]
 		if any(e == LEVEL_UP for _, e in read[base:]):   # the level's windows wait for a key
 			n.hold(*(("a",) if n.frame % 24 < 4 else ()))
 		n.run(1, render=1 if look else 0)
-		over = next((e for _, e in read[base:] if e in ends), None)
+		over = next((e for _, e in read[base:] if e in ends and (e != MENU or left == 1)), None)
 		for b in range(count):
 			now = hp(b)
 			if now > max(c.max_hp, 999):   # the battle's memory is another's
@@ -199,7 +230,7 @@ def run(rom: str, label: str) -> bool:
 		entries = {e for losses in SHOWN.values() for _, e, *_ in losses}
 		lines = [(f, e) for f, e in read[base:] if e in entries]
 		near = lambda frames, f, at: min((g - f for g in frames), key=lambda d: abs(d - at), default=None)  # noqa: E731
-		got = [(b, e, number, near([g for g, s in sounds if s == number], f, at), near(starts(moved[b]), f, bar))
+		got = [(b, e, number, near([g for g, s in sounds if s == number], f, at), near(starts(moved[b]), f, bar) if bar is not None else None)
 		       for (f, e), (b, _, number, at, bar) in zip(lines, want)]
 		ok = len(lines) == len(want) and got == want
 	else:

@@ -14,6 +14,7 @@
 #include <span>
 #include <set>
 #include <tuple>
+#include <utility>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -315,9 +316,39 @@ void faintsAtTheEnd() {
 	// The turn tells each step in its order, the weather's own first.
 	using Kind = Turn::EndStep::Kind;
 	const std::uint8_t first = fell && fell->ends.size() == 3 ? fell->ends[1].battler : 0;
-	PT_CHECK(fell && fell->ends.size() == 3 && fell->ends[0].kind == Kind::SandOn && fell->ends[1].kind == Kind::Sand &&
+	PT_CHECK(fell && fell->ends.size() == 3 && fell->ends[0].kind == Kind::WeatherOn && fell->ends[1].kind == Kind::Sand &&
 			 fell->ends[2] == (Turn::EndStep{.kind = Kind::Sand, .battler = static_cast<std::uint8_t>(1 - first),
 											 .hp = stands.battlers[1 - first].hp}));
+	// Rain that goes on and sun that stops; then a hold with its move, one that lets go, and a perish count.
+	Data more = d;
+	constexpr std::uint16_t kWrap = 35;
+	more.moves[kWrap].effect = raw(Effect::Trap);
+	const auto told = [&](BattleState s) {
+		s.battlers[0].moves = s.battlers[1].moves = {45, 0, 0, 0};
+		s.battlers[1].moves[1] = kWrap;
+		s.battlers[1].pp[1] = 0;
+		const auto t = step(s, {.enemySlot = std::uint8_t{0}}, more);
+		return t ? t->ends : std::vector<Turn::EndStep>{};
+	};
+	BattleState calm = wild(0x5EED);
+	calm.weather = Weather::Rain;
+	calm.weatherLeft = 2;
+	PT_CHECK(told(calm) == (std::vector<Turn::EndStep>{{.kind = Kind::WeatherOn, .weather = std::to_underlying(Weather::Rain)}}));
+	calm.weather = Weather::Sun;
+	calm.weatherLeft = 1;
+	PT_CHECK(told(calm) == (std::vector<Turn::EndStep>{{.kind = Kind::WeatherOff, .weather = std::to_underlying(Weather::Sun)}}));
+	calm.weather = Weather::None;
+	calm.weatherLeft = 0;
+	calm.battlers[0].condition = 2 * kTrapTurn;
+	calm.trapper[0] = 1;
+	const auto held = static_cast<std::uint16_t>(calm.battlers[0].hp - 1);  // a sixteenth of 23
+	PT_CHECK(told(calm) == (std::vector<Turn::EndStep>{{.kind = Kind::Hold, .hp = held, .move = kWrap}}));
+	calm.battlers[0].condition = kTrapTurn;
+	PT_CHECK(told(calm) == (std::vector<Turn::EndStep>{{.kind = Kind::LetGo, .hp = calm.battlers[0].hp, .move = kWrap}}));
+	calm.battlers[0].condition = 0;
+	calm.battlers[0].moveEffects = kPerishing;
+	calm.perish[0] = 3;
+	PT_CHECK(told(calm) == (std::vector<Turn::EndStep>{{.kind = Kind::Perish, .hp = calm.battlers[0].hp, .count = 3}}));
 }
 
 // Each ball's factor in tenths (battle.md, Catching), as the harness measured it.

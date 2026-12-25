@@ -65,7 +65,7 @@ void losses() {
 			 (Shown{{K::Line, 74}, {K::Drain, 13}, {K::Line, 95}, {K::Drain, 18}}));
 
 	// Sand says its move's name first, then who it hurts; Leech Seed drains, feeds, then has its line.
-	turn.ends = {{.kind = Step::Kind::SandOn}, {.kind = Step::Kind::Sand, .battler = 1, .hp = 14},
+	turn.ends = {{.kind = Step::Kind::WeatherOn, .weather = 1}, {.kind = Step::Kind::Sand, .battler = 1, .hp = 14},
 				 {.kind = Step::Kind::Seed, .battler = 1, .hp = 13, .gainer = 0, .gainerHp = 18}};
 	auto low = state;
 	low.battlers[0].hp = 17;
@@ -80,6 +80,44 @@ void losses() {
 	after.battlers[1].hp = 15;
 	PT_CHECK(shownOf(ended(state, turn, after).beats) ==
 			 (Shown{{K::Sound, 1830}, {K::Sound, 1830}, {K::Sound, 1830}, {K::Line, 424}, {K::Drain, 18}}));
+}
+
+// The steps with a second name or a number in their line, or with a line after the bar.
+void named() {
+	const auto state = battle(sim::battle::Kind::Wild);
+	auto low = state;
+	low.battlers[0].hp = 10;
+	const auto shown = [&](Step step, apps::BattleScreen *kept = nullptr) {
+		sim::battle::Turn turn;
+		turn.ends = {step};
+		auto after = low;
+		after.battlers[step.battler].hp = step.hp;
+		apps::BattleScreen s = ended(low, turn, after);
+		if (kept != nullptr) {
+			*kept = s;
+		}
+		return shownOf(s.beats);
+	};
+	const std::uint16_t foe = state.battlers[1].hp;
+	PT_CHECK(shown({.kind = Step::Kind::WeatherOn, .hp = 10, .weather = 3}) == (Shown{{K::Line, 801}, {K::Sound, 2044}}));
+	PT_CHECK(shown({.kind = Step::Kind::WeatherOff, .hp = 10, .weather = 2}) == (Shown{{K::Line, 809}}));
+	PT_CHECK(shown({.kind = Step::Kind::Wish, .hp = 21}) ==
+			 (Shown{{K::Line, 533}, {K::Sound, 1956}, {K::Drain, 21}, {K::Line, 184}}));
+	PT_CHECK(shown({.kind = Step::Kind::Wish, .battler = 1, .hp = foe}) == (Shown{{K::Line, 534}, {K::Line, 188}}));
+	PT_CHECK(shown({.kind = Step::Kind::Roots, .hp = 11}) ==
+			 (Shown{{K::Sound, 1908}, {K::Sound, 1908}, {K::Sound, 1999}, {K::Sound, 1908}, {K::Line, 539}, {K::Drain, 11}}));
+	apps::BattleScreen s;
+	PT_CHECK(shown({.kind = Step::Kind::Hold, .battler = 1, .hp = 14, .move = 250}, &s) ==
+			 (Shown{{K::Sound, 2045}, {K::Line, 263}, {K::Drain, 14}}));
+	const auto held = std::ranges::find(s.beats, 263, &Beat::entry);
+	PT_CHECK(held != s.beats.end() && held->move == 250 && !held->moveFirst && held->side == 1);
+	PT_CHECK(shown({.kind = Step::Kind::Hold, .battler = 1, .hp = 14}) == (Shown{{K::Drain, 14}}));  // its move not known
+	PT_CHECK(shown({.kind = Step::Kind::LetGo, .hp = 10, .move = 35}) == (Shown{{K::Line, 265}}));
+	PT_CHECK(shown({.kind = Step::Kind::DryGain, .hp = 12}, &s) == (Shown{{K::Drain, 12}, {K::Line, 635}}) &&
+			 std::ranges::find(s.beats, 635, &Beat::entry)->ability == 87);
+	PT_CHECK(shown({.kind = Step::Kind::DryLoss, .hp = 8}) == (Shown{{K::Line, 1090}, {K::Sound, 1790}, {K::Drain, 8}}));
+	PT_CHECK(shown({.kind = Step::Kind::Perish, .hp = 10, .count = 3}, &s) == (Shown{{K::Line, 439}}) &&
+			 std::ranges::find(s.beats, 439, &Beat::entry)->number == 3);
 }
 
 // A fall there has its cry and line; a trainer's Pokémon's experience shows where the turn has it.
@@ -147,6 +185,7 @@ void inADouble() {
 
 void turnsEnd() {
 	losses();
+	named();
 	falls();
 	inADouble();
 }

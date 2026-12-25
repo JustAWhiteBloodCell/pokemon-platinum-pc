@@ -20,6 +20,7 @@
 #include "rom/rom.h"
 #include "rom_fixture.h"
 #include "wild_test.h"
+#include "sim/battle/play_on.h"
 #include "sim/wild.h"
 #include "sim/wild_internal.h"
 
@@ -543,6 +544,56 @@ void trainers() {
 	}
 }
 
+// With playing on, a turn refused after a trainer's Pokémon fell at its end is played again from before the end: here a
+// hold on the slower fighter with Magic Guard. The experience is given once when it falls again, and not at all when what
+// felled it is dropped, as Leech Seed is.
+void fallPlayedAgain() {
+	constexpr std::uint16_t kSplash = 11;
+	wild::World w = world();
+	w.battle.moves[kSplash] = {.effect = std::to_underlying(battle::Effect::Splash), .kind = 2, .pp = 40,
+	                           .target = std::to_underlying(battle::Target::User)};
+	w.battle.trainers.resize(2);
+	w.battle.parties.resize(2);
+	w.battle.classGenders = {0, 0, 1};
+	w.battle.prizeRates = {0, 0, 25};
+	w.battle.trainers[1].trainerClass = 2;
+	formats::trainer::Member m;
+	m.level = 3;
+	m.species = 2;
+	w.battle.parties[1] = {m, m};
+	int refused = 0;
+	battle::playOnIn(w.battle, [&](const std::string &rule) {
+		refused += rule.contains("hold on a battler with Magic Guard") ? 1 : 0;
+	});
+	for (const bool seeded : {false, true}) {
+		wild::State s = walker(1);
+		PT_CHECK(wild::beginTrainer(s, w, {.enemy1 = 1}));
+		if (!s.battle) {
+			return;
+		}
+		battle::Battler &fighter = s.battle->battlers[0], &foe = s.battle->battlers[1];
+		fighter.moves = foe.moves = {kSplash, 0, 0, 0};
+		fighter.pp = foe.pp = {40, 0, 0, 0};
+		fighter.speed = 1;
+		fighter.ability = battle::raw(battle::Ability::MagicGuard);
+		fighter.condition = 3 * battle::kTrapTurn;
+		foe.hp = 1;  // no battler is kept as the holder, as the hold would end with the foe that falls
+		foe.status = seeded ? 0u : battle::kPoisoned;
+		foe.moveEffects = seeded ? battle::kSeeded : 0u;  // by battler 0
+		const std::uint32_t before = s.party[0].experience;
+		refused = 0;
+		const auto turn = wild::choose(s, w, {});
+		PT_CHECK(turn && refused == 1);
+		if (!turn) {
+			std::fprintf(stderr, "%s\n", turn.error().message.c_str());
+			continue;
+		}
+		PT_CHECK(turn->gains.size() == (seeded ? 0u : 1u) && s.battle && s.enemyMember == (seeded ? 0 : 1));
+		PT_CHECK(s.party[0].experience == before + (seeded ? 0u : turn->gains.at(0).gain.experience));
+		PT_CHECK(seeded || turn->gains.at(0).gain.experience > 0);
+	}
+}
+
 // After a single battle the party keeps each slot's PP, but a slot Mimic filled keeps the party's own move and PP
 // (battle-moves.md, Mimic).
 void keptAfterMimic() {
@@ -611,6 +662,7 @@ int main() {
 	turnsAndReturn();
 	learnsFifth();
 	trainers();
+	fallPlayedAgain();
 	roared();
 	fishes();
 	respawns();

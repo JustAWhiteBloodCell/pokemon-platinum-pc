@@ -39,11 +39,12 @@ struct BattleText {
 	std::vector<formats::Message> moves;    // bank 648
 	std::vector<formats::Message> types;    // bank 624
 	std::vector<formats::Message> items;    // bank 392: item names
+	std::vector<formats::Message> abilities;  // bank 610: ability names
 	std::vector<formats::Message> trainerNames;    // bank 618, by trainer number
 	std::vector<formats::Message> trainerClasses;  // bank 619, by trainer class
 	std::vector<formats::Message> trainerLines;    // bank 0x269 (battle_screen_trainer.h)
 };
-inline constexpr std::uint16_t kTrainerNames = 618, kTrainerClasses = 619;
+inline constexpr std::uint16_t kTrainerNames = 618, kTrainerClasses = 619, kAbilityNames = 610;
 inline constexpr std::uint16_t kMoveUseMessages = 0, kMoveNames = 648, kTypeNames = 624;
 [[nodiscard]] rom::Result<BattleText> readBattleText(const fs::Tree &tree);
 
@@ -98,6 +99,7 @@ struct Beat {
 	std::uint16_t page = 0;                  // Line: the message's page
 	std::uint16_t move = 0;                  // Line: when not 0, buffer 1 holds this move's name in place of `number`
 	std::uint16_t species = 0;               // Line: when not 0, buffer 1 holds this species' name in place of `number`
+	std::uint8_t ability = 0;                // Line: when not 0, buffer 1 holds this ability's name in place of `number`
 	bool moveFirst = false;                  // Line: `move`'s name is in buffer 0 and `side`'s in buffer 1
 	bool operator==(const Beat &) const = default;
 };

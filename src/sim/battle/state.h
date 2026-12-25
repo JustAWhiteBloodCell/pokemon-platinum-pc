@@ -471,16 +471,22 @@ struct Turn {
 	// What the turn's end did to the battlers' HP, in the order it came (battle.md, The order at the turn's end), for
 	// the screen. Future Sight's landing is not among them.
 	struct EndStep {
-		// SandOn and HailOn: the weather goes on, before it hurts anyone; Gains: a trainer's Pokémon fell in the steps
-		// before it, with a member left, and gives its experience here: `battler`, the fighter, has the HP it left. Other:
-		// any change with no kind of its own (Ingrain, Wish, Dry Skin, a hold, Perish Song).
-		enum class Kind : std::uint8_t { SandOn, HailOn, Gains, Sand, Hail, Berry, Ring, Seed, Poison, Burn, Curse, Other };
-		Kind kind = Kind::Other;
+		// WeatherOn: `weather` goes on, before it hurts anyone; WeatherOff: it stops. Gains: a trainer's Pokémon fell in the
+		// steps before it, with a member left, and gives its experience here: `battler`, the fighter, has the HP it left.
+		// DryLoss and DryGain: Dry Skin in sun and in rain; LetGo: a hold ends; Perish: `count` is told, and at 0 it falls.
+		enum class Kind : std::uint8_t {
+			WeatherOn, WeatherOff, Gains, Wish, Sand, Hail, DryLoss, DryGain, Ring, Roots, Berry, Seed, Poison, Burn, Curse,
+			Hold, LetGo, Perish,
+		};
+		Kind kind = Kind::WeatherOn;
 		std::uint8_t battler = 0;
 		std::uint16_t hp = 0;                 // the battler's after it
 		std::uint16_t maxHp = 0;              // Gains: the battler's
 		std::uint8_t gainer = kNoBattler;     // Seed: who it feeds
 		std::uint16_t gainerHp = 0;           // and their HP after it
+		std::uint8_t weather = 0;             // WeatherOn, WeatherOff: a Weather
+		std::uint16_t move = 0;               // Hold, LetGo: the move that holds, 0 when its user no longer knows it
+		std::uint8_t count = 0;               // Perish: before it falls
 		bool operator==(const EndStep &) const = default;
 	};
 	std::vector<EndStep> ends{};
