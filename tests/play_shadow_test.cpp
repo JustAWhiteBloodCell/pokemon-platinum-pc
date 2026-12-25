@@ -1,6 +1,7 @@
 // The round shadow under people (docs/design/overworld-view.md, Shadows).
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 
 #include "apps/play.h"
@@ -28,6 +29,12 @@ void shadowLooks() {
 	PT_CHECK(apps::shadowAt(3).alpha == 4 && apps::shadowAt(4).alpha == 14 && apps::shadowAt(9).alpha == 14);
 	PT_CHECK((apps::shadowAt(10) == apps::ShadowLook{18, 1.25f, 1.25f} && apps::shadowAt(16) == apps::shadowAt(10)));
 	PT_CHECK((apps::shadowAt(17) == apps::ShadowLook{18, 1.25f, 1} && apps::shadowAt(19) == apps::shadowAt(17)));
+	// From noon's to the evening's at 17: the depth alone, by 1/256 an update; from 19 to 20, the alpha by 1/8.
+	const apps::ShadowLook noon = apps::shadowAt(12), late = apps::shadowAt(18), night = apps::shadowAt(21);
+	PT_CHECK(apps::easedShadow(noon, late, 0) == noon && apps::easedShadow(noon, late, 63).depth > 1 &&
+			 apps::easedShadow(noon, late, 64) == late && apps::easedShadow(noon, late, 1000) == late);
+	PT_CHECK(apps::easedShadow(late, night, 8).alpha == 17 && apps::easedShadow(late, night, 80) == night &&
+			 apps::easedShadow(night, late, 79).alpha < 18);
 	PT_CHECK(apps::shadowAt(20).alpha == 8 && apps::shadowAt(23).alpha == 8 && apps::shadowAt(0).alpha == 4);
 }
 
@@ -51,9 +58,12 @@ void shadowInPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	if (!drawing) {
 		return;
 	}
+	std::uint64_t later = 0;  // frames on: the shadow eases to another hour's
 	const auto drawn = [&](std::uint8_t hour) {
 		(*drawing)->setTime(hour, 0, 0);
-		auto scene = (*drawing)->at((*game)->state(), 4.0f / 3);
+		sim::FieldState state = (*game)->state();
+		state.frames += later;
+		auto scene = (*drawing)->at(state, 4.0f / 3);
 		PT_CHECK(scene.has_value());
 		auto picture = scene ? renderer->render(*scene) : std::unexpected(render::Error{"no scene"});
 		PT_CHECK(picture.has_value());
@@ -72,7 +82,12 @@ void shadowInPlay(const rom::Image &image, const apps::PlayOptions &base) {
 		}
 		return static_cast<float>(least) / static_cast<float>(most);
 	};
-	const float noon = darkest(12), evening = darkest(21);
+	const float noon = darkest(12), changing = darkest(21);
+	later = 2 * 80;
+	const float evening = darkest(21);
+	// The ground is lit in the hour's color, so the shares round apart by a little.
+	PT_CHECK(std::fabs(changing - noon) < 0.03f);
+	later = 0;
 	PT_CHECK(noon > 0.5f && noon < 0.65f && evening > 0.75f && evening < 0.88f);
 	// The step into the grass: it goes as the step begins.
 	for (int frame = 0; frame < apps::kStepShows + 2; ++frame) {

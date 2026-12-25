@@ -5,6 +5,7 @@
 #include "apps/distortion_backdrop.h"
 #include "apps/play_grass.h"
 #include "apps/play_prints.h"
+#include "apps/play_shadow.h"
 #include "apps/play_traces.h"
 #include "apps/play_message.h"
 #include "apps/play_types.h"
@@ -445,6 +446,13 @@ private:
 	assets::FieldCameras cameras_;
 	assets::FieldLights lights_;
 	std::uint32_t time_ = formats::kLightDay / 2;  // of day, in steps of 2 seconds
+	// The shadows' look as last drawn (drawShadows).
+	struct ShownShadow {
+		std::uint16_t zone = 0;
+		std::uint64_t frame = 0;
+		ShadowLook look;
+	};
+	std::optional<ShownShadow> shadow_;
 	assets::SeenLight light_;                      // the field's now
 	std::optional<assets::SeenLight> zoneLight_;   // what litVertices_ are drawn under
 	std::vector<std::pair<std::size_t, assets::ZoneVertex>> litVertices_;  // the zone's, by their place in vertices_

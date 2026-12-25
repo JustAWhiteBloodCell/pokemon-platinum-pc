@@ -327,12 +327,13 @@ is said; what is marked `likely` is the explainer's reading.
 | 20 to 23 | 8 | 1.125 | 1 |
 | 0 to 3 | 4 | 0.875 | 0.875 |
 
-- `likely`: when the hours change it eases there, 1/8 of alpha and 1/256 of size every 2 frames; reflections have
-  none.
+- When the hours change it eases there, 1/8 of alpha and 1/256 of size every 2 frames (`ease`): from 12 to 18 the depth
+  is there in 64 steps, from 18 to 21 the alpha in 80. Reflections have none (`likely`).
 
 The engine (`PlayDrawing::drawShadows`) sets it 0.5 west, 5 down and 1 south of a person's place: of 21 places tried,
 the one nearest the game's picture of the player at noon. Its south edge is the game's; the others are up to a pixel
-off. What it does not do is O278.
+off. It eases as above while the field goes on in one zone (`easedShadow`), and is there at once in another. What is not
+checked is O278.
 
 ## Prints
 

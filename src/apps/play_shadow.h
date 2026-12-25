@@ -19,10 +19,13 @@ inline constexpr float kShadowNearer = 4;
 [[nodiscard]] bool isShadowlessZone(std::uint16_t zone);
 
 struct ShadowLook {
-	std::uint8_t alpha = 0;       // of 31
+	float alpha = 0;             // of 31
 	float width = 1, depth = 1;  // of the model's, east to west and north to south
 	bool operator==(const ShadowLook &) const = default;
 };
 [[nodiscard]] ShadowLook shadowAt(std::uint32_t hour);
+// `from` after `updates` of the game's, one in kShadowEvery frames, toward `to`.
+inline constexpr std::uint64_t kShadowEvery = 2;
+[[nodiscard]] ShadowLook easedShadow(const ShadowLook &from, const ShadowLook &to, std::uint64_t updates);
 
 }  // namespace pt::apps

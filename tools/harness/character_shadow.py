@@ -1,13 +1,16 @@
 """The round shadow under people (docs/design/overworld-view.md, Shadows). Prints numbers but for `picture` lines.
 `tiles`: for each tile behaviour of the ROM's maps a warp onto one such tile (field_snow_ice.py's start), then the two
 bits of the player's flags, 0x8000 (a shadow is made) and 0x100000 (none now). `step`: Route 201, two steps into the
-grass and two back: the frames either bit or the tile changes. `jump`: down the ledge of field_ledge.py, the same bits and
-the jump's height, and `picture jump-FRAME` every 4 frames. `bridge`: over Route 208's bridge from field_bridges.py's
-start, the bits, the tile and the mark of who is on a bridge. `rooms`: the bits and a picture in some rooms and caves. `hours`: Sandgem (sandgem-out.dst) with the RTC's reading held at an hour of each part of the day,
-long enough for the shadow to settle, then the top screen as `picture HOUR` and base64 of its zlib RGB, to be kept out
-of the repository.
-usage: run.sh character_shadow.py ROM tiles|step|jump|bridge|rooms|hours
+grass and two back: the frames either bit or the tile changes. `jump`: down the ledge of field_ledge.py, the same bits
+and the jump's height, and `picture jump-FRAME` every 4 frames. `bridge`: over Route 208's bridge from
+field_bridges.py's start, the bits, the tile and the mark of who is on a bridge. `rooms`: the bits and a picture in
+some rooms and caves. `hours`: Sandgem (sandgem-out.dst) with the RTC's reading held at an hour of each part of the
+day, long enough for the shadow to settle, then the top screen as `picture HOUR` and base64 of its zlib RGB, to be
+kept out of the repository. `ease`: there the hour goes from 12 to 18 and to 21: the depth the library draws the
+shadows with by frame, and the alpha found in memory.
+usage: run.sh character_shadow.py ROM tiles|step|jump|bridge|rooms|hours|ease
 """
+import array
 import base64
 import struct
 import sys
@@ -35,6 +38,8 @@ HOURS, SETTLE, DRAWN = (7, 12, 18, 21, 2), 400, 4  # hours; frames an hour is he
 ROOMS = ((89, 12, 8), (88, 12, 8), (2, 10, 12), (197, 6, 2), (199, 2, 18), (285, 17, 6), (244, 7, 30))
 LEDGE_X, LEDGE_Z, SHOT_EVERY = 105, 848, 4
 BLOCKED, SCREEN = 0x8000, 256 * 192 * 3
+DRAWN_SCALE, ONE, EASE = 0x021C5B78, 0x1000, 200  # the size of the model the 3D library draws, 20.12; frames
+RAM, RAM_SIZE, ALPHA = 0x02000000, 0x400000, 31 << 16  # of a word of polygon attributes
 
 
 def tiles_by_kind(path: str) -> dict[int, tuple[int, int, int, bool]]:
@@ -136,11 +141,48 @@ def hours(nds: Nds) -> None:
         print("picture", hour, base64.b64encode(zlib.compress(rgb, 9)).decode(), flush=True)
 
 
+def at_hour(nds: Nds, hour: int, frames: int) -> None:
+    for _ in range(frames):
+        for at, value in ((HOUR, hour), (MINUTE, 0), (SECOND, 0)):
+            nds.w32(DATE + at, value)
+        nds.run(1)
+
+
+def ease(nds: Nds) -> None:
+    nds.load(str(ROOT / ".harness/states/sandgem-out.dst"))
+    at_hour(nds, 12, SETTLE)
+    sizes: list[tuple[int, tuple[int, ...]]] = []
+    frame = [0]
+    nds.hook("write", DRAWN_SCALE + 8, lambda _a, _s: sizes.append(
+        (frame[0], struct.unpack("<3i", nds.read(DRAWN_SCALE, 12)))))
+    for frame[0] in range(EASE):
+        at_hour(nds, 18, 1)
+    nds.hook("write", DRAWN_SCALE + 8, None)
+    # The only models drawn 1.25 wide are the shadows.
+    seen = {f: size[2] for f, size in sizes if size[0] == ONE * 5 // 4 and size[2] >= ONE}
+    drawn = list(seen.items())
+    turns = [b for a, b in zip(drawn, drawn[1:]) if a[1] != b[1]]
+    ok = len(turns) == 64 and all(a[1] - b[1] == ONE // 256 and b[0] - a[0] == 2 for a, b in zip(turns, turns[1:]))
+    print(f"\n{'ok  ' if ok else 'FAIL'} 12 to 18: the depth goes from {max(seen.values()) / ONE} to "
+          f"{min(seen.values()) / ONE} in {len(turns)} steps, frames {turns[:2]} to {turns[-1:]}", flush=True)
+    # A polygon attributes word whose alpha alone goes down from 18 to 8.
+    shots = [array.array("I", nds.read(RAM, RAM_SIZE))]
+    for _ in range(12):
+        at_hour(nds, 21, 16)
+        shots.append(array.array("I", nds.read(RAM, RAM_SIZE)))
+    found = [i for i, (a, b) in enumerate(zip(shots[0], shots[-1])) if a != b and a >> 16 & 31 == 18
+             and a & ~ALPHA == b & ~ALPHA and b >> 16 & 31 == 8]
+    alphas = [[w[i] >> 16 & 31 for w in shots] for i in found]
+    ok = [18 - k for k in range(11)] + [8, 8] in alphas
+    print(f"{'ok  ' if ok else 'FAIL'} 18 to 21: the alpha every 16 frames {alphas}", flush=True)
+
+
 def main() -> int:
     nds = Nds(sys.argv[1], jit=False)
     for part in sys.argv[2:]:
         print("==", part, flush=True)
-        {"tiles": tiles, "step": step, "jump": jump, "bridge": bridge, "rooms": rooms, "hours": hours}[part](nds)
+        {"tiles": tiles, "step": step, "jump": jump, "bridge": bridge, "rooms": rooms, "hours": hours,
+         "ease": ease}[part](nds)
     nds.close()
     return 0
 

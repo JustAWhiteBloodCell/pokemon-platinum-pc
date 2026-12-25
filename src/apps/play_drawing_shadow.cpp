@@ -52,13 +52,29 @@ ShadowLook shadowAt(std::uint32_t hour) {
 	return found == kLooks.end() ? kLooks.front().look : found->look;
 }
 
+ShadowLook easedShadow(const ShadowLook &from, const ShadowLook &to, std::uint64_t updates) {
+	constexpr float kAlphaStep = 1.0f / 8, kSizeStep = 1.0f / 256;
+	const auto toward = [&](float a, float b, float step) {
+		const float most = step * static_cast<float>(updates);
+		return a + std::clamp(b - a, -most, most);
+	};
+	return {toward(from.alpha, to.alpha, kAlphaStep), toward(from.width, to.width, kSizeStep),
+			toward(from.depth, to.depth, kSizeStep)};
+}
+
 rom::Result<void> PlayDrawing::drawShadows(const sim::FieldState &state, const std::array<float, 3> &focus,
 										   float radius) {
 	if (isShadowlessZone(state.zone)) {
 		return {};
 	}
 	constexpr std::uint32_t kStepsAnHour = formats::kLightDay / 24;
-	const ShadowLook look = shadowAt(time_ / kStepsAnHour);
+	// It eases to the hour's look while the field goes on, and has it at once in another zone or time.
+	const ShadowLook wanted = shadowAt(time_ / kStepsAnHour);
+	const bool goesOn = shadow_ && shadow_->zone == state.zone && shadow_->frame <= state.frames;
+	const ShadowLook look = goesOn ? easedShadow(shadow_->look, wanted,
+												 state.frames / kShadowEvery - shadow_->frame / kShadowEvery)
+								   : wanted;
+	shadow_ = ShownShadow{state.zone, state.frames, look};
 	const float away = std::hypot(camera_.offset[0], camera_.offset[1], camera_.offset[2]);
 	const auto none = [&](const std::array<std::int32_t, 2> &tile, bool onBridge) -> rom::Result<bool> {
 		constexpr std::int64_t kBehaviourMask = 0xFF;
