@@ -91,8 +91,8 @@ passes nothing. `sim::clock::tick` is that rule; `tests/clock_test.cpp` checks i
 
 Play keeps the record (save section 0 + 0x10: running, the last reading, the day count) and the RTC as the reading it
 began with plus the frames counted since (a frame is 560,190 cycles of the 33,513,982 Hz clock). Both are in play's
-saved state. Each field frame with no script running ticks it: a new day clears the daily flags, whole minutes grow
-the garden. 803 reads the last reading, and play's hour (`Game::hour`, which 438 and the wild encounters read) is
+saved state. Each field frame with no script running ticks it: a new day runs the daily routine (below), whole minutes
+grow the garden. 803 reads the last reading, and play's hour (`Game::hour`, which 438 and the wild encounters read) is
 the last reading's. A save whose clock does not run starts at play's start reading, as a new game. `pt_play` takes
 the start from the host's local time in a window, or from `--clock`; its scripted runs (`--picture`, `--keys`,
 `--pad`, `--steps`, `--bench`) start at 2026-01-01 12:00:00 so that they repeat.
@@ -100,11 +100,32 @@ the start from the host's local time in a window, or from `--clock`; its scripte
 tile in its zone, never on a warp alone; play marks the zone's patch people (the game's box around the player is a
 `guess` play does not model).
 
+### A new day
+
+`confirmed` by `tools/harness/day_change.py` (14 cases: the clock 1, 3 and 9 days on, block 0 compared from the start
+of the routine at 0x02055AC0 to its end with the field's generator pinned). It runs once for the N days that passed,
+and in this order draws from the field's generator. Nothing else of block 0 changed in that state:
+
+- flags 0xAA0-0xB5F clear; variable 0x403B falls by N, to 0 at least;
+- each of the six group records' second numbers (saves.md, Group records) becomes itself x 0x6C078965 + 1, N times.
+  Record 1's is today's number: it goes to 0x7F24 and 0x7F28 (the swarm's word, script-commands/200-299.md, Command
+  227), and x 0x5D588B65 + 1 to 0x7238, the Battle Tower's day seed (script-commands/400-499.md, Command 477, case
+  57). Variable 0x403C gets the high half of it x 0x41C64E6D + 0x3039; 0x403D is not written, as with command 592;
+- 0x4041 becomes a draw mod 98 + 2;
+- by the number of flags set among the 20 at 0x997 (0-7, 8-11, 12 on): a draw mod 100 up to 25, 75 or 90 puts a second
+  draw mod 4, 12 or 15 in 0x404E, and a greater one 0xFF there. Then 0x405A is a draw mod 5. Flags 0x9AB and 0x9AC
+  clear. With the player in zones 457 or 464 this step, its draws too, does not happen;
+- two draws mod 4 each pick a flag to clear: 0x30E of zone 291, 0x30F of 292, 0x310 and 0x311 of 293, but not while the
+  player is in that zone. Two draws mod 6 each clear one of 0x314, 0x315, 0x3B5, 0x3B6, 0x3B7, 0x3B8; in zone 256 these
+  two are not drawn. That they bring people or things back is a `guess`.
+
+`sim::daily::pass` is that rule, `tests/daily_test.cpp` replays the harness's cases, and play runs it in the clock's
+tick. `ScriptState::dayNumber` holds today's number from the first new day in play, and until then the save's words
+stand.
+
 Not built yet:
-- the rest of the daily routine (the explainer's `game-clock.txt`, `likely`): the Underground's spheres, the 8
-  counters, the group records' draws, Pokérus days, vars 0x403B, 0x403C-0x403D, 0x4041 and 0x404E, the flags that
-  come back, the swarm, section 30 and the TV counters. Of these, vars 0x4041 and 0x404E and the flags draw the main
-  RNG;
+- the daily routine's parts that state could not show (the explainer's `game-clock.txt`, `likely`): the Underground's
+  spheres and its seed at 0x3CF4, the 8 counters, Pokérus days, section 30 and the TV counters;
 - the per-minute timers (section 25 + 0x10, section 12 + 0x98, the TV record) and Shaymin's form;
 - the tick on map load, and its skip while a script holds the field (`guess`: play skips it while any script runs);
 - the time zone or clock changing while play runs: the host's time is read once, at start.

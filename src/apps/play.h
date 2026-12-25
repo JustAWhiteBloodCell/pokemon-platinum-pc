@@ -312,11 +312,11 @@ public:
 	// warp; none for a zone or warp that does not exist or a facing past 3.
 	[[nodiscard]] std::optional<script::WarpTo> returnWarp(const formats::LocationRecord &point) const;
 	// The field frame's berry and clock work (docs/design/berries.md, The state clock): a step to a new tile marks the
-	// zone's patches active; with no script running, the clock ticks: a new day clears the daily flags, whole minutes
-	// grow the garden.
+	// zone's patches active; with no script running, the clock ticks: a new day runs the daily routine
+	// (sim::daily), which draws from `field`, and whole minutes grow the garden.
 	[[nodiscard]] rom::Result<void> tickField(const sim::FieldState &state, const sim::FieldState &next,
 											  script::ScriptState &scripts, Garden &garden,
-											  sim::clock::Stored &clock) const;
+											  sim::clock::Stored &clock, sim::Lcg &field) const;
 	// The game clock's hour, 0-23.
 	[[nodiscard]] std::uint8_t hour() const { return hour_; }
 	// One frame of play, whatever has it: the play time counts in every state (saves.md, Play time).

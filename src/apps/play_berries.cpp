@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "sim/berries.h"
+#include "sim/daily.h"
 
 namespace pt::apps {
 
@@ -101,7 +102,8 @@ sim::clock::Moment startReading(const std::array<std::uint8_t, 3> &date, std::ui
 }
 
 rom::Result<void> Game::tickField(const sim::FieldState &state, const sim::FieldState &next,
-								  script::ScriptState &scripts, Garden &garden, sim::clock::Stored &clock) const {
+								  script::ScriptState &scripts, Garden &garden, sim::clock::Stored &clock,
+								  sim::Lcg &field) const {
 	// The patch scan (tools/harness/berry_active.py): the first field frame on a new tile, not a warp's, marks every
 	// patch person in view active. Play takes the zone's people for the view (`guess` on the game's box).
 	const std::int32_t dx = next.x - state.x, dz = next.z - state.z;
@@ -125,10 +127,9 @@ rom::Result<void> Game::tickField(const sim::FieldState &state, const sim::Field
 	}
 	const sim::clock::Passed passed = sim::clock::tick(clock, now());
 	if (passed.days > 0) {
-		for (std::uint16_t f = sim::clock::kFirstDailyFlag; f <= sim::clock::kLastDailyFlag; ++f) {
-			if (auto cleared = script::setFlag(scripts, f, false); !cleared) {
-				return std::unexpected(rom::Error{cleared.error().message});
-			}
+		const script::TowerPoints saved = startSave_ ? startSave_->towerPoints : script::TowerPoints{};
+		if (auto day = sim::daily::pass(scripts, field, next.zone, passed.days, saved); !day) {
+			return std::unexpected(rom::Error{"a new day: " + day.error().message});
 		}
 	}
 	if (passed.minutes > 0) {

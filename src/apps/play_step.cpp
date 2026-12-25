@@ -167,7 +167,7 @@ rom::Result<void> Game::frame(const sim::FieldInput &input, bool confirm, bool h
 	if (auto moved = met ? rom::Result<void>{} : sim::moveOwn(*next, *world_, scripts, wild.field); !moved)
 		return moved;
 	sim::clock::Stored clock = clock_;
-	if (auto ticked = tickField(state, *next, scripts, garden, clock); !ticked) {
+	if (auto ticked = tickField(state, *next, scripts, garden, clock, wild.field); !ticked) {
 		return ticked;
 	}
 	if (next->zone != state.zone) {

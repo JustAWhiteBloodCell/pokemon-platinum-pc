@@ -109,6 +109,9 @@ struct ScriptState {
 	// 539's mark (save section 0x19 + 0x14E; script-commands/500-599.md, Command 539): play gives the save's and
 	// writes it back.
 	bool swarmsStarted = false;
+	// Today's number (save section 0x19 + 0 and + 4), which picks the day's swarm: none until a day passes in play, as
+	// the save's own stands till then (sim::daily; 200-299.md, Command 227).
+	std::optional<std::uint32_t> dayNumber{};
 	// The Pokémon Mansion garden's picks of its species, today's then the previous (save section 0x19 + 0xC;
 	// script-commands/400-499.md, Commands 492 and 493): 492 moves them on and 493 reads today's; 0xFFFF for none, as a
 	// new game has.
@@ -326,7 +329,7 @@ struct ScriptState {
 	// 176's mark, bit 0 of the profile's byte + 0x1D (script-commands/100-199.md, Command 176).
 	bool clearMark = false;
 	// The running shoes (save section 6 + 0x8E), which 346 gives and 345 reads (script-commands/300-399.md, Commands
-	// 345 and 346; O80).
+	// 345 and 346); play loads and saves them.
 	bool runningShoes = false;
 	bool dexGiven = false;
 	// The Pokédex's gender page given, save section 7 + 0x318, which 556 sets (script-commands/500-599.md, Command
@@ -350,8 +353,8 @@ struct ScriptState {
 	// Save section 23 + 0x8E0, the Frontier's challenge record, as the save holds it; the Tower's 475 and the
 	// Factory's 103 10, 21 and 22 write it and play keeps it.
 	std::array<std::uint8_t, kChallengeBytes> frontierChallenge{};
-	// The Tower points record (section 23 + 0x954) once a command changed it (477, 479, the Frontier's 132), over the
-	// save's; its battle points (+ 0) are kept as pointsNow instead.
+	// The Tower points record (section 23 + 0x954) once a command (477, 479, the Frontier's 132) or a new day changed
+	// it, over the save's; its battle points (+ 0) are kept as pointsNow instead.
 	std::optional<std::array<std::uint8_t, kTowerPointsBytes>> towerPoints;
 	// The journal's newest page (saves.md, The journal), written only while flag `kJournalFlag` is set: 461 and play add
 	// to it; and the wild battles won since the last map load, which its line of a beaten Pokémon counts.

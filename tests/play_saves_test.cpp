@@ -141,6 +141,7 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 		m.battle[0x0A + 2 * i] = static_cast<std::uint8_t>(std::array{14, 13, 9, 11, 13}[i]);
 	s.party = {m};
 	s.pockets[2] = {{1, 2}};  // two Master Balls
+	s.runningShoes = 1;  // kept through Continue and saving (300-399.md, Commands 345 and 346)
 	s.dexGiven = 1;  // the Pokédex, in the national order, carried through (O78)
 	s.dexGenders = 1;  // and its gender page (556)
 	s.dexLanguages = 1;  // and the other languages' entries (555)
@@ -274,11 +275,12 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	}
 	PT_CHECK(apps::startFromSave(*save, options).has_value());
 	PT_CHECK(options.scripts.dexGiven && options.scripts.section7Mark == 1 && options.scripts.profileMark);
-	PT_CHECK(options.scripts.dexGenders && options.scripts.dexLanguages);
+	PT_CHECK(options.scripts.dexGenders && options.scripts.dexLanguages && options.scripts.runningShoes);
 	PT_CHECK(options.scripts.options == 0x0402);
 	PT_CHECK(options.scripts.score == 40 && options.scripts.records[5] == 7 && options.scripts.records[0x50] == 9);
 	PT_CHECK(options.scripts.accessories[3] == 2 && options.scripts.backdrops[4] == 0 && options.scripts.backdrops[0] == 0x12);
 	options.scripts.score = 41;  // as 608 would leave it
+	options.scripts.dayNumber = 0x282055AA;  // as a new day would (sim::daily)
 	options.scripts.chatter.assign(script::kChatterBytes, 0x5A);  // as 92 would
 	// As 709 0 0 and 721 0 would leave them (script-commands/700-799.md, Commands 709 and 721).
 	options.scripts.frontierClears.records[0x0B / 8] = 1 << 0x0B % 8;
@@ -319,7 +321,8 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(back && back->factoryBits == 0xFE && back->hallBits == 0xFE && back->castleBits == 0xFE);
 	PT_CHECK(back && back->frontier[0x4B] == 1);
 	PT_CHECK(back && back->dexGiven == 1 && back->dexNational == 1 && back->profileMark && back->options == 0x0402);
-	PT_CHECK(back && back->dexGenders == 1 && back->dexLanguages == 1);
+	PT_CHECK(back && back->dexGenders == 1 && back->dexLanguages == 1 && back->runningShoes == 1);
+	PT_CHECK(back && back->swarmWord == 0x282055AA && back->dayWord == 0x282055AA);
 	PT_CHECK((*game)->scripts().phraseWallpapers == std::optional<std::uint8_t>(0x05) && (*game)->scripts().giftPhrase);
 	PT_CHECK(back && back->phraseWallpapers == 0x05 && back->giftPhrase == 1);
 	PT_CHECK((*game)->scripts().stoneWord == std::optional(s.stoneWord) && back && back->stoneWord == s.stoneWord);

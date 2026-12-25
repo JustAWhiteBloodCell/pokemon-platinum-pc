@@ -195,7 +195,7 @@ void honeyTree(const rom::Image &image, const apps::PlayOptions &base) {
 }
 
 // The clock ticks from the save's record as the counted frames move the RTC (tools/harness/berry_clock.py): whole
-// minutes grow an active patch, a new day clears the daily flags, and the garden and clock are in play's saved state.
+// minutes grow an active patch, a new day runs the daily routine, and the garden and clock are in play's saved state.
 void clockTicks(const rom::Image &image, const apps::PlayOptions &base) {
 	formats::Save save;
 	save.zone = 342;
@@ -211,6 +211,7 @@ void clockTicks(const rom::Image &image, const apps::PlayOptions &base) {
 	save.patchRecords[at + 0xB] = 5;
 	save.patchRecords[at + 0xD] = 1;
 	save.flags[sim::clock::kFirstDailyFlag / 8] |= 1;
+	save.groups[1].word = 0x0390F8F5;  // the harness state's (tools/harness/day_change.py)
 	apps::PlayOptions options = base;
 	PT_CHECK(apps::startFromSave(save, options).has_value());
 	auto game = apps::Game::create(image, options);
@@ -238,6 +239,11 @@ void clockTicks(const rom::Image &image, const apps::PlayOptions &base) {
 	frames(std::uint64_t{86400} * 33513982 / 560190 + 2);  // a day on
 	steps(2);
 	PT_CHECK(g.clock().days == 9498 && script::flag(g.scripts(), sim::clock::kFirstDailyFlag) == false);
+	// Today's number is the game's, and so is the Tower's seed made from it.
+	PT_CHECK(g.scripts().dayNumber == 0x282055AAu && script::variable(g.scripts(), 0x403C) == 0x5B5A);
+	PT_CHECK(g.scripts().towerPoints && rom::le32(*g.scripts().towerPoints, 4) == 0x97B51A13);  // the Tower's day seed
+	const std::uint16_t drawn = script::variable(g.scripts(), 0x4041).value_or(0);
+	PT_CHECK(drawn >= 2 && drawn <= 99);
 	PT_CHECK(g.liveSave().clock.days == 9498 && g.liveSave().clock.reading[2] == 2);
 	auto other = apps::Game::create(image, options);
 	PT_CHECK(other && (*other)->load(g.save()).has_value());

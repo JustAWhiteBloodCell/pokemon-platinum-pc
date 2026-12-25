@@ -5,8 +5,10 @@ namespace pt::formats {
 
 namespace {
 
-// Today's swarm word (+ 4; script-commands/200-299.md, Command 227), the garden's picks (+ 0xC; 400-499.md, Commands 492
-// and 493), 539's mark (+ 0x14E; 500-599.md, Command 539) and a repel's steps left (+ 0x14F; field-menus.md, Repel).
+// Today's number (+ 0 and + 4, the swarm's word; script-commands/200-299.md, Command 227; berries.md, A new day), the
+// garden's picks (+ 0xC; 400-499.md, Commands 492 and 493), 539's mark (+ 0x14E; 500-599.md, Command 539) and a repel's
+// steps left (+ 0x14F; field-menus.md, Repel).
+constexpr std::size_t dayWordAt = 0x7F24;
 constexpr std::size_t swarmWordAt = 0x7F28, gardenPicksAt = 0x7F30, swarmsStartedAt = 0x8072, repelAt = 0x8073;
 
 // Chatot's recorded cry: a u32, 1 when there is one, then its samples (sound.md, Chatot's recorded cry).
@@ -19,6 +21,7 @@ Result<void> readDaily(Bytes block0, Save &s) {
 		return std::unexpected(rom::Error{"save: block 0 ends before section 0x19"});
 	}
 	s.swarmWord = rom::le32(block0, swarmWordAt);
+	s.dayWord = rom::le32(block0, dayWordAt);
 	for (std::size_t i = 0; i < s.gardenPicks.size(); ++i) {
 		s.gardenPicks[i] = rom::le16(block0, gardenPicksAt + 2 * i);
 	}
@@ -32,6 +35,13 @@ Result<void> readDaily(Bytes block0, Save &s) {
 }
 
 void writeDaily(std::uint8_t *block0, const Save &s) {
+	const auto put32 = [&](std::size_t at, std::uint32_t v) {
+		for (std::size_t i = 0; i < sizeof v; ++i) {
+			block0[at + i] = static_cast<std::uint8_t>(v >> 8 * i);
+		}
+	};
+	put32(swarmWordAt, s.swarmWord);
+	put32(dayWordAt, s.dayWord);
 	for (std::size_t i = 0; i < s.gardenPicks.size(); ++i) {
 		block0[gardenPicksAt + 2 * i] = static_cast<std::uint8_t>(s.gardenPicks[i]);
 		block0[gardenPicksAt + 2 * i + 1] = static_cast<std::uint8_t>(s.gardenPicks[i] >> 8);

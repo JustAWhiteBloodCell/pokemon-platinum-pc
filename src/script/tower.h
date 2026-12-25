@@ -163,8 +163,8 @@ constexpr std::uint16_t towerDraw(std::uint32_t &x) {
 	return static_cast<std::uint16_t>(x / kDrawDivisor);
 }
 
-// The day's seed steps once a day and once a new run starts (frontier-tower.txt, `likely`; a new run's step
-// `confirmed` by tools/harness/script_tower_set.py).
+// The day's seed: a new day makes it from today's number (sim::daily; tools/harness/day_change.py), and a new run steps
+// it (tools/harness/script_tower_set.py).
 constexpr std::uint32_t towerDayStep(std::uint32_t s) {
 	constexpr std::uint32_t kDayMultiplier = 0x5D588B65;
 	return s * kDayMultiplier + 1;

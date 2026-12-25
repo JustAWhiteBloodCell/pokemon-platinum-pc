@@ -399,7 +399,7 @@ endforeach()
 # The field: the player's state and its step, the rules in Lua 5.4 (docs/re/field-movement.md).
 add_library(pt_sim STATIC src/sim/field.cpp src/sim/field_save.cpp src/sim/field_rom.cpp src/sim/field_world.cpp
 	src/sim/field_place.cpp src/sim/field_use.cpp src/sim/field_move.cpp src/sim/field_sight.cpp src/sim/field_holes.cpp
-	src/sim/field_approach.cpp src/sim/field_own_movement.cpp src/sim/field_passage.cpp src/sim/distortion.cpp src/sim/distortion_sequence.cpp
+	src/sim/field_approach.cpp src/sim/field_own_movement.cpp src/sim/daily.cpp src/sim/field_passage.cpp src/sim/distortion.cpp src/sim/distortion_sequence.cpp
 	src/sim/distortion_rom.cpp src/sim/distortion_lift.cpp src/sim/distortion_floors.cpp src/sim/map_block.cpp
 	src/sim/map_block_bags.cpp src/sim/map_block_push.cpp src/sim/map_block_dark.cpp src/sim/legend_scene.cpp
 	src/sim/scratch_cards.cpp)
@@ -416,6 +416,9 @@ add_test(NAME map_block COMMAND map_block_test)
 add_executable(field_test tests/field_test.cpp tests/field_test_world.cpp tests/field_test_rom.cpp
 	tests/field_test_moves.cpp tests/field_test_uses.cpp tests/field_test_sight.cpp tests/field_test_bridges.cpp)
 target_link_libraries(field_test PRIVATE pt_sim)
+add_executable(daily_test tests/daily_test.cpp)
+target_link_libraries(daily_test PRIVATE pt_sim)
+add_test(NAME daily COMMAND daily_test)
 target_compile_definitions(field_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME field COMMAND field_test)
 add_executable(field_own_movement_test tests/field_test_own_movement.cpp)

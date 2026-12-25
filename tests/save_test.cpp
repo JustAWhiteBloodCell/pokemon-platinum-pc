@@ -162,6 +162,9 @@ void writes() {
 
 	s->money = 123456;
 	s->coins = 9876;  // block 0 + 0x88
+	s->runningShoes = 1;  // block 0 + 0x130E
+	s->swarmWord = 0x282055AA;  // block 0 + 0x7F28, and the word a new day writes with it
+	s->dayWord = 0x12345678;
 	s->swarmsStarted = 1;  // block 0 + 0x8072, 539's mark
 	s->gardenPicks = {14, 0};  // block 0 + 0x7F30, the garden's picks
 	s->badges = 0xFF;
@@ -246,6 +249,9 @@ void writes() {
 	PT_CHECK(r->onBridge && (rom::le32(rom::Bytes(*out), 0x2858) & 0x10000000) != 0);
 	PT_CHECK(r->registeredItem == kBicycle && r->coins == 9876 && rom::le16(rom::Bytes(*out), 0x88) == 9876);
 	PT_CHECK(r->swarmsStarted == 1 && (*out)[0x8072] == 1);
+	PT_CHECK(r->runningShoes == 1 && rom::le16(rom::Bytes(*out), 0x130E) == 1);
+	PT_CHECK(r->swarmWord == 0x282055AA && rom::le32(rom::Bytes(*out), 0x7F28) == 0x282055AA);
+	PT_CHECK(r->dayWord == 0x12345678 && rom::le32(rom::Bytes(*out), 0x7F24) == 0x12345678);
 	PT_CHECK(r->gardenPicks == s->gardenPicks && rom::le16(rom::Bytes(*out), 0x7F30) == 14 && rom::le16(rom::Bytes(*out), 0x7F32) == 0);
 	PT_CHECK(r->zoneByte == 4 && (*out)[0x12EA] == 4);
 	PT_CHECK(rom::le32(rom::Bytes(*out), 0x1288) == 4 && rom::le32(rom::Bytes(*out), 0x128C) == 6);

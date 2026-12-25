@@ -47,6 +47,7 @@ constexpr std::size_t fashionAt = 0x4E38, backdropsAt = fashionAt + 0x28;
 constexpr std::size_t accessoriesPerWord = 8, accessoryBits = 4, ownedAccessoriesAt = fashionAt + 0x20;
 constexpr std::size_t profileFlagsAt = 0x85;  // the profile's byte + 0x1D
 constexpr std::uint8_t profileMarkBit = 0x02, clearMarkBit = 0x01;
+constexpr std::size_t runningShoesAt = 0x130E;  // 1 once given (script-commands/300-399.md, Commands 345 and 346)
 constexpr std::size_t respawnAt = 0x12E8;  // where a lost battle wakes the player (docs/re/saves.md)
 constexpr std::size_t eggStepsAt = 0x1830;
 constexpr std::size_t friendshipStepsAt = 0xE40;  // field-movement.md, Friendship by walking
@@ -127,6 +128,7 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.badges = b[badgesAt];
 	s.look = b[lookAt];
 	s.respawn = le16(b, respawnAt);
+	s.runningShoes = le16(b, runningShoesAt);
 	s.eggSteps = b[eggStepsAt];
 	s.friendshipSteps = le16(b, friendshipStepsAt);
 	if (auto read = readDayCare(b, s); !read)
@@ -603,6 +605,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	b[badgesAt] = s.badges;
 	b[lookAt] = s.look;
 	put16(b + respawnAt, s.respawn);
+	put16(b + runningShoesAt, s.runningShoes);
 	b[eggStepsAt] = s.eggSteps;
 	put16(b + friendshipStepsAt, s.friendshipSteps);
 	writeDaily(b, s);

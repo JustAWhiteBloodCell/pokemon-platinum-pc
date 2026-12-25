@@ -327,6 +327,7 @@ struct Save {
 	// The word that picks today's swarm (section 0x19 + 4; script-commands/200-299.md, Command 227), and 539's mark
 	// (section 0x19 + 0x14E; 500-599.md, Command 539).
 	std::uint32_t swarmWord = 0;
+	std::uint32_t dayWord = 0;  // the word before it (section 0x19 + 0), which a new day writes with it (sim::daily)
 	std::uint8_t swarmsStarted = 0;
 	// The Pokémon Mansion garden's picks of its 16 species, today's then the previous (section 0x19 + 0xC;
 	// script-commands/400-499.md, Commands 492 and 493); 0xFFFF for none.
@@ -343,6 +344,7 @@ struct Save {
 	// The Pokédex section's bytes + 0x31A (given) and + 0x31B (the national order), and bit 0x02 of the profile's
 	// byte + 0x1D (pokedex.md, The save).
 	std::uint8_t dexGiven = 0, dexNational = 0;
+	std::uint16_t runningShoes = 0;  // section 6 + 0x8E (block 0 + 0x130E): 1 once given (300-399.md, Command 346)
 	std::uint8_t dexGenders = 0;  // section 7 + 0x318 (block 0 + 0x1640): the gender page, which 556 gives
 	std::uint8_t dexLanguages = 0;  // section 7 + 0x319 (block 0 + 0x1641): other languages' entries, which 555 gives
 	std::array<std::uint8_t, 2> birthday{};  // section 0 + 0xE: the console's birth month and day, which 642 reads
