@@ -33,6 +33,59 @@
 using namespace pt;
 using namespace pt::test::battle;
 
+// A roamer's flight (battle.md): the turns of tools/harness/battle_roamer.py on a made battle, with their draws.
+void roamerFlees() {
+	const Data d = data();
+	const auto met = [](std::uint16_t mine, std::uint16_t its) {
+		BattleState s = wild(0x5A17C3E9);
+		s.roamer = true;
+		s.battlers[0].speed = mine;
+		s.battlers[1].speed = its;
+		s.battlers[1].moves = {33, 0, 0, 0};
+		s.battlers[1].pp = {35, 0, 0, 0};
+		return s;
+	};
+	constexpr int kChoice = 4, kOpening = 4;
+	BattleState fast = met(5, 200);
+	auto t = step(fast, {}, d);
+	PT_CHECK(t && t->actions.empty() && fast.over && fast.ran && fast.turns == 1);
+	PT_CHECK(fast.rng.state == after(0x5A17C3E9, kChoice + kOpening));
+	BattleState slow = met(200, 5);
+	t = step(slow, {}, d);
+	PT_CHECK(t && t->actions.size() == 1 && t->actions[0].battler == 0 && slow.over && slow.ran);
+
+	const auto stays = [&](BattleState s) {
+		s.battlers[1].hp = s.battlers[1].maxHp;
+		const auto turn = step(s, {}, d);
+		return turn && turn->actions.size() == 2 && !s.ran;
+	};
+	for (const std::uint32_t condition : {kHeld, kTrapTurn * 3}) {
+		BattleState held = met(5, 200);
+		held.battlers[1].condition = condition;
+		PT_CHECK(stays(held));
+	}
+	BattleState shadow = met(5, 200);
+	shadow.battlers[0].ability = raw(Ability::ShadowTag);
+	PT_CHECK(stays(shadow));
+	BattleState trap = met(5, 200);
+	trap.battlers[0].ability = raw(Ability::ArenaTrap);
+	PT_CHECK(stays(trap));
+	trap.battlers[1].ability = raw(Ability::Levitate);
+	PT_CHECK(step(trap, {}, d) && trap.ran);
+	BattleState asleep = met(5, 200);
+	asleep.battlers[1].status = 3;
+	PT_CHECK(step(asleep, {}, d) && asleep.ran);
+
+	BattleState failed = met(5, 200);  // the run fails, and then it flees
+	t = step(failed, {.run = true}, d);
+	constexpr int kRun = 1, kPair = 2;
+	PT_CHECK(t && t->actions.empty() && failed.ran && failed.escapes == 1);
+	PT_CHECK(failed.rng.state == after(0x5A17C3E9, kChoice + kOpening + kRun + kPair));
+
+	const auto loaded = load(save(met(1, 2)));
+	PT_CHECK(loaded && loaded->roamer);
+}
+
 void running() {
 	const Data d = data();
 	auto slow = [](std::uint32_t seed) {

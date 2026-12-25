@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <ranges>
 #include <utility>
 
 #include "sim/battle/balls.h"
@@ -49,6 +50,47 @@ Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, T
 	}
 	state = std::move(next);
 	return turn;
+}
+
+// A roamer's choice (battle.md, A roamer's flight): it flees unless something holds it, and else takes any move it can.
+// Fleeing it keeps slot 0, whose move gives its place in the turn.
+Result<std::uint8_t> chooseRoamer(BattleState &state, const Data &data) {
+	constexpr int kScoreDraws = 4;  // one a move slot, thrown away
+	const Battler &self = state.battlers[1];
+	state.fleeing = false;
+	if (std::ranges::none_of(std::views::iota(std::uint8_t{0}, std::uint8_t{4}),
+							 [&](std::uint8_t slot) { return usable(self, slot); })) {
+		return chooseEnemy(state, data);  // it struggles
+	}
+	for (int i = 0; i < kScoreDraws; ++i) {
+		state.rng.next();
+	}
+	const std::uint8_t trapper = state.battlers[0].ability;
+	const bool held = (self.condition & (kHeld | kTrapTurns)) != 0 || trapper == Ability::ShadowTag ||
+					  (trapper == Ability::ArenaTrap && self.ability != Ability::Levitate);
+	if (held) {
+		return chooseEnemy(state, data);
+	}
+	state.fleeing = true;
+	return std::uint8_t{0};
+}
+
+// Whether battler `who`'s action is a roamer's flight, and not a move.
+bool flees(const BattleState &state, std::uint8_t who) {
+	return who == 1 && state.roamer && state.fleeing;
+}
+
+// The flight at its place in the turn: the battle ends, but not if a move holds the roamer by now; then one pair is
+// drawn, and the turn goes on. It draws nothing itself.
+bool leaves(BattleState &state) {
+	state.fleeing = false;
+	if ((state.battlers[1].condition & (kHeld | kTrapTurns)) != 0) {
+		pass(state);
+		return false;
+	}
+	state.over = state.ran = true;
+	state.turns += 1;
+	return true;
 }
 
 // After an action that is not a move (a failed ball, an item): one pair, the enemy's move, the closing pair, as after a
@@ -147,8 +189,9 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 	state.lastMoveUnknown = true;
 	BattleState next = state;
 	openAction(next);
-	bool pursued = enemySlot < next.battlers[1].moves.size() && next.battlers[1].moves[enemySlot] < data.moves.size() &&
-	                     data.moves[next.battlers[1].moves[enemySlot]].effect == Effect::Pursuit;
+	bool pursued = !flees(next, 1) && enemySlot < next.battlers[1].moves.size() &&
+				   next.battlers[1].moves[enemySlot] < data.moves.size() &&
+				   data.moves[next.battlers[1].moves[enemySlot]].effect == Effect::Pursuit;
 	if (pursued) {
 		const BattleState before = next;
 		const Turn turnBefore = turn;

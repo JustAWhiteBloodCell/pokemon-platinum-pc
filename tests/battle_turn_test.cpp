@@ -764,6 +764,7 @@ int main() {
 	generator();
 	turns();
 	running();
+	roamerFlees();
 	catching();
 	ballFactors();
 	healing();

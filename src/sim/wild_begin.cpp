@@ -141,6 +141,7 @@ Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uin
 		if (auto r = engage(next, world, *fighter, *enemy, zone, behaviour); !r) {
 			return std::unexpected(r.error());
 		}
+		next.battle->roamer = true;
 	} else if (auto r = startWild(next, world, *fighter, (*met)->species, (*met)->level, zone, behaviour); !r) {
 		return std::unexpected(r.error());
 	}

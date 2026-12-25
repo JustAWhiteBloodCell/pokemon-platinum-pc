@@ -5,6 +5,7 @@
 // Each is described where it is defined.
 void generator();
 void turns();
+void roamerFlees();
 void running();
 void catching();
 void ballFactors();

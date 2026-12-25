@@ -86,7 +86,7 @@ neighbours (u16, entries of the first table). Below, a pick of one of n is a dra
   one or a trainer's (the explainer's reading, `likely`).
 
 In play (`sim/roamers.h`): 540's roamers, their moves, meetings and what a battle leaves, and the save's records. Not in
-play: Fly's jump, and the roamer's flight in battle (O148).
+play: Fly's jump (O148). In battle a roamer flees: [battle.md](battle.md), A roamer's flight.
 
 ### The general check
 

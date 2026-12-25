@@ -1089,6 +1089,24 @@ draws for a throw's picture (the engine makes none); a catch or the last ball's 
 battle is over, so the draws after the action change nothing kept); a flee rate of 0; the Safari Ball's place
 and terrain in the caught Pokémon's entry; Smoke Ball; what the field does after the battle (O123).
 
+## A roamer's flight
+
+`confirmed` by `tools/harness/battle_roamer.py` (11 cases) unless a line says otherwise; the explainer named the tests. A
+battle with a roaming Pokémon ([encounters.md](encounters.md), Roaming Pokémon) is the wild one, but it chooses otherwise.
+
+- **Its choice,** each turn as the menu opens: four draws returning to 0x0221FC97, one a move slot. Then it flees,
+  unless it is bound, under Mean Look's hold, or the player's battler has Shadow Tag, or Arena Trap and the roamer no
+  Levitate. A Flying type is held by Arena Trap too. Staying it draws once more (0x0221FE13) and takes a usable move,
+  each as likely (`likely`). Not asked while a move locks it (`likely`).
+- **Its flight** comes at its place in the order, not first: a faster lead's Tackle hits before it. The place is a
+  move's, by slot 0's priority (`guess`), then speed. It draws nothing and the battle ends with no closing draws.
+- **Held by then:** a Mean Look that lands first in the turn stops it, at a pass of two draws, and the turn ends as
+  usual; a binding move the same (`likely`). Shadow Tag and Arena Trap are not asked again (`likely`).
+- Sleep does not stop it; nor do paralysis, freeze, confusion or a flinch (`likely`).
+- After a run that fails it flees in its turn. After a ball, an item or a switch the same (`likely`).
+
+In play: `chooseRoamer` and `leaves` in `src/sim/battle/turn_other.cpp`. The message it leaves with is not shown.
+
 ## Healing items
 
 The player opens Bag (40, 175), the HP/PP Restore pocket (64, 50), touches an item, Use (110, 172) and a party member

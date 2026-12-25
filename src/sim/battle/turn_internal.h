@@ -42,6 +42,9 @@ Result<void> drowsyStep(BattleState &state, const Data &data);
 Result<void> sapped(BattleState &state, std::uint8_t b, const Data &data, Turn &turn);
 Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const std::array<std::uint8_t, 4> &order);
 Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn);
+Result<std::uint8_t> chooseRoamer(BattleState &state, const Data &data);
+bool flees(const BattleState &state, std::uint8_t who);
+bool leaves(BattleState &state);
 Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, Turn turn);
 Result<Turn> enemyAlone(BattleState &state, BattleState next, std::uint8_t enemySlot, const Data &data,
                         Turn turn);

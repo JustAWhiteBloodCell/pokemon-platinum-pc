@@ -224,6 +224,8 @@ struct BattleState {
 	std::uint16_t balls = 0;
 	std::uint8_t marshCatch = kMarshStart, marshFlee = kMarshStart;
 	bool fleeing = false;
+	// The wild Pokémon roams (battle.md, A roamer's flight): it leaves at its place in a turn, `fleeing` as it chose to.
+	bool roamer = false;
 	// The trainer's bag items, 0 for an empty slot, and how many it had as the battle began, which opens the
 	// later slots (battle.md, The trainer's items); then the second of two foe trainers'.
 	std::array<std::uint16_t, 4> trainerItems{};

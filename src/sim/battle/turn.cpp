@@ -117,6 +117,9 @@ void noteAimed(BattleState &state, std::uint8_t who, const Turn &turn) {
 // A single battle's one move of the turn, after an action that is not a move: the move, then the turn's end as after
 // any move (battle.md, An action that is not a move), one draw after a faint.
 Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, const Data &data, Turn &turn) {
+	if (flees(state, who)) {
+		return leaves(state) ? Result<void>{} : closeTurn(state, data, turn);
+	}
 	const std::size_t from = turn.actions.size();
 	Battler &self = state.battlers[who];
 	if ((self.condition & kRaging) != 0 && !usesRage(self, slot, data)) {
@@ -359,6 +362,12 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			pass(state);
 			continue;
 		}
+		if (flees(state, who)) {
+			if (leaves(state)) {
+				return {};
+			}
+			continue;
+		}
 		// Rage's mark goes as a battler that chose another move acts (battle-moves.md, Rage).
 		const std::uint16_t chosen = moveIn(state.battlers[who], choice[who].slot);
 		if (!usesRage(state.battlers[who], choice[who].slot, data)) {
@@ -509,7 +518,9 @@ Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &
 	// Recharge; Encore).
 	const auto enemyLocked = state.encored[1] != 0 ? std::optional<std::uint8_t>{state.encoreSlot[1]}
 	                                               : lockedSlot(state.battlers[1], data);
+	state.fleeing = false;
 	auto chosen = enemyLocked ? Result<std::uint8_t>(*enemyLocked)
+	              : state.roamer ? chooseRoamer(state, data)
 	              : state.kind == Kind::Trainer ? chooseTrainer(state, data, &enemySwitch, &enemyItem)
 	                                            : chooseEnemy(state, data);
 	if (!chosen) {
@@ -551,6 +562,7 @@ Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &
 			return fail(std::format("battle: the enemy has no move with PP in slot {}", *input.enemySlot));
 		}
 		enemySlot = *input.enemySlot;
+		state.fleeing = false;
 	}
 	if (input.run) {
 		return run(state, enemySlot, data, std::move(turn));
