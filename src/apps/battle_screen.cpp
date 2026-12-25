@@ -27,10 +27,10 @@ Result<BattleText> readBattleText(const fs::Tree &tree) {
 	if (!font || !box || !banks) {
 		return std::unexpected(!font ? font.error() : !box ? box.error() : banks.error());
 	}
-	BattleText out{std::move(*font), std::move(*box), {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}};
-	const std::array<std::pair<std::uint16_t, std::vector<formats::Message> *>, 10> wanted{{
+	BattleText out{std::move(*font), std::move(*box), {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}};
+	const std::array<std::pair<std::uint16_t, std::vector<formats::Message> *>, 11> wanted{{
 		{kBattleBank, &out.battle}, {kMoveUseMessages, &out.moveUse}, {kSpeciesNames, &out.species},
-		{kMoveNames, &out.moves}, {kTypeNames, &out.types}, {kItemNameBank, &out.items}, {kAbilityNames, &out.abilities},
+		{kMoveNames, &out.moves}, {kMoveNamesInLines, &out.movesInLines}, {kTypeNames, &out.types}, {kItemNameBank, &out.items}, {kAbilityNames, &out.abilities},
 		{kTrainerNames, &out.trainerNames}, {kTrainerClasses, &out.trainerClasses}, {kTrainerLines, &out.trainerLines}}};
 	for (const auto &[n, into] : wanted) {
 		auto file = banks->member(n);
@@ -41,18 +41,20 @@ Result<BattleText> readBattleText(const fs::Tree &tree) {
 		*into = std::move(*bank);
 	}
 	auto window = readMenuArt(tree);
-	constexpr std::uint16_t kPartyMessages = 453;
-	auto party = banks->member(kPartyMessages);
-	auto names = party ? formats::readBank(*party, out.font.glyphs.size()) : std::unexpected(party.error());
+	// The level's window's names, by row (battle-view.md, A level).
+	constexpr std::uint16_t kStatNames = 551;
+	constexpr std::array<std::size_t, kLevelStats> kStatEntries{8, 1, 2, 4, 5, 3};
+	auto stats = banks->member(kStatNames);
+	auto names = stats ? formats::readBank(*stats, out.font.glyphs.size()) : std::unexpected(stats.error());
 	if (!window || !names) {
 		return std::unexpected(!window ? window.error() : names.error());
 	}
-	if (names->size() < kFirstStatEntry + kLevelStats) {
-		return std::unexpected(Error{"the party's messages name no stats"});
+	if (names->size() <= std::ranges::max(kStatEntries)) {
+		return std::unexpected(Error{"message bank " + std::to_string(kStatNames) + " names too few stats"});
 	}
 	out.window = std::move(*window);
-	for (std::size_t row = 0; row < kLevelStats; ++row) {
-		out.stats.push_back(characters((*names)[kFirstStatEntry + row]));
+	for (const std::size_t entry : kStatEntries) {
+		out.stats.push_back(characters((*names)[entry]));
 	}
 	return out;
 }

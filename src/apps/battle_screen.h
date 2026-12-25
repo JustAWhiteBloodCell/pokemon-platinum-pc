@@ -37,7 +37,8 @@ struct BattleText {
 	std::vector<formats::Message> battle;   // bank 368
 	std::vector<formats::Message> moveUse;  // bank 0: a move's use, three a move
 	std::vector<formats::Message> species;  // bank 412
-	std::vector<formats::Message> moves;    // bank 648
+	std::vector<formats::Message> moves;    // bank 648, for the menus
+	std::vector<formats::Message> movesInLines;  // bank 647: the same names in small letters
 	std::vector<formats::Message> types;    // bank 624
 	std::vector<formats::Message> items;    // bank 392: item names
 	std::vector<formats::Message> abilities;  // bank 610: ability names
@@ -48,7 +49,8 @@ struct BattleText {
 	std::vector<std::vector<std::uint16_t>> stats;  // its rows' names
 };
 inline constexpr std::uint16_t kTrainerNames = 618, kTrainerClasses = 619, kAbilityNames = 610;
-inline constexpr std::uint16_t kMoveUseMessages = 0, kMoveNames = 648, kTypeNames = 624;
+inline constexpr std::uint16_t kMoveUseMessages = 0, kMoveNames = 648, kMoveNamesInLines = 647,
+							   kTypeNames = 624;
 [[nodiscard]] rom::Result<BattleText> readBattleText(const fs::Tree &tree);
 
 // Frames the game takes, measured on one turn of the wild battle (battle-view.md, Playing).

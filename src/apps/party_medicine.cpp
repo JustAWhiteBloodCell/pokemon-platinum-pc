@@ -298,17 +298,17 @@ MessageBuffers medicineBuffers(const Medicine &medicine) {
 
 render::Picture levelWindow(const MenuArt &frame, const formats::Font &font,
 							std::span<const std::vector<std::uint16_t>> names, const LevelStats &points, bool gained,
-							std::uint16_t ink, std::uint16_t shadow) {
+							std::uint16_t ink, std::uint16_t shadow, LevelColumns columns) {
 	constexpr std::uint32_t kColumns = 14, kRowTiles = 2;
-	constexpr std::int64_t kTile = 8, kPlusAt = 88, kRight = 112;  // in the window's picture, its frame a tile wide
+	constexpr std::int64_t kTile = 8;  // the window's frame is a tile wide
 	render::Picture out = menuWindow(frame, kColumns, kRowTiles * static_cast<std::uint32_t>(kLevelStats));
 	for (std::size_t row = 0; row < std::min(names.size(), points.size()); ++row) {
 		const std::int64_t y = kTile + kRowTiles * kTile * static_cast<std::int64_t>(row);
 		writeLetters(out, font, names[row], kTile, y, ink, shadow);
 		const std::vector<std::uint16_t> digits = digitsOf(points[row]);
-		writeLetters(out, font, digits, kRight - lettersWidth(font, digits), y, ink, shadow);
+		writeLetters(out, font, digits, columns.right - lettersWidth(font, digits), y, ink, shadow);
 		if (gained) {
-			writeLetters(out, font, std::array{kPlus}, kPlusAt, y, ink, shadow);
+			writeLetters(out, font, std::array{kPlus}, columns.plus, y, ink, shadow);
 		}
 	}
 	return out;

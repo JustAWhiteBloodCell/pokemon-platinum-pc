@@ -509,10 +509,11 @@ line being out; the foe's lines are the entry + 1 (wild) or + 2 (a trainer's):
 A line with no bar after it stays 40 frames to the next step. A hold's animation, its sounds and then its line, in frames
 from its start: Wrap (35) 1919 at 17, line at 149; Bind (20) 1919 at 41, 107; Fire Spin (83) 2034 at 15, 169; Clamp (128)
 1833 at 15, 1909 at 39, 1827 at 67, 115; Whirlpool (250) 2045 at 55, 265; Sand Tomb (328) 1923 at 17, 197; Magma Storm
-(463) 2104 at 77, 271. The line names the move that began the hold (`BattleState::trapMove`), not the first
-such move that the holder knows: `confirmed` by the `second-hold` case, one run, where Wrap's sound played and its name
-stood in the line for one that knows Whirlpool first. Wish's line names who stands there, where the game may name who wished (not run after a
-switch).
+(463) 2104 at 77, 271. Lines name moves from bank 647, in small letters (read off the game's picture for a hold, `likely`
+for the others); the menus use bank 648. The line names the move that began the hold (`BattleState::trapMove`), not the
+first such move that the holder knows: `confirmed` by the `second-hold` case, one run, where Wrap's sound played and its
+name stood in the line for one that knows Whirlpool first. Wish's line names who stands there, where the game may name
+who wished (not run after a switch).
 
 A Pokémon that falls there has its cry 7 frames after its bar, then the drop and the line 30 as after a hit; the
 experience for a trainer's Pokémon with a member left shows before the next battler's steps, or after the weather has
@@ -526,8 +527,9 @@ Animations are not drawn. `battle_screen_end_test.cpp` checks the beats on synth
 **A level** (`playLevel`, `drawStats`). The line 3 of bank 368, then its jingle, sequence 1155, 2 frames after its letters
 are out. 180 frames after them a window of 14 by 12 tiles opens at tile (17, 7), its frame a tile round it, over the
 message box's top: what each stat gained, after a plus; the first Confirm or Cancel, with sound 1500, shows the new
-values in its place, and the second closes it. The rows' names are bank 453's entries 185 to 190, as a Rare Candy's
-([field-menus.md](field-menus.md), A level). `confirmed` by `view_battle_end.py`'s `level` case, one level of the player's
+values in its place, and the second closes it. The rows' names are bank 551's entries 8, 1, 2, 4, 5 and 3 (read as
+the window opens), not a Rare Candy's of bank 453; the numbers end 4 pixels further right than its and the plus stands 10
+(compared with the game's picture). The times are `confirmed` by `view_battle_end.py`'s `level` case, one level of the player's
 own fighter; for a level on the bench or in a double battle `likely`, not run. As with other lines that wait for the player,
 ours goes on after 150 frames with no press; the game waits.
 

@@ -268,12 +268,13 @@ formats::Image sunkPicture(const formats::Image &picture, std::uint32_t rows) {
 
 void drawStats(render::Picture &out, const std::deque<Beat> &beats, const BattleText &text) {
 	constexpr std::int64_t kLeft = 128, kTop = 48;
+	constexpr LevelColumns kColumns{.plus = 98, .right = 116};
 	if (beats.empty() || beats.front().kind != Beat::Kind::Stats) {
 		return;
 	}
 	const Beat &beat = beats.front();
 	pasteOpaque(out, levelWindow(text.window, text.font, text.stats, beat.stats, beat.number != 0, text.box.windowColors[1],
-								 text.box.windowColors[2]), kLeft, kTop);
+								 text.box.windowColors[2], kColumns), kLeft, kTop);
 }
 
 }  // namespace battle_parts

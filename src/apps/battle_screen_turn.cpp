@@ -204,7 +204,7 @@ void playBerry(std::deque<Beat> &beats, const BattleText &text, const Pacing &pa
 
 std::vector<std::uint16_t> secondBuffer(const Beat &line, const BattleText &text) {
 	if (line.move != 0) {
-		return line.move < text.moves.size() ? characters(text.moves[line.move]) : std::vector<std::uint16_t>{};
+		return line.move < text.movesInLines.size() ? characters(text.movesInLines[line.move]) : std::vector<std::uint16_t>{};
 	}
 	if (line.species != 0) {
 		return line.species < text.species.size() ? characters(text.species[line.species]) : std::vector<std::uint16_t>{};

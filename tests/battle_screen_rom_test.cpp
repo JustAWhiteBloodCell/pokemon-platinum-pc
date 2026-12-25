@@ -1,9 +1,11 @@
 // The battle screen with the player's ROM: its banks, and battles played in the game from the field.
 #include <cstdio>
 #include <algorithm>
+#include <ranges>
 #include <cstdlib>
 #include <string>
 
+#include "apps/menu_draw.h"
 #include "battle_screen.h"
 #include "rom_fixture.h"
 
@@ -712,6 +714,13 @@ void playersRom() {
 		return;
 	}
 	PT_CHECK(t->battle.size() > 979 && t->moveUse.size() > 3 * 467 && t->moves.size() > 467 && t->types.size() >= 17);
+	// The lines' names of the moves have small letters after the first, 26 codes after the capitals.
+	constexpr std::size_t kWrap = 35;
+	PT_CHECK(t->movesInLines.size() == t->moves.size() && t->moves.size() > kWrap);
+	const auto capitals = apps::characters(t->moves[kWrap]), small = apps::characters(t->movesInLines[kWrap]);
+	PT_CHECK(capitals.size() == 4 && small.size() == 4 && small[0] == capitals[0]);
+	PT_CHECK(std::ranges::equal(small | std::views::drop(1), capitals | std::views::drop(1), {}, {}, [](std::uint16_t c) { return c + 26; }));
+	PT_CHECK(t->stats.size() == 6 && std::ranges::none_of(t->stats, &std::vector<std::uint16_t>::empty));
 	sim::battle::Battler turtwig{.species = 387};
 	PT_CHECK(apps::battlerName(turtwig, *t) == (std::vector<std::uint16_t>{0x13E, 0x13F, 0x13C, 0x13E, 0x141, 0x133, 0x131}));
 	sim::battle::Battler named{.species = 387};
