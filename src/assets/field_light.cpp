@@ -15,7 +15,7 @@ constexpr const char *kLightArchive = "data/arealight.narc", *kAreaArchive = "fi
 constexpr std::size_t kOutdoors = 0, kScene = 3;  // the light sets whose colors stand for the zone's materials'
 constexpr std::size_t kAreaByte = 0;  // of a zone header
 constexpr float kFull = 31;
-constexpr unsigned kShift = 5;  // colors multiply in 32nds, the fraction dropped
+constexpr float kParts = 32;  // colors multiply in 32nds
 
 // A part of a light's direction, in 4096ths, as the hardware's field of 10 bits holds it: signed, in 512ths, so that
 // +1 comes out as -1.
@@ -52,15 +52,24 @@ std::array<std::uint8_t, 4> lit(const ZoneVertex &vertex, const SeenLight &light
 		const float middle = length > 0 ? std::max(0.0f, -dot(half) / length) : 0;
 		const float shine = std::max(0.0f, 2 * middle * middle - 1);  // the cosine of twice the angle
 		for (std::size_t k = 0; k < 3; ++k) {
-			const auto times = [&](const std::array<std::uint8_t, 3> &color) {
-				return static_cast<float>(color[k] * lamp.color[k] >> kShift);
+			// The fraction goes once, after the angle's part (field-light.md).
+			const auto part = [&](const std::array<std::uint8_t, 3> &color, float level) {
+				return std::floor(static_cast<float>(color[k] * lamp.color[k]) * level / kParts);
 			};
-			sum[k] += std::floor(times(diffuse) * facing) + times(ambient) + std::floor(times(specular) * shine);
+			sum[k] += part(diffuse, facing) + part(ambient, 1) + part(specular, shine);
 		}
 	}
 	std::array<std::uint8_t, 4> out{0, 0, 0, vertex.color[3]};
 	for (std::size_t k = 0; k < 3; ++k) {
 		out[k] = static_cast<std::uint8_t>(std::lround(std::min(sum[k], kFull) * 255 / kFull));
+	}
+	return out;
+}
+
+ZoneVertex facingCamera(const ZoneVertex &vertex, const SeenLight &light) {
+	ZoneVertex out = vertex;
+	for (std::size_t k = 0; k < out.normal.size(); ++k) {
+		out.normal[k] = -light.sight[k];
 	}
 	return out;
 }

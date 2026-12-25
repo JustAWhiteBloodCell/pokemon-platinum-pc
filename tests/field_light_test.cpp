@@ -1,5 +1,6 @@
 // The field's light by the time of day (assets/field_light.h, formats/area_light.h): the rows of made-up text, a lit
 // vertex's color, and with PT_ROM the white ground of tools/harness/field_light.py.
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <string>
@@ -67,6 +68,11 @@ void color() {
 	light.specular = {16, 0, 0};
 	light.sight = {0, -1, 0};
 	PT_CHECK((assets::lit(up, light, true) == std::array<std::uint8_t, 4>{255, 197, 16, 128}));
+	// A figure turned to a camera above takes the lamp from above, whatever way its own normal points.
+	assets::ZoneVertex figure = up;
+	figure.normal = {0, 0, 1};
+	PT_CHECK((assets::lit(figure, light, true) == std::array<std::uint8_t, 4>{74, 74, 16, 128}));
+	PT_CHECK(assets::lit(assets::facingCamera(figure, light), light, true) == assets::lit(up, light, true));
 	light.on = 0;
 	PT_CHECK((assets::lit(up, light, true) == std::array<std::uint8_t, 4>{16, 16, 16, 128}));
 	// By the material's own colors: 4 + (12 x 31 >> 5 = 11) + (6 x 31 >> 5 = 5) = 20, and 4 where there is no light.
@@ -109,7 +115,6 @@ void playersRom() {
 	}
 	// White ground beside Route 201 in the game, 0 to 31 a color, by the hour and minute.
 	constexpr std::uint16_t kZone = 411;
-	constexpr int kMost = 2;  // off, of 31
 	constexpr std::uint32_t kStepsAMinute = 30;
 	struct Seen {
 		std::uint32_t hour, minute;
@@ -117,16 +122,28 @@ void playersRom() {
 	};
 	constexpr Seen game[]{{0, 0, {18, 18, 28}},    {4, 0, {19, 19, 30}},   {4, 30, {21, 21, 31}}, {5, 0, {24, 24, 31}},
 						  {11, 29, {29, 29, 31}}, {12, 0, {31, 31, 31}}, {18, 30, {25, 19, 16}}};
+	// The light on the player there (tools/harness/field_light_people.py).
+	constexpr Seen people[]{{0, 0, {17, 17, 28}},  {4, 0, {19, 19, 31}},  {8, 0, {31, 31, 31}},  {12, 0, {31, 31, 31}},
+							{17, 0, {28, 26, 20}}, {18, 0, {28, 20, 17}}, {19, 0, {18, 20, 25}}, {21, 0, {17, 17, 28}}};
 	assets::ZoneVertex ground;
 	ground.normal = {0, 1, 0};
 	ground.lights = 1;
-	constexpr float kPitch = 1.03f;  // the camera of most routes looks this far down
-	for (const Seen &s : game) {
-		const auto light = lights->of(kZone, (s.hour * 60 + s.minute) * kStepsAMinute, {0, -std::sin(kPitch), -std::cos(kPitch)});
-		const auto ours = assets::lit(ground, light, true);
+	const float pitch = std::atan2(571.5f, 342.9f);  // the camera of most routes looks this far down
+	const std::array<float, 3> sight{0, -std::sin(pitch), -std::cos(pitch)};
+	const auto off = [&](const Seen &s, bool person) {
+		const auto light = lights->of(kZone, (s.hour * 60 + s.minute) * kStepsAMinute, sight);
+		const auto ours = assets::lit(person ? assets::facingCamera(ground, light) : ground, light, true);
+		int most = 0;
 		for (std::size_t k = 0; k < 3; ++k) {
-			PT_CHECK(std::abs(ours[k] * 31 / 255 - s.white[k]) <= kMost);
+			most = std::max(most, std::abs((ours[k] * 31 + 127) / 255 - s.white[k]));
 		}
+		return most;
+	};
+	for (const Seen &s : game) {
+		PT_CHECK(off(s, false) == 0);
+	}
+	for (const Seen &s : people) {
+		PT_CHECK(off(s, true) <= 1);  // red at 18:00 is one short, not explained
 	}
 }
 

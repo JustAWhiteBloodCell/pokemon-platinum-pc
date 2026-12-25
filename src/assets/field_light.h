@@ -27,6 +27,8 @@ struct SeenLight {
 }
 // Its color under the field's light. `replaced`: the light's own four colors stand for its material's. Its alpha is kept.
 [[nodiscard]] std::array<std::uint8_t, 4> lit(const ZoneVertex &vertex, const SeenLight &light, bool replaced);
+// The vertex of a figure that is turned to the camera, as people are: its normal turned with it.
+[[nodiscard]] ZoneVertex facingCamera(const ZoneVertex &vertex, const SeenLight &light);
 
 struct FieldLights {
 	std::vector<std::vector<formats::AreaLight>> sets;

@@ -530,7 +530,8 @@ std::vector<render::Vertex> PlayDrawing::shown(const Frame &frame) const {
 	std::vector<render::Vertex> out = frame.vertices;
 	for (std::size_t i = 0; i < frame.lit.size(); ++i) {
 		if (assets::isLit(frame.lit[i])) {
-			out[i].color = assets::lit(frame.lit[i], light_, true);
+			const assets::ZoneVertex &v = frame.lit[i];
+			out[i].color = assets::lit(frame.billboard ? assets::facingCamera(v, light_) : v, light_, true);
 		}
 	}
 	return out;
