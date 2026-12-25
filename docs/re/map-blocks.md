@@ -58,6 +58,10 @@ register off the room is lit; `rooms` reads the registers and the table of zones
   all, the room is lit. The trainers are dark. `likely`, the explainer (`hearthome-dark.txt`): the game sets the bit for
   people by their look, clear for looks 210, 211 and 272-275, and gives the player 210 or 211 here; the "!" over a
   trainer has none.
+- **The Distortion World** (zones 573 to 583) has a fog of its own, by depth: black, slope 6, offset 0x7600, its table 0,
+  2, 4 and so on to 0x3E. `confirmed` (`distortion`). It goes by z, not w: `likely`. The word that ends each 3D frame
+  (0x04000540) is 0 (`depth`), and with the camera's planes the fog then starts 941 units away and is full at 1033: rocks
+  about 700 units off in zone 582 have none, and far ones in zone 573 have the table's last entry, 35 of 63 to 18.
 - **Set** as the field starts, a battle's end too, and never changed while it runs (`likely`).
 - **No shadow** under the player (`beams`) or, `likely`, under anyone.
 

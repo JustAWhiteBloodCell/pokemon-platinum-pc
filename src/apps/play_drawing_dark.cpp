@@ -18,6 +18,8 @@ constexpr std::uint8_t kDark = 0x6D, kDarkest = 0x77, kBeaten = 0x5B;  // the fo
 constexpr std::uint8_t kGymBadge = 1 << 4;
 constexpr std::uint8_t kFogShade = 8;  // 1 of 31 in 8 bits
 constexpr std::uint8_t kFogSlope = 10;
+constexpr std::uint16_t kDistortionFogOffset = 0x7600;
+constexpr std::uint8_t kDistortionFogSlope = 6;
 
 constexpr float kModelLength = 64, kModelWide = 32, kTile = 16;
 
@@ -38,10 +40,20 @@ constexpr float kHeight = 16, kHeightUp = 1;
 bool isDarkRoom(std::uint16_t zone) { return std::ranges::contains(kDarkRooms, zone); }
 
 std::optional<render::Fog> zoneFog(std::uint16_t zone, std::uint8_t badges) {
+	render::Fog fog;
+	if (zone >= sim::distortion::kFirstZone && zone <= sim::distortion::kLastZone) {
+		// Black, thicker by 2 of 128 an entry with the distance.
+		for (std::size_t i = 0; i < fog.density.size(); ++i) {
+			fog.density[i] = static_cast<std::uint8_t>(2 * i);
+		}
+		fog.offset = kDistortionFogOffset;
+		fog.slope = kDistortionFogSlope;
+		fog.color = {0, 0, 0, render::kOpaque};
+		return fog;
+	}
 	if (!isDarkRoom(zone)) {
 		return std::nullopt;
 	}
-	render::Fog fog;
 	fog.density.fill((badges & kGymBadge) != 0 ? kBeaten : zone == kDarkestRoom ? kDarkest : kDark);
 	fog.slope = kFogSlope;
 	fog.color = {kFogShade, kFogShade, kFogShade, render::kOpaque};
