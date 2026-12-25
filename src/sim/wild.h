@@ -63,10 +63,10 @@ struct World {
 	std::array<std::uint16_t, formats::item::machineCount> machineMoves{};  // by item - formats::item::firstMachine
 };
 // What the clock and the player's way of moving add to a step's encounter check: the hour as sim::grassStep, the date
-// and the bike as sim::generalCheck.
+// and the bike as sim::generalCheck, and whether today's swarm is in the zone (encounters.md, Swarms).
 struct When {
 	std::uint8_t hour = 12, month = 1, day = 1;
-	bool bike = false;
+	bool bike = false, swarm = false;
 };
 [[nodiscard]] Result<World> readWorld(const rom::Image &image);
 
@@ -204,7 +204,7 @@ inline constexpr std::uint16_t repelEndScript = 2032;
 // nothing (no encounter tile, nobody able to fight, no record or a rate of 0); the caller then starts
 // sim::scentNothingScript.
 [[nodiscard]] Result<bool> scent(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
-                                 std::uint8_t hour);
+                                 const When &when);
 
 // A step in the Great Marsh (flag 0x967 set; battle.md, The Great Marsh's battle): as arrive, but a battle
 // that begins is the Marsh's, with `balls` from the visit (ScriptState::marsh.balls). After the battle's

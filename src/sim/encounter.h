@@ -25,14 +25,16 @@ struct WildEncounter {
 // The encounter draws of one step onto grass, from the field's generator, on the frame the player arrives. `steps` is
 // the game's step counter (encounters.md, The rule): below 5 the first-steps gate draws too, and the step adds one up to 5. `hour`
 // picks the time-of-day species. `general` is the second check's bound (generalCheck).
+// With `swarm` (encounters.md, Swarms) slots 0 and 1 give the record's swarm species, at their own levels.
 [[nodiscard]] rom::Result<std::optional<WildEncounter>> grassStep(Lcg &field, std::uint8_t &steps,
                                                                   const formats::EncounterRecord &record,
-                                                                  std::uint8_t hour, std::uint32_t general);
+                                                                  std::uint8_t hour, std::uint32_t general,
+                                                                  bool swarm = false);
 
 // Sweet Scent's draw on grass (field-movement.md, From the party menu): the slot draw alone, with no gate or rate
-// check, none when the record's grass rate is 0. `hour` as grassStep.
+// check, none when the record's grass rate is 0. `hour` and `swarm` as grassStep.
 [[nodiscard]] rom::Result<std::optional<WildEncounter>> scentDraw(Lcg &field, const formats::EncounterRecord &record,
-																  std::uint8_t hour);
+																  std::uint8_t hour, bool swarm = false);
 
 // The encounter draws of one surfing step onto water (encounters.md, On water), from the field's generator: the steps
 // gate (below 5) while `steps` is below 8 - rate / 10, which then adds one; below `general` (generalCheck); below the

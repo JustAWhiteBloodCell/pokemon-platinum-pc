@@ -325,10 +325,10 @@ public:
 											  sim::clock::Stored &clock, sim::Lcg &field) const;
 	// The game clock's hour, 0-23.
 	[[nodiscard]] std::uint8_t hour() const { return hour_; }
-	// What a step's encounter check takes from the clock's last reading and the player's ride.
-	[[nodiscard]] sim::wild::When when(const sim::FieldState &field) const {
-		return {hour_, clock_.last.month, clock_.last.day, field.ride == sim::Ride::Bike};
-	}
+	// What an encounter takes from the clock's last reading, the player's ride and today's swarm.
+	[[nodiscard]] sim::wild::When when(const sim::FieldState &field, const script::ScriptState &scripts) const;
+	// The zone of today's swarm; none in a new game before its first new day, as the number that picks it is the save's.
+	[[nodiscard]] std::optional<std::uint16_t> swarmZone(const script::ScriptState &scripts) const;
 	// One frame of play, whatever has it: the play time counts in every state (saves.md, Play time).
 	void countFrame() {
 		sim::wild::advance(wild_.playTime, 1);

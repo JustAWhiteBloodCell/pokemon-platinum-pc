@@ -343,6 +343,22 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	return {};
 }
 
+std::optional<std::uint16_t> Game::swarmZone(const script::ScriptState &scripts) const {
+	if (!scripts.dayNumber && !startSave_) {
+		return std::nullopt;
+	}
+	const std::uint32_t today = scripts.dayNumber ? *scripts.dayNumber : startSave_->swarmWord;
+	return swarmZones_[today % swarmZones_.size()];
+}
+
+sim::wild::When Game::when(const sim::FieldState &field, const script::ScriptState &scripts) const {
+	return {.hour = hour_,
+			.month = clock_.last.month,
+			.day = clock_.last.day,
+			.bike = field.ride == sim::Ride::Bike,
+			.swarm = scripts.swarmsStarted && swarmZone(scripts) == field.zone};
+}
+
 rom::Result<void> Game::endScent(const sim::FieldState &next, script::ScriptState &scripts, sim::wild::State &wild) {
 	// Sweet Scent's wait ended: a battle on an encounter tile, otherwise its script (field-movement.md, From the party
 	// menu).
@@ -353,7 +369,7 @@ rom::Result<void> Game::endScent(const sim::FieldState &next, script::ScriptStat
 		}
 		const auto behaviour =
 			static_cast<std::uint8_t>(*permission == sim::FieldWorld::none ? 0 : *permission & 0xFF);
-		auto met = sim::wild::scent(wild, *wildWorld_, next.zone, behaviour, hour_);
+		auto met = sim::wild::scent(wild, *wildWorld_, next.zone, behaviour, when(next, scripts));
 		if (!met) {
 			return std::unexpected(met.error());
 		}

@@ -42,6 +42,15 @@ the 0.3 % of the first run below: every trial was the state's second step.
   (a battle, a map change, or something else) is not known.
 - *First steps*: check 1's edge is 3280 for the step that enters the grass and for steps 2 to 5.
 
+### Swarms
+
+With 539's mark set ([saves.md](saves.md), 0x8072) and today's zone ([encounter-tables.md](encounter-tables.md#swarms))
+the player's, grass slot 0 gives the record's first swarm species (+ 0x64) and slot 1 its second (+ 0x68), each at the
+slot's own level. `confirmed` by `tools/harness/encounter_swarm.py` (12 of 12; zone 342 written into the table, markers
+in the record): the day's words 5 and 27 both picked entry 5; slots 2, 3, 4 and 11 kept theirs; with the mark clear, or
+the word another entry's, slots 0 and 1 kept their own. That Sweet Scent's slot changes the same way, and that water has
+no swarm slots, is the explainer's reading (`likely`).
+
 ### The general check
 
 `confirmed` by `tools/harness/encounter_date.py` (26 of 26): 40; 70 instead in deep grass (behaviour 3) or on the bike;
@@ -76,7 +85,7 @@ above and the other slots their own species. The explainer read the periods firs
 (`~/pt-explainer/out/wild-time-swarm-radar.txt`: 0-3, 4-9, 10-16, 17-19 and 20-23, where 10-16 and 17-19 both take
 the day pair).
 
-**Not measured:** the swarm (slots 0 and 1), the Poké Radar (slots 4, 5, 10 and 11), the two daily features of slots 6
+**Not measured:** the Poké Radar (slots 4, 5, 10 and 11), the two daily features of slots 6
 and 7, and the dual-slot pairs of slots 8 and 9; the engine plays none of them on.
 
 ## The wild Pokémon in battle

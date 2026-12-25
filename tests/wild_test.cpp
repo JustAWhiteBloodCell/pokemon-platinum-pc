@@ -196,7 +196,7 @@ void sweetScent() {
 	const wild::World w = world();
 	wild::State s = walker(seedWhere(false));
 	s.steps = 2;  // below 5 a step would also draw the first-steps gate
-	auto r = wild::scent(s, w, 0, grass, 12);
+	auto r = wild::scent(s, w, 0, grass, {12});
 	PT_CHECK(r && *r && s.battle && s.steps == 0);
 	if (!s.battle)
 		return;
@@ -204,22 +204,22 @@ void sweetScent() {
 	field.next();  // the slot
 	auto enemy = battle::wildPokemon(field, 2, 3, w.battle);
 	PT_CHECK(enemy && s.battle->battlers[1] == *enemy && s.field == field);
-	PT_CHECK(!wild::scent(s, w, 0, grass, 12));  // not during a battle
+	PT_CHECK(!wild::scent(s, w, 0, grass, {12}));  // not during a battle
 
 	const wild::State before = walker(seedWhere(false));
 	wild::State t = before;
 	for (const auto &[zone, tile] : {std::pair<std::uint16_t, std::uint8_t>{0, plain}, {1, grass}}) {
-		r = wild::scent(t, w, zone, tile, 12);
+		r = wild::scent(t, w, zone, tile, {12});
 		PT_CHECK(r && !*r && t == before);
 	}
-	r = wild::scent(t, w, 0, water, 12);  // an empty surf table: nothing
-	PT_CHECK(r && !*r && !wild::scent(t, w, 0, grass, 24) && t == before);
+	r = wild::scent(t, w, 0, water, {12});  // an empty surf table: nothing
+	PT_CHECK(r && !*r && !wild::scent(t, w, 0, grass, {24}) && t == before);
 	wild::World none = w;
 	none.records[0]->grassRate = 0;
-	r = wild::scent(t, none, 0, grass, 12);
+	r = wild::scent(t, none, 0, grass, {12});
 	PT_CHECK(r && !*r && t == before);
 	t.party[0].hp = 0;
-	r = wild::scent(t, w, 0, grass, 12);
+	r = wild::scent(t, w, 0, grass, {12});
 	PT_CHECK(r && !*r && !t.battle);
 }
 

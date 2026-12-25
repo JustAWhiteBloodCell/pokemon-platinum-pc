@@ -101,15 +101,15 @@ Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uin
 	if ((attributes & waterBit) != 0) {
 		met = how == Draw::Scent ? waterScent(next.field, record.surf) : waterStep(next.field, next.steps, record.surf, general);
 	} else {
-		met = how == Draw::Scent ? scentDraw(next.field, record, when.hour)
-								 : grassStep(next.field, next.steps, record, when.hour, general);
+		met = how == Draw::Scent ? scentDraw(next.field, record, when.hour, when.swarm)
+								 : grassStep(next.field, next.steps, record, when.hour, general, when.swarm);
 	}
 	if (!met) {
 		return std::unexpected(met.error());
 	}
 	if (how == Draw::Mud && !*met) {
 		// The game builds a wild Pokémon all the same, and drops it (field-movement.md, Deep mud).
-		auto dropped = scentDraw(next.field, *world.records[id], when.hour);
+		auto dropped = scentDraw(next.field, *world.records[id], when.hour, when.swarm);
 		if (!dropped) {
 			return std::unexpected(dropped.error());
 		}
@@ -200,8 +200,8 @@ Result<bool> struggle(State &state, const World &world, std::uint16_t zone, std:
 	return meet(state, world, zone, behaviour, when, Draw::Mud, marshBalls);
 }
 
-Result<bool> scent(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, std::uint8_t hour) {
-	return meet(state, world, zone, behaviour, {.hour = hour}, Draw::Scent);
+Result<bool> scent(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, const When &when) {
+	return meet(state, world, zone, behaviour, when, Draw::Scent);
 }
 
 Result<bool> beginMarsh(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,

@@ -570,12 +570,10 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.poffinsHeld = formats::poffinsIn(poffinCase_);
 	// Today's swarm: the save's word picks a zone, and its record's first swarm species (script-commands/200-299.md,
 	// Command 227). None with no save, as the word is the save's.
-	if (startSave_) {
-		const std::uint32_t today = scripts.dayNumber.value_or(startSave_->swarmWord);
-		const std::uint16_t zone = swarmZones_[today % swarmZones_.size()];
-		const std::uint16_t record = wildWorld_->zoneRecords[zone];
+	if (const auto zone = swarmZone(scripts)) {
+		const std::uint16_t record = wildWorld_->zoneRecords[*zone];
 		if (record < wildWorld_->records.size() && wildWorld_->records[record]) {
-			told.swarm = std::array<std::uint16_t, 2>{zone, wildWorld_->records[record]->swarm[0]};
+			told.swarm = std::array<std::uint16_t, 2>{*zone, wildWorld_->records[record]->swarm[0]};
 		}
 	}
 	told.mysteryGift = mysteryGiftOf(startSave_ ? &*startSave_ : nullptr, wild_.bag, wildWorld_->itemPockets);

@@ -31,8 +31,8 @@ std::uint16_t hourSpecies(const formats::EncounterRecord &record, std::uint8_t s
 	return hour >= kDayFrom && hour < kNightFrom ? record.day[slot - 2] : record.night[slot - 2];
 }
 
-// The slot draw and the Pokémon it picks at `hour`.
-WildEncounter slotOf(Lcg &field, const formats::EncounterRecord &record, std::uint8_t hour) {
+// The slot draw and the Pokémon it picks at `hour`, with today's swarm here or not.
+WildEncounter slotOf(Lcg &field, const formats::EncounterRecord &record, std::uint8_t hour, bool swarm) {
 	const std::uint32_t b = bucket(field.next());
 	std::uint8_t slot = 0;
 	while (slot < slotStarts.size() && b >= slotStarts[slot]) {
@@ -41,6 +41,8 @@ WildEncounter slotOf(Lcg &field, const formats::EncounterRecord &record, std::ui
 	WildEncounter e{.slot = slot, .species = record.grass[slot].species, .level = record.grass[slot].level};
 	if (slot == 2 || slot == 3) {
 		e.species = hourSpecies(record, slot, hour);  // at the slot's own level
+	} else if (swarm && slot < record.swarm.size()) {
+		e.species = record.swarm[slot];
 	}
 	return e;
 }
@@ -78,19 +80,19 @@ std::uint32_t generalCheck(const formats::MeetingDays &days, std::uint8_t month,
 }
 
 rom::Result<std::optional<WildEncounter>> scentDraw(Lcg &field, const formats::EncounterRecord &record,
-													std::uint8_t hour) {
+													std::uint8_t hour, bool swarm) {
 	if (record.grassRate == 0) {
 		return std::optional<WildEncounter>{};
 	}
 	if (auto ok = measured(hour); !ok) {
 		return std::unexpected(ok.error());
 	}
-	return slotOf(field, record, hour);
+	return slotOf(field, record, hour, swarm);
 }
 
 rom::Result<std::optional<WildEncounter>> grassStep(Lcg &field, std::uint8_t &steps,
                                                     const formats::EncounterRecord &record, std::uint8_t hour,
-                                                    std::uint32_t general) {
+                                                    std::uint32_t general, bool swarm) {
 	if (record.grassRate == 0) {
 		return std::optional<WildEncounter>{};
 	}
@@ -107,7 +109,7 @@ rom::Result<std::optional<WildEncounter>> grassStep(Lcg &field, std::uint8_t &st
 	if (bucket(field.next()) >= general || bucket(field.next()) >= record.grassRate) {
 		return std::optional<WildEncounter>{};
 	}
-	return slotOf(field, record, hour);
+	return slotOf(field, record, hour, swarm);
 }
 
 std::optional<WildEncounter> waterStep(Lcg &field, std::uint8_t &steps, const formats::WaterTable &table,

@@ -232,6 +232,31 @@ void general() {
 	}
 }
 
+// The day's swarm (tools/harness/encounter_swarm.py): slots 0 and 1 give its two species at their own levels, the other
+// slots and the draws stay; without it nothing changes. Sweet Scent's draw the same.
+void swarm() {
+	auto rec = record(30);
+	rec.swarm = {401, 402};
+	for (std::uint32_t seed = 0; seed < 2000; ++seed) {
+		const std::uint32_t start = seed * 2654435761u;
+		sim::Lcg with{start}, without{start};
+		const auto on = sim::scentDraw(with, rec, 12, true), off = sim::scentDraw(without, rec, 12);
+		PT_CHECK(on && *on && off && *off && with == without);
+		if (!on || !*on || !off || !*off) {
+			return;
+		}
+		auto want = **off;
+		if (want.slot < 2) {
+			want.species = static_cast<std::uint16_t>(401 + want.slot);
+		}
+		PT_CHECK(**on == want);
+		sim::Lcg stepped{start};
+		std::uint8_t steps = 5;
+		const auto met = sim::grassStep(stepped, steps, rec, 12, 100, true);
+		PT_CHECK(met && (!*met || (*met)->slot > 1 || (*met)->species == 401 + (*met)->slot));
+	}
+}
+
 // Overlay 6's list of days: a made one, then what a corrupt one refuses.
 void meetingDays() {
 	constexpr std::uint32_t kRam = 0x02000000, kList = 0x100, kMonthRow = 8;
@@ -347,6 +372,7 @@ int main() {
 	edges();
 	general();
 	meetingDays();
+	swarm();
 	romsMeetingDays();
 	slots();
 	refuses();
