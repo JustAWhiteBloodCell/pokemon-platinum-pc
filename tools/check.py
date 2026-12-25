@@ -3,6 +3,7 @@
 
 usage: check.py [--staged] [--again]   --staged (the commit hook): the rules and the tools' tests, no build
                                        --again: build and test even if this same code passed within a day
+                                       --help, -h: print this and stop
 """
 import contextlib
 import fcntl
@@ -375,7 +376,17 @@ def code_passes(common, again):
 	return True
 
 
+OPTIONS = {"--staged", "--again"}
+
+
 def main():
+	options = sys.argv[1:]
+	if {"--help", "-h"} & set(options):
+		print(__doc__.strip())
+		return 0
+	if unknown := [option for option in options if option not in OPTIONS]:
+		print(f"check.py: unknown: {' '.join(unknown)}\n\n{__doc__.strip()}", file=sys.stderr)
+		return 2
 	repo = claim.Repo(ROOT)
 	paths = tracked()
 	limits = (ROOT / SIZE_LIMITS).read_text() if (ROOT / SIZE_LIMITS).is_file() else ""
@@ -388,14 +399,14 @@ def main():
 	tests = sorted(str(p) for p in (ROOT / "tools").rglob("test_*.py"))
 	if not run(sys.executable, "-m", "unittest", "-q", *tests):
 		return 1
-	if "--staged" in sys.argv[1:]:
+	if "--staged" in options:
 		print("rules checked; the build, the tests and the speed gate run before main moves: tools/check.py")
 		return 0
 	find_rom()
 	fetch.fetch()
 	common = git_common_dir()
 	with build_slot(common, machine_slots()):
-		return 0 if code_passes(common, "--again" in sys.argv[1:]) else 1
+		return 0 if code_passes(common, "--again" in options) else 1
 
 
 # R1 (docs/design/pc.md): 10x with every step drawn, as pt_play steps and draws the field, on the graphics card. It needs

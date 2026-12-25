@@ -1,11 +1,14 @@
 """Tests of the gate's rules that need no build."""
+import contextlib
 import fcntl
+import io
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check  # noqa: E402
@@ -13,6 +16,33 @@ import style  # noqa: E402
 
 
 forbidden = check.forbidden_includes
+
+
+class OptionsTest(unittest.TestCase):
+	def ended(self, *options):
+		"""main's exit code and output; the first of its work, reading the tracked files, fails the test."""
+		out, err = io.StringIO(), io.StringIO()
+		with mock.patch.object(sys, "argv", ["check.py", *options]), \
+		     mock.patch.object(check, "tracked", side_effect=AssertionError(f"{options} began the check")), \
+		     contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+			return check.main(), out.getvalue(), err.getvalue()
+
+	def test_help_ends_before_any_work(self):
+		for options in (["--help"], ["-h"], ["--staged", "--help"]):
+			code, out, err = self.ended(*options)
+			self.assertEqual((code, err), (0, ""), options)
+			self.assertIn("usage: check.py", out)
+
+	def test_an_unknown_option_ends_before_any_work(self):
+		for options in (["--stagd"], ["--staged", "--fast"], ["tests"]):
+			code, out, err = self.ended(*options)
+			self.assertEqual((code, out), (2, ""), options)
+			self.assertIn(f"unknown: {options[-1]}\n", err)
+
+	def test_the_known_options_begin_the_check(self):
+		for options in ([], ["--staged"], ["--again"]):
+			with self.assertRaisesRegex(AssertionError, "began the check"):
+				self.ended(*options)
 
 
 class IncludeRulesTest(unittest.TestCase):
