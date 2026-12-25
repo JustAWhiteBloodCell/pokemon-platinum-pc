@@ -484,6 +484,8 @@ Result<std::uint8_t> trainerMove(BattleState &state, const Data &data) {
 
 // The game keeps the pick's damage estimate in a byte, before the type steps and after them.
 constexpr std::uint64_t kEstimateByte = 0xFF;
+// And its type score (battle.md, The trainer's next Pokémon).
+constexpr std::uint32_t kScoreByte = 0xFF;
 
 // The damage the trainer's AI expects a move to deal (battle.md, The trainer's next Pokémon): the fainted battler's
 // level, stats, stages and types, the opponent's, no random factor and no critical hit, kept in a byte.
@@ -515,9 +517,10 @@ std::optional<std::size_t> bestMatchup(std::span<const Battler> party, const std
 		std::uint32_t bestScore = 0;
 		for (std::size_t k = 0; k < standing.size(); ++k) {
 			const Battler &b = party[standing[k]];
-			const std::uint32_t score =
-				typeScore(b.types[0], opponent.types, data.types, kNeutralScore) +
-				typeScore(b.types[1], opponent.types, data.types, kNeutralScore);
+			// Kept in a byte: a single-typed member at four times scores 320, which reads 64.
+			const std::uint32_t score = (typeScore(b.types[0], opponent.types, data.types, kNeutralScore) +
+			                             typeScore(b.types[1], opponent.types, data.types, kNeutralScore)) &
+			                            kScoreByte;
 			if (k == 0 || score > bestScore) {
 				best = k;
 				bestScore = score;

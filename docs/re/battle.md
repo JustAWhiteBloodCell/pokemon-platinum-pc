@@ -2041,7 +2041,7 @@ generator is made between the faint and the send-in.
 
 1. Each member that can fight gets a score: 40 × each chart factor of its first type against the opponent's types, ÷
    10 at each step, plus the same for its second type. A single-typed member counts its type twice. A single-typed
-   opponent's type counts once.
+   opponent's type counts once. The sum is kept in a byte: a single-typed member at four times (320) scores 64.
 2. The member with the highest score, the earlier on a tie, is sent in if one of its moves is super effective against
    the opponent.
 3. Otherwise it is struck out, and the next highest is tried.
@@ -2074,7 +2074,7 @@ The steps, each with integer division:
   Down's 294 wraps to 38 and Close Combat's 260 to 4, so Floatzel's Iron Tail (218) wins, as the game picked in 3
   cases of 3.
 
-**Evidence** (`confirmed`): `tools/harness/battle_next.py` runs 16 cases from `ai-trainer-interp.dst`, all as the rule
+**Evidence** (`confirmed`): `tools/harness/battle_next.py` runs 23 cases from `ai-trainer-interp.dst`, all as the rule
 says. The trainer's party is edited to copies of its first member with other species and moves. The first member is
 put at 1 HP, and the player's Turtwig (grass) knocks it out.
 
@@ -2087,12 +2087,17 @@ put at 1 HP, and the player's Turtwig (grass) knocks it out.
 | Sunny Day | made Charmander count |
 | against grass and water | Ember did not make Bulbasaur count: Rattata's Body Slam won |
 | Pound from Bulbasaur, Tackle from Rattata | Bulbasaur, in either order |
+| the score's byte: Kadabra with Psybeam (320, reads 64) and Rattata with Peck (80) at Fighting and Poison | Rattata, in either order; at Fighting alone (160) Kadabra |
+| Charmander (320) and Rattata, both with Ember, at Grass and Bug | Rattata |
+| Magcargo, both its types at four times (320), and Rattata, both with Ember, at Ice and Bug | Rattata |
+| Charizard there (240, the most below the byte's end) and Rattata | Charizard |
+| Bulbasaur (60) and Magcargo (64 left of 320), both with Ember, there | Magcargo |
 
 In the last case the Chimchar had used Leer on turn 1, so the Turtwig's Defence stood at stage 5. The game's estimate,
 read where it returns, was 4 for Pound and 3 for Tackle, as the steps above give (scratch script, not kept). Without
 the stage, both would be 3.
 
-`battle_ai_test` checks `battle::nextMember` on the same 16 cases with the ROM's data, and all 16 agree. Six cases with
+`battle_ai_test` checks `battle::nextMember` on the same 23 cases with the ROM's data, and all 23 agree. Six cases with
 three reserves are recorded as `tools/harness/battle_turns.py` records turns. `battle::nextMember` picks the same
 member in all six, and all six match turn by turn, with the switch-out test below.
 

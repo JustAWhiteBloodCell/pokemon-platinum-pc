@@ -799,7 +799,7 @@ with their own moves (Pachirisu's Bide, Quick Attack, Charm and Spark; Chansey's
 ## The old records: what still differs
 
 `battle_doubles_record_test` over all 11,262 turns of the kept records, the old files under the names their cases have
-now: 10,788 the same, 93 differ, 381 are refused (O322). Before the replay knew the battles in Veilstone City (848 and
+now: 10,789 the same, 92 differ, 381 are refused (O322). Before the replay knew the battles in Veilstone City (848 and
 849 beside 624) and on the Spear Pillar (528 and 407 beside 619) and Hidden Power's type in the switch-out check, 344
 differed and 403 were refused.
 
@@ -807,7 +807,6 @@ differed and 403 were refused.
 |---|---|---|
 | Spear Pillar's cases | 17 of 72 | not looked into |
 | Veilstone's cases, after the partner's Clefairy has shown Cute Charm: the AI goes on drawing for an ability the game's remembers (battle.md, The AI's ability guess); seen in the draws of three turns, `likely` for the rest | 7 of 70 | the memory in the engine |
-| `veilstone-weak1`: the partner sends in Kadabra for the game's Prinplup, with the same draws | 1 | not looked into |
 | `veilstone1` turn 6: read after the battle's end | 1 | a new record |
 | `rollout-foes`: the record holds several turns in one, 4 or 5 PP gone in each | 24 | a new record |
 | a level gained under the case's forced highest HP | 19 | a new record (`guess`) |
@@ -815,8 +814,9 @@ differed and 403 were refused.
 | `ground-bone-foe-`: a foe with Bone Club, a player's Levitate; the generator differs from turn 1 | 15 | not looked into |
 | `sound-mine`: a foe's choice of Growl at Soundproof | 3 | not looked into |
 
-Of the 35 Veilstone turns refused until 2026-12-25, 27 now replay the same and 8 differ: the first two causes below the
-Spear Pillar's in the table. Nine that differed only because the turn before was refused are the same.
+Of the 35 Veilstone turns refused until 2026-12-25, 28 now replay the same and 7 differ, all after the shown Cute Charm.
+`veilstone-weak1` turn 2 is one of the 28: the partner's next Pokémon by a score kept in a byte (battle.md, The trainer's
+next Pokémon). Nine that differed only because the turn before was refused are the same.
 
 | Rule played since | On the Veilstone records |
 |---|---|

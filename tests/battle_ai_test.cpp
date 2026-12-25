@@ -537,7 +537,7 @@ void switchOut() {
 // 10 fire, 11 water, 12 grass.
 void nextMembers() {
 	Data d = data();
-	d.types.rows.insert(d.types.rows.end(), {{10, 12, 20}, {12, 12, 5}, {11, 12, 5}, {12, 11, 20}, {10, 11, 5}});
+	d.types.rows.insert(d.types.rows.end(), {{10, 12, 20}, {12, 12, 5}, {11, 12, 5}, {12, 11, 20}, {10, 11, 5}, {10, 6, 20}});
 	d.moves[111] = mv(0, 2, 0, 10, 100);  // a fire status move
 	const auto member = [](std::uint8_t type, std::uint16_t move, std::uint16_t hp = 20) {
 		Battler b;
@@ -551,20 +551,20 @@ void nextMembers() {
 	Battler grass;
 	grass.types = {12, 12};
 	grass.defence = grass.spDefence = 20;
-	Battler mixed = grass;
+	Battler mixed = grass, weak = grass;
 	mixed.types = {12, 11};
+	weak.types = {12, 6};
 	Battler out = member(0, 10, 0);  // the fainted one, whose stats and types the estimate uses
 	using V = std::vector<Battler>;
 	// Phase 1: the fire member, scoring 160, has Ember, super effective.
 	PT_CHECK(nextMember(V{member(0, 33), member(10, 52)}, out, grass, d) == 1u);
-	// A status move counts by its type.
-	PT_CHECK(nextMember(V{member(0, 33), member(10, 111)}, out, grass, d) == 1u);
-	// Struck out with no super-effective move: phase 2, the most damage by the fainted one's stats, the earlier on a
-	// tie.
+	PT_CHECK(nextMember(V{member(0, 33), member(10, 111)}, out, grass, d) == 1u);  // a status move counts by its type
+	// Four times: 320 is kept in a byte and reads 64, below the neutral member's 80.
+	PT_CHECK(nextMember(V{member(10, 52), member(0, 52)}, out, weak, d) == 1u);
+	// Struck out with no super-effective move: phase 2, the most damage by the fainted one's stats, the earlier on a tie.
 	PT_CHECK(nextMember(V{member(10, 33), member(0, 10)}, out, grass, d) == 1u);
 	PT_CHECK(nextMember(V{member(10, 10), member(0, 10)}, out, grass, d) == 0u);
-	// ×2 then ×0.5 is not super effective; damage then picks Scratch, with the fainted one's same-type bonus, over
-	// Ember's 40 × 1.
+	// ×2 then ×0.5 is not super effective; damage then picks Scratch, with its same-type bonus, over Ember's 40 × 1.
 	PT_CHECK(nextMember(V{member(0, 10), member(10, 52)}, out, mixed, d) == 0u);
 	// The estimate is kept in a byte: with Attack 200, Scratch's 178 × 1.5 = 267 wraps to 11, below Tackle's 234.
 	Battler strong = out;
@@ -577,8 +577,7 @@ void nextMembers() {
 	PT_CHECK(!nextMember(V{member(0, 500)}, out, grass, d));
 }
 
-// With PT_ROM: the cases of tools/harness/battle_next.py, whose answers the game gave. Only the reserves' types and
-// moves count: the estimate takes the rest from the fainted battler.
+// With PT_ROM: the cases of tools/harness/battle_next.py, whose answers the game gave (the reserves' types and moves).
 void gamesNextMembers() {
 	const char *rom = std::getenv("PT_ROM");
 	if (rom == nullptr)
@@ -593,7 +592,8 @@ void gamesNextMembers() {
 		std::array<std::uint8_t, 2> opponent;
 		std::uint16_t sent;
 	};
-	const std::array<std::uint8_t, 2> grass{12, 12}, ground{4, 4}, grassWater{12, 11};
+	const std::array<std::uint8_t, 2> grass{12, 12}, ground{4, 4}, grassWater{12, 11}, fightPoison{1, 3},
+		fight{1, 1}, grassBug{12, 6}, iceBug{15, 6};
 	const Case cases[] = {
 		{{{1, {10, 43}}, {4, {10, 43}}}, grass, 1},   {{{4, {10, 43}}, {1, {10, 43}}}, grass, 4},
 		{{{1, {10, 43}}, {4, {52, 43}}}, grass, 4},   {{{4, {52, 43}}, {1, {10, 43}}}, grass, 4},
@@ -603,6 +603,10 @@ void gamesNextMembers() {
 		{{{19, {55}}, {170, {55}}}, ground, 19},      {{{170, {55}}, {19, {55}}}, ground, 170},
 		{{{19, {33}}, {4, {241}}}, grass, 4},         {{{19, {34}}, {1, {52}}}, grassWater, 19},
 		{{{19, {33}}, {1, {1}}}, grass, 1},           {{{1, {1}}, {19, {33}}}, grass, 1},
+		{{{64, {60}}, {19, {64}}}, fightPoison, 19},   {{{19, {64}}, {64, {60}}}, fightPoison, 19},
+		{{{64, {60}}, {19, {64}}}, fight, 64},         {{{4, {52}}, {19, {52}}}, grassBug, 19},
+		{{{219, {52}}, {19, {52}}}, iceBug, 19},      {{{6, {52}}, {19, {52}}}, iceBug, 6},
+		{{{1, {52}}, {219, {52}}}, iceBug, 219},
 	};
 	std::size_t same = 0;
 	for (const Case &c : cases) {
@@ -624,20 +628,17 @@ void gamesNextMembers() {
 		fainted.spAttack = 10;
 		Battler opponent;
 		opponent.types = c.opponent;
-		opponent.defence = 11;
-		opponent.spDefence = 11;
+		opponent.defence = opponent.spDefence = 11;
 		opponent.stages[Defence] = 5;
 		auto pick = nextMember(party, fainted, opponent, *d);
 		const bool ok = pick && party[*pick].species == c.sent;
 		same += ok;
-		if (!ok)
-			std::printf("battle_ai_test: next Pokémon: %u expected, %u picked\n", c.sent, pick ? party[*pick].species : 0u);
+		if (!ok) std::printf("battle_ai_test: next: %u expected, %u picked\n", c.sent, pick ? party[*pick].species : 0u);
 	}
 	PT_CHECK(same == std::size(cases));
 	std::printf("battle_ai_test: the trainer's next Pokémon: %zu of %zu as the game picked\n", same, std::size(cases));
-	// battle_turns.py's pick-level cases: the Turtwig rose from level 5 (Defence and Special Defence 11)
-	// on the first faint, and the game's pick between Rattata with Tackle and Squirtle with Swift is the
-	// one its new stats give; its old stats give the other (battle.md, The trainer's next Pokémon).
+	// battle_turns.py's pick-level cases: the Turtwig rose from level 5 (both defences 11) on the first faint, and the
+	// game's pick is the one its new stats give; its old stats give the other (battle.md, The trainer's next Pokémon).
 	struct Risen {
 		std::uint8_t level;
 		std::uint16_t attack, spAttack, risenDefences, sent, other;
@@ -672,8 +673,7 @@ void gamesNextMembers() {
 		risenSame += ok;
 	}
 	PT_CHECK(risenSame == std::size(risen));
-	std::printf("battle_ai_test: after a level-up: %zu of %zu as the game picked\n", risenSame,
-	            std::size(risen));
+	std::printf("battle_ai_test: after a level-up: %zu of %zu as the game picked\n", risenSame, std::size(risen));
 }
 
 // Flag 2's Gravity (battle-moves.md, Gravity): one draw at a target that floats; none at a grounded one with the AI's

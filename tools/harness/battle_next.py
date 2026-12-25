@@ -20,7 +20,7 @@ from battle_turns import ENTRY, HP, LEVEL, MAX_HP, TRAINER, TRAINER_PARTIES, edi
 from nds import Nds, jobs  # noqa: E402
 
 TYPES = 0x24
-GRASS, WATER, GROUND = 12, 11, 4
+GRASS, WATER, GROUND, FIGHTING, POISON, BUG, ICE = 12, 11, 4, 1, 3, 6, 15
 # Name: (reserves as (species, moves), the player's types or None for Turtwig's grass, the species expected).
 CASES = {
 	"order": (((1, (10, 43)), (4, (10, 43))), None, 1),           # no super-effective move, equal damage: the earlier
@@ -39,6 +39,15 @@ CASES = {
 	"mixed": (((19, (34,)), (1, (52,))), (GRASS, WATER), 19),      # ×2 and ×0.5 is not super effective
 	"no-stab": (((19, (33,)), (1, (1,))), None, 1),                # Pound over Tackle with its bonus
 	"no-stab-swapped": (((1, (1,)), (19, (33,))), None, 1),
+	# The score is kept in a byte: 320 (Kadabra, Charmander, Magcargo) reads 64, below Rattata's 80 and above
+	# Bulbasaur's 60; Charizard's 240 fits.
+	"byte": (((64, (60,)), (19, (64,))), (FIGHTING, POISON), 19),
+	"byte-swapped": (((19, (64,)), (64, (60,))), (FIGHTING, POISON), 19),
+	"byte-not": (((64, (60,)), (19, (64,))), (FIGHTING, FIGHTING), 64),
+	"byte-fire": (((4, (52,)), (19, (52,))), (GRASS, BUG), 19),
+	"byte-two": (((219, (52,)), (19, (52,))), (ICE, BUG), 19),
+	"byte-under": (((6, (52,)), (19, (52,))), (ICE, BUG), 6),
+	"byte-64": (((1, (52,)), (219, (52,))), (ICE, BUG), 219),
 }
 
 
