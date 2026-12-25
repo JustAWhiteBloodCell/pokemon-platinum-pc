@@ -118,6 +118,22 @@ void closed(Cast &cast) {
 	enter(cast, Stage::Packing);
 }
 
+std::optional<std::size_t> rodPicture(const Cast &cast) {
+	constexpr std::array<std::uint16_t, kRodPictures> kOut{11, 17, 25, 33};  // each picture's first frame
+	constexpr std::int32_t kComesIn = 15, kPicture = 8;                     // frames before the bite or the line; each
+	std::int32_t left = 0;
+	if (cast.stage == Stage::Casting) {
+		const auto shown = std::ranges::upper_bound(kOut, cast.frames) - kOut.begin();
+		if (shown < static_cast<std::ptrdiff_t>(kRodPictures)) {
+			return shown == 0 ? std::nullopt : std::optional(static_cast<std::size_t>(shown - 1));
+		}
+		left = cast.hooked ? kComesIn + 1 : kNothingTold - cast.frames;
+	} else if (cast.stage == Stage::Waiting) {
+		left = cast.wait - cast.frames;
+	}
+	return left > kComesIn ? 3 : left > kComesIn - kPicture ? 2 : left > 0 ? 1 : 0;
+}
+
 std::optional<std::uint32_t> marked(const Cast &cast) {
 	if (cast.stage == Stage::Biting) {
 		return cast.frames;

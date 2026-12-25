@@ -118,8 +118,8 @@ are read off the film and are good to 2 frames.
   frame every 2. The balls then rest until the script goes on.
 
 The engine: `ScriptState::handingOver` and `healMachine` (the balls and the frames since 571) are in the saved state; the
-pictures come from the movement under way, so nothing more is kept. The balls are `drawBalls`, shared with 602. The girl
-keeps her look: with the gender byte set to 1 in RAM the record still had 200, so her look is not known (O53).
+pictures come from the movement under way, so nothing more is kept. The balls are `drawBalls`, shared with 602. The girl's
+look is 201 ([looks.md](../re/looks.md#the-players-looks)).
 
 ## The field camera
 

@@ -169,10 +169,14 @@ rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &
 		return std::unexpected(Error{"the player's character is not one textured quad a frame"});
 	}
 	out->characters_[options.look] = std::move(*frames);
-	constexpr std::uint16_t kBoy = 0, kBoySaving = 198, kBoyFishing = 188, kBoyWatering = 180, kBoyHandingOver = 200;
-	if (options.look == kBoy) {
-		for (const auto &[look, wears] : {std::pair{kBoySaving, &out->savingLook_}, {kBoyFishing, &out->fishingLook_},
-										  {kBoyWatering, &out->wateringLook_}, {kBoyHandingOver, &out->handOverLook_}}) {
+	// The boy's looks of each act (looks.md, The player's looks); the girl's are each the next one.
+	constexpr std::uint16_t kBoy = 0, kSaving = 198, kFishing = 188, kWatering = 180, kHandingOver = 200;
+	constexpr std::array<std::uint16_t, 2> kGirl{97, 263};
+	const bool girl = std::ranges::contains(kGirl, options.look);
+	if (options.look == kBoy || girl) {
+		for (const auto &[boys, wears] : {std::pair{kSaving, &out->savingLook_}, {kFishing, &out->fishingLook_},
+										  {kWatering, &out->wateringLook_}, {kHandingOver, &out->handOverLook_}}) {
+			const auto look = static_cast<std::uint16_t>(boys + (girl ? 1 : 0));
 			auto loaded = assets::loadLook(tree, store, look, out->looks_, out->models_);
 			auto worn = loaded ? out->framesOf(*loaded) : std::unexpected(loaded.error());
 			if (!worn || worn->empty()) {

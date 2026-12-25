@@ -1086,7 +1086,7 @@ The wild Pokémon is built then ([battle.md](battle.md), The wild Pokémon).
 - A or B closes a line, and a direction or X does not. After any other line the player has the pad 41 frames later.
 - The battle is on terrain 7, its seed is the field generator's state as it begins, and the encounter's step counter
   is kept.
-- The boy wears look 188 while the rod is out.
+- The player's look while the rod is out: [looks.md](looks.md#the-players-looks).
 
 In the engine: `sim/fishing.cpp` has the draws and the course, a handler for each stage; the cast is
 `sim::wild::State::cast`, begun by `castRod` and ended by `endCast`. Play has the check, the sounds and the lines

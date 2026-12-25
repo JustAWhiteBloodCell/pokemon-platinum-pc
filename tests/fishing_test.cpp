@@ -128,10 +128,27 @@ void courses() {
 	PT_CHECK(fishing::marked(late) == 5u);
 }
 
+// The rod's picture by stage and frame (tools/harness/character_acts.py; looks.md, The player's looks).
+void pictures() {
+	const auto shown = [](Stage stage, std::uint16_t frames, std::uint16_t wait = 0, bool hooked = true) {
+		Cast cast{.stage = stage, .frames = frames, .wait = wait, .hooked = {}};
+		if (hooked) {
+			cast.hooked = battle::Battler{};
+		}
+		return fishing::rodPicture(cast);
+	};
+	PT_CHECK(!shown(Stage::Casting, 10) && shown(Stage::Casting, 11) == 0u && shown(Stage::Casting, 17) == 1u);
+	PT_CHECK(shown(Stage::Casting, 24) == 1u && shown(Stage::Casting, 25) == 2u && shown(Stage::Casting, 33) == 3u);
+	PT_CHECK(shown(Stage::Casting, 290, 0, false) == 3u && shown(Stage::Casting, 291, 0, false) == 2u);
+	PT_CHECK(shown(Stage::Waiting, 42, 58) == 3u && shown(Stage::Waiting, 43, 58) == 2u);
+	PT_CHECK(shown(Stage::Waiting, 51, 58) == 1u && shown(Stage::Biting, 0) == 0u && shown(Stage::Telling, 0) == 0u);
+}
+
 }  // namespace
 
 int main() {
 	rods();
+	pictures();
 	bites();
 	courses();
 	return test::finish("fishing_test");

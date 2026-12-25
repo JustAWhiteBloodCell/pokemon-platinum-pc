@@ -166,16 +166,15 @@ public:
 	// The longest a call to at() took after the first, waits and installing new scenery included.
 	double longestCallMs() const { return longestCallMs_; }
 	// Draws the player in the saving look (script-commands/600-699.md, Commands 600 and 601) while `saving`, from
-	// ScriptState::savingLook. The boy's is look 198; the girl's is not known, and she keeps her look (O76).
+	// ScriptState::savingLook; not on the bike, whose look stays.
 	void wearSavingLook(bool saving) { saving_ = saving; }
-	// The rod out, for the player's look and the "!" over them (field-movement.md, Fishing). The boy's is look 188; the
-	// girl's is not known, and she keeps her look (O263).
+	// The rod out, for the player's look, on the bike and the water too, and the "!" over them (field-movement.md,
+	// Fishing).
 	void showCast(const std::optional<sim::fishing::Cast> &cast) {
-		fishing_ = cast.has_value();
+		rodPicture_ = cast ? sim::fishing::rodPicture(*cast) : std::nullopt;
 		bite_ = cast ? sim::fishing::marked(*cast) : std::nullopt;
 	}
-	// The watering can out, for the player's look (docs/design/berries.md, Watering). The boy's is look 180; the girl's
-	// is not known, and she keeps her look (O152).
+	// The watering can out, for the player's look (docs/design/berries.md, Watering).
 	void showWatering(const std::optional<script::Watering> &can) {
 		canPicture_ = can ? sim::berries::canPicture(*can) : std::nullopt;
 	}
@@ -200,7 +199,7 @@ public:
 	// Draws 602's balls on the zone's machine of kLeagueMachineModel (ScriptState::leagueProp), from now on.
 	void showLeagueProp(std::optional<script::LeagueProp> shown) { shownLeague_ = shown; }
 	// Draws 571's balls and the machine's monitor (ScriptState::healMachine), and the player's look of handing over the
-	// Pokémon (ScriptState::handingOver), from now on. The boy's is look 200; the girl keeps her look (O53).
+	// Pokémon (ScriptState::handingOver), from now on.
 	void showHealing(std::optional<script::HealMachine> machine, bool handingOver) {
 		shownHeal_ = machine;
 		handsOver_ = handingOver;
@@ -442,12 +441,12 @@ private:
 	std::vector<std::pair<std::size_t, assets::ZoneVertex>> litVertices_;  // the zone's, by their place in vertices_
 	assets::FieldCamera camera_;  // the zone's drawn
 	std::uint16_t playerLook_ = 0;
-	std::optional<std::uint16_t> savingLook_;  // the boy's look while the save script runs; none for the girl (O76)
+	std::optional<std::uint16_t> savingLook_;  // the player's look while the save script runs
 	std::optional<std::uint16_t> surfLook_;    // the player's seated look while surfing
 	std::optional<std::uint16_t> bikeLook_;    // the player's look on the bike
 	bool saving_ = false;
 	std::optional<std::uint16_t> fishingLook_;
-	bool fishing_ = false;
+	std::optional<std::size_t> rodPicture_;  // of `fishingLook_`'s four a way, while it shows
 	std::optional<std::uint16_t> wateringLook_;
 	std::optional<std::size_t> canPicture_;  // of `wateringLook_`, while the can shows
 	sim::radar::Radar radar_{};
@@ -521,7 +520,7 @@ private:
 	std::optional<script::LeagueProp> shownLeague_;
 	std::optional<script::HealMachine> shownHeal_;
 	bool handsOver_ = false;
-	std::optional<std::uint16_t> handOverLook_;  // the boy's look 200; none for the girl (O53)
+	std::optional<std::uint16_t> handOverLook_;
 	std::vector<assets::ZoneAnchor> sceneAnchors_;  // the drawn scene's machines the balls stand on
 	std::optional<std::uint16_t> leagueZone_;       // the zone whose textures leagueFrames_ wear
 	std::vector<Frame> leagueFrames_;               // the ball at rest, then each frame of its animation

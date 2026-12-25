@@ -284,6 +284,31 @@ void behindTheWorld(const rom::Image &image, const fs::Tree &tree, const apps::P
 	PT_CHECK(stage->shown(kStart) == without);
 }
 
+// The rod out on the water west of Twinleaf Town's bank: the look changes 11 frames into the cast, for the girl too.
+void rodShows(const rom::Image &image, const fs::Tree &tree, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kGirl = 97;
+	for (const std::uint16_t look : {std::uint16_t{0}, kGirl}) {
+		apps::PlayOptions options = base;
+		options.look = look;
+		auto stage = stageAt(image, tree, options, 411, {111, 894});
+		if (!stage) {
+			return;
+		}
+		stage->state.ride = sim::Ride::Surf;
+		stage->state.facing = sim::Facing::Left;
+		const auto usual = stage->shown(kStart);
+		std::vector<std::vector<std::uint8_t>> pictures;
+		for (const std::uint16_t frame : std::array<std::uint16_t, 5>{10, 11, 17, 25, 33}) {
+			stage->drawing->showCast(sim::fishing::Cast{.frames = frame, .hooked = {}});
+			pictures.push_back(stage->shown(kStart));
+		}
+		PT_CHECK(pictures[0] == usual);
+		for (std::size_t i = 1; i < pictures.size(); ++i) {
+			PT_CHECK(pictures[i] != pictures[i - 1]);
+		}
+	}
+}
+
 }  // namespace
 
 void modelsMove(const rom::Image &image, const apps::PlayOptions &base) {
@@ -293,6 +318,7 @@ void modelsMove(const rom::Image &image, const apps::PlayOptions &base) {
 	slopePlays(image, tree, base);
 	slopeHeights(image, base);
 	behindTheWorld(image, tree, base);
+	rodShows(image, tree, base);
 	sunkInMud(image, tree, base);
 	switchesTurn(image, tree, base);
 	gymWater(image, tree, base);

@@ -185,6 +185,37 @@ The game sets 0x4020 itself on entering Route 201:
 
 Writing 101 into a record that exists draws nothing: the record holds the resolved look.
 
+## The player's looks
+
+The look (+0x10 of the player's record) by what the player does and the profile's gender byte, on foot, on the bike and on
+the water. `confirmed` by `tools/harness/character_acts.py`.
+
+| What | Boy | Girl | On the bike |
+|---|---|---|---|
+| walks | 0 | 97 | 21, 98 |
+| surfs | 178 | 179 | |
+| fishes, on the water too | 188 | 189 | the same |
+| waters berries (388) | 180 | 181 | not run |
+| saves (600 to 601) | 198 | 199 | the bike's stays |
+| hands over their Pokémon (203 0x100, 204) | 200 | 201 | the same |
+
+A new gender byte alone changes nothing: the look follows it from the next warp on.
+
+**The rod's pictures**, looks 188 and 189: four a way, in the order up, down, left, right. The times are frames from the
+rod's check, read off a film of the boy facing left to a frame (`likely` for the other ways). The shift from the
+player's place, in pixels, is `confirmed` in each way by the same script.
+
+| Picture | From frame | Shift up | Down | Left | Right |
+|---|---|---|---|---|---|
+| 0, rod back | 11 | 0 | 0 | 1 east | 1 west |
+| 1, rod back | 17 | 0 | 0 | 1 east | 1 west |
+| 2, rod forward | 25 | 0 | 6 south | 5 west | 5 east |
+| 3, rod over the water | 33 | 0 | 6 south | 5 west | 5 east |
+
+Before frame 11 the look before stays on the screen. Picture 2 comes back 15 frames before the "!", picture 1 7 before,
+and picture 0 8 after that; then 0 stays. After an early press picture 2 comes 13 frames later. That the line for no bite
+goes as the "!" does is a `guess`.
+
 ## Look 100: berry plants
 
 A look-100 object's picture comes from the save:

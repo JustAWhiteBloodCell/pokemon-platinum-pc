@@ -50,6 +50,10 @@ enum class Event : std::uint8_t { None, Thrown, Bitten, Told, Over };
 // read; after Over the cast is done.
 [[nodiscard]] Event step(Cast &cast, Lcg &field, bool press);
 void closed(Cast &cast);
+// Which of the four pictures a way the player shows, the rod back (0 and 1) or over the water (2 and 3); none before the
+// rod is out, when the player still looks as usual.
+inline constexpr std::size_t kRodPictures = 4;
+[[nodiscard]] std::optional<std::size_t> rodPicture(const Cast &cast);
 // The frames since the "!" rose, while it shows.
 [[nodiscard]] std::optional<std::uint32_t> marked(const Cast &cast);
 

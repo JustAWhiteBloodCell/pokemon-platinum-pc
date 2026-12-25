@@ -282,6 +282,19 @@ float reflectionWidth(Reflection kind, std::uint64_t frames) {
 	return 1 + kStep * (step <= swing ? step : step <= 3 * swing ? 2 * swing - step : step - 4 * swing);
 }
 
+namespace {
+
+// How far the fishing look stands from the player's place: the first two pictures of a way, then the last two.
+std::array<float, 3> rodShift(sim::Facing facing, std::size_t picture) {
+	constexpr std::array<std::array<std::array<float, 3>, 2>, 4> kShifts{{{},
+																		  {{{0, 0, 0}, {0, 0, 6}}},
+																		  {{{1, 0, 0}, {-5, 0, 0}}},
+																		  {{{-1, 0, 0}, {5, 0, 0}}}}};
+	return kShifts[static_cast<std::size_t>(facing) & 3][picture / 2];
+}
+
+}  // namespace
+
 rom::Result<void> PlayDrawing::drawSurf(const sim::FieldState &state) {
 	if (state.ride != sim::Ride::Surf) {
 		rideAt_.reset();
@@ -491,6 +504,8 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		}
 		const std::size_t picture = sim::berries::isPlant(look) ? static_cast<std::size_t>(state.frames / kSwayFrames % 2)
 									: isPlayer && canPicture_ && look == wateringLook_ ? *canPicture_
+									: isPlayer && rodPicture_ && look == fishingLook_
+										? static_cast<std::size_t>(s.facing) * sim::fishing::kRodPictures + *rodPicture_
 									: gesture								   ? *gesture
 																					 : characterFrame(s, frames.size());
 		const Frame &frame = frames[std::min(picture, frames.size() - 1)];
@@ -579,6 +594,12 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	}
 	if (state.unseen || sim::hiddenInWarp(state)) {
 		// Not drawn: a script hides the player, or the door is not open yet.
+	} else if (rodPicture_ && fishingLook_) {
+		auto shift = rodShift(state.facing, *rodPicture_);
+		shift[1] += state.ride == sim::Ride::Surf ? surfRise(state.frames) - kSurfSeat : 0;
+		draw(*fishingLook_, state, shift);
+	} else if (handsOver_ && handOverLook_) {
+		draw(*handOverLook_, state);
 	} else if (state.motion == sim::Motion::Hop || state.motion == sim::Motion::Struggle) {
 		draw(playerLook_, state, {0, hopHeight(state.frame), 0});
 	} else if (state.motion == sim::Motion::Jump) {
@@ -589,9 +610,7 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		draw(*bikeLook_, state);
 	} else {
 		draw(canPicture_ && wateringLook_ ? *wateringLook_
-			 : fishing_ && fishingLook_ ? *fishingLook_
 			 : saving_ && savingLook_ ? *savingLook_
-			 : handsOver_ && handOverLook_ ? *handOverLook_
 									  : playerLook_,
 			 state);
 	}

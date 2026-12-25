@@ -160,7 +160,7 @@ facing up. Times are frames from command 388 0. The explainer named the routine 
 
 Built: `sim::berries::waterFrame` moves `script::Watering` and the player on, `Game::waterStep` runs it in place of the
 field's step and waters the patch, and `PlayDrawing::showWatering` shows the can. Not measured: what the game does when
-the player waters from a patch's side (ours waters nothing), and what the girl looks like (O152). Ours turns the player
+the player waters from a patch's side (ours waters nothing). Ours turns the player
 back as the can starts to go away, up to 2 frames before the game does; it cannot be seen. Compared by eye with the
 game's pictures of a step, 2026-12-25: the can, the step and the soil agree.
 
