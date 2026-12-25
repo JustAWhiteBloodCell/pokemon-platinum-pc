@@ -61,14 +61,18 @@ void otherTextures() {
 	PT_CHECK(own && other && scene(*own).images[0].image.rgba != scene(*other).images[0].image.rgba);
 	const auto lacking = dressed({{2, textureFile("else", "pal")}});
 	PT_CHECK(lacking && scene(*lacking).images.empty() && scene(*lacking).notes.size() == 1);
-	// Pictures of the set, by a list of keys: the second key's place is past the set, so its frames are refused.
-	const Blob keys{2, 0, 0, 0, /* frames */ 0, 0, 3, 0, /* textures */ 0, 1, /* palettes */ 0, 0};
+	// Pictures of the set, by a list of keys. A place past the set is refused, but for a last key, which ends the round
+	// (frames 0, 3 and 5: textures 0, 1 and 1 of one).
+	const Blob keys{3, 0, 0, 0, /* frames */ 0, 0, 3, 0, 5, 0, /* textures */ 0, 1, 1, /* palettes */ 0, 0, 0};
+	const Blob ended{2, 0, 0, 0, /* frames */ 0, 0, 3, 0, /* textures */ 0, 1, /* palettes */ 0, 0};
 	const auto pictured = dressed({{2, set}, {3, keys}});
-	PT_CHECK(pictured && pictured->frames() == std::vector<std::uint16_t>{4});
+	PT_CHECK(pictured && pictured->frames() == std::vector<std::uint16_t>{6});
 	if (pictured) {
 		assets::ZoneBuilder builder(nullptr);
 		constexpr std::array<std::uint32_t, 1> kFirst{2}, kSecond{3};
 		PT_CHECK(pictured->addTo(builder, kFirst).has_value() && !pictured->addTo(builder, kSecond).has_value());
+		const auto round = dressed({{2, set}, {3, ended}});
+		PT_CHECK(round && round->addTo(builder, kSecond).has_value());
 	}
 	for (std::size_t size = 0; size < keys.size(); ++size) {
 		PT_CHECK(!dressed({{3, Blob(keys.begin(), keys.begin() + static_cast<std::ptrdiff_t>(size))}}));

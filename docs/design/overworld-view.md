@@ -330,6 +330,28 @@ and their pictures) where nothing else is said.
 
 The engine: `Traces` (`src/apps/play_traces.h`) and `PlayDrawing::drawTraces`, as for prints.
 
+## Rings and splashes
+
+`confirmed` by `tools/harness/character_prints.py` (`water`: the calls that start them, and pictures) where nothing else
+is said. The models, keys and textures are the explainer's reading (`likely`); drawn, they look as the game's do.
+
+| On | Tiles | Models of `fldeff.narc` | How long |
+|---|---|---|---|
+| puddles | 0x16, 0x1D | a ring, 15 with the pattern 160 | 24 frames: pictures from 0, 2, 12 and 18 |
+| mud | 0xA4; `likely` 0xA5 | a ring, 16 with the pattern 161 | the same |
+| shallow water | 0x17 | a splash, 86 with the keys 170 and the textures 5 | goes round, three pictures of 8 frames |
+
+- **Rings**: one on the tile a step leaves, shown from the step's frame 2, and one on the tile it reaches, from its end. By
+  bicycle too, on 0x1D.
+- **The splash** goes with the person, one for as long as they are in shallow water: from frame 2 of the step onto it to
+  frame 2 of the step off it.
+- Not run: jumps, and other people's rings. Other people in shallow water have a splash (calls as zone 373 loads).
+
+The engine: `Traces` again. The places are fitted to the game's pictures (zones 371, 313 and 373, to the pixel). A
+puddle's ring is drawn before the water, as a reflection is; the water over it makes it faint in zone 261, as in the
+game. The splash's list of keys ends with a key for a fourth picture of three: such a last key only ends the round.
+Over the edge of a zone the player's traces stay, as their prints do.
+
 ## Dark rooms
 
 What the game does is in [map-blocks.md](../re/map-blocks.md) (Kind 2). `zoneFog` gives the scene of zones 89, 90, 93 and

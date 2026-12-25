@@ -96,7 +96,12 @@ Result<PosedModel> PosedModel::of(cache::Store *store, MemberFile model, std::ve
 }
 
 Result<convert::Mesh> PosedModel::wearing(std::uint32_t frame) const {
-	const formats::PictureKeys::Key &key = pictures_->at(frame);
+	const std::vector<formats::PictureKeys::Key> &keys = pictures_->keys();
+	formats::PictureKeys::Key key = pictures_->at(frame);
+	// A last key may only end the round: the splash's (fldeff.narc 170) names a fourth picture of three.
+	if (keys.size() > 1 && key == keys.back() && key.texture >= set_.set->textures().size()) {
+		key = keys[keys.size() - 2];
+	}
 	if (key.texture >= set_.set->textures().size() || key.palette >= set_.set->palettes().size()) {
 		return std::unexpected(Error{"picture " + std::to_string(key.texture) + " is not in the texture set"});
 	}

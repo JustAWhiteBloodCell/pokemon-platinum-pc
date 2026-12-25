@@ -10,7 +10,10 @@ the pixels of prints left on the way: some, none, and more, for a bicycle's trac
 `others`: the same pictures, each fourth frame, of someone who walks by themselves on sand, deep and light snow.
 `dust`: the same, each frame, of a jump down a ledge on Route 201, onto open ground and into tall grass; and the frame
 the game starts the dust (0x021F3638) and where (0x021DF84C): the landing tile's south edge, as the jump ends.
-usage: run.sh character_prints.py ROM fade|looks|pictures|others|dust...   About 2 min each.
+`water`: a step right on puddles (0x16, 0x1D) and mud (0xA4): the frames and tiles x of the calls that start a ring
+(0x021F2AE4, 0x021F2C38), one on the tile left as the step starts, one on the tile reached as it ends; and three steps
+from a beach into shallow water: one call that starts a splash (0x021F331C), in the first step onto it. Pictures too.
+usage: run.sh character_prints.py ROM fade|looks|pictures|others|dust|water...   About 2 min each.
 """
 import base64
 import struct
@@ -34,6 +37,8 @@ MIDDLE, TOP, BOTTOM = 112, 60, 125  # left of the player's sprite, and the rows 
 OTHERS = {"beach": (418, 188, 858), "deep snow": (383, 347, 396), "light snow": (165, 361, 219)}
 LEDGES = {"ground": (342, 105, 848), "grass": (342, 118, 849)}
 DUST, PLACE, UNIT, TILE = 0x021F3638, 0x021DF84C, 0x1000, 16  # as character_grass.py has PLACE
+RINGS = {"puddle 0x16": (0x021F2AE4, 261, 17, 12), "puddle 0x1D": (0x021F2AE4, 313, 10, 8), "mud": (0x021F2C38, 371, 544, 855)}
+SHORE, SPLASH, SHORE_TILES = (373, 683, 856), 0x021F331C, 2  # the third tile of the walk is the first of 0x17
 CASES = {"sand": (*SAND, False), "a9": (411, 118, 888, False), "a8": (165, 352, 209, False), "deep": (340, 308, 234, False),
          "bike": (*SAND, True)}
 
@@ -146,11 +151,42 @@ def dust(nds: Nds) -> int:
     return failed
 
 
+def started(nds: Nds, name: str, addr: int, zone: int, x: int, z: int, steps: int) -> tuple[list, list]:
+    """The player's calls of `addr` as (frame, tile x given), and the (frame, tile x) of each step's end."""
+    player, calls, ends, now = [0], [], [], [0]
+    player[0] = fs.start(nds, zone, x, z)
+    nds.hook("exec", addr, lambda a, n: calls.append((now[0], nds.register("r1"))) if nds.register("r0") == player[0] else None)
+    tile = x
+    for now[0] in range(steps * STEP + 40):
+        nds.hold(*(("right",) if now[0] < steps * STEP - STEP // 2 else ()))
+        nds.run(1, render=1)
+        if nds.u32(player[0] + fs.TILE_X) != tile:
+            tile = nds.u32(player[0] + fs.TILE_X)
+            ends.append((now[0], tile))
+        show(nds, f"{name.replace(' ', '-')}-{now[0]}")
+    nds.hook("exec", addr, None)
+    return calls, ends
+
+
+def water(nds: Nds) -> int:
+    failed = 0
+    for name, (addr, zone, x, z) in RINGS.items():
+        calls, ends = started(nds, name, addr, zone, x, z, 1)
+        ok = calls == [(1, x), *ends]
+        failed += not ok
+        print("ok  " if ok else "FAIL", f"rings on {name}: {calls}, the step ends at {ends}", flush=True)
+    calls, ends = started(nds, "shore", SPLASH, *SHORE, 3)
+    ok = len(calls) == 1 and ends[0][0] < calls[0][0] <= ends[0][0] + SHORE_TILES
+    failed += not ok
+    print("ok  " if ok else "FAIL", f"splashes: {calls}, the steps end at {ends}", flush=True)
+    return failed
+
+
 def main() -> int:
     nds = Nds(sys.argv[1], jit=False)
     quiet = er.meet_seed([(60 * 656, 0x10000)])
     nds.hook("exec", surf.CHECK, lambda a, n: nds.w32(FIELD, quiet))
-    failed = sum({"fade": fade, "looks": looks, "pictures": pictures, "others": others, "dust": dust}[part](nds) for part in sys.argv[2:])
+    failed = sum({"fade": fade, "looks": looks, "pictures": pictures, "others": others, "dust": dust, "water": water}[part](nds) for part in sys.argv[2:])
     nds.close()
     return 1 if failed else 0
 

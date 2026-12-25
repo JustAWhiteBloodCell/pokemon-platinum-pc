@@ -1,6 +1,7 @@
-// PlayDrawing's traces of feet that last a moment (docs/design/overworld-view.md, Dust).
+// PlayDrawing's traces of feet that last a moment (docs/design/overworld-view.md, Dust, Rings and splashes).
 #include <algorithm>
 #include <cmath>
+#include <span>
 
 #include "apps/play_drawing.h"
 #include "apps/play_parts.h"
@@ -30,6 +31,15 @@ rom::Result<void> PlayDrawing::drawTraces(const sim::FieldState &state, const st
 		const TraceLook &look = kTraceLooks[static_cast<std::size_t>(trace.kind)];
 		sim::Person where;
 		where.x = trace.tile[0], where.z = trace.tile[1], where.y = trace.y;
+		if (trace.person == GrassUnderfoot::kPlayer) {
+			where = asPerson(state);
+		} else if (trace.person) {
+			const auto found = std::ranges::find(state.people, *trace.person, &sim::Person::index);
+			if (found == state.people.end()) {
+				continue;
+			}
+			where = *found;
+		}
 		auto at = focusOf(where);
 		if (std::max(std::fabs(at[0] - focus[0]), std::fabs(at[2] - focus[2])) > radius) {
 			continue;
@@ -39,7 +49,8 @@ rom::Result<void> PlayDrawing::drawTraces(const sim::FieldState &state, const st
 		}
 		auto found = traceFrames_.find(trace.kind);
 		if (found == traceFrames_.end()) {
-			auto scene = assets::loadPosedModel(tree_, store_, kSurfArchive, look.model, look.animations, &view);
+			auto scene = assets::loadPosedModel(tree_, store_, kSurfArchive, look.model,
+												std::span(look.animations).first(look.animationCount), &view);
 			auto frames = scene ? framesOfGroups(*scene) : std::unexpected(scene.error());
 			if (!frames || frames->empty()) {
 				return std::unexpected(rom::Error{"the traces' model " + std::to_string(look.model) + ": " +
@@ -48,13 +59,15 @@ rom::Result<void> PlayDrawing::drawTraces(const sim::FieldState &state, const st
 			found = traceFrames_.emplace(trace.kind, std::move(*frames)).first;
 		}
 		const std::vector<Frame> &frames = found->second;
-		const std::size_t key = (state.frames - trace.since) / kTracePictureEvery;
+		const std::uint64_t age = state.frames - trace.since;
+		const std::size_t key = (trace.person ? age % look.frames : age) / kTracePictureEvery;
+		// A puddle's ring lies in its water, which is drawn over it as over a reflection.
 		addFrame(frames[std::min(key, frames.size() - 1)], [&](render::Vertex v) {
 			for (std::size_t k = 0; k < at.size(); ++k) {
 				v.position[k] += at[k];
 			}
 			return v;
-		}, batches_);
+		}, trace.kind == Trace::PuddleRing ? reflections_ : batches_);
 	}
 	return {};
 }

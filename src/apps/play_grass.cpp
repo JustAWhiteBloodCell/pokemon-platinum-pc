@@ -1,6 +1,7 @@
 #include "apps/play_grass.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <set>
 
 namespace pt::apps {
@@ -30,6 +31,10 @@ std::array<std::int32_t, 2> tileEntered(sim::Person person) {
 	person.frame = !isShown ? std::uint16_t{0} : isFirstHalf ? half : person.length;
 	const auto at = sim::position(person);
 	return {at[0] / sim::FieldWorld::kTileUnits, at[2] / sim::FieldWorld::kTileUnits};
+}
+
+bool isBeside(const sim::FieldState &state, const std::array<std::int32_t, 2> &tile) {
+	return std::abs(tile[0] - state.x) <= 1 && std::abs(tile[1] - state.z) <= 1;
 }
 
 sim::Person asPerson(const sim::FieldState &state) {

@@ -147,6 +147,7 @@ void gardenStarts(const rom::Image &image, const apps::PlayOptions &base);
 void plantsDrawn(const rom::Image &image, const apps::PlayOptions &base);
 void printsLeft();
 void tracesLeft();
+void watersInPlay(const rom::Image &image, const apps::PlayOptions &base);
 void tracesInPlay(const rom::Image &image, const apps::PlayOptions &base);
 void printsInPlay(const rom::Image &image, const apps::PlayOptions &base);
 void modelsMove(const rom::Image &image, const apps::PlayOptions &base);

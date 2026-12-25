@@ -684,6 +684,7 @@ void playersRom(Part &part) {
 	part.run(modelsMove, *image, options);
 	part.run(printsInPlay, *image, options);
 	part.run(tracesInPlay, *image, options);
+	part.run(watersInPlay, *image, options);
 	part.run(servedAtOnce);
 	part.run(swirlServed);
 	part.run(frontierGiven);

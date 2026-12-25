@@ -113,8 +113,7 @@ rom::Result<void> Prints::followOne(std::int32_t key, const sim::Person &person,
 rom::Result<void> Prints::follow(const sim::FieldState &state, std::uint16_t playerLook, const GroundAt &groundAt,
 								 const MakesOf &makesOf) {
 	const auto player = walkers_.find(kPlayer);
-	const bool isWalkedOn = player != walkers_.end() && std::abs(player->second.tile[0] - state.x) <= 1 &&
-							std::abs(player->second.tile[1] - state.z) <= 1;
+	const bool isWalkedOn = player != walkers_.end() && isBeside(state, player->second.tile);
 	const bool isAnew = state.frames < frames_ || state.frames - frames_ > kLongGap;
 	if (isAnew || (state.zone != zone_ && !isWalkedOn)) {
 		walkers_.clear();

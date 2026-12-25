@@ -20,6 +20,8 @@ inline constexpr std::uint16_t kStepShows = 2;
 [[nodiscard]] std::uint16_t stepStart(const sim::Person &person);
 // The tile a person is on, or from kStepShows on the one the step under way leads to.
 [[nodiscard]] std::array<std::int32_t, 2> tileEntered(sim::Person person);
+// Whether the player is on a tile or beside it: in another zone than before, that they walked over its edge.
+[[nodiscard]] bool isBeside(const sim::FieldState &state, const std::array<std::int32_t, 2> &tile);
 // The player's place and step.
 [[nodiscard]] sim::Person asPerson(const sim::FieldState &state);
 
