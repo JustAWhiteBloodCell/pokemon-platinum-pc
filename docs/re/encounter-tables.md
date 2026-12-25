@@ -1,21 +1,29 @@
 # Encounter tables
 
-ROM as in [rom.md](rom.md). The wild encounter tables, one record per area, and how a zone (one map of the game) names
-its record. Species ids point at [species.md](species.md).
+The wild encounter tables, one record per area, and how a zone (one map of the game) names its record. ROM as in
+[rom.md](rom.md). Species ids point at [species.md](species.md). No table contents are written here: ids, offsets and
+counts only.
 
 **Evidence.** `tools/re/check_encounters.py ROM.nds` (static, 2026-12-06) passes every claim marked `confirmed` here
-on every record of the three encounter archives and every zone. `Confirmed` means the layout: where each field is,
-its range, which fields are zero together. **What a field does in the game** (which slot a day species replaces, what
-the rates mean) has not been observed in a running game. It is a `guess` unless marked, often from public community
-descriptions, until a harness run shows it. The harness runs that would confirm each guess are listed at the end.
+on every record of the three encounter archives and every zone.
 
-No table contents are written here: ids, offsets and counts only.
+| Kind of claim | Confidence |
+|---|---|
+| Layout: where each field is, its range, which fields are zero together | `confirmed` |
+| What a field does in the game (which slot a day species replaces, what the rates mean); not observed in a running game, often from public community descriptions | `guess` unless marked, until a harness run shows it |
+
+The harness runs that would confirm each guess: [To confirm the guesses](#to-confirm-the-guesses).
 
 ## Where
 
 `fielddata/encountdata/pl_enc_data.narc` (FAT id 330): an archive ([archives.md](archives.md)) of 183 records, member
-*n* being encounter record *n*. `d_enc_data.narc` and `p_enc_data.narc` beside it have the same count and pass the
-same checks; that they belong to the two earlier games and go unread here is a `guess`. None is compressed.
+*n* being encounter record *n*.
+
+| Archive | Fact | Confidence |
+|---|---|---|
+| `pl_enc_data.narc` | 183 records, not compressed | |
+| `d_enc_data.narc`, `p_enc_data.narc` (beside it) | Same count, pass the same checks, not compressed | |
+| `d_enc_data.narc`, `p_enc_data.narc` | Belong to the two earlier games; go unread here | `guess` |
 
 ## Record
 
@@ -33,37 +41,88 @@ same checks; that they belong to the two earlier games and go unread here is a `
 | 0x94 | 12 | Zero | |
 | 0xA0 | 4 | Unknown; likely an index into a fixed list of one creature's forms for this area | 0-8, non-zero in 18 records |
 | 0xA4 | 10 × 4 | Dual slot: two species ids for each of five other cartridges in the second slot | species |
-| 0xCC | 4 + 5 × 8 | Surf: rate, then five slots | below |
-| 0xF8 | 4 + 5 × 8 | Unused here (in other games of the family, rock smash): zero in every record | |
+| 0xCC | 4 + 5 × 8 | Surf: rate, then five water slots | |
+| 0xF8 | 4 + 5 × 8 | Unused here (in other games of the family, rock smash) | zero in every record |
 | 0x124 | 4 + 5 × 8 | Old rod | |
 | 0x150 | 4 + 5 × 8 | Good rod | |
 | 0x17C | 4 + 5 × 8 | Super rod | ends at 0x1A8 = 424 |
 
-**Water slot**, 8 bytes: highest level (1 byte), lowest level (1 byte), two zero bytes, species id (4 bytes). Lowest ≤
-highest, both 1-100. A water block with rate 0 is all zero; a non-zero rate fills all five slots. `confirmed`.
+### Water slot
 
-**Together**: when the grass rate is zero, the grass slots and every replacement list (0x04-0x8B and 0xA4-0xCB) are
-zero; when it is not, every slot and every replacement holds a species id with a species record and every grass level
-is 1-100 in a whole word (upper three bytes zero). `confirmed`. Grass slots have one level each; water slots a range.
+8 bytes. `confirmed`.
 
-**Not in the record**: the weight of each slot (how often slot *k* is picked) and how the rate turns into a chance per
-step are in the code (G4 in [rng.md](rng.md)). Public descriptions give the grass weights as 20, 20, 10, 10, 10, 10, 5,
-5, 4, 4, 1, 1 percent for slots 0-11 and say the swarm pair replaces slots 0-1, day and night slots 2-3, radar slots 4,
-5, 10, 11 and the dual-slot pairs slots 8-9 (`guess`, all of it).
+| Offset | Size | Field | Range |
+|---|---|---|---|
+| 0x00 | 1 | Highest level | 1-100 |
+| 0x01 | 1 | Lowest level | 1-100, ≤ highest |
+| 0x02 | 2 | Zero | |
+| 0x04 | 4 | Species id | species |
+
+| Water block rate | Slots |
+|---|---|
+| 0 | the whole block is zero |
+| not 0 | all five slots filled |
+
+### Together
+
+`confirmed`:
+
+| Grass rate | Fields |
+|---|---|
+| 0 | grass slots and every replacement list (0x04-0x8B and 0xA4-0xCB) are zero |
+| not 0 | every slot and every replacement holds a species id with a species record; every grass level is 1-100 in a whole word (upper three bytes zero) |
+
+Grass slots have one level each; water slots a range.
+
+### Not in the record
+
+The weight of each slot (how often slot *k* is picked) and how the rate turns into a chance per step are in the code
+(G4 in [rng.md](rng.md)). Public descriptions give the following; `guess`, all of it:
+
+| Grass slot | Weight (percent) | Replaced by |
+|---|---|---|
+| 0 | 20 | swarm pair |
+| 1 | 20 | swarm pair |
+| 2 | 10 | day and night |
+| 3 | 10 | day and night |
+| 4 | 10 | radar |
+| 5 | 10 | radar |
+| 6 | 5 | |
+| 7 | 5 | |
+| 8 | 4 | dual-slot pairs |
+| 9 | 4 | dual-slot pairs |
+| 10 | 1 | radar |
+| 11 | 1 | radar |
 
 ## The garden's species
 
 `arc/encdata_ex.narc` member 8: 16 u32 species, the Pokémon Mansion garden's, that commands 492 and 493 pick from
-(script-commands/400-499.md, Commands 492 and 493). `confirmed`: `encounters_test` reads them from the player's ROM,
-each a species, and three match what the game's 493 gave. That its wild slots 6 and 7 use the day's picks is the
-explainer's reading, a `guess` until a harness run shows it (O222).
+(script-commands/400-499.md, Commands 492 and 493).
+
+| Claim | Confidence | Evidence |
+|---|---|---|
+| Member 8 holds 16 species | `confirmed` | `encounters_test` reads them from the player's ROM, each a species, and three match what the game's 493 gave |
+| The garden's wild slots 6 and 7 use the day's picks | `guess` | the explainer's reading, until a harness run shows it (O222) |
 
 ## Zones to records
 
-The zone header table is in the ARM9 code, at RAM address **0x020E601C** (ARM9 file offset 0xE601C, `formats::kZoneTable`; the code loads at
-0x02000000 and is stored uncompressed, [rom.md](rom.md)): **593 zones of 24 bytes**, zone *z* at 0x020E601C + 24 *z*.
-`confirmed`, static: every field the checker knows indexes its archive in all 593, and the 24 bytes after the last do
-not. That the game reads this table for these purposes is `likely` (structure only; no harness run yet).
+The zone header table is in the ARM9 code (the code loads at 0x02000000 and is stored uncompressed, [rom.md](rom.md)):
+
+| Fact | Value |
+|---|---|
+| RAM address | **0x020E601C** |
+| ARM9 file offset | 0xE601C |
+| Constant | `formats::kZoneTable` |
+| Count | **593 zones of 24 bytes** |
+| Zone *z* | at 0x020E601C + 24 *z* |
+
+| Claim | Confidence | Evidence |
+|---|---|---|
+| Place, count and size | `confirmed`, static | every field the checker knows indexes its archive in all 593, and the 24 bytes after the last do not |
+| The game reads this table for these purposes | `likely` | structure only; no harness run yet |
+
+All fields `confirmed` as ranges (Check column). The meanings in the Field column are `likely` from which archive the
+values fit and `guess` past that, unless a row says otherwise.
 
 | Offset | Size | Field | Check |
 |---|---|---|---|
@@ -81,34 +140,61 @@ not. That the game reads this table for these purposes is `likely` (structure on
 | 0x15 | 1 | The field camera's setting ([overworld-view.md](../design/overworld-view.md#the-field-camera)), `confirmed` by `tools/harness/field_cameras.py` | 0-15 |
 | 0x16 | 2 | Unknown: likely flags | |
 
-All fields `confirmed` as ranges; the meanings in the middle column are `likely` from which archive the values fit
-and `guess` past that. 154 zones name a record; 439 have 0xFFFF. **No record serves two zones** (`confirmed`).
-Records 60-62 and 80-105 are named by no zone: all have grass (rate 15), no water, and levels in narrow bands; that
+| Zones and records | Count | Confidence |
+|---|---|---|
+| Zones that name a record | 154 | |
+| Zones with 0xFFFF | 439 | |
+| **No record serves two zones** | | `confirmed` |
+
+Records 60-62 and 80-105 are named by no zone. All have grass (rate 15), no water, and levels in narrow bands. That
 the code picks them for zones whose record changes at run time (a many-floored area) is a `guess`.
 
 ### Swarms
 
-Overlay 6 holds the 22 zones a daily swarm can be in, a u32 each, at offset 0xAF50 (RAM 0x02249090;
-`formats::kSwarmTable`). Today's is entry W mod 22, where W is the word at save section 0x19 + 4 (saves.md), and its
-species is the zone record's first swarm species (+ 0x64). `confirmed` for the zones by
-`tools/harness/script_sandgem_swarm.py` (227 gave entries 0, 1 and 21 as the table holds them) and by
-`tests/encounters_test.cpp` on the player's ROM, and for the species by the same run (each was the record's + 0x64).
+Overlay 6 holds the 22 zones a daily swarm can be in, a u32 each.
+
+| Fact | Value |
+|---|---|
+| Overlay 6 offset | 0xAF50 |
+| RAM | 0x02249090 |
+| Constant | `formats::kSwarmTable` |
+| Count | 22 entries, u32 each |
+
+Today's zone, and its species:
+
+    zone = entry (W mod 22), W = the word at save section 0x19 + 4 (saves.md)
+    species = the zone record's first swarm species (+ 0x64)
+
+| Claim | Confidence | Evidence |
+|---|---|---|
+| The zones | `confirmed` | `tools/harness/script_sandgem_swarm.py` (227 gave entries 0, 1 and 21 as the table holds them); `tests/encounters_test.cpp` on the player's ROM |
+| The species | `confirmed` | the same run: each was the record's + 0x64 |
 
 ## For G4: the first grass route
 
-Zone **342** names encounter record **140** (`confirmed`, static). Record 140 has grass rate 30, no water, and the
-lowest grass levels of any record (2 and 3), and zone 342 is on map matrix 0, which 84 zones share (49 of them with an
-encounter record): likely the outdoor world. That zone 342 is the first route with grass the player walks into is a `guess` (low levels, the outdoor matrix,
-and public descriptions that number it so); a harness run standing in that grass confirms it by reading the current
-zone id. Zone 343, beside it, names record 141, also of levels 2-4.
+| Fact | Confidence |
+|---|---|
+| Zone **342** names encounter record **140** | `confirmed`, static |
+| Record 140: grass rate 30, no water, the lowest grass levels of any record (2 and 3) | |
+| Zone 342 is on map matrix 0, which 84 zones share (49 of them with an encounter record): likely the outdoor world | |
+| Zone 343, beside it, names record 141, also of levels 2-4 | |
+| Zone 342 is the first route with grass the player walks into | `guess` |
+
+Evidence for the `guess`: the low levels, the outdoor matrix, and public descriptions that number it so. A harness run
+standing in that grass confirms it by reading the current zone id.
 
 To read the table a run needs, from the ROM: FAT id 330 (or by path), archive member 140, then:
 
-- grass rate: word at 0x00;
-- slot *k* (0-11): level = word at 0x04 + 8*k*, species = word at 0x08 + 8*k*;
-- day, night, swarm and radar replacements as above, if the run's clock or state can bring them in.
+| Value | Where |
+|---|---|
+| Grass rate | word at 0x00 |
+| Slot *k* (0-11) level | word at 0x04 + 8*k* |
+| Slot *k* (0-11) species | word at 0x08 + 8*k* |
+| Day, night, swarm and radar replacements | as in [Record](#record), if the run's clock or state can bring them in |
 
-To confirm the guesses on the harness (`rng` capability, with the generator pinned):
+### To confirm the guesses
+
+On the harness, `rng` capability, with the generator pinned:
 
 1. Zone: in a state standing in that grass, find the current zone id in RAM; it should be 342. Writing 0x008C to the
    zone header's word at 0x020E601C + 24 × 342 + 0x0E (already its value) is the control; writing another record's id
@@ -118,6 +204,9 @@ To confirm the guesses on the harness (`rng` capability, with the generator pinn
    over many seeds gives the weights.
 3. Day and night, swarm, radar: the same, with the clock or flag set.
 
-`src/formats/encounters.*` reads a record and the zone table, refusing anything the checker refuses; the zone
-reader also refuses a zone that names a member past its archive. `tests/encounters_test.cpp` builds records and a
-table in the test, and with `PT_ROM` set reads all of them from the ROM.
+## Code
+
+| File | Does |
+|---|---|
+| `src/formats/encounters.*` | reads a record and the zone table, refusing anything the checker refuses; the zone reader also refuses a zone that names a member past its archive |
+| `tests/encounters_test.cpp` | builds records and a table in the test, and with `PT_ROM` set reads all of them from the ROM |
