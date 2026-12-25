@@ -434,6 +434,23 @@ void lights() {
 	PT_CHECK((assets::lit(v, kUp, shine) == std::array<std::uint8_t, 4>{25, 25, 197, 128}));
 }
 
+// A move of a texture, made up: the picture goes along s as the shift does, and along t against it (animations-3d.md,
+// Texture SRT animation).
+void textureMoves() {
+	const std::array<float, 2> at{0.25f, 0.5f};
+	PT_CHECK(assets::moveTexture({}, at) == at);
+	formats::TextureMove along;
+	along.translateS = 0.125f;
+	PT_CHECK((assets::moveTexture(along, at) == std::array{0.125f, 0.5f}));
+	formats::TextureMove down;
+	down.translateT = 0.125f;
+	PT_CHECK((assets::moveTexture(down, at) == std::array{0.25f, 0.625f}));
+	// The scale is of the shift too.
+	along.translateT = 0.125f;
+	along.scaleS = 2, along.scaleT = 4;
+	PT_CHECK((assets::moveTexture(along, at) == std::array{0.25f, 2.5f}));
+}
+
 }  // namespace
 
 // The camera settings of a synthetic table: row 0 Route 201's numbers and row 4 the insides', as the game's camera blocks
@@ -504,6 +521,7 @@ int main() {
 	cameras();
 	cameraTable();
 	lights();
+	textureMoves();
 	playersRom();
 	return test::finish("zone_test");
 }

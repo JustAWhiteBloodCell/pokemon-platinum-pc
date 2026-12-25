@@ -143,7 +143,7 @@ Result<MovingTextures> readMovingTextures(const fs::Tree &tree) {
 std::array<float, 2> moveTexture(const formats::TextureMove &move, std::array<float, 2> uv) {
 	const float s = uv[0] - 0.5f, t = uv[1] - 0.5f;
 	const float rs = move.cosine * s - move.sine * t, rt = move.sine * s + move.cosine * t;
-	return {rs * move.scaleS + 0.5f + move.translateS, rt * move.scaleT + 0.5f + move.translateT};
+	return {(rs + 0.5f - move.translateS) * move.scaleS, (rt + 0.5f + move.translateT) * move.scaleT};
 }
 
 Result<void> ZoneBuilder::add(const convert::Mesh &mesh, std::array<float, 3> offset,

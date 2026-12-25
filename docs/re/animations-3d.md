@@ -113,6 +113,20 @@ track that is not constant, its values are 16-bit instead of 32-bit; no other bi
 with 12 fraction bits. A rotation is two signed half-words, sine then cosine, a unit pair: W itself when constant,
 else one pair a frame at offset W. `confirmed`.
 
+How it moves a coordinate, in units of the texture: S is taken from s and T added to t, then each is multiplied by its
+scale, the shift with it. So where S falls the picture goes left on a texture whose s runs right, and where T falls,
+down. `confirmed` beside the game's pictures, 2026-12-25:
+
+| Model, zone | Tracks S, T over a round | In the game |
+|---|---|---|
+| 242, the Pastoria Gym's water (122) | 0 to -1, 0 to -1, 121 frames | 2 pixels left and 2 down in 16 frames |
+| 158, lights on a console (305) | 0 to 2, none, 61 frames | right, 1 pixel in 4 frames |
+| 455, a pool (373) | both 0 to -0.5, both scales 2, 450 frames | left and down, 1 pixel in 32 frames: twice the track |
+
+That the scale is from the texture's corner, not its middle, is `likely`: the pool's picture lies so on both
+axes if its round is about 55 frames in as the film begins, which is not measured. Every scale in the ROM's files is constant. That a turn is about
+the middle, and comes before the shift, is a `guess`.
+
 ## Texture pattern animation (BTP0, block PAT0)
 
 After the frame count: a byte T, a byte P, a half-word offset of T texture names and a half-word offset of P palette

@@ -152,7 +152,8 @@ struct PoseOptions {
 	std::optional<std::uint32_t> materialFrame{}, srtFrame{}, patternFrame{}, visibilityFrame{};
 };
 
-// Where a texture coordinate goes under a texture move, both as fractions of the texture's size.
+// Where a texture coordinate goes under a texture move, both as fractions of the texture's size: turned about the
+// middle, shifted, s against the move, then scaled from the corner (docs/re/animations-3d.md, Texture SRT animation).
 std::array<float, 2> moveTexture(const formats::TextureMove &move, std::array<float, 2> uv);
 
 // The ROM's textures that move (docs/re/moving-textures.md), with each row's pictures.
