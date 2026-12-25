@@ -17,10 +17,13 @@ struct WeatherLoss {
 	Weather weather;
 	std::array<Type, 3> spared;
 	Ability shelter;
+	Turn::EndStep::Kind goesOn, hurts;
 };
 constexpr std::array<WeatherLoss, 2> kWeatherLosses{{
-	{Weather::Sand, {Type::Rock, Type::Ground, Type::Steel}, Ability::SandVeil},
-	{Weather::Hail, {Type::Ice, Type::Ice, Type::Ice}, Ability::SnowCloak},
+	{Weather::Sand, {Type::Rock, Type::Ground, Type::Steel}, Ability::SandVeil,
+	 Turn::EndStep::Kind::SandOn, Turn::EndStep::Kind::Sand},
+	{Weather::Hail, {Type::Ice, Type::Ice, Type::Ice}, Ability::SnowCloak,
+	 Turn::EndStep::Kind::HailOn, Turn::EndStep::Kind::Hail},
 }};
 
 // The weather's step at the turn's end, before every battler's (battle-moves.md, Sandstorm; Sunny Day; Rain
@@ -32,6 +35,14 @@ constexpr std::array<WeatherLoss, 2> kWeatherLosses{{
 // eighth of its maximum HP, at least 1; in rain a holder below its maximum heals an eighth, at least 1. A faint from
 // it is refused.
 constexpr int kDrySkinShare = 8;
+
+using EndKind = Turn::EndStep::Kind;
+
+// Tells the turn that `kind` changed battler `b`'s HP to what it is now.
+void tell(Turn &turn, const BattleState &state, Turn::EndStep::Kind kind, std::uint8_t b) {
+	turn.ends.push_back({.kind = kind, .battler = b, .hp = state.battlers[b].hp});
+}
+
 Result<void> drySkinStep(BattleState &state, Weather w, const Data &data, Turn &turn, std::span<const std::uint8_t> order) {
 	for (const std::uint8_t b : order) {
 		Battler &x = state.battlers[b];
@@ -48,11 +59,13 @@ Result<void> drySkinStep(BattleState &state, Weather w, const Data &data, Turn &
 			}
 			turn.sanded[b] = std::min(share, x.hp);
 			x.hp = static_cast<std::uint16_t>(x.hp - turn.sanded[b]);
+			tell(turn, state, EndKind::Other, b);
 			if (auto r = knockedOut(state, b, data, turn); !r) {
 				return r;
 			}
 		} else if (w == Weather::Rain && x.hp < x.maxHp) {
 			x.hp = static_cast<std::uint16_t>(std::min<int>(x.hp + share, x.maxHp));
+			tell(turn, state, EndKind::Other, b);
 		}
 	}
 	return {};
@@ -80,6 +93,7 @@ Result<void> weatherStep(BattleState &state, const Data &data, Turn &turn, std::
 	if (loss == kWeatherLosses.end()) {
 		return drySkinStep(state, w, data, turn, order);
 	}
+	turn.ends.push_back({.kind = loss->goesOn});
 	for (const std::uint8_t b : order) {
 		Battler &x = state.battlers[b];
 		const bool spared = std::ranges::any_of(x.types, [&](std::uint8_t t) {
@@ -91,6 +105,7 @@ Result<void> weatherStep(BattleState &state, const Data &data, Turn &turn, std::
 		const auto lost = static_cast<std::uint16_t>(std::max(x.maxHp / kSandShare, 1));
 		turn.sanded[b] = std::min(lost, x.hp);
 		x.hp = static_cast<std::uint16_t>(x.hp - turn.sanded[b]);
+		tell(turn, state, loss->hurts, b);
 		if (auto r = knockedOut(state, b, data, turn); !r) {
 			return r;
 		}
@@ -223,6 +238,7 @@ Result<void> perishStep(BattleState &state, const Data &data, Turn &turn, const 
 		Battler &x = state.battlers[b];
 		x.moveEffects &= ~kPerishing;
 		x.hp = 0;
+		tell(turn, state, EndKind::Other, b);
 		if (state.count == kSides && b == 1 && state.reserves > 0) {
 			if (auto r = unmeasured(data,
 			    "battle: a trainer's Pokémon fainting from Perish Song with a member left is not measured"); !r) {
@@ -266,6 +282,7 @@ Result<void> sapped(BattleState &state, std::uint8_t b, const Data &data, Turn &
 	x.hp = static_cast<std::uint16_t>(x.hp - loss);
 	turn.sapped[b] = loss;
 	gainer.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(gainer.hp + loss, gainer.maxHp));
+	turn.ends.push_back({.kind = EndKind::Seed, .battler = b, .hp = x.hp, .gainer = seeder, .gainerHp = gainer.hp});
 	return knockedOut(state, b, data, turn);
 }
 
@@ -296,14 +313,23 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 		if (x.hp > 0) {
 			turn.wished[b] = std::min<std::uint16_t>(std::max<std::uint16_t>(x.maxHp / kWishShare, 1), x.maxHp - x.hp);
 			x.hp = static_cast<std::uint16_t>(x.hp + turn.wished[b]);
+			tell(turn, state, EndKind::Other, b);
 		}
 	}
+	const bool foeUp = state.count == kSides && standing(state, 1);
 	if (auto r = weatherStep(state, data, turn, bySpeed); !r) {
 		return r;
 	}
 	if (ended()) {
 		return {};  // by the weather, which has hurt both
 	}
+	auto foeFell = [&, up = foeUp]() mutable {
+		if (up && !standing(state, 1)) {
+			up = false;
+			turn.ends.push_back({.kind = EndKind::Gains});
+		}
+	};
+	foeFell();
 	// Each battler runs its steps before the next one's (battle.md, The turn's end).
 	for (const std::uint8_t b : bySpeed) {
 		Battler &x = state.battlers[b];
@@ -311,6 +337,9 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 		if ((x.moveEffects & kAquaRing) != 0 && x.hp > 0) {
 			turn.ringed[b] = std::min<std::uint16_t>(std::max<std::uint16_t>(x.maxHp / kAquaRingShare, 1), x.maxHp - x.hp);
 			x.hp = static_cast<std::uint16_t>(x.hp + turn.ringed[b]);
+			if (turn.ringed[b] > 0) {
+				tell(turn, state, EndKind::Ring, b);
+			}
 		}
 		// Ingrain's roots heal next, with no draw (battle-moves.md, Ingrain).
 		if ((x.moveEffects & kRooted) != 0 && x.hp > 0) {
@@ -318,6 +347,7 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 				std::min<std::uint16_t>(std::max<std::uint16_t>(x.maxHp / kIngrainShare, 1), x.maxHp - x.hp);
 			turn.ringed[b] = static_cast<std::uint16_t>(turn.ringed[b] + rooted);
 			x.hp = static_cast<std::uint16_t>(x.hp + rooted);
+			tell(turn, state, EndKind::Other, b);
 		}
 		// Speed Boost raises the holder's speed next, with no draw, below +6; not for one sent in during the
 		// turn, whose turn of arrival is the next (battle.md, Abilities). One switched in at the turn's start
@@ -334,7 +364,10 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 			}
 		}
 		// The held items' check comes after Aqua Ring, before the losses (battle-moves.md, Held items).
-		turn.berried[b] = static_cast<std::uint16_t>(turn.berried[b] + heldHeal(state, b, data));
+		if (const std::uint16_t healed = heldHeal(state, b, data); healed > 0) {
+			turn.berried[b] = static_cast<std::uint16_t>(turn.berried[b] + healed);
+			tell(turn, state, EndKind::Berry, b);
+		}
 		if (auto r = sapped(state, b, data, turn); !r) {
 			return r;
 		}
@@ -342,6 +375,7 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 		turn.residual[b] = std::min(lost, x.hp);
 		x.hp = static_cast<std::uint16_t>(x.hp - turn.residual[b]);
 		if (turn.residual[b] > 0) {
+			tell(turn, state, (x.status & kBurned) != 0 ? EndKind::Burn : EndKind::Poison, b);
 			if (auto r = knockedOut(state, b, data, turn); !r) {
 				return r;
 			}
@@ -358,6 +392,7 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 			}
 			x.hp = static_cast<std::uint16_t>(x.hp - loss);
 			turn.cursed[b] = loss;
+			tell(turn, state, EndKind::Curse, b);
 			if (auto r = knockedOut(state, b, data, turn); !r) {
 				return r;
 			}
@@ -375,6 +410,7 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 		turn.squeezed[b] = std::min(*squeezed, x.hp);
 		x.hp = static_cast<std::uint16_t>(x.hp - turn.squeezed[b]);
 		if (turn.squeezed[b] > 0) {
+			tell(turn, state, EndKind::Other, b);
 			if (auto r = knockedOut(state, b, data, turn); !r) {
 				return r;
 			}
@@ -385,6 +421,7 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 		if (ended()) {
 			return {};  // the battle is over: the slower one's steps do not come
 		}
+		foeFell();
 	}
 	// Petal Dance's step comes after the losses and before Yawn's (battle-moves.md, Petal Dance).
 	if (auto r = rampageStep(state, data, turn); !r) {

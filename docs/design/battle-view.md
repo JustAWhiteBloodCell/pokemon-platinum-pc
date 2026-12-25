@@ -216,7 +216,7 @@ Roar, Whirlwind, Baton Pass or U-turn brings. The screen keeps the one before it
 the newcomer's Enter beat, which takes no frame: before the turn's moves for the trainer's switch, after the move that
 brought it for the forced ones, and after the turn's lines for the next one after a faint, before SHIFT's question. A
 hit after that beat drains the newcomer's bar from its own HP. When the turn's beats leave a side at another HP than
-the battle has, as poison does, whose loss is not drawn yet, a last Enter beat puts the battle's in. A double battle
+the battle has, as Future Sight's landing does, a last Enter beat puts the battle's in. A double battle
 does all of this once, at the turn's end. How the game times and draws a trainer's sending out, with its line, is not
 measured (O41). Tested in `battle_screen_newcomer_test.cpp` on synthetic turns, and in play with trainer 247's two
 Pokémon: at every menu both sides show the battle's name, level and HP, and "fainted" is said once for each.
@@ -353,6 +353,29 @@ the line before printed at 256 and ending at 418 as it does without a berry, the
 50-HP heal the line comes 74 frames later, as the longer fill). The order, the 30 frames and the scene off are the
 explainer's reading (out/berry-heal.txt, `likely`); the scene off is not run. `battle_screen_test` checks the beats
 in singles; doubles use the same beats, not run against the game.
+
+**The turn's end** ([battle.md](../re/battle.md), The order at the turn's end). `Turn::ends` tells the HP lost and
+gained there step by step, in the game's order, and `playEnds` shows them. Frames are from the letters of the step's
+line being out; the foe's lines are the entry + 1 (wild) or + 2 (a trainer's):
+
+| Step | Line of bank 368 | Sound | The bar moves |
+|---|---|---|---|
+| poison | 73 | 1979 at 56 | 148 |
+| a burn | 95 | 2010 at 54 | 116 |
+| Aqua Ring | 1030, the move's name in buffer 1 | 1956 at 55 | 150 |
+| the weather goes on | 805 sand, 811 hail | 2022 at 52, 2052 at 80 | the next step at 172, 258 |
+| sand and hail hurt | 285, the move's name in buffer 0, whose it is in buffer 1 | 1790 at 39 | 78 |
+| a curse | 424, after the animation: 1830 at 43, 69 and 95, the line at 168 | | 41 |
+| Leech Seed | 296, after both bars; the animation: 2003 at 43, 1956 at 185 | | the loser's at 297 from the start, then the other's |
+
+A Pokémon that falls there has its cry 7 frames after its bar, then the drop and the line 30 as after a hit; the
+experience for a trainer's Pokémon with a member left shows before the next battler's steps, or after the weather has
+hurt both. The next step's line comes as the bar stops. `confirmed` by
+`tools/harness/view_battle_end.py`, one run a case at level 6 and below, both sides, the weather's animation frames by a
+trace of the same runs. Not run: a Pokémon with a badly low bar's alarm beside these sounds, the lines of rain and sun,
+and all of it with the battle scene OFF, where the engine leaves the animations' sounds out (a guess). Ingrain, Wish, a
+hold, Dry Skin and Perish Song move the bar with no line (O41), and Future Sight's landing is shown as before.
+Animations are not drawn. `battle_screen_end_test.cpp` checks the beats on synthetic turns, in single and double battles.
 
 **Double battles** (`apps::doubleBattlePicture`, `apps::doubleHpBoxPicture`). Battlers 0 and 2 are the player's (left
 and right), 1 and 3 the other side's ([battle-doubles.md](../re/battle-doubles.md#double-battles)). Each battler's box

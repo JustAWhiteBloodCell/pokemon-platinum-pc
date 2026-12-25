@@ -461,6 +461,21 @@ struct Turn {
 		bool operator==(const Marsh &) const = default;
 	};
 	std::optional<Marsh> marsh{};
+	// What the turn's end did to the battlers' HP, in the order it came (battle.md, The order at the turn's end), for
+	// the screen. Future Sight's landing is not among them.
+	struct EndStep {
+		// SandOn and HailOn: the weather goes on, before it hurts anyone; Gains: a trainer's Pokémon fell in the steps
+		// before it, with a member left, and its experience shows here; `battler` is not used. Other: any change
+		// with no kind of its own (Ingrain, Wish, Dry Skin, a hold, Perish Song).
+		enum class Kind : std::uint8_t { SandOn, HailOn, Gains, Sand, Hail, Berry, Ring, Seed, Poison, Burn, Curse, Other };
+		Kind kind = Kind::Other;
+		std::uint8_t battler = 0;
+		std::uint16_t hp = 0;                 // the battler's after it
+		std::uint8_t gainer = kNoBattler;     // Seed: who it feeds
+		std::uint16_t gainerHp = 0;           // and their HP after it
+		bool operator==(const EndStep &) const = default;
+	};
+	std::vector<EndStep> ends{};
 };
 
 // One battler as bytes, as the battle state keeps it, for a party kept beside a battle; no version or checksum of its

@@ -722,6 +722,7 @@ int main() {
 	batonPassPicks();
 	question();
 	newcomers();
+	turnsEnd();
 	playersRom();
 	playersGame();
 	formsInPlay();

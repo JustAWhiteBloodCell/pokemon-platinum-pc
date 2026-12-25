@@ -319,6 +319,9 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 						 : side >= kFirstMember && member < screen.party.size() ? battlerName(screen.party[member], text)
 																				 : battlerName(screen.shown.battlers[side & 1], text);
 			buffers[1] = secondBuffer(*screen.line, text);
+			if (screen.line->moveFirst) {
+				std::swap(buffers[0], buffers[1]);
+			}
 		}
 	} else if (screen.menu == BattleMenu::Forfeit) {
 		message = messageOf(text, kBattleBank, kForfeitQuestion);
@@ -410,6 +413,9 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 							 ? battlerName(screen.party[member], text)
 							 : battlerName(screen.shown.battlers[side & 3], text);
 			buffers[1] = secondBuffer(*screen.line, text);
+			if (screen.line->moveFirst) {
+				std::swap(buffers[0], buffers[1]);
+			}
 		}
 	} else if (screen.menu != BattleMenu::None) {
 		message = messageOf(text, kBattleBank, kWhatWill);

@@ -359,8 +359,14 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		}
 	}
 	for (std::uint8_t b = 0; b < 4; ++b) {
-		eat(b);
+		if (!eatsAtEnd(turn, b)) {
+			eat(b);
+		}
 	}
+	playEnds({.beats = screen.beats, .hp = hp,
+			  .who = [&](std::uint8_t b) -> const Battler & { return screen.shown.battlers[b]; }, .form = doubleForm,
+			  .eat = eat, .gains = [] {}},
+			 turn.ends, text, pacing);
 	std::array<std::uint8_t, 4> level{};
 	for (std::size_t b = 0; b < 4; ++b) {
 		level[b] = screen.shown.battlers[b].level;

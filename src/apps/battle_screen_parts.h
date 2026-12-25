@@ -6,10 +6,12 @@
 #include <algorithm>
 #include <array>
 #include <deque>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "apps/battle_screen.h"
 #include "apps/menu_draw.h"
@@ -403,6 +405,22 @@ std::optional<std::uint16_t> berryHeal(const Battler &shown, const std::optional
 
 void playBerry(std::deque<Beat> &beats, const BattleText &text, const Pacing &pacing, std::uint8_t battler,
 			   std::uint16_t form, std::size_t nameLength, std::uint16_t item, std::uint16_t hp);
+
+// The screen the turn's end plays on: who each battler is as drawn then, the first of whose three forms its lines take,
+// its HP after the beats so far, and what shows a berry eaten and the experience of a foe that fell.
+struct EndScene {
+	std::deque<Beat> &beats;
+	std::span<std::uint16_t> hp;
+	std::function<const Battler &(std::uint8_t)> who;
+	std::function<std::uint16_t(std::uint8_t)> form;
+	std::function<void(std::uint8_t)> eat;
+	std::function<void()> gains;
+};
+// Whether battler `b` eats its berry among the turn's end's steps, not before them.
+bool eatsAtEnd(const sim::battle::Turn &turn, std::uint8_t b);
+// What the turn's end did, in its order (battle-view.md, The turn's end).
+void playEnds(const EndScene &scene, const std::vector<sim::battle::Turn::EndStep> &steps, const BattleText &text,
+			  const Pacing &pacing);
 
 // The moves of `gain` that level `level` brought: a line for each learnt, and a Learn beat of party member `member` from
 // the first that waits on. `side` and `nameLength` are the lines'.

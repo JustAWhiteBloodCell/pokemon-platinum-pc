@@ -310,7 +310,14 @@ void faintsAtTheEnd() {
 	}
 	stands.battlers[0].status = kPoisoned;
 	stands.battlers[1].hp = 1;
-	PT_CHECK(step(stands, {}, d) && stands.over && stands.battlers[1].hp == 0 && stands.battlers[0].hp == 23 - 23 / 16);
+	const auto fell = step(stands, {}, d);
+	PT_CHECK(fell && stands.over && stands.battlers[1].hp == 0 && stands.battlers[0].hp == 23 - 23 / 16);
+	// The turn tells each step in its order, the weather's own first.
+	using Kind = Turn::EndStep::Kind;
+	const std::uint8_t first = fell && fell->ends.size() == 3 ? fell->ends[1].battler : 0;
+	PT_CHECK(fell && fell->ends.size() == 3 && fell->ends[0].kind == Kind::SandOn && fell->ends[1].kind == Kind::Sand &&
+			 fell->ends[2] == (Turn::EndStep{.kind = Kind::Sand, .battler = static_cast<std::uint8_t>(1 - first),
+											 .hp = stands.battlers[1 - first].hp}));
 }
 
 // Each ball's factor in tenths (battle.md, Catching), as the harness measured it.

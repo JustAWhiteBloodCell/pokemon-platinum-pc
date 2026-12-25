@@ -21,7 +21,7 @@ FETCH = 0x0200B1EC   # the routine that reads a message: r1 the entry
 SPLASH, AGILITY, SELF_DESTRUCT = 150, 97, 120
 SKY = {"sand": 201, "hail": 258}   # the moves that call them
 EFFECTS, AQUA_RING = 0x80, 0x1000000
-SET = {"poison": (bt.STATUS, 8), "toxic": (bt.STATUS, 0x80), "burn": (bt.STATUS, 0x10), "curse": (bt.CONDITION, 0x10000000),
+SET = {"poison": (bt.STATUS, 8), "toxic": (bt.STATUS, 0x80), "burn": (bt.STATUS, 0x10), "toxic9": (bt.STATUS, 0x880), "curse": (bt.CONDITION, 0x10000000),
        "seed": (EFFECTS, 4), "ring": (EFFECTS, AQUA_RING)}
 WIDTH = 256
 BOX = {0: (130, 100, 256, 144), 1: (0, 18, 120, 56)}   # left, top, right, bottom on the top screen, by battler
@@ -41,6 +41,7 @@ SHOWN = {
 	"own-burn": [(0, 95, 2010, 162, 224)], "foe-burn": [(1, 96, 2010, 194, 256)],
 	"own-curse": [(0, 424, 1830, -125, 173)], "foe-curse": [(1, 425, 1830, -125, 205)],
 	"own-seed": [(0, 296, 2003, -290, -36)], "foe-seed": [(1, 297, 2003, -278, -24)],
+	"own-ring": [(0, 1030, 1956, 179, 274)], "foe-ring": [(1, 1031, 1956, 211, 306)],
 	"both-sand": [(0, 285, 1790, 183, 222), (1, 286, 1790, 215, 254)],
 	"both-hail": [(0, 285, 1790, 163, 202), (1, 286, 1790, 195, 234)],
 }
@@ -70,6 +71,12 @@ ORDERS = {
 	# A level comes at once and gives 2 HP, then the player's own poison, then the trainer's next one.
 	"foe-falls-reserve": Order(bt.TRAINER, ("poison",), (20, 1), [(1, 0), (0, 22), (0, 20), (1, 19)], MENU, FOE_FIRST,
 	                           reserve=True),
+	# The fighter, poisoned twice over, falls to it just after the level.
+	"both-fall-reserve": Order(bt.TRAINER, ("poison",), (2, 1), [(1, 0), (0, 4), (0, 2), (0, 0)], LOST, FOE_FIRST,
+	                           own=("toxic9",), reserve=True),
+	"sand-foe-falls-reserve": Order(bt.TRAINER, ("sand",), (20, 1), [(1, 0), (0, 19), (0, 21), (1, 19)], MENU, FOE_FIRST,
+	                                reserve=True),
+	"sand-own-first-reserve": Order(bt.TRAINER, ("sand",), (20, 1), [(0, 19), (1, 0), (0, 21), (1, 19)], MENU, reserve=True),
 	"foe-falls-trainer": Order(bt.TRAINER, ("poison",), (20, 1), [(1, 0), (0, 22)], BEATEN, FOE_FIRST),   # a level's 2 HP
 	"seed-foe-falls": Order(bt.TWO, ("seed",), ONE, [(1, 0), (0, 2)], OVER, FOE_FIRST),
 	"seed-own-falls": Order(bt.TWO, ("seed",), ONE, [(0, 0), (1, 2)], SEND),

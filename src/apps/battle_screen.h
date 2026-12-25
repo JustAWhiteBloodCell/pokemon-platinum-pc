@@ -93,6 +93,7 @@ struct Beat {
 	std::uint16_t page = 0;                  // Line: the message's page
 	std::uint16_t move = 0;                  // Line: when not 0, buffer 1 holds this move's name in place of `number`
 	std::uint16_t species = 0;               // Line: when not 0, buffer 1 holds this species' name in place of `number`
+	bool moveFirst = false;                  // Line: `move`'s name is in buffer 0 and `side`'s in buffer 1
 	bool operator==(const Beat &) const = default;
 };
 

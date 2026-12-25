@@ -483,21 +483,40 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		}
 	}
 	newcomers.afterActions();
-	eat(0);
-	eat(1);
+	for (const std::uint8_t b : {std::uint8_t{0}, std::uint8_t{1}}) {
+		if (!eatsAtEnd(turn, b)) {
+			eat(b);
+		}
+	}
 	// A wild foe's end starts the victory's music at once, a trainer's after the experience (play-audio.md, The
 	// battles' music).
 	const bool won = outcome == sim::wild::Outcome::Won, wild = screen.shown.kind == sim::battle::Kind::Wild;
-	if (won && wild) {
-		screen.beats.push_back({Beat::Kind::Victory});
-	}
-	if (!turn.gains.empty()) {
-		for (const sim::battle::Turn::MemberGain &g : turn.gains) {
-			playGain(screen, g.gain, g.member, text, pacing);
+	bool gained = false;
+	const auto gain = [&] {
+		if (std::exchange(gained, true)) {
+			return;
 		}
-	} else if (turn.gain) {
-		playGain(screen, *turn.gain, screen.fighting, text, pacing);
+		if (won && wild) {
+			screen.beats.push_back({Beat::Kind::Victory});
+		}
+		if (!turn.gains.empty()) {
+			for (const sim::battle::Turn::MemberGain &g : turn.gains) {
+				playGain(screen, g.gain, g.member, text, pacing);
+			}
+		} else if (turn.gain) {
+			playGain(screen, *turn.gain, screen.fighting, text, pacing);
+		}
+	};
+	if (hp[1] == 0) {
+		gain();
 	}
+	const auto who = [&](std::uint8_t b) -> const Battler & {
+		return b == 0 && screen.coming ? *screen.coming : screen.shown.battlers[b];
+	};
+	playEnds({.beats = screen.beats, .hp = hp, .who = who, .form = [&](std::uint8_t b) { return formOf(b, screen.shown); },
+			  .eat = eat, .gains = gain},
+			 turn.ends, text, pacing);
+	gain();
 	if (won && !wild) {
 		screen.beats.push_back({Beat::Kind::Victory});
 	}
