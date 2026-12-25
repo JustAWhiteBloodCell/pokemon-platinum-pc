@@ -400,15 +400,16 @@ The party screen puts a mail here, and the mailbox (command 435) gives it back o
 ## The journal
 
 Section 18 (block 0 + 0x5720, 0x460 bytes): ten pages of 0x70, the newest first. Nothing is written while flag 0x963, set by
-command 460, is clear (`confirmed`). The explainer gave the layout and the writers (`journal-writers.txt`); `confirmed` here is
-by runs that changed the pages, the clock or the zone and read the section (probes not kept).
+command 460, is clear. The explainer gave the layout and the writers (`journal-writers.txt`). `confirmed` here is by
+`tools/harness/save_journal.py`, 20 cases that set the pages, the clock, the zone or a battle and read the section, and for
+command 461's words by `script_journal.py`. `likely` with "seen" was seen in runs whose scripts were not kept.
 
 | Offset | Size | Field | Confidence |
 |---|---|---|---|
 | 0x00 | 4 | The day: year − 2000 (bits 0-6), month (7-10), weekday (11-13), day (14-18), and the zone the page was begun in (19-31). Month 0: an empty page | `confirmed` |
 | 0x04 | 4 × 4 | The list, oldest first: a kind (bits 0-5, 0 for none), a second value (6-15), a value (16-31) | `confirmed` |
 | 0x14 | 1 | The last wild Pokémon: 1 caught, 2 beaten, 0 none | `confirmed` |
-| 0x15 | 1 | Bits 0-1 the wording, 2-5 the time of day, 6-7 its gender | `confirmed` |
+| 0x15 | 1 | Bits 0-1 the wording, 2-5 the time of day, 6-7 its gender | the wording `confirmed`; the others `likely`, seen |
 | 0x16 | 2 | Its species | `confirmed` |
 | 0x18 | 2 | The last trainer beaten: 1 + 2 × the trainer; 0 none | `confirmed` |
 | 0x1A | 2 | The zone of that battle | `confirmed` |
@@ -416,35 +417,35 @@ by runs that changed the pages, the clock or the zone and read the section (prob
 
 **A new page** comes only when the field starts from a save (Continue): when page 0's day, weekday included, is not the
 clock's, earlier or later, the pages move down one, the tenth is lost, and page 0 gets the day and the zone. An empty page
-0 is written in place, and the same day changes nothing, another zone included. Midnight in play changes nothing. The
-journal's screen comes first after Continue when page 0 is empty or two or more days from today, either way (21 dates).
-All `confirmed`.
+0 is written in place, and the same day changes nothing, another zone included. Midnight in play changes nothing. All
+`confirmed`. The journal's screen comes first after Continue when page 0 is empty or two or more days from today, either
+way (`likely`, seen on 21 dates); the day is written once it is closed.
 
-**The list.** `confirmed` by runs unless marked:
+**The list.** `confirmed` unless marked:
 
 | Kind | When | Value, second |
 |---|---|---|
 | 1, 2 | Leaving home, or the lab, for outdoors | 0 |
 | 3 | A PC's box used (`likely`) | 0 |
-| 4, 5 | A mart left after buying once, or more than once or two at a time | 0 |
-| 6, 7 | The same for selling | 0 |
-| 8 | Both bought and sold | 0 |
+| 4, 5 | A mart left after buying once, or more than once or two at a time (`likely`, seen) | 0 |
+| 6, 7 | The same for selling (`likely`, seen) | 0 |
+| 8 | Both bought and sold (`likely`, seen) | 0 |
 | 9 | Going from outdoors into a gym whose badge is not held | the gym, 0-7 |
 | 10 | A gym's leader beaten | the gym, the trainer |
 | 11, 12 | An Elite Four member, the Champion beaten (`likely`) | 0, the trainer |
 | 13 | The first time in a town | the zone |
 | 14, 15 | From a cave, or one of 27 kinds of building, to outdoors | the place name left |
 | 16-19, 21-26, 36-40 | Command 461 | [461](script-commands/400-499.md) |
-| 20, 28-30, 32, 33 | Fly, Teleport, Dig, Sweet Scent, Milk Drink, Softboiled (`likely`) | the zone; 0 for the last two |
+| 20, 28-30, 32, 33 | Fly, Teleport, Dig, Sweet Scent, Milk Drink, Softboiled (all `likely`) | the zone; 0 for the last two |
 
 A word goes in the first empty place, or with four taken they move down and it goes last. 1-8, 16, 17 and 34-40 are
 passed over after a last word of the same kind, 13-15 and 18-33 after one of the same kind and value. 9 and 10 first
-take out an earlier 9 of their gym.
+take out an earlier 9 of their gym. `confirmed`: the moving down, 14, 15, 16 and 19 twice, and 10 after 9; the rest `likely`.
 
 **The Pokémon's line** is written at each catch, and at each win from the fifth on the same map. Its wording comes from the
 tens digit d of the play time's minutes, not the last one: caught, 0 for d 0, 2, 4, 1 for 1, 3, else 2; beaten, 0 for 1,
-3, 5, 1 for 2, 4, else 2 (the digit `confirmed`; not every value run). The trainer's line is written at each win over one not in the list's
-table.
+3, 5, 1 for 2, 4, else 2 (`confirmed`: the digit, caught at 0, 1 and 5, beaten at 0, 1 and 2). The trainer's line is
+written at each win over one not in the list's table (`confirmed`).
 
 In the engine: `script/journal.cpp` has the page's rules and the ROM's two lists (gyms and buildings), and `play_journal.cpp` writes
 the lines. The newest page is `ScriptState::journal`, which 461 writes too; the others stay as the save had them. Not written:
