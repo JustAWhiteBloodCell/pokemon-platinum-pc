@@ -2,9 +2,13 @@
 
 The Battle Castle's rules as the Frontier engine runs them: its work block, its draws, its Castle Points (CP) and
 its commands. Its scenes are 11-13 (fr_script.narc file 0, message bank 200; [frontier-scripts.md](frontier-scripts.md),
-Scenes). Where to look came from the explainer (`~/pt-explainer/out/castle-cmds.txt`, `castle-battle-setup.txt` and
-`castle-160.txt`, `likely`); each claim below says how it was checked. The engine is `src/frontier/castle.cpp` and
-`commands_castle.cpp`; the modes with a partner (2 and 3) are not made.
+Scenes).
+
+| Item | Source |
+|---|---|
+| Where to look | the explainer: `~/pt-explainer/out/castle-cmds.txt`, `castle-battle-setup.txt` and `castle-160.txt`, `likely`; each claim below says how it was checked |
+| Engine | `src/frontier/castle.cpp` and `commands_castle.cpp` |
+| Not made | the modes with a partner (2 and 3) |
 
 ## The commands
 
@@ -33,95 +37,155 @@ Scenes). Where to look came from the explainer (`~/pt-explainer/out/castle-cmds.
 
 | Offset | What |
 |---|---|
-| + 0x10, + 0x11 | the mode (the field's 0x40BD), the battle in the set from 0 |
-| + 0x12, + 0x13 | a member fainted in the last battle; Darach has announced his battle (160 43) |
-| + 0x14, + 0x16 | the streak; the sets cleared, at most 8 |
+| + 0x10 | the mode (the field's 0x40BD) |
+| + 0x11 | the battle in the set, from 0 |
+| + 0x12 | a member fainted in the last battle |
+| + 0x13 | Darach has announced his battle (160 43) |
+| + 0x14 | the streak |
+| + 0x16 | the sets cleared, at most 8 |
 | + 0x1C | the last battle: 1 won |
 | + 0x20 | the CP before 151's 10 |
 | + 0x24 | the three party slots entered (the field's 0x4002, 0x4005, 0x4006) |
-| + 0x27 | 1 when the set is cleared: the save's "the streak goes on" bit |
-| + 0x30 | the 14 trainers; 7-13 are a partner's foes |
-| + 0x26C, + 0x274, + 0x278 | the foe's set ids, IVs and personalities |
+| + 0x27 | 1 when the set is cleared: the save's bit that the streak goes on |
 | + 0x28 | the party's copies (The party's copies) |
-| + 0x370, + 0x374, + 0x378, + 0x37C | by foe: looked at; its level 0 normal, 1 raised, 2 lowered; summary bought; moves bought |
+| + 0x30 | the 14 trainers; 7-13 are a partner's foes |
+| + 0x26C | the foe's set ids |
+| + 0x274 | the foe's IVs |
+| + 0x278 | the foe's personalities |
+| + 0x370 | by foe: looked at |
+| + 0x374 | by foe: its level, 0 normal, 1 raised, 2 lowered |
+| + 0x378 | by foe: summary bought |
+| + 0x37C | by foe: moves bought |
 | + 0x394 | the copies' PP the award counts from |
 
-The real party's held items (+ 0x36A), the two trainers' records (+ 0x4C) and the screens' cursor (+ 0x380) are
-not kept.
+The engine does not keep these parts:
+
+| Offset | What |
+|---|---|
+| + 0x36A | the real party's held items |
+| + 0x4C | the two trainers' records |
+| + 0x380 | the screens' cursor |
 
 ## The party's copies
 
-151 copies the three slots entered: each copy loses its held item, and one above level 50 is at 50 with that level's
-experience and its stats worked out again. The real party is not changed, and keeps its items. Only HP and PP carry
-from battle to battle: after each battle won or passed (160 28) a fainted copy has 1 HP, no copy has a status, the PP
-are noted again and the foe's screen's marks are cleared. 152 with 0 notes the PP first. `confirmed` by
-`tools/harness/frontier_castle_award.py`: with 150 giving a level-50 Turtwig, a level-60 Chimchar and a level-40
-Piplup holding Leftovers, the copies are at levels 50, 50 and 40 with no items while the party's Piplup keeps its
-item; and after 160 28 in seven cases the HP, status, PP noted and marks are as above. In the engine play gives the copies (`facilityParty`): the HP of a copy brought to 50 stays short of its
-most by as much as before (`guess`), and its most PP are the moves' own, as play keeps no PP Ups.
+151 copies the three slots entered. The real party is not changed, and keeps its items.
+
+| Rule | When |
+|---|---|
+| each copy loses its held item | 151 |
+| a copy above level 50 is at 50, with that level's experience and its stats worked out again | 151 |
+| only HP and PP carry from battle to battle | - |
+| a fainted copy has 1 HP | after each battle won or passed (160 28) |
+| no copy has a status | after each battle won or passed (160 28) |
+| the PP are noted again | after each battle won or passed (160 28) |
+| the foe's screen's marks are cleared | after each battle won or passed (160 28) |
+| the PP are noted first | 152 with 0 |
+
+`confirmed` by `tools/harness/frontier_castle_award.py`:
+- with 150 giving a level-50 Turtwig, a level-60 Chimchar and a level-40 Piplup holding Leftovers, the copies are at
+  levels 50, 50 and 40 with no items, while the party's Piplup keeps its item;
+- after 160 28, in seven cases, the HP, status, PP noted and marks are as above.
+
+In the engine, play gives the copies (`facilityParty`):
+
+| Copy | Engine |
+|---|---|
+| HP of a copy brought to 50 | stays short of its most by as much as before (`guess`) |
+| most PP | the moves' own, as play keeps no PP Ups |
 
 ## A new set
 
-151 with resume 0 reads bit `mode` of save section 23 + 0x1620. Set: the streak is record B + 1 and the CP and ranks
-stay. Clear: the streak is 0, the CP and the CP used 0, and the three ranks 1. Then the sets cleared are the streak / 7,
-+ 0x20 the CP, and the CP rises by 10. `likely`.
+151 with resume 0 reads bit `mode` of save section 23 + 0x1620:
+
+| Bit | Streak | CP, CP used, ranks |
+|---|---|---|
+| set | record B + 1 | the CP and ranks stay |
+| clear | 0 | the CP and the CP used 0, the three ranks 1 |
+
+Then:
+
+    sets cleared = streak / 7
+    + 0x20 = CP
+    CP = CP + 10
+
+`likely`: the bit, the table and the three lines above.
 
 152 with 0 then draws, from the field generator:
-1. the 14 trainers, one draw each in the Factory's ranges by sets cleared (frontier-factory.md, A new set), drawn
-   again when equal to an earlier one; in the single mode only, battle 21 is Darach (313) and 49 (314);
-2. the first foe's three, of trainer + 0x30[0]: draws modulo the length of the trainer's list of sets
-   (pl_btdtr.narc); a set is drawn again while its species or item is an earlier pick's, up to 50 times;
-3. each member as the Factory's: two draws of a trainer id, then two a try until the personality's nature is the
-   set's and it is not shiny; all IVs by the trainer, 3 below trainer 100, then 6, 9, 12, 15, 18, 21 by 20s, else 31.
+1. The 14 trainers, one draw each in the Factory's ranges by sets cleared (frontier-factory.md, A new set), drawn
+   again when equal to an earlier one. In the single mode only, battle 21 is Darach (313) and battle 49 is Darach
+   (314).
+2. The first foe's three, of trainer + 0x30[0]: draws modulo the length of the trainer's list of sets
+   (pl_btdtr.narc). A set is drawn again while its species or item is an earlier pick's, up to 50 times.
+3. Each member as the Factory's: two draws of a trainer id, then two a try until the personality's nature is the
+   set's and it is not shiny. All IVs are by the trainer:
 
-`confirmed` by `tools/harness/frontier_castle_set.py` in the single and double modes for three pinned states of the
-generator: the mode, battle, streak, sets and slots, the 14 trainers, and the foe's set ids, IVs and personalities
-are the game's; `frontier_castle_test` repeats the three. Darach's places, later rounds and the 50 rejections are
-the explainer's reading. 159 draws the next foe the same way, with nothing else excluded (`guess`).
+| Trainer | IVs |
+|---|---|
+| below 100 | 3 |
+| below 120, 140, 160, 180, 200, 220 (by 20s) | 6, 9, 12, 15, 18, 21 |
+| else | 31 |
+
+| Claim | Confidence | Evidence |
+|---|---|---|
+| the mode, battle, streak, sets and slots, the 14 trainers, and the foe's set ids, IVs and personalities are the game's | `confirmed` | `tools/harness/frontier_castle_set.py` in the single and double modes for three pinned states of the generator; `frontier_castle_test` repeats the three |
+| Darach's places, later rounds and the 50 rejections | the explainer's reading | - |
+| 159 draws the next foe the same way, with nothing else excluded | `guess` | - |
 
 ## 160's cases
 
-| Case | What | Engine |
-|---|---|---|
-| 0, 1, 6, 8, 11-13 | nothing | made |
-| 2 | the mode := A | made |
-| 3 | V := word A of the screens' cursor (+ 0x380) | made: 0, as no screen writes it |
-| 4, 5 | V := the streak; the streak + 1, at most 9999 | made |
-| 14, 23 | the battle + 1, V := it; V := the battle | made |
-| 15, 16 | V := foe A's species; foe A's move B | made |
-| 17, 19 | V := the mode; the sets cleared | made |
-| 20 | V := the look of trainer + 0x30[battle + 7 A] by its class, as the Factory's 103 20 | made |
-| 21 | the streak is lost: the three ranks 1, then the records' store | made |
-| 22 | the set is cleared: + 0x27 := 1, the sets + 1 (at most 8), the battle 0, then the records' store | made |
-| 25 | V := + 0x12 | made |
-| 27 | V := the CP for a battle won (Castle Points); a fainted copy sets + 0x12 | made, not game record 0x41 |
-| 28 | after a battle won or passed (The party's copies) | made |
-| 38 | V := the set's battle points: 0, 3, 3, 4, 4, 5, 5, 7 by sets cleared, 7 past; 20 in the single mode at a streak of 21 or 49 | made |
-| 40 | V := 1 when the next battle is the 21st of the streak, 2 the 49th, else 0; single mode only | made |
-| 43 | V := + 0x13, then + 0x13 := 1 | made |
-| 7 | a restart of the game, at the end of Rest | made |
-| 9, 10 | V := 1 when a challenge is kept; it is kept (The saved challenge) | made |
-| 31 | the link's bytes + 0xA18, + 0xA19 and + 0xA1B := 0; V is not written | made: nothing |
-| 34, 35 | V := 1 when the player pays for both; when the mode has a link partner. 0 in modes 0 and 1 | made |
-| 36 | an ornament of the room changes with the sets cleared, on background 3 (what it shows is a `guess`) | made: nothing |
-| 37 | the two trainers' names and lines are loaded for the battle | made: nothing |
-| 39 | V := the byte at section 23 + 0x1621, which then is 1: 0 only at the first visit, for all modes | made |
-| 18, 24, 26, 29, 30, 32, 33, 41, 42, 44 | the link and partner modes, and unused cases | not made |
+| Case | What | Engine | Confidence |
+|---|---|---|---|
+| 0, 1, 6, 8, 11-13 | nothing | made | `likely` |
+| 2 | the mode := A | made | `likely` |
+| 3 | V := word A of the screens' cursor (+ 0x380) | made: 0, as no screen writes it | `likely` |
+| 4 | V := the streak | made | `likely` |
+| 5 | the streak + 1, at most 9999 | made | `likely` |
+| 14 | the battle + 1, V := it | made | `likely` |
+| 23 | V := the battle | made | `likely` |
+| 15 | V := foe A's species | made | `likely` |
+| 16 | V := foe A's move B | made | `likely` |
+| 17 | V := the mode | made | `likely` |
+| 19 | V := the sets cleared | made | `confirmed` (rest) |
+| 20 | V := the look of trainer + 0x30[battle + 7 A] by its class, as the Factory's 103 20 | made | `likely` |
+| 21 | the streak is lost: the three ranks 1, then the records' store | made | `likely` |
+| 22 | the set is cleared: + 0x27 := 1, the sets + 1 (at most 8), the battle 0, then the records' store | made | `likely` |
+| 25 | V := + 0x12 | made | `likely` |
+| 27 | V := the CP for a battle won (Castle Points); a fainted copy sets + 0x12 | made, not game record 0x41 | `confirmed` (Castle Points) |
+| 28 | after a battle won or passed (The party's copies) | made | `confirmed` (The party's copies) |
+| 38 | V := the set's battle points: 0, 3, 3, 4, 4, 5, 5, 7 by sets cleared, 7 past; 20 in the single mode at a streak of 21 or 49 | made | `likely` |
+| 40 | V := 1 when the next battle is the 21st of the streak, 2 the 49th, else 0; single mode only | made | `likely` |
+| 43 | V := + 0x13, then + 0x13 := 1 | made | `likely` |
+| 7 | a restart of the game, at the end of Rest | made | `likely` |
+| 9 | V := 1 when a challenge is kept | made | `confirmed` (rest) |
+| 10 | the challenge is kept (The saved challenge) | made | `confirmed` (rest) |
+| 31 | the link's bytes + 0xA18, + 0xA19 and + 0xA1B := 0; V is not written | made: nothing | `confirmed` (rest) |
+| 34, 35 | V := 1 when the player pays for both; when the mode has a link partner. 0 in modes 0 and 1 | made | `confirmed` (rest) |
+| 36 | an ornament of the room changes with the sets cleared, on background 3 (what it shows is a `guess`) | made: nothing | `likely` |
+| 37 | the two trainers' names and lines are loaded for the battle | made: nothing | `likely` |
+| 39 | V := the byte at section 23 + 0x1621, which then is 1: 0 only at the first visit, for all modes | made | `confirmed` (rest) |
+| 18, 24, 26, 29, 30, 32, 33, 41, 42, 44 | the link and partner modes, and unused cases | not made | `likely` |
 
-27 and 28 are `confirmed` (Castle Points; The party's copies), and 9, 10, 19, 31, 34, 35 and 39 by
-`tools/harness/frontier_castle_rest.py`; the others are `likely`, from the explainer's reading,
-and not run in the harness yet.
+"rest" is `tools/harness/frontier_castle_rest.py`. The `likely` rows are from the explainer's reading, and not run in
+the harness yet.
 
 ## The battle
 
-156 fights the trainer of the battle in the set, with the player's three copies as they are (HP, PP, status, held item)
-against the foe's three, healed, at level 50, or at 55 or 45 when 157's level choice was bought. The AI flags go by the
-sets cleared (frontier-scripts.md, The Frontier's battles). 155 takes the three copies back whole, slot for slot, and
-+ 0x1C := 1 for a win, 0 for a loss, a forfeit or a draw. The real party is not touched. `likely`, from the explainer's
-reading; the engine's battle is tested on synthetic data and was not compared with the game's. The room has no line
-after the battle: the trainer's lines for a win and a loss (entries 3 × trainer + 1 and + 2) are said inside it.
+156 fights the trainer of the battle in the set:
 
-A double battle (mode 1) is refused at 156 (O247).
+| Side | Party |
+|---|---|
+| player | the three copies as they are (HP, PP, status, held item) |
+| foe | its three, healed, at level 50, or at 55 or 45 when 157's level choice was bought |
+
+- The AI flags go by the sets cleared (frontier-scripts.md, The Frontier's battles).
+- 155 takes the three copies back whole, slot for slot, and + 0x1C := 1 for a win, 0 for a loss, a forfeit or a draw.
+- The real party is not touched.
+
+`likely`, from the explainer's reading; the engine's battle is tested on synthetic data and was not compared with the
+game's.
+
+The room has no line after the battle: the trainer's lines for a win and a loss (entries 3 × trainer + 1 and + 2) are
+said inside it. A double battle (mode 1) is refused at 156 (O247).
 
 ## The saved challenge
 
@@ -130,51 +194,89 @@ A double battle (mode 1) is refused at 156 (O247).
 | At | What |
 |---|---|
 | + 0 | bits 0-2 the mode, bit 3 a challenge is kept |
-| + 1, + 3 | the battle in the set; the three party slots, a byte each |
+| + 1 | the battle in the set |
+| + 3 | the three party slots, a byte each |
 | + 6 | the 14 trainers, u16 |
-| + 0x22, + 0x2A | the copies' HP, u16; their PP, four bytes a copy |
-| + 0x3C, + 0x4C | their status, u32; their held items, u16 |
+| + 0x22 | the copies' HP, u16 |
+| + 0x2A | the copies' PP, four bytes a copy |
+| + 0x3C | the copies' status, u32 |
+| + 0x4C | the copies' held items, u16 |
 | + 0x54 | the foe's set ids, u16 |
 
 The members' and the foe's parts have four places, of which the single mode fills three. The streak goes to its
-record. 151 1 reads the mode, battle, slots and streak and copies the party as for a new challenge, without the 10 CP;
-152 1 puts back the HP, PP, status, items, trainers and foe sets. It does not note the copies' PP (+ 0x394 stays 0),
-so the first win after a resume pays the 8 CP for PP whatever was used (`likely`). `confirmed` by
-`tools/harness/frontier_castle_rest.py` (28 ok): the record byte for byte, the streak's record, 160 9 and 39 and all
-that comes back. 152 1 also makes members of the kept foe sets, four of them with draws of the field generator, which
-159 replaces before a battle (`likely`).
+record.
+
+| Command | What it does with the record |
+|---|---|
+| 151 1 | reads the mode, battle, slots and streak and copies the party as for a new challenge, without the 10 CP |
+| 152 1 | puts back the HP, PP, status, items, trainers and foe sets |
+
+| Claim | Confidence | Evidence |
+|---|---|---|
+| the record byte for byte, the streak's record, 160 9 and 39 and all that comes back | `confirmed` | `tools/harness/frontier_castle_rest.py` (28 ok) |
+| 152 1 does not note the copies' PP (+ 0x394 stays 0), so the first win after a resume pays the 8 CP for PP whatever was used | `likely` | - |
+| 152 1 also makes members of the kept foe sets, four of them with draws of the field generator, which 159 replaces before a battle | `likely` | - |
 
 ## The records
 
-Save section 23's u16 records (record n at + 2n), from base B = 0x46 for the single mode and 0x4E for the double:
-B + 0 the best streak, + 1 the streak, + 2 the CP, + 3 the CP used, + 4 the CP at the best streak, + 5, + 6, + 7 the
-healing, rental and information ranks (1-3). All stop at 9999. The store (160 21 and 22) writes the streak, raises
-the best to it and then writes the CP at it, and sets the mode's bit of + 0x1620 from + 0x27. `likely`.
+Save section 23's u16 records, record n at + 2n, from base B. All stop at 9999. `likely` for this section.
+
+| Mode | B |
+|---|---|
+| single | 0x46 |
+| double | 0x4E |
+
+| Record | What |
+|---|---|
+| B + 0 | the best streak |
+| B + 1 | the streak |
+| B + 2 | the CP |
+| B + 3 | the CP used |
+| B + 4 | the CP at the best streak |
+| B + 5 | the healing rank (1-3) |
+| B + 6 | the rental rank (1-3) |
+| B + 7 | the information rank (1-3) |
+
+The store (160 21 and 22):
+1. writes the streak;
+2. raises the best to it and then writes the CP at it;
+3. sets the mode's bit of + 0x1620 from + 0x27.
 
 ## Castle Points
 
-The CP for a battle won (160 27), right after the win: for each copy standing 3, and 3 more at full HP, 2 at half or
-more (half being the most HP halved and rounded down), else 1, and 1 with no status; for the PP the team used since they were noted, 8 for 5 or less, 6 to 10, 4 to
-15, else nothing; 7 for each foe whose level was raised; at least 1. The CP rise by it, at most 9999, and so does game
-record 0x41, which the engine does not keep. A Pass gives none. `confirmed` by
-`tools/harness/frontier_castle_award.py`, which sets the copies' HP and status, the PP noted and the foe levels, then
-runs 160 27: the CP rose as the rule says in seven cases (25, 29, 35, 29 with every foe lowered, 22, 18, and 1 with
-all fainted), and + 0x12 was set when a copy had fainted. The rounding of half was found there (63 of 127 is half).
-PP used is counted as a signed total, so PP healed after they were noted count less (`guess`; not run).
+The CP for a battle won (160 27), right after the win. A Pass gives none.
+
+| For | CP |
+|---|---|
+| each copy standing | 3 |
+| each copy standing, at full HP | 3 more |
+| each copy standing, at half HP or more (half being the most HP halved and rounded down) | 2 more |
+| each copy standing, below half HP | 1 more |
+| each copy standing, with no status | 1 |
+| the PP the team used since they were noted: 5 or less | 8 |
+| the PP used: 6 to 10 | 6 |
+| the PP used: 11 to 15 | 4 |
+| the PP used: more | nothing |
+| each foe whose level was raised | 7 |
+| the total | at least 1 |
+
+The CP rise by it, at most 9999, and so does game record 0x41, which the engine does not keep.
+
+| Claim | Confidence | Evidence |
+|---|---|---|
+| the rule above, and + 0x12 set when a copy had fainted | `confirmed` | `tools/harness/frontier_castle_award.py` sets the copies' HP and status, the PP noted and the foe levels, then runs 160 27: the CP rose as the rule says in seven cases (25, 29, 35, 29 with every foe lowered, 22, 18, and 1 with all fainted) |
+| the rounding of half | `confirmed` | the same run: 63 of 127 is half |
+| PP used is counted as a signed total, so PP healed after they were noted count less | `guess` | not run |
 
 ## The screens
 
 The screens spend CP from the record, as 167 does (the CP used rise too), and raise ranks in the records. A choice is
-refused, costing nothing, for a rank too low, then for CP short of its cost, then when it would change nothing; the
-screen says why and its menu stays open. A choice a rank too low is shown greyed. `confirmed` by
-`tools/harness/frontier_castle_screens.py`, which sets the CP, the ranks and the first copy's HP and status, opens
-154 or 157 and presses keys, then reads the CP, the CP used, the ranks, the copy and + 0x370 to + 0x37F, in 24 cases:
-HP healed (10), refused for CP short and for a full copy; PP refused at rank 1; HP and PP at rank 3 on a poisoned
-copy (12, still poisoned); the healing rank raised (100) and refused at 3; a look (1) and a second one free; level
-+ 5 (1), - 5 (15), + 5 then - 5 (16, back to 50); a summary (2) and a second one free; the moves refused at
-information rank 1 and bought at 2 (5); the information rank raised (50) and refused at 2; the rental rank raised
-from 1 (100) and from 2 (150); and the rentals below. Not run: the PP healed (8) and the healing rank from 2.
-`frontier_castle_test` checks the engine against the same rules.
+refused, costing nothing:
+1. for a rank too low;
+2. then for CP short of its cost;
+3. then when it would change nothing.
+
+The screen says why and its menu stays open. A choice a rank too low is shown greyed.
 
 | Screen | Choice | CP | Needs | What |
 |---|---|---|---|---|
@@ -190,6 +292,26 @@ from 1 (100) and from 2 (150); and the rentals below. Not run: the PP healed (8)
 | 157 | moves | 5 | information rank 2 | once a foe |
 | 157 | information rank | 50 | below 2 | the rank + 1; the price table has a third 50 the screen does not reach |
 
+`confirmed` by `tools/harness/frontier_castle_screens.py`, which sets the CP, the ranks and the first copy's HP and
+status, opens 154 or 157 and presses keys, then reads the CP, the CP used, the ranks, the copy and + 0x370 to
++ 0x37F, in 24 cases. `frontier_castle_test` checks the engine against the same rules.
+
+| Choice | Cases run (CP) |
+|---|---|
+| HP | healed (10); refused for CP short; refused for a full copy |
+| PP | refused at rank 1 |
+| HP and PP | at rank 3 on a poisoned copy (12, still poisoned) |
+| healing rank | raised (100); refused at 3 |
+| look | a look (1); a second one free |
+| level | + 5 (1); - 5 (15); + 5 then - 5 (16, back to 50) |
+| summary | a summary (2); a second one free |
+| moves | refused at information rank 1; bought at 2 (5) |
+| information rank | raised (50); refused at 2 |
+| rental rank | raised from 1 (100); raised from 2 (150) |
+| rentals | below (Rentals) |
+
+Not run: the PP healed (8) and the healing rank from 2.
+
 ## Rentals
 
 154's rental gives a copy a berry from rental rank 1, or a held item from rank 2 (at rank 1 it is refused); the copy
@@ -199,11 +321,16 @@ loses any item it held, with nothing given back. Overlay 107's tables, u16 each,
 |---|---|
 | 0x8326 | the items shown at rental rank 1, 2 and 3: 12, 12 and 27 |
 | 0x8332 | the berries shown: 8, 8 and 32 |
-| 0x84A4, 0x84DA | the 27 items' ids, then their CP (5 to 20) |
-| 0x854C, 0x858C | the 32 berries' ids, then their CP (2 or 5) |
+| 0x84A4 | the 27 items' ids |
+| 0x84DA | the 27 items' CP (5 to 20) |
+| 0x854C | the 32 berries' ids |
+| 0x858C | the 32 berries' CP (2 or 5) |
 
 The offsets are the explainer's; the tables' values are read by `frontier::readCastleRentals`, which
-`frontier_castle_test` checks on the player's ROM. `confirmed` by `tools/harness/frontier_castle_screens.py`: at
-rental rank 1 the first berry (Cheri Berry, 149) costs 2 and the seventh (157) 5, and the copy holds it; the items
-are refused; at rank 2 the first item (221) costs 10. That a rank shows only the first entries of each list, and
-that a held item is lost, are `likely` (not run).
+`frontier_castle_test` checks on the player's ROM.
+
+| Claim | Confidence | Evidence |
+|---|---|---|
+| at rental rank 1 the first berry (Cheri Berry, 149) costs 2 and the seventh (157) 5, and the copy holds it; the items are refused; at rank 2 the first item (221) costs 10 | `confirmed` | `tools/harness/frontier_castle_screens.py` |
+| a rank shows only the first entries of each list | `likely` | not run |
+| a held item is lost | `likely` | not run |
