@@ -14,8 +14,8 @@ holds up.
 | 805 | single battles | nothing refused up front (moves, held items, abilities) | `battle_turn_test` |
 | 866 | the 927 trainers | nothing refused up front, with the trainer's items and its AI under its flags too | `pt_story`'s last lines |
 | 508 | the 530 trainers the story meets | the same | `pt_story` |
-| 108 | the story's 124 places | no trainer, wild Pokémon or script command its zones reach that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md) | `pt_story` |
-| 105 | the story's 124 places | as for 108, without the refusals met only in the zones' scripts | `pt_story` |
+| 108 | the story's 124 places | no trainer, wild Pokémon or script command its zones reach that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md); last moved 2026-12-23 (43c81f2e) | `pt_story` |
+| 105 | the story's 124 places | as for 108, without the refusals met only in the zones' scripts; last moved 2026-12-14 (66af9df5), when the first measure was 99, so it is older than the 108 | `pt_story` |
 
 The AI is counted against a plain target (story-order.md), and a partner's or companion's ability guess, whose targets
 are foes with two abilities, for each of its moves.
@@ -327,9 +327,12 @@ battlers and generator the engine's:
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Move | 96 | 110 | 74 | 104 | 39 | 81 | 28 | 230 | 14 | 334 | 97 | 133 | 204 | 103 | 184 | 111 | 417 | 319 |
 
-These are every stat-stage effect the ROM's moves use; the explainer reads the numbers between them as other scripts
-(`likely`), and the engine plays none of those. Other abilities said to keep stages (Clear Body 29, Hyper Cutter 52,
-White Smoke 73) are refused by the engine.
+The ROM's moves use these stat-stage effects and no other, as 1585bb65 listed them when it added this section (before
+211 and 205 joined the table): 10, 11, 13, 16, 18-20, 23, 24, 50-54, 58-60, 62 and 156. The explainer reads the
+numbers between them as other scripts (`likely`), and the engine plays none of those. The `stat-` cases use all of
+them but 18 (Growl, move 45). Growl is in other cases: the lastclass cases, the trainer's and the player's (The last
+move's class), and the calm cases, the trainer's (Calm Mind). Other abilities said to keep stages (Clear Body 29,
+Hyper Cutter 52, White Smoke 73) are refused by the engine.
 
 ### Calm Mind
 
@@ -1038,7 +1041,7 @@ said where to look ([README.md](README.md)); everything below is what the runs s
 | Address | What | Confidence |
 |---|---|---|
 | 0x022BF998 | the battle's own block, 0x2448 before the generator | `likely`: its +0x30 led to the AI work area below |
-| battle +0x30 | pointer to the AI work area (0x022C2A14 here) | |
+| battle +0x30 (0x022BF9C8 here) | pointer to the AI work area, which starts at 0x022C2A14 here (the pointer's value: `battle_ai.py` reads the work area at the word at battle +0x30) | |
 
 **Wild.** One draw (returns to 0x02260E1B). The slot is the draw modulo the number of usable moves, counted in slot
 order. With four moves, slot = value mod 4; with slots 1 and 3 at 0 PP, slot 0 or 2 by value mod 2. `confirmed`: 800
@@ -1270,11 +1273,14 @@ The strongest move short of a knock-out that reads four times (160) takes a draw
 `battle_turns.py`'s read and adapt cases: 111 of 111 turns the same; without the draw, 75 of 87; without the boost in
 the reading, 90 of 99.
 
-| Flags | The trainer's moves | Player |
-|---|---|---|
-| 0x03 | Ember beside Tackle | a Grass and Bug player |
-| 0x03 | the same, with Adaptability | the Turtwig (Ember reads four times) and a Normal player (twice) |
-| 0x07 | Slash beside Tackle | Fire and made Normal |
+| Flags | The trainer's moves | Player | Cases |
+|---|---|---|---|
+| 0x03 | Ember beside Tackle | a Grass and Bug player | read-four |
+| 0x03 | the same, with Adaptability | the Turtwig (Ember reads four times) | adapt-ai |
+| 0x03 | the same, with Adaptability | a Normal player (twice) | read-adapt-normal |
+| 0x07 | Slash beside Tackle | Fire and made Normal | read-slash-fire, read-slash-normal |
+
+The case names and their flags are in `battle_cases_ai.py` (read) and `battle_cases_abilities.py` (adapt).
 
 Flag 2's high-critical block reads the chart alone: with the boosted reading, the same-type neutral Slash differs
 (the game drew as for 40).
@@ -1366,8 +1372,10 @@ from the generator's state after the slot draw: 300 of 300 the same personality,
 and generator state after. The moves rule is only tried on learnsets with two moves by these levels: `likely` beyond
 that.
 
-**The battle's start.** The battle generator is seeded once (written from 0x0223C323), then draws 4 times
-(0x022542D7) and makes one ability pass (2 draws, 0x0225B88F) before the first choice (`confirmed`, one battle).
+### The battle's start
+
+The battle generator is seeded once (written from 0x0223C323), then draws 4 times (0x022542D7) and makes one ability
+pass (2 draws, 0x0225B88F) before the first choice (`confirmed`, one battle).
 
 The seed is not drawn from the field generator: every one of the 300 battles above, started on the same frame, had
 seed 0x310CFF19, and starting 37 frames later gave 0x320CFF3D. It follows the clock and a frame count; the formula is
@@ -2391,7 +2399,8 @@ In a single battle (a double battle is refused, below):
 ### Where it stands
 
 - Single battles play catching, items, held berries and 327 of 470 moves as the game does (a move counts when it
-  plays in single battles).
+  plays in single battles). The commits kept this count; it last moved on 2026-12-11 (60288ec9), and no tool prints
+  it. Move coverage below is another measure.
 - Double battles play for all 28 double trainers, and Jubilife's multi battle plays to its end
   ([battle-doubles.md](battle-doubles.md)).
 
@@ -2522,7 +2531,10 @@ by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). L
 
 ### Move coverage
 
-Single battles play 225 of the ROM's 470 move records (wild_test's moveSurvey prints the count):
+wild_test's moveSurvey (`tests/wild_items_test.cpp`, with PT_ROM) prints "single battles play N of M move records",
+M the records with PP (470): N is the sum of the effect families in its own list, not every move the engine plays.
+The rows below are its count of 2026-12-08 (3dee5ed3), 225. Its list (it now names Aqua Ring and Follow Me too) and
+`battle::damaging`, which it counts with, have changed since, so the count today needs a build and a run:
 
 | Moves | Count |
 |---|---|
@@ -2642,8 +2654,8 @@ Huge Power dealt the game's damage, not the engine's).
 
 | How the engine takes it | Abilities |
 |---|---|
-| Refused always | Color Change, Wonder Guard, Poison Point, Forecast, Tangled Feet, Download, Iron Fist, Poison Heal, Stall, Tinted Lens, Slow Start and Bad Dreams |
-| Played below | Adaptability, Marvel Scale, Dry Skin, Filter and Solid Rock, Rough Skin, Speed Boost, Anger Point, Scrappy, Forewarn; Huge Power with Pure Power |
+| Refused always (`kUnplayedAbilities` in data.cpp) | Color Change, Wonder Guard, Forecast, Download, Iron Fist, Poison Heal, Stall, Tinted Lens, Slow Start and Bad Dreams |
+| Played below | Adaptability, Marvel Scale, Dry Skin, Filter and Solid Rock, Rough Skin, Speed Boost, Anger Point, Scrappy, Forewarn; Huge Power with Pure Power; Poison Point (effects_touch.cpp) and Tangled Feet (damage.cpp) |
 | Played in their own sections | Skill Link (Multi-hit moves), Compound Eyes and Truant (below); Early Bird (Sleep); Lightning Rod (battle-doubles.md, Lightning Rod) |
 | Refused only where they act | Plus, Minus and Storm Drain in a double battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin with a status; Aftermath as its battler faints; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch |
 | Played or refused where they act, by the code that reads them | the rest, among them the pinch abilities, Levitate, Synchronize and the weather abilities |
@@ -2668,8 +2680,8 @@ Single-battle trainers with nothing refused up front: 722 before the table, 490 
 | Water Absorb and Volt Absorb | 722 |
 | Technician | 723 |
 
-- The abilities left, ranked by the single-battle trainers they hold up (`PT_RANK_MOVES`), the number alone after:
-  Speed Boost 5 (1).
+- Speed Boost, the one ability left on 2026-12-12 in the ranking by the single-battle trainers it holds up
+  (`PT_RANK_MOVES`: 5 trainers, 1 alone), is played now (turn_end.cpp; Rough Skin and Speed Boost).
 - Simple, Unaware and Effect Spore, played next, held up no trainer alone but wild Pokémon, Route 201's Bidoof among
   them.
 - None of the recorded battles (build/*.txt) but the static, fat, charm, rival, sound, pressure, attack, flame,
@@ -2748,7 +2760,9 @@ The AI's terms for it are not played.
 - A holder with a status (sleep, poison, burn, freeze or paralysis) takes physical hits on its Defence × 150 / 100,
   rounded down, before the stage.
 - Mold Breaker ignores it.
-- Special hits and the AI are untouched.
+- Special hits are untouched.
+- The AI's damage estimate takes the changed Defence: the marvel-ai cases below; ai_estimate.cpp's estimate calls
+  damage.cpp's damage, which applies it.
 
 `confirmed`:
 
@@ -3296,8 +3310,9 @@ Limber, Insomnia or Immunity, already poisoned, and with Gust (no touch): 31 cas
 | Insomnia not read | 174 of 177 |
 | Immunity not read | 178 of 180 |
 
-Refused, as not measured: the touch as the holder faints, a toucher with Synchronize, the sleep in an uproar, the paths
-Static refuses, and a double battle.
+Refused, as not measured: the touch as the holder faints, a toucher with Synchronize, the sleep in an uproar and the
+paths Static refuses. In a double battle it plays (`abilityActsInDoubles` in data.cpp refuses no ability): The touch
+abilities in a double battle.
 
 ## The AI's seen moves
 

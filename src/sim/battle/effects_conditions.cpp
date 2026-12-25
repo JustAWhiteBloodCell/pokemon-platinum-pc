@@ -113,7 +113,7 @@ Result<void> changeStats(Context &c, const StatChange change) {
 		const bool failed = gated || (change.also != Hp && whose.stages[change.stage] == limit &&
 		                              whose.stages[change.also] == limit);
 		if (a.hit && !failed) {
-			// Each stage on its own: one at the limit does not stop the other (battle.md, Stat stages).
+			// Each stage on its own: one at the limit does not stop the other (battle.md, Stat-stage moves).
 			for (const Stage st : {change.stage, change.also}) {
 				if (!kept && st != Hp) {
 					std::uint8_t &stage = whose.stages[st];

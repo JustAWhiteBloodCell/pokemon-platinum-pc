@@ -47,7 +47,7 @@ constexpr int kSportChange = 1;
 constexpr std::uint32_t kWeatherHealthy = 40;
 constexpr int kWeatherChange = 1;
 
-// Flag 2's change to a drain move the target resists (battle.md, Absorb).
+// Flag 2's change to a drain move the target resists (battle.md, Drain).
 constexpr int kResistedDrain = -3;
 // Flag 2's Blizzard (battle-moves.md, Thunder and Blizzard): at a target that resists it or is immune a draw for -3,
 // else +1 in hail.
@@ -180,8 +180,8 @@ constexpr std::array kRolePlaySought{
 constexpr std::uint32_t kRolePlayOdds = 50;
 constexpr int kRolePlayWorth = 2, kRolePlayNone = -1;
 
-// The chance steps' thresholds (battle.md, Flag 2; Flag 3; Flag 5; Flag 7; Flag 10): a step passes when the draw's low
-// byte is at least it.
+// The chance steps' thresholds (battle.md, Flag 2; Flag 3; The flags; Flag 7; Flag 10): a step passes when the
+// draw's low byte is at least it.
 // Flag 2's Stealth Rock draws: the first, and the second with Roar or Whirlwind known (battle-moves.md,
 // Stealth Rock).
 constexpr std::uint8_t kRockOdds = 128, kRoarOdds = 64;
@@ -201,12 +201,13 @@ constexpr std::array<std::array<int, 5>, 4> kSwapLevels{{{5, 4, 0, 3, 0}, {4, 3,
                                                          {3, 2, 1, 0, 0}}};
 
 constexpr std::uint8_t kSuckerOdds = 51, kSuckerStrongOdds = 80;
-// Flag 1's strongest move short of a knock-out at a four-times reading (battle.md, Flag 1): a draw for +2.
+// Flag 1's strongest move short of a knock-out at a four-times reading (battle.md, Flag 1's type reading): a
+// draw for +2.
 constexpr std::uint8_t kStrongestFourTimesOdds = 80;
 constexpr int kFourTimesWorth = 2;
 constexpr int kSuckerChange = -2;
 
-// Flag 1: a knock-out gains, a weaker move loses (battle.md, Flag 1).
+// Flag 1: a knock-out gains, a weaker move loses (battle.md, The flags).
 Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 	if (!aiDamaging(m)) {
 		if (boostedScore(c.self, m, c.target, c.data) == kFourTimesScore) {
@@ -229,7 +230,8 @@ Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 		// -1 for a weaker move, not for one estimated at 0 (battle-moves.md, Magnitude).
 		c.score[s] += score::kWeaker;
 	} else if (boostedScore(c.self, m, c.target, c.data) == kFourTimesScore) {
-		// The strongest move short of a knock-out, read as four times: a draw for +2 (battle.md, Flag 1).
+		// The strongest move short of a knock-out, read as four times: a draw for +2 (battle.md, Flag 1's type
+		// reading).
 		c.chance(s, kStrongestFourTimesOdds, kFourTimesWorth);
 	}
 	return {};
@@ -334,7 +336,7 @@ void scoreCounter(Scoring &c, std::size_t s, const Move &m) {
 }
 
 // Flag 2's stat-drop blocks (battle.md, Flag 2), Bide's (battle-moves.md, Bide) and a resisted drain's
-// (battle.md, Absorb).
+// (battle.md, Drain).
 Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	const Battler &self = c.self, &target = c.target;
 	const std::uint32_t own = hpPercent(self), theirs = hpPercent(target);
@@ -766,7 +768,7 @@ Result<void> scoreSetup(Scoring &c, std::size_t s, const Move &m) {
 	return {};
 }
 
-// Flag 5: status moves (battle.md, Flag 5).
+// Flag 5: status moves (battle.md, The flags).
 Result<void> scoreStatus(Scoring &c, std::size_t s, const Move &m) {
 	// A damaging move the AI estimates at 0 counts here as a status move: Sucker Punch, Magnitude and the others
 	// (battle-moves.md, Sucker Punch; Magnitude).

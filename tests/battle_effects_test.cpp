@@ -421,8 +421,8 @@ void counterTurns() {
 	PT_CHECK(answered > 0);
 }
 
-// Calm Mind (battle.md, Stat stages): special attack and special defence +1 each, one at the limit not stopping the
-// other.
+// Calm Mind (battle.md, Stat-stage moves): special attack and special defence +1 each, one at the limit not
+// stopping the other.
 void calmMind() {
 	const Data d = data();
 	for (const auto &[spa, spd, wantA, wantD] : std::array<std::array<std::uint8_t, 4>, 4>{

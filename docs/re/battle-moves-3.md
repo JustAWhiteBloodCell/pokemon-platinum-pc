@@ -390,9 +390,9 @@ A failure has the pass at the end only.
 
 | The engine | |
 |---|---|
-| Plays | the failure; in a single battle the switch at either side and the wild battle's end, whoever uses it |
+| Plays | the failure; in a single battle the switch at either side and the wild battle's end, whoever uses it; in a double battle the switch at the player's side |
 | The player's members able to fight | come in from the battle's copy of the party, which the wild layer makes before each turn |
-| Refuses the switch | in a double battle, a wild double battle, a multi battle's split parties, at a target with Soundproof, with Stealth Rock on the target's side, and for a Roar before its target moved in the turn |
+| Refuses the switch | in a double battle at the trainer's side or with no party seated, a wild double battle, a multi battle's split parties, at a target with Soundproof, with Stealth Rock or Toxic Spikes on the target's side, and for a Roar before its target moved in the turn (`playRoar` and `roarOut` in effects_switching.cpp) |
 
 That the player's last move is unknown to the foe after the switch is a `guess`, as after the player's own switch (no
 record changes with it).
@@ -409,13 +409,15 @@ The AI (`likely` where marked):
 | 2 | else, a target with Attack, Defence, Sp. Atk, Sp. Def or evasion at +3 or more, or rocks on its side | one draw at 128 for +2 | `confirmed`, the roar-flag2 cases below |
 | 2 | else | -3 with no draw | `confirmed`, the roar-flag2 cases below |
 
-Spikes and Toxic Spikes, which the explainer also names for flag 2, are not played. A member that comes in during a
-turn counts its turns from the next turn, as one sent in after a faint; flags 1, 3 and 7 add nothing (`likely`).
+Spikes and Toxic Spikes, which the explainer also names for flag 2, are not played. For flag 2's turns, a member that
+comes in during a turn counts its turns from the next turn, as one sent in after a faint: `confirmed` by the
+roar-flag2 cases below (d812bad0, which played it). Flags 1, 3 and 7 add nothing (`likely`; the `likely` covers this
+sentence alone: d812bad0 added the sentence before it, with its own evidence).
 
 `confirmed`: `battle_doubles.py`'s roar cases in trainer 368's double, where neither side has a member to come in,
 every battler at 999 HP for six turns: Roar for the player battlers beside Tackle, and Whirlwind for both, against
 Tackle and Growl or Leer; and Magnemite's Roar beside Growl, with Ralts on Tackle and Growl. 18 cases: 108 of 108
-turns the same. The 6 roar-three cases, with the player's third member as a reserve, are refused at every turn.
+turns the same. The roar-three cases, with the player's third member as a reserve: below.
 
 | Engine changed | Turns the same |
 |---|---|
@@ -445,7 +447,8 @@ turns the same. The 6 roar-three cases, with the player's third member as a rese
 
 `confirmed` for the switch at the player's side in a double battle: `battle_doubles.py`'s roar-three cases, the foes
 choosing Roar beside Tackle against the player's two Turtwigs with a third in the party: 18 cases, 108 of 108 turns
-the same, 13 of the player's battlers switched. The pick is `r % party size` until a member on the bench, as in a
+the same, 13 of the player's battlers switched (2026-12-11, a7bdc83a). They record the accuracy draw, one pick draw at
+equal levels, then the switch-in's passes and sorts. The pick is `r % party size` until a member on the bench, as in a
 single battle. The newcomer's ability pass is a pass, a draw for each battler, so 4 in a double and 2 in a single.
 
 | Engine changed | Turns the same |
@@ -456,9 +459,7 @@ single battle. The newcomer's ability pass is a pass, a draw for each battler, s
 Roar and Whirlwind are counted among the moves the engine plays. `confirmed` for the AI: `battle_turns.py`'s roar-ai
 cases, the first trainer's lead with Roar beside Tackle, choosing for itself under flags 0x01, 0x03 and the rival's
 own 0x23, at the player at 200 HP with two more members: 18 cases, 72 of 72 turns the same, Roar chosen 29 times and
-12 of the player's members switched. With flag 0's -10 at a side with a member to come in, 16 of 34. The doubles'
-roar-three cases now play too: 144 of 144 turns the same. They record it: the accuracy draw, one pick draw at equal
-levels, then the switch-in's passes and sorts.
+12 of the player's members switched. With flag 0's -10 at a side with a member to come in, 16 of 34.
 
 `confirmed` for flag 2: `battle_turns.py`'s roar-flag2 cases, the same lead and player under flags 0x04 and 0x07 for
 eight turns, both sides at 200 HP, with the player's Attack at +3 or not: 16 cases, 128 of 128 turns the same, Roar
@@ -469,6 +470,7 @@ chosen 24 times.
 | "3 turns or more" for "more than 3" | 55 of 70 |
 | without the stage branch | 56 of 64 |
 | without the -3 | 24 of 39 |
+| counting a newcomer from its own turn (d812bad0) | 90 of 98 |
 | the first draw at 128 | 115 of 117 |
 | a member that came in during a turn counted from that turn | 90 of 98 |
 
@@ -1295,7 +1297,7 @@ under flag 0x07: 12 cases, 48 of 48.
 | Mark | the slot in the counter word (bits 2-5, one a slot) |
 | The party | keeps its own move and PP there, so Mimic comes back after the battle |
 | Fails | with no last move, a move the user knows, or Metronome, Struggle, Sketch, Mimic and Chatter (0x0226EC5C) |
-| Then | only the pass at the end, success or not |
+| After the move, whether it copies or fails | only the pass at the end (`playMimic` in effects_other.cpp makes one pass either way) |
 | The engine | clears a battler's last move as it comes in (`guess`) |
 | The AI | one load under flag 0, nothing else |
 

@@ -14,7 +14,7 @@ from battle_case import (ABILITY, ACID, AS_WATER, BLIZZARD, BONDING, BURNED, Cas
 
 CASES: dict[str, Case] = {}
 
-# Stat-stage moves (battle.md, Stat stages): the player uses one in slot 0 every turn, raising its own stage or
+# Stat-stage moves (battle.md, Stat-stage moves): the player uses one in slot 0 every turn, raising its own stage or
 # lowering the wild Starly's, eight turns, past the limit for most; or the Starly, or the trainer's Pokémon, has stat
 # moves beside Tackle, so its choice and the stages change the damage, the order and the hits.
 STAT_SELF = {"withdraw": 110, "growth": 74, "double-team": 104, "defense-curl": 111, "swords-dance": 14,

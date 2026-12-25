@@ -826,18 +826,20 @@ Evidence: `battle_doubles.py`'s captivate cases, with Ralts made female (the nib
 
 ## Destiny Bond
 
-**Effect 98** (Destiny Bond, move 194, the user). The rules are `likely`, from the explainer (the clear at
-0x0224E7F4; the take-down in the faint loop after an action, sub_seq 83), and `confirmed` by the dbond cases (below).
+**Effect 98** (Destiny Bond, move 194, the user). The rules are the explainer's reading (the clear at 0x0224E7F4; the
+take-down in the faint loop after an action, sub_seq 83). A row is `confirmed` where the dbond cases (below) play it,
+as `battle_cases_moves.py` names what each case plays; the others stay `likely`.
 
-| Rule |
-|---|
-| Sets the user's condition bit 0x02000000 (battler +0x70), with no draw of its own and no failure, and two passes, as a status that lands |
-| The bit is cleared as its holder next acts, before the checks that can stop the move (sleep, paralysis, confusion) |
-| It is cleared with the rest of the condition word at a switch or a faint |
-| It is not cleared at the turn's end, so a bond made after the foe's hit still holds when the foe hits first next turn |
-| When a foe's action knocks the holder out, the foe's HP goes to 0 and it faints after the holder |
-| A faint at the turn's end (poison, a burn) does not take the foe down |
-| No draw |
+| Rule | Confidence |
+|---|---|
+| Sets the user's condition bit 0x02000000 (battler +0x70), with no draw of its own and no failure, and two passes, as a status that lands | `confirmed` |
+| The bit is cleared as its holder next acts | `confirmed` (the longfast cases) |
+| That clear comes before the checks that can stop the move (sleep, paralysis, confusion) | `likely` |
+| It is cleared with the rest of the condition word at a switch or a faint | `likely` |
+| It is not cleared at the turn's end, so a bond made after the foe's hit still holds when the foe hits first next turn | `confirmed` (the longslow cases) |
+| When a foe's action knocks the holder out, the foe's HP goes to 0 and it faints after the holder | `confirmed` (the fast cases) |
+| A faint at the turn's end (poison, a burn) does not take the foe down | `likely` |
+| No draw | `confirmed` |
 
 | Cases (`battle_turns.py` dbond) | Result |
 |---|---|
@@ -917,16 +919,19 @@ it cannot touch (flag 0 skips the immunity test for it, the explainer reads). Th
 
 ## Psywave
 
-**Effect 88** (Psywave, move 149, a foe). The rules are `likely`, from the explainer (the draw at 0x02242C91), and
-`confirmed` by the psywave cases (below).
+**Effect 88** (Psywave, move 149, a foe). The rules are the explainer's reading (the draw at 0x02242C91). A row is
+`confirmed` where the psywave cases (below: the player at level 30, the wild Starly, at which Psywave is neutral) play
+it; the others stay `likely`.
 
-| Rule |
-|---|
-| Fixed damage of the user's level times *n* over 10, rounded down and at least 1 |
-| *n* is a draw modulo 11 plus 5 (5 to 15) |
-| No critical hit, damage roll or type multiplier |
-| A type the move cannot touch takes nothing, as other fixed damage (battle.md, Fixed damage) |
-| The Psywave draw comes before the accuracy draw, and is made when the move misses |
+| Rule | Confidence |
+|---|---|
+| Fixed damage of the user's level times *n* over 10, rounded down | `confirmed` |
+| At least 1 (at level 30 the least is 15) | `likely` |
+| *n* is a draw modulo 11 plus 5 (5 to 15) | `confirmed` |
+| No critical hit and no damage roll | `confirmed` |
+| No type multiplier | `likely` |
+| A type the move cannot touch takes nothing, as other fixed damage (battle.md, Fixed damage) | `likely` |
+| The Psywave draw comes before the accuracy draw, and is made when the move misses | `confirmed` |
 
 Evidence: `battle_turns.py`'s psywave cases, the player's Psywave at level 30 against the Starly: 8 cases, 40 of 40
 turns the same, 5 of them misses; with the Psywave draw after the accuracy draw, 2 of 7.
