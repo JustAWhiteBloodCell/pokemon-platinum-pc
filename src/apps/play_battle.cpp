@@ -143,6 +143,7 @@ rom::Result<void> Game::afterTurn(sim::wild::State wild) {
 		putUpFloors(state.zone, std::nullopt, wild.field);
 	}
 	if (ended) {
+		journalBattle(wild, scripts);
 		beginEvolution(wild);
 	}
 	if (state.zone != state_.zone) {
@@ -195,6 +196,9 @@ rom::Result<void> Game::whiteOut(const sim::wild::State &wild, sim::FieldState &
 	scripts.turnToPlayer = false;
 	scripts.message.reset();
 	// The respawn is a warp: the zone's entry and the field's start (field-movement.md, Level scripts).
+	if (auto told = journalZone(left.zone, state.zone, false, scripts); !told) {
+		return told;
+	}
 	if (auto entered = enterZone(state, scripts); !entered) {
 		return entered;
 	}

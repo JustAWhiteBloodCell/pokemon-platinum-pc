@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "formats/save_journal.h"
 #include "formats/save_parts.h"
 #include "script/watch.h"
 #include "frontier/state.h"
@@ -352,9 +353,12 @@ struct ScriptState {
 	// The Tower points record (section 23 + 0x954) once a command changed it (477, 479, the Frontier's 132), over the
 	// save's; its battle points (+ 0) are kept as pointsNow instead.
 	std::optional<std::array<std::uint8_t, kTowerPointsBytes>> towerPoints;
-	// The list 461 writes once flag `kJournalFlag` is set (script-commands/400-499.md, Command 461): up to four words,
-	// kind | parameter << 16, oldest first.
-	std::array<std::uint32_t, 4> journal{};
+	// The journal's newest page (saves.md, The journal), written only while flag `kJournalFlag` is set: 461 and play add
+	// to it; and the wild battles won since the last map load, which its line of a beaten Pokémon counts.
+	formats::JournalPage journal{};
+	std::uint8_t mapWins = 0;
+	// What the open mart's visit bought and sold so far (script::journal::traded), for the journal's line.
+	std::uint8_t martBought = 0, martSold = 0;
 	// The honey trees (script-commands/200-299.md, Commands 295-298): play gives the save's, takes the clock's minutes off
 	// them and writes them back.
 	formats::Honey honey{};

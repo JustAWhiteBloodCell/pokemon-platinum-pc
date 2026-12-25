@@ -65,6 +65,11 @@ using SceneAnimationOf = std::function<std::optional<SceneAnimation>(std::uint16
 // Row K of the Battle Frontier's scene table, or none past it.
 using FrontierSceneOf = std::function<std::optional<formats::frontier::Scene>(std::uint8_t scene)>;
 
+// The period of the day an hour falls in (script-commands/400-499.md, Command 438): 0 from 4:00, 1 from 10:00, 2 from
+// 17:00, 3 from 20:00 and 4 from midnight.
+inline constexpr std::array<std::uint8_t, 24> kDayPeriods{4, 4, 4, 4, 0, 0, 0, 0, 0, 0, 1, 1,
+													   1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3};
+
 // What sound `number` of the sound archive plays on: its player, and the sequencer updates it lasts (none: it never
 // ends; formats::sound::updatesToEnd).
 struct SoundLength {

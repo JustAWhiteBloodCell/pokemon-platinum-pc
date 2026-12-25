@@ -607,7 +607,7 @@ void bag1() {
 		n.entry(0);
 		n.op(addJournal).u16(16).u16(0).u16(0).u16(0).u16(0).op(cmd::end);
 		script::ScriptState none;
-		PT_CHECK(runAll(none, n.done()) && none.journal == (std::array<std::uint32_t, 4>{}));
+		PT_CHECK(runAll(none, n.done()) && none.journal == formats::JournalPage{});
 		Builder f(1);
 		f.entry(0);
 		f.op(giveJournal);
@@ -628,7 +628,10 @@ void bag1() {
 		std::vector<List> got;
 		for (std::size_t k = 0; k < chain.size(); ++k) {
 			PT_CHECK(script::step(s, commands, one(file), {}));
-			got.push_back(s.journal);
+			List words{};
+			std::ranges::transform(s.journal.deeds, words.begin(),
+								   [](const formats::JournalDeed &deed) { return deed.kind | std::uint32_t{deed.value} << 16; });
+			got.push_back(words);
 		}
 		PT_CHECK(got == want && !s.contexts.empty() && *script::flag(s, script::kJournalFlag));
 		PT_CHECK(script::step(s, commands, one(file), {}) && s.contexts.empty());

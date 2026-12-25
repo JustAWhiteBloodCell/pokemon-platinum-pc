@@ -8,6 +8,7 @@
 #include "formats/dex.h"
 #include "script/tv.h"
 #include "sim/contest_stage.h"
+#include "script/journal.h"
 #include "sim/distortion.h"
 #include "sim/evolution.h"
 #include "sim/honey.h"
@@ -87,7 +88,7 @@ public:
 	[[nodiscard]] rom::Result<bool> buy(std::uint16_t item, std::uint16_t count);
 	[[nodiscard]] rom::Result<std::uint32_t> sell(std::uint16_t item, std::uint16_t count);
 	// The mart closes and its script goes on at the next step.
-	void closeShop() { scripts_.shop.reset(); }
+	void closeShop();
 	// The shop of goods a script opened (commands 329, 330 and 728), which waits until closeGoodsShop(): what it sells
 	// (shop-screen.md, Shops of goods). An error when none is open or the ROM's list is refused.
 	[[nodiscard]] rom::Result<GoodsStock> goodsStock() const;
@@ -597,6 +598,18 @@ private:
 	PoffinCase poffinCase_ = emptyPoffinCase();  // section 16's Poffin case: the save's, with 649's Poffins
 	std::optional<std::uint16_t> giftWord_;  // 304's word for save section 14's record 0, once a script gives one
 	sim::honey::Tables honeyTables_;
+	// The journal's lines of a battle just over (play_journal.cpp): the last Pokémon met, and the last trainer beaten.
+	void journalBattle(const sim::wild::State &after, script::ScriptState &scripts) const;
+	// Gives the journal's newest page today's date, or begins a new one when it is another day's.
+	void openJournal();
+	// The day of the page that 460 gives in this step.
+	void journalGiven(const sim::FieldState &state, script::ScriptState &scripts) const;
+	// A map load's lines, before the zone's entry: a town's first time, or what was left or entered by a warp.
+	[[nodiscard]] rom::Result<void> journalZone(std::uint16_t left, std::uint16_t zone, bool walked,
+												script::ScriptState &scripts) const;
+	// The line of a move used from the party's menu; `to` is the zone Fly goes to.
+	void journalMove(sim::PartyUse use, std::uint16_t to, script::ScriptState &scripts) const;
+	script::journal::Tables journalTables_;
 	sim::clock::Stored clock_;      // the game clock's record: the last reading ticked on and the day count
 	sim::clock::Moment clockStart_;  // the RTC's reading when play began, an input (PlayOptions::date, hour, ...)
 	std::uint64_t clockFrames_ = 0;  // frames counted since, which move the RTC

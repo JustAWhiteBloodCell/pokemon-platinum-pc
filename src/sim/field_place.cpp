@@ -383,6 +383,22 @@ Result<void> FieldWorld::entered(std::uint16_t zone, script::ScriptState &script
 	return {};
 }
 
+Result<bool> FieldWorld::newTown(std::uint16_t zone, const script::ScriptState &scripts) {
+	auto towns = source_->towns();
+	if (!towns) {
+		return std::unexpected(towns.error());
+	}
+	const auto town = std::ranges::find_if(*towns, [&](const Town &t) { return t.zone == zone && t.opensOnEntry; });
+	if (town == towns->end()) {
+		return false;
+	}
+	auto open = script::flag(scripts, static_cast<std::uint16_t>(firstTownFlag + town->number));
+	if (!open) {
+		return fail(open.error().message);
+	}
+	return !*open;
+}
+
 Result<std::vector<Location>> FieldWorld::flyTowns(const script::ScriptState &scripts) {
 	auto towns = source_->towns();
 	if (!towns) {

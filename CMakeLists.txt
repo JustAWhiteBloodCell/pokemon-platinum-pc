@@ -141,13 +141,19 @@ add_test(NAME frontier_effects COMMAND frontier_effects_test)
 add_executable(frontier_screen_test tests/frontier_screen_test.cpp)
 target_link_libraries(frontier_screen_test PRIVATE pt_frontier)
 add_test(NAME frontier_screen COMMAND frontier_screen_test)
-# Running the game's scripts: contexts, variables, flags and command meanings (docs/design/script-runner.md).
 # The honey trees (docs/re/script-commands/200-299.md, Commands 295-298).
 add_library(pt_honey STATIC src/sim/honey.cpp)
 target_link_libraries(pt_honey PUBLIC pt_rom pt_fs)
 add_executable(honey_test tests/honey_test.cpp)
 target_link_libraries(honey_test PRIVATE pt_honey)
 add_test(NAME honey COMMAND honey_test)
+# What the player's journal keeps (docs/re/saves.md, The journal).
+add_library(pt_journal STATIC src/script/journal.cpp)
+target_link_libraries(pt_journal PUBLIC pt_rom)
+add_executable(journal_test tests/journal_test.cpp)
+target_link_libraries(journal_test PRIVATE pt_journal)
+add_test(NAME journal COMMAND journal_test)
+# Running the game's scripts: contexts, variables, flags and command meanings (docs/design/script-runner.md).
 add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp src/script/state_frontier.cpp src/script/state_castle.cpp src/script/state_arcade.cpp src/script/state_facility_battle.cpp src/script/state_items.cpp
 	src/script/state_screens.cpp src/script/state_ribbons.cpp src/script/state_records.cpp src/script/runner.cpp src/script/command_parts.cpp
 	src/script/commands.cpp src/script/commands_sound.cpp src/script/commands_text.cpp src/script/commands_menu.cpp
@@ -159,7 +165,7 @@ add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp 
 	src/script/commands_tv.cpp src/script/commands_groups.cpp src/script/commands_link.cpp src/script/commands_chatot.cpp src/script/commands_tv_set.cpp src/script/commands_underground.cpp src/script/commands_dex.cpp src/script/phrase_words.cpp
 	src/script/commands_battle.cpp src/script/commands_honey.cpp src/script/shop.cpp src/script/score.cpp src/script/looks.cpp
 	src/script/contest.cpp src/script/commands_contest.cpp)
-target_link_libraries(pt_script PUBLIC pt_events pt_sound pt_battledata pt_frontier_formats pt_watch)
+target_link_libraries(pt_script PUBLIC pt_journal pt_events pt_sound pt_battledata pt_frontier_formats pt_watch)
 # The Battle Frontier's script engine (docs/re/frontier-scripts.md).
 add_library(pt_frontier STATIC src/frontier/engine.cpp src/frontier/facility.cpp src/frontier/castle.cpp src/frontier/castle_screens.cpp
 	src/frontier/arcade.cpp src/frontier/arcade_board.cpp src/frontier/commands_arcade.cpp
@@ -506,7 +512,7 @@ add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_zone_music.cpp s
 	src/apps/play_drawing.cpp src/apps/play_drawing_field.cpp src/apps/play_drawing_league.cpp src/apps/play_drawing_marks.cpp
 	src/apps/play_drawing_water.cpp src/apps/play_drawing_bags.cpp src/apps/play_drawing_floating.cpp src/apps/play_drawing_canalave.cpp src/apps/play_message.cpp
 	src/apps/play_berries.cpp src/apps/play_party.cpp src/apps/play_contest.cpp
-	src/apps/play_save.cpp src/apps/play_watch.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp src/apps/play_step_end.cpp src/apps/play_tv.cpp src/apps/play_heard.cpp src/apps/play_mud.cpp src/apps/play_drop.cpp src/apps/play_fishing.cpp
+	src/apps/play_save.cpp src/apps/play_watch.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp src/apps/play_step_end.cpp src/apps/play_tv.cpp src/apps/play_heard.cpp src/apps/play_mud.cpp src/apps/play_drop.cpp src/apps/play_fishing.cpp src/apps/play_journal.cpp
 	src/apps/play_day_care.cpp src/apps/evolution_game.cpp src/apps/play_boxes.cpp src/apps/box_screen.cpp
 	src/apps/play_distortion.cpp src/apps/play_map_block.cpp src/apps/play_frontier.cpp src/apps/play_facility.cpp)
 target_link_libraries(pt_play_core PUBLIC pt_frontier pt_contest pt_berries pt_sim pt_wild pt_eggs pt_day_care pt_mart pt_assets pt_render pt_save pt_text pt_player_options pt_new_game pt_trade)

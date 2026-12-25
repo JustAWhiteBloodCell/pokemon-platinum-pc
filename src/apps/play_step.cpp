@@ -175,6 +175,7 @@ rom::Result<void> Game::frame(const sim::FieldInput &input, bool confirm, bool h
 		const bool rode = distortion_ && sim::distortion::carries(*distortion_, state.distortionField);
 		putUpFloors(next->zone, rode ? std::optional(state.zone) : std::nullopt, wild.field);
 	}
+	journalGiven(*next, scripts);
 	state_ = std::move(*next);
 	clock_ = clock;
 	hour_ = clock_.last.hour;  // the stored hour, as most of the game reads it
@@ -406,6 +407,9 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 	}
 	// 190's warp, as any warp: the zone's entry, then the field's start (field-movement.md, Level scripts).
 	if (state.zone != zoneBefore) {
+		if (auto noted = journalZone(zoneBefore, state.zone, false, scripts); !noted) {
+			return noted;
+		}
 		if (auto entered = enterZone(state, scripts); !entered) {
 			return entered;
 		}
@@ -648,14 +652,17 @@ rom::Result<void> Game::enterFrom(const sim::FieldState &state, sim::FieldState 
 	// (field-movement.md, Level scripts).
 	if (next.zone != state.zone) {
 		script::zoneMusicStarts(scripts);
-		if (auto entered = enterZone(next, scripts); !entered) {
-			return entered;
-		}
 		// A walk across the border, or a lift's ride or a wall walk in the Distortion World into the zone below or
 		// above.
 		const bool walked = std::abs(next.x - state.x) + std::abs(next.z - state.z) == 1 ||
 							(distortion_ && sim::distortion::carries(*distortion_, state.distortionField) &&
 							 sim::distortion::carries(*distortion_, next.distortionField));
+		if (auto told = journalZone(state.zone, next.zone, walked, scripts); !told) {
+			return told;
+		}
+		if (auto entered = enterZone(next, scripts); !entered) {
+			return entered;
+		}
 		if (!walked) {
 			if (auto started = startField(next, scripts); !started) {
 				return started;

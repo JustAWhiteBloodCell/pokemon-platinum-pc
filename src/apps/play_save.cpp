@@ -380,6 +380,7 @@ formats::Save Game::liveSave() const {
 	if (scripts_.specialSlot) {
 		s.specialSlot = *scripts_.specialSlot;  // 754's reset (script-commands/700-799.md, Command 754)
 	}
+	s.journal.front() = scripts_.journal;
 	s.dexGiven = scripts_.dexGiven ? 1 : 0;
 	s.dexGenders = scripts_.dexGenders ? 1 : 0;
 	s.dexLanguages = scripts_.dexLanguages ? 1 : 0;
@@ -466,6 +467,7 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	if (scripts_.specialSlot) {
 		s.specialSlot = *scripts_.specialSlot;  // 754's reset (script-commands/700-799.md, Command 754)
 	}
+	s.journal.front() = scripts_.journal;
 	s.dexGiven = scripts_.dexGiven ? 1 : 0;
 	s.dexGenders = scripts_.dexGenders ? 1 : 0;
 	s.dexLanguages = scripts_.dexLanguages ? 1 : 0;

@@ -37,8 +37,7 @@ namespace pt::sim {
 using rom::Error;
 using rom::Result;
 
-// One of the zone's people as the field keeps them (the drawing only reads them). Placed from the
-// zone's event file on entering the zone.
+// One of the zone's people as the field keeps them, placed from its event file on entering; the drawing only reads them.
 struct Person {
 	std::uint16_t index = 0;  // in the zone's event file
 	std::uint16_t id = 0;     // the event's id, what scripts name the person by (events.md)
@@ -638,6 +637,7 @@ public:
 							 std::uint16_t number);
 	// The towns Fly may go to, as their outside tiles facing down, in the table's order: those whose flag is set.
 	Result<std::vector<Location>> flyTowns(const script::ScriptState &scripts);
+	Result<bool> newTown(std::uint16_t zone, const script::ScriptState &scripts);  // entering `zone` opens it for Fly
 	// Whether the zone is outdoors: its grid is the overworld's (0).
 	Result<bool> outdoors(std::uint16_t zone);
 	// The script number the zone's level scripts give for `kind`, if any: for Entry, Built and Start the first entry of

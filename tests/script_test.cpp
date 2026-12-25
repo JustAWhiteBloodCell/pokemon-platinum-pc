@@ -121,7 +121,13 @@ void saveAndLoad() {
 	s.frontierRecord = script::FrontierRecord{1, 6, 9};
 	s.towerRecord = script::TowerRecord{1, 0x105};
 	s.menu = script::Menu{20, 1, 1, true, 0x8004, 361, {{0, 7}, {1, 9}}, true, 3, true, false};
-	s.journal = {0x10, 0x50013, 0, 0};
+	s.journal = {.year = 26, .month = 12, .weekday = 4, .day = 24, .zone = 411, .pokemonKind = 1, .pokemonLook = 0x46,
+				 .pokemonSpecies = 396, .trainer = 3, .trainerZone = 412};
+	s.journal.deeds = {{{0x10, 0, 0}, {10, 246, 5}}};
+	s.journal.link[7] = 9;
+	s.mapWins = 4;
+	s.martBought = 2;
+	s.martSold = 1;
 	s.group1[0] = script::Record{1, 3, {}, 0, 0};
 	s.kindBytes = {0, 5, 0, 0, 1, 0};
 	s.group2[1] = script::Record{6, 2, {4, 1, 1, 26}, 5, 1};

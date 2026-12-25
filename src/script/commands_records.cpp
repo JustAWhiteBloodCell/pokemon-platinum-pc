@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "script/command_parts.h"
+#include "script/journal.h"
 #include "script/movement.h"
 
 namespace pt::script {
@@ -51,20 +52,8 @@ Result<Flow> onAddJournal(Machine &m) {
 	if (!plain && !withParameter) {
 		return Flow::Yield;
 	}
-	const std::uint32_t word = kind | (withParameter ? std::uint32_t{v[1]} << 16 : 0);
-	constexpr std::uint32_t kKindBits = 0x3F;
-	auto &list = m.state().journal;
-	const auto used = std::ranges::find_if(list, [](std::uint32_t w) { return (w & kKindBits) == 0; });
-	const std::size_t count = static_cast<std::size_t>(used - list.begin());
-	if (count > 0 && list[count - 1] == word) {
-		return Flow::Yield;
-	}
-	if (count < list.size()) {
-		list[count] = word;
-	} else {
-		std::shift_left(list.begin(), list.end(), 1);
-		list.back() = word;
-	}
+	script::journal::write(m.state().journal,
+						{.kind = static_cast<std::uint8_t>(kind), .value = withParameter ? v[1] : std::uint16_t{0}});
 	return Flow::Yield;
 }
 

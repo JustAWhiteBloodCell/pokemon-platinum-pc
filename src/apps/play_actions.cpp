@@ -630,6 +630,7 @@ rom::Result<void> Game::use(sim::PartyUse use, std::uint8_t slot, std::optional<
 	if (auto used = world_->use(state, scripts, files_, partyOf(wild_), use, slot, to); !used) {
 		return std::unexpected(used.error());
 	}
+	journalMove(use, to ? to->zone : state_.zone, scripts);
 	state_ = std::move(state);
 	scripts_ = std::move(scripts);
 	return {};
@@ -641,20 +642,6 @@ void Game::saveFinished(std::optional<std::vector<std::uint8_t>> written) {
 	if (written) {
 		saveFile_ = std::move(*written);
 	}
-}
-
-rom::Result<bool> Game::buy(std::uint16_t item, std::uint16_t count) {
-	if (!scripts_.shop) {
-		return std::unexpected(Error{"no mart is open"});
-	}
-	return sim::mart::buy(wild_.bag, wild_.money, prices_, wildWorld_->itemPockets, item, count);
-}
-
-rom::Result<std::uint32_t> Game::sell(std::uint16_t item, std::uint16_t count) {
-	if (!scripts_.shop) {
-		return std::unexpected(Error{"no mart is open"});
-	}
-	return sim::mart::sell(wild_.bag, wild_.money, prices_, wildWorld_->itemPockets, item, count);
 }
 
 }  // namespace pt::apps

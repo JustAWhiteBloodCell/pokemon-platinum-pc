@@ -10,6 +10,7 @@
 #include <sstream>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "apps/field_menu.h"
@@ -454,6 +455,7 @@ void sweetScent(const rom::Image &image) {
 	lead.level = 6;
 	lead.hp = lead.maxHp = 23;
 	lead.moves = {33, 230, 0, 0};
+	PT_CHECK(script::setFlag(options.scripts, script::kJournalFlag, true));
 	options.party = {lead};
 	const auto ends = [&](std::int32_t x) {
 		options.at = std::array<std::int32_t, 2>{x, 854};
@@ -466,6 +468,9 @@ void sweetScent(const rom::Image &image) {
 		g.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u});
 		PT_CHECK(g.checkUse(sim::PartyUse::SweetScent) == sim::UseCheck::Allowed);
 		PT_CHECK(g.use(sim::PartyUse::SweetScent, 0).has_value());
+		// The journal's line of it (saves.md, The journal): the move's kind and the zone.
+		const formats::JournalDeed &told = g.scripts().journal.deeds[0];
+		PT_CHECK(told.kind == std::to_underlying(script::journal::Kind::SweetScent) && told.value == g.state().zone);
 		int frame = 1;
 		for (; frame < sim::sweetScentFrames + 10 && !g.battle() && g.scripts().contexts.empty(); ++frame) {
 			PT_CHECK(g.step({}).has_value());

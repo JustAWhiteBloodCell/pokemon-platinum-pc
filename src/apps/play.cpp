@@ -281,6 +281,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(honey.error());
 	}
 	game->honeyTables_ = *honey;
+	auto journal = script::journal::readTables(image);
+	if (!journal) {
+		return std::unexpected(journal.error());
+	}
+	game->journalTables_ = *journal;
 	auto swarms = formats::readSwarmZones(image);
 	if (!swarms) {
 		return std::unexpected(Error{"the swarm zones: " + swarms.error().message});
@@ -503,6 +508,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	if (!game->scripts_.coins) {
 		game->scripts_.coins = 0;  // a new game's (script-commands/600-699.md, Commands 678, 681, 680 and 640)
 	}
+	game->openJournal();
 	// The trendy words the phrase screen offers (script-commands/600-699.md, Commands 637 and 639).
 	game->scripts_.trendyWords = game->phrase_.trendy;
 	// 585's wallpapers and 684's mark (script-commands/500-599.md, Command 585; 600-699.md, Command 684): the save's,

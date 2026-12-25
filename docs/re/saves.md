@@ -443,6 +443,10 @@ tens digit d of the play time's minutes, not the last one: caught, 0 for d 0, 2,
 3, 5, 1 for 2, 4, else 2 (the digit `confirmed`; not every value run). The trainer's line is written at each win over one not in the list's
 table.
 
+In the engine: `script/journal.cpp` has the page's rules and the ROM's two lists (gyms and buildings), and `play_journal.cpp` writes
+the lines. The newest page is `ScriptState::journal`, which 461 writes too; the others stay as the save had them. Not written:
+3, 32 and 33 (O251).
+
 ## Chatot's cry
 
 Section 22 (block 0 + 0x64EC, 0x3EC bytes): a u32, 1 when a cry is recorded; then 1,000 bytes, 2,000 samples of 4
@@ -729,7 +733,7 @@ verified: the Pokédex's form record, a held item given or taken setting the for
 
 ## Next
 
-1. Play's own writes to the journal, the television and the mailbox ([O251](../open-items.md)).
+1. Play's own writes to the television and the mailbox ([O251](../open-items.md)).
 
 ## The reader
 

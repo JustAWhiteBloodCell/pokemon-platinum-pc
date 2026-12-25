@@ -379,6 +379,25 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	// The trendy words come from section 34 for 637 and 639 (script-commands/600-699.md, Commands 637 and 639).
 	PT_CHECK(save && apps::Game::create(image, options) &&
 			 (*apps::Game::create(image, options))->scripts().trendyWords == save->trendyUnlocked);
+	// The journal (saves.md, The journal): play starting from a save begins the day's page, and the last page's lines go
+	// down with it; without the flag 460 sets, nothing changes.
+	for (const bool given : {false, true}) {
+		apps::PlayOptions kept = options;
+		formats::JournalPage &old = kept.startSave->journal.front();
+		old = {.year = 25, .month = 3, .weekday = 2, .day = 4, .zone = 9};
+		old.deeds[0] = {.kind = 3};
+		const formats::JournalPage was = old;
+		PT_CHECK(script::setFlag(kept.scripts, script::kJournalFlag, given));
+		auto g = apps::Game::create(image, kept);
+		auto bytes = g ? (*g)->saveBytes() : std::unexpected(g.error());
+		auto read = bytes ? formats::readSave(*bytes) : std::unexpected(bytes.error());
+		PT_CHECK(read && read->journal[given ? 1 : 0] == was);
+		if (read && given) {
+			const formats::JournalPage &page = read->journal.front();
+			PT_CHECK(page.year == kept.date[0] && page.month == kept.date[1] && page.day == kept.date[2]);
+			PT_CHECK(page.deeds == decltype(page.deeds){});
+		}
+	}
 	// The game clear's save adds the party to the Hall of Fame (script-commands/100-199.md, Command 176).
 	{
 		apps::PlayOptions cleared = options;

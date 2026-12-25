@@ -12,6 +12,40 @@ namespace pt::script::state_parts {
 
 namespace {
 
+void putJournal(std::vector<std::uint8_t> &out, const formats::JournalPage &p) {
+	for (const std::uint8_t b : {p.year, p.month, p.weekday, p.day, p.pokemonKind, p.pokemonLook}) {
+		put(out, b, 1);
+	}
+	for (const std::uint16_t w : {p.zone, p.pokemonSpecies, p.trainer, p.trainerZone}) {
+		put(out, w, 2);
+	}
+	for (const formats::JournalDeed &d : p.deeds) {
+		put(out, d.kind, 1);
+		put(out, d.second, 2);
+		put(out, d.value, 2);
+	}
+	for (const std::uint8_t b : p.link) {
+		put(out, b, 1);
+	}
+}
+
+void getJournal(Reader &r, formats::JournalPage &p) {
+	for (std::uint8_t *b : {&p.year, &p.month, &p.weekday, &p.day, &p.pokemonKind, &p.pokemonLook}) {
+		*b = static_cast<std::uint8_t>(r.get(1));
+	}
+	for (std::uint16_t *w : {&p.zone, &p.pokemonSpecies, &p.trainer, &p.trainerZone}) {
+		*w = static_cast<std::uint16_t>(r.get(2));
+	}
+	for (formats::JournalDeed &d : p.deeds) {
+		d.kind = static_cast<std::uint8_t>(r.get(1));
+		d.second = static_cast<std::uint16_t>(r.get(2));
+		d.value = static_cast<std::uint16_t>(r.get(2));
+	}
+	for (std::uint8_t &b : p.link) {
+		b = static_cast<std::uint8_t>(r.get(1));
+	}
+}
+
 void saveLegend(std::vector<std::uint8_t> &out, const LegendRun &run) {
 	put(out, run.part, 1);
 	put(out, run.frame, 4);
@@ -115,9 +149,10 @@ void saveScreens(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	for (const GroundShow g : s.groundShows) {
 		put(out, static_cast<std::uint8_t>(g), 1);
 	}
-	for (const std::uint32_t w : s.journal) {
-		put(out, w, 4);
-	}
+	putJournal(out, s.journal);
+	put(out, s.mapWins, 1);
+	put(out, s.martBought, 1);
+	put(out, s.martSold, 1);
 	for (const std::uint8_t k : s.kindBytes) {
 		put(out, k, 1);
 	}
@@ -357,9 +392,10 @@ Result<void> loadScreens(Reader &r, ScriptState &s) {
 		}
 		s.groundShows.push_back(static_cast<GroundShow>(g));
 	}
-	for (std::uint32_t &w : s.journal) {
-		w = static_cast<std::uint32_t>(r.get(4));
-	}
+	getJournal(r, s.journal);
+	s.mapWins = static_cast<std::uint8_t>(r.get(1));
+	s.martBought = static_cast<std::uint8_t>(r.get(1));
+	s.martSold = static_cast<std::uint8_t>(r.get(1));
 	for (std::uint8_t &k : s.kindBytes) {
 		k = static_cast<std::uint8_t>(r.get(1));
 	}

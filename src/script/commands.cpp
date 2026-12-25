@@ -400,16 +400,15 @@ Result<Flow> onNothing505(Machine &m) {
 
 // 438 (script-commands/400-499.md, Command 438): the period of the day the hour falls in.
 Result<Flow> onTimeOfDay(Machine &m) {
-	constexpr std::array<std::uint8_t, 24> kPeriods{4, 4, 4, 4, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3};
 	auto out = m.u16();
 	if (!out) {
 		return std::unexpected(out.error());
 	}
 	const auto hour = m.input().hour;
-	if (!hour || *hour >= kPeriods.size()) {
+	if (!hour || *hour >= kDayPeriods.size()) {
 		return fail("438 needs the clock's hour");
 	}
-	if (auto set = setVariable(m.state(), *out, kPeriods.at(*hour)); !set) {
+	if (auto set = setVariable(m.state(), *out, kDayPeriods.at(*hour)); !set) {
 		return std::unexpected(set.error());
 	}
 	return Flow::Continue;
