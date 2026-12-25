@@ -205,7 +205,8 @@ colours, and the marking map shows the player (O91 has what is left). None is ye
   step what the keys would: moving over a row of the YES/NO or of a menu (72's columns and 68's list included) aims
   the cursor there, and the step presses a direction toward it every other step; a click also presses A once the
   cursor is there. While a message is open with no menu, a click presses A. A direction from the keys drops the aim.
-  Tested in `pointing_test` (`scriptPrompts`) on synthetic script states.
+  A click on the Pokétch's panel is the panel's alone. Tested in `pointing_test` (`scriptPrompts`) on synthetic
+  script states, and in play in `time_machine_replay_test`: the save script's NO, by the mouse alone.
 - **Engine.** Speed, render mode, screens and saves in a small overlay; the controls screen (above) rebinds by
   pressing the new control.
 - **Names.** Built: the naming screen ([intro.md](intro.md)) takes letters, digits and space typed on the keyboard,

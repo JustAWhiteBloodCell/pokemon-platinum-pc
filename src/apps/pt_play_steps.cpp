@@ -140,7 +140,7 @@ void PlaySteps::keepGood(const apps::Game &game) {
 }
 
 bool PlaySteps::whole(const apps::Game &game, const Stepped &did) const {
-	return battle->active(game) ? battle->atChoice() : did.field && !did.trade && !evolution.screen() && poketch.resting();
+	return battle->active(game) ? battle->atChoice() : did.field && !did.trade && !evolution.screen() && poketch.resting() && scriptPointer_.idle();
 }
 
 // The battle has the frame: the field waits (pc.md R2, R3).
@@ -257,8 +257,8 @@ Result<Stepped> PlaySteps::step(apps::Game &game, const apps::StepInput &in, con
 			std::fprintf(stderr, "pt_play: %s\n", e.c_str());
 		}
 	} else {
-		// The menus had the pointer first.
-		if (auto stepped = stepField(game, in, {}, panelFocused); !stepped) {
+		const input::Pointer pointer = poketch.under(in.pointer, game) ? input::Pointer{} : in.pointer;
+		if (auto stepped = stepField(game, in, pointer, panelFocused); !stepped) {
 			return std::unexpected(stepped.error());
 		}
 		did.field = true;

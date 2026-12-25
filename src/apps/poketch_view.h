@@ -34,6 +34,8 @@ public:
 	// The panel's overlay while it is shown, the Pokétch given.
 	[[nodiscard]] rom::Result<std::optional<PlayDrawing::Overlay>> overlay(render::Renderer &renderer, const Game &game);
 	[[nodiscard]] const PoketchScreen &screen() const { return screen_; }
+	// Whether the pointer is on the panel, which lies over the field's prompts.
+	[[nodiscard]] bool under(const input::Pointer &pointer, const Game &game) const;
 	// Whether memory() is all of the panel that the game can feel: no key or mouse is at work on it.
 	[[nodiscard]] bool resting() const { return !screen_.focused && !screen_.lastDot && !screen_.markHeld; }
 	[[nodiscard]] PanelMemory memory() const { return {screen_.shown, screen_.button, screen_.roulette}; }

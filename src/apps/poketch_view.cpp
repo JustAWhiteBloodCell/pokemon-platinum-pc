@@ -8,6 +8,7 @@
 #include <string>
 
 #include "apps/menu_draw.h"
+#include "apps/pointing.h"
 #include "apps/poketch_parts.h"
 
 namespace pt::apps {
@@ -96,6 +97,12 @@ void PoketchView::remember(const PanelMemory &memory, script::watch::App app) {
 									? script::watch::kMarks
 									: static_cast<std::size_t>(poketch_parts::appPanel(app).buttons.count());
 	screen_.button = memory.button < buttons ? memory.button : std::uint8_t{0};
+}
+
+bool PoketchView::under(const input::Pointer &pointer, const Game &game) const {
+	const auto at = pointing::pixel(pointer);
+	return at && screen_.shown && game.scripts().watch.given && (*at)[0] >= static_cast<int>(kScreenWidth - kPoketchWidth) &&
+		   (*at)[1] >= static_cast<int>(kPoketchTop) && (*at)[1] < static_cast<int>(kPoketchTop + kPoketchHeight);
 }
 
 PoketchText PoketchView::text(const Game &game) const {

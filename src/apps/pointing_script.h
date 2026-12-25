@@ -38,6 +38,8 @@ public:
 	// Each step: the direction toward the aim in `input`, and `confirm` where A is due. A direction from the keys
 	// drops the aim.
 	void step(const script::ScriptState &scripts, sim::FieldInput &input, bool &confirm);
+	// Nothing asked for is still to be done.
+	[[nodiscard]] bool idle() const { return !aim_ && !confirm_ && !pressedLast_; }
 
 private:
 	std::optional<std::uint8_t> aim_;

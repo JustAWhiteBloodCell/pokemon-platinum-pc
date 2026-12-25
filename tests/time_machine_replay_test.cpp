@@ -65,10 +65,12 @@ struct Player {
 	apps::StarterText text;
 	std::uint8_t speed = 1;
 	std::uint16_t drainMs = apps::kDrainMs;
+	input::Pointer mouse;  // the next step's
 
 	// `during`: what goes wrong within the step.
 	void step(const input::Actions &pressed, const input::Actions &held = {}, const std::function<void()> &during = {}) {
-		const apps::StepInput in{.held = held, .pressed = pressed, .confirm = input::has(pressed, Action::Confirm),
+		const apps::StepInput in{.held = held, .pressed = pressed, .pointer = std::exchange(mouse, {}),
+								 .confirm = input::has(pressed, Action::Confirm),
 								 .stoodStill = !steps->fieldHadStep(), .speed = speed, .drainMs = drainMs};
 		time->record(in);
 		const auto did = steps->step(*game, in, text);
@@ -93,6 +95,11 @@ struct Player {
 			step({}, only(i / 60 % 2 == 0 ? Action::Right : Action::Left));
 		}
 		PT_CHECK(steps->battle->active(*game));
+	}
+	// A click at a pixel of the DS's picture.
+	void click(int x, int y) {
+		mouse = {std::array{(static_cast<float>(x) + 0.5f) / 256, (static_cast<float>(y) + 0.5f) / 192}, true, true, true};
+		step({});
 	}
 	void untilChoice() {
 		for (int i = 0; i < kMostSteps && steps->battle->active(*game) && !steps->battle->atChoice(); ++i) {
@@ -169,6 +176,26 @@ rom::Result<apps::Incident> recorded(const rom::Image &image, const fs::Tree &tr
 		p.step(i % 20 == 0 ? only(Action::Cancel) : input::Actions{});
 	}
 	PT_CHECK(p.steps->fieldHadStep() && p.steps->menus.memory().first != apps::FieldEntry::Pokemon);
+	p.wait(120);
+	// SAVE from the menu, and the mouse alone in its script: clicks turn the message's pages, then one takes NO.
+	p.step(only(Action::Menu));
+	for (int i = 0; i < 10 && p.steps->menus.menu() &&
+					p.steps->menus.menu()->entries[p.steps->menus.menu()->cursor] != apps::FieldEntry::Save; ++i) {
+		p.step(only(Action::Down));
+	}
+	p.step(only(Action::Confirm));
+	const auto asks = [&] { return p.game->scripts().choice.has_value(); };
+	for (int i = 0; i < 600 && !asks(); ++i) {
+		i % 30 == 29 ? p.click(100, 170) : p.step({});
+	}
+	PT_CHECK(asks() && p.game->scripts().choice == 0);
+	p.click(apps::kYesNoAt[0] + 20, apps::kYesNoAt[1] + 8 + 16 + 3);
+	p.wait(5);
+	PT_CHECK(!asks());
+	for (int i = 0; i < 600 && !p.game->scripts().contexts.empty(); ++i) {
+		i % 30 == 29 ? p.click(100, 170) : p.step({});
+	}
+	PT_CHECK(p.game->scripts().contexts.empty());
 	p.wait(120);
 	// F9 between two steps; an error within a step; a battle left after its picture failed.
 	PT_CHECK(p.game->load(quick));
