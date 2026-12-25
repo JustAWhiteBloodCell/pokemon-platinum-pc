@@ -48,16 +48,16 @@ void roamerFlees() {
 	constexpr int kChoice = 4, kOpening = 4;
 	BattleState fast = met(5, 200);
 	auto t = step(fast, {}, d);
-	PT_CHECK(t && t->actions.empty() && fast.over && fast.ran && fast.turns == 1);
+	PT_CHECK(t && t->actions.empty() && fast.over && fast.ran && t->foeFled && fast.turns == 1);
 	PT_CHECK(fast.rng.state == after(0x5A17C3E9, kChoice + kOpening));
 	BattleState slow = met(200, 5);
 	t = step(slow, {}, d);
-	PT_CHECK(t && t->actions.size() == 1 && t->actions[0].battler == 0 && slow.over && slow.ran);
+	PT_CHECK(t && t->actions.size() == 1 && t->actions[0].battler == 0 && slow.over && slow.ran && t->foeFled);
 
 	const auto stays = [&](BattleState s) {
 		s.battlers[1].hp = s.battlers[1].maxHp;
 		const auto turn = step(s, {}, d);
-		return turn && turn->actions.size() == 2 && !s.ran;
+		return turn && turn->actions.size() == 2 && !s.ran && !turn->foeFled;
 	};
 	for (const std::uint32_t condition : {kHeld, kTrapTurn * 3}) {
 		BattleState held = met(5, 200);
@@ -79,7 +79,10 @@ void roamerFlees() {
 	BattleState failed = met(5, 200);  // the run fails, and then it flees
 	t = step(failed, {.run = true}, d);
 	constexpr int kRun = 1, kPair = 2;
-	PT_CHECK(t && t->actions.empty() && failed.ran && failed.escapes == 1);
+	PT_CHECK(t && t->actions.empty() && failed.ran && t->foeFled && failed.escapes == 1);
+	BattleState away = met(200, 5);  // the run works: the player left, not the roamer
+	t = step(away, {.run = true}, d);
+	PT_CHECK(t && away.ran && !t->foeFled);
 	PT_CHECK(failed.rng.state == after(0x5A17C3E9, kChoice + kOpening + kRun + kPair));
 
 	const auto loaded = load(save(met(1, 2)));

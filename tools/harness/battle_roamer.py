@@ -23,6 +23,8 @@ FAST, SLOW, SEED = 200, 5, 0x5A17C3E9
 TACKLE, MEAN_LOOK = 33, 212
 SHADOW_TAG, ARENA_TRAP, NO_ABILITY = 23, 71, 0
 HELD, BOUND, ASLEEP = 1 << 26, 3 << 13, 3   # Mean Look's bit, three turns bound; three turns of sleep
+FETCH = 0x0200B1EC   # a text entry is read from a bank: r1 its number (view_battle_lines.py)
+PICK, FLED = 929, 784   # entries of bank 368: read as the moves open, and as a wild Pokémon flees
 CHOICE, TIE, CHOICE_DRAWS = 0x0221FC97, 0x0221FE13, 4   # the AI's draws as it chooses, by return address
 LEAD_HP, TURNS, LONGEST = 999, 2, 250   # taps of A, 20 frames each
 MESPRIT, CRESSELIA, MOLTRES = 0, 1, 3   # records
@@ -55,7 +57,7 @@ CASES = {
 }
 
 
-def play(nds: Nds, name: str, case: Case, grass) -> bool:
+def play(nds: Nds, name: str, case: Case, grass, quiet: bool = False) -> bool:
     easy, yes = (0, 5 * 656), (er.HALF, 0x10000)
 
     def meet(n: Nds) -> None:
@@ -63,7 +65,7 @@ def play(nds: Nds, name: str, case: Case, grass) -> bool:
 
     nds.checkpoint(f"roamer-choice-{case.record}", meet, date.STATES / "grass-jit.dst", LEVEL, START_HP)
     turns: list[list[str]] = []
-    seen = {"over": False, "hp": (LEAD_HP, START_HP), "hits": 0, "pinning": False}
+    seen = {"over": False, "hp": (LEAD_HP, START_HP), "hits": 0, "pinning": False, "picked": False}
 
     def write_case() -> None:
         nds.w16(BATTLERS + SPEED, SLOW if case.foe_first else FAST)
@@ -97,22 +99,38 @@ def play(nds: Nds, name: str, case: Case, grass) -> bool:
         turns[-1].append(f"{lr:x}")
 
     def over(addr, size):
+        if not seen["over"]:
+            lines.append((nds.frame - lines[0][0] if lines else 0, "over"))
         seen["over"] = True
+
+    lines: list[tuple] = []  # the battle's texts read in the last turn: the frame, then from it, and the entry
+
+    def fetched(addr, size):
+        if turns and not seen["over"]:
+            lines.append((nds.frame, nds.register("r1")))
 
     nds.hook("write", BATTLE_RNG, drew, size=4)
     nds.hook("exec", er.AFTER_BATTLE, over)
+    nds.hook("exec", FETCH, fetched)
     for _ in range(LONGEST):
         if case.run and turns:
             nds.touch(*er.RUN_BUTTON)
             nds.run(4)
             nds.touch(None)
             nds.run(16)
+        elif quiet and any(entry == PICK for _, entry in lines):
+            if not seen["picked"]:
+                seen["picked"] = True
+                nds.press("a", frames=4, release=16)
+            nds.run(20)
         else:
             nds.press("a", frames=4, release=16)
         if seen["over"] or len(turns) > TURNS:
             break
     nds.hook("write", BATTLE_RNG, None, size=4)
     nds.hook("exec", er.AFTER_BATTLE, None)
+    nds.hook("exec", FETCH, None)
+    print(f"  {name} lines{' with no key' if quiet else ''}: {lines}", flush=True)
     played = turns[:TURNS]
     for k, turn in enumerate(played):
         print(f"  {name} turn {k + 1}: draws {len([d for d in turn if d != '|'])}: {' '.join(turn)}", flush=True)
@@ -131,6 +149,8 @@ def main() -> int:
     nds = Nds(sys.argv[1], jit=False, battery=ROOT / ".harness/battery/field_timing")
     nds.load(date.STATES / "grass-jit.dst")
     grass = (nds.u32(date.BLOCK0 + date.ZONE_AT), *date.tile(nds))
+    if sys.argv[2:] == ["quiet"]:   # the lines read as it leaves, with no key pressed after the turn's choice
+        return sum(not play(nds, name, CASES[name], grass, True) for name in ("faster", "slower"))
     names = sys.argv[2:] or list(CASES)
     failed = sum(not play(nds, name, CASES[name], grass) for name in names)
     print(f"{failed} failed", flush=True)

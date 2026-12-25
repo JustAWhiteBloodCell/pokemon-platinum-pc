@@ -33,7 +33,7 @@ using sim::battle::BattleState;
 // a wild one's and a trainer's, one after another.
 constexpr std::uint16_t kWildAppeared = 965, kGo = 979, kWhatWill = 921, kCommandWords = 924, kPpWord = 938,
 						kHpNumbers = 937, kMissed = 12, kNoEffect = 27, kFainted = 30, kCritical = 774,
-						kNotVery = 779, kSuper = 780, kGotAway = 781, kNoRunning = 793, kGained = 1,
+						kNotVery = 779, kSuper = 780, kGotAway = 781, kFoeFled = 784, kNoBallsLeft = 850, kNoRunning = 793, kGained = 1,
 						kNoItems = 593, kForfeitQuestion = 955, kForfeited = 956, kYesNoWords = 940,
 						kBoosted = 2, kGrew = 3, kLearnt = 4, kComeBack = 985, kSwitchQuestion = 835, kSwitchWords = 1215, kCancelWord = 928, kThrew = 857, kBrokeFree = 863, kCaught = 867;
 

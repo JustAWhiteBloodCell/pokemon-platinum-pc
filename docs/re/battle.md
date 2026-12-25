@@ -1049,7 +1049,7 @@ A turn, in this order:
 2. Run: the player gets away, with no more draws.
 3. Ball: the catch value is Catching's with a ball rate of 15, and the species' catch rate first × the catch
    byte's share, rounded down; then the shakes (0x0224A939). Four catch. A miss that leaves no ball ends the
-   battle at once (`likely`: message 850).
+   battle at once.
 4. Bait: one draw (0x0224E07F), r % 10. The catch byte goes up by 1, and the flee byte too unless r % 10 is 0.
    Mud: one draw (0x0224E0DF); the flee byte goes down by 1, and the catch byte too unless r % 10 is 0.
 5. The wild Pokémon flees if its last flee test said so, and the battle ends.
@@ -1058,6 +1058,9 @@ A turn, in this order:
    byte's share, rounded down. Speed plays no part.
 
 So bait makes the catch easier and a flight likelier; mud the other way.
+
+**Its last line** (`confirmed` by `battle_marsh_lines.py`, three seeds each) is an entry of bank 368: 781 after a run,
+784 when the wild Pokémon flees, as a roamer's, and 850 when the last ball misses. Bait reads 851 and then 852 before it.
 
 `confirmed`: `battle_marsh.py` from Route 201 with flag 0x967 set and 30 balls, its wild Wooper (species 194,
 catch rate 255, flee rate 120) made species 115 (45, 150) or 130 (45, 60) in some cases. Each case pins the
@@ -1105,7 +1108,11 @@ battle with a roaming Pokémon ([encounters.md](encounters.md), Roaming Pokémon
 - Sleep does not stop it; nor do paralysis, freeze, confusion or a flinch (`likely`).
 - After a run that fails it flees in its turn. After a ball, an item or a switch the same (`likely`).
 
-In play: `chooseRoamer` and `leaves` in `src/sim/battle/turn_other.cpp`. The message it leaves with is not shown.
+In play: `chooseRoamer` and `leaves` in `src/sim/battle/turn_other.cpp`.
+
+**Its line** is entry 784 of bank 368, read at its place in the turn (`battle_roamer.py`; `quiet`: with no key pressed the
+battle is over 243 frames later, whether it leaves first or after the lead's Tackle). In play `Turn::foeFled` tells the
+screen, which else shows the player's own, 781.
 
 ## Healing items
 

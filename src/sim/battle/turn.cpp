@@ -118,7 +118,8 @@ void noteAimed(BattleState &state, std::uint8_t who, const Turn &turn) {
 // any move (battle.md, An action that is not a move), one draw after a faint.
 Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, const Data &data, Turn &turn) {
 	if (flees(state, who)) {
-		return leaves(state) ? Result<void>{} : closeTurn(state, data, turn);
+		turn.foeFled = leaves(state);
+		return turn.foeFled ? Result<void>{} : closeTurn(state, data, turn);
 	}
 	const std::size_t from = turn.actions.size();
 	Battler &self = state.battlers[who];
@@ -363,7 +364,8 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			continue;
 		}
 		if (flees(state, who)) {
-			if (leaves(state)) {
+			turn.foeFled = leaves(state);
+			if (turn.foeFled) {
 				return {};
 			}
 			continue;

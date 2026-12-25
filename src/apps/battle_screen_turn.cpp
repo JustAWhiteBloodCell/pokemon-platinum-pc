@@ -470,7 +470,11 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		screen.beats.push_back({Beat::Kind::Victory});
 	}
 	if (outcome == sim::wild::Outcome::Ran) {
-		screen.beats.push_back(line(screen, text, pacing, kBattleBank, kGotAway, 0, pacing.hold));
+		// By who left, or for want of a ball (battle.md, A roamer's flight and The Great Marsh's battle).
+		const bool foeFled = turn.foeFled || (turn.marsh && turn.marsh->fled);
+		const bool ballsOut = turn.marsh && turn.marsh->ballsOut;
+		const std::uint16_t words = foeFled ? kFoeFled : ballsOut ? kNoBallsLeft : kGotAway;
+		screen.beats.push_back(line(screen, text, pacing, kBattleBank, words, foeFled ? 1 : 0, pacing.hold));
 	}
 	// PP and stages as the turn left them; HP is drawn as the beats drain it.
 	newcomers.finish(screen.coming.has_value());

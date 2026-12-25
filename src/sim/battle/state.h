@@ -449,6 +449,7 @@ struct Turn {
 		bool operator==(const Throw &) const = default;
 	};
 	std::optional<Throw> thrown{};
+	bool foeFled = false;  // a roamer left, which ends the battle as a run does (battle.md, A roamer's flight)
 	std::optional<std::uint16_t> healed{};  // the HP an item gave the fighter, when the turn's action was one
 	// The Great Marsh's battle: the balls left after the turn; bait's or mud's draw % 10; the wild Pokémon
 	// fled; the last ball missed.

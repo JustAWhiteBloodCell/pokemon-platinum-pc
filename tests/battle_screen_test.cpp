@@ -53,6 +53,27 @@ void opening() {
 
 namespace {
 
+// A battle that ends as a run says why (battle.md, A roamer's flight and The Great Marsh's battle).
+void whoLeft() {
+	constexpr std::uint16_t kPlayerLeft = 781, kFoeLeft = 784, kLastBall = 850;
+	const apps::Pacing pacing;
+	using Turn = sim::battle::Turn;
+	Turn roamer, marsh, balls, ran;
+	roamer.foeFled = true;
+	marsh.marsh.emplace().fled = true;
+	balls.marsh.emplace().ballsOut = true;
+	ran.marsh.emplace();
+	for (const auto &[turn, words] :
+		 {std::pair{&ran, kPlayerLeft}, {&roamer, kFoeLeft}, {&marsh, kFoeLeft}, {&balls, kLastBall}}) {
+		apps::BattleScreen s = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), pacing);
+		runBeats(s, pacing);
+		apps::playTurn(s, *turn, std::nullopt, sim::wild::Outcome::Ran, data(), text(), pacing, nullptr);
+		for (const std::uint16_t entry : {kPlayerLeft, kFoeLeft, kLastBall}) {
+			PT_CHECK(std::ranges::count(s.beats, entry, &Beat::entry) == (entry == words ? 1 : 0));
+		}
+	}
+}
+
 // Fly (battle-view.md, Two-turn moves): its first turn has its sounds and one line of its own, no "used" line and no
 // miss, and its user is gone until the strike, which plays the second form's sounds; on both sides, and in a double.
 void twoTurnMoves() {
@@ -656,6 +677,7 @@ int main() {
 	opening();
 	moveSounds();
 	twoTurnMoves();
+	whoLeft();
 	lowHp();
 	trainersWords();
 	menu();
