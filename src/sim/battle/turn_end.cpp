@@ -292,22 +292,6 @@ Result<void> sapped(BattleState &state, std::uint8_t b, const Data &data, Turn &
 	return knockedOut(state, b, data, turn);
 }
 
-// The move that holds battler `b`, for its line: the state keeps who holds, not with what, so it is the first such move
-// that battler knows; 0 for none, as after Metronome.
-std::uint16_t holdingMove(const BattleState &state, std::uint8_t b, const Data &data) {
-	const std::uint8_t holder = state.trapper[b];
-	if (holder >= state.count) {
-		return 0;
-	}
-	for (const std::uint16_t move : state.battlers[holder].moves) {
-		const std::uint16_t effect = move < data.moves.size() ? data.moves[move].effect : std::uint16_t{0};
-		if (move != 0 && (effect == std::to_underlying(Effect::Trap) || effect == std::to_underlying(Effect::Whirlpool))) {
-			return move;
-		}
-	}
-	return 0;
-}
-
 // Poison and burn, then a hold, at the turn's end, with no draw (battle.md, Burn and poison; battle-moves.md,
 // Wrap and Bind), and the Future Sight's landing (its place in the order is a guess), and the lasting
 // effects' turns (battle-moves.md, Lucky Chant; Lock-On).
@@ -431,7 +415,7 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 			}
 		}
 		const bool held = (x.condition & kTrapTurns) != 0 && x.hp > 0;
-		const std::uint16_t holding = held ? holdingMove(state, b, data) : std::uint16_t{0};
+		const std::uint16_t holding = held ? state.trapMove[b] : std::uint16_t{0};
 		auto squeezed = squeeze(x);
 		if (!squeezed) {
 			return std::unexpected(squeezed.error());

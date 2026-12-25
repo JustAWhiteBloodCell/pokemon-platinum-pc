@@ -31,6 +31,8 @@ void saveAndLoad() {
 	s.turns = 3;
 	s.battlers[0].stages[Attack] = 4;
 	s.chant = {3, 0};
+	s.trapper = {1, kNoBattler, kNoBattler, kNoBattler};
+	s.trapMove = {35, 0, 0, 250};
 	s.arrived = {0, 2, 0, 0};
 	s.followed = {kNoBattler, 1};
 	s.screens = {{{2, 0}, {0, 5}}};

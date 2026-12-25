@@ -19,6 +19,7 @@ from nds import Nds  # noqa: E402
 
 FETCH = 0x0200B1EC   # the routine that reads a message: r1 the entry
 SPLASH, AGILITY, SELF_DESTRUCT = 150, 97, 120
+SECOND, WHIRLPOOL = "second-hold", 250   # the player knows Whirlpool, then Wrap, and uses Wrap
 SKY = {"sand": 201, "hail": 258}   # the moves that call them
 EFFECTS, AQUA_RING = 0x80, 0x1000000
 SET = {"poison": (bt.STATUS, 8), "toxic": (bt.STATUS, 0x80), "burn": (bt.STATUS, 0x10), "toxic9": (bt.STATUS, 0x880), "curse": (bt.CONDITION, 0x10000000),
@@ -46,6 +47,7 @@ SHOWN = {
 	"both-sand": [(0, 285, 1790, 183, 222), (1, 286, 1790, 215, 254)],
 	"both-rain": [(0, 801, 2044, 162, None)], "both-sun": [(0, 808, 1532, 145, None)],
 	"own-hold": [(0, 262, 1919, -132, 132)], "foe-hold": [(1, 263, 1919, -132, 167)],
+	SECOND: [(1, 263, 1919, -132, 167)],
 	"both-dry": [(0, 808, 1532, 145, None), (0, 1090, 1790, 163, 202), (1, 1091, 1790, 195, 234)],
 	"both-roots": [(0, 539, 1908, -237, 205), (1, 540, 1908, -237, 237)],
 	"both-hail": [(0, 285, 1790, 163, 202), (1, 286, 1790, 195, 234)],
@@ -118,6 +120,7 @@ SETTINGS = {
 	"both-sun": Order(bt.TWO, (), (), [], 0, own_move=SUNNY_DAY),
 	"own-hold": Order(bt.TWO, (), HURT, [], 0, max_hp=100, foe_move=WRAP),
 	"foe-hold": Order(bt.TWO, (), HURT, [], 0, max_hp=100, own_move=WRAP),
+	SECOND: Order(bt.TWO, (), HURT, [], 0, max_hp=100, own_move=WRAP),
 	"both-dry": Order(bt.TWO, (), HURT, [], 0, max_hp=100, own_move=SUNNY_DAY, ability=DRY_SKIN),
 	"both-roots": Order(bt.TWO, (), HURT, [], 0, max_hp=100, own_move=INGRAIN, foe_move=INGRAIN),
 }
@@ -178,6 +181,8 @@ def run(rom: str, label: str) -> bool:
 	c = ORDERS.get(label) or shown_as_order(label)
 	n = Nds(rom, rtc=(2026, 1, 1, 12, 5, 0), jit=False)
 	prepare(n, label, c)
+	if label == SECOND:
+		n.write(bt.BATTLERS + MOVES, struct.pack("<4H", WHIRLPOOL, WRAP, SPLASH, SPLASH))
 	hp = lambda b: n.u16(bt.BATTLERS + bt.BATTLER_SIZE * b + bt.HP)  # noqa: E731
 	read = []
 	n.hook("exec", FETCH, lambda a, s: read.append((n.frame, n.register("r1"))))
@@ -186,7 +191,12 @@ def run(rom: str, label: str) -> bool:
 	opened = [hp(b) for b in range(count)]
 	# Until the first move's own line; a double battle, whose menus read more, until the first loss.
 	while (not any(e == PICK for _, e in read) or read[-1][1] in (MENU, PICK, 0)) if count == 2 else hp(1) == opened[1]:
-		n.hold(*(("a",) if k % 24 < 4 else ()))
+		asked = next((f for f, e in read if e == PICK), None) if label == SECOND else None
+		if asked is None:
+			n.hold(*(("a",) if k % 24 < 4 else ()))
+		else:   # to the second move, then use it
+			since = n.frame - asked
+			n.hold(*(("right",) if 60 <= since < 64 else ("a",) if since >= 120 and since % 40 < 4 else ()))
 		n.run(1)
 		k += 1
 		if k > MOST["press"]:

@@ -3130,7 +3130,8 @@ burn, each held battler's counter falls by 1; while it is not 0, the battler los
 rounded down, at least 1, with no draw; at 0 it is let go with no loss. So a hold costs 2-5 losses. The hold ends at
 once when the battler that holds faints or its place is filled by another Pokémon (a switch, a send-in or, in a double
 battle, a replacement): in a single battle the other side's counter is cleared, and in a double battle the engine
-keeps, for each battler, which one holds it (`BattleState::trapper`, saved with the battle). A held trainer's Pokémon
+keeps, for each battler, which one holds it (`BattleState::trapper`, saved with the battle) and with which move
+(`BattleState::trapMove`), which the lines at the turn's end name. A held trainer's Pokémon
 does not test a switch out (battle.md, The trainer's switch-out test, 0x2000 to 0x8000).
 
 `confirmed`: `battle_turns.py`'s wrap cases, Wrap for the player against the wild Starly with Tackle in both slots,

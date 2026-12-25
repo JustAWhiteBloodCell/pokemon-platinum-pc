@@ -414,6 +414,7 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 			hold(s.rng, foe);
 			if ((foe.condition & kTrapTurns) != 0) {
 				s.trapper[target] = c.who;
+				s.trapMove[target] = c.id;
 			}
 		}
 	} else if ((e == Effect::IceFang || e == Effect::FreezeChance) && s.weather == Weather::Sun) {

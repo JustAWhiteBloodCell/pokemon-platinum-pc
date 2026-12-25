@@ -133,6 +133,8 @@ struct BattleState {
 	// By battler: who holds it with Wrap or Bind; the hold ends when that battler faints or leaves
 	// (battle-moves.md, Wrap and Bind).
 	std::array<std::uint8_t, 4> trapper{kNoBattler, kNoBattler, kNoBattler, kNoBattler};
+	// By battler: the move that holds it, for the lines at the turn's end; it means nothing for a battler not held.
+	std::array<std::uint16_t, 4> trapMove{};
 	// By battler, while it bides: the damage taken, and the last battler that dealt it (battle-moves.md,
 	// Bide).
 	std::array<std::uint16_t, 4> stored{};
@@ -485,7 +487,7 @@ struct Turn {
 		std::uint8_t gainer = kNoBattler;     // Seed: who it feeds
 		std::uint16_t gainerHp = 0;           // and their HP after it
 		std::uint8_t weather = 0;             // WeatherOn, WeatherOff: a Weather
-		std::uint16_t move = 0;               // Hold, LetGo: the move that holds, 0 when its user no longer knows it
+		std::uint16_t move = 0;               // Hold, LetGo: the move that holds
 		std::uint8_t count = 0;               // Perish: before it falls
 		bool operator==(const EndStep &) const = default;
 	};

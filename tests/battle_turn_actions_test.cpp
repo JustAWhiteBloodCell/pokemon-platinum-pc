@@ -321,12 +321,11 @@ void faintsAtTheEnd() {
 											 .hp = stands.battlers[1 - first].hp}));
 	// Rain that goes on and sun that stops; then a hold with its move, one that lets go, and a perish count.
 	Data more = d;
-	constexpr std::uint16_t kWrap = 35;
-	more.moves[kWrap].effect = raw(Effect::Trap);
+	constexpr std::uint16_t kTackle = 33, kBind = 20, kWrap = 35;
+	more.moves[kBind] = more.moves[kWrap] = d.moves[kTackle];
+	more.moves[kBind].effect = more.moves[kWrap].effect = raw(Effect::Trap);
 	const auto told = [&](BattleState s) {
 		s.battlers[0].moves = s.battlers[1].moves = {45, 0, 0, 0};
-		s.battlers[1].moves[1] = kWrap;
-		s.battlers[1].pp[1] = 0;
 		const auto t = step(s, {.enemySlot = std::uint8_t{0}}, more);
 		return t ? t->ends : std::vector<Turn::EndStep>{};
 	};
@@ -341,10 +340,19 @@ void faintsAtTheEnd() {
 	calm.weatherLeft = 0;
 	calm.battlers[0].condition = 2 * kTrapTurn;
 	calm.trapper[0] = 1;
+	calm.trapMove[0] = kWrap;
 	const auto held = static_cast<std::uint16_t>(calm.battlers[0].hp - 1);  // a sixteenth of 23
 	PT_CHECK(told(calm) == (std::vector<Turn::EndStep>{{.kind = Kind::Hold, .hp = held, .move = kWrap}}));
 	calm.battlers[0].condition = kTrapTurn;
 	PT_CHECK(told(calm) == (std::vector<Turn::EndStep>{{.kind = Kind::LetGo, .hp = calm.battlers[0].hp, .move = kWrap}}));
+	// Of two holding moves, the one used is kept.
+	BattleState holder = wild(0x5EED);
+	holder.battlers[0].hp = holder.battlers[0].maxHp = 200;
+	holder.battlers[0].moves = {45, 0, 0, 0};
+	holder.battlers[1].moves = {kBind, kWrap, 0, 0};
+	const auto wrapped = step(holder, {.enemySlot = std::uint8_t{1}}, more);
+	PT_CHECK(wrapped && holder.trapper[0] == 1 && holder.trapMove[0] == kWrap && wrapped->ends.size() == 1 &&
+			 wrapped->ends[0].kind == Kind::Hold && wrapped->ends[0].move == kWrap);
 	calm.battlers[0].condition = 0;
 	calm.battlers[0].moveEffects = kPerishing;
 	calm.perish[0] = 3;

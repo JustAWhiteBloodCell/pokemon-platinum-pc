@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 62;
+constexpr std::uint32_t kVersion = 63;
 // The byte for who fights beside whom: BattleState::multi, BattleState::twoTrainers, else 0.
 constexpr std::uint8_t kMultiKind = 1, kTwoTrainersKind = 2;
 
@@ -68,7 +68,7 @@ constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 
                               4 + 4 * 2 + 4 + 4 + 4 + 4 + 2 + 4 * 3 + 4 * 3 + 4 + 2 + 2 + 2 +
                               1 + 2 + 1 + 1 + 1 + 1 + 4 * 2 + 1 + 5 * (kBattlerBytes + 1) + 1 + 1 + 1 + 2 +
                               4 * 2 + 4 * 4 * 2 + 4 * 2 + 1 + 1 + 5 * (kBattlerBytes + 1) + 4 * 2 + 4 * 4 * 2 + 2 + 4 * 2 + 4 + 1 + 1 + 5 * (kBattlerBytes + 1) + 1 + 4 +
-                              4 * 3 + 4 * 2 + 1;
+                              4 * 3 + 4 * 2 + 1 + 4 * 2;
 
 }  // namespace
 
@@ -209,6 +209,9 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	put(out, s.replacing, 1);
 	for (std::uint8_t t : s.trapper) {
 		put(out, t, 1);
+	}
+	for (std::uint16_t move : s.trapMove) {
+		put(out, move, 2);
 	}
 	for (std::uint16_t v : s.stored) {
 		put(out, v, 2);
@@ -406,6 +409,9 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 		if (t > kNoBattler) {
 			return fail(std::format("the battle state names battler {} as a trapper", t));
 		}
+	}
+	for (std::uint16_t &move : s.trapMove) {
+		move = static_cast<std::uint16_t>(get(bytes, at, 2));
 	}
 	for (std::uint16_t &v : s.stored) {
 		v = static_cast<std::uint16_t>(get(bytes, at, 2));

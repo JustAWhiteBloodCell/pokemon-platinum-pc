@@ -509,9 +509,10 @@ line being out; the foe's lines are the entry + 1 (wild) or + 2 (a trainer's):
 A line with no bar after it stays 40 frames to the next step. A hold's animation, its sounds and then its line, in frames
 from its start: Wrap (35) 1919 at 17, line at 149; Bind (20) 1919 at 41, 107; Fire Spin (83) 2034 at 15, 169; Clamp (128)
 1833 at 15, 1909 at 39, 1827 at 67, 115; Whirlpool (250) 2045 at 55, 265; Sand Tomb (328) 1923 at 17, 197; Magma Storm
-(463) 2104 at 77, 271. The state keeps who holds and not with what, so the line names the first such move that the holder
-knows, and is left out when it knows none (after Metronome). Wish's line names who stands there, where the game may name
-who wished (not run after a switch).
+(463) 2104 at 77, 271. The line names the move that began the hold (`BattleState::trapMove`), not the first
+such move that the holder knows: `confirmed` by the `second-hold` case, one run, where Wrap's sound played and its name
+stood in the line for one that knows Whirlpool first. Wish's line names who stands there, where the game may name who wished (not run after a
+switch).
 
 A Pokémon that falls there has its cry 7 frames after its bar, then the drop and the line 30 as after a hit; the
 experience for a trainer's Pokémon with a member left shows before the next battler's steps, or after the weather has
