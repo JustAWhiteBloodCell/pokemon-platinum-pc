@@ -262,7 +262,12 @@ void drawnTour(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions 
 	(*drawing)->wearSavingLook(true);
 	const auto saving = textures();
 	(*drawing)->wearSavingLook(false);
-	PT_CHECK(!usual.empty() && usual.size() == saving.size() && usual.back() != saving.back() && textures() == usual);
+	PT_CHECK(!usual.empty() && usual.size() == saving.size() && textures() == usual);
+	std::size_t changed = 0;
+	for (std::size_t i = 0; i < usual.size() && i < saving.size(); ++i) {
+		changed += usual[i] != saving[i] ? 1u : 0u;
+	}
+	PT_CHECK(changed == 1);
 }
 
 // A person whose look is a variable's (looks 101-116, looks.md) is drawn with the look the variable holds, which no event of
@@ -671,6 +676,7 @@ void playersRom(Part &part) {
 	part.run(shadowInPlay, *image, options);
 	part.run(darkRoomInPlay, *image, options);
 	part.run(plantsDrawn, *image, options);
+	part.run(modelsMove, *image, options);
 	part.run(servedAtOnce);
 	part.run(swirlServed);
 	part.run(frontierGiven);

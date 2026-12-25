@@ -347,7 +347,7 @@ target_link_libraries(pt_model PRIVATE pt_convert pt_fs pt_user pt_platform)
 add_executable(pt_g2d src/apps/pt_g2d.cpp)
 target_link_libraries(pt_g2d PRIVATE pt_convert pt_fs pt_user pt_platform)
 # A zone of the overworld as one scene, and its viewer (docs/design/overworld-view.md).
-add_library(pt_assets STATIC src/assets/zone.cpp src/assets/field_light.cpp src/assets/zone_camera.cpp src/assets/zone_people.cpp
+add_library(pt_assets STATIC src/assets/zone.cpp src/assets/zone_animations.cpp src/assets/field_light.cpp src/assets/zone_camera.cpp src/assets/zone_people.cpp
             src/assets/model_parts.cpp src/assets/posed_model.cpp src/assets/battle_art.cpp)
 target_link_libraries(pt_assets PUBLIC pt_convert pt_fs pt_map pt_species pt_events)
 add_library(pt_zone_draw STATIC src/apps/pt_zone_draw.cpp)
@@ -524,7 +524,7 @@ add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_zone_music.cpp s
 	src/apps/play_drawing.cpp src/apps/play_drawing_field.cpp src/apps/play_drawing_league.cpp src/apps/play_drawing_marks.cpp
 	src/apps/play_drawing_grass.cpp src/apps/play_grass.cpp src/apps/play_drawing_shadow.cpp src/apps/play_drawing_dark.cpp
 	src/apps/play_drawing_plants.cpp
-	src/apps/play_drawing_water.cpp src/apps/play_drawing_bags.cpp src/apps/play_drawing_floating.cpp src/apps/play_drawing_canalave.cpp src/apps/play_message.cpp
+	src/apps/play_drawing_water.cpp src/apps/play_drawing_movers.cpp src/apps/play_drawing_bags.cpp src/apps/play_drawing_floating.cpp src/apps/play_drawing_canalave.cpp src/apps/play_message.cpp
 	src/apps/play_berries.cpp src/apps/play_roamers.cpp src/apps/play_party.cpp src/apps/play_contest.cpp
 	src/apps/play_save.cpp src/apps/play_watch.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp src/apps/play_step_end.cpp src/apps/play_tv.cpp src/apps/play_heard.cpp src/apps/play_mud.cpp src/apps/play_drop.cpp src/apps/play_fishing.cpp src/apps/play_radar.cpp src/apps/play_journal.cpp
 	src/apps/play_day_care.cpp src/apps/evolution_game.cpp src/apps/play_boxes.cpp src/apps/box_screen.cpp
@@ -544,7 +544,7 @@ target_link_libraries(pt_new_save PRIVATE pt_play_core pt_new_game pt_rom)
 # Walks the Distortion World in play from the way in to Giratina (docs/design/distortion-world.md, The walk).
 add_executable(pt_walk_distortion src/apps/pt_walk_distortion.cpp)
 target_link_libraries(pt_walk_distortion PRIVATE pt_play_core)
-add_executable(play_test tests/play_test.cpp tests/play_battle_test.cpp tests/play_berries_test.cpp tests/play_field_test.cpp tests/play_passage_test.cpp tests/play_companion_test.cpp
+add_executable(play_test tests/play_test.cpp tests/play_movers_test.cpp tests/play_battle_test.cpp tests/play_berries_test.cpp tests/play_field_test.cpp tests/play_passage_test.cpp tests/play_companion_test.cpp
 	tests/play_saves_test.cpp
 	tests/play_screens_test.cpp tests/play_day_care_test.cpp tests/play_scripts_test.cpp tests/play_served_test.cpp tests/play_talk_test.cpp tests/play_distortion_test.cpp
 	tests/play_map_block_test.cpp tests/play_boxes_test.cpp tests/play_frontier_test.cpp tests/play_drop_test.cpp tests/play_radar_test.cpp

@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <span>
@@ -69,6 +70,7 @@ struct ZoneBatch {
 	std::optional<std::uint32_t> group;
 	std::uint8_t polygonId = 0;  // its material's (convert::MeshMaterial::polygonId)
 	bool fogged = false;         // its material's
+	bool translucent = false;    // drawn after what is not: its alpha, or its image's, is partial
 };
 
 struct ZoneScene;
@@ -98,6 +100,13 @@ struct ZoneAnchor {
 	std::array<float, 3> at{};
 };
 
+// A placed building that moves by itself (docs/re/moving-models.md): its poses (zone_animations.h) and where it stands.
+struct ZonePoses;
+struct ZoneMover {
+	std::shared_ptr<const ZonePoses> poses;
+	std::array<float, 3> at{};
+};
+
 // An image that others take the place of by turns: at frame f, `images[turns.pictureAt(f)]`, all of the scene's.
 struct ZoneMoving {
 	std::uint32_t image = 0;
@@ -116,6 +125,7 @@ struct ZoneScene {
 	std::vector<ZoneDoor> doors;
 	std::vector<ZoneProp> props;  // ZoneOptions::props in order; a model refused is left out
 	std::vector<ZoneAnchor> anchors;  // in the order the zone places them
+	std::vector<ZoneMover> movers;    // with ZoneOptions::poses; the batches have none of them
 	std::vector<std::string> notes;  // what was left out, and why: a model refused, a texture not found
 };
 
@@ -199,6 +209,8 @@ private:
 	std::map<std::string, std::optional<std::uint32_t>> images_;  // by cache key; none: could not be made
 };
 
+class PoseCache;
+
 struct ZoneOptions {
 	bool buildings = true;
 	// Door models (play's doorModels): their placements become the scene's doors, with their poses.
@@ -216,6 +228,9 @@ struct ZoneOptions {
 	std::vector<std::uint32_t> posed;
 	// Building models whose places the scene keeps (ZoneScene::anchors), as for what a script places by them.
 	std::vector<std::uint32_t> anchors;
+	// Where the models that move by themselves are kept once made: they become the scene's movers. None: they stand at
+	// rest among the buildings.
+	PoseCache *poses = nullptr;
 };
 
 // Zone `zone` of the zone table (docs/re/encounter-tables.md) of the player's ROM.

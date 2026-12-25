@@ -358,6 +358,7 @@ rom::Result<PlayDrawing::Prepared> PlayDrawing::prepare(std::uint16_t zone, std:
 	options.doors.push_back(kAnimatedPropModel);
 	options.doors.insert(options.doors.end(), kLiftModels.begin(), kLiftModels.end());
 	options.anchors.push_back(kLeagueMachineModel);
+	options.poses = &poseCache_;
 	auto scene = assets::loadZone(image_, tree_, store_, zone, options);
 	if (!scene) {
 		return std::unexpected(Error{"zone " + std::to_string(zone) + ": " + scene.error().message});
@@ -365,6 +366,14 @@ rom::Result<PlayDrawing::Prepared> PlayDrawing::prepare(std::uint16_t zone, std:
 	out.scene = std::move(*scene);
 	for (const assets::ZoneImage &image : out.scene.images) {
 		out.keys.push_back(keyOf(image));
+	}
+	for (const assets::ZoneMover &mover : out.scene.movers) {
+		if (std::ranges::contains(out.movers, mover.poses, &MoverModel::poses)) {
+			continue;
+		}
+		out.movers.push_back({mover.poses, {}});
+		std::vector<std::uint64_t> &keys = out.moverKeys.emplace_back();
+		std::ranges::transform(mover.poses->scene.images, std::back_inserter(keys), keyOf);
 	}
 	for (const std::uint16_t look : looks) {
 		out.characters.emplace(look, characterOf(look, out.scene.notes));
@@ -397,6 +406,19 @@ rom::Result<std::optional<PlayDrawing::Prepared>> PlayDrawing::collect(bool wait
 	return std::optional<Prepared>(std::move(*made));
 }
 
+rom::Result<std::shared_ptr<const render::Texture>> PlayDrawing::textureOf(std::uint64_t key,
+																		   const assets::ZoneImage &image) {
+	if (const auto found = made_.find(key); found != made_.end()) {
+		return found->second;
+	}
+	auto texture = renderer_.makeTexture({{image.image.width, image.image.height}, image.image.rgba},
+										 {render::Filter::Nearest, image.clampS && image.clampT});
+	if (!texture) {
+		return std::unexpected(Error{texture.error().message});
+	}
+	return made_.emplace(key, std::make_shared<const render::Texture>(std::move(*texture))).first->second;
+}
+
 rom::Result<bool> PlayDrawing::upload(Prepared &prepared, std::optional<std::chrono::steady_clock::time_point> until) {
 	const auto spent = [&] { return until && std::chrono::steady_clock::now() >= *until; };
 	while (prepared.textures.size() < prepared.keys.size()) {
@@ -405,19 +427,25 @@ rom::Result<bool> PlayDrawing::upload(Prepared &prepared, std::optional<std::chr
 		}
 		const std::size_t i = prepared.textures.size();
 		const std::uint64_t key = prepared.keys[i];
-		if (const auto found = made_.find(key); found != made_.end()) {
-			prepared.textures.push_back(found->second);
-			continue;
-		}
-		const assets::ZoneImage &image = prepared.scene.images[i];
-		auto texture = renderer_.makeTexture({{image.image.width, image.image.height}, image.image.rgba},
-											 {render::Filter::Nearest, image.clampS && image.clampT});
+		auto texture = textureOf(key, prepared.scene.images[i]);
 		if (!texture) {
-			return std::unexpected(Error{texture.error().message});
+			return std::unexpected(texture.error());
 		}
-		auto shared = std::make_shared<const render::Texture>(std::move(*texture));
-		made_.emplace(key, shared);
-		prepared.textures.push_back(std::move(shared));
+		prepared.textures.push_back(std::move(*texture));
+	}
+	for (std::size_t m = 0; m < prepared.movers.size(); ++m) {
+		MoverModel &model = prepared.movers[m];
+		while (model.textures.size() < prepared.moverKeys[m].size()) {
+			if (spent()) {
+				return false;
+			}
+			const std::size_t i = model.textures.size();
+			auto texture = textureOf(prepared.moverKeys[m][i], model.poses->scene.images[i]);
+			if (!texture) {
+				return std::unexpected(texture.error());
+			}
+			model.textures.push_back(std::move(*texture));
+		}
 	}
 	// A frame at a time: a character may have 32, each a texture.
 	for (const auto &[look, character] : prepared.characters) {
@@ -455,7 +483,8 @@ rom::Result<bool> PlayDrawing::upload(Prepared &prepared, std::optional<std::chr
 rom::Result<void> PlayDrawing::swap(Prepared prepared) {
 	// Kept for a way back through a warp: the scenery and its textures, not the characters, which stay made.
 	std::erase_if(ready_, [&](const Prepared &p) { return p.grid == prepared.grid && p.around == prepared.around; });
-	ready_.push_back({prepared.grid, prepared.around, prepared.scene, prepared.keys, {}, prepared.textures, {}, prepared.doors});
+	ready_.push_back({prepared.grid, prepared.around, prepared.scene, prepared.keys, {}, prepared.textures, {}, prepared.doors,
+					  prepared.movers, prepared.moverKeys});
 	if (ready_.size() > kReadyKept) {
 		ready_.erase(ready_.begin());
 	}
@@ -492,6 +521,12 @@ rom::Result<void> PlayDrawing::swap(Prepared prepared) {
 	}
 	sceneDoors_ = std::move(scene.doors);
 	sceneAnchors_ = std::move(scene.anchors);
+	movers_.clear();
+	for (const assets::ZoneMover &mover : scene.movers) {
+		const auto model = std::ranges::find(prepared.movers, mover.poses, &MoverModel::poses);
+		movers_.push_back({static_cast<std::size_t>(model - prepared.movers.begin()), mover.at});
+	}
+	moverModels_ = std::move(prepared.movers);
 	doorFrames_ = std::move(prepared.doors);
 	zoneVertices_ = vertices_.size();
 	zoneIndices_ = indices_.size();
@@ -596,6 +631,8 @@ rom::Result<render::Scene> PlayDrawing::at(const sim::FieldState &state, float a
 										   std::span<const Overlay> overlays, std::span<const Overlay> under) {
 	const auto began = std::chrono::steady_clock::now();
 	auto made = scene(state, aspect);
+	constexpr std::array<float, 2> kWhole{256, 192};
+	left_ = std::ranges::contains(overlays, kWhole, &Overlay::size);
 	quads_ = 0;
 	if (made) {
 		for (const Overlay &o : under) {

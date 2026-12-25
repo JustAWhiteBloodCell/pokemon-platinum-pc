@@ -72,6 +72,10 @@ for each picture; see R1.) The 2 ms budget leaves every call under a third of a 
 llvmpipe alone (48-52 ms waits in zones 4 and 20 without loading ahead) because the zones' people now stand in the
 tour's way.
 
+The lamps, screens and fountains that move by themselves, and the textures that move, start their round again when the
+field starts: after a warp, a battle or a picture over the whole screen ([moving-models.md](../re/moving-models.md)).
+The drawing counts that round and no saved state has it, so after a rewind they may be at another frame of it.
+
 ## The player's character
 
 Overworld characters are texture sets of frames in `data/mmodel/mmodel.narc`, drawn on a few shared models (files.md).

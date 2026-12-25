@@ -226,18 +226,22 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	const auto fieldScene = [&]() -> rom::Result<render::Scene> {
 		const apps::Game &g = game;
 		if (evolution->screen()) {
+			drawing->fieldLeft();
 			return evolution->scene(*renderer);  // over whatever the battle left (evolution.md, In play)
 		}
 		// Both screens only the black backdrop (script-commands/300-399.md, Command 337); and the map closed by 504
 		// until 161, where the game would show what the script opens next (O135).
 		if (g.scripts().screensBlank || g.scripts().fieldClosed) {
+			drawing->fieldLeft();
 			return render::Scene{};
 		}
 		if (starter) {
+			drawing->fieldLeft();
 			return starterDrawing->scene(*starter, kAspect);
 		}
 		if (g.scripts().screen == script::Screen::Overlay121) {
 			// 800's swirl has the top screen until the runner ends it (field-menus.md, The swirl).
+			drawing->fieldLeft();
 			const apps::SwirlShot shot = apps::swirlAt(g.scripts().screenFrames);
 			if (!shot.shown) {
 				return render::Scene{};
@@ -252,6 +256,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			return swirlDrawing->scene(shot);
 		}
 		if (trade->screen()) {
+			drawing->fieldLeft();
 			return trade->scene(*renderer);  // the trade demo has the whole screen (trade.md, In play)
 		}
 		showField(g);
@@ -299,6 +304,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 				return std::unexpected(scene.error());
 			}
 			if (*scene) {
+				drawing->fieldLeft();
 				return **scene;
 			}
 		} else if (legendDrawing) {
@@ -409,6 +415,9 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			}
 		}
 		const bool fighting = battle->active(game) && battle->drawable();
+		if (fighting) {
+			drawing->fieldLeft();
+		}
 		auto scene = fighting ? battle->scene(*renderer, stepper->battleClock()) : fieldScene();
 		if (scene || args.stopOnError) {
 			return scene;

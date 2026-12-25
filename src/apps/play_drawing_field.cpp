@@ -331,6 +331,7 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	if (!grid) {
 		return std::unexpected(grid.error());
 	}
+	startField(state, *grid);
 	const auto from = [&](const std::array<float, 3> &p) { return std::max(std::fabs(focus[0] - p[0]), std::fabs(focus[2] - p[2])); };
 	const auto covers = [&](const Prepared &p) { return p.grid == *grid && from(p.around) <= kRadius / 2; };
 	const bool fits = grid_ == *grid && from(anchor_) <= kRadius / 2;
@@ -559,7 +560,7 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		batches_[i].count = batchCount_[i];
 	}
 	for (const Moving &m : moving_) {
-		batches_[m.batch].material.texture = m.pictures[m.turns.pictureAt(state.frames)];
+		batches_[m.batch].material.texture = m.pictures[m.turns.pictureAt(state.frames - started_)];
 	}
 	const auto pose = [&](std::size_t d, const Frame &frame) {
 		for (std::size_t i = 0; i < zoneBatches_; ++i) {
@@ -682,11 +683,13 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	if (auto beams = drawBeams(state, focus, kRadius); !beams) {
 		return std::unexpected(beams.error());
 	}
+	const render::Matrix view = assets::fieldView(camera_, focus, aspect);
+	drawMovers(state, view);
 	// Reflections are opaque and lie under the water: drawn first, as the DS draws opaque polygons before
 	// translucent ones, the water's surface mixes over them.
 	batches_.insert(batches_.begin(), reflections_.begin(), reflections_.end());
 	return render::Scene{
-		vertices_, indices_, {batches_, assets::fieldView(camera_, focus, aspect), {0, 0, 0, 1}, kFieldEdges,
+		vertices_, indices_, {batches_, view, {0, 0, 0, 1}, kFieldEdges,
 							zoneFog(state.zone, badges_)}, {}};
 }
 

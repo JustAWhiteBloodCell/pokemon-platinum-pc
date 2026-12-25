@@ -6,6 +6,7 @@
 #include <cstdlib>
 
 #include "assets/zone.h"
+#include "assets/zone_animations.h"
 #include "assets/posed_model.h"
 #include "assets/zone_camera.h"
 #include "formats/encounters.h"
@@ -187,6 +188,44 @@ void cameras() {
 }
 
 // Every zone of the player's ROM, when PT_ROM names it: each is drawn or refused with a reason, and none is empty.
+// The models that move by themselves (docs/re/moving-models.md): 75 by the list, less the three that something starts.
+void movingModels(const rom::Image &image, const fs::Tree &tree) {
+	constexpr std::uint32_t kModels = 590, kMoving = 72, kStarted = 239, kDoorModel = 0;
+	std::uint32_t moving = 0;
+	for (std::uint32_t model = 0; model < kModels; ++model) {
+		moving += assets::movesByItself(tree, model) ? 1u : 0u;
+	}
+	PT_CHECK(moving == kMoving && !assets::movesByItself(tree, kStarted) && !assets::movesByItself(tree, kModels));
+	PT_CHECK(!assets::movesByItself(tree, kDoorModel));
+	// Jubilife City: the same buildings with and without, the moving ones apart, each model's poses made once.
+	constexpr std::uint16_t kCity = 3;
+	assets::PoseCache cache;
+	assets::ZoneOptions options;
+	options.poses = &cache;
+	const auto still = assets::loadZone(image, tree, nullptr, kCity);
+	const auto city = assets::loadZone(image, tree, nullptr, kCity, options);
+	const auto again = assets::loadZone(image, tree, nullptr, kCity, options);
+	PT_CHECK(still && city && again && !city->movers.empty());
+	if (!still || !city || !again || city->movers.empty()) {
+		return;
+	}
+	PT_CHECK(still->movers.empty() && still->buildings == city->buildings && city->notes == still->notes);
+	PT_CHECK(still->vertices.size() > city->vertices.size() && again->movers.front().poses == city->movers.front().poses);
+	std::size_t vertices = 0;
+	for (const assets::ZoneMover &m : city->movers) {
+		vertices += m.poses->poses.front().count;
+		for (const assets::ZonePoses::Pose &pose : m.poses->poses) {
+			for (const assets::ZoneBatch &b : pose.batches) {
+				PT_CHECK(std::ranges::all_of(std::span(m.poses->scene.indices).subspan(b.first, b.count), [&](std::uint32_t i) {
+					return i >= pose.first && i < pose.first + pose.count;
+				}));
+			}
+		}
+	}
+	PT_CHECK(vertices == still->vertices.size() - city->vertices.size());
+	std::printf("zone_test: %u models move by themselves; Jubilife places %zu\n", moving, city->movers.size());
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -199,6 +238,7 @@ void playersRom() {
 		return;
 	const auto cameras = assets::readCameras(*image);
 	PT_CHECK(cameras && cameras->of(342).offset[1] > 571 && cameras->of(415).flat);  // Route 201, and the bedroom
+	movingModels(*image, fs::Tree(*image));
 	const fs::Tree tree(*image);
 	// Every zone takes about a minute under the sanitizers; by default a sample, and the zones docs/design/overworld-view.md
 	// names. PT_ZONE_TEST_ALL=1 draws them all.

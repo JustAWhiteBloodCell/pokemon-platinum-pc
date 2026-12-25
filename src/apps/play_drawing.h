@@ -5,6 +5,7 @@
 #include "apps/play_grass.h"
 #include "apps/play_message.h"
 #include "assets/field_light.h"
+#include "assets/zone_animations.h"
 #include "convert/model.h"
 #include "sim/berries.h"
 #include "sim/berries_watering.h"
@@ -176,6 +177,11 @@ public:
 	void showBreak(std::optional<script::Break> shown) { shownBreak_ = shown; }
 	// Draws 617's shake (ScriptState::personShake) on the person its id names, from now on; none draws none.
 	void showShake(std::optional<script::PersonShake> shown) { shownShake_ = shown; }
+	// Tells the drawing that something else has the screen, so the field starts again when it is next drawn: what moves by
+	// itself then starts over (docs/re/moving-models.md). A picture over the whole field does the same, and so does a warp.
+	void fieldLeft() { left_ = true; }
+	// The models that move by themselves in the scene drawn last: placed, and in view.
+	std::array<std::size_t, 2> movers() const { return {movers_.size(), moversInView_}; }
 	// Tells the drawing a picture has ended (Renderer::endPicture): textures nothing has drawn since the picture
 	// before it ended can go, for the device is done with them.
 	void pictureEnded();
@@ -212,6 +218,11 @@ private:
 		std::vector<Part> parts;
 		bool billboard = true;
 	};
+	// A model that moves by itself, with its poses' textures.
+	struct MoverModel {
+		std::shared_ptr<const assets::ZonePoses> poses;
+		std::vector<std::shared_ptr<const render::Texture>> textures;  // by image
+	};
 	// Scenery and characters made on the worker, their textures uploaded a few at a time on the main thread.
 	struct Prepared {
 		std::uint16_t grid = 0;
@@ -223,8 +234,13 @@ private:
 		std::vector<std::shared_ptr<const render::Texture>> textures;
 		std::map<std::uint16_t, std::vector<Frame>> frames;
 		std::vector<std::array<std::vector<Frame>, assets::kDoorAnimations>> doors;  // each scene door's poses
+		// The models of the scene's movers, each once, their images' keys, and their textures uploaded so far.
+		std::vector<MoverModel> movers;
+		std::vector<std::vector<std::uint64_t>> moverKeys;
 		bool uploaded() const {
-			return textures.size() == keys.size() && frames.size() == characters.size() && doors.size() == scene.doors.size();
+			return textures.size() == keys.size() && frames.size() == characters.size() && doors.size() == scene.doors.size() &&
+				   std::ranges::equal(movers, moverKeys, {}, [](const MoverModel &m) { return m.textures.size(); },
+									  [](const auto &k) { return k.size(); });
 		}
 	};
 
@@ -245,6 +261,12 @@ private:
 	rom::Result<std::vector<Frame>> framesOf(const assets::Character &character);
 	// One frame for each group of a posed scene (assets::loadPosedModel), its textures made once.
 	rom::Result<std::vector<Frame>> framesOfGroups(const assets::ZoneScene &scene);
+	// Notes a start of the field (`started_`), as fieldLeft() and warps have it.
+	void startField(const sim::FieldState &state, std::uint16_t grid);
+	// The scene's movers in view, each at its pose of the frame.
+	void drawMovers(const sim::FieldState &state, const render::Matrix &view);
+	// The texture of an image: the one made before from the same texels, or a new one.
+	rom::Result<std::shared_ptr<const render::Texture>> textureOf(std::uint64_t key, const assets::ZoneImage &image);
 	// Draws the break shown, loading its frames the first time a kind is shown.
 	rom::Result<void> drawBreak(const sim::FieldState &state);
 	rom::Result<void> drawSurf(const sim::FieldState &state);
@@ -383,7 +405,22 @@ private:
 		std::vector<const render::Texture *> pictures;  // of drawn_
 	};
 	std::vector<Moving> moving_;
-	std::vector<render::Batch> reflections_;  // last drawn first of all: at the start of batches_ till the next scene
+	// Drawn first of all, at the start of batches_ till the next scene: the reflections, and the opaque parts of what moves.
+	std::vector<render::Batch> reflections_;
+	// The zone's models that move by themselves (play_drawing_movers.cpp).
+	struct Mover {
+		std::size_t model = 0;  // of moverModels_
+		std::array<float, 3> at{};
+	};
+	std::vector<MoverModel> moverModels_;
+	std::vector<Mover> movers_;
+	std::size_t moversInView_ = 0;
+	mutable assets::PoseCache poseCache_;
+	// The field's frame when it last started, and where the player was at the last picture: what tells a warp.
+	std::uint64_t started_ = 0;
+	bool left_ = true;
+	std::optional<std::array<std::int32_t, 2>> lastTile_;
+	std::optional<std::uint16_t> lastGrid_;
 	std::size_t zoneVertices_ = 0, zoneIndices_ = 0, zoneBatches_ = 0;
 	std::optional<std::uint16_t> grid_;
 	std::array<float, 3> anchor_{};
