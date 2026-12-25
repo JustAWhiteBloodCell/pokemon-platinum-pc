@@ -76,8 +76,12 @@ void saveRecords(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.mulchLaid ? 1 : 0, 1);
 	put(out, s.mulchLaid.value_or(0), 1);
 	put(out, s.berriesPicked ? 1 : 0, 1);
-	put(out, s.treePose ? 1 : 0, 1);
-	put(out, s.treePose.value_or(0), 1);
+	const Watering can = s.watering.value_or(Watering{});
+	put(out, s.watering ? 1 : 0, 1);
+	put(out, std::to_underlying(can.phase), 1);
+	put(out, can.frame, 2);
+	put(out, can.round, 1);
+	put(out, can.row, 1);
 	put(out, s.giftWord ? 1 : 0, 1);
 	put(out, s.giftWord.value_or(0), 2);
 	put(out, s.poffinsMade.size(), 1);
@@ -283,12 +287,16 @@ Result<void> loadRecords(Reader &r, ScriptState &s) {
 		s.mulchLaid = static_cast<std::uint8_t>(mulch);
 	}
 	s.berriesPicked = picked == 1;
-	const auto posed = r.get(1), pose = r.get(1);
-	if (posed > 1 || pose > kTreePoseUsual || (posed == 0 && pose != 0)) {
-		return fail("the script state has a bad pose at a berry tree");
+	const auto watering = r.get(1), phase = r.get(1), canFrame = r.get(2), round = r.get(1), row = r.get(1);
+	constexpr std::array<std::uint16_t, 4> kPhaseFrames{kWateringOpens, kWateringIdle, kWateringStep, 1};
+	constexpr std::uint8_t kRows = 4;  // the facings
+	if (watering > 1 || phase >= kPhaseFrames.size() || canFrame > kPhaseFrames[phase] || round >= kWateringRound ||
+		row >= kRows || (watering == 0 && (phase | canFrame | round | row) != 0)) {
+		return fail("the script state has a bad watering can");
 	}
-	if (posed == 1) {
-		s.treePose = static_cast<std::uint8_t>(pose);
+	if (watering == 1) {
+		s.watering = Watering{static_cast<WateringPhase>(phase), static_cast<std::uint16_t>(canFrame),
+							  static_cast<std::uint8_t>(round), static_cast<std::uint8_t>(row)};
 	}
 	const auto worded = r.get(1), word = r.get(2);
 	if (worded > 1 || (worded == 0 && word != 0)) {

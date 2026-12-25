@@ -137,9 +137,32 @@ The patch is the talked-to person's parameter 0. Whoever keeps the save gives it
 (`commands_berries.cpp`). 386 (mulch), 387 (plant) and 389 (pick) are requests in `ScriptState` (`mulchLaid`,
 `berriesPlanted`, `berriesPicked`) for play to apply at the step's end, the pick first, then the mulch, then the
 planting. The script makes the rest itself: 387's game record 4, and 389's berries (a bag change) and score event 0.
-388 turns the watering can on and off; in the game each step then waters the patch beside the player. Play gives
-`Input::berryTree` for the person talked to and makes the requests at the step's end (`apps::takeTreeChanges`). It
-does not water them yet (O150).
+388 turns the watering can on and off (Watering, below). Play gives `Input::berryTree` for the person talked to and
+makes the requests at the step's end (`apps::takeTreeChanges`).
+
+## Watering
+
+`confirmed` by `tools/harness/berry_watering.py`, in zone 120 with four dry patches in a row and the player below them,
+facing up. Times are frames from command 388 0. The explainer named the routine (`berry-growth.txt`).
+
+- The player takes form 0x10, the watering can, at 2. The patch in front has moisture 100 at 5.
+- Right or Left held: the player steps along the row, in 36 frames, with the can still toward the patches. The facing
+  changes as the step starts, the tile 30 frames later, and the patch now in front is watered 35 frames after the start.
+  With the key still held the next step follows at once, and a press during the first 5 frames counts too.
+- It ends when Down is held, when the way is blocked (seen at both ends of the row), or 180 frames after the last
+  watering or step with no key. Up, A and B do nothing. The player faces the patches again.
+- The script goes on 2 frames after the end: at 187 with no key. `script_tree_pose.py` has 185 in a house, where there is
+  no patch; why is not known.
+- A step moves the player 1/16 of a tile every other frame, from its first frame to its 30th.
+- Above the row, facing down, Up ends it instead: `likely`, the explainer; not run.
+- The can is look 180 (member 157 of mmodel.narc), seven pictures, all from behind. A step shows the first four, 8 frames
+  each; standing shows the last three, 8, 8 and 10 frames, from the start again after each step.
+
+Built: `sim::berries::waterFrame` moves `script::Watering` and the player on, `Game::waterStep` runs it in place of the
+field's step and waters the patch, and `PlayDrawing::showWatering` shows the can. Not measured: what the game does when
+the player waters from a patch's side (ours waters nothing), and what the girl looks like (O152). Ours turns the player
+back as the can starts to go away, up to 2 frames before the game does; it cannot be seen. Compared by eye with the
+game's pictures of a step, 2026-12-25: the can, the step and the soil agree.
 
 ## Sprites
 
@@ -154,5 +177,5 @@ berry's three pictures at 3-5 from the overlay table the game reads (row = berry
 1. formats: section 10's records read and written; nuts_data's H, D, Y; checkers on every member.
 2. sim/berries: Garden, grow, plant, mulch, water, pick, with unit tests of each rule.
 3. script: 376-389 on `Input::berryTree` and the requests (done); the ROM pass gives a patch.
-4. play: the garden in the state and the save, the requests (done); growth by the state's clock, the watering can.
+4. play: the garden in the state and the save, the requests (done); growth by the state's clock, the watering can (done).
 5. field: the patch sprites by stage (done).

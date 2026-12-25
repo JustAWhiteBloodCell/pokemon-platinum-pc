@@ -528,6 +528,11 @@ private:
 	// Into another zone: its entry, and after a warp (not a walk across the border) the field's start.
 	[[nodiscard]] rom::Result<void> enterFrom(const sim::FieldState &state, sim::FieldState &next,
 											  script::ScriptState &scripts);
+	// The watering can's frame while it is out, in place of the field's step (play_berries.cpp): the player's way along
+	// the row, and the patch it waters.
+	[[nodiscard]] rom::Result<std::optional<sim::FieldState>> waterStep(const sim::FieldState &state,
+																		script::ScriptState &scripts, Garden &garden,
+																		const sim::FieldInput &pad) const;
 	// The rod's frame while one is out, in place of the field's step (play_fishing.cpp): its sounds, its lines in the
 	// field's message, and the battle or the end. `press`: A is new.
 	[[nodiscard]] rom::Result<std::optional<sim::FieldState>> rodStep(const sim::FieldState &state,

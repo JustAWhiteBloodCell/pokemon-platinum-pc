@@ -178,9 +178,8 @@ Result<Next> afterBoard(ScriptState &state, Context &c, const Input &) {
 	return c.answer == boardRequest::kBuild ? Next::Go : goOnIn(c, kAfterServe);
 }
 Result<Next> afterShop(ScriptState &state, Context &, const Input &) { return holdIf(state.shop.has_value()); }
-Result<Next> afterGoodsShop(ScriptState &state, Context &, const Input &) {
-	return holdIf(state.goodsShop.has_value());
-}
+Result<Next> afterGoodsShop(ScriptState &s, Context &, const Input &) { return holdIf(s.goodsShop.has_value()); }
+Result<Next> afterWatering(ScriptState &s, Context &, const Input &) { return holdIf(wateringHolds(s.watering)); }
 Result<Next> afterStarter(ScriptState &state, Context &, const Input &) { return holdIf(state.starterScreen); }
 Result<Next> afterPartyPick(ScriptState &state, Context &, const Input &) { return holdIf(state.partyScreen); }
 Result<Next> afterPicture(ScriptState &s, Context &, const Input &) { return holdIf(s.picture && s.picture->moving); }
@@ -431,6 +430,7 @@ constexpr std::array<Wait, static_cast<std::size_t>(kLastUntil) + 1> kWaits = []
 	at(Until::Menu, afterMenu);
 	at(Until::Shop, afterShop);
 	at(Until::GoodsShop, afterGoodsShop);
+	at(Until::Watering, afterWatering);
 	at(Until::Warp, afterWarp);
 	at(Until::Volume, afterVolume);
 	at(Until::Timer, afterTimer);

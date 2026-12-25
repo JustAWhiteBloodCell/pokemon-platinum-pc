@@ -356,19 +356,20 @@ Result<Flow> onMysteryGift(Machine &m) {
 	return Flow::Continue;
 }
 
-// 388 (script-commands/300-399.md, Command 388): a mode (a value): 0 asks for the player's pose at a berry tree and
-// holds the script kTreePoseFrames; 1 asks for the usual form back and yields a frame. Other modes are refused.
+// 388 (script-commands/300-399.md, Command 388): a mode (a value): 0 takes the watering can out and holds the script
+// until the player is done; 1 drops it and yields a frame. Other modes are refused.
 Result<Flow> onTreePose(Machine &m) {
 	auto mode = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!mode) {
 		return std::unexpected(mode.error());
 	}
-	if (*mode > kTreePoseUsual) {
+	if (*mode > kCanAway) {
 		return fail(std::format("388 with mode {}: the modes are 0 and 1", *mode));
 	}
-	m.state().treePose = static_cast<std::uint8_t>(*mode);
-	m.context().until = Until::Frames;
-	m.context().wait = *mode == kTreePoseCrouch ? kTreePoseFrames - 1 : 0;
+	const bool out = *mode == kCanOut;
+	m.state().watering = out ? std::optional(Watering{}) : std::nullopt;
+	m.context().until = out ? Until::Watering : Until::Frames;
+	m.context().wait = 0;
 	return Flow::Yield;
 }
 

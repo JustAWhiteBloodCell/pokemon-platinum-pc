@@ -86,8 +86,8 @@ void flow2() {
 		script::ScriptState bare;
 		PT_CHECK(script::start(bare, one(clearf), {0, 0, 0}) && !script::step(bare, commands, one(clearf), {}));
 	}
-	// 388 0 asks for the pose at a berry tree and holds the script 185 frames; 388 1 asks for the usual form and yields
-	// a frame; 388 2 is refused (tools/harness/script_tree_pose.py).
+	// 388 0 takes the watering can out and holds the script until the field has put it away; 388 1 drops it and yields a
+	// frame; 388 2 is refused (tools/harness/berry_watering.py, script_tree_pose.py).
 	{
 		Builder pb(1);
 		pb.entry(0);
@@ -95,19 +95,25 @@ void flow2() {
 		const Blob pf = pb.done();
 		script::ScriptState ps;
 		PT_CHECK(script::start(ps, one(pf), {0, 0, 0}) && script::step(ps, commands, one(pf), {}));
-		PT_CHECK(ps.treePose == script::kTreePoseCrouch && script::load(script::save(ps)) == ps);
-		int frames = 1;
-		while (!ps.contexts.empty() && frames < 400 && script::step(ps, commands, one(pf), {})) {
-			++frames;
+		PT_CHECK(ps.watering == script::Watering{} && script::load(script::save(ps)) == ps);
+		for (int frame = 0; frame < 400; ++frame) {
+			PT_CHECK(script::step(ps, commands, one(pf), {}).has_value());
 		}
-		PT_CHECK(ps.contexts.empty() && frames == 1 + script::kTreePoseFrames);
+		PT_CHECK(!ps.contexts.empty());
+		ps.watering->phase = script::WateringPhase::Ending;
+		PT_CHECK(script::step(ps, commands, one(pf), {}) && !ps.contexts.empty());
+		ps.watering->frame = 1;
+		PT_CHECK(script::step(ps, commands, one(pf), {}) && ps.contexts.empty() && ps.watering);
+		ps.watering->frame = 2;
+		PT_CHECK(!script::load(script::save(ps)));
 		Builder ub(1);
 		ub.entry(0);
 		ub.op(treePose).u16(1).op(cmd::end);
 		const Blob uf = ub.done();
 		script::ScriptState us;
+		us.watering = script::Watering{};
 		PT_CHECK(script::start(us, one(uf), {0, 0, 0}) && script::step(us, commands, one(uf), {}) && !us.contexts.empty());
-		PT_CHECK(us.treePose == script::kTreePoseUsual && script::step(us, commands, one(uf), {}) && us.contexts.empty());
+		PT_CHECK(!us.watering && script::step(us, commands, one(uf), {}) && us.contexts.empty());
 		Builder bad(1);
 		bad.entry(0);
 		bad.op(treePose).u16(2).op(cmd::end);

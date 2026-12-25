@@ -118,6 +118,13 @@ rom::Result<void> Game::frame(const sim::FieldInput &input, bool confirm, bool h
 			return std::unexpected(torn.error());
 		}
 	}
+	// And the watering can.
+	if (!*torn && !battling) {
+		torn = waterStep(state, scripts, garden, pad);
+		if (!torn) {
+			return std::unexpected(torn.error());
+		}
+	}
 	// And the Poké Radar's shaking grass.
 	if (!*torn && !battling) {
 		*torn = radarStep(state, wild);

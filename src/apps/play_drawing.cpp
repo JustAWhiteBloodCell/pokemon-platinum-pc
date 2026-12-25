@@ -168,9 +168,10 @@ rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &
 		return std::unexpected(Error{"the player's character is not one textured quad a frame"});
 	}
 	out->characters_[options.look] = std::move(*frames);
-	constexpr std::uint16_t kBoy = 0, kBoySaving = 198, kBoyFishing = 188;
+	constexpr std::uint16_t kBoy = 0, kBoySaving = 198, kBoyFishing = 188, kBoyWatering = 180;
 	if (options.look == kBoy) {
-		for (const auto &[look, wears] : {std::pair{kBoySaving, &out->savingLook_}, {kBoyFishing, &out->fishingLook_}}) {
+		for (const auto &[look, wears] : {std::pair{kBoySaving, &out->savingLook_}, {kBoyFishing, &out->fishingLook_},
+										  {kBoyWatering, &out->wateringLook_}}) {
 			auto loaded = assets::loadLook(tree, store, look, out->looks_, out->models_);
 			auto worn = loaded ? out->framesOf(*loaded) : std::unexpected(loaded.error());
 			if (!worn || worn->empty()) {

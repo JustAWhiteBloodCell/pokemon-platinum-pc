@@ -403,7 +403,7 @@ add_library(pt_sim STATIC src/sim/field.cpp src/sim/field_save.cpp src/sim/field
 	src/sim/field_approach.cpp src/sim/field_own_movement.cpp src/sim/daily.cpp src/sim/field_passage.cpp src/sim/distortion.cpp src/sim/distortion_sequence.cpp
 	src/sim/distortion_rom.cpp src/sim/distortion_lift.cpp src/sim/distortion_floors.cpp src/sim/map_block.cpp
 	src/sim/map_block_bags.cpp src/sim/map_block_push.cpp src/sim/map_block_dark.cpp src/sim/legend_scene.cpp
-	src/sim/scratch_cards.cpp)
+	src/sim/scratch_cards.cpp src/sim/berries_watering.cpp)
 target_link_libraries(pt_sim PUBLIC pt_honey pt_lua54 pt_map pt_events pt_species pt_fs pt_script pt_tornworld)
 add_executable(distortion_test tests/distortion_test.cpp)
 target_link_libraries(distortion_test PRIVATE pt_sim)

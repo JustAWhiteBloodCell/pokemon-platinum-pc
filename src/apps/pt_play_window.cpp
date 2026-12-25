@@ -203,6 +203,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	const auto showField = [&](const apps::Game &g) {
 		drawing->wearSavingLook(g.scripts().savingLook);
 		drawing->showCast(g.wild().cast);
+		drawing->showWatering(g.scripts().watering);
 		drawing->showRadar(g.wild().radar);
 		drawing->showBadges(g.wild().badges);
 		drawing->showGarden(g.garden().patches);

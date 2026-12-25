@@ -12,6 +12,7 @@
 #include "rom_fixture.h"
 #include "sim/bag.h"
 #include "sim/berries.h"
+#include "sim/berries_watering.h"
 
 using namespace pt;
 #include "play.h"
@@ -164,6 +165,118 @@ void patchPlanted(const rom::Image &image, const apps::PlayOptions &base) {
 		PT_CHECK(changed == 1);
 		PT_CHECK(sim::bag::count(g.wild().bag, g.itemPockets(), item) == 4);
 	}
+}
+
+// The can's course with a pad held from `from` for `held` frames: as rows {frame, tile, facing}, the changes; the frames
+// that water; and the frame 388's script goes on (tools/harness/berry_watering.py, whose cases these are).
+struct Course {
+	std::vector<std::array<int, 3>> moves;
+	std::vector<int> waters;
+	int over = 0;
+};
+Course course(sim::FieldInput pad, int from, int held, int start, script::Watering &can) {
+	constexpr int kEast = 611, kMost = 700;
+	sim::FieldState s;
+	s.x = start;
+	s.facing = sim::Facing::Up;
+	Course out;
+	std::array<int, 2> last{s.x, 0};
+	for (int f = 0; f < kMost; ++f) {
+		if (!script::wateringHolds(can)) {
+			out.over = f;
+			break;
+		}
+		const bool keyed = f >= from && f < from + held;
+		auto waters = sim::berries::waterFrame(can, s, keyed ? pad : sim::FieldInput{}, [&](sim::Facing way) {
+			return way == sim::Facing::Right ? s.x == kEast : s.x == start;
+		});
+		PT_CHECK(waters.has_value());
+		if (waters && *waters) {
+			out.waters.push_back(f);
+		}
+		const std::array<int, 2> now{s.x, static_cast<int>(s.facing)};
+		if (now != last) {
+			out.moves.push_back({f, now[0], now[1]});
+			last = now;
+		}
+	}
+	return out;
+}
+
+void canCourse() {
+	const auto of = [](sim::FieldInput pad, int from, int held, int start) {
+		script::Watering can;
+		return course(pad, from, held, start, can);
+	};
+	constexpr int kUp = 0, kRight = 3;
+	using Moves = std::vector<std::array<int, 3>>;
+	const Course none = of({}, 0, 0, 609);
+	PT_CHECK(none.moves.empty() && none.waters == std::vector{5} && none.over == 187);
+	const Course once = of({.dx = 1}, 40, 2, 609);
+	// The game turns the player a frame later, on the step's first; the can hides it.
+	PT_CHECK((once.moves == Moves{{41, 609, kRight}, {72, 610, kRight}, {257, 610, kUp}}));
+	PT_CHECK((once.waters == std::vector{5, 77}) && once.over == 259);
+	const Course row = of({.dx = 1}, 40, 200, 608);
+	PT_CHECK((row.waters == std::vector{5, 77, 113, 149}) && row.over == 151);
+	const Course early = of({.dx = 1}, 0, 60, 609);
+	PT_CHECK((early.waters == std::vector{5, 41, 77}) && early.over == 259);
+	PT_CHECK(of({.dz = 1}, 40, 4, 609).over == 43 && of({.dz = -1}, 40, 4, 609).over == 187);
+	// The pictures: the step's four, 8 frames each, then the three of a player who stands.
+	script::Watering can;
+	PT_CHECK(!sim::berries::canPicture(can));
+	can = {script::WateringPhase::Stepping, 9, 0, 0};
+	PT_CHECK(sim::berries::canPicture(can) == 1);
+	can = {script::WateringPhase::Standing, 40, 8, 0};
+	PT_CHECK(sim::berries::canPicture(can) == 5);
+	can.round = 25;
+	PT_CHECK(sim::berries::canPicture(can) == 6);
+}
+
+// Zone 120's row of four dry patches, watered from the west by a player who holds Right while the can is out.
+void rowWatered(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::array<std::size_t, 4> kRow{58, 60, 61, 59};
+	constexpr std::uint16_t kSprayduck = 448;
+	constexpr int kFrames = 4000, kPressEvery = 12;
+	formats::Save save;
+	save.zone = 120;
+	save.x = 608;
+	save.y = 829;
+	save.name.fill(0xFFFF);
+	for (const std::size_t n : kRow) {
+		fb::Patch p;
+		p.berry = 7;
+		p.stage = 3;
+		p.minutesLeft = 600;
+		std::ranges::copy(fb::patchBytes(p), save.patchRecords.begin() + static_cast<std::ptrdiff_t>(fb::kPatchBytes * n));
+	}
+	apps::PlayOptions options = base;
+	PT_CHECK(apps::startFromSave(save, options).has_value());
+	options.facing = sim::Facing::Up;
+	hold(image, options, kSprayduck, 1);
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		return;
+	}
+	apps::Game &g = **game;
+	int out = 0;
+	PT_CHECK(g.step({}, true).has_value() && !g.scripts().contexts.empty());
+	for (int k = 1; k < kFrames && !g.scripts().contexts.empty(); ++k) {
+		const bool can = script::wateringHolds(g.scripts().watering);
+		out += can ? 1 : 0;
+		auto stepped = g.step(can ? sim::FieldInput{.dx = 1} : sim::FieldInput{}, !can && k % kPressEvery == 0);
+		PT_CHECK(stepped.has_value());
+		if (!stepped) {
+			std::fprintf(stderr, "%s\n", stepped.error().message.c_str());
+			return;
+		}
+	}
+	PT_CHECK(g.scriptError().empty() && g.scripts().contexts.empty() && !g.scripts().watering);
+	PT_CHECK(out > 0 && g.state().x == 611 && g.state().z == 829 && g.state().facing == sim::Facing::Up);
+	for (const std::size_t n : kRow) {
+		PT_CHECK(g.garden().patches[n].moisture > 90);
+	}
+	std::printf("play_test: the watering can: out %d frames, x %d\n", out, g.state().x);
 }
 
 // The honey tree of zone 354 (script 2008; script-commands/200-299.md, Commands 295-298): honey goes on the bare tree

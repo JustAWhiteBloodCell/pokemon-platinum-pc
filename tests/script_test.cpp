@@ -108,7 +108,7 @@ void saveAndLoad() {
 	s.berriesPlanted = {1, 64};
 	s.mulchLaid = 0;
 	s.berriesPicked = true;
-	s.treePose = script::kTreePoseUsual;
+	s.watering = script::Watering{script::WateringPhase::Stepping, 12, 25, 1};
 	s.screen = script::Screen::CardPick;
 	s.mysteryGiftGiven = true;
 	s.returnPoint = script::ReturnPoint{11, 2, 18, 2, 1};

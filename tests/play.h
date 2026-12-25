@@ -141,6 +141,8 @@ void swirlServed();
 void eventSlots();
 void friendshipGains();
 void gardenKept();
+void canCourse();
+void rowWatered(const rom::Image &image, const apps::PlayOptions &base);
 void gardenStarts(const rom::Image &image, const apps::PlayOptions &base);
 void plantsDrawn(const rom::Image &image, const apps::PlayOptions &base);
 void patchPlanted(const rom::Image &image, const apps::PlayOptions &base);

@@ -85,10 +85,8 @@ struct ScriptState {
 	// the mulch, then `berriesPlanted`, and clears these.
 	std::optional<std::uint8_t> mulchLaid;
 	bool berriesPicked = false;
-	// Asked by 388, for whoever draws the player to take and clear: `kTreePoseCrouch` (the pose at a berry tree, held
-	// `kTreePoseFrames`) or `kTreePoseUsual` (back to the form for walking, the bicycle or surfing). Play shows neither
-	// yet (O152).
-	std::optional<std::uint8_t> treePose;
+	// The watering can, from 388 0 to 388 1. The field moves it on (sim/berries_watering.h) and the script waits.
+	std::optional<Watering> watering;
 	// Made by 649, for whoever keeps the save to put in the Poffin case's first free slots, in order, and clear.
 	std::vector<Poffin> poffinsMade;
 	// Given by 304: the word for record 0 of save section 14, for whoever keeps the save to write and clear.

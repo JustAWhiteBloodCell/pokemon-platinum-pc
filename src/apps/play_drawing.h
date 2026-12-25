@@ -7,6 +7,7 @@
 #include "assets/field_light.h"
 #include "convert/model.h"
 #include "sim/berries.h"
+#include "sim/berries_watering.h"
 #include "sim/distortion.h"
 #include "sim/map_block.h"
 
@@ -140,6 +141,11 @@ public:
 	void showCast(const std::optional<sim::fishing::Cast> &cast) {
 		fishing_ = cast.has_value();
 		bite_ = cast ? sim::fishing::marked(*cast) : std::nullopt;
+	}
+	// The watering can out, for the player's look (docs/design/berries.md, Watering). The boy's is look 180; the girl's
+	// is not known, and she keeps her look (O152).
+	void showWatering(const std::optional<script::Watering> &can) {
+		canPicture_ = can ? sim::berries::canPicture(*can) : std::nullopt;
 	}
 	// The Poké Radar's patches, drawn from now on while they shake.
 	void showRadar(const sim::radar::Radar &radar) { radar_ = radar; }
@@ -335,6 +341,8 @@ private:
 	bool saving_ = false;
 	std::optional<std::uint16_t> fishingLook_;
 	bool fishing_ = false;
+	std::optional<std::uint16_t> wateringLook_;
+	std::optional<std::size_t> canPicture_;  // of `wateringLook_`, while the can shows
 	sim::radar::Radar radar_{};
 	std::uint8_t badges_ = 0;
 	sim::berries::Patches patches_{};

@@ -81,8 +81,9 @@ enum class Until : std::uint8_t {
 	TeamPick = 44,  // the team pick 477's case 30 opened to close
 	Water = 45,  // the Pastoria Gym's water to have moved, its sound playing `answer` frames of it (command 368)
 	Picture = 46,  // the picture's movement 653 started to end (command 654)
+	Watering = 47,  // the player to put the watering can away (command 388)
 };
-inline constexpr Until kLastUntil = Until::Picture;
+inline constexpr Until kLastUntil = Until::Watering;
 // A screen a command opens and waits on (script-commands/100-199.md, Commands 169, 170, 800 and 738).
 // The screens the screen commands open (game-scripts.md, Screens).
 enum class Screen : std::uint8_t {
@@ -442,9 +443,24 @@ inline constexpr std::size_t kPoffinBytes = 8, kFlavours = 5;
 using Poffin = std::array<std::uint8_t, kPoffinBytes>;
 // The bag's pockets, 0-7, which 378 asks about (saves.md, The bag).
 inline constexpr std::uint8_t kPockets = 8;
-// 388's modes, and the frames mode 0 holds the script (script-commands/300-399.md, Command 388).
-inline constexpr std::uint8_t kTreePoseCrouch = 0, kTreePoseUsual = 1;
-inline constexpr std::uint16_t kTreePoseFrames = 185;
+// 388's modes (script-commands/300-399.md, Command 388).
+inline constexpr std::uint8_t kCanOut = 0, kCanAway = 1;
+// The watering can in the player's hands (docs/design/berries.md, Watering). Stepping: to the next patch of the row,
+// watered on the step's last frame. Ending: 388's script goes on once not `wateringHolds`; 388 1 then drops the record.
+enum class WateringPhase : std::uint8_t { Opening = 0, Standing = 1, Stepping = 2, Ending = 3 };
+struct Watering {
+	WateringPhase phase = WateringPhase::Opening;
+	std::uint16_t frame = 0;  // of the phase
+	std::uint8_t round = 0;   // frames into the standing can's round of pictures
+	std::uint8_t row = 0;     // the player's facing as the can came out: the way the patches lie
+	bool operator==(const Watering &) const = default;
+};
+// Frames: to the first water, of a step, of standing before the can goes away, of the standing pictures' round.
+inline constexpr std::uint16_t kWateringOpens = 6, kWateringStep = 36, kWateringIdle = 180, kWateringRound = 26;
+// Whether the player is still busy with it.
+[[nodiscard]] inline bool wateringHolds(const std::optional<Watering> &w) {
+	return w && (w->phase != WateringPhase::Ending || w->frame == 0);
+}
 
 // The escape point 693 sets (script-commands/600-699.md, Command 693): save section 6's record 4, a zone and a tile,
 // with no warp and facing down. By the explainer's guess it is where Dig and the Escape Rope lead. A return point as

@@ -460,7 +460,8 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		}
 		const std::vector<Frame> &frames = found->second;
 		const std::size_t picture = sim::berries::isPlant(look) ? static_cast<std::size_t>(state.frames / kSwayFrames % 2)
-															   : characterFrame(s, frames.size());
+									: isPlayer && canPicture_ && look == wateringLook_ ? *canPicture_
+																					 : characterFrame(s, frames.size());
 		const Frame &frame = frames[std::min(picture, frames.size() - 1)];
 		auto feet = focusOf(s);
 		for (std::size_t i = 0; i < 3; ++i) {
@@ -544,7 +545,8 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	} else if (state.ride == sim::Ride::Bike && bikeLook_) {
 		draw(*bikeLook_, state);
 	} else {
-		draw(fishing_ && fishingLook_ ? *fishingLook_
+		draw(canPicture_ && wateringLook_ ? *wateringLook_
+			 : fishing_ && fishingLook_ ? *fishingLook_
 			 : saving_ && savingLook_ ? *savingLook_
 									  : playerLook_,
 			 state);

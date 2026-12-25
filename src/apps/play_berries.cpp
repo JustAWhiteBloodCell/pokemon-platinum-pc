@@ -9,7 +9,9 @@
 #include <utility>
 
 #include "sim/berries.h"
+#include "sim/berries_watering.h"
 #include "sim/daily.h"
+#include "sim/field_parts.h"
 
 namespace pt::apps {
 
@@ -193,6 +195,38 @@ std::optional<std::uint16_t> Game::talkedPatch(const sim::FieldState &state) con
 		return std::nullopt;
 	}
 	return e->parameter;
+}
+
+rom::Result<std::optional<sim::FieldState>> Game::waterStep(const sim::FieldState &state, script::ScriptState &scripts,
+															Garden &garden, const sim::FieldInput &pad) const {
+	if (!script::wateringHolds(scripts.watering)) {
+		return std::nullopt;
+	}
+	sim::FieldState next = state;
+	++next.frames;
+	auto waters = sim::berries::waterFrame(*scripts.watering, next, pad, [&](sim::Facing way) {
+		const auto [dx, dz] = sim::field_parts::ahead(way);
+		return world_->stops(state, state.x + dx, state.z + dz, way, state.y, true);
+	});
+	if (!waters) {
+		return std::unexpected(waters.error());
+	}
+	if (*waters) {
+		const auto [dx, dz] = sim::field_parts::ahead(static_cast<sim::Facing>(scripts.watering->row));
+		const auto patch = std::ranges::find_if(next.people, [&](const sim::Person &p) {
+			return p.look == sim::berries::kPatchLook && p.x == next.x + dx && p.z == next.z + dz;
+		});
+		if (patch != next.people.end()) {
+			auto e = world_->talkEvent(next.zone, patch->index);
+			if (!e) {
+				return std::unexpected(e.error());
+			}
+			if (e->parameter < fb::kPatches && !garden.unread[e->parameter]) {
+				sim::berries::water(garden.patches[e->parameter]);
+			}
+		}
+	}
+	return std::optional(std::move(next));
 }
 
 }  // namespace pt::apps

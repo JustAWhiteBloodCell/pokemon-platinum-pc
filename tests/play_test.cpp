@@ -682,6 +682,7 @@ void playersRom(Part &part) {
 	part.run(eventSlots);
 	part.run(friendshipGains);
 	part.run(gardenKept);
+	part.run(canCourse);
 	part.run(starsCounted);
 	part.run(paddedNumbers);
 	part.run(marshStepped);
@@ -693,6 +694,7 @@ void playersRom(Part &part) {
 	part.run(gardenStarts, *image, options);
 	part.run(clockTicks, *image, options);
 	part.run(patchPlanted, *image, options);
+	part.run(rowWatered, *image, options);
 	part.run(honeyTree, *image, options);
 	part.run(continuesAtReturn, *image, options);
 	part.run(savesFromPlay, *image, options);
