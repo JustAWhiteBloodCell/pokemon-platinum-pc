@@ -1,6 +1,7 @@
 #include "apps/battle_screen.h"
 
 #include "apps/menu_draw.h"
+#include "apps/party_medicine.h"
 
 #include <algorithm>
 #include <ranges>
@@ -26,7 +27,7 @@ Result<BattleText> readBattleText(const fs::Tree &tree) {
 	if (!font || !box || !banks) {
 		return std::unexpected(!font ? font.error() : !box ? box.error() : banks.error());
 	}
-	BattleText out{std::move(*font), std::move(*box), {}, {}, {}, {}, {}, {}, {}, {}, {}, {}};
+	BattleText out{std::move(*font), std::move(*box), {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}};
 	const std::array<std::pair<std::uint16_t, std::vector<formats::Message> *>, 10> wanted{{
 		{kBattleBank, &out.battle}, {kMoveUseMessages, &out.moveUse}, {kSpeciesNames, &out.species},
 		{kMoveNames, &out.moves}, {kTypeNames, &out.types}, {kItemNameBank, &out.items}, {kAbilityNames, &out.abilities},
@@ -38,6 +39,20 @@ Result<BattleText> readBattleText(const fs::Tree &tree) {
 			return std::unexpected(Error{"message bank " + std::to_string(n) + ": " + bank.error().message});
 		}
 		*into = std::move(*bank);
+	}
+	auto window = readMenuArt(tree);
+	constexpr std::uint16_t kPartyMessages = 453;
+	auto party = banks->member(kPartyMessages);
+	auto names = party ? formats::readBank(*party, out.font.glyphs.size()) : std::unexpected(party.error());
+	if (!window || !names) {
+		return std::unexpected(!window ? window.error() : names.error());
+	}
+	if (names->size() < kFirstStatEntry + kLevelStats) {
+		return std::unexpected(Error{"the party's messages name no stats"});
+	}
+	out.window = std::move(*window);
+	for (std::size_t row = 0; row < kLevelStats; ++row) {
+		out.stats.push_back(characters((*names)[kFirstStatEntry + row]));
 	}
 	return out;
 }
@@ -484,7 +499,7 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 		if (beat.kind == Beat::Kind::Line) {
 			screen.line = beat;
 		}
-		const bool cut = beat.kind == Beat::Kind::Line && screen.beatFrame >= beat.out &&
+		const bool cut = (beat.kind == Beat::Kind::Line || beat.kind == Beat::Kind::Stats) && screen.beatFrame >= beat.out &&
 						 (input::has(pressed, Action::Confirm) || input::has(pressed, Action::Cancel));
 		finished = ++screen.beatFrame >= beat.frames || cut;
 	}

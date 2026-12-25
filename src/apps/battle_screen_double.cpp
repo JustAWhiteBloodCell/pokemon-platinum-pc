@@ -47,7 +47,7 @@ void playBenchGain(DoubleScreen &screen, const sim::battle::Turn::MemberGain &g,
 	for (std::uint8_t k = 0; k < g.gain.levels; ++k) {
 		Beat grew = line(text, pacing, kBattleBank, kGrew, side, pacing.hold, nameLength);
 		grew.number = static_cast<std::uint8_t>(member.level + ++risen);
-		screen.beats.push_back(grew);
+		playLevel(screen.beats, grew, g.gain, k, pacing);
 		playLearnt(screen.beats, g.gain, static_cast<std::uint8_t>(grew.number), side, nameLength, g.member, text, pacing);
 	}
 }
@@ -264,7 +264,7 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 		if (beat.kind == Beat::Kind::Line) {
 			screen.line = beat;
 		}
-		const bool cut = beat.kind == Beat::Kind::Line && screen.beatFrame >= beat.out &&
+		const bool cut = (beat.kind == Beat::Kind::Line || beat.kind == Beat::Kind::Stats) && screen.beatFrame >= beat.out &&
 						 (input::has(pressed, Action::Confirm) || input::has(pressed, Action::Cancel));
 		finished = ++screen.beatFrame >= beat.frames || cut;
 	}
@@ -390,7 +390,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 			screen.beats.push_back({Beat::Kind::Level, 0, 0, b, 0, 0});
 			Beat grew = doubleLine(screen, text, pacing, kBattleBank, kGrew, b, pacing.hold);
 			grew.number = ++level[b];
-			screen.beats.push_back(grew);
+			playLevel(screen.beats, grew, g.gain, k, pacing);
 			playLearnt(screen.beats, g.gain, level[b], b, battlerName(screen.shown.battlers[b], text).size(),
 					   screen.out[b / 2u], text, pacing);
 		}

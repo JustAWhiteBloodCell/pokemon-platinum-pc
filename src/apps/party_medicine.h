@@ -124,6 +124,11 @@ void pickForMedicine(Medicine &medicine, const MedicineArt &art, const formats::
 void askMove(Medicine &medicine, const MedicineArt &art, std::uint8_t member, std::vector<std::uint16_t> name,
 			 std::array<std::vector<std::uint16_t>, sim::medicine::kMoves> moves, std::uint8_t each);
 [[nodiscard]] LevelStats levelStatsOf(const sim::battle::Battler &b);
+// A level's window (field-menus.md, A level; battle-view.md, A level), its frame a tile wide: a row a stat, its name from
+// `names`, and right-aligned its points, after a plus when they are what it `gained`.
+[[nodiscard]] render::Picture levelWindow(const MenuArt &frame, const formats::Font &font,
+										  std::span<const std::vector<std::uint16_t>> names, const LevelStats &points,
+										  bool gained, std::uint16_t ink, std::uint16_t shadow);
 // The item gave the member picked a level: kElevatedEntry prints. `level` has all but the line's move.
 void startLevel(Medicine &medicine, const MedicineArt &art, std::uint8_t member, std::vector<std::uint16_t> name,
 				MedicineLevel level, std::uint8_t each);

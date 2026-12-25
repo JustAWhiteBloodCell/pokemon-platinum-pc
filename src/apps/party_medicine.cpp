@@ -296,31 +296,23 @@ MessageBuffers medicineBuffers(const Medicine &medicine) {
 	return out;
 }
 
-namespace {
-
-// A level's window (field-menus.md, A level): a row a stat, its name, and right-aligned the points, after a plus for
-// those gained.
-render::Picture levelWindow(const MedicineArt &art, const PartyArt &party, const MenuArt &frame, const MedicineLevel &level,
-							bool gained) {
+render::Picture levelWindow(const MenuArt &frame, const formats::Font &font,
+							std::span<const std::vector<std::uint16_t>> names, const LevelStats &points, bool gained,
+							std::uint16_t ink, std::uint16_t shadow) {
 	constexpr std::uint32_t kColumns = 14, kRowTiles = 2;
 	constexpr std::int64_t kTile = 8, kPlusAt = 88, kRight = 112;  // in the window's picture, its frame a tile wide
-	constexpr std::size_t kInk = 1, kShadow = 2;
 	render::Picture out = menuWindow(frame, kColumns, kRowTiles * static_cast<std::uint32_t>(kLevelStats));
-	const std::uint16_t ink = party.colors.colors[kInk], shadow = party.colors.colors[kShadow];
-	for (std::size_t row = 0; row < kLevelStats; ++row) {
+	for (std::size_t row = 0; row < std::min(names.size(), points.size()); ++row) {
 		const std::int64_t y = kTile + kRowTiles * kTile * static_cast<std::int64_t>(row);
-		writeLetters(out, party.font, art.levelStats[row], kTile, y, ink, shadow);
-		const int points = gained ? level.after[row] - level.before[row] : level.after[row];
-		const std::vector<std::uint16_t> digits = digitsOf(static_cast<unsigned>(std::max(points, 0)));
-		writeLetters(out, party.font, digits, kRight - lettersWidth(party.font, digits), y, ink, shadow);
+		writeLetters(out, font, names[row], kTile, y, ink, shadow);
+		const std::vector<std::uint16_t> digits = digitsOf(points[row]);
+		writeLetters(out, font, digits, kRight - lettersWidth(font, digits), y, ink, shadow);
 		if (gained) {
-			writeLetters(out, party.font, std::array{kPlus}, kPlusAt, y, ink, shadow);
+			writeLetters(out, font, std::array{kPlus}, kPlusAt, y, ink, shadow);
 		}
 	}
 	return out;
 }
-
-}  // namespace
 
 void drawMedicine(render::Picture &out, const MedicineArt &art, const PartyArt &party, const MenuArt &frame,
 				  const Medicine &medicine, std::span<const std::optional<PartyMemberShown>> members) {
@@ -341,7 +333,14 @@ void drawMedicine(render::Picture &out, const MedicineArt &art, const PartyArt &
 							   bagLettersShown(medicine.print)),
 				kMessageBoxAt[0], kMessageBoxAt[1]);
 	if (window && medicine.level) {
-		pasteOpaque(out, levelWindow(art, party, frame, *medicine.level, medicine.stage == MedicineStage::Gains), 0, 0);
+		constexpr std::size_t kInk = 1, kShadow = 2;
+		const bool gained = medicine.stage == MedicineStage::Gains;
+		LevelStats points = medicine.level->after;
+		for (std::size_t row = 0; gained && row < points.size(); ++row) {
+			points[row] = static_cast<std::uint16_t>(points[row] - std::min(points[row], medicine.level->before[row]));
+		}
+		pasteOpaque(out, levelWindow(frame, party.font, art.levelStats, points, gained, party.colors.colors[kInk],
+									 party.colors.colors[kShadow]), 0, 0);
 	}
 	if (picking) {
 		const auto known = static_cast<std::size_t>(

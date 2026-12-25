@@ -164,6 +164,36 @@ void falls() {
 	PT_CHECK(s.shown.battlers[0].hp == 21 && s.shown.battlers[1].species == 387 && s.shown.battlers[1].hp == 29);
 }
 
+// A level's line, its jingle, then the window of what the stats gained and of what they are; a press ends each.
+void levels() {
+	const auto state = battle(sim::battle::Kind::Wild);
+	sim::battle::Turn turn;
+	turn.ends = {{.kind = Step::Kind::Poison, .battler = 1, .hp = 0}};
+	turn.gains.push_back({.gain = {.experience = 200, .levels = 1, .learnt = {}}, .member = 0});
+	turn.gains[0].gain.stats = {{23, 14, 13, 11, 13, 9}, {25, 16, 14, 12, 15, 10}};
+	turn.gain = turn.gains[0].gain;
+	apps::BattleScreen s = apps::openBattle(state, data(), text(), {});
+	s.beats.clear();
+	s.growth.emplace();
+	for (std::size_t level = 0; level < s.growth->size(); ++level) {
+		(*s.growth)[level] = static_cast<std::uint32_t>(level * level * level);
+	}
+	s.exp = 216;
+	apps::playTurn(s, turn, std::nullopt, sim::wild::Outcome::Won, data(), text(), {});
+	const auto level = std::ranges::find(s.beats, K::Level, &Beat::kind);
+	s.beats.erase(s.beats.begin(), level);
+	PT_CHECK(shownOf(s.beats) == (Shown{{K::Level, 0}, {K::Line, 3}, {K::Sound, 1155}, {K::Stats, 0}, {K::Sound, 1500},
+										{K::Stats, 0}, {K::Sound, 1500}, {K::Exp, 0}}));
+	const auto window = std::ranges::find(s.beats, K::Stats, &Beat::kind);
+	PT_CHECK(window != s.beats.end() && window->number == 1 && window->stats == (std::array<std::uint16_t, 6>{2, 2, 1, 1, 2, 1}));
+	s.beats.erase(s.beats.begin(), window);
+	(void)apps::stepBattleScreen(s, press({Action::Confirm}), {});
+	PT_CHECK(!s.beats.empty() && s.beats.front().kind == K::Sound);
+	(void)apps::stepBattleScreen(s, {}, {});
+	PT_CHECK(!s.beats.empty() && s.beats.front().kind == K::Stats && s.beats.front().number == 0 &&
+			 s.beats.front().stats == turn.gain->stats[1]);
+}
+
 void inADouble() {
 	auto state = battle(sim::battle::Kind::Trainer);
 	state.count = sim::battle::kDoubleCount;
@@ -187,6 +217,7 @@ void turnsEnd() {
 	losses();
 	named();
 	falls();
+	levels();
 	inADouble();
 }
 

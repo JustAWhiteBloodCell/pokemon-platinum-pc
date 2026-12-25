@@ -14,6 +14,7 @@
 #include "apps/battle_way_in.h"
 #include "apps/battle_view.h"
 #include "apps/game_audio.h"
+#include "apps/menu_window.h"
 #include "formats/move_animation.h"
 #include "apps/play.h"
 #include "apps/pocket_screen.h"
@@ -43,6 +44,8 @@ struct BattleText {
 	std::vector<formats::Message> trainerNames;    // bank 618, by trainer number
 	std::vector<formats::Message> trainerClasses;  // bank 619, by trainer class
 	std::vector<formats::Message> trainerLines;    // bank 0x269 (battle_screen_trainer.h)
+	MenuArt window;                                // a level's window
+	std::vector<std::vector<std::uint16_t>> stats;  // its rows' names
 };
 inline constexpr std::uint16_t kTrainerNames = 618, kTrainerClasses = 619, kAbilityNames = 610;
 inline constexpr std::uint16_t kMoveUseMessages = 0, kMoveNames = 648, kTypeNames = 624;
@@ -82,8 +85,11 @@ struct Beat {
 	// it catches (1). They take no frame. Learn: party member `side`'s level `number` brought a move that waits
 	// (MoveQuestion), and the beat stays until BattlePlay takes it away. Trainer: the foes' trainer `side`, 0 or 1, slides
 	// in (number 1) or out (0). Enter, no frame: `side`'s newcomer, `number` in BattleScreen::entering, takes its place.
+	// Stats: a level's window (battle-view.md, A level) with `stats`, what they gained with `number` 1; Confirm or Cancel
+	// ends it.
 	enum class Kind : std::uint8_t {
-		Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry, Stop, Victory, Opening, Throw, Trainer, Away, Learn, Enter
+		Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry, Stop, Victory, Opening, Throw, Trainer, Away, Learn, Enter,
+		Stats
 	};
 	Kind kind = Kind::Line;
 	std::uint16_t bank = 0, entry = 0;  // Line: the message
@@ -100,6 +106,7 @@ struct Beat {
 	std::uint16_t move = 0;                  // Line: when not 0, buffer 1 holds this move's name in place of `number`
 	std::uint16_t species = 0;               // Line: when not 0, buffer 1 holds this species' name in place of `number`
 	std::uint8_t ability = 0;                // Line: when not 0, buffer 1 holds this ability's name in place of `number`
+	std::array<std::uint16_t, 6> stats{};    // Stats: as sim::battle::Gain has them
 	bool moveFirst = false;                  // Line: `move`'s name is in buffer 0 and `side`'s in buffer 1
 	bool operator==(const Beat &) const = default;
 };

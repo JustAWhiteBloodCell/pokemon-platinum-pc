@@ -123,6 +123,8 @@ void experience() {
 	want.level = 6;
 	want.effort = {1, 0, 0, 2, 0, 0};
 	PT_CHECK(g && g->experience == 185 && g->levels == 2 && up.level == 6 && up.experience == 249);
+	PT_CHECK(g && g->stats.size() == 3 && g->stats[0][0] == 20 && g->stats[0][1] == me.attack && g->stats[1][0] < g->stats[2][0] &&
+			 g->stats[2] == (std::array{up.maxHp, up.attack, up.defence, up.spAttack, up.spDefence, up.speed}));
 	Battler shedinja = up;
 	shedinja.species = kShedinja;
 	setStats(shedinja, d.species[1]);

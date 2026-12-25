@@ -177,7 +177,45 @@ def prepare(n: Nds, label: str, c: Order) -> None:
 			n.write(at + offset, struct.pack("<I", value))
 
 
+# A level (docs/design/battle-view.md, A level): the frames from its line's fetch to its jingle and to its window's first
+# look. A press's sound comes 1 to 3 frames after the press: two runs gave 3 and 1, then 2 and 2.
+LEVEL, JINGLE, PRESSED, WINDOW = "level", 1155, 1500, (134, 56, 250, 152)
+LEVEL_WANT, LEVEL_PRESSES, PRESS_MOST = [87, 265], (400, 640), 3
+
+
+def run_level(rom: str) -> bool:
+	n = Nds(rom, rtc=(2026, 1, 1, 12, 5, 0), jit=False)
+	prepare(n, LEVEL, ORDERS["foe-falls-trainer"])
+	read = []
+	n.hook("exec", FETCH, lambda a, s: read.append((n.frame, n.register("r1"))))
+	while not any(e == LEVEL_UP for _, e in read):
+		picked = any(e == PICK for _, e in read) and read[-1][1] not in MENUS
+		n.hold(*(("a",) if n.frame % 24 < 4 and not picked else ()))
+		n.run(1)
+		if n.frame > MOST["press"] * 20:
+			raise SystemExit(f"{LEVEL}: no level, {read}")
+	at, heard, got, old = read[-1][0], {s for s, _ in playing(n)}, [], b""
+	while n.frame < at + LEVEL_PRESSES[-1] + 40:
+		n.hold(*(("a",) if any(0 <= n.frame - at - p < 3 for p in LEVEL_PRESSES) else ()))
+		n.run(1, render=1)
+		since, now, seen = n.frame - at, {s for s, _ in playing(n)}, cut(n.screens()[:WIDTH * 192 * 3], WINDOW)
+		if JINGLE in now - heard:
+			got.append(since)
+		if len(got) == 1 and old and seen != old and since > LEVEL_WANT[0] + 20:
+			got.append(since)
+		if PRESSED in now - heard:
+			got.append(since - max(p for p in LEVEL_PRESSES if p <= since))
+		heard, old = now, seen
+	shown, presses = got[:len(LEVEL_WANT)], got[len(LEVEL_WANT):]
+	ok = shown == LEVEL_WANT and len(presses) == len(LEVEL_PRESSES) and all(1 <= p <= PRESS_MOST for p in presses)
+	print(f"== {LEVEL} {'ok' if ok else 'DIFFERS'}: {got}", flush=True)
+	n.close()
+	return ok
+
+
 def run(rom: str, label: str) -> bool:
+	if label == LEVEL:
+		return run_level(rom)
 	c = ORDERS.get(label) or shown_as_order(label)
 	n = Nds(rom, rtc=(2026, 1, 1, 12, 5, 0), jit=False)
 	prepare(n, label, c)
@@ -254,7 +292,7 @@ def main() -> int:
 	rom, names = sys.argv[1], sys.argv[2:]
 	if len(names) == 1:
 		return 0 if run(rom, names[0]) else 1
-	bad = [name for name in names or CASES   # one emulator a process
+	bad = [name for name in names or (*CASES, LEVEL)   # one emulator a process
 	       if subprocess.run([sys.executable, __file__, rom, name], check=False).returncode != 0]
 	print("view_battle_end:", f"differ: {bad}" if bad else "all ok")
 	return 1 if bad else 0

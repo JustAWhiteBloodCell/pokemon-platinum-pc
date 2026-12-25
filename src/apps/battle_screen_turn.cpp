@@ -238,6 +238,32 @@ void playMarshThrow(BattleScreen &screen, const sim::battle::Turn::Marsh &marsh,
 	screen.beats.push_back(line(screen, text, pacing, kBattleBank, answer, 1, pacing.hold));
 }
 
+void playLevel(std::deque<Beat> &beats, Beat grew, const sim::battle::Gain &gain, std::size_t k, const Pacing &pacing) {
+	// From the letters being out: the jingle, and the first window as it ends.
+	constexpr std::uint32_t kJingleAt = 2, kWindowAt = 180, kAfterWindows = 6;
+	constexpr std::uint16_t kLevelJingle = 1155;
+	if (k + 1 >= gain.stats.size()) {
+		beats.push_back(grew);
+		return;
+	}
+	const auto &before = gain.stats[k], &after = gain.stats[k + 1];
+	grew.frames = grew.out + kJingleAt;
+	beats.push_back(grew);
+	beats.push_back(sound(kLevelJingle));
+	beats.push_back(wait(kWindowAt - kJingleAt));
+	Beat window{.kind = Beat::Kind::Stats, .frames = pacing.waited, .number = 1};
+	for (std::size_t row = 0; row < after.size(); ++row) {
+		window.stats[row] = static_cast<std::uint16_t>(after[row] - std::min(after[row], before[row]));
+	}
+	beats.push_back(window);
+	beats.push_back(sound(kPageSound));
+	window.number = 0;
+	window.stats = after;
+	beats.push_back(window);
+	beats.push_back(sound(kPageSound));
+	beats.push_back(wait(kAfterWindows));
+}
+
 void playLearnt(std::deque<Beat> &beats, const sim::battle::Gain &gain, std::uint8_t level, std::uint8_t side,
 				std::size_t nameLength, std::uint8_t member, const BattleText &text, const Pacing &pacing) {
 	for (const sim::battle::Learnt &learnt : gain.learnt) {
@@ -282,7 +308,7 @@ void playGain(BattleScreen &screen, const sim::battle::Gain &gain, std::uint8_t 
 		}
 		Beat grew = line(text, pacing, kBattleBank, kGrew, side, pacing.hold, nameLength);
 		grew.number = level;
-		screen.beats.push_back(grew);
+		playLevel(screen.beats, grew, gain, static_cast<std::size_t>(level - gainer.level) - 1, pacing);
 		playLearnt(screen.beats, gain, level, side, nameLength, member, text, pacing);
 	};
 	if (!fighter) {

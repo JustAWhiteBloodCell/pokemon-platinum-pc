@@ -363,6 +363,8 @@ struct Gain {
 	std::uint8_t levels = 0;
 	std::vector<Learnt> learnt;
 	std::optional<LearnPlace> waits{};
+	// Maximum HP, Attack, Defence, Sp. Atk, Sp. Def and Speed before the first level and after each; none with no level.
+	std::vector<std::array<std::uint16_t, 6>> stats{};
 	bool operator==(const Gain &) const = default;
 };
 

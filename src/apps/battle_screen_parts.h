@@ -429,6 +429,11 @@ bool eatsAtEnd(const sim::battle::Turn &turn, std::uint8_t b);
 void playEnds(const EndScene &scene, const std::vector<sim::battle::Turn::EndStep> &steps, const BattleText &text,
 			  const Pacing &pacing);
 
+// The line `grew` of the level `gain` brings as its `k`th, from 0, its jingle, and its two windows (battle-view.md, A level).
+void playLevel(std::deque<Beat> &beats, Beat grew, const sim::battle::Gain &gain, std::size_t k, const Pacing &pacing);
+// The window of a Stats beat over the picture; nothing for another.
+void drawStats(render::Picture &out, const std::deque<Beat> &beats, const BattleText &text);
+
 // The moves of `gain` that level `level` brought: a line for each learnt, and a Learn beat of party member `member` from
 // the first that waits on. `side` and `nameLength` are the lines'.
 void playLearnt(std::deque<Beat> &beats, const sim::battle::Gain &gain, std::uint8_t level, std::uint8_t side,

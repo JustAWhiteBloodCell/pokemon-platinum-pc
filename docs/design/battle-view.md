@@ -523,6 +523,14 @@ and all of it with the battle scene OFF, where the engine leaves the animations'
 weathers' ends and all holds but Wrap are from one trace each of the same runs. Future Sight's landing is shown as before.
 Animations are not drawn. `battle_screen_end_test.cpp` checks the beats on synthetic turns, in single and double battles.
 
+**A level** (`playLevel`, `drawStats`). The line 3 of bank 368, then its jingle, sequence 1155, 2 frames after its letters
+are out. 180 frames after them a window of 14 by 12 tiles opens at tile (17, 7), its frame a tile round it, over the
+message box's top: what each stat gained, after a plus; the first Confirm or Cancel, with sound 1500, shows the new
+values in its place, and the second closes it. The rows' names are bank 453's entries 185 to 190, as a Rare Candy's
+([field-menus.md](field-menus.md), A level). `confirmed` by `view_battle_end.py`'s `level` case, one level of the player's
+own fighter; for a level on the bench or in a double battle `likely`, not run. As with other lines that wait for the player,
+ours goes on after 150 frames with no press; the game waits.
+
 **Double battles** (`apps::doubleBattlePicture`, `apps::doubleHpBoxPicture`). Battlers 0 and 2 are the player's (left
 and right), 1 and 3 the other side's ([battle-doubles.md](../re/battle-doubles.md#double-battles)). Each battler's box
 is two 64 x 64 objects as in a single battle, from its own tiles member of `battle/graphic/pl_batt_obj.narc`: 200,

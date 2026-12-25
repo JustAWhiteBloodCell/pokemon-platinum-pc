@@ -3,6 +3,7 @@
 #include "apps/battle_screen.h"
 
 #include "apps/menu_draw.h"
+#include "apps/party_medicine.h"
 
 #include <algorithm>
 #include <ranges>
@@ -265,6 +266,16 @@ formats::Image sunkPicture(const formats::Image &picture, std::uint32_t rows) {
 	return out;
 }
 
+void drawStats(render::Picture &out, const std::deque<Beat> &beats, const BattleText &text) {
+	constexpr std::int64_t kLeft = 128, kTop = 48;
+	if (beats.empty() || beats.front().kind != Beat::Kind::Stats) {
+		return;
+	}
+	const Beat &beat = beats.front();
+	pasteOpaque(out, levelWindow(text.window, text.font, text.stats, beat.stats, beat.number != 0, text.box.windowColors[1],
+								 text.box.windowColors[2]), kLeft, kTop);
+}
+
 }  // namespace battle_parts
 
 render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt &art, const assets::HpBoxArt &boxes,
@@ -348,6 +359,7 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 		drawTrainer(out, trainer, *screen.trainerOff);
 	}
 	const Pen pen{out, text.font, rgba(text.box.windowColors[1]), rgba(text.box.windowColors[2])};
+	drawStats(out, screen.beats, text);
 	if (screen.learn) {
 		drawLearn(out, pen, text, *screen.learn);
 	}
@@ -440,6 +452,7 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 		drawTrainer(out, trainers[screen.trainerShown & 1], *screen.trainerOff);
 	}
 	const Pen pen{out, text.font, rgba(text.box.windowColors[1]), rgba(text.box.windowColors[2])};
+	drawStats(out, screen.beats, text);
 	if (screen.learn) {
 		drawLearn(out, pen, text, *screen.learn);
 	}

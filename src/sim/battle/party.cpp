@@ -302,7 +302,13 @@ Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &da
 		next.effort[i] = static_cast<std::uint8_t>(next.effort[i] + add);
 		total += add;
 	}
+	const auto stats = [](const Battler &b) {
+		return std::array{b.maxHp, b.attack, b.defence, b.spAttack, b.spDefence, b.speed};
+	};
 	while (next.level < kTopLevel && next.experience >= table[next.level + 1u]) {
+		if (g.stats.empty()) {
+			g.stats.push_back(stats(next));
+		}
 		next.level += 1;
 		g.levels += 1;
 		next.friendship = raised(next, kLevelUpFriendship, terms.place);
@@ -311,6 +317,7 @@ Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &da
 		if (next.hp > 0) {
 			next.hp = static_cast<std::uint16_t>(std::min<unsigned>(next.hp + unsigned(next.maxHp) - oldMax, next.maxHp));
 		}
+		g.stats.push_back(stats(next));
 		if (!g.waits) {
 			auto waits = learnMoves(next, {.level = next.level}, data, g.learnt);
 			if (!waits) {
