@@ -769,6 +769,7 @@ int main() {
 	recoilFaint();
 	futureSightEnds();
 	uTurnFaint();
+	shownAbility();
 	lastMoveEnds();
 	thickFat();
 	chlorophyll();

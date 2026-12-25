@@ -290,6 +290,7 @@ void gamesTurns() {
 			s.compared = carried.compared;
 			s.turns = carried.turns;
 			s.arrived = carried.arrived;
+			s.shownAbility = carried.shownAbility;
 			s.trainerItems = k == 0 ? r.bags[0] : carried.trainerItems;
 			s.trainerItemCount = r.bagCounts[0];
 			s.secondItems = k == 0 ? r.bags[1] : carried.secondItems;

@@ -1662,6 +1662,15 @@ for i, (name, edits) in enumerate((
 		("foe-beside", {**moves(1, MIRACLE_EYE, 33), **moves(3, 33, MIRACLE_EYE)}))):
 	CASES.update({f"sight-{name}{k}": Case((0xCC000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 5,
 	                                       {**TOUGH, **edits}, whole_hp=True) for k in range(4)})
+# The AI's memory of a shown ability (battle.md, The AI's memory of an ability), a byte a battler: both player's battlers
+# are Geodude, a species with two abilities. The foes' Tackle meets Rough Skin at one, at the other or at both.
+SHOWN_AT = {"first": (24, 65), "second": (65, 24), "both": (24, 24), "none": (65, 65)}
+CASES.update({f"seen-{name}-{k}": Case(
+	(0x6D000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 5,
+	{**{f: v for b in (0, 2) for f, v in {**moves(b, 150), (b, 0): u16(74), (b, TYPES): bytes([0, 0]),
+	                                      (b, ABILITY): bytes([held[b // 2]])}.items()},
+	 **moves(1, 33), **moves(3, 33), **{(b, f): u16(700) for b in range(4) for f in (HP, MAX_HP)}}, whole_hp=True)
+	for i, (name, held) in enumerate(SHOWN_AT.items()) for k in range(3)})
 MONEY = BLOCK0 + 0x7C   # the player's money (saves.md): read at the case's start and end, for the prize
 
 MULTI = False   # the case being run is a multi battle's

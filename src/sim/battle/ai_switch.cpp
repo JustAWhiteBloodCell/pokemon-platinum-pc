@@ -406,6 +406,7 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .targetTaunted = state.taunted[target] != 0, .targetLast = state.used[target],
 	        .selfUsed = state.used[self], .selfProtects = state.protects[self],
 	        .targetProtects = state.protects[target], .targetSeen = state.seen[target],
+	        .targetShown = state.shownAbility[target],
 	        .nothingUsed = state.battleLast == 0, .stockpile = state.stockpile[self],
 	        .usedItem = state.usedItem[self], .usedMoves = usedCount(state.usedMoves[self]),
 	        .selfReserves = reservesOf(state, self),

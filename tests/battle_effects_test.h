@@ -56,3 +56,4 @@ void futureSightEnds();
 void uTurnFaint();
 void lastMoveEnds();
 void thickFat();
+void shownAbility();

@@ -233,6 +233,10 @@ void pass(BattleState &state) {
 	}
 }
 
+void showAbility(BattleState &state, std::uint8_t battler) {
+	state.shownAbility[battler] = state.battlers[battler].ability;
+}
+
 void let(BattleState &state, std::uint8_t battler) {
 	state.arrived[battler] = state.turns;
 	// `guess`: the slot's last move is cleared as a battler comes in (battle-moves.md, Mimic)
@@ -240,6 +244,7 @@ void let(BattleState &state, std::uint8_t battler) {
 	state.mirrored[battler] = 0;  // and the move Mirror Move would play (battle-moves.md, Mirror Move)
 	state.protects[battler] = 0;  // `guess`: so is Protect's counter (battle-moves.md, Protect and Detect)
 	state.seen[battler] = {};     // and the moves the AI has seen it use (battle.md, The AI's seen moves)
+	state.shownAbility[battler] = 0;  // and the ability it was shown (battle.md, The AI's memory of an ability)
 	state.taunted[battler] = 0;   // `guess`: and Taunt's turns (battle-moves.md, Taunt)
 	state.charged[battler] = 0;   // and Charge's, as its mark goes on a switch (battle-moves.md, Charge)
 	state.encored[battler] = 0;   // and Encore's (battle-moves.md, Encore)
@@ -290,6 +295,7 @@ void bringWeather(BattleState &state, std::uint8_t battler) {
 	}
 	state.weather = brought;
 	state.weatherLeft = kWeatherEndless;
+	showAbility(state, battler);
 }
 
 // Forewarn's score of a move (battle.md, Abilities): its power, or for a move of power 1, by its effect.
@@ -333,6 +339,28 @@ void forewarn(BattleState &state, std::uint8_t battler, const Data &data) {
 		state.rng.next();  // the foe
 		state.rng.next();  // its move
 	}
+	showAbility(state, battler);
+}
+
+// The abilities that only a message tells of as their holder comes in: Pressure and Mold Breaker always, Anticipation
+// when a foe has a super-effective move (battle.md, The AI's memory of an ability).
+void announce(BattleState &state, std::uint8_t battler, const Data &data) {
+	const Battler &self = state.battlers[battler];
+	if (!standing(state, battler)) {
+		return;
+	}
+	bool told = self.ability == Ability::Pressure || self.ability == Ability::MoldBreaker;
+	if (self.ability == Ability::Anticipation) {
+		for (std::uint8_t foe = battler % kSides ^ 1u; foe < state.count; foe += kSides) {
+			told = told || (standing(state, foe) && std::ranges::any_of(state.battlers[foe].moves, [&](std::uint16_t id) {
+				return id != 0 && id < data.moves.size() && data.moves[id].power != 0 &&
+				       superEffective(data.moves[id], self, data.types);
+			}));
+		}
+	}
+	if (told) {
+		showAbility(state, battler);
+	}
 }
 
 void arrive(BattleState &state, std::uint8_t battler, const Data &data) {
@@ -340,6 +368,7 @@ void arrive(BattleState &state, std::uint8_t battler, const Data &data) {
 	bringWeather(state, battler);
 	intimidate(state, battler);
 	forewarn(state, battler, data);
+	announce(state, battler, data);
 }
 
 void intimidate(BattleState &state, std::uint8_t battler) {

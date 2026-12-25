@@ -74,16 +74,17 @@ constexpr int kGravityFavour = 1;
 
 // Flag 2's Gravity: a load of the target's ability (a draw for a species with two), then at a target that floats
 // (Levitate, the Flying type or Magnet Rise) a draw for +1; at a grounded one, with its own HP at 60% or more, a
-// first draw below 128 leads to that draw. A species with Levitate as one of two is refused, as the AI's memory of a
-// shown ability is not played.
+// first draw below 128 leads to that draw. A species with Levitate as one of two is refused until it is shown.
 Result<void> scoreGravity(Scoring &c, std::size_t s) {
 	const Battler &target = c.target;
 	if (target.species >= c.data.species.size()) {
 		return fail(std::format("battle: no species {}", target.species));
 	}
 	const auto &pair = c.data.species[target.species].abilities;
-	const bool two = pair[0] != 0 && pair[1] != 0;
-	const bool either = pair[0] == raw(Ability::Levitate) || pair[1] == raw(Ability::Levitate);
+	const std::uint8_t shown = c.targetShown;  // battle.md, The AI's memory of an ability
+	const bool two = shown == 0 && pair[0] != 0 && pair[1] != 0;
+	const bool either = shown != 0 ? shown == raw(Ability::Levitate)
+	                               : pair[0] == raw(Ability::Levitate) || pair[1] == raw(Ability::Levitate);
 	if (two && !std::ranges::contains(kAlwaysKnown, static_cast<Ability>(target.ability))) {
 		if (either) {
 			return fail("battle: trainer AI flag 2 with Gravity at a foe that may have Levitate is not measured");

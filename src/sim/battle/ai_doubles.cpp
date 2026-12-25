@@ -96,7 +96,7 @@ Result<void> followTerm(Scoring &c, std::size_t s) {
 
 // Flag 7's Gravity block (battle-moves.md, Gravity): what floats is Levitate, the Flying type or Magnet Rise.
 // The AI reads its own side's abilities; a foe's counts only when its species has Levitate alone, and a
-// species with Levitate as one of two is refused, as the AI's memory of a shown ability is not played. Every
+// species with Levitate as one of two is refused, shown or not. Every
 // slot is read, fainted or not: the engine refuses a fainted one, whose stale values it does not keep as the
 // game does.
 constexpr std::uint8_t kFloatOdds = 64;

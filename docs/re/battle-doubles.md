@@ -799,23 +799,23 @@ with their own moves (Pachirisu's Bide, Quick Attack, Charm and Spark; Chansey's
 ## The old records: what still differs
 
 `battle_doubles_record_test` over all 11,262 turns of the kept records, the old files under the names their cases have
-now: 10,789 the same, 92 differ, 381 are refused (O322). Before the replay knew the battles in Veilstone City (848 and
+now: 10,792 the same, 86 differ, 384 are refused (O322). Before the replay knew the battles in Veilstone City (848 and
 849 beside 624) and on the Spear Pillar (528 and 407 beside 619) and Hidden Power's type in the switch-out check, 344
 differed and 403 were refused.
 
 | Cause of a difference | Turns | Needs |
 |---|---|---|
 | Spear Pillar's cases | 17 of 72 | not looked into |
-| Veilstone's cases, after the partner's Clefairy has shown Cute Charm: the AI goes on drawing for an ability the game's remembers (battle.md, The AI's ability guess); seen in the draws of three turns, `likely` for the rest | 7 of 70 | the memory in the engine |
-| `veilstone1` turn 6: read after the battle's end | 1 | a new record |
+| `veilstone3` turns 7 and 8, after a turn that is refused | 2 | the touch abilities after a move of several strikes |
 | `rollout-foes`: the record holds several turns in one, 4 or 5 PP gone in each | 24 | a new record |
 | a level gained under the case's forced highest HP | 19 | a new record (`guess`) |
 | a record without the friendship field | 6 | a new record (`guess`) |
 | `ground-bone-foe-`: a foe with Bone Club, a player's Levitate; the generator differs from turn 1 | 15 | not looked into |
 | `sound-mine`: a foe's choice of Growl at Soundproof | 3 | not looked into |
 
-Of the 35 Veilstone turns refused until 2026-12-25, 28 now replay the same and 7 differ, all after the shown Cute Charm.
-`veilstone-weak1` turn 2 is one of the 28: the partner's next Pokémon by a score kept in a byte (battle.md, The trainer's
+Of the 70 Veilstone turns all replay the same but five: two differ after a refused one, three are refused. Seven differed
+until the engine kept the AI's memory of the partner's shown Cute Charm (battle.md, The AI's memory of an ability).
+`veilstone-weak1` turn 2 has the partner's next Pokémon by a score kept in a byte (battle.md, The trainer's
 next Pokémon). Nine that differed only because the turn before was refused are the same.
 
 | Rule played since | On the Veilstone records |
@@ -823,7 +823,7 @@ next Pokémon). Nine that differed only because the turn before was refused are 
 | flag 1's draw for a status move four times effective (battle.md, Flag 1's type reading) | without the draw 21 turns fewer are the same |
 | Metronome under Gravity (battle-moves.md, Metronome) | the game's pick, from its draws, is the engine's in 11 turns; none meets a barred move |
 | moves that touch no opponent (battle.md, The trainer's switch-out test) | five turns, no draw in the game's |
-| flag 2 beside infatuation (battle.md, Infatuation) | the four turns that meet it differ through the memory: nothing shown |
+| flag 2 beside infatuation (battle.md, Infatuation) | four turns meet it |
 
 The record holds the target of the move the partner's Metronome called, and the replay compares that one.
 
@@ -838,7 +838,9 @@ The record holds the target of the move the partner's Metronome called, and the 
 | a Ground move under Gravity beside Flying or Levitate | 15 |
 | Flame Body 12, Effect Spore 10, Poison Point 10 or Static 7 at Synchronize | 39 |
 | the AI's estimate with a held item or the like; a slot Torment bars | 4 each |
-| a slot without PP 2, and one not named | 3 |
+| a slot without PP | 2 |
+| Cute Charm's kind of ability after a move of several strikes | 2 |
+| Heal Bell against two trainers | 1 |
 
 ## Two single trainers
 

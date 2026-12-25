@@ -124,3 +124,44 @@ void thickFat() {
 	PT_CHECK(hit(pinched, fat, of(95)) == hit(attacker, plain, of(70)));
 	PT_CHECK(hit(pinched, proof, of(95)) == hit(attacker, plain, of(71)));
 }
+
+// The AI's memory of an ability (battle.md, The AI's memory of an ability): a message that names it is remembered until
+// its holder goes, saved with the battle, and ends the guesses.
+void shownAbility() {
+	Data d = data();
+	d.moves[33].flags |= kContact;
+	constexpr std::uint16_t kMudSlap = 189;
+	d.moves[kMudSlap] = mv(Effect::PlainDamage, 1, 20, raw(Type::Ground), 100);
+	const auto shownBy = [&](Ability ability, std::uint16_t move, std::uint16_t foeHp) {
+		BattleState s = against(move, foeHp);
+		s.battlers[1].ability = raw(ability);
+		PT_CHECK(step(s, {.enemySlot = 0}, d).has_value());
+		const auto loaded = load(save(s));
+		PT_CHECK(loaded && *loaded == s && s.shownAbility[0] == 0);
+		return s.shownAbility[1];
+	};
+	PT_CHECK(shownBy(Ability::RoughSkin, 33, 200) == raw(Ability::RoughSkin));
+	PT_CHECK(shownBy(Ability::RoughSkin, 33, 1) == 0);  // its holder fell
+	PT_CHECK(shownBy(Ability::Levitate, kMudSlap, 200) == raw(Ability::Levitate));
+	PT_CHECK(shownBy(Ability::Levitate, 33, 200) == 0);
+	PT_CHECK(shownBy(Ability::KeenEye, 33, 200) == 0);
+	// As its holder comes in, and the draws of the next choice at a species of two abilities.
+	const auto draws = [&](Ability ability) {
+		const BattleState at = against(33, 200);
+		Battler two = at.battlers[0];
+		two.species = 3;
+		two.ability = raw(ability);
+		BattleState s = begin(Kind::Trainer, two, at.battlers[1], 7, false, d);
+		s.aiFlags = 1;
+		s.battlers[1].moves = {33, 0, 0, 0};
+		PT_CHECK(s.shownAbility[0] == (ability == Ability::KeenEye ? 0 : raw(ability)));
+		const std::uint32_t opened = s.rng.state;
+		PT_CHECK(chooseEnemy(s, d).has_value());
+		int n = 0;
+		while (n < 32 && after(opened, n) != s.rng.state) {
+			++n;
+		}
+		return n;
+	};
+	PT_CHECK(draws(Ability::Pressure) + 2 == draws(Ability::KeenEye));
+}

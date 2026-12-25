@@ -741,6 +741,7 @@ Result<void> playWorrySeed(Context &c) {
 			return fail("battle: Worry Seed at a sleeping battler is not measured");
 		}
 		foe.ability = raw(Ability::Insomnia);
+		showAbility(s, target);
 		pass(s);
 	}
 	c.turn.actions.push_back(a);
@@ -764,6 +765,7 @@ Result<void> playRolePlay(Context &c) {
 			return fail(std::format("battle: Role Play taking ability {} is not measured", foe.ability));
 		}
 		self.ability = foe.ability;
+		showAbility(s, c.who);
 		pass(s);
 	}
 	c.turn.actions.push_back(a);

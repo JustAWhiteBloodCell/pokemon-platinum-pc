@@ -279,6 +279,7 @@ void gamesTurns() {
 			b.species = r.mine[i].species;
 			b.types = d->species[r.mine[i].species].types;
 			b.moves = r.mine[i].moves;
+			b.ability = r.mine[i].ability.value_or(b.ability);
 			s.playerBench[i] = b;
 			s.playerBenchMember[i] = static_cast<std::uint8_t>(i + 1);
 		}
@@ -289,6 +290,7 @@ void gamesTurns() {
 			s.playerReserves = 1;  // the member sent in after the player's faint
 			s.playerParty = 2;
 		}
+		const Battler incoming = s.playerBench[0];
 		for (std::size_t i = 0; i < reserves.size(); ++i) {
 			s.reserve[i] = reserves[i];
 			s.reserveMember[i] = static_cast<std::uint8_t>(i + 1);
@@ -298,7 +300,7 @@ void gamesTurns() {
 			ownFriendship(want.battlers[1]);
 			std::optional<Battler> switchTo;
 			if (r.action == "turn1" && k == 0)
-				switchTo = r.member;
+				switchTo = r.mine.empty() ? r.member : s.playerBench[0];
 			std::optional<std::uint16_t> ball, heal;
 			if (r.action.starts_with("ball"))
 				ball = std::uint16_t(std::stoi(r.action.substr(4)));
@@ -364,7 +366,7 @@ void gamesTurns() {
 			}
 			switchedOut += t && t->enemySwitched.has_value();
 			if (t && r.action == "faint" && r.member && s.over && s.battlers[0].hp == 0 && s.battlers[1].hp > 0) {
-				PT_CHECK(sendIn(s, *r.member, *d).has_value());
+				PT_CHECK(sendIn(s, r.mine.empty() ? *r.member : incoming, *d).has_value());
 				++sentIn;
 			}
 			++played;

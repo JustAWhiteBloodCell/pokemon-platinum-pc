@@ -32,7 +32,7 @@ class Case(NamedTuple):
 	heal: int = 0         # use this item on the first member on every turn that begins with it hurt, else A
 	player_hp: tuple = ()  # the first member's HP and maximum HP in every copy of its entry, before anything else
 	flags: int | None = None  # the trainer AI's flags word, written over the trainer's at every choice
-	mine: tuple = ()  # the player's members after the first, each a copy of it with (species, moves)
+	mine: tuple = ()  # the player's members after the first, each a copy of it as `reserves`
 	items: tuple = ()  # the trainer's bag items, up to four, written over its own (the AI's work area + 0x39C)
 	compared: bool = False  # record the speeds the last compare stored (Gyro Ball, battle-moves.md)
 	tail: int = 300   # frames run after a battler's HP reaches 0 when the fallen holds a Destiny Bond, until both

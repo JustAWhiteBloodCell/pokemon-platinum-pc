@@ -194,7 +194,12 @@ Result<void> touched(Context &c, std::uint8_t target, const Action &a) {
 	if (t == nullptr || !landed || c.state.battlers[c.who].hp == 0) {
 		return {};
 	}
-	return t->touch(c, target);
+	const Battler before = c.state.battlers[c.who];
+	const Result<void> done = t->touch(c, target);
+	if (done && c.state.battlers[c.who] != before) {
+		showAbility(c.state, target);
+	}
+	return done;
 }
 
 // A touch of a holder in kTouches on a path whose order is not measured: a strike of a multi-hit move, fixed

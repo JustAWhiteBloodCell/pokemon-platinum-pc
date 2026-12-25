@@ -210,8 +210,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		member = fighter(n, 0)
 		first = n.read(PARTY, ENTRY)
 		for a in party_copies(n):
-			for k, (species, moves) in enumerate(case.mine, 1):
-				n.write(a + ENTRY * k, edited(first, species, moves))
+			for k, member_of in enumerate(case.mine, 1):
+				n.write(a + ENTRY * k, edited(first, *member_of))
 			n.write(a - 4, bytes([1 + len(case.mine)]))
 	for (who, offset), data in case.edits.items():
 		n.write(BATTLERS + BATTLER_SIZE * who + offset, data)
@@ -260,8 +260,9 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		if not case.switch:
 			lines.append(f"member {member}")   # the first as the battle began: each of the player's is a copy
 		mine = n.u32(PARTY)
-		for species, moves in case.mine:
-			lines.append("mine " + " ".join(str(v) for v in (species, *moves, *[0] * (4 - len(moves)), mine)))
+		for species, moves, *ability in case.mine:
+			fields = (species, *moves, *[0] * (4 - len(moves)), mine, *ability)
+			lines.append("mine " + " ".join(str(v) for v in fields))
 	turns: list[str] = []
 	flags: list[int] = []
 	crits = [0]

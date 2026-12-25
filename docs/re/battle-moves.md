@@ -1684,7 +1684,7 @@ Flag 7 has a block of its own, reached for status moves by the move's number:
 | not seen, a species with Levitate as one of two | "maybe", which is not a float |
 
 The engine counts a foe's Levitate only when its species has Levitate alone, and refuses one with Levitate as one of
-two (the AI's memory is not played). No test reads HP: a fainted or empty slot counts with what it holds. The engine
+two, shown or not (not run). No test reads HP: a fainted or empty slot counts with what it holds. The engine
 refuses one, as it does not keep a fainted battler's values as the game does (`~/pt-explainer/out/effect-215.txt`,
 `mimic-gravity.txt`, `gravity-ai.txt`).
 

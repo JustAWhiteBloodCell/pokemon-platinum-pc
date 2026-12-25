@@ -5,9 +5,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from battle_case import (ABILITY, BURNED, Case, CONDITION, CONFUSE_RAY, CUTE_CHARM, FEMALE_FOE, FOE_TACKLE,  # noqa: E402
-                         GROWL, GUST, HAIL, HEATPROOF, HP, HUGE, LEVEL, LEVITATE, LIMBER, LONG, MALE, MALE_FOE, MAX_HP,
-                         MEGA_KICK, MUD_SLAP, NO_GUARD, OBLIVIOUS, OWN_TEMPO, player_move, RUN_AWAY, SLOWPOKE, SOLID,
-                         SPEED, STATIC, TRAINER, TYPES, u16, WILD)
+                         GROWL, GUST, HAIL, HEATPROOF, HELD_ITEM, HP, HUGE, LEVEL, LEVITATE, LIMBER, LONG, MALE, MALE_FOE, MAX_HP,
+                         MEGA_KICK, MUD_SLAP, NO_GUARD, OBLIVIOUS, OWN_TEMPO, PAIR, player_move, ROLE_PLAY, RUN_AWAY, SLOWPOKE,
+                         SOLID, SPEED, STATIC, TRAINER, TYPES, u16, WILD)
 
 CASES: dict[str, Case] = {}
 
@@ -555,4 +555,62 @@ CASES.update({
 	                                    ("inner-player", 0, INNER_FOCUS, 0xC5000000),
 	                                    ("grace-enemy", 1, SERENE_GRACE, 0xC6000000))
 	   for k in range(4)},
+})
+
+# The AI's memory of a shown ability (battle.md, The AI's memory of an ability): Geodude, a species with two abilities,
+# holds each ability in turn against a trainer's one move under flag 0, so the draws of each choice tell whether the AI
+# still guesses. SHOWN: the message names the ability and the guesses end; KEPT: it acts and they go on. `seen-foe`: the
+# trainer's shown Static, which changes nothing for its own choices.
+GEODUDE, SPLASH, FLAG_ZERO = 74, 150, 0x01
+SHOWN = {"static": (STATIC, 33), "point": (38, 33), "spore": (27, 33), "charm": (CUTE_CHARM, 33), "rough": (24, 33),
+         "water": (11, 55), "volt": (10, 84), "flash": (18, 52), "motor": (78, 84), "sound": (43, 45),
+         "insomnia": (15, 95), "immunity": (17, 77), "limber": (LIMBER, 86), "veil": (41, 261), "tempo": (OWN_TEMPO, 109),
+         "oblivious": (OBLIVIOUS, 213), "sturdy": (5, 90), "sync": (28, 86), "colour": (16, 52), "levitate": (LEVITATE, 189),
+         "inner": (INNER_FOCUS, 252), "cups": (21, 46)}
+KEPT = {"boost": (3, 33), "clear": (CLEAR_BODY, 45), "cutter": (HYPER_CUTTER, 45), "keen": (51, 28), "none": (69, 33)}
+SEEN = {(0, 0): u16(GEODUDE), (0, TYPES): bytes([0, 0]), **HUGE, **player_move(SPLASH)}
+CASES.update({
+	**{f"seen-{name}-{k}": Case(TRAINER, (0x5B000000 + 0x3D4C5B7 * k + 0x51F2B3 * i) & 0xFFFFFFFF, None, 6,
+	                            {**SEEN, (0, ABILITY): bytes([ability]), (1, 0x0C): u16(move) + u16(0),
+	                             (1, 0x2C): bytes([35, 0]), **({**MALE, **FEMALE_FOE} if name == "charm" else {})},
+	                            flags=FLAG_ZERO)
+	   for i, (name, (ability, move)) in enumerate((SHOWN | KEPT).items()) for k in range(2)},
+	**{f"seen-foe-{k}": Case(TRAINER, (0x5C000000 + 0x3D4C5B7 * k) & 0xFFFFFFFF, None, 6,
+	                         {**SEEN, **player_move(33), (0, ABILITY): bytes([PLAIN_ABILITY]), (1, ABILITY): bytes([STATIC]),
+	                          (1, 0x0C): u16(33) + u16(0), (1, 0x2C): bytes([35, 0])}, flags=FLAG_ZERO) for k in range(2)},
+})
+
+# The same as the player's Geodude comes in against Tackle (or Water Gun, which Anticipation tells of): TOLD's message
+# ends the guesses, UNTOLD's does not. `seen-out`: Static, shown, leaves by U-turn; `seen-down`: it faints; the member
+# after it is guessed at again. `seen-seed`, `seen-role`: the trainer's Worry Seed, the player's Role Play.
+TOLD = {"drizzle": (2, 33), "drought": (70, 33), "sand": (45, 33), "snow": (117, 33), "pressure": (46, 33), "mold": (104, 33),
+        "forewarn": (108, 33), "anticipate": (107, 55)}
+UNTOLD = {"calm": (107, 33), "intimidate": (22, 33), "frisk": (119, 33), "plain": (69, 33)}
+ESCAPE_ROPE = 78   # an item that does nothing in a battle
+ONIX = 95   # two abilities too; another species, as the recorder tells a newcomer by it
+FOE_HUGE = {(1, HP): u16(999), (1, MAX_HP): u16(999)}
+CASES.update({
+	**{f"seen-in-{name}-{k}": Case(PAIR, (0x5D000000 + 0x3D4C5B7 * k + 0x51F2B3 * i) & 0xFFFFFFFF, None, 4,
+	                               {**FOE_HUGE, (1, 0x0C): u16(move) + u16(0), (1, 0x2C): bytes([35, 0]),
+	                                **({(1, HELD_ITEM): u16(ESCAPE_ROPE)} if name == "frisk" else {})},
+	                               switch="turn1", player_hp=(400, 400), mine=((GEODUDE, (SPLASH,), ability),),
+	                               flags=FLAG_ZERO)
+	   for i, (name, (ability, move)) in enumerate((TOLD | UNTOLD).items()) for k in range(2)},
+	**{f"seen-out-{k}": Case(TRAINER, (0x5E000000 + 0x3D4C5B7 * k) & 0xFFFFFFFF, None, 5,
+	                         {**FOE_HUGE, (0, 0): u16(GEODUDE), (0, TYPES): bytes([0, 0]), (0, SPEED): u16(5),
+	                          (0, 0x0C): u16(369), (0, 0x2C): bytes([20]), (0, ABILITY): bytes([24]),
+	                          (1, 0x0C): u16(33) + u16(0), (1, 0x2C): bytes([35, 0])},
+	                         switch="baton", player_hp=(400, 400), mine=((ONIX, (SPLASH,), PLAIN_ABILITY),),
+	                         flags=FLAG_ZERO) for k in range(2)},
+	**{f"seen-down-{k}": Case(PAIR, (0x5F000000 + 0x3D4C5B7 * k) & 0xFFFFFFFF, None, 9,
+	                          {**FOE_HUGE, **player_move(SPLASH), (0, 0): u16(GEODUDE), (0, TYPES): bytes([0, 0]),
+	                           (0, HP): u16(12), (0, ABILITY): bytes([24]), (1, 0x0C): u16(33) + u16(0),
+	                           (1, 0x2C): bytes([35, 0])},
+	                          switch="faint", mine=((ONIX, (SPLASH,), PLAIN_ABILITY),), send_after=1000, flags=FLAG_ZERO)
+	   for k in range(2)},
+	**{f"seen-{name}-{k}": Case(TRAINER, (0x5F800000 + 0x3D4C5B7 * k + 0x51F2B3 * mine) & 0xFFFFFFFF, None, 5,
+	                            {**SEEN, **player_move(mine, 20), (0, ABILITY): bytes([PLAIN_ABILITY]),
+	                             (1, ABILITY): bytes([STATIC]), (1, 0x0C): u16(foe) + u16(33), (1, 0x2C): bytes([10, 35])},
+	                            flags=FLAG_ZERO)
+	   for name, mine, foe in (("seed", SPLASH, 388), ("role", ROLE_PLAY, 33)) for k in range(2)},
 })

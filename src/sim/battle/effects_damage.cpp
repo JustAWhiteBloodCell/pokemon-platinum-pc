@@ -564,8 +564,12 @@ Result<void> playStatus(Context &c) {
 			}
 			a.inflicted = a.statusTarget = *landed;
 			if (*landed) {
+				const std::uint32_t ownStatus = s.battlers[c.who].status;
 				if (auto r = synchronized(s.battlers[c.who], foe, c.move); !r) {
 					return std::unexpected(r.error());
+				}
+				if (s.battlers[c.who].status != ownStatus) {
+					showAbility(s, target);
 				}
 			}
 		}

@@ -96,6 +96,10 @@ void pass(BattleState &state);
 // The foe a move with no chosen target strikes, one draw while both stand (effects_conditions.cpp).
 std::uint8_t pickFoe(BattleState &s, std::uint8_t who);
 
+// A message names `battler`'s ability, which the trainer's AI remembers until it faints or leaves (battle.md, The AI's
+// memory of an ability).
+void showAbility(BattleState &state, std::uint8_t battler);
+
 // The holds `battler` has on others end, as it faints or leaves (battle-moves.md, Wrap and Bind), and so does
 // every infatuation with it (battle.md, Infatuation).
 void let(BattleState &state, std::uint8_t battler);

@@ -86,18 +86,22 @@ void drawEstimates(Scoring &c, const Move &m) {
 	}
 }
 
-// The abilities of the species a slot of the AI's thinks it faces, when it has two.
+// Whether the AI has two abilities to guess from: its target's species has two and none has been shown (battle.md, The
+// AI's memory of an ability).
 bool twoAbilities(const Scoring &c) {
+	if (c.targetShown != 0) {
+		return false;
+	}
 	const auto &pair = c.data.species[c.target.species].abilities;
 	return pair[0] != 0 && pair[1] != 0;
 }
 
 namespace {
 
-// One load: the ability the AI takes the target to have. Of two an odd draw gives the first.
+// One load: the ability the AI takes the target to have. Of two an odd draw gives the first; one shown takes no draw.
 Ability loaded(Scoring &c) {
 	const auto &pair = c.data.species[c.target.species].abilities;
-	const auto known = static_cast<Ability>(c.target.ability);
+	const auto known = static_cast<Ability>(c.targetShown != 0 ? c.targetShown : c.target.ability);
 	if (std::ranges::contains(kAlwaysKnown, known) || !twoAbilities(c)) {
 		return known;
 	}

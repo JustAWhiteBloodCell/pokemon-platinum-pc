@@ -112,6 +112,7 @@ Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m) {
 		return false;
 	}
 	if (soundproofed(c, target)) {
+		showAbility(s, target);
 		return false;  // a miss already made blocks too: one outcome
 	}
 	return hit;
@@ -386,6 +387,7 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 	Battler &self = s.battlers[c.who], &foe = s.battlers[target];
 	const Move &m = c.move;
 	const auto e = chanceOf(static_cast<Effect>(m.effect));
+	const std::uint32_t ownStatus = self.status;
 	const auto take = [](Result<bool> r, bool &into) -> Result<void> {
 		if (!r) {
 			return std::unexpected(r.error());
@@ -444,6 +446,10 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 	    e == Effect::FireFang || e == Effect::ThunderFang || e == Effect::FakeOut || e == Effect::Snore) {
 		const bool flinched = chanceToFlinch(s.rng, self, foe, m);
 		c.turn.flinched[target] = c.turn.flinched[target] || flinched;
+	}
+	if ((self.status != ownStatus && foe.ability == Ability::Synchronize) ||
+	    (e == Effect::FakeOut && foe.ability == Ability::InnerFocus && foe.hp > 0)) {
+		showAbility(s, target);
 	}
 	if (m.type == Type::Fire && a.damage > 0 && foe.hp > 0 && (foe.status & kFreezeBit) != 0) {
 		if (self.ability == Ability::Normalize) {
@@ -583,6 +589,7 @@ bool absorb(Context &c, std::uint8_t target, Action &a) {
 	a.absorbed = static_cast<std::uint16_t>(std::min<int>(heal, foe.maxHp - foe.hp));
 	foe.hp = static_cast<std::uint16_t>(foe.hp + a.absorbed);
 	a.hit = false;
+	showAbility(s, target);
 	return true;
 }
 
@@ -655,6 +662,9 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		return crashed(c, target, a, random);
 	}
 	if (a.hit && unhurt(m, foe, c.data.types)) {
+		if (!untouched(m, foe, c.data.types)) {
+			showAbility(s, target);  // Levitate
+		}
 		// Magnet Rise's immunity is measured with a chance and in a double battle (battle-moves.md, Magnet
 		// Rise).
 		if (!lifted(m, foe) && s.count == 4) {

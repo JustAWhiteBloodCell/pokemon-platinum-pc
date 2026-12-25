@@ -3425,10 +3425,7 @@ Flag 0's script loads the target's ability with AI command 41 (`~/pt-explainer/o
 | otherwise, a species with two abilities | one draw (return address 0x02220F49): an odd value gives the first ability, an even one the second |
 
 - The drawn ability is not remembered, so every load draws again.
-- The memory holds an ability a message has named, until its battler faints or leaves
-  (`~/pt-explainer/out/ai-ability-memory-and-item-estimate.txt`, `likely`).
-- The engine takes the memory as empty, so its draws part from the game's after such a message: Electrode's Soundproof
-  or Static, Lanturn's Volt Absorb and Poliwrath's Water Absorb, 9 turns of the guess5 cases.
+- The memory of a shown ability is the next section's.
 
 The tests read the drawn ability, true or not, and the first that is met ends flag 0 for the move:
 
@@ -3491,13 +3488,51 @@ All of them come before the chance draws. `confirmed` by count: in the multi bat
 target for Tackle and 3 for Growl against Stunky and Glameow, which have two abilities each, and the 30 turns replay
 with these draws. The engine refuses what Hydration, Ice Body and Magnitude's own load do when met.
 
+### The AI's memory of an ability
+
+One byte for each battler, at the AI's work area + 0x390 + the battler, 0 for nothing seen. A battle message that names a
+battler's ability stores it there, and from the next choice on the AI's guesses at that battler make no draw. The byte is
+cleared when the battler faints and when it is switched out.
+
+| When it acts | Stored |
+|---|---|
+| at contact | Static, Poison Point, Effect Spore, Cute Charm, Rough Skin |
+| at a move it takes or keeps off | Water Absorb, Volt Absorb, Flash Fire, Motor Drive, Soundproof, Levitate, Sturdy, Insomnia, Immunity, Limber, Water Veil, Own Tempo, Oblivious, Inner Focus, Suction Cups |
+| after a move | Synchronize, Colour Change |
+| as it comes in | Drizzle, Drought, Sand Stream, Snow Warning, Pressure, Mold Breaker, Forewarn, Anticipation; Trace stores the copied ability for both battlers |
+| acts, and is not stored | Intimidate (the foe's Attack fell), Frisk (its line 1118 was read), Speed Boost (the Speed rose), Clear Body, Hyper Cutter, Keen Eye |
+
+- A species with one ability is stored too; the AI made no draw for it before either.
+- In a double battle each of the four battlers has its byte. Tackle for both foes, at two players with two abilities each:
+  16 guesses in a turn, 8 once one player battler's Static has been shown.
+- That the message's words fill the byte, and which scripts do, is the explainer's reading
+  (`~/pt-explainer/out/ai-ability-memory-and-item-estimate.txt`, `likely`).
+- Worry Seed stores the Insomnia it gives, and Role Play the ability the user takes. Skill Swap was not run.
+
+The engine keeps the byte in its state and stores, clears and reads it as above, where it plays the ability at all.
+`confirmed` by replaying `battle_turns.py`'s seen cases, two seeds each, and `battle_doubles.py`'s:
+
+| Cases | What they run | Turns the same |
+|---|---|---|
+| seen- | each ability of the first three rows and those not stored, against one move of the trainer's | 172 of 172 the engine plays; without the memory, 105 of 148 |
+| seen-in-, seen-out | the player's member with each ability coming in, a shown one leaving by U-turn | 106 of 106 |
+| seen-down | a shown one fainting, and the member after it | recorded, not replayed yet |
+| seen-seed, seen-role | Worry Seed, Role Play | 20 of 20 |
+| seen-first, seen-second, seen-none | a double battle: Rough Skin at one player battler, the other or none | 45 of 45 |
+| seen-both | Rough Skin at both | recorded, not replayed yet |
+
+The engine refuses 28 more turns, of rules it does not play: Clear Body and Hyper Cutter at Growl, Colour Change, Flash
+Fire, Motor Drive, Insomnia, Immunity, Limber, Water Veil, Own Tempo and Synchronize at a status move, Oblivious, Sturdy,
+and Fake Out after the first turn. What the game stores there is `confirmed` by the draws alone. Trace is not played (O331).
+
 ## Not known
 
 - What each trainer flag scores beyond this battle's situations, flag 30, and what a flee (flags 29 and 31) does to
   the turn.
 - The field that says the enemy will switch.
 - How the battle generator is seeded at the start of a battle.
-- Which messages fill the AI's memory of a shown ability, one by one (the explainer has a list, `likely`).
+- Whether the abilities shown by other messages than those run fill the AI's memory of a shown ability (the explainer has a
+  list of the scripts, `likely`): Levitate at a move of several strikes and at a one-hit knock-out, and Skill Swap.
 - Doubles: the AI's choice when Ralts was at level 1 (a scratch case): it took Leer over Tackle where the table's
   scores tie and the tie-break drew for Tackle; what scored it is not known.
 - The switch-out test's steps 2, 3, 4 and 6 (not run).

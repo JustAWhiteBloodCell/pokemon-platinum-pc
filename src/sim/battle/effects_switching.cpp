@@ -110,6 +110,9 @@ Result<void> playRoar(Context &c) {
 		}
 		return roarOut(c, a, target);
 	}
+	if (*hit && foe.ability == Ability::SuctionCups) {
+		showAbility(s, target);
+	}
 	c.turn.actions.push_back(a);
 	pass(s);
 	return {};
