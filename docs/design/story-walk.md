@@ -52,6 +52,8 @@ on it.
 **Passed over: one rule, on seed 5.** In Eterna Forest a foe used Protect, or the player did, in a turn of a single
 battle in which the other side made no move: a run, a ball, an item or a switch. By our code only such a turn is
 refused (battle-moves.md, Protect and Detect); the battle itself was not looked at. The rule has been measured since.
+That counts only what the engine knew it did not know: these runs and the ones before also ended the turn too soon
+after a knock-out, on every seed (battle.md, The turn's end after a knock-out).
 
 **The five runs before these**, the same day on 568f2b09 (done at 13:53), reached Hearthome City on 3 of 5 seeds.
 Seeds 4 and 5 left Team Galactic's building weak, went for the nurse first, and stood behind the trees they had cut,

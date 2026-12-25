@@ -320,9 +320,19 @@ void gamesTurns() {
 			const bool struggling = std::ranges::any_of(ppBefore, [](const auto &pp) {
 				return std::ranges::all_of(pp, [](std::uint8_t v) { return v == 0; });
 			});
+			// The save's own Turtwig: never traded, and alone in the fight. It gains as the engine tells of the foe's
+			// fall, before the steps of the turn's end (battle.md, The order at the turn's end).
+			bool gained = false;
+			const auto foeFell = [&](BattleState &now, Turn &soFar) -> Result<void> {
+				gained = false;
+				if (r.growth && now.battlers[0].hp > 0 && !soFar.playerForcedIn) {
+					gained = gain(now.battlers[0], now.battlers[1], now.kind, *d).has_value();
+				}
+				return {};
+			};
 			auto t = step(s,
 			              {.player = {Choice{.slot = 0, .passTo = passTo}}, .enemySlot = r.forced,
-			               .run = r.run, .switchTo = switchTo, .ball = ball, .heal = heal},
+			               .run = r.run, .switchTo = switchTo, .ball = ball, .heal = heal, .foeFell = foeFell},
 			              *d);
 			switches += switchTo.has_value();
 			faints += t && s.over && !s.ran && !s.caught;
@@ -333,7 +343,7 @@ void gamesTurns() {
 				t && s.over && !s.ran && !s.caught && s.battlers[1].hp == 0 && s.battlers[0].hp > 0;
 			const bool next = r.action == "enemy" || (r.action == "baton" && !r.reserves.empty());
 			const bool sending = foeDown && next && r.member && !enemySent;
-			if (r.growth && foeDown && !t->playerForcedIn) {  // the newcomer has no part (battle-moves.md, U-turn)
+			if (r.growth && foeDown && !gained && !t->playerForcedIn) {  // the newcomer has no part (battle-moves.md, U-turn)
 				PT_CHECK(switches == switchesBefore);  // the fighter alone took part
 				// The save's own Turtwig: never traded. At the battle's last faint the record's line is taken
 				// as the entry's experience is written, before the battler's level rises: only the experience

@@ -58,13 +58,12 @@ bool faintEnds(BattleState &state) {
 	return true;
 }
 
-// Whether a single battle's faint ends it: the fallen side has no member to send in. The game then starts its end with
+// Whether a single battle's faint ends it: a fallen side has no member to send in. The game then starts its end with
 // no draw past the faint's own (battle.md, The battle's end).
 bool battleEnds(const BattleState &state) {
-	if (state.battlers[0].hp == 0 && state.playerReserves > 0) {
-		return false;
-	}
-	return state.battlers[1].hp != 0 || state.kind != Kind::Trainer || state.reserves == 0;
+	const bool lost = !standing(state, 0) && state.playerReserves == 0;
+	const bool won = !standing(state, 1) && (state.kind != Kind::Trainer || state.reserves == 0);
+	return lost || won;
 }
 
 // After the first mover knocks itself out in its confusion, the other's move goes at no target: its PP spent,
@@ -137,11 +136,7 @@ Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, cons
 	if (!faintEnds(state)) {
 		return closeTurn(state, data, turn);
 	}
-	if (!battleEnds(state)) {
-		state.rng.next();
-	}
-	state.turns += 1;
-	return {};
+	return closeFallen(state, data, turn);
 }
 
 // Battler `b`'s state the engine plays: an ability it plays (battle.md, Abilities), a held item it plays,
@@ -422,11 +417,7 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 					moveAtNothing(state, other, choice[other], turn);
 				}
 			}
-			if (!ends) {
-				state.rng.next();  // the turn's end
-			}
-			state.turns += 1;
-			return {};
+			return closeFallen(state, data, turn);
 		}
 		const bool ends = sideOut(state);
 		if (!state.multi && !standing(state, 0) && !standing(state, 2) && state.playerReserves > 0 && !ends) {

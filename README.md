@@ -13,15 +13,13 @@ Last updated 2026-12-25.
 (`pt_story`; [story](docs/re/battle.md#coverage)). This does not mean that 87% can be played through: an automatic
 [story walk](docs/design/story-walk.md) has played through 28 of the 124 without help, from a new game to Hearthome City,
 on 5 of 5 seeds. One battle rule (Protect) was replaced by a simpler one on those runs, on one seed; it is measured
-since.
+since. Those runs also ended the turn too soon after a knock-out, on every seed; that is corrected since.
 
 **Known problems, being fixed.** Where something is not made yet, play drops it, says so and goes on.
 
 - Where a battle rule is not measured yet, the battle goes on by a simpler one than the game's: a move may do only
   its damage, and a trainer may choose otherwise. Two are known on the way to Veilstone
   City: Curse by a Ghost with half its HP or less, and Aftermath.
-- In a single battle, when a Pokémon faints from a move and another is to come, the turn ends too soon: the one left
-  standing takes no loss from a curse that turn, and by the code none from poison, a burn or the weather.
 - In a battle, a line of text appears whole; the game writes it letter by letter.
 - After the League, the Battle Factory ends when its first battle starts.
 - Pokémon evolve after a battle, by a stone or by a Rare Candy, but not yet by a trade, which needs link play.

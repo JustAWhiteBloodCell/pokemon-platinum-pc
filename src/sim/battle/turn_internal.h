@@ -51,6 +51,7 @@ Result<void> drowsyStep(BattleState &state, const Data &data);
 Result<void> sapped(BattleState &state, std::uint8_t b, const Data &data, Turn &turn);
 Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const std::array<std::uint8_t, 4> &order);
 Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn);
+Result<void> closeFallen(BattleState &state, const Data &data, Turn &turn);
 // What each step ends with, in a battle over or not: the input's function goes, and Roost's Flying type comes back
 // (battle-moves.md, Roost).
 void stepEnds(BattleState &state, Turn &turn);

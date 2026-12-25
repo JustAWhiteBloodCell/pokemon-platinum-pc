@@ -594,6 +594,43 @@ void fallPlayedAgain() {
 	}
 }
 
+// U-turn that knocks a trainer's Pokémon out with more to come: the member that comes in has no part in its experience
+// (battle-moves.md, U-turn), and the turn's end comes for that member (battle.md, Fainting).
+void leavesAsItKnocksOut() {
+	constexpr std::uint16_t kUTurn = 369;
+	wild::World w = world();
+	w.battle.moves.resize(std::max<std::size_t>(w.battle.moves.size(), kUTurn + 1));
+	w.battle.moves[kUTurn] = {.effect = std::to_underlying(battle::Effect::UTurn), .power = 200, .accuracy = 100, .pp = 20};
+	w.battle.trainers.resize(2);
+	w.battle.parties.resize(2);
+	w.battle.classGenders = {0, 0, 1};
+	w.battle.prizeRates = {0, 0, 25};
+	w.battle.trainers[1].trainerClass = 2;
+	formats::trainer::Member m;
+	m.level = 3;
+	m.species = 2;
+	w.battle.parties[1] = {m, m};
+	wild::State s = walker(1);
+	s.party.push_back(member(5, 5));
+	PT_CHECK(wild::beginTrainer(s, w, {.enemy1 = 1}));
+	if (!s.battle) {
+		return;
+	}
+	battle::Battler &fighter = s.battle->battlers[0];
+	fighter.moves = {kUTurn, 0, 0, 0};
+	fighter.pp = {20, 0, 0, 0};
+	fighter.speed = 200;
+	s.battle->battlers[1].hp = 1;
+	s.battle->weather = battle::Weather::Sand;
+	s.battle->weatherLeft = 5;
+	const std::array<std::uint32_t, 2> before{s.party[0].experience, s.party[1].experience};
+	const std::uint16_t whole = s.party[1].hp;
+	const auto turn = wild::choose(s, w, {.passTo = 1});
+	PT_CHECK(turn && turn->playerForcedIn == 1 && s.fighting == 1 && s.enemyMember == 1);
+	PT_CHECK(s.party[0].experience > before[0] && s.party[1].experience == before[1]);
+	PT_CHECK(s.battle && s.battle->battlers[0].hp < whole);
+}
+
 // After a single battle the party keeps each slot's PP, but a slot Mimic filled keeps the party's own move and PP
 // (battle-moves.md, Mimic).
 void keptAfterMimic() {
@@ -651,6 +688,7 @@ void sharesInDouble() {
 
 int main() {
 	sharesInDouble();
+	leavesAsItKnocksOut();
 	keptAfterMimic();
 	terrains();
 	playTime();

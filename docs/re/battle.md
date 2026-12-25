@@ -1999,8 +1999,10 @@ When a move brings its target to 0 HP:
 
 1. The move draws one value after itself (0x0225B88F) in place of its two pairs or one pair.
 2. A second mover that fainted before acting draws one value for its lost action.
-3. The turn ends with one draw in place of the closing pair.
-4. When the player's Pokémon fainted and another can fight, the game asks whether to use the next Pokémon (touch
+3. Where the fallen side has a member to send in, the turn's end still comes for the battler left standing, after the
+   experience a fallen foe gives: [the turn's end after a knock-out](#the-turns-end-after-a-knock-out), below.
+4. The turn ends with one draw in place of the closing pair.
+5. When the player's Pokémon fainted and another can fight, the game asks whether to use the next Pokémon (touch
    (128, 60); Flee below it is not played). The chosen member comes in with one pair (its ability pass), and the next
    turn's choice follows.
 
@@ -2024,6 +2026,36 @@ turn's end checks starting the battle's end before the closing pair is reached
 
 A faint that leaves a member to send in keeps its draws; a record that ends there may come before the game's closing
 draw, so the replay leaves the generator out of that one turn.
+
+### The turn's end after a knock-out
+
+A move, a recoil or a Curse's cost knocks one battler of a single battle out, and the battle goes on. The other one
+then has its whole turn's end, as after any turn, before the next member comes in. The next member has no part in it:
+sand and Speed Boost first touch it at the end of its own first turn.
+
+- What it touches: poison, a burn, a curse, Leech Seed, sand, Speed Boost, Wish, Future Sight, Yawn, Perish Song, and
+  the counts of the weather, the screens, Safeguard, Taunt, Encore and Disable.
+- The trainer's side and the player's go by the same rule, and so does a wild foe left standing.
+- The survivor may fall in it. With the player's last member gone the battle is lost, though the trainer's fell first.
+- A knock-out that ends the battle has no turn's end after it.
+
+`confirmed` by `battle_turns.py`'s cases in the turn replay; the last columns are the engine with a wrong rule:
+
+| Cases | Same | No turn's end | Two draws for the closing one |
+|---|---|---|---|
+| outlast, 33: a loss on the one left standing, on either side, and the player's last falling to its poison | 103 of 103 turns | 25 of 51 | 8 of 37 |
+| counts, 56: each count, over the player's knock-out by a wild foe | 490 of 490 | 423 of 438 | 195 of 244 |
+| atend, 20: a bad poison, Speed Boost, and a foe that its poison takes after the player's fell | 46 of 50 | 4 of 24 | 6 of 22 |
+
+- A case stops at a turn it cannot go on from, so a wrong rule plays fewer turns.
+- Of atend's other four turns, two are refused (Speed Boost, below) and two are atend-dies-behind, below.
+- Records made before these did not show the rule: in none of them did the one left standing have a loss to take.
+  All of the older single-battle records were played again; five turns came out otherwise, each recorded in the middle
+  of a level gained.
+
+**Not known:** the draws after both have fallen, one to a hit and the other at that turn's end. The game had made one
+more than the engine when both next members stood (atend-dies-behind, 2 cases), and two more in a wild battle
+(atend-dies-wild, 2 cases). Who falls and who comes in is the same.
 
 **The trainer's side.** A trainer's Pokémon that faints with one more in the party is followed by it with no prompt in
 `battle-jit.dst`, and the same draws: one pair as it comes in, then the next choice (`confirmed`, 6 cases,
@@ -2804,7 +2836,10 @@ No draw for either.
 `confirmed` by `battle_turns.py`'s marsh cases, the wild Starly or the player's battler with either against Tackle, and
 Rough Skin against ThunderShock, which does not touch: 15 cases, 75 of 75 turns the same; without both, 24 of 35.
 
-**Not measured:** a holder sent in after a faint with Speed Boost; a toucher fainting from Rough Skin.
+A trainer's holder sent in after a faint has its first rise at the end of its own first turn (atend-next-boost, 2 cases;
+in play the engine gives the rise and still reports the turn as not measured).
+
+**Not measured:** a toucher fainting from Rough Skin.
 
 ### The touch abilities in a double battle
 

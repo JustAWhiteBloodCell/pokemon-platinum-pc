@@ -13,6 +13,7 @@ void healing();
 void lastToAct();
 void actionsBesideStatus();
 void faintsAtTheEnd();
+void endsAfterAFaint();
 void reachAloft();
 void hiddenBattlers();
 void gamesMarsh();

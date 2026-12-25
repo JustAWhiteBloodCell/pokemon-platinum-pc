@@ -276,7 +276,8 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	std::optional<State> shared;
 	const auto foeFell = [&](battle::BattleState &now, battle::Turn &soFar) -> Result<void> {
 		State risen = next;
-		follow(risen, now, soFar, switched, false);
+		// With no step of the turn's end yet the foe fell to a move, U-turn's among them: then who came in has no part.
+		follow(risen, now, soFar, switched, soFar.ends.empty());
 		battle::Battler &entry = risen.party[risen.fighting];
 		keep(entry, now.battlers[0]);
 		if (auto r = shareFoe(risen, now, soFar, world); !r) {

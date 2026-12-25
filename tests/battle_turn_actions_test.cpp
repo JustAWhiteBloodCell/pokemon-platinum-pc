@@ -359,6 +359,59 @@ void faintsAtTheEnd() {
 	PT_CHECK(told(calm) == (std::vector<Turn::EndStep>{{.kind = Kind::Perish, .hp = calm.battlers[0].hp, .count = 3}}));
 }
 
+// A trainer battle one Tackle from a faint: battler `falls` has 1 HP and is the slower, the other 160.
+BattleState nearFaint(std::uint8_t falls) {
+	BattleState s = wild(0x5EED);
+	s.kind = Kind::Trainer;
+	for (Battler &b : s.battlers) {
+		b.maxHp = b.hp = 160;
+		b.moves = {33, 0, 0, 0};
+		b.pp = {30, 0, 0, 0};
+		b.speed = 90;
+	}
+	s.battlers[falls].hp = 1;
+	s.battlers[falls].speed = 1;
+	return s;
+}
+
+// A knock-out that leaves the fallen side a member (battle.md, Fainting): the turn's end still comes for the one left
+// standing, after a fallen foe's experience, and one draw in place of the closing pair; none when that one falls too.
+// With no member left it does not come.
+void endsAfterAFaint() {
+	const Data d = data();
+	using Step = Turn::EndStep::Kind;
+	for (const std::uint8_t falls : {std::uint8_t{0}, std::uint8_t{1}}) {
+		const auto stays = static_cast<std::uint8_t>(1 - falls);
+		BattleState well = nearFaint(falls);
+		(falls == 0 ? well.playerReserves : well.reserves) = 1;
+		well.weather = Weather::Rain;
+		well.weatherLeft = 3;
+		BattleState poisoned = well, dies = well, last = well;
+		poisoned.battlers[stays].status = dies.battlers[stays].status = last.battlers[stays].status = kPoisoned;
+		dies.battlers[stays].hp = 20;  // an eighth of 160
+		last.playerReserves = last.reserves = 0;
+		int fell = 0;
+		std::uint16_t before = 0;
+		const TurnInput input{.foeFell = [&](BattleState &now, Turn &) -> Result<void> {
+			++fell;
+			before = now.battlers[0].hp;
+			return {};
+		}};
+		PT_CHECK(step(well, input, d) && well.over && well.battlers[stays].hp == 160 && well.weatherLeft == 2);
+		PT_CHECK(fell == (falls == 1 ? 1 : 0));
+		const auto t = step(poisoned, input, d);
+		PT_CHECK(t && poisoned.over && poisoned.battlers[stays].hp == 140 && poisoned.rng == well.rng);
+		PT_CHECK(falls == 0 || before == 160);
+		PT_CHECK(t && t->ends.size() == (falls == 1 ? 3u : 2u) && t->ends.back().kind == Step::Poison &&
+				 (falls == 0 || t->ends.front().kind == Step::Gains));
+		PT_CHECK(step(dies, input, d) && dies.over && dies.battlers[stays].hp == 0);
+		dies.rng.next();
+		PT_CHECK(dies.rng == well.rng);
+		const auto ended = step(last, input, d);
+		PT_CHECK(ended && last.over && last.battlers[stays].hp == 160 && ended->ends.empty() && last.weatherLeft == 3);
+	}
+}
+
 // Each ball's factor in tenths (battle.md, Catching), as the harness measured it.
 void ballFactors() {
 	constexpr std::uint16_t kNet = 6, kDive = 7, kNest = 8, kRepeat = 9, kTimer = 10, kPremier = 12, kDusk = 13,

@@ -292,6 +292,18 @@ Result<void> sapped(BattleState &state, std::uint8_t b, const Data &data, Turn &
 	return knockedOut(state, b, data, turn);
 }
 
+// A single battle's fallen foe gives its experience at once, before the steps still to come (battle.md, The order at the
+// turn's end).
+Result<void> giveGains(BattleState &state, Turn &turn) {
+	if (turn.foeFell) {
+		if (auto r = turn.foeFell(state, turn); !r) {
+			return r;
+		}
+	}
+	turn.ends.push_back({.kind = EndKind::Gains, .hp = state.battlers[0].hp, .maxHp = state.battlers[0].maxHp});
+	return {};
+}
+
 // Poison and burn, then a hold, at the turn's end, with no draw (battle.md, Burn and poison; battle-moves.md,
 // Wrap and Bind), and the Future Sight's landing (its place in the order is a guess), and the lasting
 // effects' turns (battle-moves.md, Lucky Chant; Lock-On).
@@ -335,13 +347,7 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 			return {};
 		}
 		up = false;
-		if (turn.foeFell) {
-			if (auto r = turn.foeFell(state, turn); !r) {
-				return r;
-			}
-		}
-		turn.ends.push_back({.kind = EndKind::Gains, .hp = state.battlers[0].hp, .maxHp = state.battlers[0].maxHp});
-		return {};
+		return giveGains(state, turn);
 	};
 	if (auto r = foeFell(); !r) {
 		return r;
@@ -668,13 +674,8 @@ bool fellMeasured(const BattleState &state, const Turn &turn, const std::array<b
 	return true;
 }
 
-// The turn's end after every battler acted: end-of-turn effects, the sorts the game makes, and a replacement wait.
-Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
-	const std::array<bool, 4> stood{standing(state, 0), standing(state, 1), standing(state, 2), standing(state, 3)};
-	const auto order = sortBySpeed(state);
-	// The end-of-turn effects come after the first sort: Future Sight's accuracy draw falls between the two
-	// (battle-moves.md, Future Sight).
-	const auto ends = [&](const Data &by) { return endOfTurn(state, by, turn, order); };
+// The turn's end by `ends`, and with playing on by less of the data (play_on.h).
+Result<void> endsPlayed(BattleState &state, const Data &data, Turn &turn, const Part &ends) {
 	// what lasts by an effect that is not played ends with it; poison, burns and the like go on
 	const auto freed = [&state] {
 		for (Battler &b : state.battlers) {
@@ -684,7 +685,44 @@ Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
 		state.foreseen = {};
 		state.foreseeing = {};
 	};
-	if (auto r = orLess(state, turn, data, ends, freed, [] {}); !r) {
+	return orLess(state, turn, data, ends, freed, [] {});
+}
+
+// The end of a single battle's turn that a faint cut short. Where the fallen side has a member to send in, the turn's
+// end still comes for the battler left standing, after the experience a fallen foe gives; then one draw, in place of
+// the closing pair, unless that battler fell too (battle.md, Fainting).
+Result<void> closeFallen(BattleState &state, const Data &data, Turn &turn) {
+	if (battleEnds(state)) {
+		state.turns += 1;
+		return {};
+	}
+	const std::array<std::uint8_t, 4> order{0, 1, 2, 3};  // one stands, so none comes before another
+	const auto ends = [&](const Data &by) -> Result<void> {
+		if (!standing(state, 1)) {
+			if (auto r = giveGains(state, turn); !r) {
+				return r;
+			}
+		}
+		return endOfTurn(state, by, turn, order);
+	};
+	if (auto r = endsPlayed(state, data, turn, ends); !r) {
+		return r;
+	}
+	if (standing(state, 0) || standing(state, 1)) {
+		state.rng.next();
+	}
+	state.turns += 1;
+	return {};
+}
+
+// The turn's end after every battler acted: end-of-turn effects, the sorts the game makes, and a replacement wait.
+Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
+	const std::array<bool, 4> stood{standing(state, 0), standing(state, 1), standing(state, 2), standing(state, 3)};
+	const auto order = sortBySpeed(state);
+	// The end-of-turn effects come after the first sort: Future Sight's accuracy draw falls between the two
+	// (battle-moves.md, Future Sight).
+	const auto ends = [&](const Data &by) { return endOfTurn(state, by, turn, order); };
+	if (auto r = endsPlayed(state, data, turn, ends); !r) {
 		return r;
 	}
 	// A double battle's side out ends it at once: no member comes in and nothing more draws (battle-doubles.md, A side

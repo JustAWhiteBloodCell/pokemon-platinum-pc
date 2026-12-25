@@ -545,7 +545,10 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 			playGain(screen, *turn.gain, screen.fighting, text, pacing);
 		}
 	};
-	if (hp[1] == 0) {
+	const bool told = std::ranges::any_of(turn.ends, [](const auto &e) {
+		return e.kind == sim::battle::Turn::EndStep::Kind::Gains;
+	});
+	if (hp[1] == 0 && !told) {  // else as the turn's end tells of it
 		gain();
 	}
 	const auto who = [&](std::uint8_t b) -> const Battler & {
