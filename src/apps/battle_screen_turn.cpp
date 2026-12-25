@@ -281,6 +281,27 @@ void playLearnt(std::deque<Beat> &beats, const sim::battle::Gain &gain, std::uin
 	}
 }
 
+std::optional<Battler> benched(const BattleState &state, std::uint8_t side, std::uint8_t member) {
+	const auto &places = side == 0 ? state.playerBenchMember : state.reserveMember;
+	const auto end = places.begin() + std::min<std::ptrdiff_t>(side == 0 ? state.playerReserves : state.reserves, std::ssize(places));
+	const auto at = std::find(places.begin(), end, member);
+	const auto &bench = side == 0 ? state.playerBench : state.reserve;
+	return at == end ? std::nullopt : std::optional(bench[static_cast<std::size_t>(at - places.begin())]);
+}
+
+std::optional<std::uint8_t> emptiedBy(const sim::battle::Data &data, const sim::battle::Action &action) {
+	using sim::battle::Effect;
+	if (!action.hit || action.move >= data.moves.size()) {
+		return std::nullopt;
+	}
+	switch (static_cast<Effect>(data.moves[action.move].effect)) {
+	case Effect::BatonPass:
+	case Effect::UTurn: return static_cast<std::uint8_t>(action.battler & 3);
+	case Effect::Roar: return static_cast<std::uint8_t>(action.target & 3);
+	default: return std::nullopt;
+	}
+}
+
 }  // namespace battle_parts
 
 namespace {
@@ -328,23 +349,6 @@ void playGain(BattleScreen &screen, const sim::battle::Gain &gain, std::uint8_t 
 	}
 }
 
-// The party member `member` as `state` has it on its side's bench.
-std::optional<Battler> benched(const BattleState &state, std::uint8_t side, std::uint8_t member) {
-	const auto &places = side == 0 ? state.playerBenchMember : state.reserveMember;
-	const auto end = places.begin() + std::min<std::ptrdiff_t>(side == 0 ? state.playerReserves : state.reserves, std::ssize(places));
-	const auto at = std::find(places.begin(), end, member);
-	const auto &bench = side == 0 ? state.playerBench : state.reserve;
-	return at == end ? std::nullopt : std::optional(bench[static_cast<std::size_t>(at - places.begin())]);
-}
-
-// Whether `action` is one that can put another member in `side`'s place: its own Baton Pass or U-turn, or Roar and
-// Whirlwind at it.
-bool replaces(const sim::battle::Data &data, const sim::battle::Action &action, std::uint8_t side) {
-	using sim::battle::Effect;
-	const auto effect = action.move < data.moves.size() ? static_cast<Effect>(data.moves[action.move].effect) : Effect::PlainDamage;
-	return action.hit && ((action.battler & 1) == side ? effect == Effect::BatonPass || effect == Effect::UTurn : effect == Effect::Roar);
-}
-
 // The members that come in during a turn (battle-view.md, Who comes in). While its beats are made the newcomer is in
 // `shown`, so that the lines after it have its name and types; `finish` puts back who is drawn as the beats begin.
 class Newcomers {
@@ -362,7 +366,7 @@ public:
 	// After `action`: who it forced or passed in.
 	void afterAction(const sim::battle::Data &data, const sim::battle::Action &action) {
 		for (std::uint8_t side = 0; side < 2; ++side) {
-			if (forced_[side] && replaces(data, action, side)) {
+			if (forced_[side] && emptiedBy(data, action) == side) {
 				enter(side, *std::exchange(forced_[side], std::nullopt));
 			}
 		}

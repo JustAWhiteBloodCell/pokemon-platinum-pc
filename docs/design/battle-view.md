@@ -322,8 +322,10 @@ Roar, Whirlwind, Baton Pass or U-turn brings. The screen keeps the one before it
 newcomer's Enter beat, which takes no frame: before the turn's moves for the trainer's switch, after the move that
 brought it for the forced ones, and after the turn's lines for the next one after a faint, before SHIFT's question. A
 hit after that beat drains the newcomer's bar from its own HP. When the turn's beats leave a side at another HP than the
-battle has, as Future Sight's landing does, a last Enter beat puts the battle's in. A double battle does all of this
-once, at the turn's end. How the game draws a newcomer that comes in during a turn is not measured (O41). Tested in
+battle has, as Future Sight's landing does, a last Enter beat puts the battle's in. In a double battle a
+U-turn, Baton Pass, Roar or Whirlwind brings its newcomer the same way, at the place of the battler the move sent back;
+the turn names only the last such member of a side, and one before it shows at the turn's end, as a trainer's next one
+after a faint does. How the game draws a newcomer that comes in during a turn is not measured (O41). Tested in
 `battle_screen_newcomer_test.cpp` on synthetic turns, and in play with trainer 247's two Pokémon: at every menu both
 sides show the battle's name, level and HP, and "fainted" is said once for each.
 

@@ -61,6 +61,79 @@ void lookAt(DoubleScreen &screen, const sim::battle::Data &data) {
 	}
 }
 
+// Does an Enter beat.
+void enter(DoubleScreen &screen, const Beat &beat, const sim::battle::Data &data) {
+	if (beat.number >= screen.entering.size()) {
+		return;
+	}
+	const Battler &in = screen.entering[beat.number];
+	screen.shown.battlers[beat.side & 3] = in;
+	screen.drainHp[beat.side & 3] = std::uint32_t{in.hp} * 256;
+	lookAt(screen, data);
+}
+
+bool sameOne(const Battler &a, const Battler &b) {
+	return a.species == b.species && a.personality == b.personality;
+}
+
+// The members a turn's moves bring in (battle-view.md, Who comes in): one a side at most, as the turn names only the
+// last, after the last action that can have brought it.
+class DoubleNewcomers {
+public:
+	DoubleNewcomers(DoubleScreen &screen, const sim::battle::Turn &turn, const sim::battle::Data &data)
+		: screen_(screen), before_(screen.shown) {
+		screen_.entering.clear();
+		const std::array forced{turn.playerForcedIn, turn.forcedIn};
+		for (std::size_t i = 0; i < turn.actions.size(); ++i) {
+			const auto place = emptiedBy(data, turn.actions[i]);
+			if (place && forced[*place % 2u]) {
+				brought_[*place % 2u] = {.action = i, .battler = *place, .member = *forced[*place % 2u]};
+			}
+		}
+	}
+	// After action `i`: its newcomer takes its place in `shown`, for the lines after it, and in `hp`.
+	void afterAction(std::size_t i, std::array<std::uint16_t, 4> &hp) {
+		for (std::uint8_t side = 0; side < brought_.size(); ++side) {
+			const auto &b = brought_[side];
+			const auto in = b && b->action == i ? benched(before_, side, b->member) : std::nullopt;
+			if (in) {
+				screen_.beats.push_back({.kind = Beat::Kind::Enter, .side = b->battler,
+										 .number = static_cast<std::uint32_t>(screen_.entering.size())});
+				screen_.entering.push_back(*in);
+				screen_.shown.battlers[b->battler] = *in;
+				hp[b->battler] = in->hp;
+			}
+		}
+	}
+	// The turn's beats are made: a newcomer has its moves, PP and stats as the turn left them, and `shown` is again who
+	// is drawn as the beats begin.
+	void finish(const std::optional<BattleState> &after) {
+		for (const Beat &beat : screen_.beats) {
+			if (after && beat.kind == Beat::Kind::Enter) {
+				Battler &in = screen_.entering[beat.number];
+				const Battler &now = after->battlers[beat.side & 3];
+				if (sameOne(in, now)) {
+					const std::uint16_t hp = in.hp;
+					const std::uint8_t level = in.level;
+					in = now;
+					in.hp = hp;
+					in.level = level;
+				}
+			}
+		}
+		screen_.shown = before_;
+	}
+
+private:
+	struct Brought {
+		std::size_t action = 0;
+		std::uint8_t battler = 0, member = 0;
+	};
+	DoubleScreen &screen_;
+	BattleState before_;
+	std::array<std::optional<Brought>, 2> brought_;
+};
+
 }  // namespace
 
 namespace battle_parts {
@@ -217,7 +290,12 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 		return std::nullopt;
 	}
 	// Sounds and cries take no frame of their own: they happen with the beat after them.
-	while (!screen.beats.empty() && heard(screen, screen.beats.front())) {
+	while (!screen.beats.empty()) {
+		if (screen.beats.front().kind == Beat::Kind::Enter) {
+			enter(screen, screen.beats.front(), data);
+		} else if (!heard(screen, screen.beats.front())) {
+			break;
+		}
 		screen.beats.pop_front();
 	}
 	if (screen.beats.empty()) {
@@ -293,7 +371,9 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		}
 	};
 	std::optional<std::uint8_t> lastUser;
-	for (const sim::battle::Action &action : turn.actions) {
+	DoubleNewcomers newcomers(screen, turn, data);
+	for (std::size_t i = 0; i < turn.actions.size(); ++i) {
+		const sim::battle::Action &action = turn.actions[i];
 		const std::uint8_t self = action.battler & 3, other = action.target & 3;
 		const TwoTurnShown *twoTurn = twoTurnShown(data, action.move);
 		const MoveSoundList &heard = soundsFor(sounds, pacing, data, action);
@@ -357,6 +437,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank,
 											  static_cast<std::uint16_t>(kFainted + doubleForm(other)), other, pacing.hold));
 		}
+		newcomers.afterAction(i, hp);
 	}
 	for (std::uint8_t b = 0; b < 4; ++b) {
 		if (!eatsAtEnd(turn, b)) {
@@ -398,6 +479,8 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 	if (won) {
 		screen.beats.push_back({Beat::Kind::Victory});  // after the experience (play-audio.md, The battles' music)
 	}
+	const std::array<Battler, 4> last = screen.shown.battlers;
+	newcomers.finish(after);
 	if (after) {
 		// PP, stats and moves as the turn left them; HP and levels are drawn as the beats reach them.
 		const BattleState before = screen.shown;
@@ -405,13 +488,12 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		screen.shown = *after;
 		for (std::size_t b = 0; b < 4; ++b) {
 			const Battler &was = before.battlers[b], &now = after->battlers[b];
-			if (was.species != now.species || was.personality != now.personality) {
-				screen.shown.battlers[b] = was;  // another has its place from the SendIn on
+			if (!sameOne(was, now)) {
+				screen.shown.battlers[b] = was;  // another has its place from its beat on
 			}
 			screen.shown.battlers[b].hp = was.hp;
 			screen.shown.battlers[b].level = was.level;
-			settles = settles || hp[b] != now.hp || screen.shown.battlers[b].species != now.species ||
-					  screen.shown.battlers[b].personality != now.personality;
+			settles = settles || hp[b] != now.hp || !sameOne(last[b], now);
 		}
 		if (settles) {
 			// Who came in, and HP that no beat brought to the battle's (battle-view.md, Who comes in).

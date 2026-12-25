@@ -87,7 +87,7 @@ struct Beat {
 	// OpeningPart `number` starts. Throw: ball `number` is thrown at the foe, `side` the shakes shown and `entry` whether
 	// it catches (1). They take no frame. Learn: party member `side`'s level `number` brought a move that waits
 	// (MoveQuestion), and the beat stays until BattlePlay takes it away. Trainer: the foes' trainer `side`, 0 or 1, slides
-	// in (number 1) or out (0). Enter, no frame: `side`'s newcomer, `number` in BattleScreen::entering, takes its place.
+	// in (number 1) or out (0). Enter, no frame: `side`'s newcomer, `number` in the screen's `entering`, takes its place.
 	// Stats: a level's window (battle-view.md, A level) with `stats`, what they gained with `number` 1; Confirm or Cancel
 	// ends it. NextFoe, no frame: the foe's place is empty for BattleScreen::nextFoe (number 0), or its clock starts (1).
 	// OwnSwitch, no frame: BattleScreen::own's part `number` starts.
@@ -307,6 +307,7 @@ struct DoubleScreen {
 	std::uint8_t member = 0;                    // the cursor in the members
 	std::optional<std::uint8_t> sending;        // the member taken for shown.replacing, which the caller plays
 	std::optional<sim::battle::BattleState> coming;  // the battle after a replacement, drawn from its SendIn
+	std::vector<sim::battle::Battler> entering;      // who the Enter beats bring in, by the beat's number
 	std::vector<std::uint16_t> sounds;  // what the last step's Sound beats asked for
 	std::vector<Cry> cries;             // and its Cry beats
 	std::vector<PannedSound> panned;    // and its Sound beats with a pan

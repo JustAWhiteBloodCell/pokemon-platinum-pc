@@ -251,7 +251,7 @@ void roared() {
 	d.moves[kRoar].effect = std::to_underlying(sim::battle::Effect::Roar);
 	apps::BattleScreen s = opened(trainers());
 	sim::battle::Turn turn;
-	turn.actions = {{.battler = 1, .move = kTackle, .hit = true, .damage = 3}, {.battler = 0, .move = kRoar, .hit = true}};
+	turn.actions = {{.battler = 1, .move = kTackle, .hit = true, .damage = 3}, {.battler = 0, .target = 1, .move = kRoar, .hit = true}};
 	turn.forcedIn = 1;
 	auto after = with(trainers(), 1, second(), 1);
 	after.battlers[0].hp = 20;
@@ -260,7 +260,7 @@ void roared() {
 	PT_CHECK(shows(s, 1, kSecondFoe, 9, 29) && shows(s, 0, 387, 6, 20));
 
 	apps::BattleScreen mine = opened(trainers());
-	turn.actions = {{.battler = 0, .move = kTackle, .hit = true, .damage = 4}, {.battler = 1, .move = kRoar, .hit = true}};
+	turn.actions = {{.battler = 0, .move = kTackle, .hit = true, .damage = 4}, {.battler = 1, .target = 0, .move = kRoar, .hit = true}};
 	turn.forcedIn.reset();
 	turn.playerForcedIn = 2;
 	auto in = second(17);
@@ -338,6 +338,59 @@ void inADouble() {
 	}
 }
 
+// A double battle, foe 1's U-turn and then a hit on who came in for it, and foe 3's Roar at the player's second: each
+// newcomer has its place from its move on, and the lines after it name it.
+void inTheTurnOfADouble() {
+	auto d = data();
+	d.moves.resize(std::max<std::size_t>(d.moves.size(), kUTurn + 1u));
+	d.moves[kUTurn].effect = std::to_underlying(sim::battle::Effect::UTurn);
+	d.moves[kRoar].effect = std::to_underlying(sim::battle::Effect::Roar);
+	const apps::Pacing pacing;
+	auto before = trainers();
+	before.count = 4;
+	before.battlers[2] = before.battlers[0];
+	before.battlers[3] = before.battlers[1];
+	before.reserves = 1;
+	before.reserve[0] = second();
+	before.reserveMember[0] = 1;
+	before.playerReserves = 1;
+	before.playerBench[0] = second();
+	before.playerBench[0].hp = 12;
+	before.playerBenchMember[0] = 2;
+	apps::DoubleScreen s = apps::openDouble(before, d);
+	s.beats.clear();
+	s.menu = apps::BattleMenu::None;
+	sim::battle::Turn turn;
+	turn.actions = {{.battler = 1, .target = 0, .move = kUTurn, .hit = true, .damage = 3},
+					{.battler = 0, .target = 1, .move = kTackle, .hit = true, .damage = 5},
+					{.battler = 3, .target = 2, .move = kRoar, .hit = true}};
+	turn.forcedIn = 1;
+	turn.playerForcedIn = 2;
+	auto after = before;
+	after.battlers[0].hp = static_cast<std::uint16_t>(before.battlers[0].hp - 3);
+	after.battlers[1] = second();
+	after.battlers[1].hp = static_cast<std::uint16_t>(second().hp - 5);
+	after.battlers[2] = before.playerBench[0];
+	apps::playDoubleTurn(s, turn, after, d, text(), pacing);
+	PT_CHECK(std::ranges::count(s.beats, Beat::Kind::Enter, &Beat::kind) == 2 && std::ranges::count(s.beats, Beat::Kind::SendIn, &Beat::kind) == 0);
+	PT_CHECK(s.shown.battlers[1].species == kFirstFoe && s.shown.battlers[2].species == before.battlers[2].species);
+	const auto drained = [&](std::uint8_t b) {
+		while (!s.beats.empty() && !(s.beats.front().kind == Beat::Kind::Drain && s.beats.front().side == b)) {
+			(void)apps::stepDoubleScreen(s, {}, d, pacing);
+		}
+		return !s.beats.empty();
+	};
+	PT_CHECK(drained(0) && s.shown.battlers[1].species == kFirstFoe);
+	PT_CHECK(drained(1) && s.shown.battlers[1].species == kSecondFoe && s.shown.battlers[1].hp == second().hp &&
+			 s.shown.battlers[2].hp == before.battlers[2].hp);
+	for (int frames = 0; frames < 10000 && !s.beats.empty(); ++frames) {
+		(void)apps::stepDoubleScreen(s, {}, d, pacing);
+	}
+	for (std::size_t b = 0; b < 4; ++b) {
+		PT_CHECK(s.shown.battlers[b].species == after.battlers[b].species && s.shown.battlers[b].hp == after.battlers[b].hp);
+	}
+}
+
 // The picture last drawn, into PT_BATTLE_PICTURES when that is set.
 void keep(apps::BattlePlay &play, const render::Device &device, const std::string &name) {
 	const char *folder = std::getenv("PT_BATTLE_PICTURES");
@@ -380,6 +433,7 @@ void newcomers() {
 	turnedBack();
 	settled();
 	inADouble();
+	inTheTurnOfADouble();
 }
 
 // Trainer 247's two Pokémon, each felled in several hits.
