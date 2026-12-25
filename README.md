@@ -11,7 +11,7 @@ Last updated 2026-12-25.
 
 **Overall: 108 of 124 places in story order (87%) have no trainer, wild Pokémon or script command that play refuses**
 (`pt_story`; [story](docs/re/battle.md#coverage)). This does not mean that 87% can be played through: a scripted walk
-from a new game has played the first 24 places, to Eterna City.
+from a new game has reached Eterna City, the 24th place, once, with 11 free Repels. A run without help is next.
 
 **Known problems, being fixed.** Where something is not made yet, play drops it, says so and goes on.
 
