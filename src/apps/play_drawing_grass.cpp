@@ -38,7 +38,7 @@ rom::Result<void> PlayDrawing::drawGrass(const sim::FieldState &state, const std
 		}
 		// Brought toward the camera as people are, or it would stand behind them.
 		for (std::size_t k = 0; k < at.size(); ++k) {
-			at[k] += look.place[k] + view.back[k] * kBillboardNearer;
+			at[k] += look.place[k] + view.back[k] * kCharacterNearer;
 		}
 		auto found = grassFrames_.find(card.kind);
 		if (found == grassFrames_.end()) {

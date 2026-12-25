@@ -1,8 +1,6 @@
 #include "assets/zone_people.h"
 
 #include "formats/encounters.h"
-#include "formats/model.h"
-#include "formats/model_texture.h"
 
 namespace pt::assets {
 
@@ -35,13 +33,15 @@ Result<rom::Bytes> lookOverlay(const rom::Image &image) {
 	return image.file(overlay->fileId);
 }
 
-// Pairs {u32 look, u32 value} from the overlay's offset `table` to look 0xFFFF.
-Result<std::map<std::uint16_t, std::uint32_t>> readPairs(rom::Bytes overlay, std::uint32_t start, std::uint32_t table) {
+// The first two words {u32 look, u32 value} of each record of `size` bytes, from the overlay's offset `table` to look
+// 0xFFFF.
+Result<std::map<std::uint16_t, std::uint32_t>> readPairs(rom::Bytes overlay, std::uint32_t start, std::uint32_t table,
+														 std::size_t size = 8) {
 	if (table < start || table - start >= overlay.size()) {
 		return std::unexpected(Error{"the look table lies outside the overlay"});
 	}
 	std::map<std::uint16_t, std::uint32_t> looks;
-	for (std::size_t at = table - start, n = 0;; at += 8, ++n) {
+	for (std::size_t at = table - start, n = 0;; at += size, ++n) {
 		if (at + 8 > overlay.size() || n >= kMostLooks) {
 			return std::unexpected(Error{"the look table does not end"});
 		}
@@ -153,41 +153,44 @@ Result<std::map<std::uint16_t, Board>> readBoards(const rom::Image &image, const
 	return readBoards(*overlay, 0, count(tree, kBoardArchive));
 }
 
-Result<std::map<std::string, std::uint32_t>> characterModels(const fs::Tree &tree) {
-	std::map<std::string, std::uint32_t> out;
-	const std::size_t members = count(tree, kCharacters);
-	for (std::size_t i = 0; i < members; ++i) {
-		auto bytes = tree.member(kCharacters, i);
-		if (!bytes) {
-			return std::unexpected(bytes.error());
+Result<std::map<std::uint16_t, std::uint32_t>> readLookModels(rom::Bytes overlay, std::uint32_t start, std::size_t members) {
+	constexpr std::size_t kKindRecord = 16;
+	auto kinds = readPairs(overlay, start, kLookKinds.offset, kKindRecord);
+	if (!kinds) {
+		return kinds;
+	}
+	const auto models = readPairs(overlay, start, kKindModels.offset);
+	if (!models) {
+		return models;
+	}
+	std::map<std::uint16_t, std::uint32_t> out;
+	for (const auto &[look, kind] : *kinds) {
+		const auto model = kind < kEnd ? models->find(static_cast<std::uint16_t>(kind)) : models->end();
+		if (model == models->end() || model->second >= members) {
+			return std::unexpected(Error{"look " + std::to_string(look) + " is of kind " + std::to_string(kind) +
+										 ", which has no model"});
 		}
-		if (bytes->size() < 4 || (*bytes)[0] != 'B' || (*bytes)[1] != 'M' || (*bytes)[2] != 'D' || (*bytes)[3] != '0') {
-			continue;
-		}
-		if (auto model = formats::Model::readFile(*bytes)) {
-			out.emplace(model->name, static_cast<std::uint32_t>(i));
-		}
+		out[look] = model->second;
 	}
 	return out;
 }
 
-Result<Character> loadLook(const fs::Tree &tree, cache::Store *store, std::uint32_t textures,
-						   const std::map<std::string, std::uint32_t> &models) {
-	auto bytes = tree.member(kCharacters, textures);
-	if (!bytes) {
-		return std::unexpected(bytes.error());
+Result<std::map<std::uint16_t, std::uint32_t>> readLookModels(const rom::Image &image, const fs::Tree &tree) {
+	auto overlay = lookOverlay(image);
+	if (!overlay) {
+		return std::unexpected(overlay.error());
 	}
-	auto set = formats::TextureSet::readFile(*bytes);
-	if (!set) {
-		return std::unexpected(Error{"member " + std::to_string(textures) + ": " + set.error().message});
+	return readLookModels(*overlay, 0, count(tree, kCharacters));
+}
+
+Result<Character> loadLook(const fs::Tree &tree, cache::Store *store, std::uint16_t look,
+						   const std::map<std::uint16_t, std::uint32_t> &sets,
+						   const std::map<std::uint16_t, std::uint32_t> &models) {
+	const auto set = sets.find(look), model = models.find(look);
+	if (set == sets.end() || model == models.end()) {
+		return std::unexpected(Error{"no look " + std::to_string(look) + " in the look table"});
 	}
-	std::uint32_t model = kBillboardModel;
-	if (!set->palettes().empty()) {
-		if (const auto named = models.find(set->palettes()[0].name); named != models.end()) {
-			model = named->second;
-		}
-	}
-	return loadCharacter(tree, store, textures, model);
+	return loadCharacter(tree, store, set->second, model->second);
 }
 
 Result<formats::Events> zoneEvents(const rom::Image &image, const fs::Tree &tree, std::uint16_t zone) {

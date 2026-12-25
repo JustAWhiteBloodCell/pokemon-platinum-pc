@@ -5,7 +5,6 @@
 #include <map>
 #include <optional>
 #include <set>
-#include <string>
 
 #include "assets/zone.h"
 #include "cache/store.h"
@@ -35,15 +34,20 @@ inline constexpr rom::CodeTable kLookBits{kLookOverlay, 0x2B414};
 Result<std::set<std::uint16_t>> readShadowless(rom::Bytes overlay, std::uint32_t start);
 Result<std::set<std::uint16_t>> readShadowless(const rom::Image &image);
 
-// The models of mmodel.narc by their names.
-Result<std::map<std::string, std::uint32_t>> characterModels(const fs::Tree &tree);
+// The model a look is drawn on, by two tables of overlay 5 (docs/re/looks.md, Models): records {u32 look, u32 kind, two
+// words of its movement}, ending with look 0xFFFF, and pairs {u32 kind, u32 member}, ending with kind 0xFFFF.
+inline constexpr rom::CodeTable kLookKinds{kLookOverlay, 0x2C9FC};
+inline constexpr rom::CodeTable kKindModels{kLookOverlay, 0x2A704};
+// Look to the model's member of mmodel.narc. Read as readLooks reads; a kind without a model is refused.
+Result<std::map<std::uint16_t, std::uint32_t>> readLookModels(rom::Bytes overlay, std::uint32_t start, std::size_t members);
+Result<std::map<std::uint16_t, std::uint32_t>> readLookModels(const rom::Image &image, const fs::Tree &tree);
 
-// The character of a texture set of mmodel.narc: drawn on the model named as the set's first palette if there is
-// one (a rock, a tree), else on the billboard (docs/design/play.md).
-Result<Character> loadLook(const fs::Tree &tree, cache::Store *store, std::uint32_t textures,
-						   const std::map<std::string, std::uint32_t> &models);
+// A look's character: its texture set on its model.
+Result<Character> loadLook(const fs::Tree &tree, cache::Store *store, std::uint16_t look,
+						   const std::map<std::uint16_t, std::uint32_t> &sets,
+						   const std::map<std::uint16_t, std::uint32_t> &models);
 
-// The billboard most characters are drawn on.
+// The billboard most characters are drawn on: 32 by 32 units.
 inline constexpr std::uint32_t kBillboardModel = 421;
 
 // Boards (signboards, mailboxes and the like: looks 91-96, 183, 209, 262) are not in the look table. Each is a model of

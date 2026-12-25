@@ -142,7 +142,7 @@ rom::Result<void> PlayDrawing::drawBreak(const sim::FieldState &state) {
 	// Its quads are billboards, brought toward the camera as a character's are, or the player would hide them.
 	const float distance = std::hypot(camera_.offset[0], camera_.offset[1], camera_.offset[2]);
 	for (std::size_t k = 0; k < 3; ++k) {
-		at[k] += camera_.offset[k] / distance * kBillboardNearer;
+		at[k] += camera_.offset[k] / distance * kCharacterNearer;
 	}
 	const Frame &pose = frames[*frame];
 	const auto base = static_cast<std::uint32_t>(vertices_.size());
@@ -457,14 +457,14 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		for (std::size_t i = 0; i < 3; ++i) {
 			feet[i] += shift[i];
 		}
-		if (frame.billboard) {
-			feet[2] += kBillboardForward;
-			for (std::size_t i = 0; i < 3; ++i) {
-				feet[i] += toward[i] * kBillboardNearer;
-			}
-		} else if (const auto board = boards_.find(look); board != boards_.end()) {
+		if (const auto board = boards_.find(look); board != boards_.end()) {
 			for (std::size_t i = 0; i < 3; ++i) {
 				feet[i] += board->second.offset[i];
+			}
+		} else {
+			feet[2] += kCharacterForward;
+			for (std::size_t i = 0; i < 3; ++i) {
+				feet[i] += toward[i] * kCharacterNearer;
 			}
 		}
 		addFrame(frame, [&](render::Vertex v) {

@@ -117,6 +117,9 @@ the whole sprite in front of the door, at the same place on the screen. The engi
 feet and 16 units toward the camera along its line of sight: that gives the game's place on both screens, a sprite one
 row taller, and the doorway in front (`likely`: two places, one camera). How the game splits it between depth and
 place is a `guess` ([O31](../open-items.md)).
+Models that do not face the camera are moved the same: beside the game's pictures a door (look 202, zone 305) stands in
+the same place to the pixel, and a painting (look 203, zone 208) within a pixel. Without it the door was 5 pixels too
+high and the painting behind its wall.
 
 ## People
 
@@ -149,12 +152,12 @@ Route 201 sets 0x4020) gives its look. The field keeps the variable's look, so t
 and reads that look's pictures when a person first has it (`play_test`, `drawnVariableLook`). Berry plants (look 100)
 are not drawn, with a note ([O32](../open-items.md)).
 
-A set is drawn on the model of `mmodel.narc` named as the set's first palette, if there is one (`rock`, `breakrock`,
-`seed00_a`, `fishinghero`), else on the billboard, member 421 (a `guess`). A set with no numbered frames is one frame,
-the model wearing the textures it names. Sets of 16 frames or more use the player's order of frames; sets of 4 to 15,
-one frame a facing; fewer, the first (a `guess`). Signs (the events' sign section) have no models: they are not drawn. A
-person whose event flag is set is not shown by the game (looks.md, `likely`); flags are not read yet, so every person
-is drawn.
+A set is drawn on the model that the game's tables give its look ([looks.md](../re/looks.md#models),
+`assets::readLookModels`): a person's billboard, an item ball's of half the size, a painting that does not face the
+camera. A set with no numbered frames is one frame, the model wearing the textures it names, or the set's one texture.
+Sets of 16 frames or more use the player's order of frames; sets of 4 to 15, one frame a facing; fewer, the first (a
+`guess`). Signs (the events' sign section) have no models: they are not drawn. A person whose event flag is set is not
+shown by the game (looks.md, `likely`); flags are not read yet, so every person is drawn.
 
 ## Talking
 

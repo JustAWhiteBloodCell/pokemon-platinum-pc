@@ -226,6 +226,7 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 // such names is one frame, the model wearing the textures it names from the set.
 struct Character {
 	std::vector<ZoneScene> frames;  // frame k at k - 1: the model at rest, at the origin, wearing that frame
+	bool facesCamera = false;		// by the model's own commands (models.md, 0x07); else it stands as it is
 };
 
 // Member `model` of `archive` wearing its own textures, at the origin: at rest as group 0, or with member `animation`

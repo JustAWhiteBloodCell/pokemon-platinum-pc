@@ -654,6 +654,17 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 	return scene;
 }
 
+namespace {
+
+// Whether a texture is a frame of a set, NAME.k: a model may name one of its own set's.
+bool isNumbered(const std::string &name) {
+	const auto dot = name.rfind('.');
+	return dot != std::string::npos && dot + 1 < name.size() &&
+		   std::ranges::all_of(name.substr(dot + 1), [](char c) { return c >= '0' && c <= '9'; });
+}
+
+}  // namespace
+
 Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, std::uint32_t textures, std::uint32_t model) {
 	return loadCharacter(tree, store, kCharacters, textures, model);
 }
@@ -683,6 +694,7 @@ Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, const
 	const formats::TextureSet *sets[] = {&*set.set};
 	const std::string sources[] = {set.source};
 	Character out;
+	out.facesCamera = !mesh->billboards.empty();
 	for (std::size_t k = 1;; ++k) {
 		const std::string suffix = "." + std::to_string(k);
 		const auto found = std::ranges::find_if(set.set->textures(), [&](const formats::Texture &t) { return t.name.ends_with(suffix); });
@@ -701,7 +713,7 @@ Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, const
 				if (!m.texture.empty() && set.set->textures().size() == 1) {
 					m.texture = set.set->textures()[0].name;
 				}
-			} else if (!m.texture.empty() && set.set->texture(m.texture) == nullptr) {
+			} else if (!m.texture.empty() && (isNumbered(m.texture) || set.set->texture(m.texture) == nullptr)) {
 				m.texture = found->name;
 				m.palette = palette;
 			}

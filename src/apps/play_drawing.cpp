@@ -126,7 +126,7 @@ rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &
 		return std::unexpected(boards.error());
 	}
 	out->boards_ = std::move(*boards);
-	auto models = assets::characterModels(tree);
+	auto models = assets::readLookModels(image, tree);
 	if (!models) {
 		return std::unexpected(models.error());
 	}
@@ -156,11 +156,7 @@ rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &
 		out->arts_[f] = std::move(*art);
 	}
 	out->banks_ = std::move(*banks);
-	const auto member = out->looks_.find(options.look);
-	if (member == out->looks_.end()) {
-		return std::unexpected(Error{"no look " + std::to_string(options.look) + " in the look table"});
-	}
-	auto player = assets::loadLook(tree, store, member->second, out->models_);
+	auto player = assets::loadLook(tree, store, options.look, out->looks_, out->models_);
 	if (!player) {
 		return std::unexpected(Error{"the player's character: " + player.error().message});
 	}
@@ -175,9 +171,7 @@ rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &
 	constexpr std::uint16_t kBoy = 0, kBoySaving = 198, kBoyFishing = 188;
 	if (options.look == kBoy) {
 		for (const auto &[look, wears] : {std::pair{kBoySaving, &out->savingLook_}, {kBoyFishing, &out->fishingLook_}}) {
-			const auto found = out->looks_.find(look);
-			auto loaded = found != out->looks_.end() ? assets::loadLook(tree, store, found->second, out->models_)
-													 : std::unexpected(Error{"not in the look table"});
+			auto loaded = assets::loadLook(tree, store, look, out->looks_, out->models_);
 			auto worn = loaded ? out->framesOf(*loaded) : std::unexpected(loaded.error());
 			if (!worn || worn->empty()) {
 				return std::unexpected(Error{std::format("the player's look {}: {}", look,
@@ -188,9 +182,7 @@ rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &
 		}
 	}
 	if (const auto seatedLook = surfLookOf(options.look)) {
-		const auto seated = out->looks_.find(*seatedLook);
-		auto surfing = seated != out->looks_.end() ? assets::loadLook(tree, store, seated->second, out->models_)
-												   : std::unexpected(Error{"no look " + std::to_string(*seatedLook) + " in the look table"});
+		auto surfing = assets::loadLook(tree, store, *seatedLook, out->looks_, out->models_);
 		auto surfingFrames = surfing ? out->framesOf(*surfing) : std::unexpected(surfing.error());
 		if (!surfingFrames || surfingFrames->empty()) {
 			return std::unexpected(Error{"the surfing look: " + (surfingFrames ? std::string("no frames") : surfingFrames.error().message)});
@@ -199,9 +191,7 @@ rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &
 		out->surfLook_ = seatedLook;
 	}
 	if (const auto bikeLook = bikeLookOf(options.look)) {
-		const auto riding = out->looks_.find(*bikeLook);
-		auto bike = riding != out->looks_.end() ? assets::loadLook(tree, store, riding->second, out->models_)
-												: std::unexpected(Error{"no look " + std::to_string(*bikeLook) + " in the look table"});
+		auto bike = assets::loadLook(tree, store, *bikeLook, out->looks_, out->models_);
 		auto bikeFrames = bike ? out->framesOf(*bike) : std::unexpected(bike.error());
 		if (!bikeFrames || bikeFrames->empty()) {
 			return std::unexpected(Error{"the bike's look: " + (bikeFrames ? std::string("no frames") : bikeFrames.error().message)});
@@ -221,7 +211,7 @@ PlayDrawing::~PlayDrawing() {
 rom::Result<std::vector<PlayDrawing::Frame>> PlayDrawing::framesOf(const assets::Character &character) {
 	std::vector<Frame> frames;
 	for (const assets::ZoneScene &scene : character.frames) {
-		auto frame = frameOf(scene);
+		auto frame = frameOf(scene, !character.facesCamera);
 		if (!frame) {
 			return std::unexpected(frame.error());
 		}
@@ -320,15 +310,14 @@ assets::Character PlayDrawing::characterOf(std::uint16_t look, std::vector<std::
 	if (look == sim::kSnowballLook || look == sim::map_block::kBagLook) {
 		return {};  // drawSnowballs or drawBags draws it
 	}
-	const auto member = looks_.find(look);
 	const auto board = boards_.find(look);
-	if (member == looks_.end() && board == boards_.end()) {
+	if (!looks_.contains(look) && board == boards_.end()) {
 		notes.push_back(std::format("look {}: not in the look table; not drawn", look));
 		return {};
 	}
 	auto character = board != boards_.end()
 						 ? assets::loadCharacter(tree_, store_, assets::kBoardArchive, board->second.member, board->second.member)
-						 : assets::loadLook(tree_, store_, member->second, models_);
+						 : assets::loadLook(tree_, store_, look, looks_, models_);
 	if (!character) {
 		notes.push_back(std::format("look {}: {}; not drawn", look, character.error().message));
 		return {};
@@ -344,7 +333,7 @@ rom::Result<void> PlayDrawing::takePresentLooks(const sim::FieldState &state) {
 		const assets::Character character = characterOf(person.look, notes_);
 		std::vector<Frame> frames;
 		for (const assets::ZoneScene &scene : character.frames) {
-			auto frame = frameOf(scene, boards_.contains(person.look));
+			auto frame = frameOf(scene, boards_.contains(person.look) || !character.facesCamera);
 			if (!frame) {
 				return std::unexpected(frame.error());
 			}
@@ -435,7 +424,7 @@ rom::Result<bool> PlayDrawing::upload(Prepared &prepared, std::optional<std::chr
 			if (spent()) {
 				return false;
 			}
-			auto frame = frameOf(character.frames[frames.size()], boards_.contains(look));
+			auto frame = frameOf(character.frames[frames.size()], boards_.contains(look) || !character.facesCamera);
 			if (!frame) {
 				return std::unexpected(frame.error());
 			}

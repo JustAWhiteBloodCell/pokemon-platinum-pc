@@ -11,6 +11,37 @@ Most looks are texture sets of `data/mmodel/mmodel.narc`, by a table in overlay 
 gaps. Of the looks the ROM's people use, these are missing: 91-96 (132 people), 100 (118), 101-105 (33), 111, 112
 (29) and 118 (19).
 
+## Models
+
+A character's texture set is drawn on a model of `mmodel.narc`, by two more tables of overlay 5:
+
+- **Kinds**: records of 16 bytes at 0x021FD77C, {u32 look, u32 kind, two words more}, for the same 440 looks,
+  ending with look 0xFFFF.
+- **Models**: pairs {u32 kind, u32 member} at 0x021FB484, for kinds 0 to 17, ending with kind 0xFFFF.
+
+| Kind | Member | Model, units wide and high | Looks |
+|---|---|---|---|
+| 0, 9, 17 | 421 | billboard, 32 x 32 | 218: people |
+| 1 | 422 | billboard, 16 x 16 | 84, 87 (item ball), 190, 191 (the moss rock and the ice rock) |
+| 2 | 423 | billboard, 16 x 16 | 85 |
+| 3 | 424 | billboard, 16 x 16 | 4096, a berry's sprout |
+| 4 | 425 | billboard, 16 x 32 | 4097 to 4288, berry plants |
+| 5 | 428 | billboard, 64 x 64 | 154-156, 160, 184 |
+| 6 | 435 | billboard, 32 x 32 | 188, 189, fishing |
+| 7 | 436 | a door, not a billboard | 202 |
+| 8 | 437 | a painting 64 wide, two pictures, not a billboard | 203 |
+| 10 | 438 | the 32 x 32 quad, not a billboard | none |
+| 11 | 440 | billboard, 128 x 64 | 230 |
+| 12, 16 | 441, 444 | billboards off their middle, 80 and 64 wide, 32 high | 248, 249 |
+| 13, 14 | 442, 443 | flat on the ground, 32 x 30 | 250, 251 |
+| 15 | 439 | billboard, 32 x 32 | 212, 258-261, 263, 268-271 |
+
+A billboard is a model whose commands hold 0x07 ([models.md](models.md)).
+
+`likely`: the tables were found by searching overlay 5, and what the two other words mean is a `guess`. Kinds 1, 7 and 8
+are borne out by the game's pictures: ours, drawn from the tables, has the item ball, both rocks, the door and the
+painting in the same place and size (play.md, Where). No run has changed a table yet.
+
 ## Object records
 
 Each person the field shows has a record of 0x128 bytes, after the player's (game-scripts.md). In that state the

@@ -127,6 +127,21 @@ void looks() {
 	PT_CHECK(!assets::readLooks(table({0xFFFF, 0}), base, 100));            // empty
 	PT_CHECK(!assets::readLooks(good, assets::kLookTable.offset + 4, 100));  // the table before the bytes
 	PT_CHECK(!assets::readLooks({}, base, 100));
+	// Each look's model: records of four words {look, kind, ..}, then the kinds' pairs, here in one run of bytes.
+	constexpr std::uint32_t from = assets::kKindModels.offset;
+	const auto models = [&](std::vector<std::uint32_t> kinds, std::vector<std::uint32_t> records) {
+		kinds.resize((assets::kLookKinds.offset - from) / 4, 0);
+		kinds.insert(kinds.end(), records.begin(), records.end());
+		const auto bytes = table(kinds);
+		return assets::readLookModels(rom::Bytes(bytes).subspan(8), from, 100);
+	};
+	const std::vector<std::uint32_t> two{0, 40, 1, 41, 0xFFFF, 0};
+	const auto drawnOn = models(two, {0, 0, 7, 7, 87, 1, 7, 7, 0xFFFF, 0xFFFF, 0, 0});
+	PT_CHECK(drawnOn && drawnOn->size() == 2 && drawnOn->at(0) == 40 && drawnOn->at(87) == 41);
+	PT_CHECK(!models(two, {87, 2, 7, 7, 0xFFFF, 0}));                     // a kind without a model
+	PT_CHECK(!models({0, 100, 0xFFFF, 0}, {0, 0, 7, 7, 0xFFFF, 0}));      // a member past the archive
+	PT_CHECK(!models(two, {0, 0, 7, 7}));                                 // does not end
+	PT_CHECK(!models({0, 40, 0xFFFF, 0}, {0, 0x10000, 7, 7, 0xFFFF, 0}));  // a kind past 16 bits
 	constexpr std::uint32_t bits = assets::kLookBits.offset - 8;
 	PT_CHECK(assets::readShadowless(table({0, 0x451, 91, 0x401, 0xFFFF, 0}), bits) == std::set<std::uint16_t>{91});
 	PT_CHECK(!assets::readShadowless(table({0, 0x451}), bits) && !assets::readShadowless({}, bits));
@@ -509,18 +524,33 @@ void artAndTables(const rom::Image &image, const fs::Tree &tree, apps::PlayOptio
 	PT_CHECK(shadowless && shadowless->size() == 29 && shadowless->contains(91) && !shadowless->contains(0));
 	auto table = assets::readLooks(image, tree);
 	PT_CHECK(table && table->size() == 440 && table->at(0) == 90 && table->at(263) == 91);
-	// Every look of the table loads: an item ball (87) too, whose set is one picture under its own name. All but 203, an
-	// object of zone 208: its set has more than one picture and none numbered.
-	constexpr std::uint16_t kNotDrawnYet = 203;
-	const auto members = assets::characterModels(tree);
-	PT_CHECK(members.has_value());
-	for (const auto &[look, member] : table && members ? *table : std::map<std::uint16_t, std::uint32_t>{}) {
-		const auto loaded = assets::loadLook(tree, nullptr, member, *members);
-		if (!loaded && look != kNotDrawnYet) {
+	// Every look has a model, and loads. An item ball's (87) is half the size of a person's; a painting (203) does not
+	// face the camera.
+	const auto models = assets::readLookModels(image, tree);
+	PT_CHECK(models && models->size() == 440 && models->at(0) == assets::kBillboardModel);
+	constexpr std::uint16_t kBall = 87, kPainting = 203;
+	for (const auto &[look, member] : table && models ? *table : std::map<std::uint16_t, std::uint32_t>{}) {
+		const auto loaded = assets::loadLook(tree, nullptr, look, *table, *models);
+		if (!loaded) {
 			std::fprintf(stderr, "play_test: look %u: %s\n", static_cast<unsigned>(look), loaded.error().message.c_str());
 		}
-		PT_CHECK((loaded && !loaded->frames.empty()) || look == kNotDrawnYet);
+		PT_CHECK(loaded && !loaded->frames.empty());
+		if (loaded && (look == 0 || look == kBall)) {
+			const float size = look == kBall ? 16.0f : 32.0f;
+			PT_CHECK(loaded->facesCamera && loaded->frames[0].vertices.size() == 4);
+			for (const assets::ZoneVertex &v : loaded->frames[0].vertices) {
+				PT_CHECK(std::abs(v.position[0]) == size / 2 && (v.position[1] == 0 || v.position[1] == size));
+			}
+		}
+		PT_CHECK(!loaded || look != kPainting || !loaded->facesCamera);
 	}
+	// A berry plant's (4097) model names the first of its own two pictures: the second frame still wears the second.
+	constexpr std::uint16_t kPlant = 4097;
+	const auto plant = table && models ? assets::loadLook(tree, nullptr, kPlant, *table, *models)
+									   : std::unexpected(rom::Error{"no tables"});
+	PT_CHECK(plant && plant->frames.size() == 2 && plant->frames[0].images.size() == 1 &&
+			 plant->frames[1].images.size() == 1 &&
+			 plant->frames[0].images[0].image.rgba != plant->frames[1].images[0].image.rgba);
 	options.zone = 3;
 	auto game = apps::Game::create(image, options);
 	PT_CHECK(game && !(*game)->state().people.empty());
@@ -530,8 +560,6 @@ void artAndTables(const rom::Image &image, const fs::Tree &tree, apps::PlayOptio
 			PT_CHECK(table->contains(person.look) || (boards && boards->contains(person.look)));
 		}
 	}
-	auto models = assets::characterModels(tree);
-	PT_CHECK(models && models->contains("billboad") && models->at("billboad") == assets::kBillboardModel);
 }
 
 // Friendship by walking (field-movement.md, Friendship by walking): the 128th step on Route 201 draws for each member in

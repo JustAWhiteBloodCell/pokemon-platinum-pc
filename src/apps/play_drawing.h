@@ -180,8 +180,8 @@ public:
 	// A billboard stands 6 units south of its feet and 16 toward the camera along its line of sight: in the game's
 	// pictures the sprite is 5 pixels lower than on the feet, one row taller, and in front of a doorway's wall
 	// (play.md, O31).
-	static constexpr float kBillboardForward = 6;
-	static constexpr float kBillboardNearer = 16;
+	static constexpr float kCharacterForward = 6;
+	static constexpr float kCharacterNearer = 16;
 	// When false, every load is made on the spot, as before O30: for measuring the difference.
 	bool ahead = true;
 
@@ -300,7 +300,7 @@ private:
 	std::unique_ptr<sim::FieldWorld> tiles_;  // for the behaviours under people, as reflections need
 	std::map<std::uint16_t, std::uint32_t> looks_;
 	std::set<std::uint16_t> shadowless_;  // the looks without a shadow
-	std::map<std::string, std::uint32_t> models_;
+	std::map<std::uint16_t, std::uint32_t> models_;  // each look's model
 	std::map<std::uint16_t, assets::Board> boards_;
 	std::map<std::uint16_t, formats::Events> events_;  // by zone, read as needed
 	assets::FieldCameras cameras_;
