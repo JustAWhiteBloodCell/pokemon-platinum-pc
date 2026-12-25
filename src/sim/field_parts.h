@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "sim/distortion_state.h"
 #include "sim/field.h"
 
 namespace pt::sim::field_parts {
@@ -51,6 +52,20 @@ inline std::uint64_t get(std::span<const std::uint8_t> bytes, std::size_t &at, i
 inline bool isClimbWall(std::uint8_t behaviour, Facing facing) {
 	constexpr std::uint8_t kWallUpDown = 0x4B, kWallSideways = 0x4C;
 	return behaviour == (facing == Facing::Up || facing == Facing::Down ? kWallUpDown : kWallSideways);
+}
+
+// The height a start or a warp leaves the player at: the ground's nearest height 0. The Distortion World's floating
+// floors have no ground in the map, and all its ground is a tile high: so is the player there (distortion-world.md,
+// Coordinates).
+inline Result<std::int32_t> arrivalHeight(FieldWorld &world, std::uint16_t zone, std::int32_t x, std::int32_t z) {
+	auto ground = world.height(zone, x, z, 0);
+	if (!ground) {
+		return std::unexpected(ground.error());
+	}
+	if (*ground != FieldWorld::noHeight) {
+		return static_cast<std::int32_t>(*ground);
+	}
+	return zone >= distortion::kFirstZone && zone <= distortion::kLastZone ? FieldWorld::kTileUnits : 0;
 }
 
 // The facing's step on the grid.

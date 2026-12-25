@@ -44,6 +44,11 @@ A tile of the shared space is the zone grid's tile and its ground height in tile
 Evidence: zone 574's trigger tile, (15, 257, 58), is its grid's (15, 23), whose ground is 1 tile high, with origin
 (0, 256, 35); `distortion_test` reads it.
 
+After a warp (190) the player stands one tile above the origin, whatever height they came from (`confirmed`, a harness
+run: 6 warps to 573 from five zones and heights, 1 to 580). Two of these places, (40, 53) of 573 and (85, 88) of 580,
+have no ground in the map, nor has (55, 40) of 573, where script file 237 leads in. The engine does the same at every
+arrival (`arrivalHeight`).
+
 These hold the shared space's tiles (`confirmed`):
 
 | Holds shared-space tiles | Evidence |

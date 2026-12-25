@@ -24,6 +24,7 @@
 #include "script/phrase_words.h"
 #include "script/score.h"
 #include "script/shop.h"
+#include "sim/field_parts.h"
 #include "sim/rng.h"
 #include "sim/eggs.h"
 #include "sim/mart.h"
@@ -128,13 +129,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	start.x = at[0];
 	start.z = at[1];
 	start.facing = options.facing;
-	auto y = game->world_->height(options.zone, at[0], at[1], 0);
+	auto y = sim::field_parts::arrivalHeight(*game->world_, options.zone, at[0], at[1]);
 	if (!y) {
 		return std::unexpected(y.error());
 	}
-	if (*y != sim::FieldWorld::noHeight) {
-		start.y = static_cast<std::int32_t>(*y);
-	}
+	start.y = *y;
 	start.calendarDay = sim::clock::calendarRow(startReading(options.date, options.hour, options.minute, options.second));
 	if (auto entered = game->world_->enter(start, options.scripts); !entered) {
 		return std::unexpected(entered.error());

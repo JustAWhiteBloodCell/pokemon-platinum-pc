@@ -87,6 +87,7 @@ void triggerRunAndBike(const rom::Image &image, const apps::PlayOptions &base);
 void warpUnderTrigger(const rom::Image &image, const apps::PlayOptions &base);
 void distortionTrigger(const rom::Image &image, const apps::PlayOptions &base);
 void distortionLift(const rom::Image &image, const apps::PlayOptions &base);
+void distortionArrival(const rom::Image &image, const apps::PlayOptions &base);
 void distortionHop(const rom::Image &image, const apps::PlayOptions &base);
 void distortionExit(const rom::Image &image, const apps::PlayOptions &base);
 void distortionWalkIn(const rom::Image &image, const apps::PlayOptions &base);

@@ -69,6 +69,7 @@ void distortionLift(const rom::Image &image, const apps::PlayOptions &base) {
 		return;
 	}
 	apps::Game &g = **game;
+	PT_CHECK(g.state().y == sim::FieldWorld::kTileUnits);  // the map has no ground there
 	for (int k = 0; k < 20; ++k) {
 		PT_CHECK(g.step({}).has_value());
 	}
@@ -98,6 +99,21 @@ void distortionLift(const rom::Image &image, const apps::PlayOptions &base) {
 				below, ended, f.zone, at[0], at[1], at[2]);
 	PT_CHECK(rode >= 0 && below - rode == 182 && ended - rode == 307);
 	PT_CHECK(f.zone == kBelow && at == (std::array<std::int32_t, 3>{40, 257, 54}));
+}
+
+// 190 onto a floating floor of zone 573, as the script that leads into the Distortion World asks it: the map has no
+// ground there, and the player stands a tile high (distortion-world.md, Coordinates).
+void distortionArrival(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kZone = 573;
+	constexpr std::uint16_t kX = 34, kZ = 30;  // the zone's own tile of the shared space's (55, 40)
+	apps::PlayOptions options = base;
+	options.scripts.warpTo = script::WarpTo{kZone, kX, kZ, 1};
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value() && (*game)->step({}).has_value());
+	if (game) {
+		const sim::FieldState &s = (*game)->state();
+		PT_CHECK(s.zone == kZone && s.x == kX && s.z == kZ && s.y == sim::FieldWorld::kTileUnits);
+	}
 }
 
 // Zone 573's hop (distortion-world.md, The hop on 0x5A-0x5D): facing down at grid (19, 39), a press hops over the

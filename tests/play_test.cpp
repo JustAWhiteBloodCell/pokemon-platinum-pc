@@ -665,6 +665,7 @@ void playersRom(Part &part) {
 	part.run(warpUnderTrigger, *image, options);
 	part.run(distortionTrigger, *image, options);
 	part.run(distortionLift, *image, options);
+	part.run(distortionArrival, *image, options);
 	part.run(distortionHop, *image, options);
 	part.run(distortionExit, *image, options);
 	part.run(distortionWalkIn, *image, options);

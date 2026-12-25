@@ -339,7 +339,7 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 	}
 	// 190 (script-commands/100-199.md, Command 190): at once; the game's load takes longer (O70).
 	if (const auto to = std::exchange(scripts.warpTo, std::nullopt)) {
-		auto ground = height(to->zone, to->x, to->z, 0);
+		auto ground = arrivalHeight(*this, to->zone, to->x, to->z);
 		if (!ground) {
 			return std::unexpected(ground.error());
 		}
@@ -347,7 +347,7 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 		state.zone = to->zone;
 		state.x = to->x;
 		state.z = to->z;
-		state.y = *ground != noHeight ? static_cast<std::int32_t>(*ground) : 0;
+		state.y = *ground;
 		state.facing = static_cast<Facing>(to->facing);
 		state.motion = Motion::Stand;
 		state.frame = state.length = 0;
