@@ -74,6 +74,36 @@ void whoLeft() {
 	}
 }
 
+// A throw of bait or mud in the Great Marsh: its line, the wild Pokémon's answer by the draw, and that it watches while
+// the battle goes on (battle.md, The Great Marsh's battle).
+void marshThrows() {
+	using sim::battle::MarshAction;
+	const apps::Pacing pacing;
+	const auto wild = battle(sim::battle::Kind::Wild);
+	const auto entries = [&](std::optional<MarshAction> threw, std::uint8_t pick, bool fled) {
+		apps::BattleScreen s = apps::openBattle(wild, data(), text(), pacing);
+		runBeats(s, pacing);
+		sim::battle::Turn turn;
+		turn.marsh = {.balls = 9, .pick = pick, .fled = fled, .ballsOut = false, .threw = threw};
+		apps::playTurn(s, turn, fled ? std::nullopt : std::optional(wild),
+					   fled ? std::optional(sim::wild::Outcome::Ran) : std::nullopt, data(), text(), pacing, nullptr);
+		std::vector<std::uint16_t> out;
+		for (const Beat &b : s.beats) {
+			if (b.kind == Beat::Kind::Line) {
+				out.push_back(b.entry);
+				PT_CHECK(b.species == (out.size() == 1 && threw ? wild.battlers[1].species : 0));
+			}
+		}
+		return out;
+	};
+	using Entries = std::vector<std::uint16_t>;
+	PT_CHECK((entries(MarshAction::Bait, 3, false) == Entries{851, 852, 849}));
+	PT_CHECK((entries(MarshAction::Bait, 0, false) == Entries{851, 853, 849}));
+	PT_CHECK((entries(MarshAction::Mud, 3, false) == Entries{854, 855, 849}));
+	PT_CHECK((entries(MarshAction::Mud, 0, true) == Entries{854, 856, 784}));
+	PT_CHECK((entries(std::nullopt, 0, false) == Entries{849}));
+}
+
 // Fly (battle-view.md, Two-turn moves): its first turn has its sounds and one line of its own, no "used" line and no
 // miss, and its user is gone until the strike, which plays the second form's sounds; on both sides, and in a double.
 void twoTurnMoves() {
@@ -678,6 +708,7 @@ int main() {
 	moveSounds();
 	twoTurnMoves();
 	whoLeft();
+	marshThrows();
 	lowHp();
 	trainersWords();
 	menu();

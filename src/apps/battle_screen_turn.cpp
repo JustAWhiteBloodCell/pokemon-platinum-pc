@@ -206,7 +206,33 @@ std::vector<std::uint16_t> secondBuffer(const Beat &line, const BattleText &text
 	if (line.move != 0) {
 		return line.move < text.moves.size() ? characters(text.moves[line.move]) : std::vector<std::uint16_t>{};
 	}
+	if (line.species != 0) {
+		return line.species < text.species.size() ? characters(text.species[line.species]) : std::vector<std::uint16_t>{};
+	}
 	return line.item != 0 ? itemName(text, line.item) : numberCodes(line.number);
+}
+
+void playMarshThrow(BattleScreen &screen, const sim::battle::Turn::Marsh &marsh, const BattleText &text,
+					const Pacing &pacing) {
+	struct Lines {
+		sim::battle::MarshAction action;
+		std::uint16_t threw, both, one;  // the second line by which of the catch and flee bytes the draw moves
+		std::uint32_t frames;            // from the first line to the second, the throw's animation in it
+	};
+	using sim::battle::MarshAction;
+	constexpr std::array<Lines, 2> kLines{{{MarshAction::Bait, 851, 852, 853, 466}, {MarshAction::Mud, 854, 855, 856, 326}}};
+	const auto *lines = std::ranges::find(kLines, *marsh.threw, &Lines::action);
+	if (lines == kLines.end()) {
+		return;
+	}
+	const std::uint16_t species = screen.shown.battlers[1].species;
+	Beat threw = line(text, pacing, kBattleBank, lines->threw, kPlayerSide, 0, screen.playerName.size(),
+					  secondBuffer({.species = species}, text).size());
+	threw.species = species;
+	threw.frames = std::max(lines->frames, threw.out);
+	screen.beats.push_back(threw);
+	const std::uint16_t answer = marsh.pick != 0 ? lines->both : lines->one;
+	screen.beats.push_back(line(screen, text, pacing, kBattleBank, answer, 1, pacing.hold));
 }
 
 void playLearnt(std::deque<Beat> &beats, const sim::battle::Gain &gain, std::uint8_t level, std::uint8_t side,
@@ -377,6 +403,12 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 	std::array<std::uint16_t, 2> hp{screen.coming ? screen.coming->hp : screen.shown.battlers[0].hp, screen.shown.battlers[1].hp};
 	if (turn.thrown) {
 		playThrow(screen, *turn.thrown, text, pacing);
+	}
+	if (turn.marsh && turn.marsh->threw) {
+		playMarshThrow(screen, *turn.marsh, text, pacing);
+	}
+	if (turn.marsh && after) {
+		screen.beats.push_back(line(screen, text, pacing, kBattleBank, kWatching, 1, pacing.hold));
 	}
 	// After a move the user's berry, then the target's; at the turn's end any other (battle-moves.md, Held items).
 	std::array<bool, 2> eaten{};

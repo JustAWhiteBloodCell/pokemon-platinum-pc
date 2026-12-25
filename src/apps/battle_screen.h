@@ -92,6 +92,7 @@ struct Beat {
 	formats::move_animation::Sweep sweep{};  // Sound: how the pan moves
 	std::uint16_t page = 0;                  // Line: the message's page
 	std::uint16_t move = 0;                  // Line: when not 0, buffer 1 holds this move's name in place of `number`
+	std::uint16_t species = 0;               // Line: when not 0, buffer 1 holds this species' name in place of `number`
 	bool operator==(const Beat &) const = default;
 };
 

@@ -1060,7 +1060,18 @@ A turn, in this order:
 So bait makes the catch easier and a flight likelier; mud the other way.
 
 **Its last line** (`confirmed` by `battle_marsh_lines.py`, three seeds each) is an entry of bank 368: 781 after a run,
-784 when the wild Pokémon flees, as a roamer's, and 850 when the last ball misses. Bait reads 851 and then 852 before it.
+784 when the wild Pokémon flees, as a roamer's, and 850 when the last ball misses.
+
+**A throw's lines** (`confirmed`, the same script, six seeds a throw; frames from the first line, no key pressed):
+
+| Throw | First | Second, when both bytes move | When only one does (r % 10 is 0) | Second line at |
+|---|---|---|---|---|
+| Bait | 851 | 852 | 853 | 466 |
+| Mud | 854 | 855 | 856 | 326 |
+
+Then 849 if the battle goes on, a missed ball's too, and the menu 163 frames after it; else 784 or 850 in its place. The
+second line of a throw whose byte is at its limit is not measured. In play: `playMarshThrow`; it draws no animation of
+the throw, only waits as long.
 
 `confirmed`: `battle_marsh.py` from Route 201 with flag 0x967 set and 30 balls, its wild Wooper (species 194,
 catch rate 255, flee rate 120) made species 115 (45, 150) or 130 (45, 60) in some cases. Each case pins the

@@ -457,6 +457,7 @@ struct Turn {
 		std::uint16_t balls = 0;
 		std::uint8_t pick = 0;
 		bool fled = false, ballsOut = false;
+		std::optional<MarshAction> threw{};  // Bait or Mud, when the turn's action was one
 		bool operator==(const Marsh &) const = default;
 	};
 	std::optional<Marsh> marsh{};

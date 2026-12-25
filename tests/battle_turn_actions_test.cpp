@@ -571,6 +571,9 @@ void gamesMarsh() {
 				why += std::format(" over {} for {}", s.over, ended);
 			caught += s.caught;
 			ran += s.ran;
+			const auto action = actions.at(st.action);
+			const bool throws = action == MarshAction::Bait || action == MarshAction::Mud;
+			PT_CHECK(t->marsh && t->marsh->threw == (throws ? std::optional(action) : std::nullopt));
 			fled += t->marsh && t->marsh->fled;
 			out += t->marsh && t->marsh->ballsOut;
 			same += why.empty();

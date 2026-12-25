@@ -420,6 +420,7 @@ Result<Turn> stepMarsh(BattleState &state, const TurnInput &input, const Data &d
 		next.over = next.over || m.ballsOut;
 	} else {
 		const auto *thrown = std::ranges::find(kThrown, *input.marsh, &Thrown::action);
+		m.threw = *input.marsh;
 		m.pick = static_cast<std::uint8_t>(next.rng.next() % kPicks);
 		moveByte(next, thrown->always, thrown->alwaysStep);
 		if (m.pick != 0) {

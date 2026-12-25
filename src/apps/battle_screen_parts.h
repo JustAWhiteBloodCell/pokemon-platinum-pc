@@ -33,7 +33,7 @@ using sim::battle::BattleState;
 // a wild one's and a trainer's, one after another.
 constexpr std::uint16_t kWildAppeared = 965, kGo = 979, kWhatWill = 921, kCommandWords = 924, kPpWord = 938,
 						kHpNumbers = 937, kMissed = 12, kNoEffect = 27, kFainted = 30, kCritical = 774,
-						kNotVery = 779, kSuper = 780, kGotAway = 781, kFoeFled = 784, kNoBallsLeft = 850, kNoRunning = 793, kGained = 1,
+						kNotVery = 779, kSuper = 780, kGotAway = 781, kFoeFled = 784, kNoBallsLeft = 850, kWatching = 849, kNoRunning = 793, kGained = 1,
 						kNoItems = 593, kForfeitQuestion = 955, kForfeited = 956, kYesNoWords = 940,
 						kBoosted = 2, kGrew = 3, kLearnt = 4, kComeBack = 985, kSwitchQuestion = 835, kSwitchWords = 1215, kCancelWord = 928, kThrew = 857, kBrokeFree = 863, kCaught = 867;
 
@@ -411,6 +411,10 @@ void playLearnt(std::deque<Beat> &beats, const sim::battle::Gain &gain, std::uin
 
 // A line's buffer 1: its item's or move's name, else its number.
 std::vector<std::uint16_t> secondBuffer(const Beat &line, const BattleText &text);
+
+// A throw of bait or mud in the Great Marsh and what the wild Pokémon makes of it (battle.md, The Great Marsh's battle).
+void playMarshThrow(BattleScreen &screen, const sim::battle::Turn::Marsh &marsh, const BattleText &text,
+					const Pacing &pacing);
 
 // The menu for the first standing battler of the player's from `from` on, or the end of asking. In a multi battle
 // the partner's battler 2 chooses for itself (battle-doubles.md, Multi battles): only battler 0 is asked.
