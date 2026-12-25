@@ -3,7 +3,9 @@
 The overworld's ground: the grids that lay map blocks side by side, each block's tile permissions, the buildings
 placed on it and its height surface, and how a zone picks its blocks. ROM as in [rom.md](rom.md).
 
-**Evidence.** `tools/re/check_maps.py ROM.nds` (static, 2026-12-06) passes every claim marked `confirmed` here.
+**Evidence.** `tools/re/check_maps.py ROM.nds` (static, 2026-12-06) checks the layout of every block, grid, area
+record and building list, the permission and placement ranges, the height index rule and how zones reach blocks. The
+other `confirmed` claims say that no checker tests them.
 
 | Checked, all of them | Count |
 |---|---|
@@ -117,7 +119,8 @@ the player's y on a slope.
 
 ## Grids
 
-A grid ("matrix") lays blocks side by side. `confirmed` for the layout.
+A grid ("matrix") lays blocks side by side. `confirmed` for the layout; no checker tests that the name is printable
+ASCII (O293).
 
 | Offset | Size | Field |
 |---|---|---|
@@ -164,7 +167,7 @@ its zone plane; guess: unused or reached some other way.
 
 ## Areas
 
-An area record is 8 bytes: four 2-byte words. `confirmed` for ranges.
+An area record is 8 bytes: four 2-byte words. `confirmed` for ranges; no checker tests those of words 2 and 3 (O293).
 
 | Word | What |
 |---|---|

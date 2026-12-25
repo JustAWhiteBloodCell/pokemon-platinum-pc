@@ -2,9 +2,10 @@
 
 The Battle Tower's trainers and the Pokémon sets they use. The Battle Hall uses the same set layout.
 
-Code: `src/formats/frontier_sets.cpp` reads the files. Each claim marked `confirmed` is checked by
-`tools/re/check_frontier_sets.py` on every member of the player's ROM. The explainer said where to look and gave the
-fields' meanings: `~/pt-explainer/out/frontier-common.txt`, `likely`.
+Code: `src/formats/frontier_sets.cpp` reads the files. `tools/re/check_frontier_sets.py` checks, on every member of
+the player's ROM, the layout of trainers and sets, the ranges marked `confirmed` and the classes of trainers 300-314.
+Every other `confirmed` row names its own run or test. The explainer said where to look and gave the fields'
+meanings: `~/pt-explainer/out/frontier-common.txt`, `likely`.
 
 ## Files
 

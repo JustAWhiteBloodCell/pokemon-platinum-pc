@@ -3,9 +3,11 @@
 The per-species records that encounter tables ([encounter-tables.md](encounter-tables.md)) point at, the experience
 tables they pick, and the evolution and learnset records beside them. ROM as in [rom.md](rom.md).
 
-**Evidence.** `tools/re/check_species.py ROM.nds` (static, 2026-12-06) passes every claim marked `confirmed` here on
-every record. As in encounter-tables.md, `confirmed` covers layout and ranges. What a field means in the game is a
-`guess` (public community descriptions and the ranges seen) unless marked, until the harness shows it.
+**Evidence.** `tools/re/check_species.py ROM.nds` (static, 2026-12-06) checks the layout and ranges of every species
+record, experience table, evolution record and learnset, and the regional numbers. Every other `confirmed` row names
+its own run or test, or says no checker tests it. As in encounter-tables.md, `confirmed` covers layout and ranges.
+What a field means in the game is a `guess` (public community descriptions and the ranges seen) unless marked, until
+the harness shows it.
 
 No data is written here: ids, offsets and counts only.
 
@@ -58,7 +60,7 @@ the regional Pokédex, or 0 for none.
 | Fact | Confidence | Evidence |
 |---|---|---|
 | Species 0 has none | `confirmed` | `tools/re/check_species.py` |
-| The numbers run 1 to 210, each once | `confirmed` | `tools/re/check_species.py` |
+| The numbers run 1 to 210, each once | `confirmed`; no checker tests the 210 (O294) | `tools/re/check_species.py` |
 | They are the regional numbers | `confirmed` | `tools/harness/script_party_dex.py`: command 286 counts a seen species only where its word is not 0, 210 with every seen bit set (script-commands/400-499.md, Commands 408 and 286) |
 
 ## Experience tables

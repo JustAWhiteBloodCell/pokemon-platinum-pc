@@ -4,8 +4,12 @@ Each zone's events: signs and other things to read, people and objects, warps, a
 stands and which script it runs. ROM as in [rom.md](rom.md). Most claims come from a static checker; rows that name a
 harness tool do not record its start state or CPU mode. Scripts themselves are in [game-scripts.md](game-scripts.md).
 
-**Evidence.** `tools/re/check_events.py ROM.nds` (static, 2026-12-06) passes every claim marked `confirmed` here, on
-all 534 event files and all 593 zones. Layouts and ranges are `confirmed`. **The meaning of most fields is a `guess`**
+**Evidence.** `tools/re/check_events.py ROM.nds` (static, 2026-12-06) checks, on all 534 event files and all 593
+zones, the four sections' layout, the zero words, the ranges of the signs, warps and triggers and of people word 12,
+that every event lies inside its grid, where warps lead, that script numbers resolve and that every file is some
+zone's. Every other `confirmed` row names its own run or test, or says no checker tests it. Layouts and ranges are
+`confirmed`; no checker tests the ranges of people words 0, 2, 4, 6, 8, 14, 16, 20, 22 and 30 or of the triggers'
+value (O292). **The meaning of most fields is a `guess`**
 from where the values fall, until the harness shows them ([Harness questions](#harness-questions)).
 
 ## Where
