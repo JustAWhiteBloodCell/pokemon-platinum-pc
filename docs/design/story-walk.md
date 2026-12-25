@@ -25,34 +25,42 @@ through. `src/apps/story_walk*`, `src/apps/story_goals*`, the list in `tools/sto
 
 ## Result
 
-2026-12-25, seeds 1 to 5, each one run from a new game to Eterna City, on 41f8ea4c with the rule for a double battle's
-side out (battle-doubles.md), and the list in `tools/story/goals.txt`. Not run again on the two commits between, which
-changed only drawing.
+2026-12-25, 14:17 to 14:40, seeds 1 to 5, each one run from a new game to Hearthome City, on ed429ceb with the list in
+`tools/story/goals.txt`; one program and one list for the five. That commit's walk and list are here as 534e84d3, on
+an engine that has other changes too, among them the switch by choice in a double battle; the seeds have not been run
+on it.
 
 | Stretches | Reached | Places entered | Played | Clean |
 |---|---|---|---|---|
 | 1 to 7 | the first badge, then the double battle back in Jubilife City | 12 of 124 | 5 of 5 seeds | 5 of 5 seeds |
 | 8 | Route 204, the Ravaged Path, Floaroma Town | 15 of 124 | 5 of 5 seeds | 5 of 5 seeds |
 | 9 | Floaroma Meadow, the Valley Windworks, Route 205 | 18 of 124 | 5 of 5 seeds | 5 of 5 seeds |
-| 10 | Eterna Forest, Eterna City | 20 of 124 | 5 of 5 seeds | 5 of 5 seeds |
+| 10 | Eterna Forest, Eterna City | 20 of 124 | 5 of 5 seeds | 4 of 5 seeds |
+| 11 | Route 211's west end, Eterna City's gym | 21 of 124 | 5 of 5 seeds | 5 of 5 seeds |
+| 12 | Team Galactic's building, the Bicycle | 23 of 124 | 5 of 5 seeds | 5 of 5 seeds |
+| 13 | Route 206 with its Cycling Road, Route 207 | 25 of 124 | 5 of 5 seeds | 5 of 5 seeds |
+| 14 | Mt. Coronet, Route 208, Hearthome City | 28 of 124 | 5 of 5 seeds | 5 of 5 seeds |
 
 | Seed | Battles | Lost | Trips to the nurse | Wild Pokémon met (the gate's average) | Time |
 |---|---|---|---|---|---|
-| 1 | 134 | 2 | 10 | 113 (110.3) | 127 s |
-| 2 | 159 | 3 | 12 | 133 (120.3) | 204 s |
-| 3 | 139 | 4 | 13 | 112 (106.7) | 241 s |
-| 4 | 133 | 1 | 11 | 109 (116.6) | 210 s |
-| 5 | 126 | 3 | 12 | 103 (99.5) | 175 s |
+| 1 | 176 | 3 | 16 | 141 (159.0) | 282 s |
+| 2 | 188 | 4 | 15 | 153 (163.0) | 275 s |
+| 3 | 193 | 3 | 15 | 158 (134.2) | 231 s |
+| 4 | 231 | 6 | 20 | 198 (192.3) | 297 s |
+| 5 | 169 | 4 | 17 | 136 (143.3) | 261 s |
 
-Nothing was passed over. The first five runs, earlier that day, passed over two battle rules, both measured since:
+**Passed over: one rule, on seed 5.** In Eterna Forest a foe used Protect, or the player did, in a turn of a single
+battle in which the other side made no move: a run, a ball, an item or a switch. By our code only such a turn is
+refused (battle-moves.md, Protect and Detect); the battle itself was not looked at.
 
-- **A flinch chance at Shield Dust or Inner Focus** (battle.md, Abilities at an added chance), on all five seeds. Before
-  it, no seed was clean to Eterna City.
-- **A double battle's side out at the turn's end** (battle-doubles.md), in Eterna Forest on seeds 2 and 5.
+**The five runs before these**, the same day on 568f2b09 (done at 13:53), reached Hearthome City on 3 of 5 seeds.
+Seeds 4 and 5 left Team Galactic's building weak, went for the nurse first, and stood behind the trees they had cut,
+which had grown back. That was the walk's fault: since then it cuts a tree that bars its way.
 
-Each seed's battles, losses and steps came out the same with the two rules as without: a rule passed over there had not
-changed who won. A picture of each of the 20 places, drawn from seed 2's kept states, was looked at: nothing was missing
-or out of place. They were not compared with the game's.
+Pictures of the first 20 places, from seed 2's kept states of an earlier run, and of the eight new ones, from its
+states of this run, were looked at. In the new ones nothing was missing or out of place: Route 211, Team Galactic's
+building, the Cycle Shop, Routes 206, 207 and 208, Mt. Coronet and Hearthome City, one spot of each. They were not
+compared with the game's.
 
 Places are those of [the story's order](../re/story-order.md), 124 in all. One counts when every seed's walk entered one
 of its zones and met every goal of the list up to there; the report prints their ids. It does not mean that all of the
