@@ -237,7 +237,8 @@ The commands that set up and run a scene's picture, shared by every facility. Th
 reading (`~/pt-explainer/out/frontier-tower-scene-cmds.txt`, 2026-12-19, `likely`); the timing is measured by
 `tools/harness/frontier_tower_scene.py` (`confirmed`). That check runs the Battle Tower's first scene (708 5, file 6)
 from the test bed with the field's 0x40DC set to 1, and logs each Frontier command the game runs, by frame. The
-engine keeps what each command sets in `frontier::State` and draws none of it: play does not step a scene yet.
+engine keeps what each command sets in `frontier::State`; play steps the scenes ([The engine](#the-engine)) and
+draws the room and the text, but no people, objects, fades, menus or YES/NO box (O241).
 
 | Command | Operands | What | Confidence |
 |---|---|---|---|
