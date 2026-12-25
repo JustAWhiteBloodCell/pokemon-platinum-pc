@@ -119,8 +119,8 @@ the player's y on a slope.
 
 ## Grids
 
-A grid ("matrix") lays blocks side by side. `confirmed` for the layout; no checker tests that the name is printable
-ASCII (O293).
+A grid ("matrix") lays blocks side by side. `confirmed` for the layout, and
+`check_maps.py` tests that the name is printable ASCII.
 
 | Offset | Size | Field |
 |---|---|---|
@@ -141,7 +141,13 @@ Cells go row by row.
 | With zone and height planes | only 2 |
 | With neither | the other 287 |
 
-Of the 287, 222 are a single block and 33 are 2 × 2 (likely interiors and caves).
+Of the 287, 222 are a single block and 33 are 2 × 2 (`confirmed`, `check_maps.py`; map type: bits 0-6 of the zone
+header's u16 at 0x16, 3 a cave, 4 a room, 1 and 2 outdoor):
+
+| Grid | Named by a zone | Named only by | Others |
+|---|---|---|---|
+| 1 × 1 | 205 | caves and rooms: 204 | 1, by a type-2 zone |
+| 2 × 2 | 31 | caves: 22 | 9 by outdoor zones, one of them by a cave too |
 
 **Grid 0**, 30 × 30 cells, is the outdoor world (`likely`: it holds 432 empty cells and the most zones).
 
@@ -167,7 +173,8 @@ its zone plane; guess: unused or reached some other way.
 
 ## Areas
 
-An area record is 8 bytes: four 2-byte words. `confirmed` for ranges; no checker tests those of words 2 and 3 (O293).
+An area record is 8 bytes: four 2-byte words. `confirmed` for ranges; `check_maps.py` tests
+those of words 2 and 3.
 
 | Word | What |
 |---|---|
