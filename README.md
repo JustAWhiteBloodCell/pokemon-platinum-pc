@@ -7,7 +7,7 @@ gamepad, up to 10x speed with every frame drawn. Not an emulator, and it comes w
 
 You can start a new game or continue your save, walk the overworld, talk to people, choose a starter, fight wild and
 trainer battles, catch Pokémon, shop, trade in the game, use field moves and save. The table says how far each part is.
-Last updated 2026-12-24.
+Last updated 2026-12-25.
 
 **Overall: 108 of 124 places in story order (87%) have no trainer, wild Pokémon or script command that play refuses**
 (`pt_story`; [story](docs/re/battle.md#coverage)). This does not mean that 87% can be played through: a scripted walk
@@ -22,6 +22,10 @@ from a new game has played the first 24 places, to Eterna City.
 - Water has no wild Pokémon.
 - After the League, the Battle Factory ends when its first battle starts.
 - Pokémon evolve after a battle, but not yet by a stone, a Rare Candy or a trade.
+- Item balls on the ground are not drawn. You can still pick them up.
+- A trainer's next Pokémon comes in with an empty HP bar until it is hit.
+- Poison, burns and weather hurt your side first, not the faster one, which can decide a battle the wrong way.
+- The gym with the dark rooms, in Hearthome City, is fully lit.
 
 Most of the others were found by reading the code and wait for a test.
 
