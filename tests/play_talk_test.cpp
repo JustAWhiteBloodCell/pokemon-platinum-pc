@@ -147,6 +147,20 @@ void messageBox() {
 		++frames;
 	}
 	PT_CHECK(frames == 9);
+	// A message that ends at a wait is out only once its last press is over; the arrow is beside it until the press.
+	PT_CHECK(apps::endsWaiting({{letter1, scroll}, false}) && !apps::endsWaiting({{letter1, scroll, letter2}, false}));
+	apps::MessageBox read;
+	read.shown = script::Message{};
+	read.wait = 0;
+	PT_CHECK(read.out());
+	read.waits = true;
+	apps::stepArrow(read, true);
+	PT_CHECK(!read.out() && read.arrow == 1);
+	read.last = 1;
+	apps::stepArrow(read, true);
+	PT_CHECK(!read.out() && read.arrow == 0);
+	read.last = 0;
+	PT_CHECK(read.out());
 
 	// A buffer command (group 0x01) draws buffer n, its first parameter, where it stands, up to a 0xFFFF; a buffer
 	// past the box's, or another group's command, draws nothing.
@@ -178,13 +192,17 @@ void messageBox() {
 // rival's mother (zone 412, (4, 6)) in a new game's state: her first message, with the rival's name in buffer 1
 // (command 206), its pages, and the end of her script.
 void talking(const rom::Image &image, apps::PlayOptions options) {
-	const auto begin = [&](std::uint16_t zone, std::int32_t x, std::int32_t z) {
+	const auto placed = [&](std::uint16_t zone, std::int32_t x, std::int32_t z) {
 		options.zone = zone;
 		options.at = std::array<std::int32_t, 2>{x, z};
 		options.facing = sim::Facing::Up;
 		options.scripts = {};
 		auto game = apps::Game::create(image, options);
 		PT_CHECK(game.has_value());
+		return game;
+	};
+	const auto begin = [&](std::uint16_t zone, std::int32_t x, std::int32_t z) {
+		auto game = placed(zone, x, z);
 		if (game) {
 			PT_CHECK((*game)->step({}, true).has_value() && (*game)->state().talking.has_value());
 		}
@@ -197,6 +215,42 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		}
 		return g.state().z > z;
 	};
+	// Twinleaf Town's first script with a message that ends at a wait: it stands until A or B, through a save too.
+	bool stood = false;
+	for (std::uint16_t script = 1; script <= 30 && !stood; ++script) {
+		auto game = placed(411, 105, 877);
+		if (!game || !(*game)->startScript(script)) {
+			continue;
+		}
+		apps::Game &g = **game;
+		const auto idle = [&g](int frames) {
+			bool stepped = true;
+			for (int k = 0; k < frames && stepped; ++k) {
+				stepped = g.step({}).has_value();
+			}
+			return stepped && g.scriptError().empty();
+		};
+		if (!idle(900) || !g.box().shown || !g.box().waits || g.box().page + 1 < g.box().pages) {
+			continue;
+		}
+		stood = true;
+		const std::uint32_t position = g.scripts().contexts.back().position;
+		PT_CHECK(g.box().printed() && !g.box().out() && g.box().arrow > 0);
+		const std::vector<std::uint8_t> before = g.save();
+		PT_CHECK(g.step({}, false, true).has_value() && !g.box().last && !g.box().out());  // held on from before: nothing
+		for (const bool withB : {false, true}) {
+			PT_CHECK(g.load(before).has_value() && g.save() == before);
+			PT_CHECK(g.step({.run = withB}, !withB).has_value());
+			PT_CHECK(g.box().arrow == 0 && !g.box().out());
+			PT_CHECK(idle(apps::kLastPressUnsped - 1) && g.scripts().contexts.back().position == position);
+			const std::vector<std::uint8_t> pressed = g.save();
+			PT_CHECK(g.load(pressed).has_value() && g.save() == pressed);
+			PT_CHECK(idle(1));
+			PT_CHECK(g.scripts().contexts.empty() || g.scripts().contexts.back().position != position);
+		}
+		std::printf("play_test: Twinleaf Town's script %u stands at its message's last wait\n", unsigned{script});
+	}
+	PT_CHECK(stood);
 	if (auto game = begin(417, 5, 6)) {
 		apps::Game &g = **game;
 		bool held = true;
@@ -218,18 +272,25 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		const auto once = ahead();
 		PT_CHECK(g.load(printing).has_value() && g.save() == printing && ahead() == once);
 		PT_CHECK(once.first > 0 && !g.box().printed() && g.load(mid).has_value());
-		int pages = 1;
-		bool sounded = true;  // the page sound on each turn, and only then
-		for (int k = 0; k < 3000 && !g.scripts().contexts.empty(); ++k) {
-			const std::uint16_t page = g.box().page;
-			PT_CHECK(g.step({}, k % 8 == 0).has_value());
-			const bool turned = g.box().page > page;
-			pages += turned ? 1 : 0;
-			sounded = sounded && turned == (g.heard().sounds == std::vector<std::uint16_t>{apps::kPageSound});
-		}
-		PT_CHECK(sounded);
-		PT_CHECK(g.scripts().contexts.empty() && !g.state().talking && !g.scripts().held && g.scriptError().empty());
+		// With A's presses, or with B's, which turn the pages and end the talk the same (talking.md, The message's keys).
+		const auto talkedOut = [&g](bool withB) {
+			int pages = 1;
+			bool sounded = true;  // the page sound on each turn, and only then
+			for (int k = 0; k < 3000 && !g.scripts().contexts.empty(); ++k) {
+				const std::uint16_t page = g.box().page;
+				const bool down = k % 8 == 0;
+				PT_CHECK(g.step({.run = withB && down}, !withB && down).has_value());
+				const bool turned = g.box().page > page;
+				pages += turned ? 1 : 0;
+				sounded = sounded && (turned || g.box().last == (g.box().sped ? apps::kLastPressFrames : apps::kLastPressUnsped)) == (g.heard().sounds == std::vector<std::uint16_t>{apps::kPageSound});
+			}
+			PT_CHECK(sounded);
+			PT_CHECK(g.scripts().contexts.empty() && !g.state().talking && !g.scripts().held && g.scriptError().empty());
+			return pages;
+		};
+		const int pages = talkedOut(false);
 		std::printf("play_test: zone 417's talk: %d page(s), then the end\n", pages);
+		PT_CHECK(pages > 1 && g.load(mid).has_value() && talkedOut(true) == pages);
 		PT_CHECK(walksAgain(g));
 		PT_CHECK(g.load(mid).has_value() && g.save() == mid && g.box().shown);  // mid-talk, the box with it
 		std::vector<std::uint8_t> wrong = mid;

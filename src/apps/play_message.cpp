@@ -71,7 +71,7 @@ void printFrame(MessageBox &box, std::uint8_t each, bool held, bool fresh) {
 }
 
 void stepArrow(MessageBox &box, bool waited) {
-	if (!waited || !box.shown || !box.printed()) {
+	if (!waited || !box.shown || !box.printed() || (box.waits && box.last)) {
 		box.arrow = 0;
 	} else if (box.wait > 0) {
 		--box.wait;
@@ -521,6 +521,8 @@ std::uint16_t pagesOf(const formats::Message &message) {
 	return pages;
 }
 
+bool endsWaiting(const formats::Message &message) { return !message.tokens.empty() && pageEnd(message.tokens.back()); }
+
 rom::Result<MessageBox> Game::boxFor(const script::ScriptState &scripts, const MessageBox &box) const {
 	if (scripts.message == box.shown) {
 		return box;
@@ -552,10 +554,14 @@ rom::Result<MessageBox> Game::boxFor(const script::ScriptState &scripts, const M
 	// 43 draws the whole text at once, so the box shows its last page printed (script-commands/000-099.md, Command 43).
 	out.page = m.atOnce ? static_cast<std::uint16_t>(out.pages - 1) : std::uint16_t{0};
 	out.breaks = lineBreaksOf((*bank)[m.index], out.page, out.buffers);
+	out.waits = endsWaiting((*bank)[m.index]);
 	// 54 prints its sign's text whole before the board comes up (Command 54).
 	const bool signs = scripts.board && !scripts.board->up && out.pages == 1;
 	if (m.atOnce || signs) {
 		out.letters = static_cast<std::uint16_t>(out.breaks.size());
+	}
+	if (m.atOnce || signs || scripts.legend) {
+		out.last = 0;  // text printed whole waits for nobody, and 763's scene waits for its last key itself
 	}
 	out.held = box.held;
 	if (scripts.legend) {
@@ -578,7 +584,8 @@ rom::Result<BoxPage> Game::pageOf(const MessageBox &box) const {
 		return std::unexpected(Error{"message " + std::to_string(m.index) + " of bank " + std::to_string(m.bank) + ": " +
 									 (bank ? "past the bank" : bank.error().message)});
 	}
-	return BoxPage{lineBreaksOf((*bank)[m.index], box.page, box.buffers), scrollsIn((*bank)[m.index], box.page)};
+	return BoxPage{lineBreaksOf((*bank)[m.index], box.page, box.buffers), scrollsIn((*bank)[m.index], box.page),
+				   endsWaiting((*bank)[m.index])};
 }
 
 rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) const {

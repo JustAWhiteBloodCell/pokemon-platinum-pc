@@ -48,10 +48,13 @@ struct MessageBox {
 	std::uint8_t scroll = 0;    // frames left of the text's move up to a page that scrolls in (kScrollFrames)
 	std::uint8_t arrow = 0;     // frame 1 to kArrowRound of the arrow beside a printed page; 0: not up
 	std::vector<bool> breaks;   // the page's letters, true at a line break; not saved: load() takes them again
+	bool waits = false;         // the message ends at a wait (endsWaiting); not saved: load() takes it again
+	// Frames until such a message is out, from the press it waited for (kLastPressFrames); none before the press.
+	std::optional<std::uint8_t> last;
 	bool operator==(const MessageBox &) const = default;
 	[[nodiscard]] bool printed() const { return letters >= breaks.size(); }
-	// The last page has printed: command 44's wait for the text to be out ends.
-	[[nodiscard]] bool out() const { return shown && page + 1 >= pages && printed(); }
+	// The last page has printed, and been read if the message ends at a wait: command 44's wait for the text ends.
+	[[nodiscard]] bool out() const { return shown && page + 1 >= pages && printed() && (!waits || last == 0); }
 };
 
 // The value of the floor box's variable that closes it (script-commands/200-299.md, Command 285;
@@ -79,6 +82,9 @@ void stepArrow(MessageBox &box, bool waited);
 
 // The sound a press that turns the box's page plays (tools/harness/message_frame.py).
 inline constexpr std::uint16_t kPageSound = 1500;
+// A message that ends at a wait: its script goes on this many frames after the press, or after one on a page no key
+// has sped (talking.md, The message's keys).
+inline constexpr std::uint8_t kLastPressFrames = 5, kLastPressUnsped = 7;
 
 // How many pages a message has: one more than its waits for a new box or a scroll that have text after them.
 std::uint16_t pagesOf(const formats::Message &message);
@@ -128,10 +134,13 @@ void printFrame(MessageBox &box, std::uint8_t each, bool held, bool fresh = fals
 											 const MessageBuffers &buffers = {});
 // Whether page `page` scrolls in: the wait before it is one to scroll.
 [[nodiscard]] bool scrollsIn(const formats::Message &message, std::uint16_t page);
+// Whether the text ends at a wait: it stays, with the arrow, until a press.
+[[nodiscard]] bool endsWaiting(const formats::Message &message);
 // A page as the printer needs it.
 struct BoxPage {
 	std::vector<bool> breaks;  // lineBreaksOf
 	bool scrolls = false;      // scrollsIn
+	bool waits = false;        // endsWaiting, of its message
 };
 
 }  // namespace pt::apps

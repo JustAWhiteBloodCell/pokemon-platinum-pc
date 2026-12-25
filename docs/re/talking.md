@@ -16,6 +16,28 @@ skip.
 In the engine, `FieldWorld::talk` does the same (`kCounter`, `kTalkHeight`); a field move's tile is still the faced
 tile's.
 
+## The message's keys
+
+A or B turns a message's page and ends the wait after it (49, script-commands). `confirmed`: from the new game's first
+control, `make_states.py`'s keys go through the friend's visit, the mother's two talks and the friend's house with B
+alone, and the story goes on; an engine whose pages turned with A alone stood at the first page's end.
+
+A message whose text ends at a wait (0x25BC, [text.md](text.md); 5,046 of `pl_msg`'s 46,053, in 302 banks) stays with
+the arrow until a press, and the script waits with it. The press plays the page sound and takes the arrow away; the
+text stays, and the script goes on. `confirmed` at MID by `tools/harness/field_last_wait.py` on the friend's first
+message at their door in Twinleaf Town, 49 runs, and by pictures; frames count from the press, on a pass's first frame:
+
+- A and B do the same. X and the pad do nothing.
+- The next command comes 5 frames after the press if a key was pressed while the page printed, else 7.
+- A key held since before the wait does nothing until it is let go and pressed again. Neither does a press while the
+  text prints: it speeds the text at most. A press on the second frame of a pass and gone at the next is not seen.
+- On a page no key sped, a press in the first 5 frames of the arrow is lost too, and one in the next 2 takes 9. Play
+  takes both like any other. Why is not known.
+
+Of the 1,651 uses of 44 with such a message, 7 are followed by a wait for a key (48-50) and so take two presses; of the
+3,137 with another message, 1,832 are (the same tool, from the ROM's scripts). Text printed whole (43) is taken to need
+no press (`likely`).
+
 ## The person talked to
 
 `confirmed` by `tools/harness/field_talked_id.py` (the test bed of `script_commands.py`: her local id, her record's

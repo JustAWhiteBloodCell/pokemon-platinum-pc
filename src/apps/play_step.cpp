@@ -218,21 +218,45 @@ rom::Result<bool> Game::stepMessage(MessageBox &box, script::ScriptState &script
 	bool press = confirm;
 	const std::uint8_t each = sim::options::letterFrames(sim::options::fromWord(scripts.options).at(sim::options::Row::TextSpeed));
 	const bool fresh = confirm || (input.run && !before.run);
-	// The field's own message (Y's) turns its pages with B too (field-movement.md, The bicycle).
 	const bool noted = scripts.fieldNote;
 	if (noted) {
-		press = fresh;
+		press = fresh;  // A or B closes it too
 	} else if (scripts.legend) {
-		// 763's scene's messages take B as well, as the printer sees it: on the frame after the keys are read, once the
-		// last letter's wait has brought it to the page's end (tools/harness/menu_legend_draws.py).
+		// As the printer sees it: on the frame after the keys are read, once the last letter's wait has brought it to the
+		// page's end (tools/harness/menu_legend_draws.py).
 		press = box.fresh && box.wait == 0;
 	}
+	// B turns a page as A does (talking.md, The message).
+	const bool turns = scripts.legend ? press : fresh;
 	const bool printing = box.shown && (!box.printed() || (scripts.legend && box.wait > 0));
 	const bool waited = !printing;
+	const auto turnSound = [&]() -> rom::Result<void> {
+		sounds.push_back(kPageSound);
+		// The page sound holds its player like a script's sound, so a 75 after it waits for it.
+		auto length = soundOf_(kPageSound);
+		if (!length) {
+			return std::unexpected(length.error());
+		}
+		if (*length) {
+			if (auto started = script::startSound(scripts, **length); !started) {
+				return std::unexpected(Error{started.error().message});
+			}
+		}
+		return {};
+	};
 	if (printing) {
 		printFrame(box, each, keyHeld, passNew_ && !box.shown->unhurried);
 		press = false;
-	} else if (press && box.shown && !box.out()) {
+	} else if (box.waits && box.last.value_or(0) > 0) {
+		--*box.last;
+		press = false;
+	} else if (turns && box.shown && box.page + 1 >= box.pages && !box.out()) {
+		box.last = box.sped ? kLastPressFrames : kLastPressUnsped;
+		press = false;
+		if (auto played = turnSound(); !played) {
+			return std::unexpected(played.error());
+		}
+	} else if (turns && box.shown && !box.out()) {
 		++box.page;
 		auto page = pageOf(box);
 		if (!page) {
@@ -253,16 +277,8 @@ rom::Result<bool> Game::stepMessage(MessageBox &box, script::ScriptState &script
 		box.held = keyHeld;
 		box.fresh = passNew_;
 		press = false;
-		sounds.push_back(kPageSound);
-		// The page sound holds its player like a script's sound, so a 75 after it waits for it.
-		auto length = soundOf_(kPageSound);
-		if (!length) {
-			return std::unexpected(length.error());
-		}
-		if (*length) {
-			if (auto started = script::startSound(scripts, **length); !started) {
-				return std::unexpected(Error{started.error().message});
-			}
+		if (auto played = turnSound(); !played) {
+			return std::unexpected(played.error());
 		}
 	} else {
 		box.held = keyHeld;

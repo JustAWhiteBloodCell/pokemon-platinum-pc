@@ -181,9 +181,9 @@ shown by the game (looks.md, `likely`); flags are not read yet, so every person 
 `Game::step(input, confirm)` runs a frame in this order, as the field and the script runner ask
 ([field-movement.md](../re/field-movement.md), [script-runner.md](script-runner.md)):
 
-1. Confirm pressed: while the box's page prints, the press speeds it and goes no further; if the box has pages
-   after the one shown, it turns the page and goes no further.
-   Otherwise the field is asked to talk (`FieldWorld::talk`: the person ahead's script starts if the player stands
+1. Confirm or Cancel pressed: while the box's page prints, the press speeds it and goes no further; if the box has
+   pages after the one shown, it turns the page and goes no further; if the text ends at a wait, it ends that wait.
+   Otherwise, for Confirm, the field is asked to talk (`FieldWorld::talk`: the person ahead's script starts if the player stands
    and none runs, or with no one there a field move's script by the faced tile, given the badges and whether a party
    member knows Surf; field-movement.md, Facing a field move's tile), and the press is the scripts' too.
 2. The scripts' frame (`script::step`), told that the message is out when the box shows its last page, the press,
@@ -195,7 +195,8 @@ shown by the game (looks.md, `likely`); flags are not read yet, so every person 
 
 The box (`apps::MessageBox`) is simulation state: the message the scripts show (command 44 sets it, 52 clears it),
 its page and how many it has, the letters printed and the timing of the next. Letters print at the text speed,
-and A or B speeds them (re/options.md, Text speed in the field). The message is out when its last page is printed. A message command 43 shows (`Message::atOnce`) opens on its
+and A or B speeds them (re/options.md, Text speed in the field). The message is out when its last page is printed, or, if its text ends at a wait, 5 or 7
+frames after the press that wait takes (re/talking.md, The message's keys). A message command 43 shows (`Message::atOnce`) opens on its
 last page with every letter printed, as the game draws it whole (script-commands/000-099.md, Command 43). A page ends at the text's waits for a new box (0x25BC), two lines a
 page (`confirmed`, `tools/harness/message_pages.py`: the rival's mother's message 0, bank 555, is 4 pages of 2, 1,
 2 and 2 lines in the game, the box closing on the press after the last, as `pagesOf` splits it; the lines start 10
