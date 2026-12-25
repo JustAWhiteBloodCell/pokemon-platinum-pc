@@ -388,11 +388,10 @@ rom::Result<void> PlayDrawing::drawBox(const MessageBox &box, render::Scene &sce
 }
 
 std::optional<std::array<render::Vertex, 4>> overlayCorners(const render::Matrix &view, std::array<float, 2> at,
-														   std::array<float, 2> size, std::size_t under) {
-	// The way back through the view moves a depth by some 1e-5 at the field's places, which are large numbers; the largest
-	// stack ends at 1 / 256, before the near plane at 0.
-	constexpr float kFirst = 1.0f / 64, kNearer = 1.0f / 4096;
-	return cornersAt(view, at, size, kFirst - kNearer * static_cast<float>(std::min(under, kMostOverlays)));
+														   std::array<float, 2> size) {
+	// Any depth would do, clear of the near plane at 0: the way back through the view moves it by some 1e-5.
+	constexpr float kNear = 1.0f / 64;
+	return cornersAt(view, at, size, kNear);
 }
 
 std::optional<std::array<render::Vertex, 4>> cornersAt(const render::Matrix &view, std::array<float, 2> at,
@@ -423,7 +422,7 @@ std::optional<std::array<render::Vertex, 4>> cornersAt(const render::Matrix &vie
 
 rom::Result<void> PlayDrawing::drawQuad(render::Scene &scene, float x0, float y0, float width, float height,
 										const render::Texture *texture, render::Blend blend) {
-	const auto corners = overlayCorners(scene.main.transform, {x0, y0}, {width, height}, quads_++);
+	const auto corners = overlayCorners(scene.main.transform, {x0, y0}, {width, height});
 	if (!corners) {
 		return std::unexpected(Error{"a picture over the field: the field's view has no inverse"});
 	}

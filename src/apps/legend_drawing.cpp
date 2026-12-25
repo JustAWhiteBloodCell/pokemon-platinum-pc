@@ -129,9 +129,9 @@ rom::Result<std::optional<render::Scene>> LegendDrawing::scene(const script::Leg
 	batches_ = solid_;
 	batches_.insert(batches_.end(), clear_.begin(), clear_.end());
 	render::Scene out{{}, {}, {{}, assets::fieldView(shot.camera, shot.target, aspect), {0, 0, 0, 1}, edges()}, {}};
-	std::size_t under = 0;
+	const std::size_t under = batches_.size();
 	for (const PlayDrawing::Overlay &o : overlays) {
-		const auto corners = overlayCorners(out.main.transform, o.at, o.size, under++);
+		const auto corners = overlayCorners(out.main.transform, o.at, o.size);
 		if (!corners) {
 			return std::unexpected(rom::Error{"763's scene: the view has no inverse"});
 		}
@@ -141,11 +141,13 @@ rom::Result<std::optional<render::Scene>> LegendDrawing::scene(const script::Leg
 		for (const std::uint32_t i : kQuadCorners) {
 			indices_.push_back(base + i);
 		}
-		batches_.push_back({first, static_cast<std::uint32_t>(kQuadCorners.size()), {o.texture, render::Blend::Mix}});
+		batches_.push_back({first, static_cast<std::uint32_t>(kQuadCorners.size()), {o.texture, o.blend}});
 	}
 	out.vertices = vertices_;
 	out.indices = indices_;
-	out.main.batches = batches_;
+	const std::span<const render::Batch> all(batches_);
+	out.main.batches = all.first(under);
+	out.main.over = all.subspan(under);
 	return out;
 }
 

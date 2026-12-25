@@ -4,7 +4,10 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
+#include <span>
 #include <string>
+#include <vector>
 
 #include "field_menu.h"
 #include "assets/battle_art.h"
@@ -25,8 +28,10 @@ constexpr float kMapSide = 16 * 32 * 30, kAspect = 4.0f / 3;
 
 render::Matrix viewAt(float x, float z) { return assets::fieldView({}, {x, x / 64, z}, kAspect); }
 
-// The largest stack at a place of the map, each picture a dot smaller all round and of its own colour: a row across the
-// picture shows each of them once.
+constexpr std::size_t kStack = 49;  // pictures one over the other, more than any screen of play has
+
+// A stack at a place of the map, over a scene that is as near as can be, each picture a dot smaller all round and of
+// its own colour: a row across the picture shows each of them once.
 void stackDrawn(render::Renderer &renderer, const render::Matrix &view, const std::string &name) {
 	constexpr std::uint8_t kLevels = 8, kLevel = 32, kMiddle = kLevel / 2;  // clear of the picture's 5 bits a colour
 	const auto colorOf = [](std::size_t under) {
@@ -35,66 +40,71 @@ void stackDrawn(render::Renderer &renderer, const render::Matrix &view, const st
 	};
 	std::vector<render::Vertex> vertices;
 	std::vector<std::uint32_t> indices;
-	for (std::size_t under = 0; under <= apps::kMostOverlays; ++under) {
-		const auto in = static_cast<float>(under);
-		const auto corners = apps::overlayCorners(view, {in, in}, {256 - 2 * in, 192 - 2 * in}, under);
+	std::vector<render::Batch> batches;
+	const auto add = [&](const std::optional<std::array<render::Vertex, 4>> &corners, std::array<std::uint8_t, 4> color) {
 		PT_CHECK(corners.has_value());
 		if (!corners) {
 			return;
 		}
+		batches.push_back({static_cast<std::uint32_t>(indices.size()), static_cast<std::uint32_t>(apps::kQuadCorners.size()),
+						   {nullptr, render::Blend::Mix}});
 		for (const std::uint32_t k : apps::kQuadCorners) {
 			indices.push_back(static_cast<std::uint32_t>(vertices.size()) + k);
 		}
 		for (render::Vertex v : *corners) {
-			v.color = colorOf(under);
+			v.color = color;
 			vertices.push_back(v);
 		}
+	};
+	constexpr float kNearest = 1.0f / 1024;  // nearer than the pictures
+	add(apps::cornersAt(view, {0, 0}, {256, 192}, kNearest), {0, 0, 0, render::kOpaque});
+	for (std::size_t under = 0; under < kStack; ++under) {
+		const auto in = static_cast<float>(under);
+		add(apps::overlayCorners(view, {in, in}, {256 - 2 * in, 192 - 2 * in}), colorOf(under));
 	}
-	const std::vector<render::Batch> batches{{0, static_cast<std::uint32_t>(indices.size()), {nullptr, render::Blend::Mix}}};
-	const auto drawn = renderer.render({vertices, indices, {batches, view}, {}});
+	PT_CHECK(batches.size() == kStack + 1);
+	const std::span<const render::Batch> all(batches);
+	render::Scene scene{vertices, indices, {all.first(1), view}, {}};
+	scene.main.over = all.subspan(1);
+	const auto drawn = renderer.render(scene);
 	PT_CHECK(drawn.has_value());
 	if (!drawn) {
 		return;
 	}
 	constexpr std::size_t kRow = 96;
 	std::size_t hidden = 0;
-	for (std::size_t under = 0; under <= apps::kMostOverlays; ++under) {
+	for (std::size_t under = 0; under < kStack; ++under) {
 		const std::size_t at = (kRow * drawn->extent.width + under) * render::kRgbaBytes;
 		const auto color = colorOf(under);
 		hidden += drawn->rgba[at] / kLevel != color[0] / kLevel || drawn->rgba[at + 1] / kLevel != color[1] / kLevel;
 	}
 	PT_CHECK(hidden == 0);
 	if (hidden != 0) {
-		std::printf("%s: %zu of %zu pictures are not where they lie\n", name.c_str(), hidden, apps::kMostOverlays + 1);
+		std::printf("%s: %zu of %zu pictures are not where they lie\n", name.c_str(), hidden, kStack);
 	}
 }
 
 }  // namespace
 
-// Pictures over the field lie in their order at every place of the map: each corner of one is nearer than all of the one
-// before, and before the near plane, though the corners go through the field's view and back in floats.
+// Pictures over the field lie in the order they are drawn in at every place of the map, over whatever the scene has near,
+// and no corner is cut by the near plane, though the corners go through the field's view and back in floats.
 void overlaysInOrder() {
 	constexpr std::array<std::array<float, 2>, 3> kSizes{{{256, 192}, {112, 64}, {8, 8}}};
 	constexpr float kPlaces = 97;
 	std::size_t wrong = 0;
 	for (float at = 0; at < kMapSide; at += kPlaces) {
 		const render::Matrix view = viewAt(at, kMapSide - at);
-		float before = 1;
-		for (std::size_t under = 0; under <= apps::kMostOverlays; ++under) {
-			const auto &size = kSizes[under % kSizes.size()];
-			const auto corners = apps::overlayCorners(view, {256 - size[0], 192 - size[1]}, size, under);
+		for (const auto &size : kSizes) {
+			const auto corners = apps::overlayCorners(view, {256 - size[0], 192 - size[1]}, size);
 			if (!corners) {
 				++wrong;
 				continue;
 			}
-			float nearest = 1;
 			for (const render::Vertex &v : *corners) {
 				const auto &[x, y, z] = v.position;
 				const float depth = (view[2] * x + view[6] * y + view[10] * z + view[14]) / (view[3] * x + view[7] * y + view[11] * z + view[15]);
-				wrong += depth >= before || depth <= 0;
-				nearest = std::min(nearest, depth);
+				wrong += depth <= 0 || depth >= 1;
 			}
-			before = nearest;
 		}
 	}
 	PT_CHECK(wrong == 0);
