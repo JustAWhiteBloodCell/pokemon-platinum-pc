@@ -3,13 +3,19 @@
 ROM as in [rom.md](rom.md). The sound archive and what it holds: sequences (music and sound effects as note events),
 instrument banks, and wave archives (the samples). Where: [files.md](files.md), Sound.
 
-**Evidence.** `tools/re/check_sound.py ROM.nds [ARCHIVE]` (static, 2026-12-06) passes every claim marked `confirmed`
-here, on `data/sound/pl_sound_data.sdat` (309, the default) and on the leftover `data/sound/sound_data.sdat` (310).
-Every byte of the archive and of each of its files must belong to one part named below, or be zero padding. Sequences
-are walked from their start through every track, jump and call. **What the values do when played** is a `guess`
-throughout, unless marked. The player in `src/audio` is built on those guesses, and the
-[Harness questions](#harness-questions) say what needs the running game. Names in the archive's symbol block are the
-makers'. Our tools never print or store them.
+**Evidence.**
+
+| Part | Evidence |
+|---|---|
+| The archive and its files ([Archive](#archive-sdat) to [Wave archives](#wave-archives-swar)) | `tools/re/check_sound.py ROM.nds [ARCHIVE]` (static, 2026-12-06) passes every claim marked `confirmed` in these sections, on `data/sound/pl_sound_data.sdat` (309, the default) and on the leftover `data/sound/sound_data.sdat` (310) |
+| [Length](#length) | the runs each claim names |
+| What the values do when played | a `guess` throughout, unless marked |
+
+- The checker: every byte of the archive and of each of its files must belong to one part named below, or be zero
+  padding. Sequences are walked from their start through every track, jump and call.
+- The player in `src/audio` is built on the guesses. The [Harness questions](#harness-questions) say what needs the
+  running game.
+- Names in the archive's symbol block are the makers'. Our tools never print or store them.
 
 ## Archive (`SDAT`)
 
@@ -21,20 +27,27 @@ makers'. Our tools never print or store them.
 | 16 | 4 × 8 | Offset and size of each block: `SYMB`, `INFO`, `FAT `, `FILE` |
 | 48 | 16 | Zero |
 
-The blocks lie one after another from 0x40 and end at the file's end. Each starts with its tag and its own size, which
-equals the header's.
+- The blocks lie one after another from 0x40 and end at the file's end.
+- Each block starts with its tag and its own size, which equals the header's.
 
 ### `SYMB`, names
 
-Eight 4-byte offsets (from the block's start), one per kind below, then 24 zero bytes. Each offset leads to a count and
-that many offsets of names, 0 for none. The second kind (sequence archives) has an empty list in both archives. Then
-the names, zero-ended, one after another, then zeros. 2,133 + 771 + 771 + 8 + 17 entries; most sequences have none.
+1. Eight 4-byte offsets (from the block's start), one per kind in the [INFO](#info-records) table, then 24 zero bytes.
+2. Each offset leads to a count and that many offsets of names, 0 for none.
+3. Then the names, zero-ended, one after another, then zeros.
+
+| Fact | Value |
+|---|---|
+| The second kind (sequence archives) | an empty list in both archives |
+| Entries | 2,133 + 771 + 771 + 8 + 17 |
+| Sequences with a name | most have none |
 
 ### `INFO`, records
 
-Eight 4-byte offsets (from the block's start), then 24 zero bytes. Each offset leads to a list: a count, then that many
-offsets of records, 0 for an empty slot. Each list's records follow it, in list order. Then the next list. Zero
-padding under 4 at the end.
+1. Eight 4-byte offsets (from the block's start), then 24 zero bytes.
+2. Each offset leads to a list: a count, then that many offsets of records, 0 for an empty slot.
+3. Each list's records follow it, in list order. Then the next list.
+4. Zero padding under 4 at the end.
 
 | Kind | Entries | Records | Record |
 |---|---|---|---|
@@ -46,27 +59,51 @@ padding under 4 at the end.
 | Groups | 17 | 17 | 4-byte count, then 8 bytes a member: guess: kind, flags, a 4-byte record number |
 | Stream players, streams | 0 | 0 | |
 
-`confirmed` for the layout and these references: a sequence's file is an `SSEQ`, its bank exists, its player exists,
-and volume and priorities are below 128; a bank's file is an `SBNK`, a wave archive's an `SWAR`. Every wave an
-instrument plays exists in the wave archive that its slot (0-3) names in the bank's record.
+`confirmed` for the layout and these references:
+
+| Record | Reference |
+|---|---|
+| Sequence | its file is an `SSEQ` |
+| Sequence | its bank exists |
+| Sequence | its player exists |
+| Sequence | volume and priorities are below 128 |
+| Bank | its file is an `SBNK` |
+| Wave archive | its file is an `SWAR` |
+| Bank | every wave an instrument plays exists in the wave archive that its slot (0-3) names in the bank's record |
 
 ### `FAT ` and `FILE`
 
-`FAT `: tag, size, a 4-byte count (2,009), then 16 bytes a file: offset from the archive's start, size, 8 zero bytes.
-`FILE`: tag, size, the same count, then the files, each at the next multiple of 32 from the last one's end, zeros
-between. `confirmed`. In this archive: 967 sequences (`SSEQ`), 521 banks (`SBNK`), 521 wave archives (`SWAR`); no
-sequence archives (`SSAR`) or streams (`STRM`). Sound effects are sequences like the music.
+`confirmed`.
+
+| Block | Layout |
+|---|---|
+| `FAT ` | tag, size, a 4-byte count (2,009), then 16 bytes a file: offset from the archive's start, size, 8 zero bytes |
+| `FILE` | tag, size, the same count, then the files, each at the next multiple of 32 from the last one's end, zeros between |
+
+| Files in this archive | Count |
+|---|---|
+| Sequences (`SSEQ`) | 967 |
+| Banks (`SBNK`) | 521 |
+| Wave archives (`SWAR`) | 521 |
+| Sequence archives (`SSAR`) | none |
+| Streams (`STRM`) | none |
+
+Sound effects are sequences like the music.
 
 Files inside start with the common 16-byte header ([archives.md](archives.md)): tag, FF FE, version 1.0, size, 16,
 block count 1. Then one `DATA` block: tag, size (the file's size less 16), then its data.
 
 ## Sequences (`SSEQ`)
 
-`DATA` holds a 4-byte offset, 28, the start of the events (from the file's start). The events run from there. One track
-plays from the start; it may open others. Offsets in commands are from the start of the events, 3 bytes.
+| Fact | Value |
+|---|---|
+| `DATA` | a 4-byte offset, 28: the start of the events (from the file's start); the events run from there |
+| Tracks | one track plays from the start; it may open others |
+| Offsets in commands | from the start of the events, 3 bytes |
+| A length | 1-4 bytes, 7 bits each, high bit set on all but the last |
 
-**Commands**, as the walk reads them (`confirmed` for every command that occurs, notes and 21 others, and the prefixes 0xA0
-and 0xA1: their lengths read every byte of the 967 files with nothing left over):
+**Commands**, as the walk reads them. `confirmed` for every command that occurs, notes and 21 others, and the prefixes
+0xA0 and 0xA1: their lengths read every byte of the 967 files with nothing left over.
 
 | Byte | Arguments | Seen to (guess unless said) |
 |---|---|---|
@@ -87,19 +124,22 @@ and 0xA1: their lengths read every byte of the 967 files with nothing left over)
 | 0xFE | 2 bytes | the tracks in use (a mask), at the start |
 | 0xFF | | end of the track |
 
-A length is 1-4 bytes, 7 bits each, high bit set on all but the last. The commands that occur are the notes, 0x80,
-0x81, 0x93-0x95, 0xC0, 0xC1, 0xC3-0xC7, 0xCA, 0xCB, 0xCD, 0xD5, 0xE1, 0xE3 and 0xFD-0xFF. Lengths in the table for the
-others (0xA2, 0xB0-0xBD, the rest of 0xC0-0xD7, 0xE0, 0xFC) are a `guess`: the walk never meets them, and the player
-refuses them with an error naming the command.
+| Commands | Which | Lengths in the table |
+|---|---|---|
+| Occur | the notes, 0x80, 0x81, 0x93-0x95, 0xC0, 0xC1, 0xC3-0xC7, 0xCA, 0xCB, 0xCD, 0xD5, 0xE1, 0xE3 and 0xFD-0xFF | `confirmed` (above) |
+| The others | 0xA2, 0xB0-0xBD, the rest of 0xC0-0xD7, 0xE0, 0xFC | a `guess`: the walk never meets them, and the player refuses them with an error naming the command |
 
-Unreached bytes: 2,596 bytes no track reaches, mostly a lone 0xFF after a final jump. Each run decodes as whole
+**Unreached bytes**: 2,596 bytes no track reaches, mostly a lone 0xFF after a final jump. Each run decodes as whole
 commands (`confirmed`). Then zeros to a multiple of 4.
 
 ## Banks (`SBNK`)
 
-`DATA`: 32 zero bytes, a 4-byte instrument count, then 4 bytes an instrument: type, a 2-byte offset of its data from
-the file's start, 0. Type 0 is empty (offset 0). The data follows the table: every byte belongs to one instrument,
-then zeros to a multiple of 4. The data is not in table order. `confirmed`.
+`confirmed`.
+
+1. `DATA`: 32 zero bytes, a 4-byte instrument count.
+2. Then 4 bytes an instrument: type, a 2-byte offset of its data from the file's start, 0. Type 0 is empty (offset 0).
+3. The data follows the table: every byte belongs to one instrument, then zeros to a multiple of 4. The data is not
+   in table order.
 
 | Type | Count | Data |
 |---|---|---|
@@ -110,9 +150,15 @@ then zeros to a multiple of 4. The data is not in table order. `confirmed`.
 | 16 | 58 | drum set: lowest and highest key, then per key a 2-byte type (0-3) and a sound |
 | 17 | 900 | key split: 8 top keys rising, then zeros; per non-zero top a 2-byte type and a sound |
 
-**A sound**, 10 bytes: 2-byte wave number, 2-byte wave archive slot (0-3), base key, attack, decay, sustain, release,
-pan, each below 128. `confirmed` layout. Meanings are a `guess`: the base key plays the wave at its own rate; the four
-envelope values shape volume from attack to release; pan 64 is centre.
+**A sound**, 10 bytes, each below 128. `confirmed` layout:
+
+| Bytes | Field | Meaning (`guess`) |
+|---|---|---|
+| 2 | wave number | |
+| 2 | wave archive slot (0-3) | |
+| 1 | base key | the base key plays the wave at its own rate |
+| 1 each | attack, decay, sustain, release | the four envelope values shape volume from attack to release |
+| 1 | pan | pan 64 is centre |
 
 ## Wave archives (`SWAR`)
 
@@ -129,91 +175,190 @@ after another, filling the file. A wave, `confirmed` layout:
 | 8 | 4 | Loop length, in 4-byte words |
 | 12 | | Data: exactly 4 × (loop start + loop length) bytes |
 
-ADPCM data starts with a 4-byte head: a 2-byte first sample and a step index (0-88), then 0 (`confirmed`). The loop
-start is at least 1 word, past the head. The rest is 4-bit codes, low nibble first (`likely`: the console's IMA-style
-ADPCM. Decoded waves sound right in `pt_listen`).
+**ADPCM data**:
+
+| Fact | Confidence |
+|---|---|
+| A 4-byte head: a 2-byte first sample and a step index (0-88), then 0 | `confirmed` |
+| The loop start is at least 1 word, past the head | |
+| The rest is 4-bit codes, low nibble first: the console's IMA-style ADPCM | `likely`: decoded waves sound right in `pt_listen` |
 
 ## Length
 
 How long a sequence plays, as the scripts wait for it (commands 75 and 79,
 [script-commands/000-099.md](script-commands/000-099.md), Commands 75, 78 and 79).
 
-**The clock** (`confirmed` by `tools/harness/script_sound.py`, 2026-12-07; the explainer's reading of the sound
-thread pointed at it): the sequencer updates every 174,592 cycles of the 33.5 MHz clock (2,728 OS ticks of 64 cycles),
-against a frame of 560,190, about 3.21 updates a frame. In each update a tick runs for every 240 of the counter, then
-the tempo is added (times a ratio of 256 for 1.0, which no script changes). The counter starts full, so the first tick
-comes in the first update. A track ends at the tick it reads its end (`FF`, or `FD` with no call to return to), and
-the sequence ends at the tick its last track ends: its channels are let go, and the player does not wait for their
-release. Evidence: for 26 sound effects (players 3-6, tempos 120-300, one to several tracks, 15 to 1,440 updates, one
-with three tempo changes) and 5 jingles, the frame the sequence's bit clears in the sound work (`[0x021CEB80] + 4`, a
-bit per sequence slot, written by the sound thread) is ceil((U × 174,592 + K) / 560,190) for every one, U the updates
-the engine counts and K one constant for the run (810,000-858,000). The order inside an update (ticks, then the
-tempo) is what makes that hold: adding the tempo first fits none.
+### The clock
 
-**Players.** Each sequence record names a player (byte 9 of its INFO record, `confirmed` layout); players 1-7 hold one
-sequence each in this game, so a new sound on a player ends the one there (the explainer's reading, `likely`). The
-game counts each player's sequences at 0x021CB3AC + 0x24 × player (a halfword, `confirmed`: it rises with the sound
-and falls to 0 at the first even frame at or after the bit clears, in every run above). The scripts' sounds (73) are on
-players 3, 4 and 5; the jingles of 78 on player 2; the page sound of the message box (1500) on player 4.
+`confirmed` by `tools/harness/script_sound.py`, 2026-12-07; the explainer's reading of the sound thread pointed at it.
 
-**Cries** (`confirmed` within a frame by `tools/harness/script_sound.py`, 2026-12-07; the explainer's reading of the
-cry routine at 0x02005844 named the sequence and bank, `likely`): a cry is sequence 2 on player 0, played with the bank
-of the species' number (0, or a number over 0x1EF, gives bank 1), and bank n draws from wave archive n. Its note has a
-length of 0 in note-wait mode, so the track waits until the wave has played once: 2 × timer × samples cycles, the
-note's key being the wave's own. For 14 species (1-493, 49 to 309 updates) the frame the cry's bit clears is within a
-frame of ceil((U × 174,592 + K) / 560,190) for one K (about 992,000), U the updates the engine counts, while the tick
-count at the end matches within one tick. 11 of 14 fit exactly; 54 and 384 end a frame sooner and 493 a frame later
-than the formula says, which is not explained (O54).
+| Fact | Value |
+|---|---|
+| Sequencer update | every 174,592 cycles of the 33.5 MHz clock (2,728 OS ticks of 64 cycles) |
+| Frame | 560,190 cycles: about 3.21 updates a frame |
+| Tempo ratio | 256 for 1.0, which no script changes |
+| The counter at the start | full, so the first tick comes in the first update |
+| A track ends | at the tick it reads its end (`FF`, or `FD` with no call to return to) |
+| The sequence ends | at the tick its last track ends: its channels are let go, and the player does not wait for their release |
 
-*Chatot's recorded cry* (`confirmed` by `tools/harness/audio_chatot_cry.py`): save section 22 (block 0 + 0x64EC) is a
-u32, 1 when there is a recording, then its 1000 bytes. With a recording, 76 of species 441 plays it in place of
-sequence 2 and draws once from the main LCRNG; 77 goes on 61 to 63 frames later. In a battle the player's Chatot,
-sent out, does the same; a foe's, and any Chatot without a recording, plays sequence 2 with no draw. The explainer's
-reading (`likely`): 2000 samples of 4 bits, the low half of a byte first, (n - 8) x 16 as signed 8 bits, at 2000 a
-second times (0x8000 + the draw mod 0x2000) / 0x8000; no pitch change or cut by the mode; and in a battle only modes 0,
-1, 5, 11 and 12 play it.
+In each update:
 
-*The forms' cries* (`confirmed` by `tools/harness/audio_form_cry.py`): the routine takes a form beside the species, a
-battle's Pokémon's its own and the scripts' 76 form 0. Only Shaymin's form 1 (Sky) changes the cry: it is bank 494's,
-the last bank of a cry in the archive (62 frames against its form 0's 104). Unown, Deoxys, Burmy, Wormadam, Rotom and
-Giratina cry the same in form 1 as in form 0.
+1. A tick runs for every 240 of the counter.
+2. Then the tempo is added (times the ratio).
 
-**What decides nothing:** 764 of the 967 sequences end; 201 never end (a track takes the same jump twice with the same
-calls, so it repeats for ever); 2 hold a random or variable value, and their length is only known as they play.
+Evidence: 26 sound effects (players 3-6, tempos 120-300, one to several tracks, 15 to 1,440 updates, one with three
+tempo changes) and 5 jingles. For every one, the frame the sequence's bit clears in the sound work (`[0x021CEB80] + 4`,
+a bit per sequence slot, written by the sound thread) is
+
+```text
+ceil((U × 174,592 + K) / 560,190)
+```
+
+U is the updates the engine counts and K one constant for the run (810,000-858,000). The order inside an update
+(ticks, then the tempo) is what makes that hold: adding the tempo first fits none.
+
+### Players
+
+| Fact | Value | Evidence |
+|---|---|---|
+| A sequence's player | byte 9 of its INFO record | `confirmed` layout |
+| Players 1-7 | hold one sequence each in this game, so a new sound on a player ends the one there | the explainer's reading, `likely` |
+| Each player's sequence count | a halfword at 0x021CB3AC + 0x24 × player | `confirmed`: it rises with the sound and falls to 0 at the first even frame at or after the bit clears, in every run of [The clock](#the-clock) |
+| The scripts' sounds (73) | players 3, 4 and 5 | |
+| The jingles of 78 | player 2 | |
+| The page sound of the message box (1500) | player 4 | |
+
+### Cries
+
+`confirmed` within a frame by `tools/harness/script_sound.py`, 2026-12-07; the explainer's reading of the cry routine
+at 0x02005844 named the sequence and bank, `likely`.
+
+| Fact | Value |
+|---|---|
+| Sequence | 2, on player 0 |
+| Bank | the species' number; 0, or a number over 0x1EF, gives bank 1 |
+| Wave archive | bank n draws from wave archive n |
+| The note | a length of 0 in note-wait mode, so the track waits until the wave has played once |
+| The wave's time | 2 × timer × samples cycles, the note's key being the wave's own |
+
+Evidence: 14 species (1-493, 49 to 309 updates). The frame the cry's bit clears is within a frame of the formula of
+[The clock](#the-clock) for one K (about 992,000), U the updates the engine counts. The tick count at the end matches
+within one tick.
+
+| Species | Against the formula |
+|---|---|
+| 11 of 14 | exactly |
+| 54 and 384 | a frame sooner |
+| 493 | a frame later |
+
+The three that are off are not explained (O54).
+
+#### Chatot's recorded cry
+
+`confirmed` by `tools/harness/audio_chatot_cry.py`.
+
+| Fact | Value |
+|---|---|
+| Save | section 22 (block 0 + 0x64EC): a u32, 1 when there is a recording, then its 1000 bytes |
+
+With a recording:
+
+| Command | Does |
+|---|---|
+| 76 of species 441 | plays it in place of sequence 2 and draws once from the main LCRNG |
+| 77 | goes on 61 to 63 frames later |
+
+| In a battle | Does |
+|---|---|
+| The player's Chatot, sent out | the same |
+| A foe's Chatot | plays sequence 2 with no draw |
+| Any Chatot without a recording | plays sequence 2 with no draw |
+
+The explainer's reading (`likely`):
+
+| Fact | Value |
+|---|---|
+| Samples | 2000 samples of 4 bits, the low half of a byte first |
+| A sample's value | (n - 8) x 16, as signed 8 bits |
+| Rate | the formula below |
+| The mode | no pitch change or cut by the mode |
+| In a battle | only modes 0, 1, 5, 11 and 12 play it |
+
+```text
+rate = 2000 a second × (0x8000 + the draw mod 0x2000) / 0x8000
+```
+
+#### The forms' cries
+
+`confirmed` by `tools/harness/audio_form_cry.py`.
+
+| Fact | Value |
+|---|---|
+| The routine | takes a form beside the species |
+| A battle's Pokémon | its own form |
+| The scripts' 76 | form 0 |
+| Shaymin's form 1 (Sky) | the only form that changes the cry: it is bank 494's, the last bank of a cry in the archive (62 frames against its form 0's 104) |
+| Unown, Deoxys, Burmy, Wormadam, Rotom and Giratina | cry the same in form 1 as in form 0 |
+
+### Which sequences end
+
+| Sequences | Count | Length |
+|---|---|---|
+| End | 764 of the 967 | |
+| Never end | 201 | a track takes the same jump twice with the same calls, so it repeats for ever |
+| Hold a random or variable value | 2 | only known as they play |
 
 ## In the engine
 
-- `src/formats/sound.*` reads the archive and its records, sequences, banks and wave archives, with bounds checks on
-  every read, and decodes waves to 16-bit samples. `updatesToEnd` walks a sequence's tracks as the clock above runs
-  them and gives the updates until it ends, none for a sequence that never ends, or an error naming a command whose
-  timing is not known. Given `waveCycles` for a bank, a note of length 0 holds its track until the wave ends (Cries
-  above). `pt_listen --updates` prints it with the sequence's player, and `--cry SPECIES` plays a cry.
-- `src/audio` holds a sequence player (`audio::Player`). It renders a sequence to 16-bit stereo samples at
-  32,768 Hz offline, with no device or clock: the same song, seed and calls give the same samples, whatever the buffer
-  sizes. It runs 16 tracks over 16 channels: notes, rests, programs, opening tracks, jumps, calls (3 deep), tempo,
-  volume, expression, pan, transpose, pitch bend and its range, note wait, and the random and variable prefixes (the
-  random values come from the player's own seeded generator). Samples play by resampling, looping where the wave says;
-  square waves and noise are made. A free channel is taken for a note, else the oldest released one, else the oldest.
-  - Timing: the sequencer updates every 64 × 2,728 cycles of the 33,513,982 Hz clock (about 192 Hz), counted in whole
-    numbers so that no error accumulates. Each update adds the tempo to a counter, and a tick passes at every 240: at
-    tempo 120 that is 96 ticks a second. The player adds the tempo before its ticks, starting from 0, one update later
-    than the game (Length above); its sound comes out a few milliseconds late, which no one hears.
-  - Our own curves, until the harness: the envelope (attack rises linearly, decay and release fall linearly in dB),
-    volumes multiplied as squares of their 0-127 values, pan splitting power, square-wave and noise pitch from key 69
-    as 440 Hz.
-  - `tune` shifts a whole sequence's pitch (64 units a semitone, a `guess`) and pan, for a cry's mode
-    ([play-audio.md](../design/play-audio.md), Cries).
-  - Read and not applied: modulation (`CA`, `CB`, `CD`) and sweep pitch (`E3`). Track priority is stored and unused.
-  - Not played, with an error naming the command: everything the ROM's sequences never use, including `A2`. A track
-    that runs 4,096 commands without waiting is an error too.
-  - Speed: the player owns no thread and no device, and the simulation never waits on it. Play's speaker runs it on SDL's
-    audio thread ([play-audio.md](../design/play-audio.md), Speed and The device).
-- `pt_listen` renders a sequence to a WAV file and can play it on the default device (SDL3).
-- `tests/sound_test.cpp` builds archives in the test, truncates and corrupts them, and reads every file of the ROM with
-  `PT_ROM` set. It measures synthetic sequences (tempo, lengths, tracks, calls, note wait, loops, errors) and every
-  sequence of the ROM. `tests/audio_test.cpp` renders synthetic sequences and checks timing, tempo, pan, each kind of sound,
-  calls, tracks, the seeded random prefix, errors, and that the output does not depend on the buffer size. With
-  `PT_ROM` set it plays the first second of every sequence, and none may fail.
+| Part | Does |
+|---|---|
+| `src/formats/sound.*` | reads the archive and its records, sequences, banks and wave archives, with bounds checks on every read, and decodes waves to 16-bit samples |
+| `updatesToEnd` | walks a sequence's tracks as [the clock](#the-clock) runs them and gives the updates until it ends; none for a sequence that never ends; or an error naming a command whose timing is not known |
+| `waveCycles` | given for a bank: a note of length 0 holds its track until the wave ends ([Cries](#cries)) |
+| `pt_listen --updates` | prints the updates with the sequence's player |
+| `pt_listen --cry SPECIES` | plays a cry |
+| `pt_listen` | renders a sequence to a WAV file and can play it on the default device (SDL3) |
+
+### The player (`src/audio`)
+
+`audio::Player` renders a sequence to 16-bit stereo samples at 32,768 Hz offline, with no device or clock: the same
+song, seed and calls give the same samples, whatever the buffer sizes.
+
+| Fact | Value |
+|---|---|
+| Tracks and channels | 16 tracks over 16 channels |
+| Played | notes, rests, programs, opening tracks, jumps, calls (3 deep), tempo, volume, expression, pan, transpose, pitch bend and its range, note wait, and the random and variable prefixes |
+| Random values | from the player's own seeded generator |
+| Samples | play by resampling, looping where the wave says |
+| Square waves and noise | made |
+| Channel for a note | a free channel, else the oldest released one, else the oldest |
+| Read and not applied | modulation (`CA`, `CB`, `CD`) and sweep pitch (`E3`) |
+| Track priority | stored and unused |
+| Not played, with an error naming the command | everything the ROM's sequences never use, including `A2` |
+| Error | a track that runs 4,096 commands without waiting |
+| `tune` | shifts a whole sequence's pitch (64 units a semitone, a `guess`) and pan, for a cry's mode ([play-audio.md](../design/play-audio.md), Cries) |
+| Speed | the player owns no thread and no device, and the simulation never waits on it. Play's speaker runs it on SDL's audio thread ([play-audio.md](../design/play-audio.md), Speed and The device) |
+
+**Timing.** The sequencer updates every 64 × 2,728 cycles of the 33,513,982 Hz clock (about 192 Hz), counted in whole
+numbers so that no error accumulates. Each update adds the tempo to a counter, and a tick passes at every 240: at
+tempo 120 that is 96 ticks a second. The player adds the tempo before its ticks, starting from 0, one update later
+than the game ([Length](#length)); its sound comes out a few milliseconds late, which no one hears.
+
+**Our own curves**, until the harness:
+
+| Curve | Ours |
+|---|---|
+| Envelope | attack rises linearly, decay and release fall linearly in dB |
+| Volumes | multiplied as squares of their 0-127 values |
+| Pan | splitting power |
+| Square-wave and noise pitch | from key 69 as 440 Hz |
+
+### Tests
+
+| Test | Checks |
+|---|---|
+| `tests/sound_test.cpp` | builds archives in the test, truncates and corrupts them, and reads every file of the ROM with `PT_ROM` set. It measures synthetic sequences (tempo, lengths, tracks, calls, note wait, loops, errors) and every sequence of the ROM |
+| `tests/audio_test.cpp` | renders synthetic sequences and checks timing, tempo, pan, each kind of sound, calls, tracks, the seeded random prefix, errors, and that the output does not depend on the buffer size. With `PT_ROM` set it plays the first second of every sequence, and none may fail |
 
 ## Harness questions
 
