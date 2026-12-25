@@ -1,58 +1,143 @@
 # Boulder holes
 
-The Distortion World's boulders (zones 579 and 580) can be pushed into holes. This page is what a hole is, which
-pushes it allows and how a boulder falls into it. Pushing itself is in [field-movement.md](field-movement.md),
-Strength.
+What a hole is in the Distortion World (zones 579 and 580), which pushes it allows and how a boulder falls into it.
+ROM `CPUE` rev 0; runs start from the house state of `script_commands.py` (`field-house-jit.dst`) in interpreter mode.
+Pushing itself: [field-movement.md](field-movement.md), Strength.
+
+## Runs
+
+| Run | Start | Push |
+|---|---|---|
+| `tools/harness/field_holes.py` | warp into zone 579 | boulder 0x80 right from (75, 68) onto (76, 68), a pit |
+| `tools/harness/field_fill.py`, through | zone 580, the progress word written to bits 3-5 as it loads (as after all three boulders sank in 579) | boulder 0x82 from (86, 56) left onto (85, 56), value 0xFFFFFFFF |
+| `tools/harness/field_fill.py`, fill | as above | boulder 0x82 from (86, 56) down to (86, 60), then left onto (85, 60), value 8 |
+| `tools/harness/audio_boulder.py` | the runs of `field_holes.py` (zone 579) and `field_strength.py` (zone 245, no hole) | the sounds asked |
 
 ## The table
 
-Overlay 9 holds the holes at file offset 0x97BC (RAM 0x0225311C, the overlay loaded at 0x02249960): 12-byte rows of a
-u32 zone, an s16 x, an s16 z and a u32 value, ended by a row of zone 593 (the zone count). The ROM has 14: three in
-zone 579, each value 17, and eleven in zone 580, of values 6, 7, 8 and 0xFFFFFFFF. `confirmed`: the harness reads them
-from RAM after a warp into zone 579; the engine reads them from the ROM (`sim::parseHoles`), and `field_test` finds
-the rows the harness shows.
+Overlay 9 holds the holes. `confirmed`: the harness reads them from RAM after a warp into zone 579; the engine reads
+them from the ROM (`sim::parseHoles`), and `field_test` finds the rows the harness shows.
+
+| Fact | Value |
+|---|---|
+| File offset in overlay 9 | 0x97BC |
+| RAM | 0x0225311C, the overlay loaded at 0x02249960 |
+| Row | 12 bytes: u32 zone, s16 x, s16 z, u32 value |
+| End | a row of zone 593 (the zone count) |
+| Rows in the ROM | 14 |
+| Zone 579 | 3 rows, each value 17 |
+| Zone 580 | 11 rows, values 6, 7, 8 and 0xFFFFFFFF |
 
 ## The push
 
-In those zones a boulder is pushed onto a hole tile even when the tile would stop it (the hole tiles are walls), and
-whatever the row's value. The explainer's reading (`likely`).
+In zones 579 and 580 a boulder is pushed onto a hole tile even when the tile would stop it (the hole tiles are
+walls), whatever the row's value. `likely`: the explainer's reading.
+
+| Fact | Confidence | Evidence |
+|---|---|---|
+| Each push counts game record 0x37 on the frame it starts, hole or not | `confirmed` | `field_fill.py`, its pushes in zone 580 |
+| Each push asks sound 0x627 on the frame it starts, hole or not | `confirmed` | `field_fill.py` in zone 580; `audio_boulder.py` in zone 579 and, with no hole, in zone 245 |
 
 ## The fall
 
-The value picks the fall. In each, the boulder moves an update every 2 frames from 3 frames after it reached the hole's
-tile, which is 31 frames into the push, as any push; boulder k is id 0x80 + k. `confirmed` where marked, by
-`tools/harness/field_holes.py` (zone 579, boulder 0x80 pushed right from (75, 68) onto (76, 68)) and
-`tools/harness/field_fill.py` (zone 580 with the progress word written to bits 3-5 as it loads, as after all three
-boulders sank in 579; boulder 0x82 from (86, 56)).
+The row's value picks the fall.
 
-- **17, a pit** (`confirmed`). Its height drops 0x8000 an update until it is at most 0x730000, which it then takes
-  (from 0x810000: 28 drops, the last 57 frames after it reached the tile). On that frame boulder k sets bit 3 + k of
-  the progress word and clears bit k, and its record's zone word (+0x0C, which the explainer first read as a movement
-  code) becomes 0x244, zone 580, whose list then holds it; it stays on the tile as floor. The player does not move.
-  Sound 0x623 plays then (`confirmed` by `tools/harness/audio_boulder.py`).
-- **6, 7 or 8, a hole filled once**, while progress bit 6, 7 or 8 is clear (`confirmed` for 8, pushed left onto
-  (85, 60)). It drops 0x2000 an update for 8 updates, as its drawn x moves 0x2000 on the way it was pushed each time
-  (a tile in all), then 0x4000 for 4. On the last of those (25 frames after it reached the tile) it sets that bit and
-  clears bit 3 + k, its id becomes 0x90 + k, its tile moves one on and 4 tile heights (0x20000) down, and sound 0x623
-  plays. 32 updates later (89 frames after it reached the tile) progress bit 15, 14 or 13 is cleared and zone 580's own
-  script 5, 7 or 6 starts (script file 387: a cry, a message, and a figure leaves). By the explainer's reading
-  (`likely`), it shakes for 7 of those 32 updates, and on the update after the script starts, with bits 6, 7 and 8 all
-  set, flag 0x9AD is set.
-- **Any other value, 0xFFFFFFFF included, or 6-8 with the bit set: the boulder falls through** (`confirmed` for
-  0xFFFFFFFF, pushed left onto (85, 56)). It drops 0x2000 an update for 8 updates, 0x4000 for 4 and 0x8000 for 40. On
-  the last (105 frames after it reached the tile) it sets bit k, clears bit 3 + k and is deleted, with no sound; the
-  hole stays, and the player and the zone do not change.
+| Value | Fall | Confidence | Evidence |
+|---|---|---|---|
+| 17 | a pit | `confirmed` | `field_holes.py` |
+| 6, 7 or 8, while progress bit 6, 7 or 8 is clear | a hole filled once | `confirmed` for 8 | `field_fill.py`, fill |
+| any other, 0xFFFFFFFF included, or 6-8 with the bit set | the boulder falls through | `confirmed` for 0xFFFFFFFF | `field_fill.py`, through |
 
-Each push counts game record 0x37 and asks sound 0x627 on the frame it starts, hole or not (`confirmed` by
-`field_fill.py`, for its pushes in zone 580, and by `audio_boulder.py` in zone 579 and, with no hole, in zone 245).
+Common to every fall, from the runs of `field_holes.py` and `field_fill.py` (no confidence word given):
+
+| Fact | Value |
+|---|---|
+| Boulder k's id | 0x80 + k |
+| Boulder reaches the hole's tile | 31 frames into the push, as any push |
+| First update of the fall | 3 frames after the boulder reached the hole's tile |
+| Updates | one every 2 frames |
+
+### 17, a pit
+
+`confirmed` by `field_holes.py` unless the row says otherwise.
+
+1. The height drops 0x8000 an update until it is at most 0x730000, and then takes 0x730000 (from 0x810000: 28 drops,
+   the last 57 frames after the boulder reached the tile).
+2. On that frame:
+
+| Change | Value |
+|---|---|
+| Progress word | bit 3 + k set, bit k cleared |
+| Record's zone word (+0x0C; the explainer first read it as a movement code) | 0x244, zone 580, whose list then holds the boulder |
+| Boulder | stays on the tile as floor |
+| Player | does not move |
+| Sound | 0x623 (`confirmed` by `tools/harness/audio_boulder.py`) |
+
+### 6, 7 or 8, a hole filled once
+
+`confirmed` for value 8 by `field_fill.py`, fill, unless the row says otherwise.
+
+| Updates | Height drop an update | Other |
+|---|---|---|
+| 8 | 0x2000 | drawn x moves 0x2000 on the way the boulder was pushed each update (a tile in all) |
+| 4 | 0x4000 | |
+
+On the last of those 12 updates (25 frames after the boulder reached the tile):
+
+| Change | Value |
+|---|---|
+| Progress word | that bit (6, 7 or 8) set, bit 3 + k cleared |
+| Id | 0x90 + k |
+| Tile | one on, and 4 tile heights (0x20000) down |
+| Sound | 0x623 |
+
+32 updates later (89 frames after the boulder reached the tile), by value:
+
+| Value | Progress bit cleared | Zone 580's own script that starts | Confidence |
+|---|---|---|---|
+| 6 | 15 | 5 | `likely`: the explainer's reading (commit 2f9deb18); value 6 is not run |
+| 7 | 14 | 7 | `likely`: the explainer's reading (commit 2f9deb18); value 7 is not run |
+| 8 | 13 | 6 | `confirmed`, `field_fill.py` |
+
+The scripts are in script file 387: a cry, a message, and a figure leaves.
+
+`likely`, by the explainer's reading:
+
+| Fact | Value |
+|---|---|
+| Shake | 7 of those 32 updates |
+| Flag 0x9AD | set on the update after the script starts, with bits 6, 7 and 8 all set |
+
+### Falls through
+
+`confirmed` for 0xFFFFFFFF by `field_fill.py`, through. Value 6-8 with its bit set is not run.
+
+| Updates | Height drop an update |
+|---|---|
+| 8 | 0x2000 |
+| 4 | 0x4000 |
+| 40 | 0x8000 |
+
+On the last (105 frames after the boulder reached the tile):
+
+| Change | Value |
+|---|---|
+| Progress word | bit k set, bit 3 + k cleared |
+| Boulder | deleted |
+| Sound | none |
+| Hole | stays |
+| Player, zone | do not change |
 
 ## In the engine
 
-`FieldWorld::holeAt` answers from the table. In the rules' input a boulder beside the player is pushable when the tile
-past it is a hole, whatever stops it. When a push ends on a hole, `FieldState::fall` starts and plays the fall of the
-hole's kind, one handler a kind, as above; a filled hole's script is asked in `FieldState::holeScript`, which play
-starts, setting flag 0x9AD with it when bits 6-8 are all set (`sim::allFilled`). People's heights there are the zone's
-own, so the pit's floor is 0x730000 less zone 579's origin of 128 tiles ([distortion-world.md](distortion-world.md)).
-`FieldState::distortion`, the progress word, is kept and saved (it starts at bits 0-2, as after a first warp) and
-decides which listed people are up. Play sounds both (`apps::AudioCues`). Not copied (O96): the fill's slide and shake
-in the drawing, and game record 0x37.
+| Part | What it does |
+|---|---|
+| `FieldWorld::holeAt` | answers from the table |
+| The rules' input | a boulder beside the player is pushable when the tile past it is a hole, whatever stops it |
+| `FieldState::fall` | starts when a push ends on a hole and plays the fall of the hole's kind, one handler a kind, as above |
+| `FieldState::holeScript` | asks a filled hole's script, which play starts, setting flag 0x9AD with it when bits 6-8 are all set (`sim::allFilled`) |
+| People's heights | the zone's own, so the pit's floor is 0x730000 less zone 579's origin of 128 tiles ([distortion-world.md](distortion-world.md)) |
+| `FieldState::distortion` | the progress word: kept and saved, starts at bits 0-2 (as after a first warp), decides which listed people are up |
+| `apps::AudioCues` | play sounds 0x627 and 0x623 |
+
+Not copied (O96): the fill's slide and shake in the drawing, and game record 0x37.
