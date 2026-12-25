@@ -4,6 +4,7 @@
 
 #include "apps/play_grass.h"
 #include "apps/play_prints.h"
+#include "apps/play_traces.h"
 #include "apps/play_message.h"
 #include "apps/play_types.h"
 #include "assets/field_light.h"
@@ -208,6 +209,7 @@ public:
 	const std::vector<GrassCard> &grass() const { return grass_.cards(); }
 	// The prints in sand and snow in the last picture.
 	const std::vector<Print> &prints() const { return prints_.all(); }
+	const std::vector<TraceLeft> &traces() const { return traces_.all(); }
 
 	// Cells within this distance of the player are drawn. Making the next ones starts when the player has gone a
 	// quarter of it from where the loaded ones were made around; they are needed at half.
@@ -322,6 +324,7 @@ private:
 	// side alone, as the DS draws no see-through polygon over another of its ID.
 	void nearestFirst(std::size_t first);
 	// Draws the grass before people's legs near `focus`, loading each kind the first time.
+	rom::Result<void> drawTraces(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
 	rom::Result<void> drawPrints(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
 	rom::Result<void> drawGrass(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
 	// Draws the snowballs near `focus`, whole and breaking, loading their model the first time.
@@ -493,6 +496,9 @@ private:
 	std::optional<script::Break> shownBreak_;
 	std::optional<script::PersonShake> shownShake_;
 	Prints prints_;
+	Traces traces_;
+	std::map<Trace, std::vector<Frame>> traceFrames_;
+	std::array<float, 3> traceCamera_{};  // the camera's offset traceFrames_ face
 	GrassUnderfoot grass_;
 	std::map<Grass, std::vector<Frame>> grassFrames_;
 	std::array<float, 3> grassCamera_{};  // the camera's offset grassFrames_ face

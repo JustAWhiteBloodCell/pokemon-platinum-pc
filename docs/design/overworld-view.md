@@ -305,13 +305,30 @@ where nothing else is said.
   the south east, south west, north east and north west. A corner is left where a step goes another way than the one
   before it; after a turn on the spot the track is straight (`likely`: one start on the bicycle seen).
 - **How long**: whole, then from 36 frames after the step's start 2 of 31 lighter every 2 frames; gone at 66 (`fade`).
-- Not run: jumps and slides (the engine leaves none), and other people's prints.
+- **Other people** leave them too: seen of one who walks by themselves on sand, on light snow and in deep snow (`others`).
+- Not run: jumps and slides; the engine leaves none.
 - **Where on the screen**: the engine sets the model 0.5 west and 5.5 south of the tile's middle, for the game's columns
   and rows (to a pixel, on foot and by bicycle), and just over the ground. The game also shows a print's first row again
   under its last; the engine does not.
 
 The engine: `Prints` (`src/apps/play_prints.h`) follows everyone from picture to picture, `PlayDrawing::drawPrints` draws
 them. Only the drawing keeps them: a load, a rewind or a warp takes them away.
+
+## Dust
+
+A jump down a ledge raises dust where it lands. `confirmed` by `tools/harness/character_prints.py` (`dust`, two landings
+and their pictures) where nothing else is said.
+
+- **When**: from the frame the jump ends. Three pictures of 6 frames each, then nothing.
+- **Where**: at the middle of the landing tile's south edge, on the ground, one puff to each side of the feet.
+- **What** (`likely`): model 88 of `fldeff.narc` with the picture keys 175 and the textures 7; 175 names a fourth picture
+  at its end, which is not seen.
+- **On which tiles**: open ground and tall grass, whose card rustles too. `likely`, the explainer's reading: on all but
+  water, 0x17, 0x20, mud, marsh grass and snow (0xA1 to 0xA8).
+- Not run: the hop between water and bank, jumps on the spot that a script makes, and other people's jumps. The engine
+  raises dust for anyone's jump down a ledge alone.
+
+The engine: `Traces` (`src/apps/play_traces.h`) and `PlayDrawing::drawTraces`, as for prints.
 
 ## Dark rooms
 

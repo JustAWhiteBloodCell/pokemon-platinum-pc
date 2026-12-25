@@ -549,6 +549,9 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	if (auto covered = drawCovers(state, focus, kRadius); !covered) {
 		return std::unexpected(covered.error());
 	}
+	if (auto traces = drawTraces(state, focus, kRadius); !traces) {
+		return std::unexpected(traces.error());
+	}
 	if (auto grass = drawGrass(state, focus, kRadius); !grass) {
 		return std::unexpected(grass.error());
 	}

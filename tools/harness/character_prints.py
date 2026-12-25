@@ -7,9 +7,13 @@ frame 40, then lighter and lighter, and gone at 70.
 the pixels of prints left on the way: some, none, and more, for a bicycle's track covers the tile.
 `pictures`: two steps right and two down on sand, light snow (0xA8, 0xA9) and deep snow, and by bicycle on sand, as
 `picture NAME-FRAME` and base64 of the top screen's zlib RGB, each second frame, to be kept out of the repository.
-usage: run.sh character_prints.py ROM fade|looks|pictures...   About 2 min.
+`others`: the same pictures, each fourth frame, of someone who walks by themselves on sand, deep and light snow.
+`dust`: the same, each frame, of a jump down a ledge on Route 201, onto open ground and into tall grass; and the frame
+the game starts the dust (0x021F3638) and where (0x021DF84C): the landing tile's south edge, as the jump ends.
+usage: run.sh character_prints.py ROM fade|looks|pictures|others|dust...   About 2 min each.
 """
 import base64
+import struct
 import sys
 import zlib
 from pathlib import Path
@@ -27,12 +31,19 @@ WIDE, SCREEN = 256, 256 * 192 * 3
 WALK, STEP, SETTLED = 90, 16, 12
 LIGHTER, GONE = 40, 70  # the frames since the press at which a print starts to fade and is gone
 MIDDLE, TOP, BOTTOM = 112, 60, 125  # left of the player's sprite, and the rows the prints lie on
+OTHERS = {"beach": (418, 188, 858), "deep snow": (383, 347, 396), "light snow": (165, 361, 219)}
+LEDGES = {"ground": (342, 105, 848), "grass": (342, 118, 849)}
+DUST, PLACE, UNIT, TILE = 0x021F3638, 0x021DF84C, 0x1000, 16  # as character_grass.py has PLACE
 CASES = {"sand": (*SAND, False), "a9": (411, 118, 888, False), "a8": (165, 352, 209, False), "deep": (340, 308, 234, False),
          "bike": (*SAND, True)}
 
 
 def top_screen(nds: Nds) -> bytes:
     return nds.screens()[:SCREEN]
+
+
+def show(nds: Nds, name: str) -> None:
+    print("picture", name, base64.b64encode(zlib.compress(top_screen(nds), 9)).decode(), flush=True)
 
 
 def prints(rgb: bytes) -> list[tuple[int, int, int]]:
@@ -94,16 +105,52 @@ def pictures(nds: Nds) -> int:
             nds.hold(*(("right",) if frame < half else ("down",) if frame < 2 * half else ()))
             nds.run(1, render=1)
             if frame % 2 == 0:
-                shot = base64.b64encode(zlib.compress(top_screen(nds), 9)).decode()
-                print(f"picture {name}-{frame}", shot, flush=True)
+                show(nds, f"{name}-{frame}")
     return 0
+
+
+def others(nds: Nds) -> int:
+    for name, (zone, x, z) in OTHERS.items():
+        fs.start(nds, zone, x, z)
+        for frame in range(400):
+            nds.run(1, render=1)
+            if frame % 4 == 0:
+                show(nds, f"{name.replace(' ', '-')}-{frame}")
+    return 0
+
+
+def dust(nds: Nds) -> int:
+    failed = 0
+    for name, (zone, x, z) in LEDGES.items():
+        player, starts, now, lands = fs.start(nds, zone, x, z), [], [0], None
+
+        def place(addr, size):
+            at = struct.unpack("<3i", nds.read(nds.register("r2"), 12))
+            if starts and starts[-1][1] is None:
+                starts[-1] = (starts[-1][0], (at[0] // UNIT, at[2] // UNIT))
+
+        nds.hook("exec", DUST, lambda a, n: starts.append((now[0], None)))
+        nds.hook("exec", PLACE, place)
+        tile = nds.u32(player + fs.TILE_Z)
+        for now[0] in range(110):
+            nds.hold(*(("down",) if now[0] < 45 else ()))
+            nds.run(1, render=1)
+            if nds.u32(player + fs.TILE_Z) != tile:
+                tile, lands = nds.u32(player + fs.TILE_Z), now[0]
+            show(nds, f"dust-{name}-{now[0]}")
+        nds.hook("exec", DUST, None)
+        nds.hook("exec", PLACE, None)
+        ok = starts == [(lands, (x * TILE + TILE // 2, (tile + 1) * TILE))]
+        failed += not ok
+        print("ok  " if ok else "FAIL", f"dust on {name}: {starts}, on tile {x}, {tile} at {lands}", flush=True)
+    return failed
 
 
 def main() -> int:
     nds = Nds(sys.argv[1], jit=False)
     quiet = er.meet_seed([(60 * 656, 0x10000)])
     nds.hook("exec", surf.CHECK, lambda a, n: nds.w32(FIELD, quiet))
-    failed = sum({"fade": fade, "looks": looks, "pictures": pictures}[part](nds) for part in sys.argv[2:])
+    failed = sum({"fade": fade, "looks": looks, "pictures": pictures, "others": others, "dust": dust}[part](nds) for part in sys.argv[2:])
     nds.close()
     return 1 if failed else 0
 

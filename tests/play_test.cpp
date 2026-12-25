@@ -683,6 +683,7 @@ void playersRom(Part &part) {
 	part.run(plantsDrawn, *image, options);
 	part.run(modelsMove, *image, options);
 	part.run(printsInPlay, *image, options);
+	part.run(tracesInPlay, *image, options);
 	part.run(servedAtOnce);
 	part.run(swirlServed);
 	part.run(frontierGiven);
@@ -774,6 +775,7 @@ int main(int argc, char **argv) {
 	part.run(messageBox);
 	part.run(grassUnderfoot);
 	part.run(printsLeft);
+	part.run(tracesLeft);
 	part.run(shadowLooks);
 	part.run(beamsAndFog);
 	part.run(frontierSceneChange);
