@@ -117,7 +117,7 @@ is LZ10 when all of these hold:
 | Decoded cell animations | 352 |
 
 Decoded members are all 2D graphics, of the kinds above. Palettes are never compressed. Archives mix compressed and
-plain members freely, even of one kind (no checker tests it (O296)).
+plain members freely, even of one kind (`check_compression.py`: 30 archives mix, 8 of them within one kind).
 
 That the rule picks exactly the compressed ones:
 
