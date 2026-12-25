@@ -200,7 +200,6 @@ goal
 	teach 420 0 0
 goal flag 0x81
 	to 65
-	talk 14
 	to 72
 	to 73
 	to 74
@@ -208,7 +207,6 @@ goal flag 0x81
 	talk 0
 goal flag 0x82
 	to 65
-	talk 14  # the trees are back: cut again on the way out
 	to 71
 	talk 0
 goal var 0x407A 4

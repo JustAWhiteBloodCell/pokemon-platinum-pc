@@ -18,9 +18,12 @@ constexpr std::size_t kMostPlaces = 12000;
 constexpr int kMostSearches = 400;  // of one order: battles and people on the way make it search again
 // Scripts from here on are common ones (game-scripts.md); trainers on the way start one of them each time.
 constexpr std::uint16_t kFirstCommonScript = 2000;
-// A rock that Rock Smash breaks, by its look, and the move.
-constexpr std::uint16_t kRockLook = 85, kRockSmash = 249;
-constexpr int kRockTries = 2;
+// What a move clears out of the way, by its look, and the move: a rock (Rock Smash) and a tree (Cut).
+struct Cleared {
+	std::uint16_t look, move;
+};
+constexpr std::array kCleared{Cleared{85, 249}, Cleared{86, 15}};
+constexpr int kClearTries = 2;
 constexpr int kZoneScriptTries = 3, kCommonScriptTries = 20;
 
 sim::FieldInput pad(Facing way) {
@@ -167,7 +170,10 @@ rom::Result<StoryWalk::Found> StoryWalk::search(const Aim &aim) {
 		}
 	}
 	for (const sim::Person &person : game_->state().people) {
-		if (person.look != kRockLook) {
+		const auto cleared = std::ranges::find(kCleared, person.look, &Cleared::look);
+		if (cleared == kCleared.end() || !std::ranges::any_of(game_->wild().party, [&](const sim::battle::Battler &member) {
+				return std::ranges::contains(member.moves, cleared->move);
+			})) {
 			continue;
 		}
 		for (const Facing way : kWays) {
@@ -176,7 +182,7 @@ rom::Result<StoryWalk::Found> StoryWalk::search(const Aim &aim) {
 				return f.first.x + to.dx == person.x && f.first.z + to.dz == person.z;
 			});
 			if (beside != from.end()) {
-				found.rocks.push_back({person.id, Way{movesTo(beside->first), way, 0}});
+				found.barriers.push_back({person.id, Way{movesTo(beside->first), way, 0}});
 				break;
 			}
 		}
@@ -213,11 +219,8 @@ StoryWalk::Ended StoryWalk::follow(const Way &way) {
 
 StoryWalk::Ended StoryWalk::tryAnother(const Found &found, const std::string &why) {
 	const std::uint16_t zone = game_->state().zone;
-	const bool breaks = std::ranges::any_of(game_->wild().party, [](const sim::battle::Battler &member) {
-		return std::ranges::contains(member.moves, kRockSmash);
-	});
-	for (const auto &[person, way] : found.rocks) {
-		if (int &tries = hit_[{zone, person}]; breaks && tries < kRockTries) {
+	for (const auto &[person, way] : found.barriers) {
+		if (int &tries = hit_[{zone, person}]; tries < kClearTries) {
 			++tries;
 			if (const auto went = follow(way); !went || *went != WalkEnd::Done) {
 				return went;

@@ -102,11 +102,11 @@ game's to come. So a way is picked by the ground alone, and the walk meets what 
 The report counts the steps on tiles that meet wild Pokémon, the battles they began, and how many the engine's encounter
 gate gives on average for the same steps. The two should be about equal.
 
-A step that starts a script ends a way. If no way leads to the goal, the walk goes into the nearest script, as a player
-walks into a scene, and searches again: first one it has entered least often from its tile, then the nearest. The nearest
-alone went to and fro at Eterna Forest's entrance, where the companion joins and leaves. Before a script it breaks a rock
-in the way, if a member knows Rock Smash. Each zone it sees behind an edge or a warp is remembered, so that it finds its
-way back from where a lost battle wakes it.
+A step that starts a script ends a way. If no way leads to the goal, the walk goes into the nearest script, as a
+player walks into a scene, and searches again: first one it has entered least often from its tile, then the nearest.
+The nearest alone went to and fro at Eterna Forest's entrance, where the companion joins and leaves. Before a script
+it clears a rock or a tree away, if a member knows Rock Smash or Cut. Each zone it sees behind an edge or a warp is
+remembered, so that it finds its way back from where a lost battle wakes it.
 
 On the Bicycle the walk goes from tile to tile without letting the pad go. Cycling Road pulls a rider who does.
 

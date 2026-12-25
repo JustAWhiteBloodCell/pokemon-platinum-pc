@@ -120,7 +120,8 @@ private:
 	struct Found {
 		std::optional<Way> goal;
 		std::vector<Way> scripts;  // where a step starts a script, the nearest first
-		std::vector<std::pair<std::uint16_t, Way>> rocks;  // to break (Rock Smash), by person, and how to face each
+		// Rocks and trees that a member's move clears away, by person, and how to face each.
+		std::vector<std::pair<std::uint16_t, Way>> barriers;
 	};
 	struct Aim {
 		std::optional<std::uint16_t> zone{};
@@ -150,8 +151,8 @@ private:
 	[[nodiscard]] rom::Result<Found> search(const Aim &aim);
 	// Along a way; Done also where something moved the player off it, for the caller to search again.
 	[[nodiscard]] Ended follow(const Way &way);
-	// With no way: breaks a rock beside the tiles reached if a member can, else goes into the nearest script not yet
-	// tried too often; none left is an error with `why`.
+	// With no way: clears a rock or tree beside the tiles reached if a member can, else goes into the nearest script
+	// not yet tried too often; none left is an error with `why`.
 	[[nodiscard]] Ended tryAnother(const Found &found, const std::string &why);
 	// The next zone on the shortest known way to `to`, not through `closed` from here; `to` itself with none known.
 	std::uint16_t nextZone(std::uint16_t to, const std::set<std::uint16_t> &closed) const;
@@ -162,7 +163,7 @@ private:
 	std::set<PassedOver> passedOver_;
 	std::map<std::uint16_t, std::set<std::uint16_t>> ways_;  // by zone, the zones it leads to, as seen or crossed
 	std::map<std::pair<std::uint16_t, std::uint16_t>, int> tried_;  // by zone and script, in this order
-	std::map<std::pair<std::uint16_t, std::uint16_t>, int> hit_;    // by zone and rock, the same
+	std::map<std::pair<std::uint16_t, std::uint16_t>, int> hit_;    // by zone and barrier, the same
 	bool followed_ = false;  // the last way was walked to its end
 	// By zone, the tile a script was entered from, and the way: how often, in this order.
 	std::map<std::tuple<std::uint16_t, std::int32_t, std::int32_t, std::optional<sim::Facing>>, int> entered_;
