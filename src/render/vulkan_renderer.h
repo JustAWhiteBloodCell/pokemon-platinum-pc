@@ -56,10 +56,10 @@ private:
 	// pipeline.
 	[[nodiscard]] std::expected<void, Error> makeEdgeLayout();
 	[[nodiscard]] std::expected<void, Error> makeEdgePass();
-	// Draws the edges of the screens that mark them, over what `record` drew.
 	// Draws them with the pipelines from `firstPipeline` on, by Blend.
 	void recordBatches(VkCommandBuffer commands, std::span<const Batch> batches, std::size_t firstPipeline);
-	void recordEdges(VkCommandBuffer commands, const Scene &scene);
+	// Edge marking, fog and the shake over what `record` drew, for the screens that have one.
+	void recordEdges(VkCommandBuffer commands, const Scene &scene, VkBuffer vertices, VkBuffer indices);
 	void recordOver(VkCommandBuffer commands, const Scene &scene, VkBuffer vertices, VkBuffer indices);
 	void record(VkCommandBuffer commands, const Scene &scene, VkBuffer vertices, VkBuffer indices);
 	// Records with the function, submits, and waits for the device.
@@ -88,7 +88,7 @@ private:
 	std::array<PipelineHandle, 3 * kBlends> pipelines_;
 	SetLayoutHandle edgeSetLayout_;
 	LayoutHandle edgeLayout_;
-	PipelineHandle edgePipeline_;
+	std::array<PipelineHandle, 2> edgePipelines_;  // the second blends the picture over what is under it (Screen)
 	SamplerHandle edgeSampler_;
 	SetPoolHandle edgePool_;
 	VkDescriptorSet edgeSet_ = VK_NULL_HANDLE;

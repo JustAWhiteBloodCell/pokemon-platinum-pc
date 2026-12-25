@@ -105,17 +105,32 @@ struct EdgeMarking {
 // `density[i]` at depth offset + (i + 1) (0x400 >> slope), in 32767ths of the depth, between two entries in proportion,
 // and the first or the last beyond them; an entry of 127 is 128. An opaque pixel has fog if its material is `fogged`. One
 // that is not opaque takes the fog off the pixel beneath unless it is fogged too. The clear color has none.
+//
+// The fog has an alpha too, of 31: a pixel's own, which is 31, goes to the fog's by the same thickness, and what is
+// `under` the picture (Screen) shows through by what is missing. With kFogOpaque nothing does.
 inline constexpr std::size_t kFogEntries = 32;
+inline constexpr std::uint8_t kFogOpaque = 31;
 struct Fog {
 	std::array<std::uint8_t, kFogEntries> density{};  // 0-127
 	std::uint16_t offset = 0;                         // 0-0x7FFF
 	std::uint8_t slope = 0;                           // 0-10
 	std::array<std::uint8_t, 4> color{};              // RGBA, the alpha unused
+	std::uint8_t alpha = kFogOpaque;                  // 0-31
 	bool operator==(const Fog &) const = default;
 };
 
+// The finished picture moved sideways in bands of `lines` DS lines, the uppermost to the right and the next to the left
+// by turns, by `pixels` DS pixels. What is `under` the picture (Screen) shows at the sides it leaves.
+struct Shake {
+	std::uint8_t lines = 0;
+	std::uint8_t pixels = 0;
+	bool operator==(const Shake &) const = default;
+};
+
 // What one screen shows: batches drawn in order, with depth, over a clear color; then edge marking and fog, if any; then
-// the batches `over` them in order, without depth, as the DS lays its flat pictures over the 3D one.
+// the batches `over` them in order, without depth, as the DS lays its flat pictures over the 3D one. `under` are those of
+// `batches` that the DS shows on a layer beneath the 3D one: they are drawn again, over the clear color, only for a fog
+// that lets them through and for a shake.
 struct Screen {
 	std::span<const Batch> batches;
 	Matrix transform = kIdentity;
@@ -123,6 +138,8 @@ struct Screen {
 	std::optional<EdgeMarking> edges{};
 	std::optional<Fog> fog{};
 	std::span<const Batch> over{};
+	std::span<const Batch> under{};
+	Shake shake{};
 };
 
 // The triangles are sent to the device for each picture. With Layout::One only main is drawn.
@@ -134,7 +151,12 @@ struct Scene {
 };
 
 // Whether anything is done to the picture once the batches are drawn.
-[[nodiscard]] constexpr bool isFinished(const Screen &screen) { return screen.edges || screen.fog; }
+[[nodiscard]] constexpr bool isShaken(const Screen &screen) { return screen.shake.lines != 0 && screen.shake.pixels != 0; }
+[[nodiscard]] constexpr bool isFinished(const Screen &screen) { return screen.edges || screen.fog || isShaken(screen); }
+// Whether that lays the picture over what is under it.
+[[nodiscard]] constexpr bool isLaidOver(const Screen &screen) {
+	return isShaken(screen) || (screen.fog && screen.fog->alpha < kFogOpaque);
+}
 [[nodiscard]] constexpr bool hasOver(const Scene &scene, Layout layout) {
 	return !scene.main.over.empty() || (layout == Layout::Both && !scene.other.over.empty());
 }
@@ -144,6 +166,10 @@ struct Scene {
 // As the shaders of that pass take them: a color with red in the low byte, and the densities four to a word.
 [[nodiscard]] constexpr std::uint32_t packed(const std::array<std::uint8_t, 4> &c) {
 	return std::uint32_t{c[0]} | std::uint32_t{c[1]} << 8 | std::uint32_t{c[2]} << 16 | std::uint32_t{c[3]} << 24;
+}
+// The fog's, with its alpha in the high byte.
+[[nodiscard]] constexpr std::uint32_t packedColor(const Fog &fog) {
+	return packed({fog.color[0], fog.color[1], fog.color[2], fog.alpha});
 }
 [[nodiscard]] constexpr std::array<std::uint32_t, kFogEntries / 4> packedDensity(const Fog &fog) {
 	std::array<std::uint32_t, kFogEntries / 4> words{};

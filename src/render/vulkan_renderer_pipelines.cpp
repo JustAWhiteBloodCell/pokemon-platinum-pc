@@ -38,6 +38,8 @@ struct EdgePush {
 	std::array<std::uint32_t, kFogEntries / 4> fogDensity{};
 	std::int32_t fogOffset = 0, fogSlope = 0;
 	std::uint32_t fogColor = 0;
+	std::uint32_t laidOver = 0;
+	std::int32_t shakeLines = 0, shakePixels = 0;
 };
 static_assert(sizeof(EdgePush) <= 128);  // what every Vulkan device takes
 constexpr std::uint32_t kPlainTargets = 2;  // the color and the IDs; fog's flags are one more
@@ -55,8 +57,11 @@ EdgePush edgePushOf(const Screen &screen, std::uint32_t scale, std::int32_t top,
 		push.fogDensity = packedDensity(*screen.fog);
 		push.fogOffset = screen.fog->offset;
 		push.fogSlope = screen.fog->slope;
-		push.fogColor = packed(screen.fog->color);
+		push.fogColor = packedColor(*screen.fog);
 	}
+	push.laidOver = isLaidOver(screen) ? 1 : 0;
+	push.shakeLines = isShaken(screen) ? screen.shake.lines : 0;
+	push.shakePixels = screen.shake.pixels;
 	push.dsPixel = static_cast<std::int32_t>(scale);
 	push.top = top;
 	push.bottom = top + static_cast<std::int32_t>(height);
@@ -359,12 +364,17 @@ std::expected<void, Error> VulkanRenderer::makeEdgePass() {
 	info.pColorBlendState = &blend;
 	info.pDynamicState = &dynamic;
 	info.layout = edgeLayout_.get();
-	VkPipeline pipeline = VK_NULL_HANDLE;
-	if (const VkResult r = vkCreateGraphicsPipelines(device_->get(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);
-		r != VK_SUCCESS) {
-		return failed("vkCreateGraphicsPipelines", r);
+	attachment.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
+	attachment.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+	for (std::size_t i = 0; i < edgePipelines_.size(); ++i) {
+		attachment.blendEnable = i == 0 ? VK_FALSE : VK_TRUE;
+		VkPipeline pipeline = VK_NULL_HANDLE;
+		if (const VkResult r = vkCreateGraphicsPipelines(device_->get(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);
+			r != VK_SUCCESS) {
+			return failed("vkCreateGraphicsPipelines", r);
+		}
+		edgePipelines_[i] = PipelineHandle(device_->get(), pipeline);
 	}
-	edgePipeline_ = PipelineHandle(device_->get(), pipeline);
 	return {};
 }
 
@@ -431,7 +441,7 @@ void VulkanRenderer::record(VkCommandBuffer commands, const Scene &scene, VkBuff
 		recordBatches(commands, screen.batches, fog ? kBlends : 0);
 	}
 	vkCmdEndRendering(commands);
-	recordEdges(commands, scene);
+	recordEdges(commands, scene, vertices, indices);
 	recordOver(commands, scene, vertices, indices);
 	transition(commands, color_.handle.get(), VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
 			   VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
@@ -500,7 +510,7 @@ void VulkanRenderer::recordOver(VkCommandBuffer commands, const Scene &scene, Vk
 	vkCmdEndRendering(commands);
 }
 
-void VulkanRenderer::recordEdges(VkCommandBuffer commands, const Scene &scene) {
+void VulkanRenderer::recordEdges(VkCommandBuffer commands, const Scene &scene, VkBuffer vertices, VkBuffer indices) {
 	const std::size_t screens = screensOf(settings_.layout);
 	if (!isFinished(scene.main) && (screens < 2 || !isFinished(scene.other))) {
 		return;
@@ -538,8 +548,6 @@ void VulkanRenderer::recordEdges(VkCommandBuffer commands, const Scene &scene) {
 	info.colorAttachmentCount = 1;
 	info.pColorAttachments = &color;
 	vkCmdBeginRendering(commands, &info);
-	vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, edgePipeline_.get());
-	vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, edgeLayout_.get(), 0, 1, &edgeSet_, 0, nullptr);
 	const std::uint32_t width = extent_.width, height = kDsScreen.height * settings_.scale;
 	for (std::size_t s = 0; s < screens; ++s) {
 		const Screen &screen = s == 0 ? scene.main : scene.other;
@@ -551,6 +559,26 @@ void VulkanRenderer::recordEdges(VkCommandBuffer commands, const Scene &scene) {
 		const VkRect2D rect{{0, top}, {width, height}};
 		vkCmdSetViewport(commands, 0, 1, &viewport);
 		vkCmdSetScissor(commands, 0, 1, &rect);
+		const bool laidOver = isLaidOver(screen);
+		if (laidOver) {
+			// The picture is in the copy: what is under it takes its place, and the pass blends it over that.
+			VkClearAttachment clear{};
+			clear.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+			std::memcpy(clear.clearValue.color.float32, screen.clear.data(), sizeof(screen.clear));
+			const VkClearRect area{rect, 0, 1};
+			vkCmdClearAttachments(commands, 1, &clear, 1, &area);
+			if (vertices != VK_NULL_HANDLE) {
+				const VkDeviceSize offset = 0;
+				vkCmdBindVertexBuffers(commands, 0, 1, &vertices, &offset);
+				vkCmdBindIndexBuffer(commands, indices, 0, VK_INDEX_TYPE_UINT32);
+				vkCmdPushConstants(commands, layout_.get(), VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(Matrix),
+								   screen.transform.data());
+				recordBatches(commands, screen.under, kOverPipelines);
+			}
+		}
+		vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, edgePipelines_[laidOver ? 1 : 0].get());
+		vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, edgeLayout_.get(), 0, 1, &edgeSet_, 0,
+								nullptr);
 		const EdgePush push = edgePushOf(screen, settings_.scale, top, height);
 		vkCmdPushConstants(commands, edgeLayout_.get(), VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof push, &push);
 		vkCmdDraw(commands, kEdgeCorners, 1, 0, 0);

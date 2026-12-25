@@ -84,6 +84,8 @@ uniform uint marksEdges, hasFog;
 uniform uint fogDensity[8];
 uniform int fogOffset, fogSlope;
 uniform uint fogColor;
+uniform uint laidOver;
+uniform int shakeLines, shakePixels;
 out vec4 outColor;
 uint idAt(ivec2 at) { return uint(texelFetch(ids, at, 0).r * 255.0 + 0.5); }
 vec3 fiveBits(vec3 c) { return floor(c * 31.0 + 0.5); }
@@ -106,17 +108,19 @@ vec3 sixBits(vec3 c) {
 	return five * 2.0 + step(vec3(0.5), five);
 }
 vec3 widened(vec3 five) { return (five * 8.0 + floor(five / 4.0)) / 255.0; }
-// A color under the fog of the pixel at `at`, if it has any.
-vec3 underFog(vec3 color, ivec2 at) {
+// A color under the fog of the pixel at `at`, if it has any, and the picture's share there over what is under it.
+vec4 underFog(vec3 color, ivec2 at) {
 	if (hasFog == 0u || texelFetch(fogs, at, 0).r <= 0.5) {
-		return color;
+		return vec4(color, 1.0);
 	}
 	float density = floor(fogAt(texelFetch(depths, at, 0).r));
 	vec3 fog = sixBits(bytes(fogColor));
-	return widened(floor(floor((sixBits(color) * (128.0 - density) + fog * density) / 128.0) / 2.0));
+	float alpha = floor((31.0 * (128.0 - density) + float(fogColor >> 24) * density) / 128.0);
+	return vec4(widened(floor(floor((sixBits(color) * (128.0 - density) + fog * density) / 128.0) / 2.0)),
+				alpha > 0.5 ? (alpha + 1.0) / 32.0 : 0.0);
 }
 // The color of an edge at a pixel, if it is one: the edge and what is behind it, each under its own fog, half and half.
-bool edgeAt(ivec2 at, out vec3 color) {
+bool edgeAt(ivec2 at, out vec4 color) {
 	uint id = idAt(at);
 	float depth = texelFetch(depths, at, 0).r;
 	int width = textureSize(ids, 0).x;
@@ -127,9 +131,9 @@ bool edgeAt(ivec2 at, out vec3 color) {
 			continue;
 		}
 		if (idAt(next) != id && depth < texelFetch(depths, next, 0).r) {
-			vec3 edge = underFog(bytes(edgeColors[id / 8u]), at);
-			vec3 behind = underFog(texelFetch(colors, next, 0).rgb, next);
-			color = widened(floor((fiveBits(edge) + fiveBits(behind)) / 2.0));
+			vec4 edge = underFog(bytes(edgeColors[id / 8u]), at);
+			vec4 behind = underFog(texelFetch(colors, next, 0).rgb, next);
+			color = vec4(widened(floor((fiveBits(edge.rgb) + fiveBits(behind.rgb)) / 2.0)), (edge.a + behind.a) / 2.0);
 			return true;
 		}
 	}
@@ -137,14 +141,22 @@ bool edgeAt(ivec2 at, out vec3 color) {
 }
 void main() {
 	ivec2 at = ivec2(gl_FragCoord.xy);
-	vec3 color;
+	if (shakeLines != 0) {
+		int band = (at.y - top) / (shakeLines * dsPixel);
+		at.x -= (band % 2 == 0 ? shakePixels : -shakePixels) * dsPixel;
+		if (at.x < 0 || at.x >= textureSize(ids, 0).x) {
+			discard;
+		}
+	}
+	vec4 color;
 	if (marksEdges == 0u || !edgeAt(at, color)) {
-		if (hasFog == 0u || texelFetch(fogs, at, 0).r <= 0.5) {
+		// What is left alone is there already, unless the picture is laid over what is under it.
+		if (laidOver == 0u && (hasFog == 0u || texelFetch(fogs, at, 0).r <= 0.5)) {
 			discard;
 		}
 		color = underFog(texelFetch(colors, at, 0).rgb, at);
 	}
-	outColor = vec4(color, 1.0);
+	outColor = color;
 }
 )";
 // The texture units the edge pass reads the IDs, the depth and the colors from, and its triangle's corners.
@@ -419,6 +431,9 @@ std::expected<void, Error> GlRenderer::makeProgram() {
 	fogOffset_ = gl.GetUniformLocation(edgeProgram_, "fogOffset");
 	fogSlope_ = gl.GetUniformLocation(edgeProgram_, "fogSlope");
 	fogColor_ = gl.GetUniformLocation(edgeProgram_, "fogColor");
+	laidOver_ = gl.GetUniformLocation(edgeProgram_, "laidOver");
+	shakeLines_ = gl.GetUniformLocation(edgeProgram_, "shakeLines");
+	shakePixels_ = gl.GetUniformLocation(edgeProgram_, "shakePixels");
 	return noErrors(gl, "program");
 }
 
@@ -611,7 +626,6 @@ void GlRenderer::drawEdges(const Scene &scene) {
 	gl.Enable(GL_SCISSOR_TEST);
 	gl.BindFramebuffer(GL_FRAMEBUFFER, edgeFrame_);
 	gl.Disable(GL_DEPTH_TEST);
-	gl.UseProgram(edgeProgram_);
 	gl.ActiveTexture(GL_TEXTURE0 + kIdUnit);
 	gl.BindTexture(GL_TEXTURE_2D, ids_);
 	gl.ActiveTexture(GL_TEXTURE0 + kDepthUnit);
@@ -630,6 +644,20 @@ void GlRenderer::drawEdges(const Scene &scene) {
 		const auto bottom = static_cast<GLint>(static_cast<std::size_t>(height) * s);
 		gl.Viewport(0, bottom, width, height);
 		gl.Scissor(0, bottom, width, height);
+		const bool laidOver = isLaidOver(screen);
+		if (laidOver) {
+			// The picture is in the copy: what is under it takes its place, and the pass blends it over that.
+			gl.UseProgram(program_);
+			gl.ClearBufferfv(GL_COLOR, 0, screen.clear.data());
+			gl.UniformMatrix4fv(transform_, 1, GL_FALSE, screen.transform.data());
+			drawBatches(screen.under);
+			gl.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+		}
+		(laidOver ? gl.Enablei : gl.Disablei)(GL_BLEND, 0);
+		gl.UseProgram(edgeProgram_);
+		gl.Uniform1ui(laidOver_, laidOver ? 1 : 0);
+		gl.Uniform1i(shakeLines_, isShaken(screen) ? screen.shake.lines : 0);
+		gl.Uniform1i(shakePixels_, screen.shake.pixels);
 		gl.Uniform1ui(marksEdges_, screen.edges ? 1 : 0);
 		if (screen.edges) {
 			std::array<GLuint, kEdgeColors> colors{};
@@ -642,13 +670,14 @@ void GlRenderer::drawEdges(const Scene &scene) {
 			gl.Uniform1uiv(fogDensity_, static_cast<GLsizei>(density.size()), density.data());
 			gl.Uniform1i(fogOffset_, screen.fog->offset);
 			gl.Uniform1i(fogSlope_, screen.fog->slope);
-			gl.Uniform1ui(fogColor_, packed(screen.fog->color));
+			gl.Uniform1ui(fogColor_, packedColor(*screen.fog));
 		}
 		gl.Uniform1i(edgeStep_, static_cast<GLint>(settings_.scale));
 		gl.Uniform1i(edgeTop_, bottom);
 		gl.Uniform1i(edgeBottom_, bottom + height);
 		gl.DrawArrays(GL_TRIANGLES, 0, kEdgeCorners);
 	}
+	gl.Disablei(GL_BLEND, 0);
 	gl.Enable(GL_DEPTH_TEST);
 	gl.BindFramebuffer(GL_FRAMEBUFFER, frame_);
 }

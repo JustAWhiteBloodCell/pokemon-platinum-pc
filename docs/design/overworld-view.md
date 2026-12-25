@@ -234,6 +234,17 @@ own, and then they are mixed (`likely`, by the same reading). Ours does the same
 the line of zone 89's mat, which has no fog on a floor that has, went from (9, 8, 5) to (3, 3, 3) of 31, beside (2, 2, 2)
 in DeSmuME's picture, 2026-12-25.
 
+The same pass does two more things, for the screens that ask for them (`render_test`, both renderers):
+
+| What | Field | How |
+|---|---|---|
+| A fog that thins | `Fog::alpha`, 31 unless set | the picture's share goes from 32 of 32 to (alpha + 1) of 32 by the fog's thickness |
+| A shake | `Screen::shake`, none unless set | bands of lines are read from beside their place, the first moved right and the next left |
+
+For either, `Screen::under` (the pictures behind the field) is drawn again over the clear color, and the finished picture
+is blended over it. That costs those quads and a blend for each pixel, in the Distortion World and on the 5 shaken frames
+of a step that hurts; no image more. A shake moves the pictures behind the field with it, which the DS would not.
+
 The survey of the ROM's materials: the map blocks' are almost all ID 0 (6,876 of 7,345); building models use 0 (645),
 8 (367), 16 (130) and others. Twinleaf's houses are all 8 over ground of 0, so they get a line; Route 201 has none.
 

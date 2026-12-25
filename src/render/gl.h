@@ -79,7 +79,7 @@ private:
 	[[nodiscard]] std::expected<void, Error> makeProgram();
 	// A program of the two shaders.
 	[[nodiscard]] std::expected<GLuint, Error> link(const char *vertex, const char *fragment);
-	// Edge marking, then fog (types.h, EdgeMarking and Fog), over what was drawn, for the screens that have one.
+	// Edge marking, fog and the shake (types.h), over what was drawn, for the screens that have one.
 	void drawBatches(std::span<const Batch> batches);
 	void drawEdges(const Scene &scene);
 	void drawOver(const Scene &scene);
@@ -94,6 +94,7 @@ private:
 	GLint transform_ = -1, polygonId_ = -1, fogged_ = -1;
 	GLint edgeColors_ = -1, edgeStep_ = -1, edgeTop_ = -1, edgeBottom_ = -1;
 	GLint marksEdges_ = -1, hasFog_ = -1, fogDensity_ = -1, fogOffset_ = -1, fogSlope_ = -1, fogColor_ = -1;
+	GLint laidOver_ = -1, shakeLines_ = -1, shakePixels_ = -1;
 	GLuint array_ = 0, vertices_ = 0, indices_ = 0;
 	bool drawn_ = false;
 	GLsync pictured_ = nullptr;  // signalled when the last picture ended is done

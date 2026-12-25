@@ -310,6 +310,52 @@ void testBasics(const render::Device &device, const render::Settings &settings, 
 		check(p && pixel(*p, open, y) == ground, name + ": none before the fog's offset");
 	}
 
+	// Fog with an alpha and a shake lay the picture over what is under it (types.h, Screen); by default nothing of this
+	// changes a byte.
+	{
+		vertices.clear();
+		indices.clear();
+		quad(vertices, indices, -1, -1, 1, 1, 0.9f, kBlue);
+		quad(vertices, indices, -1, -1, 0, 1, 0.6f, kWhite);
+		quad(vertices, indices, 0, -1, 1, 1, 0.6f, kRed);
+		const std::array<render::Batch, 3> batches{render::Batch{0, 6, {}}, render::Batch{6, 6, {.fogged = true}},
+												   render::Batch{12, 6, {}}};
+		const std::span<const render::Batch> under = std::span(batches).first(1);
+		render::Fog fog;  // black, and all of the color
+		fog.density.fill(127);
+		const auto shown = [&](const std::optional<render::Fog> &with, std::span<const render::Batch> beneath,
+							   render::Shake shake) {
+			return renderer->render(
+				{vertices, indices, {batches, render::kIdentity, {0, 1, 0, 1}, {}, with, {}, beneath, shake}, {}});
+		};
+		const std::uint32_t s = settings.scale, y = height / 2, middle = width / 2;
+		const auto plain = shown({}, {}, {}), thick = shown(fog, {}, {});
+		const auto same = [](const auto &a, const auto &b) { return a && b && a->rgba == b->rgba; };
+		check(same(shown({}, under, {}), plain) && same(shown(fog, under, {}), thick) &&
+				  same(shown({}, under, {10, 0}), plain) && same(shown({}, under, {0, 3}), plain),
+			  name + ": an opaque fog and no shake leave the picture as it was");
+		fog.alpha = 16;
+		p = shown(fog, under, {});
+		check(p && near(pixel(*p, middle / 2, y), {0, 0, 255 * 15 / 32, 255}, 1) && pixel(*p, middle + s, y) == kRed,
+			  name + ": a thin fog lets what is under the picture through");
+		fog.alpha = 0;
+		p = shown(fog, under, {});
+		check(p && pixel(*p, middle / 2, y) == kBlue, name + ": a fog of alpha 0 shows it alone");
+		p = shown(fog, {}, {});
+		check(p && pixel(*p, middle / 2, y) == kGreen, name + ": and the clear color where nothing is under it");
+		// Bands of 10 lines, the first to the right by 3 and the next to the left.
+		p = shown({}, under, {10, 3});
+		for (const std::uint32_t line : {0u, 9u, 20u, 10u, 19u, 191u}) {
+			const bool right = line / 10 % 2 == 0;
+			const std::uint32_t row = line * s, edge = right ? middle + 3 * s : middle - 3 * s;
+			check(p && pixel(*p, edge - 1, row) == kWhite && pixel(*p, edge, row) == kRed,
+				  name + ": a shaken line " + std::to_string(line));
+			check(p && pixel(*p, 0, row) == (right ? kBlue : kWhite) && pixel(*p, 3 * s, row) == kWhite &&
+					  pixel(*p, width - 1, row) == (right ? kRed : kBlue) && pixel(*p, width - 1 - 3 * s, row) == kRed,
+				  name + ": what is under shows at the side it leaves, line " + std::to_string(line));
+		}
+	}
+
 	// A texel of alpha 0 is not drawn at all, not even its depth, as on the DS: a farther quad drawn after it shows.
 	auto clear = renderer->makeTexture({{1, 1}, {255, 255, 255, 0}}, {});
 	check(clear.has_value(), name + ": a transparent texture");
