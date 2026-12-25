@@ -75,7 +75,7 @@ struct ScriptState {
 	// Asked by 693; the field keeps it as its escape point and clears this.
 	std::optional<EscapePoint> escapePoint;
 	// Asked by 540, in order: the roaming Pokémon (0 to kRoamers - 1) to start, for whoever keeps the save to make
-	// and place, and clear this. Play makes none yet (O148).
+	// and place, and clear this.
 	std::vector<std::uint8_t> roamersStarted;
 	// Asked by 387, in order: the berry (1 to kBerries) to plant in the tree the script runs for, for whoever keeps
 	// the save to plant and clear this.

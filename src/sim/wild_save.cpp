@@ -18,7 +18,7 @@ std::unexpected<Error> fail(std::string message) {
 }  // namespace
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 41;
+constexpr std::uint32_t kVersion = 42;
 constexpr unsigned kShiftBit = 1, kOfferedBit = 2;  // the save's style byte
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
@@ -55,6 +55,54 @@ struct Reader {
 };
 
 namespace {
+
+// The roaming Pokémon and the zone of the battle the field met.
+void saveRoamers(std::vector<std::uint8_t> &out, const State &s) {
+	put(out, s.roamers.present, 2);
+	put(out, s.roamers.previous, 2);
+	for (const roamers::Roamer &r : s.roamers.each) {
+		put(out, r.zone, 2);
+		put(out, r.ivs, 4);
+		put(out, r.personality, 4);
+		put(out, r.species, 2);
+		put(out, r.hp, 2);
+		put(out, r.level, 1);
+		put(out, r.status, 1);
+		put(out, r.active ? 1 : 0, 1);
+		put(out, r.entry, 1);
+	}
+	put(out, s.metIn ? 1 : 0, 1);
+	put(out, s.metIn.value_or(0), 2);
+}
+
+Result<void> loadRoamers(Reader &r, State &s) {
+	s.roamers.present = static_cast<std::uint16_t>(r.get(2));
+	s.roamers.previous = static_cast<std::uint16_t>(r.get(2));
+	for (roamers::Roamer &one : s.roamers.each) {
+		one.zone = static_cast<std::uint16_t>(r.get(2));
+		one.ivs = static_cast<std::uint32_t>(r.get(4));
+		one.personality = static_cast<std::uint32_t>(r.get(4));
+		one.species = static_cast<std::uint16_t>(r.get(2));
+		one.hp = static_cast<std::uint16_t>(r.get(2));
+		one.level = static_cast<std::uint8_t>(r.get(1));
+		one.status = static_cast<std::uint8_t>(r.get(1));
+		const auto active = r.get(1);
+		one.active = active == 1;
+		one.entry = static_cast<std::uint8_t>(r.get(1));
+		if (active > 1 || !roamers::sound(one)) {
+			return fail("the wild state has a damaged roaming Pokémon");
+		}
+	}
+	const auto met = r.get(1);
+	const auto zone = static_cast<std::uint16_t>(r.get(2));
+	if (met > 1) {
+		return fail("the wild state has a damaged battle's zone");
+	}
+	if (met == 1) {
+		s.metIn = zone;
+	}
+	return {};
+}
 
 // The boxes: the current box, then each slot's kind (SlotKind) and what it holds.
 enum class SlotKind : std::uint8_t { Empty, Saved, Pokemon };
@@ -237,6 +285,7 @@ std::vector<std::uint8_t> save(const State &s) {
 	put(out, s.field.state, 4);
 	put(out, s.steps, 1);
 	put(out, s.repel, 1);
+	saveRoamers(out, s);
 	put(out, s.friendshipSteps, 2);
 	put(out, s.party.size(), 1);
 	for (const battle::Battler &b : s.party) {
@@ -349,6 +398,9 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	s.field.state = static_cast<std::uint32_t>(r.get(4));
 	s.steps = static_cast<std::uint8_t>(r.get(1));
 	s.repel = static_cast<std::uint8_t>(r.get(1));
+	if (auto roamed = loadRoamers(r, s); !roamed) {
+		return std::unexpected(roamed.error());
+	}
 	s.friendshipSteps = static_cast<std::uint16_t>(r.get(2));
 	const auto members = r.get(1);
 	if (members > partyLimit) {

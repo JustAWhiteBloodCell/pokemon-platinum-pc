@@ -10,6 +10,9 @@ namespace {
 // steps left (+ 0x14F; field-menus.md, Repel).
 constexpr std::size_t dayWordAt = 0x7F24;
 constexpr std::size_t swarmWordAt = 0x7F28, gardenPicksAt = 0x7F30, swarmsStartedAt = 0x8072, repelAt = 0x8073;
+// The roaming Pokémon's zones (+ 0xC8 and + 0xCC), records (+ 0xD0) and entries (+ 0x148).
+constexpr std::size_t roamPresentAt = 0x7FEC, roamPreviousAt = 0x7FF0, roamersAt = 0x7FF4, roamerBytes = 0x14;
+constexpr std::size_t roamerEntriesAt = 0x806C;
 
 // Chatot's recorded cry: a u32, 1 when there is one, then its samples (sound.md, Chatot's recorded cry).
 constexpr std::size_t chatterAt = 0x64EC, chatterCodesAt = chatterAt + 4;
@@ -27,6 +30,20 @@ Result<void> readDaily(Bytes block0, Save &s) {
 	}
 	s.swarmsStarted = block0[swarmsStartedAt];
 	s.repel = block0[repelAt];
+	s.roamPresent = rom::le32(block0, roamPresentAt);
+	s.roamPrevious = rom::le32(block0, roamPreviousAt);
+	for (std::size_t i = 0; i < s.roamers.size(); ++i) {
+		const std::size_t at = roamersAt + roamerBytes * i;
+		s.roamers[i] = {.zone = rom::le32(block0, at),
+						.ivs = rom::le32(block0, at + 4),
+						.personality = rom::le32(block0, at + 8),
+						.species = rom::le16(block0, at + 0xC),
+						.hp = rom::le16(block0, at + 0xE),
+						.level = block0[at + 0x10],
+						.status = block0[at + 0x11],
+						.active = block0[at + 0x12],
+						.entry = block0[roamerEntriesAt + i]};
+	}
 	if (rom::le32(block0, chatterAt) == 1) {
 		const Bytes codes = block0.subspan(chatterCodesAt, chatterBytes);
 		s.chatter.assign(codes.begin(), codes.end());
@@ -48,6 +65,20 @@ void writeDaily(std::uint8_t *block0, const Save &s) {
 	}
 	block0[swarmsStartedAt] = s.swarmsStarted;
 	block0[repelAt] = s.repel;
+	put32(roamPresentAt, s.roamPresent);
+	put32(roamPreviousAt, s.roamPrevious);
+	for (std::size_t i = 0; i < s.roamers.size(); ++i) {
+		const std::size_t at = roamersAt + roamerBytes * i;
+		const Save::Roamer &r = s.roamers[i];
+		put32(at, r.zone);
+		put32(at + 4, r.ivs);
+		put32(at + 8, r.personality);
+		put32(at + 0xC, r.species | std::uint32_t{r.hp} << 16);
+		block0[at + 0x10] = r.level;
+		block0[at + 0x11] = r.status;
+		block0[at + 0x12] = r.active;
+		block0[roamerEntriesAt + i] = r.entry;
+	}
 }
 
 }  // namespace pt::formats

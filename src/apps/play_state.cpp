@@ -363,7 +363,8 @@ sim::wild::When Game::when(const sim::FieldState &field, const script::ScriptSta
 			.month = clock_.last.month,
 			.day = clock_.last.day,
 			.bike = field.ride == sim::Ride::Bike,
-			.swarm = scripts.swarmsStarted && swarmZone(scripts) == field.zone};
+			.swarm = scripts.swarmsStarted && swarmZone(scripts) == field.zone,
+			.partner = script::flag(scripts, script::kCompanionFlag).value_or(false)};
 }
 
 rom::Result<void> Game::endScent(const sim::FieldState &next, script::ScriptState &scripts, sim::wild::State &wild) {

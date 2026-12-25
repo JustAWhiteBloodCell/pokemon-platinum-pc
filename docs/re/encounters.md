@@ -51,6 +51,43 @@ in the record): the day's words 5 and 27 both picked entry 5; slots 2, 3, 4 and 
 the word another entry's, slots 0 and 1 kept their own. That Sweet Scent's slot changes the same way, and that water has
 no swarm slots, is the explainer's reading (`likely`).
 
+### Roaming Pokémon
+
+All `confirmed` by `tools/harness/encounter_roamer.py` unless a line says otherwise (`make` 12 cases, `move` 13, `meet` 9,
+`after` 6, `caught` 3, `ways` 2); the explainer named the routines and the tables.
+
+Save section 25 (block 0 + 0x7F24) keeps: + 0xC8 the player's present zone and + 0xCC the previous one, as the roamers
+saw them (u32); + 0xD0 six records of 0x14 bytes; + 0x148 a byte for each, its entry of the zone table. A record: zone,
+IVs, personality (u32 each), species, HP (u16), level, status, active, a spare byte.
+The engine refuses an active record with no such entry, species or level, and brings its HP between 1 and the most;
+what the game does with such a record is not measured.
+
+The ARM9 lists 29 zones at 0x020EFB44 (u32) and at 0x020EFBB8, 12 bytes an entry, a u16 count and up to five
+neighbours (u16, entries of the first table). Below, a pick of one of n is a draw / (0xFFFF / n + 1).
+
+- **A jump:** a pick of the 29, made again while it is the roamer's own entry or the player's previous zone.
+- **Making one** (command 540): personality (two draws, the low half first), IVs (two draws, 15 bits each), HP full;
+  then a jump from entry 0. It may start in the player's present zone.
+- **Moving:** as the player walks into another zone. With no active roamer, or with flag 0x967 set
+  (a Great Marsh visit), nothing is drawn or written. Else the two zones shift if the new one is not + 0xC8, and each active roamer in order
+  draws: a draw below 0x1000 is a jump; else it goes to its neighbour, or to a pick of them, made again while it is the
+  previous zone. With one neighbour that is the previous zone it jumps. That is on foot across the border (0x02070430):
+  a door and a script's warp (0x02070494) move none, and only shift the two zones (`likely`). Fly and the like make every
+  roamer jump (the explainer's reading, `likely`).
+- **Meeting one:** on grass, after the general and the rate check pass: with an active roamer in the zone, a draw of
+  0x8000 or more meets it, and with two or more a pick says which. Below 0x8000 an ordinary battle's draws follow. A
+  repel keeps off one below the lead's level, and then nothing is met. The battle's Pokémon is the record's: species,
+  level, HP, personality and status. Surfing and Sweet Scent the same, Sweet Scent without the repel, and never with a
+  rod (`likely`, the explainer's reading).
+- **After a wild battle** met by a step: the first active record of the foe's species is cleared to zeros if it fell
+  or was caught, and else takes its HP and status; then every active roamer in the zone jumps. After a foe of no
+  active record's species they do so when a draw / 656 is below 30; the draw (0x022460EB) is made with no roamer active too. The
+  same after Sweet Scent, a rod and deep mud, but not after a lost battle, the Great Marsh's, a honey tree's, a scripted
+  one or a trainer's (the explainer's reading, `likely`).
+
+In play (`sim/roamers.h`): 540's roamers, their moves, meetings and what a battle leaves, and the save's records. Not in
+play: Fly's jump, and the roamer's flight in battle (O148).
+
 ### The general check
 
 `confirmed` by `tools/harness/encounter_date.py` (26 of 26): 40; 70 instead in deep grass (behaviour 3) or on the bike;

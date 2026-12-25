@@ -23,6 +23,7 @@ std::unexpected<Error> fail(std::string message) {
 // battles).
 void endBattle(State &next) {
 	next.battle.reset();
+	next.metIn.reset();
 	next.trainer = 0;
 	next.enemyMember = 0;
 	next.participants = 0;
@@ -224,15 +225,6 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	if (heal && *heal == 0) {
 		turn->healed = healedNow;
 	}
-	if (turn->thrown) {
-		// The throw's picture draws from the field's generator, and once more when the Pokémon breaks free (battle.md,
-		// Catching).
-		next.field.next();
-		next.field.next();
-		if (!turn->thrown->caught) {
-			next.field.next();
-		}
-	}
 	// The trainer's own switch, or one Roar forced (battle-moves.md, Roar and Whirlwind): a new foe to see
 	// and to share.
 	if (const auto in = turn->enemySwitched ? turn->enemySwitched : turn->forcedIn; in) {
@@ -342,6 +334,10 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			battle::findItems(next.party, b.rng, world.battle);
 		}
 		next.last = Outcome::Won;
+	}
+	if (next.metIn && next.last != Outcome::Lost) {
+		const battle::Battler &foe = b.battlers[1];
+		roamers::battleOver(next.roamers, foe, b.caught || foe.hp == 0, *next.metIn, world.roamerWays, next.field);
 	}
 	endBattle(next);
 	state = std::move(next);

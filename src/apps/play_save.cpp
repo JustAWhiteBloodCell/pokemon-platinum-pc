@@ -2,6 +2,7 @@
 #include <format>
 
 #include "apps/play.h"
+#include "apps/play_parts.h"
 #include "formats/text.h"
 
 namespace pt::apps {
@@ -455,6 +456,7 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	clearFrontier(s, scripts_.frontierClears);
 	s.respawn = wild_.respawn;
 	s.repel = wild_.repel;
+	parts::putRoamers(s, wild_.roamers);
 	s.friendshipSteps = wild_.friendshipSteps;
 	s.eggSteps = eggSteps_;
 	s.swarmsStarted = scripts_.swarmsStarted ? 1 : 0;

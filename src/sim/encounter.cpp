@@ -90,6 +90,20 @@ rom::Result<std::optional<WildEncounter>> scentDraw(Lcg &field, const formats::E
 	return slotOf(field, record, hour, swarm);
 }
 
+bool grassGate(Lcg &field, std::uint8_t &steps, std::uint32_t rate, std::uint32_t general) {
+	if (rate == 0) {
+		return false;
+	}
+	const bool early = steps < 5;
+	if (early) {
+		steps += 1;
+	}
+	if (early && bucket(field.next()) >= firstStepsGate) {
+		return false;
+	}
+	return bucket(field.next()) < general && bucket(field.next()) < rate;
+}
+
 rom::Result<std::optional<WildEncounter>> grassStep(Lcg &field, std::uint8_t &steps,
                                                     const formats::EncounterRecord &record, std::uint8_t hour,
                                                     std::uint32_t general, bool swarm) {
@@ -99,14 +113,7 @@ rom::Result<std::optional<WildEncounter>> grassStep(Lcg &field, std::uint8_t &st
 	if (auto ok = measured(hour); !ok) {
 		return std::unexpected(ok.error());
 	}
-	const bool early = steps < 5;
-	if (early) {
-		steps += 1;
-	}
-	if (early && bucket(field.next()) >= firstStepsGate) {
-		return std::optional<WildEncounter>{};
-	}
-	if (bucket(field.next()) >= general || bucket(field.next()) >= record.grassRate) {
+	if (!grassGate(field, steps, record.grassRate, general)) {
 		return std::optional<WildEncounter>{};
 	}
 	return slotOf(field, record, hour, swarm);
@@ -114,22 +121,26 @@ rom::Result<std::optional<WildEncounter>> grassStep(Lcg &field, std::uint8_t &st
 
 std::optional<WildEncounter> waterStep(Lcg &field, std::uint8_t &steps, const formats::WaterTable &table,
 									   std::uint32_t general) {
-	if (table.rate == 0) {
+	if (!waterGate(field, steps, table.rate, general)) {
 		return std::nullopt;
 	}
+	return waterSlotOf(field, table);
+}
+
+bool waterGate(Lcg &field, std::uint8_t &steps, std::uint32_t rate, std::uint32_t general) {
+	if (rate == 0) {
+		return false;
+	}
 	// The steps gate holds while the counter is below 8 - rate / 10 (encounters.md, On water): 7 at rate 10.
-	const std::uint32_t gateEnd = kGateSteps - std::min(kGateSteps, table.rate / kGateRatePerStep);
+	const std::uint32_t gateEnd = kGateSteps - std::min(kGateSteps, rate / kGateRatePerStep);
 	const bool early = steps < gateEnd;
 	if (early) {
 		steps += 1;
 	}
 	if (early && bucket(field.next()) >= firstStepsGate) {
-		return std::nullopt;
+		return false;
 	}
-	if (bucket(field.next()) >= general || bucket(field.next()) >= table.rate) {
-		return std::nullopt;
-	}
-	return waterSlotOf(field, table);
+	return bucket(field.next()) < general && bucket(field.next()) < rate;
 }
 
 std::optional<WildEncounter> waterScent(Lcg &field, const formats::WaterTable &table) {

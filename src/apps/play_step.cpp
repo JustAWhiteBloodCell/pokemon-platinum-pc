@@ -76,6 +76,9 @@ rom::Result<void> Game::frame(const sim::FieldInput &input, bool confirm, bool h
 	if (auto taken = takeScriptChanges(state, scripts, wild); !taken) {
 		return taken;
 	}
+	if (auto started = startRoamers(scripts, wild, *wildWorld_); !started) {
+		return started;
+	}
 	Garden garden = garden_;
 	if (auto changed = takeTreeChanges(garden, scripts, patch, growth_); !changed) {
 		return changed;
@@ -170,6 +173,7 @@ rom::Result<void> Game::frame(const sim::FieldInput &input, bool confirm, bool h
 	if (auto ticked = tickField(state, *next, scripts, garden, clock, wild.field); !ticked) {
 		return ticked;
 	}
+	moveRoamers(state_.zone, state, *next, scripts, wild, wildWorld_->roamerWays);
 	if (next->zone != state.zone) {
 		sim::wild::entered(wild, *wildWorld_, next->zone);
 		const bool rode = distortion_ && sim::distortion::carries(*distortion_, state.distortionField);

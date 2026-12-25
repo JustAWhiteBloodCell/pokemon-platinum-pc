@@ -113,6 +113,11 @@ Result<World> readWorld(const rom::Image &image) {
 		return std::unexpected(meetingDays.error());
 	}
 	world.meetingDays = std::move(*meetingDays);
+	auto roamerWays = formats::readRoamerWays(image);
+	if (!roamerWays) {
+		return std::unexpected(roamerWays.error());
+	}
+	world.roamerWays = std::move(*roamerWays);
 	const fs::Tree tree(image);
 	auto records = tree.archive("fielddata/encountdata/pl_enc_data.narc");
 	if (!records) {

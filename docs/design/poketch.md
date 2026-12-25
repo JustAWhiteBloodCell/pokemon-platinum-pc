@@ -113,8 +113,8 @@ does not play. No app is ever taken away.
   DS writes the marks when the app closes. The player's block shows as a red square, at overlay 25's place for it
   (outdoors the player's, elsewhere the escape point's: `Game::overworldTile`), and each fixed marker shown by its
   variable as a grey one ([poketch-art.md](../re/poketch-art.md), The marking map's places). The roaming Pokémon's
-  dots are drawn at their zones' places from `PoketchText::roamerZones`, which play does not fill yet: play makes no
-  roamers (O148) and does not yet read a loaded save's records. The marks', markers' and dots' own sprites (members
+  dots are drawn at their zones' places from `PoketchText::roamerZones`, which play fills with the active roamers' zones.
+  The marks', markers' and dots' own sprites (members
   118-120) are drawn as squares of our own, and the player's square does not blink.
 
 Random numbers: on the DS the coin toss draws once from the shared generator per toss (heads or tails from bit 0),

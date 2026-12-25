@@ -166,6 +166,10 @@ void writes() {
 	s->swarmWord = 0x282055AA;  // block 0 + 0x7F28, and the word a new day writes with it
 	s->dayWord = 0x12345678;
 	s->swarmsStarted = 1;  // block 0 + 0x8072, 539's mark
+	s->roamPresent = 342;  // + 0x7FEC
+	s->roamers[5] = {.zone = 354, .ivs = 0x15555555, .personality = 0x10203040, .species = 144, .hp = 7, .level = 60,
+					 .status = 0x40, .active = 1, .entry = 9};  // + 0x8058, its entry + 0x8071
+	const formats::Save::Roamer roamer = s->roamers[5];
 	s->gardenPicks = {14, 0};  // block 0 + 0x7F30, the garden's picks
 	s->badges = 0xFF;
 	s->look = 70;  // block 0 +0x83
@@ -249,6 +253,8 @@ void writes() {
 	PT_CHECK(r->onBridge && (rom::le32(rom::Bytes(*out), 0x2858) & 0x10000000) != 0);
 	PT_CHECK(r->registeredItem == kBicycle && r->coins == 9876 && rom::le16(rom::Bytes(*out), 0x88) == 9876);
 	PT_CHECK(r->swarmsStarted == 1 && (*out)[0x8072] == 1);
+	PT_CHECK(r->roamPresent == 342 && r->roamers[5] == roamer && r->roamers[0] == formats::Save::Roamer{});
+	PT_CHECK(rom::le16(rom::Bytes(*out), 0x8064) == 144 && (*out)[0x8068] == 60 && (*out)[0x806A] == 1 && (*out)[0x8071] == 9);
 	PT_CHECK(r->runningShoes == 1 && rom::le16(rom::Bytes(*out), 0x130E) == 1);
 	PT_CHECK(r->swarmWord == 0x282055AA && rom::le32(rom::Bytes(*out), 0x7F28) == 0x282055AA);
 	PT_CHECK(r->dayWord == 0x12345678 && rom::le32(rom::Bytes(*out), 0x7F24) == 0x12345678);

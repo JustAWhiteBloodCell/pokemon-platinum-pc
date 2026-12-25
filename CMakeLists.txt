@@ -80,7 +80,8 @@ add_executable(field_light_test tests/field_light_test.cpp)
 target_link_libraries(field_light_test PRIVATE pt_assets)
 add_test(NAME field_light COMMAND field_light_test)
 # Encounter records, the zone table and species data (docs/re/encounter-tables.md, species.md).
-add_library(pt_species STATIC src/formats/encounters.cpp src/formats/meeting_days.cpp src/formats/species.cpp)
+add_library(pt_species STATIC src/formats/encounters.cpp src/formats/meeting_days.cpp src/formats/roamer_ways.cpp
+	src/formats/species.cpp)
 target_link_libraries(pt_species PUBLIC pt_rom)
 add_executable(encounters_test tests/encounters_test.cpp)
 target_link_libraries(encounters_test PRIVATE pt_species pt_fs)
@@ -462,11 +463,14 @@ target_link_libraries(fishing_test PRIVATE pt_encounter pt_battle)
 add_test(NAME fishing COMMAND fishing_test)
 add_library(pt_wild STATIC src/sim/wild.cpp src/sim/wild_begin.cpp src/sim/wild_choose.cpp src/sim/wild_learn.cpp src/sim/wild_save.cpp
 	src/sim/bag.cpp src/sim/medicine.cpp src/sim/battle_medicine.cpp src/sim/machine.cpp src/sim/form.cpp
-	src/sim/evolution.cpp)
+	src/sim/evolution.cpp src/sim/roamers.cpp)
 target_link_libraries(pt_wild PUBLIC pt_battle pt_boxes pt_encounter pt_fs pt_save)
 add_executable(wild_test tests/wild_test.cpp tests/wild_learn_test.cpp tests/wild_items_test.cpp tests/wild_kinds_test.cpp)
 target_link_libraries(wild_test PRIVATE pt_wild)
 add_test(NAME wild COMMAND wild_test)
+add_executable(roamers_test tests/roamers_test.cpp)
+target_link_libraries(roamers_test PRIVATE pt_wild)
+add_test(NAME roamers COMMAND roamers_test)
 add_executable(battle_play_on_test tests/battle_play_on_test.cpp)
 target_link_libraries(battle_play_on_test PRIVATE pt_wild)
 add_test(NAME battle_play_on COMMAND battle_play_on_test)
@@ -514,7 +518,7 @@ add_test(NAME day_care COMMAND day_care_test)
 add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_zone_music.cpp src/apps/play_actions.cpp src/apps/play_battle.cpp
 	src/apps/play_drawing.cpp src/apps/play_drawing_field.cpp src/apps/play_drawing_league.cpp src/apps/play_drawing_marks.cpp
 	src/apps/play_drawing_water.cpp src/apps/play_drawing_bags.cpp src/apps/play_drawing_floating.cpp src/apps/play_drawing_canalave.cpp src/apps/play_message.cpp
-	src/apps/play_berries.cpp src/apps/play_party.cpp src/apps/play_contest.cpp
+	src/apps/play_berries.cpp src/apps/play_roamers.cpp src/apps/play_party.cpp src/apps/play_contest.cpp
 	src/apps/play_save.cpp src/apps/play_watch.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp src/apps/play_step_end.cpp src/apps/play_tv.cpp src/apps/play_heard.cpp src/apps/play_mud.cpp src/apps/play_drop.cpp src/apps/play_fishing.cpp src/apps/play_journal.cpp
 	src/apps/play_day_care.cpp src/apps/evolution_game.cpp src/apps/play_boxes.cpp src/apps/box_screen.cpp
 	src/apps/play_distortion.cpp src/apps/play_map_block.cpp src/apps/play_frontier.cpp src/apps/play_facility.cpp)

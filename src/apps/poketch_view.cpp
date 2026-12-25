@@ -108,6 +108,11 @@ PoketchText PoketchView::text(const Game &game) const {
 	if (const auto tile = game.overworldTile(); tile && (*tile)[0] >= 0 && (*tile)[1] >= 0) {
 		out.playerBlock = std::array{(*tile)[0] / kBlockTiles, (*tile)[1] / kBlockTiles};
 	}
+	for (const sim::roamers::Roamer &r : game.wild().roamers.each) {
+		if (r.active) {
+			out.roamerZones.push_back(r.zone);
+		}
+	}
 	// Fixed marker n shows while variable 0x4036 + n is not 0 (the explainer's reading, `likely`).
 	for (std::size_t n = 0; n < kFixedMarkers; ++n) {
 		const auto value = script::variable(game.scripts(), static_cast<std::uint16_t>(kFixedMarkerVariable + n));

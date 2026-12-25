@@ -37,4 +37,14 @@ inline double msSince(std::chrono::steady_clock::time_point began) {
 	return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
 }
 
+// 540's starts (script::ScriptState::roamersStarted), made and cleared (play_roamers.cpp).
+[[nodiscard]] rom::Result<void> startRoamers(script::ScriptState &scripts, sim::wild::State &wild,
+											 const sim::wild::World &world);
+// The roaming Pokémon as the player's zone goes from `before` to `state`'s by a script and on to `next`'s by the step.
+void moveRoamers(std::uint16_t before, const sim::FieldState &state, const sim::FieldState &next,
+				 const script::ScriptState &scripts, sim::wild::State &wild, const formats::RoamerWays &ways);
+// The save's records, refused if one is damaged, and back.
+[[nodiscard]] rom::Result<sim::roamers::Roamers> roamersOf(const formats::Save &save);
+void putRoamers(formats::Save &save, const sim::roamers::Roamers &roamers);
+
 }  // namespace pt::apps::parts

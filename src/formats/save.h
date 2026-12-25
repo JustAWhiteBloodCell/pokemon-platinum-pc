@@ -329,6 +329,16 @@ struct Save {
 	std::uint32_t swarmWord = 0;
 	std::uint32_t dayWord = 0;  // the word before it (section 0x19 + 0), which a new day writes with it (sim::daily)
 	std::uint8_t swarmsStarted = 0;
+	// The roaming Pokémon (encounters.md, Roaming Pokémon; section 0x19 + 0xC8 on): the player's zone when they last moved
+	// and the one before, a record each and its entry of the zone table (+ 0x148).
+	struct Roamer {
+		std::uint32_t zone = 0, ivs = 0, personality = 0;
+		std::uint16_t species = 0, hp = 0;
+		std::uint8_t level = 0, status = 0, active = 0, entry = 0;
+		bool operator==(const Roamer &) const = default;
+	};
+	std::uint32_t roamPresent = 0, roamPrevious = 0;
+	std::array<Roamer, 6> roamers{};
 	// The Pokémon Mansion garden's picks of its 16 species, today's then the previous (section 0x19 + 0xC;
 	// script-commands/400-499.md, Commands 492 and 493); 0xFFFF for none.
 	std::array<std::uint16_t, 2> gardenPicks{0xFFFF, 0xFFFF};

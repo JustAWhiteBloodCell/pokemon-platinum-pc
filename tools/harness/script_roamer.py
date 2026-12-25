@@ -66,7 +66,7 @@ def ran(nds: Nds, s: int) -> dict:
 def main() -> int:
     nds = Nds(sys.argv[1], jit=False, battery=ROOT / ".harness/battery/field_timing")
     nds.load(str(sc.HOUSE))
-    zones = {nds.u16(ZONE_TABLE + 2 * k) for k in range(ZONES)}
+    zones = {nds.u32(ZONE_TABLE + 4 * k) for k in range(ZONES)}
     failed = 0
     for s, (species, level) in enumerate(KINDS):
         got = ran(nds, s)

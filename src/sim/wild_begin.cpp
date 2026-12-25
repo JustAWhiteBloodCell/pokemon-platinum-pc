@@ -40,6 +40,7 @@ Result<void> engage(State &next, const World &world, std::size_t fighter, const 
 	next.fighting = static_cast<std::uint8_t>(fighter);
 	next.participants = static_cast<std::uint8_t>(1u << fighter);
 	next.last.reset();
+	next.metIn.reset();
 	return {};
 }
 
@@ -95,14 +96,22 @@ Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uin
 	// Water draws from the record's surf table (encounters.md, On water), land from its grass slots.
 	const formats::EncounterRecord &record = *world.records[id];
 	Result<std::optional<WildEncounter>> met;
+	const bool water = (attributes & waterBit) != 0;
+	std::optional<std::size_t> roamer;
 	constexpr std::uint8_t kDeepGrass = 3;
 	const std::uint32_t general =
 		generalCheck(world.meetingDays, when.month, when.day, when.bike || behaviour == kDeepGrass);
-	if ((attributes & waterBit) != 0) {
-		met = how == Draw::Scent ? waterScent(next.field, record.surf) : waterStep(next.field, next.steps, record.surf, general);
-	} else {
-		met = how == Draw::Scent ? scentDraw(next.field, record, when.hour, when.swarm)
-								 : grassStep(next.field, next.steps, record, when.hour, general, when.swarm);
+	const bool passed = how == Draw::Scent ? (water ? record.surf.rate : record.grassRate) != 0
+						: water			   ? waterGate(next.field, next.steps, record.surf.rate, general)
+										   : grassGate(next.field, next.steps, record.grassRate, general);
+	if (passed && !marshBalls && !when.partner) {
+		roamer = roamers::met(next.roamers, zone, next.field);
+	}
+	if (roamer) {
+		const roamers::Roamer &r = next.roamers.each[*roamer];
+		met = std::optional(WildEncounter{.species = r.species, .level = r.level});
+	} else if (passed) {
+		met = water ? waterScent(next.field, record.surf) : scentDraw(next.field, record, when.hour, when.swarm);
 	}
 	if (!met) {
 		return std::unexpected(met.error());
@@ -124,8 +133,19 @@ Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uin
 		state = std::move(next);
 		return false;
 	}
-	if (auto r = startWild(next, world, *fighter, (*met)->species, (*met)->level, zone, behaviour); !r) {
+	if (roamer) {
+		auto enemy = roamers::pokemonOf(next.roamers.each[*roamer], world.battle);
+		if (!enemy) {
+			return std::unexpected(enemy.error());
+		}
+		if (auto r = engage(next, world, *fighter, *enemy, zone, behaviour); !r) {
+			return std::unexpected(r.error());
+		}
+	} else if (auto r = startWild(next, world, *fighter, (*met)->species, (*met)->level, zone, behaviour); !r) {
 		return std::unexpected(r.error());
+	}
+	if (!marshBalls) {
+		next.metIn = zone;
 	}
 	if (marshBalls) {
 		battle::BattleState &b = *next.battle;
@@ -178,6 +198,7 @@ Result<bool> endCast(State &state, const World &world, std::uint16_t zone, std::
 		if (auto r = engage(next, world, *fighter, *cast.hooked, zone, behaviour); !r) {
 			return std::unexpected(r.error());
 		}
+		next.metIn = zone;
 	}
 	state = std::move(next);
 	return lands;

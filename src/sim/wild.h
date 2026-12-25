@@ -8,6 +8,7 @@
 
 #include "formats/encounters.h"
 #include "formats/item.h"
+#include "formats/roamer_ways.h"
 #include "formats/save.h"
 #include "formats/species.h"
 #include "rom/rom.h"
@@ -17,6 +18,7 @@
 #include "sim/encounter.h"
 #include "sim/evolution_state.h"
 #include "sim/rng.h"
+#include "sim/roamers.h"
 #include "sim/traded.h"
 #include "sim/fishing.h"
 
@@ -52,6 +54,7 @@ struct World {
 	std::vector<std::uint16_t> zoneRecords;  // by zone: a member of pl_enc_data.narc, or Zone::noEncounters
 	std::vector<std::optional<formats::EncounterRecord>> records;  // by member; none if the member does not read
 	formats::MeetingDays meetingDays;  // the days that change how often wild Pokémon are met
+	formats::RoamerWays roamerWays;    // where the roaming Pokémon go
 	battle::Data battle;
 	std::vector<Respawn> respawns;  // by id - 1
 	std::vector<std::uint8_t> itemPockets;  // by item: its bag pocket (sim::bag)
@@ -67,6 +70,7 @@ struct World {
 struct When {
 	std::uint8_t hour = 12, month = 1, day = 1;
 	bool bike = false, swarm = false;
+	bool partner = false;  // someone walks along: no roamer is met
 };
 [[nodiscard]] Result<World> readWorld(const rom::Image &image);
 
@@ -119,6 +123,10 @@ struct State {
 	std::uint8_t steps = 0;  // the game's step counter, see sim::grassStep
 	// A repel's steps left, 0 for none: save block 0x19's byte + 0x14F (field-menus.md, Repel).
 	std::uint8_t repel = 0;
+	roamers::Roamers roamers{};
+	// The zone of the battle that is on, if the field met it (a step, Sweet Scent, a rod or deep mud, but not in the Great
+	// Marsh): its end can move the roamers.
+	std::optional<std::uint16_t> metIn;
 	std::uint16_t friendshipSteps = 0;  // the steps since the last friendship by walking (sim::eggs::befriend)
 	std::vector<battle::Battler> party;  // the player's, in order; battle fields that do not apply are as the save left them
 	std::optional<battle::BattleState> battle;

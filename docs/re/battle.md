@@ -63,7 +63,7 @@ the intro (animation timers, `guess`) and, at the end, Pokérus's two rolls, inf
 `battle_field_rng.py`, a watch on the field generator's word (0x021BFB14) from 5 frames before the first choice: no
 writes in the turns (0 in 4260 and 5040 frames); at the end the two rolls, then one frame later the seed routine (pc
 0x0201D2DE) writes the state of 2 steps before the first roll, the same value in three won wild battles of different
-lengths and seeds, a run and a loss. The engine draws nothing on the field generator in a battle, so it matches;
+lengths and seeds, a run and a loss, and in three catches (Catching, below). The engine draws nothing on the field generator in a battle, so it matches;
 Pokérus is not played (O239).
 
 ## Battlers
@@ -992,8 +992,14 @@ A Pokémon caught in a Heal Ball has full HP and no status (`likely`, the explai
 not catch draws once more (0x022377A3) when the Pokémon breaks free. A write hook on the field generator in six runs
 from `balls-wild-interp.dst`: Poké Balls caught after 4 shakes and failed after 0, 2 and 3 drew 2, 3, 3 and 3; a
 Master Ball (caught after failing its first shake) and an Ultra Ball at 1 HP (no shake draw) drew 2; each draw was the
-generator's next value. A turn with a move drew none. The explainer read the same two calls. The engine makes these
-draws in `sim::wild::choose`.
+generator's next value. A turn with a move drew none. The explainer read the same two calls. These draws are lost: the
+battle's end writes back the state its seed was taken from (The field's generator across a battle), a catch's too; so
+`likely` after a failed throw, however that battle ends, and for the Great Marsh's throws, bait and mud. The engine
+makes none of them. `confirmed` by `encounter_roamer.py caught`, a write hook from 400 frames after the step to
+300 frames after the player is back in the field: three Master Balls at a wild Pokémon, with no roamer, one elsewhere
+and at a roamer. Each time the throw's draws (0x02236FA3, 0x022377A3, 0x02236FA3), Pokérus's two rolls, the write from
+0x0223BF7B of the battle's first state, then in the field the roamers' draw ([encounters.md](encounters.md), Roaming
+Pokémon) and, 29 frames on, the people's (0x02065317, 0x0206533F).
 
 **The catch.** The game adds the wild Pokémon to the end of the party after the Pokédex page and the nickname
 question (No at (128, 140)). In the run that caught Starly at 6 of 13 HP (after a Tackle), the party's third entry
