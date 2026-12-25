@@ -1,8 +1,11 @@
 # Randomness
 
-ROM `CPUE` rev 0, DeSmuME `b549f71b`, JIT unless said, clock fixed at 2026-01-01 12:00:00 unless said. States from
-`tools/harness/make_states.py` ([harness.md](../harness.md)). Scratch scripts of each run are described in words here;
-`nds.py` carries what came of them (`RNG_LCG`, `RNG_MT`, `pin_rng`, `lcg_next`, `lcg_draws`, `rng_seed`).
+The game's two generators (an LCG and a Mersenne twister), their seed, and how runs pin them. ROM `CPUE` rev 0,
+DeSmuME `b549f71b`, JIT unless said, clock fixed at 2026-01-01 12:00:00 unless said. States from
+`tools/harness/make_states.py` ([harness.md](../harness.md)).
+
+Scratch scripts of each run are described in words here; `nds.py` carries what came of them (`RNG_LCG`, `RNG_MT`,
+`pin_rng`, `lcg_next`, `lcg_draws`, `rng_seed`).
 
 ## Findings
 
@@ -17,52 +20,93 @@ ROM `CPUE` rev 0, DeSmuME `b549f71b`, JIT unless said, clock fixed at 2026-01-01
 
 ### G1: the main generator
 
-- **Found**: from a state on the first route with grass, all of main RAM before and after one step (40 frames, holding right) was
-  compared; of the 272 words that changed, one, 0x021BFB14, went from its old value to the new one by exactly five
-  applications of the formula (searched up to 5,000). No other word did.
-- **Proved by writing it**: in more than 150 runs from two states, a chosen value was written to 0x021BFB14 just before a
-  step (`pin_rng`), the step taken, and the word read 16 frames after the tile changed. Every time it held the
-  written value advanced by the formula 3 to 72 times (`lcg_draws`): the game reads this word as its state and
-  writes back the next. A path step takes 3 or 4 draws, a grass step 4 or 5, a step that starts a battle 17 or 72.
-- **Outcome follows the written value**: from the grass state after one step into the grass, values `B9D179E0` and
-  `E5446DD4` give a wild battle on the next step, every time they are written; `2265B1F5`, `91B7584A`, `D8F16ADF`,
-  `CD613E30` never do. Repeated twice each, same results.
-- **Pin right before the step**: waiting 60 frames after the load and then writing the same values changes one of
-  the six outcomes (`B9D179E0` no longer gives a battle). The draws between pin and roll depend on what else runs
-  (people walking nearby draw too). `pin_rng` is meant for the frame before the input under test.
+One draw:
+
+    x' = x * 0x41C64E6D + 0x6073 (mod 2^32)
+
+The game reads the word at 0x021BFB14 as its state and writes back the next. `confirmed`:
+
+| Fact | Run | What it showed |
+|---|---|---|
+| The place | From a state on the first route with grass, all of main RAM compared before and after one step (40 frames, holding right) | Of the 272 words that changed, only 0x021BFB14 went from its old value to the new one by exactly five applications of the formula (searched up to 5,000) |
+| The game reads it and writes back the next | More than 150 runs from two states: a chosen value written to 0x021BFB14 just before a step (`pin_rng`), the step taken, the word read 16 frames after the tile changed | Every time, the written value advanced by the formula 3 to 72 times (`lcg_draws`) |
+| The outcome follows the written value | From the grass state after one step into the grass, values written before the next step; each repeated twice | Same results each time (table below) |
+
+Draws per step, from those runs:
+
+| Step | Draws |
+|---|---|
+| A path step | 3 or 4 |
+| A grass step | 4 or 5 |
+| A step that starts a battle | 17 or 72 |
+
+Value written, and whether the next step gives a wild battle:
+
+| Value | Written (the first runs) | Written 60 frames after the load |
+|---|---|---|
+| `B9D179E0` | battle, every time | no battle |
+| `E5446DD4` | battle, every time | as in the first runs |
+| `2265B1F5`, `91B7584A`, `D8F16ADF`, `CD613E30` | never a battle | as in the first runs |
+
+The 60-frame wait changes one of the six outcomes: the draws between pin and roll depend on what else runs (people
+walking nearby draw too). `pin_rng` is meant for the frame before the input under test.
 
 ### G2: the Mersenne twister
 
-In the engine, `sim::Twister`. Play keeps one in its state, seeded as the field's generator, for the Day Care's egg
-(script-commands/400-499.md, The Day Care); a trade demo's reseed (G6) and a new game's draws do not reach it (O118).
+Standard MT19937; in the engine, `sim::Twister`. The seeding recurrence:
 
-- **Found**: a scan of main RAM for consecutive words that satisfy the twister's seeding recurrence
-  (`w[i] = 1812433253 * (w[i-1] ^ (w[i-1] >> 30)) + i`) finds exactly one run, 623 links long, starting at
-  0x021BFB18, at frames 95, 200, 1,000 and 2,000 of a boot; its first word is the boot seed (below).
-- **Reseeded with G1's seed**: after a new game starts, the first word is `34B121D8`, which is exactly the first word
-  of a twister seeded with the new game's seed `2B0C0990` and twisted once (computed offline from the standard
-  algorithm). Same seed for both generators.
-- **A new game draws from it**: standard MT19937 (`sim::Twister`). After NEW GAME's reseed, its 1st and 2nd outputs
-  go to block 0 0x7F24 and 0x7F28. After the introduction's reseed, the 1st goes to 0x5660 and the 2nd is the trainer
-  id. `confirmed`: both blocks of two harness new games match the engine's byte for byte ([new-game.md](new-game.md)).
-- **A trade reseeds it** (G6): the demo keeps the twister's next output, seeds it with 0x035947D1 for its light
-  streaks, and at its end seeds it with the kept output ([trade.md](trade.md), The twister). `confirmed` from two
-  twister states, the game's and one written before the demo.
-- **Play keeps a twister** (Game::twister_, seeded as the field's generator and saved whole): the Day Care's egg,
-  the Pokétch and 565's filler draw from it. The trade's reseed is not modelled yet.
-- **Who else draws from it** (`likely`, the explainer's reading, out/trade-mt.txt): neither battles nor wild
-  encounters. In ARM9: two draws for a 64-bit id in a 0x154-byte record (0x0202D7B0), one draw kept in a save field
-  (0x02048DAA), a draw mod 3 (0x0206D9C0), and a pick from a list (0x0206E892, 0x0206EED4); in overlay 5, the
-  field's, 61 draws, most from sprite callbacks (`guess`: weather and effect particles, the picture only); 1 to 7
-  draws in each of 14 other overlays, not traced. None of these is traced in the harness. The explainer places
-  the index at 0x02100834 (not yet read in the harness).
-- Where its index lives is not found. `pin_rng` leaves it alone; a run whose outcome turns out to depend on it will
-  need the table written too.
+    w[i] = 1812433253 * (w[i-1] ^ (w[i-1] >> 30)) + i
+
+| Fact | Evidence | Confidence |
+|---|---|---|
+| The table is at 0x021BFB18 | A scan of main RAM for consecutive words that satisfy the seeding recurrence finds exactly one run, 623 links long, starting at 0x021BFB18, at frames 95, 200, 1,000 and 2,000 of a boot; its first word is the boot seed ([G3](#g3-the-seed)) | `confirmed` |
+| It gets the same seed as G1 | After a new game starts, the first word is `34B121D8`: exactly the first word of a twister seeded with the new game's seed `2B0C0990` and twisted once (computed offline from the standard algorithm) | `confirmed` |
+| A new game draws from it (table below) | Both blocks of two harness new games match the engine's byte for byte ([new-game.md](new-game.md)) | `confirmed` |
+| A trade reseeds it (steps below; G6) | Two twister states, the game's and one written before the demo ([trade.md](trade.md), The twister) | `confirmed` |
+
+A new game's draws:
+
+| After the reseed of | Output | Goes to |
+|---|---|---|
+| NEW GAME | 1st | block 0 0x7F24 |
+| NEW GAME | 2nd | block 0 0x7F28 |
+| the introduction | 1st | 0x5660 |
+| the introduction | 2nd | the trainer id |
+
+A trade's demo:
+
+1. Keeps the twister's next output.
+2. Seeds the twister with 0x035947D1 for its light streaks.
+3. At its end, seeds the twister with the kept output.
+
+**Play's twister**: `Game::twister_`, seeded as the field's generator and saved whole. The Day Care's egg
+(script-commands/400-499.md, The Day Care), the Pokétch and 565's filler draw from it. A new game's draws and a trade
+demo's reseed (G6) do not reach it (O118); the trade's reseed is not modelled yet.
+
+**Who else draws from it** (`likely`, the explainer's reading, out/trade-mt.txt): neither battles nor wild
+encounters. None of these is traced in the harness.
+
+| Where | Draws | What |
+|---|---|---|
+| ARM9 0x0202D7B0 | 2 | a 64-bit id in a 0x154-byte record |
+| ARM9 0x02048DAA | 1 | kept in a save field |
+| ARM9 0x0206D9C0 | 1 | mod 3 |
+| ARM9 0x0206E892, 0x0206EED4 | not given | a pick from a list |
+| Overlay 5, the field's | 61 | most from sprite callbacks (`guess`: weather and effect particles, the picture only) |
+| 14 other overlays | 1 to 7 in each | not traced |
+
+**Its index**: where it lives is not found. The explainer places it at 0x02100834 (not yet read in the harness).
+`pin_rng` leaves the twister alone; a run whose outcome turns out to depend on it will need the table written too.
 
 ### G3: the seed
 
-Traced 0x021BFB14 every frame from boot through the title into a new game (inputs: wait 2,000 frames, A, wait 400,
-A, then A every 26 frames), and marked every change that is not an advance by the formula:
+Run: 0x021BFB14 traced every frame from boot through the title into a new game, marking every change that is not an
+advance by the formula. Inputs:
+
+1. Wait 2,000 frames.
+2. A.
+3. Wait 400.
+4. A, then A every 26 frames.
 
 | Clock | Extra wait at the title | Boot (frame 92) | Opening skipped (frame 2,004) | New game (frame) |
 |---|---|---|---|---|
@@ -71,21 +115,38 @@ A, then A every 26 frames), and marked every change that is not an advance by th
 | 2026-01-01 12:00:00 | 101 | `010C001A` | `010C001A` | `2D0C09F6` (2,669) |
 | 2031-03-07 07:05:09 | 0 | `2307001F` | `2307001F` | `4D070995` (2,567) |
 
-- Top byte: month × day + minute + second at that moment (1 + 0 + 0; 1 + 0 + 42 at frame 2,567, 42.9 s; 21 + 5 + 9;
-  21 + 5 + 51). Next byte: the hour. Low half: year − 2000 plus a frame count, 0 at boot and, at the new game, the
-  frame of the reseed minus 145 (2,422, 2,522, 2,524): a count the game starts about 145 frames after power-on.
-- One more frame of waiting moved the reseed by two frames and the count by two: the reseed happens on every other
-  frame there.
-- At frame 93 the word is set to 0 and the opening movie draws from 0, the same on every clock; pressing A to skip
-  the opening sets the boot seed again; starting a new game sets the new seed into both generators.
+The parts of the seed, read from the table:
+
+| Part | Value | Seen |
+|---|---|---|
+| Top byte | month × day + minute + second at that moment | 1 + 0 + 0; 1 + 0 + 42 at frame 2,567, 42.9 s; 21 + 5 + 9; 21 + 5 + 51 |
+| Next byte | the hour | |
+| Low half | year − 2000 plus a frame count | |
+| Frame count | 0 at boot; at the new game, the frame of the reseed minus 145 | 2,422, 2,522, 2,524: a count the game starts about 145 frames after power-on |
+
+When the word is set:
+
+1. Boot (frame 92): the boot seed.
+2. Frame 93: 0. The opening movie draws from 0, the same on every clock.
+3. A to skip the opening: the boot seed again.
+4. Starting a new game: the new seed, into both generators.
+
+- One more frame of waiting at the title moved the reseed by two frames and the count by two: the reseed happens on
+  every other frame there.
 - **What the sum does when a part overflows** (minute + second + month × day past 255, frames past 65,535 into the
   hour byte) is not observed: `likely` it is a plain 32-bit sum, as `rng_seed` computes.
 - Continuing a saved game is not traced; it likely seeds the same way.
 
 ## Tests
 
-- **Pinned runs** (every behaviour comparison): fixed clock, and `pin_rng(value)` on the frame before the input under
-  test. The written value fully decides the draws from then on, given the same state.
-- **Distribution runs** (the `rng` capability): from one save state, N runs each with a different pinned value, one
-  step each; record the outcome. Compare the engine's counts with the harness's by a chi-squared test at p > 0.01, N
-  stated in the test. First run: [encounters.md](encounters.md).
+| Kind | How |
+|---|---|
+| Pinned runs (every behaviour comparison) | Fixed clock, and `pin_rng(value)` on the frame before the input under test. The written value fully decides the draws from then on, given the same state. |
+| Distribution runs (the `rng` capability) | From one save state, N runs each with a different pinned value, one step each; record the outcome. Compare the engine's counts with the harness's by a chi-squared test at p > 0.01, N stated in the test. First run: [encounters.md](encounters.md). |
+
+## Open
+
+- The twister's index in the harness, and who draws from it (O24).
+- Play's twister does not count a new game's draws or a trade's reseed (O118).
+- How G5's battle LCG is seeded.
+- G3's sum when a part overflows; continuing a saved game.
