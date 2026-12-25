@@ -233,7 +233,7 @@ void wholePoses(const fs::Tree &tree) {
 				const formats::JointAnimation *joints = nullptr;
 				assets::PoseOptions more;
 				for (std::size_t a = 0; a < animations->size(); ++a) {
-					if (*plays != assets::Plays::Always && a + 1 != r) {
+					if ((*poses)->rounds.size() > 1 && a + 1 != r) {
 						continue;  // a round of its own
 					}
 					const assets::BuildingAnimation &one = (*animations)[a];
@@ -257,15 +257,15 @@ void wholePoses(const fs::Tree &tree) {
 	std::printf("zone_test: %zu poses put together, %zu wrong; the largest model takes %.2f MB\n", compared, wrong, static_cast<double>(most) / 1e6);
 }
 
-// The models that move (docs/re/moving-models.md): 75 play by themselves by the list, less the three that something
-// starts; and the honey tree and two slopes, which have a round for each animation after the pose at rest.
+// The models that move (docs/re/moving-models.md): 75 play by themselves by the list, less the Pastoria Gym's three
+// switches; and the honey tree and two slopes, which have a round for each animation after the pose at rest.
 void movingModels(const rom::Image &image, const fs::Tree &tree) {
-	constexpr std::uint32_t kModels = 590, kMoving = 72, kStarted = 239, kTree = 26, kSlope = 303, kTunnelSlope = 304;
+	constexpr std::uint32_t kModels = 590, kMoving = 72, kSwitch = 239, kTree = 26, kSlope = 303, kTunnelSlope = 304;
 	std::uint32_t moving = 0;
 	for (std::uint32_t model = 0; model < kModels; ++model) {
 		moving += assets::playsOf(tree, model) == assets::Plays::Always ? 1u : 0u;
 	}
-	PT_CHECK(moving == kMoving && !assets::playsOf(tree, kStarted) && !assets::playsOf(tree, kModels) && !assets::playsOf(tree, 0));
+	PT_CHECK(moving == kMoving && assets::playsOf(tree, kSwitch) == assets::Plays::Switch && !assets::playsOf(tree, kModels) && !assets::playsOf(tree, 0));
 	PT_CHECK(assets::playsOf(tree, kTree) == assets::Plays::Tree && assets::playsOf(tree, kSlope) == assets::Plays::Slope &&
 			 assets::playsOf(tree, kTunnelSlope) == assets::Plays::Slope);
 	// Jubilife City: the same buildings with and without, the moving ones apart, each model's poses made once.

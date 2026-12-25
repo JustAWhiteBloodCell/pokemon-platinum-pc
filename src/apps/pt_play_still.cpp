@@ -261,6 +261,7 @@ int runPicture(const rom::Image &image, const fs::Tree &tree, cache::Store *cach
 		(*drawing)->showFloating(game.floating());
 		(*drawing)->showBadges(game.wild().badges);
 		(*drawing)->showTrees(game.shakingTrees());
+		(*drawing)->showSwitches(game.scripts().waterLevel, game.scripts().waterMove);
 		(*drawing)->showGarden(game.garden().patches);
 		(*drawing)->showWatering(game.scripts().watering);
 		sim::FieldState shownState = game.state();

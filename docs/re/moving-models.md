@@ -18,7 +18,7 @@ The explainer named the manager (field + 0x50, 16 slots of 0x28 bytes, one for e
 75 models have bytes 1 and 0; 37 more have an animation that something starts (doors, stairs, machines). In 70 of the 72
 areas the slots that run are those of the area's building list with bit 0 clear. `confirmed`. The two that differ:
 
-- Area 23 (zone 122): 239, 240 and 241 (members 11-13) wait, set to play once. What starts them is not known.
+- Area 23 (zone 122): 239, 240 and 241 (members 11-13) wait for a press ([The water switches](#the-water-switches)).
 - Area 68 (zone 494): the second animation of 496, its joints (member 49), waits; its textures move.
 
 ## In play
@@ -42,6 +42,15 @@ explainer.
 two moves of their textures, 21 frames each. 4 frames into a step onto 0xDA the first plays, and onto 0xD9 the second:
 once, over 20 frames of it (38 to 40 of the DS), and then the slope is as before. Walking down, the second goes on as the
 first begins. `confirmed` (`slope`).
+
+## The water switches
+
+239, 240 and 241 are the Pastoria Gym's switches, for levels 2, 1 and 0 of its water
+([field-movement.md](field-movement.md#the-pastoria-gym)): their textures change over 15 frames, 0 out and 14 pressed in.
+As the gym is entered the middle one is at 14 and the others at 0. Command 368 on a switch's tile plays that one from 1
+to 14, and at the same time both others from 13 to 0, wherever they were before: a frame every 2 of the DS, the last 26
+after the first. `confirmed` (`switch`). The first comes about 2 frames after the command (`guess`: the 30 frames before
+the water moves less those 28).
 
 ## In the engine
 

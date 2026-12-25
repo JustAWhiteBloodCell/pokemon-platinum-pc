@@ -1,4 +1,5 @@
 // The models that move by themselves, drawn (docs/re/moving-models.md).
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -150,6 +151,31 @@ void sunkInMud(const rom::Image &image, const fs::Tree &tree, const apps::PlayOp
 	PT_CHECK(rowOf(held, kHat) != rowOf(empty, kHat) && rowOf(held, kShoes) == rowOf(empty, kShoes));
 }
 
+// The Pastoria Gym's water switches (zone 122): the level's own is pressed in, and a press turns all of them over 28
+// frames, that one in and the others out (tools/harness/moving_props.py switch).
+void switchesTurn(const rom::Image &image, const fs::Tree &tree, const apps::PlayOptions &base) {
+	constexpr std::size_t kFrames = 15;
+	constexpr std::uint32_t kHigh = 0xEF, kMiddle = 0xF0, kLow = 0xF1;
+	const auto frames = [&](std::uint8_t level, const std::optional<script::WaterMove> &press) {
+		return std::array{apps::switchFrame(kLow, level, press, kFrames), apps::switchFrame(kMiddle, level, press, kFrames),
+						  apps::switchFrame(kHigh, level, press, kFrames)};
+	};
+	PT_CHECK((frames(1, {}) == std::array<std::size_t, 3>{0, 14, 0} && frames(2, {}) == std::array<std::size_t, 3>{0, 0, 14}));
+	PT_CHECK((frames(0, script::WaterMove{1, 2}) == std::array<std::size_t, 3>{1, 13, 13}));
+	PT_CHECK((frames(0, script::WaterMove{1, 27}) == std::array<std::size_t, 3>{13, 1, 1}));
+	PT_CHECK((frames(0, script::WaterMove{1, 90}) == std::array<std::size_t, 3>{14, 0, 0}));
+	auto stage = stageAt(image, tree, base, 122, {17, 11});  // below the middle level's switch
+	if (!stage) {
+		return;
+	}
+	const auto shown = [&](std::uint8_t level, const std::optional<script::WaterMove> &press) {
+		stage->drawing->showSwitches(level, press);
+		return stage->shown(kStart);
+	};
+	const auto in = shown(1, {}), out = shown(0, {});
+	PT_CHECK(in != out && shown(0, script::WaterMove{1, 90}) == out && shown(0, script::WaterMove{1, 0}) == in);
+}
+
 }  // namespace
 
 void modelsMove(const rom::Image &image, const apps::PlayOptions &base) {
@@ -158,6 +184,7 @@ void modelsMove(const rom::Image &image, const apps::PlayOptions &base) {
 	honeyTreeShakes(image, tree, base);
 	slopePlays(image, tree, base);
 	sunkInMud(image, tree, base);
+	switchesTurn(image, tree, base);
 }
 
 }  // namespace pt::play_test

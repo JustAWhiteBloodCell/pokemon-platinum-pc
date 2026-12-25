@@ -62,6 +62,10 @@ inline constexpr std::array<float, 3> kPatchPlace{0, 0, 1};
 [[nodiscard]] float hopHeight(std::uint16_t frame);
 // A ledge's jump: the player's height in pixels on frame `frame` of the jump (field-movement.md, Ledges).
 [[nodiscard]] float jumpHeight(std::uint16_t frame);
+// The frame of its animation a water switch of the Pastoria Gym shows, of `frames`: the level's own is pressed in, at the
+// last. A press plays it there and all others back from there (docs/re/moving-models.md, The water switches).
+[[nodiscard]] std::size_t switchFrame(std::uint32_t model, std::uint8_t level, const std::optional<script::WaterMove> &press,
+									  std::size_t frames);
 // How far below the ground a person standing on a tile of `behaviour` is drawn: in mud and deep snow (field-movement.md,
 // Sunk in mud and snow). `isFree`: the presses freed them from deep mud.
 [[nodiscard]] float sunkBy(std::uint8_t behaviour, bool isFree);
@@ -156,6 +160,11 @@ public:
 	void showRadar(const sim::radar::Radar &radar) { radar_ = radar; }
 	// The player's badges, a bit each: the Hearthome Gym's dark is thinner with its own (play_dark.h).
 	void showBadges(std::uint8_t badges) { badges_ = badges; }
+	// The Pastoria Gym's water level and the press under way, which its switches show.
+	void showSwitches(std::optional<std::uint8_t> level, const std::optional<script::WaterMove> &press) {
+		switchLevel_ = level;
+		switchPress_ = press;
+	}
 	// The honey trees that shake (Game::shakingTrees), looked at as the field or the tree's block loads.
 	void showTrees(const TreeShakes &trees) { trees_ = trees; }
 	// The berry patches as play keeps them: nothing grows in one without them.
@@ -435,6 +444,8 @@ private:
 	// The zone's models that move by themselves (play_drawing_movers.cpp).
 	std::vector<MoverModel> moverModels_;
 	TreeShakes trees_;
+	std::optional<std::uint8_t> switchLevel_;
+	std::optional<script::WaterMove> switchPress_;
 	std::optional<std::array<std::int32_t, 2>> steppedOn_;  // the tile the player last stepped onto
 	std::vector<Mover> movers_;
 	std::size_t moversInView_ = 0;

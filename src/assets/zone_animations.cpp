@@ -13,8 +13,8 @@ namespace {
 
 constexpr const char *kAnimationList = "arc/bm_anime_list.narc";
 constexpr std::string_view kSrtTag = "BTA0", kPatternTag = "BTP0";
-// Models whose entries say they run, and that something else starts (moving-models.md).
-constexpr std::array<std::uint32_t, 3> kStarted{239, 240, 241};
+// Models whose entries say they run, and that a press starts (moving-models.md).
+constexpr std::array<std::uint32_t, 3> kSwitches{239, 240, 241};
 // The model whose joints stand still while its textures move (moving-models.md).
 constexpr std::uint32_t kStillJoints = 496;
 constexpr std::uint32_t kHoneyTree = 26;
@@ -80,15 +80,12 @@ std::optional<Plays> playsOf(const fs::Tree &tree, std::uint32_t model) {
 	// An entry: a byte that is 1 where the model has animations, then one that is 0 where they run by themselves and 2
 	// for the honey tree and the slopes.
 	constexpr std::size_t kHas = 0, kHow = 1;
-	if (std::ranges::contains(kStarted, model)) {
-		return std::nullopt;
-	}
 	const auto entry = tree.member(kAnimationList, model);
 	if (!entry || entry->size() <= kHow || (*entry)[kHas] != 1) {
 		return std::nullopt;
 	}
 	if ((*entry)[kHow] == 0) {
-		return Plays::Always;
+		return std::ranges::contains(kSwitches, model) ? Plays::Switch : Plays::Always;
 	}
 	return model == kHoneyTree						  ? std::optional(Plays::Tree)
 		   : std::ranges::contains(kSlopes, model) ? std::optional(Plays::Slope)
@@ -211,7 +208,7 @@ Result<std::shared_ptr<const ZonePoses>> posesOf(const fs::Tree &tree, cache::St
 	if (frames == 0) {
 		return std::unexpected(Error{"it has no animation"});
 	}
-	if (plays == Plays::Always) {
+	if (plays == Plays::Always || plays == Plays::Switch) {
 		if (auto added = addRound(joints, all, frames); !added) {
 			return std::unexpected(added.error());
 		}
@@ -226,6 +223,7 @@ Result<std::shared_ptr<const ZonePoses>> posesOf(const fs::Tree &tree, cache::St
 		}
 	}
 	out->key = std::move(key);
+	out->model = model;
 	out->plays = plays;
 	out->images = builder.images();
 	out->changes.shrink_to_fit();

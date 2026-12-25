@@ -8,8 +8,9 @@ then after a full-screen menu closed at two times.
 `tree`: the honey tree of zone 353 with each kind of shaking and the edges of the minutes: how many pictures it has in a
 round, 2 at most where it stands still (one is the field's coming).
 `slope`: the slope of zone 356 walked up and down: the frames from each step's start to that of its animation, and how
-long it plays. `tree` and `slope` take about 1 min.
-usage: run.sh moving_props.py ROM [areas] [step] [start] [tree] [slope]
+long it plays. `switch`: the Pastoria Gym's water switches, each pressed by command 368 on its tile: the frame each shows, with the
+water at the level the gym starts with, and at each change from the press on. These three take about 2 min.
+usage: run.sh moving_props.py ROM [areas] [step] [start] [tree] [slope] [switch]
 """
 import struct
 import sys
@@ -28,6 +29,7 @@ FIELD, MANAGER, SLOTS, SLOT, COUNT = 0x80, 0x50, 0x10, 0x28, 16
 OBJECT, USED, MEMBER, PAUSED, WANTED = 0x00, 0x04, 0x0C, 0x10, 0x18
 STARTED = 0x021D3A50  # called for each model of the area's list as the field starts
 ONE, READY = 0x1000, 200
+GYM, SWITCHES, LAST = 122, (13, 12, 11), 14  # the switches' members by the level each sets, and their last frame
 RAM, RAM_END = 0x02000000, 0x02400000
 TOWN, SEA = (3, 176, 764), (172, 848, 599)
 SEA_PART, WIDTH = (130, 158), 256
@@ -39,8 +41,9 @@ PLAYER, MAP_OBJECT, TILE_Z, PLAYING = 0x3C, 0x30, 0x60, 0x290  # PLAYING: the ma
 
 
 class Field:
-    def __init__(self, nds: Nds, zone: int, x: int, z: int, wait: int = 0):
-        """The player in the zone, `wait` frames later than usual."""
+    def __init__(self, nds: Nds, zone: int, x: int, z: int, wait: int = 0, then: tuple = (), ready: int = READY):
+        """The player in the zone, `wait` frames later than usual, `ready` after the warp began. `then`: the script's next
+        command."""
         self.nds, self.frame, self.starts, self.at = nds, 0, [], 0
         nds.load(str(sc.HOUSE))
         sc.keys(nds, sc.TO_HER)
@@ -48,7 +51,7 @@ class Field:
 
         def on73(addr, size):
             self.at = nds.u32(nds.register("r0") + FIELD)
-            nds.write(nds.u32(nds.register("r0") + 8) + 2, words(190, zone, 0, x, z, 1, 2))
+            nds.write(nds.u32(nds.register("r0") + 8) + 2, words(190, zone, 0, x, z, 1, *then, 2))
 
         script = sc.handler(nds, 73)
         nds.hook("exec", script, on73)
@@ -56,7 +59,7 @@ class Field:
         nds.hold("a")
         self.run(4)
         nds.hold()
-        self.run(READY)
+        self.run(ready)
         nds.hook("exec", script, None)
 
     def started(self, addr, size):
@@ -206,6 +209,25 @@ def slope(nds: Nds) -> int:
     return failed
 
 
+def switch(nds: Nds) -> int:
+    failed = 0
+    for pressed, (x, z) in enumerate(((9, 14), (17, 9), (3, 6))):
+        field, rows, at = Field(nds, GYM, x, z, then=(368,), ready=30), [], []
+        for frame in range(180):
+            field.run(1)
+            shown = {member: int(f) for member, f, _, _ in field.slots()}
+            row = [shown.get(member) for member in SWITCHES]
+            if None not in row and row != (rows[-1] if rows else None):
+                rows.append(row)
+                at.append(frame)
+        start = rows.index([0, LAST, 0])  # the frames before are the field's coming
+        want = [[k if level == pressed else LAST - k for level in range(3)] for k in range(1, LAST + 1)]
+        ok = rows[start + 1:] == want and at[-1] - at[start + 1] == 2 * (LAST - 1)
+        failed += not ok
+        print("ok  " if ok else "FAIL", f"level {pressed}: {rows[start:]} over {at[-1] - at[start + 1]} frames", flush=True)
+    return failed
+
+
 def main() -> int:
     nds, failed = Nds(sys.argv[1], jit=False), 0
     if "step" in sys.argv:
@@ -218,6 +240,8 @@ def main() -> int:
         failed += tree(nds)
     if "slope" in sys.argv:
         failed += slope(nds)
+    if "switch" in sys.argv:
+        failed += switch(nds)
     return 1 if failed else 0
 
 

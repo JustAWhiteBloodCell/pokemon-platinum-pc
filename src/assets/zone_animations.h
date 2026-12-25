@@ -38,8 +38,9 @@ using BuildingAnimations = std::array<BuildingAnimation, kDoorAnimations>;
 															std::vector<std::vector<std::uint8_t>> &bytes);
 
 // When a map's building plays its animations: from the moment the field starts, all at once and round and round; one of
-// them round and round while a honey tree shakes; or one once, as a person steps onto a slope.
-enum class Plays : std::uint8_t { Always, Tree, Slope };
+// them round and round while a honey tree shakes; one once, as a person steps onto a slope; or as the Pastoria Gym's water
+// switches are pressed.
+enum class Plays : std::uint8_t { Always, Tree, Slope, Switch };
 // None for a model with no animation, or one that something else starts.
 [[nodiscard]] std::optional<Plays> playsOf(const fs::Tree &tree, std::uint32_t model);
 
@@ -47,6 +48,7 @@ enum class Plays : std::uint8_t { Always, Tree, Slope };
 // as most of a building stands still.
 struct ZonePoses {
 	std::string key;  // the model and the textures it wears
+	std::uint32_t model = 0;  // of build_model.narc
 	Plays plays = Plays::Always;
 	std::vector<ZoneImage> images;
 	std::array<float, 3> low{}, high{};  // the bounds of all poses
@@ -69,7 +71,7 @@ struct ZonePoses {
 		std::size_t shape = 0;
 	};
 	std::vector<Pose> poses;
-	// Always: one round. Else first the pose at rest, then a round for each of the list's animations.
+	// Always and Switch: one round. Else first the pose at rest, then a round for each of the list's animations.
 	struct Round {
 		std::size_t first = 0, count = 0;  // of `poses`
 	};

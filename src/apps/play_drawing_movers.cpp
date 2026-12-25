@@ -44,6 +44,14 @@ bool inView(const render::Matrix &view, const std::array<float, 3> &low, const s
 
 }  // namespace
 
+std::size_t switchFrame(std::uint32_t model, std::uint8_t level, const std::optional<script::WaterMove> &press,
+						std::size_t frames) {
+	const std::size_t last = frames == 0 ? 0 : frames - 1;
+	const std::size_t in = press ? std::min<std::size_t>(press->elapsed / kPoseFrames, last) : last;
+	const bool isPressed = level < script::kWaterSwitches.size() && script::kWaterSwitches[level] == model;
+	return isPressed ? in : last - in;
+}
+
 void PlayDrawing::startField(const sim::FieldState &state, std::uint16_t grid) {
 	const bool jumped = lastTile_ && std::max(std::abs(state.x - (*lastTile_)[0]), std::abs(state.z - (*lastTile_)[1])) > sim::kLeapTiles;
 	if (left_ || lastGrid_ != grid || jumped || state.frames < started_) {
@@ -110,6 +118,9 @@ rom::Result<std::size_t> PlayDrawing::poseOf(const sim::FieldState &state, Mover
 	switch (poses.plays) {
 	case assets::Plays::Always:
 		return looped(0);
+	case assets::Plays::Switch:
+		return poses.rounds[0].first + switchFrame(poses.model, switchLevel_.value_or(script::kStartingWaterLevel),
+												   switchPress_, poses.rounds[0].count);
 	case assets::Plays::Tree: {
 		if (!mover.shakes) {
 			auto zone = tiles_->zoneAt(state.zone, static_cast<std::int32_t>(std::floor(mover.at[0] / kTile)),
