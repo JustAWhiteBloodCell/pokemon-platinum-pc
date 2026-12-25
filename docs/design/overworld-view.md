@@ -202,6 +202,28 @@ Texture choice: every block of Route 201 draws with the textures the game shows,
 Putting the building set first, for blocks or for buildings, changes nothing there. Buildings were not in view, so the
 order for them, and which building texture set an area takes, are still a `guess`.
 
+## Grass over the legs
+
+What the game draws; the engine does not yet (O276). In grass, a card stands in front of everyone's legs. `confirmed`
+by `tools/harness/character_grass.py` (its eight cases and their pictures) where nothing else is said; the models are
+the explainer's reading (`likely`).
+
+| Grass | Tile behaviour | Model of `fldeff.narc` | Texture set | Pattern | Rustle, in updates of 2 frames | Then |
+|---|---|---|---|---|---|---|
+| tall | 0x02 | 0x53, 32 x 32 units | 0 | 0xAA | pictures 1, 2, 3, four each | picture 0 |
+| very tall | 0x03 | 0x59, 16 x 16 units | 8 | 0xB0 | 0 and 1 in turn, two each, 12 in all | picture 0 |
+| marsh | 0xA6, 0xA7 | 0x5A, 16 x 16 units | 9 | 0xB1 | picture 0, two | picture 1 |
+
+- **Where**: on the tile, not on the person. Its foot is 8 units east and 18 south of the tile's north-west corner on
+  the ground, 10 south of a person's middle, so it is nearer and hides the legs. Marsh grass: 7.5, 13 and 8 lower.
+- **When**: as a step onto the tile begins, it starts with the rustle. Someone who stands in grass as the zone loads
+  has the still picture at once.
+- **How long**: until the person starts to leave the tile, but never before the rustle ends. A walked step is 16
+  frames, so a walker has one still rustling behind them.
+- **For whom**: everyone, walking, running or on the bicycle (all seen for the player, walking for another person), and
+  the player with the hidden bit 0x200 set too.
+- `likely`, not run: landing from a jump starts tall grass's rustle, and no other grass's.
+
 ## Translucent parts last
 
 The DS draws translucent polygons after the opaque ones (GBATEK; a `guess` as written there). A model's translucent
