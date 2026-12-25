@@ -399,7 +399,7 @@ What the pass's state holds:
 | Save section 23 + 0xBDB | 0 (484) |
 | Section 23's u16 at + 0 and + 0x95C | 0 (480) |
 
-Of the 4,079 entries of the ROM's command files:
+Of the 4,079 entries of the ROM's command files (the pass of 2026-12-24, 4347607c):
 
 | Outcome | Entries |
 |---|---|
@@ -431,7 +431,8 @@ The 53 that still run: A at every choice menu, 602's prop animation, the lifts' 
 messages between sounds, 388's pose, a 572's or 671's wait past the pass's 64 frames, or file 213's entries 12-15, not
 looked at.
 
-The commands that stop the most entries:
+The commands that stop the most entries, from an older pass (2026-12-08, 25ed661e), not the one above; a new count is
+O295:
 
 | Command | Entries stopped |
 |---|---|
