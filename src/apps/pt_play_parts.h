@@ -55,7 +55,7 @@ struct Args {
 	std::optional<std::array<std::uint16_t, 3>> messageAsked;  // bank, message, page
 	std::optional<std::size_t> messageLetters;
 	apps::MessageBuffers buffers;
-	bool software = false, touring = false, loadNow = false, talk = false, mute = false;
+	bool software = false, touring = false, loadNow = false, noMoments = false, talk = false, mute = false;
 	bool continuing = false;  // --continue
 	bool stopOnError = false;  // --stop-on-error
 	bool clockGiven = false;  // --clock: the RTC's start is options.date, hour, minute and second

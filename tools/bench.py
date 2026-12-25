@@ -8,13 +8,14 @@ software drivers with --software.
 
 usage: bench.py [--software] [--seconds S] [--scale N] [--layout one|both] [--frame N] [--require SPEED]
                 [--rules FOLDER] [--engine lua54|luajit] [--no-draw] [--zone N [--rom ROM]] [--play N [--rom ROM]]
-                [--build-only]
+                [--no-moments] [--build-only]
   --rules FOLDER the step by the Lua rules there (docs/design/scripting.md), not the C++ one; also times reloads
   --frame N      steps drawn for each picture that would be shown (10: 10x on a 60 Hz display)
   --require X    fail unless every interface reaches X times the DS's rate (10: 598 steps a second)
   --zone N       draw zone N of the player's ROM (--rom, or PT_ROM) each step, through the field camera walking across
                  it, instead of the test pattern
   --play N       pt_play from zone N of the player's ROM: R1's benchmark (docs/design/pc.md)
+  --no-moments   with --play, the time machine takes no moments: run with and without it to see what they cost
   --build-only   build what a run needs and stop, so that a run after it only measures
 """
 import argparse
@@ -76,6 +77,7 @@ def main():
 	parser.add_argument("--no-draw", action="store_true")
 	parser.add_argument("--zone", type=int)
 	parser.add_argument("--play", type=int)
+	parser.add_argument("--no-moments", action="store_true")
 	parser.add_argument("--build-only", action="store_true")
 	parser.add_argument("--rom", default=os.environ.get("PT_ROM"))
 	args = parser.parse_args()
@@ -112,6 +114,8 @@ def main():
 			       "--frame", str(args.frame), "--zone", str(args.play), "--rom", str(rom)]
 			if args.software:
 				cmd.append("--software")
+			if args.no_moments:
+				cmd.append("--no-moments")
 		elif rom:
 			cmd += ["--zone", str(args.zone), "--rom", str(rom)]
 		code, out, err = run_bounded(cmd, RUN_TIMEOUT, cwd=ROOT)

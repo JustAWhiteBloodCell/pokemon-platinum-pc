@@ -5,7 +5,7 @@
 // [--look N] [--rules FOLDER] [--api vulkan|opengl] [--mode accurate|enhanced]
 //                [--speed N] [--steps N] [--tour] [--picture OUT.ppm [--talk] [--facing up|down|left|right]
 //                [--break K,F[,L]] [--surf N] [--message B,M,P[,L] [--buffer N=C,C...]]]
-//                [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
+//                [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now] [--no-moments]]
 //                [--software] [--hp-drain game|fast] [--hp-drain-ms N] [--mute]
 //                [--keys S[-E]:K,... with --picture --talk] [--clock YYYY-MM-DDTHH:MM:SS]
 //   --rom       the player's ROM; PT_ROM by default
@@ -47,6 +47,7 @@
 //               prints one line of JSON as pt_bench does. tools/bench.py --play runs it.
 //   --pace N    with --bench, steps at N times the DS's rate, not as fast as they go: stalls as a player meets them
 //   --load-now  scenery is made when it is needed, not ahead on a worker thread: to measure what loading ahead saves
+//   --no-moments  with --bench, the time machine takes no moments: to measure what they cost
 //   --hp-drain  a battle's HP bars drain at the game's rate, or fast in a fixed time (pc.md R5); fast by default
 //   --hp-drain-ms  fast's time, 250 by default
 //   --continue  windowed: answers the title and main menu with CONTINUE each time they come, when there is a save

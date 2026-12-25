@@ -153,7 +153,7 @@ int runBench(const rom::Image &image, const fs::Tree &tree, cache::Store *cache,
 				return fail(stepped.error().message);
 			}
 			machine.record({});
-			if (machine.due()) {
+			if (!args.noMoments && machine.due()) {
 				const auto from = Clock::now();
 				std::vector<std::uint8_t> state = game.save();
 				stateBytes = std::max(stateBytes, state.size());

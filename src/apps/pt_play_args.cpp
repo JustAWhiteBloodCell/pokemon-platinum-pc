@@ -98,6 +98,10 @@ rom::Result<Args> parseArgs(int argc, char **argv) {
 			a.stopOnError = true;
 			continue;
 		}
+		if (arg == "--no-moments") {
+			a.noMoments = true;
+			continue;
+		}
 		if (arg == "--load-now") {
 			loadNow = true;
 			continue;

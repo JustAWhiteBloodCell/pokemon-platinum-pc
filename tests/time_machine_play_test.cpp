@@ -48,27 +48,36 @@ int fight(apps::Game &g, apps::BattlePlay &battle, TimePlay &time) {
 	return steps;
 }
 
+void write(const std::string &path, const render::Picture &picture) {
+	if (std::FILE *f = std::fopen(path.c_str(), "wb")) {
+		std::fprintf(f, "P6 %u %u 255\n", picture.extent.width, picture.extent.height);
+		for (std::size_t i = 0; i < picture.rgba.size(); i += render::kRgbaBytes) {
+			std::fwrite(&picture.rgba[i], 1, 3, f);
+		}
+		std::fclose(f);
+	}
+}
+
 // The chosen moment drawn on a software device, with the panel; into PT_TIME_PICTURES when that is set.
-bool drawn(TimePlay &time, const render::Device &device, const char *name) {
+bool drawn(TimePlay &time, const render::Device &device, const rom::Image &image, const fs::Tree &tree,
+		   const apps::PlayOptions &options, const std::string &name) {
+	constexpr float kAspect = 4.0f / 3;
 	auto renderer = render::Renderer::create(device, render::Settings::accurate());
-	PT_CHECK(renderer.has_value());
-	if (!renderer) {
+	auto field = renderer ? apps::PlayDrawing::create(*renderer, image, tree, nullptr, options)
+						  : std::unexpected(rom::Error{"no renderer"});
+	PT_CHECK(renderer.has_value() && field.has_value());
+	if (!renderer || !field || time.shown() == nullptr) {
 		return false;
 	}
-	auto fight = time.battleScene(*renderer);
 	bool right = false;
-	if (fight && *fight) {
-		auto bare = renderer->render(**fight);
-		auto paneled = renderer->render(time.over(*renderer, **fight));
+	auto fight = time.battleScene(*renderer);
+	auto scene = fight ? std::move(*fight) : (*field)->at(time.shown()->state(), kAspect, time.shown()->box());
+	if (scene) {
+		auto bare = renderer->render(*scene);
+		auto paneled = renderer->render(time.over(*renderer, *scene));
 		right = bare && paneled && bare->rgba != paneled->rgba;
 		if (const char *folder = std::getenv("PT_TIME_PICTURES"); folder != nullptr && paneled) {
-			if (std::FILE *f = std::fopen((std::string(folder) + "/" + name + ".ppm").c_str(), "wb")) {
-				std::fprintf(f, "P6 %u %u 255\n", paneled->extent.width, paneled->extent.height);
-				for (std::size_t i = 0; i < paneled->rgba.size(); i += render::kRgbaBytes) {
-					std::fwrite(&paneled->rgba[i], 1, 3, f);
-				}
-				std::fclose(f);
-			}
+			write(std::string(folder) + "/" + name + ".ppm", *paneled);
 		}
 	}
 	time.forget();
@@ -110,11 +119,13 @@ void play(const rom::Image &image, const render::Device &device, const std::file
 
 	// The screen opens at the newest moment, the battle's; the oldest is in the field.
 	PT_CHECK(time->step(g, press({Action::Rewind})) == TimePlay::Did::Has && time->open());
-	PT_CHECK(time->shown() != nullptr && time->shown()->save() == inBattle && drawn(*time, device, "battle"));
+	PT_CHECK(time->shown() != nullptr && time->shown()->save() == inBattle &&
+			 drawn(*time, device, image, tree, options, "battle"));
 	for (std::size_t i = 1; i < moments.size(); ++i) {
 		PT_CHECK(time->step(g, press({Action::Left})) == TimePlay::Did::Has);
 	}
 	PT_CHECK(time->screen()->at == 0 && time->shown() != nullptr && time->shown()->save() == *moments.front().state);
+	PT_CHECK(drawn(*time, device, image, tree, options, "field"));
 	PT_CHECK(g.save() == inBattle);  // looking changes nothing
 	PT_CHECK(time->step(g, press({Action::Confirm})) == TimePlay::Did::Went && !time->open());
 	PT_CHECK(g.save() == *moments.front().state && !g.battle() && time->machine().step() == moments.front().step);

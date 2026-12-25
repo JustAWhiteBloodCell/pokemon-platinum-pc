@@ -45,7 +45,7 @@ shows the moments of all rings as one list by step, each step once. Two limits h
   2026-12-24), so the 210 places hold about 4 MB. Were they to pass the limit, each ring would keep fewer. In a wild
   battle a state is 22 KB and took 0.7 ms with sanitizers on (`time_machine_play_test`, one fighter each side).
 - **Time:** R1 must hold with the time machine on ([pc.md](pc.md)): `tools/bench.py` steps with it on and prints the
-  states' size and time. Play with and without it is not compared yet. One state took 0.1 to 0.6
+  states' size and time. Its `--no-moments` leaves them out; the two are not compared yet. One state took 0.1 to 0.6
   ms on average and 8.8 ms at worst, on a machine at load 25; it is taken once a second.
 
 A moment is taken only where the state alone brings play back: standing or walking in the field, a script's wait, or
