@@ -359,6 +359,15 @@ public:
 		std::uint8_t ground = 0, time = 0;
 	};
 	[[nodiscard]] BattlePlace battlePlace() const;
+	// What the encounter rule checks for a step onto the player's tile (sim::grassGate, sim::waterGate); none where no
+	// wild Pokémon is met. For a tool that counts them.
+	struct EncounterCheck {
+		std::uint32_t rate = 0, general = 0;
+		bool water = false;
+	};
+	[[nodiscard]] std::optional<EncounterCheck> encounterHere() const;
+	// The place the player's zone belongs to (sim::wild::World::zonePlaces), 0 for none.
+	[[nodiscard]] std::uint8_t placeHere() const { return wildWorld_->placeOf(state().zone); }
 	// The game clock's hour, 0-23.
 	[[nodiscard]] std::uint8_t hour() const { return hour_; }
 	// What an encounter takes from the clock's last reading, the player's ride and today's swarm.
@@ -696,6 +705,7 @@ private:
 	std::array<std::uint8_t, 3> date_{};
 	std::vector<std::uint8_t> saveFile_;
 	bool passages_ = false;  // PlayOptions::passages
+	std::function<void(const std::string &)> passedOver_;  // PlayOptions::passedOver
 	std::optional<std::uint64_t> ropeEnded_;  // the field frame the last Escape Rope ended on (useFade)
 	Heard heard_;
 	mutable std::string scriptError_;  // a record for the player, not state: kept by const runs of level scripts too

@@ -54,6 +54,9 @@ struct PlayOptions {
 	// A battle goes on where a rule is not measured (sim/battle/play_on.h): for pt_play only. Tests and tools leave it
 	// off, so that they see each refusal.
 	bool playOn = false;
+	// Told of each thing passed over by a simpler way: a rule under playOn, and a screen or ride play has not made
+	// (serveAtOnce). Without it the rules go to the error output, each once.
+	std::function<void(const std::string &)> passedOver{};
 	// A walked warp takes its time, with its fades and walks (sim::Passage): for pt_play, as above.
 	bool passages = false;
 	bool onBridge = false;

@@ -52,6 +52,29 @@ Game::BattlePlace Game::battlePlace() const {
 	return place;
 }
 
+// The lookups of sim::wild::arrive, with none of its draws.
+std::optional<Game::EncounterCheck> Game::encounterHere() const {
+	constexpr std::uint8_t kDeepGrass = 3;  // the behaviour (encounters.md, The general check)
+	const sim::wild::World &wild = *wildWorld_;
+	const auto permission = world_->permission(state_.zone, state_.x, state_.z);
+	if (!permission || *permission == sim::FieldWorld::none || state_.zone >= wild.zoneRecords.size()) {
+		return std::nullopt;
+	}
+	const auto behaviour = static_cast<std::uint8_t>(*permission & 0xFF);
+	const std::uint8_t tile = wild.tiles[behaviour];
+	const std::uint16_t id = wild.zoneRecords[state_.zone];
+	if ((tile & sim::wild::encounterBit) == 0 || id >= wild.records.size() || !wild.records[id] ||
+		std::ranges::none_of(wild_.party, sim::battle::able)) {
+		return std::nullopt;
+	}
+	const sim::wild::When now = when(state_, scripts_);
+	EncounterCheck check;
+	check.water = (tile & sim::wild::waterBit) != 0;
+	check.rate = check.water ? wild.records[id]->surf.rate : wild.records[id]->grassRate;
+	check.general = sim::generalCheck(wild.meetingDays, now.month, now.day, now.bike || behaviour == kDeepGrass);
+	return check.rate == 0 ? std::nullopt : std::optional(check);
+}
+
 rom::Result<sim::battle::Turn> Game::choose(const sim::wild::Choice &choice) {
 	sim::wild::State wild = wild_;
 	const bool marsh = wild.battle && wild.battle->marsh;

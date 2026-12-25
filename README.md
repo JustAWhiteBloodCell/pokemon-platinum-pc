@@ -10,8 +10,9 @@ trainer battles, catch Pokémon, shop, trade in the game, use field moves and sa
 Last updated 2026-12-25.
 
 **Overall: 108 of 124 places in story order (87%) have no trainer, wild Pokémon or script command that play refuses**
-(`pt_story`; [story](docs/re/battle.md#coverage)). This does not mean that 87% can be played through: a scripted walk
-from a new game has reached Eterna City, the 24th place, once, with 11 free Repels. A run without help is next.
+(`pt_story`; [story](docs/re/battle.md#coverage)). This does not mean that 87% can be played through: an automatic
+[story walk](docs/design/story-walk.md) without help has played through 12 of the 124 so far, from a new game past the
+first badge, on 5 of 5 seeds.
 
 **Known problems, being fixed.** Where something is not made yet, play drops it, says so and goes on.
 

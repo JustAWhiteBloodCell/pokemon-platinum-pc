@@ -50,6 +50,7 @@ struct Args {
 	render::Settings settings = render::Settings::accurate();
 	apps::PlayOptions options;
 	std::string romPath, picture, savePath;
+	std::string statePath;  // --state
 	std::optional<script::Break> breakShown;
 	std::optional<std::uint64_t> surfShown;  // the picture's player surfing, this many steps in
 	std::optional<std::uint16_t> breakLast;

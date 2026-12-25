@@ -28,6 +28,7 @@
 //   --look N    the player's character by the look table: 0 the boy, 263 the girl; by default the save's
 //   --tour      the input is a fixed walk (apps::Tour) instead of the controls
 //   --picture   runs --steps steps without a window, draws the last, writes it as a PPM picture, and quits
+//   --state     begins from a state pt_walk_story kept (docs/design/story-walk.md), with a new game's save under it
 //   --message   with --picture: writes only the message box's picture for BANK,MESSAGE,PAGE (of pl_msg.narc), the
 //               frame's transparent pixels magenta, for comparing with the game's (tools/harness/message_frame.py);
 //               a fourth number draws only the page's first L letters, as lettersOf counts them
@@ -129,24 +130,32 @@ constexpr const char *kRemovableMedia = "/run/media";
 // The save's name in the data folder when none is given.
 constexpr const char *kSaveFile = "game.sav";
 
-// The battery save in `path`, if there is one: the save and its bytes.
-rom::Result<std::optional<std::pair<formats::Save, std::vector<std::uint8_t>>>> readSaveFile(const std::string &path) {
-	if (path.empty() || !std::filesystem::exists(path)) {
-		return std::nullopt;
-	}
+rom::Result<std::vector<std::uint8_t>> bytesOf(const std::string &path) {
 	std::ifstream file(path, std::ios::binary);
 	std::vector<std::uint8_t> bytes(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>{});
 	if (!file && !file.eof()) {
 		return std::unexpected(rom::Error{"cannot read " + path});
 	}
-	auto read = formats::readSave(bytes);
+	return bytes;
+}
+
+// The battery save in `path`, if there is one: the save and its bytes.
+rom::Result<std::optional<std::pair<formats::Save, std::vector<std::uint8_t>>>> readSaveFile(const std::string &path) {
+	if (path.empty() || !std::filesystem::exists(path)) {
+		return std::nullopt;
+	}
+	auto bytes = bytesOf(path);
+	if (!bytes) {
+		return std::unexpected(bytes.error());
+	}
+	auto read = formats::readSave(*bytes);
 	if (!read) {
 		return std::unexpected(rom::Error{path + ": " + read.error().message});
 	}
 	if (read->fallback != formats::SaveFallback::None) {
 		std::fprintf(stderr, "pt_play: %s: the newest save is damaged or not whole; an older one is loaded\n", path.c_str());
 	}
-	return std::pair{std::move(*read), std::move(bytes)};
+	return std::pair{std::move(*read), std::move(*bytes)};
 }
 
 }  // namespace
@@ -355,6 +364,12 @@ int main(int argc, char **argv) {
 		auto game = apps::Game::create(*image, args.options);
 		if (!game) {
 			return fail(game.error().message);
+		}
+		if (!args.statePath.empty()) {
+			const auto bytes = bytesOf(args.statePath);
+			if (auto loaded = bytes ? (*game)->load(*bytes) : std::unexpected(bytes.error()); !loaded) {
+				return fail(args.statePath + ": " + loaded.error().message);
+			}
 		}
 		if (args.benchSeconds > 0) {
 			return runBench(*image, tree, cache, args, **game);

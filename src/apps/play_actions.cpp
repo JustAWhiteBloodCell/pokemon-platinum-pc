@@ -554,6 +554,10 @@ rom::Result<void> Game::useRepel(std::uint16_t item) {
 	if (!std::ranges::contains(kRepels, item) || item >= wildWorld_->items.size() || wild_.repel != 0) {
 		return std::unexpected(Error{"USE: item " + std::to_string(item) + " is not a repel, or a repel still works"});
 	}
+	const auto held = sim::bag::count(wild_.bag, itemPockets(), item);
+	if (!held || *held == 0) {
+		return std::unexpected(Error{"USE: the bag has no item " + std::to_string(item)});
+	}
 	wild_.repel = wildWorld_->items[item].holdParameter;
 	return {};
 }

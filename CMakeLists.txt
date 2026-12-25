@@ -544,6 +544,16 @@ target_link_libraries(pt_new_save PRIVATE pt_play_core pt_new_game pt_rom)
 # Walks the Distortion World in play from the way in to Giratina (docs/design/distortion-world.md, The walk).
 add_executable(pt_walk_distortion src/apps/pt_walk_distortion.cpp)
 target_link_libraries(pt_walk_distortion PRIVATE pt_play_core)
+# Plays the story through by a list of goals (docs/design/story-walk.md).
+add_library(pt_story_walk_core STATIC src/apps/story_walk.cpp src/apps/story_walk_fight.cpp src/apps/story_walk_ways.cpp
+	src/apps/story_goals.cpp)
+target_link_libraries(pt_story_walk_core PUBLIC pt_play_core pt_new_game)
+add_executable(pt_walk_story src/apps/pt_walk_story.cpp)
+target_link_libraries(pt_walk_story PRIVATE pt_story_walk_core pt_rom)
+add_executable(story_walk_test tests/story_walk_test.cpp)
+target_link_libraries(story_walk_test PRIVATE pt_story_walk_core)
+target_compile_definitions(story_walk_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+add_test(NAME story_walk COMMAND story_walk_test)
 add_executable(play_test tests/play_test.cpp tests/play_movers_test.cpp tests/play_battle_test.cpp tests/play_berries_test.cpp tests/play_field_test.cpp tests/play_passage_test.cpp tests/play_companion_test.cpp
 	tests/play_saves_test.cpp
 	tests/play_screens_test.cpp tests/play_day_care_test.cpp tests/play_scripts_test.cpp tests/play_served_test.cpp tests/play_talk_test.cpp tests/play_distortion_test.cpp

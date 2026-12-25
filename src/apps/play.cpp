@@ -232,9 +232,13 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{"wild encounters: " + wild.error().message});
 	}
 	game->passages_ = options.passages;
+	game->passedOver_ = options.passedOver;
 	if (options.playOn) {
-		sim::battle::playOnIn(wild->battle, [told = std::set<std::string>{}](const std::string &rule) mutable {
-			if (told.insert(rule).second) {
+		sim::battle::playOnIn(wild->battle, [told = std::set<std::string>{}, passed = options.passedOver](
+												const std::string &rule) mutable {
+			if (passed) {
+				passed(rule);
+			} else if (told.insert(rule).second) {
 				std::fprintf(stderr, "pt_play: played on past: %s\n", rule.c_str());
 			}
 		});

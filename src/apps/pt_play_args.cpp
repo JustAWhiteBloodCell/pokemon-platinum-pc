@@ -37,6 +37,7 @@ rom::Result<Args> parseArgs(int argc, char **argv) {
 	auto &romPath = a.romPath;
 	auto &picture = a.picture;
 	auto &savePath = a.savePath;
+	auto &statePath = a.statePath;
 	auto &breakShown = a.breakShown;
 	auto &surfShown = a.surfShown;
 	auto &breakLast = a.breakLast;
@@ -155,6 +156,8 @@ rom::Result<Args> parseArgs(int argc, char **argv) {
 			quitAfter = std::strtoull(value.c_str(), nullptr, 10);
 		} else if (arg == "--picture") {
 			picture = value;
+		} else if (arg == "--state") {
+			statePath = value;
 		} else if (arg == "--keys") {
 			for (std::size_t at = 0; at < value.size();) {
 				const std::size_t comma = std::min(value.find(',', at), value.size());

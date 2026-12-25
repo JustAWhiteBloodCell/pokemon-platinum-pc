@@ -75,5 +75,6 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | frontier | battle frontier, frontier script, frontier facility | docs/re/frontier* docs/design/frontier* src/formats/frontier* src/frontier/* tests/frontier* tools/re/check_frontier* tools/harness/frontier_* src/apps/story_frontier* src/apps/pt_frontier* |
 | distortion-world | distortion world, torn world, plane change | docs/re/distortion-world* docs/design/distortion-world* src/formats/tornworld* src/sim/distortion* tests/distortion* tests/tornworld* tools/re/check_tornworld* tools/harness/distortion_* src/apps/pt_walk_distortion* |
 | map-blocks | map-block kind, gym puzzle, Canalave lifts, Hearthome dark rooms, Veilstone bags | docs/re/map-blocks* docs/design/map-blocks* src/sim/map_block* tests/map_block* tools/harness/map_block_* |
+| story-walk | story walk, played through, goal list | src/apps/story_walk* src/apps/story_goals* src/apps/pt_walk_story* tools/story/* tests/story_walk* tests/story_goals* docs/design/story-walk.md |
 | story-report | story order, refusal report by place | src/apps/pt_story* docs/re/story-order.md tools/harness/story_* |
 | boxes | pc box, box storage, deposit, withdraw, release a Pokémon | docs/re/boxes* docs/design/boxes* src/sim/boxes* src/apps/box_screen* src/apps/box_view* tests/boxes* tests/box_screen* tools/harness/box_* |

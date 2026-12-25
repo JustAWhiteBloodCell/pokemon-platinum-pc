@@ -1,0 +1,122 @@
+# The story's goals in order, for pt_walk_story (docs/design/story-walk.md, The goal list). Numbers only: zones, tiles,
+# flags, variables, trainers, badges. Ways: u, d, l, r. A nurse or grass order says where the party is healed and trained
+# from then on.
+
+stretch  # Twinleaf Town, to the starter
+goal
+	wait 120
+	to 414
+goal
+	to 411
+goal
+	at 105 877 u
+	to 412
+	to 413
+goal party 1
+	to 411
+	to 342
+	at 111 858 u
+	at 113 854 l
+	press
+	to 342
+
+stretch  # Lake Verity, Sandgem Town
+goal
+	to 411
+	to 342
+	to 334
+	to 311
+goal
+	to 334
+	to 342
+	to 418
+	at 163 845 r
+goal
+	to 418
+	nurse 420 8 6 u
+	to 419
+	to 418
+	heal
+
+stretch  # Home and back, Route 202
+goal
+	to 342
+	at 103 849 l
+	to 411
+	to 414
+	talk 0
+goal
+	to 411
+	to 342
+	to 418
+	to 343
+goal
+	at 181 829 l
+goal
+	grass 343 162 805 u
+	to 3
+
+stretch  # Jubilife City
+goal
+	at 175 797 u
+goal
+	nurse 6 8 6 u
+	to 29
+	at 6 4 u
+	press
+goal
+	to 3
+	at 172 777 u
+goal
+	talk 24
+	talk 25
+	talk 27
+	at 163 762 d
+	talk 23
+goal
+	heal
+	train 14
+	heal
+
+stretch  # Route 203, Oreburgh Gate
+goal
+	to 3
+	to 344
+	at 195 760 r
+goal
+	to 258
+	at 6 22 r
+goal
+	to 45
+	at 265 749 r
+
+stretch  # Oreburgh City: the mine and the first badge
+goal
+	nurse 48 8 6 u
+	to 198
+	to 199
+	at 23 17 r
+	talk 0
+goal badge 0
+	to 198
+	to 45
+	heal
+	to 45
+	to 47
+	at 5 19 u
+	at 3 10 d
+	talk 0
+
+stretch  # Back to Jubilife City, the double battle
+goal
+	to 45
+	at 263 750 l
+goal
+	heal
+	to 45
+	to 258
+	to 344
+	to 3
+	at 190 758 l
+goal
+	at 175 744 u

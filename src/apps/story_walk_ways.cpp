@@ -1,0 +1,317 @@
+// The walk's ways (docs/design/story-walk.md, Ways): the scout tries each direction from each tile it can stand on, by
+// play's own rules, and the walk follows what it found.
+#include <algorithm>
+#include <deque>
+#include <format>
+
+#include "apps/story_walk.h"
+
+namespace pt::apps {
+namespace {
+
+using sim::Facing;
+
+constexpr std::array kWays{Facing::Up, Facing::Down, Facing::Left, Facing::Right};
+constexpr int kScoutHold = 16, kScoutFrames = 240;  // frames a direction is held, and a step may take with its warp
+constexpr std::uint32_t kScoutSeed = 0x5C007;
+constexpr std::size_t kMostPlaces = 12000;
+constexpr int kMostSearches = 400;  // of one order: battles and people on the way make it search again
+// Scripts from here on are common ones (game-scripts.md); trainers on the way start one of them each time.
+constexpr std::uint16_t kFirstCommonScript = 2000;
+// A rock that Rock Smash breaks, by its look, and the move.
+constexpr std::uint16_t kRockLook = 85, kRockSmash = 249;
+constexpr int kRockTries = 2;
+constexpr int kZoneScriptTries = 3, kCommonScriptTries = 20;
+
+sim::FieldInput pad(Facing way) {
+	switch (way) {
+	case Facing::Up: return {.dz = -1};
+	case Facing::Down: return {.dz = 1};
+	case Facing::Left: return {.dx = -1};
+	case Facing::Right: return {.dx = 1};
+	}
+	return {};
+}
+
+}  // namespace
+
+StoryWalk::Place StoryWalk::placeOf(const Game &game) {
+	const sim::FieldState &s = game.state();
+	return {s.x, s.z, s.y, s.onBridge};
+}
+
+rom::Result<void> StoryWalk::hold(Facing way) {
+	bool moving = false;
+	for (int k = 0; k < kScoutFrames; ++k) {
+		const bool held = !moving && k < kScoutHold;
+		if (auto done = frame(held ? pad(way) : sim::FieldInput{}, false, false); !done) {
+			return done;
+		}
+		const sim::Motion motion = game_->state().motion;
+		moving = moving || (motion != sim::Motion::Stand && motion != sim::Motion::Turn);
+		if (!held && !busy()) {
+			break;
+		}
+		if (!game_->scripts().contexts.empty() || game_->battle() || game_->doubles()) {
+			break;  // settle() plays it
+		}
+	}
+	return {};
+}
+
+StoryWalk::ScoutEnd StoryWalk::scoutStep(Facing way) {
+	Game &g = *scout_;
+	const std::uint16_t zone = g.state().zone;
+	bool moving = false;
+	for (int k = 0; k < kScoutFrames; ++k) {
+		const bool held = !moving && k < kScoutHold;
+		if (!g.step(held ? pad(way) : sim::FieldInput{})) {
+			return ScoutEnd::Nowhere;
+		}
+		if (g.battle() || g.doubles()) {
+			// The scout only asks where a step leads. Leaving starts the field again, with its level scripts.
+			if (!g.leaveBattle()) {
+				return ScoutEnd::Nowhere;
+			}
+			for (int still = 0; still < kScoutFrames && !g.scripts().contexts.empty(); ++still) {
+				if (!g.step({})) {
+					return ScoutEnd::Nowhere;
+				}
+			}
+			return g.scripts().contexts.empty() ? ScoutEnd::Stands : ScoutEnd::Nowhere;
+		}
+		const sim::FieldState &s = g.state();
+		moving = moving || (s.motion != sim::Motion::Stand && s.motion != sim::Motion::Turn);
+		if (s.zone != zone) {
+			return ScoutEnd::Stands;
+		}
+		if (!g.scripts().contexts.empty()) {
+			return ScoutEnd::Script;
+		}
+		if (!held && s.motion == sim::Motion::Stand && !s.doorExit && !s.passage && s.scripted.empty()) {
+			return ScoutEnd::Stands;
+		}
+	}
+	return ScoutEnd::Nowhere;
+}
+
+rom::Result<StoryWalk::Found> StoryWalk::search(const Aim &aim) {
+	struct From {
+		Place before;
+		Facing way;
+	};
+	const std::uint16_t zone = game_->state().zone;
+	const Place start = placeOf(*game_);
+	std::map<Place, std::optional<From>> from{{start, std::nullopt}};
+	std::map<Place, std::vector<std::uint8_t>> states{{start, game_->save()}};
+	std::deque<Place> open{start};
+	const auto movesTo = [&](Place at) {
+		std::vector<Move> moves;
+		for (auto f = from.at(at); f; f = from.at(f->before)) {
+			moves.push_back({f->way, at});
+			at = f->before;
+		}
+		std::ranges::reverse(moves);
+		return moves;
+	};
+	Found found;
+	if (aim.tile && start.x == (*aim.tile)[0] && start.z == (*aim.tile)[1]) {
+		found.goal = Way{};
+		return found;
+	}
+	while (!open.empty() && from.size() < kMostPlaces) {
+		const Place at = open.front();
+		open.pop_front();
+		const std::vector<std::uint8_t> state = std::move(states.at(at));
+		states.erase(at);
+		for (const Facing way : kWays) {
+			if (auto loaded = scout_->load(state); !loaded) {
+				return std::unexpected(rom::Error{"the scout: " + loaded.error().message});
+			}
+			// Its own draws, never the real game's to come: a way is not picked for the battles it would miss.
+			scout_->pin({.field = kScoutSeed, .steps = std::uint8_t{0}});
+			const ScoutEnd end = scoutStep(way);
+			if (end == ScoutEnd::Nowhere) {
+				continue;
+			}
+			const std::uint16_t now = scout_->state().zone;
+			const Place to = placeOf(*scout_);
+			if (now != zone) {
+				ways_[zone].insert(now);
+				if (aim.zone == now) {
+					found.goal = Way{movesTo(at), way, 0};
+					return found;
+				}
+				continue;
+			}
+			const bool aimed = aim.tile && to.x == (*aim.tile)[0] && to.z == (*aim.tile)[1];
+			if (end == ScoutEnd::Script) {
+				Way there{movesTo(at), way, scout_->scripts().number};
+				if (aimed) {
+					found.goal = std::move(there);
+					return found;
+				}
+				found.scripts.push_back(std::move(there));
+				continue;
+			}
+			if (from.contains(to)) {
+				continue;
+			}
+			from.emplace(to, From{at, way});
+			if (aimed) {
+				found.goal = Way{movesTo(to), std::nullopt, 0};
+				return found;
+			}
+			states.emplace(to, scout_->save());
+			open.push_back(to);
+		}
+	}
+	for (const sim::Person &person : game_->state().people) {
+		if (person.look != kRockLook) {
+			continue;
+		}
+		for (const Facing way : kWays) {
+			const sim::FieldInput to = pad(way);
+			const auto beside = std::ranges::find_if(from, [&](const auto &f) {
+				return f.first.x + to.dx == person.x && f.first.z + to.dz == person.z;
+			});
+			if (beside != from.end()) {
+				found.rocks.push_back({person.id, Way{movesTo(beside->first), way, 0}});
+				break;
+			}
+		}
+	}
+	return found;
+}
+
+StoryWalk::Ended StoryWalk::follow(const Way &way) {
+	const std::uint16_t zone = game_->state().zone;
+	for (const Move &move : way.moves) {
+		if (auto held = hold(move.way); !held) {
+			return std::unexpected(held.error());
+		}
+		const bool stopped = busy();
+		const auto end = settle();
+		if (!end || *end != WalkEnd::Done) {
+			return end;
+		}
+		const Place at = placeOf(*game_);
+		if (stopped || game_->state().zone != zone || at.x != move.to.x || at.z != move.to.z) {
+			return WalkEnd::Done;
+		}
+	}
+	return way.last ? step(*way.last) : WalkEnd::Done;
+}
+
+StoryWalk::Ended StoryWalk::tryAnother(const Found &found, const std::string &why) {
+	const std::uint16_t zone = game_->state().zone;
+	const bool breaks = std::ranges::any_of(game_->wild().party, [](const sim::battle::Battler &member) {
+		return std::ranges::contains(member.moves, kRockSmash);
+	});
+	for (const auto &[person, way] : found.rocks) {
+		if (int &tries = hit_[{zone, person}]; breaks && tries < kRockTries) {
+			++tries;
+			if (const auto went = follow(way); !went || *went != WalkEnd::Done) {
+				return went;
+			}
+			const auto started = tap();
+			return started ? settle() : std::unexpected(started.error());
+		}
+	}
+	for (const Way &way : found.scripts) {
+		int &tries = tried_[{zone, way.script}];
+		if (tries < (way.script < kFirstCommonScript ? kZoneScriptTries : kCommonScriptTries)) {
+			++tries;
+			say(std::format("  into script {} of zone {}", way.script, zone));
+			return follow(way);
+		}
+	}
+	const Place at = placeOf(*game_);
+	return std::unexpected(rom::Error{std::format("{} from zone {} at {},{}", why, zone, at.x, at.z)});
+}
+
+std::uint16_t StoryWalk::nextZone(std::uint16_t to, const std::set<std::uint16_t> &closed) const {
+	const std::uint16_t here = game_->state().zone;
+	std::map<std::uint16_t, std::uint16_t> before{{here, here}};
+	std::deque<std::uint16_t> open{here};
+	while (!open.empty() && !before.contains(to)) {
+		const std::uint16_t at = open.front();
+		open.pop_front();
+		if (const auto next = ways_.find(at); next != ways_.end()) {
+			for (const std::uint16_t zone : next->second) {
+				if ((at != here || !closed.contains(zone)) && before.emplace(zone, at).second) {
+					open.push_back(zone);
+				}
+			}
+		}
+	}
+	if (!before.contains(to)) {
+		return to;  // no way known: a search of this zone may show one
+	}
+	std::uint16_t hop = to;
+	while (before.at(hop) != here) {
+		hop = before.at(hop);
+	}
+	return hop;
+}
+
+StoryWalk::Ended StoryWalk::toZone(std::uint16_t zone) {
+	tried_.clear();
+	hit_.clear();
+	for (int k = 0; k < kMostSearches; ++k) {
+		if (game_->state().zone == zone) {
+			return WalkEnd::Done;
+		}
+		// A search that fails has seen all it can reach here: another way, perhaps learnt from it, may lead round.
+		std::set<std::uint16_t> closed;
+		std::uint16_t hop = nextZone(zone, closed);
+		auto found = search({.zone = hop});
+		while (found && !found->goal && closed.insert(hop).second) {
+			hop = nextZone(zone, closed);
+			if (!closed.contains(hop)) {
+				found = search({.zone = hop});
+			}
+		}
+		if (!found) {
+			return std::unexpected(found.error());
+		}
+		const auto end = found->goal ? follow(*found->goal) : tryAnother(*found, std::format("no way to zone {}", zone));
+		if (!end || *end != WalkEnd::Done) {
+			return end;
+		}
+	}
+	return std::unexpected(rom::Error{std::format("zone {} is not reached after {} searches", zone, kMostSearches)});
+}
+
+StoryWalk::Ended StoryWalk::toTile(std::int32_t x, std::int32_t z) {
+	tried_.clear();
+	hit_.clear();
+	const std::uint16_t zone = game_->state().zone;
+	for (int k = 0; k < kMostSearches; ++k) {
+		if (game_->state().zone != zone) {
+			return std::unexpected(rom::Error{std::format("the way to {},{} left zone {}", x, z, zone)});
+		}
+		if (game_->state().x == x && game_->state().z == z) {
+			return WalkEnd::Done;
+		}
+		auto found = search({.tile = std::array{x, z}});
+		if (!found) {
+			return std::unexpected(found.error());
+		}
+		const bool script = found->goal && found->goal->last;  // the tile starts a script, which may move the player on
+		const auto end = found->goal ? follow(*found->goal) : tryAnother(*found, std::format("no way to {},{}", x, z));
+		if (!end || *end != WalkEnd::Done || script) {
+			return end;
+		}
+	}
+	return std::unexpected(rom::Error{std::format("{},{} is not reached after {} searches", x, z, kMostSearches)});
+}
+
+StoryWalk::Ended StoryWalk::step(Facing way) {
+	if (auto held = hold(way); !held) {
+		return std::unexpected(held.error());
+	}
+	return settle();
+}
+
+}  // namespace pt::apps
