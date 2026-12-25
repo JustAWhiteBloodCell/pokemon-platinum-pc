@@ -344,4 +344,65 @@ void switchInADouble() {
 	PT_CHECK(s.menu == apps::BattleMenu::Commands && s.shown.battlers[0].hp == after.battlers[0].hp);
 }
 
+// A double battle opens (battle-view.md, Opening): the rows, the lines, each side's two balls 25 frames apart and their
+// cries, and the menu with everything at rest.
+void openingInADouble() {
+	const apps::Pacing pacing;
+	const sim::battle::Data d = data();
+	const sim::battle::BattleState single = battle(sim::battle::Kind::Trainer);
+	for (const bool two : {false, true}) {
+		sim::battle::BattleState state;
+		state.kind = sim::battle::Kind::Trainer;
+		state.count = 4;
+		state.twoTrainers = two;
+		state.battlers = {single.battlers[0], single.battlers[1], single.battlers[0], single.battlers[1]};
+		apps::DoubleScreen s = apps::openDouble(state, d);
+		s.trainerNames[0] = {std::vector<std::uint16_t>{1}, std::vector<std::uint16_t>{2}};
+		if (two) {
+			s.trainerNames[1] = {std::vector<std::uint16_t>{3}, std::vector<std::uint16_t>{4}};
+		}
+		s.foeParty = two ? std::array<std::uint8_t, 2>{2, 5} : std::array<std::uint8_t, 2>{4, 0};
+		apps::playDoubleOpening(s, {state.battlers[0], state.battlers[2], state.battlers[0]}, text(), pacing);
+		PT_CHECK(s.opening && s.opening->twoTrainers == two);
+		if (!s.opening) {
+			return;
+		}
+		using enum apps::RowBall;
+		PT_CHECK((s.opening->rows[0] == std::array{Well, Well, Well, Empty, Empty, Empty}));
+		PT_CHECK(s.opening->rows[1] == (two ? std::array{Well, Well, Empty, Well, Well, Well} : std::array{Well, Well, Well, Well, Empty, Empty}));
+		std::vector<int> opens, cries;
+		std::array<int, 4> out{}, boxed{};
+		std::size_t wells = 0, empties = 0;
+		std::vector<std::uint16_t> lines;
+		const formats::Image none;
+		for (int f = 1; f < 10000 && s.menu == apps::BattleMenu::None; ++f) {
+			(void)apps::stepDoubleScreen(s, {}, d, pacing);
+			for (const auto &sound : s.panned) {
+				if (sound.sequence == apps::kBallOpenSound) {
+					opens.push_back(f);
+				}
+			}
+			wells += static_cast<std::size_t>(std::ranges::count(s.sounds, 0x712));
+			empties += static_cast<std::size_t>(std::ranges::count(s.sounds, 0x713));
+			cries.insert(cries.end(), s.cries.size(), f);
+			if (s.line && (lines.empty() || lines.back() != s.line->entry)) {
+				lines.push_back(s.line->entry);
+			}
+			for (std::size_t b = 0; b < 4 && s.opening; ++b) {
+				const apps::BattleStage stage = apps::openingStage(*s.opening, {}, {none, none}, s.balls);
+				out[b] = out[b] == 0 && !stage.pokemon[b].hidden ? f : out[b];
+				boxed[b] = boxed[b] == 0 && stage.hpBoxes[b] == 0 ? f : boxed[b];
+			}
+		}
+		PT_CHECK(s.menu == apps::BattleMenu::Commands && !s.opening && s.asking == 0);
+		// The foes' balls sound as the player's row does: three Pokémon and three empty places twice.
+		PT_CHECK(wells == 6 && empties == 6);
+		PT_CHECK(opens.size() == 4 && opens[1] == opens[0] + 25 && opens[3] == opens[2] + 25);
+		PT_CHECK(cries.size() == 4 && cries[0] == opens[0] + 16 && cries[3] == opens[3] + 16);
+		PT_CHECK(out[1] == opens[0] && out[3] == opens[1] && out[0] == opens[2] && out[2] == opens[3]);
+		PT_CHECK(boxed[1] > opens[1] && boxed[3] == boxed[1] + 12 && boxed[2] == boxed[0] + 12 && boxed[3] < opens[2]);
+		PT_CHECK(lines == (two ? std::vector<std::uint16_t>{992, 991, 978} : std::vector<std::uint16_t>{969, 973, 978}));
+	}
+}
+
 }  // namespace pt::battle_screen_test

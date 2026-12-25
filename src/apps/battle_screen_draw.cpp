@@ -350,7 +350,7 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 	const std::uint16_t page = screen.learn ? screen.learn->page : screen.line ? screen.line->page : std::uint16_t{0};
 	drawn.message = messagePicture(message != nullptr ? *message : formats::Message{}, page, text.font, text.box, buffers);
 	if (screen.opening && opening != nullptr) {
-		drawn.stage = openingStage(*screen.opening, *opening, trainer, screen.balls);
+		drawn.stage = openingStage(*screen.opening, *opening, {trainer, {}}, {screen.balls[0], screen.balls[1], 0, 0});
 	}
 	if (screen.nextFoe && screen.nextFoe->empty) {
 		stageNextFoe(drawn.stage, *screen.nextFoe, opening != nullptr ? *opening : OpeningArt{}, screen.balls[1]);
@@ -426,9 +426,7 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 	if (screen.line) {
 		message = messageOf(text, screen.line->bank, screen.line->entry);
 		if (screen.line->side == kFoeTrainer) {
-			for (std::size_t k = 0; k < 4; ++k) {
-				buffers[k] = screen.trainerNames[k / 2][k % 2];
-			}
+			buffers = doubleOpeningNames(screen, screen.line->entry, text);
 			if (screen.line->entry == kSentOut) {
 				const auto b = static_cast<std::uint8_t>(screen.line->number & 3);
 				std::ranges::copy(screen.trainerNames[trainerOf(screen, b)], buffers.begin());
@@ -458,6 +456,9 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 	const std::uint16_t page = screen.learn ? screen.learn->page : screen.line ? screen.line->page : std::uint16_t{0};
 	drawn.message = messagePicture(message != nullptr ? *message : formats::Message{}, page, text.font, text.box, buffers);
 	const OpeningArt none;
+	if (screen.opening) {
+		drawn.stage = openingStage(*screen.opening, opening != nullptr ? *opening : none, trainers, screen.balls);
+	}
 	for (const NextFoe &next : screen.nextFoes) {
 		if (next.empty) {
 			stageNextFoe(drawn.stage, next, opening != nullptr ? *opening : none, screen.balls[next.battler & 3]);

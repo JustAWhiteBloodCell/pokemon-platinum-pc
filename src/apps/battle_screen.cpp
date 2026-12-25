@@ -139,14 +139,6 @@ BattleScreen openBattle(const BattleState &state, const sim::battle::Data &data,
 	return screen;
 }
 
-namespace {
-
-Beat part(OpeningPart which) {
-	return {.kind = Beat::Kind::Opening, .number = static_cast<std::uint32_t>(which)};
-}
-
-}  // namespace
-
 void playOpening(BattleScreen &screen, const std::vector<Battler> &party, std::size_t foes, const BattleText &text,
 				 const Pacing &pacing) {
 	const bool trainer = screen.shown.kind == sim::battle::Kind::Trainer;

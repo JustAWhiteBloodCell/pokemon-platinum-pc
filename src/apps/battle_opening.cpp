@@ -43,7 +43,10 @@ constexpr std::array<RowPlace, 2> kRows{{{352, 224, 120, 276, 156, 15, 162, 16, 
 
 // The trainers.
 constexpr std::int64_t kTrainerStep = 5, kPictureSize = 80;
-constexpr std::int64_t kFoeTrainerLeft = 152, kFoeTrainerTop = 10, kFoeLeavesFrom = 3, kFoeGoneAfter = 21;
+constexpr std::int64_t kFoeTrainerTop = 10, kFoeLeavesFrom = 3, kFoeGoneAt = 296;
+// The middle of the one trainer's picture, and of each of two.
+constexpr std::int64_t kFoeTrainerAt = 192;
+constexpr std::array<std::int64_t, 2> kFoeTrainersAt{216, 176};
 constexpr std::int64_t kBackLeft = 24, kBackTop = 64, kBackLeavesFrom = 5;
 constexpr std::uint32_t kBackGoneAt = 45;
 // Each picture of the throw and the frame it shows from.
@@ -62,11 +65,11 @@ constexpr std::int64_t kEighth = 0x2000, kFirstEighth = 3;  // the game draws th
 constexpr std::int64_t kFirstOfRound = 2;
 
 // From a throw to the ball's opening, and the HP box's coming; from an opening to the Pokémon's full size.
-constexpr std::array<std::uint32_t, 2> kThrowOpens{kPlayerBallOpensAt, kFoeBallOpensAt}, kThrowBox{98, 114};
+constexpr std::array<std::uint32_t, 2> kThrowOpens{kPlayerBallOpensAt, kFoeBallOpensAt}, kThrowBox{98, 114}, kThrowBoxOfFour{99, 118};
+constexpr std::uint32_t kSecondBoxAfter = 12;
 constexpr std::int64_t kBoxOff = 160, kBoxStep = 24, kBoxMoves = 2;
 
 constexpr std::array<OpeningPart, 2> kThrows{OpeningPart::PlayerThrow, OpeningPart::FoeThrow},
-	kOuts{OpeningPart::PlayerOut, OpeningPart::FoeOut}, kBoxes{OpeningPart::PlayerBox, OpeningPart::FoeBox},
 	kGone{OpeningPart::PlayerRowGone, OpeningPart::FoeRowGone};
 
 std::int8_t panOf(std::size_t side) { return side == 0 ? kCryPanPlayer : kCryPanFoe; }
@@ -175,19 +178,31 @@ void placePlayer(BattleStage &stage, const BattleOpening &opening, const Opening
 	if (frames >= kHeldFrom && frames < kHeldUntil) {
 		placeBall(stage, art.ball[0], 0, left + kPictureSize / 2 + kHandLeft, kBackTop + kPictureSize / 2 + kHandTop);
 	} else {
-		placePlayerBall(stage, art, frames, kHand[0], ballPlace(0, false));
+		placePlayerBall(stage, art.ball[0], frames, kHand[0], ballPlace(0, opening.ofFour));
+		if (opening.ofFour) {
+			placePlayerBall(stage, art.second.empty() ? art.ball[0] : art.second, frames, kHand[0], ballPlace(2, true), kSecondBallAfter);
+		}
 	}
 }
 
-void placeFoe(BattleStage &stage, const BattleOpening &opening, const OpeningArt &art, const formats::Image &trainer) {
+void placeFoe(BattleStage &stage, const BattleOpening &opening, const OpeningArt &art, const std::array<formats::Image, 2> &trainers) {
 	const auto thrown = opening.since(OpeningPart::FoeThrow);
 	const std::int64_t left = thrown ? passes(*thrown, kFoeLeavesFrom) : 0;
-	if (left < kFoeGoneAfter) {
-		place(stage, trainer, kFoeTrainerLeft - stage.slide + kTrainerStep * left, kFoeTrainerTop);
+	for (std::size_t k = opening.twoTrainers ? 2 : 1; k-- > 0;) {  // the first is over the second
+		const std::int64_t x = (opening.twoTrainers ? kFoeTrainersAt[k] : kFoeTrainerAt) + kTrainerStep * left;
+		if (x < kFoeGoneAt) {
+			place(stage, trainers[k], x - kPictureSize / 2 - stage.slide, kFoeTrainerTop);
+		}
 	}
-	if (thrown) {
-		placeFoeBall(stage, art, *thrown, ballPlace(1, false));
+	if (!thrown) {
+		return;
 	}
+	if (opening.ofFour) {
+		// The second lies there as the first does, and opens later.
+		const std::uint32_t second = *thrown < kFoeBallFrom ? *thrown : std::max(kFoeBallFrom, *thrown - std::min(*thrown, kSecondBallAfter));
+		placeFoeBall(stage, art, second, ballPlace(3, true));
+	}
+	placeFoeBall(stage, art, *thrown, ballPlace(1, opening.ofFour));
 }
 
 }  // namespace
@@ -199,12 +214,12 @@ BallPlace ballPlace(std::uint8_t battler, bool ofFour) {
 	return battler == 0 ? BallPlace{kLanding[0], kLanding[1]} : BallPlace{kFoeBallAt[0], kFoeBallAt[1]};
 }
 
-void placePlayerBall(BattleStage &stage, const OpeningArt &art, std::uint32_t frames, std::int64_t hand,
-					 const BallPlace &to) {
-	if (frames >= kFliesFrom && frames < kPlayerBallGone) {
+void placePlayerBall(BattleStage &stage, const std::vector<formats::Image> &pictures, std::uint32_t frames, std::int64_t hand,
+					 const BallPlace &to, std::uint32_t later) {
+	if (frames >= kFliesFrom && frames < kPlayerBallGone + later) {
 		const Flight ball = flightOf(frames - kFliesFrom, hand, to);
 		const std::int64_t pass = std::int64_t{frames - kFliesFrom} / kPassFrames;
-		placeBall(stage, art.ball[0], rollingCell(kFirstOfRound + pass), ball.x, ball.y, {kWhite, ball.white},
+		placeBall(stage, pictures, rollingCell(kFirstOfRound + pass), ball.x, ball.y, {kWhite, ball.white},
 				  static_cast<std::int32_t>(ball.eighths * kEighth));
 	}
 }
@@ -256,6 +271,10 @@ BattleOpening::Heard BattleOpening::step() {
 	for (auto &part : frames) {
 		part = part ? std::optional(*part + 1) : part;
 	}
+	for (std::size_t b = 0; b < outs.size(); ++b) {
+		outs[b] = outs[b] ? std::optional(*outs[b] + 1) : outs[b];
+		boxes[b] = boxes[b] ? std::optional(*boxes[b] + 1) : boxes[b];
+	}
 	Heard out;
 	const auto at = [&](OpeningPart part, std::uint32_t frame) { return since(part) == frame; };
 	const auto sound = [&](std::uint16_t id, std::int8_t pan = 0) { out.sounds.push_back({id, pan, {}}); };
@@ -266,7 +285,7 @@ BattleOpening::Heard BattleOpening::step() {
 		sound(kSecondRushSound);
 	}
 	if (!trainer && at(OpeningPart::Slide, kSlideStands)) {
-		start(OpeningPart::FoeBox);
+		boxes[1] = 0;
 		out.cries.push_back(1);
 	}
 	if (at(OpeningPart::Rows, 1)) {
@@ -277,18 +296,23 @@ BattleOpening::Heard BattleOpening::step() {
 			// The foe's are heard a pass later.
 			const std::int64_t stop = stopsAt(kRows[side], static_cast<std::int64_t>(n)) + static_cast<std::int64_t>(side);
 			if (at(OpeningPart::Rows, static_cast<std::uint32_t>(stop * kPassFrames))) {
-				sound(rows[side][n] == RowBall::Empty ? kEmptySound : kBallSound);
+				// The foe's balls too are heard by the player's row (battle-view.md, Opening).
+				sound(rows[0][n] == RowBall::Empty ? kEmptySound : kBallSound);
 			}
 		}
-		if (at(kThrows[side], kThrowOpens[side])) {
-			start(kOuts[side]);
+	}
+	for (std::size_t b = 0; b < (ofFour ? 4u : 2u); ++b) {
+		const std::size_t side = b % 2;
+		const std::uint32_t later = b < 2 ? 0 : 1;
+		if (at(kThrows[side], kThrowOpens[side] + later * kSecondBallAfter)) {
+			outs[b] = 0;
 			sound(kBallOpenSound, panOf(side));
 		}
-		if (at(kThrows[side], kThrowBox[side])) {
-			start(kBoxes[side]);
+		if (at(kThrows[side], (ofFour ? kThrowBoxOfFour : kThrowBox)[side] + later * kSecondBoxAfter)) {
+			boxes[b] = 0;
 		}
-		if (at(kOuts[side], kGrownAt)) {
-			out.cries.push_back(static_cast<std::uint8_t>(side));
+		if (outs[b] == kGrownAt) {
+			out.cries.push_back(static_cast<std::uint8_t>(b));
 		}
 	}
 	return out;
@@ -322,8 +346,8 @@ Result<OpeningArt> readOpeningArt(const fs::Tree &tree, const BallColors &colors
 	return out;
 }
 
-BattleStage openingStage(const BattleOpening &opening, const OpeningArt &art, const formats::Image &foeTrainer,
-						 std::array<std::uint16_t, 2> balls) {
+BattleStage openingStage(const BattleOpening &opening, const OpeningArt &art, const std::array<formats::Image, 2> &foeTrainers,
+						 const std::array<std::uint16_t, 4> &balls) {
 	BattleStage stage;
 	if (const auto slid = opening.since(OpeningPart::Slide)) {
 		const std::int64_t left = kSlidePasses - std::min(passes(*slid, kSlideFrom), kSlidePasses);
@@ -335,19 +359,15 @@ BattleStage openingStage(const BattleOpening &opening, const OpeningArt &art, co
 			stage.pokemon[1].tint = {kBlack, static_cast<std::uint8_t>(std::max<std::int64_t>(0, kFoeDark - passes(*slid, kFoeLitFrom)))};
 		}
 	}
-	for (std::size_t side = 0; side < 2; ++side) {
-		stage.hpBoxes[side].reset();
-		if (const auto boxed = opening.since(kBoxes[side])) {
-			stage.hpBoxes[side] = boxComing(*boxed);
-		}
-		if (side == 1 && !opening.trainer) {
+	for (std::size_t b = 0; b < (opening.ofFour ? 4u : 2u); ++b) {
+		stage.hpBoxes[b] = opening.boxes[b] ? boxComing(*opening.boxes[b]) : std::nullopt;
+		if (b == 1 && !opening.trainer) {
 			continue;
 		}
-		const auto out = opening.since(kOuts[side]);
-		stage.pokemon[side] = out ? grownOut(art.colors, balls[side], *out) : PokemonShown{.hidden = true};
+		stage.pokemon[b] = opening.outs[b] ? grownOut(art.colors, balls[b], *opening.outs[b]) : PokemonShown{.hidden = true};
 	}
 	if (opening.trainer) {
-		placeFoe(stage, opening, art, foeTrainer);
+		placeFoe(stage, opening, art, foeTrainers);
 	}
 	placePlayer(stage, opening, art);
 	placeRows(stage, opening, art);

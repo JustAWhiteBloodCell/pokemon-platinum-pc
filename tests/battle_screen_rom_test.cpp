@@ -377,7 +377,7 @@ void doubleFromScript(const rom::Image &image, const fs::Tree &tree, const rende
 	const std::vector<std::uint8_t> before = g.save();
 	bool drawnRight = false, askedSecond = false;
 	std::string refused;
-	for (int frames = 0; frames < 200 && refused.empty(); ++frames) {
+	for (int frames = 0; frames < 20000 && refused.empty(); ++frames) {
 		const auto &screen = play->doubleScreen();
 		if (screen && screen->menu == apps::BattleMenu::Targets && screen->asking == 0) {
 			drawnRight = drawnRight || drawnAsPicture(*play, device);

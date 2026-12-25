@@ -63,7 +63,7 @@ BattleOpening with(OpeningPart part, std::uint32_t frames, bool trainer = true) 
 }
 
 apps::BattleStage stageOf(const BattleOpening &opening) {
-	return apps::openingStage(opening, squares(), square(80), {4, 4});
+	return apps::openingStage(opening, squares(), {square(80), square(80)}, {4, 4, 4, 4});
 }
 
 }  // namespace
@@ -161,7 +161,9 @@ void openingParts() {
 	const apps::BattleStage out = stageOf(thrown);
 	PT_CHECK(!out.pokemon[0].hidden && out.pokemon[0].size == apps::kFullPokemonSize && out.pokemon[0].tint.amount == 0);
 	PT_CHECK(out.hpBoxes[0] == 0);
-	PT_CHECK(stageOf(with(OpeningPart::FoeOut, 8)).pokemon[1].size == 128);
+	BattleOpening growing = with(OpeningPart::FoeThrow, 54);
+	growing.outs[1] = 8;
+	PT_CHECK(stageOf(growing).pokemon[1].size == 128);
 
 	// Eggs are left out of a row, and the rest move up.
 	std::vector<sim::battle::Battler> party(4);

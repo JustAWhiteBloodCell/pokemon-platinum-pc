@@ -38,6 +38,8 @@ constexpr std::uint16_t kWildAppeared = 965, kChallenged = 969, kSentOut = 972, 
 						kNotVery = 779, kSuper = 780, kGotAway = 781, kFoeFled = 784, kNoBallsLeft = 850, kWatching = 849, kNoRunning = 793, kGained = 1,
 						kNoItems = 593, kForfeitQuestion = 955, kForfeited = 956, kYesNoWords = 940,
 						kBoosted = 2, kGrew = 3, kLearnt = 4, kSwitchQuestion = 835, kSwitchWords = 1215, kCancelWord = 928, kThrew = 857, kBrokeFree = 863, kCaught = 867;
+// A double battle's opening: two trainers' challenge, one trainer's two Pokémon, two trainers' and the player's.
+constexpr std::uint16_t kBothChallenged = 992, kSentBoth = 973, kEachSent = 991, kGoBoth = 978;
 
 // Where a menu's four entries are drawn, in rows of two (Fight and Bag over Pokémon and Run; the moves; the double
 // battle's targets): each column's and row's text, its left edge and top. The cursor is drawn kCursorLead to the left
@@ -296,6 +298,10 @@ void stepLateCries(Screen &screen) {
 	std::erase_if(screen.lateCries, [](const LateCry &late) { return late.frames == 0; });
 }
 
+inline Beat part(OpeningPart which) {
+	return {.kind = Beat::Kind::Opening, .number = static_cast<std::uint32_t>(which)};
+}
+
 inline Beat wait(std::uint32_t frames) {
 	return {Beat::Kind::Wait, 0, 0, 0, 0, frames};
 }
@@ -385,6 +391,9 @@ Leaving leavingOf(const std::deque<Beat> &beats, std::uint32_t beatFrame, std::u
 
 // Which of the foes' trainers, 0 or 1, foe `battler` is: one trainer has both.
 std::size_t trainerOf(const DoubleScreen &screen, std::uint8_t battler);
+
+// What the names in `entry` stand for, a line of a double battle's opening or another with the foes' trainers' names.
+MessageBuffers doubleOpeningNames(const DoubleScreen &screen, std::uint16_t entry, const BattleText &text);
 
 // The party member `member` as `state` has it on `side`'s bench.
 std::optional<Battler> benched(const BattleState &state, std::uint8_t side, std::uint8_t member);

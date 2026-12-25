@@ -166,7 +166,7 @@ void stageOwnSwitch(BattleStage &stage, const OwnSwitch &own, const OpeningArt &
 	shown.hidden = true;
 	box.reset();
 	if (now + kPlayerBallOpensAt >= opens) {
-		placePlayerBall(stage, art, now + kPlayerBallOpensAt - opens, kHandLeft, ballPlace(own.battler, own.ofFour));
+		placePlayerBall(stage, art.ball[0], now + kPlayerBallOpensAt - opens, kHandLeft, ballPlace(own.battler, own.ofFour));
 	}
 	if (now >= opens + kOutToGrow) {
 		shown = grownOut(art.colors, ball, now - opens - kOutToGrow);

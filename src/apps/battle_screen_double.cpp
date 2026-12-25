@@ -247,6 +247,85 @@ void cryFoes(DoubleScreen &screen, const Pacing &pacing) {
 	screen.beats.insert(screen.beats.begin(), beats.begin(), beats.end());
 }
 
+namespace {
+
+// The frames a line of a double battle's opening stays once its letters are out: a page before another, two trainers'
+// line about their Pokémon, one trainer's; and the frames from a throw to the foes standing there and to the menu, less
+// the cries' delays (battle-view.md, Opening).
+constexpr std::uint32_t kPageStays = 104, kEachSentStays = 120, kSentBothStays = 18;
+constexpr std::uint32_t kFoesStand = 150, kThrowsToMenu = 245;
+
+// The foes' balls as the battle opens: one trainer's from the first place on, two trainers' in three places each.
+std::array<RowBall, kRowBalls> foesRow(const std::array<std::uint8_t, 2> &sizes, bool two) {
+	std::array<RowBall, kRowBalls> out;
+	out.fill(RowBall::Empty);
+	const std::size_t each = two ? kRowBalls / 2 : kRowBalls;
+	for (std::size_t k = 0; k < (two ? 2u : 1u); ++k) {
+		std::fill_n(out.begin() + static_cast<std::ptrdiff_t>(k * each), std::min<std::size_t>(sizes[k], each), RowBall::Well);
+	}
+	return out;
+}
+
+// Every page of `entry`, the last one shown `stays` frames; one that a key cannot cut short with `whole`.
+std::uint32_t sayPages(DoubleScreen &screen, std::uint16_t entry, std::uint32_t stays, bool whole, const BattleText &text, const Pacing &pacing) {
+	const formats::Message *message = messageOf(text, kBattleBank, entry);
+	const std::uint16_t pages = message != nullptr ? pagesOf(*message) : std::uint16_t{0};
+	const MessageBuffers names = doubleOpeningNames(screen, entry, text);
+	std::uint32_t frames = 0;
+	for (std::uint16_t page = 0; page < pages; ++page) {
+		const std::uint32_t out = static_cast<std::uint32_t>(lettersOf(*message, page, names)) * pacing.letter;
+		const std::uint32_t all = out + (page + 1 < pages ? kPageStays : stays);
+		screen.beats.push_back({.bank = kBattleBank, .entry = entry, .side = kFoeTrainer, .frames = all, .out = whole ? all : out, .page = page});
+		frames += all;
+	}
+	return frames;
+}
+
+}  // namespace
+
+MessageBuffers battle_parts::doubleOpeningNames(const DoubleScreen &screen, std::uint16_t entry, const BattleText &text) {
+	const auto &one = screen.trainerNames[0], &two = screen.trainerNames[1];
+	const auto name = [&](std::size_t b) { return battlerName(screen.shown.battlers[b], text); };
+	switch (entry) {
+	case kSentBoth: return {one[0], one[1], name(1), name(3)};
+	case kEachSent: return {one[0], one[1], name(1), two[0], two[1], name(3)};
+	case kGoBoth: return {name(0), name(2)};
+	default: return {one[0], one[1], two[0], two[1]};
+	}
+}
+
+void playDoubleOpening(DoubleScreen &screen, const std::vector<Battler> &party, const BattleText &text, const Pacing &pacing) {
+	const bool two = screen.shown.twoTrainers, named = !screen.trainerNames[0][1].empty();
+	BattleOpening opening;
+	opening.trainer = opening.ofFour = true;
+	opening.twoTrainers = two;
+	opening.rows = {rowOf(party), foesRow(screen.foeParty, two)};
+	opening.start(OpeningPart::Slide);
+	screen.opening = opening;
+	screen.beats = {wait(kRowsAt), part(OpeningPart::Rows), wait(kRowsToLine)};
+	if (named) {
+		sayPages(screen, two ? kBothChallenged : kChallenged, pacing.waited, false, text, pacing);
+	} else {
+		screen.beats.push_back(wait(kUnnamedStands));
+	}
+	screen.beats.insert(screen.beats.end(), {part(OpeningPart::FoeRowGone), part(OpeningPart::FoeThrow)});
+	const std::uint32_t said = !named ? 0
+							   : sayPages(screen, two ? kEachSent : kSentBoth, two ? kEachSentStays : kSentBothStays, true, text, pacing);
+	const auto cries = [&](std::uint8_t b) { return cryWait(pacing, screen.shown.battlers[b].species, b); };
+	if (const std::uint32_t stand = kFoesStand + std::max(cries(1), cries(3)); said < stand) {
+		screen.beats.push_back(wait(stand - said));
+	}
+	screen.beats.insert(screen.beats.end(), {part(OpeningPart::PlayerRowGone), part(OpeningPart::PlayerThrow)});
+	const std::size_t go = screen.beats.size();
+	sayPages(screen, kGoBoth, 0, true, text, pacing);
+	const std::uint32_t menu = kThrowsToMenu + std::max(cries(0), cries(2));
+	if (screen.beats.size() > go) {
+		screen.beats.back().frames = screen.beats.back().out = menu;
+	} else {
+		screen.beats.push_back(wait(menu));
+	}
+}
+
 void showDrain(DoubleScreen &screen, const DrainClock &clock) {
 	if (clock.mode == HpDrain::Fast && screen.menu == BattleMenu::None && !screen.beats.empty() &&
 		screen.beats.front().kind == Beat::Kind::Drain && screen.drainStart) {
@@ -389,7 +468,8 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 		return std::nullopt;
 	}
 	stepLateCries(screen);
-	for (const BattleOpening::Heard &now : {screen.nextFoes[0].step(), screen.nextFoes[1].step(), screen.own[0].step(), screen.own[1].step()}) {
+	for (const BattleOpening::Heard &now : {screen.opening ? screen.opening->step() : BattleOpening::Heard{},
+											screen.nextFoes[0].step(), screen.nextFoes[1].step(), screen.own[0].step(), screen.own[1].step()}) {
 		for (const PannedSound &sounded : now.sounds) {
 			hear(screen.sounds, screen.panned, sound(sounded.sequence, sounded.pan));
 		}
@@ -403,6 +483,10 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 		const std::size_t place = instant.side / 2u & 1u;
 		if (instant.kind == Beat::Kind::Enter) {
 			enter(screen, instant, data);
+		} else if (instant.kind == Beat::Kind::Opening) {
+			if (screen.opening) {
+				screen.opening->start(static_cast<OpeningPart>(instant.number));
+			}
 		} else if (instant.kind == Beat::Kind::NextFoe) {
 			screen.nextFoes[place].empty = true;
 			screen.nextFoes[place].frames = 0;
@@ -415,6 +499,7 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 	}
 	if (screen.beats.empty()) {
 		screen.line.reset();
+		screen.opening.reset();
 		if (screen.comers.empty()) {  // else they wait for the members' answer
 			screen.nextFoes = {};
 			screen.own = {};

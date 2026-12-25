@@ -326,6 +326,7 @@ struct DoubleScreen {
 	std::array<NextFoe, 2> nextFoes{};
 	std::array<OwnSwitch, 2> own{};
 	std::array<std::uint8_t, 2> foeParty{};    // the foes' trainers' party sizes
+	std::optional<BattleOpening> opening;      // as BattleScreen's
 	std::array<std::uint16_t, 4> balls{sim::battle::kPokeBall, sim::battle::kPokeBall, sim::battle::kPokeBall, sim::battle::kPokeBall};
 	std::vector<std::uint16_t> sounds;  // what the last step's Sound beats asked for
 	std::vector<Cry> cries;             // and its Cry beats
@@ -355,6 +356,9 @@ inline constexpr std::array<std::uint8_t, 4> kDoubleTargets{3, 1, 0, 2};
 // The foes' cries as a double battle opens, before its other beats, each after its species' delay and battler 3's a
 // ball later (play-audio.md, Cries).
 void cryFoes(DoubleScreen &screen, const Pacing &pacing);
+// The opening as play shows it (battle-view.md, Opening), before the first menu: `party` is the player's, and the
+// foes' trainers' names and party sizes are the screen's. Not for a multi battle, whose own is not measured.
+void playDoubleOpening(DoubleScreen &screen, const std::vector<sim::battle::Battler> &party, const BattleText &text, const Pacing &pacing);
 
 // The screen for a double battle that has begun: the menu for the first standing battler. The opening's lines are
 // not played (O84).
@@ -478,8 +482,9 @@ private:
 	// The way in's frame; whether it still has the screen.
 	[[nodiscard]] bool stepWayIn(const Game &game);
 	void endWayIn();
-	// Starts the single battle's opening on `opened`, with its art.
+	// Starts the opening on `opened`, with its art.
 	[[nodiscard]] rom::Result<void> open(const Game &game, BattleScreen &opened);
+	[[nodiscard]] rom::Result<void> open(const Game &game, DoubleScreen &opened, bool shows);
 	// The trainer's line before the next turn's menu, once both sides are out.
 	void sayDue(const Game &game);
 	// The frame of a Learn beat at the front of `beats`: opens the question the game waits with, steps it and gives the

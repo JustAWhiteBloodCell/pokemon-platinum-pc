@@ -707,6 +707,7 @@ int main() {
 	rowsOfTwo();
 	comersInADouble();
 	switchInADouble();
+	openingInADouble();
 	opening();
 	moveSounds();
 	twoTurnMoves();

@@ -22,12 +22,8 @@ enum class OpeningPart : std::uint8_t {
 	Rows,        // both trainers' six balls come in
 	FoeRowGone,
 	PlayerRowGone,
-	FoeThrow,    // the foe's trainer leaves; their ball opens, then their HP box comes
+	FoeThrow,    // the foe's trainers leave; their balls open, then their HP boxes come
 	PlayerThrow,
-	FoeOut,      // the Pokémon grows out of its ball
-	PlayerOut,
-	FoeBox,
-	PlayerBox,
 	Count,
 };
 inline constexpr auto kOpeningParts = static_cast<std::size_t>(OpeningPart::Count);
@@ -40,11 +36,15 @@ struct BattleOpening {
 	bool trainer = false;  // the foe is a trainer's: the picture on their platform is the trainer
 	std::array<std::array<RowBall, kRowBalls>, 2> rows{};             // the player's, the foe's
 	std::array<std::optional<std::uint32_t>, kOpeningParts> frames{};  // of each part since it began
+	bool ofFour = false;      // a double battle's
+	bool twoTrainers = false;  // and the foes are of two
+	// By battler, the frames since it began to grow out of its ball and since its HP box began to come.
+	std::array<std::optional<std::uint32_t>, 4> outs{}, boxes{};
 
 	void start(OpeningPart part) { frames[static_cast<std::size_t>(part)] = 0; }
 	[[nodiscard]] std::optional<std::uint32_t> since(OpeningPart part) const { return frames[static_cast<std::size_t>(part)]; }
 
-	// What one frame asks to be heard: sounds, and the sides whose Pokémon cry.
+	// What one frame asks to be heard: sounds, and the battlers that cry.
 	struct Heard {
 		std::vector<PannedSound> sounds;
 		std::vector<std::uint8_t> cries;
@@ -68,14 +68,16 @@ struct OpeningArt {
 	std::vector<formats::Image> row;                   // the rows' balls and bars, by cell
 	std::vector<formats::Image> thrown;                // the ball thrown at a wild Pokémon, by cell
 	BallColors colors{};
+	std::vector<formats::Image> second;                // battler 2's ball in a double battle, empty: as the player's
 };
 // `balls` are the items the two Pokémon are in.
 [[nodiscard]] rom::Result<OpeningArt> readOpeningArt(const fs::Tree &tree, const BallColors &colors, bool girl,
 													 std::array<std::uint16_t, 2> balls);
 
-// Where everything stands on this frame. `foeTrainer` is the foe's trainer's front picture, `balls` as above.
+// Where everything stands on this frame. `foeTrainers` are the foes' trainers' front pictures, `balls` the items the
+// battlers are in.
 [[nodiscard]] BattleStage openingStage(const BattleOpening &opening, const OpeningArt &art,
-									   const formats::Image &foeTrainer, std::array<std::uint16_t, 2> balls);
+									   const std::array<formats::Image, 2> &foeTrainers, const std::array<std::uint16_t, 4> &balls);
 
 // The parts that a Pokémon coming in later shows too (battle-view.md, The next Pokémon).
 inline constexpr std::uint16_t kBallRowSound = 0x711, kBallOpenSound = 0x706;
@@ -92,7 +94,11 @@ void placeFoeBall(BattleStage &stage, const OpeningArt &art, std::uint32_t frame
 // From the start of the player's throw to its ball's opening, and that ball from the time it leaves the hand, whose place
 // across is `hand`, till it is gone at `to`.
 inline constexpr std::uint32_t kPlayerBallOpensAt = 94;
-void placePlayerBall(BattleStage &stage, const OpeningArt &art, std::uint32_t frames, std::int64_t hand, const BallPlace &to);
+// In a double battle's opening: the frames from the first ball of a side to the second one's opening.
+inline constexpr std::uint32_t kSecondBallAfter = 25;
+// `pictures` are the ball's, which opens `later` than a first one.
+void placePlayerBall(BattleStage &stage, const std::vector<formats::Image> &pictures, std::uint32_t frames, std::int64_t hand,
+					 const BallPlace &to, std::uint32_t later = 0);
 // The player's ball where it opens and shuts, half open.
 void placeOpenBall(BattleStage &stage, const OpeningArt &art);
 // A foe's trainer's row of balls by itself, `up` dots above the opening's, `frames` after its sound: it comes in as one

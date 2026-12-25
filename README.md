@@ -19,6 +19,7 @@ since.
 
 - Where a battle rule is not measured yet, the battle goes on by a simpler one than the game's: a move may do only
   its damage, and a trainer may choose otherwise. None is known on the way to Hearthome City.
+- In a battle, a line of text appears whole; the game writes it letter by letter.
 - After the League, the Battle Factory ends when its first battle starts.
 - Pokémon evolve after a battle, by a stone or by a Rare Candy, but not yet by a trade, which needs link play.
 

@@ -178,7 +178,7 @@ opening, and read off the same runs' pictures and objects for the places; most s
 | 54 | The platforms come in 8 dots a step, 34 steps, the foe's from the left and the player's from the right, with who stands on them; the background drifts 4 dots a step to its rest |
 | 58, 102 | The ground's colours come back, then the box's, 2 sixteenths a step |
 | 121 | A wild Pokémon, till then half black, clears; it cries, its HP box comes in 24 dots a step, and its line (965) follows at 180, and its cry's delay later |
-| 97 | A trainer's battle: both rows of six balls come in, bars first, 18 dots a step, and spread out. Sound 0x711, then 0x712 for each Pokémon and 0x713 for each empty place as it stops. The line (969) is at 100 |
+| 97 | A trainer's battle: both rows of six balls come in, bars first, 18 dots a step, and spread out. Sound 0x711, then 0x712 for each Pokémon and 0x713 for each empty place as it stops; both rows' balls sound as the player's row has them, whatever the foe's. The line (969) is at 100 |
 
 Then a trainer's row goes, line 972 is said, the trainer steps off 5 dots a step and a ball opens where their Pokémon
 will stand (46 frames after the start of the throw, sound 0x706); it grows from nothing in 8 steps, wholly in its
@@ -188,9 +188,27 @@ player), the ball leaves the hand at 33, flies an arc of 20 steps that hangs 4 a
 comes at 98 and the menu 191 after the throw's start, and the cry's delay later. The balls are `pl_batt_obj.narc`'s, four members an item
 (`kBalls`); the rows' pictures are its members 340 (tiles), 341 (cells) and 110 (colours).
 
+**In a double battle** (`playDoubleOpening`) the slide and the rows are the single battle's. Two trainers stand with
+their middles at 216 and 176. The foes' row gives each of them three places, the first trainer's from the right end on
+and the second's from the fourth place on, and shows no more than three of a party (`confirmed` by
+`tools/harness/view_battle_double_opening.py` with parties of 1 to 5). The same check gives the times of the lines, the
+balls and the cries below; the boxes' are read off two of its battles' pictures:
+
+| From | What |
+|---|---|
+| 100 | The challenge, 3 frames after the rows' sound: line 992 for two trainers, 969 for one. Both came a frame later in one battle of seven |
+| its letters and 150 | The foes' line, 991 or 973, and the throw. The balls open 48 and 73 frames after the line, at (216, 88) and (176, 80) |
+| the first ball, 72 | The foes' boxes come in, the second 12 frames after the first |
+| the foes' letters and 18 for 973, 120 for 991 | The player's line, 978, and the throw of two balls. They open 98 and 123 frames after the line, at (40, 144) and (80, 152) |
+| the first ball, 5 | The player's boxes, 12 frames apart |
+| the second ball, 113 to 147, and its cry's delay | The menu, by the species' animation; ours 126 |
+
+A page of 992 or 991 stays 104 frames before the next. A multi battle's opening is not measured, and has only
+the foes' cries.
+
 Which ball: the one the Pokémon was caught in where play caught it, else a Poké Ball. `battle_screen_opening_test.cpp`
 checks the places and sounds, and with `PT_OPENING_PICTURES=DIR` writes each frame to compare. Not drawn: the
-particles of the rush and of an opening ball, a double battle's opening, and a Frontier trainer's name in its lines.
+particles of the rush and of an opening ball, a multi battle's opening, and a Frontier trainer's name in its lines.
 Beside the game's pictures of the player's house (trainer 195's, 2026-12-24) a trainer's slide is early: the player's
 half by 2 frames, the foe's by 4; a wild battle's is on the frame.
 
@@ -661,6 +679,7 @@ game is not measured here. The partner's name is in no line yet: the opening and
 double battle (O84). `battle_screen_test` runs Jubilife's multi battle (partner 613 against 414 and 415) from a
 script in play with A at each menu: the partner is never asked, the player's Turtwig wins and both prizes are paid.
 
-**Not drawn yet** (O41): the particles; after a catch, the ball's fading, the jingle (sequence 0x467 in the game), the
-Pokédex line (871) and page and the nickname question; stat changes, the stats and moves a level brings, the fainted
-Pokémon's drop (it stays until the end), the party's DS list in battle, a double battle's opening and the bob.
+**Not drawn yet** (O41): the particles; a line's letters one at a time (it waits for them, but shows whole); after a
+catch, the ball's fading, the jingle (sequence 0x467 in the game), the Pokédex line (871) and page and the nickname
+question; stat changes, the stats and moves a level brings, the fainted Pokémon's drop (it stays until the end), the
+party's DS list in battle, a multi battle's opening and the bob.

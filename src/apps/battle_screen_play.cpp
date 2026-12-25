@@ -197,11 +197,30 @@ Result<void> BattlePlay::open(const Game &game, BattleScreen &opened) {
 	return {};
 }
 
+Result<void> BattlePlay::open(const Game &game, DoubleScreen &opened, bool shows) {
+	for (const std::size_t b : {0u, 2u}) {
+		opened.balls[b] = ballOf(game.wild(), opened.shown.battlers[b]);
+	}
+	auto art = readOpeningArt(*tree_, ballColors_, game.scripts().gender == 1, {opened.balls[0], sim::battle::kPokeBall});
+	auto second = readBallPictures(*tree_, opened.balls[2]);
+	if (!art || !second) {
+		return std::unexpected(Error{"the battle's opening: " + (art ? second.error().message : art.error().message)});
+	}
+	opening_ = std::move(*art);
+	opening_.second = std::move(*second);
+	openingBall_ = opened.balls[0];
+	if (shows && opened.shown.multi) {
+		cryFoes(opened, pacing_);
+	} else if (shows) {
+		playDoubleOpening(opened, game.wild().party, text_, pacing_);
+	}
+	return {};
+}
+
 Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, const input::Pointer &pointer) {
 	if (!doubleScreen_) {
 		const sim::battle::BattleState &state = *game.doubles();
 		DoubleScreen opened = openDouble(state, data_);
-		cryFoes(opened, pacing_);
 		const Game::BattlePlace place = game.battlePlace();
 		auto ground = assets::battleBackground(*tree_, place.background, place.time);
 		if (!ground) {
@@ -227,19 +246,16 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 		if (auto loaded = loadTrainers(foes); !loaded) {
 			return loaded;
 		}
-		if (std::exchange(resuming_, false)) {
-			opened.beats.clear();
+		const bool resumed = std::exchange(resuming_, false);
+		if (resumed) {
 			if (const auto at = std::exchange(cursors_, std::nullopt); at && battle_parts::ask(opened, 0)) {
 				opened.command = at->command;
 				opened.move = at->move;
 			}
 		}
-		auto balls = readOpeningArt(*tree_, ballColors_, game.scripts().gender == 1, {sim::battle::kPokeBall, sim::battle::kPokeBall});
-		if (!balls) {
-			return std::unexpected(Error{"the battle's balls: " + balls.error().message});
+		if (auto shown = open(game, opened, !resumed); !shown) {
+			return shown;
 		}
-		opening_ = std::move(*balls);
-		openingBall_ = sim::battle::kPokeBall;
 		doubleScreen_ = std::move(opened);
 		doubleArt_ = std::move(art);
 		for (std::size_t b = 0; b < 4; ++b) {
