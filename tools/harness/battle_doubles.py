@@ -869,6 +869,33 @@ CASES.update({
 	                           **SOLID, **GHOSTLY(1)})
 	   for k in range(8)},
 })
+# A Ghost's Curse whose cost, half of 300 HP, knocks its user out: just all of its HP, or more than the 1 left. By each
+# battler beside a partner, the others with Gust, which a Ghost can take, and by battler 0 with a third member to come
+# in. Three turns.
+HALF_GHOST = lambda b, hp: {(b, TYPES): bytes((GHOST, GHOST)), (b, HP): u16(hp)}
+GUSTS = {**moves(0, 16, 16), **moves(1, 16, 16), **moves(2, 16, 16), **moves(3, 16, 16), **SOLID}
+CASES.update({
+	**{f"cursefaint-{b}-{hp}-{k}": Case((0xAA000000 + 0x2F4051F * k + b * 0x100000 + hp) & 0xFFFFFFFF, 3,
+	                                    {**GUSTS, **HALF_GHOST(b, hp), **moves(b, CURSE, 16)},
+	                                    whole_hp=True, full_level=b % 2 == 1)
+	   for b in range(4) for hp in (150, 1) for k in range(2)},
+	**{f"cursefaint-next-{hp}-{k}": Case((0xAA800000 + 0x2F4051F * k + hp) & 0xFFFFFFFF, 3,
+	                                     {**GUSTS, **HALF_GHOST(0, hp), **moves(0, CURSE, 16)},
+	                                     three=True)
+	   for hp in (150, 1) for k in range(2)},
+})
+# Aftermath (106; battle.md, Aftermath) in a double battle: on both foes or both player battlers at 5 HP, against Tackle:
+# the touchers at 300 HP, at 1 HP, and at 300 HP with Damp on the holder's partner or on the toucher's.
+AFTERMATH, DAMP = 106, 6
+FRAIL = lambda a, b, hp: {(a, HP): u16(hp), (b, HP): u16(hp)}
+AFTERMATHS = ("plain", "weak", "damp-holder", "damp-toucher")
+CASES.update({f"aftermath-{side}-{name}-{k}": Case(
+	(0xAB000000 + 0x2F4051F * k + (a * 4 + i) * 0x100000) & 0xFFFFFFFF, 3,
+	{**PLAIN, **SOLID, (a, ABILITY): bytes([AFTERMATH]), (a + 2, ABILITY): bytes([AFTERMATH]), **FRAIL(a, a + 2, 5),
+	 **(FRAIL(1 - a, 3 - a, 1) if name == "weak" else {}),
+	 **({(a + 2, ABILITY): bytes([DAMP])} if name == "damp-holder" else {}),
+	 **({(3 - a, ABILITY): bytes([DAMP])} if name == "damp-toucher" else {})}, whole_hp=True, full_level=True)
+	for a, side in ((1, "foes"), (0, "mine")) for i, name in enumerate(AFTERMATHS) for k in range(3)})
 # Spite (180, effect 100): after the accuracy draw, the target's last move loses 4 PP, or what it has left. For the
 # player battlers (Spite beside Tackle, Tackle beside Spite) against Tackle and Growl or Leer; and for Magnemite and
 # Ralts with the same against Tackle in both slots, so the first slot holding it pays. Eight turns at 300 HP.

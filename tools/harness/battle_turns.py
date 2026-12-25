@@ -458,9 +458,9 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			turns.append(f"turn {state['rng']:08x} {-1 if held else 2} {state['lines']}")
 			break
 		waited = n.frame - ended if ended is not None else 0
-		if case.closing and ended is not None and hp(0) > 0:
-			# The wild foe fell: the record is the last frame before the battle's memory is freed, the experience
-			# and the closing draws made by then, however long the messages before them (a touch's status).
+		if case.closing and ended is not None and (hp(0) > 0 or hp(1) == 0):
+			# The foe fell, alone or with the player's last: the record is the last frame before the battle's memory is
+			# freed, the experience and the closing draws made by then, however long the messages before them (a touch's status).
 			if hp(1) == 0 and waited < case.tail + CLOSING_WAIT:
 				last = f"turn {n.u32(BATTLE_RNG):08x} {state['first']} {fighter(n, 0)} {fighter(n, 1)}"
 				continue

@@ -642,6 +642,110 @@ CASES.update({f"recoilfaint-{name}-{k}": case._replace(
 		"foe-wild": (FALLS["foe-wild"][1], {(1, 0x0C): u16(38) + u16(0), (1, HP): u16(1), (1, SPEED): u16(200)}),
 	}.items()) for k in range(4)})
 
+# A Ghost's Curse whose cost, half of 200 HP, knocks its user out (battle-moves.md, Curse): all of its HP, or more than
+# is left, by either side, moving first or last, with a member behind or none.
+CURSE, GHOST = 174, 7
+CURSERS = {**FALLS, "foe-last": (1, Case(TRAINER, 0, None, 4, {**FOUR, **LONG, (1, LEVEL): bytes([2])}, flags=1, closing=True)),
+           "mine-last": (0, Case(WILD, 0, None, 4, LONG))}
+CASES.update({f"cursefaint-{who}-{order}-{hp}-{k}": case._replace(
+	seed=(0xC2000000 + 0x3D4C5B7 * k + 0x51F2B3 * n + 0x10203 * i + hp) & 0xFFFFFFFF,
+	edits={**case.edits, **speeds, (side, HP): u16(hp), (side, TYPES): bytes([GHOST, GHOST]),
+	       **(player_move(CURSE, 10) if side == 0 else
+	          {(1, 0x0C): u16(CURSE) + u16(0) * 3, (1, 0x2C): bytes([10, 0, 0, 0])})})
+	for n, (who, (side, case)) in enumerate(CURSERS.items())
+	for i, (order, speeds) in enumerate((("fast", PLAYER_FASTER), ("slow", PLAYER_SLOWER)))
+	for hp in (100, 1) for k in range(2)})
+
+# Aftermath (106; battle.md, Aftermath): its holder at 5 HP (the player's at 1) knocked out by a move that touches or
+# does not, beside Damp or Magic Guard, by a strike of Fury Attack (31) or by Seismic Toss (69), or by poison; and a toucher at 1 HP, which
+# falls after it, with a member behind on either side or none.
+AFTERMATH, DAMP, MAGIC_GUARD = 106, 6, 98
+HOLDER = {**LONG, (1, ABILITY): bytes([AFTERMATH]), (1, HP): u16(5), **player_move(33, 35), **PLAYER_FASTER}
+MINE = {**LONG, (0, ABILITY): bytes([AFTERMATH]), (0, HP): u16(1), (1, 0x0C): u16(33) * 4, **PLAYER_SLOWER}
+WEAK = {(0, HP): u16(1)}
+TOUCHED = Case(WILD, 0, None, 3, HOLDER, closing=True)
+AFTERMATHS = {
+	"touch": TOUCHED, "gust": TOUCHED._replace(edits={**HOLDER, **player_move(16, 35)}),
+	"damp": TOUCHED._replace(edits={**HOLDER, (0, ABILITY): bytes([DAMP])}),
+	"guard": TOUCHED._replace(edits={**HOLDER, (0, ABILITY): bytes([MAGIC_GUARD])}),
+	"fury": TOUCHED._replace(edits={**HOLDER, **player_move(31, 20)}),
+	"toss": TOUCHED._replace(edits={**HOLDER, **player_move(69, 20)}),
+	"poison": TOUCHED._replace(edits={**HOLDER, **player_move(45, 35), (1, STATUS): bytes([8])}),
+	"both-wild": Case(WILD, 0, None, 3, {**HOLDER, **WEAK}, closing=True),
+	"both-trainer": Case(TRAINER, 0, None, 3, {**HOLDER, **WEAK, **FOUR}, closing=True, flags=1),
+	"both-mine-next": Case(PAIR, 0, None, 3, {**HOLDER, **WEAK, **FOUR}, closing=True, flags=1),
+	"both-foe-next": Case(TRAINER, 0, None, 3, {**HOLDER, **WEAK, **FOUR}, closing=True, flags=1,
+	                      reserves=((390, (10, 43)),)),
+	"touch-foe-next": Case(TRAINER, 0, None, 2, {**HOLDER, **FOUR, (1, LEVEL): bytes([2])}, switch="enemy", flags=1),
+	"both-boom": Case(WILD, 0, None, 3, {**LONG, **PLAYER_FASTER, **player_move(120, 5), (1, HP): u16(5)}, closing=True),
+	"mine": Case(WILD, 0, None, 3, MINE, settle=1500),
+	"mine-next": Case(TWO, 0, None, 3, MINE, switch="faint", send_after=1000),
+	"mine-both": Case(WILD, 0, None, 3, {**MINE, (1, HP): u16(1)}, closing=True),
+	"mine-both-next": Case(TWO, 0, None, 3, {**MINE, (1, HP): u16(1)}, closing=True),
+}
+CASES.update({f"aftermath-{name}-{k}": case._replace(
+	seed=(0xC3000000 + 0x3D4C5B7 * k + 0x51F2B3 * i) & 0xFFFFFFFF)
+	for i, (name, case) in enumerate(AFTERMATHS.items()) for k in range(3)})
+
+# The turn's end after a knock-out that leaves the fallen side a member (battle.md, Fainting): the one left standing
+# with poison, a burn, a curse, the fallen one's Leech Seed, or sand (201) the fallen one called first; the player
+# after the trainer's falls, a wild foe or a trainer's after the player's falls. And a player with no member left,
+# at 5 HP, which poison takes after the trainer's has fallen.
+# The trainer's that falls is of level 2, so that the player gains no level: that would work from its entry's HP. The
+# trainer's that stands has Run Away in place of Shed Skin.
+OUTLASTS = {"foe-trainer": (0, Case(TRAINER, 0, None, 2, {**FOUR, **LONG, (1, LEVEL): bytes([2])}, switch="enemy", flags=1)),
+            "mine-wild": (1, FALLS["mine-wild"][1]._replace(send_after=2000)),
+            "mine-trainer": (1, FALLS["mine-trainer"][1]._replace(
+	            send_after=2000, edits={**FOUR, **LONG, (1, ABILITY): bytes([RUN_AWAY])}))}
+SANDED = {0: {(1, 0x0C): u16(201) + u16(0) * 3, (1, 0x2C): bytes([10, 0, 0, 0]), (1, SPEED): u16(200), (0, SPEED): u16(100)},
+          1: {**player_move(201, 10), **PLAYER_FASTER}}
+CASES.update({f"outlast-{who}-{name}-{k}": case._replace(
+	seed=(0xC4000000 + 0x3D4C5B7 * k + 0x51F2B3 * n + 0x10203 * i) & 0xFFFFFFFF,
+	edits={**case.edits, (1 - side, HP): u16(1), (side, SPEED): u16(200), **({(1, 0x0C): u16(33) * 4} if side == 1 else {}),
+	       **(SANDED[side] if name == "sand" else
+	          {(side, LOSSES[name][0]): (LOSSES[name][1] or 0x04 | 1 - side).to_bytes(4, "little")})})
+	for n, (who, (side, case)) in enumerate(OUTLASTS.items()) for i, name in enumerate((*LOSSES, "sand"))
+	for k in range(2)})
+CASES.update({f"outlast-last-{k}": Case(
+	TRAINER, (0xC4800000 + 0x3D4C5B7 * k) & 0xFFFFFFFF, None, 3,
+	{**LONG, **FOUR, **PLAYER_FASTER, (0, HP): u16(5), (0, STATUS): bytes([8]), (1, HP): u16(1), (1, LEVEL): bytes([2])},
+	closing=True, flags=1,
+	reserves=((390, (10, 43)),)) for k in range(3)})
+
+# The same end (battle.md, Fainting) with a bad poison or Speed Boost (3) on the one left
+# standing; with Speed Boost on the trainer's next one; and with a survivor at 5 HP that its poison takes after the
+# player's Pokémon has fallen: a wild foe, a trainer's last and a trainer's with one behind.
+SPEED_BOOST = 3
+KEPT_UP = {"toxic": {STATUS: bytes([0x80])}, "boost": {ABILITY: bytes([SPEED_BOOST])}}
+CASES.update({f"atend-{who}-{name}-{k}": case._replace(
+	seed=(0xC5000000 + 0x3D4C5B7 * k + 0x51F2B3 * n + 0x10203 * i) & 0xFFFFFFFF,
+	edits={**case.edits, (1 - side, HP): u16(1), (side, SPEED): u16(200), **({(1, 0x0C): u16(33) * 4} if side == 1 else {}),
+	       **{(side, at): value for at, value in extra.items()}})
+	for n, (who, (side, case)) in enumerate(OUTLASTS.items()) for i, (name, extra) in enumerate(KEPT_UP.items())
+	for k in range(2)})
+CASES.update({f"atend-next-boost-{k}": FALLS["foe-trainer"][1]._replace(
+	seed=(0xC5800000 + 0x3D4C5B7 * k) & 0xFFFFFFFF, reserves=((390, (10, 43), SPEED_BOOST),),
+	edits={**FALLS["foe-trainer"][1].edits, (1, HP): u16(1), (0, SPEED): u16(200)}) for k in range(2)})
+DYING = {(0, HP): u16(1), (1, HP): u16(5), (1, STATUS): bytes([8]), (1, ABILITY): bytes([RUN_AWAY]), (1, SPEED): u16(200), (1, 0x0C): u16(33) * 4}
+CASES.update({f"atend-dies-{name}-{k}": case._replace(
+	seed=(0xC5C00000 + 0x3D4C5B7 * k + 0x51F2B3 * i) & 0xFFFFFFFF, edits={**case.edits, **DYING})
+	for i, (name, case) in enumerate({
+		"wild": Case(TWO, 0, None, 3, LONG, switch="faint", send_after=3000, closing=True),
+		"trainer": Case(PAIR, 0, None, 3, {**FOUR, **LONG}, switch="faint", send_after=3000, closing=True, flags=1),
+		"behind": Case(PAIR, 0, None, 3, {**FOUR, **LONG}, switch="faint", send_after=3000, flags=1,
+		               reserves=((390, (10, 43)),)),
+	}.items()) for k in range(2)})
+
+# The counts that run at the turn's end, over a knock-out: the wild foe at 999 HP uses the move once and else Tackle,
+# the player's first falls at 4 HP and its second uses Tackle, or Ember at Light Screen.
+COUNTED = {"reflect": 115, "lightscreen": 113, "safeguard": 219, "taunt": 269, "encore": 227, "disable": 50, "wish": 273,
+           "sand": 201, "hail": 258, "rain": 240, "sun": 241, "future": 248, "yawn": 281, "perish": 195}
+CASES.update({f"counts-{name}-{k}": Case(
+	TWO, (0xC6000000 + 0x3D4C5B7 * k + 0x51F2B3 * i) & 0xFFFFFFFF, None, 9,
+	{(1, HP): u16(700), (1, MAX_HP): u16(999), (0, HP): u16(4), (1, SPEED): u16(200), (1, 0x0C): u16(move) + u16(33),
+	 (1, 0x2C): bytes([1, 35]), **(player_move(52, 25) if name == "lightscreen" else {})},
+	switch="faint", send_after=1600) for i, (name, move) in enumerate(COUNTED.items()) for k in range(4)})
+
 # The trainer's switch out at equal speeds (battle.md, The switch out): the levitate cases' lead and Rattata, the player
 # as fast as the lead, or as the Rattata at level 2 (speeds 5 to 12).
 CASES.update({f"tieswitch-{name}-{k}": Case(TRAINER, (0xBD800000 + 0x4D5E6F7 * k + 0x51F2B3 * i) & 0xFFFFFFFF, None, 6,
