@@ -679,6 +679,7 @@ void playersRom(Part &part) {
 	part.run(pokeRadar, *image, options);
 	part.run(grassInPlay, *image, options);
 	part.run(shadowInPlay, *image, options);
+	part.run(lintelHides, *image, options);
 	part.run(darkRoomInPlay, *image, options);
 	part.run(plantsDrawn, *image, options);
 	part.run(modelsMove, *image, options);

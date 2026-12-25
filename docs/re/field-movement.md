@@ -681,8 +681,8 @@ below 0 to its place (+0x98), and the ground hides the feet, or all but the head
 It changes as a step ends, to that of the tile stood on. Through the hop that frees the player the 14 stay under the
 hop's height, and are 0 after it till the next step ends. For other people it is `likely`: the field is the map object's.
 In the engine: `apps::sunkBy`, for the drawing alone. In the game's pictures 19 rows of the player's sprite are seen at
-12 units, 15 at 14 and 11 at 16; the engine has the same with the sprite 10 units toward the camera, not 16 as on open
-ground ([play.md](../design/play.md), Where).
+12 units, 15 at 14 and 11 at 16; the engine has the same with the sprite 10 units toward the camera, as everywhere
+([play.md](../design/play.md), Where).
 
 **The draws**, `confirmed` by `tools/harness/field_mud_draws.py` in the Great Marsh (zone 506), five seeds. A tile of
 behaviour 0xA7 draws nothing when it catches the player. Each of the next four presses makes a step's draws

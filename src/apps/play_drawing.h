@@ -227,13 +227,10 @@ public:
 	static constexpr float kRadius = 768;
 	// How near a warp, in tiles, the player must stand for its far side to be made ahead.
 	static constexpr std::int32_t kWarpNear = 16;
-	// A billboard stands 6 units south of its feet and 16 toward the camera along its line of sight: in the game's
-	// pictures the sprite is 5 pixels lower than on the feet, one row taller, and in front of a doorway's wall
-	// (play.md, O31).
+	// A billboard stands 6 units south of its feet and 10 toward the camera along its line of sight: then lintels,
+	// counters and mud hide as many rows of the sprite as in the game's pictures (play.md, O31).
 	static constexpr float kCharacterForward = 6;
-	static constexpr float kCharacterNearer = 16;
-	// The same in mud and deep snow, so that the ground hides as many rows of the sprite as the game's.
-	static constexpr float kSunkNearer = 10;
+	static constexpr float kCharacterNearer = 10;
 	// When false, every load is made on the spot, as before O30: for measuring the difference.
 	bool ahead = true;
 

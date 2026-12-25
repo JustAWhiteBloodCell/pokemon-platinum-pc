@@ -117,10 +117,23 @@ the first frame of a step, the one before the position first moves:
 **Where.** The billboard faces the camera at 1:1 (a 32 unit quad is 32 pixels; the game's is one row taller,
 about 3%). Standing on open ground on Route 201 the game shows the player's sprite 5 pixels lower than a quad on the
 feet would be, with the scenery in the same place (to a pixel); standing in Twinleaf's friend's doorway, the game shows
-the whole sprite in front of the door, at the same place on the screen. The engine moves the quad 6 units south of the
-feet and 16 units toward the camera along its line of sight: that gives the game's place on both screens, a sprite one
-row taller, and the doorway in front (`likely`: two places, one camera). How the game splits it between depth and
-place is a `guess` ([O31](../open-items.md)).
+the sprite in front of the door, at the same place on the screen. The engine moves the quad 6 units south of the feet
+and 10 units toward the camera along its line of sight (`likely`). The 10 is fitted: from 16 to 6 the sprite's place on
+the screen is the same, and only what hides it changes. Beside the game's pictures at 22 places, 2026-12-25, with the
+one value 10:
+
+| Place | At 10 | At 16 |
+|---|---|---|
+| Under the lintels of houses in zones 411 (two) and 165 | the cap is hidden, as in the game | the cap shows |
+| Doors in zones 418, 120 and 86 | the cap shows, as in the game | the same |
+| Clerks behind the counters of zones 420 and 419 | hidden as far as in the game | more of them shows |
+| Sunk in mud (371) and snow (340) | as many rows hidden as in the game | not compared again |
+| Tall grass over the legs (342, two tiles) | as in the game | not compared |
+| Open ground and rooms, behind and before people, the door and painting below (nine places) | as in the game | the same in the one compared |
+| A building's door in Jubilife City (zone 3) | the face is hidden as in the game, but the top of the cap shows above the door | more of the face shows |
+
+No distance from 16 to 0 hides that cap: the game's door is larger there than ours ([O286](../open-items.md)). Where 10
+comes from in the game is not known: its code is read to add only the 6 south ([O31](../open-items.md)).
 Models that do not face the camera are moved the same: beside the game's pictures a door (look 202, zone 305) stands in
 the same place to the pixel, and a painting (look 203, zone 208) within a pixel. Without it the door was 5 pixels too
 high and the painting behind its wall.

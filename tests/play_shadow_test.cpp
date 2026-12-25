@@ -81,4 +81,41 @@ void shadowInPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	}
 }
 
+// Twinleaf Town (zone 411): a house's lintel hides the red of the player's cap, which is seen in the open (play.md, Where).
+void lintelHides(const rom::Image &image, const apps::PlayOptions &base) {
+	const auto redOfCap = [&](std::array<std::int32_t, 2> at) {
+		apps::PlayOptions options = base;
+		options.zone = 411;
+		options.at = at;
+		options.facing = sim::Facing::Right;
+		auto game = apps::Game::create(image, options);
+		const fs::Tree tree(image);
+		auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
+		auto renderer = device ? render::Renderer::create(**device, render::Settings::accurate())
+							   : std::unexpected(device.error());
+		PT_CHECK(game.has_value() && renderer.has_value());
+		if (!game || !renderer) {
+			return -1;
+		}
+		auto drawing = apps::PlayDrawing::create(*renderer, image, tree, nullptr, options);
+		auto scene = drawing ? (*drawing)->at((*game)->state(), 4.0f / 3) : std::unexpected(drawing.error());
+		auto picture = scene ? renderer->render(*scene) : std::unexpected(render::Error{"no scene"});
+		PT_CHECK(picture.has_value());
+		if (!picture) {
+			return -1;
+		}
+		constexpr std::size_t kWide = 256, kWest = 108, kEast = 150, kNorth = 60, kSouth = 112;
+		int out = 0;
+		for (std::size_t y = kNorth; y < kSouth; ++y) {
+			for (std::size_t x = kWest; x < kEast; ++x) {
+				const std::uint8_t *c = &picture->rgba[(y * kWide + x) * 4];
+				out += c[0] >= 192 && c[1] < 128 && c[2] < 144 ? 1 : 0;
+			}
+		}
+		return out;
+	};
+	PT_CHECK(redOfCap({116, 885}) == 0);
+	PT_CHECK(redOfCap({112, 880}) > 50);
+}
+
 }  // namespace pt::play_test

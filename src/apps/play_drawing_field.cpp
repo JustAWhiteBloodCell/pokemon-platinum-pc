@@ -511,7 +511,7 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		} else {
 			feet[2] += kCharacterForward;
 			for (std::size_t i = 0; i < 3; ++i) {
-				feet[i] += toward[i] * (*sunk > 0 ? kSunkNearer : kCharacterNearer);
+				feet[i] += toward[i] * kCharacterNearer;
 			}
 		}
 		addFrame(frame, [&](render::Vertex v) {
