@@ -6,6 +6,7 @@
 #include "apps/play_drawing.h"
 #include "assets/zone.h"
 #include "play.h"
+#include "render/renderer.h"
 #include "rom_fixture.h"
 
 namespace pt::play_test {
@@ -25,17 +26,60 @@ void patchLooks(const rom::Image &image) {
 		for (const assets::ZoneBatch &b : patch->batches) {
 			groups = std::max<std::size_t>(groups, b.group.value_or(0) + 1);
 		}
-		PT_CHECK(groups >= sim::radar::kShakeSteps[look]);
+		PT_CHECK(groups + 1 >= sim::radar::kShakeSteps[look]);  // the shiny one's last key is worn a step longer
+	}
+}
+
+// In play's picture a patch shows while it shakes, by its look, and is gone at the shake's end.
+void patchesDrawn(const rom::Image &image, const apps::Game &game, const apps::PlayOptions &options) {
+	const fs::Tree tree(image);
+	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
+	auto renderer = device ? render::Renderer::create(**device, render::Settings::accurate())
+						   : std::unexpected(device.error());
+	PT_CHECK(renderer.has_value());
+	if (!renderer) {
+		return;
+	}
+	auto drawing = apps::PlayDrawing::create(*renderer, image, tree, nullptr, options);
+	PT_CHECK(drawing.has_value());
+	if (!drawing) {
+		return;
+	}
+	const auto drawn = [&](const sim::radar::Radar &radar) {
+		(*drawing)->showRadar(radar);
+		auto scene = (*drawing)->at(game.state(), 4.0f / 3);
+		PT_CHECK(scene.has_value());
+		if (!scene) {
+			return render::Picture{};
+		}
+		auto picture = renderer->render(*scene);
+		PT_CHECK(picture.has_value());
+		return picture ? std::move(*picture) : render::Picture{};
+	};
+	const render::Picture bare = drawn({});
+	for (std::size_t look = 0; look < sim::radar::kShakeSteps.size(); ++look) {
+		sim::radar::Radar radar;
+		radar.active = true;
+		radar.patches[0] = {.x = game.state().x + 1, .z = game.state().z, .kind = static_cast<std::uint8_t>(look & 1),
+							.counts = true, .goesOn = false, .shiny = look == 2};
+		const auto steps = static_cast<std::uint16_t>(sim::radar::kShakeSteps[look] * sim::radar::kShakeStep);
+		for (const std::uint16_t frame : {std::uint16_t{1}, steps}) {
+			radar.shaking = frame;
+			const render::Picture shaking = drawn(radar);
+			PT_CHECK(!shaking.rgba.empty() && shaking.rgba != bare.rgba);
+		}
+		radar.shaking = static_cast<std::uint16_t>(steps + 1);  // a longer one beside it still shakes
+		PT_CHECK(drawn(radar).rgba == bare.rgba);
 	}
 }
 
 // USE on Route 201's grass, as encounter_radar.py's `told` and `step`: at 49 steps a script says that one is missing;
-// at 50 the one patch of the seed shakes and holds the player for 80 frames, and a step onto it begins a battle.
+// at 50 the one patch of the seed shakes and holds the player for 82 frames, and a step onto it begins a battle.
 void pokeRadar(const rom::Image &image, const apps::PlayOptions &base) {
 	constexpr std::uint16_t kRoute = 342, kNotCharged = 0x230A;
 	constexpr std::int32_t kX = 116, kZ = 854;
 	constexpr std::uint32_t kPatchRight = 0x0000A715;
-	constexpr int kShake = 80, kFrames = 200;
+	constexpr int kShake = 82, kFrames = 200;
 	apps::PlayOptions options = base;
 	options.zone = kRoute;
 	options.at = std::array<std::int32_t, 2>{kX, kZ};
@@ -72,6 +116,7 @@ void pokeRadar(const rom::Image &image, const apps::PlayOptions &base) {
 		return;
 	}
 	apps::Game &g = **game;
+	patchesDrawn(image, g, options);
 	PT_CHECK(g.checkRadar() == sim::fishing::Check::Allowed);
 	g.pin({.field = kPatchRight});
 	PT_CHECK(g.useRadar().has_value());

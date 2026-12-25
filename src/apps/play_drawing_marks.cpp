@@ -91,7 +91,7 @@ rom::Result<void> PlayDrawing::drawPatches(const sim::FieldState &state) {
 	if (radar_.shaking == 0) {
 		return {};
 	}
-	const std::size_t step = radar_.shaking / sim::radar::kShakeStep;
+	const std::size_t step = (radar_.shaking - 1u) / sim::radar::kShakeStep;
 	for (const sim::radar::Patch &patch : radar_.patches) {
 		const auto look = static_cast<std::size_t>(sim::radar::shakeOf(patch));
 		if (!patch.counts || step >= sim::radar::kShakeSteps[look]) {

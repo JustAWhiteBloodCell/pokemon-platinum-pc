@@ -128,20 +128,24 @@ the routines. Item 431. A draw's percent is draw / 656; "one in n" is draw / (0x
 - **Refused or no patch** (`told`): the bag closes, and at 49 script 0x230A starts with the steps missing in variable
   0x8000. With no patch it is 0x230B, with no number (`likely`). With a partner along, off grass or on the bicycle the
   bag refuses as it does a rod (`likely`).
-- **The shakes** (`told`): all that count start in one frame, by the routine at 0x021F3154. The player, held to the
-  left, had walked a tile 102 frames later, which fits 80 frames of shaking. The rest is `likely`: model 0x54 of
-  fldeff.narc with pattern 0xAB and textures 1 (kind 0), 0xAC and 2 (kind 1) or 0xAD and 3 (shiny); 40, 24 and 40 steps
-  of two frames, played once; the player waits for the longest, after USE and after a battle. A patch that goes on looks
-  no different.
-- **Its pictures:** 0xAB to 0xAD are lists of keys (`confirmed`: `tools/re/check_picture_keys.py` reads all 12 members
-  of fldeff.narc with no tag, 0xAA to 0xB3 among them): a u32 count, that many u16 frames that rise from 0, then a byte
-  a key for the texture and one for the palette, by their places in the texture member. The keys end at 40, 24 and 39.
+- **The shakes** (`told`; `look` for the rest): all that count start in one frame, by the routine at 0x021F3154, whose
+  fourth argument is the look: 0 kind 0, 1 kind 1, 2 shiny. The first picture is on the screen 3 frames later, the last
+  is gone at 85, 53 and 85: 41, 25 and 41 steps of two frames, the last key's own among them. The player, held to the
+  left, walks a tile 102, 70 and 102 frames after the effect; a free step takes 18, so the pad is free at about 84, 52
+  and 84. After a battle the same (`likely`). A patch that goes on looks no different (`likely`).
+- **Its music** (`look`): sequence 1150 starts 2 frames after the effect and still plays when the shakes are over.
+- **Its pictures** (`confirmed`, `look pictures`: the engine's pictures beside the game's on one tile, by eye, the first
+  three of each look): model 0x54 of fldeff.narc with keys 0xAB and textures 1 (kind 0), 0xAC and 2 (kind 1) or 0xAD
+  and 3 (shiny). The engine's tuft is a pixel higher against the ground than the game's (why is not known).
+- **Lists of picture keys** (`confirmed`: `tools/re/check_picture_keys.py` reads all 12 members of fldeff.narc with no
+  tag): a u32 count, that many u16 frames that rise from 0, then a byte a key for the texture and one for the palette,
+  by their places in the texture member. The three above end at 40, 24 and 39.
 - **A repel** (`slots`) does not stop a patch's battle: a level 3 one was met with it working.
 - **What ends a chain** (`likely`, except the battle's end): a zone's border or a warp, getting on the bicycle, starting
   to surf, and any battle that did not begin on a patch. Menus and ordinary scripts do not.
 
-**Not measured:** a chain that crosses a zone's border or a bicycle ride, a partner, a roamer (a patch leaves its test
-out, `likely`), the music (1150 while the patches are there, `likely`), and the shakes' pictures against the game's.
+**Not measured:** a chain that crosses a zone's border or a bicycle ride, a partner, and a roamer (a patch leaves its test
+out, `likely`).
 
 ### The general check
 

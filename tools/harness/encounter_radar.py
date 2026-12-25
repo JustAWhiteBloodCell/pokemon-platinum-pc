@@ -14,15 +14,22 @@ wild species, level, personality and trainer id, the draws before the battle's s
 `after`: the battle's end by a win, a flight and a catch. `walk`, `reach`: when a patch no longer counts. `charging`: the
 charge a step. `best`: the table of three before and after a step onto a patch. `slots`: the kinds' slots, and a repel.
 `told`: USE at 49 and 50, the script, its number, and when the shakes start and the player walks.
-Prints numbers only. usage: run.sh encounter_radar.py ROM use|place|step|after|walk|reach|charging|best|slots|told
+`look`: one patch a tile right of the player in each of its three looks (the effect's argument): when the player walks,
+when the tile's picture changes, the sequences that play, and with `pictures` the top screen at each change, as lines
+`picture LOOK FRAME` and base64 of its zlib RGB, 256 x 192, to be kept out of the repository.
+Prints numbers only but for those. usage: run.sh encounter_radar.py ROM
+use|place|step|after|walk|reach|charging|best|slots|told|look [pictures]
 """
+import base64
 import random
 import struct
 import sys
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bag_use  # noqa: E402
+from audio_play import playing  # noqa: E402
 import encounter_date as date  # noqa: E402
 import encounter_roamer as er  # noqa: E402
 import encounter_swarm as swarm  # noqa: E402
@@ -51,6 +58,8 @@ TAIL = 0xBC // 4  # the block's words after the patches
 NO_FIELD = 0xFFFF  # a tile read while the bag is open
 REPEL = 0x14F  # in section 25: a repel's steps left
 CHILD_SCRIPT, SHAKE, ARGUMENT, ARGUMENT_8000 = 0x0203E8E0, 0x021F3154, 0x0203F098, 0x29
+LOOKS, HOLD_EARLY, LAST_SHOT = 3, 60, 130  # the frame after USE the pad is held from; frames after the effect
+PATCH_BOX = (134, 154, 84, 104)  # the patch's place on the top screen: x from and to, y from and to
 SETTLE = 120  # frames after the placing, for the patches' own draws
 PATCHES, PATCH = 0x1C // 4, 0x28 // 4  # words in the block: where the four patches start, and each one's
 
@@ -530,10 +539,64 @@ def told(nds: Nds) -> int:
     return 0
 
 
+def look(nds: Nds) -> int:
+    """Each look on the tile right of the player: when he walks, held to the left from before the effect and from its
+    start; the sequences that play; and when the tile's picture changes, with nothing held. That run holds left only at
+    LAST_SHOT, so its walk less LAST_SHOT is a free step's time, and the others' walks less that the release."""
+    quiet = er.meet_seed([(60 * 656, 0x10000)])
+    for k in range(LOOKS):
+        for held in (HOLD_EARLY, 0, None):
+            nds.checkpoint("radar-ready", ready, date.STATES / "grass-jit.dst")
+            started, songs, now = [], [], [0]
+
+            def pin(addr, size):
+                nds.w32(FIELD, PATCH_RIGHT)
+
+            def shake(addr, size):
+                started.append(now[0])
+                nds.set_register("r3", k)
+
+            nds.hook("exec", PLACE, pin)
+            nds.hook("exec", SHAKE, shake)
+            nds.hook("exec", surf.CHECK, lambda a, n: nds.w32(FIELD, quiet))
+            nds.hold("a")
+            nds.run(2)
+            nds.hold()
+            tile, walked, shown, seen = date.tile(nds), None, [], {}
+            for now[0] in range(2, 500):
+                if held is not None and now[0] == (held or (started[0] + 1 if started else 0)):
+                    nds.hold("left")
+                if held is None and started and now[0] == started[0] + LAST_SHOT + 1:
+                    nds.hold("left")
+                nds.run(1, render=1 if held is None else 0)
+                since = now[0] - started[0] if started else None
+                on = {n for n, _ in playing(nds)}
+                if not songs or songs[-1][1] != on:
+                    songs.append((since if started else now[0] - 1000, on))
+                if since is not None and held is None and since < LAST_SHOT:
+                    rgb = nds.screens()[:256 * 192 * 3]
+                    left, right, top, bottom = PATCH_BOX
+                    box = b"".join(rgb[(y * 256 + left) * 3:(y * 256 + right) * 3] for y in range(top, bottom))
+                    picture = seen.setdefault(box, len(seen))
+                    if not shown or shown[-1][1] != picture:
+                        shown.append((since, picture))
+                        if "pictures" in sys.argv:
+                            print("picture", k, since, base64.b64encode(zlib.compress(rgb, 9)).decode(), flush=True)
+                if date.tile(nds) not in (tile, (NO_FIELD, NO_FIELD)) and started:
+                    walked = (since, date.tile(nds))
+                    break
+            nds.hold()
+            for at in (PLACE, SHAKE, surf.CHECK):
+                nds.hook("exec", at, None)
+            print(f"look {k} held {held}: effects at {started}, walked {walked}, pictures {shown}, music {songs}",
+                  flush=True)
+    return 0
+
+
 def main() -> int:
     nds = Nds(sys.argv[1], jit=False, battery=ROOT / ".harness/battery/field_timing")
     parts = {"use": use, "place": place, "step": step, "after": after, "walk": walk, "reach": reach,
-             "charging": charging, "best": best, "slots": slots, "told": told}
+             "charging": charging, "best": best, "slots": slots, "told": told, "look": look}
     return 1 if parts[sys.argv[2]](nds) else 0
 
 

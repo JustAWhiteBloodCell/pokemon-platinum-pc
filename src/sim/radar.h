@@ -51,7 +51,7 @@ struct Radar {
 // How a patch shakes: by its kind, or as a shiny one of either.
 enum class Shake : std::uint8_t { Kind0, Kind1, Shiny };
 inline constexpr std::uint16_t kShakeStep = 2;                        // frames a step of its animation
-inline constexpr std::array<std::uint16_t, 3> kShakeSteps{40, 24, 40};  // by Shake
+inline constexpr std::array<std::uint16_t, 3> kShakeSteps{41, 25, 41};  // by Shake
 [[nodiscard]] Shake shakeOf(const Patch &patch);
 
 using IsGrass = std::function<bool(std::int32_t x, std::int32_t z)>;
