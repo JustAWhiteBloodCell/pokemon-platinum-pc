@@ -1,5 +1,7 @@
 #pragma once
 
+#include <set>
+
 #include "apps/play_grass.h"
 #include "apps/play_message.h"
 #include "assets/field_light.h"
@@ -241,6 +243,8 @@ private:
 	rom::Result<void> drawCovers(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
 	// Draws the Poké Radar's patches as they shake (re/encounters.md, The Poké Radar).
 	rom::Result<void> drawPatches(const sim::FieldState &state);
+	// Draws the shadows of the people near `focus` and of the player.
+	rom::Result<void> drawShadows(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
 	// Draws the grass before people's legs near `focus`, loading each kind the first time.
 	rom::Result<void> drawGrass(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
 	// Draws the snowballs near `focus`, whole and breaking, loading their model the first time.
@@ -295,6 +299,7 @@ private:
 	std::unique_ptr<sim::FieldSource> grids_;
 	std::unique_ptr<sim::FieldWorld> tiles_;  // for the behaviours under people, as reflections need
 	std::map<std::uint16_t, std::uint32_t> looks_;
+	std::set<std::uint16_t> shadowless_;  // the looks without a shadow
 	std::map<std::string, std::uint32_t> models_;
 	std::map<std::uint16_t, assets::Board> boards_;
 	std::map<std::uint16_t, formats::Events> events_;  // by zone, read as needed

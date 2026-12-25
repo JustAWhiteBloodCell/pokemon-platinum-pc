@@ -127,6 +127,9 @@ void looks() {
 	PT_CHECK(!assets::readLooks(table({0xFFFF, 0}), base, 100));            // empty
 	PT_CHECK(!assets::readLooks(good, assets::kLookTable.offset + 4, 100));  // the table before the bytes
 	PT_CHECK(!assets::readLooks({}, base, 100));
+	constexpr std::uint32_t bits = assets::kLookBits.offset - 8;
+	PT_CHECK(assets::readShadowless(table({0, 0x451, 91, 0x401, 0xFFFF, 0}), bits) == std::set<std::uint16_t>{91});
+	PT_CHECK(!assets::readShadowless(table({0, 0x451}), bits) && !assets::readShadowless({}, bits));
 }
 
 namespace {
@@ -335,7 +338,7 @@ void leagueBalls(const rom::Image &image, const fs::Tree &tree, apps::PlayOption
 }
 
 // The Snowpoint Gym's snowballs (ice-and-snow.md): each near one adds the same triangles, whole or in any picture of its
-// breaking, and none once it is gone.
+// breaking, and none once it is gone. Only a whole one has a shadow.
 void snowballs(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions options) {
 	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
 	auto renderer = device ? render::Renderer::create(**device, render::Settings::accurate())
@@ -375,9 +378,11 @@ void snowballs(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions 
 	const std::size_t gone = triangles(state);
 	PT_CHECK(gone < whole);
 	state.brokenSnowballs = {broken};
+	const std::size_t breaking = triangles(state);
+	PT_CHECK(breaking > gone && breaking < whole);
 	for (std::uint8_t k = 0; k < sim::kSnowballFrames; ++k) {
 		state.brokenSnowballs[0].elapsed = k;
-		PT_CHECK(triangles(state) == whole);
+		PT_CHECK(triangles(state) == breaking);
 	}
 }
 
@@ -500,6 +505,8 @@ void artAndTables(const rom::Image &image, const fs::Tree &tree, apps::PlayOptio
 		PT_CHECK(known && records > 900 && records < 2000 && doubles > 0);
 	}
 
+	const auto shadowless = assets::readShadowless(image);
+	PT_CHECK(shadowless && shadowless->size() == 29 && shadowless->contains(91) && !shadowless->contains(0));
 	auto table = assets::readLooks(image, tree);
 	PT_CHECK(table && table->size() == 440 && table->at(0) == 90 && table->at(263) == 91);
 	options.zone = 3;
@@ -621,6 +628,7 @@ void playersRom(Part &part) {
 	part.run(companionPair, *image, options);
 	part.run(pokeRadar, *image, options);
 	part.run(grassInPlay, *image, options);
+	part.run(shadowInPlay, *image, options);
 	part.run(servedAtOnce);
 	part.run(swirlServed);
 	part.run(frontierGiven);
@@ -708,6 +716,7 @@ int main(int argc, char **argv) {
 	part.run(tour);
 	part.run(messageBox);
 	part.run(grassUnderfoot);
+	part.run(shadowLooks);
 	part.run(frontierSceneChange);
 	part.run(frontierSceneText);
 	part.run(frontierBattle);

@@ -35,31 +35,68 @@ Result<rom::Bytes> lookOverlay(const rom::Image &image) {
 	return image.file(overlay->fileId);
 }
 
-}  // namespace
-
-Result<std::map<std::uint16_t, std::uint32_t>> readLooks(rom::Bytes overlay, std::uint32_t start, std::size_t members) {
-	if (kLookTable.offset < start || kLookTable.offset - start >= overlay.size()) {
+// Pairs {u32 look, u32 value} from the overlay's offset `table` to look 0xFFFF.
+Result<std::map<std::uint16_t, std::uint32_t>> readPairs(rom::Bytes overlay, std::uint32_t start, std::uint32_t table) {
+	if (table < start || table - start >= overlay.size()) {
 		return std::unexpected(Error{"the look table lies outside the overlay"});
 	}
 	std::map<std::uint16_t, std::uint32_t> looks;
-	for (std::size_t at = kLookTable.offset - start, n = 0;; at += 8, ++n) {
+	for (std::size_t at = table - start, n = 0;; at += 8, ++n) {
 		if (at + 8 > overlay.size() || n >= kMostLooks) {
 			return std::unexpected(Error{"the look table does not end"});
 		}
-		const std::uint32_t look = word(overlay, at), member = word(overlay, at + 4);
+		const std::uint32_t look = word(overlay, at);
 		if (look == kEnd) {
 			break;
 		}
-		if (look > 0xFFFF || member >= members) {
-			return std::unexpected(Error{"look " + std::to_string(look) + " names member " + std::to_string(member) +
-										 " of " + std::to_string(members)});
+		if (look > kEnd) {
+			return std::unexpected(Error{"look " + std::to_string(look) + " is past 16 bits"});
 		}
-		looks[static_cast<std::uint16_t>(look)] = member;
+		looks[static_cast<std::uint16_t>(look)] = word(overlay, at + 4);
 	}
 	if (looks.empty()) {
 		return std::unexpected(Error{"the look table is empty"});
 	}
 	return looks;
+}
+
+}  // namespace
+
+Result<std::map<std::uint16_t, std::uint32_t>> readLooks(rom::Bytes overlay, std::uint32_t start, std::size_t members) {
+	auto looks = readPairs(overlay, start, kLookTable.offset);
+	if (!looks) {
+		return looks;
+	}
+	for (const auto &[look, member] : *looks) {
+		if (member >= members) {
+			return std::unexpected(Error{"look " + std::to_string(look) + " names member " + std::to_string(member) +
+										 " of " + std::to_string(members)});
+		}
+	}
+	return looks;
+}
+
+Result<std::set<std::uint16_t>> readShadowless(rom::Bytes overlay, std::uint32_t start) {
+	constexpr std::uint32_t kShadowBits = 3u << 4;
+	auto looks = readPairs(overlay, start, kLookBits.offset);
+	if (!looks) {
+		return std::unexpected(looks.error());
+	}
+	std::set<std::uint16_t> out;
+	for (const auto &[look, bits] : *looks) {
+		if ((bits & kShadowBits) == 0) {
+			out.insert(look);
+		}
+	}
+	return out;
+}
+
+Result<std::set<std::uint16_t>> readShadowless(const rom::Image &image) {
+	auto overlay = lookOverlay(image);
+	if (!overlay) {
+		return std::unexpected(overlay.error());
+	}
+	return readShadowless(*overlay, 0);
 }
 
 Result<std::map<std::uint16_t, std::uint32_t>> readLooks(const rom::Image &image, const fs::Tree &tree) {

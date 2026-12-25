@@ -229,6 +229,44 @@ The engine: `GrassUnderfoot` (`src/apps/play_grass.h`) follows everyone's tiles 
 cards, `PlayDrawing::drawGrass` draws them. Only the drawing keeps this: after a load, a rewind or another zone the
 cards are made anew, without those still rustling behind someone. Reflections are of the people alone.
 
+## Shadows
+
+A round shadow lies on the ground under people. `confirmed` by `tools/harness/character_shadow.py` where nothing else
+is said; what is marked `likely` is the explainer's reading.
+
+- **What** (`likely`): model 17 of `fldeff.narc`, flat, 16 x 16 units with an ellipse of 14 x 10, the same for all.
+- **Who**: people, by their look. Overlay 5 holds pairs {u32 look, u32 bits} from 0x2B414 to look 0xFFFF; a look whose
+  bits 4 and 5 are 0 has none (`likely`): 29 of its 259, the boards (91 to 96)
+  and berry patches (100) among them.
+- **Which tiles have none**: 0x02, 0x03, 0x10, 0x13, 0x15 to 0x17, 0x1D, 0x73, 0x75, 0x7C and 0xA1 to 0xA8, of one
+  tile of each of the 94 behaviours on the ROM's maps (`tiles`); ice, sand and 0xA0 have one. The warp did not land on
+  0x2C and 0xA9: not checked. `likely`: also 0x11, 0x12, 0x14, 0x19, 0x22, 0x2A, 0x2C, 0x50 to 0x53 and 0x78.
+- **On a bridge**: who walks over Route 208's keeps the shadow, on its tiles of 0x73 too, which have none for who is
+  not up on it (`bridge`; `likely` for 0x75, 0x78 and 0x7C).
+- **In a jump** down a ledge onto open ground it stays on the ground, over the ledge's face too, and is never off
+  (`jump`). Onto tall grass it goes half way, 2 frames after the game's tile for the player becomes the ledge's
+  (`tools/harness/character_grass.py`, `jump`).
+- **When**: it goes 2 frames after the press, as a step onto such a tile begins, and is back as the step off it ends
+  (`step`).
+- **Which zones have none**: the Distortion World (574, 578 and 579 tried); zones 2 and 197 made none either (why is
+  not known). `likely`: the Hearthome Gym's dark rooms, the Underground.
+- **By the hour** (alphas of 31; the hours and sizes are `likely`, and pictures at 7, 12, 18 and 21 fit them):
+
+| Hours | Alpha | East to west | North to south |
+|---|---|---|---|
+| 4 to 9 | 14 | 1 | 1 |
+| 10 to 16 | 18 | 1.25 | 1.25 |
+| 17 to 19 | 18 | 1.25 | 1 |
+| 20 to 23 | 8 | 1.125 | 1 |
+| 0 to 3 | 4 | 0.875 | 0.875 |
+
+- `likely`: when the hours change it eases there, 1/8 of alpha and 1/256 of size every 2 frames; reflections have
+  none.
+
+The engine (`PlayDrawing::drawShadows`) sets it 0.5 west, 5 down and 1 south of a person's place: of 21 places tried,
+the one nearest the game's picture of the player at noon. Its south edge is the game's; the others are up to a pixel
+off. What it does not do is O278.
+
 ## Translucent parts last
 
 The DS draws translucent polygons after the opaque ones (GBATEK; a `guess` as written there). A model's translucent

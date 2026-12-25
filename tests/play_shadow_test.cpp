@@ -1,0 +1,82 @@
+// The round shadow under people (docs/design/overworld-view.md, Shadows).
+#include <algorithm>
+#include <array>
+#include <cstdint>
+
+#include "apps/play.h"
+#include "apps/play_drawing.h"
+#include "apps/play_shadow.h"
+#include "play.h"
+#include "render/renderer.h"
+#include "rom_fixture.h"
+
+namespace pt::play_test {
+
+void shadowLooks() {
+	PT_CHECK(!apps::isShadowless(0x00, false) && !apps::isShadowless(0x20, false) && !apps::isShadowless(0x21, false));
+	constexpr auto kNone = std::to_array<std::uint8_t>(
+			{0x02, 0x03, 0x10, 0x15, 0x16, 0x17, 0x1D, 0x2C, 0xA1, 0xA4, 0xA7, 0xA8});
+	for (const std::uint8_t kind : kNone) {
+		PT_CHECK(apps::isShadowless(kind, false) && apps::isShadowless(kind, true));
+	}
+	PT_CHECK(!apps::isShadowless(0xA0, false) && !apps::isShadowless(0xA9, false));
+	for (const std::uint8_t kind : std::to_array<std::uint8_t>({0x73, 0x75, 0x78, 0x7C})) {
+		PT_CHECK(apps::isShadowless(kind, false) && !apps::isShadowless(kind, true));
+	}
+	PT_CHECK(apps::shadowAt(3).alpha == 4 && apps::shadowAt(4).alpha == 14 && apps::shadowAt(9).alpha == 14);
+	PT_CHECK((apps::shadowAt(10) == apps::ShadowLook{18, 1.25f, 1.25f} && apps::shadowAt(16) == apps::shadowAt(10)));
+	PT_CHECK((apps::shadowAt(17) == apps::ShadowLook{18, 1.25f, 1} && apps::shadowAt(19) == apps::shadowAt(17)));
+	PT_CHECK(apps::shadowAt(20).alpha == 8 && apps::shadowAt(23).alpha == 8 && apps::shadowAt(0).alpha == 4);
+}
+
+// Play's picture on Route 201 at noon, the player beside the grass.
+void shadowInPlay(const rom::Image &image, const apps::PlayOptions &base) {
+	apps::PlayOptions options = base;
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 852};
+	options.facing = sim::Facing::Right;
+	auto game = apps::Game::create(image, options);
+	const fs::Tree tree(image);
+	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
+	auto renderer = device ? render::Renderer::create(**device, render::Settings::accurate())
+						   : std::unexpected(device.error());
+	PT_CHECK(game.has_value() && renderer.has_value());
+	if (!game || !renderer) {
+		return;
+	}
+	auto drawing = apps::PlayDrawing::create(*renderer, image, tree, nullptr, options);
+	PT_CHECK(drawing.has_value());
+	if (!drawing) {
+		return;
+	}
+	const auto drawn = [&](std::uint8_t hour) {
+		(*drawing)->setTime(hour, 0, 0);
+		auto scene = (*drawing)->at((*game)->state(), 4.0f / 3);
+		PT_CHECK(scene.has_value());
+		auto picture = scene ? renderer->render(*scene) : std::unexpected(render::Error{"no scene"});
+		PT_CHECK(picture.has_value());
+		return picture ? std::move(*picture) : render::Picture{};
+	};
+	// The darkest of two rows of ground just south of the player's feet, against the brightest: 1 without a shadow.
+	const auto darkest = [&](std::uint8_t hour) {
+		constexpr int kWide = 256, kWest = 113, kEast = 129, kNorth = 100, kSouth = 101;
+		const render::Picture picture = drawn(hour);
+		int least = 255, most = 1;
+		for (int y = kNorth; y <= kSouth && !picture.rgba.empty(); ++y) {
+			for (int x = kWest; x <= kEast; ++x) {
+				const int green = picture.rgba[static_cast<std::size_t>((y * kWide + x) * 4 + 1)];
+				least = std::min(least, green), most = std::max(most, green);
+			}
+		}
+		return static_cast<float>(least) / static_cast<float>(most);
+	};
+	const float noon = darkest(12), evening = darkest(21);
+	PT_CHECK(noon > 0.5f && noon < 0.65f && evening > 0.75f && evening < 0.88f);
+	// The step into the grass: it goes as the step begins.
+	for (int frame = 0; frame < apps::kStepShows + 2; ++frame) {
+		PT_CHECK((darkest(12) < 0.65f) == ((*game)->state().frame < apps::kStepShows));
+		PT_CHECK((*game)->step({.dx = 1}).has_value());
+	}
+}
+
+}  // namespace pt::play_test

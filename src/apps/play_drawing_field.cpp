@@ -483,6 +483,9 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 			drawReflection(frame, focusOf(s), **kind, state.frames, up);
 		}
 	};
+	if (auto shadows = drawShadows(state, focus, kRadius); !shadows) {
+		return std::unexpected(shadows.error());
+	}
 	for (const sim::Person &person : state.people) {
 		if (sim::drawn(person) && from(focusOf(person)) <= kRadius) {
 			// 617's shake moves only the sprite (script-commands/600-699.md, Command 617).

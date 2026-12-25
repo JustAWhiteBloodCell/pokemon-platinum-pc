@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 
 #include "assets/zone.h"
@@ -27,6 +28,12 @@ inline constexpr rom::CodeTable kLookTable{kLookOverlay, 0x2BC34};
 // `members`.
 Result<std::map<std::uint16_t, std::uint32_t>> readLooks(rom::Bytes overlay, std::uint32_t start, std::size_t members);
 Result<std::map<std::uint16_t, std::uint32_t>> readLooks(const rom::Image &image, const fs::Tree &tree);
+
+// What people of a look have: pairs {u32 look, u32 bits}, ending with look 0xFFFF, in overlay 5; bits 4 and 5 are 0 for
+// a look without a shadow (docs/design/overworld-view.md, Shadows). Read as readLooks reads.
+inline constexpr rom::CodeTable kLookBits{kLookOverlay, 0x2B414};
+Result<std::set<std::uint16_t>> readShadowless(rom::Bytes overlay, std::uint32_t start);
+Result<std::set<std::uint16_t>> readShadowless(const rom::Image &image);
 
 // The models of mmodel.narc by their names.
 Result<std::map<std::string, std::uint32_t>> characterModels(const fs::Tree &tree);

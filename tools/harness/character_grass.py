@@ -3,7 +3,7 @@ script_commands.py with a warp, as field_snow_ice.py. Each case walks right over
 check pinned to meet nothing, and prints each start of a grass effect (tall 0x021F2EA4, very tall 0x021F3844, marsh
 0x021F3AEC): the frame, whether it is the player's, the way it starts (1 rustles, 0 still), and the place given to
 0x021DF84C: the tile it falls in and the units, 16 a tile, from that tile's corner. First the frames his tile changed.
-`-in` stands on the grass as the zone loads; `bike`, `run` and `hidden` (bit 0x200 of his flags) are tall grass.
+`jump` goes down a ledge into tall grass instead. `-in` stands on the grass as the zone loads; `bike`, `run` and `hidden` (bit 0x200 of his flags) are tall grass.
 usage: run.sh character_grass.py ROM [CASE...] [pictures]   pictures: `picture CASE FRAME` and base64 of the top
 screen's zlib RGB, each second frame, to be kept out of the repository. About 2 min.
 """
@@ -24,6 +24,7 @@ GRASS = {0x021F2EA4: "tall", 0x021F3844: "very tall", 0x021F3AEC: "marsh"}
 PLACE = 0x021DF84C  # its third argument points at the place: x, height, z in 4096ths of a unit
 UNIT, TILE, HIDDEN = 0x1000, 16, 0x200
 TALL, DEEP, MARSH = (342, 115, 852), (407, 821, 418), (504, 44, 37)  # one tile left of a row of each
+LEDGE = (342, 118, 849)  # two tiles above a row of ledge tiles with tall grass below it
 WALK, SHOT_EVERY, SCREEN = 70, 2, 256 * 192 * 3
 CASES = {
     "tall": (TALL, ("right",), {}),
@@ -34,6 +35,7 @@ CASES = {
     "bike": (TALL, ("right",), {"bike": True}),
     "run": (TALL, ("right", "b"), {"shoes": True}),
     "hidden": (TALL, ("right",), {}),
+    "jump": (LEDGE, ("down",), {}),
 }
 
 
