@@ -4,20 +4,48 @@ What a person's look (word 2 of its event, [events.md](events.md)) draws. ROM `C
 `b549f71b`, JIT, from `grass-jit.dst` (Route 201, zone 342). `tools/harness/character_looks.py` reproduces every
 `confirmed` claim below (about 20 s), partly on a copy of the player's ROM that it makes in `.harness/roms`.
 
+**The ROM copy**: Route 201's hidden people as the sections below use them.
+
+| Person | Look on the copy | Flag cleared |
+|---|---|---|
+| 2 | 102 | its flag |
+| 5 | 100, patch 1 | |
+| 6 | 101 | 377 |
+| 12 | 116 | its flag |
+
 ## The look table
 
-Most looks are texture sets of `data/mmodel/mmodel.narc`, by a table in overlay 5 at 0x021FC9B4: pairs of words
-{look, member}, 440 of them, ending with look 0xFFFF (`likely`, [play.md](../design/play.md#people)). The table has
-gaps. Of the looks the ROM's people use, these are missing: 91-96 (132 people), 100 (118), 101-105 (33), 111, 112
-(29) and 118 (19).
+Most looks are texture sets of `data/mmodel/mmodel.narc`, by a table in overlay 5 (`likely`,
+[play.md](../design/play.md#people)):
+
+| Fact | Value |
+|---|---|
+| Address | 0x021FC9B4 |
+| Entry | a pair of words {look, member} |
+| Entries | 440 |
+| End | look 0xFFFF |
+
+The table has gaps. Of the looks the ROM's people use, these are missing:
+
+| Looks missing | People with them |
+|---|---|
+| 91-96 | 132 |
+| 100 | 118 |
+| 101-105 | 33 |
+| 111, 112 | 29 |
+| 118 | 19 |
 
 ## Models
 
 A character's texture set is drawn on a model of `mmodel.narc`, by two more tables of overlay 5:
 
-- **Kinds**: records of 16 bytes at 0x021FD77C, {u32 look, u32 kind, two words more}, for the same 440 looks,
-  ending with look 0xFFFF.
-- **Models**: pairs {u32 kind, u32 member} at 0x021FB484, for kinds 0 to 17, ending with kind 0xFFFF.
+| Table | Address | Entry | Count | End |
+|---|---|---|---|---|
+| Kinds | 0x021FD77C | 16 bytes: {u32 look, u32 kind, two words more} | the same 440 looks | look 0xFFFF |
+| Models | 0x021FB484 | {u32 kind, u32 member} | kinds 0 to 17 | kind 0xFFFF |
+
+`likely`: the tables were found by searching overlay 5. No run has changed a table yet. What the two other words of a
+kind record mean is a `guess`.
 
 | Kind | Member | Model, units wide and high | Looks |
 |---|---|---|---|
@@ -38,26 +66,43 @@ A character's texture set is drawn on a model of `mmodel.narc`, by two more tabl
 
 A billboard is a model whose commands hold 0x07 ([models.md](models.md)).
 
-`likely`: the tables were found by searching overlay 5, and what the two other words mean is a `guess`. Kinds 1, 7 and 8
-are borne out by the game's pictures: ours, drawn from the tables, has the item ball, both rocks, the door and the
-painting in the same place and size (play.md, Where). No run has changed a table yet.
+Kinds 1, 7 and 8 are borne out by the game's pictures: ours, drawn from the tables, has the item ball, both rocks, the
+door and the painting in the same place and size (play.md, Where).
 
 ## Object records
 
-Each person the field shows has a record of 0x128 bytes, after the player's (game-scripts.md). In that state the
-player's facing word is at 0x022A1A40. Record *i*'s look is at 0x022A1A40 - 0x28 + 0x128 *i* + 0x10, a u16 beside the
-event's id (+0x08) and the zone (+0x0C) (`confirmed`: the looks there equal the events', and writing one changes what is
-drawn, below). A person whose event flag (word 8) is set has no record: on Route 201 the people with flags 370, 376,
-377 and 381 are not shown, and those flags are set in the saved flags (game-scripts.md); flag 418's person is shown
-and its flag is clear (`likely`: seen, and clearing 377 makes its person appear, below).
+Each person the field shows has a record of 0x128 bytes, after the player's (game-scripts.md). In `grass-jit.dst` the
+player's facing word is at 0x022A1A40. Record *i*'s look, a u16, is at:
 
-The field makes its objects again from these records after the party screen: open the menu (X), the party screen (A)
-and come back (B). A look written into a record before that is drawn after it (`confirmed`, as below).
+    0x022A1A40 - 0x28 + 0x128 * i + 0x10
+
+| Field | Offset in the record | Confidence |
+|---|---|---|
+| Event's id | +0x08 | |
+| Zone | +0x0C | |
+| Look (u16) | +0x10 | `confirmed`: the looks there equal the events', and writing one changes what is drawn (below) |
+| Work word | +0x108 | see [Look 100](#look-100-berry-plants) |
+
+A person whose event flag (word 8) is set has no record. `likely`: seen, and clearing 377 makes its person appear
+(below).
+
+| Route 201 flag | In the saved flags (game-scripts.md) | Person |
+|---|---|---|
+| 370, 376, 377, 381 | set | not shown |
+| 418 | clear | shown |
+
+The field makes its objects again from these records after the party screen:
+
+1. Open the menu (X).
+2. Open the party screen (A).
+3. Come back (B).
+
+A look written into a record before that is drawn after it (`confirmed`, as below).
 
 ## How an object is made
 
-What the field makes for a look is chosen once, when the object is made from its record (`likely`: a board's record
-given a character's look, or the reverse, crashes the emulator or draws nothing, below). By look:
+What the field makes for a look is chosen once, when the object is made from its record. `likely`: a board's record
+given a character's look, or the reverse, crashes the emulator or draws nothing ([Boards](#boards)).
 
 | Looks | Made as | Confidence |
 |---|---|---|
@@ -70,62 +115,87 @@ given a character's look, or the reverse, crashes the emulator or draws nothing,
 
 ## Boards
 
-Two tables of overlay 5 make a board, read when the field starts again (after the party screen too: the overlay is
-loaded again from the ROM then, and both tables are read in the frames after; a read watch saw them read there):
+Two tables of overlay 5 make a board. They are read when the field starts again, after the party screen too: the
+overlay is loaded again from the ROM then, and a read watch saw both tables read in the frames after.
 
-- **Models**: nine pairs {u32 look, u32 member} at 0x02200230. Members are of `data/mmodel/fldeff.narc`, each a model
-  with its own textures. No end mark follows the nine.
-- **Offsets**: entries of 16 bytes at 0x021FB51C, {u32 look, then x, y, z in 20.12}, in field units (16 a tile, +z
-  south), ending with look 0xFFFF. The board is drawn that far from the middle of its tile.
-
-| Look | fldeff member | Offset (x, y, z) | Seen as |
+| Table | Address | Entry | End |
 |---|---|---|---|
-| 91 | 69 | 0, 0, -2 | A wooden signboard |
-| 92 | 70 | 0, 0, -2 | A mailbox, before Twinleaf's houses |
-| 93 | 71 | 0, 0, -2 | A grey notice panel |
-| 94 | 72 | 0, 0, -2 | A route sign on a post |
-| 95 | 73 | 0, 0, -2 | |
-| 96 | 74 | 0, 0, -2 | |
-| 183 | 79 | 0, 0, 0 | (one flat quad) |
-| 209 | 110 | 0, 0, 0 | (one flat quad) |
-| 262 | 149 | 0, 0, 0 | |
+| Models | 0x02200230 | {u32 look, u32 member}, nine of them | no end mark follows the nine |
+| Offsets | 0x021FB51C | 16 bytes: {u32 look, then x, y, z in 20.12} | look 0xFFFF |
+
+- Models: members are of `data/mmodel/fldeff.narc`, each a model with its own textures.
+- Offsets: in field units (16 a tile, +z south). The board is drawn that far from the middle of its tile.
+
+| Look | fldeff member | Offset (x, y, z) | Seen as | Used in zones |
+|---|---|---|---|---|
+| 91 | 69 | 0, 0, -2 | A wooden signboard | |
+| 92 | 70 | 0, 0, -2 | A mailbox, before Twinleaf's houses | |
+| 93 | 71 | 0, 0, -2 | A grey notice panel | |
+| 94 | 72 | 0, 0, -2 | A route sign on a post | |
+| 95 | 73 | 0, 0, -2 | | |
+| 96 | 74 | 0, 0, -2 | | |
+| 183 | 79 | 0, 0, 0 | (one flat quad); not seen in the harness yet | 29, 306, 355, 445, 464, 571 |
+| 209 | 110 | 0, 0, 0 | (one flat quad); not seen in the harness yet | 177, 179, 181, 183 |
+| 262 | 149 | 0, 0, 0 | not seen in the harness yet | 72 |
 
 `confirmed`, by `tools/harness/character_looks.py` on Route 201's route sign (record 3, look 94):
 
-- Writing each of 91-96 into the record gives six different pictures after the party screen, and 94 the control's.
-- With look 94's member set to 69 in the model table, in the frame after the overlay is loaded again, the sign's part
-  of the picture is the same, byte for byte, as with look 91 in the record.
-- With look 94's x offset set to 16.0, the sign is drawn 17 pixels east, the record's position unchanged; its z offset
-  set to 16.0 moved it about 17 pixels down the screen (south). Before the overlay's reload a write has no effect: the
-  reload puts the ROM's values back.
+| Write | Result |
+|---|---|
+| Each of 91-96 into the record | six different pictures after the party screen, and 94 the control's |
+| Look 94's member set to 69 in the model table, in the frame after the overlay is loaded again | the sign's part of the picture is the same, byte for byte, as with look 91 in the record |
+| Look 94's x offset set to 16.0 | the sign is drawn 17 pixels east, the record's position unchanged |
+| Look 94's z offset set to 16.0 | the sign moves about 17 pixels down the screen (south) |
+| A table write before the overlay's reload | no effect: the reload puts the ROM's values back |
 
 Members 69-74 of fldeff.narc have the same bytes as members 429-434 of mmodel.narc (`board_a` to `board_f`; compared
-in the ROM), which is why the boards first looked like those; the engine now draws fldeff's.
-Looks 183, 209 and 262 are not seen in the harness yet. Where they are used: 183 in zones 29, 306, 355, 445, 464 and 571;
-209 in 177, 179, 181 and 183; 262 in 72.
+in the ROM). The engine draws fldeff's.
 
-A board record cannot take a character's look, and a character's record cannot take a board's: with 97, 9 or any of
-100-119 written into the sign's record, the emulator crashes on the party screen's return. With 91 or 100-119 in an
-ordinary person's record, nothing is drawn there.
+A board record cannot take a character's look, and a character's record cannot take a board's:
+
+| Record | Look written | Result |
+|---|---|---|
+| The sign's (a board) | 97, 9 or any of 100-119 | the emulator crashes on the party screen's return |
+| An ordinary person's | 91 or 100-119 | nothing is drawn there |
 
 ## Looks from variables: 101 to 116
 
-Looks 101 to 116 are replaced when the person is placed by the value of saved variable 0x4020 + (look - 101), and the
-person is made with that look. `confirmed` on a copy of the ROM in which Route 201's hidden people 2 and 12 have looks
-102 and 116 (their flags, and 377 of person 6, cleared): after walking into Twinleaf and back, person 6 (101) is made
-with variable 0x4020's value (97), person 2 with 0x4021's (set to 24) and person 12 with 0x402F's (set to 6). A read
-watch sees 0x4021 and 0x4020 each read once on entering the route, at pc 0x0203F15C.
+Looks 101 to 116 are replaced, when the person is placed, by the value of a saved variable, and the person is made
+with that look:
 
-The game sets 0x4020 itself on entering Route 201: with the byte at save block 0 + 0x80 (RAM 0x0227E230) set to 1, it
-writes 0 there (a write watch saw it, pc 0x0203FCF8, the helper that sets variables), and person 6 is made with look 0,
-the boy. That byte is the player's gender (0 boy, 1 girl) is a `guess`: it is what the game's choice of 97 or 0
-follows. Writing 101 into a record that exists draws nothing: the record holds the resolved look.
+    variable = 0x4020 + (look - 101)
+
+`confirmed` on the ROM copy, after walking into Twinleaf and back:
+
+| Person | Look on the copy | Variable | Its value | Made with look |
+|---|---|---|---|---|
+| 6 | 101 | 0x4020 | 97 | 97 |
+| 2 | 102 | 0x4021 | set to 24 | 24 |
+| 12 | 116 | 0x402F | set to 6 | 6 |
+
+A read watch sees 0x4021 and 0x4020 each read once on entering the route, at pc 0x0203F15C.
+
+The game sets 0x4020 itself on entering Route 201:
+
+| Fact | Evidence |
+|---|---|
+| With the byte at save block 0 + 0x80 (RAM 0x0227E230) set to 1, the game writes 0 into 0x4020 | a write watch, pc 0x0203FCF8, the helper that sets variables |
+| Person 6 is then made with look 0, the boy | the same run |
+| The byte is the player's gender (0 boy, 1 girl) | `guess`: it is what the game's choice of 97 or 0 follows |
+
+Writing 101 into a record that exists draws nothing: the record holds the resolved look.
 
 ## Look 100: berry plants
 
-A look-100 object's picture comes from the save. Its event's word 14 names a berry patch (parameter 0; 118 people
-in 30 zones, numbered 0 on), and patches are 14 bytes apart from RAM 0x02280274 (save block 0 + 0x20C4): byte 0 the
-kind, byte 1 the state. The object's work word (record + 0x108) holds the look it draws, from the state:
+A look-100 object's picture comes from the save:
+
+| Fact | Value |
+|---|---|
+| The patch | its event's word 14 (parameter 0); 118 people in 30 zones, numbered 0 on |
+| Patches | 14 bytes apart from RAM 0x02280274 (save block 0 + 0x20C4) |
+| Patch byte 0 | the kind |
+| Patch byte 1 | the state |
+| The look it draws | the object's work word (record + 0x108), from the state |
 
 | State | Look drawn |
 |---|---|
@@ -133,38 +203,72 @@ kind, byte 1 the state. The object's work word (record + 0x108) holds the look i
 | 2 | 0x1000 |
 | 3, 4, 5 | 0x1001 + 3 (kind - 1) + 0, 1 or 2 |
 
-Those looks are in the look table (0x1000 is member 95, and on). `confirmed` on the ROM copy, whose hidden person 5
-has look 100 and patch 1: with patch 1 set to kind 9 state 4 before entering, the work word is 0x101A; kind 1 state 3
-gives 0x1001, kind 64 state 5 0x10C0, state 2 0x1000, states 0 and 1 0xFFFF. In the picture state 5 is a flowering
-plant, state 2 a sprout, state 0 nothing but the ground's sparkle. Changing the kind alone in a running game changes
-nothing until the state changes (seen). That these are berries and growth stages is a `guess` from the pictures; how
-the game moves a patch from state to state is not known.
+Those looks are in the look table (0x1000 is member 95, and on).
+
+`confirmed` on the ROM copy (hidden person 5, look 100, patch 1), patch 1 set before entering:
+
+| Patch 1 kind | State | Work word |
+|---|---|---|
+| 9 | 4 | 0x101A |
+| 1 | 3 | 0x1001 |
+| 64 | 5 | 0x10C0 |
+| | 2 | 0x1000 |
+| | 0, 1 | 0xFFFF |
+
+| State | In the picture |
+|---|---|
+| 5 | a flowering plant |
+| 2 | a sprout |
+| 0 | nothing but the ground's sparkle |
+
+- Changing the kind alone in a running game changes nothing until the state changes (seen).
+- That these are berries and growth stages is a `guess` from the pictures.
+- How the game moves a patch from state to state is not known.
 
 `confirmed`, `tools/harness/berry_plants.py`, zone 120's patches 58 to 61, their records written before the warp:
 
-- A plant shows its set's two pictures in turn, 64 frames each, all plants in step (stages 2 to 5; berries 1, 7, 22, 43
-  and 64).
-- Under anything planted, stage 1 on, lies a square of soil by the record's moisture (+10): white at 0, orange at 1, 25
-  and 50, dark at 51, 75 and 100. An empty patch has none, whatever its mulch, and mulch changes no picture. At stage 1
-  the soil is all there is.
-- `likely`: the soils are models 75 (dark), 76 (orange) and 77 (white) of `fldeff.narc`, `seed_ground01` to `03`: ours,
-  drawn with them, have the game's pictures and places by eye.
+| Fact | Detail |
+|---|---|
+| A plant shows its set's two pictures in turn, 64 frames each, all plants in step | stages 2 to 5; berries 1, 7, 22, 43 and 64 |
+| Under anything planted, stage 1 on, lies a square of soil by the record's moisture (+10) | the table below |
+| An empty patch has no soil, whatever its mulch | |
+| Mulch changes no picture | |
+| At stage 1 the soil is all there is | |
+
+| Moisture | Soil |
+|---|---|
+| 0 | white |
+| 1, 25, 50 | orange |
+| 51, 75, 100 | dark |
+
+`likely`: the soils are models of `fldeff.narc`, `seed_ground01` to `03`. Ours, drawn with them, have the game's
+pictures and places by eye.
+
+| Soil | fldeff model |
+|---|---|
+| dark | 75 |
+| orange | 76 |
+| white | 77 |
 
 ## Looks 117 to 119
 
-- 118: made as an object of its own and drawn as a round white thing on its tile (seen on the ROM copy with person 6
-  given look 118): a snowball of the Snowpoint Gym, zone 167, which a slide breaks
-  ([ice-and-snow.md](ice-and-snow.md#snowballs)). All 19 people with it are there.
-- 117: with person 6 given look 117, the harness run ended (the emulator's process exited) on entering the route:
-  the game cannot make one (`likely`). No person of the ROM has 117 or 119.
+| Look | What happens | Evidence |
+|---|---|---|
+| 118 | made as an object of its own, drawn as a round white thing on its tile: a snowball of the Snowpoint Gym, zone 167, which a slide breaks ([ice-and-snow.md](ice-and-snow.md#snowballs)); all 19 people with it are there | seen on the ROM copy with person 6 given look 118 |
+| 117 | the game cannot make one (`likely`) | with person 6 given look 117, the harness run ended (the emulator's process exited) on entering the route |
+| 117, 119 | no person of the ROM has them | |
 
 ## In the engine
 
-`assets::readBoards` reads both board tables from overlay 5 and the drawing stands each board, a model of
-fldeff.narc, upright on its tile moved by its offset, unturned, never as a billboard even when it is one quad (that the
-game does not turn boards by facing is a `guess`: every board event faces 0). The field resolves looks 101-116 at
-placement from the script state's variables. Look 100 is not drawn: the field keeps no berry patches yet
-([O32](../open-items.md)). A snowball (118) is drawn from its model, whole and breaking.
+| Part | What it does |
+|---|---|
+| `assets::readBoards` | reads both board tables from overlay 5 |
+| Board drawing | each board, a model of fldeff.narc, stands upright on its tile, moved by its offset, unturned, never as a billboard even when it is one quad |
+| Looks 101-116 | the field resolves them at placement from the script state's variables |
+| Look 100 | not drawn: the field keeps no berry patches yet ([O32](../open-items.md)) |
+| Snowball (118) | drawn from its model, whole and breaking |
+
+That the game does not turn boards by facing is a `guess`: every board event faces 0.
 
 ## Questions
 
