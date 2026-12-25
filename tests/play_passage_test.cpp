@@ -172,4 +172,125 @@ void warpPassages(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(alpha({Even, false, false, 6}, 0, 0) == 255 && alpha({Even, true, false, 5}, 0, 0) == (2 * 255 + 8) / 16);
 }
 
+namespace {
+
+constexpr std::uint16_t kRepel = 79;
+constexpr std::size_t kItems = 0;  // the bag's pocket
+
+// What each walked step counts (field-movement.md, Friendship by walking): the repel, the egg cycle, friendship and the
+// variable 534 reads.
+struct StepCounts {
+	int repel = 0, egg = 0, friendship = 0, walked = 0;
+	bool operator==(const StepCounts &) const = default;
+};
+StepCounts stepCounts(const apps::Game &g) {
+	constexpr std::uint16_t kWalkedSteps = 0x403A;
+	return {g.wild().repel, g.eggSteps(), g.wild().friendshipSteps, script::variable(g.scripts(), kWalkedSteps).value_or(0)};
+}
+// A lead and an egg, a repel at work, and counts that no step here ends.
+void countSteps(apps::PlayOptions &options) {
+	sim::battle::Battler lead;
+	lead.species = 393;
+	lead.level = 6;
+	lead.hp = lead.maxHp = 23;
+	options.party = {lead};
+	options.bag[kItems] = {{kRepel, 2}};
+	options.eggSteps = 7;
+	options.friendshipSteps = 7;
+}
+// One walked step, of a player who stands, moves every count.
+void nextStepCounts(apps::Game &g, sim::FieldInput way) {
+	const StepCounts was = stepCounts(g);
+	const auto tile = std::pair{g.state().x, g.state().z};
+	for (int k = 0; k < 60 && (std::pair{g.state().x, g.state().z} == tile || g.state().motion != sim::Motion::Stand); ++k) {
+		PT_CHECK(g.step(std::pair{g.state().x, g.state().z} == tile ? way : sim::FieldInput{}).has_value());
+	}
+	PT_CHECK((stepCounts(g) == StepCounts{was.repel - 1, was.egg + 1, was.friendship + 1, was.walked + 1}));
+}
+
+}  // namespace
+
+// Stairs walk the player off themselves (field-movement.md, Warps), which counts for nothing: from the friend's
+// house (zone 412) up to their room.
+void stairsCountNoStep(const rom::Image &image, const apps::PlayOptions &base) {
+	apps::PlayOptions options = base;
+	options.zone = 412;
+	options.at = std::array<std::int32_t, 2>{2, 3};
+	options.facing = sim::Facing::Right;
+	options.passages = true;
+	countSteps(options);
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		return;
+	}
+	apps::Game &g = **game;
+	PT_CHECK(g.useRepel(kRepel).has_value());
+	const StepCounts before = stepCounts(g);
+	const auto rests = [&g] { return g.state().motion == sim::Motion::Stand && !sim::passing(g.state()); };
+	for (int k = 0; k < 400 && (g.state().zone == 412 || !rests()); ++k) {
+		PT_CHECK(g.step(g.state().zone == 412 ? sim::FieldInput{.dx = 1, .passages = true}
+											  : sim::FieldInput{.passages = true}).has_value());
+	}
+	PT_CHECK(g.state().zone == 413 && rests() && stepCounts(g) == before);
+}
+
+// The walk out of a door (field-movement.md, Out of a door): out of the Pokémon Center onto its door in zone 418, the
+// player is hidden on the door, walks one tile down on the field's frames while the pad is not read, and is free at
+// kExitEnd; arriving inside on the mat starts no walk.
+void walksOutOfDoor(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kTown = 418;
+	constexpr std::int32_t kDoorX = 177, kDoorZ = 842;
+	apps::PlayOptions options = base;
+	options.zone = kTown;
+	options.at = std::array<std::int32_t, 2>{kDoorX, kDoorZ + 1};
+	options.facing = sim::Facing::Up;
+	countSteps(options);
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game)
+		return;
+	apps::Game &g = **game;
+	PT_CHECK(g.useRepel(kRepel).has_value());
+	for (int k = 0; k < 120 && g.state().zone == kTown; ++k) {
+		PT_CHECK(g.step({.dz = -1}).has_value());
+	}
+	PT_CHECK(g.state().zone != kTown && !g.state().doorExit);
+	for (int k = 0; k < 120 && g.state().zone != kTown; ++k) {
+		PT_CHECK(g.step({.dz = 1}).has_value());
+	}
+	const sim::FieldState &s = g.state();
+	PT_CHECK(s.zone == kTown && s.x == kDoorX && s.z == kDoorZ && s.doorExit && s.facing == sim::Facing::Down);
+	PT_CHECK(sim::hiddenInWarp(s));
+	if (!s.doorExit)
+		return;
+	// The Pokémon Center's door is a heavy one: 1544 as it opens, nothing as it closes (the harness heard the same).
+	constexpr std::uint16_t kHeavyOpens = 1544;
+	PT_CHECK(g.heard().sounds == std::vector<std::uint16_t>{kHeavyOpens});
+	PT_CHECK(script::doorSound(s.doorExit->model, script::kDoorCloses) == std::nullopt);
+	const StepCounts counted = stepCounts(g);
+	std::uint16_t was = s.doorExit->elapsed;
+	bool walked = false;
+	for (int k = 0; k < sim::kExitEnd && g.state().doorExit; ++k) {
+		PT_CHECK(g.step({.dx = 1}).has_value());  // not read: the player goes only down
+		const sim::FieldState &now = g.state();
+		if (!now.doorExit)
+			break;
+		was = now.doorExit->elapsed;
+		PT_CHECK(sim::hiddenInWarp(now) == (was < sim::kExitShown));
+		PT_CHECK(now.x == kDoorX && now.z == (was < sim::kExitClose ? kDoorZ : kDoorZ + 1));
+		walked = walked || now.motion == sim::Motion::Walk;
+	}
+	PT_CHECK(walked && was + 1 == sim::kExitEnd && !g.state().doorExit);
+	PT_CHECK(g.state().x == kDoorX && g.state().z == kDoorZ + 1 && g.state().motion == sim::Motion::Stand);
+	for (int k = 0; k < 4; ++k) {  // the pad is read again: right turns the player
+		PT_CHECK(g.step({.dx = 1}).has_value());
+	}
+	PT_CHECK(g.state().facing == sim::Facing::Right && stepCounts(g) == counted);
+	for (int k = 0; k < 40 && g.state().motion != sim::Motion::Stand; ++k) {
+		PT_CHECK(g.step({}).has_value());
+	}
+	nextStepCounts(g, {.dz = 1});
+}
+
 }  // namespace pt::play_test

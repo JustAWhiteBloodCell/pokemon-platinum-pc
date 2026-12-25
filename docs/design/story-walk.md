@@ -18,8 +18,10 @@ through. `src/apps/story_walk*`, `src/apps/story_goals*`, the list in `tools/sto
   The report lists each with its zone. Clean says only what the engine reports of itself. It does not cover a fault the
   engine does not know of, the drawn screens and their keys (battles and screens are answered through `Game`'s calls),
   or how anything looks: no picture is compared with the game's.
-- **Not the game's draws.** The engine's generator does not go in step with the game's (O39). A run shows that ours goes
-  on, not that it does what the game does with the same keys.
+- **Not the game's draws.** The engine's generator goes in step with the game's only for the short stretch below. A run
+  shows that ours goes on, not that it does what the game does with the same keys.
+- **The clock.** A walk begins on 1 January 2026 at 12:00:00, and the clock goes on with the frames. The hour picks the
+  wild Pokémon, and the date some zones' weather.
 
 ## Result
 
@@ -56,6 +58,37 @@ Places are those of [the story's order](../re/story-order.md), 124 in all. One c
 of its zones and met every goal of the list up to there; the report prints their ids. It does not mean that all of the
 place was seen: the list goes only where the story leads. Passed by so far: Poketch Co., Jubilife TV, the Global
 Terminal, the Mining Museum and the Flower Shop.
+
+## The match with the game
+
+The same keys in the game and in the engine, from the new game's first control in the player's room, compared as each
+step of the walk ends. `tools/harness/field_match.py` plays the way to the first battle in the game and writes the keys
+and what they did (24,256 frames, about 4 min); `tests/field_match_test.cpp` gives the engine the same keys:
+
+    tools/harness/run.sh tools/harness/field_match.py ROM OUT
+    PT_ROM=ROM PT_FIELD_MATCH=OUT field_match_test
+
+- **One seed.** The engine's field generator starts so that it is the game's at first control. Nothing writes it after.
+  The names are the game's too: the length of a page decides which press turns it.
+- **Compared:** the zone and tile, all flags and variables, the money, the party's size and the generator.
+- **Cut out:** the frames the game takes to load a map at a warp, about 50, dark, in which the engine has nothing to
+  do. In all six the generator draws only at the load's two ends, as the people are placed and at their first update,
+  and nobody moves between. So the cut hides time and nothing else. Steps that end in a load or a warp's fade are left
+  out of the comparison.
+
+2026-12-25, one state of the generator:
+
+| Compared | The same to | Then |
+|---|---|---|
+| Generator | frame 9023, the way north out of Twinleaf Town, 36 steps of the walk | The zone changes as the step over the border begins in the game, at its end in ours (O288) |
+| Flags, variables, money, party | frame 19,772, in Route 201's long scene | Our scene ends about 190 frames sooner: at five places ours takes an A press that the game does not take yet, each worth a round of the walk's 36-frame taps; between them the script's commands come within 3 frames of the game's (O289) |
+| Place | frame 19,772 | The same scene |
+
+To frame 9023 it is a match. After that the flags and the rest agree only because nothing on that stretch depends on a
+draw: it is no match past there. The people's draws are the only ones on the way; no wild Pokémon is met and no battle
+is fought before the end. Found by it and corrected: a message's last wait, B at a page's end (re/talking.md, The
+message's keys), a wandering person's first wait, the walked steps' variable and the step out of a door
+(re/field-movement.md, People who move by themselves; Friendship by walking).
 
 `pt_play --new-game --state FILE --picture OUT.ppm` draws a state that `--keep` left.
 

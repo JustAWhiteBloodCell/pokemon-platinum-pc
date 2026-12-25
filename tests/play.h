@@ -80,6 +80,7 @@ struct Part {
 void warpsBack(const rom::Image &image, const apps::PlayOptions &base);
 void warpPassages(const rom::Image &image, const apps::PlayOptions &base);
 void walksOutOfDoor(const rom::Image &image, const apps::PlayOptions &base);
+void stairsCountNoStep(const rom::Image &image, const apps::PlayOptions &base);
 void liftsRide(const rom::Image &image, const apps::PlayOptions &base);
 void fishing(const rom::Image &image, const apps::PlayOptions &base);
 void triggerRunAndBike(const rom::Image &image, const apps::PlayOptions &base);

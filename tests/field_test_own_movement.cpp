@@ -71,19 +71,20 @@ void looksRound() {
 	PT_CHECK(turns > 20 && c.who().x == 8 && c.who().z == 8);
 }
 
-// A wanderer draws a way `wait` - 1 updates after the wait, and the next wait 9 updates after a step or 2 after a turn.
+// A wanderer draws a way `wait` - 1 updates after the wait (`wait` after the first), and the next wait 9 updates after a
+// step or 2 after a turn.
 void wanders() {
 	Crowd c({mover(0x03, 10, 10, 1, 1)});
 	const std::array ways{Facing::Up, Facing::Down, Facing::Left, Facing::Right};
 	Lcg want{kSeed};
 	std::int32_t x = 10, z = 10;
 	int due = 1, steps = 0, stays = 0, walkedAt = 0;
-	bool waits = true;
+	bool waits = true, first = true;
 	for (int frame = 2; frame < 6000; ++frame) {
 		if (frame % kFramesAnUpdate == 0 && --due == 0) {
 			if (waits) {
 				PT_CHECK(c.who().x == x && c.who().z == z && c.who().motion == Motion::Stand);
-				due = kWaits[want.next() % 4] - 1;
+				due = kWaits[want.next() % 4] - (std::exchange(first, false) ? 0 : 1);
 			} else {
 				const Facing way = ways[want.next() % 4];
 				const auto [dx, dz] = sim::field_parts::ahead(way);

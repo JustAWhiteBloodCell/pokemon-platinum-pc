@@ -3,6 +3,7 @@ newgame-jit.dst to the first battle, every key and what it did. The seed is what
     tools/harness/run.sh tools/harness/field_match.py ROM OUT [--last FRAME]
 Lines, frames counted from the state:
     g GENERATOR                  the field generator as it starts
+    n PLAYER FRIEND              the names' 16 bytes each (hex): a page's length, and so its keys, depend on them
     k FRAME KEY                  held from that frame, - for none
     o FRAME WORDS                a step of the walk begins
     s FRAME ZONE X Z GENERATOR   after that frame, when one changed; 0 65535 while a map loads
@@ -20,6 +21,7 @@ from nds import DEFAULT_RTC, RNG_LCG, ROOT, Nds  # noqa: E402
 
 BLOCK0, ZONE, DRAW = 0x0227E1B0, 0x0227F430, 0x0201D2E8
 VARS, SIZE = 0xDAC, 0x240 + 0x16C       # the variables, then the flags
+NAMES, NAME = (0x68, 0x27E8), 16
 MONEY, PARTY_COUNT = 0x7C, 0x98 + 4
 
 
@@ -95,6 +97,7 @@ def main() -> int:
 	with open(a.out, "w") as out:
 		n.start, n.stop, n.out = n.frame, a.last, out
 		n.say("g", f"{n.u32(RNG_LCG):08x}")
+		n.say("n", *(n.read(BLOCK0 + at, NAME).hex() for at in NAMES))
 
 		def drew(_a: int, _s: int) -> None:
 			draws[0] += 1

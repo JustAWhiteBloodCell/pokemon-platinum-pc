@@ -556,6 +556,11 @@ add_executable(story_walk_test tests/story_walk_test.cpp)
 target_link_libraries(story_walk_test PRIVATE pt_story_walk_core)
 target_compile_definitions(story_walk_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME story_walk COMMAND story_walk_test)
+# The field beside the game's, with the same keys and the same generator (docs/design/story-walk.md).
+add_executable(field_match_test tests/field_match_test.cpp)
+target_link_libraries(field_match_test PRIVATE pt_play_core pt_new_game)
+target_compile_definitions(field_match_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+add_test(NAME field_match COMMAND field_match_test)
 add_executable(play_test tests/play_test.cpp tests/play_movers_test.cpp tests/play_battle_test.cpp tests/play_berries_test.cpp tests/play_field_test.cpp tests/play_passage_test.cpp tests/play_companion_test.cpp
 	tests/play_saves_test.cpp
 	tests/play_screens_test.cpp tests/play_day_care_test.cpp tests/play_scripts_test.cpp tests/play_served_test.cpp tests/play_talk_test.cpp tests/play_distortion_test.cpp

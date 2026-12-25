@@ -15,6 +15,24 @@ namespace pt::apps {
 using rom::Error;
 using namespace parts;
 
+namespace {
+
+// The steps walked, a variable command 534 reads and 533 clears (field-movement.md, Friendship by walking).
+rom::Result<void> countWalkedStep(script::ScriptState &scripts) {
+	constexpr std::uint16_t kWalkedSteps = 0x403A, kMostWalked = 10000;
+	const auto walked = script::variable(scripts, kWalkedSteps);
+	if (!walked) {
+		return std::unexpected(Error{walked.error().message});
+	}
+	const auto more = static_cast<std::uint16_t>(*walked < kMostWalked ? *walked + 1 : kMostWalked);
+	if (auto set = script::setVariable(scripts, kWalkedSteps, more); !set) {
+		return std::unexpected(Error{set.error().message});
+	}
+	return {};
+}
+
+}  // namespace
+
 // What a tile reached ends the step on: a step trigger, the Great Marsh, an egg's cycle, a repel or an encounter.
 rom::Result<void> Game::endStep(const sim::FieldState &state, sim::FieldState &next, script::ScriptState &scripts,
 								sim::wild::State &wild, std::uint8_t &eggSteps, sim::day_care::DayCare &dayCare,
@@ -47,22 +65,24 @@ rom::Result<void> Game::endStep(const sim::FieldState &state, sim::FieldState &n
 		}
 		triggered = *number;
 	}
+	// The step out of a door counts for nothing (field-movement.md, Friendship by walking).
+	const bool counts = stepped && !state.doorExit;
 	std::optional<std::uint16_t> marshEnd;
 	bool poisonEnd = false;
-	if (stepped && !triggered) {
+	if (counts && !triggered) {
 		// The Pokétch's pedometer counts a step that starts no trigger's script (docs/design/poketch.md).
 		script::watch::countStep(scripts.watch);
 		// Poison is the chain's first link (field-movement.md, Poison): a member left at 1 HP starts its script, and
 		// nothing else follows the step.
 		poisonEnd = sim::poison::step(wild.party, scripts.poisonSteps) == sim::poison::Hurt::AtEnd;
 	}
-	if (stepped) {
+	if (counts) {
 		if (auto charged = chargeRadar(wild); !charged) {
 			return charged;
 		}
 		sim::radar::walkedFrom(wild.radar, state.x, state.z);
 	}
-	if (stepped && !triggered && !poisonEnd) {
+	if (counts && !triggered && !poisonEnd) {
 		auto ended = marshStep(scripts);
 		if (!ended) {
 			return std::unexpected(ended.error());
@@ -71,7 +91,7 @@ rom::Result<void> Game::endStep(const sim::FieldState &state, sim::FieldState &n
 	}
 	// The Day Care's step comes before the egg cycle's (script-commands/400-499.md, A walking step): its Pokémon
 	// gain, and the egg's roll may draw.
-	if (stepped && !triggered && !poisonEnd && !marshEnd) {
+	if (counts && !triggered && !poisonEnd && !marshEnd) {
 		sim::day_care::step(dayCare, wild.field, twister, wildWorld_->battle);
 	}
 	if (triggered) {
@@ -90,7 +110,7 @@ rom::Result<void> Game::endStep(const sim::FieldState &state, sim::FieldState &n
 			return std::unexpected(Error{"field poison: " + started.error().message});
 		}
 		scripts.number = sim::poison::kScript;
-	} else if (stepped && sim::eggs::step(wild.party, eggSteps)) {
+	} else if (counts && sim::eggs::step(wild.party, eggSteps)) {
 		// An egg at 0 on the cycle (field-movement.md, Egg cycles): record 0xB, score event 0xF, then its script.
 		if (auto counted = countRecord(scripts, sim::eggs::kHatchRecord); !counted) {
 			return std::unexpected(counted.error());
@@ -103,15 +123,18 @@ rom::Result<void> Game::endStep(const sim::FieldState &state, sim::FieldState &n
 			return std::unexpected(Error{"the egg's hatch: " + started.error().message});
 		}
 		scripts.number = sim::eggs::kHatchScript;
-	} else if (stepped && sim::wild::repelStep(wild)) {
+	} else if (counts && sim::wild::repelStep(wild)) {
 		if (auto started = script::start(scripts, files_, formats::resolveScript(sim::wild::repelEndScript, 0, 0));
 			!started) {
 			return std::unexpected(Error{"the repel's end: " + started.error().message});
 		}
 		scripts.number = sim::wild::repelEndScript;
-	} else if (stepped) {
+	} else if (counts) {
 		// Before the encounter's draws (field-movement.md, Friendship by walking).
 		sim::eggs::befriend(wild, wildWorld_->placeOf(next.zone), wildWorld_->battle.holds);
+		if (auto counted = countWalkedStep(scripts); !counted) {
+			return std::unexpected(Error{counted.error().message});
+		}
 		auto permission = world_->permission(next.zone, next.x, next.z);
 		if (!permission) {
 			return std::unexpected(permission.error());

@@ -836,6 +836,16 @@ before the encounter's first. `likely`, the explainer's reading (`~/pt-explainer
 `friendship-rule.txt`), not run: 1 more at the place its egg was had; a step that starts a trigger's, an egg's or a
 repel's script, or a warp, is not counted.
 
+The same address is script variable 0x404A. The same routine then adds 1 to variable 0x403A, the walked steps that
+command 534 reads and 533 clears (script-commands/500-599.md); it stops at 10,000 (`confirmed`, a write watch over 90
+steps of a new game: both on the same frame of each; 9998 became 9999 and 10,000 and stayed, 0xFFFF became 10,000; a
+step onto a trigger or a warp counts in neither).
+
+The step the field makes out of a door counts for nothing: with a repel of 100 (written) the repel, the egg cycle's
+count, this one and 0x403A all stay over it and all four move with the next step (`confirmed`, out of the player's
+house, zone 414 to 411). That it does not count for the Day Care, poison, the Great Marsh and the Poké Radar either is
+`likely`, the same chain; whether a trigger on that tile starts was not run, and play starts it.
+
 In the engine, `sim::eggs::befriend`, with the count in `sim::wild::State::friendshipSteps` and the save.
 
 ## People who move by themselves
@@ -847,7 +857,7 @@ field's generator. On a frame that ends a step, the encounter's draws come first
 | Codes | What they do |
 |---|---|
 | 2, 6-0xD, 0x2D, 0x2E | Look round. A wait is drawn: 16, 32, 48 or 64 updates (the draw mod 4). When it is over, two draws: the next wait, then the way (the draw mod the number of ways). The turn is at once |
-| 3, 4, 5 | Wander. The same wait, then the way, drawn wait - 1 updates after it. They turn, and walk a tile that way in 16 frames, unless it is out of their range or something is on it. The next wait is drawn 9 updates after the way, or 2 if they stayed |
+| 3, 4, 5 | Wander. The same wait, then the way, drawn wait - 1 updates after it, or a whole wait after the first of all (below). They turn, and walk a tile that way in 16 frames, unless it is out of their range or something is on it. The next wait is drawn 9 updates after the way, or 2 if they stayed |
 | 0x12, 0x13 | Spin, a quarter every 46 frames, with no draw |
 | 0x14 | There and back: the way they were placed facing, to the end of their range, and back home |
 | 0x15-0x2C | A round of four ways, but for the nine codes named under Patrols |
@@ -885,7 +895,11 @@ The ways, in the order the draw or the round counts them (U up, D down, L left, 
   starting after its way, and kind 6 the other way round. Kind 7 does not stop: it turns a quarter, as kind 5, with
   each step, and keeps its way. They see the player the way they look.
 - **The first wait.** Those who look round draw it when the map places them, in order; those who wander at their first
-  update. All waits start with the first update.
+  update. All waits start with the first update; the wanderers' own first draw is not counted as one. `confirmed` for
+  the wanderers by `field_match.py` in Twinleaf Town (zone 411, one of code 3): entered three times, first waits of 64,
+  32 and 32, the way 64, 32 and 32 updates after the draw, and each later one wait - 1.
+- **A load.** Between the zone's change and the first update the game reads the map for about 60 frames, and nobody
+  moves or draws but for the first waits drawn as they are placed. The engine has no such load
 - **A step's two tiles.** From its first frame a step holds the tile left and the tile walked to: the player can walk
   onto neither. Only the tile walked to counts for an A press and for a trainer's sight.
 - **Scripts.** 96 stops everyone where they are, mid-step too, and does not wait for them. The one talked to, and a

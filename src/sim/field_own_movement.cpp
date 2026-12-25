@@ -107,16 +107,14 @@ Result<void> lookRound(const Mover &m, Person &p, const Kind &k) {
 
 Result<void> wander(const Mover &m, Person &p, const Kind &k) {
 	OwnMovement &own = p.own;
-	if (own.phase == OwnPhase::New) {
-		own.phase = OwnPhase::Rest;
-		own.left = 0;
-	}
-	if (waits(own)) {
+	const bool first = own.phase == OwnPhase::New;
+	if (!first && waits(own)) {
 		return {};
 	}
 	if (own.phase != OwnPhase::Wait) {
 		own.phase = OwnPhase::Wait;
-		own.left = static_cast<std::uint16_t>(drawWait(m.rng) - 1);
+		// The first wait's draw does not count as one of its updates; a later one's does.
+		own.left = static_cast<std::uint16_t>(drawWait(m.rng) - (first ? 0 : 1));
 		return {};
 	}
 	p.facing = drawWay(k, m.rng);

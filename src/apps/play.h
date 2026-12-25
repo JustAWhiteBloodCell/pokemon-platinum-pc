@@ -276,6 +276,7 @@ public:
 	static constexpr std::uint16_t kEscapeRope = 78;
 	// Whether a repel's steps are left (sim::wild::State::repel).
 	[[nodiscard]] bool repelWorks() const { return wild_.repel != 0; }
+	[[nodiscard]] std::uint8_t eggSteps() const { return eggSteps_; }
 	// USE on a repel: its steps are its record's byte 3 (100, 200 or 250). Refused while one works, and for an item
 	// that is not a repel. The item leaves the bag when its message closes (FieldMenus::takeUsedUp, throwAway).
 	[[nodiscard]] rom::Result<void> useRepel(std::uint16_t item);

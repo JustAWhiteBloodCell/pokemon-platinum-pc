@@ -599,6 +599,7 @@ void walkingFriendship(const rom::Image &image) {
 		PT_CHECK(g.step({.dx = 1}));
 	}
 	PT_CHECK(g.wild().friendshipSteps == 0);
+	PT_CHECK(script::variable(g.scripts(), 0x403A) == 1);  // the same step, in the count that 534 reads
 	for (const sim::battle::Battler &b : g.wild().party) {
 		PT_CHECK(b.friendship == member.friendship + (field.next() % 2 == 0 ? 1 : 0));
 	}
@@ -655,6 +656,7 @@ void playersRom(Part &part) {
 	part.run(noticeDrawn, *image, tree, options);
 	part.run(warpsBack, *image, options);
 	part.run(walksOutOfDoor, *image, options);
+	part.run(stairsCountNoStep, *image, options);
 	part.run(warpPassages, *image, options);
 	part.run(liftsRide, *image, options);
 	part.run(liftRidesInPlay, *image, options);
