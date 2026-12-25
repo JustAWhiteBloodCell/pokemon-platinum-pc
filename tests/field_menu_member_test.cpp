@@ -43,14 +43,16 @@ void memberRows() {
 		}
 		return out;
 	};
-	const auto menu = apps::memberMenuOf(1, b, kRoute201);
+	const auto menu = apps::memberMenuOf(1, b, kRoute201, false);
 	PT_CHECK(menu.member == 1 && menu.cursor == 0);
-	PT_CHECK(items(menu) == (std::vector{MemberItem::Move, MemberItem::Move, MemberItem::Switch, MemberItem::Cancel}));
+	PT_CHECK(items(menu) == (std::vector{MemberItem::Move, MemberItem::Move, MemberItem::Switch, MemberItem::Item, MemberItem::Cancel}));
 	PT_CHECK(menu.rows[0].move == 91 && menu.rows[1].move == 148);
-	PT_CHECK(items(apps::memberMenuOf(1, b, apps::kNoSwitchZone)).back() == MemberItem::Cancel);
-	PT_CHECK(!std::ranges::contains(items(apps::memberMenuOf(1, b, apps::kNoSwitchZone)), MemberItem::Switch));
+	PT_CHECK(items(apps::memberMenuOf(1, b, apps::kNoSwitchZone, false)).back() == MemberItem::Cancel);
+	PT_CHECK(!std::ranges::contains(items(apps::memberMenuOf(1, b, apps::kNoSwitchZone, false)), MemberItem::Switch));
+	PT_CHECK(!std::ranges::contains(items(apps::memberMenuOf(1, b, kRoute201, true)), MemberItem::Item));  // MAIL's place
+	PT_CHECK(items(apps::itemMenuOf(1)) == (std::vector{MemberItem::Give, MemberItem::Take, MemberItem::Cancel}));
 	b.egg = true;
-	PT_CHECK(items(apps::memberMenuOf(1, b, kRoute201)) == (std::vector{MemberItem::Switch, MemberItem::Cancel}));
+	PT_CHECK(items(apps::memberMenuOf(1, b, kRoute201, false)) == (std::vector{MemberItem::Switch, MemberItem::Cancel}));
 
 	// The slide as the harness measured it: 8 pixels every second frame, out, gone for four frames, and in.
 	apps::PartySwitch s{0, 1, std::nullopt};
@@ -141,11 +143,11 @@ void switchInPlay(const rom::Image &image) {
 	// Up from the first row wraps to CANCEL, which gives the members back.
 	PT_CHECK(step(Action::Confirm) && menus->memberMenu() && sounds == Sounds{apps::kChoiceSound});
 	(void)shot("menu");
-	PT_CHECK(step(Action::Up) && menus->memberMenu() && menus->memberMenu()->cursor == 2);
+	PT_CHECK(step(Action::Up) && menus->memberMenu() && menus->memberMenu()->cursor == 3);
 	PT_CHECK(step(Action::Confirm) && !menus->memberMenu() && menus->party() == 0u);
 	const auto toSwitch = [&] {
 		PT_CHECK(step(Action::Confirm) && menus->memberMenu());
-		PT_CHECK(step(Action::Up) && step(Action::Up) && step(Action::Confirm));
+		PT_CHECK(step(Action::Up) && step(Action::Up) && step(Action::Up) && step(Action::Confirm));
 		PT_CHECK(!menus->memberMenu() && menus->switching());
 	};
 	// B, the member itself and CANCEL each give up, with the cursor on the picked member.
@@ -180,6 +182,134 @@ void switchInPlay(const rom::Image &image) {
 	PT_CHECK(!(*game)->swapMembers(0, 3) && (*game)->swapMembers(0, 1) && people() == before);
 	menus->forget();  // its textures go before the device
 	std::printf("field_menu_test: SWITCH trades two members' places\n");
+}
+
+// ITEM (field-menus.md, A member's item): TAKE from a member that holds nothing, one whose item fits and one whose does
+// not; GIVE through the bag, to a member that holds nothing and to one that does, B in the bag and an item that cannot
+// be held. The bag and the held items after each.
+void memberItems(const rom::Image &image) {
+	using input::Action;
+	constexpr std::uint16_t kRepel = 79, kSuperRepel = 76, kBicycleItem = 450, kFullStack = 999;
+	constexpr std::size_t kItems = 0, kKeyItems = 7;
+	const fs::Tree tree(image);
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = kRoute201;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.party = {sim::battle::Battler{.species = 387, .level = 12, .hp = 30, .maxHp = 36},
+					 sim::battle::Battler{.species = 396, .level = 8, .hp = 9, .maxHp = 25, .item = kSuperRepel}};
+	const auto start = [&](std::uint16_t supers) {
+		options.bag = {};
+		options.bag[kItems] = {{kRepel, 15}, {kSuperRepel, supers}};
+		options.bag[kKeyItems] = {{kBicycleItem, 1}};
+		return apps::Game::create(image, options);
+	};
+	auto game = start(5);
+	auto menus = apps::FieldMenus::create(tree);
+	PT_CHECK(game && menus);
+	if (!game || !menus) {
+		return;
+	}
+	std::vector<std::string> errors;
+	const auto step = [&](std::optional<Action> a) {
+		return apps::stepMenusInPlay(*menus, **game, a ? press(*a) : input::Actions{}, {}, errors);
+	};
+	const auto steps = [&](std::initializer_list<Action> all) {
+		for (const Action a : all) {
+			PT_CHECK(step(a));
+		}
+	};
+	// Until the text has printed, however fast it does.
+	const auto print = [&] {
+		constexpr int kMostFrames = 600;
+		for (int frame = 0; frame < kMostFrames; ++frame) {
+			PT_CHECK(step(std::nullopt));
+		}
+	};
+	const auto held = [&](std::size_t member) { return (*game)->wild().party[member].item; };
+	const auto count = [&](std::uint16_t item) {
+		return sim::bag::count((*game)->wild().bag, (*game)->itemPockets(), item).value_or(0);
+	};
+	const auto itemMenu = [&](std::uint8_t member) {
+		PT_CHECK(menus->party() == member);
+		steps({Action::Confirm, Action::Up, Action::Up, Action::Confirm});  // CANCEL, then ITEM
+		PT_CHECK(menus->memberMenu() && menus->memberMenu()->items && menus->memberMenu()->rows.size() == 3);
+	};
+	const auto take = [&](std::uint8_t member, apps::Taking answer) {
+		itemMenu(member);
+		steps({Action::Down, Action::Confirm});
+		PT_CHECK(menus->taking() && menus->taking()->answer == answer);
+		steps({Action::Confirm});  // not while it prints
+		PT_CHECK(menus->taking().has_value());
+		print();
+		steps({Action::Confirm});
+		PT_CHECK(!menus->taking() && !menus->memberMenu() && menus->party() == member);
+	};
+
+	steps({Action::Menu, Action::Confirm});
+	take(0, apps::Taking::NothingHeld);
+	steps({Action::Down});
+	take(1, apps::Taking::Taken);
+	PT_CHECK(held(1) == 0 && count(kSuperRepel) == 6 && errors.empty());
+
+	// B leaves the bag for the members; then the first item, a Repel, to the member that holds nothing now.
+	itemMenu(1);
+	steps({Action::Confirm});
+	PT_CHECK(menus->pockets().has_value());
+	steps({Action::Cancel});
+	PT_CHECK(!menus->pockets() && menus->party() == 1u && !menus->give());
+	const auto give = [&] {
+		itemMenu(1);
+		steps({Action::Confirm, Action::Confirm});
+		PT_CHECK(!menus->pockets() && menus->give() && menus->party() == 1u);
+	};
+	give();
+	PT_CHECK(menus->give() && menus->give()->stage == apps::GiveStage::Given);
+	print();
+	steps({Action::Confirm});
+	PT_CHECK(!menus->give() && menus->party() == 1u && held(1) == kRepel && count(kRepel) == 14);
+
+	// The exchange question: a page, YES/NO; NO leaves all as it is, YES trades a Super Repel for the Repel.
+	for (const bool yes : {false, true}) {
+		itemMenu(1);
+		steps({Action::Confirm});
+		steps({yes ? Action::Down : Action::Up, Action::Confirm});
+		PT_CHECK(menus->give() && menus->give()->stage == apps::GiveStage::Holding);
+		print();
+		steps({Action::Confirm});
+		print();
+		PT_CHECK(menus->give() && menus->give()->stage == apps::GiveStage::Switching);
+		if (!yes) {
+			steps({Action::Down});
+		}
+		steps({Action::Confirm});
+		if (yes) {
+			print();
+			steps({Action::Confirm});
+		}
+		PT_CHECK(!menus->give() && menus->party() == 1u);
+	}
+	PT_CHECK(held(1) == kSuperRepel && count(kSuperRepel) == 5 && count(kRepel) == 15 && errors.empty());
+
+	// The Bicycle cannot be held: the bag says so and stays open.
+	itemMenu(1);
+	steps({Action::Confirm, Action::Left, Action::Up, Action::Confirm});
+	PT_CHECK(menus->pockets() && !menus->give() && count(kBicycleItem) == 1);
+	steps({Action::Confirm, Action::Cancel});
+	PT_CHECK(!menus->pockets() && menus->party() == 1u && held(1) == kSuperRepel);
+
+	// A full stack has no room for the item back.
+	game = start(kFullStack);
+	menus = apps::FieldMenus::create(tree);
+	PT_CHECK(game && menus);
+	if (!game || !menus) {
+		return;
+	}
+	steps({Action::Menu, Action::Confirm, Action::Down});
+	take(1, apps::Taking::NoRoom);
+	PT_CHECK(held(1) == kSuperRepel && count(kSuperRepel) == kFullStack && errors.empty());
+	PT_CHECK(!(*game)->takeItem(0) && !(*game)->takeItem(1) && held(1) == kSuperRepel);
+	std::printf("field_menu_test: ITEM's GIVE and TAKE move the item between the member and the bag\n");
 }
 
 }  // namespace pt::field_menu_test

@@ -270,11 +270,12 @@ public:
 	[[nodiscard]] const std::optional<TeamOpen> &team() const { return team_; }
 	// Whether that pick was SUMMARY on 404's menu (field-menus.md, The contest's pick); false after the call.
 	[[nodiscard]] bool takePartySummary() { return std::exchange(partySummary_, false); }
-	// The member menu while it is open over the party screen.
+	// A member's menu while it is open over the party screen, SWITCH while it goes on and TAKE's answer while it shows;
+	// and what they ask of play since the last call.
 	[[nodiscard]] const std::optional<MemberMenu> &memberMenu() const { return memberMenu_; }
-	// SWITCH while it goes on, and the two members that changed places since the last call (Game::swapMembers).
 	[[nodiscard]] const std::optional<PartySwitch> &switching() const { return switch_; }
-	[[nodiscard]] std::optional<std::pair<std::uint8_t, std::uint8_t>> takeSwitched() { return std::exchange(switched_, std::nullopt); }
+	[[nodiscard]] const std::optional<MemberTake> &taking() const { return take_; }
+	[[nodiscard]] MemberAsks takeMemberAsks() { return std::exchange(memberAsks_, {}); }
 	// 404's menu for a member while it is open over its party screen (field-menus.md, The contest's pick).
 	[[nodiscard]] const std::optional<ContestMenu> &contestMenu() const { return contestMenu_; }
 	// A field move picked in the member menu since the last call, and the member: the caller asks the game's check
@@ -501,11 +502,16 @@ private:
 	std::optional<std::optional<std::uint8_t>> partyPick_;  // 677's answer, until stepMenusInPlay takes it
 	bool partySummary_ = false;                             // with partyPick_: 404's SUMMARY
 	std::optional<MemberMenu> memberMenu_, memberDrawn_;
-	std::optional<std::uint8_t> memberAsked_;  // the menu's member as the party's picture was drawn
-	std::optional<PartySwitch> switch_, switchDrawn_;
-	std::optional<std::pair<std::uint8_t, std::uint8_t>> switched_;
+	std::optional<MemberShown> membersDrawn_;
+	std::optional<PartySwitch> switch_;
+	std::optional<MemberTake> take_;
+	std::optional<std::uint8_t> bagFor_;  // the open bag is ITEM's GIVE for this member
+	MemberAsks memberAsks_;
+	void startMemberTake(const Game &game, std::uint8_t member);
+	void giveFromMember(const Game &game, std::uint16_t item);  // the bag's item for bagFor_
+	bool readItemMenuParts(), readGiveParts();  // itemMenuArt_, and giveArt_ too; false where the ROM refuses them
 	bool stepMemberMenu(const Game &game, const input::Actions &pressed);  // and SWITCH; whether they had the frame
-	std::optional<MemberArt> memberArt_;  // read as the menu first opens
+	MemberArt memberArt_;
 	std::optional<ContestArt> contestArt_;  // read as 404's screen is first drawn
 	std::optional<ContestMenu> contestMenu_;
 	std::optional<std::optional<ContestMenu>> contestDrawn_;  // the menu the party's picture was drawn with
@@ -552,13 +558,6 @@ private:
 	sim::machine::Table machines_{};                          // the machines' moves
 	std::vector<std::optional<sim::machine::Fit>> teachFits_;  // each member's label, as the last step saw it
 	std::uint8_t letterFrames_ = 1;  // the player's text speed, as the last step saw it
-	// A message shown in the bag until Confirm or Cancel: its buffer 0 the player's name, buffer 1 the item's.
-	struct BagMessage {
-		formats::Message message;
-		std::vector<std::uint16_t> item;
-		bool quiet = false;                 // closing plays no sound
-		std::optional<std::uint16_t> used;  // closing uses one of this item up
-	};
 	std::optional<BagMessage> bagMessage_;
 	std::optional<std::uint16_t> usedUp_;
 	std::shared_ptr<const render::Texture> pocketTexture_;

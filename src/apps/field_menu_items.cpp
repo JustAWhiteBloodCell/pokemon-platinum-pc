@@ -50,14 +50,20 @@ void FieldMenus::answerUse(sim::UseCheck check) {
 	open_.reset();
 }
 
-void FieldMenus::openItemMenu(const Game &game, std::uint16_t item) {
+bool FieldMenus::readItemMenuParts() {
 	if (!itemMenuArt_) {
-		// Art the ROM refuses leaves the bag without its menu, as an item with no record does.
 		auto art = readItemMenuArt(*tree_, pocketArt_.colors, pocketArt_.font.glyphs.size());
 		if (!art) {
-			return;
+			return false;
 		}
 		itemMenuArt_ = std::move(*art);
+	}
+	return true;
+}
+
+void FieldMenus::openItemMenu(const Game &game, std::uint16_t item) {
+	if (!readItemMenuParts()) {
+		return;  // the bag stays without its menu, as for an item with no record
 	}
 	const std::vector<formats::item::Item> &records = itemMenuArt_->records;
 	if (item >= records.size()) {
@@ -106,13 +112,20 @@ void FieldMenus::stepItemMenuInBag(const input::Actions &pressed) {
 	// CHECK TAG, CHECK and OPEN go back to the list: not done (pocket-screen.md, The item menu).
 }
 
-void FieldMenus::openGive(std::uint16_t item) {
+bool FieldMenus::readGiveParts() {
 	if (!giveArt_) {
 		auto art = readGiveArt(*tree_, pocketArt_.font.glyphs.size());
 		if (!art) {
-			return;  // the bag stays, as for a choice not done
+			return false;
 		}
 		giveArt_ = std::move(*art);
+	}
+	return readItemMenuParts();
+}
+
+void FieldMenus::openGive(std::uint16_t item) {
+	if (!readGiveParts()) {
+		return;  // the bag stays, as for a choice not done
 	}
 	const bool mail = item < itemMenuArt_->records.size() &&
 					  itemMenuArt_->records[item].pocket() == static_cast<std::uint8_t>(formats::Pocket::mail);
@@ -432,8 +445,10 @@ void FieldMenus::stepGiveInParty(const std::vector<sim::battle::Battler> &party,
 	if (end == GiveEnd::Given) {
 		given_ = {give_->member, give_->item};
 	} else if (end == GiveEnd::Back) {
+		if (!give_->fromMember) {
+			partyCursor_.reset();
+		}
 		give_.reset();
-		partyCursor_.reset();
 	}
 }
 
@@ -632,7 +647,7 @@ bool FieldMenus::stepPartyAndBag(const Game &game, const input::Actions &pressed
 		stepTeachInMenus(party, pressed);
 		return true;
 	}
-	if (pockets_ && give_) {
+	if (give_) {
 		stepGiveInParty(party, pressed);
 		return true;
 	}
@@ -655,13 +670,16 @@ bool FieldMenus::stepPartyAndBag(const Game &game, const input::Actions &pressed
 		sounds_.insert(sounds_.end(), pockets_->sounds.begin(), pockets_->sounds.end());
 		if (item && bagPick_) {
 			pickInBag(*item);
+		} else if (item && bagFor_) {
+			giveFromMember(game, *item);
 		} else if (item) {
 			openItemMenu(game, *item);
 		}
 		if (pockets_ && pockets_->closed) {
 			pocketMemory_ = pockets_->at;
 			pockets_.reset();
-			fieldBack_ = !bagPick_;
+			fieldBack_ = !bagPick_ && !bagFor_;
+			bagFor_.reset();  // back to the members, the cursor kept
 			bagPicked_ = bagPick_ ? std::optional(bagPicked_.value_or(0)) : std::nullopt;
 			bagPick_.reset();
 		}
@@ -716,7 +734,8 @@ bool FieldMenus::stepPartyAndBag(const Game &game, const input::Actions &pressed
 			partyCursor_.reset();
 			fieldBack_ = true;
 		} else if (pick) {
-			memberMenu_ = memberMenuOf(cursor, party[cursor], game.state().zone);
+			memberMenu_ = memberMenuOf(cursor, party[cursor], game.state().zone,
+									   members_[cursor] && members_[cursor]->held == HeldMark::Mail);
 			sounds_.push_back(kChoiceSound);
 		}
 		return true;

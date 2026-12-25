@@ -141,6 +141,11 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 		return std::unexpected(rom::Error{"the phrase screen: " + phraseArt.error().message});
 	}
 	out.phraseArt_ = std::move(*phraseArt);
+	auto memberArt = readMemberArt(tree, out.partyArt_.font);
+	if (!memberArt) {
+		return std::unexpected(memberArt.error());
+	}
+	out.memberArt_ = std::move(*memberArt);
 	out.dexArt_ = std::move(*dexArt);
 	out.dexPage_ = std::move(*dexPage);
 	out.dexAreaArt_ = std::move(*areaArt);
@@ -455,8 +460,10 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 			}
 		}
 	}
-	if (const auto pair = menus.takeSwitched()) {
-		failed(game.swapMembers(pair->first, pair->second));
+	if (const MemberAsks asks = menus.takeMemberAsks(); asks.taken) {
+		failed(game.takeItem(*asks.taken));
+	} else if (asks.switched) {
+		failed(game.swapMembers(asks.switched->first, asks.switched->second));
 	}
 	if (auto team = menus.takeTeamPick()) {
 		failed(game.chooseTeam(std::move(*team)));

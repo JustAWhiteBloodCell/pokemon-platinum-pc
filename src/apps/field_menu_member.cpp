@@ -10,8 +10,63 @@
 
 namespace pt::apps {
 
+namespace {
+
+// "The <item> can't be held.": bank 7's, its buffer 0 the item.
+constexpr std::uint16_t kNotHeldEntry = 46;
+
+}  // namespace
+
+void FieldMenus::startMemberTake(const Game &game, std::uint8_t member) {
+	const std::uint16_t item = game.wild().party.at(member).item;
+	const auto room = item == 0 ? sim::bag::Result<bool>(true) : sim::bag::room(game.wild().bag, game.itemPockets(), item, 1);
+	const Taking answer = item == 0 ? Taking::NothingHeld : room && *room ? Taking::Taken : Taking::NoRoom;
+	take_ = startTake(memberArt_, member, answer, members_.at(member) ? members_[member]->name : std::vector<std::uint16_t>{},
+					  item < pocketArt_.names.size() ? characters(pocketArt_.names[item]) : std::vector<std::uint16_t>{},
+					  letterFrames_);
+	if (answer == Taking::Taken) {
+		memberAsks_.taken = member;
+	}
+}
+
+void FieldMenus::giveFromMember(const Game &game, std::uint16_t item) {
+	if (!readGiveParts() || item >= itemMenuArt_->records.size()) {
+		return;  // the bag stays, as for a choice not done
+	}
+	const formats::item::Item &record = itemMenuArt_->records[item];
+	if (record.pocket() == static_cast<std::uint8_t>(formats::Pocket::mail)) {
+		return;  // giving Mail opens the mail writer: not done
+	}
+	if ((record.flags & kItemNoGive) != 0) {
+		if (auto message = messageOf({kBagBank, kNotHeldEntry})) {
+			bagMessage_ = BagMessage{std::move(*message), characters(pocketArt_.names.at(item)), true, std::nullopt, true};
+		}
+		return;
+	}
+	const std::uint8_t member = *std::exchange(bagFor_, std::nullopt);
+	pocketMemory_ = pockets_->at;
+	pockets_.reset();
+	give_ = Give{};
+	give_->item = item;
+	give_->fromMember = true;
+	const std::uint16_t held = game.wild().party.at(member).item;
+	const auto &shown = members_.at(member);
+	if (pickForGive(*give_, *giveArt_, *itemMenuArt_, member, held, shown && shown->held == HeldMark::Mail,
+					shown ? shown->name : std::vector<std::uint16_t>{}, letterFrames_)) {
+		given_ = {member, item};
+	}
+	give_->sounds.clear();  // the bag's A played its own
+}
+
 bool FieldMenus::stepMemberMenu(const Game &game, const input::Actions &pressed) {
 	using input::Action;
+	if (take_) {
+		++partyFrames_;
+		if (stepTake(*take_, pointing::goesOn(pressed, pointer_), letterFrames_)) {
+			take_.reset();
+		}
+		return true;
+	}
 	if (switch_) {
 		++partyFrames_;
 		if (switch_->frames) {
@@ -20,7 +75,7 @@ bool FieldMenus::stepMemberMenu(const Game &game, const input::Actions &pressed)
 				sounds_.push_back(kSlideSound);
 			}
 			if (frame == kSwitchEnds) {
-				switched_ = {switch_->from, switch_->to};
+				memberAsks_.switched = {switch_->from, switch_->to};
 				std::swap(members_[switch_->from], members_[switch_->to]);  // this frame's picture
 			}
 			if (frame == kSwitchDone) {
@@ -68,6 +123,16 @@ bool FieldMenus::stepMemberMenu(const Game &game, const input::Actions &pressed)
 	} else if (confirm && row.item == MemberItem::Switch) {
 		switch_ = PartySwitch{m.member, 0, std::nullopt};
 		memberMenu_.reset();
+	} else if (confirm && row.item == MemberItem::Item) {
+		memberMenu_ = itemMenuOf(m.member);
+	} else if (confirm && row.item == MemberItem::Take) {
+		const std::uint8_t member = m.member;
+		memberMenu_.reset();
+		startMemberTake(game, member);
+	} else if (confirm && row.item == MemberItem::Give) {
+		bagFor_ = m.member;
+		memberMenu_.reset();
+		pockets_ = openPocketScreen(pocketMemory_, bag_);
 	} else if (confirm) {
 		picked_ = {row.use, m.member};
 	}

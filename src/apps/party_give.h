@@ -42,6 +42,7 @@ struct Give {
 	std::vector<std::uint16_t> name;   // the member's, buffer 0
 	BagPrinting print;
 	std::uint8_t cursor = 0;            // YES 0, NO 1
+	bool fromMember = false;            // ITEM's GIVE: it ends on the party screen
 	std::vector<std::uint16_t> sounds;  // asked for by the last step
 	bool operator==(const Give &) const = default;
 };

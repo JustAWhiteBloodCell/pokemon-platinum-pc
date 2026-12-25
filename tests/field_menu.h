@@ -75,6 +75,7 @@ void partyUses(const rom::Image &image);
 void overlaysInOrder();
 void memberRows();
 void switchInPlay(const rom::Image &image);
+void memberItems(const rom::Image &image);
 void hatchInPlay(const rom::Image &image, bool yes);
 void contestInPlay(const rom::Image &image);
 void fameInPlay(const rom::Image &image);

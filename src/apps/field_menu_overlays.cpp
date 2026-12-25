@@ -368,8 +368,8 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 													false, menu || message);
 			const auto pocket = static_cast<formats::Pocket>(pockets_->at.pocket);
 			if (message) {
-				drawBagMessage(picture, *itemMenuArt_, pocketArt_.font, bagMessage_->message, pocket, playerName_,
-							   bagMessage_->item);
+				drawBagMessage(picture, *itemMenuArt_, pocketArt_.font, bagMessage_->message, pocket,
+							   bagMessage_->itemFirst ? bagMessage_->item : playerName_, bagMessage_->item);
 			} else if (menu) {
 				if (itemMenu_ && itemMenu_->item < pocketArt_.names.size()) {
 					drawItemMenu(picture, *itemMenuArt_, pocketArt_.font, *itemMenu_, pocket,
@@ -409,13 +409,6 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 			std::swap(icons[switch_->from], icons[switch_->to]);
 			std::swap(frames[switch_->from], frames[switch_->to]);
 		}
-		if (memberMenu_ && !memberArt_) {
-			auto art = readMemberArt(*tree_, partyArt_.font);
-			if (!art) {
-				return std::unexpected(art.error());
-			}
-			memberArt_ = std::move(*art);
-		}
 		const bool labelled = std::ranges::any_of(shown, [](const auto &m) { return m && m->able; });
 		const bool contest = (labelled && !team_ && !medicine_) || (contestMenu_ && contestMenu_->dayCare);
 		if (team_ && (!teamArt_ || !teamDrawn_ || teamDrawn_->ask != team_->ask)) {
@@ -426,27 +419,28 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 			}
 			teamArt_ = std::move(*art);
 		}
-		if ((contest || memberMenu_) && !contestArt_) {
+		if (contest && !contestArt_) {
 			auto art = readContestArt(*tree_, partyArt_.font);
 			if (!art) {
 				return std::unexpected(art.error());
 			}
 			contestArt_ = std::move(*art);
 		}
+		const MemberShown membersNow{
+			memberMenu_ ? std::optional(std::pair{memberMenu_->member, memberMenu_->items}) : std::nullopt, switch_, take_};
 		if (!partyDrawn_ || std::get<0>(*partyDrawn_) != *partyCursor_ || std::get<1>(*partyDrawn_) != shown ||
 			std::get<2>(*partyDrawn_) != frames || std::get<3>(*partyDrawn_) != give_ ||
 			std::get<4>(*partyDrawn_) != medicine_ || std::get<5>(*partyDrawn_) != teach_ || contestDrawn_ != contestMenu_ ||
-			teamDrawn_ != team_ || switchDrawn_ != switch_ ||
-			memberAsked_ != (memberMenu_ ? std::optional(memberMenu_->member) : std::nullopt) || !partyTexture_) {
+			teamDrawn_ != team_ || membersDrawn_ != membersNow || !partyTexture_) {
 			const bool switching = switch_ && switch_->frames.value_or(0) < kPromptBack;
 			const std::vector<std::uint16_t> *prompt = give_ && giveArt_			   ? &giveArt_->prompt
 													   : medicine_ && medicineArt_ ? &medicineArt_->prompt
 													   : teach_ && machineArt_	   ? &machineArt_->prompt
-													   : switching && memberArt_	   ? &memberArt_->where
+													   : switching				   ? &memberArt_.where
 																				   : nullptr;
 			const bool picked = (give_ && give_->stage != GiveStage::Choosing) ||
 								(medicine_ && medicine_->stage != MedicineStage::Choosing) ||
-								(teach_ && teach_->stage > TeachStage::Choosing) || contestMenu_ || memberMenu_ ||
+								(teach_ && teach_->stage > TeachStage::Choosing) || contestMenu_ || memberMenu_ || take_ ||
 								(team_ && team_->menu);
 			std::optional<PartyChange> change;
 			if (switch_) {
@@ -480,11 +474,13 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 					drawContestQuestion(picture, partyArt_, *contestArt_, shown[contestMenu_->member]->name);
 				}
 			}
-			if (memberMenu_ && contestArt_ && memberMenu_->member < shown.size() && shown[memberMenu_->member]) {
-				drawContestQuestion(picture, partyArt_, *contestArt_, shown[memberMenu_->member]->name);
+			if (memberMenu_ && memberMenu_->member < shown.size() && shown[memberMenu_->member]) {
+				drawMemberQuestion(picture, partyArt_, memberArt_, *memberMenu_, shown[memberMenu_->member]->name);
 			}
-			switchDrawn_ = switch_;
-			memberAsked_ = memberMenu_ ? std::optional(memberMenu_->member) : std::nullopt;
+			if (take_) {
+				drawTake(picture, partyArt_, memberArt_, *take_);
+			}
+			membersDrawn_ = membersNow;
 			contestDrawn_ = contestMenu_;
 			teamDrawn_ = team_;
 			if (auto kept = keep(renderer, partyTexture_, picture); !kept) {
@@ -495,7 +491,7 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		overlays_.push_back({{0, 0}, {256, 192}, partyTexture_.get()});
 		if (memberMenu_) {
 			if (memberDrawn_ != memberMenu_ || !memberTexture_) {
-				if (auto kept = keep(renderer, memberTexture_, memberMenuPicture(menu_, partyArt_, *memberArt_, *memberMenu_)); !kept) {
+				if (auto kept = keep(renderer, memberTexture_, memberMenuPicture(menu_, partyArt_, memberArt_, *memberMenu_)); !kept) {
 					return std::unexpected(kept.error());
 				}
 				memberDrawn_ = memberMenu_;

@@ -8,6 +8,7 @@
 
 #include "formats/item.h"
 #include "formats/save.h"
+#include "formats/text.h"
 #include "fs/tree.h"
 #include "apps/menu_window.h"
 #include "apps/pocket_screen.h"
@@ -80,6 +81,14 @@ struct ItemMenuArt {
 inline constexpr std::uint32_t kItemMenuColumn = 24, kItemMenuWidth = 7, kItemMenuEnd = 23, kItemMenuTextX = 8;
 // The description box's window: tile (6, 19), 14 x 4 (Berries: 13 wide), in the message box's frame.
 inline constexpr MessageWindow kSelectedWindow{6, 14};
+// A message shown in the bag until Confirm or Cancel: its buffer 0 the player's name, buffer 1 the item's.
+struct BagMessage {
+	formats::Message message;
+	std::vector<std::uint16_t> item;
+	bool quiet = false;                 // closing plays no sound
+	std::optional<std::uint16_t> used;  // closing uses one of this item up
+	bool itemFirst = false;             // the item's name is buffer 0
+};
 // Draws `message` in the description box over the bag's picture `out` (drawn without its description), its buffers 0
 // and 1 being `buffer0` and `buffer1`.
 void drawBagMessage(render::Picture &out, const ItemMenuArt &art, const formats::Font &font, const formats::Message &message,

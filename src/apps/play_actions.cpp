@@ -445,6 +445,17 @@ std::array<std::uint8_t, sim::medicine::kMoves> Game::fullPp(std::uint8_t member
 	return out;
 }
 
+rom::Result<void> Game::takeItem(std::uint8_t member) {
+	if (member >= wild_.party.size() || wild_.party[member].item == 0) {
+		return std::unexpected(Error{std::format("TAKE: party member {} holds nothing", member)});
+	}
+	if (auto added = sim::bag::add(wild_.bag, itemPockets(), wild_.party[member].item, 1); !added) {
+		return std::unexpected(Error{"TAKE: " + added.error().message});
+	}
+	wild_.party[member].item = 0;
+	return {};
+}
+
 rom::Result<void> Game::swapMembers(std::uint8_t one, std::uint8_t other) {
 	if (one >= wild_.party.size() || other >= wild_.party.size()) {
 		return std::unexpected(Error{std::format("SWITCH: members {} and {} of {}", one, other, wild_.party.size())});

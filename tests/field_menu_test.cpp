@@ -251,6 +251,7 @@ void playersRom() {
 	drawnInPlay(*image);
 	partyUses(*image);
 	switchInPlay(*image);
+	memberItems(*image);
 	flyByMap(*image);
 	townMapView(*image);
 	bagPick(*image);

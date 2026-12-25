@@ -718,7 +718,8 @@ cursor's frame grey. The game's items, in this order: SUMMARY (146), the member'
 moves, in the blue of the male sign, SWITCH (145), ITEM (147; MAIL, 148, for a member that holds one: `likely`) and
 CANCEL (152). An egg's are SUMMARY, SWITCH and CANCEL. In zone 493 there is no SWITCH and no ITEM (`likely`, the
 explainer's reading). Ours shows the items that work: the field moves that play starts from here (not Cut,
-which the game lists too), SWITCH and CANCEL; SUMMARY, ITEM and MAIL are to come (O49).
+which the game lists too), SWITCH, ITEM and CANCEL; SUMMARY and MAIL are to come (O49), so a member that holds a letter
+has neither ITEM nor MAIL.
 
 Up and Down move round the items, from the first to the last too. B, or A on CANCEL, goes back to the members with
 the cursor on the same one. Every press that does something has sound 0x5DC. A on a move hands it to play, which asks
@@ -729,6 +730,26 @@ the place to wake (`sim::wild::respawnOf`), and a white-out in play sets `FieldS
 tile facing down, as the game does (field-movement.md, The saved words). `field_menu_test` picks Teleport on Route 201 and finds the player at
 home's outside tile on frame 405. At Sweet Scent's end (`FieldState::scented`), `Game::step` asks `sim::wild::scent`:
 on an encounter tile a battle starts, otherwise script 2028 runs; `play_test` finds both on frame 320 on Route 201.
+
+### A member's item
+
+ITEM asks "Do what with an item?" (bank 453, 38) over a menu of three: GIVE (160), TAKE (161) and CANCEL. B or CANCEL
+goes back to the members with the cursor on the same one.
+
+- TAKE prints one answer: 81, the member holds nothing; 82, taken, buffer 0 its name and buffer 1 the item's; 83, no
+  room, where the bag has 999 of the item, and nothing changes. A or B then goes back to the members, without a sound.
+  In the game the bag has the item one frame before the member loses it; ours does both at once (`Game::takeItem`).
+- GIVE opens the bag on the pocket it was left on. A on an item picks it at once, without the item's menu, and the
+  party screen gives it to the member as the bag's GIVE does (Giving an item): the question about a held item included.
+  A key item cannot be held: bank 7's text 46 (buffer 0 the item), closed without a sound, and the bag stays. B or CLOSE
+  BAG goes back to the members.
+
+MAIL, for a holder of a letter, opens READ, TAKE and CANCEL under text 39. READ shows the letter. TAKE asks whether it
+goes to the PC (43): YES sends it there (46); NO or B asks whether the letter may be lost (47), and YES gives the paper
+back to the bag (51). Not built: play's state has no letters (O49).
+
+`confirmed` by `tools/harness/menu_item.py`, seven cases, each checking its texts, the held items and the bag;
+`field_menu_test` plays the first five. Text speed MID; the frames were not compared.
 
 ### Switching two members
 
@@ -1285,6 +1306,6 @@ appears and puts the box a tile up and left of its tile. Play closes the box in 
 
 ## Not done
 
-Eggs' and forms' icons, the status sprites, and SUMMARY, ITEM and MAIL of a member's menu are not done (O49). A fade
+Eggs' and forms' icons, the status sprites, and SUMMARY and MAIL of a member's menu are not done (O49). A fade
 is not drawn over the battle or the party screen, and a script stopped by an error after a fade out leaves the screen
 at the colour (O52).

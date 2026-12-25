@@ -490,6 +490,7 @@ void partyUses(const rom::Image &image) {
 											{MemberItem::Move, sim::PartyUse::Fly, 19},
 											{MemberItem::Move, sim::PartyUse::Teleport, 100},
 											{MemberItem::Switch},
+											{MemberItem::Item},
 											{MemberItem::Cancel}};
 	PT_CHECK(menus->memberMenu()->rows == rows);
 	PT_CHECK(press(input::Action::Down) && press(input::Action::Down) && press(input::Action::Confirm));

@@ -22,8 +22,8 @@ std::int32_t slid(std::uint32_t frames) {
 
 }  // namespace
 
-MemberMenu memberMenuOf(std::uint8_t member, const sim::battle::Battler &b, std::uint16_t zone) {
-	MemberMenu out{member, {}, 0};
+MemberMenu memberMenuOf(std::uint8_t member, const sim::battle::Battler &b, std::uint16_t zone, bool mail) {
+	MemberMenu out{member, {}, 0, false};
 	for (const std::uint16_t move : b.moves) {
 		if (const auto use = sim::partyUseOf(move); use && !b.egg) {
 			out.rows.push_back({MemberItem::Move, *use, move});
@@ -31,9 +31,16 @@ MemberMenu memberMenuOf(std::uint8_t member, const sim::battle::Battler &b, std:
 	}
 	if (zone != kNoSwitchZone) {
 		out.rows.push_back({MemberItem::Switch});
+		if (!b.egg && !mail) {
+			out.rows.push_back({MemberItem::Item});
+		}
 	}
 	out.rows.push_back({MemberItem::Cancel});
 	return out;
+}
+
+MemberMenu itemMenuOf(std::uint8_t member) {
+	return {member, {{MemberItem::Give}, {MemberItem::Take}, {MemberItem::Cancel}}, 0, true};
 }
 
 rom::Result<MemberArt> readMemberArt(const fs::Tree &tree, const formats::Font &font) {
@@ -42,7 +49,7 @@ rom::Result<MemberArt> readMemberArt(const fs::Tree &tree, const formats::Font &
 	if (!bank) {
 		return std::unexpected(rom::Error{"a member's menu, bank 453: " + bank.error().message});
 	}
-	if (bank->size() <= kContestCancelEntry) {
+	if (bank->size() <= kTakeEntry) {
 		return std::unexpected(rom::Error{"a member's menu, bank 453: " + std::to_string(bank->size()) + " entries"});
 	}
 	auto movesFile = tree.member(kBankArchive, script::moveNameBank);
@@ -50,8 +57,39 @@ rom::Result<MemberArt> readMemberArt(const fs::Tree &tree, const formats::Font &
 	if (!moves) {
 		return std::unexpected(rom::Error{"a member's menu, bank 647: " + moves.error().message});
 	}
-	return MemberArt{characters((*bank)[kSwitchEntry]), characters((*bank)[kContestCancelEntry]), characters((*bank)[kWhereEntry]), std::move(*moves)};
+	const auto words = [&](std::uint16_t entry) { return characters((*bank)[entry]); };
+	return MemberArt{words(kSwitchEntry), words(kItemEntry), words(kGiveEntry), words(kTakeEntry), words(kContestCancelEntry),
+					 words(kWhereEntry), (*bank)[kDoWhatEntry], (*bank)[kDoWhatItemEntry], (*bank)[kNothingHeldEntry],
+					 (*bank)[kTakenEntry], (*bank)[kNoRoomEntry], std::move(*moves)};
 }
+
+namespace {
+
+const std::vector<std::uint16_t> &wordOf(const MemberArt &art, MemberItem item) {
+	static const std::vector<std::uint16_t> kNone;
+	switch (item) {
+	case MemberItem::Move: return kNone;  // its name goes over the empty row, in its own colour
+	case MemberItem::Switch: return art.switches;
+	case MemberItem::Item: return art.item;
+	case MemberItem::Give: return art.give;
+	case MemberItem::Take: return art.take;
+	case MemberItem::Cancel: return art.cancel;
+	}
+	return kNone;
+}
+
+const formats::Message &answerOf(const MemberArt &art, Taking answer) {
+	return answer == Taking::NothingHeld ? art.nothingHeld : answer == Taking::NoRoom ? art.noRoom : art.taken;
+}
+
+MessageBuffers takeBuffers(const MemberTake &take) {
+	MessageBuffers out;
+	out[0] = take.name;
+	out[1] = take.item;
+	return out;
+}
+
+}  // namespace
 
 render::Picture memberMenuPicture(const MenuArt &frame, const PartyArt &party, const MemberArt &art,
 								  const MemberMenu &menu) {
@@ -59,10 +97,7 @@ render::Picture memberMenuPicture(const MenuArt &frame, const PartyArt &party, c
 	constexpr std::size_t kBlue = 3, kBlueShadow = 4;
 	std::vector<std::vector<std::uint16_t>> rows;
 	for (const MemberRow &row : menu.rows) {
-		// A field move's name goes over its empty row, in its own colour.
-		rows.push_back(row.item == MemberItem::Switch	? art.switches
-					   : row.item == MemberItem::Cancel ? art.cancel
-														: std::vector<std::uint16_t>{});
+		rows.push_back(wordOf(art, row.item));
 	}
 	render::Picture out = contestMenuPicture(frame, party, rows, menu.cursor);
 	for (std::size_t r = 0; r < menu.rows.size(); ++r) {
@@ -72,6 +107,37 @@ render::Picture memberMenuPicture(const MenuArt &frame, const PartyArt &party, c
 		}
 	}
 	return out;
+}
+
+void drawMemberQuestion(render::Picture &out, const PartyArt &party, const MemberArt &art, const MemberMenu &menu,
+						const std::vector<std::uint16_t> &name) {
+	constexpr std::uint32_t kColumn = 2;
+	MessageBuffers buffers;
+	buffers[0] = name;
+	pasteOpaque(out, messagePicture(menu.items ? art.doWhatItem : art.doWhat, 0, party.font, party.box, buffers, {kColumn, kDoWhatColumns}),
+				kMessageBoxAt[0], kMessageBoxAt[1]);
+}
+
+MemberTake startTake(const MemberArt &art, std::uint8_t member, Taking answer, std::vector<std::uint16_t> name,
+					 std::vector<std::uint16_t> item, std::uint8_t each) {
+	MemberTake out{member, answer, std::move(name), std::move(item), {}};
+	startBagPrinting(out.print, lineBreaksOf(answerOf(art, answer), 0, takeBuffers(out)), each);
+	return out;
+}
+
+bool stepTake(MemberTake &take, const input::Actions &pressed, std::uint8_t each) {
+	if (!take.print.box.printed() || take.print.after < each) {
+		(void)bagPrintingFrame(take.print, each);
+		return false;
+	}
+	return input::has(pressed, input::Action::Confirm) || input::has(pressed, input::Action::Cancel);
+}
+
+void drawTake(render::Picture &out, const PartyArt &party, const MemberArt &art, const MemberTake &take) {
+	pasteOpaque(out,
+				messagePicture(answerOf(art, take.answer), 0, party.font, party.box, takeBuffers(take), {},
+							   bagLettersShown(take.print)),
+				kMessageBoxAt[0], kMessageBoxAt[1]);
 }
 
 std::int32_t PartySwitch::out() const {
