@@ -340,9 +340,9 @@ stops. Without the draw after a knock-out, 6 of para-ko's 18 turns differ. No fo
 battler in the doubles cases.
 
 **Not measured, refused by the engine:** other status bits (sleep, poison, burn, freeze), Quick Feet (95), Limber (7)
-and Shield Dust (19) against the chance, Synchronize onto a user with Limber, effect 6 on a target its type cannot
-touch, and Serene Grace (32) on the user. The explainer also reads Leaf Guard in sun, a substitute and Safeguard as
-blocking it; none of those is played.
+against the chance, Synchronize onto a user with Limber, and effect 6 on a target its type cannot touch. Shield Dust and
+Serene Grace: Abilities at an added chance (Abilities). The explainer also reads Leaf Guard in sun, a substitute and
+Safeguard as blocking it; none of those is played.
 
 ## Infatuation
 
@@ -408,10 +408,9 @@ paralysis draw only when it does not hit itself (the explainer's reading). `conf
 confstat cases, the player confused for 4 turns and poisoned, badly poisoned, burned, paralysed or asleep, using
 Tackle at the wild Starly's Tackle: 27 cases, 135 of 135 turns the same. With the paralysis draw first, 105 of 111.
 
-**Not measured, refused by the engine:** Own Tempo (20) on the target, Shield Dust (19) and
-Serene Grace (32) with Confusion, Supersonic under flags 2, 8 or 10 or on Own Tempo, Supersonic in a double
-battle, other condition bits, and a run, switch, ball or item while a battler is confused. The explainer also
-reads a substitute and Safeguard as blocking both moves; neither is played.
+**Not measured, refused by the engine:** Own Tempo (20) on the target, Supersonic under flags 2, 8 or 10 or on Own
+Tempo, Supersonic in a double battle, other condition bits, and a run, switch, ball or item while a battler is confused.
+The explainer also reads a substitute and Safeguard as blocking both moves; neither is played.
 
 ## Drain
 
@@ -491,9 +490,9 @@ full-paralysis draw, and a burned or poisoned one loses its move as any other. `
 (battle.md, Thunder Fang and Fire Fang) flinch 2 paralysed and 5 burned battlers, 286 of 286 turns the same; with a
 full-paralysis draw made for the flinched, tfang has 136 of 138.
 
-**Not measured, refused by the engine:** Inner Focus (39) and Shield Dust (19) on the target, Serene Grace (32) on the
-user, a flinch on a battler asleep or confused (which check comes first is not measured), and an effect-31 move on a
-target its type cannot touch in a double battle (played in a single battle: A type it cannot touch).
+**Not measured, refused by the engine:** a flinch on a battler asleep or confused (which check comes first is not
+measured), and an effect-31 move on a target its type cannot touch in a double battle (played in a single battle: A type
+it cannot touch).
 
 **Stomp** (effect 150) plays as effect 31 with Stomp's chance of 30, and its doubled power against a target that used
 Minimize (the target's word +0x80 bit 0x100, as the explainer reads it) cannot come up: the engine plays no Minimize.
@@ -551,9 +550,9 @@ and Growl or Leer (Ralts has Synchronize: the burns and poisons it took came bac
 beside Tackle (flag 7 with Ember, super effective on the Turtwigs): 36 cases, 180 of 180 turns the same, 26 burned or
 poisoned, 138 losses. The minimum of 1 and the halving's rounding are `likely` (synthetic tests only).
 
-**Not measured, refused by the engine:** Water Veil (41), Immunity (17), Leaf Guard (102) and Shield Dust (19) on the
-target, Serene Grace (32) on the user, Guts and Quick Feet with a status, Synchronize's status on a user
-it cannot reach, and a frozen Flame Wheel user (freeze is not played).
+**Not measured, refused by the engine:** Water Veil (41), Immunity (17) and Leaf Guard (102) on the target, Guts and
+Quick Feet with a status, Synchronize's status on a user it cannot reach, and a frozen Flame Wheel user (freeze is not
+played).
 
 ## Freeze
 
@@ -614,7 +613,7 @@ gust cases with Splash: 12 cases, 60 of 60 turns the same; with only the pass at
 status move aimed at a frozen target).
 
 **Not measured, refused by the engine:** a burn chance whose draw passes against a frozen target (whether the thaw or
-the burn check comes first), a Fire move with Normalize (96) on a frozen target, Serene Grace on Ice Fang's user, and a
+the burn check comes first), a Fire move with Normalize (96) on a frozen target, and a
 frozen battler that is confused or in Bide.
 
 ## Fixed damage
@@ -1835,6 +1834,30 @@ after: Speed Boost 5 (1). Simple, Unaware and Effect Spore, played next, held up
 Pokémon, Route 201's Bidoof among them. None of the recorded battles (build/*.txt) but the static, fat, charm,
 rival, sound, pressure, attack, flame, steadfast, weather, absorb, tech, unaware, simple and spore cases holds
 one.
+
+**Abilities at an added chance.** The draw a damaging move makes for its added effect (0x022538B3, or 0x02247E5D for the
+fangs) is made whatever the abilities are:
+
+- **Shield Dust** (19) on the target drops what the draw gives, silently: a flinch, paralysis, burn, poison, freeze,
+  confusion or a stat drop.
+- **Inner Focus** (39) on the target drops a flinch alone.
+- **Serene Grace** (32) on the user doubles the chance.
+
+`confirmed` by `battle_turns.py`'s dust, inner and grace cases, 300 HP: Bite, Stomp, Spark, Poison Sting, Ember, Ice
+Beam, Dizzy Punch, Iron Tail, Rock Tomb, Thunder Fang and Metal Claw for the player against the wild Starly, and a
+faster Starly's Bite at a player with Shield Dust or Inner Focus, or with Serene Grace itself: 93 cases, 558 of 558
+turns the same. Each wrong rule goes out of step in the same record. With no draw at Shield Dust or Inner Focus, every
+one of their 13 groups does, most in the first turn; with the two ignored, all 13 do too. With the chance not doubled,
+the grace cases of a flinch, poison, freeze, confusion and a stat drop do; so do those of a burn, a paralysis and a rise
+of the user's own stats, which took nine cases each to show it. Rock Tomb's chance is 100 already, so its cases show
+only the draw. `likely`: Shield Dust leaves a rise of the user's own stats alone (the explainer's reading,
+`effect-138.txt`). The other readings: `burn-poison-swift-stomp.txt`, `stat-drop-chance.txt`, `effect-5.txt` and
+`effect-139.txt` in `~/pt-explainer/out/`.
+
+In a double battle the same, `confirmed` for a flinch by `battle_doubles.py`'s chance cases, Bite and Twister (both
+foes) at a Magnemite with Shield Dust and a Ralts with Inner Focus, the foes' Bites at player battlers with them, and
+Bites with Serene Grace: 16 cases, 80 of 80 turns the same; with no draw 24, with the abilities ignored 65, with the
+chance not doubled 76. The other chances there are `likely`: the engine plays them by the same code.
 
 **Adaptability** (91): a move of one of its holder's types does double damage in place of half again
 (`~/pt-explainer/out/story-batch3-victory-road.txt`). `confirmed` by `battle_turns.py`'s adapt cases, the player's

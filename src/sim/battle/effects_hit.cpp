@@ -402,7 +402,7 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 	} else if (e == Effect::PoisonChance || e == Effect::BurnChance || e == Effect::BurnAndThaw ||
 	           e == Effect::FireFang || e == Effect::PoisonFang || e == Effect::CrossPoison || e == Effect::FlareBlitz) {
 		Lcg peek = s.rng;
-		if ((foe.status & kFreezeBit) != 0 && peek.next() % kPercent < m.effectChance) {
+		if ((foe.status & kFreezeBit) != 0 && chancePasses(peek, self, m)) {
 			return fail("battle: a burn chance passed on a frozen target is not measured: which comes first, the burn "
 			            "or the thaw");
 		}
@@ -440,10 +440,7 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 	}
 	if (e == Effect::FlinchChance || e == Effect::Stomp || e == Effect::Twister || e == Effect::IceFang ||
 	    e == Effect::FireFang || e == Effect::ThunderFang || e == Effect::FakeOut || e == Effect::Snore) {
-		bool flinched = false;
-		if (auto f = take(chanceToFlinch(s.rng, self, foe, m), flinched); !f) {
-			return f;
-		}
+		const bool flinched = chanceToFlinch(s.rng, self, foe, m);
 		c.turn.flinched[target] = c.turn.flinched[target] || flinched;
 	}
 	if (m.type == Type::Fire && a.damage > 0 && foe.hp > 0 && (foe.status & kFreezeBit) != 0) {

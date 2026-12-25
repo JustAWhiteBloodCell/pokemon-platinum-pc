@@ -11,6 +11,10 @@ namespace pt::sim::battle {
 // Whether `battler` is fully kParalysed as its move begins; draws only when it is kParalysed (battle.md, Paralysis).
 [[nodiscard]] bool cannotMove(Lcg &rng, const Battler &battler);
 
+// The draw of a move's added chance after it hits: below the chance, doubled by the user's Serene Grace (battle.md,
+// Abilities at an added chance).
+[[nodiscard]] bool chancePasses(Lcg &rng, const Battler &user, const formats::move::Move &move);
+
 // A paralysis-chance move's draw after it hits (battle.md, Paralysis): true when it kParalysed the target, and
 // Synchronize paralyses `user` too. A target with a status, or knocked out, still takes the draw.
 [[nodiscard]] Result<bool> chanceToParalyse(Lcg &rng, Battler &user, Battler &target, const formats::move::Move &move);
@@ -44,8 +48,7 @@ namespace pt::sim::battle {
 
 // A flinch-chance move's draw after it hits (battle.md, Flinching): true when the target loses its move this turn,
 // if it has not moved. The draw is made for a target knocked out too.
-[[nodiscard]] Result<bool> chanceToFlinch(Lcg &rng, const Battler &user, const Battler &target,
-                                          const formats::move::Move &move);
+[[nodiscard]] bool chanceToFlinch(Lcg &rng, const Battler &user, const Battler &target, const formats::move::Move &move);
 
 // A confusion-chance move's draw after it hits (battle.md, Confusion): true when it confused the target.
 [[nodiscard]] Result<bool> chanceToConfuse(Lcg &rng, const Battler &user, Battler &target, const formats::move::Move &move);

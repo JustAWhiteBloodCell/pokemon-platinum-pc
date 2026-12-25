@@ -234,6 +234,20 @@ CASES.update({
 	**{f"flinch-foes{k}": Case((0x5E000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
 	                           {**PLAYER, **moves(1, 33, BITE), **moves(3, BITE, 33), **LONG}) for k in range(6)},
 })
+# Abilities at an added chance (battle.md, Abilities at an added chance): the Bites and Twister above at a Magnemite with
+# Shield Dust (19) and a Ralts with Inner Focus (39), the foes' Bites at player battlers with them, and the player
+# battlers' Bites with Serene Grace (32).
+SHIELD_DUST, SERENE_GRACE, INNER_FOCUS = 19, 32, 39
+KEPT_FOES = {(1, ABILITY): bytes([SHIELD_DUST]), (3, ABILITY): bytes([INNER_FOCUS])}
+KEPT_PLAYERS = {(0, ABILITY): bytes([SHIELD_DUST]), (2, ABILITY): bytes([INNER_FOCUS])}
+GRACED = {(i, ABILITY): bytes([SERENE_GRACE]) for i in (0, 2)}
+BITES = {**moves(0, BITE, BITE), **moves(2, BITE, BITE), **PLAIN_FOES, **LONG}
+CASES.update({f"chance-{name}{k}": Case((base + 0x2F4051F * k) & 0xFFFFFFFF, 5, fields)
+              for name, base, fields in (
+                  ("bite", 0xC7000000, {**BITES, **KEPT_FOES}), ("twister", 0xC8000000, {**TWIST, **KEPT_FOES}),
+                  ("foes", 0xC9000000, {**PLAYER, **moves(1, 33, BITE), **moves(3, BITE, 33), **LONG, **KEPT_PLAYERS}),
+                  ("grace", 0xCA000000, {**BITES, **GRACED}))
+              for k in range(4)})
 # Burn and poison chances, and Stomp's flinch: Ember (52), Poison Sting (40) or Stomp (23) for both player battlers
 # against the foes with Tackle and Growl or Leer, and for the foes beside Tackle. 300 HP, so five turns of an eighth
 # each and the hits leave everyone standing.

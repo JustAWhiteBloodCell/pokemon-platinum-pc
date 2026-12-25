@@ -12,6 +12,8 @@
 namespace pt::sim::battle {
 namespace {
 
+constexpr std::uint32_t kSereneGraceTimes = 2;  // an added chance under Serene Grace
+
 std::unexpected<Error> fail(std::string message) {
 	return std::unexpected(Error{std::move(message)});
 }
@@ -30,15 +32,16 @@ bool cannotMove(Lcg &rng, const Battler &b) {
 	return (b.status & kParalysed) != 0 && b.ability != Ability::MagicGuard && rng.next() % kFullParalysisOdds == 0;
 }
 
+bool chancePasses(Lcg &rng, const Battler &user, const Move &move) {
+	return rng.next() % kPercent < move.effectChance * (user.ability == Ability::SereneGrace ? kSereneGraceTimes : 1u);
+}
+
 Result<bool> chanceToParalyse(Lcg &rng, Battler &user, Battler &target, const Move &move) {
-	if (user.ability == Ability::SereneGrace) {
-		return fail("battle: a paralysis chance with Serene Grace is not measured");
-	}
 	// Drawn before the target's HP and status are checked (battle.md, Paralysis).
-	if (rng.next() % kPercent >= move.effectChance || target.status != 0 || target.hp == 0) {
+	if (!chancePasses(rng, user, move) || target.status != 0 || target.hp == 0 || target.ability == Ability::ShieldDust) {
 		return false;
 	}
-	if (target.ability == Ability::Limber || target.ability == Ability::ShieldDust) {
+	if (target.ability == Ability::Limber) {
 		return fail(std::format("battle: paralysis of a battler with ability {} is not measured", target.ability));
 	}
 	target.status |= kParalysed;
@@ -63,11 +66,8 @@ bool staysFrozen(Lcg &rng, Battler &b, const Move &m) {
 }
 
 Result<bool> chanceToFreeze(Lcg &rng, const Battler &user, Battler &target, const Move &move) {
-	if (user.ability == Ability::SereneGrace) {
-		return fail("battle: a freeze chance with Serene Grace is not measured");
-	}
 	// Drawn before the target's HP is checked (battle.md, Freeze).
-	if (rng.next() % kPercent >= move.effectChance || target.hp == 0) {
+	if (!chancePasses(rng, user, move) || target.hp == 0) {
 		return false;
 	}
 	if (target.ability == Ability::MagmaArmor || target.ability == Ability::ShieldDust || target.types[0] == Type::Ice ||
@@ -122,25 +122,18 @@ Result<void> confuseTarget(Lcg &rng, Battler &target) {
 	return {};
 }
 
-Result<bool> chanceToFlinch(Lcg &rng, const Battler &user, const Battler &target, const Move &move) {
-	if (user.ability == Ability::SereneGrace || target.ability == Ability::ShieldDust || target.ability == Ability::InnerFocus) {
-		return fail(std::format("battle: a flinch chance with ability {} or {} is not measured", user.ability,
-		                        target.ability));
-	}
+bool chanceToFlinch(Lcg &rng, const Battler &user, const Battler &target, const Move &move) {
 	// The draw of a paralysis chance (battle.md, Flinching).
-	return rng.next() % kPercent < move.effectChance && target.hp > 0;
+	return chancePasses(rng, user, move) && target.hp > 0 && target.ability != Ability::ShieldDust &&
+	       target.ability != Ability::InnerFocus;
 }
 
 Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target, const Move &move, bool misted) {
-	if (user.ability == Ability::SereneGrace || target.ability == Ability::ShieldDust) {
-		return fail(std::format("battle: a stat-drop chance with ability {} or {} is not measured", user.ability,
-		                        target.ability));
-	}
 	constexpr std::array<Stage, 6> stages{Attack, Defence, Speed, SpAttack, SpDefence, Accuracy};
 	const Stage stage = stages[static_cast<std::size_t>(move.effect - raw(Effect::LowerAttackChance))];
 	// The draw of a paralysis chance, before the target's HP is checked (battle-moves-2.md, Stat drops by
 	// chance).
-	if (rng.next() % kPercent >= move.effectChance || target.hp == 0 || misted) {
+	if (!chancePasses(rng, user, move) || target.hp == 0 || misted || target.ability == Ability::ShieldDust) {
 		return false;  // Mist refuses it silently, after the draw (battle-moves.md, Mist)
 	}
 	auto kept = keptByAbility(target, stage);
@@ -169,10 +162,7 @@ const RaiseChance *raiseChanceOf(const Move &move) {
 
 // A raise chance: the paralysis chance's draw, then each of its stages one up, one at the top left as it is.
 Result<bool> chanceToRaise(Lcg &rng, Battler &user, const Battler &target, const Move &move, const RaiseChance &raise) {
-	if (user.ability == Ability::SereneGrace) {
-		return fail("battle: a chance to raise the user's stages with Serene Grace is not measured");
-	}
-	if (rng.next() % kPercent >= move.effectChance || target.hp == 0) {
+	if (!chancePasses(rng, user, move) || target.hp == 0) {
 		return false;
 	}
 	for (Stage stage : std::span(raise.stages).first(raise.count)) {
@@ -183,20 +173,17 @@ Result<bool> chanceToRaise(Lcg &rng, Battler &user, const Battler &target, const
 }
 
 Result<bool> chanceToBurnOrPoison(Lcg &rng, Battler &user, Battler &target, const Move &move) {
-	if (user.ability == Ability::SereneGrace) {
-		return fail("battle: a burn or poison chance with Serene Grace is not measured");
-	}
 	const bool badly = move.effect == Effect::PoisonFang;
 	const bool burn = move.effect != Effect::PoisonChance && move.effect != Effect::CrossPoison && !badly;
 	if (badly && target.ability == Ability::Synchronize) {
 		return fail("battle: Synchronize on a target of Poison Fang is not measured");
 	}
 	// The draw of a paralysis chance, before the target's HP is checked (battle.md, Burn and poison).
-	if (rng.next() % kPercent >= move.effectChance || target.hp == 0) {
+	if (!chancePasses(rng, user, move) || target.hp == 0 || target.ability == Ability::ShieldDust) {
 		return false;
 	}
 	const Ability keeps = burn ? Ability::WaterVeil : Ability::Immunity;
-	if (target.ability == keeps || target.ability == Ability::LeafGuard || target.ability == Ability::ShieldDust) {
+	if (target.ability == keeps || target.ability == Ability::LeafGuard) {
 		return fail(std::format("battle: a burn or poison chance on a battler with ability {} is not measured",
 		                        target.ability));
 	}
@@ -263,12 +250,9 @@ std::uint16_t residual(Battler &b) {
 }
 
 Result<bool> chanceToConfuse(Lcg &rng, const Battler &user, Battler &target, const Move &move) {
-	if (user.ability == Ability::SereneGrace || target.ability == Ability::ShieldDust) {
-		return fail(std::format("battle: a confusion chance with ability {} or {} is not measured", user.ability,
-		                        target.ability));
-	}
 	// The draw of a paralysis chance (battle.md, Confusion).
-	if (rng.next() % kPercent >= move.effectChance || (target.condition & kConfusionTurns) != 0 || target.hp == 0) {
+	if (!chancePasses(rng, user, move) || (target.condition & kConfusionTurns) != 0 || target.hp == 0 ||
+	    target.ability == Ability::ShieldDust) {
 		return false;
 	}
 	auto r = confuseTarget(rng, target);

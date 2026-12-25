@@ -373,8 +373,8 @@ flag, the chance not valued (`~/pt-explainer/out/effect-140.txt`).
 and Growl or Leer, and for Magnemite and Ralts beside Tackle, eight turns at 300 HP: 12 cases, 96 of 96 turns the
 same, 17 raises.
 
-**Not measured, refused by the engine:** Serene Grace on the user; the AI with these moves under flags other than 0,
-1, 2, 3 and 7.
+Serene Grace doubles the chance (battle.md, Abilities at an added chance). **Not measured, refused by the engine:** the
+AI with these moves under flags other than 0, 1, 2, 3 and 7.
 
 ## Low Kick and Grass Knot
 
@@ -403,8 +403,8 @@ past 12 (`~/pt-explainer/out/effect-139.txt`).
 Tackle and Growl or Leer, and for Magnemite and Ralts, eight turns at 300 HP: 12 cases, 96 of 96 turns the same, at
 least 14 raises.
 
-**Not measured, refused by the engine:** Serene Grace on the user; the AI with these moves under flags other than 0,
-1, 2, 3 and 7.
+Serene Grace doubles the chance (battle.md, Abilities at an added chance). **Not measured, refused by the engine:** the
+AI with these moves under flags other than 0, 1, 2, 3 and 7.
 
 **Effect 276** (Charge Beam 451, Electric, special, power 50, accuracy 90, chance 70) is the same with the user's
 special attack (`~/pt-explainer/out/story-batch3-victory-road.txt`). `confirmed` by `battle_turns.py`'s chargebeam
@@ -703,7 +703,7 @@ status and not of type Poison or Steel. `confirmed`: `battle_turns.py`'s pfang c
 against the wild Starly and the trainer's beside Tackle, both sides at 999 HP: 15 cases, 112 of 112 turns the
 same, 11 bad poisonings, 7 of them to a faint at the turn's end.
 
-**Not measured, refused by the engine:** Synchronize on the target; Serene Grace on the user. A double battle
+**Not measured, refused by the engine:** Synchronize on the target. A double battle
 plays it as the poison chance.
 
 ## Struggle

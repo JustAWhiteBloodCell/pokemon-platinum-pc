@@ -477,8 +477,8 @@ first (the order test, operand 1, as Agility's) a draw for +2 at 70, else -3. `c
 cases, each of the three and Bubble beside Tackle under flags 0x07, by the order: 34 cases, 102 of 102 turns the
 same; without the block, 48 of 66.
 
-**Not measured, refused by the engine:** Serene Grace on the user, Shield Dust, Clear Body, White Smoke and Hyper
-Cutter (attack) on the target.
+**Not measured, refused by the engine:** Clear Body, White Smoke and Hyper Cutter (attack) on the target. Shield Dust
+and Serene Grace: [Abilities at an added chance](battle.md#abilities).
 
 ## Feint
 

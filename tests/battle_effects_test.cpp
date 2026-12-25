@@ -726,6 +726,7 @@ int main() {
 	wrapAndBind();
 	freezing();
 	dropsByChance();
+	abilitiesAtChances();
 	bideTurns3();
 	counterTurns();
 	calmMind();

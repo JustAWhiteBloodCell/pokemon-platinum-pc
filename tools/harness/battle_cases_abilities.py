@@ -4,10 +4,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from battle_case import (ABILITY, BURNED, Case, CONDITION, CONFUSE_RAY, CUTE_CHARM, FEMALE_FOE, GROWL,  # noqa: E402
-                         GUST, HAIL, HEATPROOF, HP, HUGE, LEVEL, LEVITATE, LIMBER, LONG, MALE, MALE_FOE, MAX_HP,
-                         MEGA_KICK, MUD_SLAP, NO_GUARD, OBLIVIOUS, OWN_TEMPO, player_move, RUN_AWAY, SLOWPOKE, SPEED,
-                         STATIC, TRAINER, TYPES, u16, WILD)
+from battle_case import (ABILITY, BURNED, Case, CONDITION, CONFUSE_RAY, CUTE_CHARM, FEMALE_FOE, FOE_TACKLE,  # noqa: E402
+                         GROWL, GUST, HAIL, HEATPROOF, HP, HUGE, LEVEL, LEVITATE, LIMBER, LONG, MALE, MALE_FOE, MAX_HP,
+                         MEGA_KICK, MUD_SLAP, NO_GUARD, OBLIVIOUS, OWN_TEMPO, player_move, RUN_AWAY, SLOWPOKE, SOLID,
+                         SPEED, STATIC, TRAINER, TYPES, u16, WILD)
 
 CASES: dict[str, Case] = {}
 
@@ -531,3 +531,28 @@ CASES.update({
 	**{f"early-rest-{k}": Case(TRAINER, (0xBFC00000 + 0x3D4C5B7 * k) & 0xFFFFFFFF, None, 6,
 	                           {**LONG, (1, HP): u16(60), (1, 0x0C): u16(REST) + u16(33), (1, 0x2C): bytes([10, 35]),
 	                            (1, ABILITY): bytes([EARLY_BIRD])}, flags=0x01) for k in range(4)}})
+
+# Abilities at a damaging move's added chance (battle.md, Abilities at an added chance), 300 HP each. The wild Starly with
+# Shield Dust (19) or Inner Focus (39), and the player with Serene Grace (32), at the player's moves with a chance of
+# each kind; then a faster Starly's Bite beside Tackle at a player with either, and a Starly with Serene Grace.
+SHIELD_DUST, SERENE_GRACE, INNER_FOCUS = 19, 32, 39
+CHANCES = {"bite": 44, "stomp": 23, "spark": 209, "sting": 40, "ember": 52, "beam": 58, "dizzy": 146, "tail": 231,
+           "tomb": 317, "tfang": 422, "claw": 232}
+CHANCED = ("bite", "spark", "sting", "ember", "beam", "dizzy", "tail", "tomb", "tfang")
+# Three cases of these show no draw between the chance and its double.
+SELDOM = {("grace", "ember"), ("grace", "spark"), ("grace", "claw")}
+CASES.update({
+	**{f"{name}-{m}{k}": Case(WILD, (base + 0x2A3B4C1 * k + 0x51F2B3 * CHANCES[m]) & 0xFFFFFFFF, None, 6,
+	                          {**SOLID, **player_move(CHANCES[m]), **FOE_TACKLE, (who, ABILITY): bytes([ability])})
+	   for name, moves, who, ability, base in (("dust", CHANCED, 1, SHIELD_DUST, 0xC1000000),
+	                                           ("inner", ("bite", "stomp"), 1, INNER_FOCUS, 0xC2000000),
+	                                           ("grace", (*CHANCED, "claw"), 0, SERENE_GRACE, 0xC3000000))
+	   for m in moves for k in range(9 if (name, m) in SELDOM else 3)},
+	**{f"{name}{k}": Case(WILD, (base + 0x3B4C5D3 * k) & 0xFFFFFFFF, None, 6,
+	                      {**SOLID, (1, SPEED): u16(30), (1, 0x0C): u16(33) + u16(CHANCES["bite"]),
+	                       (1, 0x2C): bytes([30, 30]), (who, ABILITY): bytes([ability])})
+	   for name, who, ability, base in (("dust-player", 0, SHIELD_DUST, 0xC4000000),
+	                                    ("inner-player", 0, INNER_FOCUS, 0xC5000000),
+	                                    ("grace-enemy", 1, SERENE_GRACE, 0xC6000000))
+	   for k in range(4)},
+})

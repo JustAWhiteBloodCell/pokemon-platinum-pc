@@ -9,6 +9,7 @@ void drainHeal();
 void sleepAndWave();
 void burnAndPoison();
 void dropsByChance();
+void abilitiesAtChances();
 void bideTurns3();
 void calmMind();
 void luckyChantTurns();

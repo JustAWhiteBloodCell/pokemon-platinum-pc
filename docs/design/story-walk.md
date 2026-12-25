@@ -41,7 +41,8 @@ commit's walker and list. Not run again on 69196748, the commit below this one: 
 | 4 | 133 | 1 | 11 | 109 (116.6) | 212 s |
 | 5 | 126 | 3 | 12 | 103 (99.5) | 175 s |
 
-What was passed over, two battle rules not measured:
+What was passed over, two battle rules not measured. The first is measured and played since (battle.md, Abilities at an
+added chance); the tables are from before that, and change when the five seeds have run again:
 
 - **A flinch chance at Shield Dust or Inner Focus:** the Valley Windworks (zone 201, seeds 2 to 5), Eterna Forest (zone
   203, seeds 2 to 5), and Route 204 (zone 346, seeds 1 and 2), when they went back there to train.
