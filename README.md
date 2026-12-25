@@ -19,6 +19,7 @@ from a new game has played the first 24 places, to Eterna City.
   game's: a move may do only its damage, and a trainer may choose otherwise.
 - After the League, the Battle Factory ends when its first battle starts.
 - Pokémon evolve after a battle, by a stone or by a Rare Candy, but not yet by a trade, which needs link play.
+- Item balls on the ground are drawn too high, over their shadow.
 - The gym with the dark rooms, in Hearthome City, is fully lit.
 
 Most of the others were found by reading the code and wait for a test.
