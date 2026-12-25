@@ -62,7 +62,7 @@ game. It takes a `BoxesShown` (each slot's and member's species, form and egg) a
 - WITHDRAW asks at once; RELEASE asks YES/NO (message 2) first.
 - A request waits for `answer(refusal, shown)`: a refusal shows its message (the `Refusal`'s number; the release's
   move search shows none: its message was not read), and the shown boxes become the ones given.
-- B outside a menu asks "Continue Box operations?" (message 12, read from the bank); NO ends the screen.
+- B outside a menu asks message 12 (read from the bank); NO ends the screen.
 - Move's cursor starts in the box; Down from the last row reaches PARTY POKéMON (under the left half) or CLOSE, and
   from the party's last row EXIT. PARTY POKéMON shows the party, EXIT the box, CLOSE asks message 12.
 - Move's menu is MOVE, RELEASE, CANCEL; MOVE holds the Pokémon. Holding, A opens PLACE (an empty place) or SHIFT (a
@@ -73,7 +73,7 @@ game. It takes a `BoxesShown` (each slot's and member's species, form and egg) a
   item menu: with an item in hand SWITCH (it holds one) or GIVE, then BAG; with none, TAKE and BAG when it holds one;
   then CANCEL. An egg shows message 34 and no menu. TAKE, GIVE and SWITCH ask at once; BAG asks YES/NO (message 26)
   first, and message 27 says it is done. With an item in hand, B and CLOSE ask message 26 to put it away before
-  "Continue Box operations?" can be asked.
+  message 12 can be asked.
 - The item in hand is `BoxesShown::hand`; play keeps it (`Game::boxHand_`) while the screen is open, as the game
   keeps it in the app's context, not the save. The screen cannot close with one, and `closeBoxes` refuses it.
 - Compare opens on the box's title (L, R, Left and Right change the box). A there opens its menu, JUMP and CANCEL
