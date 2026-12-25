@@ -196,7 +196,7 @@ Result<void> ZoneBuilder::add(const convert::Mesh &mesh, std::array<float, 3> of
 		// Translucent: the material's alpha, or texels neither clear nor opaque (A3I5 and A5I3 textures).
 		const bool translucent = alphas[b.material] < 31 || (chosen && seeThrough(*chosen));
 		auto &into = byKey_[{translucent, blend, chosen ? static_cast<std::int64_t>(*chosen) : -1, group ? static_cast<std::int64_t>(*group) : -1,
-							 mesh.materials[b.material].polygonId}];
+							 mesh.materials[b.material].polygonId, mesh.materials[b.material].fogged}];
 		for (std::uint32_t i = b.first; i < b.first + b.count; ++i) {
 			const std::uint32_t v = mesh.indices[i];
 			// A triangle goes with its first corner's node.
@@ -277,10 +277,10 @@ ZoneScene ZoneBuilder::finish() {
 	for (const auto &[key, indices] : byKey_) {
 		const auto first = static_cast<std::uint32_t>(out.indices.size());
 		out.indices.insert(out.indices.end(), indices.begin(), indices.end());
-		const auto [translucent, blend, image, group, polygonId] = key;
+		const auto [translucent, blend, image, group, polygonId, fogged] = key;
 		out.batches.push_back({first, static_cast<std::uint32_t>(indices.size()),
 							   image < 0 ? std::nullopt : std::optional(static_cast<std::uint32_t>(image)), blend,
-							   group < 0 ? std::nullopt : std::optional(static_cast<std::uint32_t>(group)), polygonId});
+							   group < 0 ? std::nullopt : std::optional(static_cast<std::uint32_t>(group)), polygonId, fogged});
 	}
 	constexpr float big = std::numeric_limits<float>::max();
 	out.low = {big, big, big};

@@ -142,6 +142,8 @@ public:
 	}
 	// The Poké Radar's patches, drawn from now on while they shake.
 	void showRadar(const sim::radar::Radar &radar) { radar_ = radar; }
+	// The player's badges, a bit each: the Hearthome Gym's dark is thinner with its own (play_dark.h).
+	void showBadges(std::uint8_t badges) { badges_ = badges; }
 	// Draws the doors scripts open and shut (ScriptState::doors; O79) from now on.
 	void showDoors(std::span<const script::Door> doors) { shownDoors_.assign(doors.begin(), doors.end()); }
 	// Draws the animation 572 started on the zone's prop of kAnimatedPropModel (ScriptState::propAnimation), from now on.
@@ -193,6 +195,7 @@ private:
 			std::shared_ptr<const render::Texture> texture;  // none: vertex colors only
 			bool blend = false;
 			std::uint8_t polygonId = 0;  // for edge marking (render::Material::polygonId)
+			bool fogged = false;         // render::Material::fogged
 		};
 		std::vector<render::Vertex> vertices;  // at rest, about the character's feet
 		std::vector<assets::ZoneVertex> lit;   // the same, of a frame with lit vertices; else empty
@@ -245,6 +248,11 @@ private:
 	rom::Result<void> drawPatches(const sim::FieldState &state);
 	// Draws the shadows of the people near `focus` and of the player.
 	rom::Result<void> drawShadows(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
+	// Draws the beams of light of a dark room's trainers near `focus` and of the player (play_dark.h).
+	rom::Result<void> drawBeams(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
+	// Puts the triangles of the indices from `first` on in order of nearness. A see-through model drawn so shows its near
+	// side alone, as the DS draws no see-through polygon over another of its ID.
+	void nearestFirst(std::size_t first);
 	// Draws the grass before people's legs near `focus`, loading each kind the first time.
 	rom::Result<void> drawGrass(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
 	// Draws the snowballs near `focus`, whole and breaking, loading their model the first time.
@@ -269,8 +277,9 @@ private:
 	// Lights the zone's lit vertices, when the light or the zone drawn is another than before.
 	void lightZone();
 	// Adds a frame's triangles, each vertex placed by `place`, its batches to `batches`.
+	// `fogged`, if set, is in place of what its materials say of fog.
 	void addFrame(const Frame &frame, const std::function<render::Vertex(render::Vertex)> &place,
-				  std::vector<render::Batch> &batches);
+				  std::vector<render::Batch> &batches, std::optional<bool> fogged = {});
 	// The reflection of a person on the tile at x, z: by the tile's own behaviour, else the tile south of it.
 	rom::Result<std::optional<Reflection>> reflectionAt(std::uint16_t zone, std::int32_t x, std::int32_t z);
 	// Adds the reflection of a billboard `frame` whose feet are at `feet`, with the camera's `up`, to reflections_.
@@ -318,6 +327,7 @@ private:
 	std::optional<std::uint16_t> fishingLook_;
 	bool fishing_ = false;
 	sim::radar::Radar radar_{};
+	std::uint8_t badges_ = 0;
 	std::optional<std::uint32_t> bite_;  // the frames since the "!" rose
 	formats::Font font_;
 	std::array<MessageArt, kFrameStyles> arts_;  // by frame

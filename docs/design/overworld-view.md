@@ -271,6 +271,14 @@ The engine (`PlayDrawing::drawShadows`) sets it 0.5 west, 5 down and 1 south of 
 the one nearest the game's picture of the player at noon. Its south edge is the game's; the others are up to a pixel
 off. What it does not do is O278.
 
+## Dark rooms
+
+What the game does is in [map-blocks.md](../re/map-blocks.md) (Kind 2). `zoneFog` gives the scene of zones 89, 90, 93 and
+95 its fog, by the badges that play tells the drawing (`PlayDrawing::showBadges`). `Material::fogged` is each model
+material's bit 15; people have it, the player in these rooms and the marks over heads do not. `drawBeams` draws each
+beam last, before the reflections on water, the triangles nearest first: the beam is see-through, so a farther side then
+adds nothing where a nearer one is drawn.
+
 ## Translucent parts last
 
 The DS draws translucent polygons after the opaque ones (GBATEK; a `guess` as written there). A model's translucent

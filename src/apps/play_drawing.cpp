@@ -243,7 +243,7 @@ rom::Result<PlayDrawing::Frame> PlayDrawing::frameOf(const assets::ZoneScene &sc
 	}
 	for (const assets::ZoneBatch &b : scene.batches) {
 		frame.parts.push_back(
-			{b.first, b.count, b.image ? textures.at(*b.image) : nullptr, frame.billboard || b.blend, b.polygonId});
+			{b.first, b.count, b.image ? textures.at(*b.image) : nullptr, frame.billboard || b.blend, b.polygonId, b.fogged});
 	}
 	return frame;
 }
@@ -276,7 +276,7 @@ rom::Result<std::vector<PlayDrawing::Frame>> PlayDrawing::framesOfGroups(const a
 			}
 			frame.indices.push_back(at->second);
 		}
-		frame.parts.push_back({first, part.count, part.texture, part.blend, part.polygonId});
+		frame.parts.push_back({first, part.count, part.texture, part.blend, part.polygonId, part.fogged});
 	}
 	return frames;
 }
@@ -478,7 +478,7 @@ rom::Result<void> PlayDrawing::swap(Prepared prepared) {
 	batchCount_.clear();
 	for (const assets::ZoneBatch &b : scene.batches) {
 		const render::Texture *texture = b.image ? prepared.textures[*b.image].get() : nullptr;
-		batches_.push_back({b.first, b.count, {texture, b.blend ? render::Blend::Mix : render::Blend::None, b.polygonId}});
+		batches_.push_back({b.first, b.count, {texture, b.blend ? render::Blend::Mix : render::Blend::None, b.polygonId, b.fogged}});
 		const auto turns = b.image ? std::ranges::find(scene.moving, *b.image, &assets::ZoneMoving::image) : scene.moving.end();
 		if (turns != scene.moving.end()) {
 			Moving &moving = moving_.emplace_back(Moving{batches_.size() - 1, turns->turns, {}});

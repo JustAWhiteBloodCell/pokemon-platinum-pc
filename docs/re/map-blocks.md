@@ -41,6 +41,50 @@ The trainers walk at random (movement code 3 after a walk-up, the field's random
 of a sighting depend on the seed (`likely`), and the harness reads them only from the trainer's steps. Whether a
 double trainer is seen this way, and how, is not run; the engine takes it as one trainer (`guess`).
 
+**What the dark is.** The DS's 3D fog, the same at every depth: color (1, 1, 1), slope 10, offset 0, and all 32
+entries of its table alike. `confirmed` by `tools/harness/map_block_gloom.py`: with the fog bit of the 3D control
+register off the room is lit; `rooms` reads the registers and the table of zones 86 to 96, `badge` with badge 4.
+
+| Where | Entries, of 128 |
+|---|---|
+| Zones 89, 93, 95 | 0x6D |
+| Zone 90 | 0x77 |
+| Zones 89 and 90 with badge 4, the gym's own (93 and 95 `likely`) | 0x5B |
+
+- **How it mixes**: in 6 bits a channel, (color x (128 - entry) + fog x entry) / 128, rounded down. The floor's
+  (15, 12, 7) of 31 becomes (3, 3, 2). `confirmed` on zone 89's floor; in 5 bits its green would be 2.
+- **What it leaves out**: materials whose polygon attributes have bit 15 clear (models.md): the lamps' eyes, the mat at
+  the door, the black round the room, the player and the beams. `confirmed` (`bit`): set in all, they go dark; clear in
+  all, the room is lit. The trainers are dark. `likely`, the explainer (`hearthome-dark.txt`): the game sets the bit for
+  people by their look, clear for looks 210, 211 and 272-275, and gives the player 210 or 211 here; the "!" over a
+  trainer has none.
+- **Set** as the field starts, a battle's end too, and never changed while it runs (`likely`).
+- **No shadow** under the player (`beams`) or, `likely`, under anyone.
+
+**The beams.** A see-through cone, model 115 of `fldeff.narc` with its texture moved by member 199 (a turn in 200
+updates, `likely`). It takes the fog off what lies beneath: 486 of 505 pixels under a trainer's beam are the same with
+the fog off. The player has one of 2 tiles, and each trainer of sight kind 1 one as long as its sight, beaten or not
+(`likely`; seen for the player and one trainer).
+
+The model's tip is up and its wide end at its origin, 64 units long and 32 wide. A tile is 16 units. It is turned so that
+the tip comes to the person: about x, then y, then z by (270, 180, 0) facing up, (90, 180, 180) down, (0, 270, 270) left
+and (0, 90, 90) right. The wide end's place from the ground under the person:
+
+| Tiles | Up: north, long, wide | Down: south, long, wide | Left, right: out, south, long, wide |
+|---|---|---|---|
+| 0 | 15, 4, 24 | 13, 4, 24 | 13, 6, 8, 32 |
+| 1 | 31, 20, 32 | 27, 20, 32 | 29, 9, 24, 32 |
+| 2 | 47, 32, 32 | 44, 32, 32 | 45, 10, 40, 32 |
+
+It is 1 unit above the ground facing up, 16 for the others. 3 to 5 tiles: `src/apps/play_drawing_dark.cpp`, `likely`, as
+no trainer has them. When one of the tiles ahead stops a walk, the length is the distance to that tile's middle, or to
+the person on it, less 1 tile, in tenths rounded down, and place and size lie in proportion between two rows.
+`confirmed` (`beams`): the four ways in the open, and a walk left to a wall, where every picture but one a step is the
+table's; that one, as the step ends, is up to 2 units off. Up and down before a wall, and people in the way, are `likely`.
+
+Ours beside the game's pictures, four ways in zone 95: the floor's colors are the game's, and the beams lie in the same
+place by eye. The lamps' eyes, which glow and fade in the game, do not in ours (O283).
+
 ## Kind 3: the Canalave Gym
 
 `confirmed` by `tools/harness/map_block_canalave.py`, from the test-bed script with a warp (190) into zone 35 at

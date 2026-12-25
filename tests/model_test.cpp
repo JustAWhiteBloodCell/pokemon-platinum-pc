@@ -275,10 +275,10 @@ void convertsNormals() {
 	if (!model)
 		return;
 	constexpr std::uint32_t kDiffuseRed = 20, kAmbientGreen = 10, kHalf = 0x100, kMinusHalf = 0x300;
-	constexpr std::uint32_t kPolygonId = 8, kPolygonIdAt = 24;
+	constexpr std::uint32_t kPolygonId = 8, kPolygonIdAt = 24, kFogBit = 1 << 15;
 	auto lit = *model;
 	lit.materials[0].polygon |= 1;
-	lit.materials[0].polygon |= kPolygonId << kPolygonIdAt;
+	lit.materials[0].polygon |= kPolygonId << kPolygonIdAt | kFogBit;
 	lit.materials[0].diffuseAmbient = kDiffuseRed | kAmbientGreen << 21;
 	lit.materials[0].specularEmission = kDiffuseRed << 5 | kAmbientGreen << 16;
 	lit.shapes[0].flags |= 1;
@@ -297,7 +297,7 @@ void convertsNormals() {
 	PT_CHECK((mesh->vertices[6].normal == std::array<float, 3>{0.5f, -0.5f, 0}));
 	PT_CHECK((mesh->vertices[3].color == std::array<std::uint8_t, 4>{255, 255, 255, 255}));
 	PT_CHECK(mesh->materials[0].lights == 1);
-	PT_CHECK(mesh->materials[0].polygonId == kPolygonId);
+	PT_CHECK(mesh->materials[0].polygonId == kPolygonId && mesh->materials[0].fogged);
 	PT_CHECK((mesh->materials[0].diffuse == std::array<std::uint8_t, 3>{20, 0, 0}));
 	PT_CHECK((mesh->materials[0].ambient == std::array<std::uint8_t, 3>{0, 10, 0}));
 	PT_CHECK((mesh->materials[0].specular == std::array<std::uint8_t, 3>{0, 20, 0}));

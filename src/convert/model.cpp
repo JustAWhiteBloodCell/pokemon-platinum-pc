@@ -15,6 +15,7 @@ constexpr float kUnit = 1.0f / formats::kOne;
 constexpr float kNormalOne = 512;  // a normal's components have 9 fraction bits
 constexpr std::uint32_t kLightBits = 15;  // of the polygon attributes: lights 0 to 3
 constexpr std::uint32_t kPolygonIdAt = 24, kPolygonIdBits = 63;  // and the polygon ID
+constexpr std::uint32_t kFogBit = 1 << 15;                    // and whether fog covers it
 constexpr unsigned kAmbientAt = 16;  // the bit of the second color in a word of two: ambient, emission
 
 std::int32_t signExtend(std::uint32_t value, unsigned bits) {
@@ -213,6 +214,7 @@ Result<Mesh> toMesh(const formats::Model &model) {
 		MeshMaterial &added = mesh.materials.back();
 		added.lights = static_cast<std::uint8_t>(m.polygon & kLightBits);
 		added.polygonId = static_cast<std::uint8_t>(m.polygon >> kPolygonIdAt & kPolygonIdBits);
+		added.fogged = (m.polygon & kFogBit) != 0;
 		for (std::size_t k = 0; k < 3; ++k) {
 			added.diffuse[k] = static_cast<std::uint8_t>(m.diffuseAmbient >> (5 * k) & 31);
 			added.ambient[k] = static_cast<std::uint8_t>(m.diffuseAmbient >> (kAmbientAt + 5 * k) & 31);
@@ -309,7 +311,7 @@ std::vector<std::uint8_t> save(const Mesh &mesh) {
 		w.string(m.name);
 		w.string(m.texture);
 		w.string(m.palette);
-		const std::array<std::uint8_t, 5> flags{m.alpha, m.repeatS, m.repeatT, m.mirrorS, m.mirrorT};
+		const std::array<std::uint8_t, 6> flags{m.alpha, m.repeatS, m.repeatT, m.mirrorS, m.mirrorT, m.fogged};
 		w.raw(flags.data(), flags.size());
 		w.raw(&m.lights, 1);
 		w.raw(&m.polygonId, 1);
@@ -350,13 +352,14 @@ Result<Mesh> loadMesh(std::span<const std::uint8_t> bytes) {
 		m.name = r.string();
 		m.texture = r.string();
 		m.palette = r.string();
-		std::array<std::uint8_t, 5> flags{};
+		std::array<std::uint8_t, 6> flags{};
 		r.raw(flags.data(), flags.size());
 		m.alpha = flags[0];
 		m.repeatS = flags[1] != 0;
 		m.repeatT = flags[2] != 0;
 		m.mirrorS = flags[3] != 0;
 		m.mirrorT = flags[4] != 0;
+		m.fogged = flags[5] != 0;
 		r.raw(&m.lights, 1);
 		r.raw(&m.polygonId, 1);
 		r.raw(m.diffuse.data(), 3);

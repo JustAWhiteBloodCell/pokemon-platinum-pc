@@ -68,6 +68,7 @@ struct ZoneBatch {
 	// Alone in its batches: the scene's door it draws, or the frame of a posed model (loadPosedModel)
 	std::optional<std::uint32_t> group;
 	std::uint8_t polygonId = 0;  // its material's (convert::MeshMaterial::polygonId)
+	bool fogged = false;         // its material's
 };
 
 struct ZoneScene;
@@ -192,7 +193,7 @@ private:
 	ZoneScene scene_;
 	// Indices by translucency (opaque first, as the DS draws translucent polygons last: seeThrough), blending, image (-1
 	// for none), group (-1 for none) and polygon ID: ordered, so the scene is the same every time.
-	std::map<std::tuple<bool, bool, std::int64_t, std::int64_t, std::uint8_t>, std::vector<std::uint32_t>> byKey_;
+	std::map<std::tuple<bool, bool, std::int64_t, std::int64_t, std::uint8_t, bool>, std::vector<std::uint32_t>> byKey_;
 	std::vector<std::optional<bool>> seeThrough_;  // by image: whether it has texels neither clear nor opaque
 	bool seeThrough(std::uint32_t image);
 	std::map<std::string, std::optional<std::uint32_t>> images_;  // by cache key; none: could not be made

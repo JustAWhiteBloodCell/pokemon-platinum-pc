@@ -14,6 +14,7 @@
 #include <numeric>
 #include <set>
 
+#include "apps/play_dark.h"
 #include "apps/pt_zone_draw.h"
 #include "assets/zone_people.h"
 #include "formats/gamescript.h"
@@ -157,7 +158,8 @@ rom::Result<void> PlayDrawing::drawBreak(const sim::FieldState &state) {
 		indices_.push_back(base + i);
 	}
 	for (const Frame::Part &part : pose.parts) {
-		batches_.push_back({first + part.first, part.count, {part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None, part.polygonId}});
+		batches_.push_back({first + part.first, part.count,
+							{part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None, part.polygonId, part.fogged}});
 	}
 	return {};
 }
@@ -191,7 +193,7 @@ float hopHeight(std::uint16_t frame) {
 }
 
 void PlayDrawing::addFrame(const Frame &frame, const std::function<render::Vertex(render::Vertex)> &place,
-						   std::vector<render::Batch> &batches) {
+						   std::vector<render::Batch> &batches, std::optional<bool> fogged) {
 	const auto base = static_cast<std::uint32_t>(vertices_.size());
 	const auto first = static_cast<std::uint32_t>(indices_.size());
 	for (const render::Vertex &v : shown(frame)) {
@@ -202,7 +204,8 @@ void PlayDrawing::addFrame(const Frame &frame, const std::function<render::Verte
 	}
 	for (const Frame::Part &part : frame.parts) {
 		batches.push_back({first + part.first, part.count,
-						   {part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None, part.polygonId}});
+						   {part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None, part.polygonId,
+							fogged.value_or(part.fogged)}});
 	}
 }
 
@@ -305,7 +308,8 @@ rom::Result<void> PlayDrawing::drawSurf(const sim::FieldState &state) {
 		indices_.push_back(base + i);
 	}
 	for (const Frame::Part &part : pose.parts) {
-		batches_.push_back({first + part.first, part.count, {part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None, part.polygonId}});
+		batches_.push_back({first + part.first, part.count,
+							{part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None, part.polygonId, part.fogged}});
 	}
 	return {};
 }
@@ -447,6 +451,8 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	std::optional<rom::Error> failed;
 	reflections_.clear();
 	const auto draw = [&](std::uint16_t look, const auto &s, std::array<float, 3> shift = {}) {
+		// Fog covers people whatever their models say, but not the player in a dark room.
+		constexpr bool isPlayer = std::is_same_v<std::remove_cvref_t<decltype(s)>, sim::FieldState>;
 		const auto found = characters_.find(look);
 		if (found == characters_.end() || found->second.empty()) {
 			return;
@@ -472,7 +478,7 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 			v.position = frame.billboard ? std::array<float, 3>{feet[0] + x + up[0] * y, feet[1] + up[1] * y, feet[2] + up[2] * y}
 										 : std::array<float, 3>{feet[0] + x, feet[1] + y, feet[2] + z};
 			return v;
-		}, batches_);
+		}, batches_, !(isPlayer && isDarkRoom(state.zone)));
 		if (!frame.billboard) {
 			return;
 		}
@@ -562,7 +568,7 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		}
 		for (const Frame::Part &part : frame.parts) {
 			batches_.push_back({first + part.first, part.count,
-								{part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None, part.polygonId}});
+								{part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None, part.polygonId, part.fogged}});
 		}
 	};
 	// A door's animation steps every other frame (O79).
@@ -665,11 +671,15 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	if (auto drawn = drawBreak(state); !drawn) {
 		return std::unexpected(drawn.error());
 	}
+	if (auto beams = drawBeams(state, focus, kRadius); !beams) {
+		return std::unexpected(beams.error());
+	}
 	// Reflections are opaque and lie under the water: drawn first, as the DS draws opaque polygons before
 	// translucent ones, the water's surface mixes over them.
 	batches_.insert(batches_.begin(), reflections_.begin(), reflections_.end());
 	return render::Scene{
-		vertices_, indices_, {batches_, assets::fieldView(camera_, focus, aspect), {0, 0, 0, 1}, kFieldEdges}, {}};
+		vertices_, indices_, {batches_, assets::fieldView(camera_, focus, aspect), {0, 0, 0, 1}, kFieldEdges,
+							zoneFog(state.zone, badges_)}, {}};
 }
 
 }  // namespace pt::apps

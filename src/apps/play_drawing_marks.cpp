@@ -35,7 +35,7 @@ rom::Result<void> PlayDrawing::drawMark(const std::array<float, 3> &feet, float 
 		v.position = frame.billboard ? std::array<float, 3>{at[0] + x, at[1] + up[1] * y, at[2] + up[2] * y}
 									 : std::array<float, 3>{at[0] + x, at[1] + y, at[2] + z};
 		return v;
-	}, batches_);
+	}, batches_, false);  // no fog covers it
 	return {};
 }
 
