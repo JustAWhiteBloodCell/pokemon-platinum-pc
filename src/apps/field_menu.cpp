@@ -548,7 +548,8 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 		failed(game.giveItem(given->first, given->second));
 	}
 	if (const auto used = menus.takeMedicine()) {
-		failed(game.useMedicine(used->member, used->item, used->slot));
+		failed(used->evolves ? game.useEvolutionItem(used->member, used->item)
+							 : game.useMedicine(used->member, used->item, used->slot));
 	}
 	if (const auto taught = menus.takeTaught()) {
 		failed(game.teachMachine(taught->member, taught->item, taught->slot));

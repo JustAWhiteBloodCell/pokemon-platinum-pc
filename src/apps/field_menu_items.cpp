@@ -78,7 +78,8 @@ void FieldMenus::stepItemMenuInBag(const input::Actions &pressed) {
 	const std::uint16_t item = itemMenu_->item;
 	const ItemMenu chosenMenu = *itemMenu_;
 	itemMenu_.reset();
-	const bool medicine = item < itemMenuArt_->records.size() && sim::medicine::played(itemMenuArt_->records[item]);
+	const bool medicine = item < itemMenuArt_->records.size() && (sim::medicine::played(itemMenuArt_->records[item]) ||
+																  sim::medicine::evolves(itemMenuArt_->records[item]));
 	if (*chosen == ItemChoice::Use && medicine) {
 		openMedicine(item);
 	} else if (*chosen == ItemChoice::Use && sim::machine::index(item)) {
@@ -275,6 +276,11 @@ void FieldMenus::stepMedicineInParty(const std::vector<sim::battle::Battler> &pa
 			askMove(*medicine_, *medicineArt_, member,
 					member < members_.size() && members_[member] ? members_[member]->name : std::vector<std::uint16_t>{},
 					std::move(names), letterFrames_);
+		} else if (pick && member < members_.size() && members_[member] && members_[member]->able.value_or(false)) {
+			// The item is used at once; the scene has the frame, and the bag comes after it.
+			medicineUsed_ = MedicineUsed{.member = member, .item = medicine_->item, .evolves = true};
+			medicine_->sounds = {kPocketChoiceSound};
+			end = MedicineEnd::Back;
 		} else if (pick) {
 			giveMedicine(party[member], member);
 		}
@@ -510,6 +516,12 @@ void FieldMenus::takeParty(const Game &game) {
 	teachFits_.assign(members_.size(), std::nullopt);
 	for (std::size_t n = 0; teach_ && n < std::min(party.size(), teachFits_.size()); ++n) {
 		teachFits_[n] = game.machineFit(static_cast<std::uint8_t>(n), teach_->item);
+	}
+	for (std::size_t n = 0; medicine_ && itemMenuArt_ && n < std::min(party.size(), members_.size()); ++n) {
+		if (members_[n] && medicine_->item < itemMenuArt_->records.size() &&
+			sim::medicine::evolves(itemMenuArt_->records[medicine_->item])) {
+			members_[n]->able = game.evolvesWith(static_cast<std::uint8_t>(n), medicine_->item);
+		}
 	}
 	letterFrames_ = sim::options::letterFrames(sim::options::fromWord(game.scripts().options).at(sim::options::Row::TextSpeed));
 	for (std::size_t n = 0; team_ && n < std::min<std::size_t>(party.size(), members_.size()); ++n) {

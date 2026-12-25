@@ -259,6 +259,13 @@ void drawPartyIcon(render::Picture &out, const PartyArt &art, const PartyIcon &i
 	drawCellAt(out, art.iconCells, frame & 1, icon.tiles, row, cx, cy);
 }
 
+void drawPanelLabel(render::Picture &out, const PartyArt &art, std::size_t panel, std::span<const std::uint16_t> label) {
+	constexpr std::int64_t kColumn = 6, kRow = 4, kTile = 8;  // from the panel's place, in tiles
+	constexpr std::size_t kInk = 15, kShadow = 14;            // the names' colours
+	writeLetters(out, art.font, label, (kPartyPanels[panel][0] + kColumn) * kTile, (kPartyPanels[panel][1] + kRow) * kTile,
+				 art.colors.colors[kInk], art.colors.colors[kShadow]);
+}
+
 void drawGenderSign(render::Picture &out, const PartyArt &art, bool female, std::int64_t x, std::int64_t y) {
 	const std::vector<std::uint16_t> colors = panelColors(art, std::array<PartyPanel, 6>{});
 	const auto c = [&](std::size_t k) { return colors[k]; };
@@ -310,7 +317,7 @@ render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<
 		small(out, art.digits, 12, x + 13, y + 34, c(0, 15), c(0, 14));
 		number(out, art.digits, m->level, x + 21, y + 34, false, c(0, 15), c(0, 14));
 		if (m->able) {
-			continue;  // the contest's label takes the HP's place (drawContestLabels)
+			continue;  // a label takes the HP's place (drawContestLabels, drawPanelLabel)
 		}
 		number(out, art.digits, m->hp, x + 56 + 4, y + 34, true, c(0, 15), c(0, 14));
 		small(out, art.digits, 10, x + 56 + 28, y + 34, c(0, 15), c(0, 14));

@@ -84,7 +84,8 @@ struct PartyMemberShown {
 	std::uint16_t hp = 0, maxHp = 0;
 	std::uint16_t species = 0;  // for its icon
 	HeldMark held = HeldMark::None;
-	// 404's pick: whether it may enter the contest, shown in place of its HP (party_screen_contest.h); none elsewhere.
+	// Whether 404's pick may enter the contest (party_screen_contest.h), or an item makes it evolve (party_medicine.h),
+	// shown in place of its HP; none elsewhere.
 	std::optional<bool> able = std::nullopt;
 	bool operator==(const PartyMemberShown &) const = default;
 };
@@ -105,6 +106,8 @@ struct PartyPanel {
 // A member's icon in `frame` (0 or 1) centred at (cx, cy), in its colour row.
 void drawPartyIcon(render::Picture &out, const PartyArt &art, const PartyIcon &icon, std::uint8_t frame, std::int32_t cx,
 				   std::int32_t cy);
+// `label` in place of panel `panel`'s HP: ABLE! and its like, for a member with `able`.
+void drawPanelLabel(render::Picture &out, const PartyArt &art, std::size_t panel, std::span<const std::uint16_t> label);
 // The gender sign (bank 453's entry 27 or 28) at (x, y) in the panels' blue or red.
 void drawGenderSign(render::Picture &out, const PartyArt &art, bool female, std::int64_t x, std::int64_t y);
 

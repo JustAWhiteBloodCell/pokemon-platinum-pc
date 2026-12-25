@@ -237,6 +237,10 @@ public:
 	// is made (sim::medicine::effect), and one item leaves the bag, but for Sacred Ash, taken after its last member. An
 	// error where it would have no effect.
 	[[nodiscard]] rom::Result<void> useMedicine(std::uint8_t member, std::uint16_t item, std::uint8_t slot = 0);
+	// Whether `item`, used from the bag, makes the member evolve (evolution.md, By an item).
+	[[nodiscard]] bool evolvesWith(std::uint8_t member, std::uint16_t item) const;
+	// It does: one leaves the bag and wild().evolving is set; without the scene it evolves at once.
+	[[nodiscard]] rom::Result<void> useEvolutionItem(std::uint8_t member, std::uint16_t item);
 	// Each of the member's moves' full PP, 0 for an empty slot.
 	[[nodiscard]] std::array<std::uint8_t, sim::medicine::kMoves> fullPp(std::uint8_t member) const;
 	// USE on a TM or HM (field-menus.md, TMs and HMs): its move into `member`'s `slot` with its base PP, a TM used up

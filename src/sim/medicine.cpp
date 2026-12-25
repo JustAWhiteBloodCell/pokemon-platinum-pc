@@ -53,6 +53,10 @@ std::optional<std::size_t> effortStat(const formats::item::Item &item) {
 
 bool picksMove(const formats::item::Item &item) { return (item.partyParameters[kHpKinds] & kOnePp) != 0; }
 
+bool evolves(const formats::item::Item &item) {
+	return item.partyUse && item.fieldUse == kEvolutionItem && (item.partyParameters[kKinds] & kEvolves) != 0;
+}
+
 bool wholeParty(const formats::item::Item &item) { return (item.partyParameters[kKinds] & kWholeParty) != 0; }
 
 bool played(const formats::item::Item &item) {

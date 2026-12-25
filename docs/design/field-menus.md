@@ -876,6 +876,13 @@ explainer (field use 1, the record's bytes). Not run: Max Revive, a revive or Fu
 Revive, an egg, confusion's cure (not a field status). Berries, vitamins and herbs: `tools/harness/menu_bag_items.py`,
 same state and speed. Not played, so the bag stays: PP Up, PP Max and Rare Candy (O265).
 
+**Evolution items** (field use 20, byte 1's 0x08; `sim::medicine::evolves`). Each panel says ABLE! or UNABLE! (entries
+178 and 179) in place of its HP. A on a member plays 0x5DC. One that cannot gets entry 105, and the item is kept. One
+that can: the item leaves the bag on the next frame, the screen fades out, the evolution scene begins 18 frames after
+the A, and the bag's list comes back after it (`confirmed` for one member: 25 with items 83 and 84, by
+`tools/harness/evolution_items.py`'s cases with the sounds, the messages and the pictures watched). Ours begins the
+scene at once, with no fade. An egg shows UNABLE! (`guess`).
+
 **PP items.** A on a member for an Ether, a Max Ether or a Leppa Berry plays 0x5DC and prints entry 40, which move,
 over the list of its moves. A on a move plays 0x5DC; on the next frame the item leaves the bag, the PP rises, 0x5EC
 plays and entry 69 prints, or entry 105 at full PP. An Elixir asks for no move: frames as a cure's, entry 69

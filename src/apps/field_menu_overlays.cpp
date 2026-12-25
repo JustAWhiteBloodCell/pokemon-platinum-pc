@@ -405,7 +405,7 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 			shown[medicine_->member]->hp = medicineHpShown(*medicine_);
 		}
 		const bool labelled = std::ranges::any_of(shown, [](const auto &m) { return m && m->able; });
-		const bool contest = (labelled && !team_) || (contestMenu_ && contestMenu_->dayCare);
+		const bool contest = (labelled && !team_ && !medicine_) || (contestMenu_ && contestMenu_->dayCare);
 		if (team_ && (!teamArt_ || !teamDrawn_ || teamDrawn_->ask != team_->ask)) {
 			// The too-few message is by the team's size: read again for another size.
 			auto art = readTeamArt(*tree_, partyArt_.font, team_->ask.size);
@@ -447,7 +447,7 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 				drawGive(picture, *giveArt_, *itemMenuArt_, partyArt_.font, partyArt_.box, *give_);
 			}
 			if (medicine_ && medicineArt_) {
-				drawMedicine(picture, *medicineArt_, partyArt_, menu_, *medicine_);
+				drawMedicine(picture, *medicineArt_, partyArt_, menu_, *medicine_, shown);
 			}
 			if (teach_ && machineArt_ && itemMenuArt_) {
 				drawTeachInParty(picture, *machineArt_, partyArt_, *itemMenuArt_, menu_, *teach_, teachFits_);

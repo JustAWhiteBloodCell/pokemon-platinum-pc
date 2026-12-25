@@ -90,11 +90,13 @@ rom::Result<MedicineArt> readMedicineArt(const fs::Tree &tree, std::size_t glyph
 		return std::unexpected(rom::Error{"USE: bank 453: " + bank.error().message});
 	}
 	if (bank->size() <= std::max({kMedicinePromptEntry, kNoEffectEntry, kRestoredEntry, kRevivedEntry, kHealthyEntry,
-								  kSleepCuredEntry, kFriendlierEntry})) {
+								  kSleepCuredEntry, kFriendlierEntry, kNotEvolvesLabelEntry})) {
 		return std::unexpected(rom::Error{"USE: bank 453 has too few entries"});
 	}
 	MedicineArt out;
 	out.prompt = characters((*bank)[kMedicinePromptEntry]);
+	out.evolves = characters((*bank)[kEvolvesLabelEntry]);
+	out.notEvolves = characters((*bank)[kNotEvolvesLabelEntry]);
 	out.entries = std::move(*bank);
 	auto statBytes = tree.member(kMessages, kStatNames);
 	auto stats = statBytes ? formats::readBank(*statBytes, glyphs) : std::unexpected(rom::Error{statBytes.error().message});
@@ -230,7 +232,12 @@ MessageBuffers medicineBuffers(const Medicine &medicine) {
 }
 
 void drawMedicine(render::Picture &out, const MedicineArt &art, const PartyArt &party, const MenuArt &frame,
-				  const Medicine &medicine) {
+				  const Medicine &medicine, std::span<const std::optional<PartyMemberShown>> members) {
+	for (std::size_t n = 0; n < std::min(members.size(), kPartyPanels.size()); ++n) {
+		if (members[n] && members[n]->able) {
+			drawPanelLabel(out, party, n, *members[n]->able ? art.evolves : art.notEvolves);
+		}
+	}
 	const bool picking = medicine.stage == MedicineStage::Picking;
 	const bool saying = picking || medicine.stage == MedicineStage::NoEffect || medicine.stage == MedicineStage::Answer;
 	if (!saying || medicine.entry >= art.entries.size()) {

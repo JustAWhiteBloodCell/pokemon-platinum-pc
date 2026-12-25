@@ -1,9 +1,11 @@
-// Evolution after a battle, in play (docs/re/evolution.md; docs/design/evolution.md): what play knows that the rule
+// Evolution after a battle and by an item, in play (docs/re/evolution.md; docs/design/evolution.md): what play knows that the rule
 // needs, and what an evolved Pokémon's saved entry holds.
 
 #include "apps/play.h"
 
 #include <algorithm>
+#include <format>
+#include <utility>
 
 #include "sim/evolution.h"
 
@@ -114,6 +116,23 @@ Result<void> Game::evolveAtOnce() {
 		}
 	}
 	return {};
+}
+
+bool Game::evolvesWith(std::uint8_t member, std::uint16_t item) const {
+	return sim::evolution::dueWithItem(evolutions_, wildWorld_->battle, wild_.party, member, item).has_value();
+}
+
+Result<void> Game::useEvolutionItem(std::uint8_t member, std::uint16_t item) {
+	if (wild_.evolving || !evolvesWith(member, item)) {
+		return std::unexpected(Error{std::format("USE: party member {} does not evolve with item {}", member, item)});
+	}
+	sim::bag::Bag bag = wild_.bag;
+	if (auto taken = sim::bag::take(bag, itemPockets(), item, 1); !taken) {
+		return std::unexpected(Error{"USE: " + taken.error().message});
+	}
+	wild_.bag = std::move(bag);
+	sim::evolution::beginWithItem(wild_, evolutions_, wildWorld_->battle, member, item);
+	return evolutionScene_ ? Result<void>{} : evolveAtOnce();
 }
 
 Result<void> Game::evolvedEntry(formats::PartyMember &m, const sim::battle::Battler &b) const {

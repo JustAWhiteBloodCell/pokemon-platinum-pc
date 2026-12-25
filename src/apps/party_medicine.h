@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <vector>
 
 #include "apps/party_screen.h"
@@ -18,6 +19,8 @@
 
 namespace pt::apps {
 
+// Bank 453's labels on the panels for an item that makes a member evolve: ABLE! and UNABLE!.
+inline constexpr std::uint16_t kEvolvesLabelEntry = 178, kNotEvolvesLabelEntry = 179;
 // Bank 453's entries: the prompt, "It won't have any effect.", "<member>'s HP was restored by <n> points.",
 // "<member> regained health.", "<member> became healthy." and the single cures' answers.
 inline constexpr std::uint16_t kMedicinePromptEntry = 32, kNoEffectEntry = 105, kRestoredEntry = 64,
@@ -36,6 +39,7 @@ struct MedicineArt {
 	std::vector<std::uint16_t> prompt;
 	std::vector<formats::Message> entries;  // bank 453
 	std::array<std::vector<std::uint16_t>, sim::medicine::kEffortStats> stats;  // the stats' names
+	std::vector<std::uint16_t> evolves, notEvolves;                             // the panels' labels
 };
 [[nodiscard]] rom::Result<MedicineArt> readMedicineArt(const fs::Tree &tree, std::size_t glyphs);
 
@@ -67,6 +71,7 @@ struct MedicineUsed {
 	std::uint8_t member = 0;
 	std::uint16_t item = 0;
 	std::uint8_t slot = 0;
+	bool evolves = false;  // the item makes the member evolve: the scene follows, then the bag
 };
 // What a step ends in: back to the bag, the item used now (play takes it from the bag and makes its effect), or a
 // move picked: pickForMedicine follows.
@@ -96,9 +101,10 @@ void askMove(Medicine &medicine, const MedicineArt &art, std::uint8_t member, st
 [[nodiscard]] std::uint16_t medicineHpShown(const Medicine &medicine);
 // The buffers of the answer: the member's name, and the points restored.
 [[nodiscard]] MessageBuffers medicineBuffers(const Medicine &medicine);
-// The message over the party screen's picture `out`, in the field's message box.
+// The message over the party screen's picture `out`, in the field's message box, and for an item that makes a member
+// evolve ABLE! or UNABLE! on each panel, by `members`' `able`.
 // While a move is picked, the list of moves too, in `frame`'s window at the screen's top right.
 void drawMedicine(render::Picture &out, const MedicineArt &art, const PartyArt &party, const MenuArt &frame,
-				  const Medicine &medicine);
+				  const Medicine &medicine, std::span<const std::optional<PartyMemberShown>> members = {});
 
 }  // namespace pt::apps

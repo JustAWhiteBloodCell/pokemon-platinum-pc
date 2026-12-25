@@ -11,9 +11,10 @@ The engine's side of [evolution.md](../re/evolution.md): members that gained a l
   number.
 - `evolution::begin` takes the marked members, the lowest place first, until one evolves, and puts it in
   `State::evolving`. `stop` drops it.
-- `beginWithItem` is the same start for an item used from the bag. A level from an item is marked in `levelled` and
-  begun as after a battle. No screen of ours calls either yet (O261). The
-  scene takes no B for an evolution by an item (`stoppable`).
+- `beginWithItem` is the same start for an item used from the bag (`Game::useEvolutionItem`, from the party screen:
+  [field-menus.md](field-menus.md#medicine)). The item is taken before the scene, and the scene takes no B for it
+  (`stoppable`). A level from an item is to be marked in `levelled` and begun as after a battle; no screen gives one
+  yet (O265).
 - `change` writes the new species. `offer` gives its next move, learnt or to be asked about, and `answer` takes the
   slot. `finish` uses up the held item and adds the copy (evolution.md, The copy).
 - `State::evolved` keeps each change, because the battery save's entry is found by the species it had

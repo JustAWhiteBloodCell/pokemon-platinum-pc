@@ -1,5 +1,5 @@
 // The evolution scene (docs/design/evolution.md): its course on lines built here, and with PT_ROM a member that
-// evolves after a battle in play, by the scene, stopped by B, and saved.
+// evolves after a battle in play, by the scene, stopped by B, and saved; and by a stone from the bag.
 
 #include <algorithm>
 #include <array>
@@ -12,8 +12,10 @@
 
 #include "apps/evolution_play.h"
 #include "apps/evolution_screen.h"
+#include "apps/field_menu.h"
 #include "play.h"
 #include "rom_fixture.h"
+#include "sim/bag.h"
 
 using namespace pt;
 using apps::EvolutionAsk;
@@ -305,6 +307,58 @@ void inPlay(const rom::Image &image) {
 	}
 }
 
+// A stone in play (evolution.md, By an item): UNABLE! for Turtwig, which it does nothing to, ABLE! for Eevee: A there
+// takes one from the bag at once, and Eevee evolves, by the scene if there is one, with the bag open after it. B does
+// not stop the scene.
+void stoneInPlay(const rom::Image &image, bool scene) {
+	constexpr std::uint16_t kWaterStone = 84, kTurtwig = 387, kEevee = 133, kVaporeon = 134, kTackle = 33, kStack = 3;
+	const fs::Tree tree(image);
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.evolutionScene = scene;
+	options.bag[static_cast<std::size_t>(formats::Pocket::items)] = {{kWaterStone, kStack}};
+	const auto member = [](std::uint16_t species) {
+		return sim::battle::Battler{.species = species, .level = 5, .hp = 20, .maxHp = 20, .moves = {kTackle}, .pp = {35}};
+	};
+	options.party = {member(kTurtwig), member(kEevee)};
+	auto game = apps::Game::create(image, options);
+	auto menus = apps::FieldMenus::create(tree);
+	auto play = apps::EvolutionPlay::create(tree);
+	PT_CHECK(game && menus && play);
+	if (!game || !menus || !play) {
+		return;
+	}
+	apps::Game &g = **game;
+	std::vector<std::string> errors;
+	const auto step = [&](Action a) { return apps::stepMenusInPlay(*menus, g, press(a), {}, errors); };
+	const auto count = [&] { return sim::bag::count(g.wild().bag, g.itemPockets(), kWaterStone).value_or(0); };
+	constexpr int kAnswered = 200;  // frames for the refusal's letters
+	PT_CHECK(!g.evolvesWith(0, kWaterStone) && g.evolvesWith(1, kWaterStone) && !g.useEvolutionItem(0, kWaterStone));
+	PT_CHECK(step(Action::Menu) && step(Action::Down) && step(Action::Confirm) && menus->pockets());
+	(void)step(Action::Confirm);
+	(void)step(Action::Confirm);
+	PT_CHECK(menus->medicine() && step(Action::Confirm));
+	PT_CHECK(menus->medicine() && menus->medicine()->stage == apps::MedicineStage::NoEffect && count() == kStack);
+	for (int k = 0; k < kAnswered; ++k) {
+		(void)apps::stepMenusInPlay(*menus, g, {}, {}, errors);
+	}
+	(void)step(Action::Confirm);
+	PT_CHECK(!menus->medicine() && menus->pockets() && !g.wild().evolving);
+	(void)step(Action::Confirm);
+	(void)step(Action::Confirm);
+	(void)step(Action::Down);
+	(void)step(Action::Confirm);
+	PT_CHECK(count() == kStack - 1 && !menus->medicine() && menus->pockets() && g.wild().evolving.has_value() == scene);
+	if (scene) {
+		PT_CHECK(!g.useEvolutionItem(1, kWaterStone) && count() == kStack - 1);
+		playScene(*play, g, true);
+	}
+	PT_CHECK(g.wild().party[0].species == kTurtwig && g.wild().party[1].species == kVaporeon && menus->pockets());
+	PT_CHECK(errors.empty());
+}
+
 }  // namespace
 
 int main() {
@@ -316,6 +370,8 @@ int main() {
 		PT_CHECK(image);
 		if (image) {
 			inPlay(*image);
+			stoneInPlay(*image, true);
+			stoneInPlay(*image, false);
 		}
 	} else {
 		std::printf("evolution_play_test: PT_ROM not set, the player's ROM not read\n");

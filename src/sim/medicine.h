@@ -15,6 +15,8 @@ namespace pt::sim::medicine {
 // The record's field uses for what is used on a party member (the bag opens the party screen for it): medicine, and a
 // berry.
 inline constexpr std::uint8_t kPartyMedicine = 1, kPartyBerry = 8;
+// The field use and byte 1 of an item that makes a member evolve (evolution.md, By an item).
+inline constexpr std::uint8_t kEvolutionItem = 20, kEvolves = 0x08;
 
 // The party-use bytes the field plays: byte 0 the statuses cured, byte 1's kRevives, byte 5's kRestoresHp and byte 13
 // the HP (kAllHp, kHalfHp, kQuarterHp or that many points); the effort values and the friendship below.
@@ -44,6 +46,9 @@ inline constexpr int kItemEffort = 100, kAllEffort = 510;
 // Whether the field plays the item: medicine or a berry whose party-use bytes only cure statuses, revive, restore HP or
 // change an effort value, with or without friendship, or restore PP. Others (PP Up, PP Max, levels) are not played.
 [[nodiscard]] bool played(const formats::item::Item &item);
+
+// Whether the item makes a member evolve: the party screen says of each whether it can, and has no other effect.
+[[nodiscard]] bool evolves(const formats::item::Item &item);
 
 // Whether the item asks for one of the member's moves, and whether it revives every fainted member with none picked.
 [[nodiscard]] bool picksMove(const formats::item::Item &item);

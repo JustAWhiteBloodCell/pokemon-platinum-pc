@@ -66,6 +66,13 @@ moves). How the lights of the scene are made random is not known.
 - A level from item 50 is checked as one from a battle is: 387 evolves at 18 and not at 17, not with hold effect
   0x40, and B stops it; the level stays and the item is used up.
 
+## By a trade
+
+Methods 5 and 6 hold after a trade: 5 always, 6 when the Pokémon holds the parameter's item. The entries are tested
+in stored order, and a held item of hold effect 0x40 prevents both, but for species 64 (`likely`, explainer; not run).
+A trade with a person in the game never makes the check (`likely`, explainer), so none of these can be seen without
+link play (O261).
+
 ## What the change writes
 
 `confirmed` in the party entry after the battle, unless a line says otherwise:
