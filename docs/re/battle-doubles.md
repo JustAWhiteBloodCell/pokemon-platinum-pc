@@ -178,7 +178,8 @@ same steps), and refuses this end by Perish Song or Future Sight; Leech Seed, a 
 in a double battle.
 
 After a hit that ends the battle in the middle of a turn the game goes on drawing for a moment (seen in one `out-mixed`
-case, a pass over the foes that began); what it draws is not measured, and the engine draws nothing there.
+case, a pass over the foes that began); what it draws is not measured, and the engine draws nothing there (open-items.md,
+O285).
 
 **A replacement.** `state --three ROM` saves `doubles-three-interp.dst` the same way with a third Turtwig, a copy of
 the second, in the party (party count 3). In its replace cases battler 0 or 2 starts at 1 HP; once it falls `record`
