@@ -80,6 +80,7 @@ struct PlayOptions {
 	std::uint16_t respawn = sim::wild::homeRespawn;         // where a lost battle wakes the player
 	std::uint8_t repel = 0;                                 // a repel's steps left
 	sim::roamers::Roamers roamers{};                        // from the save
+	sim::radar::Radar radar{};                              // from the save: its charge and best chains
 	std::uint16_t friendshipSteps = 0;                      // sim::wild::State::friendshipSteps
 	std::uint8_t eggSteps = 0;                              // the egg cycle's steps (sim::eggs::step)
 	std::array<std::vector<formats::ItemSlot>, formats::pocketCount> bag{};

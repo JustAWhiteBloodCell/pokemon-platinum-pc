@@ -120,6 +120,11 @@ PoketchText PoketchView::text(const Game &game) const {
 			out.roamerZones.push_back(r.zone);
 		}
 	}
+	const sim::radar::Radar &radar = game.wild().radar;
+	out.chain = radar.chain.length;
+	for (std::size_t i = 0; i < radar.best.size(); ++i) {
+		out.bestChains[i] = {radar.best[i].species, radar.best[i].length};
+	}
 	// Fixed marker n shows while variable 0x4036 + n is not 0 (the explainer's reading, `likely`).
 	for (std::size_t n = 0; n < kFixedMarkers; ++n) {
 		const auto value = script::variable(game.scripts(), static_cast<std::uint16_t>(kFixedMarkerVariable + n));

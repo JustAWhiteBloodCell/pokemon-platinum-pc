@@ -90,6 +90,19 @@ rom::Result<std::optional<WildEncounter>> scentDraw(Lcg &field, const formats::E
 	return slotOf(field, record, hour, swarm);
 }
 
+rom::Result<std::optional<WildEncounter>> radarDraw(Lcg &field, const formats::EncounterRecord &record,
+													std::uint8_t hour, bool swarm, std::uint8_t kind) {
+	constexpr std::array<std::uint8_t, 4> kRadarSlots{4, 5, 10, 11};
+	auto met = scentDraw(field, record, hour, swarm);
+	if (met && *met && kind == 1) {
+		const auto slot = std::ranges::find(kRadarSlots, (*met)->slot);
+		if (slot != kRadarSlots.end()) {
+			(*met)->species = record.radar[static_cast<std::size_t>(slot - kRadarSlots.begin())];
+		}
+	}
+	return met;
+}
+
 bool grassGate(Lcg &field, std::uint8_t &steps, std::uint32_t rate, std::uint32_t general) {
 	if (rate == 0) {
 		return false;

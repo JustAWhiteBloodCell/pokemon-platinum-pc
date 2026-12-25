@@ -19,6 +19,9 @@ using namespace parts;
 rom::Result<void> Game::endStep(const sim::FieldState &state, sim::FieldState &next, script::ScriptState &scripts,
 								sim::wild::State &wild, std::uint8_t &eggSteps, sim::day_care::DayCare &dayCare,
 								sim::Twister &twister, Starts starts) {
+	if (next.ride == sim::Ride::Surf && state.ride != sim::Ride::Surf) {
+		sim::radar::clear(wild.radar);
+	}
 	if (starts == Starts::None) {
 		return {};
 	}
@@ -52,6 +55,12 @@ rom::Result<void> Game::endStep(const sim::FieldState &state, sim::FieldState &n
 		// Poison is the chain's first link (field-movement.md, Poison): a member left at 1 HP starts its script, and
 		// nothing else follows the step.
 		poisonEnd = sim::poison::step(wild.party, scripts.poisonSteps) == sim::poison::Hurt::AtEnd;
+	}
+	if (stepped) {
+		if (auto charged = chargeRadar(wild); !charged) {
+			return charged;
+		}
+		sim::radar::walkedFrom(wild.radar, state.x, state.z);
 	}
 	if (stepped && !triggered && !poisonEnd) {
 		auto ended = marshStep(scripts);
@@ -111,7 +120,12 @@ rom::Result<void> Game::endStep(const sim::FieldState &state, sim::FieldState &n
 		if (*permission != sim::FieldWorld::none && next.mud == 0) {
 			const auto behaviour = static_cast<std::uint8_t>(*permission & 0xFF);
 			// In the Great Marsh a battle that begins is the Marsh's, with the visit's balls (O123).
-			auto met = script::flag(scripts, script::kMarshFlag).value_or(false)
+			auto patched = sim::wild::patchStep(wild, *wildWorld_, next.zone, behaviour, when(next, scripts), radarPlace(next));
+			if (!patched) {
+				return std::unexpected(patched.error());
+			}
+			auto met = *patched ? patched
+					   : script::flag(scripts, script::kMarshFlag).value_or(false)
 						   ? sim::wild::beginMarsh(wild, *wildWorld_, next.zone, behaviour, when(next, scripts), scripts.marsh.balls)
 						   : sim::wild::arrive(wild, *wildWorld_, next.zone, behaviour, when(next, scripts));
 			if (!met) {

@@ -88,6 +88,61 @@ neighbours (u16, entries of the first table). Below, a pick of one of n is a dra
 In play (`sim/roamers.h`): 540's roamers, their moves, meetings and what a battle leaves, and the save's records. Not in
 play: Fly's jump (O148). In battle a roamer flees: [battle.md](battle.md), A roamer's flight.
 
+### The Poké Radar
+
+`confirmed` by `tools/harness/encounter_radar.py` (modes named below) unless a line says otherwise; the explainer named
+the routines. Item 431. A draw's percent is draw / 656; "one in n" is draw / (0xFFFF / n + 1) = 0.
+
+- **Charge** (`charging`): the byte at section 25 + 0x150, one more a step up to 50, only while the Radar is in the Key
+  Items pocket. Using it at 50 on grass empties it; at 49 it is refused and the charge kept (`use`).
+- **State:** the field's block, not in the save. Seven words: the chain's kind, its length, species, level, active, no
+  chain yet, on a patch; from + 0x1C four patches of 0x28 bytes: tile x and z, kind, counts, goes on, shiny, one word
+  not known, and where it is drawn (x, height, z in 1/65536 of a tile).
+- **Placing** (`place`, 51 of 51): four draws, one for each square round the player, 9x9, 7x7, 5x5, 3x3, each picking
+  one of its 32, 24, 16 or 8 border tiles: the top row from the left, the bottom row, then the sides row by row, left
+  before right. A tile that is not grass does not count; with none the block is cleared.
+- **Each patch that counts,** outer first: it goes on if a percent is below 88, 68, 48 or 28. One that does takes the
+  chain's kind and, only in a chain, draws for shiny, one in 8200 - 200 x the length and at best one in 200. One that
+  does not draws its kind: 0 below 50 percent, else 1. After a catch the four are 98, 78, 58 and 38 (`after`, 12 of 12;
+  draws of 48 on the third and of 29 and 31 on the last went on; 98 and 78 stay `likely`, as no draw told them from 88
+  and 68).
+- **Stepping on one** (`step`, `after`): always a battle, at any value of the first draw. A patch that goes on in a
+  chain draws no slot: the chain's species and level, and the chain is one longer. Any other draws a slot as usual; with
+  kind 1 slots 4, 5, 10 and 11 take the record's four Radar species (+ 0x7C; `slots`, 8 of 8). With no chain it starts
+  one of length 1 with its species, level and kind. In a chain the same species makes it one longer, with the patch's
+  kind and the chain's level; another species ends it.
+- **A shiny one's personality** (2 of 2): 15 draws. The low three bits of the first and second are the low three of the
+  low and the high half. Then the low bit of a draw each is bit 3 to 15 of the low half, and the high half's is that,
+  turned over where the trainer's two ids differ. A lead with Synchronize or Cute Charm draws first (`likely`).
+- **After the battle** (`after`, 24 battles): four more draws, just before the battle's seed, place the next patches
+  round the tile of the battle. After a win or a catch their own draws follow the roamers' one draw. A flight, or a
+  chain that another species ended, clears the block.
+- **The best chains** (`best`, 11 tables): section 25 + 0xBC, three of a species and a length (u16 each). A chain's
+  place is chosen at its first link: the first empty one, else the lowest length, the later of a tie (the block's byte +
+  0xD0). Every link is written there if it is longer than what stands there, the first one too, then the three are
+  ordered, longest first, ties as they were. After that the place is the last one with the chain's length (`likely`).
+  The table is not searched for the species, so it can be there twice (`likely`).
+- **Walking off** (`walk`, `reach`): a patch counts from 8 tiles left or up to 7 right or down of the tile the step
+  starts from. With none left the block is cleared. The explainer reads a test against the camera's view (`likely`),
+  which the reach fits.
+- **Refused or no patch** (`told`): the bag closes, and at 49 script 0x230A starts with the steps missing in variable
+  0x8000. With no patch it is 0x230B, with no number (`likely`). With a partner along, off grass or on the bicycle the
+  bag refuses as it does a rod (`likely`).
+- **The shakes** (`told`): all that count start in one frame, by the routine at 0x021F3154. The player, held to the
+  left, had walked a tile 102 frames later, which fits 80 frames of shaking. The rest is `likely`: model 0x54 of
+  fldeff.narc with pattern 0xAB and textures 1 (kind 0), 0xAC and 2 (kind 1) or 0xAD and 3 (shiny); 40, 24 and 40 steps
+  of two frames, played once; the player waits for the longest, after USE and after a battle. A patch that goes on looks
+  no different.
+- **Its pictures:** 0xAB to 0xAD are lists of keys (`confirmed`: `tools/re/check_picture_keys.py` reads all 12 members
+  of fldeff.narc with no tag, 0xAA to 0xB3 among them): a u32 count, that many u16 frames that rise from 0, then a byte
+  a key for the texture and one for the palette, by their places in the texture member. The keys end at 40, 24 and 39.
+- **A repel** (`slots`) does not stop a patch's battle: a level 3 one was met with it working.
+- **What ends a chain** (`likely`, except the battle's end): a zone's border or a warp, getting on the bicycle, starting
+  to surf, and any battle that did not begin on a patch. Menus and ordinary scripts do not.
+
+**Not measured:** a chain that crosses a zone's border or a bicycle ride, a partner, a roamer (a patch leaves its test
+out, `likely`), the music (1150 while the patches are there, `likely`), and the shakes' pictures against the game's.
+
 ### The general check
 
 `confirmed` by `tools/harness/encounter_date.py` (26 of 26): 40; 70 instead in deep grass (behaviour 3) or on the bike;
@@ -122,8 +177,7 @@ above and the other slots their own species. The explainer read the periods firs
 (`~/pt-explainer/out/wild-time-swarm-radar.txt`: 0-3, 4-9, 10-16, 17-19 and 20-23, where 10-16 and 17-19 both take
 the day pair).
 
-**Not measured:** the Poké Radar (slots 4, 5, 10 and 11), the two daily features of slots 6
-and 7, and the dual-slot pairs of slots 8 and 9; the engine plays none of them on.
+**Not measured:** the two daily features of slots 6 and 7, and the dual-slot pairs of slots 8 and 9; the engine plays none of them on.
 
 ## The wild Pokémon in battle
 

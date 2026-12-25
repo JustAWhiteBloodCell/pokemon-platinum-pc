@@ -387,6 +387,9 @@ rom::Result<void> Game::useBike() {
 	if (auto used = world_->useBike(state, scripts); !used) {
 		return std::unexpected(used.error());
 	}
+	if (state.ride == sim::Ride::Bike && state_.ride != sim::Ride::Bike) {
+		sim::radar::clear(wild_.radar);
+	}
 	state_ = std::move(state);
 	scripts_ = std::move(scripts);
 	return {};
@@ -557,7 +560,8 @@ std::optional<script::Message> Game::ropeRefusal(sim::UseCheck check) {
 
 bool Game::idle() const {
 	return !wild_.battle && !wild_.doubles && scripts_.contexts.empty() && state_.motion == sim::Motion::Stand &&
-		   state_.mud == 0 && state_.scripted.empty() && !sim::passing(state_) && !wild_.cast;
+		   state_.mud == 0 && state_.scripted.empty() && !sim::passing(state_) && !wild_.cast &&
+		   wild_.radar.shaking == 0;
 }
 
 rom::Result<void> Game::pressItem() {
@@ -589,6 +593,15 @@ rom::Result<void> Game::pressItem() {
 		refused = rodRefusal(*check);
 		if (!refused) {
 			return useRod(*rod);
+		}
+	} else if (state_.registered == sim::wild::kPokeRadar) {
+		auto check = checkRadar();
+		if (!check) {
+			return std::unexpected(check.error());
+		}
+		refused = rodRefusal(*check);
+		if (!refused) {
+			return useRadar();
 		}
 	} else {
 		return {};

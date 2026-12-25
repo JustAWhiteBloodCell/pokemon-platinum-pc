@@ -118,6 +118,10 @@ rom::Result<void> Game::frame(const sim::FieldInput &input, bool confirm, bool h
 			return std::unexpected(torn.error());
 		}
 	}
+	// And the Poké Radar's shaking grass.
+	if (!*torn && !battling) {
+		*torn = radarStep(state, wild);
+	}
 	auto next = *torn ? rom::Result<sim::FieldState>(std::move(**torn))
 			  : battling ? rom::Result<sim::FieldState>(state)
 						 : field_->step(state, pad, scripts);

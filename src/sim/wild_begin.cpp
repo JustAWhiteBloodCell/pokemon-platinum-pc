@@ -20,6 +20,8 @@ std::unexpected<Error> fail(std::string message) {
 	return std::unexpected(Error{std::move(message)});
 }
 
+}  // namespace
+
 // The battle begun with `enemy` against the party's `fighter`, in `zone` on a tile of `behaviour` (battle.md, A wild
 // battle's start).
 Result<void> engage(State &next, const World &world, std::size_t fighter, const battle::Battler &enemy,
@@ -43,8 +45,6 @@ Result<void> engage(State &next, const World &world, std::size_t fighter, const 
 	next.metIn.reset();
 	return {};
 }
-
-}  // namespace
 
 // The wild Pokémon built from the field generator and the battle begun against the party's `fighter`, in `zone` on a
 // tile of `behaviour` (battle.md, A wild battle's start), in `form` if one is given.

@@ -559,6 +559,7 @@ int main() {
 	tiles();
 	meeting();
 	repel();
+	pokeRadar();
 	sweetScent();
 	turnsAndReturn();
 	learnsFifth();

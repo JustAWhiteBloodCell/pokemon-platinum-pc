@@ -339,6 +339,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		const battle::Battler &foe = b.battlers[1];
 		roamers::battleOver(next.roamers, foe, b.caught || foe.hp == 0, *next.metIn, world.roamerWays, next.field);
 	}
+	radarAfter(next);
 	endBattle(next);
 	state = std::move(next);
 	return turn;
@@ -548,6 +549,7 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 		battle::findItems(next.party, d.rng, world.battle);
 		next.last = Outcome::Won;
 	}
+	radar::clear(next.radar);
 	next.doubles.reset();
 	next.doublesMembers = {};
 	next.trainer = 0;

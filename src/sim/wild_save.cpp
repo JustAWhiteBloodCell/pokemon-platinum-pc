@@ -18,7 +18,7 @@ std::unexpected<Error> fail(std::string message) {
 }  // namespace
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 42;
+constexpr std::uint32_t kVersion = 43;
 constexpr unsigned kShiftBit = 1, kOfferedBit = 2;  // the save's style byte
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
@@ -73,6 +73,62 @@ void saveRoamers(std::vector<std::uint8_t> &out, const State &s) {
 	}
 	put(out, s.metIn ? 1 : 0, 1);
 	put(out, s.metIn.value_or(0), 2);
+}
+
+void saveRadar(std::vector<std::uint8_t> &out, const State &s) {
+	put(out, s.radar.charge, 1);
+	for (const radar::Best &best : s.radar.best) {
+		put(out, best.species, 2);
+		put(out, best.length, 2);
+	}
+	put(out, s.radar.active ? 1 : 0, 1);
+	put(out, s.radar.chain.length, 2);
+	put(out, s.radar.chain.species, 2);
+	put(out, s.radar.chain.level, 1);
+	put(out, s.radar.chain.kind, 1);
+	put(out, s.radar.chain.place, 1);
+	for (const radar::Patch &p : s.radar.patches) {
+		put(out, static_cast<std::uint32_t>(p.x), 4);
+		put(out, static_cast<std::uint32_t>(p.z), 4);
+		put(out, p.kind, 1);
+		put(out, (p.counts ? 1u : 0u) | (p.goesOn ? 2u : 0u) | (p.shiny ? 4u : 0u), 1);
+	}
+	put(out, s.radar.shaking, 2);
+	put(out, s.onPatch ? 1 : 0, 1);
+}
+
+Result<void> loadRadar(Reader &r, State &s) {
+	s.radar.charge = static_cast<std::uint8_t>(r.get(1));
+	for (radar::Best &best : s.radar.best) {
+		best.species = static_cast<std::uint16_t>(r.get(2));
+		best.length = static_cast<std::uint16_t>(r.get(2));
+	}
+	const auto active = r.get(1);
+	s.radar.active = active == 1;
+	s.radar.chain.length = static_cast<std::uint16_t>(r.get(2));
+	s.radar.chain.species = static_cast<std::uint16_t>(r.get(2));
+	s.radar.chain.level = static_cast<std::uint8_t>(r.get(1));
+	s.radar.chain.kind = static_cast<std::uint8_t>(r.get(1));
+	s.radar.chain.place = static_cast<std::uint8_t>(r.get(1));
+	bool sound = active <= 1 && s.radar.charge <= radar::kFullCharge && s.radar.chain.kind <= 1 &&
+				 s.radar.chain.place < radar::kBestChains;
+	for (radar::Patch &p : s.radar.patches) {
+		p.x = static_cast<std::int32_t>(static_cast<std::uint32_t>(r.get(4)));
+		p.z = static_cast<std::int32_t>(static_cast<std::uint32_t>(r.get(4)));
+		p.kind = static_cast<std::uint8_t>(r.get(1));
+		const auto marks = r.get(1);
+		p.counts = (marks & 1u) != 0;
+		p.goesOn = (marks & 2u) != 0;
+		p.shiny = (marks & 4u) != 0;
+		sound = sound && p.kind <= 1 && marks < 8;
+	}
+	s.radar.shaking = static_cast<std::uint16_t>(r.get(2));
+	const auto onPatch = r.get(1);
+	s.onPatch = onPatch == 1;
+	if (!sound || onPatch > 1) {
+		return fail("the wild state has a damaged Poké Radar");
+	}
+	return {};
 }
 
 Result<void> loadRoamers(Reader &r, State &s) {
@@ -286,6 +342,7 @@ std::vector<std::uint8_t> save(const State &s) {
 	put(out, s.steps, 1);
 	put(out, s.repel, 1);
 	saveRoamers(out, s);
+	saveRadar(out, s);
 	put(out, s.friendshipSteps, 2);
 	put(out, s.party.size(), 1);
 	for (const battle::Battler &b : s.party) {
@@ -400,6 +457,9 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	s.repel = static_cast<std::uint8_t>(r.get(1));
 	if (auto roamed = loadRoamers(r, s); !roamed) {
 		return std::unexpected(roamed.error());
+	}
+	if (auto shaken = loadRadar(r, s); !shaken) {
+		return std::unexpected(shaken.error());
 	}
 	s.friendshipSteps = static_cast<std::uint16_t>(r.get(2));
 	const auto members = r.get(1);

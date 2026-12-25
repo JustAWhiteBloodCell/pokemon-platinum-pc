@@ -21,6 +21,7 @@ std::uint32_t bucket(std::uint16_t v);
 std::uint32_t seedWhere(bool pass);
 wild::State walker(std::uint32_t seed);
 void repel();
+void pokeRadar();
 void tiles();
 void meeting();
 void sweetScent();

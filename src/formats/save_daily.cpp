@@ -13,6 +13,8 @@ constexpr std::size_t swarmWordAt = 0x7F28, gardenPicksAt = 0x7F30, swarmsStarte
 // The roaming Pokémon's zones (+ 0xC8 and + 0xCC), records (+ 0xD0) and entries (+ 0x148).
 constexpr std::size_t roamPresentAt = 0x7FEC, roamPreviousAt = 0x7FF0, roamersAt = 0x7FF4, roamerBytes = 0x14;
 constexpr std::size_t roamerEntriesAt = 0x806C;
+// The Poké Radar's best chains (+ 0xBC) and its charge (+ 0x150).
+constexpr std::size_t radarChainsAt = 0x7FE0, radarChargeAt = 0x8074;
 
 // Chatot's recorded cry: a u32, 1 when there is one, then its samples (sound.md, Chatot's recorded cry).
 constexpr std::size_t chatterAt = 0x64EC, chatterCodesAt = chatterAt + 4;
@@ -20,7 +22,7 @@ constexpr std::size_t chatterAt = 0x64EC, chatterCodesAt = chatterAt + 4;
 }  // namespace
 
 Result<void> readDaily(Bytes block0, Save &s) {
-	if (block0.size() <= repelAt) {
+	if (block0.size() <= radarChargeAt) {
 		return std::unexpected(rom::Error{"save: block 0 ends before section 0x19"});
 	}
 	s.swarmWord = rom::le32(block0, swarmWordAt);
@@ -30,6 +32,11 @@ Result<void> readDaily(Bytes block0, Save &s) {
 	}
 	s.swarmsStarted = block0[swarmsStartedAt];
 	s.repel = block0[repelAt];
+	s.radarCharge = block0[radarChargeAt];
+	for (std::size_t i = 0; i < s.radarChains.size(); ++i) {
+		s.radarChains[i] = {.species = rom::le16(block0, radarChainsAt + 4 * i),
+							.length = rom::le16(block0, radarChainsAt + 4 * i + 2)};
+	}
 	s.roamPresent = rom::le32(block0, roamPresentAt);
 	s.roamPrevious = rom::le32(block0, roamPreviousAt);
 	for (std::size_t i = 0; i < s.roamers.size(); ++i) {
@@ -65,6 +72,10 @@ void writeDaily(std::uint8_t *block0, const Save &s) {
 	}
 	block0[swarmsStartedAt] = s.swarmsStarted;
 	block0[repelAt] = s.repel;
+	block0[radarChargeAt] = s.radarCharge;
+	for (std::size_t i = 0; i < s.radarChains.size(); ++i) {
+		put32(radarChainsAt + 4 * i, s.radarChains[i].species | std::uint32_t{s.radarChains[i].length} << 16);
+	}
 	put32(roamPresentAt, s.roamPresent);
 	put32(roamPreviousAt, s.roamPrevious);
 	for (std::size_t i = 0; i < s.roamers.size(); ++i) {

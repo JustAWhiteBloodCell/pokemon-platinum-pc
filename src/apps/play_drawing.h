@@ -46,6 +46,10 @@ inline constexpr std::uint32_t kFirstCoverModel = 103;
 // A snowball of the Snowpoint Gym (docs/re/ice-and-snow.md, Snowballs), and the pattern animation it breaks with, of
 // fldeff.narc.
 inline constexpr std::uint32_t kSnowballModel = 78, kSnowballBreaking = 165;
+// A patch of the Poké Radar's shaking grass (re/encounters.md, The Poké Radar): a model of fldeff.narc and, by
+// sim::radar::Shake, its pattern animation and its textures.
+inline constexpr std::uint32_t kPatchModel = 0x54;
+inline constexpr std::array<std::array<std::uint32_t, 2>, 3> kPatchLooks{{{0xAB, 1}, {0xAC, 2}, {0xAD, 3}}};
 [[nodiscard]] float hopHeight(std::uint16_t frame);
 // A ledge's jump: the player's height in pixels on frame `frame` of the jump (field-movement.md, Ledges).
 [[nodiscard]] float jumpHeight(std::uint16_t frame);
@@ -129,6 +133,8 @@ public:
 		fishing_ = cast.has_value();
 		bite_ = cast ? sim::fishing::marked(*cast) : std::nullopt;
 	}
+	// The Poké Radar's patches, drawn from now on while they shake.
+	void showRadar(const sim::radar::Radar &radar) { radar_ = radar; }
 	// Draws the doors scripts open and shut (ScriptState::doors; O79) from now on.
 	void showDoors(std::span<const script::Door> doors) { shownDoors_.assign(doors.begin(), doors.end()); }
 	// Draws the animation 572 started on the zone's prop of kAnimatedPropModel (ScriptState::propAnimation), from now on.
@@ -226,6 +232,8 @@ private:
 	rom::Result<void> drawMarks(const sim::FieldState &state, const std::array<float, 3> &up);
 	// Draws the cover over each hidden trainer near `focus`, loading each kind the first time.
 	rom::Result<void> drawCovers(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
+	// Draws the Poké Radar's patches as they shake (re/encounters.md, The Poké Radar).
+	rom::Result<void> drawPatches(const sim::FieldState &state);
 	// Draws the snowballs near `focus`, whole and breaking, loading their model the first time.
 	rom::Result<void> drawSnowballs(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
 	// Draws the walkway props shown, loading their models with the zone's textures the first time.
@@ -295,6 +303,7 @@ private:
 	bool saving_ = false;
 	std::optional<std::uint16_t> fishingLook_;
 	bool fishing_ = false;
+	sim::radar::Radar radar_{};
 	std::optional<std::uint32_t> bite_;  // the frames since the "!" rose
 	formats::Font font_;
 	std::array<MessageArt, kFrameStyles> arts_;  // by frame

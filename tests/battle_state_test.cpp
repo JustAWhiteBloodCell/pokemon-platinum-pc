@@ -48,6 +48,22 @@ void saveAndLoad() {
 	auto other = bytes;
 	other[4] ^= 0x40;
 	PT_CHECK(!load(other));
+	// The version before, whole and with its own checksum (FNV-1a over all but the last 4 bytes), is refused as such.
+	const auto sealed = [](std::vector<std::uint8_t> file) {
+		std::uint32_t h = 2166136261u;
+		for (std::size_t i = 0; i + 4 < file.size(); ++i) {
+			h = (h ^ file[i]) * 16777619u;
+		}
+		for (std::size_t i = 0; i < 4; ++i) {
+			file[file.size() - 4 + i] = static_cast<std::uint8_t>(h >> (8 * i));
+		}
+		return file;
+	};
+	PT_CHECK(sealed(bytes) == bytes);
+	auto older = bytes;
+	--older[4];
+	const auto refused = load(sealed(older));
+	PT_CHECK(!refused && refused.error().message == "a battle state of another version");
 	BattleState high = s;
 	high.battlers[1].stages[Speed] = 13;
 	PT_CHECK(!load(save(high)));

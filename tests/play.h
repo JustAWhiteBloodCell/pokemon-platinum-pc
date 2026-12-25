@@ -119,6 +119,8 @@ void twoTrainersTogether(const rom::Image &image, const apps::PlayOptions &base)
 void spearPillarGrunts(const rom::Image &image, const apps::PlayOptions &base);
 void cutAndSmash(const rom::Image &image, const apps::PlayOptions &base);
 void companionPair(const rom::Image &image, const apps::PlayOptions &base);
+// The Poké Radar on Route 201 (play_radar_test.cpp).
+void pokeRadar(const rom::Image &image, const apps::PlayOptions &base);
 void servedAtOnce();
 void towerRest();
 void frontierGiven();

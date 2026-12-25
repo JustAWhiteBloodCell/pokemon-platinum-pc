@@ -34,35 +34,80 @@ Result<void> PosedModel::read(std::uint32_t member, std::vector<std::uint8_t> by
 	if (tag == "BVA0") {
 		return take(Kind::Visibility, visibility_, formats::VisibilityAnimation::readFile(file));
 	}
-	return std::unexpected(Error{"animation " + std::to_string(member) + ": not a kind of model animation"});
+	return take(Kind::Pictures, pictures_, formats::PictureKeys::readFile(file));
 }
 
 Result<PosedModel> PosedModel::load(const fs::Tree &tree, cache::Store *store, const std::string &archive,
 									std::uint32_t model, std::span<const std::uint32_t> animations) {
-	auto bytes = tree.member(archive, model);
-	if (!bytes) {
-		return std::unexpected(bytes.error());
+	const auto memberFile = [&](std::uint32_t member) -> Result<MemberFile> {
+		auto bytes = tree.member(archive, member);
+		if (!bytes) {
+			return std::unexpected(bytes.error());
+		}
+		return MemberFile{member, std::vector<std::uint8_t>(bytes->begin(), bytes->end())};
+	};
+	auto body = memberFile(model);
+	if (!body) {
+		return std::unexpected(body.error());
 	}
-	PosedModel out(store);
-	auto mesh = meshOf(store, *bytes, false);
-	if (!mesh) {
-		return std::unexpected(Error{"model " + std::to_string(model) + ": " + mesh.error().message});
-	}
-	out.mesh_ = std::move(*mesh);
-	if (auto read = readSet(out.set_, std::vector<std::uint8_t>(bytes->begin(), bytes->end())); !read) {
-		return std::unexpected(Error{"model " + std::to_string(model) + "'s textures: " + read.error().message});
-	}
-	out.files_.reserve(animations.size());
+	std::vector<MemberFile> worn;
 	for (const std::uint32_t member : animations) {
-		auto file = tree.member(archive, member);
+		auto file = memberFile(member);
 		if (!file) {
 			return std::unexpected(file.error());
 		}
-		if (auto read = out.read(member, std::vector<std::uint8_t>(file->begin(), file->end())); !read) {
+		worn.push_back(std::move(*file));
+	}
+	return of(store, std::move(*body), std::move(worn));
+}
+
+Result<PosedModel> PosedModel::of(cache::Store *store, MemberFile model, std::vector<MemberFile> animations) {
+	PosedModel out(store);
+	auto mesh = meshOf(store, model.bytes, false);
+	if (!mesh) {
+		return std::unexpected(Error{"model " + std::to_string(model.member) + ": " + mesh.error().message});
+	}
+	out.mesh_ = std::move(*mesh);
+	const auto wear = [&out](MemberFile &from) -> Result<void> {
+		if (auto read = readSet(out.set_, std::move(from.bytes)); !read) {
+			return std::unexpected(Error{"the textures of " + std::to_string(from.member) + ": " + read.error().message});
+		}
+		return {};
+	};
+	const auto isTextures = [](const MemberFile &file) {
+		constexpr std::string_view kTextureSet = "BTX0";
+		return file.bytes.size() >= kTextureSet.size() &&
+			   std::equal(kTextureSet.begin(), kTextureSet.end(), file.bytes.begin());
+	};
+	const auto textures = std::ranges::find_if(animations, isTextures);
+	if (auto worn = wear(textures != animations.end() ? *textures : model); !worn) {
+		return std::unexpected(worn.error());
+	}
+	out.files_.reserve(animations.size());
+	for (auto file = animations.begin(); file != animations.end(); ++file) {
+		if (file == textures) {
+			continue;
+		}
+		if (auto read = out.read(file->member, std::move(file->bytes)); !read) {
 			return std::unexpected(read.error());
 		}
 	}
 	return out;
+}
+
+Result<convert::Mesh> PosedModel::wearing(std::uint32_t frame) const {
+	const formats::PictureKeys::Key &key = pictures_->at(frame);
+	if (key.texture >= set_.set->textures().size() || key.palette >= set_.set->palettes().size()) {
+		return std::unexpected(Error{"picture " + std::to_string(key.texture) + " is not in the texture set"});
+	}
+	convert::Mesh mesh = mesh_;
+	for (convert::MeshMaterial &material : mesh.materials) {
+		if (!material.texture.empty()) {
+			material.texture = set_.set->textures()[key.texture].name;
+			material.palette = set_.set->palettes()[key.palette].name;
+		}
+	}
+	return mesh;
 }
 
 Result<void> PosedModel::addTo(ZoneBuilder &builder, std::span<const std::uint32_t> at,
@@ -80,7 +125,15 @@ Result<void> PosedModel::addTo(ZoneBuilder &builder, std::span<const std::uint32
 	more.srtFrame = frameOf(Kind::Srt);
 	more.patternFrame = frameOf(Kind::Pattern);
 	more.visibilityFrame = frameOf(Kind::Visibility);
-	return builder.add(mesh_, {0, 0, 0}, sets, sources, joints_ ? &*joints_ : nullptr, frameOf(Kind::Joints), group, more);
+	const auto add = [&](const convert::Mesh &mesh) {
+		const formats::JointAnimation *joints = joints_ ? &*joints_ : nullptr;
+		return builder.add(mesh, {0, 0, 0}, sets, sources, joints, frameOf(Kind::Joints), group, more);
+	};
+	if (!pictures_) {
+		return add(mesh_);
+	}
+	const auto mesh = wearing(frameOf(Kind::Pictures));
+	return mesh ? add(*mesh) : std::unexpected(mesh.error());
 }
 
 Result<ZoneScene> PosedModel::pose(std::span<const std::uint32_t> at) {

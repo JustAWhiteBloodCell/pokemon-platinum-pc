@@ -29,7 +29,7 @@ target_include_directories(pt_rom PUBLIC src)
 target_link_libraries(pt_rom PUBLIC pt_options)
 # Game formats parsed into plain values: models, texture sets, joint animation, 2D files (docs/re/models.md and beside it).
 add_library(pt_formats STATIC src/formats/model_container.cpp src/formats/model_texture.cpp src/formats/moving_texture.cpp src/formats/model.cpp
-	src/formats/model_animation.cpp src/formats/g2d.cpp)
+	src/formats/model_animation.cpp src/formats/picture_keys.cpp src/formats/g2d.cpp)
 target_link_libraries(pt_formats PUBLIC pt_rom)
 foreach(name model texture moving_texture g2d)
 	add_executable(${name}_test tests/${name}_test.cpp)
@@ -453,7 +453,7 @@ add_executable(battle_doubles_test tests/battle_doubles_test.cpp tests/battle_do
 target_link_libraries(battle_doubles_test PRIVATE pt_battle)
 add_test(NAME battle_doubles COMMAND battle_doubles_test)
 # The grass encounter rule over the field's generator (docs/re/encounters.md).
-add_library(pt_encounter STATIC src/sim/encounter.cpp src/sim/fishing.cpp)
+add_library(pt_encounter STATIC src/sim/encounter.cpp src/sim/fishing.cpp src/sim/radar.cpp)
 target_link_libraries(pt_encounter PUBLIC pt_species)
 add_executable(rng_test tests/rng_test.cpp)
 target_link_libraries(rng_test PRIVATE pt_encounter pt_fs)
@@ -463,14 +463,19 @@ target_link_libraries(fishing_test PRIVATE pt_encounter pt_battle)
 add_test(NAME fishing COMMAND fishing_test)
 add_library(pt_wild STATIC src/sim/wild.cpp src/sim/wild_begin.cpp src/sim/wild_choose.cpp src/sim/wild_learn.cpp src/sim/wild_save.cpp
 	src/sim/bag.cpp src/sim/medicine.cpp src/sim/battle_medicine.cpp src/sim/machine.cpp src/sim/form.cpp
-	src/sim/evolution.cpp src/sim/roamers.cpp)
+	src/sim/evolution.cpp src/sim/roamers.cpp
+	src/sim/wild_radar.cpp)
 target_link_libraries(pt_wild PUBLIC pt_battle pt_boxes pt_encounter pt_fs pt_save)
-add_executable(wild_test tests/wild_test.cpp tests/wild_learn_test.cpp tests/wild_items_test.cpp tests/wild_kinds_test.cpp)
+add_executable(wild_test tests/wild_test.cpp tests/wild_learn_test.cpp tests/wild_items_test.cpp tests/wild_kinds_test.cpp
+	tests/wild_radar_test.cpp)
 target_link_libraries(wild_test PRIVATE pt_wild)
 add_test(NAME wild COMMAND wild_test)
 add_executable(roamers_test tests/roamers_test.cpp)
 target_link_libraries(roamers_test PRIVATE pt_wild)
 add_test(NAME roamers COMMAND roamers_test)
+add_executable(radar_test tests/radar_test.cpp)
+target_link_libraries(radar_test PRIVATE pt_encounter)
+add_test(NAME radar COMMAND radar_test)
 add_executable(battle_play_on_test tests/battle_play_on_test.cpp)
 target_link_libraries(battle_play_on_test PRIVATE pt_wild)
 add_test(NAME battle_play_on COMMAND battle_play_on_test)
@@ -519,7 +524,7 @@ add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_zone_music.cpp s
 	src/apps/play_drawing.cpp src/apps/play_drawing_field.cpp src/apps/play_drawing_league.cpp src/apps/play_drawing_marks.cpp
 	src/apps/play_drawing_water.cpp src/apps/play_drawing_bags.cpp src/apps/play_drawing_floating.cpp src/apps/play_drawing_canalave.cpp src/apps/play_message.cpp
 	src/apps/play_berries.cpp src/apps/play_roamers.cpp src/apps/play_party.cpp src/apps/play_contest.cpp
-	src/apps/play_save.cpp src/apps/play_watch.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp src/apps/play_step_end.cpp src/apps/play_tv.cpp src/apps/play_heard.cpp src/apps/play_mud.cpp src/apps/play_drop.cpp src/apps/play_fishing.cpp src/apps/play_journal.cpp
+	src/apps/play_save.cpp src/apps/play_watch.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp src/apps/play_step_end.cpp src/apps/play_tv.cpp src/apps/play_heard.cpp src/apps/play_mud.cpp src/apps/play_drop.cpp src/apps/play_fishing.cpp src/apps/play_radar.cpp src/apps/play_journal.cpp
 	src/apps/play_day_care.cpp src/apps/evolution_game.cpp src/apps/play_boxes.cpp src/apps/box_screen.cpp
 	src/apps/play_distortion.cpp src/apps/play_map_block.cpp src/apps/play_frontier.cpp src/apps/play_facility.cpp)
 target_link_libraries(pt_play_core PUBLIC pt_frontier pt_contest pt_berries pt_sim pt_wild pt_eggs pt_day_care pt_mart pt_assets pt_render pt_save pt_text pt_player_options pt_new_game pt_trade)
@@ -540,7 +545,7 @@ target_link_libraries(pt_walk_distortion PRIVATE pt_play_core)
 add_executable(play_test tests/play_test.cpp tests/play_battle_test.cpp tests/play_berries_test.cpp tests/play_field_test.cpp tests/play_passage_test.cpp tests/play_companion_test.cpp
 	tests/play_saves_test.cpp
 	tests/play_screens_test.cpp tests/play_day_care_test.cpp tests/play_scripts_test.cpp tests/play_served_test.cpp tests/play_talk_test.cpp tests/play_distortion_test.cpp
-	tests/play_map_block_test.cpp tests/play_boxes_test.cpp tests/play_frontier_test.cpp tests/play_drop_test.cpp)
+	tests/play_map_block_test.cpp tests/play_boxes_test.cpp tests/play_frontier_test.cpp tests/play_drop_test.cpp tests/play_radar_test.cpp)
 target_link_libraries(play_test PRIVATE pt_play_core pt_play_notice pt_field_menu pt_swirl_screen pt_poketch_view)
 target_compile_definitions(play_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 # The longest test by far, so its cases run in parts side by side. It draws on a software device too.

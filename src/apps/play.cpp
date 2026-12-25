@@ -464,6 +464,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	game->wild_.respawn = options.respawn;
 	game->wild_.repel = options.repel;
 	game->wild_.roamers = options.roamers;
+	game->wild_.radar = options.radar;
 	game->wild_.friendshipSteps = options.friendshipSteps;
 	game->eggSteps_ = options.eggSteps;
 	game->wild_.bag = options.bag;
@@ -598,6 +599,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 		return std::unexpected(roamers.error());
 	}
 	options.roamers = *roamers;
+	options.radar = radarOf(save);
 	options.friendshipSteps = save.friendshipSteps;
 	options.eggSteps = save.eggSteps;
 	options.bag = save.pockets;

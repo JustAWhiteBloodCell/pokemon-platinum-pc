@@ -517,6 +517,17 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 				failed(game.useRod(*rod));
 			}
 		}
+	} else if (item && *item == sim::wild::kPokeRadar) {
+		auto check = game.checkRadar();
+		if (!check) {
+			errors.push_back(check.error().message);
+		} else {
+			const std::optional<script::Message> refusal = Game::rodRefusal(*check);
+			menus.answerItemUse(!refusal, refusal ? std::optional(std::pair{refusal->bank, refusal->index}) : std::nullopt);
+			if (!refusal) {
+				failed(game.useRadar());
+			}
+		}
 	} else if (item && *item != kBicycle) {
 		menus.answerItemUse(false);  // other items' uses are not done (pocket-screen.md, The item menu)
 	} else if (item) {

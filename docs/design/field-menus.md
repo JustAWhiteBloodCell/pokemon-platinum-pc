@@ -930,6 +930,12 @@ drawn. Our harness has not checked the frames (the letters' timing is GIVE's), t
 back to the bag or to the field after the answer. The species record is the base form's: a form with its own record
 (Wormadam, Deoxys, Rotom, Giratina, Shaymin) is not told apart.
 
+### Poké Radar
+
+USE on the Poké Radar (item 431), in the bag or by Y, asks `Game::checkRadar`: off grass, on the bicycle or with a partner
+along it is refused with a rod's messages (`likely`). Allowed, the bag closes and `Game::useRadar` shakes the grass, or
+starts the script that tells the steps missing (re/encounters.md, The Poké Radar).
+
 ### Repel
 
 USE on a Repel, Super Repel or Max Repel (items 79, 76 and 77) is made in the bag, as the game makes it for these

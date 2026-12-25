@@ -399,6 +399,7 @@ Result<Respawn> respawnOf(const State &state, const World &world) {
 }
 
 void entered(State &state, const World &world, std::uint16_t zone) {
+	radar::clear(state.radar);  // a zone's border or a warp (encounters.md, The Poké Radar)
 	for (std::size_t i = 0; i < world.respawns.size(); ++i) {
 		if (world.respawns[i].allowed && world.respawns[i].zone == zone) {
 			state.respawn = static_cast<std::uint16_t>(i + 1);

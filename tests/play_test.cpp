@@ -619,6 +619,7 @@ void playersRom(Part &part) {
 	part.run(spearPillarGrunts, *image, options);
 	part.run(cutAndSmash, *image, options);
 	part.run(companionPair, *image, options);
+	part.run(pokeRadar, *image, options);
 	part.run(servedAtOnce);
 	part.run(swirlServed);
 	part.run(frontierGiven);

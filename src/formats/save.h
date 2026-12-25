@@ -338,6 +338,12 @@ struct Save {
 		bool operator==(const Roamer &) const = default;
 	};
 	std::uint32_t roamPresent = 0, roamPrevious = 0;
+	// The Poké Radar (encounters.md; section 0x19 + 0x150 and + 0xBC): its charge, 50 at most, and the best chains.
+	struct RadarChain {
+		std::uint16_t species = 0, length = 0;
+	};
+	std::uint8_t radarCharge = 0;
+	std::array<RadarChain, 3> radarChains{};
 	std::array<Roamer, 6> roamers{};
 	// The Pokémon Mansion garden's picks of its 16 species, today's then the previous (section 0x19 + 0xC;
 	// script-commands/400-499.md, Commands 492 and 493); 0xFFFF for none.

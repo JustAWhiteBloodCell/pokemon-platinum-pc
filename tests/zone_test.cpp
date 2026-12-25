@@ -6,6 +6,7 @@
 #include <cstdlib>
 
 #include "assets/zone.h"
+#include "assets/posed_model.h"
 #include "assets/zone_camera.h"
 #include "formats/encounters.h"
 #include "model_fixture.h"
@@ -36,6 +37,47 @@ convert::Mesh twoTriangles(const std::string &texture) {
 	mesh.links = {{0, 0}};
 	mesh.rest = {formats::Transform{}};
 	return mesh;
+}
+
+// A model with a texture set among its members wears that set and not its own. The set comes from the ROM: a cut one is
+// refused, and one without the model's texture leaves it bare, with a note.
+void otherTextures() {
+	using assets::PosedModel;
+	const auto dressed = [](std::vector<PosedModel::MemberFile> members) {
+		return PosedModel::of(nullptr, {1, test::syntheticModelFile()}, std::move(members));
+	};
+	const auto scene = [](const PosedModel &model) {
+		assets::ZoneBuilder builder(nullptr);
+		PT_CHECK(model.addTo(builder, {}).has_value());
+		return builder.finish();
+	};
+	const auto own = dressed({});
+	PT_CHECK(own && own->frames().empty() && scene(*own).images.size() == 1 && scene(*own).notes.empty());
+	const Blob set = textureFile("tex", "pal");
+	const auto other = dressed({{2, set}});
+	PT_CHECK(other && other->frames().empty() && scene(*other).images.size() == 1 && scene(*other).notes.empty());
+	PT_CHECK(own && other && scene(*own).images[0].image.rgba != scene(*other).images[0].image.rgba);
+	const auto lacking = dressed({{2, textureFile("else", "pal")}});
+	PT_CHECK(lacking && scene(*lacking).images.empty() && scene(*lacking).notes.size() == 1);
+	// Pictures of the set, by a list of keys: the second key's place is past the set, so its frames are refused.
+	const Blob keys{2, 0, 0, 0, /* frames */ 0, 0, 3, 0, /* textures */ 0, 1, /* palettes */ 0, 0};
+	const auto pictured = dressed({{2, set}, {3, keys}});
+	PT_CHECK(pictured && pictured->frames() == std::vector<std::uint16_t>{4});
+	if (pictured) {
+		assets::ZoneBuilder builder(nullptr);
+		constexpr std::array<std::uint32_t, 1> kFirst{2}, kSecond{3};
+		PT_CHECK(pictured->addTo(builder, kFirst).has_value() && !pictured->addTo(builder, kSecond).has_value());
+	}
+	for (std::size_t size = 0; size < keys.size(); ++size) {
+		PT_CHECK(!dressed({{3, Blob(keys.begin(), keys.begin() + static_cast<std::ptrdiff_t>(size))}}));
+	}
+	for (const Blob &bad : {Blob{0, 0, 0, 0}, Blob{2, 0, 0, 0, 1, 0, 3, 0, 0, 0, 0, 0}, Blob{2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+							Blob{0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0}}) {
+		PT_CHECK(!dressed({{3, bad}}));
+	}
+	for (std::size_t size = 0; size < set.size(); ++size) {
+		PT_CHECK(!dressed({{2, Blob(set.begin(), set.begin() + static_cast<std::ptrdiff_t>(size))}}));
+	}
 }
 
 void places() {
@@ -306,6 +348,7 @@ void cameraTable() {
 }
 
 int main() {
+	otherTextures();
 	places();
 	looksUp();
 	builds();

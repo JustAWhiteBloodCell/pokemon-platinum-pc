@@ -45,6 +45,8 @@ void moveRoamers(std::uint16_t before, const sim::FieldState &state, const sim::
 				 const script::ScriptState &scripts, sim::wild::State &wild, const formats::RoamerWays &ways);
 // The save's records, refused if one is damaged, and back.
 [[nodiscard]] rom::Result<sim::roamers::Roamers> roamersOf(const formats::Save &save);
+[[nodiscard]] sim::radar::Radar radarOf(const formats::Save &save);  // the Poké Radar's saved part (play_radar.cpp)
+void putRadar(formats::Save &save, const sim::radar::Radar &radar);
 void putRoamers(formats::Save &save, const sim::roamers::Roamers &roamers);
 
 }  // namespace pt::apps::parts

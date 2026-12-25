@@ -18,6 +18,7 @@
 #include "sim/encounter.h"
 #include "sim/evolution_state.h"
 #include "sim/rng.h"
+#include "sim/radar.h"
 #include "sim/roamers.h"
 #include "sim/traded.h"
 #include "sim/fishing.h"
@@ -124,6 +125,8 @@ struct State {
 	// A repel's steps left, 0 for none: save block 0x19's byte + 0x14F (field-menus.md, Repel).
 	std::uint8_t repel = 0;
 	roamers::Roamers roamers{};
+	radar::Radar radar{};
+	bool onPatch = false;  // the battle that is on began on a patch of the Poké Radar
 	// The zone of the battle that is on, if the field met it (a step, Sweet Scent, a rod or deep mud, but not in the Great
 	// Marsh): its end can move the roamers.
 	std::optional<std::uint16_t> metIn;
@@ -194,6 +197,20 @@ inline constexpr std::uint16_t repelEndScript = 2032;
 // below the lead's. Returns whether a battle began. On an error the state is unchanged.
 [[nodiscard]] Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
                                   const When &when);
+
+// Where the Poké Radar is used or a step ended, and which tiles round it are grass at the player's height.
+struct RadarPlace {
+	std::int32_t x = 0, z = 0;
+	radar::IsGrass isGrass;
+};
+inline constexpr std::uint16_t kPokeRadar = 431;  // the item
+enum class RadarUse : std::uint8_t { NotCharged, NoPatch, Placed };
+// USE on the Poké Radar on grass (encounters.md, The Poké Radar): a full charge is spent, and its patches placed.
+RadarUse useRadar(State &state, const RadarPlace &place);
+
+// A step onto a patch of the Radar: the battle it always begins, and the patches after it placed. False on no patch.
+[[nodiscard]] Result<bool> patchStep(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
+									 const When &when, const RadarPlace &place);
 
 // A press that turns the player while deep mud holds them (sim::FieldState::mud; field-movement.md, Deep mud): as arrive,
 // but when nothing is met a wild Pokémon is still drawn and dropped. With `marshBalls` a battle is beginMarsh's.

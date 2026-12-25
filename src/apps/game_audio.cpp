@@ -131,6 +131,8 @@ std::uint8_t AudioCues::classOf(std::uint16_t trainer) const {
 	return data_ != nullptr && trainer < data_->trainers.size() ? data_->trainers[trainer].trainerClass : std::uint8_t{0};
 }
 
+constexpr std::uint16_t kRadarMusic = 0x47E;  // while the Poké Radar's patches are there
+
 // The field's music: chosen as the player enters the zone, as 82 starts it again, as a battle ends and as they leave
 // the bicycle or the water, and changed there by the scripts, the bicycle and the water (play-audio.md, The field's
 // music).
@@ -170,7 +172,7 @@ void AudioCues::chooseField(const Game &game, AudioCue &cue) {
 	}
 	const std::uint16_t held = scripts.heldMusic;  // 703's (script-commands/700-799.md, Command 703)
 	const std::uint16_t zones = held != 0 ? held : zoneMusic_;
-	cue.music = surfing_ ? kSurfMusic : scripts.music.value_or(zones);
+	cue.music = game.wild().radar.active ? kRadarMusic : surfing_ ? kSurfMusic : scripts.music.value_or(zones);
 	if (music_ && music_ != cue.music) {
 		const auto rides = [](std::uint16_t m) { return m == script::kBikeMusic || m == kSurfMusic; };
 		if (entered) {

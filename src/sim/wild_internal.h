@@ -32,6 +32,9 @@ struct Treatment {
 Result<Treatment> treat(const State &state, const World &world, const Choice &choice);
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes);
 std::uint32_t checksum(std::span<const std::uint8_t> bytes);
+Result<void> engage(State &next, const World &world, std::size_t fighter, const battle::Battler &enemy,
+                    std::uint16_t zone, std::uint8_t behaviour);
+void radarAfter(State &next);
 Result<void> startWild(State &next, const World &world, std::size_t fighter, std::uint16_t species,
                        std::uint8_t level, std::uint16_t zone, std::uint8_t behaviour,
                        std::optional<WildForm> form = std::nullopt);

@@ -457,6 +457,7 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.respawn = wild_.respawn;
 	s.repel = wild_.repel;
 	parts::putRoamers(s, wild_.roamers);
+	parts::putRadar(s, wild_.radar);
 	s.friendshipSteps = wild_.friendshipSteps;
 	s.eggSteps = eggSteps_;
 	s.swarmsStarted = scripts_.swarmsStarted ? 1 : 0;

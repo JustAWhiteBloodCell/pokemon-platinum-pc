@@ -267,6 +267,10 @@ public:
 	[[nodiscard]] rom::Result<sim::fishing::Check> checkRod() const;
 	[[nodiscard]] static std::optional<script::Message> rodRefusal(sim::fishing::Check check);
 	[[nodiscard]] rom::Result<void> useRod(sim::fishing::Rod rod);
+	// The Poké Radar's check here, by a rod's answers and with rodRefusal's messages, and its use (encounters.md, The Poké
+	// Radar): its patches shake, or a script says how many steps are missing or that no grass moved.
+	[[nodiscard]] rom::Result<sim::fishing::Check> checkRadar() const;
+	[[nodiscard]] rom::Result<void> useRadar();
 	// Y, the registered item (field-movement.md, The bicycle), when the field is still and no script runs: nothing
 	// with flag 0x979 or in zone 0x1ED; with nothing registered, the message that a key item can be registered; the
 	// Bicycle's or a rod's check, then its use or the refusal's message. The message holds the player until A, B or a direction
@@ -531,6 +535,10 @@ private:
 														   std::vector<std::uint16_t> &sounds) const;
 	void liftAfter(const sim::FieldState &state, sim::FieldState &next, script::ScriptState &scripts,
 				   std::vector<std::uint16_t> &sounds) const;
+	// The Poké Radar (play_radar.cpp): the place a patch is looked for round, and a step's charge.
+	[[nodiscard]] sim::wild::RadarPlace radarPlace(const sim::FieldState &at) const;
+	[[nodiscard]] rom::Result<void> chargeRadar(sim::wild::State &wild) const;
+	[[nodiscard]] std::optional<sim::FieldState> radarStep(const sim::FieldState &state, sim::wild::State &wild) const;
 	[[nodiscard]] rom::Result<void> endStep(const sim::FieldState &state, sim::FieldState &next,
 											script::ScriptState &scripts, sim::wild::State &wild,
 											std::uint8_t &eggSteps, sim::day_care::DayCare &dayCare,

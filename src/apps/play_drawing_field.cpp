@@ -496,6 +496,9 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	if (auto covered = drawCovers(state, focus, kRadius); !covered) {
 		return std::unexpected(covered.error());
 	}
+	if (auto patches = drawPatches(state); !patches) {
+		return std::unexpected(patches.error());
+	}
 	if (auto balls = drawSnowballs(state, focus, kRadius); !balls) {
 		return std::unexpected(balls.error());
 	}

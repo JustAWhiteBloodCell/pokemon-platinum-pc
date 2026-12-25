@@ -36,6 +36,11 @@ struct WildEncounter {
 
 // Sweet Scent's draw on grass (field-movement.md, From the party menu): the slot draw alone, with no gate or rate
 // check, none when the record's grass rate is 0. `hour` and `swarm` as grassStep.
+// The slot draw on a patch of the Poké Radar (encounters.md, The Poké Radar): as scentDraw, and on a patch of kind 1 four
+// of the slots give the record's Radar species.
+[[nodiscard]] rom::Result<std::optional<WildEncounter>> radarDraw(Lcg &field, const formats::EncounterRecord &record,
+																  std::uint8_t hour, bool swarm, std::uint8_t kind);
+
 [[nodiscard]] rom::Result<std::optional<WildEncounter>> scentDraw(Lcg &field, const formats::EncounterRecord &record,
 																  std::uint8_t hour, bool swarm = false);
 
