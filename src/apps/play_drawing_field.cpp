@@ -471,6 +471,10 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		}
 	}
 
+	// Before a load ahead starts: the worker and this share the store, so a look waits for a load to end.
+	if (auto taken = takePresentLooks(state); !taken) {
+		return std::unexpected(taken.error());
+	}
 	// Ahead of need: the next cells when the player nears the edge, or a warp's far side.
 	if (ahead && !working_ && !next_) {
 		if (from(anchor_) > kRadius / 4) {
@@ -485,10 +489,6 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 				start(zone, farGrid, place);
 			}
 		}
-	}
-
-	if (auto taken = takePresentLooks(state); !taken) {
-		return std::unexpected(taken.error());
 	}
 	const float away = std::hypot(camera_.offset[0], camera_.offset[1], camera_.offset[2]);
 	light_ = lights_.of(state.zone, time_, {-camera_.offset[0] / away, -camera_.offset[1] / away, -camera_.offset[2] / away});

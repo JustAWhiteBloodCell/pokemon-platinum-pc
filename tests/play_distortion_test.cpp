@@ -4,6 +4,8 @@
 #include <cstdio>
 
 #include "apps/play.h"
+#include "apps/play_drawing.h"
+#include "render/renderer.h"
 #include "rom_fixture.h"
 #include "script/state.h"
 
@@ -114,6 +116,37 @@ void distortionArrival(const rom::Image &image, const apps::PlayOptions &base) {
 		const sim::FieldState &s = (*game)->state();
 		PT_CHECK(s.zone == kZone && s.x == kX && s.z == kZ && s.y == sim::FieldWorld::kTileUnits);
 	}
+}
+
+// The first picture at 573's arrival has its listed person, though the load of a near warp's far side starts with it.
+void distortionFirstPicture(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kZone = 573, kStory = 0x4055, kArrived = 1, kPerson = 129;
+	apps::PlayOptions options = base;
+	options.zone = kZone;
+	options.at = std::array<std::int32_t, 2>{19, 43};
+	PT_CHECK(script::setVariable(options.scripts, kStory, kArrived).has_value());
+	auto game = apps::Game::create(image, options);
+	const fs::Tree tree(image);
+	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
+	auto renderer = device ? render::Renderer::create(**device, render::Settings::accurate())
+						   : std::unexpected(device.error());
+	PT_CHECK(game.has_value() && renderer.has_value());
+	if (!game || !renderer) {
+		return;
+	}
+	const auto verticesOf = [&](bool hidden) {
+		sim::FieldState state = (*game)->state();
+		const auto person = std::ranges::find(state.people, kPerson, &sim::Person::id);
+		PT_CHECK(person != state.people.end());
+		if (person != state.people.end()) {
+			person->hidden = hidden;
+		}
+		auto drawing = apps::PlayDrawing::create(*renderer, image, tree, nullptr, options);
+		auto scene = drawing ? (*drawing)->at(state, 4.0f / 3) : std::unexpected(drawing.error());
+		PT_CHECK(scene.has_value());
+		return scene ? scene->vertices.size() : 0;
+	};
+	PT_CHECK(verticesOf(false) > verticesOf(true));
 }
 
 // Zone 573's hop (distortion-world.md, The hop on 0x5A-0x5D): facing down at grid (19, 39), a press hops over the
