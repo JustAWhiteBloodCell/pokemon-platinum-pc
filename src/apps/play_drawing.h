@@ -345,6 +345,7 @@ private:
 	// The zone's part, then four vertices, six indices and a batch for each character.
 	std::vector<std::shared_ptr<const render::Texture>> drawn_;
 	std::vector<render::Vertex> vertices_;
+	std::size_t quads_ = 0;  // the pictures over this scene so far
 	std::vector<std::uint32_t> indices_;
 	std::vector<render::Batch> batches_;
 	// The zone's batches whose texture moves: the batch, and what it draws by the frame.

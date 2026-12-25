@@ -7,10 +7,13 @@ namespace pt::apps {
 
 // The inverse of a column-major 4x4 matrix, by elimination; none if it has none.
 [[nodiscard]] std::optional<render::Matrix> inverse(const render::Matrix &m);
-// A picture over a scene drawn through `view`: its corners, nearest of all, from its top left and size in the DS
-// screen's pixels; none for a view with no inverse. kQuadCorners are its two triangles.
+// A picture over a scene drawn through `view`: its corners, nearer than the scene, from its top left and size in the DS
+// screen's pixels; none for a view with no inverse. kQuadCorners are its two triangles. `under` is how many pictures it
+// lies over: each is nearer than the one before by more than the corners' rounding, or it could be hidden by it.
 [[nodiscard]] std::optional<std::array<render::Vertex, 4>> overlayCorners(const render::Matrix &view, std::array<float, 2> at,
-																		 std::array<float, 2> size);
+																		 std::array<float, 2> size, std::size_t under);
+// The most pictures that lie one over the other: `under` for one over all of them.
+inline constexpr std::size_t kMostOverlays = 48;
 inline constexpr std::array<std::uint32_t, 6> kQuadCorners{0, 1, 2, 0, 2, 3};
 
 // The message box as the simulation sees it (play.md, Talking): the message the scripts asked for, its page and how

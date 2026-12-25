@@ -129,8 +129,9 @@ rom::Result<std::optional<render::Scene>> LegendDrawing::scene(const script::Leg
 	batches_ = solid_;
 	batches_.insert(batches_.end(), clear_.begin(), clear_.end());
 	render::Scene out{{}, {}, {{}, assets::fieldView(shot.camera, shot.target, aspect), {0, 0, 0, 1}, edges()}, {}};
+	std::size_t under = 0;
 	for (const PlayDrawing::Overlay &o : overlays) {
-		const auto corners = overlayCorners(out.main.transform, o.at, o.size);
+		const auto corners = overlayCorners(out.main.transform, o.at, o.size, under++);
 		if (!corners) {
 			return std::unexpected(rom::Error{"763's scene: the view has no inverse"});
 		}

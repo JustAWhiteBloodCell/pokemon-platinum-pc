@@ -293,6 +293,7 @@ int main() {
 	fades();
 	iconFrames();
 	board();
+	overlaysInOrder();
 	playersRom();
 	return test::finish("field_menu_test");
 }

@@ -605,6 +605,7 @@ rom::Result<render::Scene> PlayDrawing::at(const sim::FieldState &state, float a
 										   std::span<const Overlay> overlays, std::span<const Overlay> under) {
 	const auto began = std::chrono::steady_clock::now();
 	auto made = scene(state, aspect);
+	quads_ = 0;
 	if (made) {
 		for (const Overlay &o : under) {
 			if (auto drawn = drawQuad(*made, o.at[0], o.at[1], o.size[0], o.size[1], o.texture); !drawn) {

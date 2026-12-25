@@ -388,14 +388,18 @@ rom::Result<void> PlayDrawing::drawBox(const MessageBox &box, render::Scene &sce
 }
 
 std::optional<std::array<render::Vertex, 4>> overlayCorners(const render::Matrix &view, std::array<float, 2> at,
-														   std::array<float, 2> size) {
+														   std::array<float, 2> size, std::size_t under) {
+	// The way back through the view moves a depth by some 1e-5 at the field's places, which are large numbers; the largest
+	// stack ends at 1 / 256, before the near plane at 0.
+	constexpr float kFirst = 1.0f / 64, kNearer = 1.0f / 4096;
+	const float depth = kFirst - kNearer * static_cast<float>(std::min(under, kMostOverlays));
 	const auto undo = inverse(view);
 	if (!undo) {
 		return std::nullopt;
 	}
-	// From the DS screen's pixels to clip space (y down, nearest depth), then back through the view.
+	// From the DS screen's pixels to clip space (y down), then back through the view.
 	const auto place = [&](float px, float py) {
-		const std::array<float, 4> clip{px / 128 - 1, py / 96 - 1, 0.001f, 1};
+		const std::array<float, 4> clip{px / 128 - 1, py / 96 - 1, depth, 1};
 		std::array<float, 4> p{};
 		for (std::size_t r = 0; r < 4; ++r) {
 			for (std::size_t c = 0; c < 4; ++c) {
@@ -415,7 +419,7 @@ std::optional<std::array<render::Vertex, 4>> overlayCorners(const render::Matrix
 
 rom::Result<void> PlayDrawing::drawQuad(render::Scene &scene, float x0, float y0, float width, float height,
 										const render::Texture *texture) {
-	const auto corners = overlayCorners(scene.main.transform, {x0, y0}, {width, height});
+	const auto corners = overlayCorners(scene.main.transform, {x0, y0}, {width, height}, quads_++);
 	if (!corners) {
 		return std::unexpected(Error{"a picture over the field: the field's view has no inverse"});
 	}

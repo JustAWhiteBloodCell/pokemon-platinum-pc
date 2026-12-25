@@ -352,7 +352,7 @@ render::Scene TimePlay::over(render::Renderer &renderer, const render::Scene &sc
 	const std::vector<std::uint16_t> none;
 	const auto &place = m && m->place.zone < places_.size() ? places_[m->place.zone] : none;
 	const auto corners = overlayCorners(scene.main.transform, {0, static_cast<float>(kScreenHeight - kTimePanel.height)},
-										{static_cast<float>(kTimePanel.width), static_cast<float>(kTimePanel.height)});
+										{static_cast<float>(kTimePanel.width), static_cast<float>(kTimePanel.height)}, kMostOverlays);
 	if (!screen_ || !corners) {
 		return scene;
 	}

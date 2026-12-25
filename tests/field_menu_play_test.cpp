@@ -1,12 +1,14 @@
 // The field menus drawn in play beside the game's pictures, and the party's field moves.
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
 
 #include "field_menu.h"
 #include "assets/battle_art.h"
+#include "assets/zone_camera.h"
 #include "sim/bag.h"
 #include "sim/eggs.h"
 #include "rom_fixture.h"
@@ -16,6 +18,103 @@ using namespace pt;
 using test::failures;
 
 namespace pt::field_menu_test {
+
+namespace {
+
+constexpr float kMapSide = 16 * 32 * 30, kAspect = 4.0f / 3;
+
+render::Matrix viewAt(float x, float z) { return assets::fieldView({}, {x, x / 64, z}, kAspect); }
+
+// The largest stack at a place of the map, each picture a dot smaller all round and of its own colour: a row across the
+// picture shows each of them once.
+void stackDrawn(render::Renderer &renderer, const render::Matrix &view, const std::string &name) {
+	constexpr std::uint8_t kLevels = 8, kLevel = 32, kMiddle = kLevel / 2;  // clear of the picture's 5 bits a colour
+	const auto colorOf = [](std::size_t under) {
+		return std::array<std::uint8_t, 4>{static_cast<std::uint8_t>(under % kLevels * kLevel + kMiddle),
+										   static_cast<std::uint8_t>(under / kLevels * kLevel + kMiddle), render::kOpaque, render::kOpaque};
+	};
+	std::vector<render::Vertex> vertices;
+	std::vector<std::uint32_t> indices;
+	for (std::size_t under = 0; under <= apps::kMostOverlays; ++under) {
+		const auto in = static_cast<float>(under);
+		const auto corners = apps::overlayCorners(view, {in, in}, {256 - 2 * in, 192 - 2 * in}, under);
+		PT_CHECK(corners.has_value());
+		if (!corners) {
+			return;
+		}
+		for (const std::uint32_t k : apps::kQuadCorners) {
+			indices.push_back(static_cast<std::uint32_t>(vertices.size()) + k);
+		}
+		for (render::Vertex v : *corners) {
+			v.color = colorOf(under);
+			vertices.push_back(v);
+		}
+	}
+	const std::vector<render::Batch> batches{{0, static_cast<std::uint32_t>(indices.size()), {nullptr, render::Blend::Mix}}};
+	const auto drawn = renderer.render({vertices, indices, {batches, view}, {}});
+	PT_CHECK(drawn.has_value());
+	if (!drawn) {
+		return;
+	}
+	constexpr std::size_t kRow = 96;
+	std::size_t hidden = 0;
+	for (std::size_t under = 0; under <= apps::kMostOverlays; ++under) {
+		const std::size_t at = (kRow * drawn->extent.width + under) * render::kRgbaBytes;
+		const auto color = colorOf(under);
+		hidden += drawn->rgba[at] / kLevel != color[0] / kLevel || drawn->rgba[at + 1] / kLevel != color[1] / kLevel;
+	}
+	PT_CHECK(hidden == 0);
+	if (hidden != 0) {
+		std::printf("%s: %zu of %zu pictures are not where they lie\n", name.c_str(), hidden, apps::kMostOverlays + 1);
+	}
+}
+
+}  // namespace
+
+// Pictures over the field lie in their order at every place of the map: each corner of one is nearer than all of the one
+// before, and before the near plane, though the corners go through the field's view and back in floats.
+void overlaysInOrder() {
+	constexpr std::array<std::array<float, 2>, 3> kSizes{{{256, 192}, {112, 64}, {8, 8}}};
+	constexpr float kPlaces = 97;
+	std::size_t wrong = 0;
+	for (float at = 0; at < kMapSide; at += kPlaces) {
+		const render::Matrix view = viewAt(at, kMapSide - at);
+		float before = 1;
+		for (std::size_t under = 0; under <= apps::kMostOverlays; ++under) {
+			const auto &size = kSizes[under % kSizes.size()];
+			const auto corners = apps::overlayCorners(view, {256 - size[0], 192 - size[1]}, size, under);
+			if (!corners) {
+				++wrong;
+				continue;
+			}
+			float nearest = 1;
+			for (const render::Vertex &v : *corners) {
+				const auto &[x, y, z] = v.position;
+				const float depth = (view[2] * x + view[6] * y + view[10] * z + view[14]) / (view[3] * x + view[7] * y + view[11] * z + view[15]);
+				wrong += depth >= before || depth <= 0;
+				nearest = std::min(nearest, depth);
+			}
+			before = nearest;
+		}
+	}
+	PT_CHECK(wrong == 0);
+
+	for (const auto api : {render::Api::Vulkan, render::Api::OpenGl}) {
+		auto device = render::Device::create({.api = api, .software = true});
+		auto renderer = device ? render::Renderer::create(**device, render::Settings::accurate())
+							   : std::unexpected(render::Error{"no device"});
+		PT_CHECK(renderer.has_value());
+		if (!renderer) {
+			continue;
+		}
+		constexpr float kEdge = 8;
+		const std::array<std::array<float, 2>, 5> places{
+			{{kEdge, kEdge}, {kMapSide, kEdge}, {kEdge, kMapSide}, {kMapSide, kMapSide}, {115 * 16 + kEdge, 854 * 16 + kEdge}}};
+		for (const auto &[x, z] : places) {
+			stackDrawn(*renderer, viewAt(x, z), std::string(render::nameOf(api)) + " at " + std::to_string(x) + ", " + std::to_string(z));
+		}
+	}
+}
 
 // The menus in play, on a software device: the scripts' YES/NO cursor and a board with a message, drawn over Route 201
 // by PlayDrawing, show their pictures pixel for pixel in their places; the board takes the message box's.
