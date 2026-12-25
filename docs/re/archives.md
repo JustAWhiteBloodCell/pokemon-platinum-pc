@@ -14,7 +14,8 @@ run or test, or says no checker tests it.
 ## The archive (NARC)
 
 215 of the 462 files, and nearly all of the game's data. Little-endian. A 16-byte header, then three chunks.
-`confirmed` for every line; no checker tests the empty members, the file names, or the FF FE of the files inside (O296).
+`confirmed` for every line; `check_archives.py` tests each, the empty members, the file names and the FF FE of the
+files inside included.
 
 | Offset | Size | Field |
 |---|---|---|
