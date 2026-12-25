@@ -7,7 +7,7 @@ Which tool or page reproduces which `confirmed` claim:
 
 | Tool or page | Reproduces |
 |---|---|
-| `tools/harness/character_looks.py` (about 60 s, as its docstring says; partly on a copy of the player's ROM that it makes in `.harness/roms`) | Object records; How an object is made (91-96, 101, 102, 116, 100); Boards, the first three writes; Looks from variables; Look 100, the work words |
+| `tools/harness/character_looks.py` (about 30 s; partly on a copy of the player's ROM that it makes in `.harness/roms`) | Object records; How an object is made (91-96, 101, 102, 116, 100); Boards; Looks from variables; Look 100, the work words |
 | `tools/harness/character_acts.py` | The player's looks, and the rod's shifts |
 | `tools/harness/berry_plants.py` | Look 100, the plants and soils of zone 120 |
 | [play.md](../design/play.md#people) | How an object is made: looks in the look table |
@@ -145,8 +145,8 @@ overlay is loaded again from the ROM then, and a read watch saw both tables read
 | 209 | 110 | 0, 0, 0 | (one flat quad); not seen in the harness yet | 177, 179, 181, 183 |
 | 262 | 149 | 0, 0, 0 | not seen in the harness yet | 72 |
 
-`confirmed` on Route 201's route sign (record 3, look 94). `tools/harness/character_looks.py` checks the first three
-writes; the other two rows no tool tests (O321):
+`confirmed` on Route 201's route sign (record 3, look 94). `tools/harness/character_looks.py` checks every
+row:
 
 | Write | Result |
 |---|---|
