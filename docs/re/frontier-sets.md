@@ -1,9 +1,10 @@
 # Battle Frontier trainers and sets
 
-The Battle Tower's trainers and the Pokémon sets they use. The Battle Hall uses the same set layout. Read by
-`src/formats/frontier_sets.cpp`. Each claim marked `confirmed` is checked by `tools/re/check_frontier_sets.py` on
-every member of the player's ROM. The explainer said where to look and gave the fields' meanings:
-`~/pt-explainer/out/frontier-common.txt`, `likely`.
+The Battle Tower's trainers and the Pokémon sets they use. The Battle Hall uses the same set layout.
+
+Code: `src/formats/frontier_sets.cpp` reads the files. Each claim marked `confirmed` is checked by
+`tools/re/check_frontier_sets.py` on every member of the player's ROM. The explainer said where to look and gave the
+fields' meanings: `~/pt-explainer/out/frontier-common.txt`, `likely`.
 
 ## Files
 
@@ -22,11 +23,27 @@ every member of the player's ROM. The explainer said where to look and gave the 
 | 4 | 2 n | Set ids into `pl_btdpm.narc`, each 1-950 | `confirmed` |
 | 4 + 2 n | 0 or 2 | Zero padding | `confirmed` |
 
-A trainer has 0 to 100 sets. Only 307-310 have none. Trainers 300-304 have classes 90, 94, 91, 92 and 93. Trainers
-305-314 have the classes 97, 99, 100, 101 and 102 in pairs, silver then gold; 305 and 306 are the Tower's Palmer
-(`confirmed` by `tools/harness/script_tower_set.py`, which drew 305 and 306 for the last battle of sets 2 and 6;
-the pairing for the other facilities is the explainer's reading). The trainer's name is entry (trainer id) of message
-bank 21 (`guess`).
+| Fact | Value |
+|---|---|
+| Sets a trainer | 0 to 100 |
+| Trainers with no sets | only 307-310 |
+| Trainer's name | entry (trainer id) of message bank 21 (`guess`) |
+
+### Classes of trainers 300-314
+
+`confirmed` by `check_frontier_sets.py` (the class row of the trainer table).
+
+| Trainers | Classes |
+|---|---|
+| 300-304 | 90, 94, 91, 92 and 93 |
+| 305-314 | 97, 99, 100, 101 and 102 in pairs |
+
+Each pair is silver then gold.
+
+| Trainers | Who | Evidence |
+|---|---|---|
+| 305 and 306 | the Tower's Palmer | `confirmed` by `tools/harness/script_tower_set.py`: it drew 305 and 306 for the last battle of sets 2 and 6 |
+| the other pairs of 305-314 | the pairing for the other facilities | the explainer's reading |
 
 ## A set
 
@@ -39,6 +56,13 @@ bank 21 (`guess`).
 | 0xC | 2 | Held item | `likely` |
 | 0xE | 2 | Form, below 32 | `confirmed` for the range |
 
-The explainer read the form as the top 5 bits of + 0xE. In the ROM, + 0xE is 0 in every Tower set. Only the Hall's
-sets 269 and 270 have other values, 1 and 2, and both are species 413 (Wormadam). So the form is the whole value,
-`likely`: Wormadam's other two cloaks.
+### The form
+
+The form is the whole value of + 0xE, `likely`: Wormadam's other two cloaks. The explainer read it as the top 5 bits
+of + 0xE. What the ROM holds at + 0xE:
+
+| Sets | + 0xE |
+|---|---|
+| Every Tower set | 0 |
+| The Hall's sets 269 and 270, both species 413 (Wormadam) | 1 and 2 |
+| Every other Hall set | 0 |
