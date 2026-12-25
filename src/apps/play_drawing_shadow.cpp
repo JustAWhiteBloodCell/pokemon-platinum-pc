@@ -22,6 +22,9 @@ constexpr std::array<Kinds, 14> kShadowless{{{0x02, 0x03}, {0x10, 0x17}, {0x19, 
 											 {0x75, 0x75, true}, {0x78, 0x78, true}, {0x7C, 0x7C, true}, {0xA1, 0xA5},
 											 {0xA6, 0xA8}}};
 
+// The Hearthome Gym's dark rooms, whose scripts run 369 (map-blocks.md, Kind 2), and the Underground.
+constexpr std::array<std::uint16_t, 5> kDarkZones{2, 89, 90, 93, 95};
+
 struct Hours {
 	std::uint32_t until = 0;
 	ShadowLook look;
@@ -39,6 +42,11 @@ bool isShadowless(std::uint8_t behaviour, bool onBridge) {
 	});
 }
 
+bool isShadowlessZone(std::uint16_t zone) {
+	return (zone >= sim::distortion::kFirstZone && zone <= sim::distortion::kLastZone) ||
+		   std::ranges::find(kDarkZones, zone) != kDarkZones.end();
+}
+
 ShadowLook shadowAt(std::uint32_t hour) {
 	const auto found = std::ranges::find_if(kLooks, [&](const Hours &hours) { return hour < hours.until; });
 	return found == kLooks.end() ? kLooks.front().look : found->look;
@@ -46,7 +54,7 @@ ShadowLook shadowAt(std::uint32_t hour) {
 
 rom::Result<void> PlayDrawing::drawShadows(const sim::FieldState &state, const std::array<float, 3> &focus,
 										   float radius) {
-	if (state.zone >= sim::distortion::kFirstZone && state.zone <= sim::distortion::kLastZone) {
+	if (isShadowlessZone(state.zone)) {
 		return {};
 	}
 	constexpr std::uint32_t kStepsAnHour = formats::kLightDay / 24;

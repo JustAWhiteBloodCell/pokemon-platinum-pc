@@ -67,18 +67,18 @@ void grassUnderfoot() {
 		PT_CHECK(grass.follow(state, tall).has_value() && tilesOf(grass) == std::vector{11} && grass.cards()[0].still);
 	}
 	{
-		// Onto grass: the rustle counts from the step's first frame, and is left behind until it ends.
+		// Onto grass: the rustle counts from the frame it shows, and is left behind until it ends.
 		apps::GrassUnderfoot grass;
 		sim::FieldState state = standingAt(10);
 		PT_CHECK(grass.follow(state, tall).has_value() && grass.cards().empty());
 		PT_CHECK(grass.follow(moving(state, sim::Motion::Walk, kShown, kStep), tall).has_value());
-		PT_CHECK(tilesOf(grass) == std::vector{11} && !grass.cards()[0].still && grass.cards()[0].since == 100);
+		PT_CHECK(tilesOf(grass) == std::vector{11} && !grass.cards()[0].still && grass.cards()[0].since == 100 + kShown);
 		state.x = 11;
 		state.frames += kStep;
 		for (std::uint16_t frame = 1; frame < kStep; ++frame) {
 			const sim::FieldState next = moving(state, sim::Motion::Walk, frame, kStep);
 			PT_CHECK(grass.follow(next, tall).has_value());
-			const bool rustling = next.frames - 100 < kRustle;
+			const bool rustling = next.frames - 100 - kShown < kRustle;
 			const bool entered = frame >= kShown;
 			PT_CHECK(tilesOf(grass) == (!entered ? std::vector{11} : rustling ? std::vector{11, 12} : std::vector{12}));
 		}
@@ -89,18 +89,19 @@ void grassUnderfoot() {
 		PT_CHECK(grass.cards()[0].key(state.frames) == kRustle / apps::kGrassPictureEvery);
 	}
 	for (const Grass kind : {Grass::Tall, Grass::VeryTall}) {
-		// A jump onto grass: nothing in the air, and at the landing tall grass alone.
+		// A jump over tile 10 onto grass: it starts half way, and tall grass again at the landing.
 		apps::GrassUnderfoot grass;
 		sim::FieldState state = standingAt(9);
 		PT_CHECK(grass.follow(state, eastOf10(kind)).has_value());
 		for (std::uint16_t frame = 1; frame < kJump; ++frame) {
 			PT_CHECK(grass.follow(moving(state, sim::Motion::Jump, frame, kJump), eastOf10(kind)).has_value());
-			PT_CHECK(grass.cards().empty());
+			PT_CHECK(grass.cards().size() == (frame >= kJump / 2 + kShown ? 1 : 0));
 		}
+		PT_CHECK(tilesOf(grass) == std::vector{11} && grass.cards()[0].since == state.frames + kJump / 2 + kShown);
 		state.x = 11;
 		state.frames += kJump;
 		PT_CHECK(grass.follow(state, eastOf10(kind)).has_value());
-		PT_CHECK(kind == Grass::Tall ? grass.cards().size() == 1 && !grass.cards()[0].still : grass.cards().empty());
+		PT_CHECK(tilesOf(grass) == (kind == Grass::Tall ? std::vector{11, 11} : std::vector{11}));
 	}
 	{
 		// Other people have it too, even one 434 keeps from being drawn, but not one who is gone.

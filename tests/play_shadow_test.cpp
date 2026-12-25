@@ -23,6 +23,8 @@ void shadowLooks() {
 	for (const std::uint8_t kind : std::to_array<std::uint8_t>({0x73, 0x75, 0x78, 0x7C})) {
 		PT_CHECK(apps::isShadowless(kind, false) && !apps::isShadowless(kind, true));
 	}
+	PT_CHECK(apps::isShadowlessZone(89) && !apps::isShadowlessZone(88) && apps::isShadowlessZone(573) &&
+			 apps::isShadowlessZone(583) && !apps::isShadowlessZone(584));
 	PT_CHECK(apps::shadowAt(3).alpha == 4 && apps::shadowAt(4).alpha == 14 && apps::shadowAt(9).alpha == 14);
 	PT_CHECK((apps::shadowAt(10) == apps::ShadowLook{18, 1.25f, 1.25f} && apps::shadowAt(16) == apps::shadowAt(10)));
 	PT_CHECK((apps::shadowAt(17) == apps::ShadowLook{18, 1.25f, 1} && apps::shadowAt(19) == apps::shadowAt(17)));

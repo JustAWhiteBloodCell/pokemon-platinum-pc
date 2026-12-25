@@ -3,10 +3,10 @@
 bits of the player's flags, 0x8000 (a shadow is made) and 0x100000 (none now). `step`: Route 201, two steps into the
 grass and two back: the frames either bit or the tile changes. `jump`: down the ledge of field_ledge.py, the same bits and
 the jump's height, and `picture jump-FRAME` every 4 frames. `bridge`: over Route 208's bridge from field_bridges.py's
-start, the bits, the tile and the mark of who is on a bridge. `hours`: Sandgem (sandgem-out.dst) with the RTC's reading held at an hour of each part of the day,
+start, the bits, the tile and the mark of who is on a bridge. `rooms`: the bits and a picture in some rooms and caves. `hours`: Sandgem (sandgem-out.dst) with the RTC's reading held at an hour of each part of the day,
 long enough for the shadow to settle, then the top screen as `picture HOUR` and base64 of its zlib RGB, to be kept out
 of the repository.
-usage: run.sh character_shadow.py ROM tiles|step|jump|bridge|hours
+usage: run.sh character_shadow.py ROM tiles|step|jump|bridge|rooms|hours
 """
 import base64
 import struct
@@ -31,6 +31,8 @@ from script_clock import DATE  # noqa: E402
 MADE, NONE_NOW = 0x8000, 0x100000
 ROUTE, ROUTE_X, ROUTE_Z = 342, 115, 852  # one tile left of tall grass
 HOURS, SETTLE, DRAWN = (7, 12, 18, 21, 2), 400, 4  # hours; frames an hour is held, the last ones drawn
+# The Hearthome Gym's dark room, a lit room of it, the Underground, 197 and its neighbour, two caves.
+ROOMS = ((89, 12, 8), (88, 12, 8), (2, 10, 12), (197, 6, 2), (199, 2, 18), (285, 17, 6), (244, 7, 30))
 LEDGE_X, LEDGE_Z, SHOT_EVERY = 105, 848, 4
 BLOCKED, SCREEN = 0x8000, 256 * 192 * 3
 
@@ -112,6 +114,17 @@ def bridge(nds: Nds) -> None:
     follow(nds, fs.start(nds, OVER, *OVER_FROM), "right", 200)
 
 
+def rooms(nds: Nds) -> None:
+    for zone, x, z in ROOMS:
+        player = fs.start(nds, zone, x, z)
+        nds.run(SETTLE // 4, render=DRAWN)
+        flags = nds.u32(player)
+        print(f"zone {zone} at {nds.u32(player + fs.TILE_X)},{nds.u32(player + fs.TILE_Z)} flags {flags:08x} "
+              f"made {int(bool(flags & MADE))} none-now {int(bool(flags & NONE_NOW))}", flush=True)
+        rgb = nds.screens()[:SCREEN]
+        print("picture", zone, base64.b64encode(zlib.compress(rgb, 9)).decode(), flush=True)
+
+
 def hours(nds: Nds) -> None:
     nds.load(str(ROOT / ".harness/states/sandgem-out.dst"))
     for hour in HOURS:
@@ -127,7 +140,7 @@ def main() -> int:
     nds = Nds(sys.argv[1], jit=False)
     for part in sys.argv[2:]:
         print("==", part, flush=True)
-        {"tiles": tiles, "step": step, "jump": jump, "bridge": bridge, "hours": hours}[part](nds)
+        {"tiles": tiles, "step": step, "jump": jump, "bridge": bridge, "rooms": rooms, "hours": hours}[part](nds)
     nds.close()
     return 0
 

@@ -201,7 +201,7 @@ In the engine (`scripts/field/step.lua`, `Motion::Jump`): a ledge for the faced 
 level changes as on open ground. The walk's stride animates the jump, a guess. Play draws the player raised by
 `jumpHeight` and plays the two sounds (`kJumpSound`, `kLandingSound`). Not made (O113): running into a ledge is not
 measured, as the harness's states have no running shoes; a coasting bike stops at a ledge where the game may jump;
-the dust and grass effects on landing; the bike's hop.
+the dust on landing; the bike's hop.
 
 ## Slopes
 

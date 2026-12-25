@@ -216,14 +216,17 @@ the explainer's reading (`likely`).
 
 - **Where**: on the tile, not on the person. Its foot is 8 units east and 18 south of the tile's north-west corner on
   the ground, 10 south of a person's middle, so it is nearer and hides the legs. Marsh grass: 7.5, 13 and 8 lower.
-- **When**: as a step onto the tile begins, it starts with the rustle; in the picture it shows, and the card of the
-  tile left goes, 2 frames into the step (our walk beside the game's, to the picture). Someone who stands in grass as
-  the zone loads has the still picture at once.
+- **When**: as a step onto the tile begins, it starts with the rustle, and it shows, and the card
+  of the tile left goes, 2 frames into the step; the rustle's pictures count from there. Someone who stands in grass as
+  the zone loads has the still picture at once. Ours beside the game's, by eye, each second frame: the start is the
+  same in tall, very tall and marsh grass, and marsh grass's pictures change when the game's do.
 - **How long**: until the person starts to leave the tile, but never before the rustle ends. A walked step is 16
   frames, so a walker has one still rustling behind them.
 - **For whom**: everyone, walking, running or on the bicycle (all seen for the player, walking for another person), and
   the player with the hidden bit 0x200 set too.
-- `likely`, not run: landing from a jump starts tall grass's rustle, and no other grass's.
+- **In a jump** down a ledge it starts half way, as the player's tile becomes the ledge's, on the tile they land on, and
+  again at the landing (`jump`, tall grass). `likely`, not run: no other grass starts at a landing. In ours the player
+  walks out from behind the landing's card one picture, 2 frames, sooner than in the game.
 
 The engine: `GrassUnderfoot` (`src/apps/play_grass.h`) follows everyone's tiles from picture to picture and holds the
 cards, `PlayDrawing::drawGrass` draws them. Only the drawing keeps this: after a load, a rewind or another zone the
@@ -248,8 +251,9 @@ is said; what is marked `likely` is the explainer's reading.
   (`tools/harness/character_grass.py`, `jump`).
 - **When**: it goes 2 frames after the press, as a step onto such a tile begins, and is back as the step off it ends
   (`step`).
-- **Which zones have none**: the Distortion World (574, 578 and 579 tried); zones 2 and 197 made none either (why is
-  not known). `likely`: the Hearthome Gym's dark rooms, the Underground.
+- **Which zones have none**: the Distortion World (574, 578 and 579 tried), the Hearthome Gym's dark rooms (89 tried;
+  88 beside it has them) and the Underground (zone 2). Caves have them (199, 244 and 285 tried). None was made in zone
+  197 either, but the warp there draws no map, so that says nothing of a visit in play (`rooms`).
 - **By the hour** (alphas of 31; the hours and sizes are `likely`, and pictures at 7, 12, 18 and 21 fit them):
 
 | Hours | Alpha | East to west | North to south |

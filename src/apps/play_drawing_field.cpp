@@ -669,7 +669,7 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	// translucent ones, the water's surface mixes over them.
 	batches_.insert(batches_.begin(), reflections_.begin(), reflections_.end());
 	return render::Scene{
-		vertices_, indices_, {batches_, assets::fieldView(camera_, focus, aspect), {0.25f, 0.3f, 0.35f, 1}, kFieldEdges}, {}};
+		vertices_, indices_, {batches_, assets::fieldView(camera_, focus, aspect), {0, 0, 0, 1}, kFieldEdges}, {}};
 }
 
 }  // namespace pt::apps

@@ -16,8 +16,18 @@ bool isInAir(sim::Motion motion) {
 
 }  // namespace
 
+std::uint16_t stepStart(const sim::Person &person) {
+	const auto half = static_cast<std::uint16_t>(person.length / sim::kLedgeTiles);
+	return person.motion == sim::Motion::Jump && person.frame >= half + kStepShows ? half : std::uint16_t{0};
+}
+
 std::array<std::int32_t, 2> tileEntered(sim::Person person) {
-	person.frame = person.frame >= kStepShows ? person.length : std::uint16_t{0};
+	const std::uint16_t start = stepStart(person);
+	const bool isShown = person.frame >= start + kStepShows;
+	// The first half of a jump leads to the ledge's tile.
+	const bool isFirstHalf = person.motion == sim::Motion::Jump && start == 0;
+	const auto half = static_cast<std::uint16_t>(person.length / sim::kLedgeTiles);
+	person.frame = !isShown ? std::uint16_t{0} : isFirstHalf ? half : person.length;
 	const auto at = sim::position(person);
 	return {at[0] / sim::FieldWorld::kTileUnits, at[2] / sim::FieldWorld::kTileUnits};
 }
@@ -55,19 +65,21 @@ rom::Result<void> GrassUnderfoot::followOne(std::int32_t key, const sim::Person 
 	}
 	const bool landed = !isNew && at->second.inAir && !now.inAir;
 	at->second = now;
-	if (now.inAir) {
+	if (now.inAir && person.motion != sim::Motion::Jump) {
 		return {};
 	}
 	auto grass = grassAt(now.tile[0], now.tile[1]);
 	if (!grass) {
 		return std::unexpected(grass.error());
 	}
-	// Only tall grass starts at a landing.
+	// Only tall grass starts again at a landing.
 	if (!*grass || (landed && **grass != Grass::Tall)) {
 		return {};
 	}
 	const bool steps = now.tile != std::array{person.x, person.z};
-	const std::uint64_t since = steps ? frames - std::min<std::uint64_t>(frames, person.frame) : frames;
+	// The rustle's pictures count from the frame the card shows.
+	const auto shownFor = static_cast<std::uint64_t>(steps ? person.frame - stepStart(person) - kStepShows : 0);
+	const std::uint64_t since = frames - std::min(frames, shownFor);
 	cards_.push_back({key, **grass, now.tile, person.y, since, !steps && !landed});
 	return {};
 }
@@ -99,7 +111,7 @@ rom::Result<void> GrassUnderfoot::follow(const sim::FieldState &state, const Gra
 		if (feet == feet_.end()) {
 			return true;
 		}
-		const bool left = feet->second != Feet{card.tile, false};
+		const bool left = feet->second.tile != card.tile;
 		return left && (card.still || state.frames - card.since >= kGrassLooks[static_cast<std::size_t>(card.kind)].rustle);
 	});
 	return {};

@@ -16,6 +16,8 @@ namespace pt::apps {
 
 // From this frame of a step on, what stands on tiles shows for the tile it leads to: grass, and no shadow there.
 inline constexpr std::uint16_t kStepShows = 2;
+// The frame the step under way began: a jump down a ledge is two, onto the ledge's tile and off it.
+[[nodiscard]] std::uint16_t stepStart(const sim::Person &person);
 // The tile a person is on, or from kStepShows on the one the step under way leads to.
 [[nodiscard]] std::array<std::int32_t, 2> tileEntered(sim::Person person);
 // The player's place and step.

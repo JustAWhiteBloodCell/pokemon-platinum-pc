@@ -15,6 +15,9 @@ inline constexpr float kShadowNearer = 4;
 // Whether nobody on a tile of this behaviour has a shadow; some have one for who is up on their bridge.
 [[nodiscard]] bool isShadowless(std::uint8_t behaviour, bool onBridge);
 
+// Whether nobody in this zone has a shadow.
+[[nodiscard]] bool isShadowlessZone(std::uint16_t zone);
+
 struct ShadowLook {
 	std::uint8_t alpha = 0;       // of 31
 	float width = 1, depth = 1;  // of the model's, east to west and north to south
