@@ -616,6 +616,7 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 		}
 	}
 	Turn turn;
+	turn.benchHolders = input.benchHolders;
 	std::array<Choice, 4> choice{input.player[0], {}, input.player[1], {}};
 	for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
 		if (const auto locked = lockedSlot(state.battlers[b], data)) {

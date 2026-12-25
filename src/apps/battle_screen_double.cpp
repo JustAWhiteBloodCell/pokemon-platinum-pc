@@ -10,6 +10,7 @@
 #include <span>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "sim/options.h"
 
@@ -32,6 +33,23 @@ Beat doubleLine(const DoubleScreen &screen, const BattleText &text, const Pacing
 // A double battle against a trainer: the player's form for 0 and 2, the trainer's for 1 and 3.
 std::uint16_t doubleForm(std::uint8_t battler) {
 	return battler % 2 == 0 ? 0 : 2;
+}
+
+// The lines of a bench member's part of the experience: it has no bar. `risen` counts its levels over the turn.
+void playBenchGain(DoubleScreen &screen, const sim::battle::Turn::MemberGain &g, std::uint8_t &risen, const BattleText &text,
+				   const Pacing &pacing) {
+	const Battler &member = screen.party[g.member];
+	const auto side = static_cast<std::uint8_t>(kFirstMember + g.member);
+	const std::size_t nameLength = battlerName(member, text).size();
+	Beat gained = line(text, pacing, kBattleBank, kGained, side, pacing.hold, nameLength);
+	gained.number = g.gain.experience;
+	screen.beats.push_back(gained);
+	for (std::uint8_t k = 0; k < g.gain.levels; ++k) {
+		Beat grew = line(text, pacing, kBattleBank, kGrew, side, pacing.hold, nameLength);
+		grew.number = static_cast<std::uint8_t>(member.level + ++risen);
+		screen.beats.push_back(grew);
+		playLearnt(screen.beats, g.gain, static_cast<std::uint8_t>(grew.number), side, nameLength, g.member, text, pacing);
+	}
 }
 
 void lookAt(DoubleScreen &screen, const sim::battle::Data &data) {
@@ -347,11 +365,18 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 	for (std::size_t b = 0; b < 4; ++b) {
 		level[b] = screen.shown.battlers[b].level;
 	}
+	std::vector<std::uint8_t> risen(screen.party.size());  // levels the bench's members have had
 	for (const sim::battle::Turn::MemberGain &g : turn.gains) {
-		const std::uint8_t b = g.battler & 3;
 		if (g.gain.experience == 0) {
 			continue;
 		}
+		if (g.battler == sim::battle::kNoBattler) {
+			if (g.member < risen.size()) {
+				playBenchGain(screen, g, risen[g.member], text, pacing);
+			}
+			continue;
+		}
+		const std::uint8_t b = g.battler & 3;
 		Beat gained = doubleLine(screen, text, pacing, kBattleBank, kGained, b, pacing.hold);
 		gained.number = g.gain.experience;
 		screen.beats.push_back(gained);

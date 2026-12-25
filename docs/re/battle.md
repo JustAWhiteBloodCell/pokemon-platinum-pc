@@ -1281,8 +1281,9 @@ and can still fight, each share rounded down (`confirmed`, one win: a 16 gain be
 first turn; scratch script in `.harness/work/`, not kept). The effort values are not split: each member that gains has
 the full yield (`confirmed` below for an Exp. Share's holder).
 
-**Items that change the experience.** `confirmed` by `tools/harness/battle_exp_items.py`, 16 of 16 cases of a member that
-wins alone, wild and against a trainer, with one or two others beside it (`~/pt-explainer/out/exp-share-pickup.txt` said
+**Items that change the experience.** `confirmed` by `tools/harness/battle_exp_items.py`, 23 of 23 cases: a member
+that wins alone, wild and against a trainer, with one or two others beside it, and two out in a double battle with one on
+the bench (`~/pt-explainer/out/exp-share-pickup.txt` said
 where to look):
 - the foe's experience is its yield times its level over 7, rounded down. Of the members that can still fight, those
   that were out are one group and those that hold an Exp. Share (hold effect 0x33, item 216) another;
@@ -1294,7 +1295,9 @@ where to look):
   level 100 gains nothing, no effort values either, but is counted: the half it would have is lost.
 
 In the engine: `battle::gains` and `battle::gain` with its `GainTerms`. Several members out and an Exp. Share together are
-not run (`likely`). In a double battle only the battlers that are out gain: an Exp. Share on the bench gives nothing (O44).
+not run in a single battle (`likely`). A double battle has the same rule for each foe as it falls, with the standing
+battlers as the first group; `sim::wild::chooseDouble` gives the bench its part, after the battlers' own of that turn (the
+order of their lines is a `guess`). The player's bench beside a partner takes part the same way (`likely`).
 
 ## Items found after a battle
 

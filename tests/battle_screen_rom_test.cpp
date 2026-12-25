@@ -376,10 +376,11 @@ void doubleFromScript(const rom::Image &image, const fs::Tree &tree, const rende
 	std::printf("battle_screen_test: trainer 687's double battle in play, the first turn refused: %s\n", refused.c_str());
 }
 
-// Trainer 368's double battle against two strong Turtwig one point below level 9, each with four moves: both ask about
-// Absorb after the first foe falls. The first takes it in its second slot, the other gives it up, and so any later move.
+// Trainer 368's double battle against two strong Turtwig one point below level 9, each with four moves, and a third on
+// the bench with an Exp. Share: all ask about Absorb. The first takes it in its second slot, the others give it up, and so
+// any later move.
 void fifthMovesInDouble(const rom::Image &image, const fs::Tree &tree, const render::Device &device) {
-	constexpr std::uint16_t kTurtwig = 387, kAbsorb = 71;
+	constexpr std::uint16_t kTurtwig = 387, kAbsorb = 71, kExpShare = 216;
 	constexpr std::uint8_t kBefore = 8, kSlot = 1;
 	apps::PlayOptions options;
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
@@ -399,7 +400,8 @@ void fifthMovesInDouble(const rom::Image &image, const fs::Tree &tree, const ren
 									  .spAttack = 100, .spDefence = 200, .hp = 300, .maxHp = 300, .moves = known,
 									  .pp = {35, 40, 40, 30},
 									  .experience = data.growth[data.species[kTurtwig].growthRate][kBefore + 1] - 1};
-	options.party = {strong, strong};
+	options.party = {strong, strong, strong};
+	options.party[2].item = kExpShare;
 	options.scripts.battle = script::BattleRequest{.enemy1 = 368};
 	auto made = apps::Game::create(image, options);
 	PT_CHECK(made.has_value());
@@ -411,11 +413,12 @@ void fifthMovesInDouble(const rom::Image &image, const fs::Tree &tree, const ren
 	play->setDrain(apps::HpDrain::Game, 0);
 	PT_CHECK(g.step({}) && g.doubles() && play->active(g));
 	std::vector<std::uint8_t> asked;  // the members that ask about Absorb, in order
-	bool drawnRight = false;
+	bool drawnRight = false, fromBench = false;
 	std::string refused;
 	for (int frames = 0; frames < 40000 && refused.empty() && play->active(g); ++frames) {
 		const auto &screen = play->doubleScreen();
 		input::Actions keys;
+		fromBench = fromBench || (screen && screen->line && screen->line->side == apps::kFirstMember + 2);
 		if (screen && screen->learn) {
 			const apps::MoveQuestion &q = *screen->learn;
 			const bool absorb = g.moveWaiting() == kAbsorb;
@@ -433,7 +436,7 @@ void fifthMovesInDouble(const rom::Image &image, const fs::Tree &tree, const ren
 	}
 	const auto &party = g.wild().party;
 	PT_CHECK(refused.empty() && !play->active(g) && g.wild().last == sim::wild::Outcome::Won && !g.moveWaiting());
-	PT_CHECK(drawnRight && asked == (std::vector<std::uint8_t>{0, 1}) && party[0].level > kBefore && party[1].level > kBefore);
+	PT_CHECK(drawnRight && asked == (std::vector<std::uint8_t>{0, 1, 2}) && fromBench && party[0].level > kBefore && party[1].level > kBefore);
 	PT_CHECK(party[0].moves == (std::array<std::uint16_t, 4>{33, kAbsorb, 45, 98}) && party[1].moves == known);
 	std::printf("battle_screen_test: two members of a double battle asked about a fifth move, levels %d and %d%s%s\n",
 				party[0].level, party[1].level, refused.empty() ? "" : ", refused: ", refused.c_str());

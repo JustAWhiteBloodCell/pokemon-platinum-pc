@@ -511,7 +511,48 @@ void keptAfterMimic() {
 	PT_CHECK(entry.moves[0] == kMimic && entry.pp[0] == 10 && entry.pp[1] == 30);
 }
 
+// A double battle's bench: a standing holder of an Exp. Share takes its half of each foe, a fallen one nothing
+// (battle.md, Items that change the experience).
+void sharesInDouble() {
+	constexpr std::uint8_t kFoeLevel = 3, kFoe = 2;
+	wild::World w = world();
+	w.battle.trainers.resize(5);
+	w.battle.parties.resize(5);
+	w.battle.classGenders = {0, 0, 1};
+	w.battle.prizeRates = {0, 0, 25};
+	w.battle.trainers[4].trainerClass = 2;
+	w.battle.trainers[4].battleKind = 2;
+	formats::trainer::Member foe;
+	foe.level = kFoeLevel;
+	foe.species = kFoe;
+	w.battle.parties[4] = {foe, foe};
+	w.battle.holds.assign(2, {});
+	w.battle.holds[1] = {static_cast<std::uint8_t>(battle::HoldEffect::ExpShare), 0};
+	wild::State s = walker(1);
+	s.party.assign(4, member(200, 60));
+	s.party[2].item = s.party[3].item = 1;
+	s.party[3].hp = 0;
+	const std::vector<Battler> before = s.party;
+	PT_CHECK(wild::beginTrainer(s, w, {.enemy1 = 4}) && s.doubles);
+	std::size_t fromBench = 0;
+	for (int i = 0; i < 20 && s.doubles; ++i) {
+		const auto turn = wild::chooseDouble(s, w, {battle::Choice{0, 1}, battle::Choice{0, 3}});
+		PT_CHECK(turn.has_value());
+		if (!turn) {
+			return;
+		}
+		for (const auto &g : turn->gains) {
+			fromBench += g.battler == battle::kNoBattler && g.member == 2 ? 1u : 0u;
+		}
+	}
+	const std::uint32_t half = w.battle.species[kFoe].experienceYield * kFoeLevel / 7u / 2;
+	const auto gained = [&](std::size_t m) { return s.party[m].experience - before[m].experience; };
+	PT_CHECK(!s.doubles && s.last == wild::Outcome::Won && fromBench == 2 && half > 1);
+	PT_CHECK(gained(0) == 2 * (half / 2 * 3 / 2) && gained(1) == gained(0) && gained(2) == 2 * (half * 3 / 2) && gained(3) == 0);
+}
+
 int main() {
+	sharesInDouble();
 	keptAfterMimic();
 	terrains();
 	playTime();

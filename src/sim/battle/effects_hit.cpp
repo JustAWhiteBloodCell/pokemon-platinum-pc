@@ -174,11 +174,12 @@ Result<void> knockedOut(BattleState &s, std::uint8_t target, const Data &data, T
 Result<void> giveExperience(BattleState &s, const Battler &foe, const Data &data, Turn &turn) {
 	// In a multi battle battler 2 is the partner's, which gains nothing (battle-doubles.md, Multi battles).
 	const bool partnerGains = !s.multi && standing(s, 2);
-	GainTerms terms{.out = static_cast<std::uint8_t>(standing(s, 0) + (partnerGains ? 1 : 0)), .place = s.place};
+	GainTerms terms{.out = static_cast<std::uint8_t>(standing(s, 0) + (partnerGains ? 1 : 0)), .holders = turn.benchHolders, .place = s.place};
 	for (const std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
 		const bool holds = standing(s, b) && (b == 0 || partnerGains) && holdOf(s.battlers[b].item, data) == HoldEffect::ExpShare;
 		terms.holders = static_cast<std::uint8_t>(terms.holders + (holds ? 1 : 0));
 	}
+	turn.shared.push_back({.foe = foe, .out = terms.out, .holders = terms.holders});
 	for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
 		Battler &winner = s.battlers[b];
 		if (!standing(s, b) || (b == 2 && !partnerGains) || !gains(winner, true, data)) {

@@ -310,6 +310,9 @@ struct TurnInput {
 	std::optional<std::uint16_t> heal{};
 	std::optional<Treated> treated{};  // with a `heal` of 0: what the item made of the fighter
 	ThrowAt throwAt{};                 // with `ball`
+	// A double battle's: the standing members on the bench that hold an Exp. Share, who take their part of the
+	// experience (battle.md, Items that change the experience)
+	std::uint8_t benchHolders = 0;
 };
 
 // One move as it was played, in order: one per target it reached.
@@ -417,11 +420,18 @@ struct Turn {
 	// Experience given: in a double battle by the engine as each foe falls, to each standing player battler; in a
 	// single battle by sim::wild, to each party member that took part.
 	struct MemberGain {
-		std::uint8_t battler = 0;  // 0 or 2, in a double battle
+		std::uint8_t battler = 0;  // 0 or 2, in a double battle; kNoBattler for a member on the bench
 		Gain gain;
-		std::uint8_t member = 0;  // of the party, in a single battle
+		std::uint8_t member = 0;  // of the party, in a single battle or on the bench
 	};
 	std::vector<MemberGain> gains{};
+	std::uint8_t benchHolders = 0;  // the input's
+	// A double battle's foes as they fell, each with the groups that shared it, for the bench (sim::wild).
+	struct Shared {
+		Battler foe;
+		std::uint8_t out = 0, holders = 0;
+	};
+	std::vector<Shared> shared{};
 	std::uint32_t moneyLost = 0;  // set by sim::wild when the player loses (battle.md, Losing)
 	std::optional<std::uint8_t> enemySwitched{};  // the trainer's member it switched to, by party place
 	// The trainer's member Roar or Baton Pass brought in, by party place.

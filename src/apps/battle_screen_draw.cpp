@@ -363,8 +363,12 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 				buffers[k] = screen.trainerNames[k / 2][k % 2];
 			}
 		} else {
-			buffers[0] = screen.line->side == kPlayerSide ? screen.playerName
-						 : battlerName(screen.shown.battlers[screen.line->side & 3], text);
+			const std::uint8_t side = screen.line->side;
+			const std::size_t member = side - std::min(side, kFirstMember);
+			buffers[0] = side == kPlayerSide ? screen.playerName
+						 : side >= kFirstMember && member < screen.party.size()
+							 ? battlerName(screen.party[member], text)
+							 : battlerName(screen.shown.battlers[side & 3], text);
 			buffers[1] = secondBuffer(*screen.line, text);
 		}
 	} else if (screen.menu != BattleMenu::None) {

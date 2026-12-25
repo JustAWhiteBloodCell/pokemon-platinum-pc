@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <format>
+#include <span>
 
 #include "formats/item.h"
 #include "fs/tree.h"
@@ -433,6 +434,44 @@ Result<void> replaceDouble(State &state, const World &world, std::uint8_t member
 	return {};
 }
 
+namespace {
+
+// Whether party member `m` stands on the bench of a double battle with an Exp. Share.
+bool sharesFromBench(const State &state, std::size_t m, const battle::Data &data) {
+	const std::size_t players = state.doubles->multi ? 1 : 2;
+	const battle::Battler &p = state.party[m];
+	return !std::ranges::contains(std::span(state.doublesMembers).first(players), m) && p.hp > 0 &&
+	       battle::holdOf(p.item, data) == battle::HoldEffect::ExpShare;
+}
+
+// The part of the turn's foes that the bench's holders take (battle.md, Items that change the experience). Its place
+// among `turn`'s gains is by foe, after the battlers' own.
+Result<void> shareWithBench(State &next, battle::Turn &turn, std::uint8_t place, const battle::Data &data) {
+	for (const battle::Turn::Shared &fallen : turn.shared) {
+		for (std::size_t m = 0; m < next.party.size(); ++m) {
+			battle::Battler &p = next.party[m];
+			if (!sharesFromBench(next, m, data) || !battle::gains(p, false, data)) {
+				continue;
+			}
+			auto gained = battle::gain(p, fallen.foe, battle::Kind::Trainer, data,
+									   {.out = fallen.out, .holders = fallen.holders, .wasOut = false,
+										.traded = p.trainerId != next.trainerId, .place = place});
+			if (!gained) {
+				return std::unexpected(gained.error());
+			}
+			const auto member = static_cast<std::uint8_t>(m);
+			if (gained->levels > 0) {
+				next.levelled = static_cast<std::uint8_t>(next.levelled | 1u << m);
+			}
+			asksFor(next, member, *gained);
+			turn.gains.push_back({.battler = battle::kNoBattler, .gain = std::move(*gained), .member = member});
+		}
+	}
+	return {};
+}
+
+}  // namespace
+
 Result<battle::Turn> chooseDouble(State &state, const World &world,
                                            const std::array<battle::Choice, 2> &choices) {
 	if (!state.doubles) {
@@ -455,7 +494,11 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 	}
 	State next = state;
 	battle::BattleState d = *next.doubles;
-	auto turn = battle::step(d, {.player = choices}, world.battle);
+	battle::TurnInput input{.player = choices};
+	for (std::size_t m = 0; m < next.party.size(); ++m) {
+		input.benchHolders = static_cast<std::uint8_t>(input.benchHolders + (sharesFromBench(next, m, world.battle) ? 1 : 0));
+	}
+	auto turn = battle::step(d, input, world.battle);
 	if (!turn) {
 		return std::unexpected(turn.error());
 	}
@@ -469,6 +512,9 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 			next.levelled = static_cast<std::uint8_t>(next.levelled | 1u << next.doublesMembers[g.battler / 2]);
 		}
 		asksFor(next, next.doublesMembers[g.battler / 2], g.gain);
+	}
+	if (auto shared = shareWithBench(next, *turn, d.place, world.battle); !shared) {
+		return std::unexpected(shared.error());
 	}
 	// A foe sent in at the turn's end is seen (battle-doubles.md, Multi battles: a foe's replacement).
 	for (const std::uint8_t foe : {std::uint8_t{1}, std::uint8_t{3}}) {
