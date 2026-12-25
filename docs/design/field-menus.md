@@ -73,7 +73,7 @@ then showed the top rows and no cursor), 70's help texts (no script in the ROM g
 with these differences:
 
 - 742's list is at tile (20, 1) and always 11 tiles wide (`apps::kTutorListColumns`). Its rows but the last are its
-  moves, named from bank 647 (`script::moveNameBank`; the party's member menu names them from bank 648); the last is
+  moves, named from bank 647 (`script::moveNameBank`), as the party's member menu names them; the last is
   bank 361's entry 5. It shows no scroll arrows.
 - It scrolls to keep the cursor 3 rows from the top and bottom rows shown, but at the list's ends
   (`apps::kTutorListMargin`): from the top, 9 Downs show rows 5 to 12, and 3 Ups after them rows 3 to 10.
@@ -712,17 +712,53 @@ The contest's and Day Care's menu and a TM's moves' list (at the top right) take
 
 ### A member's menu
 
-A on a member opens our own menu for it (`apps::MemberMenu`), not the game's, whose picture and entries were not read:
-the member's field moves that play makes, in its move order, by their names in bank 648, then CANCEL (bank 453's 1),
-in the field menu's list window (`MenuArt`, `MenuStyle::List`) 9 tiles wide at the screen's bottom right, the cursor
-the font's arrow. Up and Down move round it; B, or A on CANCEL, goes back to the party screen. A on a move hands it
-to play, which asks the game's check (`Game::checkUse`, field-movement.md, From the party menu): allowed, every menu
-closes and the use starts on that frame (`Game::use`); otherwise the menu stays open, without the game's message.
+A on a member opens its menu (`apps::MemberMenu`, `src/apps/party_member.*`): the game's window of 12 tiles and two
+rows an item at the bottom right, the question "Do what with" its name (bank 453, 37) in a box of two lines, and the
+cursor's frame grey. The game's items, in this order: SUMMARY (146), the member's field moves in the order of its
+moves, in the blue of the male sign, SWITCH (145), ITEM (147; MAIL, 148, for a member that holds one: `likely`) and
+CANCEL (152). An egg's are SUMMARY, SWITCH and CANCEL. In zone 493 there is no SWITCH and no ITEM (`likely`, the
+explainer's reading). Ours shows the items that work: the field moves that play starts from here (not Cut,
+which the game lists too), SWITCH and CANCEL; SUMMARY, ITEM and MAIL are to come (O49).
+
+Up and Down move round the items, from the first to the last too. B, or A on CANCEL, goes back to the members with
+the cursor on the same one. Every press that does something has sound 0x5DC. A on a move hands it to play, which asks
+the game's check (`Game::checkUse`, field-movement.md, From the party menu): allowed, every menu closes and the use
+starts on that frame (`Game::use`); otherwise the menu stays open, without the game's message.
 Every field move the party menu uses is offered; Fly opens the town map first ([town-map.md](town-map.md)). Teleport goes to the outside tile of
 the place to wake (`sim::wild::respawnOf`), and a white-out in play sets `FieldState::escape`, Dig's way out, to that
 tile facing down, as the game does (field-movement.md, The saved words). `field_menu_test` picks Teleport on Route 201 and finds the player at
 home's outside tile on frame 405. At Sweet Scent's end (`FieldState::scented`), `Game::step` asks `sim::wild::scent`:
 on an encounter tile a battle starts, otherwise script 2028 runs; `play_test` finds both on frame 320 on Route 201.
+
+### Switching two members
+
+SWITCH asks "Move to where?" (bank 453, 30) with the picked member's panel green (member 16's row 10) and a thin light
+line round it, over the cursor's frame (member 6's cells 2, and 3 for the first panel); the panel under the cursor is
+green too, a fainted member's as well. B, A on the same member and A on CANCEL give up, with the cursor on the picked
+member. A on another member trades their places. Both panels slide out, those of the left column to the left and those
+of the right one to the right, each to its own column's side also when both are in one column, and come back with each
+other's member. Counted in frames from the A's sound:
+
+| Frame | What |
+|---|---|
+| 0 | sound 0x5DC |
+| 2 | sound 0x6A0 |
+| 3 | both frames are gone |
+| 7-35 | the panels, 8 pixels further out every second frame; gone at 37 |
+| 38 | sound 0x6A0 |
+| 41-71 | the panels come back, 8 pixels every second frame; in place at 71 |
+| 71 | the two party entries change places, once and whole; the panels are no longer green |
+| 72 | the first prompt |
+| 73 | the cursor's frame, on the second place |
+
+`apps::PartySwitch` counts these, `Game::swapMembers` makes the trade. Keys do nothing meanwhile. An egg or a fainted
+member can stand first. What a save keeps by member is found by the member, not by its place, so nothing else moves
+with it; while a battle or what follows it is on, which names members by their place, the trade is refused.
+
+`confirmed` by `tools/harness/menu_switch.py` (the menu, the egg's menu, both slides, the three ways to give up), and
+`field_menu_test` plays the same keys. Its pictures of the slide (`menu_switch.py --compare`) are the game's but for
+the FNT badge, which is not drawn yet (O49), and the icons, which move on their own clock. Ours, not measured: how the
+cursor moves from panel to panel.
 
 ### Picking a member
 
@@ -1249,6 +1285,6 @@ appears and puts the box a tile up and left of its tile. Play closes the box in 
 
 ## Not done
 
-Eggs' and forms' icons, the status and
-held-item sprites, the game's own member menu and SUMMARY, SWITCH and ITEM are not done
-(O49). A fade is not drawn over the battle or the party screen, and a script stopped by an error after a fade out leaves the screen at the colour (O52).
+Eggs' and forms' icons, the status sprites, and SUMMARY, ITEM and MAIL of a member's menu are not done (O49). A fade
+is not drawn over the battle or the party screen, and a script stopped by an error after a fade out leaves the screen
+at the colour (O52).

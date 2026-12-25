@@ -63,9 +63,10 @@ Result<SpriteArt> sprite(const fs::Tree &tree, std::size_t tiles, std::size_t ce
 	return SpriteArt{std::move(*t), std::move(*c)};
 }
 
-// Draws screen entry `e` at tile (tx, ty) of `out` in `colors`, colour 0 clear.
+// Draws screen entry `e` at tile (tx, ty) of `out`, `shift` pixels to the right, in `colors`, colour 0 clear.
 void drawEntry(render::Picture &out, const formats::g2d::Tiles &tiles, const std::vector<std::uint16_t> &colors,
-			   const formats::g2d::ScreenEntry &e, std::uint8_t row, unsigned tx, unsigned ty) {
+			   const formats::g2d::ScreenEntry &e, std::uint8_t row, unsigned tx, unsigned ty,
+			   std::int32_t shift = 0) {
 	for (unsigned y = 0; y < 8; ++y) {
 		for (unsigned x = 0; x < 8; ++x) {
 			const std::uint8_t v = tiles.pixel(e.tile, e.flipX ? 7 - x : x, e.flipY ? 7 - y : y);
@@ -73,8 +74,7 @@ void drawEntry(render::Picture &out, const formats::g2d::Tiles &tiles, const std
 			if (v == 0 || c >= colors.size()) {
 				continue;
 			}
-			const auto px = rgbaOf15(colors[c]);
-			std::ranges::copy(px, out.rgba.begin() + static_cast<std::ptrdiff_t>(((ty * 8 + y) * out.extent.width + tx * 8 + x) * 4));
+			putPixel15(out, std::int64_t{tx * 8 + x} + shift, ty * 8 + y, colors[c]);
 		}
 	}
 }
@@ -106,6 +106,8 @@ void number(render::Picture &out, const formats::g2d::Tiles &digits, std::uint32
 	}
 }
 
+constexpr std::size_t kMarkedRow = 10;  // of member 16
+
 // Member 16's colours with each member's panel row set (partyBackground).
 std::vector<std::uint16_t> panelColors(const PartyArt &art, std::span<const PartyPanel, 6> panels) {
 	std::vector<std::uint16_t> colors = art.colors.colors;
@@ -115,9 +117,9 @@ std::vector<std::uint16_t> panelColors(const PartyArt &art, std::span<const Part
 			continue;
 		}
 		// The bar's four colours: green from row 3, yellow from 4, red from 5 (field-menus.md, Party screen).
-		// The panel's own colours by state: 3 plus 4 when chosen, plus 2 when fainted.
+		// The panel's own colours by state: 3 plus 4 when chosen, plus 2 when fainted; 10 when marked.
 		const std::size_t row = 3 + n, from = panel.hpClass == 1 ? 5 : panel.hpClass == 2 ? 4 : 3;
-		const std::size_t base = 3u + (panel.chosen ? 4u : 0u) + (panel.hpClass == 0 ? 2u : 0u);
+		const std::size_t base = panel.marked ? kMarkedRow : 3u + (panel.chosen ? 4u : 0u) + (panel.hpClass == 0 ? 2u : 0u);
 		for (std::size_t k = 0; k < 16; ++k) {
 			colors[row * 16 + k] = art.colors.colors[(k >= 9 && k <= 12 ? from : base) * 16 + k];
 		}
@@ -140,8 +142,8 @@ Result<PartyArt> readPartyArt(const fs::Tree &tree) {
 			return std::unexpected(Error{std::string(kArchive) + ": a screen smaller than 256 x 256 or not of text kind"});
 		}
 	}
-	if (colors->colors.size() < 16 * 10) {
-		return std::unexpected(Error{std::string(kArchive) + " member 16: fewer than 10 rows of colours"});
+	if (colors->colors.size() < 16 * (kMarkedRow + 1)) {
+		return std::unexpected(Error{std::string(kArchive) + " member 16: fewer than 11 rows of colours"});
 	}
 	auto fonts = tree.archive("graphic/pl_font.narc");
 	auto fontFile = fonts ? fonts->member(0) : std::unexpected(fonts.error());
@@ -233,7 +235,7 @@ render::Picture partyBackground(const PartyArt &art, std::span<const PartyPanel,
 				constexpr unsigned kBarRow = 3, kBarFrom = 6;
 				const unsigned from = panel.noBar && y == kBarRow && x >= kBarFrom ? y + 1 : y;
 				const auto &e = art.pieces.at(x, (!panel.member ? 12u : n == 0 ? 0u : 6u) + from);
-				drawEntry(out, art.tiles, colors, e, panel.member ? row : e.palette, px + x, py + y);
+				drawEntry(out, art.tiles, colors, e, panel.member ? row : e.palette, px + x, py + y, panel.shift);
 			}
 		}
 	}
@@ -275,13 +277,15 @@ void drawGenderSign(render::Picture &out, const PartyArt &art, bool female, std:
 render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<PartyMemberShown>> members,
 							 std::uint8_t cursor, std::span<const PartyIcon *const> icons,
 							 std::array<std::uint8_t, 6> frames, const std::vector<std::uint16_t> *prompt, bool picked,
-							 bool noPrompt, bool confirmRow) {
+							 bool noPrompt, bool confirmRow, const std::optional<PartyChange> &change) {
 	std::array<PartyPanel, 6> panels{};
 	for (std::size_t n = 0; n < std::min<std::size_t>(members.size(), 6); ++n) {
 		if (const auto &m = members[n]) {
 			const std::uint32_t fill = barFill(m->hp, m->maxHp, 48);
 			const auto hpClass = static_cast<std::uint8_t>(fill == 0 ? 0 : fill > 24 ? 4 : fill * 5 >= 48 ? 2 : 1);
-			panels[n] = {true, n == cursor, hpClass, m->able.has_value()};
+			const bool marked = change && change->marked && (n == change->from || n == change->to.value_or(cursor));
+			const std::int32_t side = kPartyPanels[n][0] == 0 ? -1 : 1;
+			panels[n] = {true, n == cursor, hpClass, m->able.has_value(), marked, marked && change->to ? side * change->out : 0};
 		}
 	}
 	render::Picture out = partyBackground(art, panels);
@@ -307,7 +311,7 @@ render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<
 		if (!m) {
 			continue;
 		}
-		const std::int64_t x = kPartyPanels[n][0] * 8, y = kPartyPanels[n][1] * 8;
+		const std::int64_t x = kPartyPanels[n][0] * 8 + panels[n].shift, y = kPartyPanels[n][1] * 8;
 		writeLetters(out, art.font, m->name, x + 48, y + 8, c(0, 15), c(0, 14));
 		if (m->female) {
 			drawGenderSign(out, art, *m->female, x + 48 + 64, y + 8);
@@ -331,18 +335,24 @@ render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<
 	}
 	// Sprites over BG 1, the earlier drawn under the later: the cursor's frame, then the balls and the icons from the
 	// last panel up.
-	if (cursor < shown) {
+	const auto frameRound = [&](std::uint8_t at, bool grey, std::size_t firstCell) {
 		constexpr std::size_t kRow = 16;
 		formats::g2d::Palettes frameColors = art.spriteColors;
-		if (picked && frameColors.colors.size() >= 2 * kRow) {
+		if (grey && frameColors.colors.size() >= 2 * kRow) {
 			frameColors.colors.erase(frameColors.colors.begin(), frameColors.colors.begin() + kRow);
 		}
-		drawCellAt(out, art.cursor.cells, cursor == 0 ? 1 : 0, art.cursor.tiles, frameColors, kCursorAt[cursor][0],
-				 kCursorAt[cursor][1]);
+		drawCellAt(out, art.cursor.cells, firstCell + (at == 0 ? 1 : 0), art.cursor.tiles, frameColors, kCursorAt[at][0], kCursorAt[at][1]);
+	};
+	constexpr std::size_t kCursorCells = 0, kMarkedCells = 2;  // the first panel's is the second of each
+	if (cursor < shown && (!change || change->framed)) {
+		frameRound(cursor, picked, kCursorCells);
+	}
+	if (change && change->framed && change->from < shown) {
+		frameRound(change->from, false, kMarkedCells);
 	}
 	for (std::size_t n = count; n-- > 0;) {
 		if (members[n]) {
-			drawCellAt(out, art.ball.cells, n == cursor ? 1 : 0, art.ball.tiles, art.spriteColors, kBallAt[n][0], kBallAt[n][1]);
+			drawCellAt(out, art.ball.cells, n == cursor ? 1 : 0, art.ball.tiles, art.spriteColors, kBallAt[n][0] + panels[n].shift, kBallAt[n][1]);
 		}
 	}
 	for (std::size_t n = std::min(count, icons.size()); n-- > 0;) {
@@ -350,7 +360,7 @@ render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<
 			continue;
 		}
 		const std::uint8_t frame = frames[n] & 1;
-		std::int32_t x = kIconAt[n][0], y = kIconAt[n][1];
+		std::int32_t x = kIconAt[n][0] + panels[n].shift, y = kIconAt[n][1];
 		if (n == cursor) {
 			// The chosen icon sits 2 down and right, and hops while its animation moves (field-menus.md).
 			x += 2;
@@ -366,7 +376,7 @@ render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<
 	for (std::size_t n = 0; n < count; ++n) {
 		if (members[n] && members[n]->held != HeldMark::None) {
 			const std::size_t cell = members[n]->held == HeldMark::Mail ? 1 : 0;
-			drawCellAt(out, art.heldMark.cells, cell, art.heldMark.tiles, art.markColors, kIconAt[n][0] + kMarkFromIcon,
+			drawCellAt(out, art.heldMark.cells, cell, art.heldMark.tiles, art.markColors, kIconAt[n][0] + panels[n].shift + kMarkFromIcon,
 					 kIconAt[n][1] + kMarkFromIcon);
 		}
 	}

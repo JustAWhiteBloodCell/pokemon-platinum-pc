@@ -483,29 +483,6 @@ std::optional<FieldEntry> stepFieldMenu(FieldMenu &menu, const input::Actions &p
 	return std::nullopt;
 }
 
-MemberMenu memberMenuOf(std::uint8_t member, const sim::battle::Battler &b) {
-	MemberMenu out{member, {}, 0};
-	for (const std::uint16_t move : b.moves) {
-		const auto use = sim::partyUseOf(move);
-		if (use) {
-			out.uses.emplace_back(*use, move);
-		}
-	}
-	return out;
-}
-
-render::Picture memberMenuPicture(const MenuArt &art, const formats::Font &font,
-								  std::span<const std::vector<std::uint16_t>> rows, std::uint8_t cursor) {
-	render::Picture out = menuWindow(art, kMemberMenuColumns, static_cast<std::uint32_t>(2 * rows.size()));
-	for (std::size_t r = 0; r < rows.size(); ++r) {
-		writeLetters(out, font, rows[r], 8 + 12, 8 + 16 * static_cast<std::int64_t>(r), art.windowColors[1],
-					 art.windowColors[2]);
-	}
-	const std::uint16_t arrow = kMenuCursor;
-	writeLetters(out, font, std::span(&arrow, 1), 8, 8 + 16 * std::int64_t{cursor}, art.windowColors[1], art.windowColors[2]);
-	return out;
-}
-
 std::uint8_t fadeLevel(const script::Fade &fade) {
 	const std::uint32_t steps = std::max<std::uint32_t>(fade.steps, 1);
 	const std::uint32_t stepFrames = 2u * std::max<std::uint32_t>(fade.stepFrames, 1);

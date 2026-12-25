@@ -455,6 +455,9 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 			}
 		}
 	}
+	if (const auto pair = menus.takeSwitched()) {
+		failed(game.swapMembers(pair->first, pair->second));
+	}
 	if (auto team = menus.takeTeamPick()) {
 		failed(game.chooseTeam(std::move(*team)));
 	}

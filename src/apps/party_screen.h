@@ -101,6 +101,8 @@ struct PartyPanel {
 	std::uint8_t hpClass = 4;
 	// No HP bar's box: its tile row drawn as the plain row under it (404's pick, as the game's pictures show it).
 	bool noBar = false;
+	bool marked = false;  // one of the two that change places (party_member.h)
+	std::int32_t shift = 0;  // pixels to the right of its place
 };
 
 // A member's icon in `frame` (0 or 1) centred at (cx, cy), in its colour row.
@@ -115,6 +117,7 @@ void drawGenderSign(render::Picture &out, const PartyArt &art, bool female, std:
 // a member's at (0, 0) in the sheet for the first panel and (0, 6) for the others, in colour row 3 + panel, an empty
 // one's at (0, 12) as it is. A member's row is member 16's row 3, plus 4 for the cursor's and 2 for a fainted one,
 // with entries 9-12 from row 3, 4 or 5 by its HP class (green, yellow, red).
+// A marked one's row is 10.
 [[nodiscard]] render::Picture partyBackground(const PartyArt &art, std::span<const PartyPanel, 6> panels);
 
 // The party screen's background with each member's panel and words (BG layer 1): in tiles from the panel's place, the
@@ -127,11 +130,21 @@ void drawGenderSign(render::Picture &out, const PartyArt &art, bool female, std:
 // their top left 8 below each icon's centre, where it sits unchosen. `prompt`, the box's words when not the art's;
 // `picked`, the member at the cursor is picked: the cursor's frame takes the next colour row (grey for orange).
 // `noPrompt`: the box is not drawn (404's question replaces it, field-menus.md, The contest's pick). `confirmRow`: the
-// stop past the members is CONFIRM's (drawConfirmBox), CANCEL's box lit only on the stop after it.
+// stop past the members is CONFIRM's (drawConfirmBox), CANCEL's box lit only on the stop after it. `change`: two members
+// change places.
+struct PartyChange {
+	std::uint8_t from = 0;
+	std::optional<std::uint8_t> to;  // none: it is being picked
+	std::int32_t out = 0;            // with `to`: how far both panels are out at their column's side, in pixels
+	bool framed = true;              // the cursor's frame shows, and the thin one round `from`
+	bool marked = true;              // both panels are green
+	bool operator==(const PartyChange &) const = default;
+};
 [[nodiscard]] render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<PartyMemberShown>> members,
 										   std::uint8_t cursor, std::span<const PartyIcon *const> icons = {},
 										   std::array<std::uint8_t, 6> frames = {},
 										   const std::vector<std::uint16_t> *prompt = nullptr, bool picked = false,
-										   bool noPrompt = false, bool confirmRow = false);
+										   bool noPrompt = false, bool confirmRow = false,
+										   const std::optional<PartyChange> &change = std::nullopt);
 
 }  // namespace pt::apps

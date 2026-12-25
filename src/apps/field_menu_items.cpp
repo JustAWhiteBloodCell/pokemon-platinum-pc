@@ -667,37 +667,7 @@ bool FieldMenus::stepPartyAndBag(const Game &game, const input::Actions &pressed
 		}
 		return true;
 	}
-	if (memberMenu_) {
-		using input::Action;
-		MemberMenu &m = *memberMenu_;
-		++partyFrames_;
-		const auto rows = static_cast<std::uint8_t>(m.uses.size() + 1);
-		const std::uint8_t before = m.cursor;
-		// The mouse: the menu's window at the picture's bottom right, a row 16 high from 8 under its top.
-		const int top = pointing::kHeight - static_cast<int>(2 * rows + 2) * 8 + 8;
-		const int left = pointing::kWidth - static_cast<int>(kMemberMenuColumns + 2) * 8;
-		input::Actions keys = pressed;
-		for (std::uint8_t k = 0; k < rows; ++k) {
-			if (pointing::clickedIn({left, top + 16 * k, pointing::kWidth - left, 16}, pointer_)) {
-				m.cursor = k;
-				keys = pointing::with(keys, Action::Confirm);
-			}
-		}
-		if (input::has(keys, Action::Up)) {
-			m.cursor = static_cast<std::uint8_t>((m.cursor + rows - 1) % rows);
-		}
-		if (input::has(keys, Action::Down)) {
-			m.cursor = static_cast<std::uint8_t>((m.cursor + 1) % rows);
-		}
-		const bool confirm = input::has(keys, Action::Confirm);
-		if (m.cursor != before || input::has(keys, Action::Cancel) || confirm) {
-			sounds_.push_back(kChoiceSound);
-		}
-		if (input::has(keys, Action::Cancel) || (confirm && m.cursor + 1 == rows)) {
-			memberMenu_.reset();
-		} else if (confirm) {
-			picked_ = {m.uses[m.cursor].first, m.member};
-		}
+	if (stepMemberMenu(game, pressed)) {
 		return true;
 	}
 	if (contestMenu_) {
@@ -746,7 +716,7 @@ bool FieldMenus::stepPartyAndBag(const Game &game, const input::Actions &pressed
 			partyCursor_.reset();
 			fieldBack_ = true;
 		} else if (pick) {
-			memberMenu_ = memberMenuOf(cursor, party[cursor]);
+			memberMenu_ = memberMenuOf(cursor, party[cursor], game.state().zone);
 			sounds_.push_back(kChoiceSound);
 		}
 		return true;

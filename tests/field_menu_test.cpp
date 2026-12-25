@@ -250,6 +250,7 @@ void playersRom() {
 	PT_CHECK(apps::readBoardPicture(fs::Tree(*image), 0, 0).has_value() && !apps::readBoardPicture(fs::Tree(*image), 2, 0));
 	drawnInPlay(*image);
 	partyUses(*image);
+	switchInPlay(*image);
 	flyByMap(*image);
 	townMapView(*image);
 	bagPick(*image);
@@ -294,6 +295,7 @@ int main() {
 	iconFrames();
 	board();
 	overlaysInOrder();
+	memberRows();
 	playersRom();
 	return test::finish("field_menu_test");
 }

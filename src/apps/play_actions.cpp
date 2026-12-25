@@ -445,6 +445,17 @@ std::array<std::uint8_t, sim::medicine::kMoves> Game::fullPp(std::uint8_t member
 	return out;
 }
 
+rom::Result<void> Game::swapMembers(std::uint8_t one, std::uint8_t other) {
+	if (one >= wild_.party.size() || other >= wild_.party.size()) {
+		return std::unexpected(Error{std::format("SWITCH: members {} and {} of {}", one, other, wild_.party.size())});
+	}
+	if (wild_.battle || wild_.doubles || wild_.evolving || !wild_.learning.empty() || wild_.levelled != 0) {
+		return std::unexpected(Error{"SWITCH: a battle, or what follows it, is on"});
+	}
+	std::swap(wild_.party[one], wild_.party[other]);
+	return {};
+}
+
 rom::Result<void> Game::useMedicine(std::uint8_t member, std::uint16_t item, std::uint8_t slot) {
 	if (member >= wild_.party.size() || item >= wildWorld_->items.size()) {
 		return std::unexpected(Error{"USE: no party member " + std::to_string(member) + " or item " + std::to_string(item)});

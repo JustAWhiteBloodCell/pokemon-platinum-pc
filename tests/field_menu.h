@@ -70,9 +70,11 @@ inline std::size_t differing(const render::Picture &drawn, const render::Picture
 }
 
 // The cases with the player's ROM, each described where it is defined; playersRom runs them.
-void overlaysInOrder();
 void drawnInPlay(const rom::Image &image);
 void partyUses(const rom::Image &image);
+void overlaysInOrder();
+void memberRows();
+void switchInPlay(const rom::Image &image);
 void hatchInPlay(const rom::Image &image, bool yes);
 void contestInPlay(const rom::Image &image);
 void fameInPlay(const rom::Image &image);

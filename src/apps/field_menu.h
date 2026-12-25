@@ -14,6 +14,7 @@
 
 #include "apps/pointing_script.h"
 #include "apps/party_give.h"
+#include "apps/party_member.h"
 #include "apps/party_machine.h"
 #include "apps/party_medicine.h"
 #include "apps/party_screen.h"
@@ -201,21 +202,7 @@ inline constexpr std::uint32_t kFloorBoxColumns = 11, kFloorBoxRows = 4;
 // Each zone's place byte (+0x12 of its header): the entry of bank 433 that names it.
 [[nodiscard]] rom::Result<std::vector<std::uint8_t>> placesOfZones(const fs::Tree &tree);
 
-// The party screen's menu for a member (field-menus.md, Party screen, A member's menu): the member's field moves that
-// play makes (sim::partyUseOf) with their move numbers, then CANCEL.
-struct MemberMenu {
-	std::uint8_t member = 0;
-	std::vector<std::pair<sim::PartyUse, std::uint16_t>> uses;
-	std::uint8_t cursor = 0;
-	bool operator==(const MemberMenu &) const = default;
-};
-[[nodiscard]] MemberMenu memberMenuOf(std::uint8_t member, const sim::battle::Battler &b);
-// Bank 648 holds the moves' names (as battle_screen.h).
-inline constexpr std::uint16_t kMoveNameBank = 648;
-// The member menu's window: 9 tiles wide, two rows of tiles an entry, at the screen's bottom right.
-inline constexpr std::uint32_t kMemberMenuColumns = 9;
-[[nodiscard]] render::Picture memberMenuPicture(const MenuArt &art, const formats::Font &font,
-												std::span<const std::vector<std::uint16_t>> rows, std::uint8_t cursor);
+inline constexpr std::uint16_t kMoveNameBank = 648;  // the moves' names (as battle_screen.h)
 
 // 187's screen for a member (field-menus.md, Naming a member): the naming screen with the member's icon left of the
 // name's window and its gender sign right of it (none for no sign), darkened by `levels`.
@@ -285,6 +272,9 @@ public:
 	[[nodiscard]] bool takePartySummary() { return std::exchange(partySummary_, false); }
 	// The member menu while it is open over the party screen.
 	[[nodiscard]] const std::optional<MemberMenu> &memberMenu() const { return memberMenu_; }
+	// SWITCH while it goes on, and the two members that changed places since the last call (Game::swapMembers).
+	[[nodiscard]] const std::optional<PartySwitch> &switching() const { return switch_; }
+	[[nodiscard]] std::optional<std::pair<std::uint8_t, std::uint8_t>> takeSwitched() { return std::exchange(switched_, std::nullopt); }
 	// 404's menu for a member while it is open over its party screen (field-menus.md, The contest's pick).
 	[[nodiscard]] const std::optional<ContestMenu> &contestMenu() const { return contestMenu_; }
 	// A field move picked in the member menu since the last call, and the member: the caller asks the game's check
@@ -511,6 +501,11 @@ private:
 	std::optional<std::optional<std::uint8_t>> partyPick_;  // 677's answer, until stepMenusInPlay takes it
 	bool partySummary_ = false;                             // with partyPick_: 404's SUMMARY
 	std::optional<MemberMenu> memberMenu_, memberDrawn_;
+	std::optional<std::uint8_t> memberAsked_;  // the menu's member as the party's picture was drawn
+	std::optional<PartySwitch> switch_, switchDrawn_;
+	std::optional<std::pair<std::uint8_t, std::uint8_t>> switched_;
+	bool stepMemberMenu(const Game &game, const input::Actions &pressed);  // and SWITCH; whether they had the frame
+	std::optional<MemberArt> memberArt_;  // read as the menu first opens
 	std::optional<ContestArt> contestArt_;  // read as 404's screen is first drawn
 	std::optional<ContestMenu> contestMenu_;
 	std::optional<std::optional<ContestMenu>> contestDrawn_;  // the menu the party's picture was drawn with

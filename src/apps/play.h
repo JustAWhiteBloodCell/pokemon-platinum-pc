@@ -241,6 +241,9 @@ public:
 	// GIVE (field-menus.md, Giving an item): 1 of `item` leaves the bag for party member `member`, whose old item goes
 	// back into the bag. Refused, and nothing changes, when the bag holds none or the old item does not fit.
 	[[nodiscard]] rom::Result<void> giveItem(std::uint8_t member, std::uint16_t item);
+	// SWITCH (field-menus.md, Switching two members): two party members change places. Refused while a battle or an
+	// evolution is on or a move waits to be learnt, as these name members by their place.
+	[[nodiscard]] rom::Result<void> swapMembers(std::uint8_t one, std::uint8_t other);
 	// USE on medicine for party member `member` (field-menus.md, Medicine), a PP item for its move in `slot`: its effect
 	// is made (sim::medicine::effect), and one item leaves the bag, but for Sacred Ash, taken after its last member. An
 	// error where it would have no effect.

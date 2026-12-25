@@ -485,9 +485,13 @@ void partyUses(const rom::Image &image) {
 	if (!menus->memberMenu()) {
 		return;
 	}
-	const std::vector<std::pair<sim::PartyUse, std::uint16_t>> uses{
-		{sim::PartyUse::Flash, 148}, {sim::PartyUse::Fly, 19}, {sim::PartyUse::Teleport, 100}};
-	PT_CHECK(menus->memberMenu()->uses == uses);
+	using apps::MemberItem;
+	const std::vector<apps::MemberRow> rows{{MemberItem::Move, sim::PartyUse::Flash, 148},
+											{MemberItem::Move, sim::PartyUse::Fly, 19},
+											{MemberItem::Move, sim::PartyUse::Teleport, 100},
+											{MemberItem::Switch},
+											{MemberItem::Cancel}};
+	PT_CHECK(menus->memberMenu()->rows == rows);
 	PT_CHECK(press(input::Action::Down) && press(input::Action::Down) && press(input::Action::Confirm));
 	const auto picked = menus->takeUse();
 	PT_CHECK(picked == (std::pair{sim::PartyUse::Teleport, std::uint8_t{0}}) && menus->memberMenu());
