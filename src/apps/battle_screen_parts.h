@@ -123,8 +123,9 @@ constexpr std::uint32_t kAnimationLead = 10, kCryWaitFrames = 28;
 // to 85 (a guess for the moves not run).
 constexpr std::uint32_t kAfterLastSound = 25;
 
-// Frames between a double battle's two foes' cries as it opens: ours, not measured.
-constexpr std::uint32_t kDoubleCryGap = 30;
+// Frames between a double battle's two foes' balls as it opens, and so their cries (battle-view.md, The delay before a
+// cry).
+constexpr std::uint32_t kDoubleCryGap = 25;
 
 // A hit's sound by its effectiveness (play-audio.md, Hits).
 constexpr std::uint16_t kHitSound = 1790, kNotVeryHitSound = 1789, kSuperHitSound = 1788;
@@ -332,8 +333,9 @@ inline void playThrow(BattleScreen &screen, const sim::battle::Turn::Throw &thro
 		events.emplace_back(end, sound(kBreakSound));
 		events.emplace_back(end + kOutAfterBreak, Beat{Beat::Kind::Foe, 0, 0, 0, 0, 0, 0, 1});
 		const Battler &foe = screen.shown.battlers[1];
-		events.emplace_back(end + kOutAfterBreak + kGrownAt, cry(cryOf(foe), appearingCry(foe), 1));
-		end += kBreakAfterLine;
+		const std::uint32_t late = cryWait(pacing, foe.species, 1);
+		events.emplace_back(end + kOutAfterBreak + kGrownAt + late, cry(cryOf(foe), appearingCry(foe), 1));
+		end += kBreakAfterLine + late;
 	}
 	std::uint32_t now = 0;
 	for (const auto &[at, beat] : events) {

@@ -352,9 +352,9 @@ struct BattleCursors {
 // The target grid by cursor: top left, top right, bottom left, bottom right.
 inline constexpr std::array<std::uint8_t, 4> kDoubleTargets{3, 1, 0, 2};
 
-// The foes' cries as a double battle opens, before its other beats: battler 1's, a wait, battler 3's (play-audio.md,
-// Cries).
-void cryFoes(DoubleScreen &screen);
+// The foes' cries as a double battle opens, before its other beats, each after its species' delay and battler 3's a
+// ball later (play-audio.md, Cries).
+void cryFoes(DoubleScreen &screen, const Pacing &pacing);
 
 // The screen for a double battle that has begun: the menu for the first standing battler. The opening's lines are
 // not played (O84).

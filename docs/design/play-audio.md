@@ -271,7 +271,7 @@ The battle screen asks for them with Cry beats, which take no frame (battle-view
 opens (mode 11 at half its HP or less, else 0), the fighter after "Go!" as it opens and as it is switched in, and a
 fainting battler (mode 5) before the faint's wait; `BattlePlay::cries` gives them to the cue. Where each falls among
 the screen's beats is ours, not measured against the game's frames. A double battle asks for its foes' cries as it
-opens, battler 1's and battler 3's 30 frames later (`cryFoes`; the gap is ours), a replacement's after "Go!", and a
+opens (`cryFoes`: battler 3's ball opens 25 frames after battler 1's, battle-view.md), a replacement's after "Go!", and a
 fainting battler's; a cry's pan is by the battler's side.
 `battle_screen_test` checks the beats.
 

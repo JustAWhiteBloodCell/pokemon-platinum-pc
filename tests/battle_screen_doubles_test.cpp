@@ -92,9 +92,19 @@ void doubles() {
 	PT_CHECK(u.beats[5].side == 1 && u.beats[5].entry == apps::kCryFaint);
 	PT_CHECK(u.beats[0].side == 2 && u.beats[7].side == 1 && u.beats[8].side == 0 && u.beats[8].number == 30 && u.beats[10].number == 7);
 	apps::DoubleScreen opening = apps::openDouble(state, d);
-	apps::cryFoes(opening);
+	apps::cryFoes(opening, pacing);
 	PT_CHECK(opening.beats.size() == 3 && opening.beats[0].kind == K::Cry && opening.beats[0].side == 1 &&
-			 opening.beats[1].kind == K::Wait && opening.beats[2].side == 3);
+			 opening.beats[1].kind == K::Wait && opening.beats[1].frames == 25 && opening.beats[2].side == 3);
+	// Battler 1's species cries late, after battler 3's.
+	apps::Pacing slow;
+	sim::battle::BattleState late = state;
+	late.battlers[1].species = 2;
+	late.battlers[3].species = 1;
+	slow.cryDelays = {{}, {}, {.front = 20, .back = 0}};
+	opening = apps::openDouble(late, d);
+	apps::cryFoes(opening, slow);
+	PT_CHECK(opening.beats.size() == 4 && opening.beats[0].frames == 25 && opening.beats[1].side == 3 &&
+			 opening.beats[2].frames == 14 && opening.beats[3].side == 1);
 	PT_CHECK(u.shown.battlers[1].hp == 15 && u.shown.battlers[0].level == 6);
 	std::uint32_t frames = 0;
 	while (u.menu == apps::BattleMenu::None && !u.done && frames < 100000) {

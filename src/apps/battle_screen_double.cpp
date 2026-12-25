@@ -232,11 +232,19 @@ DoubleScreen openDouble(const BattleState &state, const sim::battle::Data &data)
 	return screen;
 }
 
-void cryFoes(DoubleScreen &screen) {
-	const auto &foes = screen.shown.battlers;
-	screen.beats.push_front(cry(cryOf(foes[3]), appearingCry(foes[3]), 3));
-	screen.beats.push_front(wait(kDoubleCryGap));
-	screen.beats.push_front(cry(cryOf(foes[1]), appearingCry(foes[1]), 1));
+void cryFoes(DoubleScreen &screen, const Pacing &pacing) {
+	const auto due = [&](std::uint8_t b) { return cryWait(pacing, screen.shown.battlers[b].species, b) + (b == 3 ? kDoubleCryGap : 0); };
+	const std::uint8_t first = due(3) < due(1) ? 3 : 1;
+	std::uint32_t now = 0;
+	std::vector<Beat> beats;
+	for (const std::uint8_t b : {first, static_cast<std::uint8_t>(first ^ 2)}) {
+		if (due(b) > now) {
+			beats.push_back(wait(due(b) - now));
+			now = due(b);
+		}
+		beats.push_back(cry(cryOf(screen.shown.battlers[b]), appearingCry(screen.shown.battlers[b]), b));
+	}
+	screen.beats.insert(screen.beats.begin(), beats.begin(), beats.end());
 }
 
 void showDrain(DoubleScreen &screen, const DrainClock &clock) {

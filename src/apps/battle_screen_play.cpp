@@ -201,7 +201,7 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 	if (!doubleScreen_) {
 		const sim::battle::BattleState &state = *game.doubles();
 		DoubleScreen opened = openDouble(state, data_);
-		cryFoes(opened);
+		cryFoes(opened, pacing_);
 		const Game::BattlePlace place = game.battlePlace();
 		auto ground = assets::battleBackground(*tree_, place.background, place.time);
 		if (!ground) {

@@ -358,8 +358,11 @@ within a frame: eight wild battles, the foes' bytes 0, 10 and 12 and the player'
 Pokémon of six trainers, bytes 0, 7, 12, 13 and 15. `view_battle_next.py` finds the same bytes in use for a trainer's
 next Pokémon and for the one the player sends in after a faint, in single and double battles, within 3 frames; the
 player's switch by choice was not run and is `likely`. What follows waits for the cry and the front animation, which
-differ by species (49 to 123 frames after the cry to a wild one's line); ours is one time after every cry. A double
-battle's opening and a Pokémon that breaks out of a ball do not have the delay yet.
+differ by species (49 to 123 frames after the cry to a wild one's line); ours is one time after every cry. One that
+breaks out of a ball cries 18 frames after the break's sound, and the delay later: `confirmed` to within a frame for
+seven species with the bytes 0, 10, 13 and 15, written over the wild one's; its line then comes 52 to 108 frames after
+the cry, ours 62. As a double battle opens, the second ball of a side opens 25 frames after the first, and each cries 18
+frames after its own ball, the player's first 22, and the delay later: four battles, each cry within 2 frames.
 
 **The player's switch** (`apps::OwnSwitch`, `playSwitch`), in a single battle. In frames from each part's start:
 
