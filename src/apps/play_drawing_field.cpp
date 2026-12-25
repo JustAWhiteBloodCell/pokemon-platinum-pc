@@ -94,6 +94,16 @@ rom::Result<void> PlayDrawing::drawWalkways(std::uint16_t zone) {
 	return {};
 }
 
+convert::ViewAxes viewFrom(const std::array<float, 3> &o) {
+	const float length = std::hypot(o[1], o[2]), distance = std::hypot(o[0], o[1], o[2]);
+	convert::ViewAxes view;
+	view.back = {o[0] / distance, o[1] / distance, o[2] / distance};
+	view.up = {0, o[2] / length, -o[1] / length};
+	view.right = {view.up[1] * view.back[2] - view.up[2] * view.back[1], view.up[2] * view.back[0] - view.up[0] * view.back[2],
+				  view.up[0] * view.back[1] - view.up[1] * view.back[0]};
+	return view;
+}
+
 rom::Result<void> PlayDrawing::drawBreak(const sim::FieldState &state) {
 	if (!shownBreak_ || shownBreak_->kind >= script::breakKinds) {
 		return {};
@@ -105,13 +115,7 @@ rom::Result<void> PlayDrawing::drawBreak(const sim::FieldState &state) {
 		breakCamera_ = camera_.offset;
 	}
 	if (!breakFrames_.contains(kind)) {
-		const auto &o = camera_.offset;
-		const float length = std::hypot(o[1], o[2]), distance = std::hypot(o[0], o[1], o[2]);
-		convert::ViewAxes view;
-		view.back = {o[0] / distance, o[1] / distance, o[2] / distance};
-		view.up = {0, o[2] / length, -o[1] / length};
-		view.right = {view.up[1] * view.back[2] - view.up[2] * view.back[1], view.up[2] * view.back[0] - view.up[0] * view.back[2],
-					  view.up[0] * view.back[1] - view.up[1] * view.back[0]};
+		const convert::ViewAxes view = viewFrom(camera_.offset);
 		// Cut's model and animations, and Rock Smash's, which kind 2 shares (field-moves.md, Break).
 		static constexpr std::uint32_t cut[] = {0, 1, 2}, rock[] = {4, 5, 6, 7};
 		auto scene = kind == 0 ? assets::loadPosedModel(tree_, store_, kBreakArchive, 3, cut, &view)
@@ -495,6 +499,9 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	}
 	if (auto covered = drawCovers(state, focus, kRadius); !covered) {
 		return std::unexpected(covered.error());
+	}
+	if (auto grass = drawGrass(state, focus, kRadius); !grass) {
+		return std::unexpected(grass.error());
 	}
 	if (auto patches = drawPatches(state); !patches) {
 		return std::unexpected(patches.error());

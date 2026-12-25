@@ -136,8 +136,8 @@ the routines. Item 431. A draw's percent is draw / 656; "one in n" is draw / (0x
 - **Its music** (`look`): sequence 1150 starts 2 frames after the effect and still plays when the shakes are over.
 - **Its pictures** (`confirmed`, `look pictures`: the engine's pictures beside the game's on one tile, by eye, the first
   three of each look): model 0x54 of fldeff.narc with keys 0xAB and textures 1 (kind 0), 0xAC and 2 (kind 1) or 0xAD
-  and 3 (shiny). The engine's tuft is a pixel higher against the ground than the game's (why is not known; the explainer reads its place as 9 units
-  south of its tile's corner and 1 up, where ours is at 8: `likely`).
+  and 3 (shiny). It lies 9 units south of its tile's corner: of eight places tried
+  in the engine the only one whose picture falls where the game's does (108 of 115 pixels).
 - **Lists of picture keys** (`confirmed`: `tools/re/check_picture_keys.py` reads all 12 members of fldeff.narc with no
   tag): a u32 count, that many u16 frames that rise from 0, then a byte a key for the texture and one for the palette,
   by their places in the texture member. The three above end at 40, 24 and 39.

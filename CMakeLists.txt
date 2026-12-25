@@ -522,6 +522,7 @@ add_test(NAME day_care COMMAND day_care_test)
 # The first playable build: the field, the zone around the player and the player (docs/design/play.md).
 add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_zone_music.cpp src/apps/play_actions.cpp src/apps/play_battle.cpp
 	src/apps/play_drawing.cpp src/apps/play_drawing_field.cpp src/apps/play_drawing_league.cpp src/apps/play_drawing_marks.cpp
+	src/apps/play_drawing_grass.cpp src/apps/play_grass.cpp
 	src/apps/play_drawing_water.cpp src/apps/play_drawing_bags.cpp src/apps/play_drawing_floating.cpp src/apps/play_drawing_canalave.cpp src/apps/play_message.cpp
 	src/apps/play_berries.cpp src/apps/play_roamers.cpp src/apps/play_party.cpp src/apps/play_contest.cpp
 	src/apps/play_save.cpp src/apps/play_watch.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp src/apps/play_step_end.cpp src/apps/play_tv.cpp src/apps/play_heard.cpp src/apps/play_mud.cpp src/apps/play_drop.cpp src/apps/play_fishing.cpp src/apps/play_radar.cpp src/apps/play_journal.cpp
@@ -545,7 +546,8 @@ target_link_libraries(pt_walk_distortion PRIVATE pt_play_core)
 add_executable(play_test tests/play_test.cpp tests/play_battle_test.cpp tests/play_berries_test.cpp tests/play_field_test.cpp tests/play_passage_test.cpp tests/play_companion_test.cpp
 	tests/play_saves_test.cpp
 	tests/play_screens_test.cpp tests/play_day_care_test.cpp tests/play_scripts_test.cpp tests/play_served_test.cpp tests/play_talk_test.cpp tests/play_distortion_test.cpp
-	tests/play_map_block_test.cpp tests/play_boxes_test.cpp tests/play_frontier_test.cpp tests/play_drop_test.cpp tests/play_radar_test.cpp)
+	tests/play_map_block_test.cpp tests/play_boxes_test.cpp tests/play_frontier_test.cpp tests/play_drop_test.cpp tests/play_radar_test.cpp
+	tests/play_grass_test.cpp)
 target_link_libraries(play_test PRIVATE pt_play_core pt_play_notice pt_field_menu pt_swirl_screen pt_poketch_view)
 target_compile_definitions(play_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 # The longest test by far, so its cases run in parts side by side. It draws on a software device too.

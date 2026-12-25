@@ -620,6 +620,7 @@ void playersRom(Part &part) {
 	part.run(cutAndSmash, *image, options);
 	part.run(companionPair, *image, options);
 	part.run(pokeRadar, *image, options);
+	part.run(grassInPlay, *image, options);
 	part.run(servedAtOnce);
 	part.run(swirlServed);
 	part.run(frontierGiven);
@@ -706,6 +707,7 @@ int main(int argc, char **argv) {
 	part.run(focus);
 	part.run(tour);
 	part.run(messageBox);
+	part.run(grassUnderfoot);
 	part.run(frontierSceneChange);
 	part.run(frontierSceneText);
 	part.run(frontierBattle);

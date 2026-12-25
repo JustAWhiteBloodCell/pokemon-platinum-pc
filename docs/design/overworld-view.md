@@ -204,7 +204,7 @@ order for them, and which building texture set an area takes, are still a `guess
 
 ## Grass over the legs
 
-What the game draws; the engine does not yet (O276). In grass, a card stands in front of everyone's legs. `confirmed`
+In grass, a card stands in front of everyone's legs. `confirmed`
 by `tools/harness/character_grass.py` (its eight cases and their pictures) where nothing else is said; the models are
 the explainer's reading (`likely`).
 
@@ -216,13 +216,18 @@ the explainer's reading (`likely`).
 
 - **Where**: on the tile, not on the person. Its foot is 8 units east and 18 south of the tile's north-west corner on
   the ground, 10 south of a person's middle, so it is nearer and hides the legs. Marsh grass: 7.5, 13 and 8 lower.
-- **When**: as a step onto the tile begins, it starts with the rustle. Someone who stands in grass as the zone loads
-  has the still picture at once.
+- **When**: as a step onto the tile begins, it starts with the rustle; in the picture it shows, and the card of the
+  tile left goes, 2 frames into the step (our walk beside the game's, to the picture). Someone who stands in grass as
+  the zone loads has the still picture at once.
 - **How long**: until the person starts to leave the tile, but never before the rustle ends. A walked step is 16
   frames, so a walker has one still rustling behind them.
 - **For whom**: everyone, walking, running or on the bicycle (all seen for the player, walking for another person), and
   the player with the hidden bit 0x200 set too.
 - `likely`, not run: landing from a jump starts tall grass's rustle, and no other grass's.
+
+The engine: `GrassUnderfoot` (`src/apps/play_grass.h`) follows everyone's tiles from picture to picture and holds the
+cards, `PlayDrawing::drawGrass` draws them. Only the drawing keeps this: after a load, a rewind or another zone the
+cards are made anew, without those still rustling behind someone. Reflections are of the people alone.
 
 ## Translucent parts last
 

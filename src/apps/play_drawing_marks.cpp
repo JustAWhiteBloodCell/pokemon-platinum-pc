@@ -99,7 +99,10 @@ rom::Result<void> PlayDrawing::drawPatches(const sim::FieldState &state) {
 		}
 		sim::Person where;
 		where.x = patch.x, where.z = patch.z, where.y = state.y;
-		const auto at = focusOf(where);
+		auto at = focusOf(where);
+		for (std::size_t k = 0; k < at.size(); ++k) {
+			at[k] += kPatchPlace[k];
+		}
 		auto frame = effectFrame(kPatchModel, kPatchLooks[look], step);
 		if (!frame) {
 			return std::unexpected(frame.error());

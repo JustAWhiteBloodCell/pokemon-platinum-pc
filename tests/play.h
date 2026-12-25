@@ -121,6 +121,9 @@ void cutAndSmash(const rom::Image &image, const apps::PlayOptions &base);
 void companionPair(const rom::Image &image, const apps::PlayOptions &base);
 // The Poké Radar on Route 201 (play_radar_test.cpp).
 void pokeRadar(const rom::Image &image, const apps::PlayOptions &base);
+// The grass before people's legs (play_grass_test.cpp).
+void grassUnderfoot();
+void grassInPlay(const rom::Image &image, const apps::PlayOptions &base);
 void servedAtOnce();
 void towerRest();
 void frontierGiven();

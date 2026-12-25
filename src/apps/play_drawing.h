@@ -1,7 +1,9 @@
 #pragma once
 
+#include "apps/play_grass.h"
 #include "apps/play_message.h"
 #include "assets/field_light.h"
+#include "convert/model.h"
 #include "sim/distortion.h"
 #include "sim/map_block.h"
 
@@ -47,9 +49,10 @@ inline constexpr std::uint32_t kFirstCoverModel = 103;
 // fldeff.narc.
 inline constexpr std::uint32_t kSnowballModel = 78, kSnowballBreaking = 165;
 // A patch of the Poké Radar's shaking grass (re/encounters.md, The Poké Radar): a model of fldeff.narc and, by
-// sim::radar::Shake, its pattern animation and its textures.
+// sim::radar::Shake, its pattern animation and its textures. It lies a little south of the tile's middle.
 inline constexpr std::uint32_t kPatchModel = 0x54;
 inline constexpr std::array<std::array<std::uint32_t, 2>, 3> kPatchLooks{{{0xAB, 1}, {0xAC, 2}, {0xAD, 3}}};
+inline constexpr std::array<float, 3> kPatchPlace{0, 0, 1};
 [[nodiscard]] float hopHeight(std::uint16_t frame);
 // A ledge's jump: the player's height in pixels on frame `frame` of the jump (field-movement.md, Ledges).
 [[nodiscard]] float jumpHeight(std::uint16_t frame);
@@ -79,6 +82,8 @@ inline constexpr std::uint8_t kReflectionShade = 25, kShadeFull = 31;
 // The player's place in model units (a tile is 16), from sim::position, drawn shifted by 107's `drawShift`.
 std::array<float, 3> focusOf(const sim::FieldState &state);
 std::array<float, 3> focusOf(const sim::Person &person);
+// The axes of a camera that looks from `offset` at the origin, for what faces it.
+[[nodiscard]] convert::ViewAxes viewFrom(const std::array<float, 3> &offset);
 
 // The zone around the player and its characters, made ready for one renderer. The cells near the player, and the
 // characters their people wear, are made on a worker thread ahead of need: when the player nears the edge of what is
@@ -162,6 +167,8 @@ public:
 	// before it ended can go, for the device is done with them.
 	void pictureEnded();
 	const std::vector<std::string> &notes() const { return notes_; }
+	// The grass before people's legs in the last picture.
+	const std::vector<GrassCard> &grass() const { return grass_.cards(); }
 
 	// Cells within this distance of the player are drawn. Making the next ones starts when the player has gone a
 	// quarter of it from where the loaded ones were made around; they are needed at half.
@@ -234,6 +241,8 @@ private:
 	rom::Result<void> drawCovers(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
 	// Draws the Poké Radar's patches as they shake (re/encounters.md, The Poké Radar).
 	rom::Result<void> drawPatches(const sim::FieldState &state);
+	// Draws the grass before people's legs near `focus`, loading each kind the first time.
+	rom::Result<void> drawGrass(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
 	// Draws the snowballs near `focus`, whole and breaking, loading their model the first time.
 	rom::Result<void> drawSnowballs(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
 	// Draws the walkway props shown, loading their models with the zone's textures the first time.
@@ -373,6 +382,9 @@ private:
 	std::vector<std::uint32_t> batchCount_;
 	std::optional<script::Break> shownBreak_;
 	std::optional<script::PersonShake> shownShake_;
+	GrassUnderfoot grass_;
+	std::map<Grass, std::vector<Frame>> grassFrames_;
+	std::array<float, 3> grassCamera_{};  // the camera's offset grassFrames_ face
 	std::map<std::uint8_t, std::vector<Frame>> breakFrames_;  // by kind
 	std::array<float, 3> breakCamera_{};  // the camera's offset breakFrames_ face
 	std::optional<std::vector<Frame>> surfRide_;  // loaded when first needed
