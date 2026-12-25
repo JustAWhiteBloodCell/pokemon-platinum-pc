@@ -62,6 +62,9 @@ inline constexpr std::array<float, 3> kPatchPlace{0, 0, 1};
 [[nodiscard]] float hopHeight(std::uint16_t frame);
 // A ledge's jump: the player's height in pixels on frame `frame` of the jump (field-movement.md, Ledges).
 [[nodiscard]] float jumpHeight(std::uint16_t frame);
+// How far below the ground a person standing on a tile of `behaviour` is drawn: in mud and deep snow (field-movement.md,
+// Sunk in mud and snow). `isFree`: the presses freed them from deep mud.
+[[nodiscard]] float sunkBy(std::uint8_t behaviour, bool isFree);
 
 // A person's reflection (re/field-moves.md, Reflections): the person's own picture hung upside down below a
 // reflective tile, darker, a little north of the feet, by the kind the tile's behaviour gives.
@@ -204,6 +207,8 @@ public:
 	// (play.md, O31).
 	static constexpr float kCharacterForward = 6;
 	static constexpr float kCharacterNearer = 16;
+	// The same in mud and deep snow, so that the ground hides as many rows of the sprite as the game's.
+	static constexpr float kSunkNearer = 10;
 	// When false, every load is made on the spot, as before O30: for measuring the difference.
 	bool ahead = true;
 
@@ -278,6 +283,8 @@ private:
 	// Notes a start of the field (`started_`), as fieldLeft() and warps have it.
 	void startField(const sim::FieldState &state, std::uint16_t grid);
 	// The scene's movers in view, each at its pose of the frame.
+	// The same for the tile at x, z.
+	rom::Result<float> sunkAt(std::uint16_t zone, std::int32_t x, std::int32_t z, bool isFree);
 	rom::Result<void> drawMovers(const sim::FieldState &state, const render::Matrix &view);
 	// Starts the slope the player steps onto, if any.
 	rom::Result<void> stepOnSlope(const sim::FieldState &state);

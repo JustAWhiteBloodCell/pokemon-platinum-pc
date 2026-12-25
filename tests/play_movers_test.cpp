@@ -123,6 +123,33 @@ void slopePlays(const rom::Image &image, const fs::Tree &tree, const apps::PlayO
 	PT_CHECK(stepped->shown(kLast + 1) == placed->shown(kLast + 1));
 }
 
+// Mud and deep snow hide the feet (tools/harness/character_sunk.py): more of a player held in deep mud than of one the
+// presses freed, on the same tile of Route 212 (zone 371).
+void sunkInMud(const rom::Image &image, const fs::Tree &tree, const apps::PlayOptions &base) {
+	PT_CHECK(apps::sunkBy(0xA4, false) == 12 && apps::sunkBy(0xA6, true) == 12 && apps::sunkBy(0xA5, false) == 14);
+	PT_CHECK(apps::sunkBy(0xA7, false) == 14 && apps::sunkBy(0xA7, true) == 0 && apps::sunkBy(0xA5, true) == 0);
+	PT_CHECK(apps::sunkBy(0xA1, false) == 12 && apps::sunkBy(0xA2, false) == 14 && apps::sunkBy(0xA3, true) == 16);
+	PT_CHECK(apps::sunkBy(0xA8, false) == 0 && apps::sunkBy(0x02, false) == 0);
+	auto stage = stageAt(image, tree, base, 371, {531, 845});
+	if (!stage) {
+		return;
+	}
+	stage->state.mud = 1;
+	const auto held = stage->shown(kStart);
+	stage->state.mud = 0;
+	const auto freed = stage->shown(kStart);
+	PT_CHECK(held != freed);
+	// The hat's red is seen in both, and the shoes' row only of the freed one: 15 rows of the sprite are left.
+	constexpr std::size_t kWide = 256, kMiddle = 128, kHat = 88, kShoes = 104, kChannels = 4;
+	const auto rowOf = [&](const std::vector<std::uint8_t> &picture, std::size_t y) {
+		const auto first = picture.begin() + static_cast<std::ptrdiff_t>((y * kWide + kMiddle - 8) * kChannels);
+		return std::vector<std::uint8_t>(first, first + 16 * kChannels);
+	};
+	stage->state.unseen = true;
+	const auto empty = stage->shown(kStart);
+	PT_CHECK(rowOf(held, kHat) != rowOf(empty, kHat) && rowOf(held, kShoes) == rowOf(empty, kShoes));
+}
+
 }  // namespace
 
 void modelsMove(const rom::Image &image, const apps::PlayOptions &base) {
@@ -130,6 +157,7 @@ void modelsMove(const rom::Image &image, const apps::PlayOptions &base) {
 	lampsAndScreens(image, tree, base);
 	honeyTreeShakes(image, tree, base);
 	slopePlays(image, tree, base);
+	sunkInMud(image, tree, base);
 }
 
 }  // namespace pt::play_test

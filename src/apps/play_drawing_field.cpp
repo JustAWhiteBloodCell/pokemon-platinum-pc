@@ -192,6 +192,29 @@ float hopHeight(std::uint16_t frame) {
 	return pair < std::size(heights) ? heights[pair] : 0;
 }
 
+float sunkBy(std::uint8_t behaviour, bool isFree) {
+	constexpr float kShallow = 12, kDeep = 14, kDeepest = 16;
+	switch (behaviour) {
+	case 0xA1:  // snow
+	case 0xA4:  // mud
+	case 0xA6: return kShallow;
+	case 0xA2: return kDeep;  // snow
+	case 0xA3: return kDeepest;
+	case 0xA5:  // mud that holds the player
+	case 0xA7: return isFree ? 0 : kDeep;
+	default: return 0;
+	}
+}
+
+rom::Result<float> PlayDrawing::sunkAt(std::uint16_t zone, std::int32_t x, std::int32_t z, bool isFree) {
+	constexpr std::int64_t kBehaviourMask = 0xFF;
+	auto permission = tiles_->permission(zone, x, z);
+	if (!permission) {
+		return std::unexpected(permission.error());
+	}
+	return *permission == sim::FieldWorld::none ? 0 : sunkBy(static_cast<std::uint8_t>(*permission & kBehaviourMask), isFree);
+}
+
 void PlayDrawing::addFrame(const Frame &frame, const std::function<render::Vertex(render::Vertex)> &place,
 						   std::vector<render::Batch> &batches, std::optional<bool> fogged) {
 	const auto base = static_cast<std::uint32_t>(vertices_.size());
@@ -468,6 +491,12 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		for (std::size_t i = 0; i < 3; ++i) {
 			feet[i] += shift[i];
 		}
+		const auto sunk = sunkAt(state.zone, s.x, s.z, isPlayer && state.mud == 0 && state.motion != sim::Motion::Struggle);
+		if (!sunk) {
+			failed = sunk.error();
+			return;
+		}
+		feet[1] -= *sunk;
 		if (const auto board = boards_.find(look); board != boards_.end()) {
 			for (std::size_t i = 0; i < 3; ++i) {
 				feet[i] += board->second.offset[i];
@@ -475,7 +504,7 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		} else {
 			feet[2] += kCharacterForward;
 			for (std::size_t i = 0; i < 3; ++i) {
-				feet[i] += toward[i] * kCharacterNearer;
+				feet[i] += toward[i] * (*sunk > 0 ? kSunkNearer : kCharacterNearer);
 			}
 		}
 		addFrame(frame, [&](render::Vertex v) {
