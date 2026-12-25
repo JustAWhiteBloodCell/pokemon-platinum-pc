@@ -1,4 +1,4 @@
-"""Roaming Pokémon (encounters.md, Roamers), from the house state of script_commands.py. Section 25's six records of 20
+"""Roaming Pokémon (encounters.md, Roaming Pokémon), from the house state of script_commands.py. Section 25's six records of 20
 bytes lie at + 0xD0: zone, IVs, personality (u32), species, HP (u16), level, status, active.
 `make`: as script_roamer.py, `540 S` as the test-bed script's 73 starts, with the field generator pinned to a seed
 then, read at the cry. Checked: the personality is draws 1 and 2 (the first the low half) and the IVs draws 3 and 4 (15

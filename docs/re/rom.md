@@ -118,8 +118,8 @@ Files take ids in the order they are listed, from the directory's first id up.
 
 | Fact | Value |
 |---|---|
-| Directories | 89, at most four levels below the root |
-| Tree | each directory is reached once from the root and names its true parent |
+| Directories | 89, at most four levels below the root (O290) |
+| Tree | each directory is reached once from the root and names its true parent (O290) |
 | Name lists | start right after the directory entries and follow each other in directory order without gaps |
 | End of the FNT | the last list ends at the FNT's size; 0xFF pads up to 3 bytes |
 | Named files | 340: ids 122-461 |
@@ -132,7 +132,7 @@ Code loaded over each other at run time. The table has 32 bytes an overlay. Layo
 | Offset | Field | This ROM | Confidence of the field's meaning |
 |---|---|---|---|
 | 0x00 | Overlay id | its index, 0-121 | |
-| 0x04 | RAM address it loads to | 21 different addresses; 36 overlays share the most common | |
+| 0x04 | RAM address it loads to | 21 different addresses; 36 overlays share the most common (O290) | |
 | 0x08 | Size in RAM | the file's size; multiple of 32 | |
 | 0x0C | Size of zero-filled memory after it | multiple of 32 | `likely` (standard SDK layout, unobserved) |
 | 0x10 | Start of its list of static initializers | inside the overlay | `likely` (standard SDK layout, unobserved) |
