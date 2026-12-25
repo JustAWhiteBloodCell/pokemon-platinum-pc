@@ -333,9 +333,6 @@ Result<void> playProtect(Context &c) {
 	if (!std::ranges::contains(kProtectChain, static_cast<MoveId>(c.previous))) {
 		uses = 0;
 	}
-	if (c.turn.left[c.who] == 0) {
-		return fail("battle: Protect outside a turn of moves is not measured");
-	}
 	const auto draw = static_cast<std::uint16_t>(s.rng.next());
 	Action a = actionOf(c, c.who);
 	a.hit = draw <= kProtectOdds[uses] && c.turn.left[c.who] > 1;

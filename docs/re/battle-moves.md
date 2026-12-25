@@ -2316,7 +2316,8 @@ the turn. Each battler has a counter of uses in a row, 0-3 (`guess` from the cod
 1. The counter is cleared unless the user's last used move was Protect, Detect or Endure (203).
 2. One 16-bit draw is made (LR 0x02244A71), always.
 3. It works when the draw is at most the counter's limit below, and the user is not the last battler to act this turn
-   (the battlers standing as the turn's moves start, each counted until its turn comes).
+   (the battlers standing as the turn's moves start, each counted until its turn comes). A run, a ball, an item and a
+   switch come before the moves, so in a single battle the other side is the last to act after one.
 4. On success the user is protected and the counter goes up, at most 3, with a pass; on failure the counter is cleared.
    The pass at the end comes either way.
 
@@ -2348,8 +2349,12 @@ Source: `~/pt-explainer/out/effect-99-111.txt`.
 | without the halving | 28 |
 | without the last-to-act failure | 13 |
 
+The last to act after an action that is not a move: `confirmed` by `battle_turns.py`'s lastact cases, Protect, Detect,
+Endure and Magic Coat by the wild foe after the player's failed run, ball, potion or switch, and by the player as the
+trainer uses an X Defend: 40 cases, 126 of 126 turns the same. With the user not counted as the last, 36 of the 40
+cases differ.
+
 **Not measured:**
-- Endure;
 - the counter after a switch, a turn without a move or a move called by Metronome;
 - a move that respects protection but does not draw for accuracy through the common test (refused);
 - Future Sight landing on a protected battler (refused);

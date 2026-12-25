@@ -126,6 +126,7 @@ Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, cons
 	if ((self.condition & kRaging) != 0 && !usesRage(self, slot, data)) {
 		self.condition = 0;  // as in a turn of moves: the choice keeps only the rage bit, and the action drops it
 	}
+	turn.left[who] = 1;  // the other side's action is done, so its own is the turn's last
 	const auto order = sortBySpeed(state);
 	const Choice aimed{.slot = slot, .target = static_cast<std::uint8_t>(1 - who)};
 	if (auto r = acts(state, who, aimed, data, order, turn); !r) {

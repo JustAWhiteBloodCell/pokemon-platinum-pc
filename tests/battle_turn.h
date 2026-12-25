@@ -10,6 +10,7 @@ void running();
 void catching();
 void ballFactors();
 void healing();
+void lastToAct();
 void actionsBesideStatus();
 void faintsAtTheEnd();
 void reachAloft();

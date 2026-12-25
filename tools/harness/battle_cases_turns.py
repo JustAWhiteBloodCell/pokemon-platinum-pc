@@ -567,6 +567,20 @@ CASES.update({f"ailing-{act}-{name}{who}-{k}": case._replace(
 	for n, (act, case) in enumerate(ACTIONS.items()) for i, (name, (at, value)) in enumerate(AILING.items())
 	for who in (0, 1) for k in range(2)})
 
+# The same with a foe whose one move asks whether it is the last to act (battle-moves.md, Protect and Detect;
+# battle-moves-2.md, Magic Coat): Protect, Detect, Endure and Magic Coat after the player's action.
+ASKING = {"protect": 182, "detect": 197, "endure": 203, "coat": 277}
+CASES.update({f"lastact-{act}-{name}-{k}": case._replace(
+	seed=(0xBE000000 + 0x3D4C5B7 * k + 0x51F2B3 * n + 0x10203 * move) & 0xFFFFFFFF,
+	edits={**case.edits, (1, 0x0C): u16(move) + u16(0) * 3, (1, 0x2C): bytes([10, 0, 0, 0])})
+	for n, (act, case) in enumerate(ACTIONS.items()) for name, move in ASKING.items() for k in range(2)})
+# And the player's, as the trainer's X item takes the foe's turn; Magic Coat for that turn alone, as its bounce of the
+# trainer's Growl after it is not measured.
+CASES.update({f"lastact-item-{name}-{k}": Case(
+	TRAINER, (0xBE800000 + 0x3D4C5B7 * k + 0x10203 * move) & 0xFFFFFFFF, None, 1 if name == "coat" else 3,
+	{**LONG, **player_move(move, 10)}, items=(58,))
+	for name, move in ASKING.items() for k in range(2)})
+
 # The same beside a condition with no counter: cursed, infatuated with the other, focused, identified, raging, bound by
 # Destiny Bond (battle-moves.md).
 BOUND = {"curse": (0x10000000,) * 2, "love": (0x20000, 0x10000), "focus": (0x100000,) * 2,

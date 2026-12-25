@@ -538,6 +538,36 @@ void healing() {
 	PT_CHECK(step(trainer, {.heal = 20}, d).has_value());
 }
 
+// Protect, Endure and Magic Coat work before the other side's move, and fail after its item, ball, run or switch: the
+// user is the last to act then (battle-moves.md, Protect and Detect; battle-moves-2.md, Magic Coat).
+void lastToAct() {
+	Data d = data();
+	constexpr std::uint16_t kGuard = 182;
+	d.moves.resize(kGuard + 1);
+	for (const Effect effect : {Effect::Protect, Effect::Endure, Effect::MagicCoat}) {
+		d.moves[kGuard] = mv(raw(effect), raw(MoveKind::Status), 0, 0, 0);
+		d.moves[kGuard].target = effect == Effect::MagicCoat ? raw(Target::Varies) : raw(Target::User);
+		const auto works = [&](const TurnInput &input) {
+			BattleState s = wild(0x5EED);
+			s.battlers[0].hp = 10;
+			s.battlers[0].speed = 1;
+			s.battlers[1].speed = 200;
+			s.battlers[1].moves = {kGuard, 0, 0, 0};
+			s.battlers[1].pp = {10, 0, 0, 0};
+			const auto t = step(s, input, d);
+			PT_CHECK(t.has_value());
+			const auto foes = t ? std::ranges::find(t->actions, 1, &Action::battler) : std::vector<Action>::const_iterator{};
+			PT_CHECK(t && foes != t->actions.end());
+			PT_CHECK(s.battlers[1].pp[0] == 9);
+			return t && foes != t->actions.end() && foes->hit;
+		};
+		const Battler member = wild(0x5EED).battlers[0];
+		PT_CHECK(works({}));
+		PT_CHECK(!works({.heal = 0}));
+		PT_CHECK(!works({.switchTo = member}));
+	}
+}
+
 // With PT_ROM and PT_BATTLE_MARSH set (tools/harness/battle_marsh.py writes the file), each recorded Great
 // Marsh battle plays from its start: after each action the generator has made the recorded draws, the catch
 // and flee bytes and the balls are as the next action found them, and the battle ends where the record does.

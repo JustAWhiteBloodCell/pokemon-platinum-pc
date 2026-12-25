@@ -144,11 +144,12 @@ count goes).
 
 `confirmed`: `battle_turns.py`'s coat-wild cases, the wild Starly's Magic Coat beside Tackle against the player's
 Tackle, which it does not bounce: 8 cases, 48 of 48 turns the same. Without the pass as it takes, 7 of 15.
+The failure as the last to act: `confirmed` by the lastact cases (battle-moves.md, Protect and Detect), after an action
+that is not a move; no turn of moves in a single battle reaches it at +4.
 
 **Not measured, refused by the engine:**
 - the bounce of a move whose flags byte has 0x04 (the explainer reads that it goes back at its user as a new use,
   `likely`);
-- the failure as the last to act (no single battle reaches it at +4);
 - a double battle.
 
 Flag 2's block is read (`likely`): at a target at 30% or less a draw at 100, then −1; on the first turn +1. Its AI

@@ -768,6 +768,7 @@ int main() {
 	catching();
 	ballFactors();
 	healing();
+	lastToAct();
 	actionsBesideStatus();
 	faintsAtTheEnd();
 	reachAloft();
