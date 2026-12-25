@@ -58,7 +58,7 @@ private:
 	std::map<std::string_view, std::size_t> textureOf_;
 	std::vector<render::Vertex> vertices_;
 	std::vector<std::uint32_t> indices_;
-	std::vector<render::Batch> batches_;
+	std::vector<render::Batch> over_;
 };
 
 }  // namespace pt::play

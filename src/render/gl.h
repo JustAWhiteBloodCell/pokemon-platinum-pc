@@ -80,7 +80,9 @@ private:
 	// A program of the two shaders.
 	[[nodiscard]] std::expected<GLuint, Error> link(const char *vertex, const char *fragment);
 	// Edge marking, then fog (types.h, EdgeMarking and Fog), over what was drawn, for the screens that have one.
+	void drawBatches(std::span<const Batch> batches);
 	void drawEdges(const Scene &scene);
+	void drawOver(const Scene &scene);
 
 	const GlDevice *device_;
 	Settings settings_;

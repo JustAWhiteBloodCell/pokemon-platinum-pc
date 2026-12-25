@@ -86,7 +86,7 @@ render::Scene Notices::over(render::Renderer &renderer, const render::Scene &sce
 	}
 	vertices_.assign(scene.vertices.begin(), scene.vertices.end());
 	indices_.assign(scene.indices.begin(), scene.indices.end());
-	batches_.assign(scene.main.batches.begin(), scene.main.batches.end());
+	over_.assign(scene.main.over.begin(), scene.main.over.end());
 	// Along the top of the screen: from clip space (y down, nearest depth) back through the view.
 	constexpr float kNearest = 0.001f, kScreenHeight = 192;
 	constexpr float kBottom = 2 * static_cast<float>(kNoticeSize.height) / kScreenHeight - 1;
@@ -110,11 +110,11 @@ render::Scene Notices::over(render::Renderer &renderer, const render::Scene &sce
 	for (const std::uint32_t i : kQuad) {
 		indices_.push_back(base + i);
 	}
-	batches_.push_back({first, static_cast<std::uint32_t>(kQuad.size()), {&textures_[known->second], render::Blend::Mix}});
+	over_.push_back({first, static_cast<std::uint32_t>(kQuad.size()), {&textures_[known->second], render::Blend::Mix}});
 	render::Scene out = scene;
 	out.vertices = vertices_;
 	out.indices = indices_;
-	out.main.batches = batches_;
+	out.main.over = over_;
 	return out;
 }
 

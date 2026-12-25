@@ -370,7 +370,7 @@ render::Scene TimePlay::over(render::Renderer &renderer, const render::Scene &sc
 	}
 	vertices_.assign(scene.vertices.begin(), scene.vertices.end());
 	indices_.assign(scene.indices.begin(), scene.indices.end());
-	batches_.assign(scene.main.batches.begin(), scene.main.batches.end());
+	batches_.assign(scene.main.over.begin(), scene.main.over.end());
 	const auto base = static_cast<std::uint32_t>(vertices_.size()), first = static_cast<std::uint32_t>(indices_.size());
 	vertices_.insert(vertices_.end(), corners->begin(), corners->end());
 	for (const std::uint32_t i : kQuadCorners) {
@@ -380,7 +380,7 @@ render::Scene TimePlay::over(render::Renderer &renderer, const render::Scene &sc
 	render::Scene out = scene;
 	out.vertices = vertices_;
 	out.indices = indices_;
-	out.main.batches = batches_;
+	out.main.over = batches_;
 	return out;
 }
 

@@ -198,8 +198,12 @@ std::expected<void, Error> VulkanRenderer::makePipelines() {
 	info.layout = layout;
 	for (std::size_t i = 0; i < pipelines_.size(); ++i) {
 		attachments[0].blendEnable = static_cast<Blend>(i % kBlends) == Blend::None ? VK_FALSE : VK_TRUE;
-		// A scene without fog has no target for its flags.
-		blend.attachmentCount = rendering.colorAttachmentCount = i < kBlends ? kPlainTargets : kPlainTargets + 1;
+		// A scene without fog has no target for its flags; what is over the finished picture has only the colors.
+		const bool over = i >= kOverPipelines;
+		blend.attachmentCount = rendering.colorAttachmentCount =
+			over ? 1 : i < kBlends ? kPlainTargets : kPlainTargets + 1;
+		depth.depthTestEnable = depth.depthWriteEnable = over ? VK_FALSE : VK_TRUE;
+		rendering.depthAttachmentFormat = over ? VK_FORMAT_UNDEFINED : depthFormat_;
 		VkPipeline pipeline = VK_NULL_HANDLE;
 		if (const VkResult r = vkCreateGraphicsPipelines(device_->get(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);
 			r != VK_SUCCESS) {
@@ -419,34 +423,76 @@ void VulkanRenderer::record(VkCommandBuffer commands, const Scene &scene, VkBuff
 		vkCmdClearAttachments(commands, static_cast<std::uint32_t>(fog ? clears.size() : clears.size() - 1), clears.data(), 1,
 							  &area);
 		vkCmdPushConstants(commands, layout_.get(), VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(Matrix), screen.transform.data());
-		// Only what is not as in the batch before.
-		const Material *last = nullptr;
-		for (const Batch &batch : screen.batches) {
-			if (batch.count == 0) {
-				continue;
-			}
-			const Material &material = batch.material;
-			if (last == nullptr || last->blend != material.blend) {
-				vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS,
-								  pipelines_[static_cast<std::size_t>(material.blend) + (fog ? kBlends : 0)].get());
-			}
-			if (last == nullptr || last->texture != material.texture) {
-				const TextureData &texture = material.texture != nullptr ? material.texture->data() : *white_;
-				const VkDescriptorSet set = static_cast<const VulkanTexture &>(texture).set;
-				vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_.get(), 0, 1, &set, 0, nullptr);
-			}
-			if (last == nullptr || last->polygonId != material.polygonId || last->fogged != material.fogged) {
-				const MaterialPush push{material.polygonId, material.fogged ? 1u : 0u};
-				vkCmdPushConstants(commands, layout_.get(), VK_SHADER_STAGE_FRAGMENT_BIT, kMaterialOffset, sizeof push, &push);
-			}
-			vkCmdDrawIndexed(commands, batch.count, 1, batch.first, 0, 0);
-			last = &material;
-		}
+		recordBatches(commands, screen.batches, fog ? kBlends : 0);
 	}
 	vkCmdEndRendering(commands);
 	recordEdges(commands, scene);
+	recordOver(commands, scene, vertices, indices);
 	transition(commands, color_.handle.get(), VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
 			   VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+}
+
+void VulkanRenderer::recordBatches(VkCommandBuffer commands, std::span<const Batch> batches, std::size_t firstPipeline) {
+	// Only what is not as in the batch before.
+	const Material *last = nullptr;
+	for (const Batch &batch : batches) {
+		if (batch.count == 0) {
+			continue;
+		}
+		const Material &material = batch.material;
+		if (last == nullptr || last->blend != material.blend) {
+			vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS,
+							  pipelines_[static_cast<std::size_t>(material.blend) + firstPipeline].get());
+		}
+		if (last == nullptr || last->texture != material.texture) {
+			const TextureData &texture = material.texture != nullptr ? material.texture->data() : *white_;
+			const VkDescriptorSet set = static_cast<const VulkanTexture &>(texture).set;
+			vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_.get(), 0, 1, &set, 0, nullptr);
+		}
+		if (last == nullptr || last->polygonId != material.polygonId || last->fogged != material.fogged) {
+			const MaterialPush push{material.polygonId, material.fogged ? 1u : 0u};
+			vkCmdPushConstants(commands, layout_.get(), VK_SHADER_STAGE_FRAGMENT_BIT, kMaterialOffset, sizeof push, &push);
+		}
+		vkCmdDrawIndexed(commands, batch.count, 1, batch.first, 0, 0);
+		last = &material;
+	}
+}
+
+void VulkanRenderer::recordOver(VkCommandBuffer commands, const Scene &scene, VkBuffer vertices, VkBuffer indices) {
+	if (!hasOver(scene, settings_.layout) || vertices == VK_NULL_HANDLE) {
+		return;
+	}
+	// After what was drawn before into the same picture.
+	transition(commands, color_.handle.get(), VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+			   VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+	VkRenderingAttachmentInfo color{};
+	color.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+	color.imageView = color_.view.get();
+	color.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+	color.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+	color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+	VkRenderingInfo info{};
+	info.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+	info.renderArea = {{0, 0}, {extent_.width, extent_.height}};
+	info.layerCount = 1;
+	info.colorAttachmentCount = 1;
+	info.pColorAttachments = &color;
+	vkCmdBeginRendering(commands, &info);
+	const VkDeviceSize offset = 0;
+	vkCmdBindVertexBuffers(commands, 0, 1, &vertices, &offset);
+	vkCmdBindIndexBuffer(commands, indices, 0, VK_INDEX_TYPE_UINT32);
+	const std::uint32_t width = extent_.width, height = kDsScreen.height * settings_.scale;
+	for (std::size_t s = 0; s < screensOf(settings_.layout); ++s) {
+		const Screen &screen = s == 0 ? scene.main : scene.other;
+		const auto top = static_cast<std::int32_t>(height * s);
+		const VkViewport viewport{0, static_cast<float>(top), static_cast<float>(width), static_cast<float>(height), 0, 1};
+		const VkRect2D rect{{0, top}, {width, height}};
+		vkCmdSetViewport(commands, 0, 1, &viewport);
+		vkCmdSetScissor(commands, 0, 1, &rect);
+		vkCmdPushConstants(commands, layout_.get(), VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(Matrix), screen.transform.data());
+		recordBatches(commands, screen.over, kOverPipelines);
+	}
+	vkCmdEndRendering(commands);
 }
 
 void VulkanRenderer::recordEdges(VkCommandBuffer commands, const Scene &scene) {

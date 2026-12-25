@@ -57,7 +57,10 @@ private:
 	[[nodiscard]] std::expected<void, Error> makeEdgeLayout();
 	[[nodiscard]] std::expected<void, Error> makeEdgePass();
 	// Draws the edges of the screens that mark them, over what `record` drew.
+	// Draws them with the pipelines from `firstPipeline` on, by Blend.
+	void recordBatches(VkCommandBuffer commands, std::span<const Batch> batches, std::size_t firstPipeline);
 	void recordEdges(VkCommandBuffer commands, const Scene &scene);
+	void recordOver(VkCommandBuffer commands, const Scene &scene, VkBuffer vertices, VkBuffer indices);
 	void record(VkCommandBuffer commands, const Scene &scene, VkBuffer vertices, VkBuffer indices);
 	// Records with the function, submits, and waits for the device.
 	[[nodiscard]] std::expected<void, Error> run(const std::function<void(VkCommandBuffer)> &recorder);
@@ -80,7 +83,9 @@ private:
 	Image behind_;  // a copy of color_ before edge marking, whose marked pixels mix with the color behind
 	SetLayoutHandle setLayout_;
 	LayoutHandle layout_;
-	std::array<PipelineHandle, 2 * kBlends> pipelines_;  // by Blend, for a scene without fog, then for one with
+	// By Blend: for a scene without fog, for one with, and for what is over the finished picture.
+	static constexpr std::size_t kOverPipelines = 2 * kBlends;
+	std::array<PipelineHandle, 3 * kBlends> pipelines_;
 	SetLayoutHandle edgeSetLayout_;
 	LayoutHandle edgeLayout_;
 	PipelineHandle edgePipeline_;

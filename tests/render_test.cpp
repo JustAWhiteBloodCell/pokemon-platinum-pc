@@ -209,6 +209,43 @@ void testBasics(const render::Device &device, const render::Settings &settings, 
 		}
 	}
 
+	// A picture over the finished one: half of white over fogged ground is half of white over what the fog leaves, and so
+	// at an edge between two IDs; drawn in order, whatever its depth.
+	{
+		vertices.clear();
+		indices.clear();
+		quad(vertices, indices, -1, -1, 0, 1, 0.3f, {80, 80, 80, 255});
+		quad(vertices, indices, 0, -1, 1, 1, 0.6f, {80, 80, 80, 255});
+		quad(vertices, indices, -1, -1, 1, 0, 0.9f, {255, 255, 255, 128});
+		quad(vertices, indices, -1, -1, -0.5f, 1, 0.95f, {255, 0, 0, 255});
+		const std::array<render::Batch, 2> ground{render::Batch{0, 6, {.polygonId = 8, .fogged = true}},
+												  render::Batch{6, 6, {.polygonId = 16, .fogged = true}}};
+		const std::array<render::Batch, 2> over{render::Batch{12, 6, {.blend = render::Blend::Mix}},
+												render::Batch{18, 6, {}}};
+		render::Fog fog;
+		fog.density.fill(64);
+		fog.color = {0, 0, 255, 255};
+		render::EdgeMarking marks;
+		marks.colors.fill({0, 255, 0, 255});
+		const auto finished = [&](std::span<const render::Batch> above) {
+			return renderer->render({vertices, indices, {ground, render::kIdentity, {0, 0, 0, 1}, marks, fog, above}, {}});
+		};
+		const auto plain = finished({}), covered = finished(over);
+		check(plain && covered, name + ": pictures over a finished one");
+		if (plain && covered) {
+			for (const std::uint32_t x : {width * 3 / 8, width / 2 - 1, width * 3 / 4}) {
+				Color half = pixel(*plain, x, height / 4);
+				for (std::size_t c = 0; c < 3; ++c) {
+					half[c] = static_cast<std::uint8_t>((half[c] + 255) / 2);
+				}
+				check(near(pixel(*covered, x, height / 4), half, 2), name + ": half of white over fog and edge");
+				check(pixel(*covered, x, height * 3 / 4) == pixel(*plain, x, height * 3 / 4), name + ": the rest as it was");
+			}
+			check(pixel(*covered, 1, 1) == Color{255, 0, 0, 255}, name + ": the last over all, at any depth");
+			check(pixel(*plain, width / 2 - 1, 1) != pixel(*plain, 1, 1), name + ": the edge is marked");
+		}
+	}
+
 	// Fog of 109 of 128 at every depth, color (1, 1, 1): in 6 bits a channel (25 x 19 + 3 x 109) / 128 = 6, so 12 of 31 is
 	// 3. It covers what is fogged; a quad that is not opaque and not fogged takes it off what lies beneath.
 	{

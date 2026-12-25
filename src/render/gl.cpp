@@ -517,38 +517,66 @@ std::expected<void, Error> GlRenderer::draw(const Scene &scene) {
 			gl.ClearBufferfv(GL_COLOR, 2, kNoFog.data());
 		}
 		gl.UniformMatrix4fv(transform_, 1, GL_FALSE, screen.transform.data());
-		// Only what is not as in the batch before.
-		const Material *last = nullptr;
-		for (const Batch &batch : screen.batches) {
-			if (batch.count == 0) {
-				continue;
-			}
-			const Material &material = batch.material;
-			if (last == nullptr || last->texture != material.texture) {
-				const TextureData &texture = material.texture != nullptr ? material.texture->data() : *white_;
-				gl.BindTexture(GL_TEXTURE_2D, static_cast<const GlTexture &>(texture).name);
-			}
-			if (last == nullptr || last->blend != material.blend) {
-				(material.blend == Blend::None ? gl.Disablei : gl.Enablei)(GL_BLEND, 0);
-			}
-			if (last == nullptr || last->polygonId != material.polygonId) {
-				gl.Uniform1ui(polygonId_, material.polygonId);
-			}
-			if (last == nullptr || last->fogged != material.fogged) {
-				gl.Uniform1ui(fogged_, material.fogged ? 1 : 0);
-			}
-			gl.DrawElements(GL_TRIANGLES, static_cast<GLsizei>(batch.count), GL_UNSIGNED_INT,
-							reinterpret_cast<const void *>(std::size_t{batch.first} * sizeof(std::uint32_t)));
-			last = &material;
-		}
+		drawBatches(screen.batches);
 	}
 	gl.Disablei(GL_BLEND, 0);
 	gl.Disablei(GL_BLEND, 1);
 	gl.Disablei(GL_BLEND, 2);
 	drawEdges(scene);
+	drawOver(scene);
 	gl.Disable(GL_SCISSOR_TEST);
 	drawn_ = true;
 	return noErrors(gl, "drawing");
+}
+
+void GlRenderer::drawBatches(std::span<const Batch> batches) {
+	const GlFunctions &gl = device_->gl();
+	// Only what is not as in the batch before.
+	const Material *last = nullptr;
+	for (const Batch &batch : batches) {
+		if (batch.count == 0) {
+			continue;
+		}
+		const Material &material = batch.material;
+		if (last == nullptr || last->texture != material.texture) {
+			const TextureData &texture = material.texture != nullptr ? material.texture->data() : *white_;
+			gl.BindTexture(GL_TEXTURE_2D, static_cast<const GlTexture &>(texture).name);
+		}
+		if (last == nullptr || last->blend != material.blend) {
+			(material.blend == Blend::None ? gl.Disablei : gl.Enablei)(GL_BLEND, 0);
+		}
+		if (last == nullptr || last->polygonId != material.polygonId) {
+			gl.Uniform1ui(polygonId_, material.polygonId);
+		}
+		if (last == nullptr || last->fogged != material.fogged) {
+			gl.Uniform1ui(fogged_, material.fogged ? 1 : 0);
+		}
+		gl.DrawElements(GL_TRIANGLES, static_cast<GLsizei>(batch.count), GL_UNSIGNED_INT,
+						reinterpret_cast<const void *>(std::size_t{batch.first} * sizeof(std::uint32_t)));
+		last = &material;
+	}
+}
+
+void GlRenderer::drawOver(const Scene &scene) {
+	if (!hasOver(scene, settings_.layout)) {
+		return;
+	}
+	const GlFunctions &gl = device_->gl();
+	gl.BindFramebuffer(GL_FRAMEBUFFER, edgeFrame_);
+	gl.Disable(GL_DEPTH_TEST);
+	gl.UseProgram(program_);
+	gl.ActiveTexture(GL_TEXTURE0);
+	const auto width = static_cast<GLsizei>(extent_.width);
+	const auto height = static_cast<GLsizei>(kDsScreen.height * settings_.scale);
+	for (std::size_t s = 0; s < screensOf(settings_.layout); ++s) {
+		const Screen &screen = s == 0 ? scene.main : scene.other;
+		const auto bottom = static_cast<GLint>(static_cast<std::size_t>(height) * s);
+		gl.Viewport(0, bottom, width, height);
+		gl.Scissor(0, bottom, width, height);
+		gl.UniformMatrix4fv(transform_, 1, GL_FALSE, screen.transform.data());
+		drawBatches(screen.over);
+	}
+	gl.Disablei(GL_BLEND, 0);
 }
 
 void GlRenderer::drawEdges(const Scene &scene) {

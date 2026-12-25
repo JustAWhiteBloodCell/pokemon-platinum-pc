@@ -433,11 +433,11 @@ rom::Result<void> PlayDrawing::drawQuad(render::Scene &scene, float x0, float y0
 	for (const std::uint32_t i : kQuadCorners) {
 		indices_.push_back(base + i);
 	}
-	batches_.push_back({first, static_cast<std::uint32_t>(kQuadCorners.size()),
-						{texture, render::Blend::Mix}});  // clear pixels show the field
+	over_.push_back({first, static_cast<std::uint32_t>(kQuadCorners.size()),
+					 {texture, render::Blend::Mix}});  // clear pixels show the field
 	scene.vertices = vertices_;
 	scene.indices = indices_;
-	scene.main.batches = batches_;
+	scene.main.over = over_;
 	return {};
 }
 

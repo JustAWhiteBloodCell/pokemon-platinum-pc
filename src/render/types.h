@@ -113,13 +113,15 @@ struct Fog {
 	bool operator==(const Fog &) const = default;
 };
 
-// What one screen shows: batches drawn in order, with depth, over a clear color; then edge marking and fog, if any.
+// What one screen shows: batches drawn in order, with depth, over a clear color; then edge marking and fog, if any; then
+// the batches `over` them in order, without depth, as the DS lays its flat pictures over the 3D one.
 struct Screen {
 	std::span<const Batch> batches;
 	Matrix transform = kIdentity;
 	std::array<float, 4> clear{0, 0, 0, 1};
 	std::optional<EdgeMarking> edges{};
 	std::optional<Fog> fog{};
+	std::span<const Batch> over{};
 };
 
 // The triangles are sent to the device for each picture. With Layout::One only main is drawn.
@@ -132,6 +134,9 @@ struct Scene {
 
 // Whether anything is done to the picture once the batches are drawn.
 [[nodiscard]] constexpr bool isFinished(const Screen &screen) { return screen.edges || screen.fog; }
+[[nodiscard]] constexpr bool hasOver(const Scene &scene, Layout layout) {
+	return !scene.main.over.empty() || (layout == Layout::Both && !scene.other.over.empty());
+}
 [[nodiscard]] constexpr bool hasFog(const Scene &scene, Layout layout) {
 	return scene.main.fog || (layout == Layout::Both && scene.other.fog);
 }

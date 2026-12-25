@@ -641,6 +641,7 @@ rom::Result<render::Scene> PlayDrawing::at(const sim::FieldState &state, float a
 	constexpr std::array<float, 2> kWhole{256, 192};
 	left_ = std::ranges::contains(overlays, kWhole, &Overlay::size);
 	quads_ = 0;
+	over_.clear();
 	if (made) {
 		for (const Overlay &o : under) {
 			if (auto drawn = drawQuad(*made, o.at[0], o.at[1], o.size[0], o.size[1], o.texture); !drawn) {
