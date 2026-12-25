@@ -5,7 +5,7 @@ Two independent things are checked against each other. First, the code: for each
 handler takes from the script along every path, the arguments a message takes by its tag, and which operands are jump
 offsets, all compared with the tables in src/formats/battlescript.cpp. Second, the data: every file of the three
 script archives is walked with those tables, and every word must belong to exactly one command, every jump must land
-on a command, and every script number a command names must exist.
+on a command, and every script number a command names must exist. The archives' FAT ids are checked too.
 
 Prints ids and counts only, never the data. Usage: check_battle_scripts.py ROM.nds"""
 import collections
@@ -29,6 +29,9 @@ MESSAGE_SWITCH, MESSAGE_CASES = 0x0224AC12, 61
 # The game's table of archive paths, by archive number.
 PATHS = 0x02100498
 ARCHIVES = {0: "battle/skill/waza_seq.narc", 1: "battle/skill/sub_seq.narc", 30: "battle/skill/be_seq.narc"}
+FAT_IDS = {0: 163, 1: 162, 30: 161}  # by archive number
+# A handler's arguments: the battle in r0, the battle's state in r1.
+STATE_REGISTER = 1
 END, TO_EFFECT, LOAD_SUB, CALL_SUB, LOAD_FIXED = 222, 36, 35, 60, 37
 REPEATS = {30, 218}
 
@@ -185,8 +188,10 @@ class Code:
 
 	def flow(self, start, limit=0xA00):
 		"""Which read (1-based) reaches the step helper as its count, and the archive and script number given to the
-		load and call helpers, followed through registers and stack slots along every path."""
-		found, stack, steps = set(), [(start, 0, {}, {}, frozenset())], 0
+		load and call helpers, followed through registers and stack slots along every path. A value loaded from the
+		battle's state, or from an address the state plus a register gives, is ("state field",)."""
+		state = {STATE_REGISTER: ("state",)}
+		found, stack, steps = set(), [(start, 0, state, {}, frozenset())], 0
 		while stack and steps < 20000:
 			a, k, reg, stk, seen = stack.pop()
 			steps += 1
@@ -220,6 +225,15 @@ class Code:
 					stk[x & 0xFF] = reg.get((x >> 8) & 7)
 				elif x & 0xF800 == 0x9800:
 					rd, val = (x >> 8) & 7, stk.get(x & 0xFF)
+				elif x & 0xFE00 == 0x1800:
+					rd = x & 7
+					if ("state",) in (reg.get((x >> 3) & 7), reg.get((x >> 6) & 7)):
+						val = ("state",)
+				elif x & 0xF000 == 0x5000 and (x & 0x0800 or x & 0xFE00 == 0x5600) or x & 0xF800 in (0x6800, 0x7800, 0x8800):
+					rd = x & 7
+					offset = reg.get((x >> 6) & 7) if x & 0xF000 == 0x5000 else None
+					if ("state",) in (reg.get((x >> 3) & 7), offset):
+						val = ("state field",)
 				elif (x & 0xE000 == 0 or x & 0xF800 in (0x6800, 0x7800, 0x8800) or x & 0xF000 == 0x5000
 				      or x & 0xFC00 == 0x4000 and x & 0x03C0 not in (0x0200, 0x0280, 0x02C0)):
 					rd = x & 7
@@ -350,9 +364,13 @@ def main():
 			if number is not None and number[0] == "read":
 				claim((op, kind, arch, number[1]) in {(LOAD_SUB, "load", ("const", 1), 1), (CALL_SUB, "call", ("const", 1), 1)},
 				      "script numbers from the script: only 35 (load) and 60 (call), operand 1, from archive 1")
-	claim(("load", ("const", 30), None) in code.flow(handlers[TO_EFFECT] & ~1), "36 loads from archive 30")
+	to_effect = {v for v in code.flow(handlers[TO_EFFECT] & ~1) if v[0] in ("load", "call")}
+	claim({v[1] for v in to_effect} == {("const", 30)}, "36 loads from archive 30")
+	claim({v[2] for v in to_effect} == {("state field",)}, "36 reads the script number from the battle's state")
 	claim({v[0] for v in code.flow(handlers[LOAD_FIXED] & ~1)} == {"load"}, "37 replaces the running script")
 
+	for k, p in ARCHIVES.items():
+		claim(ids.get(p) == FAT_IDS[k], "the three archives' FAT ids are 163, 162 and 161")
 	files = {k: Narc(rom.file(ids[p])) for k, p in ARCHIVES.items()}
 	counts, used, lasts = collections.Counter(), collections.Counter(), collections.Counter()
 	data_jumps = collections.defaultdict(lambda: None)

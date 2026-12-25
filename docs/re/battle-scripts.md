@@ -27,7 +27,7 @@ the flow shows in the code are named below. The rest are numbers with a length u
 
 The code loads a script with an archive number and a member number. The game's table of archive paths (ARM9
 0x02100498, [moves.md](moves.md)) gives the archives: `confirmed` (the checker reads the three paths there and prints
-the member counts). The FAT id column: `confirmed`; no checker tests it (O315).
+the member counts). The FAT id column: `confirmed`; the checker tests it.
 
 | Archive number | File | FAT id | Members | Started by (guess unless said) |
 |---|---|---|---|---|
@@ -115,7 +115,7 @@ lists the jump operands of each command.
 | 35 | Replaces the running script by script *operand 1* of archive 1 | `confirmed`: the load helper receives archive 1 and the operand |
 | 60 | Runs script *operand 1* of archive 1 and comes back | `confirmed`: the call helper receives archive 1 and the operand |
 | 35 and 60 | All 274 such operands name a script that exists | |
-| 36 | Replaces the running script by script *n* of archive 30, *n* read from the battle's state | `confirmed`; the checker tests that the load helper receives archive 30; where *n* is read: no checker tests it (O315) |
+| 36 | Replaces the running script by script *n* of archive 30, *n* read from the battle's state | `confirmed`; the checker tests that every load receives archive 30 and *n* from the battle's state (not which field) |
 | 36 | *n* is the running move's effect | `likely` |
 | 37 | Replaces the running script with a fixed one | `confirmed` |
 | 23, 24, 61, 62, 90, 91, 117 and 147 | Load or call scripts named by the code, not by an operand | |
