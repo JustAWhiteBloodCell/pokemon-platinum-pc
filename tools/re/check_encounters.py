@@ -23,6 +23,12 @@ ZONE_TABLE = 0x020E601C
 ZONES = 593
 ZONE_SIZE = 24
 NO_TABLE = 0xFFFF
+# For G4: the first grass route's zone, its record, and the grass levels the page gives for it and the next record.
+FIRST_ROUTE_ZONE = 342
+FIRST_ROUTE_RECORD = 140
+FIRST_ROUTE_LEVELS = {2, 3}
+NEXT_ROUTE_RECORD = 141
+NEXT_ROUTE_LEVELS = {2, 3, 4}
 
 
 def u32s(b, offset, n):
@@ -63,6 +69,13 @@ def check_record(m, valid_species, claim):
 	claim(u32s(m, WATER["unused (rock smash)"], 1)[0] == 0, "the block at 0xF8 is never used")
 
 
+def grass_levels(m):
+	"""The set of grass slot levels of a record, or None if it is too short."""
+	if len(m) < 4 + 8 * GRASS_SLOTS:
+		return None
+	return {lv for lv, _ in (u32s(m, 4 + 8 * i, 2) for i in range(GRASS_SLOTS))}
+
+
 def main():
 	if len(sys.argv) != 2:
 		print(__doc__)
@@ -100,11 +113,13 @@ def main():
 	          0x10: ("H", Narc(rom.file(ids["fielddata/eventdata/zone_event.narc"])).count)}
 	used = collections.Counter()
 	events = set()
+	zone_tables = {}
 	for z in range(ZONES):
 		rec = arm9[base + ZONE_SIZE * z:base + ZONE_SIZE * (z + 1)]
 		for offset, (fmt, limit) in limits.items():
 			claim(struct.unpack_from("<" + fmt, rec, offset)[0] < limit, f"zone field {offset:#04x} indexes its archive")
 		table = struct.unpack_from("<H", rec, 0x0E)[0]
+		zone_tables[z] = table
 		claim(table < tables or table == NO_TABLE, "zone field 0x0E is an encounter record or FFFF")
 		if table != NO_TABLE:
 			used[table] += 1
@@ -114,9 +129,19 @@ def main():
 	      "the 24 bytes after the last zone break the zone field limits")
 	claim(max(used.values()) == 1, "no encounter record serves two zones")
 	claim(len(events) == limits[0x10][1], "every event file is some zone's")
+	# For G4: the first grass route.
+	first_route = zone_tables.get(FIRST_ROUTE_ZONE)
+	claim(first_route == FIRST_ROUTE_RECORD, f"zone {FIRST_ROUTE_ZONE} names record {FIRST_ROUTE_RECORD}")
+	platinum = Narc(rom.file(ids[ARCHIVES[0]]))
+	route_lines = [f"  zone {FIRST_ROUTE_ZONE} names record {first_route}"]
+	for record, want in ((FIRST_ROUTE_RECORD, FIRST_ROUTE_LEVELS), (NEXT_ROUTE_RECORD, NEXT_ROUTE_LEVELS)):
+		got = grass_levels(platinum.member(record)) if record < platinum.count else None
+		claim(got == want, f"record {record}: grass levels {min(want)}-{max(want)}, each used")
+		route_lines.append(f"  record {record} grass levels: {sorted(got) if got else None}")
 	unused = sorted(set(range(tables)) - set(used))
 	print(f"{len(ARCHIVES)} archives of {tables} records; {ZONES} zones, {sum(used.values())} with an encounter record")
 	print(f"  records no zone names: {', '.join(map(str, unused))}")
+	print("\n".join(route_lines))
 	for what, n in seen.items():
 		print(f"  {'ok ' if not bad[what] else 'BAD'} {what}: {n - bad[what]} of {n}")
 	return 1 if bad else 0

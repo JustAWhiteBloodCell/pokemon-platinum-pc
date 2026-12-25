@@ -175,10 +175,10 @@ Today's zone, and its species:
 
 | Fact | Confidence |
 |---|---|
-| Zone **342** names encounter record **140** | `confirmed`, static; no checker tests it (O291) |
-| Record 140: grass rate 30, no water, the lowest grass levels of any record (2 and 3) | |
+| Zone **342** names encounter record **140** | `confirmed`, static; `check_encounters.py` |
+| Record 140: grass rate 30, no water, the lowest grass levels of any record (2 and 3) | levels: `check_encounters.py` |
 | Zone 342 is on map matrix 0, which 84 zones share (49 of them with an encounter record): likely the outdoor world | |
-| Zone 343, beside it, names record 141, also of levels 2-4 | |
+| Zone 343, beside it, names record 141, of levels 2-4 (2, 3 and 4 all used) | levels: `check_encounters.py` |
 | Zone 342 is the first route with grass the player walks into | `guess` |
 
 Evidence for the `guess`: the low levels, the outdoor matrix, and public descriptions that number it so. A harness run
