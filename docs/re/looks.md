@@ -1,8 +1,16 @@
 # Looks
 
 What a person's look (word 2 of its event, [events.md](events.md)) draws. ROM `CPUE` rev 0; harness at DeSmuME
-`b549f71b`, JIT, from `grass-jit.dst` (Route 201, zone 342). `tools/harness/character_looks.py` reproduces every
-`confirmed` claim below (about 20 s), partly on a copy of the player's ROM that it makes in `.harness/roms`.
+`b549f71b`, JIT, from `grass-jit.dst` (Route 201, zone 342).
+
+Which tool or page reproduces which `confirmed` claim:
+
+| Tool or page | Reproduces |
+|---|---|
+| `tools/harness/character_looks.py` (about 60 s, as its docstring says; partly on a copy of the player's ROM that it makes in `.harness/roms`) | Object records; How an object is made (91-96, 101, 102, 116, 100); Boards, the first three writes; Looks from variables; Look 100, the work words |
+| `tools/harness/character_acts.py` | The player's looks, and the rod's shifts |
+| `tools/harness/berry_plants.py` | Look 100, the plants and soils of zone 120 |
+| [play.md](../design/play.md#people) | How an object is made: looks in the look table |
 
 **The ROM copy**: Route 201's hidden people as the sections below use them.
 
@@ -15,8 +23,8 @@ What a person's look (word 2 of its event, [events.md](events.md)) draws. ROM `C
 
 ## The look table
 
-Most looks are texture sets of `data/mmodel/mmodel.narc`, by a table in overlay 5 (`likely`,
-[play.md](../design/play.md#people)):
+Most looks are texture sets of `data/mmodel/mmodel.narc`, by a table in overlay 5. `likely`
+([play.md](../design/play.md#people)):
 
 | Fact | Value |
 |---|---|
@@ -37,15 +45,15 @@ The table has gaps. Of the looks the ROM's people use, these are missing:
 
 ## Models
 
-A character's texture set is drawn on a model of `mmodel.narc`, by two more tables of overlay 5:
+A character's texture set is drawn on a model of `mmodel.narc`, by two more tables of overlay 5. `likely`: the tables
+were found by searching overlay 5; no run has changed a table yet.
 
 | Table | Address | Entry | Count | End |
 |---|---|---|---|---|
 | Kinds | 0x021FD77C | 16 bytes: {u32 look, u32 kind, two words more} | the same 440 looks | look 0xFFFF |
 | Models | 0x021FB484 | {u32 kind, u32 member} | kinds 0 to 17 | kind 0xFFFF |
 
-`likely`: the tables were found by searching overlay 5. No run has changed a table yet. What the two other words of a
-kind record mean is a `guess`.
+What the two other words of a kind record mean is a `guess`.
 
 | Kind | Member | Model, units wide and high | Looks |
 |---|---|---|---|
@@ -64,10 +72,9 @@ kind record mean is a `guess`.
 | 13, 14 | 442, 443 | flat on the ground, 32 x 30 | 250, 251 |
 | 15 | 439 | billboard, 32 x 32 | 212, 258-261, 263, 268-271 |
 
-A billboard is a model whose commands hold 0x07 ([models.md](models.md)).
-
-Kinds 1, 7 and 8 are borne out by the game's pictures: ours, drawn from the tables, has the item ball, both rocks, the
-door and the painting in the same place and size (play.md, Where).
+- A billboard is a model whose commands hold 0x07 ([models.md](models.md)).
+- Kinds 1, 7 and 8 are borne out by the game's pictures: ours, drawn from the tables, has the item ball, both rocks,
+  the door and the painting in the same place and size (play.md, Where).
 
 ## Object records
 
@@ -138,7 +145,8 @@ overlay is loaded again from the ROM then, and a read watch saw both tables read
 | 209 | 110 | 0, 0, 0 | (one flat quad); not seen in the harness yet | 177, 179, 181, 183 |
 | 262 | 149 | 0, 0, 0 | not seen in the harness yet | 72 |
 
-`confirmed`, by `tools/harness/character_looks.py` on Route 201's route sign (record 3, look 94):
+`confirmed` on Route 201's route sign (record 3, look 94). `tools/harness/character_looks.py` checks the first three
+writes; the other two rows no tool tests (O321):
 
 | Write | Result |
 |---|---|
@@ -187,8 +195,8 @@ Writing 101 into a record that exists draws nothing: the record holds the resolv
 
 ## The player's looks
 
-The look (+0x10 of the player's record) by what the player does and the profile's gender byte, on foot, on the bike and on
-the water. `confirmed` by `tools/harness/character_acts.py`.
+The look (+0x10 of the player's record) by what the player does and the profile's gender byte, on foot, on the bike
+and on the water. `confirmed` by `tools/harness/character_acts.py`.
 
 | What | Boy | Girl | On the bike |
 |---|---|---|---|
@@ -201,9 +209,10 @@ the water. `confirmed` by `tools/harness/character_acts.py`.
 
 A new gender byte alone changes nothing: the look follows it from the next warp on.
 
-**The rod's pictures**, looks 188 and 189: four a way, in the order up, down, left, right. The times are frames from the
-rod's check, read off a film of the boy facing left to a frame (`likely` for the other ways). The shift from the
-player's place, in pixels, is `confirmed` in each way by the same script.
+**The rod's pictures**, looks 188 and 189: four a way, in the order up, down, left, right.
+
+- Times: frames from the rod's check, read off a film of the boy facing left to a frame (`likely` for the other ways).
+- Shift from the player's place, in pixels: `confirmed` in each way by `tools/harness/character_acts.py`.
 
 | Picture | From frame | Shift up | Down | Left | Right |
 |---|---|---|---|---|---|
@@ -212,9 +221,15 @@ player's place, in pixels, is `confirmed` in each way by the same script.
 | 2, rod forward | 25 | 0 | 6 south | 5 west | 5 east |
 | 3, rod over the water | 33 | 0 | 6 south | 5 west | 5 east |
 
-Before frame 11 the look before stays on the screen. Picture 2 comes back 15 frames before the "!", picture 1 7 before,
-and picture 0 8 after that; then 0 stays. After an early press picture 2 comes 13 frames later. That the line for no bite
-goes as the "!" does is a `guess`.
+| When | On the screen |
+|---|---|
+| Before frame 11 | the look before stays |
+| 15 frames before the "!" | picture 2 comes back |
+| 7 frames before the "!" | picture 1 |
+| 8 frames after picture 1 | picture 0; then 0 stays |
+| 13 frames after an early press | picture 2 |
+
+That the line for no bite goes as the "!" does is a `guess`.
 
 ## Look 100: berry plants
 
@@ -232,7 +247,9 @@ A look-100 object's picture comes from the save:
 |---|---|
 | 0, 1 | 0xFFFF: nothing |
 | 2 | 0x1000 |
-| 3, 4, 5 | 0x1001 + 3 (kind - 1) + 0, 1 or 2 |
+| 3, 4, 5 | see the formula below |
+
+    look = 0x1001 + 3 (kind - 1) + 0, 1 or 2   (states 3, 4, 5)
 
 Those looks are in the look table (0x1000 is member 95, and on).
 
