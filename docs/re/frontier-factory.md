@@ -1,22 +1,46 @@
 # The Battle Factory
 
-The Battle Factory's rules as the Frontier engine runs them: its work block, its draws and its commands. The scene is
-3 (fr_script.narc file 1, message bank 365; [frontier-scripts.md](frontier-scripts.md), Scenes), which zone 562's
-script starts with 708. Where to look came from the explainer (`~/pt-explainer/out/factory-battle-setup.txt` and
-`frontier-factory.txt`, `likely`); each claim below says how it was checked.
+The Battle Factory's rules as the Frontier engine runs them: its work block, its draws and its commands. A section
+names its run's start state where the page records one.
+
+| Fact | Value |
+|---|---|
+| Scene | 3 ([frontier-scripts.md](frontier-scripts.md), Scenes) |
+| Script file | fr_script.narc file 1 |
+| Message bank | 365 |
+| Started by | zone 562's script, with 708 |
+
+Where to look came from the explainer (`~/pt-explainer/out/factory-battle-setup.txt` and `frontier-factory.txt`,
+`likely`); each claim below says how it was checked.
 
 ## The commands' numbers
 
-Command 92 runs the work set-up (0x022339B4), 93 with 0 runs the new set (0x02233BAC), and 103 runs the switch of
-sub-functions (0x02233510). `confirmed` by an exec hook on each routine while the scene ran from the house state of
-`script_commands.py` (the trace logged 108, 92, the set-up, 103, 103, 93, the new set, in that order).
+Command 92, 93 and 103's routines:
+
+| Command | Runs | Routine |
+|---|---|---|
+| 92 | the work set-up | 0x022339B4 |
+| 93 with 0 | the new set | 0x02233BAC |
+| 103 | the switch of sub-functions | 0x02233510 |
+
+`confirmed` by an exec hook on each routine while the scene ran from the house state of `script_commands.py`. The
+trace logged, in this order: 108, 92, the set-up, 103, 103, 93, the new set.
 
 ## The work block
 
-File 1's entry 0 copies the field variables 0x40B8, 0x40B9 and 0x4003 into its locals and gives them to 92 as
-(0x4003, 0x40B8, 0x40B9). 92 makes the block W: with 0x40B8 at 1 the byte W + 4 was 1, with 0x40B9 at 1 the byte
-W + 5 was 1, the others 0 (`confirmed` by a scratch exec hook on the new set, reading W + 0 to W + 0x17 there). With
-0x4003 at 1 the new set did not run (`likely` a challenge resumed from the save, which the engine refuses for now).
+File 1's entry 0 copies the field variables 0x40B8, 0x40B9 and 0x4003 into its locals and gives them to 92 as:
+
+    (0x4003, 0x40B8, 0x40B9)
+
+92 makes the block W. `confirmed` by a scratch exec hook on the new set, reading W + 0 to W + 0x17 there:
+
+| Field variable | W + 4 | W + 5 | The others |
+|---|---|---|---|
+| 0x40B8 at 1 | 1 | | 0 |
+| 0x40B9 at 1 | | 1 | 0 |
+
+With 0x4003 at 1 the new set did not run (`likely` a challenge resumed from the save, which the engine refuses for
+now).
 
 | At | Size | What | Confidence |
 |---|---|---|---|
@@ -32,31 +56,70 @@ script state.
 
 ## A new set
 
-What 93 0 writes to the work block W (its first argument), with every draw `rand` the field LCG's high half
-(`confirmed` by `tools/harness/frontier_factory_set.py`, on Level 50, singles, no streak, no trade, with the LCG
-pinned to three values as the routine starts; every part matched):
+What 93 0 writes to the work block W (its first argument). Every draw `rand` is the field LCG's high half.
+`confirmed` by `tools/harness/frontier_factory_set.py`, on Level 50, singles, no streak, no trade, with the LCG pinned
+to three values as the routine starts; every part matched.
 
 | Step | What | Where |
 |---|---|---|
-| 1 | 14 trainers, each lo + rand % (hi - lo), drawn again on a repeat: positions 6 and 13 from (100, 119), the others from (0, 99) | W + 0x18, u16 each |
-| 2 | Six rental sets, each 150 - rand % 150 (sets 1-150), drawn again when the set's species or item (bytes 0 and 0xC of the set, [frontier-sets.md](frontier-sets.md)) is an earlier pick's | W + 0x254, u16 each |
+| 1 | 14 trainers, each lo + rand % (hi - lo), drawn again on a repeat (ranges below) | W + 0x18, u16 each |
+| 2 | Six rental sets, each 150 - rand % 150 (sets 1-150), drawn again when the set's species or item is an earlier pick's | W + 0x254, u16 each |
 | 3 | Their IVs: 0 | W + 0x260, a byte each |
-| 4 | Their records, 0x38 bytes each: for each set, an OT (two draws, low half first) and a personality (two draws, again until its nature, personality % 25, is the set's and it is not shiny with that OT) | W + 0x280 |
+| 4 | Their records, 0x38 bytes each (below) | W + 0x280 |
 | 5 | Slot 4, then slot 5, swaps places with slot rand % 6 (set and record) | |
 | 6 | Three foe sets for the first trainer, drawn as in step 2, and also again on any rental's species or item | W + 0x3D2, u16 each |
 
-The personality at record + 0x10 matched for every slot. The OT at record + 0xC matched for every slot but one, the
-first pick, in each case moved by the step 5 swaps (`guess`: the swap does not move all of the record); it is not
-checked.
+Step 1's ranges (lo, hi):
+
+| Positions | Range |
+|---|---|
+| 6 and 13 | (100, 119) |
+| the others | (0, 99) |
+
+Step 2's species and item are bytes 0 and 0xC of the set ([frontier-sets.md](frontier-sets.md)).
+
+Step 4, for each set:
+1. An OT: two draws, low half first.
+2. A personality: two draws, again until its nature (personality % 25) is the set's and it is not shiny with that
+   OT.
+
+| Field | At | Matched |
+|---|---|---|
+| Personality | record + 0x10 | every slot |
+| OT | record + 0xC | every slot but one: the first pick, in each case moved by the step 5 swaps (`guess`: the swap does not move all of the record); it is not checked |
+
+### The explainer's tables
 
 The rest is the explainer's reading and not run (`likely`, factory-battle-setup.txt part 2 and frontier-factory.txt
-part 2): with no set cleared and no trade, every pick above comes from the first row. `src/frontier/factory.cpp`
-holds these tables:
-- the trainers' ranges by round (capped at 7), normal and last battle: (0, 99) and (100, 119), then (80, 119) and
-  (120, 139), each round 20 higher, up to (180, 219) and (220, 239) at round 6; round 7 on, (200, 299) for both;
-- Thorton, the leader, at battle 7 × round + position + 1 = 21 (trainer 309) and 49 (310), unless the mode is multi
-  (whether his place still takes a draw is a `guess`);
-- the rentals' row by round, capped at 7; the foes' row is the first whose key is above the trainer:
+part 2). With no set cleared and no trade, every pick above comes from the first row. `src/frontier/factory.cpp`
+holds these tables.
+
+The trainers' ranges by round (capped at 7), normal and last battle; each round is 20 higher than the one before, up
+to round 6:
+
+| Round | Normal battle | Last battle |
+|---|---|---|
+| 0 | (0, 99) | (100, 119) |
+| 1 | (80, 119) | (120, 139) |
+| 2 | (100, 139) | (140, 159) |
+| 3 | (120, 159) | (160, 179) |
+| 4 | (140, 179) | (180, 199) |
+| 5 | (160, 199) | (200, 219) |
+| 6 | (180, 219) | (220, 239) |
+| 7 on | (200, 299) | (200, 299) |
+
+Thorton, the leader, is at battle:
+
+    7 × round + position + 1
+
+| Battle | Trainer |
+|---|---|
+| 21 | 309 |
+| 49 | 310 |
+
+This holds unless the mode is multi. Whether his place still takes a draw is a `guess`.
+
+The rentals' row is by round, capped at 7. The foes' row is the first whose key is above the trainer.
 
 | Key | Level 50 | Open, rentals | Open, foes |
 |---|---|---|---|
@@ -71,16 +134,27 @@ holds these tables:
 | 310 | 351-486, 12 | | 759-950, 12 |
 | 311 | 351-486, 31 | | 759-950, 31 |
 
-- the promotion: with trades c, the last k rentals come from the next row (range and IV), k 0 for c ≤ 6, 1 for ≤ 13,
-  2 for ≤ 20, 3 for ≤ 27, 4 for ≤ 34, else 5; the row of key 300 and those after it never promote. The foes never
-  promote.
+The promotion: with trades c, the last k rentals come from the next row (range and IV).
+
+| Trades c | k |
+|---|---|
+| ≤ 6 | 0 |
+| ≤ 13 | 1 |
+| ≤ 20 | 2 |
+| ≤ 27 | 3 |
+| ≤ 34 | 4 |
+| more | 5 |
+
+The row of key 300 and those after it never promote. The foes never promote.
 
 ## 103's cases
 
-103 (b S, b A, b B, v R) runs case S on the work block; A and B are read only where named, and R is written only
-where a result is named. The explainer's reading (`~/pt-explainer/out/factory-cmds.txt` part 1), `confirmed` where
-marked by `tools/harness/frontier_factory_cases.py` (modes 0 and 1, the LCG pinned at the new set, 7 ok): it runs
-each case in place of the scene's first 103 and copies R to a field variable.
+103 (b S, b A, b B, v R) runs case S on the work block. A and B are read only where named; R is written only where a
+result is named.
+
+The cases are the explainer's reading (`~/pt-explainer/out/factory-cmds.txt` part 1). `confirmed` where marked by
+`tools/harness/frontier_factory_cases.py` (modes 0 and 1, the LCG pinned at the new set, 7 ok): it runs each case in
+place of the scene's first 103 and copies R to a field variable.
 
 | S | What | Confidence |
 |---|---|---|
@@ -109,10 +183,15 @@ The engine plays modes 0 and 1 only: 92 refuses modes 2 and 3, which have a part
 
 ## Between battles
 
-The order file 1 runs them in: 95 (the rental screen), 99, then for each battle 97 (the battle), 96 and 104, then
-100, 98 (the swap screen), 101 and 102; 94 frees the block at the end. `confirmed` by
-`tools/harness/frontier_factory_swap.py` (4 ok), which runs 93 0, 99, 102, 103 14, 100, 101 and 102 with the LCG
-pinned and the screens' answers written in their place:
+The order file 1 runs them in:
+1. 95 (the rental screen).
+2. 99.
+3. For each battle: 97 (the battle), 96 and 104.
+4. Then 100, 98 (the swap screen), 101 and 102.
+5. 94 frees the block at the end.
+
+`confirmed` by `tools/harness/frontier_factory_swap.py` (4 ok), which runs 93 0, 99, 102, 103 14, 100, 101 and 102
+with the LCG pinned and the screens' answers written in their place.
 
 | Command | What | Confidence |
 |---|---|---|
@@ -125,33 +204,57 @@ pinned and the screens' answers written in their place:
 | 96, 97, 104 | 97 the battle, 96 its result to W + 0x14, 104 R := it | `likely`; 96 and 97 wait on the battle |
 | 94 | the block is freed | `likely` |
 
-The engine keeps the screens as `frontier::State::factoryScreen`, stepped by the keys while 95 or 98 waits, and
-103 34 puts the three's species' names in word slots 0-2 (`guess`: the game's nicknames, which a rental's are).
+The engine keeps the screens as `frontier::State::factoryScreen`, stepped by the keys while 95 or 98 waits. 103 34
+puts the three's species' names in word slots 0-2 (`guess`: the game's nicknames, which a rental's are).
 
 ## The screens
 
 Overlay 105 runs both screens; on close the six u16 answers go to W + 0x4DC. Seen in the harness's pictures while
-pressing keys, and the answers `confirmed` by `tools/harness/frontier_factory_screens.py` (5 ok). The rules the
-pictures showed are `likely`; the explainer's reading
-(`~/pt-explainer/out/factory-screens-hall-castle-arcade.txt`, A) agrees with them.
+pressing keys.
 
-The rental screen shows the six rentals as balls.
-- Left and right move the cursor over the six, wrapping (left from the first goes to the sixth).
-- A opens the ball's menu: SUMMARY, RENT (REMOVE on a ball taken), CANCEL. B or CANCEL closes the menu.
-- RENT takes the ball. REMOVE gives it back, and the later picks move up.
-- B on the row gives back the last ball taken; with none taken, it does nothing.
-- With three taken (two in modes 2 and 3, the explainer's reading) it asks "Are you OK with the chosen 3
-  Pokémon?". YES closes with the slots in the order taken, so the answers are (0, 2, 3, 0, 0, 0) for slots 0, 2
-  and 3. NO gives back the last ball taken; B does too (a `guess`: the box closed as for NO).
+| Claim | Confidence and evidence |
+|---|---|
+| The answers | `confirmed` by `tools/harness/frontier_factory_screens.py` (5 ok) |
+| The rules the pictures showed | `likely`; the explainer's reading (`~/pt-explainer/out/factory-screens-hall-castle-arcade.txt`, A) agrees with them |
 
-The swap screen shows the player's three, then the beaten foe's three.
-- On the player's side the d-pad moves over the three and a CANCEL box, wrapping (left from the first is
-  CANCEL).
-- A opens the ball's menu: SUMMARY, EXCHANGE, CANCEL. EXCHANGE goes to the foe's side.
-- The foe's side's cursor runs over the three, then BACK and CANCEL. A on a ball asks "Will you accept this
-  Pokémon?"; YES closes with the player's slot and the foe's (2, 2 for the third of each), and NO goes back.
-- BACK returns to the player's side (a `guess`: at the ball given).
-- B on either side, or A on CANCEL, asks "Cancel the Pokémon trade?". YES closes with 0xFF, 0xFF; NO returns.
+M1, M2 and M3 are this page's names for the screens' YES/NO questions; their bank and entries are not recorded.
+
+### The rental screen
+
+It shows the six rentals as balls.
+
+| Where | Key | Effect |
+|---|---|---|
+| the row | Left, Right | move the cursor over the six, wrapping (left from the first goes to the sixth) |
+| the row | A | opens the ball's menu: SUMMARY, RENT (REMOVE on a ball taken), CANCEL |
+| the menu | B or CANCEL | closes the menu |
+| the menu | RENT | takes the ball |
+| the menu | REMOVE | gives the ball back; the later picks move up |
+| the row | B | gives back the last ball taken; with none taken, nothing |
+| three taken (two in modes 2 and 3, the explainer's reading) | | asks M1 (confirm the three) |
+| M1 | YES | closes with the slots in the order taken: (0, 2, 3, 0, 0, 0) for slots 0, 2 and 3 |
+| M1 | NO | gives back the last ball taken |
+| M1 | B | gives back the last ball taken too (a `guess`: the box closed as for NO) |
+
+### The swap screen
+
+It shows the player's three, then the beaten foe's three. The foe's side's cursor runs over the three, then BACK and
+CANCEL.
+
+| Where | Key | Effect |
+|---|---|---|
+| the player's side | d-pad | moves over the three and a CANCEL box, wrapping (left from the first is CANCEL) |
+| the player's side | A | opens the ball's menu: SUMMARY, EXCHANGE, CANCEL |
+| the menu | EXCHANGE | goes to the foe's side |
+| the foe's side | A on a ball | asks M2 (accept the foe's Pokémon) |
+| M2 | YES | closes with the player's slot and the foe's (2, 2 for the third of each) |
+| M2 | NO | goes back |
+| the foe's side | BACK | returns to the player's side (a `guess`: at the ball given) |
+| either side | B, or A on CANCEL | asks M3 (cancel the trade) |
+| M3 | YES | closes with 0xFF, 0xFF |
+| M3 | NO | returns |
+
+### Keys and timing
 
 A key is read once the screen's slides have ended, which in the harness was 60 frames after a side opened. The
 engine reads keys at once and does not make SUMMARY's page, the pictures or the sounds (O243).
@@ -160,15 +263,35 @@ engine reads keys at once and does not make SUMMARY's page, the pictures or the 
 
 103 10, 21 and 22 save the challenge, through W + 0x4F4, which points at section 23 + 0x8E0, the Frontier's
 challenge record (saves.md). `confirmed` by `tools/harness/frontier_factory_save.py` (26 ok), which runs 21, 22, 10
-and 21 again in modes 0 and 1 at both levels, with streaks that fall from one to the next:
+and 21 again in modes 0 and 1 at both levels, with streaks that fall from one to the next.
 
-- Records 10 + 4 (2 mode + level) to + 3: the best streak, the last streak, the best trades, the last trades. Each
-  save writes the last two; 21 and 22 also keep the best, the larger of the record and the work block's.
-- The challenge record: + 0 = 0x10 | mode << 1 | level, + 1 the battle (W + 6), + 4 the 14 trainers (W + 0x18),
-  + 0x20 the player's set ids (W + 0x4E8) and + 0x3C the foe's (W + 0x3D2). After each side's ids (4 places), a
-  byte each (0 in every run; the explainer's field 0x47, a `guess`) and the personalities (`likely`).
-- Section 23 + 0x1618: bit mode + 4 level is W + 0xA, set after 22.
+### Records
 
-The explainer reads mode 3 writing W + 0xA to game record 0x66 or 0x68 as well; 92 makes modes 0 and 1 only, so
-the engine does not. A resumed challenge (0x4003 at 1) is not read back yet.
+The four records run from record 10 + 4 (2 mode + level) to + 3:
 
+| Record | What | Written by |
+|---|---|---|
+| + 0 | the best streak | 21 and 22: the larger of the record and the work block's |
+| + 1 | the last streak | each save |
+| + 2 | the best trades | 21 and 22: the larger of the record and the work block's |
+| + 3 | the last trades | each save |
+
+### The challenge record
+
+| At | What |
+|---|---|
+| + 0 | 0x10 \| mode << 1 \| level |
+| + 1 | the battle (W + 6) |
+| + 4 | the 14 trainers (W + 0x18) |
+| + 0x20 | the player's set ids (W + 0x4E8) |
+| + 0x3C | the foe's set ids (W + 0x3D2) |
+
+After each side's ids (4 places): a byte each (0 in every run; the explainer's field 0x47, a `guess`) and the
+personalities (`likely`).
+
+### Sets won
+
+Section 23 + 0x1618: bit mode + 4 level is W + 0xA, set after 22.
+
+The explainer reads mode 3 writing W + 0xA to game record 0x66 or 0x68 as well; 92 makes modes 0 and 1 only, so the
+engine does not. A resumed challenge (0x4003 at 1) is not read back yet.
