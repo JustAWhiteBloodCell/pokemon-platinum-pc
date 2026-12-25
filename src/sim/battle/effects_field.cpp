@@ -336,6 +336,7 @@ void forewarn(BattleState &state, std::uint8_t battler, const Data &data) {
 }
 
 void arrive(BattleState &state, std::uint8_t battler, const Data &data) {
+	state.foeHpSeen = state.count == kSides ? state.battlers[1].hp : std::uint16_t{0};
 	bringWeather(state, battler);
 	intimidate(state, battler);
 	forewarn(state, battler, data);

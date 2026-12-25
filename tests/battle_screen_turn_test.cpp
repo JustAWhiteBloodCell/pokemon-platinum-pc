@@ -225,7 +225,7 @@ void switching() {
 	after.battlers[0] = s.party[2];
 	after.battlers[0].hp = 5;
 	apps::playTurn(s, turn, after, std::nullopt, d, text(), pacing);
-	PT_CHECK(s.beats.size() >= 9 && s.beats[1].entry == 985 && s.beats[1].frames == s.own.backLetters + apps::kBackToOutLine &&
+	PT_CHECK(s.beats.size() >= 9 && s.beats[1].entry == 984 && s.beats[1].frames == s.own.backLetters + apps::kBackToOutLine &&
 			 s.beats[3].kind == Beat::Kind::SendIn && s.beats[4].entry == 979 &&
 			 s.beats[4].frames == s.own.outLetters + apps::kOutLettersToTurn && s.beats[7].kind == Beat::Kind::Sound &&
 			 s.beats[8].kind == Beat::Kind::Drain && s.beats[8].side == 0 && s.beats[8].hp == 5);

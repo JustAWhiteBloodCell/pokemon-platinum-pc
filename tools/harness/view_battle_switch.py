@@ -3,9 +3,9 @@
 from two-wild-interp.dst, the save's party of two kept. Per case, the foe's HP, its full HP and the HP the battle
 remembers of it are written at the menu, then Pokémon, the second member and SHIFT are touched. Checked: the line that
 calls back and the one that sends out, by that HP; and in frames: from the first line to the sound that takes the
-fighter back, to the second line, to the ball's opening, to the cry and to the next line read. In "fallen" the fighter
+fighter back, to the second line, to the ball's opening, to the cry and to the next line read; and that the HP remembered is then the foe's own. In "fallen" the fighter
 has 1 HP and the foe uses Tackle, and the member is picked with no call back.
-Interpreter, about 5 min for all. usage: run.sh tools/harness/view_battle_switch.py ROM [CASE...]"""
+Interpreter, about 10 min for all. usage: run.sh tools/harness/view_battle_switch.py ROM [CASE...]"""
 import sys
 from pathlib import Path
 
@@ -30,6 +30,19 @@ CASES = {
 	"a quarter": (100, 75, 166, (988, 981), None),
 	"half": (100, 50, 250, (986, 983), None),
 	"most": (100, 25, 300, (987, 982), None),
+	# One value on each side of where the lines change: thousandths left 100, 325, 550, 775; percent lost 1, 25, 50, 75.
+	"left 99, lost 24": (131, 99, 1000, (985, 982), None),
+	"left 100, lost 25": (134, 100, 1000, (988, 983), None),
+	"left 324, lost 49": (640, 324, 1000, (988, 983), None),
+	"left 325, lost 50": (650, 325, 1000, (986, 981), None),
+	"left 549, lost 74": (2130, 549, 1000, (986, 981), None),
+	"left 550, lost 75": (2200, 550, 1000, (987, 980), None),
+	"left 774, lost under 1": (781, 774, 1000, (984, 980), None),
+	"left 775, lost 1": (783, 775, 1000, (985, 979), None),
+	"healed": (500, 1000, 1000, (987, 979), None),
+	"healed a sixteenth": (1000, 1062, 1062, (987, 979), None),
+	"healed 1": (1000, 1010, 1010, (987, 979), None),
+	"healed under 1": (1000, 1009, 1009, (984, 979), None),
 	"fallen": (100, 100, 100, (979,), (124, 45, 63)),
 }
 NEAR = 3
@@ -74,7 +87,7 @@ def case(n, name: str, base: Path, read: list) -> bool:
 	touch(n, SHIFT_BUTTON, 0)
 	sounds, heard, end = [], {q for q, _ in playing(n)}, n.frame + 900
 	said = lambda which: next((f for f, e in read if e in which), None)  # noqa: E731
-	while n.frame < end and (times or not said(SENDS)):
+	while n.frame < end and (times or not said(SENDS) or n.frame < said(SENDS) + 250):
 		n.run(1)
 		now = {q for q, _ in playing(n)}
 		sounds += [(n.frame, q) for q in now - heard if q in (OPENS, CRY)]
@@ -88,7 +101,9 @@ def case(n, name: str, base: Path, read: list) -> bool:
 		marks = ([said(BACKS), back[0]] if back else []) + [said(SENDS), opens, cry, after]
 		spans = tuple(b - a for a, b in zip(marks, marks[1:]))
 	same = got == lines and (not times or spans is not None and all(abs(a - b) <= NEAR for a, b in zip(spans, times)))
-	print(f"== {name}: {'ok' if same else 'DIFFERS'} lines {got} frames {spans}", flush=True)
+	kept = n.u16(SEEN_HP)
+	same = same and (kept == hp or name == "fallen")
+	print(f"== {name}: {'ok' if same else 'DIFFERS'} lines {got} frames {spans} remembered then {kept}", flush=True)
 	return same
 
 

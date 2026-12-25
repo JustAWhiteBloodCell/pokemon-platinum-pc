@@ -146,19 +146,36 @@ void stageOwnSwitch(BattleStage &stage, const OwnSwitch &own, const OpeningArt &
 	}
 }
 
-std::uint16_t sendingLine(const sim::battle::Battler &foe) {
-	struct Row {
-		std::uint32_t below;  // thousandths of the foe's HP left
-		std::uint16_t line;
-	};
-	constexpr std::array<Row, 4> kLines{{{100, 982}, {325, 983}, {550, 981}, {775, 980}}};
-	constexpr std::uint16_t kElse = 979;
-	if (foe.hp == 0 || foe.maxHp == 0) {
-		return kElse;
+namespace {
+
+struct LineBelow {
+	std::uint32_t below;
+	std::uint16_t line;
+};
+
+// The line of the first row `share` is under, else `other`.
+template <std::size_t N>
+std::uint16_t lineBelow(const std::array<LineBelow, N> &rows, std::uint32_t share, std::uint16_t other) {
+	const auto *row = std::ranges::find_if(rows, [&](const LineBelow &r) { return share < r.below; });
+	return row != rows.end() ? row->line : other;
+}
+
+}  // namespace
+
+std::uint16_t callingLine(const sim::battle::BattleState &state) {
+	constexpr std::array<LineBelow, 4> kLines{{{1, 984}, {25, 985}, {50, 988}, {75, 986}}};  // percent of its HP lost
+	constexpr std::uint16_t kElse = 987;
+	if (state.foeHpSeen == 0) {
+		return kLines[0].line;
 	}
-	const std::uint32_t left = std::uint32_t{foe.hp} * 1000 / foe.maxHp;
-	const auto *row = std::ranges::find_if(kLines, [&](const Row &r) { return left < r.below; });
-	return row != kLines.end() ? row->line : kElse;
+	const std::int32_t seen = state.foeHpSeen, lost = (seen - state.battlers[1].hp) * 100 / seen;
+	return lost < 0 ? kElse : lineBelow(kLines, static_cast<std::uint32_t>(lost), kElse);  // healed: as most of it lost
+}
+
+std::uint16_t sendingLine(const sim::battle::Battler &foe) {
+	constexpr std::array<LineBelow, 4> kLines{{{100, 982}, {325, 983}, {550, 981}, {775, 980}}};  // thousandths left
+	constexpr std::uint16_t kElse = 979;
+	return foe.hp == 0 || foe.maxHp == 0 ? kElse : lineBelow(kLines, std::uint32_t{foe.hp} * 1000 / foe.maxHp, kElse);
 }
 
 }  // namespace pt::apps

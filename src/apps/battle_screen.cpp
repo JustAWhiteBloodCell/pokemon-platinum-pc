@@ -587,7 +587,7 @@ void playSwitch(BattleScreen &screen, std::uint8_t member, const FighterLooks &l
 		return;
 	}
 	if (!screen.mustSwitch) {
-		Beat back = line(screen, text, pacing, kBattleBank, kComeBack, 0, 0);
+		Beat back = line(screen, text, pacing, kBattleBank, callingLine(screen.shown), 0, 0);
 		screen.own.backLetters = back.out;
 		back.frames = back.out = back.out + kBackToOutLine;
 		screen.beats.push_back(ownPart(OwnSwitch::Part::GoesBack));

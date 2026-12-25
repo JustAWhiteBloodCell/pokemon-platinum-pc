@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 63;
+constexpr std::uint32_t kVersion = 64;
 // The byte for who fights beside whom: BattleState::multi, BattleState::twoTrainers, else 0.
 constexpr std::uint8_t kMultiKind = 1, kTwoTrainersKind = 2;
 
@@ -68,7 +68,7 @@ constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 
                               4 + 4 * 2 + 4 + 4 + 4 + 4 + 2 + 4 * 3 + 4 * 3 + 4 + 2 + 2 + 2 +
                               1 + 2 + 1 + 1 + 1 + 1 + 4 * 2 + 1 + 5 * (kBattlerBytes + 1) + 1 + 1 + 1 + 2 +
                               4 * 2 + 4 * 4 * 2 + 4 * 2 + 1 + 1 + 5 * (kBattlerBytes + 1) + 4 * 2 + 4 * 4 * 2 + 2 + 4 * 2 + 4 + 1 + 1 + 5 * (kBattlerBytes + 1) + 1 + 4 +
-                              4 * 3 + 4 * 2 + 1 + 4 * 2;
+                              4 * 3 + 4 * 2 + 1 + 4 * 2 + 2;
 
 }  // namespace
 
@@ -205,6 +205,7 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	put(out, s.playerParty, 1);
 	put(out, s.lastMove, 2);
 	put(out, s.lastMoveUnknown ? 1 : 0, 1);
+	put(out, s.foeHpSeen, 2);
 	put(out, s.playerReserves, 1);
 	put(out, s.replacing, 1);
 	for (std::uint8_t t : s.trapper) {
@@ -394,6 +395,7 @@ Result<void> loadSingle(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 	s.playerParty = static_cast<std::uint8_t>(get(bytes, at, 1));
 	s.lastMove = static_cast<std::uint16_t>(get(bytes, at, 2));
 	unknown = static_cast<std::uint32_t>(get(bytes, at, 1));
+	s.foeHpSeen = static_cast<std::uint16_t>(get(bytes, at, 2));
 	if (s.reserves > s.reserve.size()) {
 		return fail("the battle state has more reserves than a party holds");
 	}

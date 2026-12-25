@@ -33,6 +33,7 @@ void saveAndLoad() {
 	s.chant = {3, 0};
 	s.trapper = {1, kNoBattler, kNoBattler, kNoBattler};
 	s.trapMove = {35, 0, 0, 250};
+	s.foeHpSeen = 613;
 	s.arrived = {0, 2, 0, 0};
 	s.followed = {kNoBattler, 1};
 	s.screens = {{{2, 0}, {0, 5}}};
@@ -109,9 +110,31 @@ void saveAndLoad() {
 	PT_CHECK(!loadBattler(one, at));
 }
 
+// The foe's HP as anyone last came in: from the start, not changed by a hit, taken anew by a switch; a turn played again
+// from a save gives the same.
+void foesHpSeen() {
+	const Data d = data();
+	BattleState s = begin(Kind::Wild, wild(9).battlers[0], wild(9).battlers[1], 9, false, d);
+	const std::uint16_t full = s.battlers[1].hp;
+	PT_CHECK(full > 0 && s.foeHpSeen == full);
+	s.battlers[1].hp = s.battlers[1].maxHp = 300;
+	s.battlers[0].moves[0] = 99;
+	auto hit = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(hit && s.battlers[1].hp < 300 && s.foeHpSeen == full);
+	const auto kept = save(s);
+	Battler newcomer = s.battlers[0];
+	newcomer.species = 1;
+	const std::uint16_t before = s.battlers[1].hp;
+	auto t = step(s, {.enemySlot = 0, .switchTo = newcomer}, d);
+	PT_CHECK(t && s.foeHpSeen == before);
+	auto again = load(kept);
+	PT_CHECK(again && again->foeHpSeen == full && step(*again, {.enemySlot = 0, .switchTo = newcomer}, d) && *again == s);
+}
+
 }  // namespace
 
 int main() {
 	saveAndLoad();
+	foesHpSeen();
 	return test::finish("battle_state_test");
 }

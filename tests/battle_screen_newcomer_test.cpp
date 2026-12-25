@@ -198,6 +198,19 @@ void playersSwitch() {
 	const auto lineAt = [](std::uint16_t hp) { return apps::sendingLine({.hp = hp, .maxHp = 1000}); };
 	PT_CHECK(lineAt(1000) == 979 && lineAt(775) == 979 && lineAt(774) == 980 && lineAt(550) == 980 && lineAt(549) == 981 &&
 			 lineAt(325) == 981 && lineAt(324) == 983 && lineAt(100) == 983 && lineAt(99) == 982 && lineAt(0) == 979);
+	// And the one that calls back, by what the foe has lost of the HP remembered; a saved battle gives the same.
+	const auto backAt = [](std::uint16_t hp) {
+		auto state = trainers();
+		state.foeHpSeen = 1000;
+		state.battlers[1].hp = hp;
+		state.battlers[1].maxHp = 2000;
+		const auto again = sim::battle::load(sim::battle::save(state));
+		PT_CHECK(again && apps::callingLine(*again) == apps::callingLine(state));
+		return apps::callingLine(state);
+	};
+	PT_CHECK(backAt(1000) == 984 && backAt(991) == 984 && backAt(990) == 985 && backAt(751) == 985 && backAt(750) == 988 &&
+			 backAt(501) == 988 && backAt(500) == 986 && backAt(251) == 986 && backAt(250) == 987);
+	PT_CHECK(backAt(1009) == 984 && backAt(1010) == 987 && backAt(2000) == 987);
 }
 
 // The trainer switches: the newcomer takes the player's hit.

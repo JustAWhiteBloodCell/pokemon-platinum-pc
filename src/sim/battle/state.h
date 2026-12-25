@@ -128,6 +128,9 @@ struct BattleState {
 	std::uint8_t playerMember = 0;                    // the place of the one out: battler 0's
 	std::uint8_t partnerMember = 0;                   // in a double battle, battler 2's place
 	std::uint8_t playerParty = 0;                     // the party size, fainted members too
+	// In a single battle, the foe's HP as anyone last came in, on either side: the line that calls the player's fighter
+	// back goes by it (battle-view.md, The player's switch).
+	std::uint16_t foeHpSeen = 0;
 	// A double battle.
 	std::uint8_t replacing = kNoBattler;   // the fainted player battler waiting for a member (replace)
 	// By battler: who holds it with Wrap or Bind; the hold ends when that battler faints or leaves

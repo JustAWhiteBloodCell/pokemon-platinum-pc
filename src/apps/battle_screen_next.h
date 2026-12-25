@@ -48,6 +48,9 @@ inline constexpr std::uint32_t kBackToOutLine = 104, kOutLettersToTurn = 189;
 // `ball` is what the one going back or coming out is in.
 void stageOwnSwitch(BattleStage &stage, const OwnSwitch &own, const OpeningArt &art, std::uint16_t ball);
 
+// The line that calls the player's fighter back in a single battle: by how much of its HP the foe has lost since anyone
+// last came in.
+[[nodiscard]] std::uint16_t callingLine(const sim::battle::BattleState &state);
 // The line that sends the player's next one out in a single battle: by how much of its HP the foe has left.
 [[nodiscard]] std::uint16_t sendingLine(const sim::battle::Battler &foe);
 

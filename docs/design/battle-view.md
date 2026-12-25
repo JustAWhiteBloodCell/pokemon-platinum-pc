@@ -365,9 +365,10 @@ ball's particles.
 
 After a faint it starts at the line that sends out. The line is picked by the foe's HP, in thousandths of its full HP: under
 100 it is 982, under 325 983, under 550 981, under 775 980, and else, or with none left, 979. The game picks the call-back
-line by how much of its HP the foe has lost since anyone last came in, in percent: none 984, under 25 985, under 50 988,
-under 75 986, else 987; the engine always says 985 (O41). `confirmed` by `tools/harness/view_battle_switch.py` for the ten
-lines, one run each inside its range and not at the edges, and for the times, one run each; the pictures are read off the
+line by how much of its HP the foe has lost since anyone last came in, in percent rounded toward 0: 0 is 984,
+under 25 985, under 50 988, under 75 986, else 987, and 987 too when it has gained 1 or more; the battle keeps that HP
+(`BattleState::foeHpSeen`). `confirmed` by `tools/harness/view_battle_switch.py` for the ten
+lines, one run on each side of every edge, that a switch takes that HP anew, and for the times, one run each; the pictures are read off the
 same runs. Turtwig cried 45 frames after its ball opened, ours 21 for all, as for a trainer's next. In a double battle the
 lines are 985 and 979 (`likely`, not run), and nothing of this is drawn. Not drawn: the particles.
 
