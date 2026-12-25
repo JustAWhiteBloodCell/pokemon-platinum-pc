@@ -366,6 +366,9 @@ void gamesTurns() {
 				return (s.battlers[b].condition & (kBideTurns | kRecharging)) != 0 || calls;
 			};
 			const std::array<bool, 4> locked{false, aimless(1), false, aimless(3)};
+			// The partner's Metronome: the record holds the target of the move it called.
+			const std::uint16_t partners = s.battlers[2].moves[want.slots[2] % 4];
+			const bool partnerCalls = partners < d->moves.size() && d->moves[partners].effect == Effect::Metronome;
 			TurnInput input{.player = {Choice{want.slots[0], want.targets[0]},
 			                           multi ? Choice{} : Choice{want.slots[2], want.targets[2]}}};
 			if (k == 0 && r.name.starts_with("pair-swap-")) {
@@ -448,6 +451,12 @@ void gamesTurns() {
 			}
 			if (multi && was[2] > 0) {
 				++choices;
+				if (partnerCalls && t->partner) {
+					const auto called = std::ranges::find_if(t->actions, [&](const Action &a) {
+						return a.battler == 2 && a.move != partners;
+					});
+					t->partner->target = called != t->actions.end() ? called->target : t->partner->target;
+				}
 				if (!t->partner || t->partner->slot != want.slots[2] || t->partner->target != want.targets[2]) {
 					ok = false;
 					why += std::format(" partner chose {}>{} for {}>{};", t->partner ? t->partner->slot : 9,

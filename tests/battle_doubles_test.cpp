@@ -728,7 +728,7 @@ int main() {
 	uTurnDoubles();
 	rampageDoubles();
 	pressureDoubles();
-	metronome();
+	metronome(), metronomeUnderGravity();
 	sideAndSelf();
 	gravityAndMimic();
 	gravityAi();
@@ -780,7 +780,7 @@ int main() {
 	survey2();
 	flail();
 	ai();
-	flagsPerFoe();
+	flagsPerFoe(), aiFourTimesStatus(), aiInfatuated(), aiTouchesNone();
 	turns();
 	statMoves();
 	replacements();

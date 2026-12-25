@@ -23,6 +23,7 @@ std::unexpected<Error> fail(std::string message) {
 // to the absorbing-ability test, 9 in 10 staying in for each super-effective move, the stages raised that keep it
 // in, and test h's 1 in 2 for an immune reserve and 1 in 3 for a resisting one.
 constexpr int kUselessMoves = 2;
+constexpr const char *kTouchesNone = "battle: the trainer's switch as no move of its own touches an opponent is not played";
 constexpr std::uint32_t kAbsorbOdds = 3, kStayOdds = 10, kImmuneOdds = 2, kResistOdds = 3;
 constexpr int kRaisedStages = 4;
 
@@ -54,10 +55,39 @@ bool hovers(const Battler &user, const Move &m, const Battler &target, bool grav
 	       !gravity && (target.moveEffects & kRooted) == 0;
 }
 
-// Test c: every damaging move has no effect, and there are two or more (refused). Returns which moves are super
-// effective against the opponent.
+// A move as the switch-out test reads it against an opponent: its effectiveness flags.
+std::uint8_t testFlags(const Move &m, const Battler &self, const Battler &target, bool gravity, const Data &data) {
+	const Move used = hidden(m, self);
+	return hovers(self, used, target, gravity) ? std::uint8_t{0} : effectFlags(used.type, target.types, data.types);
+}
+
+// Test c's gate (battle.md, The trainer's switch-out test): two or more damaging moves, none of which touches any of the
+// opponents. One that is out counts as touched.
+Result<bool> touchesNone(const Battler &self, std::span<const Battler *const> opponents, bool gravity, const Data &data) {
+	int useless = 0;
+	for (const std::uint16_t id : self.moves) {
+		if (id == 0) {
+			continue;
+		}
+		auto m = moveOf(data, id);
+		if (!m) {
+			return std::unexpected(m.error());
+		}
+		if ((*m)->power == 0) {
+			continue;
+		}
+		for (const Battler *o : opponents) {
+			if (o->hp == 0 || (testFlags(**m, self, *o, gravity, data) & noneFlag) == 0) {
+				return false;
+			}
+		}
+		++useless;
+	}
+	return useless >= kUselessMoves;
+}
+
+// Which moves are super effective against the opponent.
 Result<std::array<bool, 4>> effectiveMoves(const Battler &self, const Battler &target, bool gravity, const Data &data) {
-	std::size_t useless = 0, touching = 0;
 	std::array<bool, 4> effective{};
 	for (std::size_t s = 0; s < self.moves.size(); ++s) {
 		if (self.moves[s] == 0) {
@@ -67,16 +97,7 @@ Result<std::array<bool, 4>> effectiveMoves(const Battler &self, const Battler &t
 		if (!m) {
 			return std::unexpected(m.error());
 		}
-		const Move used = hidden(**m, self);
-		const std::uint8_t flags =
-			hovers(self, used, target, gravity) ? std::uint8_t{0} : effectFlags(used.type, target.types, data.types);
-		if ((*m)->power != 0) {
-			((flags & noneFlag) != 0 ? useless : touching) += 1;
-		}
-		effective[s] = (flags & superFlag) != 0;
-	}
-	if (touching == 0 && useless >= kUselessMoves) {
-		return fail("battle: the trainer's test of moves that cannot touch the opponent is not played");
+		effective[s] = (testFlags(**m, self, target, gravity, data) & superFlag) != 0;
 	}
 	return effective;
 }
@@ -201,6 +222,10 @@ Result<Decision> switchTest(BattleState &state, const Data &data) {
 	if ((self.moveEffects & kPerishing) != 0 && state.perish[1] == 0) {
 		return fail("battle: the trainer AI's switch with Perish Song about to end is not measured");
 	}
+	const std::array<const Battler *, 1> only{&target};
+	if (auto none = touchesNone(self, only, state.gravity != 0, data); !none || *none) {
+		return none ? fail(kTouchesNone) : std::unexpected(none.error());
+	}
 	auto effective = effectiveMoves(self, target, state.gravity != 0, data);
 	if (!effective) {
 		return std::unexpected(effective.error());
@@ -236,6 +261,11 @@ Result<void> multiSwitchCheck(BattleState &state, std::uint8_t battler, const Da
 	// The opponent across, then its partner, each only while standing (guess: across is battler - 1).
 	const auto across = static_cast<std::uint8_t>(battler - 1);
 	std::array<std::uint8_t, 2> opponents{across, static_cast<std::uint8_t>((across + 2) % state.battlers.size())};
+	// Test c reads battlers 0 and 2 for each of the three, the partner too (battle.md, The trainer's switch-out test).
+	const std::array<const Battler *, 2> read{&state.battlers[0], &state.battlers[2]};
+	if (auto none = touchesNone(self, read, state.gravity != 0, data); !none || *none) {
+		return none ? fail(kTouchesNone) : std::unexpected(none.error());
+	}
 	std::vector<std::array<bool, 4>> effective;
 	bool any = false;
 	for (const std::uint8_t o : opponents) {

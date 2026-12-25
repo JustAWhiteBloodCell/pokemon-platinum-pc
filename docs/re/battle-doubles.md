@@ -767,6 +767,7 @@ h that would draw.
 | Silcoon, with Poison Sting against Turtwig and 201's third member left, draws twice before each of its choices; Wurmple, whose only such move is String Shot, draws none | `confirmed` | by count in the `forest-` cases |
 | the type calculation (0x02254FA8) gives a move of power 0 no effectiveness | `guess` | `~/pt-explainer/out/ai-switch-draws-2.txt` |
 | which opponent is "across" | `guess` | none |
+| Test c draws nothing for a partner with only Psychic moves, foe 1 Dark and foe 3 down | `confirmed` | five turns of the `veilstone` cases. The explainer reads why: the test asks about battlers 0 and 2, its own side here, and counts one that is down as touched (`likely`: the records do not part the two) |
 | Hidden Power counts by the type its IVs give | `confirmed` | 36 turns with a foe's Hidden Power and a member left: all the same, and none with it as the Normal of its record |
 | every check comes before the first choice | `confirmed` | the barry cases: Barry's Heracross, with Close Combat super effective against Glameow, draws its two before foe 1's choice; with each check just before its own battler's choice, 33 of the 48 turns replay the same instead of 38 |
 
@@ -798,19 +799,33 @@ with their own moves (Pachirisu's Bide, Quick Attack, Charm and Spark; Chansey's
 ## The old records: what still differs
 
 `battle_doubles_record_test` over all 11,262 turns of the kept records, the old files under the names their cases have
-now: 10,752 the same, 94 differ, 416 are refused (O322). Before the replay knew the battles in Veilstone City (848 and
+now: 10,788 the same, 93 differ, 381 are refused (O322). Before the replay knew the battles in Veilstone City (848 and
 849 beside 624) and on the Spear Pillar (528 and 407 beside 619) and Hidden Power's type in the switch-out check, 344
 differed and 403 were refused.
 
 | Cause of a difference | Turns | Needs |
 |---|---|---|
 | Spear Pillar's cases | 17 of 72 | not looked into |
-| Veilstone's cases | 10 of 70 | three are records read after the battle's end; the others not looked into |
+| Veilstone's cases, after the partner's Clefairy has shown Cute Charm: the AI goes on drawing for an ability the game's remembers (battle.md, The AI's ability guess); seen in the draws of three turns, `likely` for the rest | 7 of 70 | the memory in the engine |
+| `veilstone-weak1`: the partner sends in Kadabra for the game's Prinplup, with the same draws | 1 | not looked into |
+| `veilstone1` turn 6: read after the battle's end | 1 | a new record |
 | `rollout-foes`: the record holds several turns in one, 4 or 5 PP gone in each | 24 | a new record |
 | a level gained under the case's forced highest HP | 19 | a new record (`guess`) |
 | a record without the friendship field | 6 | a new record (`guess`) |
 | `ground-bone-foe-`: a foe with Bone Club, a player's Levitate; the generator differs from turn 1 | 15 | not looked into |
 | `sound-mine`: a foe's choice of Growl at Soundproof | 3 | not looked into |
+
+Of the 35 Veilstone turns refused until 2026-12-25, 27 now replay the same and 8 differ: the first two causes below the
+Spear Pillar's in the table. Nine that differed only because the turn before was refused are the same.
+
+| Rule played since | On the Veilstone records |
+|---|---|
+| flag 1's draw for a status move four times effective (battle.md, Flag 1's type reading) | without the draw 21 turns fewer are the same |
+| Metronome under Gravity (battle-moves.md, Metronome) | the game's pick, from its draws, is the engine's in 11 turns; none meets a barred move |
+| moves that touch no opponent (battle.md, The trainer's switch-out test) | five turns, no draw in the game's |
+| flag 2 beside infatuation (battle.md, Infatuation) | the four turns that meet it differ through the memory: nothing shown |
+
+The record holds the target of the move the partner's Metronome called, and the replay compares that one.
 
 | Refused | Turns |
 |---|---|
@@ -820,12 +835,9 @@ differed and 403 were refused.
 | Surf | 30 |
 | a move whose type cannot touch its battler (24 at a Ground Lightning Rod) | 29 |
 | the AI with an Electric move beside a Ground Lightning Rod | 24 |
-| flag 1 with a status move of a type four times effective | 17 |
 | a Ground move under Gravity beside Flying or Levitate | 15 |
 | Flame Body 12, Effect Spore 10, Poison Point 10 or Static 7 at Synchronize | 39 |
-| Metronome under Gravity | 8 |
-| the AI's test of moves that cannot touch the opponent | 5 |
-| the AI's estimate with a held item or the like; flag 2 beside infatuation; a slot Torment bars | 4 each |
+| the AI's estimate with a held item or the like; a slot Torment bars | 4 each |
 | a slot without PP 2, and one not named | 3 |
 
 ## Two single trainers

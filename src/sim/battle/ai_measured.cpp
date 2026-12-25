@@ -301,9 +301,13 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	    typeScore(m.type, target.types, data.types, kNeutralScore) == kFourTimesScore) {
 		return fail("battle: the trainer AI with Will-O-Wisp at a target 4 times weak to Fire is not measured");
 	}
-	// Flag 2 reads infatuation, of either, for some effects (battle.md, Infatuation): not measured.
+	// Flag 2 reads infatuation, of either, for these effects alone (battle.md, Infatuation): not measured.
+	constexpr auto kFocusPunch = static_cast<Effect>(170);
+	constexpr std::array kReadInfatuation{Effect::Trap,    Effect::MeanLook, kFocusPunch,       Effect::Revenge,
+	                                      Effect::Protect, Effect::Feint,    Effect::MetalBurst};
 	const bool infatuation = ((self.condition | target.condition) & kInfatuation) != 0;
-	if (aiFlag::has(flags, aiFlag::Bit::Expert) && infatuation) {
+	if (aiFlag::has(flags, aiFlag::Bit::Expert) && infatuation &&
+	    std::ranges::contains(kReadInfatuation, static_cast<Effect>(e))) {
 		return fail("battle: the trainer AI under flag 2 beside infatuation is not measured");
 	}
 	// Curse: flag 0's tests with Simple (battle-moves.md, Curse).

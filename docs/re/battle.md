@@ -541,8 +541,8 @@ substitute and Safeguard as blocking it; none of those is played.
 | The clearing at a switch | `likely` (above) | not run in the harness (a switch beside a condition is refused) |
 
 The trainer AI under flag 2 reads infatuation for Attract, Wrap, Mean Look, Counter, Mirror Coat, Metal Burst, Focus
-Punch, Revenge, Protect and Feint (`likely`, from the explainer); the engine refuses the AI under flag 2 when either
-battler is infatuated.
+Punch, Revenge, Protect and Feint (`likely`, from the explainer). The engine refuses these under flag 2 when either
+battler is infatuated, and scores any other move as without it.
 
 ## Confusion
 
@@ -1281,6 +1281,9 @@ the reading, 90 of 99.
 | 0x07 | Slash beside Tackle | Fire and made Normal | read-slash-fire, read-slash-normal |
 
 The case names and their flags are in `battle_cases_ai.py` (read) and `battle_cases_abilities.py` (adapt).
+
+A status move that reads four times takes the same draw. The draw is `confirmed` by the `veilstone` cases of
+`battle_doubles.py`: without it 21 turns fewer replay the same. Its +2 is `likely`: with 0 there, the same turns replay.
 
 Flag 2's high-critical block reads the chart alone: with the boosted reading, the same-type neutral Slash differs
 (the game drew as for 40).

@@ -419,9 +419,6 @@ Result<void> playRampage(Context &c) {
 // knows it or it is on the ROM's list; then the called move plays as if chosen, at a foe it picks when it
 // takes one.
 Result<void> playMetronome(Context &c) {
-	if (c.state.gravity != 0) {
-		return fail("battle: Metronome under Gravity is not measured");
-	}
 	BattleState &s = c.state;
 	const Battler &self = s.battlers[c.who];
 	std::uint16_t called = 0;
@@ -432,7 +429,9 @@ Result<void> playMetronome(Context &c) {
 		const auto pick = static_cast<std::uint16_t>(s.rng.next() % kMetronomeSpan + 1);
 		const bool known = std::ranges::find(self.moves, pick) != self.moves.end();
 		const bool barred = std::ranges::find(c.data.uncallable, pick) != c.data.uncallable.end();
-		called = known || barred ? 0 : pick;
+		// Gravity bars a pick as it bars a move (battle-moves.md, Metronome).
+		const bool held = s.gravity != 0 && std::ranges::contains(kGrounded, pick);
+		called = known || barred || held ? 0 : pick;
 	}
 	if (auto p = played(called, c.data); !p) {
 		return fail(std::format("battle: Metronome called move {}, which is not played: {}", called, p.error().message));

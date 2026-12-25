@@ -321,7 +321,7 @@ poisoned, cursed, infatuated or with bit 0x20 of its move-effect word (`guess`: 
 cursed, 40 cases, 2 turns each; with flag 2's block not read, 12 cases differ.
 
 **Not measured, refused by the engine:** a held player's switch, and the hold ending when its user leaves; the AI
-under flag 2 at an infatuated target (the engine refuses flag 2 beside infatuation).
+under flag 2 at an infatuated target.
 
 ## Double Team
 
@@ -714,7 +714,8 @@ guesses; Lightning Rod beside it.
 **Effect 83** (Metronome, move 118, target kind 0x01). The explainer's reading is `~/pt-explainer/out/effect-83.txt`.
 
 1. Pick a move with one draw per try: (value mod 467) + 1, so 1 to 467.
-2. Try again while the user knows the move, or it is on the ROM's list of moves Metronome cannot call.
+2. Try again while the user knows the move, it is on the ROM's list of moves Metronome cannot call, or Gravity runs
+   and bars it (19, 340, 26, 136, 150 and 393; `likely`: no record meets one).
 3. Play the called move as if chosen, with its own draws.
 4. In a double battle, a called move aimed at one battler gets its foe after the pick: the other side's Follow Me user
    while it stands, with no draw; else, with both foes standing, one draw at 0x02253BC5 picks the foe by the value's
@@ -745,8 +746,7 @@ for Metronome, Copycat, Assist and Mirror Move alike: the game goes on with the 
 slots (in sg-metronome-player-1, Thrash went on without PP, where the engine chose Metronome again).
 
 **Not measured:** a called move that locks the user's later turns (refused); the extra refusals the explainer reads
-under Gravity and Heal Block (moves 19, 340, 26, 136, 150 and 393; 105 and thirteen others), which the engine does not
-play; the 0xFFFE gap mark's place in the list, read but not seen to matter.
+under Heal Block (105 and thirteen others), which the engine does not play; the 0xFFFE gap mark's place in the list, read but not seen to matter.
 
 ## Magnet Rise
 
@@ -1653,7 +1653,6 @@ The engine refuses:
 - a barred move;
 - a Ground move at a Flying or Levitate foe;
 - an AI battler holding a barred move;
-- Metronome under Gravity;
 - Gravity beside Magnet Rise.
 
 **The AI.** Flag 0 scores -10 while Gravity runs, after its sound load, and its script for the move ends there. Flag 1

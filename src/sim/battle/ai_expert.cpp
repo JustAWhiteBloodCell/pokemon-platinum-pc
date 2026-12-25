@@ -210,8 +210,9 @@ constexpr int kSuckerChange = -2;
 // Flag 1: a knock-out gains, a weaker move loses (battle.md, The flags).
 Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 	if (!aiDamaging(m)) {
+		// A status move takes the strongest move's draw by its type (battle.md, Flag 1's type reading).
 		if (boostedScore(c.self, m, c.target, c.data) == kFourTimesScore) {
-			return fail("battle: trainer AI flag 1 with a status move of a four-times effective type is not measured");
+			c.chance(s, kStrongestFourTimesOdds, kFourTimesWorth);
 		}
 		return {};
 	}

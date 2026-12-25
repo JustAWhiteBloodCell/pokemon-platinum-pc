@@ -19,6 +19,8 @@
 #include "rom/rom.h"
 #include "rom_fixture.h"
 #include "sim/battle.h"
+#include "sim/battle/ai_constants.h"
+#include "sim/battle/constants.h"
 
 using namespace pt;
 using namespace pt::sim::battle;
@@ -93,6 +95,128 @@ void metronome() {
 		called = a.battler == 0 && a.move != kMetronome ? a.move : called;
 	PT_CHECK(t && called == kCallable);
 	PT_CHECK(t && s.battlers[3].hp == s.battlers[3].maxHp && s.battlers[1].hp < s.battlers[1].maxHp);
+}
+
+// Metronome picks again at a move Gravity bars (battle-moves.md, Metronome).
+void metronomeUnderGravity() {
+	Data d = data();
+	constexpr std::uint16_t kMetronome = 97, kPlain = 200;  // not the ROM's numbers
+	constexpr std::uint16_t kBarred = kGrounded[0];
+	d.moves.resize(kMetronomeSpan + 1);
+	d.moves[kMetronome] = mv(raw(Effect::Metronome), raw(MoveKind::Status), 0, raw(Target::Varies));
+	d.moves[kMetronome].accuracy = 0;
+	for (std::size_t m = kPlain; m < d.moves.size(); ++m) {
+		d.moves[m] = d.moves[33];
+	}
+	d.moves[kBarred] = d.moves[33];
+	for (std::uint16_t m = 1; m < kPlain; ++m) {
+		if (m != kBarred) {
+			d.uncallable.push_back(m);
+		}
+	}
+	const auto barredCalls = [&](std::uint8_t gravity) {
+		int barred = 0;
+		for (std::uint32_t seed = 0; seed < 2000; ++seed) {
+			BattleState s = four(20, 10, 9, 9, seed * 0x9E3779B9u);
+			s.gravity = gravity;
+			s.battlers[0].moves = {kMetronome, 0, 0, 0};
+			auto t = step(s, {.player = {Choice{0, 3}, Choice{0, 3}}}, d);
+			PT_CHECK(t.has_value());
+			barred += t && std::ranges::contains(t->actions, kBarred, &Action::move);
+		}
+		return barred;
+	};
+	PT_CHECK(barredCalls(0) > 0 && barredCalls(5) == 0);
+}
+
+// Flag 1 at a status move whose type hits the target for four times: the strongest move's draw (battle.md, Flag 1's
+// type reading), +2 above the tied move beside it.
+void aiFourTimesStatus() {
+	Data d = data();
+	constexpr std::uint16_t kStatusMove = 90;  // not the ROM's number
+	constexpr std::uint8_t kSuper = 20;        // tenths
+	d.moves[kStatusMove] = mv(raw(Effect::PutToSleep), raw(MoveKind::Status), 0, raw(Target::Chosen));
+	d.moves[kStatusMove].type = raw(Type::Fire);
+	d.types.rows = {{raw(Type::Fire), raw(Type::Grass), kSuper}, {raw(Type::Fire), raw(Type::Bug), kSuper}};
+	const auto chosen = [&](std::array<std::uint8_t, 2> types) {
+		int status = 0, draws = 0;
+		for (std::uint32_t seed = 0; seed < 200; ++seed) {
+			BattleState t = four(9, 10, 9, 9, seed * 7919u);
+			t.battlers[0].types = types;
+			t.battlers[2].hp = 0;
+			t.battlers[1].moves = {kStatusMove, 45, 0, 0};
+			t.battlers[1].pp = {15, 40, 0, 0};
+			t.aiFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack);
+			const sim::Lcg before = t.rng;
+			auto c = chooseEnemy(t, 1, d);
+			PT_CHECK(c.has_value());
+			status += c && c->slot == 0;
+			draws = drawsBetween(before, t.rng);
+		}
+		return std::pair{status, draws};
+	};
+	const auto [twice, twiceDraws] = chosen({raw(Type::Grass), raw(Type::Grass)});
+	const auto [four4, fourDraws] = chosen({raw(Type::Grass), raw(Type::Bug)});
+	PT_CHECK(twice > 60 && twice < 140 && four4 > twice + 30 && four4 < 200);
+	PT_CHECK(fourDraws == twiceDraws + 1);
+}
+
+// Flag 2 at an infatuated target: scored as at any other but for the effects that read it (battle.md, Infatuation).
+void aiInfatuated() {
+	Data d = data();
+	constexpr std::uint16_t kHold = 90;  // not the ROM's number
+	d.moves[kHold] = mv(raw(Effect::MeanLook), raw(MoveKind::Status), 0, raw(Target::Chosen));
+	BattleState s = four(9, 10, 9, 9, 0xF00D);
+	s.aiFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Expert);
+	BattleState loved = s;
+	loved.battlers[0].condition |= kInfatuatedBy << 1;
+	BattleState held = loved;
+	held.battlers[1].moves = {33, kHold, 0, 0};
+	held.battlers[1].pp = {35, 5, 0, 0};
+	const auto plain = chooseEnemy(s, 1, d), beside = chooseEnemy(loved, 1, d);
+	PT_CHECK(plain && beside && *plain == *beside && s.rng.state == loved.rng.state);
+	PT_CHECK(!chooseEnemy(held, 1, d));
+}
+
+// The switch-out test of moves that touch no opponent (battle.md, The trainer's switch-out test): it reads battlers 0
+// and 2, and one that is out counts as touched, so nothing is drawn.
+void aiTouchesNone() {
+	Data d = data();
+	constexpr std::uint16_t kOne = 90, kOther = 91;  // not the ROM's numbers
+	d.moves[kOne] = d.moves[kOther] = d.moves[33];
+	d.moves[kOne].type = d.moves[kOther].type = raw(Type::Psychic);
+	d.types.rows = {{raw(Type::Psychic), raw(Type::Dark), 0}};
+	const auto start = [&] {
+		BattleState s = four(30, 20, 10, 5, 0xBEEF);
+		s.multi = true;
+		s.partnerFlags = s.secondFlags = 1;
+		s.reserves = 1;
+		s.reserve[0] = fighter(8);
+		s.battlers[1].moves = {kOne, kOther, 45, 0};  // Growl is chosen: the other two touch nothing
+		s.battlers[1].pp = {35, 35, 40, 0};
+		s.battlers[0].types = s.battlers[2].types = {raw(Type::Dark), raw(Type::Dark)};
+		return s;
+	};
+	const TurnInput input{.player = {Choice{0, 1}, Choice{}}};
+	BattleState both = start();
+	PT_CHECK(!step(both, input, d));  // neither is touched: the game's draws for a switch are not played
+	BattleState touched = start();
+	touched.battlers[2].types = {};
+	PT_CHECK(step(touched, input, d).has_value());
+	BattleState out = start();
+	out.battlers[2].hp = 0;
+	PT_CHECK(step(out, input, d).has_value());
+	// The partner's test reads its own side too.
+	BattleState partner = start();
+	partner.battlers[1].moves = {45, 0, 0, 0};
+	partner.battlers[1].pp = {40, 0, 0, 0};
+	partner.battlers[1].types = partner.battlers[3].types = {raw(Type::Dark), raw(Type::Dark)};
+	partner.battlers[0].types = partner.battlers[2].types = {};
+	partner.battlers[2].moves = {kOne, kOther, 45, 0};
+	partner.battlers[2].pp = {35, 35, 40, 0};
+	partner.partnerReserves = 1;
+	partner.partnerReserve[0] = fighter(8);
+	PT_CHECK(step(partner, input, d).has_value());
 }
 
 // Reflect, Morning Sun and Feint (battle.md: Reflect and Light Screen; Morning Sun; Feint): the screen's five turns,
