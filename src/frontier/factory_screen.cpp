@@ -119,7 +119,7 @@ Closed onMenu(FactoryScreenState &s, const FactoryWork &w, std::uint16_t keys) {
 	return std::nullopt;
 }
 
-// The rental's "Are you OK with the chosen Pokémon?": YES closes with the slots taken in order; NO or B gives back
+// The rental's M1 (frontier-factory.md): YES closes with the slots taken in order; NO or B gives back
 // the last one taken.
 Closed onConfirm(FactoryScreenState &s, const FactoryWork &, std::uint16_t keys) {
 	moveRow(s.row, 2, keys);
@@ -135,8 +135,8 @@ Closed onConfirm(FactoryScreenState &s, const FactoryWork &, std::uint16_t keys)
 	return std::nullopt;
 }
 
-// The swap's foe side: the d-pad over the foe's three, BACK and CANCEL; A on a ball asks "accept?", BACK goes back
-// to the player's side, CANCEL and B ask "cancel the trade?".
+// The swap's foe side: the d-pad over the foe's three, BACK and CANCEL; A on a ball asks M2, BACK goes back
+// to the player's side, CANCEL and B ask M3.
 Closed onFoe(FactoryScreenState &s, const FactoryWork &, std::uint16_t keys) {
 	moveCursor(s.cursor, kFoeStops, keys, script::pad::left | script::pad::up, script::pad::right | script::pad::down);
 	if (pressed(keys, script::pad::a) && s.cursor < kFoeBack) {
@@ -153,7 +153,7 @@ Closed onFoe(FactoryScreenState &s, const FactoryWork &, std::uint16_t keys) {
 	return std::nullopt;
 }
 
-// "Will you accept this Pokémon?": YES closes with the player's slot given and the foe's taken; NO or B goes back.
+// M2 (frontier-factory.md): YES closes with the player's slot given and the foe's taken; NO or B goes back.
 Closed onAccept(FactoryScreenState &s, const FactoryWork &, std::uint16_t keys) {
 	moveRow(s.row, 2, keys);
 	if (pressed(keys, script::pad::a) && s.row == kYes) {
@@ -165,7 +165,7 @@ Closed onAccept(FactoryScreenState &s, const FactoryWork &, std::uint16_t keys) 
 	return std::nullopt;
 }
 
-// "Cancel the Pokémon trade?": YES closes with no swap; NO or B goes back to the side it was asked from.
+// M3 (frontier-factory.md): YES closes with no swap; NO or B goes back to the side it was asked from.
 Closed onCancel(FactoryScreenState &s, const FactoryWork &, std::uint16_t keys) {
 	moveRow(s.row, 2, keys);
 	if (pressed(keys, script::pad::a) && s.row == kYes) {
