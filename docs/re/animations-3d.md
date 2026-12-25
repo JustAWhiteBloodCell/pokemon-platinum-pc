@@ -224,14 +224,16 @@ s' = (s - S) x scale S
 
 t' = (t + T) x scale T
 
-So where S falls the picture goes left on a texture whose s runs right, and where T falls, down. `confirmed` beside
-the game's pictures, 2026-12-25 (O298); `check_models.py` tests the track values below, not the direction:
+So where S falls the picture goes left on a texture whose s runs right, and where T falls, down. `confirmed` for model 242 by
+`tools/harness/model_texture_srt.py`, which measures the drawn water's shift (the old sign of S would fail it); the
+other rows were compared once by eye (2026-12-25), and a run covers only model 242. `check_models.py` tests the track
+values below:
 
-| Model, zone | Tracks S, T over a round | In the game |
-|---|---|---|
-| 242, the Pastoria Gym's water (122) | 0 to -1, 0 to -1, 121 frames | 2 pixels left and 2 down in 16 frames |
-| 158, lights on a console (305) | 0 to 2, none, 61 frames | right, 1 pixel in 4 frames |
-| 455, a pool (373) | both 0 to -0.5, both scales 2, 450 frames | left and down, 1 pixel in 32 frames: twice the track |
+| Model, zone | Tracks S, T over a round | In the game | Direction |
+|---|---|---|---|
+| 242, the Pastoria Gym's water (122) | 0 to -1, 0 to -1, 121 frames | 2 pixels left and 2 down in 16 frames | `confirmed`, `model_texture_srt.py` (direction only) |
+| 158, lights on a console (305) | 0 to 2, none, 61 frames | right, 1 pixel in 4 frames | `likely`: seen by eye; the lights face the camera, so a run cannot read their axes from x and z |
+| 455, a pool (373) | both 0 to -0.5, both scales 2, 450 frames | left and down, 1 pixel in 32 frames: twice the track | `likely`: seen by eye |
 
 Every scale in the ROM's files is constant.
 
