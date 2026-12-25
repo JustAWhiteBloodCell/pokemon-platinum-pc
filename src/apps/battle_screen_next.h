@@ -6,7 +6,7 @@
 
 #include "apps/battle_opening.h"
 
-// Who comes in during a single battle, drawing and sound only. A trainer's next Pokémon (docs/design/battle-view.md, The
+// Who comes in during a battle, drawing and sound only. A trainer's next Pokémon (docs/design/battle-view.md, The
 // next Pokémon): the row of their balls, line 972, and the ball that opens, on one clock from the row's sound. The
 // player's switch (battle-view.md, The player's switch): the fighter goes back into its ball and the next one is thrown.
 namespace pt::apps {
@@ -16,6 +16,8 @@ struct NextFoe {
 	std::uint32_t letters = 0;            // the frames the line's letters take
 	bool empty = false;                   // the foe's place and its HP box's are, till the clock says otherwise
 	std::optional<std::uint32_t> frames{};  // since the row's sound; none: it has not begun, as SHIFT's question waits
+	std::uint8_t battler = 1;
+	bool ofFour = false;                  // a double battle's
 
 	[[nodiscard]] BattleOpening::Heard step();
 };
@@ -26,8 +28,15 @@ inline constexpr std::uint32_t kNextRowToLine = 24, kNextLettersToOpen = 96, kNe
 // From the answer to SHIFT's question that keeps the fighter to the row's sound.
 inline constexpr std::uint32_t kKeepToRow = 15;
 
+// In a double battle, from a ball's opening to the next one's row or line: after a foe's and after the player's side's.
+inline constexpr std::uint32_t kNextOpenToNext = 78, kOutOpenToNext = 102;
+
 // The trainer's row as `state` has it: their party, the one that comes in changed places with the first.
 [[nodiscard]] std::array<RowBall, kRowBalls> nextRow(const sim::battle::BattleState &state);
+// The row of both a double battle's foes: three of battler 1's trainer's and three of battler 3's, as `states` have each
+// party of `sizes`; one that `waits` has nobody in the fallen one's place yet. One trainer's row has six, both out first.
+[[nodiscard]] std::array<RowBall, kRowBalls> rowOfTwo(const std::array<const sim::battle::BattleState *, 2> &states,
+													  const std::array<bool, 2> &waits, const std::array<std::uint8_t, 2> &sizes);
 
 void stageNextFoe(BattleStage &stage, const NextFoe &next, const OpeningArt &art, std::uint16_t ball);
 
@@ -36,6 +45,8 @@ struct OwnSwitch {
 	Part part = Part::None;
 	std::uint32_t backLetters = 0, outLetters = 0;  // the frames the lines' letters take
 	std::uint32_t frames = 0;
+	std::uint8_t battler = 0;
+	bool ofFour = false;  // a double battle's
 
 	void start(Part which) { part = which, frames = 0; }
 	[[nodiscard]] BattleOpening::Heard step();
@@ -43,7 +54,7 @@ struct OwnSwitch {
 
 // The frames from the last letter of the line that calls back to the next line, and from that one's to the menu or the
 // turn's first move.
-inline constexpr std::uint32_t kBackToOutLine = 104, kOutLettersToTurn = 189;
+inline constexpr std::uint32_t kBackToOutLine = 104, kOutLettersToOpen = 76, kOutLettersToTurn = 189;
 
 // `ball` is what the one going back or coming out is in.
 void stageOwnSwitch(BattleStage &stage, const OwnSwitch &own, const OpeningArt &art, std::uint16_t ball);

@@ -322,10 +322,10 @@ Roar, Whirlwind, Baton Pass or U-turn brings. The screen keeps the one before it
 newcomer's Enter beat, which takes no frame: before the turn's moves for the trainer's switch, after the move that
 brought it for the forced ones, and after the turn's lines for the next one after a faint, before SHIFT's question. A
 hit after that beat drains the newcomer's bar from its own HP. When the turn's beats leave a side at another HP than the
-battle has, as Future Sight's landing does, a last Enter beat puts the battle's in. In a double battle a
-U-turn, Baton Pass, Roar or Whirlwind brings its newcomer the same way, at the place of the battler the move sent back;
-the turn names only the last such member of a side, and one before it shows at the turn's end, as a trainer's next one
-after a faint does. How the game draws a newcomer that comes in during a turn is not measured (O41). Tested in
+battle has, as Future Sight's landing does, a last Enter beat puts the battle's in. In a double battle a U-turn, Baton
+Pass, Roar or Whirlwind brings its newcomer the same way, at the place of the battler the move sent back; the turn names
+only the last such member of a side, and one before it shows at the turn's end, as a trainer's next one after a faint
+does. How the game draws a newcomer that comes in during a turn is not measured (O41). Tested in
 `battle_screen_newcomer_test.cpp` on synthetic turns, and in play with trainer 247's two Pokémon: at every menu both
 sides show the battle's name, level and HP, and "fainted" is said once for each.
 
@@ -371,8 +371,32 @@ line by how much of its HP the foe has lost since anyone last came in, in percen
 under 25 985, under 50 988, under 75 986, else 987, and 987 too when it has gained 1 or more; the battle keeps that HP
 (`BattleState::foeHpSeen`). `confirmed` by `tools/harness/view_battle_switch.py` for the ten
 lines, one run on each side of every edge, that a switch takes that HP anew, and for the times, one run each; the pictures are read off the
-same runs. Turtwig cried 45 frames after its ball opened, ours 21 for all, as for a trainer's next. In a double battle the
-lines are 985 and 979 (`likely`, not run), and nothing of this is drawn. Not drawn: the particles.
+same runs. Turtwig cried 45 frames after its ball opened, ours 21 for all, as for a trainer's next. Not
+drawn: the particles.
+
+**In a double battle** (`playComers`), whoever fell is replaced at the turn's end: the player picks their members first,
+then all who come in do, one after the other in battler order 0, 1, 2, 3. A foe's next one has its row, line 972 and
+ball, and one of the player's side, a partner's too, line 979 and the thrown ball, with the steps and times of the
+tables above and these differences:
+
+| What | Battler 0 | 1 | 2 | 3 |
+|---|---|---|---|---|
+| The ball opens at | 40, 144 | 216, 88 | 80, 152 | 176, 80 |
+| The row, above a single battle's | | 36 | | 0 |
+| From the ball's opening to the next one's row or line | 102 | 78 or 114 | | |
+
+A row shows two trainers' parties together: the first three of battler 1's trainer's, then the first three of battler
+3's, each with the one that is out changed places with its first; a foe still to come in shows the fallen one.
+`confirmed` by `tools/harness/view_battle_next.py`: two trainers (201 with 261), with foe 1 down and with both down; and
+foe 1 down beside the player's second or first (trainer 204's side). The order, the lines, the rows' balls and the
+frames were the same in an earlier run of each case by hand. One gap is left out of the check, from the last ball to the
+menu when both foes fall, as there the newcomer's ability has its line first. `likely`: the places, read off the same
+runs' pictures, battler 0's by the single battle's rule; and a partner's, from one run beside trainer 607. The wait
+after a foe's ball depends on its Pokémon's cry and animation: 78 was read before the player's line and 114 before the
+next row, and ours is 78. No single trainer of a double battle in the story has a third Pokémon, so one trainer's row,
+with both that are out first, was not seen in the game and is a `guess`. A switch by choice is not played in a double
+battle (O84); its lines are 985 and 979 (`likely`, not run). `battle_screen_doubles_test.cpp` checks the order, the
+empty places and the rows.
 
 **Two-turn moves** (Fly, Dig, Dive, Bounce, Shadow Force, SolarBeam). The turn the user goes away or charges has no
 "used" line: its animation plays, then one line of its own shows, bank 368's 223 (Fly), 226 (Dig), 229 (Dive), 232
@@ -608,15 +632,15 @@ battle's beats (the move's line once, then for each target its drain, critical h
 then each battler's experience and levels. A fainted battler's sprite and box are not drawn. When a turn leaves a
 player battler fainted with members able to come in (`BattleState::replacing`), the single battle's members show
 once the beats end, with no way back; a member that is out or has fainted is not taken, and the one taken goes to
-`Game::replaceDouble`. It comes out for the fainted battler (a SendIn beat, its sprite read then) with the single
-battle's line (979) and wait, and the menu asks again. Our members list is the single battle's, not the game's lower
+`Game::replaceDouble`. It comes out for the fainted battler (In a double battle) and the menu asks again. Our members list is the single battle's, not the game's lower
 screen. When the battle ends, the screen closes after the turn's beats, as a single battle's. The pacing is the single
 battle's (`likely`, not measured in a double battle).
 
 In a multi battle (`BattleRequest::partner`, the player and a partner trainer against two trainers) only battler 0 is
 asked: battler 2 is the partner's, and the battle chooses for it (`Turn::partner`). When battler 0 falls, a member
 left comes in as in a double battle; with none left the battle is lost, the partner standing or not (battle.md, Multi
-battles), and the screen closes. A fallen partner or foe stays down. `likely`: from the game's lower
+battles), and the screen closes. A fallen partner or foe with a member left is
+replaced at the turn's end, and one with none stays down. `likely`: from the game's lower
 screen, which in a multi battle asks only for the player's battler (harness-rng's notes); the partner's choice in the
 game is not measured here. The partner's name is in no line yet: the opening and the win lines are not played in a
 double battle (O84). `battle_screen_test` runs Jubilife's multi battle (partner 613 against 414 and 415) from a

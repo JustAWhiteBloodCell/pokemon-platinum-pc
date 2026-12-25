@@ -136,8 +136,8 @@ void doubles() {
 	replaced.replacing = 4;
 	replaced.reserves = 0;
 	apps::playDoubleReplace(w, replaced, text(), pacing);
-	PT_CHECK(!w.sending && w.beats.size() == 4 && w.beats[0].kind == Beat::Kind::SendIn && w.beats[1].entry == 979 && w.beats[2].kind == Beat::Kind::Cry);
-	PT_CHECK(w.shown.battlers[0].species != 7);  // until its SendIn
+	PT_CHECK(!w.sending && w.beats.size() == 3 && w.beats[0].kind == Beat::Kind::Enter && w.beats[1].kind == Beat::Kind::OwnSwitch && w.beats[2].entry == 979);
+	PT_CHECK(w.shown.battlers[0].species != 7);  // until its Enter
 	frames = 0;
 	while (w.menu == apps::BattleMenu::None && !w.done && frames < 100000) {
 		(void)step(w, {});
@@ -171,6 +171,108 @@ void multi() {
 	down.battlers[0].hp = 0;
 	apps::DoubleScreen alone = apps::openDouble(down, d);
 	PT_CHECK(!step(alone, {}) && alone.done && alone.menu == apps::BattleMenu::None);
+}
+
+// The row of balls that two trainers' foes share: three of each, a party of one leaving two places empty, and the one that
+// comes in first of its three; one still to come in shows the fallen one. One trainer's six, both out first.
+void rowsOfTwo() {
+	using enum apps::RowBall;
+	const sim::battle::BattleState single = battle(sim::battle::Kind::Trainer);
+	sim::battle::BattleState state;
+	state.twoTrainers = true;
+	state.battlers = {single.battlers[0], single.battlers[1], single.battlers[0], single.battlers[1]};
+	state.reserves = 1;
+	state.reserve[0] = single.battlers[1];
+	state.reserve[0].status = 1;
+	state.reserveMember[0] = 2;
+	const auto row = [&](std::array<bool, 2> waits, std::array<std::uint8_t, 2> sizes) {
+		return apps::rowOfTwo({&state, &state}, waits, sizes);
+	};
+	PT_CHECK((row({}, {3, 1}) == std::array{Well, Fainted, Status, Well, Empty, Empty}));
+	state.secondReserves = 2;
+	state.secondReserve = {single.battlers[1], single.battlers[1]};
+	state.secondReserveMember = {1, 2};
+	PT_CHECK((row({false, true}, {1, 5}) == std::array{Well, Empty, Empty, Fainted, Well, Well}));
+	state.twoTrainers = false;
+	PT_CHECK((row({}, {4, 0}) == std::array{Well, Well, Status, Fainted, Empty, Empty}));
+}
+
+// Both foes and the player's second fall: the members first, then everyone who comes in, one after the other in battler
+// order, each place empty until its ball opens (battle-view.md, In a double battle).
+void comersInADouble() {
+	const apps::Pacing pacing;
+	const sim::battle::Data d = data();
+	const sim::battle::BattleState single = battle(sim::battle::Kind::Trainer);
+	sim::battle::BattleState state;
+	state.kind = sim::battle::Kind::Trainer;
+	state.count = 4;
+	state.twoTrainers = true;
+	state.battlers = {single.battlers[0], single.battlers[1], single.battlers[0], single.battlers[1]};
+	const auto other = [&](std::uint8_t b) {
+		sim::battle::Battler in = state.battlers[b];
+		in.species = static_cast<std::uint16_t>(b + 1);
+		return in;
+	};
+	apps::DoubleScreen s = apps::openDouble(state, d);
+	s.beats.clear();
+	s.menu = apps::BattleMenu::None;
+	s.trainerNames[0] = {std::vector<std::uint16_t>{1}, std::vector<std::uint16_t>{2}};
+	s.trainerNames[1] = {std::vector<std::uint16_t>{3}, std::vector<std::uint16_t>{4, 5}};
+	s.foeParty = {2, 2};
+	s.party = {state.battlers[0], state.battlers[2], other(2)};
+	s.out = {0, 1};
+	sim::battle::Turn turn;
+	turn.actions = {{.battler = 0, .target = 1, .move = 33, .hit = true, .damage = state.battlers[1].hp},
+					{.battler = 0, .target = 3, .move = 33, .hit = true, .damage = state.battlers[3].hp},
+					{.battler = 3, .target = 2, .move = 33, .hit = true, .damage = state.battlers[2].hp}};
+	auto after = state;
+	after.battlers[1] = other(1);
+	after.battlers[3] = other(3);
+	after.battlers[2].hp = 0;
+	after.replacing = 2;
+	apps::playDoubleTurn(s, turn, after, d, text(), pacing);
+	PT_CHECK((s.comers == std::vector<std::uint8_t>{1, 3}));
+	for (int f = 0; f < 10000 && s.menu == apps::BattleMenu::None; ++f) {
+		(void)apps::stepDoubleScreen(s, {}, d, pacing);
+	}
+	PT_CHECK(s.menu == apps::BattleMenu::Members && s.shown.battlers[1].hp == 0 && s.shown.battlers[3].hp == 0);
+	s.menu = apps::BattleMenu::None;
+	after.battlers[2] = other(2);
+	after.replacing = sim::battle::kNoBattler;
+	apps::playDoubleReplace(s, after, text(), pacing);
+	std::vector<std::uint8_t> came;
+	std::vector<std::uint16_t> lines, sounds;
+	apps::OpeningArt art;
+	for (int f = 0; f < 10000 && s.menu == apps::BattleMenu::None; ++f) {
+		(void)apps::stepDoubleScreen(s, {}, d, pacing);
+		for (std::uint8_t b = 1; b < 4; ++b) {
+			if (s.shown.battlers[b].species == b + 1 && std::ranges::find(came, b) == came.end()) {
+				came.push_back(b);
+				apps::BattleStage stage;
+				if (b == 2) {
+					apps::stageOwnSwitch(stage, s.own[1], art, sim::battle::kPokeBall);
+				} else {
+					apps::stageNextFoe(stage, s.nextFoes[b / 2u], art, sim::battle::kPokeBall);
+				}
+				for (std::uint8_t at = 0; at < 4; ++at) {
+					PT_CHECK(stage.pokemon[at].hidden == (at == b) && stage.hpBoxes[at].has_value() == (at != b));
+				}
+			}
+		}
+		if (s.line && (lines.empty() || lines.back() != s.line->entry)) {
+			lines.push_back(s.line->entry);
+		}
+		for (const auto &sound : s.panned) {
+			sounds.push_back(sound.sequence);
+		}
+	}
+	PT_CHECK((came == std::vector<std::uint8_t>{1, 2, 3}));
+	PT_CHECK((lines == std::vector<std::uint16_t>{972, 979, 972}));
+	PT_CHECK(std::ranges::count(sounds, apps::kBallOpenSound) == 3);
+	PT_CHECK(s.menu == apps::BattleMenu::Commands && s.comers.empty() && !s.nextFoes[0].empty && !s.nextFoes[1].empty);
+	for (std::size_t b = 0; b < 4; ++b) {
+		PT_CHECK(s.shown.battlers[b].species == after.battlers[b].species && s.shown.battlers[b].hp == after.battlers[b].hp);
+	}
 }
 
 }  // namespace pt::battle_screen_test

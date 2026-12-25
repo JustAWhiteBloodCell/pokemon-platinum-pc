@@ -72,10 +72,6 @@ void enter(DoubleScreen &screen, const Beat &beat, const sim::battle::Data &data
 	lookAt(screen, data);
 }
 
-bool sameOne(const Battler &a, const Battler &b) {
-	return a.species == b.species && a.personality == b.personality;
-}
-
 // The members a turn's moves bring in (battle-view.md, Who comes in): one a side at most, as the turn names only the
 // last, after the last action that can have brought it.
 class DoubleNewcomers {
@@ -134,9 +130,48 @@ private:
 	std::array<std::optional<Brought>, 2> brought_;
 };
 
+// Everyone who comes in for a fallen one, `after` having them, one after the other in battler order.
+void playComers(DoubleScreen &screen, const BattleState &after, const BattleText &text, const Pacing &pacing) {
+	std::ranges::sort(screen.comers);
+	for (std::size_t i = 0; i < screen.comers.size(); ++i) {
+		const std::uint8_t b = screen.comers[i];
+		const bool foe = b % 2 == 1, last = i + 1 == screen.comers.size();
+		const Battler &in = after.battlers[b];
+		const std::size_t place = b / 2u, name = battlerName(in, text).size();
+		screen.beats.push_back({.kind = Beat::Kind::Enter, .side = b, .number = static_cast<std::uint32_t>(screen.entering.size())});
+		screen.entering.push_back(in);
+		if (!foe) {
+			Beat go = line(text, pacing, kBattleBank, kGo, b, 0, name);
+			screen.own[place] = {.outLetters = go.out, .battler = b, .ofFour = true};
+			go.frames = go.out = go.out + (last ? kOutLettersToTurn : kOutLettersToOpen + kOutOpenToNext);
+			screen.beats.push_back({.kind = Beat::Kind::OwnSwitch, .side = b, .number = std::to_underlying(OwnSwitch::Part::ComesOut)});
+			screen.beats.push_back(go);
+			continue;
+		}
+		const std::uint32_t toNext = kNextLettersToOpen + (last ? kNextOpenToMenu : kNextOpenToNext);
+		const auto &names = screen.trainerNames[trainerOf(screen, b)];
+		screen.beats.push_back({.kind = Beat::Kind::NextFoe, .side = b, .number = 1});
+		screen.beats.push_back(wait(kNextRowToLine));
+		if (names[1].empty()) {  // a Frontier's trainer has no name in the bank
+			screen.beats.push_back(wait(toNext));
+			continue;
+		}
+		Beat said{.bank = kBattleBank, .entry = kSentOut, .side = kFoeTrainer, .number = b};
+		screen.nextFoes[place].letters = pacing.letter * lettersOf(text, kBattleBank, kSentOut, {names[0].size(), names[1].size(), name, 0});
+		said.frames = said.out = screen.nextFoes[place].letters + toNext;
+		screen.beats.push_back(said);
+	}
+	screen.comers.clear();
+}
+
 }  // namespace
 
 namespace battle_parts {
+
+std::size_t trainerOf(const DoubleScreen &screen, std::uint8_t battler) {
+	const std::size_t k = battler / 2u & 1u;
+	return screen.trainerNames[k][1].empty() ? 0 : k;
+}
 
 bool ask(DoubleScreen &screen, std::uint8_t from) {
 	const std::uint8_t last = screen.shown.multi ? 0 : 2;
@@ -289,17 +324,37 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 		}
 		return std::nullopt;
 	}
-	// Sounds and cries take no frame of their own: they happen with the beat after them.
+	for (const BattleOpening::Heard &now : {screen.nextFoes[0].step(), screen.nextFoes[1].step(), screen.own[0].step(), screen.own[1].step()}) {
+		for (const PannedSound &sounded : now.sounds) {
+			hear(screen.sounds, screen.panned, sound(sounded.sequence, sounded.pan));
+		}
+		for (const std::uint8_t b : now.cries) {
+			const Battler &out = screen.shown.battlers[b & 3];
+			(void)heard(screen, cry(cryOf(out), appearingCry(out), b));
+		}
+	}
+	// Sounds, cries and who comes in take no frame of their own: they happen with the beat after them.
 	while (!screen.beats.empty()) {
-		if (screen.beats.front().kind == Beat::Kind::Enter) {
-			enter(screen, screen.beats.front(), data);
-		} else if (!heard(screen, screen.beats.front())) {
+		const Beat &instant = screen.beats.front();
+		const std::size_t place = instant.side / 2u & 1u;
+		if (instant.kind == Beat::Kind::Enter) {
+			enter(screen, instant, data);
+		} else if (instant.kind == Beat::Kind::NextFoe) {
+			screen.nextFoes[place].empty = true;
+			screen.nextFoes[place].frames = 0;
+		} else if (instant.kind == Beat::Kind::OwnSwitch) {
+			screen.own[place].start(static_cast<OwnSwitch::Part>(instant.number));
+		} else if (!heard(screen, instant)) {
 			break;
 		}
 		screen.beats.pop_front();
 	}
 	if (screen.beats.empty()) {
 		screen.line.reset();
+		if (screen.comers.empty()) {  // else they wait for the members' answer
+			screen.nextFoes = {};
+			screen.own = {};
+		}
 		if (screen.shown.over || screen.ending) {
 			screen.done = true;
 		} else if (screen.shown.replacing < 4) {
@@ -372,6 +427,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 	};
 	std::optional<std::uint8_t> lastUser;
 	DoubleNewcomers newcomers(screen, turn, data);
+	screen.comers.clear();
 	for (std::size_t i = 0; i < turn.actions.size(); ++i) {
 		const sim::battle::Action &action = turn.actions[i];
 		const std::uint8_t self = action.battler & 3, other = action.target & 3;
@@ -485,36 +541,55 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		// PP, stats and moves as the turn left them; HP and levels are drawn as the beats reach them.
 		const BattleState before = screen.shown;
 		bool settles = false;
+		std::array<bool, 4> falls{};  // and another comes in, once every place has its member
 		screen.shown = *after;
-		for (std::size_t b = 0; b < 4; ++b) {
+		BattleState coming = *after;
+		for (std::uint8_t b = 0; b < 4; ++b) {
 			const Battler &was = before.battlers[b], &now = after->battlers[b];
+			falls[b] = after->kind == sim::battle::Kind::Trainer && hp[b] == 0 && now.hp > 0 && !sameOne(last[b], now);
 			if (!sameOne(was, now)) {
 				screen.shown.battlers[b] = was;  // another has its place from its beat on
 			}
 			screen.shown.battlers[b].hp = was.hp;
 			screen.shown.battlers[b].level = was.level;
-			settles = settles || hp[b] != now.hp || !sameOne(last[b], now);
+			if (falls[b]) {
+				coming.battlers[b] = last[b];
+				coming.battlers[b].hp = 0;
+				screen.comers.push_back(b);
+			} else {
+				settles = settles || hp[b] != now.hp || !sameOne(last[b], now);
+			}
 		}
 		if (settles) {
 			// Who came in, and HP that no beat brought to the battle's (battle-view.md, Who comes in).
-			screen.coming = *after;
+			screen.coming = std::move(coming);
 			screen.beats.push_back({.kind = Beat::Kind::SendIn});
+		}
+		for (const std::uint8_t b : {std::uint8_t{1}, std::uint8_t{3}}) {
+			// A foe behind this one is still down as this one's row shows.
+			const std::array<bool, 2> waits{false, b == 1 && falls[3]};
+			screen.nextFoes[b / 2u] = {.row = rowOfTwo({&*after, waits[1] ? &before : &*after}, waits, screen.foeParty),
+									   .battler = b, .ofFour = true};
 		}
 		settleAway(screen.beats, screen.away, *after, data);
 		lookAt(screen, data);
+		if (after->replacing >= sim::battle::kDoubleCount) {
+			playComers(screen, *after, text, pacing);
+		}
 	} else {
 		screen.ending = true;
 	}
 }
 
 void playDoubleReplace(DoubleScreen &screen, const BattleState &after, const BattleText &text, const Pacing &pacing) {
-	const std::uint8_t b = screen.shown.replacing & 3;
+	screen.comers.push_back(screen.shown.replacing & 3);
 	screen.sending.reset();
-	screen.coming = after;
-	screen.beats.push_back({Beat::Kind::SendIn, 0, 0, b, 0, 0});
-	screen.beats.push_back(line(text, pacing, kBattleBank, kGo, b, pacing.hold, battlerName(after.battlers[b], text).size()));
-	screen.beats.push_back(cry(cryOf(after.battlers[b]), kCryPlain, b));
-	screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.sendOut});
+	const std::array<Battler, 4> drawn = screen.shown.battlers;
+	screen.shown = after;
+	screen.shown.battlers = drawn;
+	if (after.replacing >= sim::battle::kDoubleCount) {
+		playComers(screen, after, text, pacing);
+	}
 }
 
 }  // namespace pt::apps

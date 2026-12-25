@@ -80,17 +80,24 @@ struct OpeningArt {
 inline constexpr std::uint16_t kBallRowSound = 0x711, kBallOpenSound = 0x706;
 // From the start of the foe's throw to its ball's opening.
 inline constexpr std::uint32_t kFoeBallOpensAt = 46;
-// The foe's ball on its platform, `frames` after the start of the throw.
-void placeFoeBall(BattleStage &stage, const OpeningArt &art, std::uint32_t frames);
+// Where a Pokémon's ball opens, its middle, and the dots a foe's trainer's row of balls is above a single battle's.
+struct BallPlace {
+	std::int64_t x = 0, y = 0;
+	std::int64_t rowUp = 0;
+};
+[[nodiscard]] BallPlace ballPlace(std::uint8_t battler, bool ofFour);
+// The foe's ball at `at`, `frames` after the start of the throw.
+void placeFoeBall(BattleStage &stage, const OpeningArt &art, std::uint32_t frames, const BallPlace &at);
 // From the start of the player's throw to its ball's opening, and that ball from the time it leaves the hand, whose place
-// across is `hand`, till it is gone.
+// across is `hand`, till it is gone at `to`.
 inline constexpr std::uint32_t kPlayerBallOpensAt = 94;
-void placePlayerBall(BattleStage &stage, const OpeningArt &art, std::uint32_t frames, std::int64_t hand);
+void placePlayerBall(BattleStage &stage, const OpeningArt &art, std::uint32_t frames, std::int64_t hand, const BallPlace &to);
 // The player's ball where it opens and shuts, half open.
 void placeOpenBall(BattleStage &stage, const OpeningArt &art);
-// The foe's row of balls by itself, `frames` after its sound: it comes in as one and stands.
+// A foe's trainer's row of balls by itself, `up` dots above the opening's, `frames` after its sound: it comes in as one
+// and stands.
 void placeFoeRow(BattleStage &stage, const OpeningArt &art, const std::array<RowBall, kRowBalls> &row,
-				 std::uint32_t frames, std::uint8_t opacity);
+				 std::uint32_t frames, std::uint8_t opacity, std::int64_t up);
 // The dots an HP box is outside its place `frames` after it began to come; none: not there yet.
 [[nodiscard]] std::optional<std::int32_t> boxComing(std::uint32_t frames);
 

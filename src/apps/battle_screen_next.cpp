@@ -16,7 +16,7 @@ constexpr std::uint32_t kLettersToBack = 9, kWashFrom = 2, kOpenBallFrom = 10, k
 constexpr std::size_t kShrinkSteps = 8, kBoxEach = 24, kBoxSteps = 6;
 // From the last letter of the line that sends out: its ball opens; from that: it grows and its HP box comes. The hand is
 // further left than the trainer's of the opening.
-constexpr std::uint32_t kLettersToOut = 76, kOutToGrow = 5, kOutToBox = 11;
+constexpr std::uint32_t kOutToGrow = 5, kOutToBox = 11;
 constexpr std::int64_t kHandLeft = 9;
 
 struct Clock {
@@ -51,6 +51,32 @@ std::array<RowBall, kRowBalls> nextRow(const sim::battle::BattleState &state) {
 	return out;
 }
 
+std::array<RowBall, kRowBalls> rowOfTwo(const std::array<const sim::battle::BattleState *, 2> &states,
+										const std::array<bool, 2> &waits, const std::array<std::uint8_t, 2> &sizes) {
+	std::array<RowBall, kRowBalls> out;
+	out.fill(RowBall::Empty);
+	const auto fighter = [&](std::size_t k) { return waits[k] ? RowBall::Fainted : ballOf(states[k]->battlers[2 * k + 1]); };
+	if (!states[0]->multi && !states[0]->twoTrainers) {
+		const sim::battle::BattleState &state = *states[0];
+		const std::size_t size = std::min<std::size_t>(sizes[0], kRowBalls), kept = std::min<std::size_t>(state.reserves, state.reserve.size());
+		for (std::size_t n = 0; n < size; ++n) {
+			out[n] = n < 2 ? fighter(n) : n - 2 < kept ? ballOf(state.reserve[n - 2]) : RowBall::Fainted;
+		}
+		return out;
+	}
+	constexpr std::size_t kEach = kRowBalls / 2;
+	for (std::size_t k = 0; k < 2; ++k) {
+		const auto &bench = k == 0 ? states[k]->reserve : states[k]->secondReserve;
+		const auto &places = k == 0 ? states[k]->reserveMember : states[k]->secondReserveMember;
+		const std::size_t kept = std::min<std::size_t>(k == 0 ? states[k]->reserves : states[k]->secondReserves, bench.size());
+		for (std::size_t n = 0; n < std::min<std::size_t>(sizes[k], kEach); ++n) {
+			const auto at = static_cast<std::size_t>(std::find(places.begin(), places.begin() + static_cast<std::ptrdiff_t>(kept), n) - places.begin());
+			out[kEach * k + n] = n == 0 ? fighter(k) : at < kept ? ballOf(bench[at]) : RowBall::Fainted;
+		}
+	}
+	return out;
+}
+
 BattleOpening::Heard NextFoe::step() {
 	BattleOpening::Heard out;
 	if (!frames) {
@@ -65,14 +91,17 @@ BattleOpening::Heard NextFoe::step() {
 		out.sounds.push_back({kBallOpenSound, kCryPanFoe, {}});
 	}
 	if (*frames == at.opens + kGrownAt) {
-		out.cries.push_back(1);
+		out.cries.push_back(battler);
 	}
 	return out;
 }
 
 void stageNextFoe(BattleStage &stage, const NextFoe &next, const OpeningArt &art, std::uint16_t ball) {
-	stage.pokemon[1].hidden = true;
-	stage.hpBoxes[1].reset();
+	PokemonShown &shown = stage.pokemon[next.battler & 3];
+	auto &box = stage.hpBoxes[next.battler & 3];
+	const BallPlace place = ballPlace(next.battler, next.ofFour);
+	shown.hidden = true;
+	box.reset();
 	if (!next.frames) {
 		return;
 	}
@@ -80,16 +109,16 @@ void stageNextFoe(BattleStage &stage, const NextFoe &next, const OpeningArt &art
 	const Clock at = clockOf(next);
 	const auto faded = now < at.fades ? std::uint32_t{0} : (now - at.fades) / static_cast<std::uint32_t>(kPassFrames) + 1;
 	if (faded < kMixParts) {
-		placeFoeRow(stage, art, next.row, now, static_cast<std::uint8_t>(kMixParts - faded));
+		placeFoeRow(stage, art, next.row, now, static_cast<std::uint8_t>(kMixParts - faded), place.rowUp);
 	}
 	if (now >= at.thrown) {
-		placeFoeBall(stage, art, now - at.thrown);
+		placeFoeBall(stage, art, now - at.thrown, place);
 	}
 	if (now >= at.opens) {
-		stage.pokemon[1] = grownOut(art.colors, ball, now - at.opens);
+		shown = grownOut(art.colors, ball, now - at.opens);
 	}
 	if (now >= at.boxComes) {
-		stage.hpBoxes[1] = boxComing(now - at.boxComes);
+		box = boxComing(now - at.boxComes);
 	}
 }
 
@@ -99,11 +128,11 @@ BattleOpening::Heard OwnSwitch::step() {
 		return out;
 	}
 	++frames;
-	if (frames == (part == Part::GoesBack ? backLetters + kLettersToBack : outLetters + kLettersToOut)) {
+	if (frames == (part == Part::GoesBack ? backLetters + kLettersToBack : outLetters + kOutLettersToOpen)) {
 		out.sounds.push_back({kBallOpenSound, kCryPanPlayer, {}});
 	}
-	if (part == Part::ComesOut && frames == outLetters + kLettersToOut + kOutToGrow + kGrownAt) {
-		out.cries.push_back(0);
+	if (part == Part::ComesOut && frames == outLetters + kOutLettersToOpen + kOutToGrow + kGrownAt) {
+		out.cries.push_back(battler);
 	}
 	return out;
 }
@@ -112,7 +141,8 @@ void stageOwnSwitch(BattleStage &stage, const OwnSwitch &own, const OpeningArt &
 	if (own.part == OwnSwitch::Part::None) {
 		return;
 	}
-	PokemonShown &shown = stage.pokemon[0];
+	PokemonShown &shown = stage.pokemon[own.battler & 3];
+	auto &box = stage.hpBoxes[own.battler & 3];
 	if (own.part == OwnSwitch::Part::GoesBack) {
 		const std::uint32_t begins = own.backLetters + kLettersToBack;
 		const std::uint32_t since = own.frames - std::min(own.frames, begins);
@@ -128,21 +158,21 @@ void stageOwnSwitch(BattleStage &stage, const OwnSwitch &own, const OpeningArt &
 		}
 		if (since >= kBoxGoesFrom) {
 			const std::size_t steps = passesIn(since - kBoxGoesFrom) + 1;
-			stage.hpBoxes[0] = steps < kBoxSteps ? std::optional(static_cast<std::int32_t>(kBoxEach * steps)) : std::nullopt;
+			box = steps < kBoxSteps ? std::optional(static_cast<std::int32_t>(kBoxEach * steps)) : std::nullopt;
 		}
 		return;
 	}
-	const std::uint32_t opens = own.outLetters + kLettersToOut, now = own.frames;
+	const std::uint32_t opens = own.outLetters + kOutLettersToOpen, now = own.frames;
 	shown.hidden = true;
-	stage.hpBoxes[0].reset();
+	box.reset();
 	if (now + kPlayerBallOpensAt >= opens) {
-		placePlayerBall(stage, art, now + kPlayerBallOpensAt - opens, kHandLeft);
+		placePlayerBall(stage, art, now + kPlayerBallOpensAt - opens, kHandLeft, ballPlace(own.battler, own.ofFour));
 	}
 	if (now >= opens + kOutToGrow) {
 		shown = grownOut(art.colors, ball, now - opens - kOutToGrow);
 	}
 	if (now >= opens + kOutToBox) {
-		stage.hpBoxes[0] = boxComing(now - opens - kOutToBox);
+		box = boxComing(now - opens - kOutToBox);
 	}
 }
 

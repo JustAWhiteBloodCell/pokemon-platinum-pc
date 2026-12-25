@@ -358,12 +358,20 @@ struct Leaving {
 };
 Leaving leavingOf(const std::deque<Beat> &beats, std::uint32_t beatFrame, std::uint8_t battler);
 
+// Which of the foes' trainers, 0 or 1, foe `battler` is: one trainer has both.
+std::size_t trainerOf(const DoubleScreen &screen, std::uint8_t battler);
+
 // The party member `member` as `state` has it on `side`'s bench.
 std::optional<Battler> benched(const BattleState &state, std::uint8_t side, std::uint8_t member);
 
 // The battler whose place `action` can give to another member: its user's, for Baton Pass or U-turn, or its target's, for
 // Roar and Whirlwind.
 std::optional<std::uint8_t> emptiedBy(const sim::battle::Data &data, const sim::battle::Action &action);
+
+// Whether `a` and `b` are the same Pokémon.
+inline bool sameOne(const Battler &a, const Battler &b) {
+	return a.species == b.species && a.personality == b.personality;
+}
 
 // Does an Enter beat.
 void enter(BattleScreen &screen, const Beat &beat);

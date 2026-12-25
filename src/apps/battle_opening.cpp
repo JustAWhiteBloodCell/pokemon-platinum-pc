@@ -54,6 +54,8 @@ constexpr std::uint32_t kHeldFrom = 11, kHeldUntil = 19, kFliesFrom = 33, kPlaye
 constexpr std::int64_t kHandLeft = -34, kHandTop = 12;
 constexpr std::int64_t kFlight = 20, kTop = 10, kHangs = 4, kArc = 48;
 constexpr std::array<std::int64_t, 2> kHand{39, 100}, kLanding{64, 142}, kFoeBallAt{192, 86};
+// By battler, in a double battle.
+constexpr std::array<BallPlace, 4> kPlacesOfFour{{{40, 144}, {216, 88, 36}, {80, 152}, {176, 80}}};
 constexpr std::int64_t kBallWhitens = 2, kBallWhitest = 14;
 constexpr std::uint32_t kFoeBallFrom = 3, kFoeBallOpens = 52, kFoeBallGone = 62;
 constexpr std::int64_t kEighth = 0x2000, kFirstEighth = 3;  // the game draws the angle; these are one throw's
@@ -149,13 +151,13 @@ struct Flight {
 	std::uint8_t white = 0;
 	std::int64_t eighths = 0;  // of a turn: twice as fast once it is past the arc
 };
-Flight flightOf(std::uint32_t frames, std::int64_t hand) {
+Flight flightOf(std::uint32_t frames, std::int64_t hand, const BallPlace &to) {
 	const std::int64_t pass = std::int64_t{frames} / kPassFrames;
 	const std::int64_t hung = std::clamp<std::int64_t>(pass - kTop, 0, kHangs);
 	const std::int64_t count = pass - hung, step = std::min(count, kFlight);
 	const double up = static_cast<double>(kArc) * std::sin(std::numbers::pi * static_cast<double>(step) / static_cast<double>(kFlight));
-	const double y = static_cast<double>(kHand[1] * kFlight + (kLanding[1] - kHand[1]) * step) / static_cast<double>(kFlight) - up;
-	return {hand + (kLanding[0] - hand) * step / kFlight, static_cast<std::int64_t>(y),
+	const double y = static_cast<double>(kHand[1] * kFlight + (to.y - kHand[1]) * step) / static_cast<double>(kFlight) - up;
+	return {hand + (to.x - hand) * step / kFlight, static_cast<std::int64_t>(y),
 			static_cast<std::uint8_t>(std::clamp<std::int64_t>(kBallWhitens * (count - kFlight), 0, kBallWhitest)),
 			kFirstEighth + pass + std::max<std::int64_t>(0, pass - kFlight - 1)};
 }
@@ -173,7 +175,7 @@ void placePlayer(BattleStage &stage, const BattleOpening &opening, const Opening
 	if (frames >= kHeldFrom && frames < kHeldUntil) {
 		placeBall(stage, art.ball[0], 0, left + kPictureSize / 2 + kHandLeft, kBackTop + kPictureSize / 2 + kHandTop);
 	} else {
-		placePlayerBall(stage, art, frames, kHand[0]);
+		placePlayerBall(stage, art, frames, kHand[0], ballPlace(0, false));
 	}
 }
 
@@ -184,15 +186,23 @@ void placeFoe(BattleStage &stage, const BattleOpening &opening, const OpeningArt
 		place(stage, trainer, kFoeTrainerLeft - stage.slide + kTrainerStep * left, kFoeTrainerTop);
 	}
 	if (thrown) {
-		placeFoeBall(stage, art, *thrown);
+		placeFoeBall(stage, art, *thrown, ballPlace(1, false));
 	}
 }
 
 }  // namespace
 
-void placePlayerBall(BattleStage &stage, const OpeningArt &art, std::uint32_t frames, std::int64_t hand) {
+BallPlace ballPlace(std::uint8_t battler, bool ofFour) {
+	if (ofFour) {
+		return kPlacesOfFour[battler % kPlacesOfFour.size()];
+	}
+	return battler == 0 ? BallPlace{kLanding[0], kLanding[1]} : BallPlace{kFoeBallAt[0], kFoeBallAt[1]};
+}
+
+void placePlayerBall(BattleStage &stage, const OpeningArt &art, std::uint32_t frames, std::int64_t hand,
+					 const BallPlace &to) {
 	if (frames >= kFliesFrom && frames < kPlayerBallGone) {
-		const Flight ball = flightOf(frames - kFliesFrom, hand);
+		const Flight ball = flightOf(frames - kFliesFrom, hand, to);
 		const std::int64_t pass = std::int64_t{frames - kFliesFrom} / kPassFrames;
 		placeBall(stage, art.ball[0], rollingCell(kFirstOfRound + pass), ball.x, ball.y, {kWhite, ball.white},
 				  static_cast<std::int32_t>(ball.eighths * kEighth));
@@ -203,23 +213,23 @@ void placeOpenBall(BattleStage &stage, const OpeningArt &art) {
 	placeBall(stage, art.ball[0], kHalfOpenCell, kLanding[0], kLanding[1]);
 }
 
-void placeFoeBall(BattleStage &stage, const OpeningArt &art, std::uint32_t frames) {
+void placeFoeBall(BattleStage &stage, const OpeningArt &art, std::uint32_t frames, const BallPlace &at) {
 	if (frames >= kFoeBallFrom && frames < kFoeBallGone) {
-		placeBall(stage, art.ball[1], frames >= kFoeBallOpens ? kHalfOpenCell : 0, kFoeBallAt[0], kFoeBallAt[1]);
+		placeBall(stage, art.ball[1], frames >= kFoeBallOpens ? kHalfOpenCell : 0, at.x, at.y);
 	}
 }
 
 void placeFoeRow(BattleStage &stage, const OpeningArt &art, const std::array<RowBall, kRowBalls> &row,
-				 std::uint32_t frames, std::uint8_t opacity) {
+				 std::uint32_t frames, std::uint8_t opacity, std::int64_t up) {
 	const RowPlace &at = kRows[1];
 	const std::int64_t moved = kRowStep * passes(frames, kRowFrom);
 	if (moved == 0) {
 		return;
 	}
-	placeRow(stage, art, at.bar, toward(at.barFrom, at.barTo, moved), at.barY, opacity);
+	placeRow(stage, art, at.bar, toward(at.barFrom, at.barTo, moved), at.barY - up, opacity);
 	for (std::size_t n = kRowBalls; n-- > 0;) {  // the first is over the others
 		const std::size_t cell = row[n] == RowBall::Empty ? kEmptyCell : static_cast<std::size_t>(row[n]) * static_cast<std::size_t>(kTurn);
-		placeRow(stage, art, cell, toward(at.ballFrom, at.spreadTo + at.spreadEach * static_cast<std::int64_t>(n), moved), at.ballY, opacity);
+		placeRow(stage, art, cell, toward(at.ballFrom, at.spreadTo + at.spreadEach * static_cast<std::int64_t>(n), moved), at.ballY - up, opacity);
 	}
 }
 

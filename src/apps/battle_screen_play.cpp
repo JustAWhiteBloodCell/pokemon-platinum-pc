@@ -161,6 +161,19 @@ std::uint16_t BattlePlay::ballOf(const sim::wild::State &wild, const Battler &ba
 	return caught != wild.caught.end() ? caught->ball : sim::battle::kPokeBall;  // one that has no record too
 }
 
+Result<void> BattlePlay::loadBall(std::uint16_t ball) {
+	if (ball == openingBall_) {
+		return {};
+	}
+	auto pictures = readBallPictures(*tree_, ball);
+	if (!pictures) {
+		return std::unexpected(Error{"the player's ball: " + pictures.error().message});
+	}
+	opening_.ball[0] = std::move(*pictures);
+	openingBall_ = ball;
+	return {};
+}
+
 void BattlePlay::playSwitchTo(const Game &game, std::uint8_t member) {
 	const Battler &in = screen_->party[member];
 	screen_->comingBall = ballOf(game.wild(), in);
@@ -191,7 +204,7 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 		if (!ground) {
 			return std::unexpected(Error{"the battle's background: " + ground.error().message});
 		}
-		DoubleArt art{std::move(*ground), {}, {}, {}, 0, {}};
+		DoubleArt art{std::move(*ground), {}, {}, {}, 0, {}, {}};
 		for (std::uint8_t side = 0; side < 2; ++side) {
 			auto platform = assets::battlePlatform(*tree_, tables_, place.ground, side, place.time);
 			if (!platform) {
@@ -206,6 +219,7 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 		const std::array<std::uint16_t, 2> foes{game.wild().trainer, game.wild().secondTrainer};
 		for (std::size_t k = 0; k < foes.size(); ++k) {
 			opened.trainerNames[k] = foes[k] != 0 ? trainerNames(foes[k], data_, text_) : opened.trainerNames[k];
+			opened.foeParty[k] = foes[k] < data_.trainers.size() ? data_.trainers[foes[k]].count : std::uint8_t{0};
 		}
 		if (auto loaded = loadTrainers(foes); !loaded) {
 			return loaded;
@@ -217,6 +231,12 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 				opened.move = at->move;
 			}
 		}
+		auto balls = readOpeningArt(*tree_, ballColors_, game.scripts().gender == 1, {sim::battle::kPokeBall, sim::battle::kPokeBall});
+		if (!balls) {
+			return std::unexpected(Error{"the battle's balls: " + balls.error().message});
+		}
+		opening_ = std::move(*balls);
+		openingBall_ = sim::battle::kPokeBall;
 		doubleScreen_ = std::move(opened);
 		doubleArt_ = std::move(art);
 		for (std::size_t b = 0; b < 4; ++b) {
@@ -275,6 +295,15 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 			return std::unexpected(Error{"the battle refused the member: " + (sent ? std::string("the battle ended") : sent.error().message)});
 		}
 		playDoubleReplace(*doubleScreen_, *game.doubles(), text_, pacing_);
+	}
+	for (const OwnSwitch &own : doubleScreen_->own) {
+		const std::uint16_t ball = ballOf(game.wild(), doubleScreen_->shown.battlers[own.battler & 3]);
+		if (own.part != OwnSwitch::Part::None && own.frames <= 1) {
+			doubleScreen_->balls[own.battler & 3] = ball;
+			if (auto loaded = loadBall(ball); !loaded) {
+				return loaded;
+			}
+		}
 	}
 	for (std::uint8_t b = 0; b < 4; ++b) {
 		const assets::SpriteChoice look = spriteOf(doubleScreen_->shown, b, doubleScreen_->female[b], game.wild().trainerId);
@@ -450,13 +479,8 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		}
 		opening_.thrown = std::move(*pictures);
 	}
-	if (screen_->balls[0] != openingBall_) {
-		auto pictures = readBallPictures(*tree_, screen_->balls[0]);
-		if (!pictures) {
-			return std::unexpected(Error{"the player's ball: " + pictures.error().message});
-		}
-		opening_.ball[0] = std::move(*pictures);
-		openingBall_ = screen_->balls[0];
+	if (auto loaded = loadBall(screen_->balls[0]); !loaded) {
+		return loaded;
 	}
 	sayDue(game);
 	for (std::uint8_t side = 0; side < 2; ++side) {
@@ -572,7 +596,7 @@ Result<render::Scene> BattlePlay::scene(render::Renderer &renderer, std::uint64_
 		render::Picture picture;
 		if (doubleScreen_) {
 			showDrain(*doubleScreen_, drain_);
-			picture = doubleScreenPicture(*doubleScreen_, doubleArt_, boxes_, text_, trainerPictures_);
+			picture = doubleScreenPicture(*doubleScreen_, doubleArt_, boxes_, text_, trainerPictures_, &opening_);
 		} else if (pockets_) {
 			showDrain(*screen_, drain_);
 			const std::optional<std::uint16_t> item = shownItem(bag_, *pockets_);

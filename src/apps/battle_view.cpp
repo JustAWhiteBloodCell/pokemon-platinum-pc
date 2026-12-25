@@ -278,6 +278,12 @@ Placed shadow(const assets::PokemonSprite &s, std::array<std::int32_t, 2> at, co
 			assets::kShadowHeight / 2};
 }
 
+void placePictures(std::vector<Placed> &placed, const BattleStage &stage) {
+	for (const StagePicture &p : stage.pictures) {
+		placed.push_back({&p.picture, p.left, p.top, p.tint, p.opacity});
+	}
+}
+
 }  // namespace
 
 render::Picture battlePicture(const BattleArt &art) {
@@ -294,9 +300,7 @@ render::Picture battlePicture(const BattleArt &art) {
 		placed.push_back(shadow(art.sprites[side], kSpriteAt[side], stage.pokemon[side], slide));
 		placed.push_back(sprite(art.sprites[side], kSpriteAt[side], stage.pokemon[side], slide));
 	}
-	for (const StagePicture &p : stage.pictures) {
-		placed.push_back({&p.picture, p.left, p.top, p.tint, p.opacity});
-	}
+	placePictures(placed, stage);
 	for (const std::size_t side : {0u, 1u}) {
 		if (const auto off = stage.hpBoxes[side]) {
 			placed.push_back({&art.hpBoxes[side], kHpBoxAt[side][0] + (side == 0 ? *off : -*off), kHpBoxAt[side][1]});
@@ -306,20 +310,29 @@ render::Picture battlePicture(const BattleArt &art) {
 }
 
 render::Picture doubleBattlePicture(const DoubleArt &art) {
+	const BattleStage &stage = art.stage;
 	std::vector<Placed> placed;
 	for (const std::size_t side : {1u, 0u}) {
-		placed.push_back(platform(art.platforms[side], side));
+		placed.push_back(platform(art.platforms[side], side, stage));
 	}
-	for (const std::size_t b : {3u, 1u, 0u, 2u}) {
-		placed.push_back(shadow(art.sprites[b], kDoubleSpriteAt[b]));
+	constexpr std::array<std::size_t, 4> kOrder{3, 1, 0, 2};
+	for (const std::size_t b : kOrder) {
+		if (!stage.pokemon[b].hidden) {
+			placed.push_back(shadow(art.sprites[b], kDoubleSpriteAt[b], stage.pokemon[b]));
+		}
 	}
-	for (const std::size_t b : {3u, 1u, 0u, 2u}) {
-		placed.push_back(sprite(art.sprites[b], kDoubleSpriteAt[b]));
+	for (const std::size_t b : kOrder) {
+		if (!stage.pokemon[b].hidden) {
+			placed.push_back(sprite(art.sprites[b], kDoubleSpriteAt[b], stage.pokemon[b]));
+		}
 	}
-	for (const std::size_t b : {3u, 1u, 0u, 2u}) {
-		placed.push_back({&art.hpBoxes[b], kDoubleHpBoxAt[b][0], kDoubleHpBoxAt[b][1]});
+	placePictures(placed, stage);
+	for (const std::size_t b : kOrder) {
+		if (const auto off = stage.hpBoxes[b]) {
+			placed.push_back({&art.hpBoxes[b], kDoubleHpBoxAt[b][0] + (b % 2 == 0 ? *off : -*off), kDoubleHpBoxAt[b][1]});
+		}
 	}
-	return compose(art.background, placed, art.message, art.messageFill);
+	return compose(art.background, placed, art.message, art.messageFill, stage);
 }
 
 }  // namespace pt::apps

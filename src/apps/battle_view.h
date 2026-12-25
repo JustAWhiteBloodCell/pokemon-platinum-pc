@@ -42,8 +42,9 @@ struct BattleStage {
 	std::int32_t drift = 0;  // dots the background is right of its place
 	std::uint8_t white = 0;  // how white the background and the platforms are
 	std::uint8_t box = kMixParts;  // the message box's brightness, up from black
-	std::array<PokemonShown, 2> pokemon{};
-	std::array<std::optional<std::int32_t>, 2> hpBoxes{0, 0};  // dots each is outside its place; none: not there
+	// By battler, two in a single battle and four in a double one.
+	std::array<PokemonShown, 4> pokemon{};
+	std::array<std::optional<std::int32_t>, 4> hpBoxes{0, 0, 0, 0};  // dots each is outside its place; none: not there
 	std::vector<StagePicture> pictures;
 };
 
@@ -111,6 +112,7 @@ struct DoubleArt {
 	render::Picture message;
 	std::uint16_t messageFill = 0;
 	std::array<formats::Image, 4> hpBoxes;
+	BattleStage stage{};
 };
 // As battlePicture: the sprites and then the boxes in battler order 3, 1, 0, 2, so 1 over 3 and 2 over 0.
 render::Picture doubleBattlePicture(const DoubleArt &art);

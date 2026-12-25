@@ -67,6 +67,8 @@ inline std::uint32_t runBeats(apps::BattleScreen &screen, const apps::Pacing &pa
 // The cases, each described where it is defined.
 void doubles();
 void multi();
+void rowsOfTwo();
+void comersInADouble();
 void opening();
 void moveSounds();
 void menu();

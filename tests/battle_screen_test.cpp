@@ -704,6 +704,8 @@ int main() {
 	using namespace battle_screen_test;
 	doubles();
 	multi();
+	rowsOfTwo();
+	comersInADouble();
 	opening();
 	moveSounds();
 	twoTurnMoves();

@@ -399,8 +399,8 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 }
 
 render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt &art, const assets::HpBoxArt &boxes,
-									const BattleText &text, const std::array<formats::Image, 2> &trainers) {
-	DoubleArt drawn{art.background, art.platforms, art.sprites, {}, text.box.frameColors[kMessageFrameFill], {}};
+									const BattleText &text, const std::array<formats::Image, 2> &trainers, const OpeningArt *opening) {
+	DoubleArt drawn{art.background, art.platforms, art.sprites, {}, text.box.frameColors[kMessageFrameFill], {}, {}};
 	for (std::size_t b = 0; b < 4; ++b) {
 		const Battler &battler = screen.shown.battlers[b];
 		if (battler.hp == 0 && screen.drainHp[b] == 0) {
@@ -429,6 +429,11 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 			for (std::size_t k = 0; k < 4; ++k) {
 				buffers[k] = screen.trainerNames[k / 2][k % 2];
 			}
+			if (screen.line->entry == kSentOut) {
+				const auto b = static_cast<std::uint8_t>(screen.line->number & 3);
+				std::ranges::copy(screen.trainerNames[trainerOf(screen, b)], buffers.begin());
+				buffers[2] = battlerName(screen.shown.battlers[b], text);
+			}
 		} else {
 			const std::uint8_t side = screen.line->side;
 			const std::size_t member = side - std::min(side, kFirstMember);
@@ -452,6 +457,15 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 	// With no line the box is empty, as on a turn's first frame.
 	const std::uint16_t page = screen.learn ? screen.learn->page : screen.line ? screen.line->page : std::uint16_t{0};
 	drawn.message = messagePicture(message != nullptr ? *message : formats::Message{}, page, text.font, text.box, buffers);
+	const OpeningArt none;
+	for (const NextFoe &next : screen.nextFoes) {
+		if (next.empty) {
+			stageNextFoe(drawn.stage, next, opening != nullptr ? *opening : none, screen.balls[next.battler & 3]);
+		}
+	}
+	for (const OwnSwitch &own : screen.own) {
+		stageOwnSwitch(drawn.stage, own, opening != nullptr ? *opening : none, screen.balls[own.battler & 3]);
+	}
 	render::Picture out = doubleBattlePicture(drawn);
 	if (screen.trainerOff) {
 		drawTrainer(out, trainers[screen.trainerShown & 1], *screen.trainerOff);
@@ -471,7 +485,7 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 	} else if (screen.menu == BattleMenu::Members) {
 		std::vector<Battler> members = screen.party;
 		for (std::size_t side = 0; side < 2; ++side) {
-			if (screen.out[side] < members.size()) {
+			if (screen.out[side] < members.size() && sameOne(members[screen.out[side]], screen.shown.battlers[2 * side])) {
 				members[screen.out[side]] = screen.shown.battlers[2 * side];
 				members[screen.out[side]].hp = static_cast<std::uint16_t>((screen.drainHp[2 * side] + 255) / 256);
 			}

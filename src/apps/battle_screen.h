@@ -90,7 +90,7 @@ struct Beat {
 	// in (number 1) or out (0). Enter, no frame: `side`'s newcomer, `number` in the screen's `entering`, takes its place.
 	// Stats: a level's window (battle-view.md, A level) with `stats`, what they gained with `number` 1; Confirm or Cancel
 	// ends it. NextFoe, no frame: the foe's place is empty for BattleScreen::nextFoe (number 0), or its clock starts (1).
-	// OwnSwitch, no frame: BattleScreen::own's part `number` starts.
+	// OwnSwitch, no frame: BattleScreen::own's part `number` starts. Of a double battle's two of each, battler `side`'s.
 	enum class Kind : std::uint8_t {
 		Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry, Stop, Victory, Opening, Throw, Trainer, Away, Learn, Enter,
 		Stats, NextFoe, OwnSwitch
@@ -306,8 +306,15 @@ struct DoubleScreen {
 	std::array<std::uint8_t, 2> out{};
 	std::uint8_t member = 0;                    // the cursor in the members
 	std::optional<std::uint8_t> sending;        // the member taken for shown.replacing, which the caller plays
-	std::optional<sim::battle::BattleState> coming;  // the battle after a replacement, drawn from its SendIn
+	std::optional<sim::battle::BattleState> coming;  // the battle after the turn, drawn from its SendIn
 	std::vector<sim::battle::Battler> entering;      // who the Enter beats bring in, by the beat's number
+	// Who comes in for a fallen one (battle-view.md, In a double battle): the battlers, once every place of the player's
+	// has its member; then the clocks of the foes' two and of the player's side's two.
+	std::vector<std::uint8_t> comers;
+	std::array<NextFoe, 2> nextFoes{};
+	std::array<OwnSwitch, 2> own{};
+	std::array<std::uint8_t, 2> foeParty{};    // the foes' trainers' party sizes
+	std::array<std::uint16_t, 4> balls{sim::battle::kPokeBall, sim::battle::kPokeBall, sim::battle::kPokeBall, sim::battle::kPokeBall};
 	std::vector<std::uint16_t> sounds;  // what the last step's Sound beats asked for
 	std::vector<Cry> cries;             // and its Cry beats
 	std::vector<PannedSound> panned;    // and its Sound beats with a pan
@@ -355,8 +362,8 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn,
 					const std::optional<sim::battle::BattleState> &after, const sim::battle::Data &data,
 					const BattleText &text, const Pacing &pacing, const MoveSounds *sounds = nullptr,
 					bool won = false);
-// The member sent in for the battler that was waiting, `after` the battle as the replacement left it: the member comes
-// out (a SendIn beat), then its line. `sending` is cleared.
+// The member sent in for the battler that was waiting, `after` the battle as the replacement left it. `sending` is
+// cleared. Once no battler waits, everyone who comes in does, in battler order (battle-view.md, In a double battle).
 void playDoubleReplace(DoubleScreen &screen, const sim::battle::BattleState &after, const BattleText &text,
 					   const Pacing &pacing);
 // playBeaten after a double battle, by trainer: a lone one says their entries in turn; of two, the first says theirs and
@@ -364,10 +371,11 @@ void playDoubleReplace(DoubleScreen &screen, const sim::battle::BattleState &aft
 void playBeaten(DoubleScreen &screen, std::uint32_t prize, const std::array<std::vector<std::uint16_t>, 2> &entries,
 				const BattleText &text, const Pacing &pacing);
 // The picture: `art`'s background, platforms and sprites, the four HP boxes as drained, the line or the asked
-// battler's question, and the menu.
+// battler's question, and the menu. `opening` has the balls of who comes in.
 [[nodiscard]] render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt &art,
 												  const assets::HpBoxArt &boxes, const BattleText &text,
-												  const std::array<formats::Image, 2> &trainers = {});
+												  const std::array<formats::Image, 2> &trainers = {},
+												  const OpeningArt *opening = nullptr);
 
 // Whether a Pokémon of the player's shows a red HP bar, until the victory's music (play-audio.md, The low HP alarm).
 [[nodiscard]] bool lowHp(const BattleScreen &screen);
@@ -467,6 +475,8 @@ private:
 												 const input::Actions &pressed);
 	// The switch to `member` on the open screen, and the ball a Pokémon of the player's is in.
 	void playSwitchTo(const Game &game, std::uint8_t member);
+	// The player's side's ball that a picture may show next is `ball`.
+	rom::Result<void> loadBall(std::uint16_t ball);
 	[[nodiscard]] static std::uint16_t ballOf(const sim::wild::State &wild, const sim::battle::Battler &battler);
 	// The player's battlers' moves on the open screen as the game has them now.
 	void showMoves(const Game &game);
