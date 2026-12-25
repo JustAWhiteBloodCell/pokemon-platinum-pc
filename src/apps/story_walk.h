@@ -40,7 +40,7 @@ struct PassedOver {
 
 struct WalkTally {
 	std::uint64_t steps = 0;  // frames of the field and turns of battles
-	std::uint32_t battles = 0, lost = 0, ran = 0, nursed = 0;
+	std::uint32_t battles = 0, doubles = 0, lost = 0, ran = 0, nursed = 0;
 	// Steps onto tiles that meet wild Pokémon, the battles they began, and how many the encounter rule gives on average
 	// for those same steps: about as many, or something picks the walk's luck.
 	std::uint32_t grassSteps = 0, met = 0;

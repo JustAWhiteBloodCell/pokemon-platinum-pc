@@ -95,8 +95,8 @@ int main(int argc, char **argv) {
 	std::printf("seed %u%s: %zu of %zu goals, stretch %u played, zone %u at %d,%d, step %llu\n", options.seed,
 				from.empty() ? "" : " from a kept state", end.goals, goals->size(), end.stretch, s.zone, s.x, s.z,
 				static_cast<unsigned long long>(t.steps));
-	std::printf("  battles %u, lost %u, ran %u, nurse %u; passed over %zu\n", t.battles, t.lost, t.ran, t.nursed,
-				walk.passedOver().size());
+	std::printf("  battles %u, %u of them double, lost %u, ran %u, nurse %u; passed over %zu\n", t.battles, t.doubles,
+				t.lost, t.ran, t.nursed, walk.passedOver().size());
 	std::printf("  wild Pokemon met %u in %u steps on their tiles; the rule gives %.1f\n", t.met, t.grassSteps, t.metExpected);
 	std::printf("  places entered %zu:", t.places.size());
 	for (const std::uint8_t place : t.places) {

@@ -241,10 +241,14 @@ Result<void> StoryWalk::frame(const sim::FieldInput &input, bool confirm, bool h
 	}
 	if (game_->battle() || game_->doubles()) {
 		++tally_.battles;
+		tally_.doubles += game_->doubles() ? 1u : 0u;
 		tally_.met += game_->wild().trainer == 0 && game_->wild().metIn ? 1u : 0u;
 		const auto &wild = game_->wild();
 		if (wild.trainer != 0) {
 			say(std::format("  battle with trainer {} in zone {}", wild.trainer, game_->state().zone));
+		}
+		if (game_->doubles()) {
+			say(std::format("  a double battle: second trainer {}, partner {}", wild.secondTrainer, wild.partner));
 		}
 	}
 	return {};
