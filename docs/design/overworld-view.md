@@ -139,6 +139,11 @@ height by the angle negated, the depth by the angle as it stands). The planes ar
 Gym (zone 35, row 3), which has 100 and 1700. No zone names row 16. Row 0 is most outdoor zones' (189), row 4 the
 insides' (300), row 12 the caves' (60).
 
+**The Distortion World** does not use its setting. Zones 573 to 583 name row 4, the insides' flat one, and the game sets
+up row 0's distance and angles there, with the planes at 150 and 1700 and half a field of view of 1665; zone 582 keeps
+row 0's 1473. `confirmed` by `tools/harness/distortion_camera.py`, one tile of each zone on its floor. The turns on the
+walls and ceilings are not drawn (O274).
+
 A flat camera's picture is as high as its field of view is at the target: with row 4, 192 units, a pixel each. The
 game's projection matrix, whose copy is at 0x021C5A94, has no perspective there and has it with every other row
 (`confirmed`, the same run).

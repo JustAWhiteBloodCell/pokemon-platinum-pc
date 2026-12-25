@@ -336,6 +336,13 @@ void cameraTable() {
 	cameras.byZone[3] = 4;
 	PT_CHECK(cameras.of(3) == inside && cameras.of(2) == route && cameras.of(60000) == route);
 	PT_CHECK(cameras.of(assets::kCanalaveGym).near == assets::kCanalaveNear && cameras.of(assets::kCanalaveGym).far == assets::kCanalaveFar);
+	// As tools/harness/distortion_camera.py reads them, whatever the zones' headers name.
+	cameras.byZone[573] = cameras.byZone[582] = 4;
+	const assets::FieldCamera torn = cameras.of(573), narrow = cameras.of(582);
+	PT_CHECK(torn.sin == 651 / 4096.0f && torn.cos == 4044 / 4096.0f && torn.far == 1700 && !torn.flat);
+	PT_CHECK(torn.offset == route.offset && torn.near == route.near && cameras.of(583) == torn);
+	PT_CHECK(narrow.sin == route.sin && narrow.cos == route.cos && narrow.far == 1700 && !narrow.flat);
+	PT_CHECK(cameras.of(584) == route);
 
 	PT_CHECK(!assets::parseCameras(std::span(table).first(table.size() - 1)));
 	const auto refused = [&](std::size_t at, std::initializer_list<std::uint8_t> bytes) {

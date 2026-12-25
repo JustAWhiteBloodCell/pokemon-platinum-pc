@@ -114,6 +114,14 @@ FieldCamera FieldCameras::of(std::uint16_t zone) const {
 		camera.near = kCanalaveNear;
 		camera.far = kCanalaveFar;
 	}
+	if (zone >= kDistortionFirst && zone <= kDistortionLast) {
+		camera = settings[kOutdoorSetting];
+		camera.far = kDistortionFar;
+		if (zone != kDistortionNarrow) {
+			camera.sin = tableSin(kDistortionHalfView);
+			camera.cos = tableCos(kDistortionHalfView);
+		}
+	}
 	return camera;
 }
 

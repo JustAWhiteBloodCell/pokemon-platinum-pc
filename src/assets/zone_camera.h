@@ -32,6 +32,13 @@ inline constexpr std::size_t kCameraSettings = 17, kCameraRow = 24;
 // The Canalave Gym's own near and far planes, in place of its setting's.
 inline constexpr std::uint16_t kCanalaveGym = 35;
 inline constexpr float kCanalaveNear = 100, kCanalaveFar = 1700;
+// The Distortion World's zones, whose headers name the insides' setting, take the outdoor one with a far plane and a
+// half field of view of their own; the last floor but one keeps the setting's field of view
+// (tools/harness/distortion_camera.py).
+inline constexpr std::uint16_t kDistortionFirst = 573, kDistortionLast = 583, kDistortionNarrow = 582;
+inline constexpr std::size_t kOutdoorSetting = 0;
+inline constexpr std::uint32_t kDistortionHalfView = 1665;
+inline constexpr float kDistortionFar = 1700;
 
 // The table's settings; refused: a table cut short, a camera turned other than down, a distance or field of view of
 // nothing, planes out of order.
