@@ -33,6 +33,11 @@ Result<std::map<std::uint16_t, std::uint32_t>> readLooks(const rom::Image &image
 inline constexpr rom::CodeTable kLookBits{kLookOverlay, 0x2B414};
 Result<std::set<std::uint16_t>> readShadowless(rom::Bytes overlay, std::uint32_t start);
 Result<std::set<std::uint16_t>> readShadowless(const rom::Image &image);
+// What people of a look leave in sand and snow, bits 6 to 9 of the same words: 1 feet, 2 a bicycle's track. A look that
+// leaves nothing is not in the map.
+enum class LookPrints : std::uint8_t { Feet = 1, Bicycle = 2 };
+Result<std::map<std::uint16_t, LookPrints>> readPrints(rom::Bytes overlay, std::uint32_t start);
+Result<std::map<std::uint16_t, LookPrints>> readPrints(const rom::Image &image);
 
 // The model a look is drawn on, by two tables of overlay 5 (docs/re/looks.md, Models): records {u32 look, u32 kind, two
 // words of its movement}, ending with look 0xFFFF, and pairs {u32 kind, u32 member}, ending with kind 0xFFFF.

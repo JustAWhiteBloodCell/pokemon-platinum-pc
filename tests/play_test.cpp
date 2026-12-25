@@ -145,6 +145,11 @@ void looks() {
 	constexpr std::uint32_t bits = assets::kLookBits.offset - 8;
 	PT_CHECK(assets::readShadowless(table({0, 0x451, 91, 0x401, 0xFFFF, 0}), bits) == std::set<std::uint16_t>{91});
 	PT_CHECK(!assets::readShadowless(table({0, 0x451}), bits) && !assets::readShadowless({}, bits));
+	using assets::LookPrints;
+	PT_CHECK(assets::readPrints(table({0, 0x451, 21, 0x491, 91, 0x401, 0xFFFF, 0}), bits) ==
+			 (std::map<std::uint16_t, LookPrints>{{0, LookPrints::Feet}, {21, LookPrints::Bicycle}}));
+	PT_CHECK(!assets::readPrints(table({0, 0x4D1, 0xFFFF, 0}), bits));  // a kind of print not known
+	PT_CHECK(!assets::readPrints(table({0, 0x451}), bits) && !assets::readPrints({}, bits));
 }
 
 namespace {
@@ -677,6 +682,7 @@ void playersRom(Part &part) {
 	part.run(darkRoomInPlay, *image, options);
 	part.run(plantsDrawn, *image, options);
 	part.run(modelsMove, *image, options);
+	part.run(printsInPlay, *image, options);
 	part.run(servedAtOnce);
 	part.run(swirlServed);
 	part.run(frontierGiven);
@@ -767,6 +773,7 @@ int main(int argc, char **argv) {
 	part.run(tour);
 	part.run(messageBox);
 	part.run(grassUnderfoot);
+	part.run(printsLeft);
 	part.run(shadowLooks);
 	part.run(beamsAndFog);
 	part.run(frontierSceneChange);

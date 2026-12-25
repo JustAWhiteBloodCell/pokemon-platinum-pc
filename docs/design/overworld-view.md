@@ -286,6 +286,33 @@ The engine (`PlayDrawing::drawShadows`) sets it 0.5 west, 5 down and 1 south of 
 the one nearest the game's picture of the player at noon. Its south edge is the game's; the others are up to a pixel
 off. What it does not do is O278.
 
+## Prints
+
+People leave prints in sand and snow. From the pictures and checks of `tools/harness/character_prints.py`, `confirmed`
+where nothing else is said.
+
+- **Who**, by bits 6 to 9 of the look's word in the table above: 1 leaves feet, 2 a bicycle's track, 0 nothing (`looks`
+  changes the player's in RAM).
+- **Where**: on the tile a step leaves. Which tiles, for more than those tried, is the explainer's reading (`likely`).
+
+| Ground | Tried | `likely` | Feet, by the step's way | Track, with a bicycle |
+|---|---|---|---|---|
+| sand | 0x21 | 0x74, 0x79 and 0x7D, for who is not up on the bridge | models 59 to 62 of `fldeff.narc` | 63 to 68 |
+| light snow | 0xA8, 0xA9 | 0x75, as those | 93 to 96 | 150 to 155 (0xA9 tried; the player cannot ride on 0xA8) |
+| deep snow | 0xA1 | 0xA2, 0xA3 | a trench, 97 to 102 | (no riding there) |
+
+- **Which model**: feet go up, down, left and right. A track or trench is up and down, across, then the corners open to
+  the south east, south west, north east and north west. A corner is left where a step goes another way than the one
+  before it; after a turn on the spot the track is straight (`likely`: one start on the bicycle seen).
+- **How long**: whole, then from 36 frames after the step's start 2 of 31 lighter every 2 frames; gone at 66 (`fade`).
+- Not run: jumps and slides (the engine leaves none), and other people's prints.
+- **Where on the screen**: the engine sets the model 0.5 west and 5.5 south of the tile's middle, for the game's columns
+  and rows (to a pixel, on foot and by bicycle), and just over the ground. The game also shows a print's first row again
+  under its last; the engine does not.
+
+The engine: `Prints` (`src/apps/play_prints.h`) follows everyone from picture to picture, `PlayDrawing::drawPrints` draws
+them. Only the drawing keeps them: a load, a rewind or a warp takes them away.
+
 ## Dark rooms
 
 What the game does is in [map-blocks.md](../re/map-blocks.md) (Kind 2). `zoneFog` gives the scene of zones 89, 90, 93 and

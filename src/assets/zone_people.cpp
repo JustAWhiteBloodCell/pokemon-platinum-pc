@@ -99,6 +99,33 @@ Result<std::set<std::uint16_t>> readShadowless(const rom::Image &image) {
 	return readShadowless(*overlay, 0);
 }
 
+Result<std::map<std::uint16_t, LookPrints>> readPrints(rom::Bytes overlay, std::uint32_t start) {
+	constexpr std::uint32_t kPrintShift = 6, kPrintMask = 0xF;
+	auto looks = readPairs(overlay, start, kLookBits.offset);
+	if (!looks) {
+		return std::unexpected(looks.error());
+	}
+	std::map<std::uint16_t, LookPrints> out;
+	for (const auto &[look, bits] : *looks) {
+		const std::uint32_t kind = bits >> kPrintShift & kPrintMask;
+		if (kind > static_cast<std::uint32_t>(LookPrints::Bicycle)) {
+			return std::unexpected(Error{"look " + std::to_string(look) + " leaves prints of kind " + std::to_string(kind)});
+		}
+		if (kind != 0) {
+			out.emplace(look, static_cast<LookPrints>(kind));
+		}
+	}
+	return out;
+}
+
+Result<std::map<std::uint16_t, LookPrints>> readPrints(const rom::Image &image) {
+	auto overlay = lookOverlay(image);
+	if (!overlay) {
+		return std::unexpected(overlay.error());
+	}
+	return readPrints(*overlay, 0);
+}
+
 Result<std::map<std::uint16_t, std::uint32_t>> readLooks(const rom::Image &image, const fs::Tree &tree) {
 	auto overlay = lookOverlay(image);
 	if (!overlay) {

@@ -145,6 +145,8 @@ void canCourse();
 void rowWatered(const rom::Image &image, const apps::PlayOptions &base);
 void gardenStarts(const rom::Image &image, const apps::PlayOptions &base);
 void plantsDrawn(const rom::Image &image, const apps::PlayOptions &base);
+void printsLeft();
+void printsInPlay(const rom::Image &image, const apps::PlayOptions &base);
 void modelsMove(const rom::Image &image, const apps::PlayOptions &base);
 void patchPlanted(const rom::Image &image, const apps::PlayOptions &base);
 void honeyTree(const rom::Image &image, const apps::PlayOptions &base);

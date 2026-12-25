@@ -523,6 +523,9 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 			drawReflection(frame, focusOf(s), **kind, state.frames, up);
 		}
 	};
+	if (auto prints = drawPrints(state, focus, kRadius); !prints) {
+		return std::unexpected(prints.error());
+	}
 	if (auto shadows = drawShadows(state, focus, kRadius); !shadows) {
 		return std::unexpected(shadows.error());
 	}

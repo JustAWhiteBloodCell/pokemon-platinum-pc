@@ -121,6 +121,11 @@ rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &
 		return std::unexpected(shadowless.error());
 	}
 	out->shadowless_ = std::move(*shadowless);
+	auto printLooks = assets::readPrints(image);
+	if (!printLooks) {
+		return std::unexpected(printLooks.error());
+	}
+	out->printLooks_ = std::move(*printLooks);
 	auto boards = assets::readBoards(image, tree);
 	if (!boards) {
 		return std::unexpected(boards.error());
