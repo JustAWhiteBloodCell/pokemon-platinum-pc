@@ -23,18 +23,35 @@ through. `src/apps/story_walk*`, `src/apps/story_goals*`, the list in `tools/sto
 
 ## Result
 
-2026-12-25, on engine commit 9151bd05, seeds 1 to 5, each one run from a new game:
+2026-12-25, seeds 1 to 5, each one run from a new game to Eterna City, on engine commit 84668807 with this page's
+commit's walker and list. Not run again on 69196748, the commit below this one: between the two only drawing changed.
 
 | Stretches | Reached | Places entered | Played | Clean |
 |---|---|---|---|---|
 | 1 to 7 | the first badge, then the double battle back in Jubilife City | 12 of 124 | 5 of 5 seeds | 5 of 5 seeds |
+| 8 | Route 204, the Ravaged Path, Floaroma Town | 15 of 124 | 5 of 5 seeds | 5 of 5 seeds |
+| 9 | Floaroma Meadow, the Valley Windworks, Route 205 | 18 of 124 | 5 of 5 seeds | 1 of 5 seeds |
+| 10 | Eterna Forest, Eterna City | 20 of 124 | 5 of 5 seeds | 0 of 5 seeds |
+
+| Seed | Battles | Lost | Trips to the nurse | Wild Pokémon met (the gate's average) | Time |
+|---|---|---|---|---|---|
+| 1 | 134 | 2 | 10 | 113 (110.3) | 132 s |
+| 2 | 159 | 3 | 12 | 133 (120.3) | 203 s |
+| 3 | 139 | 4 | 13 | 112 (106.7) | 244 s |
+| 4 | 133 | 1 | 11 | 109 (116.6) | 212 s |
+| 5 | 126 | 3 | 12 | 103 (99.5) | 175 s |
+
+What was passed over, two battle rules not measured:
+
+- **A flinch chance at Shield Dust or Inner Focus:** the Valley Windworks (zone 201, seeds 2 to 5), Eterna Forest (zone
+  203, seeds 2 to 5), and Route 204 (zone 346, seeds 1 and 2), when they went back there to train.
+- **A double battle's side out at the turn's end:** Eterna Forest (zone 203, seeds 2 and 5).
 
 Places are those of [the story's order](../re/story-order.md), 124 in all. One counts when every seed's walk entered one
 of its zones and met every goal of the list up to there; the report prints their ids. It does not mean that all of the
-place was seen: the list goes only where the story leads. Passed by so far: Poketch Co., Jubilife TV, the Global Terminal
-and the Mining Museum.
+place was seen: the list goes only where the story leads. Passed by so far: Poketch Co., Jubilife TV, the Global
+Terminal, the Mining Museum and the Flower Shop.
 
-The five fought 381 battles and lost 5. They met 331 wild Pokémon where the encounter gate gives 313 on average.
 `pt_play --new-game --state FILE --picture OUT.ppm` draws a state that `--keep` left.
 
 ## Ways
@@ -48,8 +65,9 @@ The report counts the steps on tiles that meet wild Pokémon, the battles they b
 gate gives on average for the same steps. The two should be about equal.
 
 A step that starts a script ends a way. If no way leads to the goal, the walk goes into the nearest script, as a player
-walks into a scene, and searches again. Before that it breaks a rock in the way, if a member knows Rock Smash (written,
-not yet met on a run). Each zone it sees behind an edge or a warp is remembered, so that it finds its
+walks into a scene, and searches again: first one it has entered least often from its tile, then the nearest. The nearest
+alone went to and fro at Eterna Forest's entrance, where the companion joins and leaves. Before a script it breaks a rock
+in the way, if a member knows Rock Smash. Each zone it sees behind an edge or a warp is remembered, so that it finds its
 way back from where a lost battle wakes it.
 
 ## Battles

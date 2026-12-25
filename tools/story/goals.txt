@@ -120,3 +120,55 @@ goal
 	at 190 758 l
 goal
 	at 175 744 u
+
+stretch  # Route 204, the Ravaged Path, Floaroma Town
+goal
+	teach 425 0 1
+goal
+	to 345
+	to 254
+	to 346
+goal
+	grass 346 182 689 u
+	to 426
+	nurse 428 8 6 u
+	heal
+
+stretch  # Route 205, Floaroma Meadow, the Valley Windworks
+goal
+	to 426
+	to 347
+	at 210 662 r
+goal
+	to 426
+	to 256
+	at 12 49 u
+goal
+	to 426
+	to 347
+	to 200
+	talk 0
+goal
+	to 426
+	to 347
+	to 200
+	at 243 655 u
+	press
+	at 243 655 u
+goal
+	to 426
+	to 347
+	to 200
+	to 201
+	at 19 7 r
+
+stretch  # Eterna Forest, Eterna City
+goal
+	to 200
+	to 347
+	to 203
+goal
+	at 82 35 r
+goal
+	to 349
+	to 65

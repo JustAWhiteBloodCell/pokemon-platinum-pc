@@ -10,6 +10,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -159,6 +160,9 @@ private:
 	std::map<std::uint16_t, std::set<std::uint16_t>> ways_;  // by zone, the zones it leads to, as seen or crossed
 	std::map<std::pair<std::uint16_t, std::uint16_t>, int> tried_;  // by zone and script, in this order
 	std::map<std::pair<std::uint16_t, std::uint16_t>, int> hit_;    // by zone and rock, the same
+	bool followed_ = false;  // the last way was walked to its end
+	// By zone, the tile a script was entered from, and the way: how often, in this order.
+	std::map<std::tuple<std::uint16_t, std::int32_t, std::int32_t, std::optional<sim::Facing>>, int> entered_;
 	std::optional<WalkSpot> nurse_, grass_;
 	std::string lastScriptError_;
 	std::optional<script::Message> lastShown_;

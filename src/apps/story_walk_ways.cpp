@@ -186,6 +186,7 @@ rom::Result<StoryWalk::Found> StoryWalk::search(const Aim &aim) {
 
 StoryWalk::Ended StoryWalk::follow(const Way &way) {
 	const std::uint16_t zone = game_->state().zone;
+	followed_ = false;
 	for (const Move &move : way.moves) {
 		if (auto held = hold(move.way); !held) {
 			return std::unexpected(held.error());
@@ -200,6 +201,7 @@ StoryWalk::Ended StoryWalk::follow(const Way &way) {
 			return WalkEnd::Done;
 		}
 	}
+	followed_ = true;
 	return way.last ? step(*way.last) : WalkEnd::Done;
 }
 
@@ -218,15 +220,26 @@ StoryWalk::Ended StoryWalk::tryAnother(const Found &found, const std::string &wh
 			return started ? settle() : std::unexpected(started.error());
 		}
 	}
+	const Place at = placeOf(*game_);
+	// Of those left, the one entered least from its tile, then the nearest: the nearest alone may undo the one before
+	// it, as the way out of a forest sends away the companion who joined at its entrance.
+	const auto tileOf = [&](const Way &way) {
+		const Place from = way.moves.empty() ? at : way.moves.back().to;
+		return std::tuple{zone, from.x, from.z, way.last};
+	};
+	const Way *next = nullptr;
 	for (const Way &way : found.scripts) {
-		int &tries = tried_[{zone, way.script}];
-		if (tries < (way.script < kFirstCommonScript ? kZoneScriptTries : kCommonScriptTries)) {
-			++tries;
-			say(std::format("  into script {} of zone {}", way.script, zone));
-			return follow(way);
+		const int most = way.script < kFirstCommonScript ? kZoneScriptTries : kCommonScriptTries;
+		if (tried_[{zone, way.script}] < most && (next == nullptr || entered_[tileOf(way)] < entered_[tileOf(*next)])) {
+			next = &way;
 		}
 	}
-	const Place at = placeOf(*game_);
+	if (next != nullptr) {
+		++tried_[{zone, next->script}];
+		++entered_[tileOf(*next)];
+		say(std::format("  into script {} of zone {}", next->script, zone));
+		return follow(*next);
+	}
 	return std::unexpected(rom::Error{std::format("{} from zone {} at {},{}", why, zone, at.x, at.z)});
 }
 
@@ -258,6 +271,7 @@ std::uint16_t StoryWalk::nextZone(std::uint16_t to, const std::set<std::uint16_t
 StoryWalk::Ended StoryWalk::toZone(std::uint16_t zone) {
 	tried_.clear();
 	hit_.clear();
+	entered_.clear();
 	for (int k = 0; k < kMostSearches; ++k) {
 		if (game_->state().zone == zone) {
 			return WalkEnd::Done;
@@ -286,6 +300,7 @@ StoryWalk::Ended StoryWalk::toZone(std::uint16_t zone) {
 StoryWalk::Ended StoryWalk::toTile(std::int32_t x, std::int32_t z) {
 	tried_.clear();
 	hit_.clear();
+	entered_.clear();
 	const std::uint16_t zone = game_->state().zone;
 	for (int k = 0; k < kMostSearches; ++k) {
 		if (game_->state().zone != zone) {
@@ -300,7 +315,8 @@ StoryWalk::Ended StoryWalk::toTile(std::int32_t x, std::int32_t z) {
 		}
 		const bool script = found->goal && found->goal->last;  // the tile starts a script, which may move the player on
 		const auto end = found->goal ? follow(*found->goal) : tryAnother(*found, std::format("no way to {},{}", x, z));
-		if (!end || *end != WalkEnd::Done || script) {
+		// A battle or a scene on the way ends it before the tile: search again.
+		if (!end || *end != WalkEnd::Done || (script && followed_)) {
 			return end;
 		}
 	}
