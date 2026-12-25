@@ -20,6 +20,7 @@
 #include "apps/swirl_screen.h"
 #include "assets/zone_people.h"
 #include "rom_fixture.h"
+#include "script/tram.h"
 #include "sim/eggs.h"
 
 using namespace pt;
@@ -86,11 +87,10 @@ void lighthouseViewed() {
 
 }  // namespace
 
-// 527's ride, 573's trip, 473's list of leaders, the screens of 169 and 738 and 726's extra save are served
-// in the frame they are asked (O128, O137, O142, O153, O133); 437's, 712's and 782's screens and 800's swirl stay.
+// 573's trip, 473's list of leaders, the screens of 169 and 738 and 726's extra save are served
+// in the frame they are asked (O137, O142, O153, O133); 437's, 712's and 782's screens and 800's swirl stay.
 void servedAtOnce() {
 	script::ScriptState scripts;
-	scripts.tramRide = script::TramRide{0, 2, true};
 	scripts.sail = script::Sail{1, 3, 418, 12, 34};
 	scripts.extraSaveAsked = true;
 	scripts.recordsScreen = std::uint8_t{1};
@@ -98,7 +98,7 @@ void servedAtOnce() {
 	scripts.towerRecord = script::TowerRecord{1, 2};
 	scripts.screen = script::Screen::BallCapsules;
 	PT_CHECK(apps::serveAtOnce(scripts));
-	PT_CHECK(!scripts.tramRide && !scripts.sail && !scripts.extraSaveAsked && scripts.recordsScreen == 1);
+	PT_CHECK(!scripts.sail && !scripts.extraSaveAsked && scripts.recordsScreen == 1);
 	PT_CHECK(scripts.frontierRecord && !scripts.towerRecord && !scripts.screen);
 	scripts.towerRecord = script::TowerRecord{0, 1};  // the streaks' page stays for TowerRecordPlay
 	(void)apps::serveAtOnce(scripts);
@@ -571,6 +571,37 @@ void liftDrawn(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions 
 	std::printf("play_test: lift drawn: %zu of %zu vertices moved\n", rises.size(), still.size());
 	PT_CHECK(!rises.empty() && rises.size() == added.size() && added.size() == gone.size() &&
 			 std::ranges::all_of(rises, [](float r) { return r == kRise; }));
+}
+
+// The Great Marsh's tram with the player aboard, stop 2 to 1 (script-commands/500-599.md, Command 527): the player's
+// first move, the tram 8 units south of them on the way, and both at the stop as the script goes on.
+void tramRidden(const rom::Image &image, apps::PlayOptions options) {
+	constexpr std::int32_t kX = 65, kFromZ = 107, kToZ = 81;
+	constexpr int kFirstMove = 63, kGoesOn = 412;
+	options.zone = script::kFirstTramZone;
+	options.at = std::array<std::int32_t, 2>{kX, kFromZ};
+	options.scripts.tramStop = std::uint8_t{1};
+	options.scripts.tramRide = script::TramRide{2, 1, true};
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		return;
+	}
+	const std::int32_t start = sim::position((*game)->state())[2];
+	int moved = 0, over = 0;
+	for (int frame = 1; frame <= 2 * kGoesOn && over == 0; ++frame) {
+		PT_CHECK((*game)->step({}).has_value());
+		const std::int32_t z = sim::position((*game)->state())[2];
+		moved = moved == 0 && z != start ? frame : moved;
+		over = (*game)->scripts().tramRide ? 0 : frame;
+		const auto shown = (*game)->gymModels();
+		PT_CHECK(shown.size() == 1 && shown[0].model == script::kTramModel && shown[0].at[2] == z + script::kTramBehind);
+	}
+	const sim::FieldState &s = (*game)->state();
+	PT_CHECK(moved == kFirstMove && over == kGoesOn && s.x == kX && s.z == kToZ);
+	if (moved != kFirstMove || over != kGoesOn) {
+		std::fprintf(stderr, "tramRidden: moved at %d, over at %d, at %d,%d\n", moved, over, s.x, s.z);
+	}
 }
 
 // 682's phrase: entry 0 split at entry 1's characters after each slot, each piece's word ids by their text; a phrase

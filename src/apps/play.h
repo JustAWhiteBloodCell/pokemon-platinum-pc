@@ -233,7 +233,7 @@ public:
 	// The item on Y (sim::FieldState::registered), and the bag's REGISTER setting it (0 for none).
 	[[nodiscard]] std::uint16_t registered() const { return state_.registered; }
 	void setRegistered(std::uint16_t item) { state_.registered = item; }
-	// The Canalave Gym's floors and lifts to draw; none elsewhere.
+	// The Canalave Gym's floors and lifts to draw, or the Great Marsh's tram; none elsewhere.
 	[[nodiscard]] std::vector<sim::map_block::GymModel> gymModels() const;
 	// The Distortion World's floating floors and lifts to draw, the zone's and then the zone below's; none elsewhere.
 	[[nodiscard]] std::vector<sim::distortion::Floating> floating() const;

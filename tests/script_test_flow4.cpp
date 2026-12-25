@@ -1,6 +1,65 @@
 // The script runner on scripts built here, part 4 (script_test.cpp runs them; docs/design/script-runner.md).
 
+#include "script/tram.h"
 #include "script_test_parts.h"
+
+namespace {
+
+// 527's rides frame by frame: when each goes on and its brake is heard, as the game's were measured
+// (tools/harness/script_tram_path.py). Aboard the game loses up to 4 frames on the way, which ours does not.
+void tramRides() {
+	constexpr std::uint16_t kBrake = 0x6DA, kBell = 0x6DB, kStart = 0x6D9;
+	constexpr int kLost = 4;
+	struct Measured {
+		std::uint8_t from, to;
+		int alone, aloneBrake, aboard, aboardBrake;
+	};
+	constexpr std::array<Measured, 6> kRides{{{2, 1, 262, 82, 412, 260},
+											  {2, 0, 430, 250, 583, 431},
+											  {1, 2, 292, 80, 412, 260},
+											  {1, 0, 326, 146, 478, 326},
+											  {0, 1, 356, 144, 479, 325},
+											  {0, 2, 460, 248, 584, 432}}};
+	struct Heard {
+		int over = 0, brake = 0, bell = 0, start = 0;
+	};
+	const auto run = [&](const Measured &m, bool aboard) {
+		script::ScriptState s;
+		s.tramStop = m.to;
+		s.tramRide = script::TramRide{m.from, m.to, aboard};
+		Heard out;
+		while (s.tramRide && out.over < 1000) {
+			s.sounds.clear();
+			script::stepTram(s);
+			++out.over;
+			PT_CHECK(script::load(script::save(s)) == s);
+			for (const std::uint16_t sound : s.sounds) {
+				(sound == kBrake ? out.brake : sound == kBell ? out.bell : out.start) = out.over;
+				PT_CHECK(sound == kBrake || sound == kBell || sound == kStart);
+			}
+		}
+		std::int32_t south = 0;
+		for (const script::MoveRequest &asked : s.moves) {
+			for (const script::MoveStep &step : asked.steps) {
+				south += (step.action & 3) == 1 ? step.count : -step.count;
+			}
+		}
+		constexpr std::int32_t kTile = 16 << 12;
+		PT_CHECK(south * kTile == (aboard ? script::tramStopZ(m.to) - script::tramStopZ(m.from) : 0));
+		return out;
+	};
+	const auto near = [](int ours, int games) { return ours <= games && ours >= games - kLost; };
+	for (const Measured &m : kRides) {
+		const Heard alone = run(m, false), aboard = run(m, true);
+		PT_CHECK(alone.over == m.alone && alone.brake == m.aloneBrake && alone.bell == 0 && alone.start == 0);
+		PT_CHECK(near(aboard.over, m.aboard) && near(aboard.brake, m.aboardBrake) && aboard.bell == 4 && aboard.start == 62);
+		script::TramRide last{m.from, m.to, false};
+		last.elapsed = static_cast<std::uint16_t>(m.alone - 1);
+		PT_CHECK(script::tramZ(m.to, last) == script::tramStopZ(m.to) && script::tramZ(m.to, {}) == script::tramStopZ(m.to));
+	}
+}
+
+}  // namespace
 
 void flow4() {
 	const auto commands = script::Commands::engine();
@@ -436,6 +495,7 @@ void flow4() {
 		PT_CHECK((ride(0, 7, 3) == std::pair{std::uint8_t{2}, TramRide{0, 2, false}}));
 		PT_CHECK(!ride(2, 0, 5) && !ride(std::nullopt, 0, 3));
 	}
+	tramRides();
 	// 573 asks the field for a trip to a zone, tile and facing and waits until it is made; kind 2 or 3 with its prop
 	// not near the player goes on in the next frame with no trip; a kind or facing past 3, or no word on the props, is
 	// refused (tools/harness/script_sail.py).

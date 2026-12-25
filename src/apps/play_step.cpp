@@ -24,6 +24,7 @@
 #include "script/looks.h"
 #include "script/score.h"
 #include "script/shop.h"
+#include "script/tram.h"
 #include "sim/eggs.h"
 #include "sim/map_block.h"
 #include "sim/mart.h"
@@ -406,6 +407,7 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 			dropped = std::move(now);
 		}
 	};
+	script::stepTram(scripts);
 	if (auto ran = script::step(scripts, commands_, files_, told); !ran) {
 		const script::Error &e = ran.error();
 		refuse(std::format("command {}{}: {}", e.command, e.unknown ? " (no meaning yet)" : "", e.message));
@@ -415,7 +417,7 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 		const script::Error &e = ran.error();
 		refuse(std::format("frontier command {}{}: {}", e.command, e.unknown ? " (no meaning yet)" : "", e.message));
 	}
-	const bool rides = scripts.tramRide || scripts.sail;
+	const bool rides = scripts.sail.has_value();
 	const auto opened = scripts.screen;
 	if (serveAtOnce(scripts) && startSave_ && !startSave_->extraSaveMade) {
 		startSave_->extraSaveMade = true;

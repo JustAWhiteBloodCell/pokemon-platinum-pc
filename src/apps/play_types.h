@@ -140,9 +140,8 @@ struct GoodsStock {
 // A shop of goods' list from the ROM's data, with each number's price, name and description.
 [[nodiscard]] rom::Result<GoodsStock> goodsStockOf(const sim::mart::GoodsData &data, sim::mart::GoodsKind kind,
 												   std::size_t list);
-// Requests play makes nothing for yet, served in the frame they are asked so that no script waits for ever: 527's tram
-// ride ends at once with 527's new stop and no ride drawn (O128); 573's trip becomes 190's warp to where it leaves the
-// player, no ship drawn (O137); 473's list of leaders (A other than 0) closes, none drawn (O142); the screens of 169
+// Requests play makes nothing for yet, served in the frame they are asked so that no script waits for ever: 573's
+// trip becomes 190's warp to where it leaves the player, no ship drawn (O137); 473's list of leaders (A other than 0) closes, none drawn (O142); the screens of 169
 // and 738 close, none drawn (O153); 170's Town Map stays open for the field menus, which close it. 800's swirl stays, drawn, until the runner ends it. 437's records screen,
 // 473's streaks and 712's Battle Frontier record stay open for their screens (RecordsPlay, TowerRecordPlay,
 // FrontierRecordPlay), which close them.

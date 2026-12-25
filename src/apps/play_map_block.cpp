@@ -2,6 +2,7 @@
 // the Veilstone Gym's bags.
 
 #include "apps/play.h"
+#include "script/tram.h"
 
 namespace pt::apps {
 
@@ -15,6 +16,11 @@ constexpr std::uint16_t kRideSound = 0x611, kArrivedSound = 0x61A;
 }  // namespace
 
 std::vector<map_block::GymModel> Game::gymModels() const {
+	if (scripts_.tramStop && state_.zone >= script::kFirstTramZone && state_.zone <= script::kLastTramZone) {
+		const std::int32_t z = script::tramCarries(scripts_.tramRide) ? sim::position(state_)[2] + script::kTramBehind
+																	 : script::tramZ(*scripts_.tramStop, scripts_.tramRide);
+		return {{script::kTramModel, {script::kTramX, script::kTramY, z}}};
+	}
 	if (!canalave_ || !scripts_.mapBlockBits || state_.zone != map_block::kCanalaveGym) {
 		return {};
 	}

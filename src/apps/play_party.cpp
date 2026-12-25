@@ -331,7 +331,6 @@ void stepLegendScene(script::ScriptState &scripts, const sim::LegendTargets &tar
 bool resetToTitle(const script::ScriptState &scripts) { return scripts.screen == script::Screen::Reset; }
 
 bool serveAtOnce(script::ScriptState &scripts) {
-	scripts.tramRide.reset();
 	if (scripts.towerRecord && scripts.towerRecord->a != 0) {
 		scripts.towerRecord.reset();
 	}

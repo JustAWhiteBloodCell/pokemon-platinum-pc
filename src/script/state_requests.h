@@ -455,11 +455,12 @@ inline constexpr std::uint8_t kLastSightKind = static_cast<std::uint8_t>(SightKi
 inline constexpr std::uint8_t kWaterLevels = 3, kStartingWaterLevel = 1;
 // The Great Marsh tram's stops (script-commands/500-599.md, Commands 526 and 528): 0 to 2, and the stop 526 sets it at.
 inline constexpr std::uint8_t kTramStops = 3, kStartingTramStop = 2;
-// A ride 527 asks the field for (script-commands/500-599.md, Command 527): the tram goes from one stop to the next, by
-// itself or with the player aboard.
+// A ride 527 asks for (script-commands/500-599.md, Command 527): the tram goes from one stop to the next, by itself or
+// with the player aboard (stepTram).
 struct TramRide {
 	std::uint8_t from = 0, to = 0;
 	bool aboard = false;
+	std::uint16_t elapsed = 0;  // frames since 527, under tramRideFrames
 	bool operator==(const TramRide &) const = default;
 };
 // A trip 573 asks the field for (script-commands/500-599.md, Command 573): its kind, 0-3, then where it leaves the

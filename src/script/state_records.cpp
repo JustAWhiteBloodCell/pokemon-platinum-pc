@@ -6,6 +6,7 @@
 
 #include "formats/sound.h"
 #include "script/movement.h"
+#include "script/tram.h"
 
 namespace pt::script::state_parts {
 
@@ -25,6 +26,7 @@ void saveRecords(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.tramRide ? s.tramRide->from : 0, 1);
 	put(out, s.tramRide ? s.tramRide->to : 0, 1);
 	put(out, s.tramRide && s.tramRide->aboard ? 1 : 0, 1);
+	put(out, s.tramRide ? s.tramRide->elapsed : 0, 2);
 	put(out, s.sail ? 1 : 0, 1);
 	put(out, s.sail ? s.sail->kind : 0, 1);
 	put(out, s.sail ? s.sail->facing : 0, 1);
@@ -167,12 +169,16 @@ Result<void> loadRecords(Reader &r, ScriptState &s) {
 	if (trammed == 1) {
 		s.tramStop = static_cast<std::uint8_t>(tramStop);
 	}
-	const auto riding = r.get(1), rideFrom = r.get(1), rideTo = r.get(1), aboard = r.get(1);
+	const auto riding = r.get(1), rideFrom = r.get(1), rideTo = r.get(1), aboard = r.get(1), rideElapsed = r.get(2);
 	if (riding > 1 || rideFrom >= kTramStops || rideTo >= kTramStops || aboard > 1) {
 		return fail("the script state has a bad tram ride");
 	}
 	if (riding == 1) {
-		s.tramRide = TramRide{static_cast<std::uint8_t>(rideFrom), static_cast<std::uint8_t>(rideTo), aboard == 1};
+		s.tramRide = TramRide{static_cast<std::uint8_t>(rideFrom), static_cast<std::uint8_t>(rideTo), aboard == 1,
+							  static_cast<std::uint16_t>(rideElapsed)};
+		if (rideFrom == rideTo || rideElapsed >= tramRideFrames(*s.tramRide)) {
+			return fail("the script state has a bad tram ride");
+		}
 	}
 	const auto sailing = r.get(1), sailKind = r.get(1), sailFacing = r.get(1);
 	const auto sailZone = r.get(2), sailX = r.get(2), sailZ = r.get(2);

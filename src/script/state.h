@@ -599,10 +599,9 @@ struct ScriptState {
 	// 368's press, until its script goes on: the water on its way to waterLevel.
 	std::optional<WaterMove> waterMove;
 	// The Great Marsh tram's stop, 0-2: save section 10's map block with kind 6, its u16 at + 4
-	// (script-commands/500-599.md, Commands 526 and 528); none while the block holds another kind. Nothing moves the
-	// tram yet (527; O128).
+	// (script-commands/500-599.md, Commands 526 and 528); none while the block holds another kind.
 	std::optional<std::uint8_t> tramStop;
-	// Asked by 527: the field moves the tram (and the player aboard) to the new stop, then clears this (O128).
+	// 527's ride to that stop, until it is over (stepTram).
 	std::optional<TramRide> tramRide;
 	// Asked by 573: the field makes the trip and leaves the player at its end, then clears this (O137).
 	std::optional<Sail> sail;
