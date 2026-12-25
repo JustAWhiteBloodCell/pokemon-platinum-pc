@@ -392,7 +392,11 @@ std::optional<std::array<render::Vertex, 4>> overlayCorners(const render::Matrix
 	// The way back through the view moves a depth by some 1e-5 at the field's places, which are large numbers; the largest
 	// stack ends at 1 / 256, before the near plane at 0.
 	constexpr float kFirst = 1.0f / 64, kNearer = 1.0f / 4096;
-	const float depth = kFirst - kNearer * static_cast<float>(std::min(under, kMostOverlays));
+	return cornersAt(view, at, size, kFirst - kNearer * static_cast<float>(std::min(under, kMostOverlays)));
+}
+
+std::optional<std::array<render::Vertex, 4>> cornersAt(const render::Matrix &view, std::array<float, 2> at,
+													  std::array<float, 2> size, float depth) {
 	const auto undo = inverse(view);
 	if (!undo) {
 		return std::nullopt;
@@ -434,6 +438,27 @@ rom::Result<void> PlayDrawing::drawQuad(render::Scene &scene, float x0, float y0
 	scene.vertices = vertices_;
 	scene.indices = indices_;
 	scene.main.batches = batches_;
+	return {};
+}
+
+rom::Result<void> PlayDrawing::drawBehind(const render::Matrix &view) {
+	constexpr float kFarthest = 1 - 1.0f / 4096;  // just before the far plane, which would cut it
+	if (behind_ == nullptr) {
+		return {};
+	}
+	const auto corners = cornersAt(view, {0, 0}, {render::kDsScreen.width, render::kDsScreen.height}, kFarthest);
+	if (!corners) {
+		return std::unexpected(Error{"the picture behind the zone: the field's view has no inverse"});
+	}
+	const auto base = static_cast<std::uint32_t>(vertices_.size());
+	const auto first = static_cast<std::uint32_t>(indices_.size());
+	vertices_.insert(vertices_.end(), corners->begin(), corners->end());
+	for (const std::uint32_t i : kQuadCorners) {
+		indices_.push_back(base + i);
+	}
+	// Among the reflections, which go before all else and are taken out again.
+	reflections_.insert(reflections_.begin(), {first, static_cast<std::uint32_t>(kQuadCorners.size()),
+											   {behind_, render::Blend::None, kFieldEdges.clearId}});
 	return {};
 }
 

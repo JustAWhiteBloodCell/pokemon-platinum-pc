@@ -12,6 +12,9 @@ namespace pt::apps {
 // lies over: each is nearer than the one before by more than the corners' rounding, or it could be hidden by it.
 [[nodiscard]] std::optional<std::array<render::Vertex, 4>> overlayCorners(const render::Matrix &view, std::array<float, 2> at,
 																		 std::array<float, 2> size, std::size_t under);
+// The same at a depth, 0 to 1.
+[[nodiscard]] std::optional<std::array<render::Vertex, 4>> cornersAt(const render::Matrix &view, std::array<float, 2> at,
+																	std::array<float, 2> size, float depth);
 // The most pictures that lie one over the other: `under` for one over all of them.
 inline constexpr std::size_t kMostOverlays = 48;
 inline constexpr std::array<std::uint32_t, 6> kQuadCorners{0, 1, 2, 0, 2, 3};

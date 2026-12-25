@@ -13,8 +13,8 @@
 #include "render/renderer.h"
 #include "sim/rng.h"
 
-// The field's weather as a picture over the zone (docs/design/weather.md): fog, a layer and falling sprites, by the
-// weather word. A picture only: it draws its own random numbers, and the simulation never sees it.
+// The field's weather as a picture over the zone (docs/design/weather.md): a layer and falling sprites, by the
+// weather word, and the fog for the zone's drawing. A picture only: it draws its own random numbers, and the simulation never sees it.
 namespace pt::apps {
 
 inline constexpr const char *kWeatherArchive = "data/weather_sys.narc";
@@ -29,8 +29,8 @@ struct WeatherFog {
 	std::uint8_t every = 1;
 };
 inline constexpr std::int32_t kNoFog = 127;  // the level with none; 0 is full
-// How much of the fog's color covers a depth, 0 to 1, at `level`.
-[[nodiscard]] float fogAt(const WeatherFog &fog, float depth, std::int32_t level);
+// As the renderer draws it, at `level`.
+[[nodiscard]] render::Fog fogOf(const WeatherFog &fog, std::int32_t level);
 
 // A layer blended over the picture: its row of the art, its sixteenths, the frames it comes in over, and its scroll in
 // pixels a frame, still or against the ground.
@@ -38,6 +38,7 @@ struct WeatherLayer {
 	std::uint8_t art = 0, share = 0, frames = 1;
 	std::array<std::int8_t, 2> scroll{};
 	bool ground = false;  // it moves with the ground
+	bool behind = false;  // it lies behind the zone and shows where nothing is drawn, darker as it comes and goes
 };
 
 // How sprites are made: `number` each `gap` frames from `first` to `full`; the gap goes down by gapStep a making, the
@@ -102,6 +103,10 @@ public:
 																		   std::uint64_t frame,
 																		   const assets::FieldCamera &camera,
 																		   std::array<float, 3> focus);
+	// What the zone's own drawing takes (PlayDrawing::setWeather), as of the last overlay(): the fog, and the layer behind
+	// the zone. The texture is kept as the overlay's is.
+	[[nodiscard]] std::optional<render::Fog> fog() const;
+	[[nodiscard]] const render::Texture *behind() const { return behind_.get(); }
 	void pictureEnded() { gone_ = std::exchange(leaving_, {}); }
 
 private:
@@ -113,6 +118,7 @@ private:
 	};
 	rom::Result<const Sheet *> sprites(std::uint8_t art);
 	rom::Result<const render::Picture *> layer(std::uint8_t art);
+	rom::Result<void> makeBehind(render::Renderer &renderer);
 	rom::Result<Sheet> read(std::uint32_t tiles, std::uint32_t colors) const;
 
 	const fs::Tree &tree_;
@@ -121,7 +127,8 @@ private:
 	std::optional<std::array<float, 3>> focus_;  // the last
 	std::array<std::optional<Sheet>, 10> sprites_;
 	std::array<std::optional<render::Picture>, 11> layers_;
-	std::shared_ptr<const render::Texture> texture_;
+	std::shared_ptr<const render::Texture> texture_, behind_;
+	std::array<std::uint8_t, 2> behindMade_{};  // the row of the art and the sixteenths of behind_
 	std::vector<std::shared_ptr<const render::Texture>> leaving_, gone_;
 };
 

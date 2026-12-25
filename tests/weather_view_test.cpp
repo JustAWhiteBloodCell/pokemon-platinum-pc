@@ -1,4 +1,4 @@
-// The field's weather as a picture (apps/weather_view.h): the fog's thickness by depth, how a weather comes and goes,
+// The field's weather as a picture (apps/weather_view.h): the fog's density table by level, how a weather comes and goes,
 // its sprites' bounds and, with PT_ROM, every kind over Route 201; with PT_WEATHER_PICTURES the pictures written there
 // (tools/harness/weather_kinds.py's are the game's).
 #include <algorithm>
@@ -18,12 +18,11 @@ using namespace pt;
 
 void fog() {
 	const apps::WeatherFog look{.slope = 3, .offset = 0x6B6F, .color = 0x6318};
-	constexpr float kDepths = 32767;
-	const auto at = [&](int depth, int level) { return apps::fogAt(look, static_cast<float>(depth) / kDepths, level); };
-	PT_CHECK(at(0, 0) == 0 && at(0x6B6F, 0) == 0);
-	PT_CHECK(at(0x7FFF, 0) > at(0x7800, 0) && at(0x7800, 0) > at(0x7000, 0));
-	PT_CHECK(at(0x7FFF, 0) > 0.9f && at(0x7FFF, 0) <= 1);
-	PT_CHECK(at(0x7FFF, 64) < at(0x7FFF, 0) && at(0x7FFF, apps::kNoFog) < 0.05f);
+	const render::Fog full = apps::fogOf(look, 0), half = apps::fogOf(look, 64), none = apps::fogOf(look, apps::kNoFog);
+	PT_CHECK(full.slope == 3 && full.offset == 0x6B6F && full.color[0] == full.color[2]);
+	PT_CHECK(full.density[0] == 0 && full.density[1] == 4 && full.density[31] == 124);
+	PT_CHECK(half.density[16] == 0 && half.density[17] == 4 && half.density[31] == 60);
+	PT_CHECK(none.density[31] == 0);
 }
 
 // Rain comes in over frames, gives way to nothing, and is there at once after a warp.
@@ -108,7 +107,10 @@ void playersRom() {
 			continue;
 		}
 		const apps::WeatherLook &look = apps::weatherLook(kind);
-		PT_CHECK(sky->has_value() == (look.fog || look.layer || look.fall));
+		const bool behind = look.layer && look.layer->behind;
+		PT_CHECK(sky->has_value() == ((look.layer && !behind) || look.fall));
+		PT_CHECK((*fresh)->fog().has_value() == look.fog.has_value() && ((*fresh)->behind() != nullptr) == behind);
+		(*drawing)->setWeather((*fresh)->fog(), (*fresh)->behind());
 		if (folder == nullptr) {
 			continue;
 		}

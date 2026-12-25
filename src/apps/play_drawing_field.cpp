@@ -739,12 +739,15 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	if (auto drawn = drawMovers(state, view); !drawn) {
 		return std::unexpected(drawn.error());
 	}
+	if (auto drawn = drawBehind(view); !drawn) {
+		return std::unexpected(drawn.error());
+	}
 	// Reflections are opaque and lie under the water: drawn first, as the DS draws opaque polygons before
 	// translucent ones, the water's surface mixes over them.
 	batches_.insert(batches_.begin(), reflections_.begin(), reflections_.end());
 	return render::Scene{
 		vertices_, indices_, {batches_, view, {0, 0, 0, 1}, kFieldEdges,
-							zoneFog(state.zone, badges_)}, {}};
+							weatherFog_ ? weatherFog_ : zoneFog(state.zone, badges_)}, {}};
 }
 
 }  // namespace pt::apps

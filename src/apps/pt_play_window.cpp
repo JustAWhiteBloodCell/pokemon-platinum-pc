@@ -351,6 +351,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		} else if (*sky) {
 			under.push_back(**sky);
 		}
+		drawing->setWeather(weather->fog(), weather->behind());
 		auto named = sign->overlay(*renderer, field, !g.scripts().contexts.empty());
 		if (!named) {
 			if (auto left = leaveOut(named.error()); !left) {

@@ -60,6 +60,13 @@ not below 0, and the level goes from 127 to 0. Layers: `row at a/b`, a sixteenth
 Asked for by a warp, a kind is complete at once, its sprites run ahead; over an edge the old one fades out, then the
 new one in. Sprites are drawn from the Mersenne twister, never the main generator (`likely`).
 
+The layers of 8 and 13 show only where the zone draws nothing, and the fog goes by each pixel's own depth: `confirmed`
+2026-12-25 beside the same places with the header's byte set to 0 (`weather_kinds.py` takes such places as ZONE:X:Z).
+At zone 220's (31, 12), kind 13, every pixel that was black without the weather shows the layer, a purple sky, and no
+other pixel changes. In zones 288 (110, 500) and 354 (391, 724), kind 8, the low ground beside the cliffs is white with
+fog and the ground at the player's height, in the same rows, is clear. At nine more places of both kinds the
+zone fills the screen and no pixel changes; in zone 172 only the moving sea differs, which was not told apart.
+
 ## Not known
 
 The light table and moving textures are not weather: [open-items.md](../open-items.md), O21 and O275.

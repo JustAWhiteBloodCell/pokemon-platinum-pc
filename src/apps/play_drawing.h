@@ -140,6 +140,13 @@ public:
 	// The game's time of day, which the field's light follows; noon until it is set.
 	void setTime(std::uint8_t hour, std::uint8_t minute, std::uint8_t second);
 
+	// The weather's part of the field's own picture, from the next at(): its fog, and a texture the screen's size behind
+	// the zone, where nothing else is drawn. The caller keeps the texture as an overlay's.
+	void setWeather(const std::optional<render::Fog> &fog, const render::Texture *behind) {
+		weatherFog_ = fog;
+		behind_ = behind;
+	}
+
 	std::size_t triangles() const { return zoneIndices_ / 3; }
 	// The camera a zone is seen by.
 	assets::FieldCamera cameraOf(std::uint16_t zone) const { return cameras_.of(zone); }
@@ -293,6 +300,8 @@ private:
 	rom::Result<render::Scene> scene(const sim::FieldState &state, float aspect);
 	// Adds the box over the scene, in screen space through the inverse of the scene's view.
 	rom::Result<void> drawBox(const MessageBox &box, render::Scene &scene);
+	// The weather's picture behind the zone, before every other batch.
+	rom::Result<void> drawBehind(const render::Matrix &view);
 	rom::Result<void> drawQuad(render::Scene &scene, float x0, float y0, float width, float height,
 							   const render::Texture *texture);
 	// The worker's result, if it is done or `wait`; none if no work is under way.
@@ -426,6 +435,8 @@ private:
 	std::optional<std::size_t> canPicture_;  // of `wateringLook_`, while the can shows
 	sim::radar::Radar radar_{};
 	std::uint8_t badges_ = 0;
+	std::optional<render::Fog> weatherFog_;
+	const render::Texture *behind_ = nullptr;
 	sim::berries::Patches patches_{};
 	std::optional<std::uint32_t> bite_;  // the frames since the "!" rose
 	formats::Font font_;

@@ -13,8 +13,8 @@ using Look = WeatherLook;
 
 constexpr float kScreenWide = 256, kScreenTall = 192;
 
-// The kinds' looks, from the game's table in overlay 5 (docs/re/field-weather.md). A layer of kinds 8 and 13 lies
-// behind the zone and is left out; 16's dark, 17's and 20's lights and 24's and 25's breath are not made (O95).
+// The kinds' looks, from the game's table in overlay 5 (docs/re/field-weather.md). The slow closing of
+// 16's dark, 17's and 20's lights and 24's and 25's breath are not made (O95).
 constexpr std::array<Look, kWeathers> kLooks{{
 	{},
 	{.layer = WeatherLayer{.art = 5, .share = 4, .frames = 8}},
@@ -26,7 +26,7 @@ constexpr std::array<Look, kWeathers> kLooks{{
 	{.fog = WeatherFog{3, 0x6B6F, 0x6318, 1},
 	 .layer = WeatherLayer{.art = 0, .share = 8, .frames = 8, .scroll = {12, -6}},
 	 .fall = WeatherFall{9, {1, 30}, {10, 1}, 4, 2, 3, 48}},
-	{.fog = WeatherFog{5, 0x7A0F, 0x7FFF, 2}},
+	{.fog = WeatherFog{5, 0x7A0F, 0x7FFF, 2}, .layer = WeatherLayer{.art = 6, .share = 16, .frames = 30, .behind = true}},
 	{.fog = WeatherFog{3, 0x6F2F, 0x3A94, 1},
 	 .layer = WeatherLayer{.art = 3, .share = 8, .frames = 8, .scroll = {0, 1}, .ground = true},
 	 .fall = WeatherFall{6, {1, 12}, {1, 6}, 1, 4, 0, 20}},
@@ -35,7 +35,7 @@ constexpr std::array<Look, kWeathers> kLooks{{
 	 .fall = WeatherFall{2, {1, 15}, {8, 1}, 2, 4, 2, 24}},
 	{.fog = WeatherFog{3, 0x716F, 0x6B5A, 1}, .fall = WeatherFall{4, {2, 16}, {20, 2}, 2, 4, 2, 20}},
 	{.fall = WeatherFall{7, {1, 35}, {4, 15}, 2, 5, 1, 16}},
-	{},
+	{.layer = WeatherLayer{.art = 8, .share = 16, .frames = 8, .behind = true}},
 	{.fog = WeatherFog{6, 0x7555, 0x7FFF, 1}, .layer = WeatherLayer{.art = 6, .share = 9, .frames = 30}},
 	{.fog = WeatherFog{7, 0x764F, 0, 1}, .layer = WeatherLayer{.art = 6, .share = 9, .frames = 30}},
 	{.layer = WeatherLayer{.art = 7, .share = 16, .frames = 30}},
@@ -288,17 +288,13 @@ const WeatherLook &weatherLook(std::uint16_t weather) {
 	return weather < kLooks.size() ? kLooks[weather] : kNothing;
 }
 
-float fogAt(const WeatherFog &fog, float depth, std::int32_t level) {
-	constexpr float kDepths = 32767, kFull = 128;
-	constexpr std::int32_t kEntries = 32, kRise = 4;
-	const float at = (depth * kDepths - fog.offset) / static_cast<float>(0x400 >> fog.slope) - 1;
-	const auto density = [&](std::int32_t entry) {
-		return static_cast<float>(std::max(kRise * (std::clamp(entry, 0, kEntries - 1) - level / kRise), 0));
-	};
-	const float low = std::floor(at);
-	const float share = at - low;
-	const auto entry = static_cast<std::int32_t>(std::clamp(low, -1.0f, 32.0f));
-	return (density(entry) * (1 - share) + density(entry + 1) * share) / kFull;
+render::Fog fogOf(const WeatherFog &fog, std::int32_t level) {
+	constexpr std::int32_t kRise = 4;
+	render::Fog out{.offset = fog.offset, .slope = fog.slope, .color = rgbaOf15(fog.color)};
+	for (std::size_t i = 0; i < out.density.size(); ++i) {
+		out.density[i] = static_cast<std::uint8_t>(std::max(kRise * (static_cast<std::int32_t>(i) - level / kRise), 0));
+	}
+	return out;
 }
 
 void begin(WeatherShow &show, std::uint16_t word) {
@@ -412,22 +408,51 @@ void mix(std::uint8_t *pixel, const std::array<std::uint8_t, 4> &color, float sh
 	pixel[render::kAlpha] = static_cast<std::uint8_t>(alpha * render::kOpaque);
 }
 
-// How deep the ground at the camera's focus lies under a row of the picture, 0 to 1 as the DS's depth.
-float groundDepth(const assets::FieldCamera &camera, float row) {
-	const float distance = std::hypot(camera.offset[1], camera.offset[2]);
-	const float down = camera.offset[1] / distance, along = camera.offset[2] / distance;
-	const float up = (1 - 2 * row / kScreenTall) * camera.sin / camera.cos;  // the row's slope from the line of sight
-	const float fall = down - up * along;
-	const float n = camera.near, far = camera.far;
-	if (camera.flat) {
-		const float away = distance + up * distance * along / down;
-		return std::clamp((away - n) / (far - n), 0.0f, 1.0f);
-	}
-	const float away = fall <= 0 ? far : std::min(camera.offset[1] / fall, far);
-	return std::clamp(far * (away - n) / (away * (far - n)), 0.0f, 1.0f);
+}  // namespace
+
+std::optional<render::Fog> WeatherView::fog() const {
+	const WeatherLook &look = weatherLook(show_.shown);
+	return look.fog && show_.level < kNoFog ? std::optional(fogOf(*look.fog, show_.level)) : std::nullopt;
 }
 
-}  // namespace
+rom::Result<void> WeatherView::makeBehind(render::Renderer &renderer) {
+	constexpr float kSixteenths = 16;
+	const WeatherLook &look = weatherLook(show_.shown);
+	const bool wanted = look.layer && look.layer->behind && show_.layer > 0;
+	std::array<std::uint8_t, 2> now{};
+	if (wanted) {
+		now = {look.layer->art, static_cast<std::uint8_t>(show_.layer * kSixteenths)};
+	}
+	if (wanted == (behind_ != nullptr) && now == behindMade_) {
+		return {};
+	}
+	if (behind_) {
+		leaving_.push_back(std::move(behind_));
+	}
+	behindMade_ = now;
+	if (!wanted) {
+		return {};
+	}
+	auto whole = layer(look.layer->art);
+	if (!whole) {
+		return std::unexpected(whole.error());
+	}
+	render::Picture out{render::kDsScreen, {}};
+	const std::size_t row = std::size_t{(*whole)->extent.width} * render::kRgbaBytes;
+	const auto from = (*whole)->rgba.begin();
+	out.rgba.assign(from, from + static_cast<std::ptrdiff_t>(row * render::kDsScreen.height));
+	for (std::size_t i = 0; i < out.rgba.size(); ++i) {
+		out.rgba[i] = i % render::kRgbaBytes == render::kAlpha
+						  ? render::kOpaque
+						  : static_cast<std::uint8_t>(out.rgba[i] * now[1] / static_cast<std::uint32_t>(kSixteenths));
+	}
+	auto texture = renderer.makeTexture(out, {render::Filter::Nearest, true});
+	if (!texture) {
+		return std::unexpected(rom::Error{"the weather behind the zone: " + texture.error().message});
+	}
+	behind_ = std::make_shared<const render::Texture>(std::move(*texture));
+	return {};
+}
 
 rom::Result<std::optional<PlayDrawing::Overlay>> WeatherView::overlay(render::Renderer &renderer, std::uint16_t word,
 																	  std::uint64_t frame,
@@ -454,22 +479,16 @@ rom::Result<std::optional<PlayDrawing::Overlay>> WeatherView::overlay(render::Re
 		frame_ = frame;
 	}
 	const WeatherLook &look = weatherLook(show_.shown);
-	const bool fogged = look.fog && show_.level < kNoFog;
-	if (!fogged && show_.layer <= 0 && show_.sprites.empty()) {
+	if (auto made = makeBehind(renderer); !made) {
+		return std::unexpected(made.error());
+	}
+	const bool layered = look.layer && !look.layer->behind && show_.layer > 0;
+	if (!layered && show_.sprites.empty()) {
 		return std::nullopt;
 	}
 	constexpr std::uint32_t kWide = render::kDsScreen.width, kTall = render::kDsScreen.height;
 	render::Picture out{render::kDsScreen, std::vector<std::uint8_t>(std::size_t{kWide} * kTall * render::kRgbaBytes)};
-	if (fogged) {
-		const auto color = rgbaOf15(look.fog->color);
-		for (std::uint32_t y = 0; y < kTall; ++y) {
-			const float share = fogAt(*look.fog, groundDepth(camera, static_cast<float>(y)), show_.level);
-			for (std::uint32_t x = 0; x < kWide; ++x) {
-				mix(&out.rgba[(std::size_t{y} * kWide + x) * render::kRgbaBytes], color, share);
-			}
-		}
-	}
-	if (look.layer && show_.layer > 0) {
+	if (layered) {
 		auto whole = layer(look.layer->art);
 		if (!whole) {
 			return std::unexpected(whole.error());
