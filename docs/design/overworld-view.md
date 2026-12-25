@@ -187,6 +187,15 @@ antialiasing on, the game's marked pixels are the edge color and the color behin
 0x888888 where the roof meets white ground (31 and 4 give 17), 0x388858 where it meets grass (`confirmed` as the
 values in the game's picture; the exact coverage of each pixel is not modelled).
 
+**The harness's line lies one pixel farther out.** In DeSmuME's pictures the line is on the farther pixel, just outside
+the nearer thing: on a house of Twinleaf Town and on the mat of zone 89, 2026-12-25. By the reading of their renderers,
+DeSmuME marks the farther pixel, and melonDS, as GBATEK, the nearer one. So ours stays on the nearer one (`likely`), and
+the difference is the harness's. No picture of melonDS or of a DS was compared (O2).
+
+With fog, in melonDS each of the two has its own first, the line by the nearer thing's flag and what is beneath by its
+own, and then they are mixed (`likely`, by the same reading). Ours mixes first, so the mat of zone 89, which has no fog on
+a floor that has, gets a light line (O11).
+
 The survey of the ROM's materials: the map blocks' are almost all ID 0 (6,876 of 7,345); building models use 0 (645),
 8 (367), 16 (130) and others. Twinleaf's houses are all 8 over ground of 0, so they get a line; Route 201 has none.
 
