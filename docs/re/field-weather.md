@@ -80,7 +80,7 @@ Layer column: `row at a/b`, a sixteenths of the layer over b of the picture.
 | 17 | | 4, lightning | |
 | 18, 19 | | | 3, 0x716F or 0x658F, 0x6B5A, 2 |
 | 20 | | 2, a glow | |
-| 21 | 6's | none seen in 130 frames after a warp; 0 by the table | 3, 0x6F6F, 0x6318, 2 |
+| 21 | 6's | none seen in 130 frames after a warp (897aa5b6); 0 by the table; the engine draws none (src/apps/weather_view.cpp) | 3, 0x6F6F, 0x6318, 2 |
 | 22 | 10's | | |
 | 23 | | 9 at 7/9 | 3, 0x692F, 0x7FFF, 1 |
 | 24, 25 | | 10, breathing | 5, 0x6FAF, 0, with a table of its own |
@@ -116,6 +116,7 @@ One film of the same edge, not kept as a check:
 | What | Seen |
 |---|---|
 | Fog going | the fog of 3 goes as 2's, of 9 and 11 in 277 and 299 frames, and of 5 is still there after 580 (`likely`; by the table 5 takes 508) |
+| Kind 5's two values | 580: the film's frames, with the fog still there; 508: 127 levels at a level each second step, two frames a step. The engine takes 508 (`out` 2 in src/apps/weather_view.cpp) |
 | Sprite memory used so far, against our sprites | grows as ours does when both go at this pace, within about 50 frames |
 | Kind 2 | 28 entries; we make 28 |
 | Kinds 6, 10, 11, 12 | 48, 47, 42 and 17 entries; we make 52, 52, 50 and 20, off the screen included |

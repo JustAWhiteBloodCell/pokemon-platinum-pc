@@ -326,7 +326,8 @@ frames past the slide's end (`likely`).
 ### A stack is broken
 
 When a slide stops with a stack on the next tile, that stack goes: sound 0x62A starts 8 frames after the stop, and 98
-frames after it the stack's object is gone and the tile is free. `confirmed` for:
+frames after the stop (not the sound: `map_block_bags.py` tests the slide's end + 98) the stack's object is gone and
+the tile is free. `confirmed` for:
 
 | Push | The stack |
 |---|---|
@@ -346,9 +347,17 @@ it by the rules; the game was not walked through it (`likely`).
 
 ### A at a bag or a stack
 
-A at a bag or a stack starts script number 0, once, which shows and sounds nothing: a walk away is as early as without
-A. A pressed while a push holds the player starts nothing (`confirmed` by the same tool). That script 0 is file 402's
-first, a lone command 2, is the explainer's reading (`likely`). The engine starts no script.
+| Fact | Confidence |
+|---|---|
+| A at a bag or a stack starts script number 0, once | `confirmed` by the same tool |
+| It sounds nothing | `confirmed` by the same tool |
+| It shows nothing | |
+| A walk away is as early as without A | `confirmed` by the same tool |
+| A pressed while a push holds the player starts nothing | `confirmed` by the same tool |
+| Script 0 is file 402's first, a lone command 2 | `likely`, the explainer's reading |
+
+The tool's `a_at_bags` checks each `confirmed` row, at a bag and at a stack; it looks at no picture. The engine starts
+no script.
 
 ### A push's updates
 

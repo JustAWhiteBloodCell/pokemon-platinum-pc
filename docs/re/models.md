@@ -133,7 +133,7 @@ The node dictionary's entries are 4 bytes: the node's offset from the start of t
 | 3 | Rotation is a pivot |
 | 4-7 | The pivot's index |
 | 8 | The pivot is -1 |
-| 9-10 | Flip the signs of C and D |
+| 9-10 | Flip the signs of C (bit 9) and D (bit 10), as `pivotRotation`'s call in src/formats/model.cpp reads them |
 | 11-15 | Always set |
 
 `confirmed`:

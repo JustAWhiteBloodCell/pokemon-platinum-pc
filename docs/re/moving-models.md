@@ -57,7 +57,8 @@ The `confirmed` rows rest on `step` and `start`, which print the frames and give
 
 ## The honey tree
 
-26 has three animations of its joints, 25 frames each.
+26 has three animations of its joints, 25 frames each (the ROM's counts; `tests/zone_test.cpp`, `movingModels`, reads
+them for zone 353; the `tree` part does not check them).
 
 | Fact | Confidence |
 |---|---|
@@ -65,13 +66,14 @@ The `confirmed` rows rest on `step` and `start`, which print the frames and give
 | With kind 0, no minutes or more than 1,080 it stands still, in the model's own pose | `confirmed` (`tree`) |
 | Kind 1 plays the entry's first animation, 2 the second and 3 the third, in step with the other models | `likely`, the explainer |
 | The game looks once, as the tree's block loads | `likely`, the explainer |
-| Command 298 stops it in the middle of a shake: within 3 frames the tree looks as one that never shook, and stays so | `confirmed` for each kind (`still`) |
+| Command 298 stops it in the middle of a shake: within 3 frames the tree looks as one that never shook, and stays so | `confirmed` for each kind (`still`, 4 of 4 within 3 frames in ca4968ad's run; the part passes up to 4) |
 
 ## The slopes
 
 303, and 304 in a cave, stand between a tile of behaviour 0xD9 and one of 0xDA to its south. `confirmed`, static; no checker tests it (O310).
 
-They have two moves of their textures, 21 frames each.
+They have two moves of their textures, 21 frames each (the ROM's counts; `tests/zone_test.cpp`, `movingModels`, reads
+them for zone 353; the `slope` part does not check them).
 
 `confirmed` (`slope`) for this table and the line below it:
 
@@ -100,7 +102,7 @@ After it plays the slope is as before. Walking down, the second goes on as the f
 | 241 | 0 |
 
 Their textures change over 15 frames: 0 out and 14 pressed in. As the gym is entered the middle one is at 14 and the
-others at 0.
+others at 0. `confirmed` (`switch`: it finds 0, 14, 0 before the press and sees frames 0 to 14).
 
 Command 368 on a switch's tile, `confirmed` (`switch`):
 

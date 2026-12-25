@@ -864,7 +864,7 @@ The game clear (command 176):
 2. Unless the count is 9,999 or more: fills the entry at the ring position with the party's members that are not
    eggs, packed from record 0 with the rest zero, and the date; moves the position on, back to 0 after 29; and adds 1
    to the count.
-3. Writes both copies with the loaded copy's counter and 1.
+3. Writes both copies with the loaded copy's counter plus 1 (5 over a loaded 4, below; `src/formats/save.cpp` adds 1).
 
 `confirmed` by script_fame_write.py, with 387, an egg and 390 in the party:
 

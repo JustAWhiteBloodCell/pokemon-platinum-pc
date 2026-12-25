@@ -944,7 +944,10 @@ reserve, a single battle, a multi battle and Gravity are refused.
 beside Tackle for player battler 0 beside the second Turtwig's own moves, for Magnemite beside Ralts's own, and for
 Ralts beside Magnemite's own, six turns at 999 HP. 108 of 108 turns the same, with 72 picks.
 
-| Engine changed | Of them the same |
+The counts are of turns: the replay's summary (`battle_turn_test`, read by `tools/harness/battle_replay.py`) counts
+turns played and the same, not picks.
+
+| Engine changed | Turns the same, of 108 |
 |---|---|
 | with the user's own moves listed instead of the partner's | 56 |
 | without the drawn foe | 61 |

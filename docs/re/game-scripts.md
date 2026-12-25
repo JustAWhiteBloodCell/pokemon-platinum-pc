@@ -15,9 +15,10 @@ here. It checks two independent things against each other:
 Both pass. So the length of every command is `confirmed`, including the eight whose length depends on a mode operand
 and the one that reads in a loop; for those the data walk is what confirms them.
 
-**What a command does is mostly unknown.** Only commands whose effect on the flow is shown by structure are named
-below. The rest are numbers with a length until a harness run shows their effect
-([Harness questions](#harness-questions)).
+**What each command does.** This page names only the commands whose effect on the flow is shown by structure. The
+others' effects, each with its evidence, are in [script-commands/](script-commands/000-099.md), one page for each
+hundred ids. How many ids have a meaning in the engine: [The runner pass](#the-runner-pass), Command ids. A command
+with none is a number with a length until a harness run shows its effect ([Harness questions](#harness-questions)).
 
 ## Where
 
@@ -431,13 +432,8 @@ The 53 that still run: A at every choice menu, 602's prop animation, the lifts' 
 messages between sounds, 388's pose, a 572's or 671's wait past the pass's 64 frames, or file 213's entries 12-15, not
 looked at.
 
-The commands that stop the most entries, from an older pass (2026-12-08, 25ed661e), not the one above; a new count is
-O295:
-
-| Command | Entries stopped |
-|---|---|
-| 477 | 11 |
-| 478 | 5 |
+Which commands stop the 12 is not counted (O295). 477 and 478, which stopped the most entries in an older pass
+(2026-12-08, 25ed661e), now have a meaning in the engine (`src/script/command_ids.h`), so they are not among them.
 
 **Command ids** (counted 2026-12-24): the ROM's command files use 720 command ids, every entry walked as
 `tools/re/check_game_scripts.py` walks it, following each jump and call.

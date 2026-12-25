@@ -32,6 +32,9 @@ instrument banks, and wave archives (the samples). Where: [files.md](files.md), 
 
 ### `SYMB`, names
 
+`confirmed` by `tools/re/check_sound.py` (its `strings`, which fails the archive on any break) for steps 1-3 and
+the second kind's empty list, in both archives. The counts are printed only.
+
 1. Eight 4-byte offsets (from the block's start), one per kind in the [INFO](#info-records) table, then 24 zero bytes.
 2. Each offset leads to a count and that many offsets of names, 0 for none.
 3. Then the names, zero-ended, one after another, then zeros.
@@ -231,7 +234,10 @@ U is the updates the engine counts and K one constant for the run (810,000-858,0
 ### Cries
 
 `confirmed` within a frame by `tools/harness/script_sound.py`, 2026-12-07; the explainer's reading of the cry routine
-at 0x02005844 named the sequence and bank, `likely`.
+at 0x02005844 named the sequence and bank, `likely`. The run plays the engine's sequence 2 with the species' bank
+(`pt_listen --sequence 2 --cry S`) and waits on player 0's count: for its 14 species (none 0 or over 0x1EF) the game's
+cry ends within a frame of that length. That the game itself picks sequence 2 and that bank stays the explainer's
+`likely`; the run does not read them.
 
 | Fact | Value |
 |---|---|

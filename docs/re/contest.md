@@ -72,13 +72,15 @@ Places go by total, highest first.
 | 3 | 19 | 6 | 190 | 4 | 60 | 34 | 85 | 180 | 1 |
 
   A plain 100 × s / best would give 68 and 86. The pokes (k0 219; k1 230, F = 17) gave the points, percentages,
-  totals and places the model predicts.
+  totals and places the model predicts. F is Acting's factor w / best, 4000 / 230 with k1's poke (`factor` in
+  contest_stage.py's `round_points`).
 - **Not seen**: equal totals, so the tie draws are not checked; Dance; a round whose best score is 0.
 
 ### C4: Acting's turns
 
 **C4.** An Acting turn. `confirmed` for effects 1, 5, 11, 13 and 17 in C4's run; `likely` for the other effects and
-the special judge's 80.
+the special judge's 80: the bonus for filling the special judge's voltage, in place of 50 (`kSpecialFullBonus` in
+src/sim/contest_acting.cpp).
 
 | Part | Rule |
 |---|---|
@@ -156,7 +158,9 @@ skills and conditions not met.
     beat k's frame = (k × slot / 2 + 5000) / 10000
 
 1. A step goes to the nearest beat, the earlier on a tie.
-2. Its distance against the thresholds gives (grade, value) (0,0), (0,1), (1,2), (1,3), else (2,4).
+2. Its distance against the thresholds gives (grade, value) (0,0), (0,1), (1,2), (1,3), else (2,4). A distance equal
+   to a threshold is within it (≤): among the 24 steps, distance 2 gave value 0 and distance 3 value 2 against
+   thresholds 2, 2, 3, 3 (tests/contest_dance_seen.h; `judge` in src/sim/contest_dance.cpp).
 3. A backup's step with no lead step a half-round earlier, or in another direction, is (2,4).
 
 | Value | 0 | 1 | 2 | 3 | 4 |
@@ -209,7 +213,9 @@ above Normal.
 ### C9: a computer backup's answers
 
 **C9.** A computer backup answers each lead step from its own generator, in this order. `confirmed` for the first two
-passes of a Normal contest; the rest `likely`.
+passes of a Normal contest, and for all eight passes of a Normal cool contest by C10's run
+(its 96 steps hold the computers' answers in every pass); the rest `likely`: the adding commit
+(b0c379a4) names ranks above Normal as not verified.
 
 1. Plan, at least 0:
 

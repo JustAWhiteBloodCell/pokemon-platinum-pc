@@ -86,7 +86,7 @@ It copies the three slots entered as the Castle does (frontier-castle.md, The pa
 
 | Part | What |
 |---|---|
-| Setup | the party gets a level-50 Turtwig, a level-60 Chimchar and a level-40 Piplup holding Leftovers with 150; the bit and the streak record are set before 184 |
+| Setup | the party gets, by command 150 (the tool's docstring), a level-50 Turtwig, a level-60 Chimchar and a level-40 Piplup holding Leftovers; the bit and the streak record are set before 184 |
 | Work block | the mode, battle, random flag, panel (32), streak (0 with the bit clear; 14, 30 and 52 kept), sets cleared and speed are as above |
 | Copies | levels 50, 50 and 40, with no items |
 | + 0x412 | 0, 0 and Leftovers |
@@ -143,7 +143,8 @@ All are `likely`, from the explainer's reading; `frontier_arcade_test` checks th
 | 51 | V := + 0x1E, then + 0x1E := 1 | made |
 | 7 | a soft reset | made |
 | 10 | the save for Rest (The saved challenge) | made |
-| 38, 40 | who the panel acts on, in word slot A: the foe trainer's name (message bank 21) for panels 0-8, else the player's; the trainers' records for 196 | made |
+| 38 | who the panel acts on, in word slot A: the foe trainer's name (message bank 21) for panels 0-8, else the player's | made |
+| 40 | the trainers' records for 196 | made: it does nothing, as the engine's 196 reads the work block (`src/frontier/commands_arcade.cpp`) |
 | 2, 3, 9, 18, 19, 6, 24, 49, 50, 52 | unused by the scripts, and the link | not made |
 
 Case 45's BP, by sets cleared (after 22 raised it):
