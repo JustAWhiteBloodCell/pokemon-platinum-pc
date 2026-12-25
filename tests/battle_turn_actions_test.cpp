@@ -437,6 +437,25 @@ void cursesToDeath() {
 	}
 }
 
+// Aftermath (battle.md, Aftermath): the holder's fall to a move that touches takes a quarter of the mover's HP, which
+// may take it down too; not with Damp or Magic Guard, nor from a move that does not touch.
+void aftermath() {
+	Data d = data();
+	const auto left = [&](bool touches, Ability mine, std::uint16_t hp) {
+		d.moves[33].flags = touches ? kContact : std::uint8_t{0};
+		BattleState s = nearFaint(1);
+		s.battlers[0].hp = hp;
+		s.battlers[0].ability = raw(mine);
+		s.battlers[1].ability = raw(Ability::Aftermath);
+		PT_CHECK(step(s, {}, d) && s.over && s.battlers[1].hp == 0);
+		return s.battlers[0].hp;
+	};
+	const auto plain = static_cast<Ability>(0);
+	PT_CHECK(left(true, plain, 160) == 120 && left(true, plain, 40) == 0 && left(true, plain, 1) == 0);
+	PT_CHECK(left(false, plain, 160) == 160);
+	PT_CHECK(left(true, Ability::Damp, 160) == 160 && left(true, Ability::MagicGuard, 160) == 160);
+}
+
 // Each ball's factor in tenths (battle.md, Catching), as the harness measured it.
 void ballFactors() {
 	constexpr std::uint16_t kNet = 6, kDive = 7, kNest = 8, kRepeat = 9, kTimer = 10, kPremier = 12, kDusk = 13,

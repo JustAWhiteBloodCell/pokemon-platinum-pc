@@ -437,6 +437,9 @@ Result<void> playFixed(Context &c) {
 			                        target));
 		}
 		strike(c, target, a.damage);
+		if (auto r = fainted(c, target); !r) {
+			return r;
+		}
 		pass(s);
 	}
 	c.turn.actions.push_back(a);
@@ -521,6 +524,9 @@ Result<void> playCounter(Context &c) {
 		}
 		a.damage = taken(c, target, burst ? hit.damage * kBurstTop / kBurstShare : 2u * hit.damage);
 		strike(c, target, a.damage);
+		if (auto r = burstUnmeasured(c, target); !r) {
+			return r;
+		}
 		pass(s);
 	}
 	c.turn.actions.push_back(a);

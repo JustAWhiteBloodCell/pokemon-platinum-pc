@@ -1,5 +1,5 @@
 // Move effects: the abilities that act as a hit touches their holder (battle.md, Abilities): Static, Poison Point,
-// Flame Body, Cute Charm, Effect Spore and Rough Skin.
+// Flame Body, Cute Charm, Effect Spore, Rough Skin and Aftermath.
 
 #include "sim/battle/effects_internal.h"
 
@@ -204,6 +204,34 @@ Result<void> touchUnmeasured(const Context &c, std::uint8_t target) {
 		return fail("battle: a touch ability after this kind of hit is not measured");
 	}
 	return {};
+}
+
+// Whether `target` is down with Aftermath from a move of `c.who`'s that touches.
+static bool bursts(const Context &c, std::uint8_t target) {
+	const Battler &holder = c.state.battlers[target];
+	return holder.hp == 0 && holder.ability == raw(Ability::Aftermath) && target != c.who && (c.move.flags & kContact) != 0;
+}
+
+// Aftermath as its holder falls (battle.md, Aftermath): the mover loses a quarter of its maximum HP, at least 1, with
+// no draw, and may fall after the holder; none with Magic Guard, or beside a standing battler with Damp.
+void burst(Context &c, std::uint8_t target) {
+	constexpr std::uint16_t kBurstLossShare = 4;
+	BattleState &s = c.state;
+	Battler &self = s.battlers[c.who];
+	if (!bursts(c, target) || self.hp == 0 || self.ability == raw(Ability::MagicGuard)) {
+		return;
+	}
+	for (std::uint8_t b = 0; b < s.count; ++b) {
+		if (standing(s, b) && s.battlers[b].ability == raw(Ability::Damp)) {
+			return;
+		}
+	}
+	self.hp = static_cast<std::uint16_t>(self.hp - std::clamp<int>(self.maxHp / kBurstLossShare, 1, self.hp));
+}
+
+// The same fall by a move whose order with the loss is not measured: Counter, Bide or U-turn.
+Result<void> burstUnmeasured(const Context &c, std::uint8_t target) {
+	return bursts(c, target) ? fail("battle: a faint with Aftermath by this kind of hit is not measured") : Result<void>{};
 }
 
 }  // namespace pt::sim::battle

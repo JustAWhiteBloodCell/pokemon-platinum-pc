@@ -48,12 +48,14 @@ void afterMove(BattleState &state, std::uint8_t who, std::size_t from, const Dat
 }
 
 // A single battle ends when a battler faints: one draw, in place of the passes a standing pair would draw (battle.md,
-// Fainting).
-bool faintEnds(BattleState &state) {
+// Fainting). None when neither stands any more; a bonded foe's victim falls after it (battle-moves.md, Destiny Bond).
+bool faintEnds(BattleState &state, const Turn &turn) {
 	if (state.count != 2 || (standing(state, 0) && standing(state, 1))) {
 		return false;
 	}
-	state.rng.next();
+	if (standing(state, 0) || standing(state, 1) || turn.bonded[0] || turn.bonded[1]) {
+		state.rng.next();
+	}
 	state.over = true;
 	return true;
 }
@@ -133,7 +135,7 @@ Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, cons
 	}
 	afterMove(state, who, from, data, turn);
 	noteAimed(state, who, turn);
-	if (!faintEnds(state)) {
+	if (!faintEnds(state, turn)) {
 		return closeTurn(state, data, turn);
 	}
 	return closeFallen(state, data, turn);
@@ -384,7 +386,7 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			state.turns += 1;  // a move ended the battle: no more draws (battle-moves.md, Roar and Whirlwind)
 			return {};
 		}
-		if (faintEnds(state)) {
+		if (faintEnds(state, turn)) {
 			const bool ends = battleEnds(state);
 			const std::uint8_t other = order[1];
 			const Battler &mover = state.battlers[other];

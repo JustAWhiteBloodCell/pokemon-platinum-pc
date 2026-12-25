@@ -15,6 +15,7 @@ void actionsBesideStatus();
 void faintsAtTheEnd();
 void endsAfterAFaint();
 void cursesToDeath();
+void aftermath();
 void reachAloft();
 void hiddenBattlers();
 void gamesMarsh();

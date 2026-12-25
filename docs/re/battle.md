@@ -2695,9 +2695,9 @@ Huge Power dealt the game's damage, not the engine's).
 | How the engine takes it | Abilities |
 |---|---|
 | Refused always (`kUnplayedAbilities` in data.cpp) | Color Change, Wonder Guard, Forecast, Download, Iron Fist, Poison Heal, Stall, Tinted Lens, Slow Start and Bad Dreams |
-| Played below | Adaptability, Marvel Scale, Dry Skin, Filter and Solid Rock, Rough Skin, Speed Boost, Anger Point, Scrappy, Forewarn; Huge Power with Pure Power; Poison Point (effects_touch.cpp) and Tangled Feet (damage.cpp) |
+| Played below | Adaptability, Marvel Scale, Dry Skin, Filter and Solid Rock, Rough Skin, Speed Boost, Anger Point, Scrappy, Forewarn; Huge Power with Pure Power; Poison Point and Aftermath (effects_touch.cpp) and Tangled Feet (damage.cpp) |
 | Played in their own sections | Skill Link (Multi-hit moves), Compound Eyes and Truant (below); Early Bird (Sleep); Lightning Rod (battle-doubles.md, Lightning Rod) |
-| Refused only where they act | Plus, Minus and Storm Drain in a double battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin with a status; Aftermath as its battler faints; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch |
+| Refused only where they act | Plus, Minus and Storm Drain in a double battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin with a status; Aftermath as its battler faints from Counter, Metal Burst, Bide or U-turn; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch |
 | Played or refused where they act, by the code that reads them | the rest, among them the pinch abilities, Levitate, Synchronize and the weather abilities |
 | Act once the battle is won | Pickup and Honey Gather (Items found after a battle) |
 | Do nothing the battle reads (`guess`) | Stench, Illuminate, Anticipation and Frisk |
@@ -2840,6 +2840,39 @@ A trainer's holder sent in after a faint has its first rise at the end of its ow
 in play the engine gives the rise and still reports the turn as not measured).
 
 **Not measured:** a toucher fainting from Rough Skin.
+
+### Aftermath
+
+**Aftermath** (106): when its holder is knocked out by a move that touches, the mover loses a quarter of its maximum HP,
+at least 1 and no more than it has.
+
+| Point | Rule |
+|---|---|
+| no loss | a mover with Magic Guard; Damp on the holder's side or the mover's, on a battler still standing; a fall to poison |
+| the mover falls too | after the holder; in a single battle with both down the faint's own draw is not made |
+| moves of several strikes | the loss comes with the strike that knocks out, the last |
+| fixed damage | Seismic Toss, which touches, brings the loss too |
+| draws | none |
+
+The explainer's reading said where to look (`~/pt-explainer/out/o44-refusals.txt`, section 9); by it, unlike the rest
+here, Mold Breaker does not stop the loss (`likely`). `confirmed` for the table by the aftermath cases:
+
+| Engine | `battle_turns.py`, 48 cases | `battle_doubles.py`, 24 cases |
+|---|---|---|
+| as it is | 57 of 60 | 45 of 45 |
+| no loss | 16 of 51 | 41 of 45 |
+| the loss from any move | 54 of 60 | 45 of 45 |
+| Damp does nothing | 54 of 60 | 43 of 45 |
+| Magic Guard does nothing | 54 of 60 | 45 of 45 |
+| the faint's draw made with both down | 43 of 60 | 45 of 45 |
+
+- The three turns that are not the same are aftermath-mine-0 to 2: the record was taken after the battle's memory was
+  freed, so the wild foe's HP reads wrong. The draws agree, and aftermath-mine-next plays the same fall in full.
+- With both down and a member to come the replay leaves the draws out, as for any such faint (Fainting).
+
+**Not measured:** Counter, Metal Burst, Bide and U-turn against a holder (the engine reports
+them); whether the faint's draw is also not made when Self-Destruct or recoil takes both (`guess`: the engine
+makes none).
 
 ### The touch abilities in a double battle
 

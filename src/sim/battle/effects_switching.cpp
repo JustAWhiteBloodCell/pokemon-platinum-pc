@@ -217,6 +217,9 @@ Result<void> playUTurn(Context &c) {
 	if (auto r = hitOne(hit, target); !r) {
 		return r;
 	}
+	if (auto r = burstUnmeasured(c, target); !r) {
+		return r;
+	}
 	const Bench bench = benchOf(s, c.who);
 	const bool able = std::ranges::any_of(std::span(bench.member).first(bench.count),
 	                                      [](const Battler &b) { return b.hp != 0; });

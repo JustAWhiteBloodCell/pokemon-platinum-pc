@@ -148,11 +148,6 @@ Result<void> knockedOut(BattleState &s, std::uint8_t target, const Data &data, T
 	if (foe.hp != 0) {
 		return {};
 	}
-	if (foe.ability == raw(Ability::Aftermath)) {
-		if (auto r = unmeasured(data, "battle: a faint with Aftermath is not played"); !r) {
-			return r;
-		}  // battle.md, Abilities
-	}
 	if (target % 2 == 0 && !(s.multi && target == 2)) {
 		// The foe measured is a fixed one: battler 1, or in a double battle battler 3 when its level is higher;
 		// one already fallen counts too (battle.md, Friendship).
@@ -216,16 +211,23 @@ void strike(Context &c, std::uint8_t target, std::uint16_t dealt) {
 	}
 }
 
-// A faint in `c.who`'s action; a bonded foe takes the user down with it, the user's own faint after its
-// (battle-moves.md, Destiny Bond).
+// A faint in `c.who`'s action; a bonded foe takes the user down with it, and Aftermath may, the user's own faint after
+// its (battle-moves.md, Destiny Bond; battle.md, Aftermath).
 Result<void> fainted(Context &c, std::uint8_t target) {
 	Battler &foe = c.state.battlers[target], &self = c.state.battlers[c.who];
-	const bool bonded = foe.hp == 0 && (foe.condition & kDestinyBond) != 0 && target % 2 != c.who % 2 && self.hp > 0;
-	if (auto r = knockedOut(c.state, target, c.data, c.turn); !r || !bonded) {
+	const bool stood = self.hp > 0;
+	const bool bonded = foe.hp == 0 && (foe.condition & kDestinyBond) != 0 && target % 2 != c.who % 2 && stood;
+	burst(c, target);
+	if (auto r = knockedOut(c.state, target, c.data, c.turn); !r) {
 		return r;
 	}
-	c.turn.bonded[c.who] = true;
-	self.hp = 0;
+	if (bonded) {
+		c.turn.bonded[c.who] = true;
+		self.hp = 0;
+	}
+	if (!stood || self.hp > 0) {
+		return {};
+	}
 	return knockedOut(c.state, c.who, c.data, c.turn);
 }
 

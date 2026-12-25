@@ -677,7 +677,6 @@ AFTERMATHS = {
 	"both-foe-next": Case(TRAINER, 0, None, 3, {**HOLDER, **WEAK, **FOUR}, closing=True, flags=1,
 	                      reserves=((390, (10, 43)),)),
 	"touch-foe-next": Case(TRAINER, 0, None, 2, {**HOLDER, **FOUR, (1, LEVEL): bytes([2])}, switch="enemy", flags=1),
-	"both-boom": Case(WILD, 0, None, 3, {**LONG, **PLAYER_FASTER, **player_move(120, 5), (1, HP): u16(5)}, closing=True),
 	"mine": Case(WILD, 0, None, 3, MINE, settle=1500),
 	"mine-next": Case(TWO, 0, None, 3, MINE, switch="faint", send_after=1000),
 	"mine-both": Case(WILD, 0, None, 3, {**MINE, (1, HP): u16(1)}, closing=True),

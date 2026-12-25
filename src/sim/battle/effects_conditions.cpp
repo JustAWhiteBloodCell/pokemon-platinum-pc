@@ -174,6 +174,9 @@ Result<void> playBide(Context &c) {
 				return fail("battle: a faint from Bide in a double battle is not measured");
 			}
 			strike(c, target, a.damage);
+			if (auto r = burstUnmeasured(c, target); !r) {
+				return r;
+			}
 		}
 	}
 	if (a.hit) {

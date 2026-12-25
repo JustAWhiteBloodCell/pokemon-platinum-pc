@@ -100,6 +100,8 @@ Result<void> afterHit(Context &c, std::uint8_t target, Action &a);
 Result<void> secondary(Context &c, std::uint8_t target, Action &a);
 Result<void> touched(Context &c, std::uint8_t target, const Action &a);
 Result<void> touchUnmeasured(const Context &c, std::uint8_t target);
+void burst(Context &c, std::uint8_t target);
+Result<void> burstUnmeasured(const Context &c, std::uint8_t target);
 bool unhurt(const Move &m, const Battler &target, const formats::move::TypeTable &types);
 bool aloft(const Context &c, std::uint8_t target, const Move &m);
 // Whether No Guard on either battler makes the move hit (battle.md, Abilities).
