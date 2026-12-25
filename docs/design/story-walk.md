@@ -108,6 +108,8 @@ alone went to and fro at Eterna Forest's entrance, where the companion joins and
 in the way, if a member knows Rock Smash. Each zone it sees behind an edge or a warp is remembered, so that it finds its
 way back from where a lost battle wakes it.
 
+On the Bicycle the walk goes from tile to tile without letting the pad go. Cycling Road pulls a rider who does.
+
 ## Battles
 
 The move with the highest power × accuracy × same-type bonus × type chart × the user's attack, from the first able
@@ -129,6 +131,7 @@ place of the weakest if it is better; moves the way needs (Cut, Rock Smash and s
 | `heal`, `train LEVEL` | to the nurse; in the grass until the leader has the level |
 | `nurse ZONE X Z WAY`, `grass ZONE X Z WAY` | where these are from now on |
 | `teach ITEM MEMBER SLOT` | a TM or HM from the bag |
+| `ride` | gets on the Bicycle |
 
 Numbers only, no text of the game.
 

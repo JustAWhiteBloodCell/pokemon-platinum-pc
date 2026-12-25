@@ -191,6 +191,12 @@ StoryWalk::Ended StoryWalk::follow(const Way &way) {
 		if (auto held = hold(move.way); !held) {
 			return std::unexpected(held.error());
 		}
+		// On the bike straight on, as a rider does: with the pad let go, Cycling Road pulls it down off the way
+		// (field-movement.md, The bicycle).
+		if (game_->state().ride == sim::Ride::Bike && !busy() && game_->state().zone == zone &&
+			game_->state().x == move.to.x && game_->state().z == move.to.z) {
+			continue;
+		}
 		const bool stopped = busy();
 		const auto end = settle();
 		if (!end || *end != WalkEnd::Done) {

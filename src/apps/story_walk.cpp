@@ -28,6 +28,7 @@ constexpr int kTrainSteps = 6000, kDrySteps = 400;  // steps in the grass in all
 constexpr std::uint32_t kWeakPart = 3;        // weak() with less than 1 of this many parts of the HP
 constexpr std::uint32_t kChanceSeed = 1;
 constexpr int kChanceDraws = 100000;
+constexpr std::uint16_t kBicycle = 450;       // the item
 constexpr std::string_view kWaysFile = ".ways";  // beside a kept state
 
 struct Beside {
@@ -406,8 +407,37 @@ StoryWalk::Ended StoryWalk::train(std::uint8_t level) {
 					 : std::unexpected(Error{std::format("level {} is not reached in {} steps", level, kTrainSteps)});
 }
 
+Result<void> StoryWalk::holds(std::uint16_t item) const {
+	const auto held = sim::bag::count(game_->wild().bag, game_->itemPockets(), item);
+	if (!held) {
+		return std::unexpected(held.error());
+	}
+	return *held != 0 ? Result<void>{} : std::unexpected(Error{std::format("the bag has no item {}", item)});
+}
+
 Result<void> StoryWalk::teach(std::uint16_t item, std::uint8_t member, std::uint8_t slot) {
+	if (auto held = holds(item); !held) {
+		return held;
+	}
 	return game_->teachMachine(member, item, slot);
+}
+
+StoryWalk::Ended StoryWalk::ride() {
+	if (game_->state().ride == sim::Ride::Bike) {
+		return WalkEnd::Done;
+	}
+	if (const auto held = holds(kBicycle); !held) {
+		return std::unexpected(held.error());
+	}
+	if (const auto check = game_->checkBike(); !check || *check != sim::BikeCheck::Allowed) {
+		return std::unexpected(
+			check ? Error{std::format("the Bicycle is refused in zone {} (check {})", game_->state().zone, static_cast<int>(*check))}
+				  : check.error());
+	}
+	if (auto used = game_->useBike(); !used) {
+		return std::unexpected(used.error());
+	}
+	return settle();
 }
 
 Result<void> StoryWalk::keep(const std::filesystem::path &file) const {

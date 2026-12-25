@@ -172,3 +172,74 @@ goal
 goal
 	to 349
 	to 65
+
+stretch  # Eterna City, its gym
+goal var 0x407A 2
+	nurse 69 8 6 u
+	heal
+	to 65
+	at 303 525
+	at 304 524
+goal
+	to 65
+	to 365
+	grass 365 358 530 u
+goal flag 536
+	to 65
+	talk 31
+goal badge 1
+	to 67
+	talk 2
+	talk 3
+	talk 4
+	talk 1
+
+stretch  # Team Galactic's building, the Bicycle
+goal
+	to 65
+	teach 420 0 0
+goal flag 0x81
+	to 65
+	talk 14
+	to 72
+	to 73
+	to 74
+	to 75
+	talk 0
+goal flag 0x82
+	to 65
+	talk 14  # the trees are back: cut again on the way out
+	to 71
+	talk 0
+goal var 0x407A 4
+	to 65
+	at 307 543 r
+
+stretch  # Route 206, Cycling Road, Route 207
+goal var 0x4002 1
+	heal
+	to 65
+	to 84
+	talk 2  # gives the kit without which the city's south gate turns the player back
+	to 65
+	ride
+	to 80
+	at 6 7 d
+goal
+	nurse 48 8 6 u  # down the road, not up it
+	to 350
+	to 351
+	at 6 11 d
+	to 353
+goal var 0x408C 1
+	to 353
+	at 339 713 r
+
+stretch  # Mt. Coronet, Route 208, Hearthome City
+goal var 0x4096 1
+	to 207
+	at 13 23 r
+goal
+	to 354
+	to 109
+	to 86

@@ -52,6 +52,7 @@ constexpr std::array kOrders{
 	Order{"heal", 0, 0, [](StoryWalk &w, const Numbers &) { return w.heal(); }},
 	Order{"train", 1, 1, [](StoryWalk &w, const Numbers &n) { return w.train(byte(n[0])); }},
 	Order{"teach", 3, 3, teach},
+	Order{"ride", 0, 0, [](StoryWalk &w, const Numbers &) { return w.ride(); }},
 	Order{"nurse", 4, 4, [](StoryWalk &w, const Numbers &n) { w.setNurse(spot(n)); return StoryWalk::Ended(WalkEnd::Done); }, true},
 	Order{"grass", 4, 4, [](StoryWalk &w, const Numbers &n) { w.setGrass(spot(n)); return StoryWalk::Ended(WalkEnd::Done); }, true},
 };

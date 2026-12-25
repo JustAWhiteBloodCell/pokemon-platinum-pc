@@ -90,8 +90,10 @@ public:
 	void setGrass(const WalkSpot &grass) { grass_ = grass; }
 	bool hasNurse() const { return nurse_.has_value(); }
 	bool hasGrass() const { return grass_.has_value(); }
-	// USE on a TM or HM from the bag.
+	// USE on a TM or HM. Refused, as ride() is, without the item in the bag: the menu would not offer it.
 	[[nodiscard]] rom::Result<void> teach(std::uint16_t item, std::uint8_t member, std::uint8_t slot);
+	// On the Bicycle by its button, if not on it already.
+	[[nodiscard]] Ended ride();
 	// Under a third of the party's HP is left.
 	bool weak() const;
 
@@ -128,6 +130,7 @@ private:
 
 	static Place placeOf(const Game &game);
 	bool busy() const;
+	[[nodiscard]] rom::Result<void> holds(std::uint16_t item) const;  // an error if the bag has none
 	void say(const std::string &line) const;
 	void note(const std::string &what);
 	[[nodiscard]] rom::Result<void> frame(const sim::FieldInput &input, bool confirm, bool held);

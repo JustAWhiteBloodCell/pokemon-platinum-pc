@@ -75,6 +75,10 @@ void playsFirstStretch(const char *rom) {
 	if (!walk) {
 		return;
 	}
+	// A new game's bag has no Bicycle and no HM, and the walk may not help itself to one.
+	constexpr std::uint16_t kCutMachine = 420;
+	PT_CHECK(!(*walk)->ride().has_value() && (*walk)->game().state().ride == sim::Ride::Walk);
+	PT_CHECK(!(*walk)->teach(kCutMachine, 0, 0).has_value());
 	apps::StoryRunOptions run;
 	run.lastStretch = kFirstStretch;
 	const apps::StoryRunEnd end = apps::runStory(**walk, *goals, run);
