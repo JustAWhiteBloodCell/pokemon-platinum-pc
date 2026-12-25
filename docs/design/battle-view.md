@@ -209,6 +209,17 @@ Whirlwind forces in. `battle_screen_test` checks the menu on synthetic data (`ba
 grass battle with a lead whose only move is Baton Pass: the members open, the second member comes in, the moves'
 menu is its own, and it wins (`batonPassBattle`).
 
+**Who comes in.** The turn is over in the game's state before its first beat plays, so the state after it can already
+hold another Pokémon on either side: the trainer's next one after a faint, one the trainer switches to, or one that
+Roar, Whirlwind, Baton Pass or U-turn brings. The screen keeps the one before it, with its name, level and HP, until
+the newcomer's Enter beat, which takes no frame: before the turn's moves for the trainer's switch, after the move that
+brought it for the forced ones, and after the turn's lines for the next one after a faint, before SHIFT's question. A
+hit after that beat drains the newcomer's bar from its own HP. When the turn's beats leave a side at another HP than
+the battle has, as poison does, whose loss is not drawn yet, a last Enter beat puts the battle's in. A double battle
+does all of this once, at the turn's end. How the game times and draws a trainer's sending out, with its line, is not
+measured (O41). Tested in `battle_screen_newcomer_test.cpp` on synthetic turns, and in play with trainer 247's two
+Pokémon: at every menu both sides show the battle's name, level and HP, and "fainted" is said once for each.
+
 **Two-turn moves** (Fly, Dig, Dive, Bounce, Shadow Force, SolarBeam). The turn the user goes away or charges has no
 "used" line: its animation plays, then one line of its own shows, bank 368's 223 (Fly), 226 (Dig), 229 (Dive), 232
 (Bounce), 1082 (Shadow Force) or 214 (SolarBeam), + 1 for a wild user, + 2 for a trainer's (`likely`). The user's

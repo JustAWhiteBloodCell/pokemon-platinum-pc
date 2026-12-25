@@ -349,6 +349,9 @@ struct Leaving {
 };
 Leaving leavingOf(const std::deque<Beat> &beats, std::uint32_t beatFrame, std::uint8_t battler);
 
+// Does an Enter beat.
+void enter(BattleScreen &screen, const Beat &beat);
+
 // `picture` sunk `rows` behind its lowest drawn row.
 formats::Image sunkPicture(const formats::Image &picture, std::uint32_t rows);
 

@@ -395,10 +395,22 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 	if (after) {
 		// PP, stats and moves as the turn left them; HP and levels are drawn as the beats reach them.
 		const BattleState before = screen.shown;
+		bool settles = false;
 		screen.shown = *after;
 		for (std::size_t b = 0; b < 4; ++b) {
-			screen.shown.battlers[b].hp = before.battlers[b].hp;
-			screen.shown.battlers[b].level = before.battlers[b].level;
+			const Battler &was = before.battlers[b], &now = after->battlers[b];
+			if (was.species != now.species || was.personality != now.personality) {
+				screen.shown.battlers[b] = was;  // another has its place from the SendIn on
+			}
+			screen.shown.battlers[b].hp = was.hp;
+			screen.shown.battlers[b].level = was.level;
+			settles = settles || hp[b] != now.hp || screen.shown.battlers[b].species != now.species ||
+					  screen.shown.battlers[b].personality != now.personality;
+		}
+		if (settles) {
+			// Who came in, and HP that no beat brought to the battle's (battle-view.md, Who comes in).
+			screen.coming = *after;
+			screen.beats.push_back({.kind = Beat::Kind::SendIn});
 		}
 		settleAway(screen.beats, screen.away, *after, data);
 		lookAt(screen, data);

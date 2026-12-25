@@ -78,6 +78,8 @@ void berry() {
 	turn.berried = {5, 8, 0, 0};
 	auto after = start;
 	after.battlers[0].item = after.battlers[1].item = 0;
+	after.battlers[0].hp = 16;
+	after.battlers[1].hp = 14;
 	for (const bool scene : {true, false}) {
 		apps::Pacing pacing;
 		if (!scene) {
@@ -111,6 +113,8 @@ void berry() {
 	apps::Pacing pacing;
 	auto kept = after;
 	kept.battlers[0].item = 158;
+	kept.battlers[0].hp = 11;
+	kept.battlers[1].hp = 6;
 	apps::BattleScreen k = apps::openBattle(start, d, text(), pacing);
 	k.beats.clear();
 	sim::battle::Turn none = turn;
@@ -121,7 +125,10 @@ void berry() {
 	e.beats.clear();
 	sim::battle::Turn idle;
 	idle.berried = {0, 9, 0, 0};
-	apps::playTurn(e, idle, after, std::nullopt, d, text(), pacing);
+	auto full = after;
+	full.battlers[0].hp = 11;
+	full.battlers[1].hp = 15;
+	apps::playTurn(e, idle, full, std::nullopt, d, text(), pacing);
 	PT_CHECK(e.beats.size() == 10 && e.beats[7].hp == 15 && e.beats[9].entry == 900);
 }
 

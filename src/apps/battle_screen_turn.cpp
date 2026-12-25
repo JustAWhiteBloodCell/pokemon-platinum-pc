@@ -273,6 +273,102 @@ void playGain(BattleScreen &screen, const sim::battle::Gain &gain, std::uint8_t 
 	}
 }
 
+// The party member `member` as `state` has it on its side's bench.
+std::optional<Battler> benched(const BattleState &state, std::uint8_t side, std::uint8_t member) {
+	const auto &places = side == 0 ? state.playerBenchMember : state.reserveMember;
+	const auto end = places.begin() + std::min<std::ptrdiff_t>(side == 0 ? state.playerReserves : state.reserves, std::ssize(places));
+	const auto at = std::find(places.begin(), end, member);
+	const auto &bench = side == 0 ? state.playerBench : state.reserve;
+	return at == end ? std::nullopt : std::optional(bench[static_cast<std::size_t>(at - places.begin())]);
+}
+
+// Whether `action` is one that can put another member in `side`'s place: its own Baton Pass or U-turn, or Roar and
+// Whirlwind at it.
+bool replaces(const sim::battle::Data &data, const sim::battle::Action &action, std::uint8_t side) {
+	using sim::battle::Effect;
+	const auto effect = action.move < data.moves.size() ? static_cast<Effect>(data.moves[action.move].effect) : Effect::PlainDamage;
+	return action.hit && ((action.battler & 1) == side ? effect == Effect::BatonPass || effect == Effect::UTurn : effect == Effect::Roar);
+}
+
+// The members that come in during a turn (battle-view.md, Who comes in). While its beats are made the newcomer is in
+// `shown`, so that the lines after it have its name and types; `finish` puts back who is drawn as the beats begin.
+class Newcomers {
+public:
+	Newcomers(BattleScreen &screen, const sim::battle::Turn &turn, const std::optional<BattleState> &after,
+			  std::array<std::uint16_t, 2> &hp)
+		: screen_(screen), after_(after), hp_(hp), before_(screen.shown), forced_{turn.playerForcedIn, turn.forcedIn} {
+		screen_.entering = {};
+		screen_.enteringLooks.reset();
+		if (turn.enemySwitched) {
+			enter(1, *turn.enemySwitched);
+		}
+	}
+	// After `action`: who it forced or passed in.
+	void afterAction(const sim::battle::Data &data, const sim::battle::Action &action) {
+		for (std::uint8_t side = 0; side < 2; ++side) {
+			if (forced_[side] && replaces(data, action, side)) {
+				enter(side, *std::exchange(forced_[side], std::nullopt));
+			}
+		}
+	}
+	void afterActions() {
+		for (std::uint8_t side = 0; side < 2; ++side) {
+			if (forced_[side]) {
+				enter(side, *std::exchange(forced_[side], std::nullopt));
+			}
+		}
+	}
+	// At the turn's end: the trainer's next Pokémon, and whoever's HP the beats did not bring to the battle's.
+	void finish(bool switched) {
+		screen_.shown = before_;
+		if (!after_) {
+			return;
+		}
+		const std::array<std::uint8_t, 2> members{after_->playerMember, after_->enemyMember};
+		std::array<std::uint8_t, 2> drawn{switched ? members[0] : before_.playerMember, before_.enemyMember};
+		screen_.shown = *after_;
+		for (std::uint8_t side = 0; side < 2; ++side) {
+			auto &entering = screen_.entering[side];
+			const Battler &now = after_->battlers[side];
+			if (in_[side] && *in_[side] == members[side]) {
+				const std::uint16_t came = entering.back().hp;
+				entering.back() = now;
+				entering.back().hp = came;
+			}
+			if (in_[side].value_or(drawn[side]) != members[side] || hp_[side] != now.hp) {
+				push(side, now);
+			}
+			screen_.shown.battlers[side] = entering.empty() ? now : before_.battlers[side];
+			screen_.shown.battlers[side].hp = before_.battlers[side].hp;
+		}
+	}
+	[[nodiscard]] const BattleState &before() const { return before_; }
+
+private:
+	void enter(std::uint8_t side, std::uint8_t member) {
+		const std::optional<Battler> bench = benched(before_, side, member);
+		if (!bench && !after_) {
+			return;
+		}
+		push(side, bench ? *bench : after_->battlers[side]);
+		screen_.shown.battlers[side] = screen_.entering[side].back();
+		in_[side] = member;
+	}
+	void push(std::uint8_t side, const Battler &in) {
+		screen_.beats.push_back({.kind = Beat::Kind::Enter, .side = side,
+								 .number = static_cast<std::uint32_t>(screen_.entering[side].size())});
+		screen_.entering[side].push_back(in);
+		hp_[side] = in.hp;
+	}
+
+	BattleScreen &screen_;
+	const std::optional<BattleState> &after_;
+	std::array<std::uint16_t, 2> &hp_;
+	BattleState before_;
+	std::array<std::optional<std::uint8_t>, 2> forced_;
+	std::array<std::optional<std::uint8_t>, 2> in_;  // the last to come in, by party place
+};
+
 }  // namespace
 
 void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::optional<BattleState> &after,
@@ -294,7 +390,12 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 			eaten[side] = true;
 		}
 	};
+	Newcomers newcomers(screen, turn, after, hp);
+	const sim::battle::Action *last = nullptr;
 	for (const sim::battle::Action &action : turn.actions) {
+		if (const auto *done = std::exchange(last, &action)) {
+			newcomers.afterAction(data, *done);
+		}
 		const std::uint8_t self = action.battler & 1, other = self ^ 1;
 		const std::uint16_t form = formOf(self, screen.shown);
 		const MoveSoundList &heard = soundsFor(sounds, pacing, data, action);
@@ -349,6 +450,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 			break;
 		}
 	}
+	newcomers.afterActions();
 	eat(0);
 	eat(1);
 	// A wild foe's end starts the victory's music at once, a trainer's after the experience (play-audio.md, The
@@ -370,20 +472,20 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 	if (outcome == sim::wild::Outcome::Ran) {
 		screen.beats.push_back(line(screen, text, pacing, kBattleBank, kGotAway, 0, pacing.hold));
 	}
+	// PP and stages as the turn left them; HP is drawn as the beats drain it.
+	newcomers.finish(screen.coming.has_value());
 	if (after) {
-		// PP and stages as the turn left them; HP is drawn as the beats drain it.
-		const BattleState before = screen.shown;
-		screen.shown = *after;
-		screen.shown.battlers[0].hp = before.battlers[0].hp;
-		screen.shown.battlers[1].hp = before.battlers[1].hp;
+		const BattleState &before = newcomers.before();
 		if (!screen.coming && screen.growth && turn.gain) {
 			screen.shown.battlers[0].level = before.battlers[0].level;  // its Level beats raise it
 		}
 		if (screen.coming) {
 			// The fighter stays drawn until its SendIn beat.
-			const std::uint16_t comingHp = screen.coming->hp;
-			screen.coming = after->battlers[0];
-			screen.coming->hp = comingHp;
+			if (!turn.playerForcedIn) {
+				const std::uint16_t comingHp = screen.coming->hp;
+				screen.coming = after->battlers[0];
+				screen.coming->hp = comingHp;
+			}
 			screen.shown.battlers[0] = before.battlers[0];
 		}
 		settleAway(screen.beats, screen.away, *after, data);

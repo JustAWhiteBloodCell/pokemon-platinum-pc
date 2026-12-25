@@ -330,7 +330,7 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		// Baton Pass or Roar brought the player's member in: its moves are the menu's (its coming in is not drawn, O164).
 		if (turn->playerForcedIn && game.battle()) {
 			const Battler &in = game.battle()->battlers[0];
-			screen_->look(fighterLooks(in, data_, in.trainerId != game.wild().trainerId));
+			screen_->enteringLooks = fighterLooks(in, data_, in.trainerId != game.wild().trainerId);
 		}
 		showMoves(game);
 		screen_->mustSwitch = sim::wild::waiting(game.wild());
@@ -353,10 +353,6 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 	}
 	sayDue(game);
 	for (std::uint8_t side = 0; side < 2; ++side) {
-		// The trainer's next Pokémon takes the beaten one's place once the turn's lines are over.
-		if (side == 1 && !screen_->beats.empty() && !screen_->foeHidden) {
-			continue;
-		}
 		const Battler &shown = screen_->shown.battlers[side];
 		screen_->female[side] = isFemale(shown, data_);
 		const assets::SpriteChoice look = spriteOf(screen_->shown, side, screen_->female[side], game.wild().trainerId);

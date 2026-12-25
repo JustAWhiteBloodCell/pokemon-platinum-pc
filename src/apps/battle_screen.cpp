@@ -349,11 +349,13 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 		}
 		return std::nullopt;
 	}
-	// Sounds, cries and the foe's showing take no frame of their own: they happen with the beat after them.
+	// Sounds, cries, the foe's showing and who comes in take no frame of their own: they happen with the beat after them.
 	while (!screen.beats.empty()) {
 		const Beat &instant = screen.beats.front();
 		if (instant.kind == Beat::Kind::Foe) {
 			screen.foeHidden = instant.number == 0;
+		} else if (instant.kind == Beat::Kind::Enter) {
+			battle_parts::enter(screen, instant);
 		} else if (!heard(screen, instant)) {
 			break;
 		}
@@ -421,12 +423,28 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 	return std::nullopt;
 }
 
+// Enter: the side's newcomer takes its place, with its own HP.
+void battle_parts::enter(BattleScreen &screen, const Beat &beat) {
+	const std::size_t side = beat.side % screen.entering.size();
+	if (beat.number >= screen.entering[side].size()) {
+		return;
+	}
+	const Battler &in = screen.entering[side][beat.number];
+	screen.shown.battlers[side] = in;
+	screen.drainHp[side] = std::uint32_t{in.hp} * 256;
+	if (side == 0 && screen.enteringLooks) {
+		screen.look(*std::exchange(screen.enteringLooks, std::nullopt));
+		screen.move = 0;
+	}
+}
+
 void askSwitch(BattleScreen &screen, std::uint16_t trainer, const sim::battle::Data &data, const BattleText &text,
 			   const Pacing &pacing) {
 	std::array<std::vector<std::uint16_t>, 2> names = trainerNames(trainer, data, text);
+	const Battler &foe = screen.entering[1].empty() ? screen.shown.battlers[1] : screen.entering[1].back();
 	const std::uint32_t out =
 		lettersOf(text, kBattleBank, kSwitchQuestion,
-				  {names[0].size(), names[1].size(), battlerName(screen.shown.battlers[1], text).size(), 0}) * pacing.letter;
+				  {names[0].size(), names[1].size(), battlerName(foe, text).size(), 0}) * pacing.letter;
 	screen.beats.push_back({Beat::Kind::Foe, 0, 0, 0, 0, 0, 0, 0});
 	screen.beats.push_back({Beat::Kind::Line, kBattleBank, kSwitchQuestion, 1, 0, out, out});
 	screen.asking = std::move(names);

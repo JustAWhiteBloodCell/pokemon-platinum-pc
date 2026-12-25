@@ -267,6 +267,7 @@ void batonPassBattle(const rom::Image &image, const fs::Tree &tree) {
 		if (play->screen() && passed) {
 			PT_CHECK(play->screen()->sendsBack[0] == false && play->screen()->maxPp[0] == 35);
 		}
+		PT_CHECK(shownAsInGame(*play, g));
 	}
 	std::printf("battle_screen_test: Baton Pass: picked %d, passed %d, fighting %u, outcome %d\n", picked, passed,
 				g.wild().fighting, static_cast<int>(g.wild().last.value_or(sim::wild::Outcome::Ran)));
@@ -541,6 +542,7 @@ void shiftFromScript(const rom::Image &image, const fs::Tree &tree, const render
 			PT_CHECK(stepped.has_value());
 			break;
 		}
+		PT_CHECK(shownAsInGame(*play, g));
 	}
 	PT_CHECK(asked && drawnRight && !play->active(g) && g.wild().last == sim::wild::Outcome::Won);
 	PT_CHECK(g.wild().fighting == 1 && g.wild().party[0].hp == 90);
@@ -597,6 +599,7 @@ void switchesInTrainerBattle(const rom::Image &image, const fs::Tree &tree) {
 			PT_CHECK(stepped.has_value());
 			break;
 		}
+		PT_CHECK(shownAsInGame(*play, g));
 	}
 	PT_CHECK(fainted && chosen && !play->active(g) && g.wild().last == sim::wild::Outcome::Won);
 	PT_CHECK(g.wild().fighting == 2 && g.wild().party[0].hp == 0);
@@ -718,6 +721,7 @@ void playersGame() {
 		multiFromScript(*image, tree);
 		shiftFromScript(*image, tree, **device);
 		switchesInTrainerBattle(*image, tree);
+		newcomerInPlay(*image, tree, **device);
 		sceneFromOptions(*image, tree);
 	}
 }

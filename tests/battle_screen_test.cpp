@@ -668,6 +668,7 @@ int main() {
 	switching();
 	batonPassPicks();
 	question();
+	newcomers();
 	playersRom();
 	playersGame();
 	formsInPlay();

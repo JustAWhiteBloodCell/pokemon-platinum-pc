@@ -76,6 +76,10 @@ void throwing();
 void switching();
 void batonPassPicks();
 void question();
+void newcomers();
+void newcomerInPlay(const rom::Image &image, const fs::Tree &tree, const render::Device &device);
+// Where the menu asks for a command: whether each side is shown as the game's battle has it.
+bool shownAsInGame(const apps::BattlePlay &play, const apps::Game &game);
 void playersRom();
 void playersGame();
 void formsInPlay();

@@ -77,7 +77,8 @@ struct Beat {
 	// Away: hides battler `side`'s sprite between a two-turn move's turns (number 1) or shows it again (0). They take
 	// no frame. Learn: party member `side`'s level `number` brought a move that waits (MoveQuestion), and the beat stays
 	// until BattlePlay takes it away. Trainer: the foes' trainer `side`, 0 or 1, slides in (number 1) or out (0).
-	enum class Kind : std::uint8_t { Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry, Stop, Victory, Trainer, Away, Learn };
+	// Enter, no frame: `side`'s newcomer, `number` in BattleScreen::entering, takes its place.
+	enum class Kind : std::uint8_t { Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry, Stop, Victory, Trainer, Away, Learn, Enter };
 	Kind kind = Kind::Line;
 	std::uint16_t bank = 0, entry = 0;  // Line: the message
 	std::uint8_t side = 0;              // Line: whose name buffer 0 holds, kPlayerSide the player's, kFoeTrainer
@@ -142,6 +143,10 @@ struct BattleScreen {
 	std::optional<ItemUse> itemUse;
 	std::optional<sim::battle::Battler> coming;  // the member a SendIn beat brings out, and how it looks
 	FighterLooks comingLooks;
+	// By battler, who its Enter beats bring in, by the beat's number; the beat puts it in `shown` with the HP it has
+	// then. The looks are the player's own newcomer's, when one comes in.
+	std::array<std::vector<sim::battle::Battler>, 2> entering;
+	std::optional<FighterLooks> enteringLooks;
 	bool noEffect = false;                     // the box says the item would do nothing
 	bool notice = false;                       // the box says a command is not there yet
 	bool ending = false;                       // the battle is over once the beats are shown
