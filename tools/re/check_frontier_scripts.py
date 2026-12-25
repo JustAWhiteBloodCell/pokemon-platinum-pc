@@ -3,7 +3,8 @@
 
 The Battle Frontier's scripts (frontier/script/fr_script.narc) are walked from every entry, following every jump and
 call, with the operand table of src/formats/frontier_script.cpp: every command reached must be in the table, no two
-commands and no command and movement list may share bytes, every movement list must end, and the bytes left over
+commands and no command and movement list may share bytes, every movement list must end, a command after a movement
+list must start right after its end and a movement list after another at the next multiple of 4, and the bytes left over
 are counted: list bodies, zero padding, code after an end that no entry reaches, and the rest (not checked). The command table and the scene table are read from overlay 104.
 
 Prints ids and counts only, never the data. Usage: check_frontier_scripts.py ROM.nds"""
@@ -134,6 +135,23 @@ def walk(f, operands, dead=False):
 	return commands, lists, moves, owner
 
 
+def after_movements(f, commands, moves, owner):
+	"""For each movement list followed, past zero bytes only, by a reached command or another movement list, yields
+	(what follows, whether it starts where the page says): a command right after the 0xFD13, a list at the next
+	multiple of 4. Lists followed by bytes nothing owns are skipped."""
+	for s, steps in sorted(moves.items()):
+		end = s + 4 * steps + 2
+		at = end
+		while at < len(f) and not owner[at]:
+			at += 1
+		if at == len(f) or any(f[end:at]):
+			continue
+		if at in moves:
+			yield "movement", at == (end + 3) & ~3
+		elif at in commands:
+			yield "command", at == end
+
+
 def leftovers(f, lists, owner):
 	"""Marks list bodies (from a list start to its 0xFD13) and counts the runs left: zero padding, and the rest."""
 	kinds = collections.Counter()
@@ -205,9 +223,16 @@ def main():
 		totals["lists"] += len(lists)
 		totals["movements"] += len(moves)
 		used |= set(commands.values())
+		for follows, ok in after_movements(f, commands, moves, owner):
+			if follows == "command":
+				claim(ok, "a command after a movement list starts right after its 0xFD13")
+			else:
+				claim(ok, "a movement list that another follows is padded to 4 bytes")
 		kinds = leftovers(f, lists, owner)
 		left += kinds
 
+	claim(seen["a command after a movement list starts right after its 0xFD13"] > 0,
+	      "some movement list is followed at once by a command")
 	messages = Narc(rom.file(ids[MESSAGES]))
 	for k in range(SCENES):
 		row = SCENE_TABLE + SCENE_STRIDE * k - base

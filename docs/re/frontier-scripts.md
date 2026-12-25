@@ -106,7 +106,8 @@ The conditions are as the field scripts' (`likely`).
 
 ## Movement lists
 
-`confirmed` by the walk. Command 40 (x w) names a movement list.
+`confirmed` by the walk; `check_frontier_scripts.py` tests both the end and the padding on every file. Command 40
+(x w) names a movement list.
 
 | Fact | Value |
 |---|---|
