@@ -507,6 +507,40 @@ void trainers() {
 	}
 	PT_CHECK(rising.battle && rising.battle->reserves == 1 && rising.party[0].level == 21 &&
 	         rising.battle->battlers[0].level == 21);
+	// The first falls to its poison at the turn's end, before the slower fighter's own takes that one: the experience
+	// and the level come first (battle.md, The order at the turn's end), and with nobody left the battle is lost.
+	constexpr std::uint16_t kSplash = 11;
+	w.battle.moves.resize(std::max<std::size_t>(w.battle.moves.size(), kSplash + 1));
+	w.battle.moves[kSplash] = {.effect = std::to_underlying(battle::Effect::Splash), .kind = 2, .pp = 40,
+	                           .target = std::to_underlying(battle::Target::User)};
+	for (const std::uint32_t own : {battle::kPoisoned, 0xF80u}) {  // an eighth, and the fifteenth turn of bad poison
+		wild::State late = walker(1);
+		late.party[0].experience = w.battle.growth[0][21] - 1;
+		PT_CHECK(wild::beginTrainer(late, w, {.enemy1 = 2}));
+		battle::Battler &fighter = late.battle->battlers[0], &foe = late.battle->battlers[1];
+		fighter.moves = {kSplash, 0, 0, 0};
+		fighter.pp = {40, 0, 0, 0};
+		fighter.status = own;
+		fighter.speed = 1;
+		foe.status = battle::kPoisoned;
+		foe.hp = 1;
+		foe.attack = 1;
+		const auto turn = wild::choose(late, w, {});
+		PT_CHECK(turn && turn->gains.size() == 1 && late.party[0].level == 21);
+		if (!turn) {
+			std::fprintf(stderr, "%s\n", turn.error().message.c_str());
+			continue;
+		}
+		using Kind = battle::Turn::EndStep::Kind;
+		PT_CHECK(turn->ends.size() == 3 && turn->ends[0].battler == 1 && turn->ends[1].kind == Kind::Gains &&
+		         turn->ends[2].battler == 0 && turn->ends[2].hp == late.party[0].hp);
+		PT_CHECK(turn->ends[1].maxHp == late.party[0].maxHp && turn->ends[2].hp < turn->ends[1].hp);
+		if (own == battle::kPoisoned) {
+			PT_CHECK(late.battle && late.enemyMember == 1 && late.battle->battlers[0].hp == turn->ends[2].hp);
+		} else if (late.party[0].hp == 0) {
+			PT_CHECK(!late.battle && late.last == wild::Outcome::Lost);
+		}
+	}
 }
 
 // After a single battle the party keeps each slot's PP, but a slot Mimic filled keeps the party's own move and PP

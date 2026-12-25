@@ -101,6 +101,27 @@ void falls() {
 	apps::BattleScreen s = ended(trainer, turn, after);
 	PT_CHECK(shownOf(s.beats) == (Shown{{K::Line, 75}, {K::Sound, 1979}, {K::Drain, 0}, {K::Cry, 0}, {K::Line, 32}, {K::Line, 1},
 										{K::Line, 73}, {K::Sound, 1979}, {K::Drain, 21}, {K::Enter, 0}}));
+	// A level's HP shows with the level, and the poison takes its loss from there.
+	turn.gains[0].gain.levels = 1;
+	turn.gain = turn.gains[0].gain;
+	turn.gains[0].gain.experience = turn.gain->experience = 200;
+	turn.ends[1] = {.kind = Step::Kind::Gains, .hp = 25, .maxHp = 25};
+	turn.ends[2].hp = 22;
+	after.battlers[0].hp = 22;
+	after.battlers[0].maxHp = 25;
+	after.battlers[0].level = 7;
+	apps::BattleScreen grown = apps::openBattle(trainer, data(), text(), {});
+	grown.beats.clear();
+	grown.growth.emplace();
+	for (std::size_t level = 0; level < grown.growth->size(); ++level) {
+		(*grown.growth)[level] = static_cast<std::uint32_t>(level * level * level);
+	}
+	grown.exp = 216;
+	apps::playTurn(grown, turn, after, std::nullopt, data(), text(), {});
+	const auto level = std::ranges::find(grown.beats, K::Level, &Beat::kind);
+	PT_CHECK(level != grown.beats.end() && level->hp == 25 && level->number == 25 && grown.shown.battlers[0].maxHp == 23);
+	(void)runBeats(grown, {});
+	PT_CHECK(grown.shown.battlers[0].hp == 22 && grown.shown.battlers[0].maxHp == 25 && grown.shown.battlers[0].level == 7);
 	(void)runBeats(s, {});
 	PT_CHECK(s.shown.battlers[0].hp == 21 && s.shown.battlers[1].species == 387 && s.shown.battlers[1].hp == 29);
 }

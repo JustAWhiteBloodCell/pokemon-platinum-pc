@@ -323,13 +323,22 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 	if (ended()) {
 		return {};  // by the weather, which has hurt both
 	}
-	auto foeFell = [&, up = foeUp]() mutable {
-		if (up && !standing(state, 1)) {
-			up = false;
-			turn.ends.push_back({.kind = EndKind::Gains});
+	auto foeFell = [&, up = foeUp]() mutable -> Result<void> {
+		if (!up || standing(state, 1)) {
+			return {};
 		}
+		up = false;
+		if (turn.foeFell) {
+			if (auto r = turn.foeFell(state, turn); !r) {
+				return r;
+			}
+		}
+		turn.ends.push_back({.kind = EndKind::Gains, .hp = state.battlers[0].hp, .maxHp = state.battlers[0].maxHp});
+		return {};
 	};
-	foeFell();
+	if (auto r = foeFell(); !r) {
+		return r;
+	}
 	// Each battler runs its steps before the next one's (battle.md, The turn's end).
 	for (const std::uint8_t b : bySpeed) {
 		Battler &x = state.battlers[b];
@@ -421,7 +430,9 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 		if (ended()) {
 			return {};  // the battle is over: the slower one's steps do not come
 		}
-		foeFell();
+		if (auto r = foeFell(); !r) {
+			return r;
+		}
 	}
 	// Petal Dance's step comes after the losses and before Yawn's (battle-moves.md, Petal Dance).
 	if (auto r = rampageStep(state, data, turn); !r) {
@@ -695,6 +706,15 @@ Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
 	(void)sortBySpeed(state);
 	state.turns += 1;
 	return {};
+}
+
+void stepEnds(BattleState &state, Turn &turn) {
+	turn.foeFell = {};
+	for (std::size_t b = 0; b < state.battlers.size(); ++b) {
+		if (const auto kept = std::exchange(state.roosted[b], std::nullopt)) {
+			state.battlers[b].types = *kept;
+		}
+	}
 }
 
 }  // namespace pt::sim::battle

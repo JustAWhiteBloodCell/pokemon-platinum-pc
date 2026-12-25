@@ -414,7 +414,7 @@ struct EndScene {
 	std::function<const Battler &(std::uint8_t)> who;
 	std::function<std::uint16_t(std::uint8_t)> form;
 	std::function<void(std::uint8_t)> eat;
-	std::function<void()> gains;
+	std::function<void(const sim::battle::Turn::EndStep &)> gains;
 };
 // Whether battler `b` eats its berry among the turn's end's steps, not before them.
 bool eatsAtEnd(const sim::battle::Turn &turn, std::uint8_t b);

@@ -400,7 +400,13 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 	} else if (beat.kind == Beat::Kind::Trainer) {
 		finished = slideTrainer(screen, beat, pacing);
 	} else if (beat.kind == Beat::Kind::Level) {
-		++screen.shown.battlers[0].level;
+		sim::battle::Battler &fighter = screen.shown.battlers[0];
+		++fighter.level;
+		if (beat.number != 0) {
+			fighter.hp = beat.hp;
+			fighter.maxHp = static_cast<std::uint16_t>(beat.number);
+			screen.drainHp[0] = std::uint32_t{fighter.hp} * 256;
+		}
 		finished = true;
 	} else if (beat.kind == Beat::Kind::Drain) {
 		finished = drainFrame(screen.drainHp[beat.side], screen.drainStart, screen.drainFrom, screen.beatFrame, beat,

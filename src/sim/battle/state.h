@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <span>
 #include <vector>
@@ -300,6 +301,7 @@ struct Treated {
 	std::uint8_t mist = 0;
 };
 
+struct Turn;
 struct TurnInput {
 	std::array<Choice, 2> player{};  // battlers 0 and 2; a fainted battler's is ignored
 	std::optional<std::uint8_t> enemySlot{};  // battler 1's, in a single battle
@@ -315,6 +317,10 @@ struct TurnInput {
 	// A double battle's: the standing members on the bench that hold an Exp. Share, who take their part of the
 	// experience (battle.md, Items that change the experience)
 	std::uint8_t benchHolders = 0;
+	// A single battle's: called when a trainer's Pokémon has fallen at the turn's end with a member left, before the
+	// steps still to come, to give its experience (battle.md, The order at the turn's end). It may be called again after
+	// the state it changed was put back (play_on.h), so it starts from its own copy each time.
+	std::function<Result<void>(BattleState &, Turn &)> foeFell{};
 };
 
 // One move as it was played, in order: one per target it reached.
@@ -428,6 +434,7 @@ struct Turn {
 	};
 	std::vector<MemberGain> gains{};
 	std::uint8_t benchHolders = 0;  // the input's
+	std::function<Result<void>(BattleState &, Turn &)> foeFell{};  // the input's while the turn is played
 	// A double battle's foes as they fell, each with the groups that shared it, for the bench (sim::wild).
 	struct Shared {
 		Battler foe;
@@ -465,12 +472,13 @@ struct Turn {
 	// the screen. Future Sight's landing is not among them.
 	struct EndStep {
 		// SandOn and HailOn: the weather goes on, before it hurts anyone; Gains: a trainer's Pokémon fell in the steps
-		// before it, with a member left, and its experience shows here; `battler` is not used. Other: any change
-		// with no kind of its own (Ingrain, Wish, Dry Skin, a hold, Perish Song).
+		// before it, with a member left, and gives its experience here: `battler`, the fighter, has the HP it left. Other:
+		// any change with no kind of its own (Ingrain, Wish, Dry Skin, a hold, Perish Song).
 		enum class Kind : std::uint8_t { SandOn, HailOn, Gains, Sand, Hail, Berry, Ring, Seed, Poison, Burn, Curse, Other };
 		Kind kind = Kind::Other;
 		std::uint8_t battler = 0;
 		std::uint16_t hp = 0;                 // the battler's after it
+		std::uint16_t maxHp = 0;              // Gains: the battler's
 		std::uint8_t gainer = kNoBattler;     // Seed: who it feeds
 		std::uint16_t gainerHp = 0;           // and their HP after it
 		bool operator==(const EndStep &) const = default;

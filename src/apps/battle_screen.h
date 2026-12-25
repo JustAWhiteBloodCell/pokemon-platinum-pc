@@ -83,10 +83,10 @@ struct Beat {
 	std::uint16_t bank = 0, entry = 0;  // Line: the message
 	std::uint8_t side = 0;              // Line: whose name buffer 0 holds, kPlayerSide the player's, kFoeTrainer
 	                                    // the foes' trainers' classes and names; Drain: whose HP
-	std::uint16_t hp = 0;               // Drain: the HP it ends at
+	std::uint16_t hp = 0;               // Drain: the HP it ends at; Level: with `number`, the HP it brings
 	std::uint32_t frames = 0;           // Line and Wait: how long
 	std::uint32_t out = 0;              // Line: when its letters are out; from then Confirm or Cancel ends it
-	std::uint32_t number = 0;           // Line: what buffer 1 holds; Exp: the player's total it fills to; Sound, Foe
+	std::uint32_t number = 0;           // Level: the new maximum HP, 0 to leave both; Line: what buffer 1 holds; Exp: the player's total it fills to; Sound, Foe
 	std::uint16_t item = 0;             // Line: when not 0, buffer 1 holds this item's name in place of `number`
 	std::int8_t pan = 0;                // Sound: the game's pan, -127 (left) to 127; 0 plays it unpanned
 	formats::move_animation::Sweep sweep{};  // Sound: how the pan moves

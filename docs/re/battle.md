@@ -525,7 +525,7 @@ the turn is the same: lost with the player's last, whichever side used it.
 faster on each side, six battles at equal speeds, and one double battle, four poisoned at four speeds.
 When a trainer's falls with a member left, the experience and a level come at once, then the player's own steps, then
 the next member; a fighter that then falls to its own poison has had them. After a fall in the sand they come when the sand
-has hurt both. (Three cases, one run each.) The engine gives the experience after the turn's end (O277). Dry
+has hurt both. (Three cases, one run each.) Dry
 Skin's loss and gain going by speed with the weather's, and a hold's loss (Wrap) coming among the battler's own steps by
 speed, are `likely`, not run (O277).
 

@@ -66,7 +66,7 @@ public:
 			return;
 		}
 		if (step.kind == Kind::Gains) {
-			s_.gains();
+			s_.gains(step);
 			return;
 		}
 		if (b >= s_.hp.size()) {

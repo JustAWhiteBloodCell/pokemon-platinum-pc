@@ -491,7 +491,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 	// A wild foe's end starts the victory's music at once, a trainer's after the experience (play-audio.md, The
 	// battles' music).
 	const bool won = outcome == sim::wild::Outcome::Won, wild = screen.shown.kind == sim::battle::Kind::Wild;
-	bool gained = false;
+	bool gained = false, grown = false;
 	const auto gain = [&] {
 		if (std::exchange(gained, true)) {
 			return;
@@ -514,7 +514,18 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		return b == 0 && screen.coming ? *screen.coming : screen.shown.battlers[b];
 	};
 	playEnds({.beats = screen.beats, .hp = hp, .who = who, .form = [&](std::uint8_t b) { return formOf(b, screen.shown); },
-			  .eat = eat, .gains = gain},
+			  .eat = eat, .gains = [&](const sim::battle::Turn::EndStep &step) {
+				  const std::size_t before = screen.beats.size();
+				  gain();
+				  // The last level's HP shows at once, as the steps after it go on from there.
+				  const auto risen = std::find_if(screen.beats.rbegin(), screen.beats.rend() - static_cast<std::ptrdiff_t>(before),
+												  [](const Beat &b) { return b.kind == Beat::Kind::Level; });
+				  if (risen != screen.beats.rend() - static_cast<std::ptrdiff_t>(before) && step.maxHp != 0) {
+					  risen->hp = hp[0] = step.hp;
+					  risen->number = step.maxHp;
+					  grown = true;
+				  }
+			  }},
 			 turn.ends, text, pacing);
 	gain();
 	if (won && !wild) {
@@ -533,6 +544,9 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		const BattleState &before = newcomers.before();
 		if (!screen.coming && screen.growth && turn.gain) {
 			screen.shown.battlers[0].level = before.battlers[0].level;  // its Level beats raise it
+			if (grown) {
+				screen.shown.battlers[0].maxHp = before.battlers[0].maxHp;
+			}
 		}
 		if (screen.coming) {
 			// The fighter stays drawn until its SendIn beat.

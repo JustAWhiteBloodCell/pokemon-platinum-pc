@@ -514,6 +514,7 @@ Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &
 		return std::unexpected(value.error());
 	}
 	Turn turn;
+	turn.foeFell = input.foeFell;
 	std::optional<std::size_t> enemySwitch;
 	std::optional<std::uint16_t> enemyItem;
 	// A battler in Bide's turns, recharging or under Encore is not asked: its AI makes no draw (battle-moves.md, Bide;
@@ -712,12 +713,7 @@ Result<Turn> step(BattleState &live, const TurnInput &input, const Data &data) {
 	            : state.count == 2 ? stepSingle(state, input, data)
 	                               : stepDouble(state, input, data);
 	if (turn) {
-		// Roost's Flying type comes back when the step ends (battle-moves.md, Roost).
-		for (std::size_t b = 0; b < state.battlers.size(); ++b) {
-			if (const auto kept = std::exchange(state.roosted[b], std::nullopt)) {
-				state.battlers[b].types = *kept;
-			}
-		}
+		stepEnds(state, *turn);
 		live = std::move(state);
 	}
 	return turn;

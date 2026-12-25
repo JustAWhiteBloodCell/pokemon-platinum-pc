@@ -62,6 +62,87 @@ void seen(State &next, std::uint16_t species) {
 	}
 }
 
+// Who stands for each side after what the turn brought: the player's switch, whoever Roar or Baton Pass sent in, and the
+// trainer's own switch. The foe `felled` by a move had no part of a member that came in after it (battle-moves.md,
+// U-turn).
+void follow(State &next, const battle::BattleState &b, const battle::Turn &turn, std::optional<std::uint8_t> switched,
+            bool felled) {
+	if (switched) {
+		next.fighting = *switched;
+		next.participants = static_cast<std::uint8_t>(next.participants | 1u << *switched);
+	}
+	if (turn.playerForcedIn) {
+		// Roar or Baton Pass sent the player's member out: it keeps what it had, back on the bench.
+		for (std::size_t i = 0; i < b.playerReserves; ++i) {
+			if (b.playerBenchMember[i] == next.fighting) {
+				keep(next.party[next.fighting], b.playerBench[i]);
+			}
+		}
+		next.fighting = *turn.playerForcedIn;
+		if (!felled) {
+			next.participants = static_cast<std::uint8_t>(next.participants | 1u << next.fighting);
+		}
+	}
+	// The trainer's own switch, or one Roar forced (battle-moves.md, Roar and Whirlwind): a new foe to see and to share.
+	if (const auto in = turn.enemySwitched ? turn.enemySwitched : turn.forcedIn; in) {
+		next.enemyMember = *in;
+		seen(next, b.battlers[1].species);
+		next.participants = static_cast<std::uint8_t>(1u << next.fighting);
+	}
+}
+
+// The fallen foe's experience to each member that takes a part, as the party stands (battle.md, Experience).
+Result<void> shareFoe(State &next, const battle::BattleState &b, battle::Turn &turn, const World &world) {
+	if (next.keptParty) {
+		return {};  // a Frontier facility's battle gives none (frontier-scripts.md, The Frontier's battles)
+	}
+	const auto wasOut = [&](std::size_t m) { return (unsigned{next.participants} >> m & 1u) != 0; };
+	battle::GainTerms terms{.out = 0, .place = b.place};
+	for (std::size_t m = 0; m < next.party.size(); ++m) {
+		const battle::Battler &p = next.party[m];
+		const bool holds = battle::holdOf(p.item, world.battle) == battle::HoldEffect::ExpShare;
+		terms.out = static_cast<std::uint8_t>(terms.out + (p.hp > 0 && wasOut(m) ? 1 : 0));
+		terms.holders = static_cast<std::uint8_t>(terms.holders + (p.hp > 0 && holds ? 1 : 0));
+	}
+	for (std::size_t m = 0; m < next.party.size(); ++m) {
+		battle::Battler &p = next.party[m];
+		if (!battle::gains(p, wasOut(m), world.battle)) {
+			continue;
+		}
+		terms.wasOut = wasOut(m);
+		terms.traded = p.trainerId != next.trainerId;
+		auto gained = battle::gain(p, b.battlers[1], b.kind, world.battle, terms);
+		if (!gained) {
+			return std::unexpected(gained.error());
+		}
+		if (m == next.fighting) {
+			turn.gain = *gained;
+		}
+		if (gained->levels > 0) {
+			next.levelled = static_cast<std::uint8_t>(next.levelled | 1u << m);
+		}
+		asksFor(next, static_cast<std::uint8_t>(m), *gained);
+		turn.gains.push_back({.gain = std::move(*gained), .member = static_cast<std::uint8_t>(m)});
+	}
+	return {};
+}
+
+// What a level brought the fighter's entry, to the fighter still in the battle: its level, HP and stats, and the moves it
+// learnt; its status, stages and conditions stay.
+void rise(battle::Battler &fighter, const battle::Battler &entry, const battle::Gain &gain) {
+	battle::Battler raised = gain.levels > 0 ? entry : fighter;
+	raised.experience = entry.experience;
+	raised.effort = entry.effort;
+	raised.stages = fighter.stages;
+	raised.status = fighter.status;
+	raised.condition = fighter.condition;
+	raised.moveEffects = fighter.moveEffects;
+	raised.counters = fighter.counters;
+	raised.types = fighter.types;
+	raised.ability = fighter.ability;
+	fighter = raised;
+}
+
 }  // namespace
 
 // The Great Marsh's menu (battle.md, The Great Marsh's battle): Ball, Bait, Mud and Run, each the turn's only
@@ -190,6 +271,23 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	if (auto r = seatBench(next, b, world); !r) {
 		return std::unexpected(r.error());
 	}
+	const std::optional<std::uint8_t> switched = newcomer ? std::optional{choice.member} : std::nullopt;
+	// Set once a foe that fell at the turn's end has given its experience, before the steps after it.
+	std::optional<State> shared;
+	const auto foeFell = [&](battle::BattleState &now, battle::Turn &soFar) -> Result<void> {
+		State risen = next;
+		follow(risen, now, soFar, switched, false);
+		battle::Battler &entry = risen.party[risen.fighting];
+		keep(entry, now.battlers[0]);
+		if (auto r = shareFoe(risen, now, soFar, world); !r) {
+			return r;
+		}
+		if (soFar.gain) {
+			rise(now.battlers[0], entry, *soFar.gain);
+		}
+		shared = std::move(risen);
+		return {};
+	};
 	auto turn = battle::step(
 		b, battle::TurnInput{.player = {battle::Choice{.slot = choice.slot, .passTo = choice.passTo}},
 		                  .enemySlot = choice.enemySlot,
@@ -198,39 +296,26 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		                  .ball = thrown,
 		                  .heal = heal,
 		                  .treated = treated,
-		                  .throwAt = {choice.hour, dexHas(next.dexCaught, b.battlers[1].species)}},
+		                  .throwAt = {choice.hour, dexHas(next.dexCaught, b.battlers[1].species)},
+		                  .foeFell = foeFell},
 		world.battle);
 	if (!turn) {
 		return std::unexpected(turn.error());
 	}
-	if (newcomer) {
-		next.fighting = choice.member;
-		next.participants = static_cast<std::uint8_t>(next.participants | 1u << choice.member);
+	// A turn played again may have lost the fall that shared (play_on.h).
+	if (std::ranges::none_of(turn->ends, [](const auto &e) { return e.kind == battle::Turn::EndStep::Kind::Gains; })) {
+		shared.reset();
+	}
+	if (shared) {
+		next = *shared;
+	} else {
+		follow(next, b, *turn, switched, b.battlers[1].hp == 0);
 	}
 	if (const auto after = turn->faintFriendship[0]; after) {
 		next.party[next.fighting].friendship = *after;
 	}
-	if (turn->playerForcedIn) {
-		// Roar or Baton Pass sent the player's member out: it keeps what it had, back on the bench.
-		for (std::size_t i = 0; i < b.playerReserves; ++i) {
-			if (b.playerBenchMember[i] == next.fighting) {
-				keep(next.party[next.fighting], b.playerBench[i]);
-			}
-		}
-		next.fighting = *turn->playerForcedIn;
-		if (b.battlers[1].hp != 0) {  // no part in a foe its own U-turn felled (battle-moves.md, U-turn)
-			next.participants = static_cast<std::uint8_t>(next.participants | 1u << next.fighting);
-		}
-	}
 	if (heal && *heal == 0) {
 		turn->healed = healedNow;
-	}
-	// The trainer's own switch, or one Roar forced (battle-moves.md, Roar and Whirlwind): a new foe to see
-	// and to share.
-	if (const auto in = turn->enemySwitched ? turn->enemySwitched : turn->forcedIn; in) {
-		next.enemyMember = *in;
-		seen(next, b.battlers[1].species);
-		next.participants = static_cast<std::uint8_t>(1u << next.fighting);
 	}
 	if (!b.over) {
 		next.battle = std::move(b);
@@ -266,33 +351,10 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			next.money -= turn->moneyLost;
 		}
 	} else {
-		const auto wasOut = [&](std::size_t m) { return (unsigned{next.participants} >> m & 1u) != 0; };
-		battle::GainTerms terms{.out = 0, .place = b.place};
-		for (std::size_t m = 0; m < next.party.size(); ++m) {
-			const battle::Battler &p = next.party[m];
-			const bool holds = battle::holdOf(p.item, world.battle) == battle::HoldEffect::ExpShare;
-			terms.out = static_cast<std::uint8_t>(terms.out + (p.hp > 0 && wasOut(m) ? 1 : 0));
-			terms.holders = static_cast<std::uint8_t>(terms.holders + (p.hp > 0 && holds ? 1 : 0));
-		}
-		for (std::size_t m = 0; m < next.party.size(); ++m) {
-			battle::Battler &p = next.party[m];
-			if (!battle::gains(p, wasOut(m), world.battle) || next.keptParty) {
-				continue;  // a Frontier facility's battle gives none (frontier-scripts.md, The Frontier's battles)
+		if (!shared) {
+			if (auto r = shareFoe(next, b, *turn, world); !r) {
+				return std::unexpected(r.error());
 			}
-			terms.wasOut = wasOut(m);
-			terms.traded = p.trainerId != next.trainerId;
-			auto gained = battle::gain(p, b.battlers[1], b.kind, world.battle, terms);
-			if (!gained) {
-				return std::unexpected(gained.error());
-			}
-			if (m == next.fighting) {
-				turn->gain = *gained;
-			}
-			if (gained->levels > 0) {
-				next.levelled = static_cast<std::uint8_t>(next.levelled | 1u << m);
-			}
-			asksFor(next, static_cast<std::uint8_t>(m), *gained);
-			turn->gains.push_back({.gain = std::move(*gained), .member = static_cast<std::uint8_t>(m)});
 		}
 		if (next.trainer != 0 && b.reserves > 0) {
 			// The fighter as its gains left it, the battle's stages kept (battle.md, Fainting).
