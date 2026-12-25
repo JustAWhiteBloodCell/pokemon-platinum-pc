@@ -1,9 +1,9 @@
 #version 450
-// What the DS does to the finished picture: edge marking, then fog (types.h, EdgeMarking and Fog).
-// Edge marking: a pixel whose polygon ID differs from a farther neighbour's, a DS pixel
-// (`dsPixel` pixels) up, down, left or right within the screen, takes its ID's edge color mixed half and half with that
-// neighbour's color, as the DS's anti-aliasing mixes it with the color behind (overworld-view.md, Edge marking). The mix
-// is in 5 bits a channel, as the DS's. Pixels with neither an edge nor fog are left alone.
+// What the DS does to the finished picture: edge marking and fog (types.h, EdgeMarking and Fog).
+// Edge marking: a pixel whose polygon ID differs from a farther neighbour's, a DS pixel (`dsPixel` pixels) up, down,
+// left or right within the screen, takes its ID's edge color mixed half and half with that neighbour's color, as the
+// DS's anti-aliasing mixes it with the color behind (overworld-view.md, Edge marking). The mix is in 5 bits a channel,
+// as the DS's, and each of the two has its own fog first. Pixels with neither an edge nor fog are left alone.
 layout(set = 0, binding = 0) uniform sampler2D ids;  // polygon IDs / 255
 layout(set = 0, binding = 1) uniform sampler2D depths;
 layout(set = 0, binding = 2) uniform sampler2D colors;  // as drawn, before this pass
@@ -38,9 +38,19 @@ vec3 sixBits(vec3 c) {
 	return five * 2.0 + step(vec3(0.5), five);
 }
 vec3 widened(vec3 five) { return (five * 8.0 + floor(five / 4.0)) / 255.0; }
-// The color of an edge at a pixel, if it is one.
-bool edgeAt(ivec2 at, float depth, out vec3 color) {
+// A color under the fog of the pixel at `at`, if it has any.
+vec3 underFog(vec3 color, ivec2 at) {
+	if (hasFog == 0u || texelFetch(fogs, at, 0).r <= 0.5) {
+		return color;
+	}
+	const float density = floor(fogAt(texelFetch(depths, at, 0).r));
+	const vec3 fog = sixBits(unpackUnorm4x8(fogColor).rgb);
+	return widened(floor(floor((sixBits(color) * (128.0 - density) + fog * density) / 128.0) / 2.0));
+}
+// The color of an edge at a pixel, if it is one: the edge and what is behind it, each under its own fog, half and half.
+bool edgeAt(ivec2 at, out vec3 color) {
 	const uint id = idAt(at);
+	const float depth = texelFetch(depths, at, 0).r;
 	const int width = textureSize(ids, 0).x;
 	const ivec2 offsets[4] = ivec2[4](ivec2(dsPixel, 0), ivec2(-dsPixel, 0), ivec2(0, dsPixel), ivec2(0, -dsPixel));
 	for (int i = 0; i < 4; ++i) {
@@ -49,9 +59,9 @@ bool edgeAt(ivec2 at, float depth, out vec3 color) {
 			continue;
 		}
 		if (idAt(next) != id && depth < texelFetch(depths, next, 0).r) {
-			const vec3 mixed = floor((fiveBits(unpackUnorm4x8(edgeColors[id / 8u]).rgb) +
-									  fiveBits(texelFetch(colors, next, 0).rgb)) / 2.0);
-			color = widened(mixed);
+			const vec3 edge = underFog(unpackUnorm4x8(edgeColors[id / 8u]).rgb, at);
+			const vec3 behind = underFog(texelFetch(colors, next, 0).rgb, next);
+			color = widened(floor((fiveBits(edge) + fiveBits(behind)) / 2.0));
 			return true;
 		}
 	}
@@ -59,21 +69,12 @@ bool edgeAt(ivec2 at, float depth, out vec3 color) {
 }
 void main() {
 	const ivec2 at = ivec2(gl_FragCoord.xy);
-	const float depth = texelFetch(depths, at, 0).r;
-	vec3 color = texelFetch(colors, at, 0).rgb;
-	vec3 edge;
-	const bool marked = marksEdges != 0u && edgeAt(at, depth, edge);
-	if (marked) {
-		color = edge;
-	}
-	const bool fogged = hasFog != 0u && texelFetch(fogs, at, 0).r > 0.5;
-	if (fogged) {
-		const float density = floor(fogAt(depth));
-		const vec3 fog = sixBits(unpackUnorm4x8(fogColor).rgb);
-		color = widened(floor(floor((sixBits(color) * (128.0 - density) + fog * density) / 128.0) / 2.0));
-	}
-	if (!marked && !fogged) {
-		discard;
+	vec3 color;
+	if (marksEdges == 0u || !edgeAt(at, color)) {
+		if (hasFog == 0u || texelFetch(fogs, at, 0).r <= 0.5) {
+			discard;
+		}
+		color = underFog(texelFetch(colors, at, 0).rgb, at);
 	}
 	outColor = vec4(color, 1.0);
 }

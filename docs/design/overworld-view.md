@@ -193,8 +193,9 @@ DeSmuME marks the farther pixel, and melonDS, as GBATEK, the nearer one. So ours
 the difference is the harness's. No picture of melonDS or of a DS was compared (O2).
 
 With fog, in melonDS each of the two has its own first, the line by the nearer thing's flag and what is beneath by its
-own, and then they are mixed (`likely`, by the same reading). Ours mixes first, so the mat of zone 89, which has no fog on
-a floor that has, gets a light line (O11).
+own, and then they are mixed (`likely`, by the same reading). Ours does the same (`render_test`):
+the line of zone 89's mat, which has no fog on a floor that has, went from (9, 8, 5) to (3, 3, 3) of 31, beside (2, 2, 2)
+in DeSmuME's picture, 2026-12-25.
 
 The survey of the ROM's materials: the map blocks' are almost all ID 0 (6,876 of 7,345); building models use 0 (645),
 8 (367), 16 (130) and others. Twinleaf's houses are all 8 over ground of 0, so they get a line; Route 201 has none.

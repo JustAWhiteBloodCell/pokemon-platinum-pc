@@ -99,7 +99,8 @@ struct EdgeMarking {
 	bool operator==(const EdgeMarking &) const = default;
 };
 
-// The DS's fog, mixed over the picture after edge marking, by each pixel's depth: its thickness, in 128ths, is
+// The DS's fog, mixed over the picture by each pixel's depth, and over an edge and what is behind it before those mix
+// (EdgeMarking): its thickness, in 128ths, is
 // `density[i]` at depth offset + (i + 1) (0x400 >> slope), in 32767ths of the depth, between two entries in proportion,
 // and the first or the last beyond them; an entry of 127 is 128. An opaque pixel has fog if its material is `fogged`. One
 // that is not opaque takes the fog off the pixel beneath unless it is fogged too. The clear color has none.

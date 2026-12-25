@@ -106,9 +106,19 @@ vec3 sixBits(vec3 c) {
 	return five * 2.0 + step(vec3(0.5), five);
 }
 vec3 widened(vec3 five) { return (five * 8.0 + floor(five / 4.0)) / 255.0; }
-// The color of an edge at a pixel, if it is one.
-bool edgeAt(ivec2 at, float depth, out vec3 color) {
+// A color under the fog of the pixel at `at`, if it has any.
+vec3 underFog(vec3 color, ivec2 at) {
+	if (hasFog == 0u || texelFetch(fogs, at, 0).r <= 0.5) {
+		return color;
+	}
+	float density = floor(fogAt(texelFetch(depths, at, 0).r));
+	vec3 fog = sixBits(bytes(fogColor));
+	return widened(floor(floor((sixBits(color) * (128.0 - density) + fog * density) / 128.0) / 2.0));
+}
+// The color of an edge at a pixel, if it is one: the edge and what is behind it, each under its own fog, half and half.
+bool edgeAt(ivec2 at, out vec3 color) {
 	uint id = idAt(at);
+	float depth = texelFetch(depths, at, 0).r;
 	int width = textureSize(ids, 0).x;
 	ivec2 offsets[4] = ivec2[4](ivec2(dsPixel, 0), ivec2(-dsPixel, 0), ivec2(0, dsPixel), ivec2(0, -dsPixel));
 	for (int i = 0; i < 4; ++i) {
@@ -117,8 +127,9 @@ bool edgeAt(ivec2 at, float depth, out vec3 color) {
 			continue;
 		}
 		if (idAt(next) != id && depth < texelFetch(depths, next, 0).r) {
-			vec3 edge = bytes(edgeColors[id / 8u]);
-			color = widened(floor((fiveBits(edge) + fiveBits(texelFetch(colors, next, 0).rgb)) / 2.0));
+			vec3 edge = underFog(bytes(edgeColors[id / 8u]), at);
+			vec3 behind = underFog(texelFetch(colors, next, 0).rgb, next);
+			color = widened(floor((fiveBits(edge) + fiveBits(behind)) / 2.0));
 			return true;
 		}
 	}
@@ -126,21 +137,12 @@ bool edgeAt(ivec2 at, float depth, out vec3 color) {
 }
 void main() {
 	ivec2 at = ivec2(gl_FragCoord.xy);
-	float depth = texelFetch(depths, at, 0).r;
-	vec3 color = texelFetch(colors, at, 0).rgb;
-	vec3 edge;
-	bool marked = marksEdges != 0u && edgeAt(at, depth, edge);
-	if (marked) {
-		color = edge;
-	}
-	bool fogged = hasFog != 0u && texelFetch(fogs, at, 0).r > 0.5;
-	if (fogged) {
-		float density = floor(fogAt(depth));
-		vec3 fog = sixBits(bytes(fogColor));
-		color = widened(floor(floor((sixBits(color) * (128.0 - density) + fog * density) / 128.0) / 2.0));
-	}
-	if (!marked && !fogged) {
-		discard;
+	vec3 color;
+	if (marksEdges == 0u || !edgeAt(at, color)) {
+		if (hasFog == 0u || texelFetch(fogs, at, 0).r <= 0.5) {
+			discard;
+		}
+		color = underFog(texelFetch(colors, at, 0).rgb, at);
 	}
 	outColor = vec4(color, 1.0);
 }

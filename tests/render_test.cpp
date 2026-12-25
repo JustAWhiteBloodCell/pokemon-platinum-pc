@@ -197,6 +197,16 @@ void testBasics(const render::Device &device, const render::Settings &settings, 
 			  name + ": edge marking");
 		p = renderer->render({vertices, indices, {batches, render::kIdentity, {0, 0, 1, 1}}, {}});
 		check(p && pixel(*p, left, middle) == kGreen, name + ": no edge marking unless asked");
+		// With fog, the edge has the nearer quad's and what is behind it its own, before they mix.
+		for (const bool front : {false, true}) {
+			std::array<render::Batch, 2> under = batches;
+			under[front ? 1 : 0].material.fogged = true;
+			render::Fog fog;  // black, and all of the color
+			fog.density.fill(127);
+			p = renderer->render({vertices, indices, {under, render::kIdentity, {0, 0, 1, 1}, edges, fog}, {}});
+			const Color half = front ? Color{expand(15), 0, 0, 255} : Color{expand(15), expand(15), expand(15), 255};
+			check(p && pixel(*p, left, middle) == half, name + ": an edge's two fogs");
+		}
 	}
 
 	// Fog of 109 of 128 at every depth, color (1, 1, 1): in 6 bits a channel (25 x 19 + 3 x 109) / 128 = 6, so 12 of 31 is
