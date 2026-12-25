@@ -561,7 +561,7 @@ endforeach()
 # A battle drawn on one screen (docs/design/battle-view.md).
 add_library(pt_battle_view_core STATIC src/apps/battle_view.cpp)
 target_link_libraries(pt_battle_view_core PUBLIC pt_assets pt_render pt_text)
-add_library(pt_battle_screen STATIC src/apps/battle_ball.cpp src/apps/battle_opening.cpp src/apps/battle_way_in.cpp src/apps/battle_learn.cpp src/apps/battle_screen.cpp src/apps/battle_screen_double.cpp
+add_library(pt_battle_screen STATIC src/apps/battle_ball.cpp src/apps/battle_opening.cpp src/apps/battle_way_in.cpp src/apps/battle_learn.cpp src/apps/battle_screen.cpp src/apps/battle_screen_next.cpp src/apps/battle_screen_double.cpp
 	src/apps/battle_screen_draw.cpp src/apps/battle_screen_play.cpp src/apps/battle_screen_trainer.cpp
 	src/apps/battle_screen_turn.cpp src/apps/battle_screen_end.cpp)
 target_link_libraries(pt_battle_screen PUBLIC pt_battle_view_core pt_play_core pt_pocket_screen pt_input)

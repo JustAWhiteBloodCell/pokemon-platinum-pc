@@ -138,7 +138,7 @@ void falls() {
 	turn.ends.push_back({.kind = Step::Kind::Poison, .battler = 0, .hp = 21});
 	apps::BattleScreen s = ended(trainer, turn, after);
 	PT_CHECK(shownOf(s.beats) == (Shown{{K::Line, 75}, {K::Sound, 1979}, {K::Drain, 0}, {K::Cry, 0}, {K::Line, 32}, {K::Line, 1},
-										{K::Line, 73}, {K::Sound, 1979}, {K::Drain, 21}, {K::Enter, 0}}));
+										{K::Line, 73}, {K::Sound, 1979}, {K::Drain, 21}, {K::Enter, 0}, {K::NextFoe, 0}}));
 	// A level's HP shows with the level, and the poison takes its loss from there.
 	turn.gains[0].gain.levels = 1;
 	turn.gain = turn.gains[0].gain;

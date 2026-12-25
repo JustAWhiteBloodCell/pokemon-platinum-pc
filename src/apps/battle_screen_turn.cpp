@@ -354,6 +354,7 @@ public:
 		: screen_(screen), after_(after), hp_(hp), before_(screen.shown), forced_{turn.playerForcedIn, turn.forcedIn} {
 		screen_.entering = {};
 		screen_.enteringLooks.reset();
+		screen_.nextFoe.reset();
 		if (turn.enemySwitched) {
 			enter(1, *turn.enemySwitched);
 		}
@@ -392,6 +393,10 @@ public:
 			}
 			if (in_[side].value_or(drawn[side]) != members[side] || hp_[side] != now.hp) {
 				push(side, now);
+				if (side == 1 && after_->kind == sim::battle::Kind::Trainer && in_[1].value_or(drawn[1]) != members[1]) {
+					screen_.nextFoe = NextFoe{.row = nextRow(*after_)};
+					screen_.beats.push_back({.kind = Beat::Kind::NextFoe});
+				}
 			}
 			screen_.shown.battlers[side] = entering.empty() ? now : before_.battlers[side];
 			screen_.shown.battlers[side].hp = before_.battlers[side].hp;

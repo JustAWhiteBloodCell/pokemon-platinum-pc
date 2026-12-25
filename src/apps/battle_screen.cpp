@@ -409,8 +409,8 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 		}
 		return std::nullopt;
 	}
-	if (screen.opening) {
-		const BattleOpening::Heard heardNow = screen.opening->step();
+	for (const BattleOpening::Heard &heardNow : {screen.opening ? screen.opening->step() : BattleOpening::Heard{},
+												 screen.nextFoe ? screen.nextFoe->step() : BattleOpening::Heard{}, screen.own.step()}) {
 		for (const PannedSound &sound : heardNow.sounds) {
 			hear(screen.sounds, screen.panned, battle_parts::sound(sound.sequence, sound.pan));
 		}
@@ -433,6 +433,13 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 			if (screen.opening) {
 				screen.opening->start(static_cast<OpeningPart>(instant.number));
 			}
+		} else if (instant.kind == Beat::Kind::NextFoe) {
+			if (screen.nextFoe) {
+				screen.nextFoe->empty = true;
+				screen.nextFoe->frames = instant.number != 0 ? std::optional(0u) : std::nullopt;
+			}
+		} else if (instant.kind == Beat::Kind::OwnSwitch) {
+			screen.own.start(static_cast<OwnSwitch::Part>(instant.number));
 		} else if (instant.kind == Beat::Kind::Throw) {
 			screen.thrown = BallThrow{static_cast<std::uint16_t>(instant.number), instant.side, instant.entry != 0, 0};
 		} else if (!heard(screen, instant)) {
@@ -443,6 +450,9 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 	if (screen.beats.empty()) {
 		screen.line.reset();
 		screen.opening.reset();
+		if (!screen.asking) {
+			screen.nextFoe.reset();  // it is out, and else its place waits for the answer
+		}
 		if (screen.thrown && !screen.thrown->caught) {
 			screen.thrown.reset();
 		}
@@ -469,6 +479,7 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 			screen.shown.battlers[0] = *std::exchange(screen.coming, std::nullopt);
 			screen.drainHp[0] = std::uint32_t{screen.shown.battlers[0].hp} * 256;
 			screen.look(screen.comingLooks);
+			screen.balls[0] = screen.comingBall != 0 ? screen.comingBall : screen.balls[0];
 			screen.move = 0;
 		}
 		finished = true;
@@ -527,6 +538,25 @@ void battle_parts::enter(BattleScreen &screen, const Beat &beat) {
 	}
 }
 
+void playNextFoe(BattleScreen &screen, const BattleText &text, const Pacing &pacing) {
+	if (!screen.nextFoe) {
+		return;
+	}
+	const Battler &foe = screen.entering[1].empty() ? screen.shown.battlers[1] : screen.entering[1].back();
+	const auto &names = screen.trainerNames;
+	screen.beats.push_back({.kind = Beat::Kind::NextFoe, .number = 1});
+	screen.beats.push_back(wait(kNextRowToLine));
+	if (names[1].empty()) {  // a Frontier's trainer has no name in the bank
+		screen.beats.push_back(wait(kNextLettersToOpen + kNextOpenToMenu));
+		return;
+	}
+	Beat said{.bank = kBattleBank, .entry = kSentOut, .side = kFoeTrainer};
+	screen.nextFoe->letters = pacing.letter * lettersOf(text, kBattleBank, kSentOut,
+														{names[0].size(), names[1].size(), battlerName(foe, text).size(), 0});
+	said.frames = said.out = screen.nextFoe->letters + kNextLettersToOpen + kNextOpenToMenu;
+	screen.beats.push_back(said);
+}
+
 void askSwitch(BattleScreen &screen, std::uint16_t trainer, const sim::battle::Data &data, const BattleText &text,
 			   const Pacing &pacing) {
 	std::array<std::vector<std::uint16_t>, 2> names = trainerNames(trainer, data, text);
@@ -534,11 +564,22 @@ void askSwitch(BattleScreen &screen, std::uint16_t trainer, const sim::battle::D
 	const std::uint32_t out =
 		lettersOf(text, kBattleBank, kSwitchQuestion,
 				  {names[0].size(), names[1].size(), battlerName(foe, text).size(), 0}) * pacing.letter;
-	screen.beats.push_back({Beat::Kind::Foe, 0, 0, 0, 0, 0, 0, 0});
+	if (!screen.nextFoe) {  // a battle gone back to
+		screen.nextFoe = NextFoe{.row = nextRow(screen.shown)};
+		screen.beats.push_back({.kind = Beat::Kind::NextFoe});
+	}
 	screen.beats.push_back({Beat::Kind::Line, kBattleBank, kSwitchQuestion, 1, 0, out, out});
 	screen.asking = std::move(names);
 	screen.answered.reset();
 }
+
+namespace {
+
+Beat ownPart(OwnSwitch::Part which) {
+	return {.kind = Beat::Kind::OwnSwitch, .number = std::to_underlying(which)};
+}
+
+}  // namespace
 
 void playSwitch(BattleScreen &screen, std::uint8_t member, const FighterLooks &looks, const BattleText &text,
 				const Pacing &pacing) {
@@ -546,15 +587,23 @@ void playSwitch(BattleScreen &screen, std::uint8_t member, const FighterLooks &l
 		return;
 	}
 	if (!screen.mustSwitch) {
-		screen.beats.push_back(line(screen, text, pacing, kBattleBank, kComeBack, 0, pacing.hold));
+		Beat back = line(screen, text, pacing, kBattleBank, kComeBack, 0, 0);
+		screen.own.backLetters = back.out;
+		back.frames = back.out = back.out + kBackToOutLine;
+		screen.beats.push_back(ownPart(OwnSwitch::Part::GoesBack));
+		screen.beats.push_back(back);
 	}
 	screen.coming = screen.party[member];
 	screen.comingLooks = looks;
 	screen.mustSwitch = false;
+	Beat go = line(text, pacing, kBattleBank, sendingLine(screen.shown.battlers[1]), 0, 0, battlerName(*screen.coming, text).size());
+	screen.own.outLetters = go.out;
+	go.frames = go.out = go.out + kOutLettersToTurn;
+	// The clock starts with SendIn, whose frame the line's lacks.
+	screen.beats.push_back(ownPart(OwnSwitch::Part::ComesOut));
 	screen.beats.push_back({Beat::Kind::SendIn, 0, 0, 0, 0, 0});
-	screen.beats.push_back(line(text, pacing, kBattleBank, kGo, 0, pacing.hold, battlerName(*screen.coming, text).size()));
-	screen.beats.push_back(cry(cryOf(*screen.coming), kCryPlain, 0));
-	screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.sendOut});
+	screen.beats.push_back(go);
+	screen.beats.push_back(ownPart(OwnSwitch::Part::None));
 }
 
 Result<MoveSounds> readMoveSounds(const fs::Tree &tree) {

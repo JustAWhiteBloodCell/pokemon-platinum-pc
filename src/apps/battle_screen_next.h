@@ -1,0 +1,54 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <optional>
+
+#include "apps/battle_opening.h"
+
+// Who comes in during a single battle, drawing and sound only. A trainer's next Pokémon (docs/design/battle-view.md, The
+// next Pokémon): the row of their balls, line 972, and the ball that opens, on one clock from the row's sound. The
+// player's switch (battle-view.md, The player's switch): the fighter goes back into its ball and the next one is thrown.
+namespace pt::apps {
+
+struct NextFoe {
+	std::array<RowBall, kRowBalls> row{};
+	std::uint32_t letters = 0;            // the frames the line's letters take
+	bool empty = false;                   // the foe's place and its HP box's are, till the clock says otherwise
+	std::optional<std::uint32_t> frames{};  // since the row's sound; none: it has not begun, as SHIFT's question waits
+
+	[[nodiscard]] BattleOpening::Heard step();
+};
+
+// The frames from the row's sound to the line, and from the line's last letter to the ball's opening and from there to
+// the menu.
+inline constexpr std::uint32_t kNextRowToLine = 24, kNextLettersToOpen = 96, kNextOpenToMenu = 86;
+// From the answer to SHIFT's question that keeps the fighter to the row's sound.
+inline constexpr std::uint32_t kKeepToRow = 15;
+
+// The trainer's row as `state` has it: their party, the one that comes in changed places with the first.
+[[nodiscard]] std::array<RowBall, kRowBalls> nextRow(const sim::battle::BattleState &state);
+
+void stageNextFoe(BattleStage &stage, const NextFoe &next, const OpeningArt &art, std::uint16_t ball);
+
+struct OwnSwitch {
+	enum class Part : std::uint8_t { None, GoesBack, ComesOut };  // each on a clock of its own, from its line's start
+	Part part = Part::None;
+	std::uint32_t backLetters = 0, outLetters = 0;  // the frames the lines' letters take
+	std::uint32_t frames = 0;
+
+	void start(Part which) { part = which, frames = 0; }
+	[[nodiscard]] BattleOpening::Heard step();
+};
+
+// The frames from the last letter of the line that calls back to the next line, and from that one's to the menu or the
+// turn's first move.
+inline constexpr std::uint32_t kBackToOutLine = 104, kOutLettersToTurn = 189;
+
+// `ball` is what the one going back or coming out is in.
+void stageOwnSwitch(BattleStage &stage, const OwnSwitch &own, const OpeningArt &art, std::uint16_t ball);
+
+// The line that sends the player's next one out in a single battle: by how much of its HP the foe has left.
+[[nodiscard]] std::uint16_t sendingLine(const sim::battle::Battler &foe);
+
+}  // namespace pt::apps

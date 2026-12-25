@@ -352,6 +352,10 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 	if (screen.opening && opening != nullptr) {
 		drawn.stage = openingStage(*screen.opening, *opening, trainer, screen.balls);
 	}
+	if (screen.nextFoe && screen.nextFoe->empty) {
+		stageNextFoe(drawn.stage, *screen.nextFoe, opening != nullptr ? *opening : OpeningArt{}, screen.balls[1]);
+	}
+	stageOwnSwitch(drawn.stage, screen.own, opening != nullptr ? *opening : OpeningArt{}, screen.balls[0]);
 	if (screen.thrown && opening != nullptr) {
 		drawn.stage = throwStage(*screen.thrown, opening->thrown, opening->colors);
 	}

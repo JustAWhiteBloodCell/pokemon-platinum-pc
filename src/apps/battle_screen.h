@@ -10,6 +10,7 @@
 
 #include "apps/battle_learn.h"
 #include "apps/battle_opening.h"
+#include "apps/battle_screen_next.h"
 #include "apps/battle_screen_trainer.h"
 #include "apps/battle_way_in.h"
 #include "apps/battle_view.h"
@@ -88,10 +89,11 @@ struct Beat {
 	// (MoveQuestion), and the beat stays until BattlePlay takes it away. Trainer: the foes' trainer `side`, 0 or 1, slides
 	// in (number 1) or out (0). Enter, no frame: `side`'s newcomer, `number` in BattleScreen::entering, takes its place.
 	// Stats: a level's window (battle-view.md, A level) with `stats`, what they gained with `number` 1; Confirm or Cancel
-	// ends it.
+	// ends it. NextFoe, no frame: the foe's place is empty for BattleScreen::nextFoe (number 0), or its clock starts (1).
+	// OwnSwitch, no frame: BattleScreen::own's part `number` starts.
 	enum class Kind : std::uint8_t {
 		Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry, Stop, Victory, Opening, Throw, Trainer, Away, Learn, Enter,
-		Stats
+		Stats, NextFoe, OwnSwitch
 	};
 	Kind kind = Kind::Line;
 	std::uint16_t bank = 0, entry = 0;  // Line: the message
@@ -183,6 +185,9 @@ struct BattleScreen {
 	bool foeHidden = false;                 // in the ball
 	std::array<bool, 2> away{};             // by battler: between a two-turn move's turns, its sprite gone
 	std::optional<BattleOpening> opening;   // while the battle opens, until its first menu
+	std::optional<NextFoe> nextFoe;         // a trainer's next Pokémon, from the fall of the one before until it is out
+	OwnSwitch own;                          // the player's switch while it plays
+	std::uint16_t comingBall = 0;           // what `coming` is in
 	std::optional<BallThrow> thrown;        // the ball thrown at the foe, until it is gone; on a catch it stays
 	std::array<std::uint16_t, 2> balls{};   // the items the two Pokémon come out of
 	// The foe's trainer: class and name for the lines that name them, what they say in the battle, and how far their
@@ -220,8 +225,10 @@ struct BattleScreen {
 // trainers' rows of balls, `party`'s and the foe's of `foes`, and both Pokémon coming out.
 void playOpening(BattleScreen &screen, const std::vector<sim::battle::Battler> &party, std::size_t foes,
 				 const BattleText &text, const Pacing &pacing);
-// After the beats, the battle asks SHIFT's question about its next Pokémon, shown.battlers[1], which hides until
-// answered: Switch Pokémon opens the members (Cancel goes back), and Confirm on one standing and not out, or on Keep
+// After the beats, a trainer's next Pokémon, screen.nextFoe, comes in (battle-view.md, The next Pokémon).
+void playNextFoe(BattleScreen &screen, const BattleText &text, const Pacing &pacing);
+// After the beats, the battle asks SHIFT's question about its next Pokémon, shown.battlers[1], whose place is empty until
+// playNextFoe: Switch Pokémon opens the members (Cancel goes back), and Confirm on one standing and not out, or on Keep
 // battling, puts the answer in `answered`. `trainer` names the class and name.
 void askSwitch(BattleScreen &screen, std::uint16_t trainer, const sim::battle::Data &data, const BattleText &text,
 			   const Pacing &pacing);
@@ -457,6 +464,9 @@ private:
 	// game its answer; a beat nobody asks about goes. Returns whether a question had the frame.
 	[[nodiscard]] rom::Result<bool> stepLearning(Game &game, std::deque<Beat> &beats, std::optional<MoveQuestion> &learn,
 												 const input::Actions &pressed);
+	// The switch to `member` on the open screen, and the ball a Pokémon of the player's is in.
+	void playSwitchTo(const Game &game, std::uint8_t member);
+	[[nodiscard]] static std::uint16_t ballOf(const sim::wild::State &wild, const sim::battle::Battler &battler);
 	// The player's battlers' moves on the open screen as the game has them now.
 	void showMoves(const Game &game);
 	// step for a double battle: opens its screen and art, steps it, and plays both choices through Game::chooseDouble.
@@ -483,7 +493,8 @@ private:
 	DrainClock drain_{.mode = HpDrain::Fast};
 	std::optional<BattleScreen> screen_;
 	BattleArt art_;
-	OpeningArt opening_;  // for the battle that opens
+	OpeningArt opening_;             // the balls and the trainers, of the open battle
+	std::uint16_t openingBall_ = 0;  // which ball its player's is
 	struct WayIn {
 		std::uint8_t way = 0;
 		std::uint32_t elapsed = 0;

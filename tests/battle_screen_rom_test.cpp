@@ -555,7 +555,7 @@ void shiftFromScript(const rom::Image &image, const fs::Tree &tree, const render
 		if (screen && screen->menu == apps::BattleMenu::Question && !asked) {
 			asked = true;
 			drawnRight = drawnAsPicture(*play, device);
-			PT_CHECK(g.wild().switchOffered && screen->foeHidden);
+			PT_CHECK(g.wild().switchOffered && screen->nextFoe && screen->nextFoe->empty);
 			keys = press({Action::Confirm});
 		} else if (screen && screen->menu == apps::BattleMenu::Members) {
 			keys = press({screen->member == 0 ? Action::Right : Action::Confirm});

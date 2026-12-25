@@ -225,15 +225,14 @@ void switching() {
 	after.battlers[0] = s.party[2];
 	after.battlers[0].hp = 5;
 	apps::playTurn(s, turn, after, std::nullopt, d, text(), pacing);
-	PT_CHECK(s.beats.size() >= 8 && s.beats[0].entry == 985 && s.beats[1].kind == Beat::Kind::SendIn &&
-			 s.beats[2].entry == 979 && s.beats[3].kind == Beat::Kind::Cry && s.beats[3].number == 396 &&
-			 s.beats[4].frames == pacing.sendOut && s.beats[6].kind == Beat::Kind::Sound &&
-			 s.beats[7].kind == Beat::Kind::Drain && s.beats[7].side == 0 && s.beats[7].hp == 5);
+	PT_CHECK(s.beats.size() >= 9 && s.beats[1].entry == 985 && s.beats[1].frames == s.own.backLetters + apps::kBackToOutLine &&
+			 s.beats[3].kind == Beat::Kind::SendIn && s.beats[4].entry == 979 &&
+			 s.beats[4].frames == s.own.outLetters + apps::kOutLettersToTurn && s.beats[7].kind == Beat::Kind::Sound &&
+			 s.beats[8].kind == Beat::Kind::Drain && s.beats[8].side == 0 && s.beats[8].hp == 5);
 	PT_CHECK(s.shown.battlers[0].species == 387 && s.coming && s.coming->hp == 9);
-	while (!s.beats.empty() && s.beats.front().kind != Beat::Kind::SendIn) {
+	while (!s.beats.empty() && s.coming) {
 		(void)apps::stepBattleScreen(s, {}, pacing);
 	}
-	(void)apps::stepBattleScreen(s, {}, pacing);
 	PT_CHECK(s.shown.battlers[0].species == 396 && s.shown.battlers[0].hp == 9 && !s.coming && s.traded &&
 			 s.female[0] == true && s.maxPp[1] == 40);
 	(void)runBeats(s, pacing);
@@ -249,7 +248,7 @@ void switching() {
 	PT_CHECK(s.menu == apps::BattleMenu::Members);
 	s.party[0].hp = 3;
 	apps::playSwitch(s, 0, apps::fighterLooks(s.party[0], d, false), text(), pacing);
-	PT_CHECK(!s.mustSwitch && s.beats.size() == 4 && s.beats[0].kind == Beat::Kind::SendIn);
+	PT_CHECK(!s.mustSwitch && s.beats.size() == 4 && s.beats[1].kind == Beat::Kind::SendIn && s.beats[2].entry == 979);
 
 	// A trainer's battle: Pokémon opens the members too.
 	apps::BattleScreen t = apps::openBattle(battle(sim::battle::Kind::Trainer), d, text(), pacing);
@@ -279,7 +278,7 @@ void question() {
 		apps::askSwitch(s, 2, d, words, pacing);
 		PT_CHECK(s.asking && s.beats.size() == 2 && s.beats[1].entry == 835);
 		(void)runBeats(s, pacing);
-		PT_CHECK(s.menu == apps::BattleMenu::Question && s.answerCursor == 0 && s.foeHidden && !s.answered);
+		PT_CHECK(s.menu == apps::BattleMenu::Question && s.answerCursor == 0 && s.nextFoe && s.nextFoe->empty && !s.answered);
 		if (keep) {
 			(void)apps::stepBattleScreen(s, press({Action::Down}), pacing);
 			(void)apps::stepBattleScreen(s, press({Action::Confirm}), pacing);

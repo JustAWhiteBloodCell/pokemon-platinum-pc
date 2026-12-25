@@ -76,4 +76,22 @@ struct OpeningArt {
 [[nodiscard]] BattleStage openingStage(const BattleOpening &opening, const OpeningArt &art,
 									   const formats::Image &foeTrainer, std::array<std::uint16_t, 2> balls);
 
+// The parts that a Pokémon coming in later shows too (battle-view.md, The next Pokémon).
+inline constexpr std::uint16_t kBallRowSound = 0x711, kBallOpenSound = 0x706;
+// From the start of the foe's throw to its ball's opening.
+inline constexpr std::uint32_t kFoeBallOpensAt = 46;
+// The foe's ball on its platform, `frames` after the start of the throw.
+void placeFoeBall(BattleStage &stage, const OpeningArt &art, std::uint32_t frames);
+// From the start of the player's throw to its ball's opening, and that ball from the time it leaves the hand, whose place
+// across is `hand`, till it is gone.
+inline constexpr std::uint32_t kPlayerBallOpensAt = 94;
+void placePlayerBall(BattleStage &stage, const OpeningArt &art, std::uint32_t frames, std::int64_t hand);
+// The player's ball where it opens and shuts, half open.
+void placeOpenBall(BattleStage &stage, const OpeningArt &art);
+// The foe's row of balls by itself, `frames` after its sound: it comes in as one and stands.
+void placeFoeRow(BattleStage &stage, const OpeningArt &art, const std::array<RowBall, kRowBalls> &row,
+				 std::uint32_t frames, std::uint8_t opacity);
+// The dots an HP box is outside its place `frames` after it began to come; none: not there yet.
+[[nodiscard]] std::optional<std::int32_t> boxComing(std::uint32_t frames);
+
 }  // namespace pt::apps

@@ -31,7 +31,7 @@ constexpr std::uint16_t kFirstRushSound = 0x84F, kSecondRushSound = 0x850;
 constexpr std::int64_t kRowFrom = 4, kRowStep = 18, kBallWait = 5, kBallEach = 3, kSpreadAfter = 24, kSpreadStep = 6;
 constexpr std::int64_t kTurn = 8;  // a rolling ball's pictures
 constexpr std::int64_t kLeaveFrom = 6, kLeaveStill = 4, kBarLeaves = 4, kBallLeaves = 12, kLeaveFades = 12, kRowGoneAt = 44;
-constexpr std::uint16_t kRowSound = 0x711, kBallSound = 0x712, kEmptySound = 0x713;
+constexpr std::uint16_t kBallSound = 0x712, kEmptySound = 0x713;
 constexpr std::size_t kEmptyCell = 24, kFoeBar = 25, kPlayerBar = 26, kRowCells = 27;
 struct RowPlace {
 	std::int64_t barFrom, barTo, barY, ballFrom, ballTo, ballEach, spreadTo, spreadEach, ballY;
@@ -58,10 +58,9 @@ constexpr std::int64_t kBallWhitens = 2, kBallWhitest = 14;
 constexpr std::uint32_t kFoeBallFrom = 3, kFoeBallOpens = 52, kFoeBallGone = 62;
 constexpr std::int64_t kEighth = 0x2000, kFirstEighth = 3;  // the game draws the angle; these are one throw's
 constexpr std::int64_t kFirstOfRound = 2;
-constexpr std::uint16_t kOpenSound = 0x706;
 
 // From a throw to the ball's opening, and the HP box's coming; from an opening to the Pokémon's full size.
-constexpr std::array<std::uint32_t, 2> kThrowOpens{94, 46}, kThrowBox{98, 114};
+constexpr std::array<std::uint32_t, 2> kThrowOpens{kPlayerBallOpensAt, kFoeBallOpensAt}, kThrowBox{98, 114};
 constexpr std::int64_t kBoxOff = 160, kBoxStep = 24, kBoxMoves = 2;
 
 constexpr std::array<OpeningPart, 2> kThrows{OpeningPart::PlayerThrow, OpeningPart::FoeThrow},
@@ -150,13 +149,13 @@ struct Flight {
 	std::uint8_t white = 0;
 	std::int64_t eighths = 0;  // of a turn: twice as fast once it is past the arc
 };
-Flight flightOf(std::uint32_t frames) {
+Flight flightOf(std::uint32_t frames, std::int64_t hand) {
 	const std::int64_t pass = std::int64_t{frames} / kPassFrames;
 	const std::int64_t hung = std::clamp<std::int64_t>(pass - kTop, 0, kHangs);
 	const std::int64_t count = pass - hung, step = std::min(count, kFlight);
 	const double up = static_cast<double>(kArc) * std::sin(std::numbers::pi * static_cast<double>(step) / static_cast<double>(kFlight));
 	const double y = static_cast<double>(kHand[1] * kFlight + (kLanding[1] - kHand[1]) * step) / static_cast<double>(kFlight) - up;
-	return {kHand[0] + (kLanding[0] - kHand[0]) * step / kFlight, static_cast<std::int64_t>(y),
+	return {hand + (kLanding[0] - hand) * step / kFlight, static_cast<std::int64_t>(y),
 			static_cast<std::uint8_t>(std::clamp<std::int64_t>(kBallWhitens * (count - kFlight), 0, kBallWhitest)),
 			kFirstEighth + pass + std::max<std::int64_t>(0, pass - kFlight - 1)};
 }
@@ -173,11 +172,8 @@ void placePlayer(BattleStage &stage, const BattleOpening &opening, const Opening
 	}
 	if (frames >= kHeldFrom && frames < kHeldUntil) {
 		placeBall(stage, art.ball[0], 0, left + kPictureSize / 2 + kHandLeft, kBackTop + kPictureSize / 2 + kHandTop);
-	} else if (frames >= kFliesFrom && frames < kPlayerBallGone) {
-		const Flight ball = flightOf(frames - kFliesFrom);
-		const std::int64_t pass = std::int64_t{frames - kFliesFrom} / kPassFrames;
-		placeBall(stage, art.ball[0], rollingCell(kFirstOfRound + pass), ball.x, ball.y, {kWhite, ball.white},
-				  static_cast<std::int32_t>(ball.eighths * kEighth));
+	} else {
+		placePlayerBall(stage, art, frames, kHand[0]);
 	}
 }
 
@@ -187,12 +183,52 @@ void placeFoe(BattleStage &stage, const BattleOpening &opening, const OpeningArt
 	if (left < kFoeGoneAfter) {
 		place(stage, trainer, kFoeTrainerLeft - stage.slide + kTrainerStep * left, kFoeTrainerTop);
 	}
-	if (thrown && *thrown >= kFoeBallFrom && *thrown < kFoeBallGone) {
-		placeBall(stage, art.ball[1], *thrown >= kFoeBallOpens ? kHalfOpenCell : 0, kFoeBallAt[0], kFoeBallAt[1]);
+	if (thrown) {
+		placeFoeBall(stage, art, *thrown);
 	}
 }
 
 }  // namespace
+
+void placePlayerBall(BattleStage &stage, const OpeningArt &art, std::uint32_t frames, std::int64_t hand) {
+	if (frames >= kFliesFrom && frames < kPlayerBallGone) {
+		const Flight ball = flightOf(frames - kFliesFrom, hand);
+		const std::int64_t pass = std::int64_t{frames - kFliesFrom} / kPassFrames;
+		placeBall(stage, art.ball[0], rollingCell(kFirstOfRound + pass), ball.x, ball.y, {kWhite, ball.white},
+				  static_cast<std::int32_t>(ball.eighths * kEighth));
+	}
+}
+
+void placeOpenBall(BattleStage &stage, const OpeningArt &art) {
+	placeBall(stage, art.ball[0], kHalfOpenCell, kLanding[0], kLanding[1]);
+}
+
+void placeFoeBall(BattleStage &stage, const OpeningArt &art, std::uint32_t frames) {
+	if (frames >= kFoeBallFrom && frames < kFoeBallGone) {
+		placeBall(stage, art.ball[1], frames >= kFoeBallOpens ? kHalfOpenCell : 0, kFoeBallAt[0], kFoeBallAt[1]);
+	}
+}
+
+void placeFoeRow(BattleStage &stage, const OpeningArt &art, const std::array<RowBall, kRowBalls> &row,
+				 std::uint32_t frames, std::uint8_t opacity) {
+	const RowPlace &at = kRows[1];
+	const std::int64_t moved = kRowStep * passes(frames, kRowFrom);
+	if (moved == 0) {
+		return;
+	}
+	placeRow(stage, art, at.bar, toward(at.barFrom, at.barTo, moved), at.barY, opacity);
+	for (std::size_t n = kRowBalls; n-- > 0;) {  // the first is over the others
+		const std::size_t cell = row[n] == RowBall::Empty ? kEmptyCell : static_cast<std::size_t>(row[n]) * static_cast<std::size_t>(kTurn);
+		placeRow(stage, art, cell, toward(at.ballFrom, at.spreadTo + at.spreadEach * static_cast<std::int64_t>(n), moved), at.ballY, opacity);
+	}
+}
+
+std::optional<std::int32_t> boxComing(std::uint32_t frames) {
+	if (frames < kBoxMoves * kPassFrames) {
+		return std::nullopt;
+	}
+	return static_cast<std::int32_t>(std::max<std::int64_t>(0, kBoxOff - kBoxStep * (std::int64_t{frames} / kPassFrames)));
+}
 
 std::array<RowBall, kRowBalls> rowOf(const std::vector<sim::battle::Battler> &party) {
 	std::array<RowBall, kRowBalls> out;
@@ -224,7 +260,7 @@ BattleOpening::Heard BattleOpening::step() {
 		out.cries.push_back(1);
 	}
 	if (at(OpeningPart::Rows, 1)) {
-		sound(kRowSound);
+		sound(kBallRowSound);
 	}
 	for (std::size_t side = 0; side < 2; ++side) {
 		for (std::size_t n = 0; n < kRowBalls; ++n) {
@@ -236,7 +272,7 @@ BattleOpening::Heard BattleOpening::step() {
 		}
 		if (at(kThrows[side], kThrowOpens[side])) {
 			start(kOuts[side]);
-			sound(kOpenSound, panOf(side));
+			sound(kBallOpenSound, panOf(side));
 		}
 		if (at(kThrows[side], kThrowBox[side])) {
 			start(kBoxes[side]);
@@ -291,8 +327,8 @@ BattleStage openingStage(const BattleOpening &opening, const OpeningArt &art, co
 	}
 	for (std::size_t side = 0; side < 2; ++side) {
 		stage.hpBoxes[side].reset();
-		if (const auto boxed = opening.since(kBoxes[side]); boxed && *boxed >= kBoxMoves * kPassFrames) {
-			stage.hpBoxes[side] = static_cast<std::int32_t>(std::max<std::int64_t>(0, kBoxOff - kBoxStep * (std::int64_t{*boxed} / kPassFrames)));
+		if (const auto boxed = opening.since(kBoxes[side])) {
+			stage.hpBoxes[side] = boxComing(*boxed);
 		}
 		if (side == 1 && !opening.trainer) {
 			continue;

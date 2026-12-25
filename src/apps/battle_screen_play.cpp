@@ -156,17 +156,26 @@ Result<void> BattlePlay::takeField(render::Renderer &renderer, const render::Pic
 	return {};
 }
 
+std::uint16_t BattlePlay::ballOf(const sim::wild::State &wild, const Battler &battler) {
+	const auto caught = std::ranges::find(wild.caught, battler.personality, &sim::wild::Catch::personality);
+	return caught != wild.caught.end() ? caught->ball : sim::battle::kPokeBall;  // one that has no record too
+}
+
+void BattlePlay::playSwitchTo(const Game &game, std::uint8_t member) {
+	const Battler &in = screen_->party[member];
+	screen_->comingBall = ballOf(game.wild(), in);
+	playSwitch(*screen_, member, fighterLooks(in, data_, in.trainerId != game.wild().trainerId), text_, pacing_);
+}
+
 Result<void> BattlePlay::open(const Game &game, BattleScreen &opened) {
 	const sim::wild::State &wild = game.wild();
-	const std::uint32_t lead = opened.shown.battlers[0].personality;
-	const auto caught = std::ranges::find(wild.caught, lead, &sim::wild::Catch::personality);
-	// A trainer's are in Poké Balls, as is one of the player's that has no record.
-	opened.balls = {caught != wild.caught.end() ? caught->ball : sim::battle::kPokeBall, sim::battle::kPokeBall};
+	opened.balls = {ballOf(wild, opened.shown.battlers[0]), sim::battle::kPokeBall};  // a trainer's are in Poké Balls
 	auto art = readOpeningArt(*tree_, ballColors_, game.scripts().gender == 1, opened.balls);
 	if (!art) {
 		return std::unexpected(Error{"the battle's opening: " + art.error().message});
 	}
 	opening_ = std::move(*art);
+	openingBall_ = opened.balls[0];
 	const std::size_t foes = wild.trainer < data_.trainers.size() ? data_.trainers[wild.trainer].count : opened.shown.reserves + 1u;
 	playOpening(opened, wild.party, foes, text_, pacing_);
 	return {};
@@ -394,9 +403,7 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 			return std::unexpected(Error{"the battle refused the choice: " + turn.error().message});
 		}
 		if (switching) {
-			const Battler &member = screen_->party[choice->member];
-			playSwitch(*screen_, choice->member, fighterLooks(member, data_, member.trainerId != game.wild().trainerId),
-					   text_, pacing_);
+			playSwitchTo(game, choice->member);
 		}
 		if (screen_->facility && choice->kind == sim::wild::Choice::Kind::Run) {
 			screen_->beats.push_back({Beat::Kind::Line, kBattleBank, kForfeited, kPlayerSide, 0, pacing_.hold * 2});
@@ -419,6 +426,8 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		screen_->mustSwitch = sim::wild::waiting(game.wild());
 		if (game.wild().switchOffered) {
 			askSwitch(*screen_, game.wild().trainer, data_, text_, pacing_);
+		} else {
+			playNextFoe(*screen_, text_, pacing_);
 		}
 	}
 	if (const auto answer = std::exchange(screen_->answered, std::nullopt)) {
@@ -428,11 +437,11 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		}
 		screen_->asking.reset();
 		if (*answer) {
-			const Battler &member = screen_->party[**answer];
-			playSwitch(*screen_, **answer, fighterLooks(member, data_, member.trainerId != game.wild().trainerId),
-					   text_, pacing_);
+			playSwitchTo(game, **answer);
+		} else {
+			screen_->beats.push_back({.kind = Beat::Kind::Wait, .frames = kKeepToRow});
 		}
-		screen_->beats.push_back({Beat::Kind::Foe, 0, 0, 0, 0, 0, 0, 1});
+		playNextFoe(*screen_, text_, pacing_);
 	}
 	if (screen_->thrown && screen_->thrown->frames == 0) {
 		auto pictures = readBallPictures(*tree_, screen_->thrown->ball);
@@ -440,6 +449,14 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 			return std::unexpected(Error{"the thrown ball: " + pictures.error().message});
 		}
 		opening_.thrown = std::move(*pictures);
+	}
+	if (screen_->balls[0] != openingBall_) {
+		auto pictures = readBallPictures(*tree_, screen_->balls[0]);
+		if (!pictures) {
+			return std::unexpected(Error{"the player's ball: " + pictures.error().message});
+		}
+		opening_.ball[0] = std::move(*pictures);
+		openingBall_ = screen_->balls[0];
 	}
 	sayDue(game);
 	for (std::uint8_t side = 0; side < 2; ++side) {

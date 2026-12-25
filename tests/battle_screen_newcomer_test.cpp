@@ -75,6 +75,131 @@ void afterAFaint() {
 	PT_CHECK(shows(s, 1, kSecondFoe, 9, 19));
 }
 
+// The next one's ball: its place and its HP box's are empty from the fall on, the row stands with the party's balls, and
+// the clock's sounds, its cry and its box come where the letters put them (battle-view.md, The next Pokémon).
+void nextComesOut() {
+	using enum apps::RowBall;
+	constexpr std::uint32_t kLetters = 100;
+	auto state = with(trainers(), 1, second(), 2);
+	state.enemyParty = 5;
+	state.reserves = 3;
+	state.reserve[0] = state.reserve[1] = state.reserve[2] = second();
+	state.reserve[2].status = 1;
+	state.reserveMember = {1, 3, 4};
+	PT_CHECK((apps::nextRow(state) == std::array{Well, Well, Fainted, Well, Status, Empty}));
+	state.enemyMember = 1;
+	state.reserves = 2;
+	state.reserveMember = {3, 4};
+	PT_CHECK((apps::nextRow(state) == std::array{Well, Fainted, Fainted, Well, Well, Empty}));
+
+	apps::NextFoe next{.row = apps::nextRow(state), .letters = kLetters, .empty = true};
+	const auto gone = [](const apps::BattleStage &stage) { return stage.pokemon[1].hidden && !stage.hpBoxes[1] && stage.pokemon[0].size != 0 && stage.hpBoxes[0] == 0; };
+	apps::OpeningArt art;
+	const auto staged = [&](const apps::NextFoe &foe) {
+		apps::BattleStage stage;
+		apps::stageNextFoe(stage, foe, art, 4);
+		return stage;
+	};
+	art.row.assign(27, {.width = 2, .height = 2, .rgba = std::vector<std::uint8_t>(16)});
+	PT_CHECK(gone(staged(next)) && next.step().sounds.empty());
+	next.frames = 0;
+	std::vector<std::pair<std::uint32_t, std::uint16_t>> sounds;
+	std::uint32_t cried = 0, box = 0;
+	const std::uint32_t opens = apps::kNextRowToLine + kLetters + apps::kNextLettersToOpen;
+	for (std::uint32_t f = 1; f <= opens + apps::kNextOpenToMenu; ++f) {
+		const auto heard = next.step();
+		for (const auto &sound : heard.sounds) {
+			sounds.emplace_back(f, sound.sequence);
+		}
+		cried = heard.cries.empty() ? cried : f;
+		const auto stage = staged(next);
+		PT_CHECK(f >= opens || gone(stage));
+		box = box == 0 && stage.hpBoxes[1] ? f : box;
+		if (f == apps::kNextRowToLine) {  // the bar and six balls, the first last, at rest
+			PT_CHECK(stage.pictures.size() == 7 && stage.pictures.back().left == 94 - 1 && stage.pictures[0].left == 32 - 1);
+		}
+		if (f == apps::kNextRowToLine + kLetters + 9 + 14) {
+			PT_CHECK(stage.pictures.size() == 7 && stage.pictures[0].opacity == apps::kMixParts / 2);
+		}
+	}
+	PT_CHECK((sounds == std::vector<std::pair<std::uint32_t, std::uint16_t>>{{1, 0x711}, {opens, 0x706}}));
+	PT_CHECK(cried == opens + 16 && box == opens + 33);
+	const auto out = staged(next);
+	PT_CHECK(out.hpBoxes[1] == 0 && !out.pokemon[1].hidden && out.pictures.empty());
+}
+
+// In the battle's beats: empty from the newcomer's Enter to the ball's opening, line 972 between, then the menu.
+void nextInTheBattle() {
+	const auto d = data();
+	const apps::Pacing pacing;
+	apps::BattleScreen s = opened(trainers());
+	s.trainerNames = {std::vector<std::uint16_t>{1, 2}, std::vector<std::uint16_t>{3}};
+	sim::battle::Turn turn;
+	turn.actions = {{.battler = 0, .move = kTackle, .hit = true, .damage = 15}};
+	auto after = with(trainers(), 1, second(), 1);
+	after.enemyParty = 2;
+	apps::playTurn(s, turn, after, std::nullopt, d, text(), pacing);
+	apps::playNextFoe(s, text(), pacing);
+	std::uint32_t before = 0, empty = 0;
+	bool said = false;
+	while (s.menu == apps::BattleMenu::None && before + empty < 5000) {
+		(void)apps::stepBattleScreen(s, {}, pacing);
+		const bool waits = s.nextFoe && s.nextFoe->empty;
+		PT_CHECK(waits == (s.menu == apps::BattleMenu::None && s.shown.battlers[1].species == kSecondFoe));
+		(waits ? empty : before) += 1;
+		said = said || (waits && s.line && s.line->entry == 972 && s.line->side == apps::kFoeTrainer);
+	}
+	PT_CHECK(said && !s.nextFoe && empty == apps::kNextRowToLine + apps::kNextLettersToOpen + apps::kNextOpenToMenu);
+	PT_CHECK(shows(s, 1, kSecondFoe, 9, 29));
+}
+
+// The player's switch: the fighter is washed with its ball's colour, shrinks away, its HP box leaves; the next one's ball
+// opens and it grows, cries and has its box (battle-view.md, The player's switch).
+void playersSwitch() {
+	using Part = apps::OwnSwitch::Part;
+	constexpr std::uint32_t kLetters = 40, kSound = kLetters + 9, kOpens = kLetters + 76;
+	apps::OpeningArt art;
+	art.ball[0].assign(apps::kBallCells, {.width = 2, .height = 2, .rgba = std::vector<std::uint8_t>(16)});
+	art.colors[4] = 0x7C1F;
+	const auto at = [&](Part part, std::uint32_t frames) {
+		apps::BattleStage stage;
+		apps::stageOwnSwitch(stage, {.part = part, .backLetters = kLetters, .outLetters = kLetters, .frames = frames}, art, 4);
+		return stage;
+	};
+	const auto stands = at(Part::GoesBack, kSound);
+	PT_CHECK(!stands.pokemon[0].hidden && stands.pokemon[0].tint.amount == 0 && stands.hpBoxes[0] == 0 && stands.pictures.empty());
+	const auto washed = at(Part::GoesBack, kSound + 34);
+	PT_CHECK(washed.pokemon[0].tint.amount == apps::kMixParts && washed.pokemon[0].tint.color == 0x7C1F &&
+			 washed.pokemon[0].size == apps::kFullPokemonSize && washed.pictures.size() == 1);
+	PT_CHECK(at(Part::GoesBack, kSound + 38).pokemon[0].size == 224 && !at(Part::GoesBack, kSound + 51).pokemon[0].hidden &&
+			 at(Part::GoesBack, kSound + 52).pokemon[0].hidden);
+	PT_CHECK(at(Part::GoesBack, kSound + 77).hpBoxes[0] == 0 && at(Part::GoesBack, kSound + 78).hpBoxes[0] == 24 &&
+			 at(Part::GoesBack, kSound + 86).hpBoxes[0] == 120 && !at(Part::GoesBack, kSound + 88).hpBoxes[0]);
+	const auto empty = at(Part::ComesOut, 1);
+	PT_CHECK(empty.pokemon[0].hidden && !empty.hpBoxes[0] && empty.pictures.empty() && !empty.pokemon[1].hidden && empty.hpBoxes[1] == 0);
+	PT_CHECK(at(Part::ComesOut, kOpens - 1).pictures.size() == 1 && at(Part::ComesOut, kOpens + 2).pictures.empty());
+	PT_CHECK(at(Part::ComesOut, kOpens + 4).pokemon[0].hidden && at(Part::ComesOut, kOpens + 7).pokemon[0].size == 32);
+	PT_CHECK(at(Part::ComesOut, kOpens + 21).pokemon[0].size == apps::kFullPokemonSize);
+	PT_CHECK(!at(Part::ComesOut, kOpens + 14).hpBoxes[0] && at(Part::ComesOut, kOpens + 15).hpBoxes[0] == 112 &&
+			 at(Part::ComesOut, kOpens + 25).hpBoxes[0] == 0);
+	apps::OwnSwitch own{.backLetters = kLetters, .outLetters = kLetters};
+	PT_CHECK(own.step().sounds.empty() && own.frames == 0);
+	std::vector<std::uint32_t> heard;
+	for (const Part part : {Part::GoesBack, Part::ComesOut}) {
+		own.start(part);
+		for (std::uint32_t f = 1; f <= kLetters + apps::kOutLettersToTurn; ++f) {
+			const auto now = own.step();
+			heard.insert(heard.end(), now.sounds.size() + now.cries.size(), f);
+		}
+	}
+	PT_CHECK((heard == std::vector<std::uint32_t>{kSound, kOpens, kOpens + 21}));
+
+	// The line by the foe's HP left: the edges of each.
+	const auto lineAt = [](std::uint16_t hp) { return apps::sendingLine({.hp = hp, .maxHp = 1000}); };
+	PT_CHECK(lineAt(1000) == 979 && lineAt(775) == 979 && lineAt(774) == 980 && lineAt(550) == 980 && lineAt(549) == 981 &&
+			 lineAt(325) == 981 && lineAt(324) == 983 && lineAt(100) == 983 && lineAt(99) == 982 && lineAt(0) == 979);
+}
+
 // The trainer switches: the newcomer takes the player's hit.
 void theTrainerSwitches() {
 	const apps::Pacing pacing;
@@ -234,6 +359,9 @@ bool shownAsInGame(const apps::BattlePlay &play, const apps::Game &game) {
 
 void newcomers() {
 	afterAFaint();
+	nextComesOut();
+	nextInTheBattle();
+	playersSwitch();
 	theTrainerSwitches();
 	roared();
 	turnedBack();

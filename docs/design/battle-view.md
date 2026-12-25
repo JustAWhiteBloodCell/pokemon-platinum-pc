@@ -297,18 +297,15 @@ that refuses it (793). A move with no PP cannot be chosen. The menu takes Up, Do
 Confirm and Cancel from the player's bindings, keyboard or pad; the mouse points and clicks on the commands, the moves
 and the double battle's targets, and the keys 1 to 4 pick a move ([controls.md](controls.md), The PC interface).
 
-**Switching** (`sim::wild`'s Switch, [battle.md](../re/battle.md), Switching). In a wild battle the third command
-opens the party's members over the message box and the field above it, two to a row: each one's name and its HP over
-its full HP. Confirm on a member who can fight and is not out sends a Switch; Cancel goes back to the commands. The
-screen then calls the fighter back (bank 368, 985, its name), brings the member out with the sending-out line (979)
-and its wait, and plays the turn the switch took, the foe's move against the newcomer. When the fighter faints and
-another member can fight, the battle waits (`wild::waiting`): after the turn's beats the members come up with no way
-back, and the chosen one comes out with no call back. The members' list is our own one-screen form of the DS's
-lower-screen party list, which is not drawn. Not played (O41): the game's question before that list after a faint, and
-its other way, fleeing; which of the five call-back lines (984-988) the game picks, the engine always showing 985
-(`guess`: the lines read from bank 368, the rule not looked at); the call back's and the sending out's animations; and
-the lines of the experience the other members that took part get (`Turn::gains`), which the battle gives them all the
-same.
+**Switching** (`sim::wild`'s Switch, [battle.md](../re/battle.md), Switching). In a wild battle the third command opens
+the party's members over the message box and the field above it, two to a row: each one's name and its HP over its full
+HP. Confirm on a member who can fight and is not out sends a Switch; Cancel goes back to the commands. The screen then
+calls the fighter back, brings the member out (The player's switch), and plays the turn the switch took, the foe's move
+against the newcomer. When the fighter faints and another member can fight, the battle waits (`wild::waiting`): after
+the turn's beats the members come up with no way back, and the chosen one comes out with no call back. The members' list
+is our own one-screen form of the DS's lower-screen party list, which is not drawn. Not played (O41): the game's
+question before that list after a faint, and its other way, fleeing; and the lines of the experience the other members
+that took part get (`Turn::gains`), which the battle gives them all the same.
 
 **Baton Pass** ([battle-moves.md](../re/battle-moves.md), Baton Pass). The battle needs the member to pass to with the
 move (`wild::Choice::passTo`), where the DS asks after the move. So choosing a move whose effect is Baton Pass's
@@ -321,14 +318,58 @@ menu is its own, and it wins (`batonPassBattle`).
 
 **Who comes in.** The turn is over in the game's state before its first beat plays, so the state after it can already
 hold another Pokémon on either side: the trainer's next one after a faint, one the trainer switches to, or one that
-Roar, Whirlwind, Baton Pass or U-turn brings. The screen keeps the one before it, with its name, level and HP, until
-the newcomer's Enter beat, which takes no frame: before the turn's moves for the trainer's switch, after the move that
+Roar, Whirlwind, Baton Pass or U-turn brings. The screen keeps the one before it, with its name, level and HP, until the
+newcomer's Enter beat, which takes no frame: before the turn's moves for the trainer's switch, after the move that
 brought it for the forced ones, and after the turn's lines for the next one after a faint, before SHIFT's question. A
-hit after that beat drains the newcomer's bar from its own HP. When the turn's beats leave a side at another HP than
-the battle has, as Future Sight's landing does, a last Enter beat puts the battle's in. A double battle
-does all of this once, at the turn's end. How the game times and draws a trainer's sending out, with its line, is not
-measured (O41). Tested in `battle_screen_newcomer_test.cpp` on synthetic turns, and in play with trainer 247's two
-Pokémon: at every menu both sides show the battle's name, level and HP, and "fainted" is said once for each.
+hit after that beat drains the newcomer's bar from its own HP. When the turn's beats leave a side at another HP than the
+battle has, as Future Sight's landing does, a last Enter beat puts the battle's in. A double battle does all of this
+once, at the turn's end. How the game draws a newcomer that comes in during a turn is not measured (O41). Tested in
+`battle_screen_newcomer_test.cpp` on synthetic turns, and in play with trainer 247's two Pokémon: at every menu both
+sides show the battle's name, level and HP, and "fainted" is said once for each.
+
+**The next Pokémon** (`apps::NextFoe`, `playNextFoe`). When a trainer's Pokémon has fallen in a single battle, the next
+one's place and its HP box's are empty from its Enter beat until its ball opens, through SHIFT's question too. The parts
+keep one clock, in frames from the row's sound:
+
+| From | What |
+|---|---|
+| 0 | Sound 0x711. The trainer's row slides in as one, 18 dots a step, to where the opening's stands; its balls make no sound |
+| 24 | Line 972, the letters 4 frames each |
+| letters out + 9 | The row fades, a sixteenth a step |
+| + 53 | The ball is on the platform, as in the opening but with no trainer |
+| + 96 | It opens, sound 0x706; the Pokémon grows out of it and cries |
+| + 125 | The HP box begins to come in |
+| + 182 | The menu, with no key |
+
+The row is the trainer's party with the one that comes in changed places with the first: a party of five shows well, well,
+fallen, well, well after the first fall, when the third came, and well, fallen, fallen, well, well after the second.
+`confirmed` by `tools/harness/view_battle_next.py` (trainers 4 and 261) for the row, the lines, the sounds and the empty
+place; the fade and the box are read off the same runs' pictures. The cry came 19 frames after the opening for Zubat and 39
+for Machop, and the menu 64 after the cry; ours is 16 and 86 for all (each species has its own delay, `likely`). After Keep
+battling the row's sound is 15 frames after the answer, one run. Where the trainer switched earlier in the
+battle, the row's order is `likely`. A Frontier's trainer, who has no name, says no line (`guess`). Not drawn: the opening
+ball's particles.
+
+**The player's switch** (`apps::OwnSwitch`, `playSwitch`), in a single battle. In frames from each part's start:
+
+| From | What |
+|---|---|
+| line that calls back | Its letters, 4 frames each |
+| letters out + 9 | Sound 0x706 on the player's side. From 2 frames after it the ball's colour washes the fighter, a sixteenth a step; its ball stands half open before it from 10 to 38 |
+| sound + 38 | The fighter shrinks, an eighth a step, and is gone at 52 |
+| sound + 78 | Its HP box leaves, 24 dots a step |
+| sound + 95 | The line that sends the next one out |
+| that line's letters out + 15 | The ball flies the opening's arc, from (9, 100) and with no trainer |
+| + 76 | It opens, sound 0x706; the Pokémon grows from 5 frames later, the HP box comes from 11 later |
+| + 189 | The turn's first move, or the menu |
+
+After a faint it starts at the line that sends out. The line is picked by the foe's HP, in thousandths of its full HP: under
+100 it is 982, under 325 983, under 550 981, under 775 980, and else, or with none left, 979. The game picks the call-back
+line by how much of its HP the foe has lost since anyone last came in, in percent: none 984, under 25 985, under 50 988,
+under 75 986, else 987; the engine always says 985 (O41). `confirmed` by `tools/harness/view_battle_switch.py` for the ten
+lines, one run each inside its range and not at the edges, and for the times, one run each; the pictures are read off the
+same runs. Turtwig cried 45 frames after its ball opened, ours 21 for all, as for a trainer's next. In a double battle the
+lines are 985 and 979 (`likely`, not run), and nothing of this is drawn. Not drawn: the particles.
 
 **Two-turn moves** (Fly, Dig, Dive, Bounce, Shadow Force, SolarBeam). The turn the user goes away or charges has no
 "used" line: its animation plays, then one line of its own shows, bank 368's 223 (Fly), 226 (Dig), 229 (Dive), 232
@@ -367,17 +408,18 @@ not play.
 
 **Battle style** ([battle.md](../re/battle.md), Battle style). Play passes the options' style to the trainer battle
 (`TrainerStart::shift`). Under SHIFT, when a trainer sends in its next Pokémon and the battle asks
-(`State::switchOffered`), the screen hides the foe and prints the question (bank 368, 835, with the trainer's class
-from bank 619 and name from bank 618, and the foe's name) after the turn's beats. Below it, Switch Pokémon (1215) over
-Keep battling (1216), Up and Down move the cursor. Switch Pokémon opens the members, and Cancel there goes back to the
-question. A member who can fight and is not out comes in as a switch does (985, 979), with no turn, through
-`Game::answer`; Keep battling answers none. Then the foe shows again. The DS's two lower-screen buttons and its party
-list are drawn in our one-screen form; the foe's sprite is not changed to the new Pokémon's, the trainer's sending-out
-line is not shown, and the question's frames are not measured. `battle_screen_test` checks the question's menu on synthetic data, and
-plays trainer 4 from a script under the new game's options: the question comes, the second member comes in and wins. `battle_screen_test` checks the menu and the beats on synthetic data, and plays the grass battle with a lead at 1
-HP that cannot hurt the foe: it faints, the members come up, the second member comes out and wins.
-`battle_screen_test` plays a battle from Route 201's grass start to
-end through the menu, and checks that the drawn scene is the screen's picture pixel for pixel.
+(`State::switchOffered`), the foe's place stays empty and the screen prints the question (bank 368, 835, with the
+trainer's class from bank 619 and name from bank 618, and the foe's name) after the turn's beats. Below it, Switch
+Pokémon (1215) over Keep battling (1216), Up and Down move the cursor. Switch Pokémon opens the members, and Cancel
+there goes back to the question. A member who can fight and is not out comes in as a switch does, with no turn, through
+`Game::answer`; Keep battling answers none. Then the foe's next comes in (The next Pokémon). The DS's two lower-screen
+buttons and its party list are drawn in our one-screen form; the game's own menu opened 396 frames after the question
+was read, one run, ours as its letters are out. `battle_screen_test` checks the question's menu on synthetic data, and
+plays trainer 4 from a script under the new game's options: the question comes, the second member comes in and wins.
+`battle_screen_test` checks the menu and the beats on synthetic data, and plays the grass battle with a lead at 1 HP
+that cannot hurt the foe: it faints, the members come up, the second member comes out and wins. `battle_screen_test`
+plays a battle from Route 201's grass start to end through the menu, and checks that the drawn scene is the screen's
+picture pixel for pixel.
 
 **Trainers' lines.** Before each turn's menu, once both sides are out and any fainted Pokémon is replaced (before the
 first turn too, `likely`), a trainer of a single battle may say one line of bank 0x269, found by their number and its
