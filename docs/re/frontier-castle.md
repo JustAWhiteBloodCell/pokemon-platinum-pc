@@ -119,15 +119,15 @@ Then:
 3. Each member as the Factory's: two draws of a trainer id, then two a try until the personality's nature is the
    set's and it is not shiny. All IVs are by the trainer:
 
-| Trainer | IVs |
-|---|---|
-| below 100 | 3 |
-| below 120, 140, 160, 180, 200, 220 (by 20s) | 6, 9, 12, 15, 18, 21 |
-| else | 31 |
+| Trainer | IVs | Confidence |
+|---|---|---|
+| below 100 | 3 | `confirmed`: the first foe of set 0 is drawn from 0-99, the only step the runs below met |
+| below 120, 140, 160, 180, 200, 220 (by 20s) | 6, 9, 12, 15, 18, 21 | the explainer's reading, `likely` |
+| else | 31 | the explainer's reading, `likely` |
 
 | Claim | Confidence | Evidence |
 |---|---|---|
-| the mode, battle, streak, sets and slots, the 14 trainers, and the foe's set ids, IVs and personalities are the game's | `confirmed` | `tools/harness/frontier_castle_set.py` in the single and double modes for three pinned states of the generator; `frontier_castle_test` repeats the three |
+| the mode, battle, streak, sets and slots, the 14 trainers, and the foe's set ids, the foe's IVs for the trainers met and personalities are the game's | `confirmed` | `tools/harness/frontier_castle_set.py` in the single and double modes for three pinned states of the generator; `frontier_castle_test` repeats the three |
 | Darach's places, later rounds and the 50 rejections | the explainer's reading | - |
 | 159 draws the next foe the same way, with nothing else excluded | `guess` | - |
 
