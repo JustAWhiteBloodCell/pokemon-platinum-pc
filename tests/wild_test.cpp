@@ -343,6 +343,19 @@ void turnsAndReturn() {
 	PT_CHECK(bench.last == wild::Outcome::Won && bench.party[0].experience == shared);
 	PT_CHECK(bench.party[1].experience == shared && bench.party[2].experience == 0);
 
+	// A won battle finds items, a lost one none (battle.md, Items found after a battle).
+	wild::World finding = w;
+	finding.battle.finds.honey.fill(100);
+	for (const bool won : {true, false}) {
+		wild::State finder = walker(seedWhere(true));
+		finder.party = {won ? member(200, 60) : member(1, 1)};
+		finder.party[0].ability = static_cast<std::uint8_t>(battle::Ability::HoneyGather);
+		PT_CHECK(wild::arrive(finder, finding, 0, grass, {.hour = 12}));
+		fight(finder, finding);
+		PT_CHECK(finder.last == (won ? wild::Outcome::Won : wild::Outcome::Lost));
+		PT_CHECK(finder.party[0].item == (won ? battle::kHoney : 0));
+	}
+
 	// Perish Song's counts at 0 for both: both faint at the turn's end and the battle is won, with no wait for the
 	// member left and no experience for the fallen fighter (battle-moves.md, Perish Song).
 	wild::State doomed = walker(seedWhere(true));

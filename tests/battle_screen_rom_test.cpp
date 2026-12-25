@@ -100,6 +100,17 @@ std::vector<std::uint8_t> playFromGrass(const rom::Image &image, const fs::Tree 
 	return g.save();
 }
 
+// The keys that answer a new move's question: the list's slot, or none for no and then to give up.
+input::Actions answering(const apps::MoveQuestion &q, std::optional<std::uint8_t> slot) {
+	if (q.row && slot) {
+		return *q.row < *slot ? press({Action::Down}) : press({Action::Confirm});
+	}
+	if (q.answer) {
+		return press({slot || q.line == apps::LearnLine::GiveUpAsk ? Action::Confirm : Action::Cancel});
+	}
+	return {};
+}
+
 // The same grass with a Turtwig one point below level 9, which brings Absorb, and four moves: the question comes after
 // the level's line. Its answers are played by `slot`: the slot in the list, or none for no and then to give up.
 void fifthMove(const rom::Image &image, const fs::Tree &tree, const render::Device &device, std::optional<std::uint8_t> slot) {
@@ -141,12 +152,8 @@ void fifthMove(const rom::Image &image, const fs::Tree &tree, const render::Devi
 				lines.push_back(q.line);
 			}
 			PT_CHECK(g.moveWaiting() == kAbsorb || q.line == apps::LearnLine::Learnt || q.line == apps::LearnLine::NotLearnt);
-			if (q.row) {
-				drawnRight = drawnRight || drawnAsPicture(*play, device);
-				keys = *q.row < *slot ? press({Action::Down}) : press({Action::Confirm});
-			} else if (q.answer) {
-				keys = press({slot || q.line == apps::LearnLine::GiveUpAsk ? Action::Confirm : Action::Cancel});
-			}
+			drawnRight = drawnRight || (q.row && drawnAsPicture(*play, device));
+			keys = answering(q, slot);
 		} else if (screen && screen->menu != apps::BattleMenu::None) {
 			keys = press({Action::Confirm});
 		}
@@ -367,6 +374,69 @@ void doubleFromScript(const rom::Image &image, const fs::Tree &tree, const rende
 			 play->doubleScreen()->asking == 0);
 	PT_CHECK(!g.replaceDouble(1) && g.save() == before);  // no battler waits for a member
 	std::printf("battle_screen_test: trainer 687's double battle in play, the first turn refused: %s\n", refused.c_str());
+}
+
+// Trainer 368's double battle against two strong Turtwig one point below level 9, each with four moves: both ask about
+// Absorb after the first foe falls. The first takes it in its second slot, the other gives it up, and so any later move.
+void fifthMovesInDouble(const rom::Image &image, const fs::Tree &tree, const render::Device &device) {
+	constexpr std::uint16_t kTurtwig = 387, kAbsorb = 71;
+	constexpr std::uint8_t kBefore = 8, kSlot = 1;
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.facing = sim::Facing::Right;
+	options.evolutionScene = true;
+	options.playOn = true;  // as play has it: the foes' choices reach a rule not measured
+	auto play = apps::BattlePlay::create(image, tree);
+	PT_CHECK(play.has_value());
+	if (!play) {
+		return;
+	}
+	const sim::battle::Data &data = play->data();
+	const std::array<std::uint16_t, 4> known{33, 110, 45, 98};
+	const sim::battle::Battler strong{.species = kTurtwig, .level = kBefore, .attack = 400, .defence = 200, .speed = 200,
+									  .spAttack = 100, .spDefence = 200, .hp = 300, .maxHp = 300, .moves = known,
+									  .pp = {35, 40, 40, 30},
+									  .experience = data.growth[data.species[kTurtwig].growthRate][kBefore + 1] - 1};
+	options.party = {strong, strong};
+	options.scripts.battle = script::BattleRequest{.enemy1 = 368};
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made) {
+		return;
+	}
+	apps::Game &g = **made;
+	g.pin({.battleSeed = 0x310CFF19u});
+	play->setDrain(apps::HpDrain::Game, 0);
+	PT_CHECK(g.step({}) && g.doubles() && play->active(g));
+	std::vector<std::uint8_t> asked;  // the members that ask about Absorb, in order
+	bool drawnRight = false;
+	std::string refused;
+	for (int frames = 0; frames < 40000 && refused.empty() && play->active(g); ++frames) {
+		const auto &screen = play->doubleScreen();
+		input::Actions keys;
+		if (screen && screen->learn) {
+			const apps::MoveQuestion &q = *screen->learn;
+			const bool absorb = g.moveWaiting() == kAbsorb;
+			const std::uint8_t member = g.wild().learning.empty() ? std::uint8_t{0} : g.wild().learning.front().member;
+			if (absorb && (asked.empty() || asked.back() != member)) {
+				asked.push_back(member);
+			}
+			drawnRight = drawnRight || (q.row && drawnAsPicture(*play, device));
+			keys = answering(q, absorb && member == 0 ? std::optional{kSlot} : std::nullopt);
+		} else if (screen && screen->menu != apps::BattleMenu::None) {
+			keys = press({Action::Confirm});
+		}
+		auto stepped = play->step(g, keys);
+		refused = stepped ? "" : stepped.error().message;
+	}
+	const auto &party = g.wild().party;
+	PT_CHECK(refused.empty() && !play->active(g) && g.wild().last == sim::wild::Outcome::Won && !g.moveWaiting());
+	PT_CHECK(drawnRight && asked == (std::vector<std::uint8_t>{0, 1}) && party[0].level > kBefore && party[1].level > kBefore);
+	PT_CHECK(party[0].moves == (std::array<std::uint16_t, 4>{33, kAbsorb, 45, 98}) && party[1].moves == known);
+	std::printf("battle_screen_test: two members of a double battle asked about a fifth move, levels %d and %d%s%s\n",
+				party[0].level, party[1].level, refused.empty() ? "" : ", refused: ", refused.c_str());
 }
 
 // Command 672's multi battle as Jubilife's script starts it (battle-doubles.md, Multi battles): partner 613 with the
@@ -641,6 +711,7 @@ void playersGame() {
 		fifthMove(*image, tree, **device, std::nullopt);
 		catchFromGrass(*image, tree, **device);
 		doubleFromScript(*image, tree, **device);
+		fifthMovesInDouble(*image, tree, **device);
 		multiFromScript(*image, tree);
 		shiftFromScript(*image, tree, **device);
 		switchesInTrainerBattle(*image, tree);

@@ -1296,6 +1296,27 @@ where to look):
 In the engine: `battle::gains` and `battle::gain` with its `GainTerms`. Several members out and an Exp. Share together are
 not run (`likely`). In a double battle only the battlers that are out gain: an Exp. Share on the bench gives nothing (O44).
 
+## Items found after a battle
+
+After a won battle, wild or against a trainer, members may find an item, with nothing shown (0x022476F8 in overlay 16).
+`confirmed` by `tools/harness/battle_pickup.py`, 27 of 27 cases, except where it says otherwise. It sets the battle's
+generator as the routine starts and reads the items held and the number of draws after
+(`~/pt-explainer/out/exp-share-pickup.txt` said where to look):
+- the members go in party order. An egg or a member that holds something makes no draw; one that has fainted or was not
+  out takes part;
+- **Pickup** (ability 0x35): one draw, going on only if it is 0 mod 10. A second draw mod 100, D, picks a column: the first of
+  the nine bytes at 0x0226EAA8 (30, 40, 50, 60, 70, 80, 90, 94, 98) that is above D. The row is (level - 1) / 10. The
+  item is entry row + column of the 18 halfwords at 0x0226E66C;
+- D of 98 or 99 instead takes entry row + 99 - D of the 11 halfwords at 0x0226E590;
+- **Honey Gather** (0x76): one draw mod 100, made whether or not it succeeds. Below the row's byte of the ten at
+  0x0226EAB4 (5, 10, up to 50) the member holds Honey, item 94.
+
+The draws are the battle generator's, after all of the battle's own. None are made after a catch, an escape or a loss
+(`likely`, not run). Double battles are played by the same rule (`likely`). In a Frontier facility's battle the engine finds
+nothing (`guess`).
+
+In the engine: `battle::findItems`; the tables come from the player's overlay (`readFinds`).
+
 ## Fainting
 
 When a move brings its target to 0 HP, the move draws one value after itself (0x0225B88F) in place of its two pairs
@@ -1740,8 +1761,8 @@ moves), Compound Eyes and Truant (above); Early Bird (Sleep); Lightning Rod in b
 act: Plus, Minus and Storm Drain in a double battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin with a status;
 Aftermath as its battler faints; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch. Played or refused
 where they act, by the code that reads them: the rest, among them the pinch abilities, Levitate, Synchronize and the
-weather abilities. Stench, Illuminate, Pickup, Honey Gather, Anticipation and Frisk do nothing the battle reads
-(`guess`); Sturdy acts only on the one-hit moves, which are refused.
+weather abilities. Pickup and Honey Gather act once the battle is won (Items found after a battle). Stench,
+Illuminate, Anticipation and Frisk do nothing the battle reads (`guess`); Sturdy acts only on the one-hit moves, which are refused.
 
 With the table, 490 single-battle trainers had nothing refused up front, from 722; with Intimidate and Natural
 Cure played, 570; with Static, 598; with Thick Fat, 616; with Cute Charm, 634; with Rivalry, 662; with

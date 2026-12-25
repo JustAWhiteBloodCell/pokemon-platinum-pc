@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <format>
+#include <utility>
 
 namespace pt::sim::battle {
 namespace {
@@ -346,6 +347,47 @@ std::uint16_t shakeThreshold(std::uint32_t value) {
 	};
 	const std::uint32_t q = root(root(16711680u / std::max<std::uint32_t>(value, 1)));
 	return static_cast<std::uint16_t>(std::min<std::uint32_t>(1048560u / q, 0xFFFF));
+}
+
+namespace {
+
+constexpr unsigned kPercent = 100;
+
+std::size_t findRow(const Battler &member) {
+	return std::min<std::size_t>((std::max<unsigned>(member.level, 1) - 1) / kFindLevels, kFindRows - 1);
+}
+
+std::uint16_t pickedUp(const Battler &member, Lcg &rng, const Finds &finds) {
+	constexpr unsigned kOneIn = 10;
+	if (rng.next() % kOneIn != 0) {
+		return 0;
+	}
+	const unsigned drawn = rng.next() % kPercent;
+	const std::size_t row = findRow(member);
+	if (const unsigned fromTop = kPercent - 1 - drawn; fromTop < kRareFinds) {
+		return finds.rare[row + fromTop];
+	}
+	const auto chance = std::ranges::find_if(finds.chances, [&](std::uint8_t below) { return drawn < below; });
+	return chance == finds.chances.end() ? 0 : finds.common[row + static_cast<std::size_t>(chance - finds.chances.begin())];
+}
+
+std::uint16_t gathered(const Battler &member, Lcg &rng, const Finds &finds) {
+	return rng.next() % kPercent < finds.honey[findRow(member)] ? kHoney : 0;
+}
+
+}  // namespace
+
+void findItems(std::span<Battler> party, Lcg &rng, const Data &data) {
+	for (Battler &member : party) {
+		if (member.species == 0 || member.egg || member.item != 0) {
+			continue;
+		}
+		if (member.ability == std::to_underlying(Ability::Pickup)) {
+			member.item = pickedUp(member, rng, data.finds);
+		} else if (member.ability == std::to_underlying(Ability::HoneyGather)) {
+			member.item = gathered(member, rng, data.finds);
+		}
+	}
 }
 
 }  // namespace pt::sim::battle

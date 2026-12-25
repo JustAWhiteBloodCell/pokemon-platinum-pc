@@ -260,6 +260,25 @@ Result<std::vector<std::uint16_t>> readUncallable(rom::Bytes overlay, std::size_
 	return fail("battle: Metronome's list has no end mark");
 }
 
+Result<Finds> readFinds(rom::Bytes overlay) {
+	Finds out;
+	const auto fits = [&](std::uint32_t at, std::size_t bytes) { return rom::fits(overlay, at, bytes); };
+	if (!fits(kFindChancesOffset, out.chances.size()) || !fits(kHoneyChancesOffset, out.honey.size()) ||
+	    !fits(kCommonFindsOffset, 2 * out.common.size()) || !fits(kRareFindsOffset, 2 * out.rare.size())) {
+		return fail("battle: the tables of items found lie outside the type table's overlay");
+	}
+	std::copy_n(overlay.begin() + kFindChancesOffset, out.chances.size(), out.chances.begin());
+	std::copy_n(overlay.begin() + kHoneyChancesOffset, out.honey.size(), out.honey.begin());
+	const auto items = [&](std::uint32_t at, auto &into) {
+		for (std::size_t k = 0; k < into.size(); ++k) {
+			into[k] = static_cast<std::uint16_t>(overlay[at + 2 * k] | overlay[at + 2 * k + 1] << 8);
+		}
+	};
+	items(kCommonFindsOffset, out.common);
+	items(kRareFindsOffset, out.rare);
+	return out;
+}
+
 namespace {
 
 // Every move record (moves.md).
@@ -312,6 +331,11 @@ Result<rom::Bytes> readOverlay(const rom::Image &image, Data &data) {
 		return fail("battle: Camouflage's types lie outside the type table's overlay");
 	}
 	std::copy_n(code->begin() + kCamouflageOffset, data.camouflage.size(), data.camouflage.begin());
+	auto finds = readFinds(*code);
+	if (!finds) {
+		return std::unexpected(finds.error());
+	}
+	data.finds = *finds;
 	return *code;
 }
 

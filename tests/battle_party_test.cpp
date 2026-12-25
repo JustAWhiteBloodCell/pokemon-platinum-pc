@@ -3,11 +3,14 @@
 // out the same; with PT_BATTLE_TRAINER (battle_trainer.py), every recorded trainer's first Pokémon is built again from
 // the ROM's trainer data.
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <initializer_list>
 #include <map>
+#include <numeric>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -505,9 +508,69 @@ void gamesTrainers() {
 	std::printf("battle_party_test: the game's trainers: %d recorded, %d built the same, %d refused\n", built, same, refused);
 }
 
+// A generator whose first draws leave these remainders, each {modulus, value}.
+Lcg drawing(std::initializer_list<std::array<unsigned, 2>> want) {
+	for (std::uint32_t start = 0;; ++start) {
+		Lcg rng{start};
+		if (std::ranges::all_of(want, [&](const auto &w) { return rng.next() % w[0] == w[1]; })) {
+			return {start};
+		}
+	}
+}
+
+// Items found after a battle, over made-up tables whose entries say their own place.
+void findsItems() {
+	constexpr std::uint16_t kCommon = 1000, kRare = 2000, kHeld = 17;
+	Data d;
+	d.finds.chances = {30, 40, 50, 60, 70, 80, 90, 94, 98};
+	d.finds.honey = {5, 10, 15, 20, 25, 30, 35, 40, 45, 50};
+	std::iota(d.finds.common.begin(), d.finds.common.end(), kCommon);
+	std::iota(d.finds.rare.begin(), d.finds.rare.end(), kRare);
+	const auto finder = [](Ability ability, std::uint8_t level) {
+		return Battler{.species = 1, .level = level, .ability = static_cast<std::uint8_t>(ability)};
+	};
+	// The item one member finds by these draws, and that no more were made.
+	const auto found = [&](Battler member, std::initializer_list<std::array<unsigned, 2>> want) {
+		Lcg rng = drawing(want), after = rng;
+		for (std::size_t k = 0; k < want.size(); ++k) {
+			after.next();
+		}
+		findItems({&member, 1}, rng, d);
+		PT_CHECK(rng == after);
+		return member.item;
+	};
+	const Battler low = finder(Ability::Pickup, 10), next = finder(Ability::Pickup, 11), top = finder(Ability::Pickup, 100);
+	PT_CHECK(found(low, {{10, 1}}) == 0);
+	PT_CHECK(found(low, {{10, 0}, {100, 0}}) == kCommon && found(low, {{10, 0}, {100, 29}}) == kCommon);
+	PT_CHECK(found(low, {{10, 0}, {100, 30}}) == kCommon + 1 && found(low, {{10, 0}, {100, 97}}) == kCommon + 8);
+	PT_CHECK(found(low, {{10, 0}, {100, 98}}) == kRare + 1 && found(low, {{10, 0}, {100, 99}}) == kRare);
+	PT_CHECK(found(next, {{10, 0}, {100, 0}}) == kCommon + 1 && found(top, {{10, 0}, {100, 97}}) == kCommon + 17);
+	PT_CHECK(found(top, {{10, 0}, {100, 98}}) == kRare + 10);
+	PT_CHECK(found(finder(Ability::HoneyGather, 10), {{100, 4}}) == kHoney);
+	PT_CHECK(found(finder(Ability::HoneyGather, 10), {{100, 5}}) == 0);
+	PT_CHECK(found(finder(Ability::HoneyGather, 100), {{100, 49}}) == kHoney);
+	PT_CHECK(found(finder(Ability::Overgrow, 10), {}) == 0);
+	Battler holding = low, egg = low;  // neither draws; a fallen member (low has no HP) did
+	holding.item = kHeld;
+	egg.egg = true;
+	PT_CHECK(found(holding, {}) == kHeld && found(egg, {}) == 0);
+
+	std::vector<std::uint8_t> overlay(kFindChancesOffset + 64);
+	overlay[kRareFindsOffset + 2] = 0x34;
+	overlay[kRareFindsOffset + 3] = 0x01;
+	overlay[kCommonFindsOffset + 34] = 7;
+	overlay[kFindChancesOffset] = 30;
+	overlay[kHoneyChancesOffset + 9] = 50;
+	const auto read = readFinds(overlay);
+	PT_CHECK(read && read->rare[1] == 0x134 && read->common[17] == 7 && read->chances[0] == 30 && read->honey[9] == 50);
+	overlay.resize(kHoneyChancesOffset + kFindRows - 1);
+	PT_CHECK(!readFinds(overlay) && !readFinds({}));  // truncated
+}
+
 }  // namespace
 
 int main() {
+	findsItems();
 	shakeDistribution();
 	experience();
 	gamesExperience();

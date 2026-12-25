@@ -337,6 +337,9 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			turn->prize = *paid;
 			next.money = std::min(moneyLimit, next.money + *paid);
 		}
+		if (!next.keptParty) {  // not seen in a Frontier facility's battle
+			battle::findItems(next.party, b.rng, world.battle);
+		}
 		next.last = Outcome::Won;
 	}
 	endBattle(next);
@@ -500,6 +503,7 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 			}
 			next.money = std::min(moneyLimit, next.money + *paid);
 		}
+		battle::findItems(next.party, d.rng, world.battle);
 		next.last = Outcome::Won;
 	}
 	next.doubles.reset();

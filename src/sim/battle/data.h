@@ -17,6 +17,16 @@ namespace pt::sim::battle {
 
 struct PlayOn;  // play_on.h
 
+// What Pickup and Honey Gather find, by rows of kFindLevels levels (battle.md, Items found after a battle).
+inline constexpr unsigned kFindLevels = 10;
+inline constexpr std::size_t kFindRows = 10, kCommonFinds = 9, kRareFinds = 2;
+struct Finds {
+	std::array<std::uint8_t, kCommonFinds> chances{};  // a draw below the first that is above it finds that column's item
+	std::array<std::uint16_t, kFindRows - 1 + kCommonFinds> common{};  // items by row + column
+	std::array<std::uint16_t, kFindRows - 1 + kRareFinds> rare{};      // the same for the draws from the last chance up
+	std::array<std::uint8_t, kFindRows> honey{};                       // Honey Gather's chance in a hundred
+};
+
 // The ROM's data a battle reads: move records by id and the type table (moves.md).
 struct Data {
 	std::vector<formats::move::Move> moves;
@@ -44,6 +54,7 @@ struct Data {
 	// By item: its 18 party-use bytes, all 0 for an item not used on a party member (items.md, Party use; battle.md,
 	// The trainer's items).
 	std::vector<std::array<std::uint8_t, 18>> partyUse;
+	Finds finds;
 	// Play goes on where a rule is not measured (play_on.h); none: such a turn is refused.
 	std::shared_ptr<const PlayOn> playOn;
 };
@@ -60,10 +71,16 @@ inline constexpr std::uint32_t kUncallableOffset = 0x33B1C;
 inline constexpr std::uint16_t kListEnd = 0xFFFF, kListGap = 0xFFFE;
 // Camouflage's type by battle terrain, one byte each, in the type table's overlay (battle-moves.md, Camouflage).
 inline constexpr std::uint32_t kCamouflageOffset = 0x33980;
+// Finds' tables, one after the other but for a gap, in the type table's overlay (battle.md, Items found after a battle).
+inline constexpr std::uint32_t kRareFindsOffset = 0x33450, kCommonFindsOffset = 0x3352C, kFindChancesOffset = 0x33968,
+							   kHoneyChancesOffset = 0x33974;
 inline constexpr std::size_t kUncallableMost = 64;  // more entries than this before the end mark is a damaged list
 
 // Metronome's list from the overlay's bytes at `at`; refused: no end mark within kUncallableMost entries or the code.
 [[nodiscard]] Result<std::vector<std::uint16_t>> readUncallable(rom::Bytes overlay, std::size_t at);
+
+// What members find after a battle, from the overlay's bytes; refused: a table outside them.
+[[nodiscard]] Result<Finds> readFinds(rom::Bytes overlay);
 
 // Every move record and the type table, from the player's ROM.
 [[nodiscard]] Result<Data> readData(const rom::Image &image);

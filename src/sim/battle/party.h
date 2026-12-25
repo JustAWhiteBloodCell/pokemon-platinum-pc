@@ -109,6 +109,11 @@ struct GainTerms {
 // A move that finds four known is not learnt, nor any after it: Gain::waits says where learnMoves goes on.
 [[nodiscard]] Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data, const GainTerms &terms = {});
 
+// Items found after a won battle (battle.md, Items found after a battle), by the battle's generator: each member in order
+// that is no egg and holds nothing may find one if its ability is Pickup or Honey Gather, fallen or not.
+inline constexpr std::uint16_t kHoney = 94;
+void findItems(std::span<Battler> party, Lcg &rng, const Data &data);
+
 // Goes through `b`'s learnset from `from` to the end of its level, level by level and each in the learnset's order
 // (battle.md, Experience): a known move is passed over, one with an empty slot is learnt, into `learnt`, and one that
 // finds four known ends it: its place is returned. Refused: a species with no learnset or a move the data does not have.
