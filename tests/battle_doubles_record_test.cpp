@@ -3,6 +3,7 @@
 // and must end the same; and the survey of the trainers' double battles.
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <format>
@@ -165,6 +166,21 @@ constexpr std::array<std::uint16_t, 2> kForestFoes{201, 204};
 // battle_doubles.py's barry cases: the multi battle beside 607, a partner with six Pokémon, against 414 and 415
 // (battle-doubles.md, Multi battles: the partner's replacement).
 constexpr std::uint16_t kBarryPartner = 607;
+// The story's battles beside a partner in Veilstone City and on the Spear Pillar (story-order.md, Trainers named by a
+// variable), as battle_doubles.py's veilstone and spear cases start them.
+constexpr std::uint16_t kVeilstonePartner = 624, kSpearPartner = 619;
+constexpr std::array<std::uint16_t, 2> kVeilstoneFoes{848, 849}, kSpearFoes{528, 407};
+
+struct MultiBattle {
+	std::string_view cases;  // what the names of its cases begin with
+	std::array<std::uint16_t, 2> foes{};
+	std::uint16_t partner = 0;
+};
+constexpr std::array<MultiBattle, 5> kMultiBattles{{{"multi", kMultiFoes, kMultiPartner},
+                                                    {"forest", kForestFoes, kForestPartner},
+                                                    {"barry", kMultiFoes, kBarryPartner},
+                                                    {"veilstone", kVeilstoneFoes, kVeilstonePartner},
+                                                    {"spear", kSpearFoes, kSpearPartner}}};
 
 void gamesTurns() {
 	const char *rom = std::getenv("PT_ROM"), *path = std::getenv("PT_BATTLE_DOUBLES");
@@ -175,8 +191,8 @@ void gamesTurns() {
 	if (!image)
 		return;
 	auto d = readData(*image);
-	PT_CHECK(d.has_value() && d->trainers.size() > kMultiPartner);
-	if (!d || d->trainers.size() <= kMultiPartner)
+	PT_CHECK(d.has_value() && d->trainers.size() > kVeilstoneFoes[1]);
+	if (!d || d->trainers.size() <= kVeilstoneFoes[1])
 		return;
 	std::size_t played = 0, same = 0, refused = 0, levels = 0, choices = 0, retargets = 0, spread = 0, misses = 0, criticals = 0,
 	            faints = 0, threes = 0, replacements = 0, unrecordedReplacements = 0, swaps = 0,
@@ -186,16 +202,16 @@ void gamesTurns() {
 			continue;  // their moves have effects the engine does not play
 		// battle_doubles.py's multi battle: trainer 613 beside the player against 414 and 415, the player's second
 		// member in reserve unless the case put it down.
-		const bool forest = r.name.starts_with("forest");
-		const bool barry = r.name.starts_with("barry");
+		const auto known = std::ranges::find_if(kMultiBattles, [&](const MultiBattle &b) { return r.name.starts_with(b.cases); });
+		const MultiBattle fight = known != kMultiBattles.end() ? *known : kMultiBattles.front();
 		// The cases of a side out at the turn's end; their names say which battle.
 		const bool out = r.name.starts_with("out-") || r.name.starts_with("hailed-");
-		const bool multi = r.name.starts_with("multi") || (out && r.name.contains("-multi-")) || forest || barry;
+		const bool multi = known != kMultiBattles.end() || (out && r.name.contains("-multi-"));
 		// Two single trainers, 201 and 204, with no partner; the party has a third member.
 		const bool pair = r.name.starts_with("pair") || r.name.starts_with("out-pair");
 		const bool two = multi || pair;
-		const auto foes = forest || pair ? kForestFoes : kMultiFoes;
-		const std::uint16_t partner = forest ? kForestPartner : barry ? kBarryPartner : kMultiPartner;
+		const auto foes = pair ? kForestFoes : fight.foes;
+		const std::uint16_t partner = fight.partner;
 		// The partner's members after the first: its replacement comes from them.
 		std::vector<Battler> partnerParty;
 		if (auto p = multi ? trainerParty(partner, *d) : Result<std::vector<Battler>>(std::vector<Battler>{});

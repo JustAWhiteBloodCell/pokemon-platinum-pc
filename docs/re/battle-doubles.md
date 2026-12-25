@@ -767,6 +767,7 @@ h that would draw.
 | Silcoon, with Poison Sting against Turtwig and 201's third member left, draws twice before each of its choices; Wurmple, whose only such move is String Shot, draws none | `confirmed` | by count in the `forest-` cases |
 | the type calculation (0x02254FA8) gives a move of power 0 no effectiveness | `guess` | `~/pt-explainer/out/ai-switch-draws-2.txt` |
 | which opponent is "across" | `guess` | none |
+| Hidden Power counts by the type its IVs give | `confirmed` | 36 turns with a foe's Hidden Power and a member left: all the same, and none with it as the Normal of its record |
 | every check comes before the first choice | `confirmed` | the barry cases: Barry's Heracross, with Close Combat super effective against Glameow, draws its two before foe 1's choice; with each check just before its own battler's choice, 33 of the 48 turns replay the same instead of 38 |
 
 **Command 229 under the companion.** While Eterna Forest's companion walks with the player (flag 0x961 set, its
@@ -793,6 +794,39 @@ Play does the same: both are seen and the multi battle beside Cheryl is played t
 fights a single battle (`tests/play_companion_test.cpp`). `confirmed`: the `forest-own` cases, the two foes and Cheryl
 with their own moves (Pachirisu's Bide, Quick Attack, Charm and Spark; Chansey's Soft-Boiled, Refresh and Egg Bomb):
 8 cases, 48 of 48 turns and 144 enemy choices the same.
+
+## The old records: what still differs
+
+`battle_doubles_record_test` over all 11,262 turns of the kept records, the old files under the names their cases have
+now: 10,752 the same, 94 differ, 416 are refused (O322). Before the replay knew the battles in Veilstone City (848 and
+849 beside 624) and on the Spear Pillar (528 and 407 beside 619) and Hidden Power's type in the switch-out check, 344
+differed and 403 were refused.
+
+| Cause of a difference | Turns | Needs |
+|---|---|---|
+| Spear Pillar's cases | 17 of 72 | not looked into |
+| Veilstone's cases | 10 of 70 | three are records read after the battle's end; the others not looked into |
+| `rollout-foes`: the record holds several turns in one, 4 or 5 PP gone in each | 24 | a new record |
+| a level gained under the case's forced highest HP | 19 | a new record (`guess`) |
+| a record without the friendship field | 6 | a new record (`guess`) |
+| `ground-bone-foe-`: a foe with Bone Club, a player's Levitate; the generator differs from turn 1 | 15 | not looked into |
+| `sound-mine`: a foe's choice of Growl at Soundproof | 3 | not looked into |
+
+| Refused | Turns |
+|---|---|
+| a Ground move beside Levitate | 120 |
+| the switch-out check with a reserve's super-effective move | 74 |
+| a recharge move at a speed tie | 40 |
+| Surf | 30 |
+| a move whose type cannot touch its battler (24 at a Ground Lightning Rod) | 29 |
+| the AI with an Electric move beside a Ground Lightning Rod | 24 |
+| flag 1 with a status move of a type four times effective | 17 |
+| a Ground move under Gravity beside Flying or Levitate | 15 |
+| Flame Body 12, Effect Spore 10, Poison Point 10 or Static 7 at Synchronize | 39 |
+| Metronome under Gravity | 8 |
+| the AI's test of moves that cannot touch the opponent | 5 |
+| the AI's estimate with a held item or the like; flag 2 beside infatuation; a slot Torment bars | 4 each |
+| a slot without PP 2, and one not named | 3 |
 
 ## Two single trainers
 

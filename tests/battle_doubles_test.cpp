@@ -702,6 +702,19 @@ void multis() {
 		two.next();
 		stayed += t.rng.state == two.state ? 1 : 0;
 	}
+	// Hidden Power counts by its real type, Fighting with every IV 0, and not as the Normal of its record.
+	constexpr std::uint16_t kHiddenMove = 81;  // not the ROM's number
+	charted.moves[kHiddenMove] = mv(raw(Effect::HiddenPower), raw(MoveKind::Special), 1, raw(Target::Chosen));
+	for (const auto type : {Type::Normal, Type::Fighting}) {
+		charted.types.rows = {{raw(type), kWeakType, kDouble}};
+		BattleState t = multi(1);
+		t.battlers[0].types = {kWeakType, kWeakType};
+		t.battlers[1].moves = {kHiddenMove, 0, 0, 0};
+		t.battlers[1].ivs = 0;
+		t.reserve[0] = t.battlers[3];
+		t.reserves = 1;
+		PT_CHECK(multiSwitchCheck(t, 1, charted).has_value() && (t.rng.state != 1) == (type == Type::Fighting));
+	}
 	PT_CHECK(stayed >= 16);
 }
 

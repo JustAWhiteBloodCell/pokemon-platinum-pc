@@ -67,8 +67,9 @@ Result<std::array<bool, 4>> effectiveMoves(const Battler &self, const Battler &t
 		if (!m) {
 			return std::unexpected(m.error());
 		}
+		const Move used = hidden(**m, self);
 		const std::uint8_t flags =
-			hovers(self, **m, target, gravity) ? std::uint8_t{0} : effectFlags((*m)->type, target.types, data.types);
+			hovers(self, used, target, gravity) ? std::uint8_t{0} : effectFlags(used.type, target.types, data.types);
 		if ((*m)->power != 0) {
 			((flags & noneFlag) != 0 ? useless : touching) += 1;
 		}
