@@ -66,9 +66,11 @@ struct OpeningArt {
 	std::array<std::vector<formats::Image>, 2> ball;   // the player's, the foe's: readBallPictures'
 	std::vector<formats::Image> row;                   // the rows' balls and bars, by cell
 	std::vector<formats::Image> thrown;                // the ball thrown at a wild Pokémon, by cell
+	BallColors colors{};
 };
 // `balls` are the items the two Pokémon are in.
-[[nodiscard]] rom::Result<OpeningArt> readOpeningArt(const fs::Tree &tree, bool girl, std::array<std::uint16_t, 2> balls);
+[[nodiscard]] rom::Result<OpeningArt> readOpeningArt(const fs::Tree &tree, const BallColors &colors, bool girl,
+													 std::array<std::uint16_t, 2> balls);
 
 // Where everything stands on this frame. `foeTrainer` is the foe's trainer's front picture, `balls` as above.
 [[nodiscard]] BattleStage openingStage(const BattleOpening &opening, const OpeningArt &art,

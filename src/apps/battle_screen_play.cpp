@@ -46,12 +46,13 @@ Result<BattlePlay> BattlePlay::create(const rom::Image &image, const fs::Tree &t
 	auto text = data ? readBattleText(tree) : std::unexpected(data.error());
 	auto boxes = text ? assets::readHpBoxArt(image, tree) : std::unexpected(text.error());
 	auto tables = boxes ? assets::readPlatformTables(image) : std::unexpected(boxes.error());
-	auto pockets = tables ? readPocketArt(tree) : std::unexpected(tables.error());
+	auto balls = tables ? readBallColors(image) : std::unexpected(tables.error());
+	auto pockets = balls ? readPocketArt(tree) : std::unexpected(balls.error());
 	auto sounds = pockets ? readMoveSounds(tree) : std::unexpected(pockets.error());
 	if (!sounds) {
 		return std::unexpected(Error{"the battle screen: " + sounds.error().message});
 	}
-	return BattlePlay(tree, std::move(*data), std::move(*text), std::move(*boxes), *tables, std::move(*pockets),
+	return BattlePlay(tree, std::move(*data), std::move(*text), std::move(*boxes), *tables, *balls, std::move(*pockets),
 					  std::move(*sounds));
 }
 
@@ -161,7 +162,7 @@ Result<void> BattlePlay::open(const Game &game, BattleScreen &opened) {
 	const auto caught = std::ranges::find(wild.caught, lead, &sim::wild::Catch::personality);
 	// A trainer's are in Poké Balls, as is one of the player's that has no record.
 	opened.balls = {caught != wild.caught.end() ? caught->ball : sim::battle::kPokeBall, sim::battle::kPokeBall};
-	auto art = readOpeningArt(*tree_, game.scripts().gender == 1, opened.balls);
+	auto art = readOpeningArt(*tree_, ballColors_, game.scripts().gender == 1, opened.balls);
 	if (!art) {
 		return std::unexpected(Error{"the battle's opening: " + art.error().message});
 	}

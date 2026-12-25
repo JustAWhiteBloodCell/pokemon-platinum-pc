@@ -727,6 +727,7 @@ int main() {
 	playersGame();
 	formsInPlay();
 	openingParts();
+	ballColors();
 	thrownBall();
 	openingInPlay();
 	return test::finish("battle_screen_test");

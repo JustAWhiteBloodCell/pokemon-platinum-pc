@@ -248,7 +248,7 @@ BattleOpening::Heard BattleOpening::step() {
 	return out;
 }
 
-Result<OpeningArt> readOpeningArt(const fs::Tree &tree, bool girl, std::array<std::uint16_t, 2> balls) {
+Result<OpeningArt> readOpeningArt(const fs::Tree &tree, const BallColors &colors, bool girl, std::array<std::uint16_t, 2> balls) {
 	constexpr std::string_view kBacks = "poketool/trgra/trbgra.narc", kObjects = "battle/graphic/pl_batt_obj.narc";
 	constexpr std::size_t kBackMembers = 5;  // a trainer's: tiles, colours, cells, animations, and a sheet not used
 	constexpr PictureMembers kRow{340, 110, 341};
@@ -259,6 +259,7 @@ Result<OpeningArt> readOpeningArt(const fs::Tree &tree, bool girl, std::array<st
 		return std::unexpected(back.error());
 	}
 	OpeningArt out;
+	out.colors = colors;
 	out.back = std::move(*back);
 	for (std::size_t side = 0; side < balls.size(); ++side) {
 		auto ball = readBallPictures(tree, balls[side]);
@@ -297,7 +298,7 @@ BattleStage openingStage(const BattleOpening &opening, const OpeningArt &art, co
 			continue;
 		}
 		const auto out = opening.since(kOuts[side]);
-		stage.pokemon[side] = out ? grownOut(balls[side], *out) : PokemonShown{.hidden = true};
+		stage.pokemon[side] = out ? grownOut(art.colors, balls[side], *out) : PokemonShown{.hidden = true};
 	}
 	if (opening.trainer) {
 		placeFoe(stage, opening, art, foeTrainer);

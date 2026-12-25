@@ -85,6 +85,7 @@ void playersRom();
 void playersGame();
 void formsInPlay();
 void openingParts();
+void ballColors();
 void thrownBall();
 void openingInPlay();
 

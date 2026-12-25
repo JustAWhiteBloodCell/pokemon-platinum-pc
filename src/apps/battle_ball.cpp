@@ -16,7 +16,7 @@ namespace {
 using rom::Error;
 using rom::Result;
 
-constexpr std::uint16_t kMasterBall = 1, kPokeBall = 4, kLastBall = 16;
+constexpr std::uint16_t kMasterBall = 1, kPokeBall = 4;
 std::uint16_t ballOf(std::uint16_t item) { return item >= kMasterBall && item <= kLastBall ? item : kPokeBall; }
 
 constexpr std::string_view kObjects = "battle/graphic/pl_batt_obj.narc";
@@ -28,10 +28,6 @@ constexpr std::array<PictureMembers, kLastBall> kBalls{{{288, 92, 287}, {291, 93
 														{297, 95, 296}, {300, 96, 299}, {303, 97, 302}, {306, 98, 305},
 														{309, 99, 308}, {312, 100, 311}, {315, 101, 314}, {318, 102, 317},
 														{324, 104, 323}, {327, 105, 326}, {321, 103, 320}, {330, 106, 329}}};
-
-// The ball's colour on what comes out of it, by item (ARM9's battle overlay, 0x0226F1AE; battle-view.md, Opening).
-constexpr std::array<std::uint16_t, kLastBall + 1> kBallColors{0, 0x7297, 0x3FFF, 0x7AF0, 0x7ADF, 0x53D7, 0x67F5, 0x7B2C, 0x2B7E,
-															   0x431F, 0x7BDD, 0x2A3F, 0x293F, 0x45CE, 0x731F, 0x7F51, 0x151E};
 
 constexpr std::int32_t kWholeTurn = 0x10000, kEighth = kWholeTurn / 8;
 constexpr std::uint16_t kWhite = 0x7FFF, kBlack = 0;
@@ -224,15 +220,31 @@ void placeBall(BattleStage &stage, const std::vector<formats::Image> &pictures, 
 							  static_cast<std::int32_t>(y - picture.height / 2), kMixParts, tint});
 }
 
-PokemonShown grownOut(std::uint16_t item, std::uint32_t frames) {
+Result<BallColors> readBallColors(rom::Bytes table) {
+	BallColors out{};
+	if (!rom::fits(table, 0, sizeof(out))) {
+		return std::unexpected(Error{"the balls' colours: the table is cut short"});
+	}
+	for (std::size_t item = 0; item < out.size(); ++item) {
+		out[item] = rom::le16(table, sizeof(std::uint16_t) * item);
+	}
+	return out;
+}
+
+Result<BallColors> readBallColors(const rom::Image &image) {
+	auto table = rom::codeAt(image, kBallColors, sizeof(BallColors));
+	return table ? readBallColors(*table) : std::unexpected(Error{"the balls' colours: " + table.error().message});
+}
+
+PokemonShown grownOut(const BallColors &colors, std::uint16_t item, std::uint32_t frames) {
 	const std::int64_t faded = std::max<std::int64_t>(0, std::int64_t{frames} - kGrownAt) / kTintEach;
 	return {.size = static_cast<std::uint32_t>(std::min<std::int64_t>(kFullPokemonSize, kGrowStep * (std::int64_t{frames} / kPassFrames))),
-			.tint = {kBallColors[ballOf(item)], static_cast<std::uint8_t>(std::max<std::int64_t>(0, kMixParts - faded))}};
+			.tint = {colors[ballOf(item)], static_cast<std::uint8_t>(std::max<std::int64_t>(0, kMixParts - faded))}};
 }
 
 std::uint32_t BallThrow::earlier() const { return ball == kMasterBall ? kMasterEarlier : 0; }
 
-BattleStage throwStage(const BallThrow &thrown, const std::vector<formats::Image> &pictures) {
+BattleStage throwStage(const BallThrow &thrown, const std::vector<formats::Image> &pictures, const BallColors &colors) {
 	BattleStage stage;
 	const std::uint32_t late = thrown.frames + thrown.earlier();
 	const auto ball = late < kShutAt ? flying(thrown.frames) : shut(thrown, late);
@@ -247,7 +259,7 @@ BattleStage throwStage(const BallThrow &thrown, const std::vector<formats::Image
 		foe.aboutMiddle = true;
 		foe.hidden = foe.size == 0;
 	} else if (thrown.frames >= kFoeGoesAt) {
-		foe = grownOut(thrown.ball, late - out);
+		foe = grownOut(colors, thrown.ball, late - out);
 	}
 	return stage;
 }

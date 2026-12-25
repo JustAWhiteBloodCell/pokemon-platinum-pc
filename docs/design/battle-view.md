@@ -182,7 +182,7 @@ opening, and read off the same runs' pictures and objects for the places; most s
 
 Then a trainer's row goes, line 972 is said, the trainer steps off 5 dots a step and a ball opens where their Pokémon
 will stand (46 frames after the start of the throw, sound 0x706); it grows from nothing in 8 steps, wholly in its
-ball's colour (`kBallColors`, by item), which fades, and cries at full size; its box comes at 114. The player's part
+ball's colour (by item, `kBallColors` in overlay 16), which fades, and cries at full size; its box comes at 114. The player's part
 is the same after line 979: their picture throws in eight pictures (`poketool/trgra/trbgra.narc`, five members a
 player), the ball leaves the hand at 33, flies an arc of 20 steps that hangs 4 at its top, and opens at 94; the box
 comes at 98 and the menu 216 after the throw's start. The balls are `pl_batt_obj.narc`'s, four members an item

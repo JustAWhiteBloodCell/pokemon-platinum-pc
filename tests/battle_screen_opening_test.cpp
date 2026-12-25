@@ -68,13 +68,29 @@ apps::BattleStage stageOf(const BattleOpening &opening) {
 
 }  // namespace
 
+// Each ball's own colour is on what comes out of it, a Poké Ball's for an item that is no ball.
+void ballColors() {
+	std::vector<std::uint8_t> table;
+	for (std::uint16_t item = 0; item <= apps::kLastBall; ++item) {
+		const auto color = static_cast<std::uint16_t>(0x1200 + item);
+		table.push_back(static_cast<std::uint8_t>(color & 0xFF));
+		table.push_back(static_cast<std::uint8_t>(color >> 8));
+	}
+	const auto colors = apps::readBallColors(rom::Bytes(table));
+	PT_CHECK(colors && apps::grownOut(*colors, 1, 0).tint.color == 0x1201 && apps::grownOut(*colors, apps::kLastBall, 0).tint.color == 0x1210);
+	PT_CHECK(colors && apps::grownOut(*colors, 0, 0).tint.color == 0x1204 && apps::grownOut(*colors, 17, 0).tint.color == 0x1204);
+	for (std::size_t length = 0; length < table.size(); ++length) {
+		PT_CHECK(!apps::readBallColors(rom::Bytes(table).first(length)));
+	}
+}
+
 // The thrown ball and the foe on the frames the harness saw (battle-view.md, Catching), counted from the throw's sound.
 void thrownBall() {
 	std::vector<formats::Image> pictures(apps::kOpenCell, square(32));
 	pictures.push_back(square(64));
 	const auto at = [&](std::uint32_t frames, apps::BallThrow thrown = {.ball = 4}) {
 		thrown.frames = frames;
-		return apps::throwStage(thrown, pictures);
+		return apps::throwStage(thrown, pictures, {});
 	};
 	const auto stands = [](const apps::BattleStage &stage, std::int32_t left, std::int32_t top) {
 		return stage.pictures.size() == 1 && stage.pictures[0].left == left && stage.pictures[0].top == top;
@@ -165,8 +181,16 @@ void openingInPlay() {
 	}
 	const fs::Tree tree(*image);
 	// Every ball a Pokémon can be in has its pictures, and both players have theirs.
-	for (std::uint16_t item = 1; item <= 16; ++item) {
-		auto art = apps::readOpeningArt(tree, item % 2 == 0, {item, 4});
+	const auto colors = apps::readBallColors(*image);
+	PT_CHECK(colors.has_value());
+	if (!colors) {
+		return;
+	}
+	constexpr std::uint16_t kMostColor = 0x7FFF;
+	PT_CHECK(colors->front() == 0);  // item 0 is not a ball
+	for (std::uint16_t item = 1; item <= apps::kLastBall; ++item) {
+		PT_CHECK((*colors)[item] != 0 && (*colors)[item] <= kMostColor);
+		auto art = apps::readOpeningArt(tree, *colors, item % 2 == 0, {item, 4});
 		PT_CHECK(art.has_value());
 		if (!art) {
 			std::printf("ball %u: %s\n", item, art.error().message.c_str());
@@ -194,7 +218,7 @@ void openingInPlay() {
 	auto words = apps::readBattleText(tree);
 	auto boxes = assets::readHpBoxArt(*image, tree);
 	auto tables = assets::readPlatformTables(*image);
-	auto opening = apps::readOpeningArt(tree, false, {4, 4});
+	auto opening = apps::readOpeningArt(tree, *colors, false, {4, 4});
 	PT_CHECK(house && real && words && boxes && tables && opening);
 	if (!house || !real || !words || !boxes || !tables || !opening) {
 		return;

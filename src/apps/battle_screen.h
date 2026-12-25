@@ -427,9 +427,9 @@ public:
 
 private:
 	BattlePlay(const fs::Tree &tree, sim::battle::Data data, BattleText text, assets::HpBoxArt boxes,
-			   assets::PlatformTables tables, PocketArt pocketArt, MoveSounds moveSounds)
+			   assets::PlatformTables tables, const BallColors &ballColors, PocketArt pocketArt, MoveSounds moveSounds)
 		: tree_(&tree), data_(std::move(data)), text_(std::move(text)), boxes_(std::move(boxes)), tables_(tables),
-		  pocketArt_(std::move(pocketArt)), moveSounds_(std::move(moveSounds)) {}
+		  ballColors_(ballColors), pocketArt_(std::move(pocketArt)), moveSounds_(std::move(moveSounds)) {}
 	// The pocket screen's frame: Confirm on an item is the choice, which Game may refuse (sim::wild::usable).
 	// Medicine asks for a member first (BattleScreen::itemUse).
 	[[nodiscard]] std::optional<sim::wild::Choice> stepPockets(const Game &game, const input::Actions &pressed);
@@ -456,6 +456,7 @@ private:
 	BattleText text_;
 	assets::HpBoxArt boxes_;
 	assets::PlatformTables tables_;
+	BallColors ballColors_;
 	PocketArt pocketArt_;
 	std::optional<PocketScreen> pockets_;
 	sim::bag::Bag bag_;  // the bag the pocket screen draws, as the last step saw it

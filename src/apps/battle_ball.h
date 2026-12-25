@@ -7,8 +7,10 @@
 #include <vector>
 
 #include "apps/battle_view.h"
+#include "assets/battle_art.h"
 #include "formats/g2d.h"
 #include "fs/tree.h"
+#include "rom/rom.h"
 
 // The balls of a battle's pictures (docs/design/battle-view.md, Opening and Catching): their art, how they turn, how a
 // Pokémon grows out of one, and the ball thrown at a wild Pokémon. Drawing only.
@@ -43,8 +45,16 @@ struct PictureMembers {
 void placeBall(BattleStage &stage, const std::vector<formats::Image> &pictures, std::size_t cell, std::int64_t x,
 			   std::int64_t y, Tint tint = {}, std::int32_t angle = 0);
 
+// The balls' items are 1 to kLastBall.
+inline constexpr std::uint16_t kLastBall = 16;
+// The ball's colour on what comes out of it, by item; item 0 is not a ball (battle-view.md, Opening).
+using BallColors = std::array<std::uint16_t, kLastBall + 1>;
+inline constexpr rom::CodeTable kBallColors{assets::kBattleOverlay, 0x3406E};
+[[nodiscard]] rom::Result<BallColors> readBallColors(rom::Bytes table);
+[[nodiscard]] rom::Result<BallColors> readBallColors(const rom::Image &image);
+
 // A Pokémon `frames` after its ball `item` let it out: it grows from nothing, then the ball's colour leaves it.
-[[nodiscard]] PokemonShown grownOut(std::uint16_t item, std::uint32_t frames);
+[[nodiscard]] PokemonShown grownOut(const BallColors &colors, std::uint16_t item, std::uint32_t frames);
 inline constexpr std::uint32_t kGrownAt = 16;  // when it has its full size
 
 // The throw's frames, from its sound (battle-view.md, Catching). Those after the ball shuts are kMasterEarlier sooner
@@ -66,6 +76,6 @@ struct BallThrow {
 };
 
 // Where the ball and the foe stand on this frame; `pictures` are the ball's.
-[[nodiscard]] BattleStage throwStage(const BallThrow &thrown, const std::vector<formats::Image> &pictures);
+[[nodiscard]] BattleStage throwStage(const BallThrow &thrown, const std::vector<formats::Image> &pictures, const BallColors &colors);
 
 }  // namespace pt::apps

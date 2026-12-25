@@ -341,7 +341,7 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 		drawn.stage = openingStage(*screen.opening, *opening, trainer, screen.balls);
 	}
 	if (screen.thrown && opening != nullptr) {
-		drawn.stage = throwStage(*screen.thrown, opening->thrown);
+		drawn.stage = throwStage(*screen.thrown, opening->thrown, opening->colors);
 	}
 	render::Picture out = battlePicture(drawn);
 	if (screen.trainerOff) {
