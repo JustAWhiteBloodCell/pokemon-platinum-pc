@@ -7,6 +7,7 @@
 
 #include "assets/zone.h"
 #include "assets/zone_animations.h"
+#include "assets/zone_join.h"
 #include "assets/model_parts.h"
 #include "assets/posed_model.h"
 #include "assets/zone_camera.h"
@@ -167,6 +168,31 @@ std::array<float, 3> project(const assets::ClipMatrix &m, std::array<float, 3> p
 	for (std::size_t r = 0; r < 4; ++r)
 		out[r] = m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r];
 	return {out[0] / out[3], out[1] / out[3], out[2] / out[3]};
+}
+
+// A second zone under the first: its corners moved, its batches on its own pictures, what is translucent last.
+void joined() {
+	assets::ZoneScene a, b;
+	a.vertices = {{{0, 0, 0}}, {{1, 2, 0}}, {{0, 1, 1}}};
+	a.indices = {0, 1, 2, 2, 1, 0};
+	a.high = {1, 2, 1};
+	a.images.resize(2);
+	a.batches.resize(2);
+	a.batches[0].count = a.batches[1].count = a.batches[1].first = 3;
+	a.batches[0].image = 0, a.batches[1].image = 1;
+	a.batches[1].translucent = true;
+	b = a;
+	b.moving = {{1, {}, {0, 1}}};
+	b.movers = {{nullptr, {5, 0, 0}}};
+	assets::join(a, std::move(b), {10, -512, 0});
+	PT_CHECK(a.vertices.size() == 6 && a.vertices[4].position == (std::array<float, 3>{11, -510, 0}));
+	PT_CHECK((std::vector(a.indices.begin() + 6, a.indices.end()) == std::vector<std::uint32_t>{3, 4, 5, 5, 4, 3}));
+	PT_CHECK(a.batches.size() == 4 && a.images.size() == 4);
+	PT_CHECK(a.batches[1].first == 6 && a.batches[1].image == 2u && !a.batches[1].translucent);
+	PT_CHECK(a.batches[2].first == 3 && a.batches[2].translucent && a.batches[3].first == 9 && a.batches[3].image == 3u);
+	PT_CHECK(a.moving.at(0).image == 3 && a.moving[0].images == (std::vector<std::uint32_t>{2, 3}));
+	PT_CHECK(a.movers.at(0).at == (std::array<float, 3>{15, -512, 0}));
+	PT_CHECK(a.low == (std::array<float, 3>{0, -512, 0}) && a.high == (std::array<float, 3>{11, 2, 1}));
 }
 
 void cameras() {
@@ -548,6 +574,7 @@ int main() {
 	looksUp();
 	builds();
 	translucentLast();
+	joined();
 	cameras();
 	cameraTable();
 	lights();

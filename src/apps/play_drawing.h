@@ -109,6 +109,13 @@ std::array<float, 3> focusOf(const sim::Person &person);
 // The zone around the player and its characters, made ready for one renderer. The cells near the player, and the
 // characters their people wear, are made on a worker thread ahead of need: when the player nears the edge of what is
 // loaded, and when the player stands near a warp to another grid, for its far side. Drawing never changes the state.
+// The zone below a zone, and from its places to that zone's, in units.
+struct ZoneBelow {
+	std::uint16_t zone = 0;
+	std::array<float, 3> by{};
+	bool operator==(const ZoneBelow &) const = default;
+};
+
 class PlayDrawing {
 	// A key only the class can make: its factory constructs through make_unique, which needs a public constructor.
 	struct Made {
@@ -207,6 +214,11 @@ public:
 	void showGymModels(std::vector<sim::map_block::GymModel> shown) { shownModels_ = std::move(shown); }
 	// The Distortion World's floating floors and lifts to draw (Game::floating); none elsewhere.
 	void showFloating(std::vector<sim::distortion::Floating> shown) { shownFloating_ = std::move(shown); }
+	// The zones that show the one below them too, moved to its place (Game::zonesBelow). Set before the first at(): a
+	// zone made ahead by the worker reads it.
+	void setBelow(std::map<std::uint16_t, ZoneBelow> below) {
+		below_ = std::move(below);
+	}
 	// What is behind the Distortion World (Game::backdrop); none elsewhere.
 	void showBackdrop(std::optional<DistortionBackdrop::Look> shown) { shownBackdrop_ = shown; }
 	// Draws the lift of 603 and 604 (sim::FieldState::lift) at its height, from now on; none leaves it where the map
@@ -550,6 +562,7 @@ private:
 		int halfSteps = 0;
 		bool rising = false;
 	};
+	std::map<std::uint16_t, ZoneBelow> below_;
 	std::optional<DistortionBackdrop::Look> shownBackdrop_;
 	std::unique_ptr<DistortionBackdrop> backdrop_;  // made when first needed
 	std::vector<sim::distortion::Floating> shownFloating_;

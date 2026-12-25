@@ -123,6 +123,35 @@ std::vector<Floating> floating(const Tables &tables, std::uint16_t number, const
 	return out;
 }
 
+std::optional<std::uint16_t> zoneBelow(std::uint16_t number) {
+	const auto below = std::ranges::find(kBelow, number, &Below::zone);
+	return below == kBelow.end() ? std::nullopt : std::optional(below->below);
+}
+
+std::array<std::int32_t, 3> unitsTo(const Zone &zone, const Zone &other) {
+	return {(other.origin.x - zone.origin.x) * kUnits, (other.origin.y - zone.origin.y) * kUnits,
+			(other.origin.z - zone.origin.z) * kUnits};
+}
+
+std::vector<Floating> floatingBelow(const Tables &tables, std::uint16_t number, const FieldState &field,
+									const script::ScriptState &scripts) {
+	const auto below = zoneBelow(number);
+	const auto here = tables.zones.find(number), there = below ? tables.zones.find(*below) : tables.zones.end();
+	if (here == tables.zones.end() || there == tables.zones.end()) {
+		return {};
+	}
+	FieldState seen = field;
+	seen.distortionField.changedFloors = 0;
+	seen.distortionField.ride.reset();
+	seen.distortionField.sequence.reset();
+	std::vector<Floating> out = floating(tables, *below, seen, scripts);
+	for (Floating &floor : out) {
+		std::ranges::transform(floor.at, unitsTo(here->second, there->second), floor.at.begin(), std::plus{});
+		floor.trodden = false;
+	}
+	return out;
+}
+
 std::uint32_t floorDraws(const Tables &tables, std::uint16_t number) {
 	const auto below = std::ranges::find(kBelow, number, &Below::zone);
 	return bobbing(tables, number) + (below == kBelow.end() ? 0 : bobbing(tables, below->below));

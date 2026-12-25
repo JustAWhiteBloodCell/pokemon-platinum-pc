@@ -94,6 +94,7 @@ The floor's (15, 12, 7) of 31 becomes (3, 3, 2). `confirmed` on zone 89's floor;
 | Fog | Value |
 |---|---|
 | Color | black |
+| Alpha | 16 of 31: far floors let the backdrop through, too (not drawn, O301) |
 | Slope | 6 |
 | Offset | 0x7600 |
 | Table | 0, 2, 4 and so on to 0x3E |

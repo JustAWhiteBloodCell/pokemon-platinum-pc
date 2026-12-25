@@ -347,7 +347,7 @@ target_link_libraries(pt_model PRIVATE pt_convert pt_fs pt_user pt_platform)
 add_executable(pt_g2d src/apps/pt_g2d.cpp)
 target_link_libraries(pt_g2d PRIVATE pt_convert pt_fs pt_user pt_platform)
 # A zone of the overworld as one scene, and its viewer (docs/design/overworld-view.md).
-add_library(pt_assets STATIC src/assets/zone.cpp src/assets/zone_animations.cpp src/assets/field_light.cpp src/assets/zone_camera.cpp src/assets/zone_people.cpp
+add_library(pt_assets STATIC src/assets/zone.cpp src/assets/zone_join.cpp src/assets/zone_animations.cpp src/assets/field_light.cpp src/assets/zone_camera.cpp src/assets/zone_people.cpp
             src/assets/model_parts.cpp src/assets/posed_model.cpp src/assets/battle_art.cpp)
 target_link_libraries(pt_assets PUBLIC pt_convert pt_fs pt_map pt_species pt_events)
 add_library(pt_zone_draw STATIC src/apps/pt_zone_draw.cpp)

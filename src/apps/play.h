@@ -235,8 +235,10 @@ public:
 	void setRegistered(std::uint16_t item) { state_.registered = item; }
 	// The Canalave Gym's floors and lifts to draw; none elsewhere.
 	[[nodiscard]] std::vector<sim::map_block::GymModel> gymModels() const;
-	// The Distortion World's floating floors and lifts to draw; none elsewhere.
+	// The Distortion World's floating floors and lifts to draw, the zone's and then the zone below's; none elsewhere.
 	[[nodiscard]] std::vector<sim::distortion::Floating> floating() const;
+	// For each Distortion World zone with a zone below it, that zone and its place (PlayDrawing::setBelow).
+	[[nodiscard]] std::map<std::uint16_t, ZoneBelow> zonesBelow() const;
 	// How what is behind the Distortion World looks (DistortionBackdrop::Look); none elsewhere.
 	[[nodiscard]] std::optional<DistortionBackdrop::Look> backdrop() const;
 	// The bag's TRASH: takes `count` of `item` out of the bag (pocket-screen.md, Trash).

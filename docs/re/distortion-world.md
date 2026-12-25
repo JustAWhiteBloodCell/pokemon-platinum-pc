@@ -264,7 +264,13 @@ puts up only the next zone's below, a ride up the new zone's own (`likely`).
 583, and at (15, 1, 12) in 582 once 0x4055 is 14 or more; and a waterfall, kind 21 by animation 200, at (106, 153, 78) in
 579. Their animations loop.
 
-The overlay draws more that the engine does not: the map, the floors and the people of the zone below (O274).
+**The zone below** shows too: its map, floors, lifts and people, each at its place in the shared space.
+
+| Fact | Confidence |
+|---|---|
+| Below 573 and 580 the next zone's map and floors stand where the two origins put them | `confirmed` for these two: `distortion_backdrop.py`'s places, our pictures beside the game's, by eye, 2026-12-25 |
+| Which zones have one: every one of the way down but the last; 582 and 583 have none | `likely`, the explainer |
+| Its people stand there | `likely`; the same pictures of 580 have one |
 
 ## The backdrop
 

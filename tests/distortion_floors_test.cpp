@@ -131,6 +131,16 @@ void floors() {
 	PT_CHECK(platformAt({2, 1, 0, 0}) == 32 && platformAt({2, 1, kPlatformTravel, 5}) == 22);
 	s = {};
 
+	// The zone below as its file has it first, whatever changed here, at its place in the shared space.
+	tables.zones.at(kBelowIt).origin = {-2, -32, 3};
+	s.changedFloors = 1;
+	const auto under = floatingBelow(tables, kZone, f, scripts);
+	PT_CHECK(under.size() == 1 && under[0].shown == floorsShown(tables.zones.at(kBelowIt), State{}, 0) && !under[0].trodden);
+	const auto own = floating(tables, kBelowIt, f, scripts).at(0).at;
+	PT_CHECK(under[0].at == (std::array{own[0] - 2 * 16, own[1] - 32 * 16, own[2] + 3 * 16}));
+	PT_CHECK(floatingBelow(tables, kLast, f, scripts).empty() && zoneBelow(kZone) == kBelowIt && !zoneBelow(kLast));
+	s = {};
+
 	// The draws: the zone's bobbing floors and those of the zone below; a ride down puts up only the next zone below.
 	PT_CHECK(floorDraws(tables, kZone) == 5 && floorDraws(tables, kBelowIt) == 1);
 	PT_CHECK(floorDraws(tables, kBelowIt, kZone) == 0 && floorDraws(tables, kZone, kBelowIt) == 4);

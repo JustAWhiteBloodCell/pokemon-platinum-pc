@@ -15,6 +15,7 @@
 #include <set>
 
 #include "apps/pt_zone_draw.h"
+#include "assets/zone_join.h"
 #include "assets/zone_people.h"
 #include "formats/gamescript.h"
 #include "formats/sound.h"
@@ -365,6 +366,18 @@ rom::Result<PlayDrawing::Prepared> PlayDrawing::prepare(std::uint16_t zone, std:
 		return std::unexpected(Error{"zone " + std::to_string(zone) + ": " + scene.error().message});
 	}
 	out.scene = std::move(*scene);
+	if (const auto below = below_.find(zone); below != below_.end()) {
+		const auto &[number, by] = below->second;
+		assets::ZoneOptions far;
+		far.around = std::array<float, 2>{around[0] - by[0], around[2] - by[2]};
+		far.radius = kRadius;
+		far.poses = &poseCache_;
+		auto under = assets::loadZone(image_, tree_, store_, number, far);
+		if (!under) {
+			return std::unexpected(Error{"zone " + std::to_string(number) + ": " + under.error().message});
+		}
+		assets::join(out.scene, std::move(*under), by);
+	}
 	for (const assets::ZoneImage &image : out.scene.images) {
 		out.keys.push_back(keyOf(image));
 	}

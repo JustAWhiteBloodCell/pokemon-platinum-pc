@@ -15,7 +15,30 @@ const distortion::Zone *Game::distortionZone(std::uint16_t zone) const {
 }
 
 std::vector<distortion::Floating> Game::floating() const {
-	return distortion_ ? distortion::floating(*distortion_, state_.zone, state_, scripts_) : std::vector<distortion::Floating>{};
+	if (!distortion_) {
+		return {};
+	}
+	auto shown = distortion::floating(*distortion_, state_.zone, state_, scripts_);
+	std::ranges::move(distortion::floatingBelow(*distortion_, state_.zone, state_, scripts_), std::back_inserter(shown));
+	return shown;
+}
+
+std::map<std::uint16_t, ZoneBelow> Game::zonesBelow() const {
+	std::map<std::uint16_t, ZoneBelow> out;
+	if (!distortion_) {
+		return out;
+	}
+	for (const auto &[number, zone] : distortion_->zones) {
+		const auto below = distortion::zoneBelow(number);
+		const auto found = below ? distortion_->zones.find(*below) : distortion_->zones.end();
+		if (found != distortion_->zones.end()) {
+			const auto units = distortion::unitsTo(zone, found->second);
+			ZoneBelow &put = out[number];
+			put.zone = *below;
+			std::ranges::transform(units, put.by.begin(), [](std::int32_t v) { return static_cast<float>(v); });
+		}
+	}
+	return out;
 }
 
 std::optional<DistortionBackdrop::Look> Game::backdrop() const {

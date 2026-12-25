@@ -220,6 +220,15 @@ struct Floating {
 	bool shown = true;
 	bool loops = false;                  // its animation, all the time
 };
+
+// The zone put up below this one, on the way down (overlay 9's list); none for the last of the way and the two apart.
+[[nodiscard]] std::optional<std::uint16_t> zoneBelow(std::uint16_t number);
+// From this zone's grid to that of `other`, in units: add it to a place on `other`'s to have it on this one's.
+[[nodiscard]] std::array<std::int32_t, 3> unitsTo(const Zone &zone, const Zone &other);
+// What floating() gives for the zone below, on this zone's grid, each as the zone's file has it first; none where none
+// is below.
+[[nodiscard]] std::vector<Floating> floatingBelow(const Tables &tables, std::uint16_t number, const FieldState &field,
+												  const script::ScriptState &scripts);
 // The zone's, always as many and in the same order while the player is in it: its floors, then its lifts and moving
 // platforms, then its single models. A lift not placed is not shown; the one that rides is under the player.
 [[nodiscard]] std::vector<Floating> floating(const Tables &tables, std::uint16_t number, const FieldState &field,
