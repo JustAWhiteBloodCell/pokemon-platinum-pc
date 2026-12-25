@@ -28,12 +28,12 @@ the moving platforms, the backdrop and the zone below are.
 | Overlay tables | `src/sim/distortion_rom.cpp` | the trigger lists and their sequences, read from overlay 9, with tw_arc's zones |
 | Simulation | `src/sim/distortion.cpp`, `distortion_sequence.cpp`; state in `distortion_state.h` | `distortion::State` and the rules below; no rendering, input or platform |
 | Floating floors | `src/sim/distortion_floors.cpp`; drawn by `src/apps/play_drawing_floating.cpp` | `floating`: the floors and lifts to draw; `floorDraws`: the generator's draws as they are put up |
-| Backdrop | `src/apps/distortion_backdrop.*`, drawn by `PlayDrawing::drawBehind` | the picture and the nine sprites; its angles are the drawing's own, no state |
+| Backdrop | `src/apps/distortion_backdrop.*`, drawn by `PlayDrawing::drawBehind` | the picture and the nine sprites; its angles are the drawing's own, no state. The fog thins far floors, so it shows through them (`render::Fog::alpha`, `render::Screen::under`) |
 | Zone below | `distortion::zoneBelow`, `unitsTo` and `floatingBelow`; `assets::join` (`src/assets/zone_join.*`), called by `PlayDrawing::prepare` with `Game::zonesBelow` | one scene of the zone's map and the one below it, moved to its place, and the lower floors |
 | Field hooks | `src/apps/play_distortion.cpp`, called from `play_step.cpp` | the simulation at the points listed below |
 | The hop in plane 1 | `scripts/field/step.lua` | `Motion::Leap` on 0x5A-0x5D in zones 573-583 (input `distortion`) |
 | The walk | `src/apps/pt_walk_distortion.cpp` | play walked from the way in towards Giratina (The walk) |
-| View | later | the planes' camera turns, the player drawn on a wall, 801's effect (O274); the fog that thins far floors (O301) |
+| View | later | the planes' camera turns, the player drawn on a wall, 801's effect (O274) |
 
 ## State
 

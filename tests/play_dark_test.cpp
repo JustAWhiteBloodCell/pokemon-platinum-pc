@@ -20,7 +20,11 @@ void beamsAndFog() {
 	PT_CHECK(apps::zoneFog(90, 1 << 4)->density[7] == 91 && apps::zoneFog(93, 0xEF)->density[7] == 109);
 	const auto distortion = apps::zoneFog(573, 0);
 	PT_CHECK(distortion && distortion == apps::zoneFog(583, 0) && !apps::zoneFog(584, 0));
-	PT_CHECK(distortion && distortion->density[0] == 0 && distortion->density[31] == 62 && distortion->offset == 0x7600);
+	PT_CHECK(distortion && distortion->density[0] == 0 && distortion->density[31] == 62 && distortion->offset == 0x7600 &&
+			 distortion->alpha == 16 && apps::zoneFog(89, 0)->alpha == render::kFogOpaque);
+	const auto canalave = apps::zoneFog(35, 0);
+	PT_CHECK(canalave && canalave->density == distortion->density && canalave->offset == 0x76A0 &&
+			 canalave->alpha == render::kFogOpaque);
 	// As tools/harness/map_block_gloom.py (beams) reads them: the player in the open, facing each way.
 	PT_CHECK((apps::beamOf(Facing::Up, 2) == apps::Beam{{0, 1, -47}, 1, 0.5f}));
 	PT_CHECK((apps::beamOf(Facing::Down, 2) == apps::Beam{{0, 16, 44}, 1, 0.5f}));

@@ -6,6 +6,7 @@
 #include "apps/play_drawing.h"
 #include "apps/play_grass.h"
 #include "apps/play_parts.h"
+#include "sim/map_block_state.h"
 
 namespace pt::apps {
 
@@ -18,8 +19,10 @@ constexpr std::uint8_t kDark = 0x6D, kDarkest = 0x77, kBeaten = 0x5B;  // the fo
 constexpr std::uint8_t kGymBadge = 1 << 4;
 constexpr std::uint8_t kFogShade = 8;  // 1 of 31 in 8 bits
 constexpr std::uint8_t kFogSlope = 10;
-constexpr std::uint16_t kDistortionFogOffset = 0x7600;
-constexpr std::uint8_t kDistortionFogSlope = 6;
+// The black fog of the depths, in the Distortion World and the Canalave Gym.
+constexpr std::uint16_t kDistortionFogOffset = 0x7600, kCanalaveFogOffset = 0x76A0;
+constexpr std::uint8_t kDeepFogSlope = 6;
+constexpr std::uint8_t kDistortionFogAlpha = 16;
 
 constexpr float kModelLength = 64, kModelWide = 32, kTile = 16;
 
@@ -41,14 +44,17 @@ bool isDarkRoom(std::uint16_t zone) { return std::ranges::contains(kDarkRooms, z
 
 std::optional<render::Fog> zoneFog(std::uint16_t zone, std::uint8_t badges) {
 	render::Fog fog;
-	if (zone >= sim::distortion::kFirstZone && zone <= sim::distortion::kLastZone) {
-		// Black, thicker by 2 of 128 an entry with the distance.
+	const bool distortion = zone >= sim::distortion::kFirstZone && zone <= sim::distortion::kLastZone;
+	if (distortion || zone == sim::map_block::kCanalaveGym) {
+		// Thicker by 2 of 128 an entry with the distance.
 		for (std::size_t i = 0; i < fog.density.size(); ++i) {
 			fog.density[i] = static_cast<std::uint8_t>(2 * i);
 		}
-		fog.offset = kDistortionFogOffset;
-		fog.slope = kDistortionFogSlope;
+		fog.offset = distortion ? kDistortionFogOffset : kCanalaveFogOffset;
+		fog.slope = kDeepFogSlope;
 		fog.color = {0, 0, 0, render::kOpaque};
+		// The gym's is 0, but there nothing under the field is blended with it (map-blocks.md, Kind 3).
+		fog.alpha = distortion ? kDistortionFogAlpha : render::kFogOpaque;
 		return fog;
 	}
 	if (!isDarkRoom(zone)) {

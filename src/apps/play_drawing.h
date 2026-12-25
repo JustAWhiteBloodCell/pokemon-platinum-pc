@@ -500,6 +500,7 @@ private:
 	std::vector<Moving> moving_;
 	// Drawn first of all, at the start of batches_ till the next scene: the reflections, and the opaque parts of what moves.
 	std::vector<render::Batch> reflections_;
+	std::size_t backdrops_ = 0;  // how many of them, the first, are behind the field (drawBehind)
 	// The zone's models that move by themselves (play_drawing_movers.cpp).
 	std::vector<MoverModel> moverModels_;
 	TreeShakes trees_;

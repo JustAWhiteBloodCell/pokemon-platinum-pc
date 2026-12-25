@@ -6,10 +6,11 @@ be kept out of the repository: a background or the sprites, the blending, the wi
 is written from, and `picture ZONE`. `beams`: in zone 95 the player faces each
 way and then walks to a wall: what 0x02073BC8, which draws a model at a place, size and turn, is given. `badge`: `rooms`
 of zones 89 and 90 with badge 4. `bit`: zone 89 with bit 15 of every material's polygon
-attributes set, then clear. `distortion`: `rooms` of the Distortion World's zones.
+attributes set, then clear. `distortion`: `rooms` of the Distortion World's zones. `canalave`: `rooms` of the
+Canalave Gym (kind 3), then on its way in pictures with the fog and without.
 `depth`: what ends a 3D frame, and pictures with the fog and without.
 `zones`: each zone of the ROM with fog as it loads, about 10 minutes.
-usage: run.sh map_block_gloom.py ROM [rooms] [beams] [badge] [bit] [distortion] [depth] [zones]
+usage: run.sh map_block_gloom.py ROM [rooms] [beams] [badge] [bit] [distortion] [canalave] [depth] [zones]
 """
 import base64
 import struct
@@ -24,6 +25,7 @@ import field_snow_ice as fs  # noqa: E402
 from nds import Nds  # noqa: E402
 
 DARK, LIT, SETTLE, SCREEN = (89, 12, 8), (88, 12, 8), 100, 256 * 192 * 3
+CANALAVE = (35, 11, 14)
 OPEN, TO_WALL = (95, 10, 12), 90
 DRAW, PLACE = 0x02073BC8, 0x70  # the explainer's (hearthome-dark.txt); a person's place, 16.16 pixels
 RAM, RAM_SIZE = 0x02000000, 0x400000
@@ -169,12 +171,24 @@ def distortion(nds: Nds) -> None:
     rooms(nds, DISTORTION)
 
 
+def canalave(nds: Nds) -> None:
+    rooms(nds, CANALAVE[:1])
+    fs.start(nds, *CANALAVE)
+    nds.run(SETTLE, render=4)
+    print(f"zone {CANALAVE[0]} way in {fog(nds)} BLDCNT {nds.u16(BLDCNT):04x} DISPCNT {nds.u32(DISPCNT):08x}", flush=True)
+    shot(nds, "canalave-fog")
+    for _ in range(4):
+        nds.w16(DISP3D, nds.u16(DISP3D) & ~PARTS["fog"][1])
+        nds.run(1, render=1)
+    shot(nds, "canalave-off")
+
+
 def main() -> int:
     nds = Nds(sys.argv[1], jit=False)
-    if modes := [mode for mode in ("rooms", "beams", "badge", "bit", "distortion", "depth", "zones") if mode in sys.argv]:
+    if modes := [mode for mode in ("rooms", "beams", "badge", "bit", "distortion", "canalave", "depth", "zones") if mode in sys.argv]:
         for mode in modes:
-            {"rooms": rooms, "beams": beams, "badge": badge, "bit": bit, "distortion": distortion, "depth": depth,
-             "zones": zones}[mode](nds)
+            {"rooms": rooms, "beams": beams, "badge": badge, "bit": bit, "distortion": distortion, "canalave": canalave,
+             "depth": depth, "zones": zones}[mode](nds)
         nds.close()
         return 0
     for place in (LIT, DARK):

@@ -481,6 +481,7 @@ rom::Result<void> PlayDrawing::drawBehind(const render::Matrix &view, const sim:
 		behind.push_back({first, static_cast<std::uint32_t>(kQuadCorners.size()),
 						  {texture, render::Blend::None, kFieldEdges.clearId}});
 	}
+	backdrops_ = behind.size();
 	// Among the reflections, which go before all else and are taken out again.
 	reflections_.insert(reflections_.begin(), behind.begin(), behind.end());
 	return {};

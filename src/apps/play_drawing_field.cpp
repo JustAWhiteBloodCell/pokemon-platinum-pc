@@ -791,7 +791,8 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	batches_.insert(batches_.begin(), reflections_.begin(), reflections_.end());
 	return render::Scene{
 		vertices_, indices_, {batches_, view, {0, 0, 0, 1}, kFieldEdges,
-							weatherFog_ ? weatherFog_ : zoneFog(state.zone, badges_)}, {}};
+							weatherFog_ ? weatherFog_ : zoneFog(state.zone, badges_), {},
+							std::span<const render::Batch>(batches_).first(backdrops_)}, {}};
 }
 
 }  // namespace pt::apps

@@ -94,7 +94,7 @@ The floor's (15, 12, 7) of 31 becomes (3, 3, 2). `confirmed` on zone 89's floor;
 | Fog | Value |
 |---|---|
 | Color | black |
-| Alpha | 16 of 31: far floors let the backdrop through, too (not drawn, O301) |
+| Alpha | 16 of 31: far floors let the backdrop through, too |
 | Slope | 6 |
 | Offset | 0x7600 |
 | Table | 0, 2, 4 and so on to 0x3E |
@@ -158,6 +158,19 @@ same place by eye. The lamps' eyes glow and fade in both: a moving texture, `yom
 
 After the zone's command file runs 371, the block holds kind 3 and data word 0 = 0xAD0DC0, the 24 bytes of the ARM9
 table at 0x020F04CC as bits.
+
+### The fog
+
+The depths under the gym are black by a fog like the Distortion World's (Kind 2). `confirmed` by
+`tools/harness/map_block_gloom.py`, canalave:
+
+| Fog | Value |
+|---|---|
+| Color, slope, table | as the Distortion World's: black, 6, and 0, 2, 4 and so on to 0x3E |
+| Offset | 0x76A0 |
+| Alpha | 0 of 31, without effect: BLDCNT is 0, so nothing beneath the 3D picture is blended with it (`likely`) |
+
+On the way in the fog darkens the pit wall at the back, and nothing on the player's own floor.
 
 ### The lifts
 
