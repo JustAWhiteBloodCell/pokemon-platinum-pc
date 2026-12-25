@@ -123,7 +123,7 @@ void nextComesOut() {
 		}
 	}
 	PT_CHECK((sounds == std::vector<std::pair<std::uint32_t, std::uint16_t>>{{1, 0x711}, {opens, 0x706}}));
-	PT_CHECK(cried == opens + 16 && box == opens + 33);
+	PT_CHECK(cried == opens + 19 && box == opens + 33);
 	const auto out = staged(next);
 	PT_CHECK(out.hpBoxes[1] == 0 && !out.pokemon[1].hidden && out.pictures.empty());
 }

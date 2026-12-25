@@ -177,7 +177,7 @@ opening, and read off the same runs' pictures and objects for the places; most s
 | 0 | The ground and the platforms are white, the message box black. Sound 0x84F at 1, 0x850 at 44 |
 | 54 | The platforms come in 8 dots a step, 34 steps, the foe's from the left and the player's from the right, with who stands on them; the background drifts 4 dots a step to its rest |
 | 58, 102 | The ground's colours come back, then the box's, 2 sixteenths a step |
-| 121 | A wild Pokémon, till then half black, clears; it cries, its HP box comes in 24 dots a step, and its line (965) follows at 180 |
+| 121 | A wild Pokémon, till then half black, clears; it cries, its HP box comes in 24 dots a step, and its line (965) follows at 180, and its cry's delay later |
 | 97 | A trainer's battle: both rows of six balls come in, bars first, 18 dots a step, and spread out. Sound 0x711, then 0x712 for each Pokémon and 0x713 for each empty place as it stops. The line (969) is at 100 |
 
 Then a trainer's row goes, line 972 is said, the trainer steps off 5 dots a step and a ball opens where their Pokémon
@@ -185,7 +185,7 @@ will stand (46 frames after the start of the throw, sound 0x706); it grows from 
 ball's colour (by item, `kBallColors` in overlay 16), which fades, and cries at full size; its box comes at 114. The player's part
 is the same after line 979: their picture throws in eight pictures (`poketool/trgra/trbgra.narc`, five members a
 player), the ball leaves the hand at 33, flies an arc of 20 steps that hangs 4 at its top, and opens at 94; the box
-comes at 98 and the menu 216 after the throw's start. The balls are `pl_batt_obj.narc`'s, four members an item
+comes at 98 and the menu 191 after the throw's start, and the cry's delay later. The balls are `pl_batt_obj.narc`'s, four members an item
 (`kBalls`); the rows' pictures are its members 340 (tiles), 341 (cells) and 110 (colours).
 
 Which ball: the one the Pokémon was caught in where play caught it, else a Poké Ball. `battle_screen_opening_test.cpp`
@@ -339,18 +339,27 @@ keep one clock, in frames from the row's sound:
 | 24 | Line 972, the letters 4 frames each |
 | letters out + 9 | The row fades, a sixteenth a step |
 | + 53 | The ball is on the platform, as in the opening but with no trainer |
-| + 96 | It opens, sound 0x706; the Pokémon grows out of it and cries |
+| + 96 | It opens, sound 0x706; the Pokémon grows out of it. It cries 19 later, and its delay |
 | + 125 | The HP box begins to come in |
-| + 182 | The menu, with no key |
+| + 182 | The menu, with no key, and its delay later |
 
 The row is the trainer's party with the one that comes in changed places with the first: a party of five shows well, well,
 fallen, well, well after the first fall, when the third came, and well, fallen, fallen, well, well after the second.
 `confirmed` by `tools/harness/view_battle_next.py` (trainers 4 and 261) for the row, the lines, the sounds and the empty
-place; the fade and the box are read off the same runs' pictures. The cry came 19 frames after the opening for Zubat and 39
-for Machop, and the menu 64 after the cry; ours is 16 and 86 for all (each species has its own delay, `likely`). After Keep
+place; the fade and the box are read off the same runs' pictures. After Keep
 battling the row's sound is 15 frames after the answer, one run. Where the trainer switched earlier in the
 battle, the row's order is `likely`. A Frontier's trainer, who has no name, says no line (`guess`). Not drawn: the opening
 ball's particles.
+
+**The delay before a cry** (`assets::readCryDelays`, `apps::cryWait`). A Pokémon that comes in cries after its species'
+delay, a byte of its 0x59-byte record in `poketool/poke_edit/pl_poke_data.narc`: + 0 seen from the front, + 0x2B from
+behind. 0 cries at once, else 2 x the byte - 1 frames later. `confirmed` by `tools/harness/view_battle_cry.py`, each to
+within a frame: eight wild battles, the foes' bytes 0, 10 and 12 and the player's 4, 11, 12, 13 and 15; and the first
+Pokémon of six trainers, bytes 0, 7, 12, 13 and 15. `view_battle_next.py` finds the same bytes in use for a trainer's
+next Pokémon and for the one the player sends in after a faint, in single and double battles, within 3 frames; the
+player's switch by choice was not run and is `likely`. What follows waits for the cry and the front animation, which
+differ by species (49 to 123 frames after the cry to a wild one's line); ours is one time after every cry. A double
+battle's opening and a Pokémon that breaks out of a ball do not have the delay yet.
 
 **The player's switch** (`apps::OwnSwitch`, `playSwitch`), in a single battle. In frames from each part's start:
 
@@ -363,7 +372,7 @@ ball's particles.
 | sound + 95 | The line that sends the next one out |
 | that line's letters out + 15 | The ball flies the opening's arc, from (9, 100) and with no trainer |
 | + 76 | It opens, sound 0x706; the Pokémon grows from 5 frames later, the HP box comes from 11 later |
-| + 189 | The turn's first move, or the menu |
+| + 164 | The turn's first move, or the menu, and the cry's delay later |
 
 After a faint it starts at the line that sends out. The line is picked by the foe's HP, in thousandths of its full HP: under
 100 it is 982, under 325 983, under 550 981, under 775 980, and else, or with none left, 979. The game picks the call-back
@@ -383,7 +392,7 @@ tables above and these differences:
 |---|---|---|---|---|
 | The ball opens at | 40, 144 | 216, 88 | 80, 152 | 176, 80 |
 | The row, above a single battle's | | 36 | | 0 |
-| From the ball's opening to the next one's row or line | 102 | 78 or 114 | | |
+| From the ball's opening to the next one's row or line, less the cry's delay | 77 | 78 or 114 | | |
 
 A row shows two trainers' parties together: the first three of battler 1's trainer's, then the first three of battler
 3's, each with the one that is out changed places with its first; a foe still to come in shows the fallen one.

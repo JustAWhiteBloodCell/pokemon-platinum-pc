@@ -68,6 +68,7 @@ struct Pacing {
 	std::uint32_t trainerSlide = 26;  // a trainer's way in or out, 5 pixels every second frame
 	std::uint32_t sendOut = 173; // the player's Pokémon coming out, after its line
 	std::uint32_t expStep = 1;   // the EXP bar moves one pixel
+	std::vector<assets::CryDelay> cryDelays{};  // by species; one that is not there cries at once
 };
 
 // How an HP bar drains (pc.md R5): at the DS's rate, a step every few frames as Pacing says, or in a fixed time of
@@ -77,6 +78,15 @@ struct DrainClock {
 	HpDrain mode = HpDrain::Game;
 	std::uint64_t fastNs = 250'000'000;  // Fast's time
 	std::uint64_t now = 0;               // the wall clock in nanoseconds; Fast only
+};
+
+// The frames from when `species` stands there to its cry, seen from the front on side 1 and from behind on side 0.
+[[nodiscard]] std::uint32_t cryWait(const Pacing &pacing, std::uint16_t species, std::uint8_t side);
+
+// A cry asked for whose species' delay is not over.
+struct LateCry {
+	Cry cry;
+	std::uint32_t frames = 0;
 };
 
 // One thing the screen shows for a while.
@@ -200,6 +210,7 @@ struct BattleScreen {
 	std::optional<MoveQuestion> learn;     // while a Learn beat is first
 	std::vector<std::uint16_t> sounds;      // what the last step's Sound beats asked for
 	std::vector<Cry> cries;                 // and its Cry beats
+	std::vector<LateCry> lateCries;
 	std::vector<PannedSound> panned;        // and its Sound beats with a pan
 	std::vector<std::uint16_t> stopped;     // and its Stop beats
 	// SHIFT's question (battle.md, Battle style), from askSwitch until answered: the trainer's class and name for its
@@ -317,6 +328,7 @@ struct DoubleScreen {
 	std::array<std::uint16_t, 4> balls{sim::battle::kPokeBall, sim::battle::kPokeBall, sim::battle::kPokeBall, sim::battle::kPokeBall};
 	std::vector<std::uint16_t> sounds;  // what the last step's Sound beats asked for
 	std::vector<Cry> cries;             // and its Cry beats
+	std::vector<LateCry> lateCries;
 	std::vector<PannedSound> panned;    // and its Sound beats with a pan
 	std::vector<std::uint16_t> stopped;  // and its Stop beats
 	bool notice = false;

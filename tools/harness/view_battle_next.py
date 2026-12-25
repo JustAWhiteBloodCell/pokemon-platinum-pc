@@ -2,7 +2,7 @@
 """How a trainer's next Pokémon comes in (docs/design/battle-view.md, The next Pokémon): single battles begun by 229 in
 audio_battle_music.py's state, the player's level 100 Pokémon beating one of the foe's after the other. From each line
 that says who fell (32) to the menu: when the battle's record is the next one's, the row's sound and what its six balls
-show, line 972, the ball's opening, and that no Pokémon or HP box stands at the foe's place before it. No key pressed.
+show, line 972, the ball's opening, the cry at its species' delay after it, and that no Pokémon or HP box stands at the foe's place before it. No key pressed.
 In a double battle (In a double battle): two trainers' next ones after one or both fall, and a member of the player's
 sent in beside a foe's next: the order, the frames from each step to the one before it, and what each row shows.
 Interpreter, about 10 min for all. usage: run.sh tools/harness/view_battle_next.py ROM [CASE...]"""
@@ -14,12 +14,15 @@ import view_battle_lines as v  # noqa: E402
 import battle_doubles as d  # noqa: E402
 from audio_battle_music import BATTLERS, BATTLER_SIZE, ENEMY, GIFT, HP, MOVES, PP, Bed  # noqa: E402
 from audio_play import playing  # noqa: E402
+from ndsfs import Narc, Rom  # noqa: E402
 from battle_force import MOVE_IDS, MOVE_SLOTS, battler  # noqa: E402
 from battle_turns import AI_FLAGS_AT, TRAINER_ITEMS  # noqa: E402
 from script_commands import TRAINER_TEXT, words  # noqa: E402
+from view_battle_cry import BACK, FRONT, RECORD, STARTS_CRY  # noqa: E402
 
 FALLEN, SENT_OUT = 32, 972
 ROW, OPENS = 0x711, 0x706
+FAINT_CRY = 5  # the mode of a cry in r0
 W, H = 256, 192
 FIRST_BALL, EACH, TOP_HALF = 94, 16, 47  # the row at rest: ball n's middle at 94 - 16 n; a line in the balls' upper half
 PLACE, BOX = (range(160, 224, 4), range(20, 74, 4)), (range(0, 118, 4), range(18, 38, 4))
@@ -31,6 +34,7 @@ CASES = {
 	"several": (261, [("WWFWW-", 24, 240, None), ("WFFWW-", 24, 228, None)]),
 }
 NEAR = 3
+OPEN_TO_CRY = {True: 19, False: 20}  # frames from the ball's opening to a cry with no delay, a foe's and the player's side's
 # A double battle's: what happens until the menu, each with the frames since what was before it, a row with its balls.
 ROWS_UP = {1: 36, 3: 0}  # by foe, the dots its row is above a single battle's
 SWIFT, SPLASH = 129, 150
@@ -63,7 +67,7 @@ def part(picture: bytes, place: tuple) -> bytes:
 	return b"".join(picture[3 * (y * W + x):3 * (y * W + x) + 3] for y in place[1] for x in place[0])
 
 
-def fall(b, bed: Bed) -> dict:
+def fall(b, bed: Bed, waits) -> dict:
 	"""From the line that says who fell to the menu: the frames of what happens, and what the row shows."""
 	n, seen = b.nds, len(b.log)
 	fell = lambda: next((f for f, e in b.log[seen:] if e == FALLEN), None)  # noqa: E731
@@ -76,6 +80,8 @@ def fall(b, bed: Bed) -> dict:
 		n.run(5)
 	n.hold()
 	zero, seen, was = fell(), len(b.log), battler(n, ENEMY)["species"]
+	cries = []
+	n.hook("exec", STARTS_CRY, lambda a, s: cries.append((n.frame, n.register("r1"), n.register("r0"))))
 	out, empty, heard = {"early": []}, None, {q for q, _ in playing(n)}
 	while n.frame < zero + 2500 and "menu" not in out:
 		n.run(1, render=1)
@@ -96,11 +102,30 @@ def fall(b, bed: Bed) -> dict:
 		if out.get("row") == f - ROW_STANDS:
 			out["balls"] = "".join(ball(picture, k) for k in range(6))
 		heard = now
+	n.hook("exec", STARTS_CRY, None)
+	out["cry"] = opens(cries, out.get("opens", 0), True, waits) == "opens"
 	return out
 
 
-def comers(n, log: list, member=None) -> list:
+def cry_waits(rom: str):
+	"""The frames before the cry of a species, from the front or not (view_battle_cry.py)."""
+	files = Rom(Path(rom).read_bytes())
+	at = next(k for k, name in files.names.items() if name == "poketool/poke_edit/pl_poke_data.narc")
+	records = Narc(files.file(at)).member(0)
+	return lambda species, front: max(0, 2 * records[RECORD * species + (FRONT if front else BACK)] - 1)
+
+
+def opens(cries: list, frame: int, foe: bool, waits) -> str:
+	"""The step's name for a ball that opened on `frame`: another when its Pokémon's cry was not at its own delay."""
+	cry = next(((f, s) for f, s, mode in cries if f > frame and mode != FAINT_CRY), None)
+	late = cry and cry[0] - frame - OPEN_TO_CRY[foe] - waits(cry[1], foe)
+	return "opens" if cry and abs(late) <= NEAR else f"opens, its cry {late} late"
+
+
+def comers(n, log: list, waits, member=None) -> list:
 	"""From the first Pokémon that falls to the menu: the steps of who comes in. `member` picks the player's."""
+	cries = []
+	n.hook("exec", STARTS_CRY, lambda a, s: cries.append((n.frame, n.register("r1"), n.register("r0"))))
 	down = lambda b: n.u16(BATTLERS + BATTLER_SIZE * b + HP) == 0  # noqa: E731
 	names = {SENT_OUT: "line", OWN_LINE: "own line", v.MENU: "menu"}
 	end, steps, heard, rows, seen, picked = n.frame + 9000, [], {q for q, _ in playing(n)}, [], len(log), False
@@ -122,6 +147,10 @@ def comers(n, log: list, member=None) -> list:
 			rows[-1] = by_foe[3] if down(1) is False and len(rows) > 1 else by_foe[1]
 		steps += [[names[e], f] for f, e in log[seen:] if e in names and [names[e], f] not in steps]
 		steps.sort(key=lambda s: s[1])
+	n.hook("exec", STARTS_CRY, None)
+	for k, step in enumerate(steps):
+		if step[0] == "opens":
+			step[0] = opens(cries, step[1], steps[k - 1][0] == "line", waits)
 	shown = iter(rows)
 	return [(f"row {next(shown)}" if w == "row" else w, f - steps[k - 1][1] if k else None) for k, (w, f) in enumerate(steps)]
 
@@ -132,7 +161,7 @@ def matches(name: str, got: list, want: list) -> bool:
 	return same
 
 
-def pair(bed: Bed) -> list:
+def pair(bed: Bed, waits) -> list:
 	"""Two trainers against two level 100 Pokémon that use Swift, the foes Splash."""
 	n, log, started = bed.nds, [], []
 	n.load(str(bed.state))
@@ -178,7 +207,7 @@ def pair(bed: Bed) -> list:
 		until(3 * SWIFT, 0)
 		if want is None:
 			until(v.MENU, 0)
-		elif not matches(name, comers(n, log), want):
+		elif not matches(name, comers(n, log, waits), want):
 			wrong.append(name)
 		n.run(40)
 	for hook in (handler, v.FETCH):
@@ -186,7 +215,7 @@ def pair(bed: Bed) -> list:
 	return wrong
 
 
-def beside(bed: Bed, name: str) -> bool:
+def beside(bed: Bed, name: str, waits) -> bool:
 	n, log = bed.nds, []
 	falls, want = BESIDE[name]
 	case = d.CASES["pair-mine0"]
@@ -213,20 +242,20 @@ def beside(bed: Bed, name: str) -> bool:
 			n.run(4)
 			n.touch(None)
 			n.run(60 if spot == d.THIRD_PANEL else 0)
-	got = comers(n, log, member)
+	got = comers(n, log, waits, member)
 	n.hook("exec", v.FETCH, None)
 	return matches(name, got, want)
 
 
 def main() -> None:
-	bed, wrong = Bed(sys.argv[1]), []
+	bed, wrong, waits = Bed(sys.argv[1]), [], cry_waits(sys.argv[1])
 	cases = sys.argv[2:] or [*CASES, "pair", *BESIDE]
 	for name in cases:
 		if name == "pair":
-			wrong += pair(bed)
+			wrong += pair(bed, waits)
 			continue
 		if name in BESIDE:
-			wrong += [] if beside(bed, name) else [name]
+			wrong += [] if beside(bed, name, waits) else [name]
 			continue
 		trainer, falls = CASES[name]
 		b, n, started = v.Battle(bed, trainer, [v.KILL] * len(falls) + [v.IDLE]), bed.nds, []
@@ -243,12 +272,12 @@ def main() -> None:
 		n.hold("a")
 		n.run(4)
 		for k, (balls, *times) in enumerate(falls):
-			got = fall(b, bed)
+			got = fall(b, bed, waits)
 			spans = [got.get(to, 0) - got.get(of, 0) for of, to in (("row", "line"), ("line", "opens"), ("opens", "menu"))]
-			same = got.get("balls") == balls and not got["early"] and all(
+			same = got.get("balls") == balls and not got["early"] and got["cry"] and all(
 				t is None or abs(t - s) <= NEAR for t, s in zip(times, spans))
 			print(f"== {name} {k + 1}: {'ok' if same else 'DIFFERS'} balls {got.get('balls')} spans {spans} "
-				  f"early {got['early'][:6]}", flush=True)
+				  f"early {got['early'][:6]} cry {got['cry']}", flush=True)
 			if not same:
 				wrong.append(f"{name} {k + 1}")
 		for hook in (handler, v.FETCH, TRAINER_TEXT):

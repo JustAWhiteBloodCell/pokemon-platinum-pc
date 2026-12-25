@@ -729,6 +729,7 @@ int main() {
 	playersGame();
 	formsInPlay();
 	openingParts();
+	cryDelays();
 	ballColors();
 	thrownBall();
 	openingInPlay();

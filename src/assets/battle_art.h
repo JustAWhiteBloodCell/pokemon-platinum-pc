@@ -73,6 +73,15 @@ struct PokemonSprite {
 inline constexpr std::uint32_t kSpriteSize = 80, kShadowWidth = 64, kShadowHeight = 16;
 inline constexpr std::uint16_t kLastSpecies = 493;
 [[nodiscard]] rom::Result<PokemonSprite> pokemonSprite(const fs::Tree &tree, const SpriteChoice &choice);
+
+// Each species' delay before its cry as it comes in, in steps of 2 frames, seen from the front and from behind: two
+// bytes of its record in pl_poke_data.narc (battle-view.md, The delay before a cry).
+struct CryDelay {
+	std::uint8_t front = 0, back = 0;
+};
+// `records` is the archive's one member; it must have every species.
+[[nodiscard]] rom::Result<std::vector<CryDelay>> cryDelays(std::span<const std::uint8_t> records);
+[[nodiscard]] rom::Result<std::vector<CryDelay>> readCryDelays(const fs::Tree &tree);
 // The forms pl_otherpoke.narc has pictures of for `species`; 1 for a species of pl_pokegra.narc.
 [[nodiscard]] std::uint8_t spriteForms(std::uint16_t species);
 // The sprite for a scene the player is in: one that cannot be read is clear, with the reason on stderr, so the scene

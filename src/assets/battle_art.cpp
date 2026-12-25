@@ -42,6 +42,7 @@ constexpr std::string_view kSprites = "poketool/pokegra/pl_pokegra.narc";
 constexpr std::string_view kHeights = "poketool/pokegra/height.narc";
 // One member of a record a species; the rise is its signed byte at kRiseAt (battle-view.md, Placement).
 constexpr std::string_view kSpeciesData = "poketool/poke_edit/pl_poke_data.narc";
+constexpr std::size_t kFrontCryAt = 0, kBackCryAt = 0x2B;  // the first bytes of its two sides' parts
 constexpr std::size_t kSpeciesDataSize = 0x59, kRiseAt = 0x56, kShadowShiftAt = 0x57, kShadowSizeAt = 0x58;
 // The shadows' sheet in kFormSprites, small, middle and large one under the other, and its colours.
 constexpr std::uint32_t kShadows = 251, kShadowColors = 252;
@@ -345,6 +346,23 @@ Result<formats::Image> shadowPicture(const fs::Tree &tree, std::uint8_t size) {
 }
 
 }  // namespace
+
+Result<std::vector<CryDelay>> cryDelays(std::span<const std::uint8_t> records) {
+	std::vector<CryDelay> out;
+	for (std::size_t species = 0; species <= kLastSpecies; ++species) {
+		if (records.size() < (species + 1) * kSpeciesDataSize) {
+			return fail<std::vector<CryDelay>>("the cries' delays: pl_poke_data ends in species " + std::to_string(species));
+		}
+		const auto record = records.subspan(species * kSpeciesDataSize, kSpeciesDataSize);
+		out.push_back({record[kFrontCryAt], record[kBackCryAt]});
+	}
+	return out;
+}
+
+Result<std::vector<CryDelay>> readCryDelays(const fs::Tree &tree) {
+	auto records = tree.member(kSpeciesData, 0);
+	return records ? cryDelays(*records) : fail<std::vector<CryDelay>>("the cries' delays: " + records.error().message);
+}
 
 Result<PokemonSprite> pokemonSprite(const fs::Tree &tree, const SpriteChoice &choice) {
 	if (choice.species == 0 || choice.species > kLastSpecies) {

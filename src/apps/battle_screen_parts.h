@@ -272,6 +272,29 @@ inline std::uint8_t appearingCry(const Battler &battler) {
 	return 2 * std::uint32_t{battler.hp} <= battler.maxHp ? kCryWeak : kCryPlain;
 }
 
+// `battler` stands there on `side`: it cries, now or after its species' delay.
+template <typename Screen>
+void appears(Screen &screen, const Battler &battler, std::uint8_t side, const Pacing &pacing) {
+	const Cry now{cryOf(battler), appearingCry(battler), panOf(side)};
+	const std::uint32_t frames = cryWait(pacing, battler.species, side);
+	if (frames == 0) {
+		screen.cries.push_back(now);
+	} else {
+		screen.lateCries.push_back({now, frames});
+	}
+}
+
+// One frame of the cries that wait.
+template <typename Screen>
+void stepLateCries(Screen &screen) {
+	for (LateCry &late : screen.lateCries) {
+		if (--late.frames == 0) {
+			screen.cries.push_back(late.cry);
+		}
+	}
+	std::erase_if(screen.lateCries, [](const LateCry &late) { return late.frames == 0; });
+}
+
 inline Beat wait(std::uint32_t frames) {
 	return {Beat::Kind::Wait, 0, 0, 0, 0, frames};
 }

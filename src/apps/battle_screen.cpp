@@ -112,6 +112,15 @@ void BattleScreen::look(const FighterLooks &looks) {
 	traded = looks.traded;
 }
 
+std::uint32_t cryWait(const Pacing &pacing, std::uint16_t species, std::uint8_t side) {
+	if (species >= pacing.cryDelays.size()) {
+		return 0;
+	}
+	const assets::CryDelay &delay = pacing.cryDelays[species];
+	const std::uint32_t steps = side % 2 == 1 ? delay.front : delay.back;
+	return steps == 0 ? 0 : steps * 2 - 1;
+}
+
 BattleScreen openBattle(const BattleState &state, const sim::battle::Data &data, const BattleText &text, const Pacing &pacing) {
 	BattleScreen screen;
 	screen.shown = state;
@@ -141,6 +150,8 @@ Beat part(OpeningPart which) {
 void playOpening(BattleScreen &screen, const std::vector<Battler> &party, std::size_t foes, const BattleText &text,
 				 const Pacing &pacing) {
 	const bool trainer = screen.shown.kind == sim::battle::Kind::Trainer;
+	const std::array<std::uint32_t, 2> cryWaits{cryWait(pacing, screen.shown.battlers[0].species, 0),
+												cryWait(pacing, screen.shown.battlers[1].species, 1)};
 	BattleOpening opening;
 	opening.trainer = trainer;
 	opening.rows[0] = rowOf(party);
@@ -150,10 +161,10 @@ void playOpening(BattleScreen &screen, const std::vector<Battler> &party, std::s
 	screen.opening = opening;
 	Beat go = line(screen, text, pacing, kBattleBank, kGo, 0, 0);
 	if (!trainer) {
-		screen.beats = {wait(kStandsAt + kStandsToLine), line(screen, text, pacing, kBattleBank, kWildAppeared, 1, pacing.hold)};
+		screen.beats = {wait(kStandsAt + kStandsToLine + cryWaits[1]), line(screen, text, pacing, kBattleBank, kWildAppeared, 1, pacing.hold)};
 		go.frames = go.out + kGoToThrow;
 		go.out = go.frames;  // the throw waits for the whole line
-		screen.beats.insert(screen.beats.end(), {go, part(OpeningPart::PlayerThrow), wait(kThrowToMenu)});
+		screen.beats.insert(screen.beats.end(), {go, part(OpeningPart::PlayerThrow), wait(kThrowToMenu + cryWaits[0])});
 		return;
 	}
 	screen.beats = {wait(kRowsAt), part(OpeningPart::Rows), wait(kRowsToLine)};
@@ -168,8 +179,8 @@ void playOpening(BattleScreen &screen, const std::vector<Battler> &party, std::s
 	const bool named = !names[1].empty();  // a Frontier's trainer has no name in the bank
 	screen.beats.push_back(named ? says(kChallenged, 0) : wait(kUnnamedStands));
 	screen.beats.insert(screen.beats.end(), {part(OpeningPart::FoeRowGone), part(OpeningPart::FoeThrow)});
-	screen.beats.push_back(named ? says(kSentOut, kFoeSendsOut) : wait(kFoeSendsOut));
-	go.frames = go.out = kThrowToMenu;
+	screen.beats.push_back(named ? says(kSentOut, kFoeSendsOut + cryWaits[1]) : wait(kFoeSendsOut + cryWaits[1]));
+	go.frames = go.out = kThrowToMenu + cryWaits[0];
 	screen.beats.insert(screen.beats.end(), {part(OpeningPart::PlayerRowGone), part(OpeningPart::PlayerThrow), go});
 }
 
@@ -409,14 +420,14 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 		}
 		return std::nullopt;
 	}
+	stepLateCries(screen);
 	for (const BattleOpening::Heard &heardNow : {screen.opening ? screen.opening->step() : BattleOpening::Heard{},
 												 screen.nextFoe ? screen.nextFoe->step() : BattleOpening::Heard{}, screen.own.step()}) {
 		for (const PannedSound &sound : heardNow.sounds) {
 			hear(screen.sounds, screen.panned, battle_parts::sound(sound.sequence, sound.pan));
 		}
 		for (const std::uint8_t side : heardNow.cries) {
-			const Battler &out = screen.shown.battlers[side];
-			(void)heard(screen, cry(cryOf(out), appearingCry(out), side));
+			appears(screen, screen.shown.battlers[side], side, pacing);
 		}
 	}
 	if (screen.thrown) {
@@ -544,16 +555,17 @@ void playNextFoe(BattleScreen &screen, const BattleText &text, const Pacing &pac
 	}
 	const Battler &foe = screen.entering[1].empty() ? screen.shown.battlers[1] : screen.entering[1].back();
 	const auto &names = screen.trainerNames;
+	const std::uint32_t toMenu = kNextLettersToOpen + kNextOpenToMenu + cryWait(pacing, foe.species, 1);
 	screen.beats.push_back({.kind = Beat::Kind::NextFoe, .number = 1});
 	screen.beats.push_back(wait(kNextRowToLine));
 	if (names[1].empty()) {  // a Frontier's trainer has no name in the bank
-		screen.beats.push_back(wait(kNextLettersToOpen + kNextOpenToMenu));
+		screen.beats.push_back(wait(toMenu));
 		return;
 	}
 	Beat said{.bank = kBattleBank, .entry = kSentOut, .side = kFoeTrainer};
 	screen.nextFoe->letters = pacing.letter * lettersOf(text, kBattleBank, kSentOut,
 														{names[0].size(), names[1].size(), battlerName(foe, text).size(), 0});
-	said.frames = said.out = screen.nextFoe->letters + kNextLettersToOpen + kNextOpenToMenu;
+	said.frames = said.out = screen.nextFoe->letters + toMenu;
 	screen.beats.push_back(said);
 }
 
@@ -598,7 +610,7 @@ void playSwitch(BattleScreen &screen, std::uint8_t member, const FighterLooks &l
 	screen.mustSwitch = false;
 	Beat go = line(text, pacing, kBattleBank, sendingLine(screen.shown.battlers[1]), 0, 0, battlerName(*screen.coming, text).size());
 	screen.own.outLetters = go.out;
-	go.frames = go.out = go.out + kOutLettersToTurn;
+	go.frames = go.out = go.out + kOutLettersToTurn + cryWait(pacing, screen.coming->species, 0);
 	// The clock starts with SendIn, whose frame the line's lacks.
 	screen.beats.push_back(ownPart(OwnSwitch::Part::ComesOut));
 	screen.beats.push_back({Beat::Kind::SendIn, 0, 0, 0, 0, 0});

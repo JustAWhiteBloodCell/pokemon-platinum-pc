@@ -49,11 +49,14 @@ Result<BattlePlay> BattlePlay::create(const rom::Image &image, const fs::Tree &t
 	auto balls = tables ? readBallColors(image) : std::unexpected(tables.error());
 	auto pockets = balls ? readPocketArt(tree) : std::unexpected(balls.error());
 	auto sounds = pockets ? readMoveSounds(tree) : std::unexpected(pockets.error());
-	if (!sounds) {
-		return std::unexpected(Error{"the battle screen: " + sounds.error().message});
+	auto delays = sounds ? assets::readCryDelays(tree) : std::unexpected(sounds.error());
+	if (!delays) {
+		return std::unexpected(Error{"the battle screen: " + delays.error().message});
 	}
-	return BattlePlay(tree, std::move(*data), std::move(*text), std::move(*boxes), *tables, *balls, std::move(*pockets),
-					  std::move(*sounds));
+	BattlePlay out(tree, std::move(*data), std::move(*text), std::move(*boxes), *tables, *balls, std::move(*pockets),
+				   std::move(*sounds));
+	out.pacing_.cryDelays = std::move(*delays);
+	return out;
 }
 
 std::optional<sim::wild::Choice> BattlePlay::stepPockets(const Game &game, const input::Actions &pressed) {

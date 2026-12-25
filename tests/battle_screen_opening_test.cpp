@@ -173,6 +173,43 @@ void openingParts() {
 	PT_CHECK((apps::rowOf(party) == std::array{Fainted, Well, Status, Empty, Empty, Empty}));
 }
 
+// The delay before a cry (battle-view.md): its two bytes of each species' record, a file that ends early refused; and a
+// wild Pokémon's cry and line that much later, in the opening's step.
+void cryDelays() {
+	constexpr std::size_t kRecord = 0x59, kBack = 0x2B;
+	std::vector<std::uint8_t> records((assets::kLastSpecies + 1u) * kRecord);
+	records[41 * kRecord] = 10;
+	records[41 * kRecord + kBack] = 4;
+	const auto read = assets::cryDelays(records);
+	PT_CHECK(read && read->size() == assets::kLastSpecies + 1u && (*read)[41].front == 10 && (*read)[41].back == 4 && (*read)[40].front == 0);
+	for (const std::size_t size : {std::size_t{0}, kRecord - 1, kRecord, records.size() - 1}) {
+		PT_CHECK(!assets::cryDelays(std::span(records).first(size)));
+	}
+
+	apps::Pacing pacing;
+	PT_CHECK(apps::cryWait(pacing, 41, 1) == 0);  // no table
+	pacing.cryDelays = *read;
+	PT_CHECK(apps::cryWait(pacing, 41, 1) == 19 && apps::cryWait(pacing, 41, 0) == 7 && apps::cryWait(pacing, 40, 1) == 0);
+	PT_CHECK(apps::cryWait(pacing, assets::kLastSpecies + 1u, 1) == 0);
+	// The frames of the foe's cry and of its line's start, for a species that cries at once and for 41.
+	const auto begins = [&](std::uint16_t species) {
+		sim::battle::BattleState state = battle(sim::battle::Kind::Wild);
+		state.battlers[1].species = species;
+		apps::BattleScreen s = apps::openBattle(state, data(), text(), pacing);
+		apps::playOpening(s, {state.battlers[0]}, 1, text(), pacing);
+		std::array<std::uint32_t, 2> out{};
+		for (std::uint32_t f = 1; f < 1000 && out[1] == 0; ++f) {
+			(void)apps::stepBattleScreen(s, {}, pacing);
+			out[0] = s.cries.empty() ? out[0] : f;
+			out[1] = s.line ? f : 0;
+		}
+		return out;
+	};
+	const auto [cries, says] = begins(40);
+	const auto [later, saysLater] = begins(41);
+	PT_CHECK(cries != 0 && later == cries + 19 && says > cries && saysLater == says + 19);
+}
+
 void openingInPlay() {
 	const char *path = std::getenv("PT_ROM");
 	auto image = path != nullptr ? rom::Image::load(path) : std::unexpected(rom::Error{"PT_ROM not set"});
@@ -180,6 +217,8 @@ void openingInPlay() {
 		return;
 	}
 	const fs::Tree tree(*image);
+	const auto delays = assets::readCryDelays(tree);
+	PT_CHECK(delays && (*delays)[66].front == 10 && (*delays)[387].back == 13);  // view_battle_cry.py's
 	// Every ball a Pokémon can be in has its pictures, and both players have theirs.
 	const auto colors = apps::readBallColors(*image);
 	PT_CHECK(colors.has_value());

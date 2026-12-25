@@ -143,12 +143,12 @@ void playComers(DoubleScreen &screen, const BattleState &after, const BattleText
 		if (!foe) {
 			Beat go = line(text, pacing, kBattleBank, kGo, b, 0, name);
 			screen.own[place] = {.outLetters = go.out, .battler = b, .ofFour = true};
-			go.frames = go.out = go.out + (last ? kOutLettersToTurn : kOutLettersToOpen + kOutOpenToNext);
+			go.frames = go.out = go.out + (last ? kOutLettersToTurn : kOutLettersToOpen + kOutOpenToNext) + cryWait(pacing, in.species, b);
 			screen.beats.push_back({.kind = Beat::Kind::OwnSwitch, .side = b, .number = std::to_underlying(OwnSwitch::Part::ComesOut)});
 			screen.beats.push_back(go);
 			continue;
 		}
-		const std::uint32_t toNext = kNextLettersToOpen + (last ? kNextOpenToMenu : kNextOpenToNext);
+		const std::uint32_t toNext = kNextLettersToOpen + (last ? kNextOpenToMenu : kNextOpenToNext) + cryWait(pacing, in.species, b);
 		const auto &names = screen.trainerNames[trainerOf(screen, b)];
 		screen.beats.push_back({.kind = Beat::Kind::NextFoe, .side = b, .number = 1});
 		screen.beats.push_back(wait(kNextRowToLine));
@@ -324,13 +324,13 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 		}
 		return std::nullopt;
 	}
+	stepLateCries(screen);
 	for (const BattleOpening::Heard &now : {screen.nextFoes[0].step(), screen.nextFoes[1].step(), screen.own[0].step(), screen.own[1].step()}) {
 		for (const PannedSound &sounded : now.sounds) {
 			hear(screen.sounds, screen.panned, sound(sounded.sequence, sounded.pan));
 		}
 		for (const std::uint8_t b : now.cries) {
-			const Battler &out = screen.shown.battlers[b & 3];
-			(void)heard(screen, cry(cryOf(out), appearingCry(out), b));
+			appears(screen, screen.shown.battlers[b & 3], b, pacing);
 		}
 	}
 	// Sounds, cries and who comes in take no frame of their own: they happen with the beat after them.

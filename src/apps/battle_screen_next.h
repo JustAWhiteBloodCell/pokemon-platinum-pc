@@ -25,11 +25,12 @@ struct NextFoe {
 // The frames from the row's sound to the line, and from the line's last letter to the ball's opening and from there to
 // the menu.
 inline constexpr std::uint32_t kNextRowToLine = 24, kNextLettersToOpen = 96, kNextOpenToMenu = 86;
+// The waits after a Pokémon has come out are for one that cries at once: its species' delay (cryWait) is added.
 // From the answer to SHIFT's question that keeps the fighter to the row's sound.
 inline constexpr std::uint32_t kKeepToRow = 15;
 
 // In a double battle, from a ball's opening to the next one's row or line: after a foe's and after the player's side's.
-inline constexpr std::uint32_t kNextOpenToNext = 78, kOutOpenToNext = 102;
+inline constexpr std::uint32_t kNextOpenToNext = 78, kOutOpenToNext = 77;
 
 // The trainer's row as `state` has it: their party, the one that comes in changed places with the first.
 [[nodiscard]] std::array<RowBall, kRowBalls> nextRow(const sim::battle::BattleState &state);
@@ -54,7 +55,7 @@ struct OwnSwitch {
 
 // The frames from the last letter of the line that calls back to the next line, and from that one's to the menu or the
 // turn's first move.
-inline constexpr std::uint32_t kBackToOutLine = 104, kOutLettersToOpen = 76, kOutLettersToTurn = 189;
+inline constexpr std::uint32_t kBackToOutLine = 104, kOutLettersToOpen = 76, kOutLettersToTurn = 164;
 
 // `ball` is what the one going back or coming out is in.
 void stageOwnSwitch(BattleStage &stage, const OwnSwitch &own, const OpeningArt &art, std::uint16_t ball);

@@ -7,8 +7,8 @@ namespace pt::apps {
 
 namespace {
 
-// From the line's last letter: the row begins to fade, a sixteenth a pass. From the ball's opening: the HP box comes.
-constexpr std::uint32_t kLettersToFade = 9, kOpenToBox = 29;
+// From the line's last letter: the row begins to fade, a sixteenth a pass. From the ball's opening: the cry and the HP box come.
+constexpr std::uint32_t kLettersToFade = 9, kOpenToBox = 29, kOpenToCry = 19;
 
 // The player's switch. From the last letter of the line that calls back: the sound; from that: the ball's colour washes
 // the fighter, a sixteenth a pass, the open ball stands before it, it shrinks into it, and its HP box leaves.
@@ -90,7 +90,7 @@ BattleOpening::Heard NextFoe::step() {
 	if (*frames == at.opens) {
 		out.sounds.push_back({kBallOpenSound, kCryPanFoe, {}});
 	}
-	if (*frames == at.opens + kGrownAt) {
+	if (*frames == at.opens + kOpenToCry) {
 		out.cries.push_back(battler);
 	}
 	return out;

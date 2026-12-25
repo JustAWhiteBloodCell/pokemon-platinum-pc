@@ -54,9 +54,10 @@ struct BattleOpening {
 
 // The frames of an opening's steps that the lines wait for: until the rows come and until the first line of a
 // trainer's battle, until a wild Pokémon stands there and until its line, and from a throw to the menu.
-inline constexpr std::uint32_t kRowsAt = 97, kRowsToLine = 3, kStandsAt = 121, kStandsToLine = 59, kThrowToMenu = 216;
+inline constexpr std::uint32_t kRowsAt = 97, kRowsToLine = 3, kStandsAt = 121, kStandsToLine = 59, kThrowToMenu = 191;
+// Those after a Pokémon stands there are for one that cries at once: its species' delay (cryWait) is added.
 // From the start of the foe's trainer's line about their Pokémon to the player's own.
-inline constexpr std::uint32_t kFoeSendsOut = 162;
+inline constexpr std::uint32_t kFoeSendsOut = 149;
 
 // A row's balls from a party's: eggs and empty places are left out, and the rest move up.
 [[nodiscard]] std::array<RowBall, kRowBalls> rowOf(const std::vector<sim::battle::Battler> &party);
