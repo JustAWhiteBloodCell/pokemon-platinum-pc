@@ -210,7 +210,7 @@ public:
 	void showWalkways(std::optional<script::Walkways> shown) { shownWalkways_ = shown; }
 	// Draws the Pastoria Gym's water at this height (script::waterHeight), from now on; none draws none.
 	void showGymWater(std::optional<std::int32_t> shown) { shownWater_ = shown; }
-	// The Canalave Gym's floors and lifts to draw (sim::map_block::gymModels); none elsewhere.
+	// The Canalave Gym's floors and lifts to draw, or the Great Marsh's tram (Game::gymModels); none elsewhere.
 	void showGymModels(std::vector<sim::map_block::GymModel> shown) { shownModels_ = std::move(shown); }
 	// The Distortion World's floating floors and lifts to draw (Game::floating); none elsewhere.
 	void showFloating(std::vector<sim::distortion::Floating> shown) { shownFloating_ = std::move(shown); }
@@ -262,6 +262,9 @@ public:
 
 private:
 	// One picture of a character: a billboard's quad, leaning back with the camera, or a model standing upright.
+	// Whose colors a lit material shows (field-light.md, The row's colors): the light's, as people do; those the
+	// zone's scenery shows; or its own.
+	enum class LitBy : std::uint8_t { Field, Zone, Own };
 	struct Frame {
 		struct Part {
 			std::uint32_t first = 0, count = 0;  // indices
@@ -275,6 +278,7 @@ private:
 		std::vector<std::uint32_t> indices;
 		std::vector<Part> parts;
 		bool billboard = true;
+		LitBy litBy = LitBy::Field;
 	};
 	// A model that moves by itself, with its poses' textures.
 	struct MoverModel {

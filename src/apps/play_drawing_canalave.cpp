@@ -2,7 +2,8 @@
 #include "apps/play_parts.h"
 #include "assets/zone.h"
 
-// The Canalave Gym's floors and lifts (docs/re/map-blocks.md, What is drawn).
+// The Canalave Gym's floors and lifts (docs/re/map-blocks.md, What is drawn) and the Great Marsh's tram
+// (docs/re/script-commands/500-599.md, Command 527).
 
 namespace pt::apps {
 
@@ -32,6 +33,7 @@ rom::Result<void> PlayDrawing::drawGymModels(std::uint16_t zone) {
 					return std::unexpected(frame.error());
 				}
 				made = std::move(*frame);
+				made.litBy = LitBy::Own;  // field-light.md, The row's colors
 			}
 			found = gymModelFrames_.emplace(shown.model, std::move(made)).first;
 		}

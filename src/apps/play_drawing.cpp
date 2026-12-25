@@ -518,6 +518,7 @@ rom::Result<bool> PlayDrawing::upload(Prepared &prepared, std::optional<std::chr
 				if (!frame) {
 					return std::unexpected(frame.error());
 				}
+				frame->litBy = LitBy::Zone;
 				poses[k].push_back(std::move(*frame));
 			}
 		}
@@ -611,10 +612,11 @@ void PlayDrawing::setTime(std::uint8_t hour, std::uint8_t minute, std::uint8_t s
 
 std::vector<render::Vertex> PlayDrawing::shown(const Frame &frame) const {
 	std::vector<render::Vertex> out = frame.vertices;
+	const bool replaced = frame.litBy == LitBy::Field || (frame.litBy == LitBy::Zone && light_.onZone);
 	for (std::size_t i = 0; i < frame.lit.size(); ++i) {
 		if (assets::isLit(frame.lit[i])) {
 			const assets::ZoneVertex &v = frame.lit[i];
-			out[i].color = assets::lit(frame.billboard ? assets::facingCamera(v, light_) : v, light_, true);
+			out[i].color = assets::lit(frame.billboard ? assets::facingCamera(v, light_) : v, light_, replaced);
 		}
 	}
 	return out;

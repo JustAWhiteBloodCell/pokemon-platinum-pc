@@ -59,6 +59,7 @@ color with the row's four; the rest is the explainer's reading.
 | The same | on the map and its buildings only with set 0 or 3 |
 | The map and its buildings keep the model's own colors | with set 1 and 2: rooms and caves |
 | The material's light bits still say which lights reach it | also with set 1 and 2 |
+| The Great Marsh's tram keeps its own colors, with set 0 | `confirmed` by eye and by 24 pixels, 2026-12-25: the game's picture beside ours with either colors; the engine takes the same for the Canalave Gym's lifts (`guess`) |
 
 ## Directions
 
