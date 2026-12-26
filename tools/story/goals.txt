@@ -225,6 +225,7 @@ goal var 0x4002 1
 	at 6 7 d
 goal
 	nurse 48 8 6 u  # down the road, not up it
+	grass 353 298 721 u
 	to 350
 	to 351
 	at 6 11 d
@@ -289,6 +290,7 @@ goal var 0x40F5 1
 stretch  # Veilstone City, its gym
 goal badge 2
 	nurse 134 8 6 u
+	grass 382 641 599 u  # Route 210 is not reached from here
 	heal
 	to 132
 	to 133  # its bags are in their places at each visit; the pushes that open a way through
