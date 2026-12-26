@@ -349,7 +349,16 @@ Result<void> wakeAfter(Context &c, std::uint8_t target, Action &) {
 	return {};
 }
 
-const std::array<std::pair<Effect, AfterHit>, 10> kAfterHits{{
+// Struggle's cost: a quarter of the user's maximum HP, at least 1, before the hit's pass (battle-moves.md, Struggle).
+Result<void> struggleCost(Context &c, std::uint8_t, Action &a) {
+	Battler &self = c.state.battlers[c.who];
+	a.recoiled = std::min(std::max<std::uint16_t>(1, self.maxHp / kStruggleShare), self.hp);
+	self.hp = static_cast<std::uint16_t>(self.hp - a.recoiled);
+	return {};
+}
+
+const std::array<std::pair<Effect, AfterHit>, 11> kAfterHits{{
+	{Effect::Struggle, struggleCost},
 	{Effect::RapidSpin, spinAfter},
 	{Effect::WakeUpSlap, wakeAfter},
 	{Effect::Drain, drainAfter},
@@ -633,7 +642,7 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 			s.rng.next();
 		}
 		a.hit = false;
-	} else if (m.effect == Effect::NeverMiss || m.effect == Effect::VitalThrow) {
+	} else if (m.effect == Effect::NeverMiss || m.effect == Effect::VitalThrow || m.effect == Effect::Struggle) {
 		a.hit = !shielded(c, target, m);  // no accuracy draw (battle-moves.md, Swift; Vital Throw)
 	} else {
 		auto hit = aimHits(c, target, m);
@@ -681,6 +690,14 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		}
 		if (behindSubstitute(s, c.who, target)) {
 			hitSubstitute(s, target, *d);
+			if (m.effect == Effect::Struggle) {  // the cost is paid here too: not measured
+				if (auto r = struggleCost(c, target, a); !r) {
+					return r;
+				}
+				if (auto r = knockedOut(s, c.who, c.data, c.turn); !r) {
+					return r;
+				}
+			}
 			pass(s);
 			c.turn.actions.push_back(a);
 			return {};
@@ -695,6 +712,7 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		if (auto r = afterHit(c, target, a); !r) {
 			return r;
 		}
+		const bool spent = a.recoiled != 0 && self.hp == 0;
 		if (auto r = secondary(c, target, a); !r) {
 			return r;
 		}
@@ -703,6 +721,11 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		}
 		if (auto r = fainted(c, target); !r) {
 			return r;
+		}
+		if (spent) {  // by its recoil or Struggle's cost: `fainted` leaves a user that was down before it
+			if (auto r = knockedOut(s, c.who, c.data, c.turn); !r) {
+				return r;
+			}
 		}
 		pass(s);
 	}

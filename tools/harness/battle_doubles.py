@@ -1730,6 +1730,32 @@ MULTI = False   # the case being run is a multi battle's
 SLOTS: dict[int, int] = {}   # each player battler's party slot, read while it stands: a fainted battler's byte changes
 
 
+# Struggle (165) in a double battle: one battler with no PP left, 200 HP each, so its cost fells it on the fourth use
+# (battle-moves.md, Struggle).
+CASES.update({f"struggle-{who}-{k}": Case((0xD1000000 + 0x2F4051F * k + 0x51F2B3 * who) & 0xFFFFFFFF, 5,
+                                          {**PLAIN, **LONG, (who, PP): bytes(4)})
+              for who in range(4) for k in range(3)})
+# SonicBoom (49) and Comet Punch (4) at Ghosts, which they cannot touch: by battler 0, 1 or 3 at both of the other side
+# (battle.md, A type it cannot touch).
+CASES.update({f"ghosts-{move}-{who}-{k}": Case((0xD2000000 + 0x2F4051F * k + 0x51F2B3 * who + 0x10001 * move) & 0xFFFFFFFF, 4,
+                                               {**PLAIN, **LONG, **moves(who, move, move if who == 0 else 0),
+                                                **{(b, TYPES): bytes((GHOST, GHOST)) for b in ((1, 3) if who == 0 else (0, 2))}})
+              for move in (49, 4) for who in (0, 1, 3) for k in range(2)})
+# A trainer's Comet Punch beside Tackle, or beside Gust, which a Ghost can take, with battler 0 a Ghost and battler 2 not:
+# the AI scores it at both (battle.md, Multi-hit and level damage in the trainer's scoring).
+CASES.update({f"ghosts-ai-{who}-{k}": Case((0xD4000000 + 0x2F4051F * k + 0x51F2B3 * who) & 0xFFFFFFFF, 4,
+                                           {**PLAIN, **LONG, **moves(who, 4, 33 if k % 2 else 16),
+                                            (0, TYPES): bytes((GHOST, GHOST))}) for who in (1, 3) for k in range(4)})
+# Take Down's recoil that knocks its user out, each of the four in turn (battle-moves.md, Recoil).
+CASES.update({f"recoil-down-{who}-{k}": Case((0xD6000000 + 0x2F4051F * k + 0x51F2B3 * who) & 0xFFFFFFFF, 3,
+                                             {**PLAIN, **LONG, **moves(who, 36, 36 if who % 2 == 0 else 0),
+                                              (who, HP): u16(1), (who, SPEED): u16(99)}) for who in range(4) for k in range(2)})
+# SonicBoom by battler 1 at two battlers with just the HP it takes, or with less (battle.md, Fixed damage).
+CASES.update({f"boom-down-1-{k}": Case((0xD3000000 + 0x2F4051F * k + 0x51F2B3) & 0xFFFFFFFF, 3,
+                                       {**PLAIN, **LONG, **moves(1, 49),
+                                        **{(b, HP): u16(20 - 9 * (k % 2)) for b in (0, 2)}}) for k in range(4)})
+
+
 def growth(n: Nds, i: int) -> list[int]:
 	"""A player battler's party entry, in the battle's copy of the party: its experience, effort values and original
 	trainer's id (saves.md, Party entry); zeros for the trainers' battlers and a multi battle's partner."""

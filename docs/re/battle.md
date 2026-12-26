@@ -949,6 +949,7 @@ after the hit and one at the end. The trainer's scoring estimates it at 20, as a
 | Battle | Cases | Confidence |
 |---|---|---|
 | Doubles | `battle_doubles.py`'s sonic cases, battler 2's SonicBoom and Magnemite's beside Tackle under flags 0 and 7 (chosen 39 times in 42), with Ralts's Teleport beside Tackle: 6 cases, 42 of 42 turns | `confirmed` |
+| Doubles, a battler knocked out | the boom-down cases, battler 1's SonicBoom at battlers with 20 or 11 HP: the passes after a faint as any hit's. 4 cases, 8 of 8 turns the same | `confirmed` |
 | Singles | `battle_turns.py`'s sonic cases, the player's SonicBoom against the wild Starly, and the trainer's Pokémon's beside Tackle under flags 0x23 (where flag 1's −1 for the weaker Tackle made it choose SonicBoom every turn): 9 cases, 72 of 72 turns the same | `confirmed` |
 
 **Effect 41** is the same script for 40 HP. Dragon touches every type. The AI estimates it at 40, by the move's
@@ -1257,8 +1258,10 @@ flags 0x83 (0, 1, 7), at full HP and with the player at 9 HP, and Night Shade un
 turns the same. With the −1 taken on a knock-out too, fx-shade-low2's second turn differs: Tackle (estimated 4) and
 Night Shade (5) both knock out the player at 4 HP, and the game used Tackle. The fx cases never chose Fury Attack
 (Tackle's estimate is higher); the doubles other-foes-b cases did, under flags 0 and 7 (battle-doubles.md, Double
-battles: other moves at one foe). Refused: a multi-hit move at a target it cannot touch, a multi-hit or level-damage
-move at Wonder Guard, and effect 87 on other move ids.
+battles: other moves at one foe). At a target it cannot touch a multi-hit move is
+scored as any damaging move: `confirmed` by the ghosts-ai cases (`battle_doubles.py`), 8 cases, 32 of 32 turns the same, the
+move at the Ghost never chosen. Refused: a multi-hit or level-damage move at Wonder Guard, and effect 87 on
+other move ids.
 
 ### Flag 1's type reading
 
@@ -2423,7 +2426,7 @@ What the battle's last screens draw, and the money message's text, are not follo
 
 ## A type it cannot touch
 
-In a single battle, and in a double battle for a move played as one hit:
+In a single and a double battle:
 
 | Move | Draws | Then |
 |---|---|---|
@@ -2435,12 +2438,11 @@ In a single battle, and in a double battle for a move played as one hit:
 | Cases | What they play | Same | With a wrong rule |
 |---|---|---|---|
 | immune | the wild Starly's Earthquake and Mud-Slap at a Flying player and at a player with Levitate, its Lick at a Normal player, its Thunder Shock at a Ground player, and the player's Tackle at a Ghost Starly | 27 cases, 162 of 162 turns | Levitate not holding: 132 of 137; no draws at such a target: 0 of 27 |
+| ghosts (`battle_doubles.py`) | in a double battle, SonicBoom and Comet Punch by battler 0, 1 or 3 at Ghosts | 12 cases, 48 of 48 turns | |
 | immune2 | the player's Double Kick and Fury Attack at a Ghost Starly, and the Starly's Selfdestruct at a Ghost player | 18 cases, 81 of 81 turns | no draws at such a target: 9 of 21 |
 
-**Not measured, refused by the engine:**
-- a move of several strikes or fixed damage at such a target in a double battle (Selfdestruct's moves there are played as
-  in a single battle, not measured);
-- Levitate against a user with Mold Breaker.
+**Not measured:** Selfdestruct's moves at such a target in a double battle, played as in a single one, and Levitate against a
+user with Mold Breaker, refused.
 
 ## The engine's turn
 

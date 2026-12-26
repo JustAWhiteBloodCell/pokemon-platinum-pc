@@ -351,11 +351,8 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	if (e == Effect::MultiHit && self.ability == Ability::SkillLink) {
 		return fail("battle: the trainer AI with Skill Link and a multi-hit move is not measured");
 	}
-	if (((e == Effect::MultiHit || e == Effect::DoubleHit) && untouched(m, target, data.types)) ||
-	    ((e == Effect::MultiHit || e == Effect::DoubleHit || fixedAmount(m)) &&
-	     target.ability == Ability::WonderGuard)) {
-		return fail("battle: the trainer AI with a multi-hit or level-damage move at a target it cannot touch, or at "
-		            "Wonder Guard, is not measured");
+	if ((e == Effect::MultiHit || e == Effect::DoubleHit || fixedAmount(m)) && target.ability == Ability::WonderGuard) {
+		return fail("battle: the trainer AI with a multi-hit or level-damage move at Wonder Guard is not measured");
 	}
 	// Counter and Mirror Coat: flag 0's immunity and Wonder Guard tests (battle-moves.md, Counter and Mirror
 	// Coat)

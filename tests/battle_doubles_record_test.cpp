@@ -458,7 +458,9 @@ void gamesTurns() {
 			for (std::uint8_t e : {std::uint8_t{1}, std::uint8_t{3}}) {
 				if (was[e] > 0 && t->trainerItem[e] == 0 && !t->switchedIn[e]) {
 					++choices;
-					if (t->enemy[e / 2].slot != want.slots[e] || (!locked[e] && t->enemy[e / 2].target != want.targets[e])) {
+					// a battler that struggles keeps the word's first slot
+					const std::uint8_t slot = t->enemy[e / 2].slot == kStruggleSlot ? std::uint8_t{0} : t->enemy[e / 2].slot;
+					if (slot != want.slots[e] || (!locked[e] && t->enemy[e / 2].target != want.targets[e])) {
 						ok = false;
 						why += std::format(" enemy {} chose {}>{} for {}>{};", e, t->enemy[e / 2].slot,
 						                   t->enemy[e / 2].target, want.slots[e], want.targets[e]);

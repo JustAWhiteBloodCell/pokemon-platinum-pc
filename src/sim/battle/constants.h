@@ -220,6 +220,7 @@ enum class Effect : std::uint16_t {
 	RecoilThird = 198,       // Brave Bird: a third of the HP lost back
 	MetalBurst = 227,  // 15/10 of the last hit the user took this turn, at its dealer
 	LowerOwnDefences = 229,  // Close Combat: the user's defence, then special defence, one stage down
+	Struggle = 254,
 	FireFang = 273,
 	IceFang = 274,
 	ThunderFang = 275,

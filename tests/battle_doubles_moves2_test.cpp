@@ -581,3 +581,63 @@ void switchesByChoice() {
 	PT_CHECK(refused([](BattleState &, TurnInput &input) { input.swaps[0]->hp = 0; }, in(0)));
 	PT_CHECK(refused([](BattleState &t, TurnInput &) { t.multi = true; }, in(1)));  // the partner's
 }
+
+// Struggle in a double battle (battle-moves.md, Struggle): a foe with no PP draws nothing as it chooses; the user hits a
+// foe drawn as it moves, whatever it chose, and pays a quarter of its maximum HP.
+void struggling() {
+	Data d = data();
+	d.moves.resize(std::max<std::size_t>(d.moves.size(), raw(MoveId::Struggle) + 1u));
+	d.moves[raw(MoveId::Struggle)] = mv(raw(Effect::Recoil), raw(MoveKind::Physical), 50, raw(Target::Chosen));
+	d.moves[raw(MoveId::Struggle)].accuracy = 0;
+	for (const std::uint8_t who : {std::uint8_t{0}, std::uint8_t{1}}) {
+		std::set<std::uint8_t> struck;
+		for (std::uint32_t seed = 0; seed < 8; ++seed) {
+			BattleState s = four(20, 10, 19, 9, 0x57A6 + 0x1F35u * seed);
+			s.battlers[who].pp = {};
+			if (who == 1) {
+				BattleState choosing = s;
+				const auto c = chooseEnemy(choosing, 1, d);
+				PT_CHECK(c && c->slot == kStruggleSlot && choosing.rng.state == s.rng.state);
+			}
+			const auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+			const auto a = actionBy(t, who);
+			PT_CHECK(a && a->move == raw(MoveId::Struggle) && a->hit && a->recoiled == s.battlers[who].maxHp / 4);
+			if (a) {
+				struck.insert(a->target);
+			}
+		}
+		PT_CHECK((struck == (who == 0 ? std::set<std::uint8_t>{1, 3} : std::set<std::uint8_t>{0, 2})));
+		// its cost at its last HP: down as from a hit, its stages with it
+		BattleState s = four(20, 10, 19, 9, 0x57A6);
+		s.battlers[who].pp = {};
+		s.battlers[who].hp = 1;
+		s.battlers[who].stages[Speed] = kMaxStage;  // before any hit of the others
+		PT_CHECK(step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value());
+		PT_CHECK(s.battlers[who].hp == 0 && s.battlers[who].stages[Speed] == kNeutralStage && !s.over);
+	}
+}
+
+// A move of fixed damage and one of several strikes at a type they cannot touch, in a double battle (battle.md, A type it
+// cannot touch): played, with no damage.
+void ghostsUntouched() {
+	Data d = data();
+	d.types.rows.push_back({raw(Type::Normal), raw(Type::Ghost), 0});
+	constexpr std::uint16_t kMove = 95;  // not a number of the ROM's
+	for (const Effect effect : {Effect::SonicBoom, Effect::MultiHit}) {
+		d.moves[kMove] = mv(raw(effect), raw(MoveKind::Physical), 18, raw(Target::Chosen));
+		BattleState s = four(20, 10, 19, 9, 0x6057);
+		s.battlers[0].moves = {kMove, 0, 0, 0};
+		s.battlers[1].types = {raw(Type::Ghost), raw(Type::Ghost)};
+		const auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 3}}}, d);
+		const auto a = actionBy(t, 0);
+		PT_CHECK(a && a->target == 1 && a->damage == 0 && s.battlers[1].hp == s.battlers[1].maxHp);
+	}
+	// and SonicBoom at the last HP of one it does touch (battle.md, Fixed damage)
+	d.moves[kMove] = mv(raw(Effect::SonicBoom), raw(MoveKind::Physical), 1, raw(Target::Chosen));
+	BattleState s = four(20, 10, 19, 9, 0x6057);
+	s.battlers[0].moves = {kMove, 0, 0, 0};
+	s.battlers[1].hp = 11;
+	const auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 3}}}, d);
+	const auto a = actionBy(t, 0);
+	PT_CHECK(a && a->damage == 11 && s.battlers[1].hp == 0 && !s.over);
+}

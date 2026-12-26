@@ -43,6 +43,8 @@ void rodShown();
 void touchReturned();
 void touchEachStrike();
 void spentBySpite();
+void struggling();
+void ghostsUntouched();
 void partnersHealBell();
 void speciesGuess();
 void digDoubles();

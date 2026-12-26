@@ -76,7 +76,10 @@ test).
 **A knock-out.** Recoil may bring its user to 0 HP: it faints as from a hit. When the first mover falls so and the
 battle goes on, the other's move goes at no target: only its PP is spent. `confirmed`: `battle_turns.py`'s
 recoilfaint cases, a user at 5 HP in a wild battle, on either side, and in a trainer's with a member behind: 11 cases,
-32 of 32 turns the same. Both falling at once is not measured.
+32 of 32 turns the same. Both falling at once is not measured. In a double battle too, before the hit's pass: `confirmed`
+by `battle_doubles.py`'s recoil-down cases, each of the four in turn at 1 HP: 8 cases, 20 of 24 turns the same, the other
+4 in the HP of a level gained under a forced highest HP. With that faint left out the same four
+turns also miss the experience it gives.
 
 **The trainer's AI.** `confirmed` by `battle_turns.py`'s recoil-ai and recoil-low cases: the trainer's Pokémon with
 Take Down and Tackle at full HP and at a fifth, under flags 0x01, 0x03, 0x07 and 0x87: 38 cases, 131 of 131 turns the
@@ -1027,7 +1030,7 @@ them to a faint at the turn's end.
 | The trainer's: with no AI at all: no setup draws, no script, no pick |
 | A hit with no accuracy draw and no type, so no type factor and no same-type bonus |
 | The critical-hit and random-factor draws, the damage, then its user loses a quarter of its maximum HP, at least 1 |
-| The cost may knock the user out, after the target |
+| The cost is paid before the hit's pass, and may knock the user out, after the target. In a double battle that pass is then a fallen battler's |
 | No PP is spent |
 
 Evidence: `battle_turns.py`'s struggle cases, the player's, the wild Starly's and the trainer's battler with no PP,
@@ -1045,7 +1048,22 @@ Evidence: `battle_turns.py`'s struggle cases, the player's, the wild Starly's an
 12 cases, 60 of 60 turns the same; scored as a usable slot, 14 of 26, 12 refused. The struggle and barred cases find
 the first mover by the first HP to fall when a side has no PP, as Struggle spends none.
 
-**Not measured, refused by the engine:** Struggle in a double battle and under Encore. `likely`, from the explainer's
+**In a double battle** its user hits a foe drawn as it moves, as Petal Dance's, at the start of its action, though
+move 165's record names one chosen foe. `confirmed` by
+`battle_doubles.py`'s `struggle-` cases, one of the four battlers with no PP and all at 200 HP: 12 cases, 49 of
+60 turns the same. The other 11 differ only in the HP of a battler that gained a level under the case's forced highest HP
+([battle-doubles.md](battle-doubles.md#the-old-records-what-still-differs)). With the target not
+drawn, 95 turns of the file's 148 are the same and not 137; with no cost, 95; with the cost's faint left out, 133.
+
+| Rule |
+|---|
+| The player's: FIGHT asks for no move and no target |
+| A trainer's: nothing is drawn as it chooses, not even the first pick; the recorded target is 0 |
+| Then the critical hit, the random factor, the damage and the quarter of the user's maximum HP, with no accuracy draw |
+
+Not measured there: a user with one foe left (the engine draws nothing then, as for Petal Dance) and a wild one's.
+
+**Not measured, refused by the engine:** Struggle under Encore. `likely`, from the explainer's
 reading: a semi-invulnerable target still dodges it, Protect stops it with no cost, and Encore, Disable, Mimic and
 Sketch refuse it.
 

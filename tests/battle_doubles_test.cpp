@@ -675,6 +675,8 @@ int main() {
 	touchReturned();
 	touchEachStrike();
 	spentBySpite();
+	struggling();
+	ghostsUntouched();
 	partnersHealBell();
 	speciesGuess();
 	digDoubles();

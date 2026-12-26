@@ -244,9 +244,6 @@ Result<void> playMultiHit(Context &c) {
 	Battler &foe = s.battlers[target];
 	Action a = actionOf(c, target);
 	const bool untouchedFoe = unhurt(c.move, foe, c.data.types);
-	if (untouchedFoe && s.count == kDoubleCount) {
-		return untouchable(c, target);
-	}
 	const std::uint32_t count = strikes(c);
 	for (std::uint32_t i = 0; i < count && foe.hp > 0; ++i) {
 		auto drawn = s.criticals ? criticalHit(s, c.who, target, c.move) : Result<bool>(false);
@@ -423,9 +420,6 @@ Result<void> playFixed(Context &c) {
 	}
 	a.hit = *hit;
 	if (unhurt(c.move, foe, c.data.types)) {
-		if (s.count == 4) {
-			return untouchable(c, target);
-		}
 		c.turn.actions.push_back(a);  // no effect, and no pass after it, as a damaging move's (battle.md, Fixed damage)
 		pass(s);
 		return {};
@@ -438,10 +432,6 @@ Result<void> playFixed(Context &c) {
 			return r;
 		}
 		a.damage = taken(c, target, fixed);
-		if (a.damage == foe.hp && s.count == 4) {
-			return fail(std::format("battle: a faint from fixed damage in a double battle is not measured (battler {})",
-			                        target));
-		}
 		strike(c, target, a.damage);
 		if (auto r = fainted(c, target); !r) {
 			return r;

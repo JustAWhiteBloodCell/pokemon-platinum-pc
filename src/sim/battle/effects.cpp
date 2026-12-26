@@ -163,27 +163,17 @@ Result<void> underGravity(const BattleState &state, std::uint8_t who, std::uint1
 }
 
 // Struggle (battle-moves.md, Struggle): a hit with no accuracy draw and no type, so no type factor and no
-// same-type bonus; then its user loses a quarter of its maximum HP, at least 1, which may knock it out after
-// the target.
+// same-type bonus, with its cost after it (`struggleCost`).
 Result<void> playStruggle(Context &c) {
 	Move hit = c.move;
 	hit.type = raw(Type::Typeless);
-	hit.effect = raw(Effect::NeverMiss);
+	hit.effect = raw(Effect::Struggle);
 	Context struck{.state = c.state, .who = c.who, .choice = c.choice, .move = hit, .data = c.data,
 	               .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
 	               .previous = c.previous};
 	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
 	if (auto r = hitOne(struck, target); !r) {
 		return r;
-	}
-	Action &a = c.turn.actions.back();
-	if (a.hit) {
-		Battler &self = c.state.battlers[c.who];
-		a.recoiled = std::min(std::max<std::uint16_t>(1, self.maxHp / kStruggleShare), self.hp);
-		self.hp = static_cast<std::uint16_t>(self.hp - a.recoiled);
-		if (auto r = knockedOut(c.state, c.who, c.data, c.turn); !r) {
-			return r;
-		}
 	}
 	pass(c.state);
 	return {};
@@ -302,8 +292,8 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
                  const std::array<std::uint8_t, 4> &speedOrder, Turn &turn) {
 	Battler &self = state.battlers[who];
 	const bool struggling = choice.slot == kStruggleSlot;
-	if (struggling && (state.encored[who] != 0 || state.count != 2)) {
-		if (auto r = unmeasured(data, "battle: Struggle under Encore or in a double battle is not measured"); !r) {
+	if (struggling && state.encored[who] != 0) {
+		if (auto r = unmeasured(data, "battle: Struggle under Encore is not measured"); !r) {
 			return r;
 		}
 	}
@@ -326,8 +316,8 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 		return g;
 	}
 	// A move at a random foe draws it as the action starts, before the checks that may stop the move (battle-moves.md,
-	// Petal Dance).
-	if (state.count == kDoubleCount && m.target == Target::RandomFoe) {
+	// Petal Dance). Struggle does too, though its record names one chosen foe (battle-moves.md, Struggle).
+	if (state.count == kDoubleCount && (struggling || m.target == Target::RandomFoe)) {
 		choice.target = pickFoe(state, who);
 	}
 	const bool away = hiddenAway(self, data);
