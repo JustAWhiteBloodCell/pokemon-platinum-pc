@@ -259,6 +259,9 @@ public:
 	[[nodiscard]] rom::Result<bool> eraseMail(std::uint8_t record, std::uint8_t papers = 1);
 	[[nodiscard]] rom::Result<void> giveMail(std::uint8_t record, std::uint8_t member);
 	[[nodiscard]] rom::Result<void> closeMailbox();
+	// 177's records (docs/design/hall-records.md): the entries of the save as it was last written; and its screen closes.
+	[[nodiscard]] rom::Result<std::vector<formats::FameEntry>> fameRecords() const;
+	[[nodiscard]] rom::Result<void> closeHall();
 	// A letter written for a party member, whose paper it holds from now on (its old item goes to the bag): the paper
 	// comes out of the bag, or out of the mailbox's record, which is emptied. And a member's letter sent to the mailbox.
 	[[nodiscard]] rom::Result<void> writeMail(const WrittenMail &written);

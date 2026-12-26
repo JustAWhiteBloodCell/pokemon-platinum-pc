@@ -39,6 +39,9 @@ apps::AudioCue cueOf(apps::AudioCues &cues, const apps::Game &game, const HeardS
 	if (did.menu && s.menus.hatchCry()) {
 		cue.cries.push_back(*s.menus.hatchCry());
 	}
+	if (did.menu && s.menus.hallCry()) {
+		cue.cries.push_back(*s.menus.hallCry());
+	}
 	if (s.menus.credits()) {
 		cue.battle = apps::kCreditsMusic;
 	}

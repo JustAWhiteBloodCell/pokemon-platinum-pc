@@ -24,6 +24,7 @@
 #include "apps/credits_screen.h"
 #include "apps/fame_screen.h"
 #include "apps/fame_screen_save.h"
+#include "apps/hall_records.h"
 #include "apps/party_screen_contest.h"
 #include "apps/party_screen_team.h"
 #include "apps/contest_view.h"
@@ -283,22 +284,20 @@ public:
 	// A field move picked in the member menu since the last call, and the member: the caller asks the game's check
 	// (Game::checkUse) and answers with answerUse.
 	[[nodiscard]] std::optional<std::pair<sim::PartyUse, std::uint8_t>> takeUse() { return std::exchange(picked_, std::nullopt); }
-	// Allowed closes every menu, the caller then making the use (Game::use); another answer keeps the member menu
-	// open, without the game's message (O97).
+	// Allowed closes every menu, the caller then making the use (Game::use); another keeps the member menu open (O97).
 	void answerUse(sim::UseCheck check);
-	// Fly allowed for member `slot`: the party screen fades and the town map opens (town-map.md, Fades); the menus have
-	// every frame of it but those after the map's A, when the field runs under the map's way out. B on it brings the
-	// party screen back.
+	// Fly allowed for member `slot`: the town map opens (town-map.md, Fades). The menus have every frame of it but those
+	// after the map's A, when the field runs under its way out. B on it brings the party screen back.
 	[[nodiscard]] rom::Result<void> flyFrom(const Game &game, std::uint8_t slot);
 	// The town Fly chose on the map since the last call, and the member: the caller makes the use (Game::use).
 	[[nodiscard]] std::optional<std::pair<std::uint8_t, sim::Location>> takeFly() { return std::exchange(flight_, std::nullopt); }
-	// 170's Town Map to look at closed since the last call (town-map.md, In play): the caller closes the script's
-	// screen (Game::closeTownMapView).
+	// 170's Town Map to look at closed since the last call (town-map.md, In play; Game::closeTownMapView).
 	[[nodiscard]] bool takeTownMapViewed() { return std::exchange(townMapViewed_, false); }
 	// 517's Geonet while it is open, and once it closed the place registered on it, if any (Game::closeGeonet).
 	[[nodiscard]] const std::optional<GeonetScreen> &geonet() const { return geonet_; }
 	[[nodiscard]] MailboxMenu &mailbox() { return mailbox_; }  // 435's mailbox (docs/design/mail.md)
 	[[nodiscard]] LetterMenus &letters() { return mail_; }  // and the letters written, read and taken over any menu
+	[[nodiscard]] HallMenus &hall() { return hall_; }  // 177's Hall of Fame records (docs/design/hall-records.md)
 	[[nodiscard]] ScratchMenu &scratch() { return scratch_; }  // 738's scratch cards (Game::closeScratchCards)
 	// 278's contest record while open, and once closed (Game::closeContestRecord).
 	[[nodiscard]] bool contestRecordOpen() const { return recordPicture_.has_value(); }
@@ -418,13 +417,13 @@ public:
 	}
 	[[nodiscard]] bool takeBoxesEnded() { return std::exchange(boxesEnded_, false); }
 	// 176's Hall of Fame scene while the game clear shows it (field-menus.md, The Hall of Fame), the cry its last step
-	// started, and whether it has ended. The credits follow it (The credits), and after them the game resets to the
-	// title.
+	// started, and whether it has ended. The credits follow it (The credits), and then the reset to the title.
 	[[nodiscard]] const std::optional<FameScreen> &fame() const { return fame_; }
 	[[nodiscard]] const std::optional<CreditsScreen> &credits() const { return credits_; }
 	// The save's screen between them (The game clear's save): no music plays while it shows.
 	[[nodiscard]] const std::optional<ClearSaveScreen> &clearSave() const { return clearSave_; }
 	[[nodiscard]] std::optional<std::uint16_t> fameCry() const { return fame_ ? fame_->cry() : std::nullopt; }
+	[[nodiscard]] std::optional<std::uint16_t> hallCry() const { return hall_.screen.cry(); }  // 177's, of its last step
 	[[nodiscard]] bool fameEnded() const { return fameEnded_; }
 	// The credits have ended: the game resets to the title (The credits).
 	[[nodiscard]] bool creditsEnded() const { return creditsEnded_; }
@@ -731,11 +730,12 @@ private:
 	std::shared_ptr<const render::Texture> cardTexture_;
 	// Fly's town map: its tables and pictures, the question (bank 615 entry 0), the menus it hid, and what it chose.
 	rom::Result<void> scratchOverlay(render::Renderer &renderer), mailboxOverlay(render::Renderer &renderer);
-	// Letters over the other menus (mail_menus.cpp).
-	rom::Result<void> letterOverlay(render::Renderer &renderer), mailBlack(render::Renderer &renderer, std::uint8_t black);
+	// 177's records (hall_records_menus.cpp), and letters over the other menus (mail_menus.cpp).
+	rom::Result<void> hallOverlay(render::Renderer &renderer), letterOverlay(render::Renderer &renderer), mailBlack(render::Renderer &renderer, std::uint8_t black);
 	void writeLetter(const Game &game, std::uint8_t member, std::uint16_t paper), endGive(std::uint8_t papers);
 	void readLetter(formats::Mail mail, LetterFrom from), checkPaper(std::uint16_t item);
 	bool stepLetter(const Game &game, const input::Actions &pressed);
+	bool stepHall(const Game &game, const input::Actions &pressed);
 	void mailOfMember(const Game &game, std::uint8_t member, MemberItem row), stepTakeLetter(const Game &game, const input::Actions &pressed);
 	rom::Result<void> menuOverlays(render::Renderer &renderer, const script::ScriptState &scripts, const MessageBox &box);
 	TownMapData mapData_;
@@ -743,14 +743,14 @@ private:
 	std::vector<std::uint16_t> flyQuestion_;
 	std::optional<TownMap> townMap_;
 	std::uint8_t flier_ = 0;
-	bool viewing_ = false;        // the open map is 170's, to look at: A chooses nothing
-	bool townMapViewed_ = false;  // 170's map closed, until stepMenusInPlay takes it
+	bool viewing_ = false, townMapViewed_ = false;  // 170's map: open, A choosing nothing; closed, until taken
 	std::optional<GeonetArt> geonetArt_;
 	std::optional<GeonetScreen> geonet_;
 	std::optional<std::pair<std::uint8_t, std::uint8_t>> geonetRegistered_;
 	std::optional<std::optional<std::pair<std::uint8_t, std::uint8_t>>> geonetEnded_;  // until stepMenusInPlay takes it
 	std::shared_ptr<const render::Texture> geonetTexture_, scratchTexture_;
 	ScratchMenu scratch_;
+	HallMenus hall_;
 	MailboxMenu mailbox_;
 	LetterMenus mail_;
 	std::optional<render::Picture> recordPicture_;

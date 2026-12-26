@@ -661,4 +661,16 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	return out;
 }
 
+rom::Result<std::vector<formats::FameEntry>> Game::fameRecords() const {
+	return saveFile_.empty() ? std::vector<formats::FameEntry>{} : formats::readFameRecords(saveFile_);
+}
+
+rom::Result<void> Game::closeHall() {
+	if (scripts_.screen != script::Screen::HallOfFame) {
+		return std::unexpected(rom::Error{"the Hall of Fame's records are not open"});
+	}
+	scripts_.screen.reset();
+	return {};
+}
+
 }  // namespace pt::apps

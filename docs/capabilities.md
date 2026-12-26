@@ -79,4 +79,5 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | story-report | story order, refusal report by place | src/apps/pt_story* docs/re/story-order.md tools/harness/story_* |
 | boxes | pc box, box storage, deposit, withdraw, release a Pokémon | docs/re/boxes* docs/design/boxes* src/sim/boxes* src/apps/box_screen* src/apps/box_view* tests/boxes* tests/box_screen* tools/harness/box_* |
 | mail | mailbox, letter, mail screen | docs/design/mail.md src/apps/mail_* src/apps/mailbox_* src/formats/mail* src/sim/mail* tests/mail* tools/harness/mail_* |
+| hall-records | command 177: the past Hall of Fame entries looked at on a PC (176's game clear, fame_screen*, is field-menus') | docs/design/hall-records.md src/apps/hall_records* tests/hall_records* tools/harness/hall_records* |
 | page-rewrite | page rewrite, compare a page | tools/re/compare_page.py tools/re/test_compare_page.py docs/re/battle-moves-3.md |

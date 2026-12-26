@@ -10,16 +10,16 @@ repels and the Escape Rope ([pocket-screen.md](pocket-screen.md)); the mart and 
 ([records-screen.md](records-screen.md)); the save prompt; the starter and nickname screens.
 
 The README counts the screens `script::Screen` names that play draws and serves, but for `Reset`, which is no screen:
-21 of 23. Served: 800's swirl, 782's phrases,
+22 of 23. Served: 800's swirl, 782's phrases,
 579's word and 580's two words (the same screen), 299's autograph, 428's hatch, 176's game clear, 548's
 move-learning screen, 171's boxes in modes 0 and 1 ([boxes](boxes.md)), 170's Town Map to look at
 ([town-map](town-map.md), In play) and 376's two bags, for a mulch and for a berry ([pocket-screen](pocket-screen.md),
 Picking for a script), 541's group name (The group name), 517's Geonet (Geonet), 278's contest record (The contest
 record), 738's scratch cards, 763's scene (The Spear Pillar scene), 634's view from the Vista Lighthouse and 257's
 contest stage ([contest](contest.md)), 165's interview
-([Command 165](../re/script-commands/100-199.md)) and 435's mailbox ([mail.md](mail.md)).
-`apps::serveAtOnce` closes the other two in the frame they open: 177's Hall of Fame records (O257) and 169's Ball
-Capsule editor (O306). Neither needs link play or Wi-Fi.
+([Command 165](../re/script-commands/100-199.md)), 435's mailbox ([mail.md](mail.md)) and 177's Hall of Fame records
+([hall-records.md](hall-records.md)). `apps::serveAtOnce` closes the last one in the frame it opens: 169's Ball Capsule
+editor (O306). It needs neither link play nor Wi-Fi.
 
 Positions are on the DS's upper screen, in 8-pixel tiles of BG layer 3. Where a claim says `likely`, it is the explainer
 session's reading of the game's code, not run here.
