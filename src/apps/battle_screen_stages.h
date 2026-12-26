@@ -5,6 +5,7 @@
 
 #include "apps/battle_screen_parts.h"
 
+#include <array>
 #include <deque>
 #include <functional>
 #include <span>
@@ -20,6 +21,7 @@ struct StageTeller {
 	const Pacing &pacing;
 	std::function<const Battler &(std::uint8_t)> who;
 	std::function<std::uint16_t(std::uint8_t)> form;
+	std::function<std::array<std::vector<std::uint16_t>, 2>(std::uint8_t)> trainer;  // foe b's: its class and name
 	bool ofFour = false;  // a double battle
 	[[nodiscard]] bool scene() const { return pacing.move != pacing.moveNoScene; }  // the battle scene is on
 };

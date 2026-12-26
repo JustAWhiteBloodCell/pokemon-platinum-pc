@@ -367,6 +367,7 @@ struct ThrowAt {
 struct Treated {
 	Battler battler{};
 	std::uint8_t mist = 0;
+	std::uint16_t item = 0;  // for the screens (Turn::Aid)
 };
 
 struct Turn;
@@ -617,6 +618,20 @@ struct Turn {
 	std::optional<Throw> thrown{};
 	bool ran = false;      // a double battle's: battler 0 got away, which ends it
 	bool foeFled = false;  // a roamer left, which ends the battle as a run does (battle.md, A roamer's flight)
+	// A bag item used on a battler that is out, by the player or by its trainer, and what it changed (screens): in the order used.
+	struct Aid {
+		std::uint16_t item = 0;
+		std::uint8_t battler = 0;
+		std::uint16_t hp = 0;          // the battler's after it
+		std::uint32_t cured = 0;       // the status bits that went
+		bool calmed = false, unloved = false;  // its confusion ended, or its love
+		bool broad = false;            // the item cures more than one of these
+		bool heals = false;            // and gives HP too
+		std::uint8_t raised = 0;       // the Stage it raised, 0 for none
+		bool guards = false, focuses = false;
+		bool operator==(const Aid &) const = default;
+	};
+	std::vector<Aid> aids{};
 	std::array<std::optional<std::uint16_t>, 2> used{};  // a double battle's: the HP items gave battlers 0 and 2
 	std::optional<std::uint16_t> healed{};  // the HP an item gave the fighter, when the turn's action was one
 	// The Great Marsh's battle: the balls left after the turn; bait's or mud's draw % 10; the wild Pokémon

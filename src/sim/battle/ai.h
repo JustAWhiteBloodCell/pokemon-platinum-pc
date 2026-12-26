@@ -109,6 +109,8 @@ struct Lasting {
 
 // The item's use on `b`: the HP it heals, the statuses it cures, or the stages it raises.
 [[nodiscard]] Result<void> useItem(Battler &b, std::uint16_t item, const Data &data);
+// What `item` changed of battler `b`, who was `before` it and is `after` it; its side's Mist is the caller's to add.
+[[nodiscard]] Turn::Aid aidOf(std::uint8_t b, const Battler &before, const Battler &after, std::uint16_t item, const Data &data);
 
 // A double battle's enemy battler `battler`, drawing as the game does (battle-doubles.md, Double battles: the
 // AI): the foe pick, four values, then for each other standing battler four values and its slots' scores

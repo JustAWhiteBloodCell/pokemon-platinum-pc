@@ -16,6 +16,7 @@
 
 #include "apps/battle_screen_parts.h"
 #include "apps/battle_screen_arrivals.h"
+#include "apps/battle_screen_aids.h"
 #include "apps/battle_screen_begins.h"
 #include "apps/battle_screen_halts.h"
 #include "apps/battle_screen_statuses.h"
@@ -588,10 +589,6 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 	std::array<std::uint16_t, 4> hp{};
 	for (std::size_t b = 0; b < 4; ++b) {
 		hp[b] = screen.shown.battlers[b].hp;
-		if (b % 2 == 0 && turn.used[b / 2].value_or(0) != 0) {
-			hp[b] = static_cast<std::uint16_t>(hp[b] + *turn.used[b / 2]);
-			screen.beats.push_back({Beat::Kind::Drain, 0, 0, static_cast<std::uint8_t>(b), hp[b], 0});
-		}
 	}
 	const auto form = [kind = screen.shown.kind](std::uint8_t b) { return doubleForm(kind, b); };
 	std::array<bool, 4> eaten{};
@@ -606,6 +603,8 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 	};
 	std::optional<std::uint8_t> lastUser;
 	const StageTeller teller = tellerOf(screen, text, pacing);
+	tellAids(teller, turn, true, hp);
+	tellAids(teller, turn, false, hp);
 	bool waits = false;  // the move's animation, for a stage that moves
 	for (std::size_t i = 0; i < turn.actions.size(); ++i) {
 		const sim::battle::Action &action = turn.actions[i];

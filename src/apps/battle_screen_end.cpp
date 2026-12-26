@@ -158,7 +158,7 @@ public:
 			drain(b, step.hp);
 		}
 		if (step.kind == Kind::Cured) {
-			say({.beats = s_.beats, .text = text_, .pacing = pacing_, .who = s_.who, .form = s_.form},
+			say({.beats = s_.beats, .text = text_, .pacing = pacing_, .who = s_.who, .form = s_.form, .trainer = {}},
 				{.entry = static_cast<std::uint16_t>(kAbilityCured + s_.form(b)), .side = b, .ability = s_.who(b).ability, .cured = step.cured});
 		}
 		if (step.hp == 0) {

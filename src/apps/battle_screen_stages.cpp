@@ -119,13 +119,15 @@ StageTeller tellerOf(BattleScreen &screen, const BattleText &text, const Pacing 
 				return side == 0 && screen.coming ? *screen.coming
 					   : !screen.entering[side].empty() ? screen.entering[side].back() : screen.shown.battlers[side];
 			},
-			.form = [&screen](std::uint8_t b) { return formOf(b & 1, screen.shown); }};
+			.form = [&screen](std::uint8_t b) { return formOf(b & 1, screen.shown); },
+			.trainer = [&screen](std::uint8_t) { return screen.trainerNames; }};
 }
 
 StageTeller tellerOf(DoubleScreen &screen, const BattleText &text, const Pacing &pacing) {
 	return {.beats = screen.beats, .text = text, .pacing = pacing,
 			.who = [&screen](std::uint8_t b) -> const Battler & { return screen.shown.battlers[b & 3]; },
-			.form = [&screen](std::uint8_t b) { return doubleForm(screen.shown.kind, b); }, .ofFour = true};
+			.form = [&screen](std::uint8_t b) { return doubleForm(screen.shown.kind, b); },
+			.trainer = [&screen](std::uint8_t b) { return screen.trainerNames[trainerOf(screen, b)]; }, .ofFour = true};
 }
 
 bool tellsFirst(std::span<const sim::battle::Action> actions) {

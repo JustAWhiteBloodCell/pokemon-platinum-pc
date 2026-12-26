@@ -531,11 +531,12 @@ void bagInADouble() {
 		}
 	};
 	sim::battle::Turn healed;
-	healed.used[0] = 4;
+	healed.aids.push_back({.item = kPotion, .battler = 0, .hp = 9, .heals = true});
 	sim::battle::BattleState after = state;
 	after.battlers[0].hp = 9;
 	apps::playDoubleTurn(s, healed, after, d, text(), pacing);
-	PT_CHECK(!s.beats.empty() && s.beats.front().kind == Beat::Kind::Drain && s.beats.front().side == 0 && s.beats.front().hp == 9);
+	const auto drain = std::ranges::find(s.beats, Beat::Kind::Drain, &Beat::kind);
+	PT_CHECK(s.beats.front().entry == 1206 && drain != s.beats.end() && drain->side == 0 && drain->hp == 9 && s.beats.back().entry == 1214);
 	run();
 	PT_CHECK(s.shown.battlers[0].hp == 9 && s.menu == apps::BattleMenu::Commands);
 

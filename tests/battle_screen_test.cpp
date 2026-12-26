@@ -773,6 +773,7 @@ int main() {
 	statuses();
 	begun();
 	arrivals();
+	aids();
 	playersRom();
 	playersGame();
 	formsInPlay();

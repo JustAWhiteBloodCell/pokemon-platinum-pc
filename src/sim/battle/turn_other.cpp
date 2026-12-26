@@ -165,6 +165,10 @@ Result<Turn> healed(BattleState &state, const TurnInput &input, std::uint8_t ene
 	const std::uint16_t given = std::min<std::uint16_t>(*input.heal, static_cast<std::uint16_t>(self.maxHp - self.hp));
 	self.hp = static_cast<std::uint16_t>(self.hp + given);
 	turn.healed = given;
+	if (input.treated && input.treated->item != 0) {
+		turn.aids.push_back(aidOf(0, state.battlers[0], self, input.treated->item, data));
+		turn.aids.back().guards = next.mist[0] > state.mist[0];
+	}
 	openAction(next);
 	return enemyAlone(state, std::move(next), enemySlot, data, std::move(turn));
 }
@@ -183,6 +187,7 @@ Result<Turn> trainerUsed(BattleState &state, std::uint16_t item, std::uint8_t pl
 		return std::unexpected(r.error());
 	}
 	turn.trainerItem[1] = item;
+	turn.aids.push_back(aidOf(1, state.battlers[1], next.battlers[1], item, data));
 	openAction(next);
 	next.rng.next();
 	next.rng.next();

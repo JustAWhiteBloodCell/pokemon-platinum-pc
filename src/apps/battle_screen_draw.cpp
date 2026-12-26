@@ -370,7 +370,7 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 		message = messageOf(text, screen.line->bank, screen.line->entry);
 		if (screen.line->side == kFoeTrainer) {
 			std::ranges::copy(screen.trainerNames, buffers.begin());
-			buffers[2] = battlerName(screen.shown.battlers[1], text);
+			buffers[2] = screen.line->item != 0 ? itemName(text, screen.line->item) : battlerName(screen.shown.battlers[1], text);
 		} else {
 			const std::uint8_t side = screen.line->side;
 			const std::size_t member = side - std::min(side, kFirstMember);
@@ -477,10 +477,10 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 		message = messageOf(text, screen.line->bank, screen.line->entry);
 		if (screen.line->side == kFoeTrainer) {
 			buffers = doubleOpeningNames(screen, screen.line->entry, text);
-			if (screen.line->entry == kSentOut || screen.line->entry == kWithdrew) {
+			if (screen.line->entry == kSentOut || screen.line->entry == kWithdrew || screen.line->entry == kTrainerUsed) {
 				const auto b = static_cast<std::uint8_t>(screen.line->number & 3);
 				std::ranges::copy(screen.trainerNames[trainerOf(screen, b)], buffers.begin());
-				buffers[2] = battlerName(screen.shown.battlers[b], text);
+				buffers[2] = screen.line->item != 0 ? itemName(text, screen.line->item) : battlerName(screen.shown.battlers[b], text);
 			}
 		} else {
 			const std::uint8_t side = screen.line->side;

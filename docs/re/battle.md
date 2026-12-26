@@ -2349,8 +2349,8 @@ party entry the heal reads: 295 of 295 turns replay.
 | Stat | Attack | Defence | Speed | accuracy | Special Attack | Special Defence |
 
 - A Full Heal was used on a sleeping Pokémon, and not on one poisoned (at 40 and at 200 of 200 HP), burned, paralysed or
-  confused, though in like runs an Antidote, a Burn Heal and a Parlyz Heal were (one run each: the
-  status and the trainer's bag written in memory, the item's line and the status watched). Two trainers of the ROM have one.
+  confused, though in like runs an Antidote, a Burn Heal and a Parlyz Heal were (`foe-` cases of
+  `view_battle_items.py`, one run each). Two trainers of the ROM have one.
 - An X Attack in slot 0 or 1 was spent by the first Pokémon on turn 0; one in slot 2 with a count of three opened
   after the faint and went to the newcomer on its first turn.
 - The X Attack also raised its battler's friendship by 1, from 70 and from 100 (`confirmed`, `pair-items-x`, a double

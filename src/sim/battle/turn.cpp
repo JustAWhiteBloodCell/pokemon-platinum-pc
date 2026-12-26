@@ -390,9 +390,11 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			continue;
 		}
 		if (beforeMoves[who]) {
+			const Battler before = state.battlers[who];
 			if (auto r = useItem(state.battlers[who], turn.trainerItem[who], data); !r && !past(data, r.error())) {
 				return r;
 			}
+			turn.aids.push_back(aidOf(who, before, state.battlers[who], turn.trainerItem[who], data));
 			itemPick(state);
 			pass(state);
 			continue;
@@ -734,7 +736,10 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 	}
 	for (std::size_t place = 0; place < input.treatedAt.size(); ++place) {  // once the foes have chosen
 		if (const auto &treated = input.treatedAt[place]) {
-			state.battlers[2 * place] = treated->battler;
+			const auto b = static_cast<std::uint8_t>(2 * place);
+			turn.aids.push_back(aidOf(b, state.battlers[b], treated->battler, treated->item, data));
+			turn.aids.back().guards = treated->mist > state.mist[0];
+			state.battlers[b] = treated->battler;
 			state.mist[0] = std::max(state.mist[0], treated->mist);
 		}
 	}

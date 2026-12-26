@@ -236,7 +236,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			}
 			next.party[choice.member] = done->member;
 			if (done->battle) {
-				treated = battle::Treated{done->battle->battlers[0], done->battle->mist[0]};
+				treated = battle::Treated{done->battle->battlers[0], done->battle->mist[0], choice.item};
 			}
 			healedNow = done->hp;
 			heal = 0;
@@ -590,7 +590,7 @@ Result<std::array<std::optional<std::uint16_t>, 2>> useItems(State &next, battle
 			after.doubles = *done->battle;
 			auto &gave = healed[done->battler / 2u];
 			gave = static_cast<std::uint16_t>(gave.value_or(0) + done->hp);
-			input.treatedAt[done->battler / 2u] = battle::Treated{done->battle->battlers[done->battler], done->battle->mist[0]};
+			input.treatedAt[done->battler / 2u] = battle::Treated{done->battle->battlers[done->battler], done->battle->mist[0], use->item};
 		}
 		input.uses[k] = true;
 	}

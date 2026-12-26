@@ -206,4 +206,5 @@ def run(path, name):
 	n.close()
 
 
-run(sys.argv[1], sys.argv[2])
+if __name__ == "__main__":
+	run(sys.argv[1], sys.argv[2])

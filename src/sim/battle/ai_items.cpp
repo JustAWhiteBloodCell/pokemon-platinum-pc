@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <format>
 
 namespace pt::sim::battle {
@@ -173,6 +174,23 @@ Result<void> useItem(Battler &b, std::uint16_t item, const Data &data) {
 	}
 	b.friendship = befriended(b.friendship, steps);
 	return {};
+}
+
+Turn::Aid aidOf(std::uint8_t b, const Battler &before, const Battler &after, std::uint16_t item, const Data &data) {
+	const std::array<std::uint8_t, 18> &use = useOf(item, data);
+	const auto ended = [&](std::uint32_t bits) { return (before.condition & bits) != 0 && (after.condition & bits) == 0; };
+	Turn::Aid aid{.item = item, .battler = b, .hp = after.hp, .cured = before.status & ~after.status,
+	              .calmed = ended(kConfusionTurns), .unloved = ended(kInfatuation),
+	              .broad = std::popcount(static_cast<std::uint8_t>(use[kCuresByte] & kAnyCure)) > 1,
+	              .heals = (use[kHealsByte] & kHealsHp) != 0 || item == kFullRestore,
+	              .focuses = (after.condition & ~before.condition & kFocused) != 0};
+	for (const Boost &k : kBoosts) {
+		if (after.stages[k.stat] > before.stages[k.stat]) {
+			aid.raised = k.stat;
+			break;
+		}
+	}
+	return aid;
 }
 
 }  // namespace pt::sim::battle

@@ -18,6 +18,7 @@
 #include "battle_fixture.h"
 #include "rom/rom.h"
 #include "rom_fixture.h"
+#include "sim/battle/ai.h"
 #include "sim/battle/turn.h"
 #include "sim/rng.h"
 
@@ -609,9 +610,34 @@ void findsItems() {
 	PT_CHECK(!readFinds(overlay) && !readFinds({}));  // truncated
 }
 
+// What an item changed, as the screens are told (Turn::Aid).
+void aided() {
+	constexpr std::uint16_t kAntidote = 18, kFullHeal = 27, kXSpeed = 59;
+	Data d = data();
+	d.partyUse.resize(kXSpeed + 1u);
+	d.partyUse[kAntidote][0] = 0x02;
+	d.partyUse[kFullHeal][0] = 0x3F;
+	Battler before{.hp = 20, .maxHp = 40};
+	before.status = kPoisoned;
+	before.condition = 3 | kInfatuatedBy;
+	Battler after = before;
+	after.status = 0;
+	const Turn::Aid cured = aidOf(1, before, after, kAntidote, d);
+	PT_CHECK(cured == (Turn::Aid{.item = kAntidote, .battler = 1, .hp = 20, .cured = kPoisoned}));
+	after.condition = 0;
+	const Turn::Aid all = aidOf(0, before, after, kFullHeal, d);
+	PT_CHECK(all.calmed && all.unloved && all.broad && !all.heals && !all.focuses && all.raised == 0);
+	after = before;
+	after.condition |= kFocused;
+	after.stages[Speed] += 1;
+	const Turn::Aid raised = aidOf(0, before, after, kXSpeed, d);
+	PT_CHECK(raised.raised == Speed && raised.focuses && raised.cured == 0 && !raised.broad);
+}
+
 }  // namespace
 
 int main() {
+	aided();
 	findsItems();
 	shakeDistribution();
 	experience();

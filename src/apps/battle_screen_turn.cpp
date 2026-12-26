@@ -15,6 +15,7 @@
 
 #include "apps/battle_screen_parts.h"
 #include "apps/battle_screen_arrivals.h"
+#include "apps/battle_screen_aids.h"
 #include "apps/battle_screen_begins.h"
 #include "apps/battle_screen_halts.h"
 #include "apps/battle_screen_statuses.h"
@@ -234,7 +235,7 @@ std::vector<std::uint16_t> secondBuffer(const Beat &line, const BattleText &text
 	if (line.ability != 0) {
 		return line.ability < text.abilities.size() ? characters(text.abilities[line.ability]) : std::vector<std::uint16_t>{};
 	}
-	if (line.stat != 0) {
+	if (line.stat != 0 && line.item == 0) {  // else the item's, and the stat after it
 		return statName(line, text);
 	}
 	return line.item != 0 ? itemName(text, line.item) : numberCodes(line.number);
@@ -252,7 +253,9 @@ void laterBuffers(MessageBuffers &buffers, const Beat &line, const BattleText &t
 	if (line.cured != 0) {
 		buffers[next] = ailmentName(line.cured, text);
 	}
-	if (line.stat != 0 && line.ability != 0) {
+	if (line.stat != 0 && line.item != 0) {
+		buffers[2] = statName(line, text);
+	} else if (line.stat != 0 && line.ability != 0) {
 		buffers[next] = statName(line, text);
 	} else if (line.move != 0 && line.ability != 0) {
 		buffers[next] = secondBuffer({.move = line.move}, text);
@@ -519,11 +522,13 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		}
 	};
 	const StageTeller teller = tellerOf(screen, text, pacing);
+	tellAids(teller, turn, true, hp);
 	Newcomers newcomers(screen, turn, after, hp, teller);
 	if (turn.enemySwitched) {
 		tellComing(teller, 1, std::array<std::uint8_t, 1>{0}, screen.shown, hp[1]);
 		hp[1] = static_cast<std::uint16_t>(hp[1] - lostToRocks(screen.shown, 1, screen.shown.battlers[1]));
 	}
+	tellAids(teller, turn, false, hp);
 	const sim::battle::Action *last = nullptr;
 	for (const sim::battle::Action &action : turn.actions) {
 		if (action.foreseen) {

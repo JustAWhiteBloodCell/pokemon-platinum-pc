@@ -916,6 +916,26 @@ the lines and their order are `confirmed` and the frames `likely`; in a double b
 
 How well Future Sight's hit works is not said, as its landing reads no type.
 
+**An item used** (`tellAid`, from `Turn::aids`). `tools/harness/view_battle_items.py`, a single trainer battle, one run a case: the
+lines and their order are `confirmed`, the frames `likely`; in a double battle all is `likely`.
+
+- The player's: 1206 with the item, and 73 frames after its letters sound 1807 (none for Guard Spec.). What follows, with the
+  item's own sound, stays 90 frames once its letters are out:
+
+| Item | Sound, after 1807 | Then |
+|---|---|---|
+| one that gives HP | 1956, 85 | after 90 the HP bar, then 1214 with the HP; a cure beside it is not said |
+| a cure for one status | 1956, 85 | after 90: sleep 1210, poison 1207, paralysis 1208; a burn 1209, ice 1211, confusion 1212, love 1213 `likely`, read from the bank |
+| Full Heal, whatever it cured | 1956, 85 | after 90, 1229 |
+| Full Restore at full HP | 1956, 85 | after 90, 1250 |
+| an X item | 2059, 74 | after 80, 1203 with the stat |
+| Dire Hit | 1965, 82 | after 106, 1205 |
+| Guard Spec. | 1985 three times, 10 apart | after 156, 1204 |
+
+- A trainer's: sound 1516 and 858 with its class, name and item, and 41 frames after the letters the HP bar and no more, or the
+  line: a cure's as a held berry's (878, 881, 887 and 875 seen, 884 and 890 `likely` for an item of the bag), an X item's 756 with the item and the stat.
+- An item on a member that is not out, and an Ether, say nothing in the battle's box.
+
 **The lines of a battle, said and not said.** Bank 368 of `msgdata/pl_msg.narc`, the first entry of each; a line about a
 battler takes + 1 for a wild one, + 2 for a trainer's. The entries not said yet are `likely`: read from the bank, not seen
 in the running game but where the last column says so. "Known" is what the engine keeps of the turn for the screen
@@ -952,7 +972,7 @@ in the running game but where the last column says so. "Known" is what the engin
 | Water Absorb and Volt Absorb heal | 635 | yes | yes |
 | An ability shown as its battler comes in: Pressure, Mold Breaker, Frisk, Anticipation, Forewarn, Trace; Slow Start, Download | 1238, 1087, 1118, 1106, 1109, 679; 1112, 622 | yes; no | yes; no |
 | Static and its like at a touch; Rough Skin and Aftermath | 123, 66, 88, 707, 50; 672, 1099 | yes | yes |
-| An item used by the player or a trainer | 1206, 1207-1214 | no | yes |
+| An item used by the player; by a trainer | 1206, then 1203-1205, 1207-1214, 1229, 1250; 858, then 756, 875-890 | yes | yes |
 
 **Not drawn yet** (O41): the particles; after a catch, the ball's fading, the jingle (sequence 0x467 in the game), the
 Pokédex line (871) and page and the nickname question; the stats and moves a level brings, the fainted Pokémon's drop (it stays until the end), the
