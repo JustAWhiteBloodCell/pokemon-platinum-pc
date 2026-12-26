@@ -571,9 +571,49 @@ void liftDrawn(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions 
 			 std::ranges::all_of(rises, [](float r) { return r == kRise; }));
 }
 
+// A ride on the Great Marsh's tram from the game's own scripts, end to end (script-commands/500-599.md, Command 527):
+// at the south stop's sign of the tram (zone 509, (69, 106)) A takes the menu's first stop, the north one; the ride is
+// one, with the player aboard, and leaves them at that stop, in its zone, with no script left.
+static void tramWhole(const rom::Image &image, apps::PlayOptions options) {
+	constexpr int kPressEvery = 12, kFrames = 1200, kRideFrames = 580;
+	constexpr std::uint16_t kSouth = 509, kNorth = 504;
+	constexpr std::uint8_t kNorthStop = 0;
+	options.zone = kSouth;
+	options.at = std::array<std::int32_t, 2>{69, 107};
+	options.facing = sim::Facing::Up;
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made) {
+		return;
+	}
+	apps::Game &g = **made;
+	int aboard = 0, over = 0;
+	std::size_t rows = 0;
+	for (int k = 0; k < kFrames && over == 0; ++k) {
+		auto stepped = g.step({}, k % kPressEvery == 0);
+		PT_CHECK(stepped.has_value());
+		if (!stepped) {
+			return;
+		}
+		if (const auto &menu = g.scripts().menu) {
+			rows = std::max(rows, menu->options.size());
+		}
+		if (const auto &ride = g.scripts().tramRide) {
+			PT_CHECK(ride->from == 2 && ride->to == kNorthStop && ride->aboard);
+			PT_CHECK(g.gymModels().size() == 1);  // the tram, over each zone's edge
+			++aboard;
+		}
+		over = aboard > 0 && !g.scripts().tramRide && g.scripts().contexts.empty() ? k : 0;
+	}
+	const sim::FieldState &s = g.state();
+	PT_CHECK(rows == 5 && aboard == kRideFrames && over > 0 && g.scriptError().empty());
+	PT_CHECK(g.scripts().tramStop == kNorthStop && s.zone == kNorth && s.x == 62 && s.z == 39);
+}
+
 // The Great Marsh's tram with the player aboard, stop 2 to 1 (script-commands/500-599.md, Command 527): the player's
 // first move, the tram 8 units south of them on the way, and both at the stop as the script goes on.
 void tramRidden(const rom::Image &image, apps::PlayOptions options) {
+	tramWhole(image, options);
 	constexpr std::int32_t kX = 65, kFromZ = 107, kToZ = 81;
 	constexpr int kFirstMove = 63, kGoesOn = 412;
 	options.zone = script::kFirstTramZone;
