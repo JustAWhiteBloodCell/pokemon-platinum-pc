@@ -353,12 +353,14 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 		}
 		if (const Battler *in = swapOf(swaps, who)) {
 			comeIn(state, who, *in, data);
+			turn.switchOrder.push_back(who);
 			state.cameInTurn[who] = true;
 			arrivalPass(state, data);  // a move's, and nothing else is drawn (battle-doubles.md, A switch by choice)
 			continue;
 		}
 		if (trainerSwaps[who]) {
 			turn.switchedIn[who] = benchOf(state, who).place[*trainerSwaps[who]];
+			turn.switchOrder.push_back(who);
 			swapIn(state, who, *trainerSwaps[who], data);
 			arrivalPass(state, data);  // as the player's
 			continue;

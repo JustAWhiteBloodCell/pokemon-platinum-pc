@@ -328,6 +328,7 @@ void switchInADouble() {
 	PT_CHECK(chosen && (*chosen)[0].switchTo == 2 && !(*chosen)[1].switchTo && (*chosen)[1].target == 3);
 
 	sim::battle::Turn turn;
+	turn.switchOrder = {0};
 	turn.actions = {{.battler = 1, .target = 0, .move = 33, .hit = true, .damage = 4}};
 	auto after = state;
 	after.battlers[0] = s.party[2];
@@ -372,6 +373,7 @@ void trainersSwitchInADouble() {
 	s.foeParty = {1, 2};
 	sim::battle::Turn turn;
 	turn.switchedIn[2] = turn.switchedIn[3] = 1;
+	turn.switchOrder = {3, 2};
 	turn.actions = {{.battler = 0, .target = 3, .move = 33, .hit = true, .damage = 4}};
 	auto after = state;
 	after.battlers[2] = state.partnerReserve[0];
@@ -408,11 +410,11 @@ void trainersSwitchInADouble() {
 		apps::stageOwnSwitch(stage, s.own[3], art, sim::battle::kPokeBall);
 		ballStood = ballStood || (s.own[3].part == apps::OwnSwitch::Part::GoesBack && stage.pokemon[3].hidden);
 	}
-	PT_CHECK(lines.size() >= 4 && (std::vector(lines.begin(), lines.begin() + 4) == std::vector<std::uint16_t>{985, 979, 989, 972}));
+	PT_CHECK(lines.size() >= 4 && (std::vector(lines.begin(), lines.begin() + 4) == std::vector<std::uint16_t>{989, 972, 985, 979}));
 	PT_CHECK(opens.size() == 4 && ballStood && emptied);
 	// As the game's: its row sounds 86 frames after the foe's went back (battle-view.md, In a double battle).
 	constexpr int kBackToRowSound = 86;
-	PT_CHECK(opens.size() == 4 && opens[2] > withdrew && row == opens[2] + kBackToRowSound && opens[3] > row);
+	PT_CHECK(opens.size() == 4 && opens[0] > withdrew && row == opens[0] + kBackToRowSound && opens[1] > row);
 	PT_CHECK(s.menu == apps::BattleMenu::Commands && !s.nextFoes[1].empty && s.shown.battlers[3].hp == after.battlers[3].hp);
 }
 

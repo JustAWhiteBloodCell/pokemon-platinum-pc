@@ -87,22 +87,13 @@ public:
 			}
 		}
 	}
-	// The player's switches by choice, before any move (battle-view.md, In a double battle).
-	void switches(const BattleText &text, const Pacing &pacing) {
-		for (const std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
-			const auto &member = screen_.chosen[b / 2u].switchTo;
-			if (!member || screen_.shown.battlers[b].hp == 0 || *member >= screen_.party.size()) {
-				continue;
-			}
-			ownSideSwitches(b, screen_.party[*member], text, pacing);
-		}
-	}
-	// The trainers' switches out, before any move too, a partner's as the player's own (battle-view.md, In a double battle).
-	void trainerSwitches(const sim::battle::Turn &turn, const BattleText &text, const Pacing &pacing) {
+	// The switches by choice, before any move, in the order the turn made them; a partner's as the player's own
+	// (battle-view.md, In a double battle).
+	void switches(const sim::battle::Turn &turn, const BattleText &text, const Pacing &pacing) {
 		screen_.switchedFoes = {};
 		BattleState now = before_;
-		for (std::uint8_t b = 0; b < turn.switchedIn.size(); ++b) {
-			const auto in = turn.switchedIn[b] ? waiting(before_, b, *turn.switchedIn[b]) : std::nullopt;
+		for (const std::uint8_t b : turn.switchOrder) {
+			const auto in = turn.switchedIn[b] ? waiting(before_, b, *turn.switchedIn[b]) : chosen(b);
 			if (in && b % 2 == 0) {
 				ownSideSwitches(b, *in, text, pacing);
 			} else if (in) {
@@ -142,6 +133,11 @@ public:
 	}
 
 private:
+	// The member the player picked for battler `b`.
+	std::optional<Battler> chosen(std::uint8_t b) const {
+		const auto &member = screen_.chosen[b / 2u].switchTo;
+		return b % 2 == 0 && member && *member < screen_.party.size() ? std::optional(screen_.party[*member]) : std::nullopt;
+	}
 	// The member at `place` of battler `b`'s trainer's party, as it waits: the partner's, or one of two foes'.
 	static std::optional<Battler> waiting(const BattleState &state, std::uint8_t b, std::uint8_t place) {
 		const auto &places = b == 1 ? state.reserveMember : b == 2 ? state.partnerReserveMember : state.secondReserveMember;
@@ -588,8 +584,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 					bool won) {
 	DoubleNewcomers newcomers(screen, turn, data);
 	screen.comers.clear();
-	newcomers.switches(text, pacing);
-	newcomers.trainerSwitches(turn, text, pacing);
+	newcomers.switches(turn, text, pacing);
 	std::array<std::uint16_t, 4> hp{};
 	for (std::size_t b = 0; b < 4; ++b) {
 		hp[b] = screen.shown.battlers[b].hp;

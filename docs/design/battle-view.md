@@ -458,7 +458,7 @@ with both that are out first, was not seen in the game and is a `guess`. A switc
 and to the first move in 238; `likely` for the lines at other HP). Pokémon opens the members, Cancel goes back, and the
 second battler cannot take the first's pick.
 
-When one of two trainers or the partner switches (`DoubleNewcomers::trainerSwitches`), it plays before the turn's moves. The
+When one of two trainers or the partner switches (`DoubleNewcomers::switches`), it plays before the turn's moves. The
 partner's is the player's own switch: line 985, back into the ball, line 979, the ball. A foe's:
 
 | From | What |
@@ -470,9 +470,15 @@ partner's is the player's own switch: line 985, back into the ball, line 979, th
 
 In the row the one that comes in has changed places with its trainer's first, who waits in the other's place.
 `tools/harness/view_battle_trainer_switch.py` checks the order of the lines and sounds and the frames between them, for a
-partner (985 to 979 in 186, 979 to the ball in 134) and for the second of two foes: `confirmed`, two runs each. `likely`: the ball's and the
-box's frames, read off one run's pictures, and the row's order, as both parties were whole. Not measured: the first foe's, a
-trainer who fights a double battle alone, and the order when two switch in one turn, ours the player's side first (`guess`).
+partner (985 to 979 in 186, 979 to the ball in 134) and for either of two foes: `confirmed`, two runs each. `likely`: the
+ball's and the box's frames, read off one run's pictures, and the row's order, as both parties were whole. Not measured: a
+trainer who fights a double battle alone.
+
+**Two switches in one turn** play one after the other in the turn's order, the faster first (`Turn::switchOrder`).
+`confirmed` by the same tool: with foe 3 at speed 400 and the partner at 300 the foe's comes first, and with the speeds
+exchanged the partner's. Between the first's last ball and the next line pass 93 frames after the foe's and 124 after the
+partner's, with the cry and the animation. The player's own two take the same order (`guess`: not measured, and refused
+but where play goes on past such turns).
 
 `battle_screen_doubles_test.cpp` checks the order, the empty places and the rows.
 

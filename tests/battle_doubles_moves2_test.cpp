@@ -19,6 +19,7 @@
 #include "rom/rom.h"
 #include "rom_fixture.h"
 #include "sim/battle.h"
+#include "sim/battle/play_on.h"
 
 using namespace pt;
 using namespace pt::sim::battle;
@@ -513,6 +514,7 @@ void trainersSwitch() {
 				}
 				++switched;
 				PT_CHECK(*turn->switchedIn[who] == 1 && s.battlers[who].species == kNext);
+				PT_CHECK(turn->switchOrder == std::vector<std::uint8_t>{who});
 				PT_CHECK(members[0].species != kNext && places[0] == 0 && members[0].hp == members[0].maxHp);
 				PT_CHECK(std::ranges::none_of(turn->actions, [&](const Action &a) { return a.battler == who; }));
 			}
@@ -520,4 +522,67 @@ void trainersSwitch() {
 			PT_CHECK(switched + kSlack > kSeeds / c.odds && switched < kSeeds / c.odds + kSlack);
 		}
 	}
+}
+
+// A switch by choice (battle-doubles.md): the member is in before any move, a faster foe's with priority too, so the foes
+// hit it and not the one that left; the one that left acts no more, and what holds it refuses the switch.
+void switchesByChoice() {
+	const Data d = data();
+	BattleState s = four(10, 40, 20, 30, 0x55);
+	s.battlers[1].moves[0] = s.battlers[3].moves[0] = 98;
+	Battler fresh = fighter(5);
+	fresh.personality = 0x1234;
+	fresh.hp = 150;
+	const auto in = [&](std::size_t place) {
+		TurnInput input{.player = {Choice{0, 1}, Choice{0, 1}}};
+		input.swaps[place] = fresh;
+		return input;
+	};
+	for (const std::size_t place : {std::size_t{0}, std::size_t{1}}) {
+		const auto who = static_cast<std::uint8_t>(2 * place);
+		bool struck = false;
+		for (std::uint32_t seed = 0; seed < 32; ++seed) {
+			BattleState t = s;
+			t.rng.state = seed;
+			const auto turn = step(t, in(place), d);
+			PT_CHECK(turn && t.battlers[who].personality == fresh.personality && t.playerReserves == s.playerReserves);
+			if (!turn) {
+				return;
+			}
+			std::uint32_t taken = 0;
+			for (const Action &a : turn->actions) {
+				PT_CHECK(a.battler != who);
+				taken += a.target == who ? a.damage : 0;
+			}
+			struck = struck || taken > 0;
+			PT_CHECK(t.battlers[who].hp == fresh.hp - taken);
+		}
+		PT_CHECK(struck);
+	}
+	// Both of the player's, refused but where play goes on: the faster goes first.
+	Data on = d;
+	playOnIn(on, [](const std::string &) {});
+	for (const std::uint16_t second : {std::uint16_t{20}, std::uint16_t{5}}) {
+		BattleState t = s;
+		t.battlers[2].speed = second;
+		TurnInput both = in(0);
+		both.swaps[1] = fresh;
+		both.swaps[1]->personality = 0x4321;  // another member
+		PT_CHECK(!step(t, both, d));
+		const auto turn = step(t, both, on);
+		PT_CHECK(turn && turn->switchOrder == (second == 20 ? std::vector<std::uint8_t>{2, 0} : std::vector<std::uint8_t>{0, 2}));
+	}
+	const auto refused = [&](auto change, TurnInput input) {
+		BattleState t = s;
+		change(t, input);
+		const BattleState before = t;
+		return !step(t, input, d) && t == before;
+	};
+	PT_CHECK(refused([](BattleState &t, TurnInput &) { t.battlers[0].moveEffects |= kRooted; }, in(0)));
+	PT_CHECK(refused([](BattleState &t, TurnInput &) { t.battlers[0].condition |= kHeld; }, in(0)));
+	PT_CHECK(refused([](BattleState &t, TurnInput &) { t.battlers[3].ability = raw(Ability::ShadowTag); }, in(1)));
+	PT_CHECK(refused([](BattleState &t, TurnInput &) { t.battlers[0].hp = 0; }, in(0)));
+	PT_CHECK(refused([](BattleState &, TurnInput &input) { input.swaps[0]->hp = 0; }, in(0)));
+	PT_CHECK(refused([](BattleState &t, TurnInput &) { t.multi = true; }, in(1)));  // the partner's
+	PT_CHECK(refused([&](BattleState &, TurnInput &input) { input.swaps[1] = fresh; }, in(0)));
 }

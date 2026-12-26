@@ -470,6 +470,7 @@ struct Turn {
 	std::optional<std::uint8_t> enemySwitched{};  // the trainer's member it switched to, by party place
 	// The same in a double battle beside or against two trainers, by battler.
 	std::array<std::optional<std::uint8_t>, 4> switchedIn{};
+	std::vector<std::uint8_t> switchOrder;  // a double battle's battlers that went out by choice, the player's too, in order
 	// The trainer's member Roar or Baton Pass brought in, by party place.
 	std::optional<std::uint8_t> forcedIn{};
 	// The player's member Roar or Baton Pass brought in, by party place.
