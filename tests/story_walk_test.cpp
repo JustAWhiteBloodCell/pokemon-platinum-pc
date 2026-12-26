@@ -19,6 +19,8 @@
 #include "rom_fixture.h"
 #include "sim/eggs.h"
 #include "sim/map_block.h"
+#include "script/state.h"
+#include "script/state_requests.h"
 #include "sim/wild.h"
 
 using namespace pt;
@@ -172,6 +174,40 @@ void hatchesOnTheWay(const rom::Image &image) {
 	PT_CHECK(party.size() == 2 && !party[1].egg && walk->passedOver().empty());
 }
 
+// Beside a companion the grass gives two wild Pokémon, and a weak party runs from them, faster than both.
+void runsFromTwo(const rom::Image &image) {
+	constexpr std::uint16_t kRoute201 = 342, kPartnerVariable = 0x403F, kPartner = 7;
+	constexpr int kMostSteps = 200;
+	sim::battle::Battler lead;
+	lead.species = 387;
+	lead.level = 6;
+	lead.attack = lead.defence = lead.spAttack = lead.spDefence = 13;
+	lead.speed = 40;
+	lead.maxHp = 23;
+	lead.hp = 5;
+	lead.moves = {33, 110, 0, 0};
+	lead.pp = {35, 40, 0, 0};
+	apps::PlayOptions options;
+	options.rules = PT_SOURCE_DIR "/scripts/field";
+	options.zone = kRoute201;
+	options.at = std::array<std::int32_t, 2>{116, 854};
+	options.party = {lead};
+	PT_CHECK(script::setFlag(options.scripts, script::kCompanionFlag, true).has_value() &&
+			 script::setVariable(options.scripts, kPartnerVariable, kPartner).has_value());
+	const auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	const auto walk = game ? walkFrom(image, **game) : nullptr;
+	if (!walk) {
+		return;
+	}
+	for (int k = 0; k < kMostSteps && walk->tally().battles == 0; ++k) {
+		PT_CHECK(walk->step(k % 2 == 0 ? sim::Facing::Right : sim::Facing::Left).has_value());
+	}
+	const apps::WalkTally &tally = walk->tally();
+	PT_CHECK(tally.battles == 1 && tally.doubles == 1 && tally.ran == 1 && tally.lost == 0);
+	PT_CHECK(walk->game().wild().last == sim::wild::Outcome::Ran && walk->passedOver().empty());
+}
+
 // A push of a bag in the Veilstone Gym ends with the bag at rest and the player where it stood.
 void waitsForTheBag(const rom::Image &image) {
 	constexpr std::uint16_t kGym = 133;
@@ -252,6 +288,7 @@ void playsFirstStretch(const char *rom) {
 	repelNeedsOne(*image);
 	wakesAtHome(*image);
 	hatchesOnTheWay(*image);
+	runsFromTwo(*image);
 	waitsForTheBag(*image);
 	apps::StoryWalkOptions options;
 	options.rules = PT_SOURCE_DIR "/scripts/field";

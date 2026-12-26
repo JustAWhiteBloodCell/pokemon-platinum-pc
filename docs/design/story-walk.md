@@ -166,9 +166,9 @@ The move with the highest power × accuracy × same-type bonus × type chart × 
 member. Against a foe 20 or more levels below, it is the move with the most PP left among those that do something:
 always the strongest left seed 1's leader with no PP for the one move that could touch a Ghost. It uses what a player
 sees: the foe's level and types, not its stats, and no turn is tried on a copy first. If no move does anything to a foe,
-it aims at the other one, or a member that can comes in. Under a third of the
-party's HP a wild battle is run from, and the walk goes to the nurse. After a loss it trains two levels in the grass
-named last and heals. Both times it walks back to the zone it was in and plays the goal again. A new move takes the
+it aims at the other one, or a member that can comes in. Each choice in a double battle is in the log. Under a third of
+the party's HP a wild battle is run from, also one with two wild Pokémon beside a companion, and the walk goes to the
+nurse. After a loss it trains two levels in the grass named last and heals. Both times it walks back to the zone it was in and plays the goal again. A new move takes the
 place of the weakest if it is better; moves the way needs (Cut, Rock Smash and so on) are kept.
 
 `--training 1` tries before each goal whether a battle lost on its way could be made good. It puts the player where that

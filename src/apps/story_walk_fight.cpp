@@ -185,12 +185,21 @@ Result<void> StoryWalk::fightDouble() {
 		}
 		return out;
 	};
-	const auto first = picks(0), second = picks(2);
+	auto first = picks(0);
+	const auto second = picks(2);
+	if (state.kind == sim::battle::Kind::Wild) {
+		first.insert(weak() ? first.begin() : first.end(), {0, {.run = true}});
+	}
+	const auto told = [](const sim::battle::Choice &c) {
+		return c.run ? "runs" : c.switchTo ? std::format("member {} in", *c.switchTo) : std::format("move {} at {}", c.slot, c.target);
+	};
+	const bool alone = state.multi;  // battler 2 is the companion's; the turn may end the battle and `state` with it
 	std::string why = "no choice";
 	for (const Pick &a : first) {
 		for (const Pick &b : second) {
 			auto turn = game_->chooseDouble({a.choice, b.choice});
 			if (turn) {
+				say(std::format("    turn: {}{}", told(a.choice), alone ? "" : "; " + told(b.choice)));
 				return {};
 			}
 			why = turn.error().message;

@@ -319,3 +319,36 @@ goal badge 2
 	at 14 10 l
 	at 7 7 r
 	talk 0
+
+stretch  # Veilstone City: two of Team Galactic at the storehouse, beside the other child
+goal flag 425
+	heal
+	to 132
+	talk 6
+
+stretch  # Route 214, Valor Lakefront, Route 213, Pastoria City
+goal
+	way 132 381
+	way 381 380
+	grass 380 729 667 u  # Route 214, the first after the gate; before it the way is shut
+	to 381
+	to 380
+	to 336
+goal
+	to 373
+	to 376  # the hotel's front building joins the two parts of Route 213
+	at 8 11 d
+	to 374
+	to 120
+	at 600 816 u  # into the Pokémon Center: from here on a loss leads there
+goal
+	nurse 123 8 6 u
+	way 120 123
+	grass 373 652 820 u
+	heal
+	to 120
+
+stretch  # Pastoria City's gym
+goal badge 3
+	to 122
+	talk 0
