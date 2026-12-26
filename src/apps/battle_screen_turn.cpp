@@ -15,6 +15,7 @@
 
 #include "apps/battle_screen_parts.h"
 #include "apps/battle_screen_halts.h"
+#include "apps/battle_screen_statuses.h"
 
 namespace pt::apps {
 
@@ -208,7 +209,7 @@ static std::vector<std::uint16_t> statName(const Beat &line, const BattleText &t
 }
 
 std::vector<std::uint16_t> secondBuffer(const Beat &line, const BattleText &text) {
-	if (line.move != 0) {
+	if (line.move != 0 && line.ability == 0) {  // an ability's line names the move after it
 		return line.move < text.movesInLines.size() ? characters(text.movesInLines[line.move]) : std::vector<std::uint16_t>{};
 	}
 	if (line.species != 0) {
@@ -234,6 +235,8 @@ void laterBuffers(MessageBuffers &buffers, const Beat &line, const BattleText &t
 	}
 	if (line.stat != 0 && line.ability != 0) {
 		buffers[next] = statName(line, text);
+	} else if (line.move != 0 && line.ability != 0) {
+		buffers[next] = secondBuffer({.move = line.move}, text);
 	}
 }
 
@@ -507,7 +510,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		const formats::move::Move *move = action.move < data.moves.size() ? &data.moves[action.move] : nullptr;
 		const std::uint32_t factor = move != nullptr && move->power > 0 ? effectiveness(move->type, screen.shown.battlers[other], data) : 100;
 		// A move that misses or does nothing has no animation (battle-view.md, Playing).
-		const bool lands = action.hit && factor != 0;
+		const bool lands = landed(action) && factor != 0;
 		// One that finds a stage at its limit or kept says so first, and is then animated if another moves.
 		bool stays = tellsFirst({&action, 1});
 		const Beat used = line(screen, text, pacing, kMoveUseMessages, static_cast<std::uint16_t>(3 * action.move + form), self,
@@ -516,8 +519,8 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		if (twoTurn != nullptr) {
 			playBack(screen.beats, lands && !heard.empty(), self);
 		}
-		if (!action.hit) {
-			screen.beats.push_back(line(screen, text, pacing, kBattleBank, static_cast<std::uint16_t>(kMissed + form), self, pacing.hold));
+		if (!landed(action)) {
+			tellFailure(teller, action, hp);
 			eat(self);
 			continue;
 		}
@@ -542,6 +545,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		tellStages(teller, action, stays, [&] {
 			playUsed(screen.beats, wait(usedHold(pacing, data, action.move)), heard, cryOf(screen.shown.battlers[self]), self);
 		});
+		tellGiven(teller, action, hp);
 		eat(self);
 		eat(other);
 		if (hp[other] == 0) {

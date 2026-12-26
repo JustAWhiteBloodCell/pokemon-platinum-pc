@@ -58,3 +58,4 @@ void lastMoveEnds();
 void thickFat();
 void shownAbility();
 void haltsKept();
+void outcomesKept();

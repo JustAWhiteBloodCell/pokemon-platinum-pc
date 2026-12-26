@@ -805,6 +805,32 @@ each: `likely`. Truant's and Disable's lines are read from the bank, not seen: `
 recorded, and the same lines and times are taken there: `guess`. Seen there too, and not said as the engine refuses
 those turns: a berry that cures (875-893), and Shed Skin at the turn's end (717).
 
+**Statuses and failures** (`battle_screen_statuses.cpp`; `sim::battle::Action`'s `outcome` and `given`). The first entry of
+each. A status move's own animation is played first, then the status's, whose sounds stand `apart` frames from each other
+and whose first is `to the line` frames before the line; a hit's comes after its effectiveness line. With the battle scene
+off the line comes at once.
+
+| Status | Brought by a move | By an ability | There already | Sound | To the line |
+|---|---|---|---|---|---|
+| Sleep | 47 | 50 | 57 | 2013 | 126 |
+| Poison; bad poison | 63; 79 | 66 | 76 | 1979, 3 times, 8 apart | 90 |
+| A burn | 85 | 88 | 98 | 2010 | 60 |
+| Frozen | 101 | none | none | 2052, twice, 18 apart | 116 (`guess`) |
+| Paralysis | 120 | 123 | 133 | 1970 | 80 |
+| Confusion | 156 | none | 159 | 2001, 4 times, 10 apart | 106 |
+| Love | 162 | 707 | none: 796 | 2025, 4 times, 18 apart | 125 (`guess`) |
+
+An ability's line, Synchronize's too, names its holder, the ability and who has the status now, and has seven forms, as
+Intimidate's. Rest says 205, 158 frames after its sleep's sound, fills the bar and says 184. A move that does nothing
+has no animation: 12 for a miss, by its user; 796, one form, where it fails, another status standing among it; 15 for a target
+that protects itself, 200 under Safeguard and 273 under Mist, by the target; 635 for one whose ability takes the move and
+heals it, 638 where there is nothing to heal, with the ability's and the move's names.
+
+Evidence: `tools/harness/view_battle_halts.py`, a single battle: each status but frost and love by a status move, paralysis,
+confusion and a burn by a hit too, on eight seeds with the same times; Static, Effect Spore, Poison Point and Flame Body as
+the player's; Synchronize both ways; Rest; the failures. `likely`, a run each. Read from the bank, not seen: frost, love, 635, 638
+and Effect Spore's sleep and paralysis. In a double battle the same lines and times are taken: `guess`.
+
 **The lines of a battle, said and not said.** Bank 368 of `msgdata/pl_msg.narc`, the first entry of each; a line about a
 battler takes + 1 for a wild one, + 2 for a trainer's. The entries not said yet are `likely`: read from the bank, not seen
 in the running game but where the last column says so. "Known" is what the engine keeps of the turn for the screen
@@ -825,21 +851,21 @@ in the running game but where the last column says so. "Known" is what the engin
 | How often a move of several strikes hit | 46 | no | yes |
 | Recoil; a drain | 279; 82 | no | yes |
 | Asleep, paralysed, frozen, in love, in confusion, flinching, loafing as its move comes; a turn of recharging | 299, 130, 111, 165 and 172, 150 and 797, 181, 832, 360 | yes | yes |
-| Falls asleep, is poisoned (badly), burned, paralysed, frozen, confused | 47, 63 (79), 85, 120, 101, 156 | no | that it did, not which |
-| Is so already; is not affected | 57, 76, 98, 133, 159; 60 | no | no |
+| Falls asleep, is poisoned (badly), burned, paralysed, frozen, confused | 47, 63 (79), 85, 120, 101, 156 | yes | yes |
+| Is so already; is not affected | 57, 76, 98, 133, 159; 60 | yes; no | yes; no |
 | Wakes, thaws, leaves confusion | 302, 114, 153 | yes | yes |
 | Cured by an ability, by a held item | 740, 717; 875-893 | no | no |
 | Weather begins, by a move; by an ability | 799, 804, 807, 810; 619, 695, 698, 701 | no | no |
 | Leech Seed planted; a curse laid; a hold begins | 290; 417; 235-255 | no | no |
 | Reflect and Light Screen, Safeguard, Mist begin; end | 190-196, 198, 271; 148, 203, 288 | no | no |
-| Protected by Protect, Mist, Safeguard | 15, 273, 200 | no | in part: Protect |
-| A move fails; has no target | 796, 795; 1234 | no: 12 for a failure | no |
+| Protected by Protect, Mist, Safeguard | 15, 273, 200 | yes | yes |
+| A move fails; nothing happens (Splash); has no target | 796; 795; 1234 | yes; no; no | yes; no; no |
 | Disable, Taunt, Torment, Encore land, and bar a move | 366, 500, 494, 372; 609, 613, 612 | the bar alone | the bar alone |
 | Spikes, Toxic Spikes, Stealth Rock laid; they hurt | 427, 1063, 1077; 429, 1079 | no | no |
 | A substitute made, hit, gone | 348, 354, 357 | no | no |
-| Water Absorb and Volt Absorb heal | 635 | no | yes |
+| Water Absorb and Volt Absorb heal | 635 | yes | yes |
 | An ability shown as its battler comes in: Pressure, Mold Breaker, Frisk, Anticipation, Forewarn, Trace | 1238 (the first two not measured), 1118, 1106, 1109, 679 | no | Trace no, the others in part (`shownAbility`) |
-| Static and its like at a touch; Rough Skin and Aftermath | 123, 66, 88, 707, 50; 672, 1099 | no | that a status came |
+| Static and its like at a touch; Rough Skin and Aftermath | 123, 66, 88, 707, 50; 672, 1099 | yes; no | yes; no |
 | An item used by the player or a trainer | 1206, 1207-1214 | no | yes |
 
 **Not drawn yet** (O41): the particles; after a catch, the ball's fading, the jingle (sequence 0x467 in the game), the

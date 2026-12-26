@@ -394,6 +394,17 @@ struct StageNote {
 	bool operator==(const StageNote &) const = default;
 };
 
+// What a status, the confusion or the love a move brought is, for the screen.
+enum class Ailment : std::uint8_t { Sleep, Poison, BadPoison, Burn, Freeze, Paralysis, Confusion, Love };
+struct Given {
+	Ailment ailment = Ailment::Sleep;
+	std::uint8_t battler = 0;       // who has it now
+	std::uint8_t by = kNoBattler;   // whose ability brought it, if one did
+	bool operator==(const Given &) const = default;
+};
+// Why a move did nothing to its target, for the screen; Lands where it did, or where the action has no word on it.
+enum class Outcome : std::uint8_t { Lands, Misses, Fails, Protected, Safeguarded, Misted, Already, Absorbed };
+
 struct Action {
 	std::uint8_t battler = 0, slot = 0, target = 1;
 	std::uint16_t move = 0;
@@ -411,6 +422,9 @@ struct Action {
 	std::uint16_t recoiled = 0;    // HP the user lost to recoil or its Curse (battle-moves.md, Recoil; Curse)
 	std::uint16_t absorbed = 0;    // HP the target regained by Water Absorb or Volt Absorb (battle.md)
 	std::vector<StageNote> stages{};  // in order
+	Outcome outcome = Outcome::Lands;
+	std::optional<Ailment> has{};  // Already: what
+	std::vector<Given> given{};  // in order
 	bool operator==(const Action &) const = default;
 };
 
@@ -474,6 +488,7 @@ struct Turn {
 	std::array<bool, 4> loafed{};          // by battler: its action lost to Truant (battle.md, Abilities)
 	// by battler: its action spent recharging (battle-moves.md, Recharge)
 	std::array<bool, 4> recharged{};
+	std::array<bool, 4> missed{};          // by battler: the accuracy of the move played last, or a hidden place, kept it off
 	std::array<bool, 4> flinched{};        // by battler: a flinch chance passed against it (battle.md, Flinching)
 	std::array<std::uint16_t, 4> residual{};  // by battler: HP lost to poison or a burn at the turn's end
 	std::array<std::uint16_t, 4> squeezed{};  // by battler: HP lost to a trap at the turn's end

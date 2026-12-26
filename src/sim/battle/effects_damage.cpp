@@ -460,6 +460,7 @@ Result<void> playOneHit(Context &c) {
 	const std::uint32_t draw = s.rng.next() % kPercent;
 	const bool higher = self.level >= foe.level;
 	a.hit = higher && draw < std::uint32_t{c.move.accuracy} + self.level - foe.level && !shielded(c, target, c.move);
+	c.turn.missed[target] = higher && !a.hit;
 	if (unhurt(c.move, foe, c.data.types)) {
 		a.hit = false;
 		c.turn.actions.push_back(a);

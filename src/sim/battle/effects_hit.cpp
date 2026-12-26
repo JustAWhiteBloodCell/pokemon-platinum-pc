@@ -92,6 +92,7 @@ Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m) {
 		if (unguarded(c, target)) {
 			return fail("battle: No Guard at a hidden battler is not measured");
 		}
+		c.turn.missed[target] = true;
 		return false;
 	}
 	Move aimed = m;
@@ -108,7 +109,9 @@ Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m) {
 	if (hit && s.locked[target] != 0 && s.lockedBy[target] == who) {
 		hit = true;
 	}
+	c.turn.missed[target] = hit && !*hit;
 	if (hit && shielded(c, target, m)) {
+		c.turn.missed[target] = false;
 		return false;
 	}
 	if (soundproofed(c, target)) {
@@ -604,6 +607,7 @@ bool absorb(Context &c, std::uint8_t target, Action &a) {
 	a.absorbed = static_cast<std::uint16_t>(std::min<int>(heal, foe.maxHp - foe.hp));
 	foe.hp = static_cast<std::uint16_t>(foe.hp + a.absorbed);
 	a.hit = false;
+	a.outcome = Outcome::Absorbed;
 	showAbility(s, target);
 	return true;
 }
@@ -648,6 +652,7 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		if (m.accuracy != 0) {  // the accuracy draw is made, and the move misses (battle-moves.md, Bounce)
 			s.rng.next();
 		}
+		c.turn.missed[target] = true;
 		a.hit = false;
 	} else if (m.effect == Effect::NeverMiss || m.effect == Effect::VitalThrow || m.effect == Effect::Struggle) {
 		a.hit = !shielded(c, target, m);  // no accuracy draw (battle-moves.md, Swift; Vital Throw)

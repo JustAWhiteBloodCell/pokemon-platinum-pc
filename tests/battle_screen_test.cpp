@@ -770,6 +770,7 @@ int main() {
 	turnsEnd();
 	stages();
 	halts();
+	statuses();
 	playersRom();
 	playersGame();
 	formsInPlay();

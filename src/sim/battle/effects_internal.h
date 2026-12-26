@@ -78,6 +78,8 @@ Result<void> giveExperience(BattleState &s, const Battler &foe, const Data &data
 void strike(Context &c, std::uint8_t target, std::uint16_t dealt);
 Result<void> fainted(Context &c, std::uint8_t target);
 Action actionOf(const Context &c, std::uint8_t target);
+// Notes in the `actions` of the move just played what became of it and the statuses it brought, from the battlers `before` it.
+void noteOutcomes(const Context &c, const std::array<Battler, 4> &before, std::span<Action> actions);
 // The stage a stat-drop chance's move lowers.
 Stage loweredBy(const Move &move);
 // Battler `b`'s stage up or down by `amount`, as far as it goes, noted in `a` for the screen when it moves at all.
@@ -206,7 +208,7 @@ Result<void> playSketch(Context &c);
 Result<void> playFling(Context &c);
 Result<void> playRecycle(Context &c);
 Result<void> playFailed(Context &c);
-Result<void> playMissed(Context &c);
+Result<void> playMissed(Context &c, Outcome why = Outcome::Misses);
 Result<void> playDreamEater(Context &c);
 Result<void> playFeint(Context &c);
 Result<void> playProtect(Context &c);

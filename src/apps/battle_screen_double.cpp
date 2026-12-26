@@ -16,6 +16,7 @@
 
 #include "apps/battle_screen_parts.h"
 #include "apps/battle_screen_halts.h"
+#include "apps/battle_screen_statuses.h"
 
 namespace pt::apps {
 
@@ -646,7 +647,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		if (lastUser != self) {
 			// One that does nothing to any target has no animation (battle-view.md, Playing).
 			const bool lands = std::ranges::any_of(turn.actions, [&](const sim::battle::Action &a) {
-				return a.battler == action.battler && a.hit && factorOf(a) != 0;
+				return a.battler == action.battler && landed(a) && factorOf(a) != 0;
 			});
 			// As in a single battle, one that first finds a stage at its limit or kept is not animated yet.
 			waits = tellsFirst(std::span(turn.actions).subspan(i));
@@ -659,9 +660,8 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 			}
 			lastUser = self;
 		}
-		if (!action.hit) {
-			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank,
-											  static_cast<std::uint16_t>(kMissed + form(self)), self, pacing.hold));
+		if (!landed(action)) {
+			tellFailure(teller, action, hp);
 			eat(self);
 			continue;
 		}
@@ -686,6 +686,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		tellStages(teller, action, waits, [&] {
 			playUsed(screen.beats, wait(usedHold(pacing, data, action.move)), heard, cryOf(screen.shown.battlers[self]), self);
 		});
+		tellGiven(teller, action, hp);
 		eat(self);
 		eat(other);
 		if (action.damage > 0 && hp[other] == 0) {

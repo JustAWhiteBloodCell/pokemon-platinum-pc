@@ -389,6 +389,8 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	          .turn = turn, .biding = biding, .id = id,
 	          .previous = previous};
 	const std::size_t before = turn.actions.size();
+	const std::array<Battler, 4> unmoved = state.battlers;
+	turn.missed = {};
 	Result<void> r;
 	if (!struggling && noFoeLeft(state, who, m, choice.target)) {
 		state.rng.next();
@@ -396,6 +398,7 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	} else {
 		r = struggling ? playStruggle(c) : play(c, m);
 	}
+	noteOutcomes(c, unmoved, std::span(turn.actions).subspan(std::min(before, turn.actions.size())));
 	noteMirrored(state, turn, before, data);
 	noteAimed(state, who, used, id, std::span(turn.actions).subspan(std::min(before, turn.actions.size())), data);
 	state.battleLast = id;  // after the move: Copycat reads the one before it (battle-moves.md, Copycat)

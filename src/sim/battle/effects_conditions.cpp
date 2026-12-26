@@ -85,6 +85,7 @@ Result<void> changeStats(Context &c, const StatChange change) {
 				return fail("battle: No Guard at a battler in the air or underground is not measured");
 			}
 			s.rng.next();  // in the air or underground: the accuracy draw, then a miss (battle-moves.md, Bounce)
+			c.turn.missed[targets[i]] = true;
 			a.hit = false;
 		} else if (!change.self) {
 			auto hit = aimHits(c, targets[i], c.move);
@@ -109,6 +110,7 @@ Result<void> changeStats(Context &c, const StatChange change) {
 		                              whose.stages[change.also] == limit);
 		if (a.hit && !failed) {
 			// Each stage on its own: one at the limit does not stop the other (battle.md, Stat-stage moves).
+			a.outcome = misted ? Outcome::Misted : Outcome::Lands;
 			for (const Stage st : {change.stage, change.also}) {
 				if (st == Hp || misted) {
 					continue;
@@ -122,7 +124,9 @@ Result<void> changeStats(Context &c, const StatChange change) {
 				}
 			}
 			pass(s);
-		} else if (a.hit && !gated) {
+		} else if (gated) {
+			a.outcome = Outcome::Fails;
+		} else if (a.hit) {
 			a.stages.push_back({StageNote::Kind::BothLimit, targets[i], change.stage, change.amount});
 		}
 		c.turn.actions.push_back(a);

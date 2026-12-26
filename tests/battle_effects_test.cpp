@@ -790,6 +790,7 @@ int main() {
 	uTurnFaint();
 	shownAbility();
 	haltsKept();
+	outcomesKept();
 	lastMoveEnds();
 	thickFat();
 	chlorophyll();

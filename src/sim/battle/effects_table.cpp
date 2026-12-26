@@ -409,7 +409,10 @@ Result<void> play(Context &c, const Move &m) {
 		if (unguarded(c, aimAt(c.state, c.who, c.choice.target))) {
 			return fail("battle: No Guard at a hidden battler is not measured");
 		}
-		return m.accuracy == 0 ? playMissed(c) : playFailed(c);
+		if (m.accuracy != 0) {
+			(void)c.state.rng.next();  // the accuracy draw is made
+		}
+		return playMissed(c);
 	}
 	// Magic Coat's bounce is not measured (battle-moves-2.md, Magic Coat).
 	for (std::uint8_t b = 0; b < c.state.count; ++b) {

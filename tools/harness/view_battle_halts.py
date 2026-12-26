@@ -11,16 +11,18 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from battle_doubles import ABILITY, CONDITION, ITEM, STATUS, TYPES  # noqa: E402
+from battle_doubles import ABILITY, CONDITION, HP, ITEM, STATUS, TYPES, u16  # noqa: E402
 from view_battle_stages import opened, play, SPLASH  # noqa: E402
 
 SEEDS = (0x12345678, 0x2B00B1E5, 0x0BADF00D, 0x7E57AB1E)
+MORE_SEEDS = (*SEEDS, 0x51CA7E11, 0x0DDBA115, 0x600DF00D, 0x31415926)   # for a chance of 3 in 10
 WATCHED = (STATUS, 8)   # the status word and the condition word after it
 POISON, BURN, FREEZE, PARALYSIS = 8, 0x10, 0x20, 0x40
 RECHARGE = 0x00400000
 TACKLE, FAKE_OUT, FLAME_WHEEL, HYPNOSIS, THUNDER_WAVE, TOXIC, POISON_POWDER, WILL_O_WISP, CONFUSE_RAY, ATTRACT, TAUNT, PROTECT = \
 	33, 252, 172, 95, 86, 92, 77, 261, 109, 213, 269, 182
 SAFEGUARD, SUCKER_PUNCH, REST, REFRESH, MIST, GROWL, LOVELY_KISS, POISON_GAS, WAKE_UP_SLAP = 219, 389, 156, 287, 54, 45, 142, 139, 358
+ZAP_CANNON, DYNAMIC_PUNCH, SACRED_FIRE, SYNCHRONIZE = 192, 223, 221, 28
 INSOMNIA, LIMBER, IMMUNITY, OWN_TEMPO, OBLIVIOUS, SHED_SKIN = 15, 7, 17, 20, 12, 61
 
 
@@ -44,8 +46,17 @@ DRAWN = {
 	**of_both("sheds", SPLASH, lambda b: {**word(b, STATUS, BURN), (b, ABILITY): bytes([SHED_SKIN])}),
 	**of_both("in-love", TACKLE, lambda b: word(b, CONDITION, 0x10000 << (b ^ 1))),
 }
+# A status by the ability of what it touches, or by a hit's chance.
+CHANCES = {
+	**{f"touch-{name}-{b}": (b, TACKLE, {**NORMAL, (b ^ 1, ABILITY): bytes([ability])}) for b in (0, 1) for name, ability in (
+		("static", 9), ("effect-spore", 27), ("poison-point", 38), ("flame-body", 49))},
+	**{f"hit-{name}-{b}": (b, move, NORMAL) for b in (0, 1) for name, move in (
+		("paralyses", ZAP_CANNON), ("confuses", DYNAMIC_PUNCH), ("burns", SACRED_FIRE))},
+}
 CASES = {
-	**DRAWN,
+	**DRAWN, **CHANCES,
+	**{f"synchronize-{b}": (b, WILL_O_WISP, {**NORMAL, (b ^ 1, ABILITY): bytes([SYNCHRONIZE])}) for b in (0, 1)},
+	**{f"rests-{b}": (b, REST, {(b, HP): u16(100)}) for b in (0, 1)},
 	**of_both("asleep", TACKLE, lambda b: word(b, STATUS, 3)),
 	**of_both("wakes", TACKLE, lambda b: word(b, STATUS, 1)),
 	**of_both("snaps-out", TACKLE, lambda b: word(b, CONDITION, 1)),
@@ -87,7 +98,7 @@ def main() -> int:
 	names = [w for w in sys.argv[2:] if w != "off"] or list(CASES)
 	n, state = opened(sys.argv[1], "off" in sys.argv[2:])
 	for name in names:
-		for seed in SEEDS if name in DRAWN else SEEDS[:1]:
+		for seed in SEEDS if name in DRAWN else MORE_SEEDS if name in CHANCES else SEEDS[:1]:
 			play(n, name, CASES[name], state, seed, WATCHED)
 	return 0
 

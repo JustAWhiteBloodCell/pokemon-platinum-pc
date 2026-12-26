@@ -6,6 +6,7 @@
 #include "sim/battle/turn.h"
 
 #include <algorithm>
+#include <optional>
 #include <set>
 #include <vector>
 
@@ -78,4 +79,71 @@ void haltsKept() {
 		}
 		PT_CHECK(seen.size() == (c.moves.empty() || c.stays.empty() ? (c.status == kParalysed ? 2u : 1u) : 2u));
 	}
+}
+
+// What a move came to (docs/design/battle-view.md, Statuses and failures), on synthetic moves of accuracy 0 or 100.
+void outcomesKept() {
+	Data d = data();
+	constexpr std::uint16_t kMade = 138;  // not the ROM's number
+	struct Case {
+		Effect effect;
+		std::uint32_t status;  // the target's before it
+		bool safeguarded;
+		Outcome outcome;
+		std::optional<Ailment> brings, has;
+	};
+	const std::vector<Case> cases{
+		{Effect::PutToSleep, 0, false, Outcome::Lands, Ailment::Sleep, {}},
+		{Effect::WillOWisp, 0, false, Outcome::Lands, Ailment::Burn, {}},
+		{Effect::Poison, 0, false, Outcome::Lands, Ailment::Poison, {}},
+		{Effect::Toxic, 0, false, Outcome::Lands, Ailment::BadPoison, {}},
+		{Effect::Confuse, 0, false, Outcome::Lands, Ailment::Confusion, {}},
+		{Effect::PutToSleep, 0, true, Outcome::Safeguarded, {}, {}},
+		{Effect::WillOWisp, kBurned, false, Outcome::Already, {}, Ailment::Burn},
+		{Effect::Toxic, kPoisoned, false, Outcome::Already, {}, Ailment::BadPoison},
+		{Effect::PutToSleep, kBurned, false, Outcome::Fails, {}, {}},
+	};
+	for (const Case &c : cases) {
+		d.moves[kMade] = mv(c.effect, raw(MoveKind::Status), 0, raw(Type::Normal), 100);
+		BattleState s = wild(5);
+		s.battlers[0].moves = {kMade, 0, 0, 0};
+		s.battlers[0].pp = {10, 0, 0, 0};
+		s.battlers[0].speed = 200;
+		s.battlers[1].status = c.status;
+		s.safeguard[1] = c.safeguarded ? 3 : 0;
+		auto t = step(s, {.enemySlot = 0}, d);
+		const auto a = t ? std::ranges::find(t->actions, kMade, &Action::move) : std::vector<Action>::iterator{};
+		PT_CHECK(t && a != t->actions.end());
+		if (!t || a == t->actions.end()) {
+			continue;
+		}
+		PT_CHECK(a->outcome == c.outcome && a->given.size() == (c.brings ? 1u : 0u));
+		PT_CHECK(!c.brings || (a->given[0].ailment == *c.brings && a->given[0].battler == 1 && a->given[0].by == kNoBattler));
+		PT_CHECK(a->has == c.has);
+	}
+	// Static's paralysis is its holder's doing, and a miss is told from a failure.
+	std::size_t touched = 0, missed = 0;
+	for (std::uint32_t seed = 0; seed < 64; ++seed) {
+		d.moves[kMade] = mv(Effect::PlainDamage, raw(MoveKind::Physical), 40, raw(Type::Normal), 50);
+		d.moves[kMade].flags = kContact;
+		BattleState s = wild(seed);
+		s.battlers[0].moves = {kMade, 0, 0, 0};
+		s.battlers[0].pp = {10, 0, 0, 0};
+		s.battlers[1].hp = s.battlers[1].maxHp = 200;
+		s.battlers[1].ability = raw(Ability::Static);
+		auto t = step(s, {.enemySlot = 0}, d);
+		PT_CHECK(t.has_value());
+		for (const Action &a : t ? t->actions : std::vector<Action>{}) {
+			if (a.move != kMade) {
+				continue;
+			}
+			PT_CHECK(a.outcome == (a.hit ? Outcome::Lands : Outcome::Misses));
+			missed += !a.hit;
+			for (const Given &g : a.given) {
+				PT_CHECK((g == Given{Ailment::Paralysis, 0, 1}));
+				++touched;
+			}
+		}
+	}
+	PT_CHECK(touched > 0 && missed > 0);
 }

@@ -27,26 +27,6 @@ constexpr std::uint16_t kRoseSound = 2059, kFellSound = 2058;
 constexpr std::uint32_t kSoundToLine = 86;  // with the battle scene on; off, neither sound nor wait
 constexpr std::uint32_t kPageStays = 104;   // a page before another
 
-// Every page of `said`, whose other fields name its buffers.
-void say(const StageTeller &teller, Beat said) {
-	const formats::Message *message = messageOf(teller.text, kBattleBank, said.entry);
-	if (message == nullptr) {
-		return;
-	}
-	said.bank = kBattleBank;
-	MessageBuffers buffers;
-	buffers[0] = battlerName(teller.who(said.side), teller.text);
-	buffers[1] = secondBuffer(said, teller.text);
-	laterBuffers(buffers, said, teller.text, [&](std::uint8_t b) { return battlerName(teller.who(b), teller.text); });
-	const std::uint16_t pages = pagesOf(*message);
-	for (std::uint16_t page = 0; page < pages; ++page) {
-		said.page = page;
-		said.out = static_cast<std::uint32_t>(apps::lettersOf(*message, page, buffers)) * teller.pacing.letter;
-		said.frames = said.out + (page + 1 < pages ? kPageStays : teller.pacing.hold);
-		teller.beats.push_back(said);
-	}
-}
-
 void changes(const StageTeller &teller, std::uint8_t battler, bool up) {
 	if (teller.scene()) {
 		teller.beats.push_back(sound(up ? kRoseSound : kFellSound, panOf(battler)));
@@ -92,6 +72,25 @@ void tellMoved(const StageTeller &teller, std::span<const StageNote> notes) {
 }
 
 }  // namespace
+
+void say(const StageTeller &teller, Beat said) {
+	const formats::Message *message = messageOf(teller.text, kBattleBank, said.entry);
+	if (message == nullptr) {
+		return;
+	}
+	said.bank = kBattleBank;
+	MessageBuffers buffers;
+	buffers[0] = battlerName(teller.who(said.side), teller.text);
+	buffers[1] = secondBuffer(said, teller.text);
+	laterBuffers(buffers, said, teller.text, [&](std::uint8_t b) { return battlerName(teller.who(b), teller.text); });
+	const std::uint16_t pages = pagesOf(*message);
+	for (std::uint16_t page = 0; page < pages; ++page) {
+		said.page = page;
+		said.out = static_cast<std::uint32_t>(apps::lettersOf(*message, page, buffers)) * teller.pacing.letter;
+		said.frames = said.out + (page + 1 < pages ? kPageStays : teller.pacing.hold);
+		teller.beats.push_back(said);
+	}
+}
 
 std::uint16_t pairForm(std::uint16_t one, std::uint16_t other) {
 	constexpr std::array<std::array<std::uint16_t, 3>, 3> kPlaces{{{0, 1, 2}, {3, 4, 4}, {5, 6, 6}}};

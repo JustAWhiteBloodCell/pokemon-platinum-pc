@@ -1,0 +1,110 @@
+// The statuses a move brings, and why a move does nothing.
+
+#include "apps/battle_screen_statuses.h"
+
+#include <algorithm>
+#include <array>
+
+namespace pt::apps::battle_parts {
+
+namespace {
+
+using sim::battle::Ailment;
+using sim::battle::Given;
+using sim::battle::Outcome;
+
+// Bank 368, the first of each line's forms: brought by a move, by an ability (seven, pairForm; 0: none), and already there. Its
+// animation: `count` times `sound`, `apart` frames from one to the next, and `toLine` from the first to the line.
+struct Told {
+	Ailment ailment;
+	std::uint16_t line, byAbility, already;
+	std::uint16_t sound;
+	std::uint32_t count, apart, toLine;
+};
+constexpr std::array kTold{
+	Told{Ailment::Sleep, 47, 50, 57, 2013, 1, 0, 126},
+	Told{Ailment::Poison, 63, 66, 76, 1979, 3, 8, 90},
+	Told{Ailment::BadPoison, 79, 66, 76, 1979, 3, 8, 90},
+	Told{Ailment::Burn, 85, 88, 98, 2010, 1, 0, 60},
+	Told{Ailment::Freeze, 101, 0, 0, 2052, 2, 18, 116},
+	Told{Ailment::Paralysis, 120, 123, 133, 1970, 1, 0, 80},
+	Told{Ailment::Confusion, 156, 0, 159, 2001, 4, 10, 106},
+	Told{Ailment::Love, 162, 707, 0, 2025, 4, 18, 125},
+};
+constexpr std::uint16_t kFailed = 796, kProtected = 15, kSafeguarded = 200, kMisted = 273;  // kFailed: one form
+constexpr std::uint16_t kHealedBy = 635, kUseless = 638, kRested = 205, kHealthBack = 184;
+constexpr std::uint32_t kRestToLine = 158;  // from Rest's own sleep's sound to its line
+
+std::uint16_t formed(const StageTeller &teller, std::uint16_t first, std::uint8_t b) {
+	return static_cast<std::uint16_t>(first + teller.form(b));
+}
+
+const Told *toldOf(Ailment ailment) {
+	const auto row = std::ranges::find(kTold, ailment, &Told::ailment);
+	return row != kTold.end() ? &*row : nullptr;
+}
+
+// Which status the target of a failed status move already has.
+std::uint16_t alreadyLine(const StageTeller &teller, const sim::battle::Action &action) {
+	const Told *row = action.has ? toldOf(*action.has) : nullptr;
+	return row != nullptr && row->already != 0 ? formed(teller, row->already, action.target) : kFailed;
+}
+
+void absorbed(const StageTeller &teller, const sim::battle::Action &action, std::span<std::uint16_t> hp) {
+	const std::uint8_t b = action.target, ability = teller.who(b).ability;
+	if (action.absorbed == 0 || b >= hp.size()) {
+		say(teller, {.entry = formed(teller, kUseless, b), .side = b, .move = action.move, .ability = ability});
+		return;
+	}
+	hp[b] = static_cast<std::uint16_t>(hp[b] + action.absorbed);
+	teller.beats.push_back({.kind = Beat::Kind::Drain, .side = b, .hp = hp[b]});
+	say(teller, {.entry = formed(teller, kHealedBy, b), .side = b, .ability = ability});
+}
+
+}  // namespace
+
+void tellFailure(const StageTeller &teller, const sim::battle::Action &action, std::span<std::uint16_t> hp) {
+	const std::uint8_t self = action.battler, target = action.target;
+	switch (action.outcome) {
+	case Outcome::Lands:
+	case Outcome::Misses: say(teller, {.entry = formed(teller, kMissed, self), .side = self}); break;
+	case Outcome::Fails: say(teller, {.entry = kFailed, .side = self}); break;
+	case Outcome::Protected: say(teller, {.entry = formed(teller, kProtected, target), .side = target}); break;
+	case Outcome::Safeguarded: say(teller, {.entry = formed(teller, kSafeguarded, target), .side = target}); break;
+	case Outcome::Misted: say(teller, {.entry = formed(teller, kMisted, target), .side = target}); break;
+	case Outcome::Already: say(teller, {.entry = alreadyLine(teller, action), .side = target}); break;
+	case Outcome::Absorbed: absorbed(teller, action, hp); break;
+	}
+}
+
+void tellGiven(const StageTeller &teller, const sim::battle::Action &action, std::span<std::uint16_t> hp) {
+	for (const Given &given : action.given) {
+		const Told *row = toldOf(given.ailment);
+		if (row == nullptr || given.battler >= hp.size()) {
+			continue;
+		}
+		const std::uint8_t b = given.battler;
+		const bool rests = given.ailment == Ailment::Sleep && b == action.battler && given.by == sim::battle::kNoBattler;
+		if (teller.scene()) {
+			const std::uint32_t toLine = rests ? kRestToLine : row->toLine;
+			for (std::uint32_t i = 0; i < row->count; ++i) {
+				teller.beats.push_back(sound(row->sound, panOf(b)));
+				teller.beats.push_back(wait(i + 1 < row->count ? row->apart : toLine - i * row->apart));
+			}
+		}
+		if (rests) {
+			say(teller, {.entry = formed(teller, kRested, b), .side = b});
+			hp[b] = teller.who(b).maxHp;
+			teller.beats.push_back({.kind = Beat::Kind::Drain, .side = b, .hp = hp[b]});
+			say(teller, {.entry = formed(teller, kHealthBack, b), .side = b});
+		} else if (given.by != sim::battle::kNoBattler && row->byAbility != 0) {
+			const std::uint16_t form = pairForm(teller.form(given.by), teller.form(b));
+			say(teller, {.entry = static_cast<std::uint16_t>(row->byAbility + form), .side = given.by,
+						 .ability = teller.who(given.by).ability, .other = b});
+		} else {
+			say(teller, {.entry = formed(teller, row->line, b), .side = b});
+		}
+	}
+}
+
+}  // namespace pt::apps::battle_parts

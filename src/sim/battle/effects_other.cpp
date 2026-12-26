@@ -297,8 +297,9 @@ Result<void> playRecycle(Context &c) {
 
 // A move with no accuracy to draw for that misses a hidden battler, with the pass at the end (battle-moves-2.md, What
 // misses a hidden battler).
-Result<void> playMissed(Context &c) {
+Result<void> playMissed(Context &c, Outcome why) {
 	Action a = actionOf(c, aimAt(c.state, c.who, c.choice.target));
+	c.turn.missed[a.target] = why == Outcome::Misses;
 	a.hit = false;
 	c.turn.actions.push_back(a);
 	pass(c.state);
@@ -308,7 +309,7 @@ Result<void> playMissed(Context &c) {
 // A move that fails after the accuracy draw, with the pass at the end (battle-moves-2.md, Feint).
 Result<void> playFailed(Context &c) {
 	(void)c.state.rng.next();  // the accuracy draw; it fails either way
-	return playMissed(c);
+	return playMissed(c, Outcome::Fails);
 }
 
 // Feint works only at a target that protected itself this turn: it lifts the protection, then deals plain damage;

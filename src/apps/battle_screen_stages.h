@@ -27,6 +27,9 @@ struct StageTeller {
 [[nodiscard]] StageTeller tellerOf(BattleScreen &screen, const BattleText &text, const Pacing &pacing);
 [[nodiscard]] StageTeller tellerOf(DoubleScreen &screen, const BattleText &text, const Pacing &pacing);
 
+// Every page of `said`, whose other fields name its buffers.
+void say(const StageTeller &teller, Beat said);
+
 // The place among seven entries for a line of a battler of form `one` about a battler of form `other`.
 [[nodiscard]] std::uint16_t pairForm(std::uint16_t one, std::uint16_t other);
 
