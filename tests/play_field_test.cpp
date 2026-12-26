@@ -387,6 +387,7 @@ void messageAtOnce(const rom::Image &image, const apps::PlayOptions &base) {
 	const auto boxOf = [&](script::Message m) -> std::optional<apps::MessageBox> {
 		apps::PlayOptions options = base;
 		options.scripts.message = m;
+		options.scripts.windowOpen = true;
 		auto game = apps::Game::create(image, options);
 		if (!game || !(*game)->step({}).has_value()) {
 			return std::nullopt;

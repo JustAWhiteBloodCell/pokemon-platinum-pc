@@ -117,7 +117,7 @@ public:
 	// A purchase at the open shop of goods (sim::mart::buyGoods): made, or refused for want of money or room. On an
 	// error, or with no shop open, nothing changes.
 	[[nodiscard]] rom::Result<sim::mart::GoodsRefusal> buyGoods(std::uint16_t number, std::uint16_t count);
-	void closeGoodsShop() { scripts_.goodsShop.reset(); }
+	void closeGoodsShop();
 	// The records screen 437 opened (ScriptState::recordsScreen) is done: its script goes on.
 	void closeRecords() { scripts_.recordsScreen.reset(); }
 	// 473's Battle Tower record (ScriptState::towerRecord) is done: its script goes on.
@@ -524,6 +524,10 @@ private:
 	// What the scripts' buffers hold now, in character codes.
 	rom::Result<MessageBuffers> buffersOf(const script::ScriptState &scripts) const;
 	// The box for the message the scripts show now: kept if it is the one shown, else from its first page.
+	// 53 closes the message window and leaves its picture up (script-commands/000-099.md, Command 53): a shop's screen
+	// takes it away, and so does the script's end, as the picture holds nobody. Whether there was one.
+	static bool dropPicture(script::ScriptState &scripts);
+	void dropBox();  // that, and the box drawn
 	[[nodiscard]] rom::Result<MessageBox> boxFor(const script::ScriptState &scripts, const MessageBox &box) const;
 	// The box's page's letters and how it comes in.
 	[[nodiscard]] rom::Result<BoxPage> pageOf(const MessageBox &box) const;

@@ -173,6 +173,9 @@ rom::Result<void> Game::frame(const sim::FieldInput &input, bool confirm, bool h
 	if (auto scented = endScent(*next, scripts, wild); !scented) {
 		return scented;
 	}
+	if (scripts.contexts.empty()) {
+		dropPicture(scripts);
+	}
 	auto shown = boxFor(scripts, box);
 	if (!shown) {
 		return std::unexpected(shown.error());

@@ -556,6 +556,11 @@ add_executable(story_walk_test tests/story_walk_test.cpp)
 target_link_libraries(story_walk_test PRIVATE pt_story_walk_core)
 target_compile_definitions(story_walk_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME story_walk COMMAND story_walk_test)
+# What a mart, and command 53 with none, leave of the message box (docs/design/play.md).
+add_executable(mart_box_test tests/mart_box_test.cpp)
+target_link_libraries(mart_box_test PRIVATE pt_play_core)
+target_compile_definitions(mart_box_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+add_test(NAME mart_box COMMAND mart_box_test)
 # The field beside the game's, with the same keys and the same generator (docs/design/story-walk.md).
 add_executable(field_match_test tests/field_match_test.cpp)
 target_link_libraries(field_match_test PRIVATE pt_play_core pt_new_game)

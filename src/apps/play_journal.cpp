@@ -141,6 +141,29 @@ void Game::closeShop() {
 	}
 	scripts_.martBought = scripts_.martSold = 0;
 	scripts_.shop.reset();
+	dropBox();
+}
+
+void Game::closeGoodsShop() {
+	scripts_.goodsShop.reset();
+	dropBox();
+}
+
+bool Game::dropPicture(script::ScriptState &scripts) {
+	// A board and a Battle Frontier scene keep their text by themselves.
+	if (scripts.windowOpen || scripts.board || scripts.frontier || !scripts.message) {
+		return false;
+	}
+	scripts.message.reset();
+	return true;
+}
+
+void Game::dropBox() {
+	if (dropPicture(scripts_)) {
+		const auto frame = box_.frame;
+		box_ = {};
+		box_.frame = frame;
+	}
 }
 
 rom::Result<bool> Game::buy(std::uint16_t item, std::uint16_t count) {

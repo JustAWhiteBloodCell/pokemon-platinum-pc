@@ -187,6 +187,10 @@ shown by the game (looks.md, `likely`); flags are not read yet, so every person 
    Otherwise, for Confirm, the field is asked to talk (`FieldWorld::talk`: the person ahead's script starts if the player stands
    and none runs, or with no one there a field move's script by the faced tile, given the badges and whether a party
    member knows Surf; field-movement.md, Facing a field move's tile), and the press is the scripts' too.
+   The field's own starts (a level script's row, a trainer who sees the player, talking, the menu) wait while a
+   message is up. A picture that command 53 left holds nobody: it goes as the shop closes (`Game::closeShop`,
+   `closeGoodsShop`) and at the latest as the script ends (`Game::dropPicture`; `tests/mart_box_test.cpp`). The game
+   keeps such a picture after a script that ends with no shop; no script of the ROM does so.
 2. The scripts' frame (`script::step`), told that the message is out when the box shows its last page, the press,
    and that the player is still when standing; it may ask a present person's movement code (`sim::movementOf`,
    command 685) and a trainer's battle kind word (`trainerKinds`, the word at +0x10 of the trainer's record in
