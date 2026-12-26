@@ -24,8 +24,6 @@ since. Those runs also ended the turn too soon after a knock-out, on every seed;
 - Where someone walks with you, as in Eterna Forest, a wild battle is one against one; the game has two wild
   Pokémon against you both.
 - A PC's mailbox, Hall of Fame records and Ball Capsules close at once, and so does one person's interview.
-- A game saved on the Bicycle goes on on foot. On the Cycling Road the player is then stuck: save before or after the
-  road.
 - After the League, the Battle Factory ends when its first battle starts.
 - Pokémon evolve after a battle, by a stone or by a Rare Candy, but not yet by a trade, which needs link play.
 
