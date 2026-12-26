@@ -491,16 +491,13 @@ Result<void> replace(BattleState &state, std::uint8_t battler, const Battler &me
 	if (auto r = landOn(state, battler, data); !r) {
 		return r;
 	}
-	// Both down at once is not measured: with playing on the second waits after the first.
+	// Both down: the second is asked for once the first is in (battle-doubles.md, Both down).
 	const auto other = static_cast<std::uint8_t>(battler ^ 2);
-	if (data.playOn && !state.multi && !standing(state, other) && state.playerReserves > 0) {
+	if (!state.multi && !standing(state, other) && state.playerReserves > 0) {
 		state.replacing = other;
 		return {};
 	}
-	if (twoFoes(state)) {
-		// The turn's second closing sort, with the newcomer (battle-doubles.md, Two single trainers).
-		(void)sortBySpeed(state);
-	}
+	(void)sortBySpeed(state);  // the turn's second closing sort, with the newcomer
 	arrivalPass(state, data);  // the turn's closing pass
 	(void)sortBySpeed(state);
 	return {};

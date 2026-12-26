@@ -792,9 +792,7 @@ void playDoubleReplace(DoubleScreen &screen, const BattleState &after, const Bat
 	const std::array<Battler, 4> drawn = screen.shown.battlers;
 	screen.shown = after;
 	screen.shown.battlers = drawn;
-	if (after.replacing >= sim::battle::kDoubleCount) {
-		playComers(screen, after, text, pacing);
-	}
+	playComers(screen, after, text, pacing);  // with both down the members show again after these
 }
 
 }  // namespace pt::apps

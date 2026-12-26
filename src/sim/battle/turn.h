@@ -45,11 +45,10 @@ struct Barred {
 // speed stage.
 // In a double battle: both enemies' choices, the turn order by priority and speed with a draw for each exact tie, the
 // turn's opening draws, each battler's move, and the closing draws. With a player battler down and `playerReserves`
-// left, the turn stops after two more sorts with that battler `replacing`, and replace plays the rest. When a foe
+// left, the turn stops before its second closing sort with that battler `replacing`, and replace plays the rest. When a foe
 // faints, each standing player battler gets its share of the experience at once (gain, shared between them), so a
 // level-up changes the moves after it. Refused: a run, switch, ball or item, a held item, an aim at the ally, three
-// battlers down, a move with no effect on its target, a replacement waiting, both player battlers down with a member
-// left, and what gain refuses.
+// battlers down, a move with no effect on its target, a replacement waiting, and what gain refuses.
 [[nodiscard]] Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data);
 
 // The wild Pokémon's flee test as the Great Marsh's menu opens (battle.md, The Great Marsh's battle): one
@@ -64,7 +63,8 @@ struct Barred {
 
 // In a double battle, the fainted player battler that step left waiting (`replacing`) replaced by a party
 // member (battle-doubles.md, Double battles: a replacement): the member takes its place and loses to Stealth
-// Rock there, then the turn's closing pass and a sort. Refused: no battler waiting or another one, a member
+// Rock there, then the turn's closing pass and a sort; with
+// the other down too and a member left, that one waits first (Both down). Refused: no battler waiting or another one, a member
 // with no HP.
 [[nodiscard]] Result<void> replace(BattleState &state, std::uint8_t battler, const Battler &member,
                                   const Data &data);

@@ -724,9 +724,8 @@ Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
 			return r;
 		}
 	}
-	// Against two trainers the player's member comes in before the second sort, as the foes' do: `replace` makes that
-	// sort (battle-doubles.md, Two single trainers).
-	const bool waits = twoFoes(state) && state.playerReserves > 0 &&
+	// The player's member comes in before the second sort: `replace` makes that sort (battle-doubles.md, A replacement).
+	const bool waits = state.count == kDoubleCount && state.playerReserves > 0 &&
 	                   (!standing(state, 0) || (!state.multi && !standing(state, 2)));
 	if (!waits) {
 		(void)sortBySpeed(state);
@@ -743,12 +742,6 @@ Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
 		const bool replaceable = b == 0 || !state.multi;
 		if (b < state.count && replaceable && !standing(state, b) && state.playerReserves > 0) {
 			state.replacing = b;
-			// The game sorts twice more and waits for the member (battle-doubles.md, Double battles: a
-			// replacement); against two trainers it waits at once.
-			if (!twoFoes(state)) {
-				(void)sortBySpeed(state);
-				(void)sortBySpeed(state);
-			}
 			state.turns += 1;
 			return {};
 		}

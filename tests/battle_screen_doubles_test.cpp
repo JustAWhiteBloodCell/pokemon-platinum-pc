@@ -289,6 +289,48 @@ void comersInADouble() {
 	}
 }
 
+// Both of the player's down: the members, the first one in, the members again, the second one in, then the menu
+// (battle-view.md, In a double battle).
+void bothInADouble() {
+	const apps::Pacing pacing;
+	const sim::battle::Data d = data();
+	const sim::battle::BattleState single = battle(sim::battle::Kind::Trainer);
+	sim::battle::BattleState state;
+	state.kind = sim::battle::Kind::Trainer;
+	state.count = 4;
+	state.battlers = {single.battlers[0], single.battlers[1], single.battlers[0], single.battlers[1]};
+	const sim::battle::Battler fresh = state.battlers[0];
+	apps::DoubleScreen s = apps::openDouble(state, d);
+	s.beats.clear();
+	s.menu = apps::BattleMenu::None;
+	s.party = {fresh, fresh, fresh, fresh};
+	s.out = {0, 1};
+	sim::battle::Turn turn;
+	turn.actions = {{.battler = 1, .target = 0, .move = 33, .hit = true, .damage = fresh.hp},
+					{.battler = 3, .target = 2, .move = 33, .hit = true, .damage = fresh.hp}};
+	auto after = state;
+	after.battlers[0].hp = after.battlers[2].hp = 0;
+	after.replacing = 0;
+	apps::playDoubleTurn(s, turn, after, d, text(), pacing);
+	const auto toMenu = [&] {
+		std::size_t sent = 0;
+		for (int f = 0; f < 10000 && s.menu == apps::BattleMenu::None; ++f) {
+			(void)apps::stepDoubleScreen(s, {}, d, pacing);
+			sent += static_cast<std::size_t>(std::ranges::count(s.panned, apps::kBallOpenSound, &apps::PannedSound::sequence));
+		}
+		return sent;
+	};
+	PT_CHECK(toMenu() == 0 && s.menu == apps::BattleMenu::Members);
+	for (const std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
+		s.menu = apps::BattleMenu::None;
+		after.battlers[b] = fresh;
+		after.replacing = b == 0 ? std::uint8_t{2} : sim::battle::kNoBattler;
+		apps::playDoubleReplace(s, after, text(), pacing);
+		PT_CHECK(toMenu() == 1 && s.shown.battlers[b].hp == fresh.hp);
+		PT_CHECK(s.menu == (b == 0 ? apps::BattleMenu::Members : apps::BattleMenu::Commands));
+	}
+}
+
 // A switch by choice in a double battle: the members open on Pokémon and close on Cancel, the other's pick is not taken
 // again, and the turn's beats call one back and send the other out before any move.
 void switchInADouble() {

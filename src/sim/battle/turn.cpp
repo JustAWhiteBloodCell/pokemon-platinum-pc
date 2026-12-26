@@ -459,11 +459,6 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			return closeFallen(state, data, turn);
 		}
 		const bool ends = sideOut(state);
-		if (!state.multi && !standing(state, 0) && !standing(state, 2) && state.playerReserves > 0 && !ends) {
-			if (auto r = unmeasured(data, "battle: both player battlers down with a member left is not measured"); !r) {
-				return r;
-			}
-		}
 		if (ends) {
 			state.over = true;  // what the game draws after the last faint is not known
 			state.turns += 1;

@@ -743,6 +743,7 @@ int main() {
 	multi();
 	rowsOfTwo();
 	comersInADouble();
+	bothInADouble();
 	switchInADouble();
 	trainersSwitchInADouble();
 	openingInADouble();

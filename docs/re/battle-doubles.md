@@ -366,16 +366,37 @@ the second, in the party (party count 3). In its replace cases battler 0 or 2 st
 2. waits for 600 frames with no draw;
 3. touches the third member's panel and Shift.
 
-The game asks for the member after the turn's two closing sorts. Then it:
+The game asks for the member after the turn's first closing sort and its end-of-turn effects. Then it:
 
-1. sorts twice more (one draw each here, the fainted battler still down);
-2. waits;
-3. puts the member in;
-4. makes the turn's closing pass from 0x0224BAAE (with all four standing) and its sort.
+1. waits;
+2. puts the member in;
+3. makes the second closing sort, with the member in;
+4. makes the turn's closing pass from 0x0224BAAE and its sort.
+
+An earlier reading had the second sort and two more before the wait. The cases of one battler down have the same count of
+draws either way; those of both down (below) tell the two apart.
 
 The member's share of a foe's experience after that is as for any standing battler. `confirmed`: 6 replacements, and
-every turn of the 6 cases the same in the engine's replay. Not run: two player battlers down together with a member
-left.
+every turn of the 6 cases the same in the engine's replay.
+
+**Both down.** Both of the player's battlers may fall in one turn with members left. The game fills battler 0's place
+first and battler 2's after it, never both at one time:
+
+1. The party screen asks for the member at battler 0's place, before the turn's second closing sort, as for one alone.
+2. That member comes in, and after it a foe's next one, if one fell too.
+3. With another member left the party screen opens again, for battler 2's place, and that one comes in. With none left
+   battler 2's place stays empty: the next turn asks only battler 0, and the foes aim at it alone.
+4. The second closing sort, the pass and the last sort come once, after the last member.
+
+`confirmed`: `battle_doubles.py`'s 42 `fell-` cases, one trainer with two Pokémon and two single trainers, with one
+member left and with two: both down to one Swift, to two Tackles, or to poison at the turn's end, the last with a foe's
+fall in the same turn too. 157 of 157 turns the same, and the lines and party screens of every case as above.
+
+| Engine changed to | Turns the same |
+|---|---|
+| the second closing sort before the wait, with the two more of the earlier reading | 128 |
+| the pass and both sorts after the first member already | 137 |
+| battler 2's place first | 136 |
 
 **A switch by choice.** The player's battler 0 or 2 changes for the third member in turn 1 of the 16 `pair-swap-` cases
 (two single trainers with a third Turtwig; `quick` ones give a foe's lead Quick Attack).
@@ -457,8 +478,8 @@ docs/design/battle-engine.md):
 - a player's replacement (`battle::replace`, after step leaves the battler `replacing`);
 - the experience of each foe as it falls (`battle::gain`).
 
-It refuses, by name, any other move effect or target field, a held item, an aim at the ally, three battlers down, both
-player battlers down with a member left, and a move with no effect on its target; a refused turn changes nothing.
+It refuses, by name, any other move effect or target field, a held item, an aim at the ally, three battlers down,
+and a move with no effect on its target; a refused turn changes nothing.
 
 `tests/battle_doubles_record_test.cpp` plays each recorded turn of the 42 cases with set moves from the recorded
 battlers and generator (`PT_BATTLE_DOUBLES`, the file `record` writes). It compares:
@@ -754,7 +775,7 @@ Every row is `confirmed`.
 | The AI: order | the choices come in the order 1, 2, 3, after the player's for battler 0 | the 63 turns |
 | Experience | only battler 0 gains, and it does not share with the standing partner: a foe's experience goes to battler 0 whole. The partner's own experience is not read. | the `win` cases' level-ups replay |
 | A faint: partner or foe | not replaced (each has one Pokémon); the battle goes on | the `partner` and `replace` cases |
-| A faint: battler 0 with a member left | the turn ends as usual and the game waits for the player's pick, without the double battle's two extra sorts; the member comes in as battler 0 | the `partner` and `replace` cases |
+| A faint: battler 0 with a member left | the turn ends as usual and the game waits for the player's pick; the member comes in as battler 0 | the `partner` and `replace` cases |
 | The end: loss | as soon as battler 0 is down with no member left, the partner standing or not; the game draws nothing more that turn; the loss costs money as any loss (48 here) | the `lose`, `replace` and `win` cases' money and draws |
 | The end: win | when both foes are down; it pays foe 1's prize and foe 2's (880 here) | the `lose`, `replace` and `win` cases' money and draws |
 
@@ -1025,7 +1046,7 @@ Turtwigs in the party. Its `pair-` cases:
 3. The wait for the pick.
 4. The second sort, the closing pass and the last sort with the newcomer in.
 
-The one trainer's double battle makes both sorts and two more before the wait (Double battles: a replacement).
+The one trainer's double battle does the same (Double battles: a replacement).
 
 `confirmed`: 167 of 167 turns of the 28 `pair-` cases replay the same in `battle_doubles_test`, prizes and experience
 included.

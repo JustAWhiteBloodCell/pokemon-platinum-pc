@@ -362,7 +362,7 @@ void replacements() {
 		if (!turn || !plain || t.battlers[0].hp != 0)
 			continue;
 		fell = true;
-		// Two more sorts, then the wait: no closing pass or sort yet.
+		// The wait comes before the second closing sort.
 		PT_CHECK(t.replacing == 0 && u.replacing == 4 && !step(t, {}, d));
 		Battler fresh = fighter(30);
 		PT_CHECK(!replace(t, 2, fresh, d));
@@ -374,12 +374,21 @@ void replacements() {
 		PT_CHECK(!replace(t, 0, fresh, d) && step(t, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
 	}
 	PT_CHECK(fell);
-	BattleState both = four(30, 20, 10, 5, 0x55);  // both player battlers down with a member left: refused
-	both.playerReserves = 1;
+	BattleState both = four(30, 20, 10, 5, 0x55);  // both player battlers down with members left
 	both.battlers[0].hp = both.battlers[2].hp = 1;
 	both.battlers[0].speed = both.battlers[2].speed = 1;
 	both.battlers[1].attack = both.battlers[3].attack = 200;
-	PT_CHECK(!step(both, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+	for (const std::uint8_t left : {std::uint8_t{1}, std::uint8_t{2}}) {
+		BattleState t = both;
+		t.playerReserves = left;
+		PT_CHECK(step(t, {.player = {Choice{0, 1}, Choice{0, 1}}}, d) && !t.over && t.replacing == 0 && t.battlers[2].hp == 0);
+		PT_CHECK(replace(t, 0, fighter(30), d) && t.replacing == (left == 2 ? 2 : kNoBattler));
+		// The second is asked for once the first is in; with nobody left its place stays empty.
+		PT_CHECK((left == 2) == replace(t, 2, fighter(30), d).has_value());
+		PT_CHECK((t.battlers[2].hp > 0) == (left == 2) && t.playerReserves == 0);
+		PT_CHECK(step(t, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+	}
+	PT_CHECK(step(both, {.player = {Choice{0, 1}, Choice{0, 1}}}, d) && both.over);  // with none left
 }
 
 // Two single trainers: the second player battler's move finds both foes down, foe 1 felled before it with a member

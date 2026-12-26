@@ -482,10 +482,12 @@ lines, one run on each side of every edge, that a switch takes that HP anew, and
 same runs. Turtwig cried 45 frames after its ball opened, ours 21 for all, as for a trainer's next. Not
 drawn: the particles.
 
-**In a double battle** (`playComers`), whoever fell is replaced at the turn's end: the player picks their members first,
-then all who come in do, one after the other in battler order 0, 1, 2, 3. A foe's next one has its row, line 972 and
-ball, and one of the player's side, a partner's too, line 979 and the thrown ball, with the steps and times of the
-tables above and these differences:
+**In a double battle** (`playComers`), whoever fell is replaced at the turn's end: the player picks their members
+first, then all who come in do, one after the other in battler order 0, 1, 2, 3. With both of the player's down only
+battler 0's member is picked then; when all these are in, the members show again for battler 2's, if one is left
+(`confirmed` by `battle_doubles.py`'s `fell-` cases: the lines and the party screen of all 42, 6 with a foe down
+too). A foe's next one has its row, line 972 and ball, and one of the player's side, a partner's too, line 979 and the
+thrown ball, with the steps and times of the tables above and these differences:
 
 | What | Battler 0 | 1 | 2 | 3 |
 |---|---|---|---|---|

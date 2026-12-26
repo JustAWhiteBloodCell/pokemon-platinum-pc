@@ -69,6 +69,7 @@ void doubles();
 void multi();
 void rowsOfTwo();
 void comersInADouble();
+void bothInADouble();
 void switchInADouble();
 void trainersSwitchInADouble();
 void openingInADouble();

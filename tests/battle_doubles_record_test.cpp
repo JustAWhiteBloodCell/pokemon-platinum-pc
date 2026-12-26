@@ -236,7 +236,7 @@ void gamesTurns() {
 		const bool out = r.name.starts_with("out-") || r.name.starts_with("hailed-");
 		const bool multi = known != kMultiBattles.end() || (out && r.name.contains("-multi-"));
 		// Two single trainers, 201 and 204, with no partner; the party has a third member.
-		const bool pair = r.name.starts_with("pair") || r.name.starts_with("out-pair");
+		const bool pair = r.name.starts_with("pair") || (r.name.starts_with("fell-") && r.name.contains("-pair-")) || r.name.starts_with("out-pair");
 		const bool two = multi || pair;
 		const bool wild = r.name.starts_with("wild");
 		const Kind kind = wild ? Kind::Wild : Kind::Trainer;
@@ -257,10 +257,13 @@ void gamesTurns() {
 		}
 		// The cases recorded from STATE3, with a third member (battle_doubles.py, `three`).
 		const bool three = r.name.starts_with("replace") || r.name.starts_with("rocks-foes") ||
-		                   r.name.starts_with("roar-three") ||
+		                   r.name.starts_with("roar-three") || r.name.starts_with("fell-") ||
 		                   (pair && !r.name.starts_with("pair-items-down"));
 		const bool spent = r.name.starts_with("multi-lose") || out || wild;
 		std::uint8_t reserves = (three || multi) && !spent ? 1 : 0;
+		if (r.name.starts_with("fell-") && r.name.contains("-2-")) {
+			reserves = 2;
+		}
 		// A roar-three case's third member, for Roar's pick: as it first comes in, found by its party's
 		// maximum HP where the battlers out have the case's (battle_doubles.py, BIG).
 		std::optional<Battler> third;
@@ -482,11 +485,12 @@ void gamesTurns() {
 			}
 			// A player battler down after the turn and standing in the record was replaced; the member is the record's.
 			// The harness records no multi battle turn after a replacement (open item O106): the member is not in the record.
+			// With both down the second waits after the first.
 			const bool unrecorded = s.replacing != 4 && k + 1 == r.turns.size() && want.battlers[s.replacing].hp == 0;
 			unrecordedReplacements += unrecorded;
-			if (s.replacing != 4 && !unrecorded) {
+			while (ok && s.replacing != 4 && !unrecorded) {
 				++replacements;
-				reserves = 0;
+				reserves -= 1;
 				// The harness's third member comes in at full HP (battle_doubles.py): before Stealth Rock, it
 				// had all.
 				Battler member = want.battlers[s.replacing];

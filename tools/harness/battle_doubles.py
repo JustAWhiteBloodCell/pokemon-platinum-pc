@@ -63,6 +63,7 @@ POTION, POKE_BALL, MASTER_BALL = 17, 4, 1
 MEMBER_AT = ((64, 40), (190, 40), (64, 85))   # by a member's place, as an item asks whom it is for
 THIRD_PANEL, SHIFT = (60, 75), (128, 100)   # the party screen's third member, then its Shift button
 FOURTH_PANEL = (190, 85)
+SECOND_ASKED = 700   # frames from the first pick until the members show for the second: 340 were seen
 MULTI_PANEL = (190, 28)   # the party screen's second member, top right: a multi battle's reserve
 WAIT = 600    # frames with no draw while a player battler is down: the game waits for the replacement
 LEAD = 5
@@ -106,6 +107,8 @@ class Case(NamedTuple):
 	wild: bool = False   # from STATEW: a multi battle against two wild Pokémon, the player's party one member
 	led: tuple = ()   # from led_state(): (battler, ability) written at the battle's start, so its opening plays it
 	swaps: tuple = ()   # these player battlers give their places to the third member, then the fourth, in the first turn; with `three`
+	fourth: int = 0   # with `three`: a fourth member too, a copy of the third with this HP; both that fall at once get one
+	settle: int = WAIT   # frames with no draw, with a player battler down, until its member is picked
 	swap_turn: int = 0   # the turn of `swaps`, counted from 0
 	third: int = 0   # with `three`: the third member's ability, written into its party entry
 	items: tuple = ()   # from STATEI: these player battlers use a Potion in the first turn, as pairs (battler, member's place)
@@ -1781,6 +1784,23 @@ ITEM_PLAYS = 700   # frames for an item's two lines and the HP bar, after which 
 MONEY = BLOCK0 + 0x7C   # the player's money (saves.md): read at the case's start and end, for the prize
 
 MULTI = False   # the case being run is a multi battle's
+# Both of the player's down in one turn with members left (battle-doubles.md, Both down): by one Swift of foe 1's, by the two
+# foes' Tackles, or by poison at the turn's end; one member behind or two; against one trainer of two and two trainers.
+SWIFT, GROWL_TOO = 129, 45
+SETTLES = {"settle": 2000, "idle": 6000}   # the losses at the turn's end and the faints play with no draw
+FELL = {"one": {**moves(1, SWIFT), **moves(3, GROWL_TOO)}, "each": {**moves(1, 33), **moves(3, 33)},
+        "end": {**moves(1, GROWL_TOO), **moves(3, GROWL_TOO), (0, STATUS): bytes([8]), (2, STATUS): bytes([8])}}
+CASES.update({f"fell-{how}-{left}-{'pair-' if pair else ''}{k}": Case(
+	(0xD5000000 + 0x2F4051F * k + 0x10203 * i + 0x51F2B3 * left) & 0xFFFFFFFF, 4,
+	{**PLAYER, **BIG_FOES, **edits, (0, HP): u16(1), (2, HP): u16(1)}, three=True, pair=pair, fourth=15 if left == 2 else 0,
+	**(SETTLES if how == "end" else {}))
+	for i, (how, edits) in enumerate(FELL.items()) for left in (1, 2) for pair in (False, True) for k in range(3)})
+# Foe 1 falls beside them, to poison too: its trainer has a next one.
+CASES.update({f"fell-foe-{left}-pair-{k}": Case(
+	(0xD5800000 + 0x2F4051F * k + 0x51F2B3 * left) & 0xFFFFFFFF, 3,
+	{**PLAYER, **BIG_FOES, **FELL["end"], (0, HP): u16(1), (2, HP): u16(1), (1, HP): u16(1), (1, STATUS): bytes([8]), (1, LEVEL): bytes([2])},
+	three=True, pair=True, fourth=15 if left == 2 else 0, **SETTLES) for left in (1, 2) for k in range(3)})
+
 SLOTS: dict[int, int] = {}   # each player battler's party slot, read while it stands: a fainted battler's byte changes
 
 
@@ -2083,10 +2103,12 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		party_match(n, 2, slot=2, whole=case.whole_hp)
 		if case.third:
 			party_ability(n, 2, case.third)
-	if len(case.swaps) == 2:
+	if len(case.swaps) == 2 or case.fourth:
 		# and a fourth, its copy; the word before the entries counts them
 		n.write(PLAYER_PARTY + 3 * 0xEC, n.read(PLAYER_PARTY + 2 * 0xEC, 0xEC))
 		n.w32(PLAYER_PARTY - 4, 4)
+	if case.fourth:
+		party_hp(n, 3, case.fourth)
 	for (who, offset), data in case.edits.items():
 		at = BATTLERS + BATTLER_SIZE * who + offset
 		if offset == GENDER:
@@ -2242,7 +2264,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			down = n.u16(BATTLERS + HP) == 0 and not case.reserve_down   # only battler 0 is the player's to replace
 		if (case.three or case.multi) and down and not replaced:
 			# No A while the turn plays out: on the party screen it picks the fainted member.
-			if n.frame - st["drawn"] < WAIT:
+			if n.frame - st["drawn"] < case.settle:
 				n.run(30)
 				continue
 			for spot in ((MULTI_PANEL, SHIFT) if case.multi else (THIRD_PANEL, SHIFT)):
@@ -2251,6 +2273,9 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				n.touch(None)
 				n.run(60)
 			replaced = True
+			if case.fourth:
+				n.run(SECOND_ASKED)   # the first one comes in, and the members show again
+				touches(FOURTH_PANEL, SHIFT, frames=4)
 			continue
 		if case.aim_first and n.u16(BATTLERS + BATTLER_SIZE + HP) != 0:
 			for spot in (FIGHT_BUTTON, FIRST_MOVE, MAGNEMITE_BOX):
