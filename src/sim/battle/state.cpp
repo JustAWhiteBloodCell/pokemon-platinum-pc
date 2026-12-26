@@ -377,7 +377,7 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 		for (const std::uint16_t v : {a.species, a.rocks, a.told}) {
 			put(out, v, 2);
 		}
-		for (const std::uint8_t v : {a.spikes, a.traced, a.tracedFrom, a.ability}) {
+		for (const std::uint8_t v : {std::to_underlying(a.spikes), a.traced, a.tracedFrom, a.ability}) {
 			put(out, v, 1);
 		}
 	}
@@ -681,11 +681,10 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 			move = static_cast<std::uint16_t>(get(bytes, at, 2));
 		}
 	}
-	for (std::uint8_t &ability : s.shownAbility) {
-		ability = static_cast<std::uint8_t>(get(bytes, at, 1));
-	}
-	for (std::uint8_t &ability : s.ownAbility) {
-		ability = static_cast<std::uint8_t>(get(bytes, at, 1));
+	for (auto *abilities : {&s.shownAbility, &s.ownAbility}) {
+		for (std::uint8_t &ability : *abilities) {
+			ability = static_cast<std::uint8_t>(get(bytes, at, 1));
+		}
 	}
 	for (bool &came : s.cameInTurn) {
 		came = get(bytes, at, 1) != 0;
@@ -697,11 +696,12 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 		for (std::uint16_t *v : {&a.species, &a.rocks, &a.told}) {
 			*v = static_cast<std::uint16_t>(get(bytes, at, 2));
 		}
-		for (std::uint8_t *v : {&a.spikes, &a.traced, &a.tracedFrom, &a.ability}) {
+		a.spikes = static_cast<SpikesMet>(get(bytes, at, 1));
+		for (std::uint8_t *v : {&a.traced, &a.tracedFrom, &a.ability}) {
 			*v = static_cast<std::uint8_t>(get(bytes, at, 1));
 		}
-		if (a.tracedFrom != kNoBattler && a.tracedFrom >= s.battlers.size()) {
-			return fail(std::format("the battle state has Trace's copy from battler {}", a.tracedFrom));
+		if (a.spikes > SpikesMet::KeptOff || (a.tracedFrom != kNoBattler && a.tracedFrom >= s.battlers.size())) {
+			return fail("the battle state has an arrival that cannot be");
 		}
 	}
 	for (std::uint8_t &left : s.mist) {

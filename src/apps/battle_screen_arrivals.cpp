@@ -37,7 +37,7 @@ constexpr std::array kAnnounced{
 	Announced{Ability::Drought, 698, Shows::Nothing, false, 1532, 13, 147},
 	Announced{Ability::SnowWarning, 701, Shows::Nothing, false, 2052, 41, 195},
 };
-constexpr std::uint16_t kTraced = 679, kStones = 1079;
+constexpr std::uint16_t kTraced = 679, kStones = 1079, kKeepsPoisonOff = 650, kSpikesGone = 1065;  // kSpikesGone: the player's side, then the foes'
 // Who Roar drags out: its line, after the ball's sound (battle-view.md, What is said as one comes in).
 constexpr std::uint16_t kDragged = 603, kBallOpens = 1798;
 constexpr std::uint32_t kDraggedToSound = 67, kOpensToLine = 92;
@@ -75,15 +75,30 @@ std::uint16_t lostToRocks(const BattleState &state, std::uint8_t b, const Battle
 	return arrivalOf(state, b, in).rocks;
 }
 
+// What Toxic Spikes did to battler `b`.
+void tellSpikes(const StageTeller &teller, std::uint8_t b, sim::battle::SpikesMet met) {
+	using sim::battle::Ailment, sim::battle::SpikesMet;
+	const auto poisoned = [&](Ailment poison) {
+		std::array<std::uint16_t, 4> unread{};  // only a sleep's rest reads HP
+		tellGiven(teller, {.battler = b, .target = b, .given = {{.ailment = poison, .battler = b}}}, unread);
+	};
+	switch (met) {
+	case SpikesMet::None: break;
+	case SpikesMet::Poisoned: poisoned(Ailment::Poison); break;
+	case SpikesMet::BadlyPoisoned: poisoned(Ailment::BadPoison); break;
+	case SpikesMet::TakenUp:
+		say(teller, {.entry = static_cast<std::uint16_t>(kSpikesGone + b % sim::battle::kSides), .side = b});
+		break;
+	case SpikesMet::KeptOff:
+		say(teller, {.entry = static_cast<std::uint16_t>(kKeepsPoisonOff + teller.form(b)), .side = b, .ability = teller.who(b).ability});
+		break;
+	}
+}
+
 void tellComing(const StageTeller &teller, std::uint8_t b, std::span<const std::uint8_t> foes, const BattleState &state,
 				std::uint16_t hp) {
 	const Arrival arrival = arrivalOf(state, b, teller.who(b));
-	if (arrival.spikes != 0) {
-		using sim::battle::Ailment;
-		const Ailment poison = arrival.spikes == sim::battle::kToxicSpikesMost ? Ailment::BadPoison : Ailment::Poison;
-		std::array<std::uint16_t, 4> unread{};  // only a sleep's rest reads HP
-		tellGiven(teller, {.battler = b, .target = b, .given = {{.ailment = poison, .battler = b}}}, unread);
-	}
+	tellSpikes(teller, b, arrival.spikes);
 	if (arrival.rocks != 0) {
 		hp = static_cast<std::uint16_t>(hp - std::min(hp, arrival.rocks));
 		teller.beats.push_back({.kind = Beat::Kind::Drain, .side = b, .hp = hp});

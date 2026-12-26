@@ -69,13 +69,18 @@ void abilities() {
 void hazards() {
 	Arrival all = named(Ability::Pressure);
 	all.rocks = 3;
-	all.spikes = 1;
+	using sim::battle::SpikesMet;
+	all.spikes = SpikesMet::Poisoned;
 	const auto beats = told(0, all);
 	PT_CHECK((linesOf(beats) == Lines{63, 1079, 1238}));
 	const auto drain = std::ranges::find(beats, Beat::Kind::Drain, &Beat::kind);
 	PT_CHECK(drain != beats.end() && drain->hp == kHp - 3 && std::next(drain)->entry == 1079);
-	all.spikes = 2;
+	all.spikes = SpikesMet::BadlyPoisoned;
 	PT_CHECK(linesOf(told(0, all)).front() == 79 && linesOf(told(1, all)) == (Lines{81, 1081, 1240}));
+	all.spikes = SpikesMet::TakenUp;
+	PT_CHECK(linesOf(told(0, all)).front() == 1065 && linesOf(told(1, all)).front() == 1066);
+	all.spikes = SpikesMet::KeptOff;
+	PT_CHECK(linesOf(told(0, all)).front() == 650 && linesOf(told(1, all)).front() == 652);
 	all.species = 1;
 	PT_CHECK(told(0, all).empty());
 }

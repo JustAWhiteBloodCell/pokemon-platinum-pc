@@ -429,10 +429,9 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			const bool layer = choice[other].slot < mover.moves.size() &&
 			                   data.moves[mover.moves[choice[other].slot]].effect == raw(Effect::ToxicSpikes);
 			if (i == 0 && turn.hurtItself[who] && layer) {
-				// Toxic Spikes lands on the side with its target down (battle-moves.md, Toxic Spikes).
-				if (state.toxicSpikes[(other + 1u) % kSides] == kToxicSpikesMost) {
-					return fail("battle: Toxic Spikes failing after its target knocked itself out is not "
-					            "measured");
+				// Toxic Spikes goes on at the side of a target that is down, with a draw more as it takes (battle-moves-3.md).
+				if (state.toxicSpikes[(other + 1u) % kSides] < kToxicSpikesMost) {
+					state.rng.next();
 				}
 				if (auto r = acts(state, other, choice[other], data, speedOrder, turn); !r) {
 					return r;
@@ -502,11 +501,6 @@ Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input,
 	}
 	if (input.switchTo && mustStay(state, 0)) {
 		return fail("battle: this battler can't be switched out");
-	}
-	if (input.switchTo && hazardous(state, 0)) {
-		if (auto r = unmeasured(data, "battle: a switch onto Stealth Rock or Toxic Spikes is not measured"); !r) {
-			return std::unexpected(r.error());
-		}
 	}
 	if (input.switchTo && input.switchTo->hp == 0) {
 		return fail("battle: a switch is played only to a Pokémon able to fight");

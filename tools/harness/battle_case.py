@@ -30,7 +30,7 @@ class Case(NamedTuple):
 	switch: str = ""    # "turn1": switch to party member 1 on the first turn; "faint": send member 1 in after a faint;
 	                    # "enemy": the trainer has a copy of its Pokémon as a second, sent in after the first
 	                    # faints; "baton": after the player's Baton Pass, member 1 is picked on the party
-	                    # screen
+	                    # screen; "free": member 1 is picked at the question before the trainer's next
 	reserves: tuple = ()  # with "enemy": the trainer's members after the first, each a copy with (species, moves)
 	                      # and, as a third item, its ability
 	ball: int = 0         # throw this ball's item every turn in place of A
@@ -46,6 +46,7 @@ class Case(NamedTuple):
 	settle: int = 300   # frames run after a faint with no bond before the record, the experience given by then
 	send_after: int = 450  # with "faint": frames from the last draw to the touches that send the member in
 	closing: bool = False  # a wild foe's faint is recorded as the battle's memory is freed (CLOSING_WAIT)
+	hazards: tuple = ()    # (side, Stealth Rock there, Toxic Spikes' layers there), as the battle begins
 	hidden: bool = False   # the record begins at the menu after the wild foe has gone away with its two-turn move
 
 

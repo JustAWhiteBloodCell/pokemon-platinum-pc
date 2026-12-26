@@ -781,6 +781,7 @@ int main() {
 	ownDamageTouches();
 	runsOut();
 	toldOfArrivals();
+	spikesAtNewcomers();
 	keptInBattle();
 	haltsKept();
 	outcomesKept();

@@ -129,10 +129,6 @@ Result<std::uint16_t> rocksIn(const BattleState &state, std::uint8_t battler, co
 	return loss;
 }
 
-bool hazardous(const BattleState &state, std::uint8_t battler) {
-	return state.rocks[battler % kSides] || state.toxicSpikes[battler % kSides] != 0;
-}
-
 Result<void> spikesIn(BattleState &state, std::uint8_t battler) {
 	Battler &x = state.battlers[battler];
 	std::uint8_t &layers = state.toxicSpikes[battler % kSides];
@@ -140,7 +136,7 @@ Result<void> spikesIn(BattleState &state, std::uint8_t battler) {
 		return {};
 	}
 	if (x.ability == Ability::MagicGuard) {
-		return fail("battle: Toxic Spikes at Magic Guard is not measured");
+		return {};
 	}
 	if (state.gravity != 0) {
 		return fail("battle: Toxic Spikes under Gravity is not measured");
@@ -150,17 +146,20 @@ Result<void> spikesIn(BattleState &state, std::uint8_t battler) {
 		return {};  // off the ground
 	}
 	if (typed(Type::Poison)) {
-		return fail("battle: a Poison type taking up Toxic Spikes is not measured");
+		layers = 0;
+		state.arrivals[battler].spikes = SpikesMet::TakenUp;
+		return {};
 	}
 	if (x.status != 0 || typed(Type::Steel) || state.safeguard[battler % kSides] != 0) {
 		return {};
 	}
 	const bool sunGuard = x.ability == Ability::LeafGuard && weatherAt(state) == Weather::Sun;
 	if (x.ability == Ability::Immunity || sunGuard) {
-		return fail(std::format("battle: Toxic Spikes at ability {} is not measured", x.ability));
+		state.arrivals[battler].spikes = SpikesMet::KeptOff;
+		return {};
 	}
 	x.status = layers == kToxicSpikesMost ? kBadlyPoisoned : kPoisoned;
-	state.arrivals[battler].spikes = layers;
+	state.arrivals[battler].spikes = layers == kToxicSpikesMost ? SpikesMet::BadlyPoisoned : SpikesMet::Poisoned;
 	return {};
 }
 

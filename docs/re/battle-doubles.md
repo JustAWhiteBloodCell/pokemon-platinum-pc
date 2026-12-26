@@ -440,8 +440,8 @@ Magnet Pull lets one go that is not a Steel type. Seen by the pictures of `pair-
 Grass type: `likely`, one run each. Who else is let go was recorded in single battles ([battle.md](battle.md), Kept in).
 
 **What lies on the side.** The newcomer loses HP to Stealth Rock, or is poisoned by Toxic Spikes (badly by two layers), before that
-pass, with no draw. In a single battle one sent in after a faint onto Toxic Spikes does draw
-([battle-moves-3.md](battle-moves-3.md#toxic-spikes)).
+pass, with no draw. In a single battle it is the same
+([battle-moves-3.md](battle-moves-3.md#onto-what-lies-on-a-side)).
 
 `likely`, one run each: `battle_doubles.py`'s 20 cases `pair-swap-pursuit`, `-rocks`, `-layer` and `-layers`, played again by the
 engine, 68 of 68 turns the same. With a draw as one comes in onto Toxic Spikes, 64 of 68: the four cases with layers differ.
@@ -863,8 +863,8 @@ switches 17 times:
 | test h against the one across, not the one that used the move | 4 |
 | a move that missed not counted | 0: `likely`, from the single battle's rule |
 
-**Not measured:** a switch to a reserve that absorbs the last move, or two switches in one turn, a
-switch onto Stealth Rock or Toxic Spikes, or beside the player's Pursuit (played, `likely`).
+**Not measured:** a switch to a reserve that absorbs the last move, or two switches in one turn, or a
+switch beside the player's Pursuit (played, `likely`).
 
 | Claim | Confidence | Evidence |
 |---|---|---|

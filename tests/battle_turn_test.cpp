@@ -705,7 +705,6 @@ void turns() {
 	Lcg drawn = spiky.rng;
 	drawn.next();
 	drawn.next();
-	drawn.next();
 	PT_CHECK(sendInNext(spiky, d).has_value());
 	PT_CHECK(spiky.battlers[1].status == kBadlyPoisoned && spiky.rng == drawn);
 	// Dragon Dance (battle.md, Dragon Dance): Attack and Speed +1; with Attack at +6, Speed still rises.

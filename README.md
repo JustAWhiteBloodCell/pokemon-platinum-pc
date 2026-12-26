@@ -14,7 +14,8 @@ Last updated 2026-12-26.
 [story walk](docs/design/story-walk.md) has played through 41 of the 124 without help, from a new game to Celestic
 Town's ruins, on 5 of 5 seeds; a lost battle is tried again after training. Three of the five stopped once, on Routes
 210 and 215: the walk or its list was repaired, and they went on from there. On two seeds a battle rule was replaced
-by a simpler one: Hyper Cutter and Speed Boost, which play has now, and a switch onto Stealth Rock or Toxic Spikes.
+by a simpler one: Hyper Cutter and Speed Boost, which play has now, and a switch onto Stealth Rock or
+Toxic Spikes, which play has now too.
 
 **Known problems, being fixed.** Where something is not made yet, play drops it, says so and goes on.
 

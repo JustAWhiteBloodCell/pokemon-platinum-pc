@@ -8,7 +8,7 @@
 
 	battle_turns.py ball ROM                  a ball at a foe away with a two-turn move is refused (through run.sh)
 
-The cases are in battle_cases_moves.py, battle_cases_abilities.py, battle_cases_ai.py and battle_cases_turns.py, and what
+The cases are in battle_cases_moves.py, battle_cases_abilities.py, battle_cases_ai.py, battle_cases_hazards.py and battle_cases_turns.py, and what
 those share is in battle_case.py. A new case goes in the table of its theme.
 
 Run record and compare with the host's Python: each case runs in its own process through tools/harness/run.sh.
@@ -40,10 +40,11 @@ from battle_case import (ABILITY, BALLS, Case, CONDITION, DESTINY_BOUND, FLY, HE
 import battle_cases_moves  # noqa: E402
 import battle_cases_abilities  # noqa: E402
 import battle_cases_ai  # noqa: E402
+import battle_cases_hazards  # noqa: E402
 import battle_cases_turns  # noqa: E402
 
 CASES: dict[str, Case] = {}
-for table in (battle_cases_moves, battle_cases_abilities, battle_cases_ai, battle_cases_turns):
+for table in (battle_cases_moves, battle_cases_abilities, battle_cases_ai, battle_cases_hazards, battle_cases_turns):
 	if twice := CASES.keys() & table.CASES.keys():
 		sys.exit(f"battle_turns: a case name in two tables: {sorted(twice)}")
 	CASES.update(table.CASES)
@@ -58,6 +59,10 @@ OPENING_LR = 0x0224C6D5               # the turn's four opening draws return her
 
 # The speeds the last compare stored, a word per battler (battle-moves.md, Gyro Ball).
 COMPARED = BATTLERS - 0x2D40 + 0x21F0
+FREE_ASKED = 1500   # frames after a trainer's faint until the question to switch stands
+# Each side's word, 4 bytes, and the layers' word, 8 (battle-moves-3.md, Stealth Rock; Toxic Spikes).
+SIDE_WORDS, LAYER_WORDS = BATTLERS - 0x2D40 + 0x1BC, BATTLERS - 0x2D40 + 0x1C8
+ROCKS_LIE, SPIKES_LIE, LAYERS_SHIFT = 0x80, 0x400, 2
 TRAINER_ITEMS = 0x39C   # in the AI's work area: the trainer's four bag items (u16), the first trainer's
 TRAINER_SIZE = 0x3CD    # and its party's size as the battle began, which opens the later slots
 FLAGS_STORED = 0x0221FCDA             # the instruction after the trainer choice stores its flags word
@@ -77,6 +82,7 @@ HEAL_AT = {17: (64, 30), 26: (190, 30), 25: (64, 80), 24: (190, 80), 23: (64, 12
 SHAKE_LR = 0x0224A939
 PARTY = 0x0227E250            # party entry 0 in RAM, in the save's layout; the count is the word before it
 POKEMON_BUTTON, SECOND_MEMBER, SHIFT_BUTTON, NEXT_BUTTON = (215, 175), (190, 40), (128, 90), (128, 60)
+SWITCH_BUTTON = (128, 50)  # "Switch Pokémon", above it
 KEEP_BUTTON = (128, 140)   # "Keep battling", under the question to switch before the trainer's next
 TERRAIN = BATTLE_RNG - 0x2448 + 0x2400   # the battle's terrain word (battle-moves.md, Camouflage)
 
@@ -241,6 +247,10 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		n.w32(BATTLE_RNG, case.seed)
 	lines = [f"battler {i} {fighter(n, i)}" for i in (0, 1)]
 	lines.append(f"terrain {n.u32(TERRAIN)}")
+	for side, rocks, layers in case.hazards:
+		n.w32(SIDE_WORDS + 4 * side, n.u32(SIDE_WORDS + 4 * side) | ROCKS_LIE * rocks | SPIKES_LIE * (layers > 0))
+		n.w32(LAYER_WORDS + 8 * side, n.u32(LAYER_WORDS + 8 * side) | layers << LAYERS_SHIFT)
+		lines.append(f"hazards {side} {int(rocks)} {layers}")
 	if case.compared:
 		lines.append("compared " + " ".join(str(n.u32(COMPARED + 4 * i)) for i in (0, 1)))
 	if any(offset == HELD_ITEM for _, offset in case.edits):
@@ -402,6 +412,10 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			touches(SECOND_MEMBER, SHIFT_BUTTON)   # the party screen waits, with no draw
 			switched = n.u16(BATTLERS) != lead
 			continue
+		if case.switch == "free" and not switched and state.get("felled") and n.frame - state["drawn"] >= FREE_ASKED:
+			touches(SWITCH_BUTTON, SECOND_MEMBER, SHIFT_BUTTON)
+			switched = True
+			continue
 		species[0] = n.u16(BATTLERS + BATTLER_SIZE)
 		before = (pp(0), pp(1))
 		# Struggle spends no PP: with a side that has none, the first HP to change after the turn opened is the
@@ -419,6 +433,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				# The next one's battler is loaded before the question.
 				state["felled"] = hp(1) == 0 or state.get("felled", False) and not state["in_choice"]
 				asked = case.switch == "baton" and case.reserves and state["felled"]
+				waits = waits or (case.switch == "free" and state["felled"] and not switched)
 				n.hold(*(("a",) if k < 6 and not waits and not asked else ()))
 				n.touch(*KEEP_BUTTON) if asked and k < 6 and not waits else n.touch(None)
 			n.run(1)
@@ -437,7 +452,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				elif coming[0]:
 					switched = True
 				continue
-			if case.switch == "baton" and case.reserves and hp(0) > 0:
+			if case.switch in ("baton", "free") and case.reserves and hp(0) > 0:
 				continue   # the trainer's next comes in by itself
 			both_down = both_down and (hp(0) == 0 or hp(1) == 0)
 			if ended is None and not both_down and (hp(0) == 0 or hp(1) == 0):

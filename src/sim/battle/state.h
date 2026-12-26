@@ -108,11 +108,14 @@ enum class MarshAction : std::uint8_t { Ball, Bait, Mud, Run };
 
 // A battle of 2 or 4 battlers (docs/design/battle-engine.md, One engine). Even battlers are the player's, odd ones the
 // foe's; the battler opposite b is b ^ 1. A single battle uses battlers 0 and 1 only.
+// What Toxic Spikes did as a battler came in (battle-moves-3.md, Toxic Spikes).
+enum class SpikesMet : std::uint8_t { None, Poisoned, BadlyPoisoned, TakenUp, KeptOff };
+
 // What a battler met and showed as it last came in, for the screen (docs/design/battle-view.md, What is said as one comes in).
 struct Arrival {
 	std::uint16_t species = 0;             // who; 0 for nobody since the last turn began
 	std::uint16_t rocks = 0;               // HP lost to Stealth Rock
-	std::uint8_t spikes = 0;               // the layers of Toxic Spikes that poisoned it, 0 for none
+	SpikesMet spikes = SpikesMet::None;
 	std::uint8_t traced = 0;               // the ability Trace took, 0 for none
 	std::uint8_t tracedFrom = kNoBattler;
 	std::uint8_t ability = 0;              // the ability a message names, 0 for none

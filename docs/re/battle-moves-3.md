@@ -398,7 +398,7 @@ A failure has the pass at the end only.
 |---|---|
 | Plays | the failure; in a single battle the switch at either side and the wild battle's end, whoever uses it; in a double battle the switch at the player's side |
 | The player's members able to fight | come in from the battle's copy of the party, which the wild layer makes before each turn |
-| Refuses the switch | in a double battle at the trainer's side or with no party seated, a wild double battle, a multi battle's split parties, at a target with Soundproof, with Stealth Rock or Toxic Spikes on the target's side, and for a Roar before its target moved in the turn (`playRoar` and `roarOut` in effects_switching.cpp) |
+| Refuses the switch | in a double battle at the trainer's side or with no party seated, a wild double battle, a multi battle's split parties, at a target with Soundproof, and for a Roar before its target moved in the turn (`playRoar` and `roarOut` in effects_switching.cpp) |
 
 That the player's last move is unknown to the foe after the switch is a `guess`, as after the player's own switch (no
 record changes with it).
@@ -566,8 +566,9 @@ alone, plain and at Attack +2, against the player's Tackle: 6 cases, 24 of 24 tu
   Ingrain, Curse and others not named);
 - which member the trainer's pick brings in when it differs from the party order (the cases' two reserves score
   alike);
-- the player's side in a double battle (refused without its pick);
-- one onto Stealth Rock (refused).
+- the player's side in a double battle (refused without its pick).
+
+What lies on the side meets the one that comes in ([Onto what lies on a side](#onto-what-lies-on-a-side)).
 
 ## Stealth Rock
 
@@ -600,8 +601,8 @@ its types:
 | No loss | at a score of 0, or with Magic Guard |
 | Do not avoid it | Flying, Levitate and Magnet Rise |
 | When | right after the send-out, before the faint check |
-| The engine plays it | for a double battle's replacement |
-| The engine refuses | a faint from it, and the single battle's switches onto rocks; in play the battle goes on there, and the newcomer is hurt as above (`guess`) |
+| The engine plays it | at every way in but a multi battle's |
+| The engine refuses | a faint from it; in play the newcomer then stands unhurt (`guess`) |
 
 The AI:
 
@@ -630,8 +631,9 @@ score. The foes are at 999 HP so none falls: a level gained raises friendship, w
 beside Tackle under flag 0 alone, at the player alone (rocks-alone) and with two more members, copies of the first
 (rocks-mine): 12 cases, 48 of 48 turns the same. With the player's members not given to the battle, 26 of 32.
 
-**Not measured:** the shares other than the neutral one; a faint from the rocks; a single battle's switches onto
-rocks (refused); Magic Guard; Rapid Spin and Defog.
+The other shares, Magic Guard and a single battle's ways in: [Onto what lies on a side](#onto-what-lies-on-a-side).
+
+**Not measured:** a score of 0, which no pair of types has; what follows a faint from the rocks (refused); Rapid Spin and Defog.
 
 ## Beat Up
 
@@ -670,37 +672,66 @@ and 0x03: 24 cases, 138 of 138 turns the same.
 
 | Rule | Value |
 |---|---|
-| Draws | none |
+| Draws | none, but one as it takes with its target already down after a confused self-hit |
 | Passes | one if it takes and one at the end, as Stealth Rock |
 | Fails | at two layers |
-| Its target down after a confused self-hit | it still lays its layer; a failed one then is refused (the game drew one fewer than the engine's pass, in the one case met) |
+| Its target down after a confused self-hit | it goes on: it lays its layer with the draw above, or fails at two with none |
 | How long | the layers stay to the battle's end |
 | Rapid Spin | clears them (`likely`, not played) |
 
-A Pokémon sent in after a faint onto the layers:
+A Pokémon that comes in onto the layers:
 
 | Rule | Value |
 |---|---|
 | One layer | poisoned (status 0x08) |
 | Two layers | badly poisoned (0x80 with the counter at 0, which rises at the turn's end as Toxic's) |
-| Draw | one as it comes in onto the layers, poisoned or not; none for a chosen switch in a double battle ([battle-doubles.md](battle-doubles.md)) |
-| Not poisoned | a Flying type or one with Levitate |
-| Not poisoned, in the explainer's reading (`likely`) | one with a status, a Steel type, or one on a side under Safeguard |
-| Refused | a grounded Poison type taking the layers up, Magic Guard, Gravity, Immunity and Leaf Guard |
-| Not measured: a free or chosen switch in a single battle, the trainer's switch out, a member sent in after a faint in a double battle | a replay refuses it; in play the battle goes on, and the newcomer is poisoned by the rules above without the draw (`guess`) |
-| Refused: other ways in onto them | Roar, Baton Pass, U-turn |
+| Draw | none, by whatever way it comes in |
+| Not poisoned | a Flying or Steel type, or one with Levitate, Magic Guard or Immunity |
+| Takes the layers up, one or two | a Poison type on the ground; it is not poisoned, and the next one in meets none (`likely`) |
+| Not poisoned, in the explainer's reading (`likely`) | one with a status, one with Leaf Guard in sun (seen on the screen, one run), or one on a side under Safeguard |
+| Refused | Gravity; in play the newcomer is then not poisoned (`guess`) |
+| Not measured: a member sent in after a faint in a double battle | a replay refuses it; in play the battle goes on, and the newcomer is poisoned by the rules above without the draw (`guess`) |
 
 `confirmed`, `battle_turns.py`:
 
 | Cases | Setup | Result |
 |---|---|---|
-| tspikes-in | the player's Toxic Spikes against a trainer's lead confused at 3 HP with a copy behind it | 12 cases, 68 of 69 turns the same; the copy in poisoned at one layer in 10 and badly at two in 2; 1 refused |
-| tspikes-fly | the same with a Starly behind, which comes in unpoisoned | 8 cases, 44 of 45 turns the same, 1 refused |
+| tspikes-in | the player's Toxic Spikes against a trainer's lead confused at 3 HP with a copy behind it | 12 cases, 72 of 72 turns the same; the copy in poisoned at one layer in 10 and badly at two in 2 |
+| tspikes-fly | the same with a Starly behind, which comes in unpoisoned | 8 cases, 48 of 48 turns the same |
 
-| Engine changed | Turns the same |
+With bad poison at one layer, 20 of 29 turns are the same. With the draw above in the failing move too, one case in each row differs.
+
+### Onto what lies on a side
+
+Who comes in onto Stealth Rock or Toxic Spikes in a single battle meets them before the ability pass, by whatever way it came:
+
+| Way in | Cases (`hazard-`) | Turns the same |
+|---|---|---|
+| The player's switch by choice | `switch` | 96 of 96 |
+| The player's member after a faint | `faint` | 24 of 24 |
+| The trainer's next after a faint | `next` | 24 of 24 |
+| The player's free switch before the trainer's next | `free` | 24 of 24 |
+| The trainer's switch out | `out` | 24 of 24 |
+| Baton Pass, on each side | `baton` | 16 of 16 |
+| U-turn, on each side | `uturn` | 16 of 16 |
+| Roar, on each side | `roar` | 16 of 16 |
+
+`confirmed`: `battle_turns.py`'s 86 `hazard-` cases, with rocks, one layer, two layers, or rocks and two layers written on the side
+before the first turn; two seeds a case. The newcomers of `switch` cover the five shares, Magic Guard, and at the layers a Steel, Flying and Poison
+type, Levitate, Immunity and Magic Guard. The two `switch-fatal` cases, a member that falls to the rocks, are
+refused: the record ends there.
+
+That the layers go as a Poison type comes in is `likely`: two runs of the screen show its line (1065), and no case sends another in after it.
+
+| Engine changed | Cases of the 84 that differ |
 |---|---|
-| no draw at the entry | 15 of 25 and 15 of 21 |
-| bad poison at one layer | 20 of 29 |
+| no rocks | 37 |
+| no poison | 30 |
+| an eighth from the rocks for every type | 16 |
+| a draw at the entry of the trainer's next, or of the player's after a faint | 12 |
+| Magic Guard poisoned and hurt by the layers | 2 |
+| Immunity poisoned | 2 |
+| a Steel type poisoned | 2 |
 
 The trainer's AI scores it as Stealth Rock:
 

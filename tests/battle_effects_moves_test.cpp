@@ -494,7 +494,8 @@ void roar() {
 	PT_CHECK(trainer.reserves == 1 && trainer.reserve[0].species == lead.species && trainer.reserveMember[0] == 0);
 	BattleState rocky = trainer;
 	rocky.rocks[1] = true;
-	PT_CHECK(!step(rocky, {.enemySlot = 1}, d));
+	const std::uint16_t whole = rocky.reserve[0].hp, loss = rocky.reserve[0].maxHp / 8;
+	PT_CHECK(step(rocky, {.enemySlot = 1}, d) && rocky.arrivals[1].rocks == loss && rocky.battlers[1].hp == whole - loss);
 }
 
 // Baton Pass (battle-moves.md, Baton Pass) in a single battle, by a trainer's Pokémon: the reserve comes in

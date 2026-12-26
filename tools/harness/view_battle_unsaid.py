@@ -55,7 +55,7 @@ def sides(move: int, turns: int, other: int = SPLASH) -> dict:
 
 
 TURN = 2400   # frames of a turn at most
-GEODUDE = 74
+GEODUDE, EKANS, IMMUNITY, LEAF_GUARD, MAGIC_GUARD, SUNNY_DAY = 74, 23, 17, 102, 98, 241
 ARRIVALS = {"pressure": 46, "mold-breaker": 104, "frisk": 119, "anticipation": 107, "forewarn": 108, "drizzle": 2, "sand": 45,
             "drought": 70, "snow": 117, "download": 88, "slow-start": 112, "trace": 36}
 
@@ -78,6 +78,11 @@ CASES = {
 	"in-rocks-pressure": (((SPLASH, STEALTH_ROCK), (IN, SPLASH)), 46, {}),
 	"in-layer-pressure": (((SPLASH, TOXIC_SPIKES), (IN, SPLASH)), 46, {}),
 	"in-rocks-layer": (((SPLASH, STEALTH_ROCK), (SPLASH, TOXIC_SPIKES), (IN, SPLASH)), 0, {}),
+	"in-layer-poison": (((SPLASH, TOXIC_SPIKES), (IN, SPLASH)), 0, {}),
+	"in-layers-poison": (((SPLASH, TOXIC_SPIKES), (SPLASH, TOXIC_SPIKES), (IN, SPLASH)), 0, {}),
+	"in-layer-immune": (((SPLASH, TOXIC_SPIKES), (IN, SPLASH)), IMMUNITY, {}),
+	"in-layer-guard": (((SPLASH, TOXIC_SPIKES), (IN, SPLASH)), MAGIC_GUARD, {}),
+	"in-layer-leaf": (((SPLASH, TOXIC_SPIKES), (SPLASH, SUNNY_DAY), (IN, SPLASH)), LEAF_GUARD, {}),
 	"in-frisk-item": (((IN, SPLASH),), 119, {(1, ITEM): u16(POTION)}),
 	"in-anticipation-strong": (((IN, WATER_GUN),), 107, {}),
 	"in-layer": (((SPLASH, TOXIC_SPIKES), (IN, SPLASH)), 0, {}),
@@ -146,7 +151,7 @@ def play(n, name: str, state: str) -> None:
 	n.load(STATES / state)
 	first = n.read(PARTY, ENTRY)
 	for at in party_copies(n):
-		n.write(at + ENTRY, renamed(edited(first, GEODUDE, (SPLASH, TACKLE), ability)))
+		n.write(at + ENTRY, renamed(edited(first, EKANS if name.endswith("-poison") else GEODUDE, (SPLASH, TACKLE), ability)))
 	start_values = {**{(b, f): u16(200) for b in (0, 1) for f in (HP, MAX_HP)}, (0, SPEED): u16(99), (1, SPEED): u16(9),
 	                **{(b, ABILITY): bytes([0]) for b in (0, 1)}, **{(b, TYPES): bytes(2) for b in (0, 1)}}
 	for (b, offset), data in start_values.items():

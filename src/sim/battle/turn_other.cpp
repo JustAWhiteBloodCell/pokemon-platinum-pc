@@ -247,12 +247,6 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 // The trainer's switch out): the turn's opening draws, the newcomer's ability pass, the player's move, the closing pair.
 Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t playerSlot, const Data &data, Turn turn) {
 	BattleState next = state;
-	if (hazardous(next, 1)) {
-		if (auto r = unmeasured(data,
-		    "battle: the trainer's switch out onto Stealth Rock or Toxic Spikes is not measured"); !r) {
-			return std::unexpected(r.error());
-		}
-	}
 	openAction(next);
 	const std::uint8_t member = next.reserveMember[index];
 	swapIn(next, 1, index, data);
@@ -508,17 +502,7 @@ Result<void> sendIn(BattleState &state, const Battler &newcomer, const Data &dat
 	    state.battlers[side].hp != 0 || newcomer.hp == 0 || (state.battlers[1 - side].hp == 0 && side != 1)) {
 		return fail("battle: a Pokémon is sent in only after its side's fainted, to one able to fight");
 	}
-	if (state.rocks[side]) {
-		if (auto r = unmeasured(data,
-		    "battle: a Pokémon sent in onto Stealth Rock in a single battle is not measured"); !r) {
-			return r;
-		}
-	}
 	enter(state, newcomer, side, data);
-	if (state.toxicSpikes[side] != 0) {
-		// One as it comes in onto the layers after a faint, poisoned or not, measured; its use is not known.
-		state.rng.next();
-	}
 	if (auto r = landOn(state, side, data); !r) {
 		return r;
 	}
@@ -532,11 +516,6 @@ Result<void> sendIn(BattleState &state, const Battler &newcomer, const Data &dat
 Result<void> shiftIn(BattleState &state, const Battler &newcomer, const Data &data) {
 	if (state.kind != Kind::Trainer || state.over || newcomer.hp == 0) {
 		return fail("battle: a free switch is made only in a trainer battle that goes on, to one able to fight");
-	}
-	if (hazardous(state, 0)) {
-		if (auto r = unmeasured(data, "battle: a free switch onto Stealth Rock or Toxic Spikes is not measured"); !r) {
-			return r;
-		}
 	}
 	enter(state, newcomer, 0, data);
 	return landOn(state, 0, data);

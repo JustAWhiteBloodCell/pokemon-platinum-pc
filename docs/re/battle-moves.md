@@ -1111,7 +1111,7 @@ trainer's with one more; the trainer's, with one or two behind it, at a player o
 | The experience is the U-turn's user's, not the newcomer's |
 | A wild foe's faint ends the battle, and nobody goes back |
 
-**Not measured, refused by the engine:** U-turn onto Stealth Rock, in a double battle by a battler but the first foe,
+**Not measured, refused by the engine:** U-turn in a double battle by a battler but the first foe,
 flag 2's block in a double battle, and flag 2 beside Psywave or Magnitude, or with a reserve's Gyro Ball (their
 estimates draw or read speeds not compared). In the cases, a trainer's Pokémon that comes back keeps the HP of its
 party entry: a case's edit to the battler's HP is not kept when it goes back.

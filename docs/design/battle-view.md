@@ -926,7 +926,7 @@ which says nothing here. 148, a second line for a screen's end in the bank, came
 
 | What | On the screen |
 |---|---|
-| Toxic Spikes | the poison's animation, then 63, or 79 for bad poison |
+| Toxic Spikes | the poison's animation, then 63, or 79 for bad poison; 1065 or 1066, by the side, as a Poison type takes them up; 650 as Immunity, or Leaf Guard in sun, keeps the poison off; nothing with Magic Guard |
 | Stealth Rock | the bar falls, then 1079 |
 | Trace | 679, the holder then whose ability, seven forms; then the copied ability's own line |
 | Pressure, Mold Breaker | 1238, 1087 |

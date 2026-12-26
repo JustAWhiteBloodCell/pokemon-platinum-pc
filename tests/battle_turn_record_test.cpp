@@ -120,7 +120,7 @@ constexpr std::string_view kFormat = "format battle_turns 4", kFormatThree = "fo
                            kFormatTwo = "format battle_turns 2";
 std::map<std::string, std::size_t> lineWords(std::size_t battlerWords) {
 	return {{"battler", 2 + battlerWords}, {"member", 1 + battlerWords}, {"turn", 3 + 2 * battlerWords}, {"items", 6},
-	        {"compared", 3}, {"held", 3}};
+	        {"compared", 3}, {"held", 3}, {"hazards", 4}};
 }
 
 std::vector<Recorded> readTurns(const char *path) {
@@ -200,6 +200,12 @@ std::vector<Recorded> readTurns(const char *path) {
 			for (std::uint32_t &speed : out.back().start.compared | std::views::take(2)) {
 				in >> speed;
 			}
+		} else if (word == "hazards" && !out.empty()) {
+			// Stealth Rock and Toxic Spikes' layers on a side as the case begins (battle_cases_hazards.py)
+			unsigned side = 0, rocks = 0, layers = 0;
+			in >> side >> rocks >> layers;
+			out.back().start.rocks[side & 1] = rocks != 0;
+			out.back().start.toxicSpikes[side & 1] = static_cast<std::uint8_t>(layers);
 		} else if (word == "held" && !out.empty()) {
 			// each battler's held item, for a case that sets one (battle_turns.py; battle-moves.md, Natural Gift)
 			for (Battler &b : out.back().start.battlers | std::views::take(2)) {
@@ -343,7 +349,7 @@ void gamesTurns() {
 			// record has no experience to replay.
 			const bool foeDown =
 				t && s.over && !s.ran && !s.caught && s.battlers[1].hp == 0 && s.battlers[0].hp > 0;
-			const bool next = r.action == "enemy" || (r.action == "baton" && !r.reserves.empty());
+			const bool next = r.action == "enemy" || r.action == "free" || (r.action == "baton" && !r.reserves.empty());
 			const bool sending = foeDown && next && r.member && !enemySent;
 			if (r.growth && foeDown && !gained && !t->playerForcedIn) {  // the newcomer has no part (battle-moves.md, U-turn)
 				PT_CHECK(switches == switchesBefore);  // the fighter alone took part
@@ -363,6 +369,9 @@ void gamesTurns() {
 				enemySent = true;
 				PT_CHECK(sendInNext(s, *d).has_value());
 				++sentIn;
+				if (r.action == "free") {
+					PT_CHECK(shiftIn(s, incoming, *d).has_value());
+				}
 			}
 			switchedOut += t && t->enemySwitched.has_value();
 			const bool faller = t && (r.action == "faint" || r.action == "baton") && r.member && s.over && s.battlers[0].hp == 0 &&

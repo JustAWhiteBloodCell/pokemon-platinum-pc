@@ -283,17 +283,69 @@ void toldOfArrivals() {
 	BattleState s = lead(Ability::Pressure);
 	const auto loaded = load(save(s));
 	PT_CHECK(loaded && *loaded == s && s.arrivals[1].ability == raw(Ability::Pressure));
+	s.battlers[1].item = 0;  // Frisk's; a turn is not played beside it
 	s.rocks[0] = true;
 	s.toxicSpikes[0] = 2;
 	Battler member = at.battlers[0];
 	member.ability = 0;
 	member.status = 0;
 	member.types = {raw(Type::Normal), raw(Type::Normal)};
-	playOnIn(d, [](const std::string &) {});  // a switch onto both is refused in a replay
 	const auto turn = step(s, {.enemySlot = 0, .switchTo = member}, d);
-	PT_CHECK(turn && s.arrivals[0].species == member.species && s.arrivals[0].rocks == member.maxHp / 8 && s.arrivals[0].spikes == 2);
+	PT_CHECK(turn && s.arrivals[0].species == member.species && s.arrivals[0].rocks == member.maxHp / 8 && s.arrivals[0].spikes == SpikesMet::BadlyPoisoned);
 	PT_CHECK(s.arrivals[1] == Arrival{});
 	PT_CHECK(step(s, {.enemySlot = 0}, d) && s.arrivals[0] == Arrival{});
+}
+
+// Toxic Spikes at one that comes in (battle-moves-3.md, Toxic Spikes): a Poison type on the ground takes the layers up, and
+// Magic Guard, Immunity and Leaf Guard in sun keep it free; the layers then stay.
+void spikesAtNewcomers() {
+	const Data d = data();
+	const auto after = [&](Type type, Ability ability, Weather weather = Weather::None) {
+		BattleState s = against(33, 200);
+		s.toxicSpikes[0] = 1;
+		s.weather = weather;
+		s.weatherLeft = 5;
+		Battler in = s.battlers[0];
+		in.types = {raw(type), raw(type)};
+		in.ability = raw(ability);
+		const auto turn = step(s, {.enemySlot = 0, .switchTo = in}, d);
+		PT_CHECK(turn || weather == Weather::Sun);  // the rest of a turn beside Leaf Guard in sun is refused
+		return std::pair{s.battlers[0].status, s.toxicSpikes[0]};
+	};
+	using After = std::pair<std::uint32_t, std::uint8_t>;
+	PT_CHECK((after(Type::Normal, Ability{}) == After{kPoisoned, 1}));
+	PT_CHECK((after(Type::Poison, Ability{}) == After{0, 0}));
+	PT_CHECK((after(Type::Poison, Ability::Levitate) == After{0, 1}) && (after(Type::Poison, Ability::MagicGuard) == After{0, 1}));
+	PT_CHECK((after(Type::Normal, Ability::Immunity) == After{0, 1}) && (after(Type::Normal, Ability::MagicGuard) == After{0, 1}));
+	PT_CHECK((after(Type::Normal, Ability::LeafGuard) == After{kPoisoned, 1}));
+	PT_CHECK((after(Type::Normal, Ability::LeafGuard, Weather::Sun) == After{0, 1}));
+	// Used at a side whose battler knocked itself out: a layer, with a draw more than the use that fails at two.
+	constexpr std::uint32_t kSeeds = 40;
+	int down = 0;
+	for (std::uint32_t seed = 0; seed < kSeeds; ++seed) {
+		const auto used = [&](std::uint8_t layers) {
+			BattleState s = against(390, 1);
+			s.kind = Kind::Trainer;
+			s.rng = Lcg{seed * 0x3D4C5B7u};
+			s.battlers[0].speed = 1;
+			s.battlers[1].speed = 999;
+			s.battlers[1].condition = 4;  // confused for some turns more
+			s.reserves = 1;
+			s.reserve[0] = s.battlers[1];
+			s.toxicSpikes[1] = layers;
+			PT_CHECK(step(s, {.enemySlot = 0}, d).has_value());
+			return s;
+		};
+		const BattleState taken = used(1), failed = used(kToxicSpikesMost);
+		PT_CHECK(taken.toxicSpikes[1] == kToxicSpikesMost && failed.toxicSpikes[1] == kToxicSpikesMost);
+		if (taken.battlers[1].hp == 0) {
+			Lcg more = failed.rng;
+			more.next();
+			PT_CHECK(taken.rng == more);
+			++down;
+		}
+	}
+	PT_CHECK(down > 0);
 }
 
 // The AI's memory of an ability (battle.md, The AI's memory of an ability): a message that names it is remembered until

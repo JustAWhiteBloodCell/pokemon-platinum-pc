@@ -2,6 +2,7 @@
 // moves.md).
 
 #include "sim/battle/effects_internal.h"
+#include "sim/battle/turn_internal.h"
 
 #include <algorithm>
 #include <array>
@@ -41,9 +42,8 @@ Result<void> roarOut(Context &c, Action &a, std::uint8_t target) {
 		return fail("battle: Roar before its target moved is not measured");
 	}
 	Bench bench = benchOf(s, target);
-	if (hazardous(s, target) || bench.party <= bench.count || bench.party > bench.member.size() + 1) {
-		return fail("battle: Roar's switch onto Stealth Rock or Toxic Spikes, or with no party size, is not "
-		            "measured");
+	if (bench.party <= bench.count || bench.party > bench.member.size() + 1) {
+		return fail("battle: Roar's switch with no party size is not measured");
 	}
 	if (!levelPasses(s, user, foe)) {
 		a.hit = false;
@@ -60,6 +60,9 @@ Result<void> roarOut(Context &c, Action &a, std::uint8_t target) {
 	a.hit = true;
 	c.turn.actions.push_back(a);
 	swapIn(s, target, static_cast<std::size_t>(found - reserved.begin()), c.data);
+	if (auto r = landOn(s, target, c.data); !r) {
+		return r;
+	}
 	arrivalPass(s, c.data);  // the newcomer's: a pass, a draw for each battler
 	(target % kSides == 1 ? c.turn.forcedIn : c.turn.playerForcedIn) = bench.out;
 	pass(s);
@@ -147,7 +150,7 @@ Result<std::size_t> passedTo(Context &c, const Bench &bench) {
 // Baton Pass (battle-moves.md, Baton Pass): no draw of its own. It fails with no member on the user's side
 // to come in. Otherwise the user goes back, the member its trainer picks (`passedTo`) comes in, and the
 // stages and the kept bits of the condition and move-effect words pass to it; then the newcomer's ability
-// pass. One onto Stealth Rock, and one by the second foe of a double battle, are refused.
+// pass. One by the second foe of a double battle is refused.
 constexpr std::uint8_t kSecondFoe = 3;  // a double battle's battler 3
 
 Result<void> playBatonPass(Context &c) {
@@ -161,9 +164,6 @@ Result<void> playBatonPass(Context &c) {
 		c.turn.actions.push_back(a);
 		pass(s);
 		return {};
-	}
-	if (hazardous(s, side)) {
-		return fail("battle: Baton Pass onto Stealth Rock or Toxic Spikes is not measured");
 	}
 	if (side == kSecondFoe) {
 		return fail("battle: Baton Pass by the second foe is not measured");
@@ -181,6 +181,9 @@ Result<void> playBatonPass(Context &c) {
 	in.condition = leaving.condition & kPassedCondition;
 	in.moveEffects = leaving.moveEffects & kPassedMoveEffects;
 	s.perish[side] = perish;  // with its mark, Perish Song's count (battle-moves.md, Perish Song)
+	if (auto r = landOn(s, side, c.data); !r) {
+		return r;
+	}
 	arrivalPass(s, c.data);  // the newcomer's
 	(side == 1 ? c.turn.forcedIn : c.turn.playerForcedIn) = bench.out;
 	pass(s);
@@ -226,9 +229,6 @@ Result<void> playUTurn(Context &c) {
 		pass(s);
 		return {};
 	}
-	if (hazardous(s, c.who)) {
-		return fail("battle: U-turn onto Stealth Rock or Toxic Spikes is not measured");
-	}
 	if (s.count == kDoubleCount && c.who != 1) {
 		return fail("battle: U-turn in a double battle by a battler but the first foe is not measured");
 	}
@@ -238,6 +238,9 @@ Result<void> playUTurn(Context &c) {
 	}
 	swapIn(s, c.who, *picked, c.data);
 	(c.who == 1 ? c.turn.forcedIn : c.turn.playerForcedIn) = bench.out;
+	if (auto r = landOn(s, c.who, c.data); !r) {
+		return r;
+	}
 	arrivalPass(s, c.data);
 	return {};
 }
