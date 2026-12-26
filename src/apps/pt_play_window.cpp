@@ -225,6 +225,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		drawing->showPoison(g.poisonShake());
 		drawing->setBelow(g.zonesBelow());
 		drawing->showLift(g.state().lift);
+		drawing->showSail(g.scripts().sail);
 		drawing->showBreak(g.scripts().breakEffect);
 		drawing->showShake(g.scripts().personShake);
 	};

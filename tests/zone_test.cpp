@@ -298,6 +298,7 @@ void movingModels(const rom::Image &image, const fs::Tree &tree) {
 	PT_CHECK(moving == kMoving && assets::playsOf(tree, kSwitch) == assets::Plays::Switch && !assets::playsOf(tree, kModels) && !assets::playsOf(tree, 0));
 	PT_CHECK(assets::playsOf(tree, kTree) == assets::Plays::Tree && assets::playsOf(tree, kSlope) == assets::Plays::Slope &&
 			 assets::playsOf(tree, kTunnelSlope) == assets::Plays::Slope);
+	PT_CHECK(assets::playsOf(tree, 31) == assets::Plays::Bridge && assets::playsOf(tree, 32) == assets::Plays::Bridge);
 	// Jubilife City: the same buildings with and without, the moving ones apart, each model's poses made once.
 	constexpr std::uint16_t kCity = 3;
 	assets::PoseCache cache;

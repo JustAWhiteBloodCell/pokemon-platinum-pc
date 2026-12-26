@@ -31,7 +31,7 @@ The explainer named the manager (field + 0x50, 16 slots of 0x28 bytes, one for e
 | Models | Count |
 |---|---|
 | bytes 1 and 0 | 75 |
-| an animation that something starts (doors, stairs, machines) | 37 more |
+| an animation that something starts (doors, stairs, machines, the halves of Canalave City's bridge) | 37 more |
 
 | Areas | Slots | Confidence |
 |---|---|---|

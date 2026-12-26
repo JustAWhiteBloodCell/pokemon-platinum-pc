@@ -1,5 +1,6 @@
 // The script runner on scripts built here, part 4 (script_test.cpp runs them; docs/design/script-runner.md).
 
+#include "script/sail.h"
 #include "script/tram.h"
 #include "script_test_parts.h"
 
@@ -56,6 +57,68 @@ void tramRides() {
 		script::TramRide last{m.from, m.to, false};
 		last.elapsed = static_cast<std::uint16_t>(m.alone - 1);
 		PT_CHECK(script::tramZ(m.to, last) == script::tramStopZ(m.to) && script::tramZ(m.to, {}) == script::tramStopZ(m.to));
+	}
+}
+
+// 573's trips frame by frame, as the game's were filmed (script-commands/500-599.md, Command 573): how far the prop and
+// the camera are, the sounds, the first frame of each fade, the scene at sea, the warp and the end.
+void sails() {
+	constexpr std::int32_t kUnit = 1 << 12;
+	struct Place {
+		std::uint16_t frame;
+		std::int32_t gone, aside;  // quarters of a unit, along the prop's way and across it
+	};
+	struct Measured {
+		std::uint8_t kind;
+		std::size_t axis;
+		std::int32_t way;
+		std::vector<Place> places;
+		std::vector<std::pair<int, std::uint16_t>> sounds;
+		std::vector<std::pair<int, bool>> fades;  // and whether in
+		int sea, warp, over;
+	};
+	const std::vector<Measured> trips{
+		{3, 2, -1, {{2, 0, 0}, {3, 1, 4}, {49, 24, 96}, {51, 29, 100}, {65, 64, 128}, {121, 204, 128}, {679, 1599, 128}, {697, 1599, 128}},
+		 {{2, 0x6DD}, {397, 0x6DE}, {707, 0x6DC}}, {{683, false}, {707, true}, {887, false}, {970, true}}, 707, 909, 982},
+		{2, 0, 1, {{1, 0, 0}, {2, 1, 2}, {48, 24, 48}, {50, 29, 50}, {192, 384, 192}, {344, 764, 192}, {362, 764, 192}},
+		 {{372, 0x6DC}}, {{348, false}, {372, true}, {552, false}, {635, true}}, 372, 574, 647},
+		{0, 0, 0, {{20, 0, 0}}, {{28, 0x6DC}}, {{4, false}, {28, true}, {208, false}, {291, true}}, 28, 230, 303},
+	};
+	for (const Measured &m : trips) {
+		script::ScriptState s;
+		s.sail = script::Sail{m.kind, 3, 288, 100, 502};
+		std::vector<std::pair<int, std::uint16_t>> heard;
+		std::vector<std::pair<int, bool>> fades;
+		int warp = 0, sea = 0, over = 0;
+		auto place = m.places.begin();
+		for (int frame = 1; s.sail && frame < 2000; ++frame) {
+			script::stepSail(s);
+			PT_CHECK(script::load(script::save(s)) == s);
+			for (const std::uint16_t sound : std::exchange(s.sounds, {})) {
+				heard.emplace_back(frame, sound);
+			}
+			if (const auto fade = std::exchange(s.fade, std::nullopt)) {
+				fades.emplace_back(frame, fade->in);
+			}
+			if (const auto to = std::exchange(s.warpTo, std::nullopt)) {
+				PT_CHECK((*to == script::WarpTo{288, 100, 502, 3}) && script::sailArrived(*s.sail));
+				warp = frame;
+			}
+			over = s.sail ? over : frame;
+			if (!s.sail) {
+				break;
+			}
+			PT_CHECK(script::sailBridge(*s.sail).has_value() == (m.kind == 3 && frame >= 399));
+			sea = sea == 0 && script::sailSea(*s.sail) == 0 ? frame : sea;
+			if (place != m.places.end() && place->frame == frame) {
+				const auto gone = script::sailShift(*s.sail), camera = script::sailCamera(*s.sail);
+				PT_CHECK(gone[m.axis] == m.way * place->gone * (kUnit / 4) && gone[2 - m.axis] == 0 && gone[1] == 0);
+				PT_CHECK(camera[m.axis] == gone[m.axis] && camera[2 - m.axis] == place->aside * (kUnit / 4) && camera[1] == 0);
+				++place;
+			}
+		}
+		PT_CHECK(place == m.places.end() && heard == m.sounds && fades == m.fades);
+		PT_CHECK(sea == m.sea && warp == m.warp && over == m.over && over == script::sailFrames(m.kind));
 	}
 }
 
@@ -496,7 +559,8 @@ void flow4() {
 		PT_CHECK(!ride(2, 0, 5) && !ride(std::nullopt, 0, 3));
 	}
 	tramRides();
-	// 573 asks the field for a trip to a zone, tile and facing and waits until it is made; kind 2 or 3 with its prop
+	sails();
+	// 573 asks for a trip to a zone, tile and facing and waits until it is made; kind 2 or 3 with its prop
 	// not near the player goes on in the next frame with no trip; a kind or facing past 3, or no word on the props, is
 	// refused (tools/harness/script_sail.py).
 	{

@@ -87,24 +87,22 @@ void lighthouseViewed() {
 
 }  // namespace
 
-// 573's trip, 473's list of leaders, the screens of 169 and 738 and 726's extra save are served
-// in the frame they are asked (O137, O142, O153, O133); 437's, 712's and 782's screens and 800's swirl stay.
+// 473's list of leaders, the screens of 169 and 738 and 726's extra save are served
+// in the frame they are asked (O142, O153, O133); 437's, 712's and 782's screens and 800's swirl stay.
 void servedAtOnce() {
 	script::ScriptState scripts;
-	scripts.sail = script::Sail{1, 3, 418, 12, 34};
 	scripts.extraSaveAsked = true;
 	scripts.recordsScreen = std::uint8_t{1};
 	scripts.frontierRecord = script::FrontierRecord{};
 	scripts.towerRecord = script::TowerRecord{1, 2};
 	scripts.screen = script::Screen::BallCapsules;
 	PT_CHECK(apps::serveAtOnce(scripts));
-	PT_CHECK(!scripts.sail && !scripts.extraSaveAsked && scripts.recordsScreen == 1);
+	PT_CHECK(!scripts.extraSaveAsked && scripts.recordsScreen == 1);
 	PT_CHECK(scripts.frontierRecord && !scripts.towerRecord && !scripts.screen);
 	scripts.towerRecord = script::TowerRecord{0, 1};  // the streaks' page stays for TowerRecordPlay
 	(void)apps::serveAtOnce(scripts);
 	PT_CHECK(scripts.towerRecord.has_value());
 	scripts.towerRecord.reset();
-	PT_CHECK((scripts.warpTo == script::WarpTo{418, 12, 34, 3}));
 	PT_CHECK(!apps::serveAtOnce(scripts));
 	scripts.screen = script::Screen::Phrase;  // 782's screen is served by the field menus
 	(void)apps::serveAtOnce(scripts);

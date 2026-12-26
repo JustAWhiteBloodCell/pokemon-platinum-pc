@@ -463,19 +463,15 @@ struct TramRide {
 	std::uint16_t elapsed = 0;  // frames since 527, under tramRideFrames
 	bool operator==(const TramRide &) const = default;
 };
-// A trip 573 asks the field for (script-commands/500-599.md, Command 573): its kind, 0-3, then where it leaves the
-// player: a zone, a tile and a facing. Kinds 2 and 3 move a prop of the zone with the player; 0 and 1 move none.
+// A trip 573 asks for (script-commands/500-599.md, Command 573): its kind, 0-3, then where it leaves the player: a zone,
+// a tile and a facing. Kinds 2 and 3 move a prop of the zone first; 0 and 1 move none (stepSail).
 inline constexpr std::uint8_t kSailKinds = 4;
 struct Sail {
 	std::uint8_t kind = 0, facing = 0;
 	std::uint16_t zone = 0, x = 0, z = 0;
+	std::uint16_t elapsed = 0;  // frames since 573, under sailFrames
 	bool operator==(const Sail &) const = default;
 };
-// Kind 3's ship, a prop of model 0x22, and where 573 finds it: on a tile 1 to 3 east of the player's and up to 2 north
-// or south (Command 573; seen in zone 33 only).
-inline constexpr std::uint8_t kSailShip = 3;
-inline constexpr std::array<std::uint32_t, 1> kShipModels{0x22};
-inline constexpr std::array<std::int32_t, 2> kShipAreaX{1, 3}, kShipAreaZ{-2, 2};
 // Asked by 808 (script-commands/800-899.md, Command 808): how each Giratina in the party takes its form, by its held
 // item (form 1 with item kFormItem, else 0) or form 1 whatever it holds.
 enum class GiratinaForms : std::uint8_t { ByItem, Other };

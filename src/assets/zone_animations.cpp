@@ -19,6 +19,8 @@ constexpr std::array<std::uint32_t, 3> kSwitches{239, 240, 241};
 constexpr std::uint32_t kStillJoints = 496;
 constexpr std::uint32_t kHoneyTree = 26;
 constexpr std::array<std::uint32_t, 2> kSlopes{303, 304};
+// The halves of Canalave City's bridge.
+constexpr std::array<std::uint32_t, 2> kBridge{31, 32};
 
 }  // namespace
 
@@ -89,6 +91,7 @@ std::optional<Plays> playsOf(const fs::Tree &tree, std::uint32_t model) {
 	}
 	return model == kHoneyTree						  ? std::optional(Plays::Tree)
 		   : std::ranges::contains(kSlopes, model) ? std::optional(Plays::Slope)
+		   : std::ranges::contains(kBridge, model) ? std::optional(Plays::Bridge)
 												   : std::nullopt;
 }
 

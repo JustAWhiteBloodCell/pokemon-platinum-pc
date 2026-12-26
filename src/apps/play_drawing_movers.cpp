@@ -7,6 +7,7 @@
 
 #include "apps/play_drawing.h"
 #include "apps/play_parts.h"
+#include "script/sail.h"
 #include "sim/field_motion.h"
 
 namespace pt::apps {
@@ -140,6 +141,11 @@ rom::Result<std::size_t> PlayDrawing::poseOf(const sim::FieldState &state, Mover
 		}
 		return looped(*mover.shakes);
 	}
+	case assets::Plays::Bridge: {
+		const auto open = shownSail_ ? script::sailBridge(*shownSail_) : std::nullopt;
+		return open && poses.rounds[1].count > 0 ? poses.rounds[1].first + std::min<std::size_t>(*open, poses.rounds[1].count - 1)
+												 : poses.rounds[0].first;
+	}
 	case assets::Plays::Slope: {
 		const std::uint64_t played = (state.frames - mover.since) / kPoseFrames;
 		if (mover.round == 0 || mover.round >= poses.rounds.size() || played >= kSlopePlays ||
@@ -151,6 +157,23 @@ rom::Result<std::size_t> PlayDrawing::poseOf(const sim::FieldState &state, Mover
 	}
 	}
 	return std::size_t{0};
+}
+
+std::array<float, 3> PlayDrawing::placeOf(const sim::FieldState &state, const Mover &mover) const {
+	const script::SailProp *prop = shownSail_ && !script::sailArrived(*shownSail_) ? script::sailProp(shownSail_->kind) : nullptr;
+	const auto within = [](float at, std::int32_t from, const std::array<std::int32_t, 2> &area) {
+		const auto tile = static_cast<std::int32_t>(std::floor(at / kTile));
+		return tile >= from + area[0] && tile <= from + area[1];
+	};
+	if (prop == nullptr || moverModels_[mover.model].poses->model != prop->model || !within(mover.at[0], state.x, prop->x) ||
+		!within(mover.at[2], state.z, prop->z)) {
+		return mover.at;
+	}
+	std::array<float, 3> at = parts::units(script::sailShift(*shownSail_));
+	for (std::size_t k = 0; k < at.size(); ++k) {
+		at[k] += mover.at[k];
+	}
+	return at;
 }
 
 void PlayDrawing::drawPose(const MoverModel &model, std::size_t shown, const std::array<float, 3> &at) {
@@ -183,10 +206,11 @@ rom::Result<void> PlayDrawing::drawMovers(const sim::FieldState &state, const re
 	for (Mover &mover : movers_) {
 		const MoverModel &model = moverModels_[mover.model];
 		const assets::ZonePoses &poses = *model.poses;
+		const std::array<float, 3> at = placeOf(state, mover);
 		std::array<float, 3> low = poses.low, high = poses.high;
 		for (std::size_t k = 0; k < low.size(); ++k) {
-			low[k] += mover.at[k];
-			high[k] += mover.at[k];
+			low[k] += at[k];
+			high[k] += at[k];
 		}
 		if (!inView(view, low, high)) {
 			continue;
@@ -196,7 +220,7 @@ rom::Result<void> PlayDrawing::drawMovers(const sim::FieldState &state, const re
 		if (!shown) {
 			return std::unexpected(shown.error());
 		}
-		drawPose(model, *shown, mover.at);
+		drawPose(model, *shown, at);
 	}
 	return {};
 }

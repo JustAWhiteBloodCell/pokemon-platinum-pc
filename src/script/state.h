@@ -603,7 +603,7 @@ struct ScriptState {
 	std::optional<std::uint8_t> tramStop;
 	// 527's ride to that stop, until it is over (stepTram).
 	std::optional<TramRide> tramRide;
-	// Asked by 573: the field makes the trip and leaves the player at its end, then clears this (O137).
+	// 573's trip, until it is over (stepSail).
 	std::optional<Sail> sail;
 	// The walkways of zones 154-156: save section 10's map block with kind 5, its u32 at + 4 (the rotation) and + 8
 	// (the room) (script-commands/300-399.md, Commands 373 and 374); none while the block holds another kind.

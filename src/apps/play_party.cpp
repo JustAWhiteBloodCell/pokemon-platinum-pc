@@ -360,9 +360,6 @@ bool serveAtOnce(script::ScriptState &scripts) {
 		scripts.heal = true;
 		scripts.saveAsked = true;
 	}
-	if (const auto sail = std::exchange(scripts.sail, std::nullopt)) {
-		scripts.warpTo = script::WarpTo{sail->zone, sail->x, sail->z, sail->facing};
-	}
 	return std::exchange(scripts.extraSaveAsked, false);
 }
 

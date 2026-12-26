@@ -38,9 +38,9 @@ using BuildingAnimations = std::array<BuildingAnimation, kDoorAnimations>;
 															std::vector<std::vector<std::uint8_t>> &bytes);
 
 // When a map's building plays its animations: from the moment the field starts, all at once and round and round; one of
-// them round and round while a honey tree shakes; one once, as a person steps onto a slope; or as the Pastoria Gym's water
-// switches are pressed.
-enum class Plays : std::uint8_t { Always, Tree, Slope, Switch };
+// them round and round while a honey tree shakes; one once, as a person steps onto a slope; as the Pastoria Gym's water
+// switches are pressed; or once, as 573's ship comes to Canalave City's bridge.
+enum class Plays : std::uint8_t { Always, Tree, Slope, Switch, Bridge };
 // None for a model with no animation, or one that something else starts.
 [[nodiscard]] std::optional<Plays> playsOf(const fs::Tree &tree, std::uint32_t model);
 

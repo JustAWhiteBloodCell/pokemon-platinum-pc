@@ -668,6 +668,7 @@ void playersRom(Part &part) {
 	part.run(distortionArrival, *image, options);
 	part.run(distortionFirstPicture, *image, options);
 	part.run(tramRidden, *image, options);
+	part.run(sailed, *image, options);
 	part.run(distortionHop, *image, options);
 	part.run(distortionExit, *image, options);
 	part.run(distortionWalkIn, *image, options);

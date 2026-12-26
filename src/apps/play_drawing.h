@@ -226,6 +226,8 @@ public:
 	// Draws the lift of 603 and 604 (sim::FieldState::lift) at its height, from now on; none leaves it where the map
 	// places it (field-movement.md, Lifts).
 	void showLift(std::optional<sim::LiftRide> shown) { shownLift_ = shown; }
+	// Draws the ship or the boat of 573's trip (ScriptState::sail) where it is by now.
+	void showSail(std::optional<script::Sail> shown) { shownSail_ = shown; }
 	// Draws 670's break of a tree or rock (ScriptState::breakEffect) on the tile the player faces, from now on; none
 	// draws nothing (docs/design/field-moves.md, Break).
 	void showBreak(std::optional<script::Break> shown) { shownBreak_ = shown; }
@@ -344,6 +346,8 @@ private:
 	void drawPose(const MoverModel &model, std::size_t shown, const std::array<float, 3> &at);
 	// The poses gone by since the field started.
 	std::uint64_t movedFor(const sim::FieldState &state) const;
+	// Where a mover stands: its place, or how far 573's trip has taken it.
+	std::array<float, 3> placeOf(const sim::FieldState &state, const Mover &mover) const;
 	// Starts the slope the player steps onto, if any.
 	rom::Result<void> stepOnSlope(const sim::FieldState &state);
 	// The pose of a mover to draw now.
@@ -547,6 +551,7 @@ private:
 	std::optional<std::uint16_t> leagueZone_;       // the zone whose textures leagueFrames_ wear
 	std::vector<Frame> leagueFrames_;               // the ball at rest, then each frame of its animation
 	std::optional<sim::LiftRide> shownLift_;
+	std::optional<script::Sail> shownSail_;
 	std::optional<script::Walkways> shownWalkways_;
 	std::optional<sim::WalkwayRooms> walkwayRooms_;  // read when walkways are first shown
 	std::optional<std::int32_t> shownWater_;

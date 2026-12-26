@@ -6,6 +6,7 @@
 
 #include "formats/sound.h"
 #include "script/movement.h"
+#include "script/sail.h"
 #include "script/tram.h"
 
 namespace pt::script::state_parts {
@@ -33,6 +34,7 @@ void saveRecords(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.sail ? s.sail->zone : 0, 2);
 	put(out, s.sail ? s.sail->x : 0, 2);
 	put(out, s.sail ? s.sail->z : 0, 2);
+	put(out, s.sail ? s.sail->elapsed : 0, 2);
 	put(out, s.walkways ? 1 : 0, 1);
 	put(out, s.walkways ? s.walkways->room : 0, 1);
 	put(out, s.walkways ? s.walkways->rotation : 0, 1);
@@ -181,13 +183,15 @@ Result<void> loadRecords(Reader &r, ScriptState &s) {
 		}
 	}
 	const auto sailing = r.get(1), sailKind = r.get(1), sailFacing = r.get(1);
-	const auto sailZone = r.get(2), sailX = r.get(2), sailZ = r.get(2);
-	if (sailing > 1 || sailKind >= kSailKinds || sailFacing >= kFacings) {
+	const auto sailZone = r.get(2), sailX = r.get(2), sailZ = r.get(2), sailElapsed = r.get(2);
+	if (sailing > 1 || sailKind >= kSailKinds || sailFacing >= kFacings ||
+		sailElapsed >= sailFrames(static_cast<std::uint8_t>(sailKind))) {
 		return fail("the script state has a bad trip");
 	}
 	if (sailing == 1) {
 		s.sail = Sail{static_cast<std::uint8_t>(sailKind), static_cast<std::uint8_t>(sailFacing),
-					  static_cast<std::uint16_t>(sailZone), static_cast<std::uint16_t>(sailX), static_cast<std::uint16_t>(sailZ)};
+					  static_cast<std::uint16_t>(sailZone), static_cast<std::uint16_t>(sailX), static_cast<std::uint16_t>(sailZ),
+					  static_cast<std::uint16_t>(sailElapsed)};
 	}
 	const auto walked = r.get(1), walkwayRoom = r.get(1), rotation = r.get(1);
 	const auto walkwaysTurning = r.get(1), turnKind = r.get(1), turnElapsed = r.get(2);

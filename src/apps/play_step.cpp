@@ -24,6 +24,7 @@
 #include "script/looks.h"
 #include "script/score.h"
 #include "script/shop.h"
+#include "script/sail.h"
 #include "script/tram.h"
 #include "sim/eggs.h"
 #include "sim/map_block.h"
@@ -420,6 +421,10 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 		}
 	};
 	script::stepTram(scripts);
+	script::stepSail(scripts);
+	if (scripts.sail && !script::sailArrived(*scripts.sail)) {
+		state.cameraShift = script::sailCamera(*scripts.sail);  // until the warp, which drops it
+	}
 	if (auto ran = script::step(scripts, commands_, files_, told); !ran) {
 		const script::Error &e = ran.error();
 		refuse(std::format("command {}{}: {}", e.command, e.unknown ? " (no meaning yet)" : "", e.message));
@@ -429,13 +434,12 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 		const script::Error &e = ran.error();
 		refuse(std::format("frontier command {}{}: {}", e.command, e.unknown ? " (no meaning yet)" : "", e.message));
 	}
-	const bool rides = scripts.sail.has_value();
 	const auto opened = scripts.screen;
 	if (serveAtOnce(scripts) && startSave_ && !startSave_->extraSaveMade) {
 		startSave_->extraSaveMade = true;
 	}
-	if (passedOver_ && (rides || (opened && !scripts.screen))) {
-		passedOver_(opened ? std::format("screen {} closed at once", static_cast<int>(*opened)) : "a ride not shown");
+	if (passedOver_ && opened && !scripts.screen) {
+		passedOver_(std::format("screen {} closed at once", static_cast<int>(*opened)));
 	}
 	// 257's stage: without its screen, played at once with the player's default play (O231).
 	if (scripts.screen == script::Screen::ContestStage && !contestScreen_) {

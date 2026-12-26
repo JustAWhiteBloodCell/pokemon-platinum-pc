@@ -117,7 +117,7 @@ void saveAndLoad() {
 	s.summaryShown = 4;
 	s.contestPick = script::ContestPick{.cursor = 2, .summary = true, .dayCare = true};
 	s.warpTo = script::WarpTo{411, 5, 6, 3};
-	s.sail = script::Sail{3, 3, 288, 100, 502};
+	s.sail = script::Sail{3, 3, 288, 100, 502, 981};
 	s.recordsScreen = 5;
 	s.frontierRecord = script::FrontierRecord{1, 6, 9};
 	s.towerRecord = script::TowerRecord{1, 0x105};

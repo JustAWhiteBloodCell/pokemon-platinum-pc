@@ -20,6 +20,7 @@
 #include "rom/bytes.h"
 #include "script/sizes.h"
 #include "script/looks.h"
+#include "script/sail.h"
 #include "script/score.h"
 #include "script/shop.h"
 #include "sim/eggs.h"
@@ -556,12 +557,15 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 																			   formats::noUnownForm) -
 															startSave_->unownSeen.begin())
 								: std::uint8_t{0};
-	// 573 of kind 3 finds the ship beside the player (script-commands/500-599.md, Command 573); kind 2's boat is never
-	// found (O137). A grid that cannot be read has no ship.
-	const std::array shipXs{state.x + script::kShipAreaX[0], state.x + script::kShipAreaX[1]};
-	const std::array shipZs{state.z + script::kShipAreaZ[0], state.z + script::kShipAreaZ[1]};
-	const auto ship = world_->propIn(state.zone, shipXs, shipZs, script::kShipModels);
-	told.sailProps = ship && *ship ? std::uint8_t{1u << script::kSailShip} : std::uint8_t{0};
+	// 573's ship and boat, if beside the player (script-commands/500-599.md, Command 573). A grid that cannot be read has
+	// none.
+	std::uint8_t sailProps = 0;
+	for (const script::SailProp &prop : script::kSailProps) {
+		const auto found = world_->propIn(state.zone, {state.x + prop.x[0], state.x + prop.x[1]},
+										  {state.z + prop.z[0], state.z + prop.z[1]}, std::span(&prop.model, 1));
+		sailProps |= static_cast<std::uint8_t>((found && *found ? 1u : 0u) << prop.kind);
+	}
+	told.sailProps = sailProps;
 	if (scripts.gender < script::kLookGenders) {
 		told.looks = looks_.looks[scripts.gender];
 		told.offeredLooks = script::offeredLooks(looks_, wild_.trainerId, scripts.gender);

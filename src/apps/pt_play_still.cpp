@@ -258,6 +258,7 @@ int runPicture(const rom::Image &image, const fs::Tree &tree, cache::Store *cach
 		(*drawing)->showBreak(breakShown);
 		(*drawing)->showShake(game.scripts().personShake);
 		(*drawing)->showLift(game.state().lift);
+		(*drawing)->showSail(game.scripts().sail);
 		(*drawing)->showGymModels(game.gymModels());
 		(*drawing)->showFloating(game.floating());
 		(*drawing)->showBackdrop(game.backdrop());

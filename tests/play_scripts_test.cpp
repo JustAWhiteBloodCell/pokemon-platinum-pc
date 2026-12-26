@@ -728,7 +728,7 @@ void wifiDesk(const rom::Image &image, const apps::PlayOptions &base) {
 
 // Canalave's ship (script-commands/500-599.md, Command 573): the sailor (zone 33, person 16 at (45, 750)) takes the
 // player from beside the ship to Iron Island, zone 288 at (100, 502) facing right; Iron Island's sailor (person 0 at
-// (99, 502)) takes the player back to (44, 750) facing left. The trips are at once (O137).
+// (99, 502)) takes the player back to (44, 750) facing left. The sailors' scripts wait for each trip.
 void canalaveShip(const rom::Image &image, const apps::PlayOptions &base) {
 	constexpr std::uint16_t kCanalave = 33, kIronIsland = 288;
 	constexpr int kPressEvery = 12, kTalkFrames = 3000;
