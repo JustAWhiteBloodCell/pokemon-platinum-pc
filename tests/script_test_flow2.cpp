@@ -261,8 +261,8 @@ void flow2() {
 	script::ScriptState opened;
 	PT_CHECK(runAll(opened, wn.done()) && opened.windowOpen && script::variable(opened, 0x8004) == 1);
 
-	// 230 shows the trainer's line of that kind from the trainers' bank and waits until it is out; no such line, or no
-	// trainer messages given, stops it.
+	// 230 shows the trainer's line of that kind from the trainers' bank and waits until it is out; no such line is an
+	// empty one, and no trainer messages given stops it.
 	Builder tl(1);
 	tl.entry(0);
 	tl.op(setNumber).u16(0x8005).u16(2);
@@ -283,7 +283,11 @@ void flow2() {
 	PT_CHECK(script::step(said, commands, one(tlf), lines) && said.contexts.empty() && !said.message && !said.windowOpen);
 	script::ScriptState noLine;
 	lines.trainerText = [](std::uint16_t, std::uint16_t) { return std::optional<std::uint16_t>{}; };
-	PT_CHECK(script::start(noLine, one(tlf), {0, 0, 0}) && !script::step(noLine, commands, one(tlf), lines));
+	lines.messageOut = false;
+	PT_CHECK(script::start(noLine, one(tlf), {0, 0, 0}) && script::step(noLine, commands, one(tlf), lines));
+	PT_CHECK((noLine.message == script::Message{script::kTrainerBank, script::kNoLine}) && noLine.windowOpen);
+	lines.messageOut = true;
+	PT_CHECK(script::step(noLine, commands, one(tlf), lines) && noLine.contexts.empty() && !noLine.message);
 	script::ScriptState noText;
 	PT_CHECK(script::start(noText, one(tlf), {0, 0, 0}) && !script::step(noText, commands, one(tlf)));
 

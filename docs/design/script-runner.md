@@ -97,8 +97,8 @@ or more into a variable, and fails where no party is given; 229, 672 and 239 set
 `travellingPartner`, as it runs) and wait (`Until::Battle`) until it is cleared, which they leave to whoever runs battles (O42); 236
 and 237 put whether `battleResult` is not 2 or 3, and not 1 or 4, into a variable; 51 opens the window; 230 asks
 `Input::trainerText` for the entry of the trainers' bank (0x269) holding the trainer's line of that kind
-(`formats::trainerLine` reads the tables), shows it as 44 does and waits, and fails for a trainer without such a line
-(O45); 523 sets `settleTalker`, and the field gives the person talked to the movement code 14 + their facing; 54 builds `board` and shows its message as 44 does; 55 builds it with no message and posts a build (1); 56 posts a
+(`formats::trainerLine` reads the tables), shows it as 44 does and waits; a trainer without such a line gets an empty
+text (`kNoLine`; O45); 523 sets `settleTalker`, and the field gives the person talked to the movement code 14 + their facing; 54 builds `board` and shows its message as 44 does; 55 builds it with no message and posts a build (1); 56 posts a
 request (4 removes the board and its message); 57 waits (`Until::Board`, the request in `answer`) while one is posted
 and goes on 4 frames after an open or a close is served, at once after a build or when none is posted; 59 waits (`Until::Leave`) and 58 shows a page as 44 does and waits (`Until::Page`), keeping the variable
 in the context's `answer`, until the input's keys or the page being out give the answer, which the runner writes;

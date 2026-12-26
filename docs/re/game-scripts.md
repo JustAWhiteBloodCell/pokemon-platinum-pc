@@ -412,7 +412,8 @@ Of the 4,079 entries of the ROM's command files (the pass of 2026-12-24, 4347607
 The 521 that stop at another error:
 
 - Most of them (394) at a 230 whose trainer has no line of that kind. The pass starts the trainers' shared routine
-  with every trainer's number; trainers without such a line have scripts of their own (`guess`).
+  with every trainer's number; trainers without such a line have scripts of their own (`guess`). Since then ours goes
+  on after an empty line, as the game does (Command 230); the pass has not been run again.
 - The rest at:
   - a 187, 208, 214, 408 or 632 naming a party slot past an empty party;
   - a 441 or 641 with no party given;

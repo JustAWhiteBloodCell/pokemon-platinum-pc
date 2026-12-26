@@ -388,7 +388,7 @@ Result<Flow> onOpenWindow(Machine &m) {
 	return Flow::Continue;
 }
 
-// A missing line is refused: the game's wait then is not explained (O45).
+// A missing line is an empty one, and the script goes on (script-commands/200-299.md, Command 230).
 Result<Flow> onTrainerLine(Machine &m) {
 	auto ops = pair(m);
 	if (!ops) {
@@ -402,11 +402,7 @@ Result<Flow> onTrainerLine(Machine &m) {
 	if (!m.input().trainerText) {
 		return fail("230 asks for a trainer's line, and no trainer messages are given here");
 	}
-	const auto entry = m.input().trainerText(*trainer, *kind);
-	if (!entry) {
-		return fail(std::format("230: trainer {}, kind {}: the trainer has no line of that kind", *trainer, *kind));
-	}
-	m.state().message = Message{kTrainerBank, *entry};
+	m.state().message = Message{kTrainerBank, m.input().trainerText(*trainer, *kind).value_or(kNoLine)};
 	m.state().windowOpen = true;
 	m.context().until = Until::MessageOut;
 	return Flow::Yield;

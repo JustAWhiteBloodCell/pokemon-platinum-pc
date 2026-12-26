@@ -624,9 +624,11 @@ struct OwnWords {
 	bool operator==(const OwnWords &) const = default;
 };
 
+// The entry of a message with no text: a trainer without a line of the kind asked for (230).
+inline constexpr std::uint16_t kNoLine = 0xFFFF;
 struct Message {
 	std::uint16_t bank = 0;
-	std::uint16_t index = 0;
+	std::uint16_t index = 0;  // or kNoLine
 	// 621 prints it in other glyphs, read off the screen as the Unown's (script-commands/600-699.md, Command 621).
 	bool otherGlyphs = false;
 	// 43 prints it whole at once, and the script goes on without waiting (script-commands/000-099.md, Command 43).

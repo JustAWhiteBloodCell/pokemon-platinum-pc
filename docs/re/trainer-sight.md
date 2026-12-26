@@ -10,6 +10,7 @@ the runs start from the house state of `script_commands.py` and use the interpre
 |---|---|---|
 | `tools/harness/field_sight.py` | Route 202's first trainer (range 5, looking down) | The sight test |
 | `tools/harness/field_sight_companion.py` | Eterna Forest, between trainers 201 and 204 | Two at once |
+| `tools/harness/field_sight_double.py` | The same two people with other trainers' scripts | Two at once, without the companion |
 | `tools/harness/field_approach.py` | Route 202's first trainer; zone 385's event 4 | The approach, Hidden trainers |
 
 ## The sight test
@@ -76,7 +77,7 @@ blocking, and the order in the event pass.
 
 | Case | Taken | Kind |
 |---|---|---|
-| Pair possible; a second single trainer sees the player | the second trainer too | 2 |
+| Pair possible; first a single trainer, and a second trainer sees the player | the second too, even one person of a double trainer | 2 |
 | Pair possible; a double trainer (its data's battle kind not 0) | its partner too: the first other person with the same trainer and sight kind 1 or 2, with the first's direction and distance | 1 |
 | No pair possible; a double trainer | nobody is seen | |
 | Alone | | 0 |
@@ -84,6 +85,20 @@ blocking, and the order in the event pass.
 `confirmed` beside the companion by `tools/harness/field_sight_companion.py`: in Eterna Forest between 201 and 204,
 both are seen (two sightings) and the battle is a multi one beside Cheryl; with 204 beaten, one (battle-doubles.md,
 Command 229 under the companion).
+
+`confirmed` without the companion by `tools/harness/field_sight_double.py`, with one and with two Pokémon able to
+fight. 47 is a single trainer; 55 is a double one, with two people and no line of kind 0:
+
+| In sight, in order | One able | Two able |
+|---|---|---|
+| 47 | 47 alone | 47 alone |
+| One person of 55 | nobody | both of 55's people walk up, lines 3 and 7, one double battle (type 3) |
+| Both people of 55 | nobody | the same |
+| 47, then a person of 55 | 47 alone | both walk up, 47's line 0, then 55's, which is empty; a battle against two trainers (0x13), 47 and 55 |
+| A person of 55, then 47 | nobody | 55's double battle; 47 stays out |
+
+Three places of the ROM have people who can come to this, by their ranges, walls not counted: on Route 209 (zone 356)
+trainers 48 and 55, and 49 and 294; in zone 363 trainers 66 and 75. In each the single trainer comes first.
 
 **When.** In the field's event pass, after the level script rows and before talking, signs, warps and step triggers.
 

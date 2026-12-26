@@ -357,20 +357,32 @@ void Game::setOptions(std::uint16_t word) {
 	box_.frame = frameOf(word);
 }
 
+namespace {
+// The text of `m` from its bank's bytes; empty for a message with no line.
+rom::Result<formats::Message> textOf(const script::Message &m, const rom::Result<rom::Bytes> &bytes, std::size_t glyphs) {
+	if (m.index == script::kNoLine) {
+		return formats::Message{};
+	}
+	auto bank = bytes ? formats::readBank(*bytes, glyphs) : std::unexpected(Error{bytes.error().message});
+	if (!bank || m.index >= bank->size()) {
+		return std::unexpected(Error{std::format("message {} of bank {}: {}", m.index, m.bank,
+												 bank ? std::format("the bank has {}", bank->size()) : bank.error().message)});
+	}
+	return std::move((*bank)[m.index]);
+}
+}  // namespace
+
 rom::Result<void> PlayDrawing::drawBox(const MessageBox &box, render::Scene &scene) {
 	if (!box.shown) {
 		return {};
 	}
 	const auto drawnAs = [](const MessageBox &b) { return std::tuple{b.shown, b.page, b.letters, b.frame, b.buffers, b.scroll, arrowOf(b)}; };
 	if (drawnAs(box) != drawnAs(boxDrawn_) || !boxTexture_) {
-		const script::Message &m = *box.shown;
-		auto bytes = banks_->member(m.bank);
-		auto bank = bytes ? formats::readBank(*bytes, font_.glyphs.size()) : std::unexpected(Error{bytes.error().message});
-		if (!bank || m.index >= bank->size()) {
-			return std::unexpected(Error{"message " + std::to_string(m.index) + " of bank " + std::to_string(m.bank) +
-										 ": " + (bank ? "past the bank" : bank.error().message)});
+		const auto text = textOf(*box.shown, banks_->member(box.shown->bank), font_.glyphs.size());
+		if (!text) {
+			return std::unexpected(text.error());
 		}
-		auto texture = renderer_.makeTexture(messagePicture((*bank)[m.index], box.page, font_,
+		auto texture = renderer_.makeTexture(messagePicture(*text, box.page, font_,
 															arts_[std::min<std::size_t>(box.frame, kFrameStyles - 1)], box.buffers,
 															{}, box.letters, box.scroll, arrowOf(box)),
 											 {render::Filter::Nearest, true});
@@ -556,30 +568,22 @@ rom::Result<MessageBox> Game::boxFor(const script::ScriptState &scripts, const M
 		return MessageBox{};
 	}
 	const script::Message &m = *scripts.message;
-	const std::string which = "message " + std::to_string(m.index) + " of bank " + std::to_string(m.bank);
-	auto bytes = banks_(m.bank);
-	if (!bytes) {
-		return std::unexpected(Error{which + ": " + bytes.error().message});
-	}
-	auto bank = formats::readBank(*bytes, glyphs_);
-	if (!bank) {
-		return std::unexpected(Error{which + ": " + bank.error().message});
-	}
-	if (m.index >= bank->size()) {
-		return std::unexpected(Error{which + ": the bank has " + std::to_string(bank->size())});
+	const auto text = textOf(m, banks_(m.bank), glyphs_);
+	if (!text) {
+		return std::unexpected(text.error());
 	}
 	auto buffers = buffersOf(scripts);
 	if (!buffers) {
-		return std::unexpected(Error{which + ": " + buffers.error().message});
+		return std::unexpected(Error{std::format("message {} of bank {}: {}", m.index, m.bank, buffers.error().message)});
 	}
 	MessageBox out;
 	out.shown = m;
-	out.pages = pagesOf((*bank)[m.index]);
+	out.pages = pagesOf(*text);
 	out.buffers = std::move(*buffers);
 	// 43 draws the whole text at once, so the box shows its last page printed (script-commands/000-099.md, Command 43).
 	out.page = m.atOnce ? static_cast<std::uint16_t>(out.pages - 1) : std::uint16_t{0};
-	out.breaks = lineBreaksOf((*bank)[m.index], out.page, out.buffers);
-	out.waits = endsWaiting((*bank)[m.index]);
+	out.breaks = lineBreaksOf(*text, out.page, out.buffers);
+	out.waits = endsWaiting(*text);
 	// 54 prints its sign's text whole before the board comes up (Command 54).
 	const bool signs = scripts.board && !scripts.board->up && out.pages == 1;
 	if (m.atOnce || signs) {
@@ -602,15 +606,11 @@ rom::Result<BoxPage> Game::pageOf(const MessageBox &box) const {
 	if (!box.shown) {
 		return BoxPage{};
 	}
-	const script::Message &m = *box.shown;
-	auto bytes = banks_(m.bank);
-	auto bank = bytes ? formats::readBank(*bytes, glyphs_) : std::unexpected(Error{bytes.error().message});
-	if (!bank || m.index >= bank->size()) {
-		return std::unexpected(Error{"message " + std::to_string(m.index) + " of bank " + std::to_string(m.bank) + ": " +
-									 (bank ? "past the bank" : bank.error().message)});
+	const auto text = textOf(*box.shown, banks_(box.shown->bank), glyphs_);
+	if (!text) {
+		return std::unexpected(text.error());
 	}
-	return BoxPage{lineBreaksOf((*bank)[m.index], box.page, box.buffers), scrollsIn((*bank)[m.index], box.page),
-				   endsWaiting((*bank)[m.index])};
+	return BoxPage{lineBreaksOf(*text, box.page, box.buffers), scrollsIn(*text, box.page), endsWaiting(*text)};
 }
 
 rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) const {
