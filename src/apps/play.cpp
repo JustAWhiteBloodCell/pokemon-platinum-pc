@@ -569,10 +569,8 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	}
 	// The field starts; a game not loaded from a save enters its zone first, as a warp does. A load keeps the saved
 	// people and runs no entry (field-movement.md, Level scripts).
-	if (!game->startSave_ || options.enterAtStart) {
-		if (auto entered = game->enterZone(game->state_, game->scripts_); !entered) {
-			return std::unexpected(entered.error());
-		}
+	if (auto placed = game->startPlace(!game->startSave_ || options.enterAtStart); !placed) {
+		return std::unexpected(placed.error());
 	}
 	if (auto started = game->startField(game->state_, game->scripts_); !started) {
 		return std::unexpected(started.error());

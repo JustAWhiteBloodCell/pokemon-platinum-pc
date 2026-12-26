@@ -115,6 +115,7 @@ Result<Flow> onResetSpecialSlot(Machine &m) {
 	constexpr std::uint8_t kTag = 9;
 	std::array<std::uint8_t, kSpecialSlotSize> slot{};
 	slot[0] = kTag;
+	emptyMapBlock(m.state());
 	m.state().specialSlot = slot;
 	return Flow::Continue;
 }

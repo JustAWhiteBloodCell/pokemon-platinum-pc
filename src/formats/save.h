@@ -515,6 +515,7 @@ struct Save {
 	// The item on Y, section 3's word at + 0x770 (block 0 + 0xDA0), 0 for none (re/field-movement.md, The bicycle).
 	std::uint32_t registeredItem = 0;
 	std::uint16_t x = 0, y = 0;  // where the player starts when the save is continued (block 0, 0x287E and 0x2882)
+	std::int32_t height = 0;  // and how high, a tile 0x10000 (0x2884; 0x2880 counts it in half tiles)
 	std::uint32_t facing = 0;  // the player's facing at Continue (0x2865): 0 up, 1 down, 2 left, 3 right
 	std::array<std::uint16_t, savedVariableCount> variables{};  // variable 0x4000 + i
 	std::array<std::uint8_t, savedFlagBytes> flags{};            // flag n at bit n % 8 of byte n / 8

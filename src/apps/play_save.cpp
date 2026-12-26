@@ -4,6 +4,7 @@
 #include "apps/play.h"
 #include "sim/mailbox.h"
 #include "apps/play_parts.h"
+#include "script/map_block_bytes.h"
 #include "formats/text.h"
 
 namespace pt::apps {
@@ -378,8 +379,8 @@ formats::Save Game::liveSave() const {
 	s.dexCaught = wild_.dexCaught;
 	s.dexSeen = wild_.dexSeen;
 	s.coins = scripts_.coins.value_or(s.coins);  // 680's (script-commands/600-699.md, Commands 678, 681, 680 and 640)
-	if (scripts_.specialSlot) {
-		s.specialSlot = *scripts_.specialSlot;  // 754's reset (script-commands/700-799.md, Command 754)
+	if (const auto block = script::mapBlockBytes(scripts_, state_.zone)) {
+		s.specialSlot = *block;
 	}
 	s.journal.front() = scripts_.journal;
 	s.dexGiven = scripts_.dexGiven ? 1 : 0;
@@ -424,6 +425,7 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	}
 	s.x = static_cast<std::uint16_t>(state_.x);
 	s.y = static_cast<std::uint16_t>(state_.z);
+	s.height = state_.y;
 	s.facing = static_cast<std::uint32_t>(state_.facing);
 	std::ranges::copy(scripts_.saved, s.variables.begin());
 	std::ranges::copy(scripts_.flags, s.flags.begin());
@@ -478,8 +480,8 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.dexCaught = wild_.dexCaught;
 	s.dexSeen = wild_.dexSeen;
 	s.coins = scripts_.coins.value_or(s.coins);  // 680's (script-commands/600-699.md, Commands 678, 681, 680 and 640)
-	if (scripts_.specialSlot) {
-		s.specialSlot = *scripts_.specialSlot;  // 754's reset (script-commands/700-799.md, Command 754)
+	if (const auto block = script::mapBlockBytes(scripts_, state_.zone)) {
+		s.specialSlot = *block;
 	}
 	s.journal.front() = scripts_.journal;
 	s.dexGiven = scripts_.dexGiven ? 1 : 0;

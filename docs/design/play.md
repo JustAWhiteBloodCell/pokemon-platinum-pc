@@ -12,7 +12,8 @@ and load the game's state in memory, and the rules reload when a file under `scr
   state (saved flags and variables) the field places people by. It starts in the zone asked for, on the tile asked
   for or the zone's first warp, facing as asked, at the ground's height there, with a new game's script state (no
   flag set, every variable 0) unless a battery save gives one: `apps::startFromSave` takes the save's zone, the tile
-  the game starts the player on when it is continued, its facing, and its variables and flags
+  the game starts the player on when it is continued, its height and facing, its zone's map block
+  ([map-blocks.md](map-blocks.md), In a save), and its variables and flags
   ([saves.md](../re/saves.md), read by `formats::readSave`). `Game::save` and `load` keep both states and the
   message box, whole or not at all. Nothing here draws.
 - `apps::PlayDrawing`: what the renderer draws for a state. It reads the state and never changes it, so Accurate,

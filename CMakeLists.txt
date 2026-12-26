@@ -162,7 +162,7 @@ add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp 
 	src/script/commands_field.cpp src/script/commands_party.cpp src/script/commands_save.cpp
 	src/script/commands_day_care.cpp
 	src/script/commands_frontier.cpp src/script/commands_facilities.cpp src/script/commands_points.cpp src/script/commands_tower.cpp src/script/tower_records.cpp src/script/tower_team.cpp src/script/commands_records.cpp src/script/commands_berries.cpp src/script/commands_ribbons.cpp src/script/commands_tutors.cpp src/script/sizes.cpp
-	src/script/commands_gifts.cpp src/script/commands_shops.cpp src/script/commands_keys.cpp src/script/commands_map.cpp
+	src/script/commands_gifts.cpp src/script/commands_shops.cpp src/script/commands_keys.cpp src/script/commands_map.cpp src/script/map_block_bytes.cpp
 	src/script/commands_tv.cpp src/script/commands_groups.cpp src/script/commands_link.cpp src/script/commands_chatot.cpp src/script/commands_tv_set.cpp src/script/commands_underground.cpp src/script/commands_dex.cpp src/script/phrase_words.cpp src/script/tram.cpp src/script/sail.cpp src/script/interview.cpp src/script/state_mail.cpp
 	src/script/commands_battle.cpp src/script/commands_honey.cpp src/script/shop.cpp src/script/score.cpp src/script/looks.cpp
 	src/script/contest.cpp src/script/commands_contest.cpp)
@@ -530,7 +530,7 @@ add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_zone_music.cpp s
 	src/apps/play_berries.cpp src/apps/play_roamers.cpp src/apps/play_party.cpp src/apps/play_contest.cpp
 	src/apps/play_save.cpp src/apps/play_watch.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp src/apps/play_step_end.cpp src/apps/play_tv.cpp src/apps/play_heard.cpp src/apps/play_mud.cpp src/apps/play_drop.cpp src/apps/play_fishing.cpp src/apps/play_radar.cpp src/apps/play_journal.cpp
 	src/apps/play_day_care.cpp src/apps/evolution_game.cpp src/apps/play_boxes.cpp src/apps/play_mail.cpp src/apps/box_screen.cpp
-	src/apps/play_distortion.cpp src/apps/play_map_block.cpp src/apps/play_frontier.cpp src/apps/play_facility.cpp)
+	src/apps/play_distortion.cpp src/apps/play_map_block.cpp src/apps/play_start.cpp src/apps/play_frontier.cpp src/apps/play_facility.cpp)
 target_link_libraries(pt_play_core PUBLIC pt_frontier pt_contest pt_berries pt_sim pt_wild pt_eggs pt_day_care pt_mart pt_assets pt_render pt_save pt_text pt_player_options pt_new_game pt_trade)
 # One step of play in the window, without the window.
 add_library(pt_play_steps STATIC src/apps/pt_play_steps.cpp src/apps/pt_play_hear.cpp src/apps/incident_replay.cpp
@@ -569,7 +569,7 @@ add_test(NAME field_match COMMAND field_match_test)
 add_executable(play_test tests/play_test.cpp tests/play_movers_test.cpp tests/play_battle_test.cpp tests/play_berries_test.cpp tests/play_field_test.cpp tests/play_passage_test.cpp tests/play_companion_test.cpp
 	tests/play_saves_test.cpp
 	tests/play_screens_test.cpp tests/play_day_care_test.cpp tests/play_scripts_test.cpp tests/play_served_test.cpp tests/play_interview_test.cpp tests/play_mail_test.cpp tests/play_letters_test.cpp tests/play_hall_test.cpp tests/play_talk_test.cpp tests/play_distortion_test.cpp
-	tests/play_map_block_test.cpp tests/play_boxes_test.cpp tests/play_frontier_test.cpp tests/play_drop_test.cpp tests/play_radar_test.cpp
+	tests/play_map_block_test.cpp tests/play_place_test.cpp tests/play_boxes_test.cpp tests/play_frontier_test.cpp tests/play_drop_test.cpp tests/play_radar_test.cpp
 	tests/play_grass_test.cpp tests/play_shadow_test.cpp tests/play_dark_test.cpp
 	tests/play_prints_test.cpp tests/play_traces_test.cpp tests/play_center_test.cpp tests/play_sail_test.cpp tests/play_colors_test.cpp)
 target_link_libraries(play_test PRIVATE pt_play_core pt_play_notice pt_field_menu pt_game_audio pt_swirl_screen pt_poketch_view)

@@ -23,7 +23,6 @@ trainer who switches or uses an item in the turn you switch.
   its damage, and a trainer may choose otherwise.
 - A battle leaves a few lines unsaid. Moves have no animation yet.
 - A PC's Ball Capsules close at once.
-- A game save made on an upper floor of Canalave City's gym puts you on the ground floor when it is loaded.
 - After the League, the Battle Factory ends when its first battle starts.
 - Pokémon evolve after a battle, by a stone or by a Rare Candy, but not yet by a trade, which needs link play.
 

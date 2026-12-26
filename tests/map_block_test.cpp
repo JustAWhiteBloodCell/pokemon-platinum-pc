@@ -5,6 +5,7 @@
 
 #include "rom/rom.h"
 #include "rom_fixture.h"
+#include "script/map_block_bytes.h"
 #include "sim/map_block.h"
 
 using namespace pt;
@@ -141,6 +142,44 @@ void drawnModels() {
 	f.y = 5 * kTile;
 	const std::array<std::int32_t, 3> ridden{2 * kTile + kTile / 2, 5 * kTile, 3 * kTile + kTile / 2};
 	PT_CHECK(std::ranges::contains(gymModels(*gym, bits, f), ridden, &GymModel::at));
+}
+
+// A save's block: values out of range and other zones' kinds are refused, with the state left as it was.
+void blockBytes() {
+	using script::MapBlockKind;
+	struct Case {
+		std::uint16_t zone;
+		MapBlockKind kind;
+		std::uint32_t first, second;
+		bool taken;
+	};
+	constexpr std::uint32_t kRow4 = 4u << 16;  // the lift of zone 178
+	for (const Case &c : {Case{122, MapBlockKind::Water, 2, 0, true}, {122, MapBlockKind::Water, 3, 0, false},
+						  {93, MapBlockKind::Hearthome, 1, 0, true}, {93, MapBlockKind::Hearthome, 2, 0, false},
+						  {35, MapBlockKind::Canalave, 0xFFFFFF, 0, true}, {35, MapBlockKind::Canalave, 0x1000000, 0, false},
+						  {35, MapBlockKind::None, 0, 0, false}, {35, MapBlockKind::Water, 1, 0, false},
+						  {133, MapBlockKind::Veilstone, 0, 0, true}, {155, MapBlockKind::Walkways, 3, 2, true},
+						  {155, MapBlockKind::Walkways, 4, 1, false}, {155, MapBlockKind::Walkways, 1, 3, false},
+						  {504, MapBlockKind::Tram, 2, 0, true}, {504, MapBlockKind::Tram, 3, 0, false},
+						  {178, MapBlockKind::Lift, kRow4 | 1, 0, true}, {178, MapBlockKind::Lift, kRow4 | 2, 1, false},
+						  {176, MapBlockKind::Lift, kRow4 | 1, 1, false}, {178, MapBlockKind::Lift, 0xFFFF0000, 1, false},
+						  {342, MapBlockKind::None, 0, 0, true}, {342, MapBlockKind::Canalave, 1, 0, false}}) {
+		Blob b(script::kSpecialSlotSize, 0);
+		test::put32(b, 0, static_cast<std::uint32_t>(c.kind));
+		test::put32(b, 4, c.first);
+		test::put32(b, 8, c.second);
+		const std::span<const std::uint8_t, script::kSpecialSlotSize> bytes(b);
+		script::ScriptState s;
+		PT_CHECK(script::takeMapBlock(s, c.zone, bytes) == c.taken);
+		if (!c.taken) {
+			PT_CHECK(s == script::ScriptState{});
+		} else if (c.kind != MapBlockKind::None) {
+			const auto back = script::mapBlockBytes(s, c.zone);
+			PT_CHECK(back && std::ranges::equal(*back, b));
+			script::emptyMapBlock(s);
+			PT_CHECK(s == script::ScriptState{});
+		}
+	}
 }
 
 void saved() {
@@ -335,6 +374,7 @@ int main() {
 	walls();
 	rides();
 	saved();
+	blockBytes();
 	drawnModels();
 	bags();
 	bagPushes();

@@ -23,6 +23,9 @@ void emptyMapBlock(ScriptState &s) {
 	s.tramRide.reset();
 	s.walkways.reset();
 	s.mapBlockBits.reset();
+	if (s.specialSlot) {
+		s.specialSlot->fill(0);
+	}
 }
 
 namespace {

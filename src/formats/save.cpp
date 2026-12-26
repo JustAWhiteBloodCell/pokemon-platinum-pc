@@ -76,7 +76,11 @@ constexpr std::size_t previousZoneAt = 0x12A8, bikeGearAt = 0x130C, rideAt = 0x1
 					  registeredAt = 0xDA0, zoneByteAt = 0x12EA;
 // Section 6's record 3, five words.
 constexpr std::size_t returnPointAt = 0x12BC, kRecordWord = 4;
+constexpr std::size_t locationWarpAt = 0x1284;
+constexpr std::uint32_t kNoLocationWarp = 0xFFFFFFFF;  // the location is a tile, not one of the zone's warps
 constexpr std::size_t zoneAt = 0x1280, locationXAt = 0x1288, locationYAt = 0x128C, facingAt = 0x2865, startXAt = 0x287E, startYAt = 0x2882;
+constexpr std::size_t startHalvesAt = 0x2880, startHeightAt = 0x2884;
+constexpr int kHalfTileBits = 15;  // half a tile, 0x8000 of the height
 // Section 11, the map's people (saves.md, The map's people): 64 records of 0x50 from 0x2858, saved from the field;
 // CONTINUE makes the player of the first record of kind 1 and fails with none. Record 0 is the player's.
 constexpr std::size_t peopleAt = 0x2858;
@@ -279,6 +283,7 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.facing = b[facingAt];
 	s.x = le16(b, startXAt);
 	s.y = le16(b, startYAt);
+	s.height = static_cast<std::int32_t>(le32(b, startHeightAt));
 	for (std::size_t i = 0; i < s.variables.size(); ++i)
 		s.variables[i] = le16(b, variablesAt + 2 * i);
 	for (std::size_t i = 0; i < s.flags.size(); ++i)
@@ -580,6 +585,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 		put32(b + locationYAt, s.y);
 	}
 	put32(b + zoneAt, s.zone);
+	put32(b + locationWarpAt, kNoLocationWarp);
 	put32(b + previousZoneAt, s.previousZone);
 	b[zoneByteAt] = s.zoneByte;
 	for (std::size_t k = 0; const std::uint32_t word : {s.returnPoint.zone, s.returnPoint.warp, s.returnPoint.x,
@@ -608,6 +614,8 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	b[facingAt] = static_cast<std::uint8_t>(s.facing);
 	put16(b + startXAt, s.x);
 	put16(b + startYAt, s.y);
+	put16(b + startHalvesAt, static_cast<std::uint16_t>(s.height >> kHalfTileBits));
+	put32(b + startHeightAt, static_cast<std::uint32_t>(s.height));
 	for (std::size_t i = 0; i < s.variables.size(); ++i)
 		put16(b + variablesAt + 2 * i, s.variables[i]);
 	std::copy(s.flags.begin(), s.flags.end(), b + flagsAt);

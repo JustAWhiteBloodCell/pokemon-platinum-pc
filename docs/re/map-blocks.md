@@ -44,6 +44,34 @@ In again at zone 133's door, the kind is 4 and the 20 bags are back.
   526, changes nothing when the block already holds its kind
   ([Commands 526 and 528](script-commands/500-599.md)). That would have no use if a border emptied the block.
 
+### In a save
+
+The block lies in the save at block 0 + 0x27C4. Continue runs no entry script, so the block stays as the file has it.
+`confirmed` for kind 3 by `tools/harness/map_block_save.py`, a save in the Canalave Gym at (22, 12) loaded in the game:
+
+| The save has | After Continue |
+|---|---|
+| no block, height 0 | no lift stands anywhere, and none rides; the player is on the ground floor |
+| kind 3 with bits, height 0 | the lifts stand as the bits say; the player is on the ground floor |
+| kind 3 with bits, height 20 tiles | the player is on that floor, and slider 14 rides from a step onto it |
+| the same, with 0 for the location's warp ([saves.md](saves.md#the-location), 0x1284) | the player steps off the slider and cannot step back on |
+
+The data of each kind, as its commands write it (evidence with each command):
+
+| Kind | + 4 | + 8 |
+|---|---|---|
+| 1 | u8 water level | |
+| 2 | u8 1 while the lift is up | |
+| 3 | u32 the lifts' bits | |
+| 4 | none | |
+| 5 | u32 rotation | u32 room |
+| 6 | u16 stop | |
+| 7 | u16 floor, u16 row of the lift table | u32 1 while the lift can ride |
+| 8 | the count of turns | |
+| 9 | the Distortion World's words, not read here | |
+
+What the game does with a save that lacks a block of the other kinds is not run.
+
 ## Kind 2: the Hearthome Gym
 
 ### The dark rooms' sight
@@ -226,8 +254,8 @@ A slider, lift 10 (bit set: at x 18, height 10, z 22), stepped onto from (19, 22
 10 for the test): from 4 frames after the step's end the player's x went down a tile every 4 frames, 18 to 11, facing
 left all the while.
 
-No trainer sees the player on a lift: a trainer looks only at its own height (trainer-sight.md, The player's height), and
-none of the 24 lifts has an end at a trainer's height within its range (from the zone's events). `confirmed` by
+No trainer sees the player on a lift: a trainer looks only at its own height (trainer-sight.md, The player's height),
+and none of the 24 lifts has an end at a trainer's height within its range (from the zone's events). `confirmed` by
 `tools/harness/map_block_sight.py`, ride: from (23, 12) onto slider 14 at (22, 12), height 20, with trainer 257 of the
 ground floor facing it from (22, 16), the bit flips as the step ends and the ride goes on to (7, 12).
 

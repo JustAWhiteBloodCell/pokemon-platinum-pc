@@ -516,6 +516,7 @@ private:
 											  std::uint16_t number, std::string_view what) const;
 	// The player entered `state.zone`, by warp or walk: its Entry script runs, then its people are placed again by the
 	// flags and variables that set. `left` is the field before a walk over the border (sim::FieldWorld::enter).
+	[[nodiscard]] rom::Result<void> startPlace(bool enters);  // play_start.cpp
 	[[nodiscard]] rom::Result<void> enterZone(sim::FieldState &state, script::ScriptState &scripts,
 											  const sim::FieldState *left = nullptr) const;
 	// A script's step (94, the tram, a climb) onto a tile of another zone changes the zone as the step begins, and the

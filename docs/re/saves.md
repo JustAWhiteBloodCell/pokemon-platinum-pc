@@ -270,7 +270,7 @@ Section 6.
 | Offset | Size | Field | Confidence and evidence | Play |
 |---|---|---|---|---|
 | 0x1280 | 4 | Zone id the game continues in; the game's live zone word is this word of block 0 in RAM (0x0227F430) | `confirmed`: set to 343 alone, the live zone is 343 after Continue; set to 415 with the tiles below, the bedroom loads (z1, t5) | |
-| 0x1284 | 4 | 0xFFFFFFFF in the three saves; a warp number is a `guess` | `guess` | |
+| 0x1284 | 4 | The location's warp number, 0xFFFFFFFF for none | `confirmed` by `tools/harness/map_block_save.py`: the game's own save writes 0xFFFFFFFF, also after loading a file with 0; with 0 in the Canalave Gym, Continue lets the player off the slider at (22, 12) but not back on. That a number of 0 or more names a warp is a `guess` | writes 0xFFFFFFFF |
 | 0x1288 | 4 | Tile x of the location the map is loaded around: 115, 114 after one step left, 4 in the bedroom | `confirmed` with 0x128C: the bedroom loads only when these and the zone agree (t5). Changed alone it does not move the player (p1e) | |
 | 0x128C | 4 | Tile y of that location: 854; 6 in the bedroom | `confirmed` with 0x1288 | |
 | 0x1290 | 4 | Facing kept in the location: 3 right, 2 left, 0 in the bedroom | `likely` as a copy; changed alone it does not turn the player (f1) | |
@@ -330,7 +330,7 @@ reads it; `tools/harness/script_slots.py` checks it too).
 | Offset | Size | Field | Confidence and evidence | Play |
 |---|---|---|---|---|
 | 0x20C4 | 0x700 | Section 10 + 0, the 128 berry patch records of 14 bytes ([berries.md](../design/berries.md#state)) | `confirmed` by `tools/harness/berry_growth.py` and `berry_garden.py` (a new game's patches from overlay 57's table) | reads them and writes them back |
-| 0x27C4 | 0x24 | Section 10 + 0x700, the special slot: a u32 tag, then its data; command 754 gives tag 9 and clears the rest ([script-commands/700-799.md](script-commands/700-799.md), Command 754) | `likely`: section 10 at block 0 + 0x20C4 by the section table in RAM, which `tools/harness/script_slots.py` checks, and 754's writes `confirmed` there by `script_slots.py`; not changed in a save file and loaded | reads it and writes it back |
+| 0x27C4 | 0x24 | Section 10 + 0x700, the map block, also 754's special slot: a u32 kind, then its data ([map-blocks.md](map-blocks.md), In a save) | `confirmed` for kind 3 by `tools/harness/map_block_save.py`: Continue takes the kind and the lifts' bits as the file has them | reads it and writes it, but for the Distortion World's own words |
 | 0x27F8 | 0x16 | Section 10 + 0x734, the stone's word: up to 10 letters, then 0xFFFF; command 625 writes it and 626 reads it ([script-commands/600-699.md](script-commands/600-699.md), Commands 625 and 626) | `confirmed` in RAM by `tools/harness/script_stone_word.py` (625's letter and end mark there, 626 reading it back); not changed in a save file and loaded | reads it and writes it back |
 | 0x2811 | 1 | Bit 0: the bit command 727 gives (section 10 + 0x74D; [script-commands/700-799.md](script-commands/700-799.md), Command 727) | `likely`: section 10's place by the section table (above), and 727 reads + 0x74D, `confirmed` by `script_save_bit.py`; the byte has not been changed in a save file and loaded | reads it and does not write it |
 | 0x2818 | 8 | Section 10 + 0x754, the phrase command 782 edits: u16 kind (0 to 4; a new game's 4), sentence, two words (0xFFFF none) ([field-menus.md](../design/field-menus.md#the-phrase-screen)) | `confirmed` by `tools/harness/script_phrase_screen.py`: a phrase written there opens and is saved, and a turned sentence and a changed word change it there alone | reads and writes it |
@@ -370,7 +370,17 @@ hold is a `guess`.
 |---|---|---|---|
 | 0x2865 | 1 | The player's facing at Continue: 0 up, 1 down, 2 left, 3 right | `confirmed`: set to 2 alone, the player's record in RAM faces left after Continue (fa); 0x2866 beside it holds the same value and changes nothing (fb) |
 | 0x287E | 2 | Tile x the player stands on at Continue | `confirmed`: set to 118 alone, the player starts at (118, 854) |
+| 0x2880 | 2 | The height in half tiles | `confirmed`: with 0x2884 cleared and this kept at 40, the player stands at height 0; with this cleared and 0x2884 kept, at 20 tiles (`tools/harness/map_block_save.py`) |
 | 0x2882 | 2 | Tile y beside it (854) | `confirmed` with x: set to (4, 6) with the bedroom's location, the player stands at (4, 6) (t5) |
+| 0x2884 | 4 | The height, s32 16.16, a tile 0x10000 | `confirmed` by the same runs: the player stands on the Canalave Gym's floor 20 tiles up, and a slider there rides |
+
+Play once wrote saves with 0x2880, 0x2884 and the map block (0x27C4) at zero. How play tells one from the game's:
+
+| The save | Read as | Play |
+|---|---|---|
+| in a zone whose entry sets a map block, with another kind or none there | not the game's: its entry script has set the zone's kind before a save can be made there (`likely`: from the entry scripts) | enters the zone again: at the way in where the saved tile may be a wall, so the player is never shut in ([map-blocks.md](../design/map-blocks.md), In a save) |
+| elsewhere, height 0 where the ground is not at 0 | it cannot be told apart | the ground nearest height 0, as before: under a bridge, not on it |
+| elsewhere, height 0 where the ground is at 0 | the game's or an old one, the same | stands there |
 
 ### Section 12
 

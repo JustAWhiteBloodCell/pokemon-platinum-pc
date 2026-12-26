@@ -184,6 +184,7 @@ void writes() {
 	s->registeredItem = kBicycle;  // block 0 + 0xDA0
 	s->x = 4;
 	s->y = 6;
+	s->height = -0x18000;  // a tile and a half down: block 0 + 0x2884, and 0x2880 in half tiles
 	s->facing = 2;
 	s->variables[0x11F] = 0x1234;
 	s->flags[0] = 0;
@@ -254,6 +255,8 @@ void writes() {
 	PT_CHECK(r->halves == kLower && r->footers[0].first == 2 && r->footers[1].first == 2);
 	PT_CHECK(r->money == 123456 && r->badges == 0xFF && r->look == 70 && r->zone == 415 && r->x == 4 && r->y == 6 && r->facing == 2);
 	PT_CHECK(r->previousZone == 412 && r->returnPoint == s->returnPoint && rom::le32(rom::Bytes(*out), 0x12C8) == 0xFFFFFFFF && rom::le32(rom::Bytes(*out), 0x12A8) == 412);
+	PT_CHECK(rom::le32(rom::Bytes(*out), 0x1284) == 0xFFFFFFFF);  // no warp, as every save of the game has it
+	PT_CHECK(r->height == -0x18000 && rom::le32(rom::Bytes(*out), 0x2884) == 0xFFFE8000u && rom::le16(rom::Bytes(*out), 0x2880) == 0xFFFD);
 	PT_CHECK(r->onBridge && (rom::le32(rom::Bytes(*out), 0x2858) & 0x10000000) != 0);
 	PT_CHECK(r->registeredItem == kBicycle && r->coins == 9876 && rom::le16(rom::Bytes(*out), 0x88) == 9876);
 	PT_CHECK(r->swarmsStarted == 1 && (*out)[0x8072] == 1);

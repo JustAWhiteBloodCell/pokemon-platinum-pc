@@ -86,6 +86,23 @@ pushes the bag at (16, 10) right from (15, 10) in zone 133: it is on (18, 10) 93
 and the player is free 104 frames later, on its own tile, with the stack at (19, 10) gone, as `map_block_bags.py`
 measured.
 
+## In a save
+
+`script::mapBlockBytes` and `takeMapBlock` (`src/script/map_block_bytes.*`) turn the state into the save's 0x24 bytes and
+back; the bytes count only in a zone whose entry sets that kind, and with every value in range. A start from a save
+(`Game::startPlace`, `src/apps/play_start.cpp`) runs no entry script, as the game:
+
+| The save | Play |
+|---|---|
+| Its zone's block | takes it, and the saved height: in the Canalave Gym as it is, on a lift of 603 the lift's, else the ground nearest to it |
+| No block, or one out of range, in the Pastoria, Canalave, Veilstone or Sunyshore Gym | enters the zone again at the way in, since the saved tile may be a wall there |
+| The same in the other zones | enters the zone again on the saved tile |
+| In the Canalave Gym, a height off its floors or a tile inside a wall | the way in |
+
+Play wrote saves without the block and with height 0 until this was made. Not kept: where the Veilstone Gym's bags were
+pushed to, and the Distortion World's words and heights. `play_test` (`savedPlaces`) and `map_block_test` (`blockBytes`)
+check it.
+
 ## Not made
 
 - Kind 4: the player's push action (steps on the spot).
