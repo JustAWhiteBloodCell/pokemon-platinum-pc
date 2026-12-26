@@ -9,7 +9,9 @@ counted from the player's 94:
   old zone's people are gone but for those below; a frame after that the new zone's are all up;
 - a person both zones list (id 3) and one 108 keeps (id 2) go on with their walk, and the script waits for it;
 - the walk of a person only the old zone lists (id 2) goes on in whoever takes their record, and the script ends;
-- the old music ends 123 frames after the change.
+- the old music ends 123 frames after the change;
+- with the player alone, the sign with the place's name slides in and out as on foot (place_sign.py), a frame sooner by
+  this count.
 Interpreter, about 3 min. usage: run.sh script_border.py ROM
 """
 import struct
@@ -17,6 +19,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import place_sign  # noqa: E402
 import script_commands as sc  # noqa: E402
 from audio_play import playing  # noqa: E402
 from nds import Nds  # noqa: E402
@@ -67,7 +70,7 @@ def people(nds: Nds) -> dict:
 def ran(nds: Nds, person: int | None, kept: bool = False) -> dict:
     nds.load(str(sc.HOUSE))
     sc.keys(nds, sc.TO_HER)
-    frame, got = [0], {"levels": [], "rows": []}
+    frame, got, town, edge = [0], {"levels": [], "rows": [], "sign": []}, None, None
 
     def patch(addr, size):
         if "began" not in got:
@@ -86,7 +89,11 @@ def ran(nds: Nds, person: int | None, kept: bool = False) -> dict:
     nds.hold()
     for f in range(FRAMES):
         frame[0] = f
-        nds.run(1)
+        nds.run(1, render=1) if person is None and f > MARKED else nds.run(1)
+        if town is None and f > MARKED and nds.u16(LOCATION) == TOWN:
+            town = f
+        if person is None and town is not None and edge != (edge := place_sign.lower_edge(nds.screens())):
+            got["sign"].append((f - town, edge))
         if f == MARKED:
             for v in (CLEARED, KEPT):
                 nds.w16(sc.variable(v), MARK)
@@ -124,7 +131,9 @@ def main() -> int:
             "the new people": TOWN_ONLY in rows[at + 1][5] and rows[at][5][TOWN_ONLY][0][0] == ROUTE,
             "the music": faded == 123,
         }
-        if person is not None:
+        if person is None:
+            checks["the place's name"] = got["sign"] == [(f - 1, row) for f, row in place_sign.IN + place_sign.OUT]
+        else:
             home = rows[walk][5][person][0]
             ends = [p for p in last.get(person, []) if p[1:] == (home[1] - PERSON_TILES, home[2])]
             stays = kept or person == BOTH

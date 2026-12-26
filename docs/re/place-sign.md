@@ -26,6 +26,7 @@ by `place_sign.py`, or by the run they name. The engine: `apps::PlaceSign`, unde
 | Way in | Sign | Confidence | Evidence |
 |---|---|---|---|
 | On foot over a zone's edge | only when byte 0x12 changes | `confirmed` | `place_sign.py` |
+| On foot over a zone's edge as a script walks the player | as without the script, while it still runs | `confirmed` | `script_border.py`: Route 201 to Twinleaf Town, the same 20 steps in and out, a frame sooner by its count |
 | A warp | always, for the same place too, except into a room | `confirmed` | `place_sign_warps.py`: out of a house into its town, a sign; between two caves of one place, a sign |
 | A warp into a room (byte 0x16 low 7 bits 4 or 5) | none | `confirmed`; kind 5 `likely` | `place_sign_warps.py`: into the house, none; kind 5 from the code |
 | Script command 190 | none | `confirmed` | house to zone 65 |
@@ -72,4 +73,4 @@ The engine takes 16 frames outdoors and 10 elsewhere.
 
 ## Open
 
-- What a menu, a script or a battle does to the sign is not known.
+- What a menu or a battle does to the sign is not known.

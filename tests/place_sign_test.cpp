@@ -58,7 +58,7 @@ void hurried() {
 	PT_CHECK(!quiet.up && !quiet.next);
 }
 
-// A warp brings the sign of the place it leads to, the same as before or not, but none into a room. A script's own move
+// A warp brings the sign of the place it leads to, the same as before or not, but none into a room. A script's own warp
 // brings none.
 void warps() {
 	using apps::SignEntry;
@@ -74,6 +74,10 @@ void warps() {
 	apps::step(quiet, kRoute, SignEntry::Script);
 	apps::step(quiet, kRoute, SignEntry::Walk);
 	PT_CHECK(!quiet.up);
+	// A script that walks the player over a border brings the sign as without it; its warp does not (script_border.py,
+	// place_sign_warps.py).
+	PT_CHECK(apps::signEntry(false, true, false) == SignEntry::Walk && apps::signEntry(false, true, true) == SignEntry::Script);
+	PT_CHECK(apps::signEntry(false, false, true) == SignEntry::Walk && apps::signEntry(true, true, true) == SignEntry::Warp);
 }
 
 void playersRom() {

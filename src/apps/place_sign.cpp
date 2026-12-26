@@ -1,10 +1,12 @@
 #include "apps/place_sign.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <format>
 
 #include "apps/menu_draw.h"
 #include "formats/encounters.h"
+#include "sim/field_motion.h"
 
 namespace pt::apps {
 
@@ -41,6 +43,10 @@ std::int32_t shiftAt(std::uint32_t age, std::uint32_t leaves) {
 }
 
 }  // namespace
+
+SignEntry signEntry(bool arrives, bool scripted, bool leapt) {
+	return arrives ? SignEntry::Warp : scripted && leapt ? SignEntry::Script : SignEntry::Walk;
+}
 
 std::int32_t signShift(const SignShow &show) { return show.up ? shiftAt(show.age, show.leaves) : -kSignTall; }
 
@@ -135,14 +141,16 @@ rom::Result<std::optional<PlayDrawing::Overlay>> PlaceSign::overlay(render::Rend
 	const std::uint64_t steps = frame_ && frame > *frame_ ? std::min(frame - *frame_, kMostSteps) : frame_ ? 0 : 1;
 	frame_ = frame;
 	const bool arriving = field.passage && field.passage->arriving;
-	SignEntry entry = arriving && !arriving_ ? SignEntry::Warp : scripted ? SignEntry::Script : SignEntry::Walk;
+	const bool leapt = std::max(std::abs(field.x - tile_[0]), std::abs(field.z - tile_[1])) > sim::kLeapTiles;
+	SignEntry entry = signEntry(arriving && !arriving_, scripted, leapt);
 	arriving_ = arriving;
+	tile_ = {field.x, field.z};
 	for (std::uint64_t i = 0; i < steps && field.zone < zones_.size(); ++i) {
 		const std::uint32_t lead = entry != SignEntry::Warp									   ? 0
 								   : field.passage->kind == sim::PassageKind::Outdoors ? kOutdoorsLead
 																					   : kArrivalLead;
 		step(show_, zones_[field.zone], entry, lead);
-		entry = scripted ? SignEntry::Script : SignEntry::Walk;
+		entry = SignEntry::Walk;
 	}
 	const std::int32_t shift = signShift(show_);
 	if (shift <= -kSignTall) {

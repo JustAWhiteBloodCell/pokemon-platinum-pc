@@ -38,10 +38,12 @@ struct SignShow {
 };
 // How the player came to be in a zone on a frame.
 enum class SignEntry : std::uint8_t {
-	Walk,    // on foot, or not at all: only another place brings its sign
+	Walk,    // on foot, a script's walk too, or not at all: only another place brings its sign
 	Warp,    // a warp's arrival begins: any place but a room does
-	Script,  // a script holds the player: none does
+	Script,  // a script puts the player elsewhere (190): none does
 };
+// `arrives`: a warp's arrival begins. `scripted`: a script runs. `leapt`: the player's tile is farther than a walk goes.
+[[nodiscard]] SignEntry signEntry(bool arrives, bool scripted, bool leapt);
 // A warp's sign has slid this many frames when the picture comes back: outdoors, and elsewhere.
 inline constexpr std::uint32_t kOutdoorsLead = 16, kArrivalLead = 10;
 // One frame in a zone of `now`. A sign that comes while one is up waits until that one, sent out early, has gone.
@@ -78,6 +80,7 @@ private:
 	SignShow show_;
 	std::optional<std::uint64_t> frame_;
 	bool arriving_ = false;  // a warp's arrival was on at frame_
+	std::array<std::int32_t, 2> tile_{};  // the player's at frame_
 	std::optional<ZonePlace> drawn_;  // what texture_ shows
 	std::shared_ptr<const render::Texture> texture_, leaving_, gone_;
 };
