@@ -15,6 +15,7 @@
 #include "sim/options.h"
 
 #include "apps/battle_screen_parts.h"
+#include "apps/battle_screen_arrivals.h"
 #include "apps/battle_screen_begins.h"
 #include "apps/battle_screen_halts.h"
 #include "apps/battle_screen_statuses.h"
@@ -174,7 +175,7 @@ private:
 		comesIn(b, in);
 		sendOwn(screen_, b, in, kOutLettersToTurn, text, pacing);
 		screen_.beats.push_back(ownPart(b, OwnSwitch::Part::None));
-		tellIntimidate(tellerOf(screen_, text, pacing), b, foesBySpeed(before_, b), before_);
+		tellIn(b, text, pacing);
 	}
 	// `state` has the newcomer out.
 	void foeSwitches(const BattleState &state, std::uint8_t b, const BattleText &text, const Pacing &pacing) {
@@ -196,7 +197,13 @@ private:
 		out.frames = out.out = out.out + kNextLettersToOpen + kNextOpenToMenu + cryWait(pacing, in.species, b);
 		screen_.beats.push_back(out);
 		screen_.beats.push_back({.kind = Beat::Kind::NextFoe, .side = b, .number = Beat::kSwitchEnds});
-		tellIntimidate(tellerOf(screen_, text, pacing), b, foesBySpeed(before_, b), before_);
+		tellIn(b, text, pacing);
+	}
+	// What is said of battler `b`, just in: `shown` then has the HP the rocks left it.
+	void tellIn(std::uint8_t b, const BattleText &text, const Pacing &pacing) {
+		Battler &in = screen_.shown.battlers[b];
+		tellComing(tellerOf(screen_, text, pacing), b, foesBySpeed(before_, b), before_, in.hp);
+		in.hp = static_cast<std::uint16_t>(in.hp - lostToRocks(before_, b, in));
 	}
 	void comesIn(std::uint8_t battler, const Battler &in) {
 		screen_.beats.push_back({.kind = Beat::Kind::Enter, .side = battler, .number = static_cast<std::uint32_t>(screen_.entering.size())});
@@ -313,7 +320,7 @@ MessageBuffers battle_parts::doubleOpeningNames(const DoubleScreen &screen, std:
 void playDoubleOpening(DoubleScreen &screen, const std::vector<Battler> &party, const BattleText &text, const Pacing &pacing) {
 	if (screen.shown.kind == sim::battle::Kind::Wild) {
 		playPairOpening(screen, text, pacing);
-		tellIntimidates(tellerOf(screen, text, pacing), screen.shown);
+		tellOpeners(tellerOf(screen, text, pacing), screen.shown);
 		return;
 	}
 	const bool two = screen.shown.twoTrainers, named = !screen.trainerNames[0][1].empty();
@@ -345,7 +352,7 @@ void playDoubleOpening(DoubleScreen &screen, const std::vector<Battler> &party, 
 	} else {
 		screen.beats.push_back(wait(menu));
 	}
-	tellIntimidates(tellerOf(screen, text, pacing), screen.shown);
+	tellOpeners(tellerOf(screen, text, pacing), screen.shown);
 }
 
 void showDrain(DoubleScreen &screen, const DrainClock &clock) {
@@ -595,6 +602,7 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const std::optional<BattleState> &after,
 					const sim::battle::Data &data, const BattleText &text, const Pacing &pacing, const MoveSounds *sounds,
 					bool won) {
+	screen.shown.arrivals = after ? after->arrivals : decltype(after->arrivals){};
 	DoubleNewcomers newcomers(screen, turn, data);
 	screen.comers.clear();
 	newcomers.switches(turn, text, pacing);

@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from battle_doubles import ABILITY, HP, MAX_HP, moves, SPEED, STATUS, TYPES, u16  # noqa: E402
+from battle_doubles import ABILITY, HP, ITEM, MAX_HP, moves, SPEED, STATUS, TYPES, u16  # noqa: E402
 from battle_force import BATTLE_RNG, BATTLER_SIZE, BATTLERS, STATES  # noqa: E402
 from battle_turns import edited, ENTRY, PARTY, party_copies, POKEMON_BUTTON, SECOND_MEMBER, SHIFT_BUTTON  # noqa: E402
 from view_battle_scene import FIGHT, FIRST_MOVE, MENU_SETTLES, WHAT_WILL  # noqa: E402
@@ -23,6 +23,7 @@ SCREEN_TURNS = 5
 TAILWIND, LUCKY_CHANT, GRAVITY, SANDSTORM, WATER_GUN = 366, 381, 356, 201, 55
 TURNS = {TAILWIND: 3}   # of what lasts another number of turns
 ROCK, POISONED = 5, 8
+POTION = 17
 # Pairs begun in one turn, the player's and the foe's, that end in one, with both poisoned.
 PAIRS = {"reflect-safeguard": (REFLECT, SAFEGUARD), "mist-light": (MIST, LIGHT_SCREEN), "reflect-sand": (REFLECT, SANDSTORM),
          "safeguard-mist": (SAFEGUARD, MIST), "reflects": (REFLECT, REFLECT), "chant-mist": (LUCKY_CHANT, MIST),
@@ -36,6 +37,11 @@ ARRIVALS = {"pressure": 46, "mold-breaker": 104, "frisk": 119, "anticipation": 1
 CASES = {
 	**{f"in-{name}": (((IN, TACKLE),), ability, {}) for name, ability in ARRIVALS.items()},
 	"in-rocks": (((SPLASH, STEALTH_ROCK), (IN, SPLASH)), 0, {}),
+	"in-rocks-pressure": (((SPLASH, STEALTH_ROCK), (IN, SPLASH)), 46, {}),
+	"in-layer-pressure": (((SPLASH, TOXIC_SPIKES), (IN, SPLASH)), 46, {}),
+	"in-rocks-layer": (((SPLASH, STEALTH_ROCK), (SPLASH, TOXIC_SPIKES), (IN, SPLASH)), 0, {}),
+	"in-frisk-item": (((IN, SPLASH),), 119, {(1, ITEM): u16(POTION)}),
+	"in-anticipation-strong": (((IN, WATER_GUN),), 107, {}),
 	"in-layer": (((SPLASH, TOXIC_SPIKES), (IN, SPLASH)), 0, {}),
 	"in-layers": (((SPLASH, TOXIC_SPIKES), (SPLASH, TOXIC_SPIKES), (IN, SPLASH)), 0, {}),
 	**{f"{name}-{b}": (((TACKLE, SPLASH) if b == 0 else (SPLASH, TACKLE),), 0, {(b ^ 1, ABILITY): bytes([ability]), **extra(b ^ 1)})

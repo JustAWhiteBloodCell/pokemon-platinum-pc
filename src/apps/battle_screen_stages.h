@@ -48,7 +48,4 @@ void tellStages(const StageTeller &teller, const sim::battle::Action &action, bo
 // The lines of battler `b`'s Intimidate as it comes in, if it has it: each of `foes` in turn.
 void tellIntimidate(const StageTeller &teller, std::uint8_t b, std::span<const std::uint8_t> foes, const BattleState &state);
 
-// The same for each battler of `state`, by speed, as a battle opens.
-void tellIntimidates(const StageTeller &teller, const BattleState &state);
-
 }  // namespace pt::apps::battle_parts

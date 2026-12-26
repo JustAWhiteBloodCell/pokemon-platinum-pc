@@ -754,6 +754,7 @@ Result<Turn> step(BattleState &live, const TurnInput &input, const Data &data) {
 	if (state.over) {
 		return fail("battle: the battle is over");
 	}
+	state.arrivals = {};
 	auto turn = state.marsh ? stepMarsh(state, input, data)
 	            : input.marsh ? Result<Turn>(fail("battle: the Great Marsh's menu outside its battle"))
 	            : state.count == 2 ? stepSingle(state, input, data)

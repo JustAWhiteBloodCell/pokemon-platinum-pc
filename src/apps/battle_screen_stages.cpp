@@ -171,12 +171,4 @@ std::vector<std::uint8_t> foesBySpeed(const BattleState &state, std::uint8_t b) 
 	return foes;
 }
 
-void tellIntimidates(const StageTeller &teller, const BattleState &state) {
-	for (const std::uint8_t b : state.speedOrder) {
-		if (b < state.count) {
-			tellIntimidate(teller, b, foesBySpeed(state, b), state);
-		}
-	}
-}
-
 }  // namespace pt::apps::battle_parts

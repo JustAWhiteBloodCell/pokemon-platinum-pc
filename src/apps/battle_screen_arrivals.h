@@ -1,0 +1,24 @@
+#pragma once
+
+// What the battle says as a Pokémon comes in (docs/design/battle-view.md, What is said as one comes in): shared by the single
+// and the double battle's screens, and by nothing else.
+
+#include "apps/battle_screen_stages.h"
+
+#include <cstdint>
+#include <span>
+
+namespace pt::apps::battle_parts {
+
+// The HP `in`, who has just come in at place `b`, lost to the rocks on its side.
+[[nodiscard]] std::uint16_t lostToRocks(const BattleState &state, std::uint8_t b, const Battler &in);
+
+// The lines of battler `b` as it comes in with `hp`: Toxic Spikes, Stealth Rock, whose loss is drained from that, then its
+// ability; Intimidate at each of `foes` in turn.
+void tellComing(const StageTeller &teller, std::uint8_t b, std::span<const std::uint8_t> foes, const BattleState &state,
+				std::uint16_t hp);
+
+// The same for each battler of `state`, by speed, as a battle opens.
+void tellOpeners(const StageTeller &teller, const BattleState &state);
+
+}  // namespace pt::apps::battle_parts

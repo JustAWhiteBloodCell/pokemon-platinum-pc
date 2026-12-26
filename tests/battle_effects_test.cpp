@@ -778,6 +778,7 @@ int main() {
 	shownAbility();
 	toldToScreen();
 	runsOut();
+	toldOfArrivals();
 	haltsKept();
 	outcomesKept();
 	lastMoveEnds();

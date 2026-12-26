@@ -61,5 +61,6 @@ void thickFat();
 void shownAbility();
 void toldToScreen();
 void runsOut();
+void toldOfArrivals();
 void haltsKept();
 void outcomesKept();

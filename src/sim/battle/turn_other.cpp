@@ -311,6 +311,7 @@ Result<void> landOn(BattleState &state, std::uint8_t battler, const Data &data) 
 	}
 	Battler &b = state.battlers[battler];
 	b.hp = static_cast<std::uint16_t>(b.hp - rocked.value_or(0));
+	state.arrivals[battler].rocks = rocked.value_or(0);
 	if (auto r = spikesIn(state, battler); !r && !past(data, r.error())) {
 		return r;
 	}

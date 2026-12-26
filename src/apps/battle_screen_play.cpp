@@ -206,6 +206,7 @@ Result<void> BattlePlay::loadBall(std::uint16_t ball) {
 }
 
 void BattlePlay::playSwitchTo(const Game &game, std::uint8_t member) {
+	screen_->shown.arrivals = game.battle() ? game.battle()->arrivals : std::array<sim::battle::Arrival, 4>{};
 	const Battler &in = screen_->party[member];
 	screen_->comingBall = ballOf(game.wild(), in);
 	playSwitch(*screen_, member, fighterLooks(in, data_, in.trainerId != game.wild().trainerId), text_, pacing_);

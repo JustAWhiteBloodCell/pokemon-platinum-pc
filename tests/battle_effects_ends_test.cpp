@@ -4,6 +4,7 @@
 #include "battle_effects_test.h"
 #include "battle_fixture.h"
 #include "rom_fixture.h"
+#include "sim/battle/play_on.h"
 #include "sim/battle/turn.h"
 
 using namespace pt;
@@ -202,6 +203,42 @@ void runsOut() {
 	PT_CHECK(second && second->ends == std::vector<Step>{over(MoveId::Reflect, 0)});
 	const auto third = step(s, {.enemySlot = 0}, d);
 	PT_CHECK(third && third->ends.empty());
+}
+
+// What the screen is told of one that comes in (battle-view.md, What is said as one comes in), kept with the battle until the
+// next turn begins.
+void toldOfArrivals() {
+	Data d = data();
+	const BattleState at = against(33, 200);
+	const auto lead = [&](Ability ability) {
+		Battler in = at.battlers[0];
+		in.ability = raw(ability);
+		Battler foe = at.battlers[1];
+		foe.moves = {33, 0, 0, 0};
+		foe.ability = raw(Ability::Pressure);
+		foe.item = 17;
+		return begin(Kind::Trainer, in, foe, 7, false, d);
+	};
+	const auto by = [&](Ability ability) { return lead(ability).arrivals[0]; };
+	PT_CHECK(by(Ability::Pressure).ability == raw(Ability::Pressure) && by(Ability::KeenEye).ability == 0);
+	PT_CHECK(by(Ability::Forewarn).ability == raw(Ability::Forewarn) && by(Ability::Forewarn).told == 33);
+	PT_CHECK(by(Ability::Frisk).told == 17 && by(Ability::Drizzle).ability == raw(Ability::Drizzle));
+	const Arrival copied = by(Ability::Trace);
+	PT_CHECK(copied.traced == raw(Ability::Pressure) && copied.tracedFrom == 1 && copied.ability == raw(Ability::Pressure));
+	BattleState s = lead(Ability::Pressure);
+	const auto loaded = load(save(s));
+	PT_CHECK(loaded && *loaded == s && s.arrivals[1].ability == raw(Ability::Pressure));
+	s.rocks[0] = true;
+	s.toxicSpikes[0] = 2;
+	Battler member = at.battlers[0];
+	member.ability = 0;
+	member.status = 0;
+	member.types = {raw(Type::Normal), raw(Type::Normal)};
+	playOnIn(d, [](const std::string &) {});  // a switch onto both is refused in a replay
+	const auto turn = step(s, {.enemySlot = 0, .switchTo = member}, d);
+	PT_CHECK(turn && s.arrivals[0].species == member.species && s.arrivals[0].rocks == member.maxHp / 8 && s.arrivals[0].spikes == 2);
+	PT_CHECK(s.arrivals[1] == Arrival{});
+	PT_CHECK(step(s, {.enemySlot = 0}, d) && s.arrivals[0] == Arrival{});
 }
 
 // The AI's memory of an ability (battle.md, The AI's memory of an ability): a message that names it is remembered until

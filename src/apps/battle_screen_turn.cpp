@@ -14,6 +14,7 @@
 #include "sim/options.h"
 
 #include "apps/battle_screen_parts.h"
+#include "apps/battle_screen_arrivals.h"
 #include "apps/battle_screen_begins.h"
 #include "apps/battle_screen_halts.h"
 #include "apps/battle_screen_statuses.h"
@@ -464,7 +465,9 @@ private:
 void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::optional<BattleState> &after,
 			  std::optional<sim::wild::Outcome> outcome, const sim::battle::Data &data, const BattleText &text,
 			  const Pacing &pacing, const MoveSounds *sounds) {
-	std::array<std::uint16_t, 2> hp{screen.coming ? screen.coming->hp : screen.shown.battlers[0].hp, screen.shown.battlers[1].hp};
+	screen.shown.arrivals = after ? after->arrivals : decltype(after->arrivals){};
+	std::array<std::uint16_t, 2> hp{screen.coming ? static_cast<std::uint16_t>(screen.coming->hp - lostToRocks(screen.shown, 0, *screen.coming))
+												  : screen.shown.battlers[0].hp, screen.shown.battlers[1].hp};
 	if (turn.thrown) {
 		playThrow(screen, *turn.thrown, text, pacing);
 	}
@@ -489,7 +492,8 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 	Newcomers newcomers(screen, turn, after, hp);
 	const StageTeller teller = tellerOf(screen, text, pacing);
 	if (turn.enemySwitched) {
-		tellIntimidate(teller, 1, std::array<std::uint8_t, 1>{0}, screen.shown);
+		tellComing(teller, 1, std::array<std::uint8_t, 1>{0}, screen.shown, hp[1]);
+		hp[1] = static_cast<std::uint16_t>(hp[1] - lostToRocks(screen.shown, 1, screen.shown.battlers[1]));
 	}
 	const sim::battle::Action *last = nullptr;
 	for (const sim::battle::Action &action : turn.actions) {

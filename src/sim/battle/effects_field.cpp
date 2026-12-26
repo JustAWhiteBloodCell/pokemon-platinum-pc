@@ -159,6 +159,7 @@ Result<void> spikesIn(BattleState &state, std::uint8_t battler) {
 		return fail(std::format("battle: Toxic Spikes at ability {} is not measured", x.ability));
 	}
 	x.status = layers == kToxicSpikesMost ? kBadlyPoisoned : kPoisoned;
+	state.arrivals[battler].spikes = layers;
 	return {};
 }
 
@@ -215,12 +216,21 @@ void showAbility(BattleState &state, std::uint8_t battler) {
 	state.shownAbility[battler] = state.battlers[battler].ability;
 }
 
+// A message names the ability of `battler`, just in, and shows `shown`: Forewarn's move, Frisk's item.
+void announced(BattleState &state, std::uint8_t battler, std::uint16_t shown = 0) {
+	state.arrivals[battler].ability = state.battlers[battler].ability;
+	state.arrivals[battler].told = shown;
+}
+
 // Drizzle, Sand Stream, Drought and Snow Warning as their holder comes in: their weather in place of any
 // other, without end; nothing if that weather is already up without end (battle.md, Abilities).
 void bringWeather(BattleState &state, std::uint8_t battler) {
 	const Weather brought = weatherBroughtBy(state.battlers[battler].ability);
 	if (brought == Weather::None || !standing(state, battler)) {
 		return;
+	}
+	if (state.weather != brought || state.weatherLeft != kWeatherEndless) {
+		announced(state, battler);
 	}
 	state.weather = brought;
 	state.weatherLeft = kWeatherEndless;
@@ -258,6 +268,8 @@ Copied tracePass(BattleState &state) {
 		if (foe && standing(state, b) && state.battlers[b].ability == Ability::Trace) {
 			giveAbility(state, b, state.battlers[*foe].ability);
 			state.shownAbility[b] = state.shownAbility[*foe] = state.battlers[b].ability;
+			state.arrivals[b].traced = state.battlers[b].ability;
+			state.arrivals[b].tracedFrom = *foe;
 			copied[b] = true;
 			i = 0;  // the pass begins again
 		}
@@ -294,6 +306,7 @@ void passFallen(BattleState &state) {
 
 void let(BattleState &state, std::uint8_t battler) {
 	state.arrived[battler] = state.turns;
+	state.arrivals[battler] = {};
 	// `guess`: the slot's last move is cleared as a battler comes in (battle-moves.md, Mimic)
 	state.used[battler] = 0;
 	state.mirrored[battler] = 0;  // and the move Mirror Move would play (battle-moves.md, Mirror Move)
@@ -364,12 +377,14 @@ std::uint32_t forewarnScore(const Move &m) {
 
 // Forewarn as its holder comes in (battle.md, Forewarn): the foes' best-scored move is shown. Each move slot that ties
 // the best so far draws once, from a best of 0 on, so status moves and empty slots draw until a move scores. With none
-// scored a foe, of two, and one of its moves are drawn after that. The draws pick only the move shown, so the engine makes them and reads nothing.
+// scored a foe, of two, and one of its moves are drawn after that. The draws pick only the move shown; how is a `guess`: a tie
+// goes to the later move on an odd draw.
 void forewarn(BattleState &state, std::uint8_t battler, const Data &data) {
 	if (state.battlers[battler].ability != raw(Ability::Forewarn) || !standing(state, battler)) {
 		return;
 	}
 	std::uint32_t best = 0;
+	std::uint16_t shown = 0;
 	for (std::uint8_t foe = battler % kSides ^ 1u; foe < state.count; foe += kSides) {
 		if (!standing(state, foe)) {
 			continue;
@@ -378,17 +393,21 @@ void forewarn(BattleState &state, std::uint8_t battler, const Data &data) {
 			const std::uint32_t score = id != 0 && id < data.moves.size() ? forewarnScore(data.moves[id]) : 0;
 			if (score > best) {
 				best = score;
-			} else if (score == best) {
-				state.rng.next();
+				shown = id;
+			} else if (score == best && state.rng.next() % 2 == 1) {
+				shown = id;
 			}
 		}
 	}
 	if (best == 0) {
-		if (state.count == kDoubleCount) {
-			state.rng.next();
+		auto foe = static_cast<std::uint8_t>(battler % kSides ^ 1u);
+		if (state.count == kDoubleCount && state.rng.next() % 2 == 1) {
+			foe += kSides;
 		}
-		state.rng.next();
+		const auto &moves = state.battlers[foe].moves;
+		shown = moves[state.rng.next() % moves.size()];
 	}
+	announced(state, battler, shown);
 	showAbility(state, battler);
 }
 
@@ -398,8 +417,13 @@ void frisk(BattleState &state, std::uint8_t battler) {
 		return;
 	}
 	const auto foes = foesOf(battler);
-	if (std::ranges::all_of(foes, [&](std::uint8_t f) { return standing(state, f) && state.battlers[f].item != 0; })) {
-		state.rng.next();
+	const auto holds = [&](std::uint8_t f) { return f < state.count && standing(state, f) && state.battlers[f].item != 0; };
+	const auto *shown = std::ranges::find_if(foes, holds);
+	if (std::ranges::all_of(foes, holds) && state.rng.next() % 2 == 0) {  // which is a `guess`: the first on an odd draw, as Trace's
+		shown = foes.end() - 1;
+	}
+	if (shown != foes.end()) {
+		announced(state, battler, state.battlers[*shown].item);
 	}
 }
 
@@ -420,11 +444,13 @@ void announce(BattleState &state, std::uint8_t battler, const Data &data) {
 		}
 	}
 	if (told) {
+		announced(state, battler);
 		showAbility(state, battler);
 	}
 }
 
 void arrive(BattleState &state, std::uint8_t battler, const Data &data) {
+	state.arrivals[battler].species = state.battlers[battler].species;
 	state.foeHpSeen = state.count == kSides ? state.battlers[1].hp : std::uint16_t{0};
 	bringWeather(state, battler);
 	intimidate(state, battler);

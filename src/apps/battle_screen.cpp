@@ -13,6 +13,7 @@
 #include "sim/options.h"
 
 #include "apps/battle_screen_parts.h"
+#include "apps/battle_screen_arrivals.h"
 #include "apps/battle_screen_stages.h"
 
 namespace pt::apps {
@@ -161,7 +162,7 @@ void playOpening(BattleScreen &screen, const std::vector<Battler> &party, std::s
 		go.frames = go.out + kGoToThrow;
 		go.out = go.frames;  // the throw waits for the whole line
 		screen.beats.insert(screen.beats.end(), {go, part(OpeningPart::PlayerThrow), wait(kThrowToMenu + cryWaits[0])});
-		tellIntimidates(tellerOf(screen, text, pacing), screen.shown);
+		tellOpeners(tellerOf(screen, text, pacing), screen.shown);
 		return;
 	}
 	screen.beats = {wait(kRowsAt), part(OpeningPart::Rows), wait(kRowsToLine)};
@@ -181,7 +182,7 @@ void playOpening(BattleScreen &screen, const std::vector<Battler> &party, std::s
 	screen.beats.push_back(named ? says(kSentOut, kFoeSendsOut + cryWaits[1]) : wait(kFoeSendsOut + cryWaits[1]));
 	go.frames = go.out = kThrowToMenu + cryWaits[0];
 	screen.beats.insert(screen.beats.end(), {part(OpeningPart::PlayerRowGone), part(OpeningPart::PlayerThrow), go});
-	tellIntimidates(tellerOf(screen, text, pacing), screen.shown);
+	tellOpeners(tellerOf(screen, text, pacing), screen.shown);
 }
 
 namespace battle_parts {
@@ -554,14 +555,16 @@ void playNextFoe(BattleScreen &screen, const BattleText &text, const Pacing &pac
 	if (!screen.nextFoe) {
 		return;
 	}
-	const Battler &foe = screen.entering[1].empty() ? screen.shown.battlers[1] : screen.entering[1].back();
+	Battler &foe = screen.entering[1].empty() ? screen.shown.battlers[1] : screen.entering[1].back();
+	const auto came = static_cast<std::uint16_t>(foe.hp + lostToRocks(screen.shown, 1, foe));
+	foe.hp = came;  // drawn so until the rocks' line
 	const auto &names = screen.trainerNames;
 	const std::uint32_t toMenu = kNextLettersToOpen + kNextOpenToMenu + cryWait(pacing, foe.species, 1);
 	screen.beats.push_back({.kind = Beat::Kind::NextFoe, .number = 1});
 	screen.beats.push_back(wait(kNextRowToLine));
 	if (names[1].empty()) {  // a Frontier's trainer has no name in the bank
 		screen.beats.push_back(wait(toMenu));
-		tellIntimidate(tellerOf(screen, text, pacing), 1, std::array<std::uint8_t, 1>{0}, screen.shown);
+		tellComing(tellerOf(screen, text, pacing), 1, std::array<std::uint8_t, 1>{0}, screen.shown, came);
 		return;
 	}
 	Beat said{.bank = kBattleBank, .entry = kSentOut, .side = kFoeTrainer};
@@ -569,7 +572,7 @@ void playNextFoe(BattleScreen &screen, const BattleText &text, const Pacing &pac
 														{names[0].size(), names[1].size(), battlerName(foe, text).size(), 0});
 	said.frames = said.out = screen.nextFoe->letters + toMenu;
 	screen.beats.push_back(said);
-	tellIntimidate(tellerOf(screen, text, pacing), 1, std::array<std::uint8_t, 1>{0}, screen.shown);
+	tellComing(tellerOf(screen, text, pacing), 1, std::array<std::uint8_t, 1>{0}, screen.shown, came);
 }
 
 void askSwitch(BattleScreen &screen, std::uint16_t trainer, const sim::battle::Data &data, const BattleText &text,
@@ -619,7 +622,7 @@ void playSwitch(BattleScreen &screen, std::uint8_t member, const FighterLooks &l
 	screen.beats.push_back({Beat::Kind::SendIn, 0, 0, 0, 0, 0});
 	screen.beats.push_back(go);
 	screen.beats.push_back(ownPart(OwnSwitch::Part::None));
-	tellIntimidate(tellerOf(screen, text, pacing), 0, std::array<std::uint8_t, 1>{1}, screen.shown);
+	tellComing(tellerOf(screen, text, pacing), 0, std::array<std::uint8_t, 1>{1}, screen.shown, screen.coming->hp);
 }
 
 Result<MoveSounds> readMoveSounds(const fs::Tree &tree) {

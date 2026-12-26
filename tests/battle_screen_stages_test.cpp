@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "apps/battle_screen_parts.h"
+#include "apps/battle_screen_arrivals.h"
 #include "apps/battle_screen_stages.h"
 #include "battle_screen.h"
 #include "rom_fixture.h"
@@ -132,7 +133,7 @@ void intimidates() {
 	const auto told = [&](const sim::battle::BattleState &at) {
 		apps::DoubleScreen s = apps::openDouble(at, d);
 		s.beats.clear();
-		apps::battle_parts::tellIntimidates(apps::battle_parts::tellerOf(s, words, pacing), at);
+		apps::battle_parts::tellOpeners(apps::battle_parts::tellerOf(s, words, pacing), at);
 		return std::pair{heard(s.beats), std::vector<Beat>(s.beats.begin(), s.beats.end())};
 	};
 	const auto [lines, beats] = told(state);

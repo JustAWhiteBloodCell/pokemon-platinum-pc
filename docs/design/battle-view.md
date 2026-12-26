@@ -869,6 +869,25 @@ Read or guessed, not seen: Light Screen after Reflect, Tailwind's place and Safe
 battle-moves.md, Reflect and Light Screen), Gravity's place, 357 before 780 in one hit, and a critical hit on a substitute,
 which says nothing here. 148, a second line for a screen's end in the bank, came in none.
 
+**What is said as one comes in.** The engine notes it by battler (`BattleState::arrivals`, saved, cleared as a turn begins), and
+`src/apps/battle_screen_arrivals.cpp` tells it for a lead, a switch, a next Pokémon and a double battle's members, in this order:
+
+| What | On the screen |
+|---|---|
+| Toxic Spikes | the poison's animation, then 63, or 79 for bad poison |
+| Stealth Rock | the bar falls, then 1079 |
+| Trace | 679, the holder then whose ability, seven forms; then the copied ability's own line |
+| Pressure, Mold Breaker | 1238, 1087 |
+| Anticipation, Forewarn, Frisk | 1106, 1109 with a foe's move, 1118 with a foe's item; nothing where no foe has a strong move or an item |
+| Drizzle, Sand Stream, Drought, Snow Warning | the weather plays (sounds 2044, 2022, 1532, 2052; 137, 119, 147 and 195 frames to the line), then 619, 695, 698, 701; nothing where that weather is up without end |
+| Intimidate | as above |
+
+`tools/harness/view_battle_unsaid.py`'s `in-` cases, the player's switch in a single trainer battle, one run each: the order is
+`confirmed`, the frames `likely`. The same lines at an opening, for a foe and in a double battle are `likely`: the forms are read
+from the bank. Which of two tied moves Forewarn shows, and which of two items Frisk does, is a `guess`; their draws are measured.
+Slow Start (1112) and Download (622) were seen, but the engine does not play those abilities yet. One that Roar, U-turn or Baton
+Pass brings in is not told of.
+
 **The lines of a battle, said and not said.** Bank 368 of `msgdata/pl_msg.narc`, the first entry of each; a line about a
 battler takes + 1 for a wild one, + 2 for a trainer's. The entries not said yet are `likely`: read from the bank, not seen
 in the running game but where the last column says so. "Known" is what the engine keeps of the turn for the screen
@@ -893,17 +912,17 @@ in the running game but where the last column says so. "Known" is what the engin
 | Is so already; is not affected | 57, 76, 98, 133, 159; 60 | yes; no | yes; no |
 | Wakes, thaws, leaves confusion | 302, 114, 153 | yes | yes |
 | Cured by an ability, by a held item | 740, 717; 875-893 | no | no |
-| Weather begins, by a move; by an ability | 799, 804, 807, 810; 619, 695, 698, 701 | yes; no | yes; no |
+| Weather begins, by a move; by an ability | 799, 804, 807, 810; 619, 695, 698, 701 | yes | yes |
 | Leech Seed planted; a curse laid; a hold begins | 290; 417; 235-255 | yes | yes |
 | Reflect and Light Screen, Safeguard, Mist, Tailwind, Lucky Chant, Gravity begin; end | 190-196, 198, 271, 1230, 1241, 997; 288, 203, 288, 1232, 1085, 1004 | yes | yes |
 | Protected by Protect, Mist, Safeguard | 15, 273, 200 | yes | yes |
 | A move fails; nothing happens (Splash); has no target | 796; 795; 1234 | yes; yes; no | yes; yes; no |
 | Disable, Taunt, Torment, Encore land, and bar a move | 366, 500, 494, 372; 609, 613, 612 | yes; yes but 612 | yes; yes but 612 |
-| Spikes, Toxic Spikes, Stealth Rock laid; they hurt | 427, 1063, 1077; 429, 1079 | yes but Spikes, which the engine refuses; no | yes; no |
+| Spikes, Toxic Spikes, Stealth Rock laid; they hurt | 427, 1063, 1077; 63 or 79, 1079 | yes but Spikes, which the engine refuses | yes |
 | A substitute made, hit, gone | 348, 354, 357 | yes | yes |
 | Magnitude's number, Bide, Uproar, Spite's PP, Future Sight, one dragged out by Roar | 448; 332, 335; 308, 311; 398; 472; 603 | no | no |
 | Water Absorb and Volt Absorb heal | 635 | yes | yes |
-| An ability shown as its battler comes in: Pressure, Mold Breaker, Frisk, Anticipation, Forewarn, Trace | 1238 (the first two not measured), 1118, 1106, 1109, 679 | no | Trace no, the others in part (`shownAbility`) |
+| An ability shown as its battler comes in: Pressure, Mold Breaker, Frisk, Anticipation, Forewarn, Trace; Slow Start, Download | 1238, 1087, 1118, 1106, 1109, 679; 1112, 622 | yes; no | yes; no |
 | Static and its like at a touch; Rough Skin and Aftermath | 123, 66, 88, 707, 50; 672, 1099 | yes | yes |
 | An item used by the player or a trainer | 1206, 1207-1214 | no | yes |
 
