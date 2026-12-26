@@ -67,16 +67,13 @@ Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 		return partnerTerm(c, s);
 	}
 	if (partnerHelps()) {
-		// Past the move list and the type tests, a move with an estimate gains, the fixed-damage ones aside
+		// A move with an estimate gains, but for those of the move list or of a type with its own test, and fixed damage
 		// (battle-moves.md, Helping Hand).
 		const bool listed = std::ranges::any_of(kPartnerTerms, [&](const auto &row) {
 			return c.self.moves[s] == raw(row.first);
 		});
-		if (listed || m.type == Type::Electric || m.type == Type::Fire || m.type == Type::Water) {
-			return fail("battle: trainer AI flag 7 with a move of its own block beside a partner that knows "
-			            "Helping Hand is not measured");
-		}
-		c.score[s] += c.estimated[s] != 0 && !fixedAmount(m) ? score::kHelpedAttack : 0;
+		const bool typed = m.type == Type::Electric || m.type == Type::Fire || m.type == Type::Water;
+		c.score[s] += !listed && !typed && c.estimated[s] != 0 && !fixedAmount(m) ? score::kHelpedAttack : 0;
 	}
 	const std::uint32_t factor = boostedScore(c, m);
 	const bool chart = !fixedAmount(m);

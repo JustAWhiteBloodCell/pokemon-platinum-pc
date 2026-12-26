@@ -196,7 +196,7 @@ The AI:
 | flag 0 | -8 with sand already up, Cloud Nine or not |
 | flag 1 | no change; at a target four times weak to Rock it is refused (a draw there is a `guess`) |
 | flags 2 and 3 | no change |
-| flag 7 | +2 when the AI is a Rock type or has Sand Veil, and +2 more when its partner is; Ground, Steel and Sand Stream count for nothing. With no partner standing it is refused |
+| flag 7 | +2 when the AI is a Rock type or has Sand Veil, and +2 more when its partner is; Ground, Steel and Sand Stream count for nothing. A partner that has fallen counts by its type still (`confirmed`) and by Sand Veil (`likely`) |
 | a special move's estimate at a Rock target in sand | reads the rise (`likely`; battle-moves-2.md, Flower Gift) |
 
 `confirmed`: `battle_doubles.py`'s sand cases, each with every battler at 999 HP for eight turns, so the sand runs out
@@ -217,6 +217,10 @@ gained, which resets the harness's 999 HP, as in the known differences.
 | Morning Sun's half heal in sand | 229 |
 | without flag 0's -8 | 214 |
 | without flag 7's +2 | 209 |
+
+With the partner fallen: `battle_doubles.py`'s fallen cases, a foe with a weather move and Growl whose partner falls in
+the first turn, nine turns, so that the AI chooses again as the weather ends: 20 cases, 180 of 180 turns the same. With the
+Rock type of the fallen one not counted 177, with its Blizzard counted 172. Its Sand Veil changes no choice there.
 
 **Not measured:** Cloud Nine and Air Lock (no record has them); Mold Breaker at Sand Veil;
 Sand Stream's permanent sand; Smooth Rock; a battler underground or underwater (the engine plays neither);
@@ -269,7 +273,7 @@ The AI:
 | flag 1 | no change; at a target four times weak to Fire it is refused (a draw there is a `guess`) |
 | flag 2 | -1 below 40% HP, else +1 with hail, rain or sand up, else terms for Flower Gift and Leaf Guard, which are refused; no draw (`likely`: no record turns on it) |
 | flag 3 | no change |
-| flag 7 | terms only for an AI or partner with Leaf Guard, Flower Gift, Dry Skin or Solar Power, which are refused. With no partner standing it is refused, as Sandstorm's |
+| flag 7 | terms only for an AI or partner with Leaf Guard, Flower Gift, Dry Skin or Solar Power, which are refused. A fallen partner with none gives nothing |
 | a Fire or Water move's estimate in sun | refused: whether the estimate reads the weather is not measured (played with sun's step, the foes' turns came out the same with it and without) |
 
 `confirmed`: `battle_doubles.py`'s sun cases, each with every battler at 999 HP for eight turns, so the sun runs out
@@ -333,7 +337,7 @@ The AI (`likely` where marked):
 | flag 1 | no change; at a target four times weak to Water or Ice it is refused (a draw there is a `guess`) |
 | flag 2 | -1 below 40% HP, else +1 with another weather up, Hail +2 more when the AI knows Blizzard; else 0. No draw (`likely`) |
 | flag 3 | no change |
-| flag 7 | Rain Dance has terms only for Hydration and Dry Skin, which are refused; Hail gives +2 for the AI and +2 for its partner that knows Blizzard (`likely`). With no partner standing it is refused, as Sandstorm's |
+| flag 7 | Rain Dance has terms only for Hydration and Dry Skin, which are refused; Hail gives +2 for the AI and +2 for its partner that knows Blizzard (`likely`). A fallen partner's Blizzard gives nothing (`confirmed`) |
 | estimates | read the weather, as in sun |
 
 `confirmed` for Swift Swim: `battle_turns.py`'s swim cases, the trainer's Pokémon with Swift Swim at speed 6, Rain
@@ -354,6 +358,8 @@ Dance or Hail beside Growl, with Ralts on Tackle and Growl. 48 cases: 384 of 384
 | Morning Sun's 20/30 in rain and hail | 380 |
 | without flag 0's -8 with rain up | 371 |
 | without flag 0's -8 with hail up | 368 |
+
+With the partner fallen: the fallen cases (Sandstorm).
 
 **Not measured:** the abilities above; Cloud Nine and Air Lock; Damp Rock and Icy Rock; Drizzle's and Snow
 Warning's permanent weather (Hail does not fail on permanent hail); Thunder, Blizzard,

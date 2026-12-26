@@ -123,6 +123,41 @@ int drawsBetween(sim::Lcg before, const sim::Lcg &after, int limit) {
 	return -1;
 }
 
+// Flag 7's Sandstorm block counts a fallen partner's type, its Hail block not its Blizzard (battle-moves-3.md, Sandstorm;
+// Rain Dance and Hail), and a move with a test of its own gains nothing by a partner's Helping Hand (battle-moves.md, Helping Hand).
+void flagSevenPartner() {
+	constexpr std::uint16_t kStorm = 201, kHail = 258, kEmber = 52, kHelp = 270, kBlizzard = 59, kPlain = 33;
+	Data d = data();
+	d.moves.resize(std::max<std::size_t>(d.moves.size(), kHelp + 1u));
+	d.moves[kStorm] = mv(raw(Effect::Sandstorm), raw(MoveKind::Status), 0, raw(Target::Field));
+	d.moves[kHail] = mv(raw(Effect::Hail), raw(MoveKind::Status), 0, raw(Target::Field));
+	d.moves[kHelp] = mv(raw(Effect::HelpingHand), raw(MoveKind::Status), 0, raw(Target::User));
+	d.moves[kEmber] = d.moves[kPlain];
+	d.moves[kEmber].type = raw(Type::Fire);
+	const auto scored = [&](std::uint16_t move, const Battler &partner, bool fallen) {
+		sim::Lcg rng{1};
+		const Battler self = fighter(10, move);
+		Lasting lasting;
+		lasting.fallenPartner = fallen ? &partner : nullptr;
+		return scoreMoves(rng, self, fighter(9), aiFlag::mask(aiFlag::Bit::Strongest), 1, d, fallen ? nullptr : &partner, nullptr, lasting);
+	};
+	const Battler plain = fighter(5);
+	Battler rock = plain, icy = plain, helper = plain;
+	rock.types = {raw(Type::Rock), raw(Type::Rock)};
+	icy.moves[1] = kBlizzard;
+	helper.moves[1] = kHelp;
+	for (const bool fallen : {false, true}) {
+		const auto base = scored(kStorm, plain, fallen), sheltered = scored(kStorm, rock, fallen);
+		PT_CHECK(base && sheltered && (*sheltered)[0] == (*base)[0] + 2);
+		const auto hail = scored(kHail, plain, fallen), knows = scored(kHail, icy, fallen);
+		PT_CHECK(hail && knows && (*knows)[0] == (*hail)[0] + (fallen ? 0 : 2));
+	}
+	const auto tackle = scored(kPlain, plain, false), helped = scored(kPlain, helper, false);
+	PT_CHECK(tackle && helped && (*helped)[0] == (*tackle)[0] + 1);
+	const auto ember = scored(kEmber, plain, false), same = scored(kEmber, helper, false);
+	PT_CHECK(ember && same && (*same)[0] == (*ember)[0]);
+}
+
 // Flag 7's Gravity block (battle-moves.md, Gravity): one draw for each foe that floats, in each target's
 // walk; none for the AI's own side; a fainted slot refused.
 void gravityAi() {
@@ -686,6 +721,7 @@ int main() {
 	metronome(), metronomeUnderGravity();
 	sideAndSelf();
 	gravityAndMimic();
+	flagSevenPartner();
 	gravityAi();
 	tormentAi();
 	earthquake();

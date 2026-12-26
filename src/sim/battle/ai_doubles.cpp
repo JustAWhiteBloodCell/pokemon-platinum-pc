@@ -160,13 +160,13 @@ Result<void> gravityTerm(Scoring &c, std::size_t s) {
 }
 
 // Flag 7's Sandstorm block (battle-moves.md, Sandstorm): +2 for the AI itself and +2 for its partner, each
-// that is a Rock type or has Sand Veil. No draw. Without a partner standing it is refused: what the game
-// reads there is not measured.
+// that is a Rock type or has Sand Veil. No draw. A fallen partner counts as it was.
 Result<void> sandTerm(Scoring &c, std::size_t s) {
-	if (c.partner == nullptr) {
-		return fail("battle: trainer AI flag 7 with Sandstorm and no partner standing is not measured");
+	const Battler *partner = c.partner != nullptr ? c.partner : c.fallenPartner;
+	if (partner == nullptr) {
+		return fail("battle: trainer AI flag 7 with Sandstorm and no partner is not measured");
 	}
-	for (const Battler *b : {&c.self, c.partner}) {
+	for (const Battler *b : {&c.self, partner}) {
 		const bool rock = std::ranges::find(b->types, raw(Type::Rock)) != b->types.end();
 		c.score[s] += rock || b->ability == Ability::SandVeil ? score::kSandSheltered : 0;
 	}
@@ -175,21 +175,21 @@ Result<void> sandTerm(Scoring &c, std::size_t s) {
 
 // Flag 7's Sunny Day, Rain Dance and Hail blocks (battle-moves.md, Sunny Day; Rain Dance and Hail): terms for
 // the AI and its partner with an ability that works in the weather, which are refused, and Hail's +2 for each
-// that knows Blizzard. Without a partner standing it is refused, as Sandstorm's.
+// that knows Blizzard. A fallen partner's Blizzard gives nothing.
 Result<void> weatherTerm(Scoring &c, std::size_t s) {
 	const Move &m = *c.moves[s];
 	const Weather w = weatherSetBy(m.effect);
-	if (c.partner == nullptr) {
-		return fail(std::format(
-			"battle: trainer AI flag 7 with effect {} and no partner standing is not measured", m.effect));
+	const Battler *partner = c.partner != nullptr ? c.partner : c.fallenPartner;
+	if (partner == nullptr) {
+		return fail(std::format("battle: trainer AI flag 7 with effect {} and no partner is not measured", m.effect));
 	}
-	if (weatherAbility(w, c.partner->ability)) {
+	if (weatherAbility(w, partner->ability)) {
 		return fail(std::format("battle: trainer AI flag 7 with effect {} beside ability {} is not measured",
-		                        m.effect, c.partner->ability));
+		                        m.effect, partner->ability));
 	}
+	const auto blizzard = [](const Battler *b) { return b != nullptr && std::ranges::contains(b->moves, raw(MoveId::Blizzard)); };
 	for (const Battler *b : {&c.self, c.partner}) {
-		const bool blizzard = std::ranges::contains(b->moves, raw(MoveId::Blizzard));
-		c.score[s] += w == Weather::Hail && blizzard ? score::kBlizzardKnown : 0;
+		c.score[s] += w == Weather::Hail && blizzard(b) ? score::kBlizzardKnown : 0;
 	}
 	return {};
 }

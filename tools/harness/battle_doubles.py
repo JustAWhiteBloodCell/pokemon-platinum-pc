@@ -1811,6 +1811,19 @@ CASES.update({f"kept-{ability}-{holder}-{k}": Case((0xD5000000 + 0x2F4051F * k +
                                                     **moves(holder, 33, 33), **moves(holder ^ 2, 33, 33),
                                                     (holder, ABILITY): bytes([ability])})
               for ability in (52, 29, 73) for holder in range(4) for k in range(1 + (ability == 52))})
+# The AI's weather moves beside a partner that has fallen (battle-moves-3.md, Sandstorm; Rain Dance and Hail): battler 3 falls to
+# the first turn's Tackle, a Rock type, with Sand Veil (8) or with Blizzard, which count while it stands, or with nothing. Nine
+# turns: the weather of the first is over after the fifth, and the AI then chooses with its partner down.
+FALLEN_BY = {"hail-knows": (258, moves(3, 59, 59)), "hail": (258, {}), "sand-rock": (201, {(3, TYPES): bytes((5, 5))}),
+             "sand-veil": (201, {(3, ABILITY): bytes([8])}), "sand": (201, {}), "sun": (241, {}), "rain": (240, {})}
+CASES.update({f"fallen-{name}-{k}": Case((0xD7800000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 9,
+                                         {**PLAIN, **BIG, **moves(1, move, 45), (3, HP): u16(1), (0, SPEED): u16(99), **edits},
+                                         full_level=True, whole_hp=True)
+              for i, (name, (move, edits)) in enumerate(FALLEN_BY.items()) for k in range(4)})
+# Its moves with a test of their own in flag 7, each beside Tackle, by a foe whose partner knows Helping Hand (battle-moves.md).
+CASES.update({f"helped-{move}-{k}": Case((0xD8800000 + 0x2F4051F * k + 0x51F2B3 * move) & 0xFFFFFFFF, 5,
+                                         {**PLAIN, **LONG, **moves(1, move, 33), **moves(3, 270, 33)})
+              for move in (52, 55, 84, 89, 222) for k in range(3)})
 # SonicBoom by battler 1 at two battlers with just the HP it takes, or with less (battle.md, Fixed damage).
 CASES.update({f"boom-down-1-{k}": Case((0xD3000000 + 0x2F4051F * k + 0x51F2B3) & 0xFFFFFFFF, 3,
                                        {**PLAIN, **LONG, **moves(1, 49),

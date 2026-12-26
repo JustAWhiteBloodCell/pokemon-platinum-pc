@@ -3196,7 +3196,7 @@ The AI (`~/pt-explainer/out/flag7-helpinghand.txt`):
 
 | Case | Term |
 |---|---|
-| flag 7, at a foe, beside a partner that knows Helping Hand | a move with a damage estimate gains 1 after the damage part, with no draw; Sonic Boom and the level-damage moves do not; status moves, Helping Hand among them, get nothing |
+| flag 7, at a foe, beside a partner that knows Helping Hand | a move with a damage estimate gains 1 after the damage part, with no draw; Sonic Boom and the level-damage moves do not; status moves, Helping Hand among them, get nothing; nor does a move with a test of its own in flag 7: an Electric, Fire or Water one, Earthquake or Magnitude |
 | at its own partner | the double battle's AI scores every move as at a foe: flag 7 gives Helping Hand, with the partner above half its HP, one draw (0x022201A9's kind, threshold 64): +2 at 64 or more, else -1; every other move -30 |
 | the partner as a target | a candidate target if its best is 100 or more, and the move goes to the partner whatever target the AI recorded |
 | flag 0 | -10 in a single battle (`confirmed`, battle-moves-2.md); with the partner down, `guess` |
@@ -3208,6 +3208,7 @@ The AI (`~/pt-explainer/out/flag7-helpinghand.txt`):
 |---|---|---|
 | `battle_doubles.py`'s helpinghand | Helping Hand beside Tackle and Tackle beside Helping Hand for the player battlers against Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle, six turns | 72 of 72 turns the same |
 | `battle_turns.py`'s hhand21 | flag 5, and its failure in a single battle: Helping Hand beside Tackle for the trainer's Pokémon, five turns | 35 of 35 turns the same; without flag 5's draw for it, 0 of 7 |
+| `battle_doubles.py`'s helped | Ember, ThunderShock, Water Gun, Earthquake or Magnitude beside Tackle, by a foe whose partner knows Helping Hand, five turns | 75 of 75 turns the same; with flag 7's +1 for them too, 67, by Ember's and ThunderShock's cases: the other three stay `likely` |
 
 | The helpinghand cases with the engine changed | Turns the same |
 |---|---|
@@ -3218,8 +3219,7 @@ The AI (`~/pt-explainer/out/flag7-helpinghand.txt`):
 | without its draw | 37 |
 
 **Not measured:** a partner at half its HP or less (refused: AI command 95 is not known), or at 0; flags past 0 and 7
-at the partner (refused); a move with its own flag 7 block, or of type Electric, Fire or Water, beside a partner that
-knows Helping Hand (refused); Future Sight's own boost; Mud Sport or Water Sport with it (the engine halves the power
+at the partner (refused); Future Sight's own boost; Mud Sport or Water Sport with it (the engine halves the power
 before the boost).
 
 ## Recover
