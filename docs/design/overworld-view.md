@@ -206,6 +206,11 @@ and 411: a sign's post is 4 pixels wide and ours 2, its board 16 and 15, a door 
 building is as wide as ours. It is the same with antialiasing and edge marking off (DISP3DCNT 0x0009, written each
 frame). So it is no scale but how the DS, or the emulator, fills a polygon's edges: `likely` (O286).
 
+The Canalave Gym from (11, 14) shows the same: the front of a bar is 6 rows high in the game and 4 or 5 in ours, and the
+floor begins a row lower at the pit wall. A fit of the bars' corners to the game's picture gives the game's own camera
+(59 degrees down), so nothing there stands elsewhere. The pit wall's texture is a row lower too and up to 2 of 31
+darker in the picture's top rows, whose cause was not looked for.
+
 The comparison found one real difference, now fixed: the DS draws nothing for a texel of alpha 0, not even its depth,
 so what lies behind shows through. The renderer used to write the depth of such texels, and the trees behind others were
 lost (the first row above). Both renderers now skip them (`tests/render_test.cpp`).
