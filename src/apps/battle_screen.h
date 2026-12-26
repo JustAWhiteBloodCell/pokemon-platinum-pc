@@ -50,8 +50,9 @@ struct BattleText {
 	MenuArt window;                                // a level's window
 	std::vector<std::vector<std::uint16_t>> stats;  // its rows' names
 	std::vector<std::vector<std::uint16_t>> stages;  // the names a line has for a Stage, by it (bank 551)
+	std::vector<formats::Message> ailments;  // bank 219: the words for a status in a line, sleep, poison, burn, paralysis, freeze and two more
 };
-inline constexpr std::uint16_t kTrainerNames = 618, kTrainerClasses = 619, kAbilityNames = 610, kMemberMessages = 3;
+inline constexpr std::uint16_t kTrainerNames = 618, kTrainerClasses = 619, kAbilityNames = 610, kMemberMessages = 3, kAilmentNames = 219;
 inline constexpr std::uint16_t kCantBeSwitched = 78;  // of kMemberMessages, buffer 0 the battler's name
 inline constexpr std::uint16_t kMoveUseMessages = 0, kMoveNames = 648, kMoveNamesInLines = 647,
 							   kTypeNames = 624;
@@ -127,6 +128,7 @@ struct Beat {
 	std::uint8_t stat = 0;                   // Line: when not 0, the stat this Stage is, in the buffer after those before
 	std::uint8_t other = sim::battle::kNoBattler;  // Line: whose name buffer 2 holds, if a battler's
 	std::uint8_t otherAbility = 0;           // Line: when not 0, buffer 3 holds this ability's name
+	std::uint32_t cured = 0;                 // Line: when not 0, the word for these status bits, in the buffer after those before
 	std::array<std::uint16_t, 6> stats{};    // Stats: as sim::battle::Gain has them
 	bool moveFirst = false;                  // Line: `move`'s name, or `number`, is in buffer 0 and `side`'s name in buffer 1
 	bool operator==(const Beat &) const = default;

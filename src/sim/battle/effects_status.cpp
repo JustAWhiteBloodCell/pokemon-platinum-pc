@@ -285,18 +285,16 @@ Result<bool> chanceToConfuse(Lcg &rng, const Battler &user, Battler &target, con
 	return true;
 }
 
-// Synchronize passes a poison move's status back to its user as plain poison, Toxic's too (battle-moves.md,
-// Toxic).
-
-// What Synchronize passes back for a status move, and the types and abilities that keep it off (battle.md, Burn and
-// poison; Toxic; Will-O-Wisp).
+// What Synchronize passes back for a status move, and the types and abilities that keep it off (battle.md, Sleep and
+// Thunder Wave, Burn and poison; battle-moves.md, Toxic, whose user gets plain poison; Will-O-Wisp).
 struct Passed {
 	Effect effect;
 	std::uint32_t status;
-	std::array<Type, 2> types;
+	std::array<Type, 2> types;  // Typeless for none
 	std::array<Ability, 2> abilities;
 };
-constexpr std::array<Passed, 3> kPassedBack{{
+constexpr std::array<Passed, 4> kPassedBack{{
+	{Effect::Paralyse, kParalysed, {Type::Typeless, Type::Typeless}, {Ability::Limber, Ability::Limber}},
 	{Effect::Poison, kPoisoned, {Type::Poison, Type::Steel}, {Ability::Immunity, Ability::LeafGuard}},
 	{Effect::Toxic, kPoisoned, {Type::Poison, Type::Steel}, {Ability::Immunity, Ability::LeafGuard}},
 	{Effect::WillOWisp, kBurned, {Type::Fire, Type::Fire}, {Ability::WaterVeil, Ability::LeafGuard}},
@@ -332,8 +330,7 @@ Result<bool> inflict(Lcg &rng, Battler &target, const Move &move, const formats:
 		return fail(std::format("battle: sleep on a battler with ability {} is not measured", target.ability));
 	}
 	if (move.effect == Effect::Paralyse) {
-		if (target.ability == Ability::Limber || target.ability == Ability::Synchronize ||
-		    target.ability == Ability::MotorDrive) {
+		if (target.ability == Ability::Limber || target.ability == Ability::MotorDrive) {
 			return fail(std::format("battle: Thunder Wave on a battler with ability {} is not measured", target.ability));
 		}
 		if (untouched(move, target, types)) {

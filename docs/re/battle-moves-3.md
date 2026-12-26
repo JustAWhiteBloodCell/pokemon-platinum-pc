@@ -323,7 +323,7 @@ While rain is up and no standing battler has Cloud Nine or Air Lock:
 |---|---|
 | Hail and damage | hail does nothing else to damage |
 | Swift Swim | doubles its holder's speed in the turn order while rain is up, as Chlorophyll in sun |
-| Other abilities | the engine refuses, while the weather is up, the other abilities that work in it (`likely`): in rain Rain Dish (+ max/16), Dry Skin (+ max/8) and Hydration (a status cured); in hail Ice Body (+ max/16) |
+| Other abilities | the engine refuses, while the weather is up, the other abilities that work in it (`likely`): in rain Rain Dish (+ max/16), Dry Skin (+ max/8); Hydration is played (battle.md, Shed Skin and Hydration); in hail Ice Body (+ max/16) |
 | Snow Cloak in hail | battle-moves-2.md |
 | Thunder and Blizzard | Thunder in rain and Blizzard in hail always hit; the engine does not play either move |
 

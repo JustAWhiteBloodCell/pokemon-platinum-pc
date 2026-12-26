@@ -1,4 +1,5 @@
 #include "sim/battle/turn_internal.h"
+#include "sim/battle/cures.h"
 
 #include <algorithm>
 #include <array>
@@ -45,6 +46,7 @@ void afterMove(BattleState &state, std::uint8_t who, std::size_t from, const Dat
 	for (std::size_t i = from; i < turn.actions.size(); ++i) {
 		check(turn.actions[i].target);
 	}
+	eatCures(state, data, turn);
 }
 
 // A single battle ends when a battler faints: its move's pass is one draw for the one left standing (battle.md,
@@ -132,6 +134,7 @@ Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, cons
 		turn.foeFled = leaves(state);
 		return turn.foeFled ? Result<void>{} : closeTurn(state, data, turn);
 	}
+	eatCures(state, data, turn);
 	const std::size_t from = turn.actions.size();
 	Battler &self = state.battlers[who];
 	if ((self.condition & kRaging) != 0 && !usesRage(self, slot, data)) {
@@ -342,6 +345,9 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 	}
 	for (std::uint8_t i = 0; i < state.count; ++i) {
 		const std::uint8_t who = order[i];
+		if (i > 0) {
+			eatCures(state, data, turn);  // after an action that was no move
+		}
 		turn.pending[who] = 0;
 		turn.left[who] = left;
 		left = static_cast<std::uint8_t>(left - (acting[who] ? 1 : 0));

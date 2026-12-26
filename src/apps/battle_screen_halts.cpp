@@ -67,6 +67,29 @@ void hurtsItself(const StageTeller &teller, const Halt &halt, std::span<std::uin
 	}
 }
 
+// A held berry that ends a status: the line by what went, or one for a status and confusion at once.
+struct Cured {
+	std::uint32_t bits;
+	std::uint16_t line;
+};
+constexpr std::array kCured{
+	Cured{sim::battle::kParalysed, 875}, Cured{sim::battle::kPoisoned | sim::battle::kBadlyPoisoned, 878}, Cured{sim::battle::kBurned, 881},
+	Cured{sim::battle::kFreezeBit, 884}, Cured{sim::battle::kSleepBits, 887},
+};
+constexpr std::uint16_t kCalmed = 890, kNormalized = 896;
+constexpr std::uint32_t kEatenToLine = 184;
+
+void eats(const StageTeller &teller, const Halt &halt) {
+	const auto row = std::ranges::find_if(kCured, [&](const Cured &c) { return (halt.cured & c.bits) != 0; });
+	const std::uint16_t first = row == kCured.end() ? kCalmed : halt.calmed ? kNormalized : row->line;
+	playEating(teller.beats, teller.pacing, kEatenToLine);
+	const std::size_t before = teller.beats.size();
+	say(teller, {.entry = static_cast<std::uint16_t>(first + teller.form(halt.battler)), .side = halt.battler, .item = halt.item});
+	if (teller.beats.size() > before) {
+		teller.beats.back().frames = teller.beats.back().out + kBerryHold;
+	}
+}
+
 void tell(const StageTeller &teller, const Halt &halt) {
 	const auto told = std::ranges::find(kTold, halt.kind, &Told::kind);
 	if (told == kTold.end()) {
@@ -103,6 +126,8 @@ void tellHalts(const StageTeller &teller, const sim::battle::Turn &turn, std::si
 		}
 		if (halt.kind == Kind::HurtsItself) {
 			hurtsItself(teller, halt, hp);
+		} else if (halt.kind == Kind::Eats) {
+			eats(teller, halt);
 		} else {
 			tell(teller, halt);
 		}

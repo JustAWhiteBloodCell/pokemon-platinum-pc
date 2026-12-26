@@ -112,7 +112,7 @@ namespace {
 
 // The abilities the engine does not play (battle.md, Abilities): each has an effect the engine neither plays
 // nor refuses where it acts, so a battler with one refuses the battle. Those after act only in a double
-// battle (beside a partner), with a held item, or with a status, and are refused only then.
+// battle (beside a partner) or with a held item, and are refused only then.
 constexpr std::array kUnplayedAbilities{
 	Ability::ColorChange, Ability::WonderGuard,
 	Ability::Forecast,
@@ -121,7 +121,6 @@ constexpr std::array kUnplayedAbilities{
 	Ability::TintedLens, Ability::SlowStart, Ability::BadDreams};
 constexpr std::array kPartnerAbilities{Ability::Plus, Ability::Minus};
 constexpr std::array kHeldItemAbilities{Ability::StickyHold, Ability::Gluttony, Ability::Unburden};
-constexpr std::array kStatusAbilities{Ability::ShedSkin};
 
 }  // namespace
 
@@ -138,8 +137,7 @@ bool abilityPlayed(const Battler &b, bool doubles) {
 	const auto a = static_cast<Ability>(b.ability);
 	return !std::ranges::contains(kUnplayedAbilities, a) &&
 	       !(doubles && std::ranges::contains(kPartnerAbilities, a)) &&
-	       !(b.item != 0 && std::ranges::contains(kHeldItemAbilities, a)) &&
-	       !(b.status != 0 && std::ranges::contains(kStatusAbilities, a));
+	       !(b.item != 0 && std::ranges::contains(kHeldItemAbilities, a));
 }
 
 bool lastResortReady(const Battler &b, std::size_t used) {
@@ -487,7 +485,8 @@ bool holdPlayed(std::uint16_t item, const Data &data) {
 		return false;
 	}
 	using enum HoldEffect;
-	return std::ranges::contains(std::array{None, HealFlat, HealShare, ExpShare, LuckyEgg}, holdOf(item, data));
+	return std::ranges::contains(std::array{None, HealFlat, HealShare, ExpShare, LuckyEgg, CureParalysis, CureSleep, CurePoison,
+	                                        CureBurn, CureFreeze, CureConfusion, CureAll}, holdOf(item, data));
 }
 
 bool ghostly(const Battler &b) {

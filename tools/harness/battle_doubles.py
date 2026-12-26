@@ -2026,6 +2026,46 @@ def make_state(rom: str, three: bool, multi: bool = False, forest: bool = False,
 	n.close()
 
 
+# The berries that cure a status, Shed Skin and Hydration (battle-moves.md, Held items; battle.md, Shed Skin and
+# Hydration). Everyone is Normal at 300 HP. In the `given` cases the other side's first battler gives the status in turn;
+# in the `had` cases the holders have it as the first turn begins.
+CHERI, CHESTO, PECHA, RAWST, ASPEAR, PERSIM, LUM = 149, 150, 151, 152, 153, 156, 157
+NORMAL = {(i, TYPES): bytes([0, 0]) for i in range(4)}
+WORD = {"sleep": 3, "poison": 0x08, "burn": 0x10, "freeze": 0x20, "paralysis": 0x40, "toxic": 0x80}
+CURES = {"sleep": (CHESTO, 79), "poison": (PECHA, 77), "burn": (RAWST, 261), "paralysis": (CHERI, 86), "toxic": (PECHA, 92),
+         "confusion": (PERSIM, 109), "freeze": (ASPEAR, 0)}
+
+
+def had(name: str, who: tuple) -> dict:
+	"""The status `name` on each battler of `who` as the first turn begins; confusion for three turns."""
+	return {(i, CONDITION if name == "confusion" else STATUS): (3 if name == "confusion" else WORD[name]).to_bytes(4, "little") for i in who}
+
+
+CASES.update({
+	**{f"cure-given-{name}-{a}{'-lum' if item == LUM else ''}": Case(
+		(0xD1000000 + 0x30516A1 * k + a) & 0xFFFFFFFF, 4,
+		{**PLAIN, **SOLID, **NORMAL, **moves(a, move, 33), **moves(a + 2, 33, move),
+		 **{(i, ITEM): u16(item) for i in (1 - a, 3 - a)}})
+	   for k, (name, (berry, move)) in enumerate(CURES.items()) if move for a in (0, 1) for item in (berry, LUM)},
+	**{f"cure-had-{name}-{a}": Case((0xD2000000 + 0x2F4051F * k + a) & 0xFFFFFFFF, 3,
+	                                {**PLAIN, **SOLID, **NORMAL, **had(name, (a, a + 2)), (a, ITEM): u16(berry), (a + 2, ITEM): u16(LUM)})
+	   for k, (name, (berry, _)) in enumerate(CURES.items()) for a in (0, 1)},
+	# A switch as the turn's first action: is a berry checked after it? Both foes confused, so a draw tells.
+	**{f"cure-swap-{k}": Case((0xD2900000 + 0x2F4051F * k) & 0xFFFFFFFF, 2,
+	                          {**PLAIN, **SOLID, **NORMAL, **had("confusion", (1, 3)), (1, ITEM): u16(PERSIM), (3, ITEM): u16(LUM)},
+	                          three=True, swaps=(0,)) for k in range(2)},
+	"cure-had-both-0": Case(0xD2800000, 3, {**PLAIN, **SOLID, **NORMAL, **had("poison", (0, 2)), **had("confusion", (0, 2)),
+	                                        (0, ITEM): u16(LUM), (2, ITEM): u16(PERSIM)}),
+	**{f"shed-{name}-{a}": Case((0xD3000000 + 0x30516A1 * k + a) & 0xFFFFFFFF, 5,
+	                            {**PLAIN, **SOLID, **NORMAL, **had(name, (a, a + 2)), **{(i, ABILITY): bytes([61]) for i in (a, a + 2)}})
+	   for k, name in enumerate(WORD) for a in (0, 1)},
+	**{f"hydrate-{name}-{a}": Case((0xD4000000 + 0x2F4051F * k + a) & 0xFFFFFFFF, 4,
+	                               {**PLAIN, **SOLID, **NORMAL, **moves(0, 240, 33), **had(name, (a, a + 2)),
+	                                **{(i, ABILITY): bytes([93]) for i in (a, a + 2)}})
+	   for k, name in enumerate(WORD) for a in (0, 1)},
+})
+
+
 def run_case(rom: str, name: str, out: Path) -> None:
 	from battle_turns import BAG_BUTTON, BALL_AT, BALL_POCKET, HEAL_AT, HEAL_POCKET, USE_BUTTON   # it imports this module
 	global MULTI

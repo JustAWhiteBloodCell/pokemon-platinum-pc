@@ -173,7 +173,7 @@ constexpr std::uint16_t kRestoredWith = 899;
 
 constexpr std::array<std::pair<std::uint32_t, std::uint16_t>, 3> kBerrySounds{{{11, 2026}, {59, 2026}, {107, 1807}}};
 
-constexpr std::uint32_t kBerryDrainAt = 186, kBerryAfterDrain = 6, kBerryHold = 30;
+constexpr std::uint32_t kBerryDrainAt = 186, kBerryAfterDrain = 6;
 
 }  // namespace
 
@@ -188,17 +188,22 @@ std::optional<std::uint16_t> berryHeal(const Battler &shown, const std::optional
 	return static_cast<std::uint16_t>(std::min<std::uint32_t>(shown.maxHp, std::uint32_t{hp} + berried));
 }
 
+void playEating(std::deque<Beat> &beats, const Pacing &pacing, std::uint32_t until) {
+	if (pacing.move == pacing.moveNoScene) {
+		return;
+	}
+	std::uint32_t now = 0;
+	for (const auto &[at, number] : kBerrySounds) {
+		beats.push_back(wait(at - now));
+		beats.push_back(sound(number));
+		now = at;
+	}
+	beats.push_back(wait(until - now));
+}
+
 void playBerry(std::deque<Beat> &beats, const BattleText &text, const Pacing &pacing, std::uint8_t battler,
 			   std::uint16_t form, std::size_t nameLength, std::uint16_t item, std::uint16_t hp) {
-	if (pacing.move != pacing.moveNoScene) {
-		std::uint32_t now = 0;
-		for (const auto &[at, number] : kBerrySounds) {
-			beats.push_back(wait(at - now));
-			beats.push_back(sound(number));
-			now = at;
-		}
-		beats.push_back(wait(kBerryDrainAt - now));
-	}
+	playEating(beats, pacing, kBerryDrainAt);
 	beats.push_back({Beat::Kind::Drain, 0, 0, battler, hp, 0});
 	beats.push_back(wait(kBerryAfterDrain));
 	Beat said = line(text, pacing, kBattleBank, static_cast<std::uint16_t>(kRestoredWith + form), battler, kBerryHold,
@@ -209,6 +214,14 @@ void playBerry(std::deque<Beat> &beats, const BattleText &text, const Pacing &pa
 
 static std::vector<std::uint16_t> statName(const Beat &line, const BattleText &text) {
 	return line.stat < text.stages.size() ? text.stages[line.stat] : std::vector<std::uint16_t>{};
+}
+
+// The word a line has for the status `bits`.
+static std::vector<std::uint16_t> ailmentName(std::uint32_t bits, const BattleText &text) {
+	using namespace sim::battle;
+	constexpr std::array<std::uint32_t, 5> kWords{kSleepBits, kPoisoned | kBadlyPoisoned, kBurned, kParalysed, kFreezeBit};  // bank 219's order
+	const auto word = static_cast<std::size_t>(std::ranges::find_if(kWords, [&](std::uint32_t w) { return (bits & w) != 0; }) - kWords.begin());
+	return word < std::min(kWords.size(), text.ailments.size()) ? characters(text.ailments[word]) : std::vector<std::uint16_t>{};
 }
 
 std::vector<std::uint16_t> secondBuffer(const Beat &line, const BattleText &text) {
@@ -235,6 +248,9 @@ void laterBuffers(MessageBuffers &buffers, const Beat &line, const BattleText &t
 	}
 	if (line.otherAbility != 0) {
 		buffers[next++] = secondBuffer({.ability = line.otherAbility}, text);
+	}
+	if (line.cured != 0) {
+		buffers[next] = ailmentName(line.cured, text);
 	}
 	if (line.stat != 0 && line.ability != 0) {
 		buffers[next] = statName(line, text);

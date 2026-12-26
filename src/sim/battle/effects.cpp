@@ -93,7 +93,7 @@ Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std
 
 std::uint16_t heldHeal(BattleState &state, std::uint8_t who, const Data &data) {
 	Battler &b = state.battlers[who];
-	if (b.hp == 0 || b.item == 0 || b.item >= data.holds.size() || b.hp > b.maxHp / kBerryShare) {
+	if (b.hp == 0 || b.item == 0 || b.item >= data.holds.size() || b.hp > b.maxHp / kBerryShare || (b.counters & kEmbargoTurns) != 0) {
 		return 0;
 	}
 	const auto [effect, parameter] = data.holds[b.item];

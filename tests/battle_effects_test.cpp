@@ -772,6 +772,7 @@ int main() {
 	miracleEye();
 	naturalGift();
 	recoilFaint();
+	cures();
 	futureSightEnds();
 	speedBoostIn();
 	uTurnFaint();

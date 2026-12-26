@@ -659,6 +659,7 @@ line being out; the foe's lines are the entry + 1 (wild) or + 2 (a trainer's):
 |---|---|---|---|
 | poison | 73 | 1979 at 56 | 148 |
 | a burn | 95 | 2010 at 54 | 116 |
+| Shed Skin, Hydration | 717, the ability in buffer 1 and the status, of bank 219, in 2 (the bank `likely`) | none | none |
 | Aqua Ring | 1030, the move's name in buffer 1 | 1956 at 55 | 150 |
 | Wish | 533, then 184 as the bar stops; at full HP 187 at 69 in its place | 1956 at 55 | 150 |
 | the weather goes on | 801 rain, 805 sand, 808 sun, 811 hail | 2044 at 70, 2022 at 52, 1532 at 53, 2052 at 80 | the next step at 208, 172, 200, 258 |
@@ -809,8 +810,13 @@ its move comes. The first entry of each, + 1 for a wild one's, + 2 for a trainer
 The first sound of an animation comes 50 frames after the letters are out. A hit that thaws or wakes says so after its
 effectiveness line. Evidence: `tools/harness/view_battle_halts.py`, a single battle, four seeds where a draw decides; one run
 each: `likely`. Truant's and Disable's lines are read from the bank, not seen: `likely`; in a double battle none was
-recorded, and the same lines and times are taken there: `guess`. Seen there too, and not said as the engine refuses
-those turns: a berry that cures (875-893), and Shed Skin at the turn's end (717).
+recorded, and the same lines and times are taken there: `guess`.
+
+A held berry that cures (`Halt::Kind::Eats`) shows after the action before it, as a berry that heals does: 2026 at 11 and 59
+and 1807 at 107 frames, and the line at 184, 30 frames once its letters are out (`guess`: the healing berry's). The lines, with
+the item's name: paralysis 875, poison 878, a burn 881, a freeze 884, sleep 887, confusion 890, a status and confusion at once
+896 (`view_battle_unsaid.py`'s `berry-` cases, single battles, a run each: `confirmed` but for the player's own 884 and 881's
+wild form, read from the bank).
 
 **Statuses and failures** (`battle_screen_statuses.cpp`; `sim::battle::Action`'s `outcome` and `given`). The first entry of
 each. A status move's own animation is played first, then the status's, whose sounds stand `apart` frames from each other
@@ -933,7 +939,7 @@ in the running game but where the last column says so. "Known" is what the engin
 | Falls asleep, is poisoned (badly), burned, paralysed, frozen, confused | 47, 63 (79), 85, 120, 101, 156 | yes | yes |
 | Is so already; is not affected | 57, 76, 98, 133, 159; 60 | yes; no | yes; no |
 | Wakes, thaws, leaves confusion | 302, 114, 153 | yes | yes |
-| Cured by an ability, by a held item | 740, 717; 875-893 | no | no |
+| Cured by an ability, by a held item | 717; 875-890 and 896 | yes | yes |
 | Weather begins, by a move; by an ability | 799, 804, 807, 810; 619, 695, 698, 701 | yes | yes |
 | Leech Seed planted; a curse laid; a hold begins | 290; 417; 235-255 | yes | yes |
 | Reflect and Light Screen, Safeguard, Mist, Tailwind, Lucky Chant, Gravity begin; end | 190-196, 198, 271, 1230, 1241, 997; 288, 203, 288, 1232, 1085, 1004 | yes | yes |

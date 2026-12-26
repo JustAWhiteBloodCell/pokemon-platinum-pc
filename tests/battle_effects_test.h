@@ -52,6 +52,7 @@ void metronome();
 void freezing();
 void wrapAndBind();
 void recoilFaint();
+void cures();
 void futureSightEnds();
 void speedBoostIn();
 void noGuard();

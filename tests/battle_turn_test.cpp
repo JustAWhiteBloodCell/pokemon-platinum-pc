@@ -504,10 +504,10 @@ void turns() {
 		let(gone, 1);
 		PT_CHECK(gone.battlers[0].condition == kConfusionTurns);
 	}
-	// Abilities (battle.md, Abilities): Color Change refuses the battle; Shed Skin only with a status.
+	// Abilities (battle.md, Abilities): Color Change refuses the battle; Shed Skin does not, with a status or none.
 	for (const auto &[ability, status, plays] : {std::tuple{Ability::ColorChange, std::uint32_t{0}, false},
 	                                             std::tuple{Ability::ShedSkin, std::uint32_t{0}, true},
-	                                             std::tuple{Ability::ShedSkin, kPoisoned, false}}) {
+	                                             std::tuple{Ability::ShedSkin, kPoisoned, true}}) {
 		BattleState held = wild(29);
 		held.battlers[1].ability = raw(ability);
 		held.battlers[1].status = status;

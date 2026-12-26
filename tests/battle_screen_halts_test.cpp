@@ -114,9 +114,23 @@ void inADouble() {
 	PT_CHECK((shownOf(s.beats).lines == std::vector<std::uint16_t>{302, kUsed, 116, 132, kUsed, 12, 183}));
 }
 
+// A berry that cures says what went, the sounds of eating it first; one line for a status and confusion at once.
+void eaten() {
+	const auto line = [](std::uint32_t cured, bool calmed, std::uint8_t b = 0) {
+		const Shown shown = told({{.kind = Kind::Eats, .battler = b, .item = 1, .cured = cured, .calmed = calmed}});
+		PT_CHECK(shown.lines.size() == 1 && (shown.sounds == std::vector<std::uint16_t>{2026, 2026, 1807}));
+		return shown.lines.at(0);
+	};
+	using namespace sim::battle;
+	PT_CHECK(line(kParalysed, false) == 875 && line(kPoisoned, false) == 878 && line(kBurned, false) == 881);
+	PT_CHECK(line(kFreezeBit, false) == 884 && line(3, false) == 887 && line(0, true) == 890 && line(kPoisoned, true) == 896);
+	PT_CHECK(line(kFreezeBit, false, 1) == 885 && told({{.kind = Kind::Eats, .item = 1, .calmed = true}}, false).sounds.empty());
+}
+
 }  // namespace
 
 void halts() {
+	eaten();
 	causes();
 	itself();
 	inADouble();

@@ -22,7 +22,6 @@ by a simpler one: Hyper Cutter and Speed Boost, which play has now, and a switch
   its damage, and a trainer may choose otherwise.
 - A battle leaves a few things unsaid, such as which item was used.
   The rules behind them are played. Moves have no animation yet.
-- Held items that cure a status, and the abilities Shed Skin and Hydration, do nothing in battle yet.
 - In a battle, holding A does not speed a line's letters up, as it does in the game.
 - A PC's Ball Capsules close at once.
 - After the League, the Battle Factory ends when its first battle starts.

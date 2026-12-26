@@ -2,6 +2,7 @@
 // (battle-view.md, The turn's end).
 
 #include "apps/battle_screen_parts.h"
+#include "apps/battle_screen_stages.h"
 
 namespace pt::apps::battle_parts {
 namespace {
@@ -13,7 +14,7 @@ using Kind = Turn::EndStep::Kind;
 // The first of the line's forms, the player's.
 constexpr std::uint16_t kPoisonLine = 73, kBurnLine = 95, kCurseLine = 424, kSeedLine = 296, kWeatherHurts = 285,
 						kRingLine = 1030, kWishLine = 533, kHealedLine = 184, kFullLine = 187, kRootsLine = 539,
-						kHeldLine = 262, kLetGoLine = 265, kPerishLine = 439, kUproarLine = 311, kCalmLine = 314, kDryGainLine = 635, kDryLossLine = 1090;
+						kHeldLine = 262, kLetGoLine = 265, kPerishLine = 439, kUproarLine = 311, kCalmLine = 314, kDryGainLine = 635, kDryLossLine = 1090, kAbilityCured = 717;
 constexpr std::uint8_t kDrySkin = std::to_underlying(sim::battle::Ability::DrySkin);
 constexpr std::uint16_t kSandstorm = 201, kHail = 258, kAquaRing = 392;  // the moves whose names the lines say
 
@@ -155,6 +156,10 @@ public:
 		} else if (step.kind == Kind::Perish) {
 			s_.beats.push_back(said(kPerishLine, b, kStays, {.number = step.count}));
 			drain(b, step.hp);
+		}
+		if (step.kind == Kind::Cured) {
+			say({.beats = s_.beats, .text = text_, .pacing = pacing_, .who = s_.who, .form = s_.form},
+				{.entry = static_cast<std::uint16_t>(kAbilityCured + s_.form(b)), .side = b, .ability = s_.who(b).ability, .cured = step.cured});
 		}
 		if (step.hp == 0) {
 			fall(b);

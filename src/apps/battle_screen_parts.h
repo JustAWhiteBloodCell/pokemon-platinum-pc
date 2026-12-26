@@ -491,6 +491,11 @@ void settleAway(std::deque<Beat> &beats, std::span<const bool> away, const Battl
 std::optional<std::uint16_t> berryHeal(const Battler &shown, const std::optional<BattleState> &after, std::size_t b,
 									   std::uint16_t hp, std::uint16_t berried);
 
+// A held berry eaten, up to `until` frames from the line before it ending; nothing with the battle scene off. Its line stays
+// kBerryHold once its letters are out.
+inline constexpr std::uint32_t kBerryHold = 30;
+void playEating(std::deque<Beat> &beats, const Pacing &pacing, std::uint32_t until);
+
 void playBerry(std::deque<Beat> &beats, const BattleText &text, const Pacing &pacing, std::uint8_t battler,
 			   std::uint16_t form, std::size_t nameLength, std::uint16_t item, std::uint16_t hp);
 

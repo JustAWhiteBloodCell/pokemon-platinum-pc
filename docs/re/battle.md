@@ -675,7 +675,7 @@ the cases below:
 | Case | Result |
 |---|---|
 | Hypnosis lands on a target with no status | one draw from 0x02242C91, the draw confusion's length uses (Confusion), sets bits 0-2 of the status word (+0x6C) to the draw mod 4 plus 2 |
-| Thunder Wave lands on a target with no status | no draw; sets 0x40 (Paralysis) |
+| Thunder Wave lands on a target with no status | no draw; sets 0x40 (Paralysis). Synchronize passes it back to a user with no status, with no draw (`confirmed`: `battle_doubles.py`'s `cure-given-paralysis-0` cases, where Ralts eats its berry after it and its user stays paralysed) |
 | Either, after landing | the two pairs of a hit follow |
 | Either, on a target with a status | lands without effect, and the one pair of a miss follows |
 
@@ -696,7 +696,7 @@ same: 61 statuses landed, 91 turns asleep, 33 stops by full paralysis.
 **Not measured, refused by the engine:**
 
 - the abilities above against the move;
-- Synchronize against Thunder Wave;
+- Synchronize's paralysis for a user with Limber;
 - a Ground target of Thunder Wave;
 - a battler both asleep and confused;
 - both moves in a double battle.
@@ -2740,7 +2740,7 @@ Huge Power dealt the game's damage, not the engine's).
 | Refused always (`kUnplayedAbilities` in data.cpp) | Color Change, Wonder Guard, Forecast, Download, Iron Fist, Poison Heal, Stall, Tinted Lens, Slow Start and Bad Dreams |
 | Played below | Adaptability, Marvel Scale, Dry Skin, Filter and Solid Rock, Rough Skin, Speed Boost, Anger Point, Scrappy, Forewarn; Huge Power with Pure Power; Poison Point and Aftermath (effects_touch.cpp) and Tangled Feet (damage.cpp) |
 | Played in their own sections | Skill Link (Multi-hit moves), Compound Eyes and Truant (below); Early Bird (Sleep); Lightning Rod (battle-doubles.md, Lightning Rod) |
-| Refused only where they act | Plus, Minus and Storm Drain in a double battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin with a status; Aftermath as its battler faints from Counter, Metal Burst, Bide or U-turn; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch |
+| Refused only where they act | Plus, Minus and Storm Drain in a double battle; Sticky Hold, Gluttony and Unburden with a held item; Aftermath as its battler faints from Counter, Metal Burst, Bide or U-turn; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch |
 | Played or refused where they act, by the code that reads them | the rest, among them the pinch abilities, Levitate, Synchronize and the weather abilities |
 | Act once the battle is won | Pickup and Honey Gather (Items found after a battle) |
 | Do nothing the battle reads (`guess`) | Stench, Illuminate and Anticipation |
@@ -2891,6 +2891,29 @@ The engine plays all 11 cases the same, 52 of 52 turns; with a rise on the turn 
 first turn that differs).
 
 **Not measured:** a toucher fainting from Rough Skin.
+
+### Shed Skin and Hydration
+
+| Ability | Rule |
+|---|---|
+| **Shed Skin** (61) | at each turn's end, for each standing holder with a status, one draw at its own step, where Speed Boost's is: draw % 10 below 3 ends the status. It comes before the holder's poison or burn hurts, so a cure spares it that loss. No draw with no status |
+| **Hydration** (93) | at the turn's end in rain, a standing holder's status ends, with no draw, before poison or a burn hurts. Without rain it does nothing |
+
+Both end any status, the whole word with Toxic's count, and leave confusion.
+
+`confirmed` by `battle_doubles.py`'s `shed-` and `hydrate-` cases, both foes or both the player's with the ability and a status as
+the first turn begins, the six statuses: 107 of 108 turns
+the same in the engine. The other's draws agree; a level gained at its end reads a maximum HP the case did not set.
+
+| Engine changed to | Of the 108, the turns that differ |
+|---|---|
+| no Shed Skin | 36 |
+| Shed Skin cures in 4 of 10 | 2 |
+| Shed Skin always cures | 29 |
+| no Hydration | 11 |
+| a draw for Hydration | 11 |
+
+**Not measured:** Hydration under Cloud Nine (no cure in the engine), and on the turn the rain ends (none).
 
 ### Aftermath
 
@@ -3604,7 +3627,7 @@ Trick Room's test before Speed down's load is not played (the engine has no Tric
 
 All of them come before the chance draws. `confirmed` by count: in the multi battle, the partner (flags 0x7) draws 2 per
 target for Tackle and 3 for Growl against Stunky and Glameow, which have two abilities each, and the 30 turns replay
-with these draws. The engine refuses what Hydration, Ice Body and Magnitude's own load do when met.
+with these draws. The engine refuses what Ice Body and Magnitude's own load do when met.
 
 ### The AI's memory of an ability
 

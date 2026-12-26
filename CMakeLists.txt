@@ -438,14 +438,14 @@ add_library(pt_battle STATIC src/sim/battle/state.cpp src/sim/battle/data.cpp sr
     src/sim/battle/ai_expert.cpp src/sim/battle/ai_expert_turns.cpp
 	src/sim/battle/ai_expert_moves.cpp
 	src/sim/battle/ai_doubles.cpp src/sim/battle/ai_score.cpp src/sim/battle/turn.cpp
-	src/sim/battle/turn_end.cpp src/sim/battle/turn_other.cpp src/sim/battle/balls.cpp)
+	src/sim/battle/turn_end.cpp src/sim/battle/cures.cpp src/sim/battle/turn_other.cpp src/sim/battle/balls.cpp)
 target_link_libraries(pt_battle PUBLIC pt_battledata pt_species pt_dex pt_fs)
 foreach(module state damage party effects ai turn)
 	add_executable(battle_${module}_test tests/battle_${module}_test.cpp)
 	target_link_libraries(battle_${module}_test PRIVATE pt_battle pt_fs)
 	add_test(NAME battle_${module} COMMAND battle_${module}_test)
 endforeach()
-target_sources(battle_effects_test PRIVATE tests/battle_effects_moves_test.cpp tests/battle_effects_ends_test.cpp tests/battle_effects_halts_test.cpp
+target_sources(battle_effects_test PRIVATE tests/battle_effects_moves_test.cpp tests/battle_effects_ends_test.cpp tests/battle_effects_cures_test.cpp tests/battle_effects_halts_test.cpp
 	tests/battle_effects_chances_test.cpp)
 target_sources(battle_turn_test PRIVATE tests/battle_turn_actions_test.cpp tests/battle_turn_record_test.cpp)
 # A double battle against a trainer (docs/re/battle-doubles.md, Double battles).

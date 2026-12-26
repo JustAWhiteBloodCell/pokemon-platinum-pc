@@ -464,10 +464,11 @@ struct Action {
 
 // What a battler's status did as its move came, for the screen (battle-view.md, Halts), in the order it came.
 struct Halt {
-	// Dazed, InLove: told whether it then moves or not. Thaws: by the draw; Melts: by its own move.
+	// Dazed, InLove: told whether it then moves or not. Thaws: by the draw; Melts: by its own move. Eats: a held berry
+	// that cures it, after the action before.
 	enum class Kind : std::uint8_t {
 		Frozen, Thaws, Melts, Loafs, Recharges, Flinches, Sleeps, Wakes, Disabled, Taunted, Dazed, ClearsUp, HurtsItself, Paralysed,
-		InLove, HeldByLove,
+		InLove, HeldByLove, Eats,
 	};
 	Kind kind = Kind::Frozen;
 	std::uint8_t battler = 0;
@@ -475,6 +476,9 @@ struct Halt {
 	std::uint16_t move = 0;             // the move that came
 	std::uint16_t hp = 0;               // HurtsItself: what it has left
 	std::uint8_t other = kNoBattler;    // InLove: with whom
+	std::uint16_t item = 0;             // Eats, with the status bits that went and whether its confusion did
+	std::uint32_t cured = 0;
+	bool calmed = false;
 	bool operator==(const Halt &) const = default;
 };
 
@@ -632,10 +636,10 @@ struct Turn {
 		// steps before it, with a member left, and gives its experience here: `battler`, the fighter, has the HP it left.
 		// DryLoss and DryGain: Dry Skin in sun and in rain; LetGo: a hold ends; Perish: `count` is told, and at 0 it falls.
 		// Over: what `move` began is over, on battler `battler`'s side. Uproar: `count` turns left, 0 as it calms down.
-		// Foreseen: the turn's action `count` lands.
+		// Foreseen: the turn's action `count` lands. Cured: the battler's ability ended its status, the bits `cured`.
 		enum class Kind : std::uint8_t {
 			WeatherOn, WeatherOff, Gains, Wish, Sand, Hail, DryLoss, DryGain, Ring, Roots, Berry, Seed, Poison, Burn, Curse,
-			Hold, LetGo, Perish, Over, Uproar, Foreseen,
+			Hold, LetGo, Perish, Over, Uproar, Foreseen, Cured,
 		};
 		Kind kind = Kind::WeatherOn;
 		std::uint8_t battler = 0;
@@ -646,6 +650,7 @@ struct Turn {
 		std::uint8_t weather = 0;             // WeatherOn, WeatherOff: a Weather
 		std::uint16_t move = 0;               // Hold, LetGo: the move that holds; Over
 		std::uint8_t count = 0;               // Perish: before it falls; Uproar; Foreseen
+		std::uint32_t cured = 0;
 		bool operator==(const EndStep &) const = default;
 	};
 	std::vector<EndStep> ends{};

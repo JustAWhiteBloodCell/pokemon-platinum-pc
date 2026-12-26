@@ -44,7 +44,7 @@ PAIRS = {"reflect-safeguard": (REFLECT, SAFEGUARD), "mist-light": (MIST, LIGHT_S
          "safeguard-mist": (SAFEGUARD, MIST), "reflects": (REFLECT, REFLECT), "chant-mist": (LUCKY_CHANT, MIST),
          "gravity-safeguard": (GRAVITY, SAFEGUARD), "gravity-chant": (GRAVITY, LUCKY_CHANT)}
 BIDE, UPROAR, SPITE, FUTURE_SIGHT, ROAR, MAGNITUDE, RAIN_DANCE = 117, 253, 180, 248, 46, 222, 240
-SHED_SKIN, HYDRATION, PARALYSED, BADLY = 61, 93, 0x40, 0x80
+SHED_SKIN, HYDRATION, BURNED, FROZEN, ROCK_THROW = 61, 93, 0x10, 0x20, 88
 # A held berry by its item, and the move that gives what it cures.
 BERRIES = {"cheri": (149, 86), "chesto": (150, 147), "pecha": (151, 77), "rawst": (152, 261), "persim": (156, 109), "lum": (157, 86)}
 
@@ -67,8 +67,13 @@ CASES = {
 		("magnitude", MAGNITUDE, (1,), SPLASH), ("bide", BIDE, (1, 2, 3), TACKLE), ("uproar", UPROAR, (1, 2, 3, 5), SPLASH),
 		("spite", SPITE, (2,), TACKLE), ("future-sight", FUTURE_SIGHT, (1, 3), SPLASH), ("roar", ROAR, (1,), SPLASH)) for last in turns},
 	**{f"berry-{name}-{b}": (sides(move, 1)[b ^ 1], 0, {(b, ITEM): u16(item)}) for b in (0, 1) for name, (item, move) in BERRIES.items()},
-	**{f"shed-{k}": (((SPLASH, SPLASH),) * k, 0, {(0, ABILITY): bytes([SHED_SKIN]), (0, STATUS): u16(PARALYSED)}) for k in (1, 2, 3)},
-	"hydration": (((RAIN_DANCE, SPLASH),), 0, {(0, ABILITY): bytes([HYDRATION]), (0, STATUS): u16(PARALYSED)}),
+	# Both statuses at once under a Lum Berry, and a freeze under an Aspear Berry, there as the turn begins.
+	**{f"berry-two-{b}": (((SPLASH, SPLASH),), 0, {(b, ITEM): u16(157), (b, STATUS): u16(POISONED), (b, CONDITION): u16(3)}) for b in (0, 1)},
+	**{f"berry-aspear-{b}": (((SPLASH, SPLASH),), 0, {(b, ITEM): u16(153), (b, STATUS): u16(FROZEN)}) for b in (0, 1)},
+	**{f"shed-{b}-{move}": (((move, SPLASH) if b else (SPLASH, move),), 0, {(b, ABILITY): bytes([SHED_SKIN]), (b, STATUS): u16(POISONED)})
+	   for b in (0, 1) for move in (SPLASH, TACKLE, RAIN_DANCE, REFLECT, ROCK_THROW, WATER_GUN)},
+	**{f"hydration-{b}-{status}": (((RAIN_DANCE, SPLASH),), 0, {(b, ABILITY): bytes([HYDRATION]), (b, STATUS): u16(status)})
+	   for b in (0, 1) for status in (POISONED, BURNED)},
 	"in-rocks": (((SPLASH, STEALTH_ROCK), (IN, SPLASH)), 0, {}),
 	"in-rocks-pressure": (((SPLASH, STEALTH_ROCK), (IN, SPLASH)), 46, {}),
 	"in-layer-pressure": (((SPLASH, TOXIC_SPIKES), (IN, SPLASH)), 46, {}),

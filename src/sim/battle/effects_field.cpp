@@ -51,6 +51,7 @@ bool weatherAbility(Weather weather, std::uint8_t ability) {
 
 bool weatherRefused(Weather weather, std::uint8_t ability, bool doubles) {
 	const bool played = ability == Ability::DrySkin || ability == Ability::SwiftSwim || ability == Ability::SnowCloak ||
+	                    ability == Ability::Hydration ||
 	                    (ability == Ability::FlowerGift && !doubles);
 	return weatherAbility(weather, ability) && !played;
 }

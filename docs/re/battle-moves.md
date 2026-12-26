@@ -1775,13 +1775,16 @@ Growl or Leer, and for Magnemite and Ralts, six turns at 300 HP: 12 cases, 72 of
 
 ## Held items
 
-An item's hold effect and parameter are bytes 2 and 3 of its record (items.md). The engine plays five hold effects:
+An item's hold effect and parameter are bytes 2 and 3 of its record (items.md). The engine plays these hold effects:
 
 | Hold effect | Parameter | Items | Effect | Confidence |
 |---|---|---|---|---|
 | 0 | | 310 of the 468 items, among them every medicine, Repel, Escape Rope, the balls, the mail and the key items | nothing in battle: a party member given one fights as if it held nothing | `confirmed` for item 50, held by 2 trainer Pokémon; `likely` for the others, which no battle reads by its number |
 | 0x0D, a share | 25 | item 158 (Sitrus Berry, 52 trainers' Pokémon) | max HP x 25 / 100, at least 1 | |
 | 0x01, flat | 10 | item 155 (Oran Berry) | 10 HP | |
+| 0x05, 0x06, 0x07, 0x08, 0x09 | | items 149-153 | end paralysis, sleep, poison (Toxic's too), a burn, a freeze | (below) |
+| 0x0B | | item 156 | ends confusion | |
+| 0x0C | | item 157 | ends any of these, a status and confusion at once | |
 | 0x33 (Exp. Share), 0x42 (Lucky Egg) | | | act on the experience of a win (battle.md, Experience shared) and on nothing in a turn | `likely`: only turns that won were run |
 
 A berry heals at half the maximum HP or less (HP <= max / 2) and is used up; there is no draw. It is checked:
@@ -1791,7 +1794,7 @@ A berry heals at half the maximum HP or less (HP <= max / 2) and is used up; the
 
 | Rule | Value |
 |---|---|
-| Klutz and Embargo | stop it: the engine refuses an item with a hold effect held with Klutz, and Embargo is not played |
+| Klutz and Embargo | stop it (`likely`): the engine refuses an item with a hold effect held with Klutz |
 | The trainer AI | flags 0, 1 and 7 do not read these items, and its damage estimate has no term for them; flag 2's Thief block does (not played) |
 | After the battle | a berry used up by the player's Pokémon stays gone |
 | The battle screen | shows the heal ([battle-view.md](../design/battle-view.md), Held items) |
@@ -1810,6 +1813,22 @@ the same, 16 berries used up, after a hit and at the turn's end. The record hold
 |---|---|
 | a foe's Tackle brought it to half (1 case) | 0 |
 | not hit, or stayed above half (3 cases) | 158 |
+
+**A berry that cures a status** (`eatCures`) has another check: after every action of the turn, a switch and a sleeping battler's
+lost turn too, each battler standing eats the one that cures what it has, with no draw. So a battler with a status as the turn
+begins has it still if it acts first, and is well when anyone acted before it. It is used up as the others are. Two berries
+eaten after one action: their order on the screen is a `guess` (by place).
+
+`confirmed` by `battle_doubles.py`'s `cure-` cases: the status given by a move, by either side, or there as the first turn
+begins, and a switch before the holders act: 141
+of 145 turns the same in the engine. The two `cure-swap-` cases stop at the player's switch, which the replay does not take
+(O335).
+
+| Engine changed to | Of the 141, the turns that differ |
+|---|---|
+| no such berry | 35 |
+| the check after the turn's last action alone | 21 |
+| a draw for each berry eaten | 29 |
 
 ## Revenge and Avalanche
 

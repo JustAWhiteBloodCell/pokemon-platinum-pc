@@ -58,6 +58,12 @@ void losses() {
 	(void)runBeats(s, {});
 	PT_CHECK(s.shown.battlers[0].hp == 18 && s.shown.battlers[1].hp == 13 && s.entering[0].empty() && s.entering[1].empty());
 
+	// An ability that ended a status names itself and the status.
+	turn.ends = {{.kind = Step::Kind::Cured, .battler = 1, .hp = 15, .cured = sim::battle::kPoisoned}};
+	const auto cured = ended(state, turn, state).beats;
+	PT_CHECK(shownOf(cured) == (Shown{{K::Line, 718}}) && cured.front().cured == sim::battle::kPoisoned);
+	turn.ends = {{.kind = Step::Kind::Poison, .battler = 1, .hp = 13}, {.kind = Step::Kind::Burn, .battler = 0, .hp = 18}};
+
 	// With the battle scene OFF the animations and their sounds are left out.
 	apps::Pacing still;
 	still.move = still.moveNoScene;

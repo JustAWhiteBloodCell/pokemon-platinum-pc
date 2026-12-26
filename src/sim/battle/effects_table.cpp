@@ -510,7 +510,7 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 	Battler &self = s.battlers[who];
 	self.condition &= ~kDestinyBond;  // the bond ends as its holder acts, before any check (battle-moves.md, Destiny Bond)
 	const auto told = [&](Halt::Kind kind, std::uint16_t hp = 0, std::uint8_t other = kNoBattler) {
-		turn.halts.push_back({kind, who, turn.actions.size(), id, hp, other});
+		turn.halts.push_back({.kind = kind, .battler = who, .before = turn.actions.size(), .move = id, .hp = hp, .other = other});
 	};
 	const bool confused = (self.condition & kConfusionTurns) != 0, biding = (self.condition & kBideTurns) != 0;
 	if (biding && (confused || (self.status & (kSleepTurns | kFreezeBit)) != 0)) {

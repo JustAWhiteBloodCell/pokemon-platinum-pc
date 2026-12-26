@@ -493,7 +493,8 @@ void freezeChance() {
 	PT_CHECK(frozen(raw(Type::Normal)) && !frozen(raw(Type::Ice)));
 }
 
-// Will-O-Wisp (battle-moves.md, Will-O-Wisp): a burn; Synchronize passes it back; a Fire type is refused.
+// Will-O-Wisp (battle-moves.md, Will-O-Wisp): a burn; Synchronize passes it back, and Thunder Wave's paralysis; a Fire type
+// is refused.
 void willOWisp() {
 	Data d = data();
 	constexpr std::uint16_t kWispMove = 96;  // not the ROM's number
@@ -504,6 +505,17 @@ void willOWisp() {
 	s.battlers[1].ability = raw(Ability::Synchronize);
 	auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
 	PT_CHECK(t && s.battlers[1].status == kBurned && s.battlers[0].status == kBurned);
+	d.moves[kWispMove].effect = raw(Effect::Paralyse);
+	for (const std::uint32_t own : {0u, kBurned}) {
+		BattleState w = four(20, 10, 19, 9, 0x3157);
+		w.battlers[0].moves = {kWispMove, 0, 0, 0};
+		w.battlers[0].status = own;
+		w.battlers[2].moves = {45, 0, 0, 0};
+		w.battlers[1].ability = raw(Ability::Synchronize);
+		PT_CHECK(step(w, {.player = {Choice{0, 1}, Choice{0, 1}}}, d) && w.battlers[1].status == kParalysed);
+		PT_CHECK(w.battlers[0].status == (own != 0 ? own : kParalysed));
+	}
+	d.moves[kWispMove].effect = raw(Effect::WillOWisp);
 	BattleState f = four(20, 10, 19, 9, 0x3157);
 	f.battlers[0].moves = {kWispMove, 0, 0, 0};
 	f.battlers[1].types = {raw(Type::Fire), raw(Type::Fire)};

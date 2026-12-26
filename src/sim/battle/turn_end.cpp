@@ -3,6 +3,7 @@
 
 #include "sim/battle/turn_internal.h"
 #include "sim/battle/ai.h"
+#include "sim/battle/cures.h"
 
 #include <algorithm>
 #include <array>
@@ -29,8 +30,9 @@ constexpr std::array<WeatherLoss, 2> kWeatherLosses{{
 // The weather's step at the turn's end, before every battler's (battle-moves.md, Sandstorm; Sunny Day; Rain
 // Dance and Hail): its count falls, and at 0 it stops; else sand and hail take a sixteenth of the maximum HP,
 // at least 1, from each battler standing that is not of a type spared and has neither the sheltering ability
-// nor Magic Guard. A faint from it is refused. Sun and rain hurt nobody but Dry Skin's holders (drySkinStep); the
+// nor Magic Guard. A faint from it is refused. Sun and rain hurt nobody but Dry Skin's holders (weatherAbilities); the
 // other abilities that work in a weather are refused while it is up.
+// The abilities that act in a weather, by speed. Hydration in rain (battle.md, Shed Skin and Hydration).
 // Dry Skin at the turn's end (battle.md, Abilities): in sun a standing holder not underground or under water loses an
 // eighth of its maximum HP, at least 1; in rain a holder below its maximum heals an eighth, at least 1. A faint from
 // it is refused.
@@ -64,9 +66,12 @@ void sidesRunOut(BattleState &state, Turn &turn) {
 	}
 }
 
-Result<void> drySkinStep(BattleState &state, Weather w, const Data &data, Turn &turn, std::span<const std::uint8_t> order) {
+Result<void> weatherAbilities(BattleState &state, Weather w, const Data &data, Turn &turn, std::span<const std::uint8_t> order) {
 	for (const std::uint8_t b : order) {
 		Battler &x = state.battlers[b];
+		if (w == Weather::Rain) {
+			cureByAbility(state, b, Ability::Hydration, turn);
+		}
 		if (x.ability != Ability::DrySkin || x.hp == 0) {
 			continue;
 		}
@@ -116,7 +121,7 @@ Result<void> weatherStep(BattleState &state, const Data &data, Turn &turn, std::
 	}
 	const auto *loss = std::ranges::find(kWeatherLosses, w, &WeatherLoss::weather);
 	if (loss == kWeatherLosses.end()) {
-		return drySkinStep(state, w, data, turn, order);
+		return weatherAbilities(state, w, data, turn, order);
 	}
 	for (const std::uint8_t b : order) {
 		Battler &x = state.battlers[b];
@@ -336,15 +341,6 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 	const auto ended = [&] {
 		return state.count == kSides ? !(standing(state, 0) && standing(state, 1)) && battleEnds(state) : sideOut(state);
 	};
-	// An ability that acts with a status gained this turn, as Shed Skin's draw here (battle.md, Abilities).
-	for (std::uint8_t b = 0; b < state.count; ++b) {
-		if (standing(state, b) && !abilityPlayed(state.battlers[b], state.count == kDoubleCount)) {
-			if (auto r = unmeasured(data, std::format("battle: ability {} with a status is not played",
-			    state.battlers[b].ability)); !r) {
-				return r;
-			}
-		}
-	}
 	sidesRunOut(state, turn);
 	// Wish's heal, by place, before the weather's step (battle-moves.md, Wish): the battler there now heals; a
 	// fainted one does not, and the wish ends.
@@ -406,6 +402,7 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 				++x.stages[Speed];
 			}
 		}
+		cureByAbility(state, b, Ability::ShedSkin, turn);
 		// The held items' check comes after Aqua Ring, before the losses (battle-moves.md, Held items).
 		if (const std::uint16_t healed = heldHeal(state, b, data); healed > 0) {
 			turn.berried[b] = static_cast<std::uint16_t>(turn.berried[b] + healed);
@@ -698,6 +695,7 @@ Result<void> closeFallen(BattleState &state, const Data &data, Turn &turn) {
 
 // The turn's end after every battler acted: end-of-turn effects, the sorts the game makes, and a replacement wait.
 Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
+	eatCures(state, data, turn);
 	const std::array<bool, 4> stood{standing(state, 0), standing(state, 1), standing(state, 2), standing(state, 3)};
 	const auto order = sortBySpeed(state);
 	// The end-of-turn effects come after the first sort: Future Sight's accuracy draw falls between the two
