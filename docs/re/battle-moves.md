@@ -2458,13 +2458,14 @@ Source of this table: `~/pt-explainer/out/effect-100.txt`.
 | The last move | the one Mimic reads (ctx+0x307C + 2 x battler) |
 | Last move 0 | after a battler comes in, and after an action that ran no move (asleep, frozen, flinched, fully paralysed, recharging), which the engine plays (`likely`: no record turned on it) |
 | After the battle | the lost PP stays |
+| The target's move, chosen before Spite took its last PP | does not run: no PP, no accuracy or damage draw, one pass; the last move becomes 0 |
 | AI | scores it as a status move: the sound load under flag 0, nothing under flags 1, 2 and 7 |
 
 `confirmed`:
 
 | Cases | Set-up | Result |
 |---|---|---|
-| `battle_doubles.py`'s spite | Spite beside Tackle and Tackle beside Spite for the player battlers against Tackle and Growl or Leer, and for Magnemite and Ralts with the same against Tackle in both slots, eight turns at 300 HP | 12 cases, 93 of 93 turns played the same, 3 refused where a move ran out of PP (Struggle is not played) |
+| `battle_doubles.py`'s spite | Spite beside Tackle and Tackle beside Spite for the player battlers against Tackle and Growl or Leer, and for Magnemite and Ralts with the same against Tackle in both slots, eight turns at 300 HP | 12 cases, 96 of 96 turns the same, two of them with a move that lost its last PP before it ran |
 | `battle_turns.py`'s spite2 | flag 2 has no block for it (`~/pt-explainer/out/effect-100.txt`): Spite beside Tackle under flags 0x07, four turns | 7 cases, 28 of 28 turns the same |
 
 | The spite cases with the engine changed | Turns |
@@ -2472,8 +2473,8 @@ Source of this table: `~/pt-explainer/out/effect-100.txt`.
 | 3 PP taken | 52 of them differ |
 | without the pass when it takes | 50 differ |
 
-**Not measured:** the last move after an action that ran no move; a single battle, which plays it the same way
-(`likely`); the AI under flag 3 and past flags 0, 1, 2 and 7 (refused).
+**Not measured:** the last move after an action that ran no move; in a single battle a move that lost its last PP before
+it ran (refused), the rest of which plays the same way (`likely`); the AI under flag 3 and past flags 0, 1, 2 and 7 (refused).
 
 ## Taunt
 

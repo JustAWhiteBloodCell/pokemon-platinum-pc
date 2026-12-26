@@ -92,11 +92,16 @@ class Case(NamedTuple):
 	aim_first: bool = False   # both player battlers aim at battler 1 while it stands, by touches, not A
 	idle: int = IDLE   # frames with no draw that end the record: more where faints and experience follow the last draw
 	bags: tuple = ()   # each foe's trainer's bag items, up to four, written into the AI's work area (set_bags)
+	led: tuple = ()   # from led_state(): (battler, ability) written at the battle's start, so its opening plays it
 	swaps: tuple = ()   # these player battlers give their places to the third member, then the fourth, in the first turn; with `three`
 
 
 def fight_state(fight: tuple) -> str:
 	return "multi-" + "-".join(map(str, fight)) + "-interp.dst"
+
+
+def led_state(led: tuple) -> str:
+	return "doubles-led" + "".join(f"-{b}-{ability}" for b, ability in led) + "-interp.dst"
 
 
 def u16(v: int) -> bytes:
@@ -1693,6 +1698,11 @@ CASES.update({f"trace-{name}-{k}": Case(
 	(0x6E000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 3,
 	{**TOUGH, **{(b, ABILITY): bytes([held]) for b, held in at.items()}}, whole_hp=True)
 	for i, (name, at) in enumerate(TRACE_AT.items()) for k in range(6 if name in ("pick", "both", "foe") else 2)})
+FEARED = ((1, 22), (3, 22))
+CASES.update({f"trace-led-fear-{k}": Case(
+	(0x6F000000 + 0x2F4051F * k) & 0xFFFFFFFF, 3,
+	{**TOUGH, (0, ABILITY): bytes([36]), **{(b, ABILITY): bytes([held]) for b, held in FEARED}}, whole_hp=True, led=FEARED)
+	for k in range(2)})
 MONEY = BLOCK0 + 0x7C   # the player's money (saves.md): read at the case's start and end, for the prize
 
 MULTI = False   # the case being run is a multi battle's
@@ -1848,30 +1858,35 @@ def start(n: Nds, three: bool, multi: bool = False, forest: bool = False, barry:
 
 
 def make_state(rom: str, three: bool, multi: bool = False, forest: bool = False, barry: bool = False,
-               pair: bool = False, fight: tuple | None = None) -> None:
+               pair: bool = False, fight: tuple | None = None, led: tuple = ()) -> None:
 	n = Nds(rom, jit=False, battery=ROOT / ".harness/battery/field_timing")
 	start(n, three or pair, multi, forest, barry, pair, fight)
 	begin = WORK / "doubles-begin.dst"
 	WORK.mkdir(parents=True, exist_ok=True)
+	if led:
+		n.run(2)
+		for b, ability in led:
+			n.write(BATTLERS + BATTLER_SIZE * b + ABILITY, bytes([ability]))
 	n.save(begin)
 	begun = n.frame
 	first = []
 	n.hook("write", BATTLE_RNG, lambda a, s: first.append(n.frame) if not first and n.register("r14") == FIRST_CHOICE
 	       else None, size=4)
-	while not first and n.frame - begun < 3000:
+	while not first and n.frame - begun < 9000:
 		n.run(1)
 	n.hook("write", BATTLE_RNG, None)
 	if not first:
-		sys.exit("battle_doubles: no enemy choice in 3000 frames")
+		sys.exit("battle_doubles: no enemy choice in 9000 frames")
 	n.load(begin)
 	n.run(first[0] - begun - LEAD)
 	species = [n.u16(BATTLERS + BATTLER_SIZE * i) for i in range(4)]
 	if 0 in species:
 		sys.exit(f"battle_doubles: battlers not set {LEAD} frames before the first choice: {species}")
-	name = fight_state(fight) if fight else STATEP if pair else STATEF if forest else STATEB if barry \
+	name = led_state(led) if led else fight_state(fight) if fight else STATEP if pair else STATEF if forest else STATEB if barry \
 		else STATEM if multi else STATE3 if three else STATE
 	n.save(STATES / name)
-	print(f"saved {name}: {first[0] - begun - LEAD} frames after the battle's script started; species {species}")
+	print(f"saved {name}: {first[0] - begun - LEAD} frames after the battle's script started; species {species}",
+	      [battler_line(n, b) for b in range(4)] if led else "")
 	n.close()
 
 
@@ -1880,7 +1895,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]
 	MULTI = case.multi
 	n = Nds(rom, jit=False)
-	n.load(STATES / (fight_state(case.fight) if case.fight else STATEP if case.pair else STATEF if case.forest
+	n.load(STATES / (led_state(case.led) if case.led
+	                 else fight_state(case.fight) if case.fight else STATEP if case.pair else STATEF if case.forest
 	                 else STATEB if case.barry else STATEM if case.multi else STATE3 if case.three else STATE))
 	for (who, offset), data in case.edits.items():
 		if who == 2 and case.three and offset in (MOVES, PP):
@@ -2135,6 +2151,8 @@ def main() -> None:
 	s.add_argument("--pair", action="store_true", help=f"save {STATEP}, two single trainers with no partner")
 	s.add_argument("--fight", type=int, nargs=3, metavar=("PARTNER", "FOE1", "FOE2"),
 	               help="save fight_state(), a multi battle of these trainers")
+	s.add_argument("--led", type=int, nargs="+", default=[], metavar="BATTLER ABILITY",
+	               help="save led_state(): abilities, by battler, that the opening plays")
 	r = sub.add_parser("record")
 	r.add_argument("rom")
 	r.add_argument("--out", type=Path, default=WORK / "doubles.txt")
@@ -2151,7 +2169,7 @@ def main() -> None:
 	a = p.parse_args()
 	if a.command == "state":
 		make_state(a.rom, a.three, a.multi or a.forest or a.barry or a.fight is not None, a.forest, a.barry, a.pair,
-		           a.fight)
+		           a.fight, tuple(zip(a.led[::2], a.led[1::2])))
 	elif a.command == "companion":
 		companion(a.rom)
 	elif a.command == "bags":

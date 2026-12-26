@@ -27,6 +27,7 @@ using namespace pt::sim::battle;
 
 constexpr unsigned kLockMarkShift = 3, kLockMarks = 0x18;  // the target's move-effect word, bits 3-4
 using formats::move::Move;
+constexpr std::string_view kOpeningDraw = "0224c6d5";  // the caller of a turn's four opening draws
 
 // The record battle_doubles.py writes: per case, the four battlers, then per turn the generator before it, the slots
 // and targets chosen, its draws and the four battlers after.
@@ -39,6 +40,7 @@ struct Recorded {
 		std::array<Battler, 4> battlers{};
 		std::uint32_t drawn = 0;  // how many draws the game made
 		std::vector<std::uint8_t> passed;  // the battlers whose action a pass closed, in order
+		bool began = false;       // the turn's opening draws are among them
 	};
 	std::string name;
 	std::array<std::optional<std::uint16_t>, 4> left{};  // a player battler's HP in the party after the battle
@@ -146,6 +148,7 @@ std::vector<Recorded> readRecord(const char *path) {
 			Recorded::After &turn = out.back().turns.back();
 			for (std::string draw; in >> draw;) {
 				turn.drawn += !draw.starts_with("call:") && !draw.starts_with("spent:");
+				turn.began |= draw.starts_with(kOpeningDraw);
 				// A pass's draws name the battler that acts: "0225b88f:2:0".
 				constexpr std::string_view kPassDraw = "0225b88f:";
 				if (draw.starts_with(kPassDraw) && draw.size() > kPassDraw.size()) {
@@ -208,7 +211,7 @@ void gamesTurns() {
 	PT_CHECK(d.has_value() && d->trainers.size() > kVeilstoneFoes[1]);
 	if (!d || d->trainers.size() <= kVeilstoneFoes[1])
 		return;
-	std::size_t played = 0, same = 0, refused = 0, levels = 0, choices = 0, retargets = 0, spread = 0, misses = 0, criticals = 0,
+	std::size_t played = 0, same = 0, refused = 0, unfinished = 0, levels = 0, choices = 0, retargets = 0, spread = 0, misses = 0, criticals = 0,
 	            faints = 0, threes = 0, replacements = 0, unrecordedReplacements = 0, swaps = 0, ordered = 0,
 	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, flinches = 0, statuses = 0, residuals = 0, squeezes = 0, drops = 0, bides = 0, inflicted = 0, strikes = 0, slept = 0, frozen = 0;
 	for (const Recorded &r : readRecord(path)) {
@@ -263,6 +266,10 @@ void gamesTurns() {
 		BattleState carried{.kind = Kind::Trainer, .count = 4};
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
+			if (!want.began && k + 1 == r.turns.size()) {
+				++unfinished;  // the recorder's A stayed on a barred move until it gave up: the game played no turn
+				continue;
+			}
 			BattleState s{.kind = Kind::Trainer, .count = 4};
 			s.trapper = carried.trapper;
 			s.stored = carried.stored;
@@ -556,6 +563,7 @@ void gamesTurns() {
 				std::printf("battle_doubles_test: %s turn %zu differs:%s\n", r.name.c_str(), k + 1, why.c_str());
 		}
 	}
+	std::printf("battle_doubles_test: %zu recorded choices without a turn\n", unfinished);
 	std::printf("battle_doubles_test: %zu of %zu recorded turns the same, %zu refused; %zu levels gained, "
 	            "%zu enemy choices, %zu "
 	            "retargets, %zu spread hits, %zu misses, %zu critical hits, %zu faints, %zu turns with a battler down, "

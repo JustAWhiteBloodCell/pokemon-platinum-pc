@@ -2104,7 +2104,8 @@ The steps, each with integer division:
 4. each chart factor ÷ 10
 
 - There is no random factor and no critical hit. A status move scores 0, and a move of power 1 is skipped.
-- Weather, screens, Flash Fire, Adaptability, Normalize, Levitate and held items change it in the explainer's reading
+- A Ground move at an opponent with Levitate scores 0. `confirmed`: Spear Pillar's 4 `spear-weak` turns with such a pick.
+- Weather, screens, Flash Fire, Adaptability, Normalize and held items change it in the explainer's reading
   (`likely`); the engine refuses those.
 - The game keeps the estimate in a byte: the damage is cut to its low 8 bits before the same-type bonus and the chart,
   and the result again after them, so a hit past 255 wraps (`~/pt-explainer/out/partner-pick-607.txt`). `confirmed`
@@ -2891,6 +2892,12 @@ compares only the holder's gender and the attacker's (`likely`, `~/pt-explainer/
 both player battlers against the foes' Tackle, at 999 HP: 48 cases, 288 of 288 turns the same.
 With the touch abilities not acting in doubles, 60 of 288 (run while the next section's 39 turns were refused).
 
+### The touch at a move of several strikes
+
+A touch ability acts after each strike that deals damage, before that strike's pass, with its usual draw. `confirmed` for
+Cute Charm in a double battle: `veilstone3` turns 5 to 8, two of them with such a strike. For the other touch abilities
+and in a single battle it is `likely`, the same step. Refused: a user put to sleep between two strikes.
+
 ### Synchronize after a touch
 
 When a touch ability gives a toucher with Synchronize poison, a burn or paralysis, the ability's holder takes the same
@@ -3025,7 +3032,7 @@ with Limber, already burned, at 5 HP and with Gust (16, no touch): 38 cases, 194
 | Limber not read | 121 of 128 |
 | Gust touching | 0 of 8 |
 
-Refused, as not measured: Static after a strike of a multi-hit move, fixed damage, Bide, Beat Up or U-turn. A
+Refused, as not measured: Static after fixed damage, Bide, Beat Up or U-turn. A
 toucher with Synchronize: Synchronize after a touch. In a double battle: The touch abilities in a double battle.
 
 ### The touch as the holder faints
@@ -3159,11 +3166,11 @@ Refused, as not measured: a pinch boost beside it, Future Sight's damage and the
 | the AI | a trainer's Pokémon with Tackle and Growl, or Tackle and Hyper Voice, under flag 0x01 at the player made a Whismur (Soundproof alone) | 44 of 44 played turns | without the -10: 28 of 39; Hyper Voice on the AI's list: 32 of 42 |
 | `battle_doubles.py`'s sound | Soundproof on one foe against the player battlers' Hyper Voice and Growl or Supersonic | 8 cases, 48 of 48 turns | Soundproof not acting in doubles: 0 of 48 |
 
-At a Turtwig given Soundproof the AI chose Growl, so the battler's ability is not read.
+At a Turtwig given Soundproof the AI chose Growl, so the battler's ability is not read. The same holds for the other
+abilities a load reads: where nothing is drawn the AI takes the one shown, one it always knows, else the species' one.
+`confirmed` for Soundproof given to the player's battlers: `battle_doubles.py`'s sound-mine cases, all turns the same.
 
-Refused, as not measured: the AI at a battler whose ability is not its species' one, where either is Soundproof (the
-sound-mine cases, Soundproof given to the player battlers). Heal Bell and Perish Song, which read it too, are not
-played.
+Refused, as not measured: Heal Bell with a holder on the user's side.
 
 ### Pressure
 

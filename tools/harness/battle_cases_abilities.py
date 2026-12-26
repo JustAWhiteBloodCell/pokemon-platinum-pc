@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from battle_case import (ABILITY, BURNED, Case, CONDITION, CONFUSE_RAY, CUTE_CHARM, FEMALE_FOE, FOE_TACKLE,  # noqa: E402
-                         GROWL, GUST, HAIL, HEATPROOF, HELD_ITEM, HP, HUGE, LEVEL, LEVITATE, LIMBER, LONG, MALE, MALE_FOE, MAX_HP,
+                         GROWL, GUST, HAIL, HEATPROOF, HELD_ITEM, HP, HUGE, LEVEL, LEVITATE, led_state, LIMBER, LONG, MALE, MALE_FOE, MAX_HP,
                          MEGA_KICK, MUD_SLAP, NO_GUARD, OBLIVIOUS, OWN_TEMPO, PAIR, player_move, ROLE_PLAY, RUN_AWAY, SLOWPOKE,
                          SOLID, SPEED, STATIC, TRAINER, TYPES, u16, WILD)
 
@@ -615,6 +615,9 @@ CASES.update({
 	   for name, mine, foe in (("seed", SPLASH, 388), ("role", ROLE_PLAY, 33)) for k in range(2)},
 })
 
+# The leads' abilities of led_state()'s states, which `battle_turns.py led` makes.
+LED = ({1: 22}, {1: 108}, {0: 22})
+
 # Trace (battle.md, Trace). `trace-in`: the player's Geodude comes in with it against a foe that holds each ability;
 # `trace-set`: it is written at the first choice, so the turn's first pass finds it; `trace-foe`: the trainer's Pokémon
 # has it; `trace-next`: the foe's ability cannot be copied, then a foe with one that can comes in.
@@ -635,6 +638,17 @@ CASES.update({
 	                                    (1, 0x2C): bytes([35, 0])}, flags=FLAG_ZERO)
 	   for who, side, base in (("set", 0, 0x62000000), ("foe", 1, 0x63000000))
 	   for i, name in enumerate(("static", "drizzle", "intimidate", "pressure", "forewarn")) for k in range(2)},
+	# The same with the foe's ability there from the battle's start, so its opening has played it (LED's states).
+	**{f"trace-led-in-{name}-{k}": Case(led_state({1: TRACED[name]}), (0x65000000 + 0x3D4C5B7 * k + 0x51F2B3 * i) & 0xFFFFFFFF,
+	                                    None, 4, {**FOE_HUGE, (1, 0x0C): u16(33) + u16(0), (1, 0x2C): bytes([35, 0])},
+	                                    switch="turn1", player_hp=(400, 400), mine=((GEODUDE, (SPLASH,), TRACE),),
+	                                    flags=FLAG_ZERO)
+	   for i, name in enumerate(("intimidate", "forewarn")) for k in range(2)},
+	**{f"trace-led-{who}-intimidate-{k}": Case(led_state({1 - side: INTIMIDATE}),
+	                                           (0x66000000 + 0x3D4C5B7 * k + 0x51F2B3 * side) & 0xFFFFFFFF, None, 4,
+	                                           {**SEEN, **player_move(33), (side, ABILITY): bytes([TRACE]),
+	                                            (1, 0x0C): u16(33) + u16(0), (1, 0x2C): bytes([35, 0])}, flags=FLAG_ZERO)
+	   for who, side in (("set", 0), ("foe", 1)) for k in range(2)},
 	**{f"trace-next-{k}": Case(TRAINER, (0x64000000 + 0x3D4C5B7 * k) & 0xFFFFFFFF, None, 5,
 	                           {**LONG, **player_move(33, 35), (0, ABILITY): bytes([TRACE]), (1, ABILITY): bytes([121]),
 	                            (1, HP): u16(5), (1, LEVEL): bytes([2]), (1, 0x0C): u16(33) + u16(0)},

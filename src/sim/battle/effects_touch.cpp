@@ -222,8 +222,8 @@ Result<void> touched(Context &c, std::uint8_t target, const Action &a) {
 	return done;
 }
 
-// A touch of a holder in kTouches on a path whose order is not measured: a strike of a multi-hit move, fixed
-// damage, Bide, Beat Up or U-turn (battle.md, Abilities).
+// A touch of a holder in kTouches on a path whose order is not measured: fixed damage, Bide, Beat Up or U-turn
+// (battle.md, Abilities).
 Result<void> touchUnmeasured(const Context &c, std::uint8_t target) {
 	if (touchOf(c.state.battlers[target]) != nullptr && (c.move.flags & kContact) != 0) {
 		return fail("battle: a touch ability after this kind of hit is not measured");

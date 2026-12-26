@@ -561,6 +561,88 @@ void touchReturned() {
 	PT_CHECK(returned > 0);
 }
 
+// A touch ability at a move of several strikes (battle.md, The touch at a move of several strikes): a draw for each strike
+// until the user has the status.
+void touchEachStrike() {
+	Data d = data();
+	constexpr std::uint16_t kTwice = 90;  // not the ROM's number
+	constexpr std::uint32_t kSeeds = 60;
+	d.moves[kTwice] = d.moves[33];
+	d.moves[kTwice].effect = raw(Effect::DoubleHit);
+	d.moves[kTwice].flags |= kContact;
+	std::uint32_t touched = 0;
+	for (std::uint32_t seed = 0; seed < kSeeds; ++seed) {
+		const auto run = [&](Ability holder) {
+			BattleState s = four(20, 10, 19, 9, 0x2B170000 + seed * 0x1F3D);
+			s.battlers[0].moves = {kTwice, 0, 0, 0};
+			s.battlers[2].moves = s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
+			s.battlers[1].hp = s.battlers[1].maxHp = 999;
+			s.battlers[1].ability = raw(holder);
+			PT_CHECK(step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value());
+			return s;
+		};
+		const BattleState hurt = run(Ability::Static);
+		touched += hurt.battlers[0].status == kParalysed ? 1u : 0u;
+		PT_CHECK(run(Ability::Overgrow).battlers[0].status == 0);
+	}
+	// Two chances of 30 in 100: 51 in 100, where one alone gives 30.
+	PT_CHECK(touched > kSeeds * 2 / 5 && touched < kSeeds * 7 / 10);
+}
+
+// A move whose last PP Spite took since it was chosen (battle-moves.md, Spite) does not run: nobody is hurt.
+void spentBySpite() {
+	Data d = data();
+	constexpr std::uint16_t kSpiteMove = 92;  // not the ROM's number
+	d.moves[kSpiteMove] = mv(raw(Effect::Spite), raw(MoveKind::Status), 0, raw(Target::Chosen));
+	BattleState s = four(20, 10, 19, 9, 0x5B17);
+	s.battlers[0].moves = {kSpiteMove, 0, 0, 0};
+	s.battlers[2].moves = s.battlers[3].moves = {45, 0, 0, 0};
+	s.battlers[1].moves = {33, 0, 0, 0};
+	s.battlers[1].pp = {4, 0, 0, 0};
+	s.used[1] = 33;
+	const auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(t.has_value() && s.battlers[1].pp[0] == 0 && s.used[1] == 0);
+	PT_CHECK(s.battlers[0].hp == s.battlers[0].maxHp && s.battlers[2].hp == s.battlers[2].maxHp);
+}
+
+// Heal Bell by the player's partner in a multi battle (battle-doubles.md, Heal Bell): played with nobody to cure on its
+// side, refused with one.
+void partnersHealBell() {
+	Data d = data();
+	constexpr std::uint16_t kBell = 94;  // not the ROM's number
+	d.moves[kBell] = mv(raw(Effect::HealBell), raw(MoveKind::Status), 0, raw(Target::UserSide));
+	d.moves[kBell].accuracy = 0;
+	for (const std::uint32_t status : {std::uint32_t{0}, kPoisoned}) {
+		BattleState s = four(20, 10, 19, 9, 0xBE11);
+		s.multi = true;
+		s.aiFlags = s.partnerFlags = 0;
+		s.battlers[2].moves = {kBell, 0, 0, 0};
+		s.battlers[0].status = status;
+		const auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		PT_CHECK(t.has_value() == (status == 0));
+	}
+}
+
+// The AI's load of a species with one ability reads that one, not the battler's own (battle.md, Soundproof).
+void speciesGuess() {
+	Data d = data();
+	constexpr std::uint16_t kGrowl = 45;
+	const auto score = [&](Ability species, Ability own) {
+		d.species[1].abilities = {raw(species), 0};
+		BattleState s = four(20, 10, 19, 9, 0x50F7);
+		s.aiFlags = aiFlag::mask(aiFlag::Bit::Basic);
+		s.battlers[1].moves = {kGrowl, 0, 0, 0};
+		s.battlers[0].species = 1;
+		s.battlers[0].ability = raw(own);
+		const auto aim = bestAgainst(s, 1, 0, d);
+		PT_CHECK(aim.has_value());
+		return aim ? aim->score : 0;
+	};
+	const int plain = score(Ability::Overgrow, Ability::Overgrow);
+	PT_CHECK(score(Ability::Overgrow, Ability::Soundproof) == plain);
+	PT_CHECK(score(Ability::Soundproof, Ability::Overgrow) == plain - 10);
+}
+
 // Dig in a double battle (battle-doubles.md, Bounce and Dig): the second turn strikes the target chosen on the
 // first; a foe's Growl at the battler underground misses it.
 void digDoubles() {

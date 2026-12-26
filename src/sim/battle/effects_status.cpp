@@ -347,14 +347,20 @@ Result<bool> inflict(Lcg &rng, Battler &target, const Move &move, const formats:
 
 // Heal Bell (battle-moves.md, Heal Bell): no test that it fails; the user's status word is cleared, in a double
 // battle the partner's too (battle-doubles.md, Heal Bell), then each member of its party off the field; two passes,
-// as Refresh when it cures. Not the player's side, whose bench the battle does not hold, nor a multi battle's.
+// as Refresh when it cures. Not the player's side, whose bench the battle does not hold, nor a multi battle's
+// but its partner's with nobody to cure.
 Result<void> playHealBell(Context &c) {
 	BattleState &s = c.state;
-	if (c.who % kSides == 0 || twoFoes(s)) {
-		return fail("battle: Heal Bell by the player's side or against two trainers is not measured");
-	}
 	const auto partner = static_cast<std::uint8_t>(c.who ^ kSides);
 	const bool beside = s.count == kDoubleCount && s.battlers[partner].hp != 0;
+	if (c.who % kSides == 0 || twoFoes(s)) {
+		// Of these only the player's partner is measured, with nobody to cure (battle-doubles.md, Heal Bell).
+		const auto sick = [](const Battler &b) { return b.status != 0; };
+		const auto bench = std::span(s.partnerReserve).first(std::min<std::size_t>(s.partnerReserves, s.partnerReserve.size()));
+		if (!s.multi || c.who != kSides || sick(s.battlers[c.who]) || sick(s.battlers[partner]) || std::ranges::any_of(bench, sick)) {
+			return fail("battle: Heal Bell by the player's side or against two trainers is not measured");
+		}
+	}
 	if (s.battlers[c.who].ability == Ability::Soundproof ||
 	    (beside && s.battlers[partner].ability == Ability::Soundproof)) {
 		return fail("battle: Heal Bell with Soundproof is not measured");
@@ -363,7 +369,7 @@ Result<void> playHealBell(Context &c) {
 	if (beside) {
 		s.battlers[partner].status = 0;
 	}
-	for (std::uint8_t i = 0; i < s.reserves; ++i) {
+	for (std::uint8_t i = 0; i < s.reserves && c.who % kSides != 0; ++i) {
 		s.reserve[i].status = 0;
 	}
 	pass(s);  // its message, with a status to cure or none

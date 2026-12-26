@@ -372,8 +372,13 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	const bool fleeing = m.effect == Effect::Teleport && state.kind == Kind::Wild && who == 1;
 	if (!biding && !rolling && !struggling && !landing && !fleeing) {  // Struggle spends no PP (battle-moves.md, Struggle)
 		if (self.pp[spent] == 0) {
-			return fail(std::format("battle: move {} chosen from slot {} while slot {} holds it without PP is not "
-			                        "measured", id, choice.slot, spent));
+			if (state.count != kDoubleCount) {
+				return fail(std::format("battle: move {} chosen from slot {} while slot {} holds it without PP is not "
+				                        "measured", id, choice.slot, spent));
+			}
+			state.used[who] = 0;
+			pass(state);  // Spite took the last PP since the choice: the move does not run (battle-moves.md, Spite)
+			return {};
 		}
 		auto extra = pressured(state, who, m, choice.target);
 		if (!extra) {

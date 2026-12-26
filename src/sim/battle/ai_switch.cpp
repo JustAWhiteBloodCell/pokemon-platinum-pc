@@ -445,6 +445,9 @@ constexpr std::uint32_t kScoreByte = 0xFF;
 // The damage the trainer's AI expects a move to deal (battle.md, The trainer's next Pokémon): the fainted battler's
 // level, stats, stages and types, the opponent's, no random factor and no critical hit, kept in a byte.
 std::uint32_t matchupEstimate(const Battler &attacker, const Battler &defender, const Move &move, const TypeTable &types) {
+	if (move.type == Type::Ground && defender.ability == Ability::Levitate) {
+		return 0;
+	}
 	const bool physical = move.kind == MoveKind::Physical;
 	const std::uint64_t attack =
 		staged(physical ? attacker.attack : attacker.spAttack, attacker.stages[physical ? Attack : SpAttack]);
@@ -526,10 +529,10 @@ Result<std::size_t> nextMember(std::span<const Battler> party, const Battler &fa
 		return fail("battle: no member of the trainer's party can fight");
 	}
 	if (!holdPlayed(fainted.item, data) || !holdPlayed(opponent.item, data) || fainted.ability == Ability::Adaptability || fainted.ability == Ability::Normalize ||
-	    opponent.ability == Ability::Levitate || fainted.stages[Attack] > kMaxStage || fainted.stages[SpAttack] > kMaxStage ||
+	    fainted.stages[Attack] > kMaxStage || fainted.stages[SpAttack] > kMaxStage ||
 	    opponent.stages[Defence] > kMaxStage || opponent.stages[SpDefence] > kMaxStage) {
-		return fail("battle: the trainer's estimate with a held item, Adaptability, Normalize, Levitate or a stage above "
-		            "12 is not played");
+		return fail("battle: the trainer's estimate with a held item, Adaptability, Normalize or a stage above 12 "
+		            "is not played");
 	}
 	for (const Battler &b : party) {
 		for (const std::uint16_t m : b.moves) {

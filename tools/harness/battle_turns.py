@@ -34,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from battle_force import BATTLE_RNG, BATTLER_SIZE, BATTLERS, force_enemy, STATES  # noqa: E402
 from nds import jobs, lcg_draws, Nds, ROOT  # noqa: E402
 from battle_doubles import COUNTERS, growth, IVS, MOVE_EFFECTS, MOVES, party_match, PERSONALITY, PP  # noqa: E402
-from battle_case import (ABILITY, BALLS, Case, CONDITION, DESTINY_BOUND, FLY, HEALS, HELD_ITEM, HP, LEVEL,  # noqa: E402
+from battle_case import (ABILITY, BALLS, Case, CONDITION, DESTINY_BOUND, FLY, HEALS, HELD_ITEM, HP, led_state, LEVEL,  # noqa: E402
                          LONG, MAX_HP, PAIR, PLAYER_FASTER, player_move, SHADOW_FORCE, STATUS, TRAINER, TWO, TYPES,
                          u16, WILD)
 import battle_cases_moves  # noqa: E402
@@ -475,7 +475,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			break
 	n.hold()
 	n.touch(None)
-	kind = "trainer" if case.state in (TRAINER, PAIR) else "wild"
+	kind = "trainer" if case.state in (TRAINER, PAIR) or case.state.startswith("led-") else "wild"
 	head = (f"case {name} {kind} {flags[0] if flags else 0:x} {1 if crits[0] else 0} {case.seed:08x} "
 	        f"{'-' if case.forced is None else case.forced} "
 	        f"{'run' if case.run else f'ball{case.ball}' if case.ball else f'heal{case.heal}' if case.heal else case.switch or 'move'}")
@@ -530,9 +530,9 @@ def lead_entry(rom: str) -> bytes:
 	return n.read(PARTY, ENTRY)
 
 
-def make_pair(rom: str) -> None:
-	"""pair-trainer-interp.dst: grass-jit.dst's party entry 0, twice, in script_commands.py's house state, then
-	PAIR_TRAINER's battle, 5 frames before its first choice."""
+def make_pair(rom: str, held: dict | None = None) -> None:
+	"""pair-trainer-interp.dst, or with `held` (abilities by battler) led_state(held): grass-jit.dst's party entry 0,
+	twice, in script_commands.py's house state, then PAIR_TRAINER's battle, 5 frames before its first choice."""
 	from script_commands import patched, words  # noqa: E402
 	# In a process of its own: the house state does not load after another save's in one process.
 	with multiprocessing.get_context("fork").Pool(1) as pool:
@@ -545,13 +545,16 @@ def make_pair(rom: str) -> None:
 
 	def start() -> None:
 		patched(n, words(229, PAIR_TRAINER, 0, 2), before=party)
+		n.run(2)
+		for b, ability in (held or {}).items():
+			n.write(BATTLERS + BATTLER_SIZE * b + ABILITY, bytes([ability]))
 		n.w32(BATTLE_RNG, 0x12345678)
 
 	start()
 	seen: list[int] = []
 	n.hook("write", BATTLE_RNG, lambda a, s: seen.append(n.frame) if n.register("r14") in CHOICE_LRS else None, size=4)
 	first = n.frame
-	while not seen and n.frame < first + 5000:
+	while not seen and n.frame < first + 9000:
 		n.run(1)
 	n.hook("write", BATTLE_RNG, None, size=4)
 	if not seen:
@@ -559,9 +562,10 @@ def make_pair(rom: str) -> None:
 	taken = seen[0] - first
 	start()
 	n.run(taken - 5)
-	n.save(STATES / PAIR)
+	name = led_state(held) if held else PAIR
+	n.save(STATES / name)
+	print(f"wrote {STATES / name}", [battler_line(n, b) for b in (0, 1)] if held else "")
 	n.close()
-	print(f"wrote {STATES / PAIR}")
 
 
 # The same while the foe is hidden (battle-moves-2.md, What misses a hidden battler), but for the ball, which the bag
@@ -649,7 +653,7 @@ def refused_ball(rom: str) -> int:
 
 def main() -> int:
 	ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-	ap.add_argument("command", choices=["record", "compare", "case", "state", "ball"])
+	ap.add_argument("command", choices=["record", "compare", "case", "state", "led", "ball"])
 	ap.add_argument("rom")
 	ap.add_argument("name", nargs="?", choices=list(CASES))
 	# In build/, which the build's sandbox sees (.harness may be a link it does not follow).
@@ -664,6 +668,14 @@ def main() -> int:
 		make_two(a.rom, BALLS, balls=True)
 		make_two(a.rom, HEALS, balls=True, heals=True)
 		make_pair(a.rom)
+		return 0
+	if a.command == "led":
+		for held in battle_cases_abilities.LED:   # a process each: a second state in one ends in a crash
+			child = multiprocessing.get_context("fork").Process(target=make_pair, args=(a.rom, held))
+			child.start()
+			child.join()
+			if child.exitcode != 0 or not (STATES / led_state(held)).exists():
+				return 1
 		return 0
 	if a.command == "ball":
 		return refused_ball(a.rom)

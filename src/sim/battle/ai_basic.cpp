@@ -301,7 +301,9 @@ Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 		c.score[s] += score::kCalmMindHalf;
 	} else if (!change->self) {
 		if (!twoAbilities(c)) {  // with two, the guess above has read it
-			auto blocked = keptByAbility(target, change->stage);
+			Battler taken = target;
+			taken.ability = raw(undrawnAbility(c));
+			auto blocked = keptByAbility(taken, change->stage);
 			if (!blocked) {
 				return std::unexpected(blocked.error());
 			}

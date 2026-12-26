@@ -273,14 +273,20 @@ Result<void> playMultiHit(Context &c) {
 		if (!d) {
 			return std::unexpected(d.error());
 		}
-		if (auto r = touchUnmeasured(c, target); !r) {
-			return r;
-		}
 		const std::uint16_t dealt = taken(c, target, *d);
 		strike(c, target, dealt);
 		a.damage = static_cast<std::uint16_t>(a.damage + dealt);
 		a.critical = a.critical || critical;
 		a.strikes += 1;
+		// The holder's touch acts after each strike (battle.md, The touch at a move of several strikes).
+		Action one = a;
+		one.damage = dealt;
+		if (auto r = touched(c, target, one); !r) {
+			return r;
+		}
+		if (i + 1 < count && foe.hp > 0 && (self.status & kSleepTurns) != 0) {
+			return fail("battle: a user put to sleep between its strikes is not measured");
+		}
 		if (foe.hp > 0) {
 			pass(s);
 		} else if (auto r = fainted(c, target); !r) {

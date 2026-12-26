@@ -673,6 +673,10 @@ int main() {
 	lightningRod();
 	rodShown();
 	touchReturned();
+	touchEachStrike();
+	spentBySpite();
+	partnersHealBell();
+	speciesGuess();
 	digDoubles();
 	uTurnDoubles();
 	rampageDoubles();

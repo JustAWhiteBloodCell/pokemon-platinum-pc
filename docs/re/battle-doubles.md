@@ -657,6 +657,10 @@ the partner is on the field. The trainer AI has no block for it under flags 0, 1
 `battle_doubles.py`'s healbell cases: Magnemite's beside Tackle, burned or well, with Ralts poisoned beside Tackle and
 Growl, six turns: 8 cases, 48 of 48 turns the same, Heal Bell chosen 10 times. With the partner not cured, 42 of 48.
 
+By the player's partner in a multi battle, with no status on its side or in its party, it plays the same two passes
+(`likely`: one turn, `veilstone0`'s third). With a status to cure, by the player's own battlers, and against two trainers it is
+refused.
+
 **Not measured, refused by the engine:**
 
 - the player's side;
@@ -883,28 +887,29 @@ battler that Gravity brings down.
 
 ## The old records: what still differs
 
-`battle_doubles_record_test` over all 11,262 turns of the kept records, the old files under the names their cases have
-now: 11,079 the same, 67 differ, 116 are refused (O322). Before the replay knew the battles in Veilstone City (848 and
-849 beside 624) and on the Spear Pillar (528 and 407 beside 619) and Hidden Power's type in the switch-out check, 344
-differed and 403 were refused.
+`battle_doubles_record_test` over the 11,258 turns of the kept records, the old files under the names their cases have
+now: 11,203 the same, 55 differ, none is refused (O322). Four turns of the `torment-foes` cases are left out: the recorder
+stood at a move Torment bars, and they hold no opening draws.
 
 | Cause of a difference | Turns | Needs |
 |---|---|---|
-| `spear-weak`, each after a first turn that is refused | 7 | the AI's estimate with a held item or the like |
-| `veilstone3` turns 7 and 8, after a turn that is refused | 2 | the touch abilities after a move of several strikes |
 | `rollout-foes`: the record holds several turns in one, 4 or 5 PP gone in each | 24 | a new record |
-| a level gained under the case's forced highest HP | 25 | a new record (`guess`) |
-| a record without the friendship field | 6 | a new record (`guess`) |
-| `sound-mine`: a foe's choice of Growl at Soundproof | 3 | not looked into |
+| a level gained under the case's forced highest HP | 25 | nothing: the case's own HP (below) |
+| a record without the friendship field, its lines one word short | 6 | a new record |
+
+**A level gained under a forced highest HP.** Those cases write a highest HP of 300 or 999 into the battle, where the party's
+is 23 at level 6. The game adds what the party's highest HP rose by (2 to level 7, 5 to level 8); the engine takes the
+battle's own old one away, which in play is the party's. HP above the highest stays so until the battler's next loss, which
+cuts it to the highest. By these two rules every HP that differs in the 25 turns comes out, 38 of 38, `barry-out-ally0`
+turn 4 and `barry-out-ally1` turn 3 with them. No battle in play has HP above its highest.
 
 The other Spear Pillar turns are all the same. The cases write battler 0's speed after the opening, and the first choice
 still reads the speed stored there for Gyro Ball (battle-moves.md, Gyro Ball), 9 in the party's entry: with the written 120
 in its place the first turn of all six `spear` cases differs, by one draw of foe 3's.
 
-Of the 70 Veilstone turns all replay the same but five: two differ after a refused one, three are refused. Seven differed
-until the engine kept the AI's memory of the partner's shown Cute Charm (battle.md, The AI's memory of an ability).
-`veilstone-weak1` turn 2 has the partner's next Pokémon by a score kept in a byte (battle.md, The trainer's
-next Pokémon). Nine that differed only because the turn before was refused are the same.
+All 70 Veilstone turns replay the same. Seven differed until the engine kept the AI's memory of the partner's shown Cute
+Charm (battle.md, The AI's memory of an ability). `veilstone-weak1` turn 2 has the partner's next Pokémon by a score kept
+in a byte (battle.md, The trainer's next Pokémon).
 
 | Rule played since | On the Veilstone records |
 |---|---|
@@ -915,12 +920,12 @@ next Pokémon). Nine that differed only because the turn before was refused are 
 
 The record holds the target of the move the partner's Metronome called, and the replay compares that one.
 
-| Refused | Turns |
+| Once refused, now the same | Turns |
 |---|---|
-| the AI's estimate with a held item or the like; a slot Torment bars | 4 each |
-| a slot without PP | 2 |
-| Cute Charm's kind of ability after a move of several strikes | 2 |
-| Heal Bell against two trainers | 1 |
+| the estimate of the next Pokémon at Levitate (battle.md, The trainer's next Pokémon) | 4, and 7 after them |
+| the touch abilities at a move of several strikes (battle.md) | 2, and 2 after them |
+| a move whose last PP Spite took (battle-moves.md, Spite) | 2 |
+| the partner's Heal Bell (above) | 1 |
 
 ## Two single trainers
 

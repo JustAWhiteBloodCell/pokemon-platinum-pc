@@ -10,6 +10,11 @@ from battle_doubles import PERSONALITY  # noqa: E402
 TYPES, ABILITY, LEVEL, HP, MAX_HP = 0x24, 0x27, 0x34, 0x4C, 0x50
 TRAINER, WILD = "ai-trainer-interp.dst", "ai-wild-interp.dst"
 TWO = "two-wild-interp.dst"   # made by `battle_turns.py state ROM`: a wild battle with two party members
+def led_state(held: dict) -> str:
+	"""PAIR's state with the ability of each battler of `held` written at the battle's start, so its opening plays it."""
+	return "led" + "".join(f"-{b}-{ability}" for b, ability in held.items()) + "-interp.dst"
+
+
 PAIR = "pair-trainer-interp.dst"   # made by it too: a trainer's battle with two party members and the whole menu
 BALLS = "balls-wild-interp.dst"   # the same with 30 each of Poké, Great, Ultra and Master Balls in the bag
 HEALS = "heals-wild-interp.dst"   # balls-wild-interp.dst's start with 30 each of five healing items as well

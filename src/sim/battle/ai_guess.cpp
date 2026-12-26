@@ -96,14 +96,25 @@ bool twoAbilities(const Scoring &c) {
 	return pair[0] != 0 && pair[1] != 0;
 }
 
+// The ability the AI takes its target to have where it draws nothing: the one shown, one it always knows, else its
+// species' one, not the battler's own (battle.md, Soundproof).
+Ability undrawnAbility(const Scoring &c) {
+	const auto own = static_cast<Ability>(c.target.ability);
+	if (c.targetShown != 0) {
+		return static_cast<Ability>(c.targetShown);
+	}
+	const auto &pair = c.data.species[c.target.species].abilities;
+	const std::uint16_t one = pair[0] != 0 ? pair[0] : pair[1];
+	return std::ranges::contains(kAlwaysKnown, own) || one == 0 ? own : static_cast<Ability>(one);
+}
+
 namespace {
 
 // One load: the ability the AI takes the target to have. Of two an odd draw gives the first; one shown takes no draw.
 Ability loaded(Scoring &c) {
 	const auto &pair = c.data.species[c.target.species].abilities;
-	const auto known = static_cast<Ability>(c.targetShown != 0 ? c.targetShown : c.target.ability);
-	if (std::ranges::contains(kAlwaysKnown, known) || !twoAbilities(c)) {
-		return known;
+	if (!twoAbilities(c) || std::ranges::contains(kAlwaysKnown, static_cast<Ability>(c.target.ability))) {
+		return undrawnAbility(c);
 	}
 	return static_cast<Ability>((c.rng.next() & 1) != 0 ? pair[0] : pair[1]);
 }

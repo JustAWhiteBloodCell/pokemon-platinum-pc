@@ -151,6 +151,7 @@ bool hazeChangesNothing(const Scoring &c);
 // Whether a penalty of the guess ended flag 0 for the move; and whether the target's species has two abilities.
 Result<bool> guessAbilities(Scoring &c, std::size_t s, const Move &m);
 bool twoAbilities(const Scoring &c);
+Ability undrawnAbility(const Scoring &c);
 void drawEstimates(Scoring &c, const Move &m);
 Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m);
 Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m);
