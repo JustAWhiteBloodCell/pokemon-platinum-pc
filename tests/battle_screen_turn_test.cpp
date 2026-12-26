@@ -228,7 +228,7 @@ void switching() {
 
 	apps::playSwitch(s, 2, apps::fighterLooks(s.party[2], d, true), text(), pacing);
 	sim::battle::Turn turn;
-	turn.actions = {{.battler = 1, .slot = 0, .move = 33, .hit = true, .damage = 4}};
+	turn.actions = {{.battler = 1, .slot = 0, .target = 0, .move = 33, .hit = true, .damage = 4}};
 	auto after = start;
 	after.battlers[0] = s.party[2];
 	after.battlers[0].hp = 5;

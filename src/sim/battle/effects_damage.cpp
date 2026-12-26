@@ -219,7 +219,7 @@ Result<void> playSelfdestruct(Context &c) {
 	if (auto r = playDamage(c); !r) {
 		return r;
 	}
-	return knockedOut(s, c.who, c.data, c.turn);
+	return spent(c);
 }
 
 // The strikes of a multi-hit move: Double Hit's two with no draw, a Skill Link user's five with no draw, else 2-5
@@ -274,6 +274,7 @@ Result<void> playMultiHit(Context &c) {
 		strike(c, target, dealt);
 		a.damage = static_cast<std::uint16_t>(a.damage + dealt);
 		a.critical = a.critical || critical;
+		a.blows.push_back({.damage = dealt, .critical = critical});
 		a.strikes += 1;
 		// The holder's touch acts after each strike (battle.md, The touch at a move of several strikes).
 		Action one = a;
@@ -371,6 +372,7 @@ Result<void> playBeatUp(Context &c) {
 		strike(c, target, dealt);
 		a.damage = static_cast<std::uint16_t>(a.damage + dealt);
 		a.critical = a.critical || *drawn;
+		a.blows.push_back({.damage = dealt, .critical = *drawn});
 		a.strikes += 1;
 		if (foe.hp > 0) {
 			pass(s);

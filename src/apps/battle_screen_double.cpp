@@ -15,6 +15,7 @@
 #include "sim/options.h"
 
 #include "apps/battle_screen_parts.h"
+#include "apps/battle_screen_begins.h"
 #include "apps/battle_screen_halts.h"
 #include "apps/battle_screen_statuses.h"
 
@@ -662,36 +663,24 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		}
 		if (!landed(action)) {
 			tellFailure(teller, action, hp);
+			tellSpent(teller, action, hp);
 			eat(self);
 			continue;
 		}
-		if (action.damage > 0) {
-			hp[other] = static_cast<std::uint16_t>(hp[other] > action.damage ? hp[other] - action.damage : 0);
-			screen.beats.push_back(hitSound(factor, other));
-			screen.beats.push_back({Beat::Kind::Drain, 0, 0, other, hp[other], 0});
-			screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.afterDrain});
-			if (action.critical) {
-				screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank, kCritical, other, pacing.hold));
-			}
-		}
-		if (factor == 0) {
-			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank,
-											  static_cast<std::uint16_t>(kNoEffect + form(other)), other, pacing.hold));
-		} else if (factor > 100 && action.damage > 0) {
-			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank, kSuper, other, pacing.hold));
-		} else if (factor < 100 && action.damage > 0) {
-			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank, kNotVery, other, pacing.hold));
-		}
-		tellRoused(teller, action, other);
-		tellStages(teller, action, waits, [&] {
+		const auto animate = [&] {
 			playUsed(screen.beats, wait(usedHold(pacing, data, action.move)), heard, cryOf(screen.shown.battlers[self]), self);
-		});
+		};
+		tellHit(teller, action, factor, hp, animate);
+		tellRoused(teller, action, other);
+		tellBegun(teller, action, data, hp);
+		tellStages(teller, action, waits, animate);
 		tellGiven(teller, action, hp);
 		eat(self);
 		eat(other);
 		if (action.damage > 0 && hp[other] == 0) {
 			tellFall(teller, other);
 		}
+		tellSpent(teller, action, hp);
 		newcomers.afterAction(i, hp);
 	}
 	tellHalts(teller, turn, turn.actions.size(), hp);

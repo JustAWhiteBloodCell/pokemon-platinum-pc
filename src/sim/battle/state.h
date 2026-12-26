@@ -402,8 +402,15 @@ struct Given {
 	std::uint8_t by = kNoBattler;   // whose ability brought it, if one did
 	bool operator==(const Given &) const = default;
 };
-// Why a move did nothing to its target, for the screen; Lands where it did, or where the action has no word on it.
-enum class Outcome : std::uint8_t { Lands, Misses, Fails, Protected, Safeguarded, Misted, Already, Absorbed };
+// Why a move did nothing to its target, for the screen (Avoided: a miss of a move at both foes); Lands where it did, or where the action has no word on it.
+enum class Outcome : std::uint8_t { Lands, Misses, Avoided, Fails, Protected, Safeguarded, Misted, Already, Absorbed, Full };
+
+// One strike of a move of several.
+struct Blow {
+	std::uint16_t damage = 0;
+	bool critical = false;
+	bool operator==(const Blow &) const = default;
+};
 
 struct Action {
 	std::uint8_t battler = 0, slot = 0, target = 1;
@@ -412,19 +419,23 @@ struct Action {
 	std::uint16_t damage = 0;
 	bool paralysedTarget = false;  // the move's chance kParalysed the target
 	bool confusedTarget = false;   // the move confused the target
-	std::uint16_t drained = 0;     // HP the user regained (battle.md, Drain)
+	std::uint16_t drained = 0;     // HP the user regained by a drain or its own healing move (battle.md, Drain)
 	bool statusTarget = false;     // the target fell asleep, was kParalysed by a status move, kBurned, kPoisoned or frozen
 	bool thawed = false, woken = false;  // the hit thawed the target; woke it (Wake-Up Slap)
 	bool lowered = false;          // the move's chance lowered one of the target's stages
 	bool raisedSelf = false;       // the move's chance raised the user's five stats
 	bool inflicted = false;        // a status move put the target to sleep, kParalysed or confused it
 	std::uint8_t strikes = 0;      // the strikes that landed, for a multi-hit move
-	std::uint16_t recoiled = 0;    // HP the user lost to recoil or its Curse (battle-moves.md, Recoil; Curse)
+	std::uint16_t recoiled = 0;    // HP the user lost to recoil, or paid for Curse, Substitute or Belly Drum
 	std::uint16_t absorbed = 0;    // HP the target regained by Water Absorb or Volt Absorb (battle.md)
 	std::vector<StageNote> stages{};  // in order
 	Outcome outcome = Outcome::Lands;
 	std::optional<Ailment> has{};  // Already: what
 	std::vector<Given> given{};  // in order
+	bool holds = false;          // the target's hold began with it (battle-moves.md, Wrap and Bind)
+	bool spent = false;          // the user's HP went into it whole (Self-Destruct, Memento), and this is its last action
+	std::vector<Blow> blows{};   // a multi-hit move's strikes, in order
+	std::uint16_t told = 0;      // what its line names: Disable's, Mimic's or Sketch's move, Stockpile's count, Worry Seed's ability
 	bool operator==(const Action &) const = default;
 };
 

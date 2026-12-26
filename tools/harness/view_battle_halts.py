@@ -6,19 +6,23 @@
 
 As view_battle_stages.py, whose kept menu it starts from (its `menu` command first). Prints, by frame from the choice,
 the entries, the sequences and each change of both status and condition words. A case with a draw runs on SEEDS.
+Beside the named cases, `uses-MOVE-B` has battler B use that move, by number; `hurt-MOVE-B` with 40 HP, `ghost-MOVE-B`
+as a Ghost, `drawn-MOVE-B` on more seeds, `astray-MOVE-B` with its accuracy at the least stage.
 Interpreter. Prints numbers only."""
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from battle_doubles import ABILITY, CONDITION, HP, ITEM, STATUS, TYPES, u16  # noqa: E402
-from view_battle_stages import opened, play, SPLASH  # noqa: E402
+from view_battle_stages import opened, play, SPLASH, STAGES  # noqa: E402
 
 SEEDS = (0x12345678, 0x2B00B1E5, 0x0BADF00D, 0x7E57AB1E)
 MORE_SEEDS = (*SEEDS, 0x51CA7E11, 0x0DDBA115, 0x600DF00D, 0x31415926)   # for a chance of 3 in 10
 WATCHED = (STATUS, 8)   # the status word and the condition word after it
 POISON, BURN, FREEZE, PARALYSIS = 8, 0x10, 0x20, 0x40
 RECHARGE = 0x00400000
+GHOST = 7
+ACCURACY = 6   # its place among the stages
 TACKLE, FAKE_OUT, FLAME_WHEEL, HYPNOSIS, THUNDER_WAVE, TOXIC, POISON_POWDER, WILL_O_WISP, CONFUSE_RAY, ATTRACT, TAUNT, PROTECT = \
 	33, 252, 172, 95, 86, 92, 77, 261, 109, 213, 269, 182
 SAFEGUARD, SUCKER_PUNCH, REST, REFRESH, MIST, GROWL, LOVELY_KISS, POISON_GAS, WAKE_UP_SLAP = 219, 389, 156, 287, 54, 45, 142, 139, 358
@@ -98,7 +102,14 @@ def main() -> int:
 	names = [w for w in sys.argv[2:] if w != "off"] or list(CASES)
 	n, state = opened(sys.argv[1], "off" in sys.argv[2:])
 	for name in names:
-		for seed in SEEDS if name in DRAWN else MORE_SEEDS if name in CHANCES else SEEDS[:1]:
+		how = name.split("-")[0]
+		if how in ("uses", "hurt", "ghost", "drawn", "astray"):
+			_, move, b = name.split("-")
+			user = int(b)
+			CASES[name] = (user, int(move), {**NORMAL, **({(user, HP): u16(40)} if how == "hurt" else {}),
+											 **({(user, TYPES): bytes([GHOST, GHOST])} if how == "ghost" else {}),
+											 **({(user, STAGES + ACCURACY): bytes(1)} if how == "astray" else {})})
+		for seed in SEEDS if name in DRAWN else MORE_SEEDS if name in CHANCES or name.startswith("drawn-") else SEEDS[:1]:
 			play(n, name, CASES[name], state, seed, WATCHED)
 	return 0
 

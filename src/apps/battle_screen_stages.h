@@ -20,6 +20,7 @@ struct StageTeller {
 	const Pacing &pacing;
 	std::function<const Battler &(std::uint8_t)> who;
 	std::function<std::uint16_t(std::uint8_t)> form;
+	bool ofFour = false;  // a double battle
 	[[nodiscard]] bool scene() const { return pacing.move != pacing.moveNoScene; }  // the battle scene is on
 };
 

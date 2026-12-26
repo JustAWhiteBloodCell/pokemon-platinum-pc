@@ -147,7 +147,7 @@ Result<void> playMemento(Context &c) {
 	if (auto r = changeStats(c, StatChange{Attack, kMementoDrop, false, SpAttack}); !r) {
 		return r;
 	}
-	return knockedOut(c.state, c.who, c.data, c.turn);
+	return spent(c);
 }
 
 // Bide (battle-moves.md, Bide): the lock, a turn of storing, then twice the damage taken at the last battler
@@ -467,7 +467,7 @@ Result<void> playStockpile(Context &c) {
 	Action a = actionOf(c, c.who);
 	a.hit = s.stockpile[c.who] < kStockpileMost;
 	if (a.hit) {
-		++s.stockpile[c.who];
+		a.told = ++s.stockpile[c.who];
 		pass(s);
 		for (const auto &[stat, added] : {std::pair{Defence, &s.piledDefence[c.who]},
 		                                  std::pair{SpDefence, &s.piledSpDefence[c.who]}}) {
@@ -518,7 +518,7 @@ Result<void> playSwallow(Context &c) {
 		const auto heal = static_cast<std::uint16_t>(std::max(self.maxHp >> (kStockpileMost - count), 1));
 		a.hit = self.hp < self.maxHp;
 		if (a.hit) {
-			self.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(self.hp + heal, self.maxHp));
+			a.drained = healed(self, heal);
 			pass(s);
 		}
 	}

@@ -82,7 +82,11 @@ Action actionOf(const Context &c, std::uint8_t target);
 void noteOutcomes(const Context &c, const std::array<Battler, 4> &before, std::span<Action> actions);
 // The stage a stat-drop chance's move lowers.
 Stage loweredBy(const Move &move);
+// The user falls by its own move, whose last action says so.
+Result<void> spent(Context &c);
 // Battler `b`'s stage up or down by `amount`, as far as it goes, noted in `a` for the screen when it moves at all.
+// `b` gains `amount` HP, or what it lacks: how many.
+std::uint16_t healed(Battler &b, std::uint32_t amount);
 bool moveStage(BattleState &s, Action &a, std::uint8_t b, Stage stage, int amount);
 std::unexpected<Error> untouchable(const Context &c, std::uint8_t target);
 bool guarded(const BattleState &s, std::uint8_t target);

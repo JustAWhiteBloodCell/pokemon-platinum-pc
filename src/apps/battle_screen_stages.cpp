@@ -83,6 +83,9 @@ void say(const StageTeller &teller, Beat said) {
 	buffers[0] = battlerName(teller.who(said.side), teller.text);
 	buffers[1] = secondBuffer(said, teller.text);
 	laterBuffers(buffers, said, teller.text, [&](std::uint8_t b) { return battlerName(teller.who(b), teller.text); });
+	if (said.moveFirst) {
+		std::swap(buffers[0], buffers[1]);
+	}
 	const std::uint16_t pages = pagesOf(*message);
 	for (std::uint16_t page = 0; page < pages; ++page) {
 		said.page = page;
@@ -110,7 +113,7 @@ StageTeller tellerOf(BattleScreen &screen, const BattleText &text, const Pacing 
 StageTeller tellerOf(DoubleScreen &screen, const BattleText &text, const Pacing &pacing) {
 	return {.beats = screen.beats, .text = text, .pacing = pacing,
 			.who = [&screen](std::uint8_t b) -> const Battler & { return screen.shown.battlers[b & 3]; },
-			.form = [&screen](std::uint8_t b) { return doubleForm(screen.shown.kind, b); }};
+			.form = [&screen](std::uint8_t b) { return doubleForm(screen.shown.kind, b); }, .ofFour = true};
 }
 
 bool tellsFirst(std::span<const sim::battle::Action> actions) {

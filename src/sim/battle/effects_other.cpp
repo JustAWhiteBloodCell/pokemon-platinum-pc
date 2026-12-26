@@ -138,8 +138,7 @@ Result<void> playRoost(Context &c) {
 	Action a = actionOf(c, c.who);
 	a.hit = self.hp < self.maxHp;
 	if (a.hit) {
-		const std::uint32_t heal = std::max<std::uint32_t>(self.maxHp / kSunlessHealShare, 1u);
-		self.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(self.hp + heal, self.maxHp));
+		a.drained = healed(self, std::max<std::uint32_t>(self.maxHp / kSunlessHealShare, 1u));
 		std::optional<std::array<std::uint8_t, 2>> &kept = c.state.roosted[c.who];
 		if (!kept && std::ranges::contains(self.types, raw(Type::Flying))) {
 			kept = self.types;
@@ -256,6 +255,7 @@ Result<void> playSubstitute(Context &c) {
 	a.hit = (self.condition & kSubstitute) == 0 && self.hp > cost;
 	if (a.hit) {
 		self.hp = static_cast<std::uint16_t>(self.hp - cost);
+		a.recoiled = cost;
 		self.condition |= kSubstitute;
 		s.substitute[c.who] = cost;
 		pass(s);
@@ -362,8 +362,7 @@ Result<void> playCurse(Context &c) {
 		Action a = actionOf(c, c.who);
 		a.hit = true;
 		for (const auto &[stage, by] : kCurseStages) {
-			std::uint8_t &at = self.stages[stage];
-			at = static_cast<std::uint8_t>(std::clamp<int>(at + by, kMinStage, kMaxStage));
+			moveStage(s, a, c.who, stage, by);
 		}
 		pass(s);
 		c.turn.actions.push_back(a);
@@ -588,7 +587,7 @@ Result<void> playMimic(Context &c) {
 	a.hit = copied != 0 && copied < c.data.moves.size() && slot < self.moves.size() &&
 	        !std::ranges::contains(kUnmimicable, copied) && !std::ranges::contains(self.moves, copied);
 	if (a.hit) {
-		self.moves[slot] = copied;
+		self.moves[slot] = a.told = copied;
 		self.pp[slot] = std::min(c.data.moves[copied].pp, kMimicPp);
 		self.counters |= kMimickedFirst << slot;
 	}
@@ -613,7 +612,7 @@ Result<void> playSketch(Context &c) {
 	a.hit = copied != 0 && copied < c.data.moves.size() && slot < self.moves.size() &&
 	        !std::ranges::contains(kUnsketchable, copied) && !std::ranges::contains(self.moves, copied);
 	if (a.hit) {
-		self.moves[slot] = copied;
+		self.moves[slot] = a.told = copied;
 		self.pp[slot] = c.data.moves[copied].pp;
 		pass(s);
 	}
@@ -694,7 +693,7 @@ Result<void> playDisable(Context &c) {
 	const auto slot = static_cast<std::size_t>(std::ranges::find(foe.moves, last) - foe.moves.begin());
 	a.hit = *hit && s.disabled[target] == 0 && last != 0 && slot < foe.moves.size() && foe.pp[slot] != 0;
 	if (a.hit) {
-		s.disabled[target] = last;
+		s.disabled[target] = a.told = last;
 		s.disableLeft[target] = static_cast<std::uint8_t>(kDisableLeast + s.rng.next() % kDisableSpread);
 		pass(s);
 	}
@@ -739,6 +738,7 @@ Result<void> playWorrySeed(Context &c) {
 		if ((foe.status & kSleepBits) != 0) {
 			return fail("battle: Worry Seed at a sleeping battler is not measured");
 		}
+		a.told = raw(Ability::Insomnia);
 		giveAbility(s, target, raw(Ability::Insomnia));
 		showAbility(s, target);
 		pass(s);

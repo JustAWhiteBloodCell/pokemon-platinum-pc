@@ -831,6 +831,29 @@ confusion and a burn by a hit too, on eight seeds with the same times; Static, E
 the player's; Synchronize both ways; Rest; the failures. `likely`, a run each. Read from the bank, not seen: frost, love, 635, 638
 and Effect Spore's sleep and paralysis. In a double battle the same lines and times are taken: `guess`.
 
+**What a move begins** (`battle_screen_begins.cpp`; `sim::battle::Action`'s `drained`, `recoiled`, `holds`, `told` and
+`blows`). Its line comes as its animation ends, `usedHold` after the move's own line. The first entry of each, by whom it is about:
+
+| About | Entries |
+|---|---|
+| Nobody, one form | rain 799, sand 804, sun 807, hail 810, Gravity 997, Haze 817, Perish Song 822, Mud Sport 587, Water Sport 588, Pain Split 820, Heal Bell 821, Aromatherapy 592, Splash 795 |
+| The user's side, + 1 for the foes' | Light Screen 190 and Reflect 194 (in a double battle 192 and 196), with the move; Safeguard 198, Mist 271, Tailwind 1230, Lucky Chant 1241 |
+| The other side, the player's first | Toxic Spikes 1063, Stealth Rock 1077 |
+| The user, three forms | Protect and Detect 282, Endure 442, Magic Coat 571, Focus Energy 276, Substitute 348, Belly Drum 449, Destiny Bond 388, Ingrain 536, Aqua Ring 1027, Magnet Rise 1033, Charge 487, Stockpile 317 with its count, Power Swap 1015, Guard Swap 1018, Mimic 836 and Sketch 385 with the move, a heal 184 |
+| The target, three forms | Leech Seed 290, Disable 366 with the move, Encore 372, Torment 494, Taunt 500, Embargo 1135, Mean Look 408, Worry Seed 1021 with the ability |
+| The user, then the target, seven forms | A Ghost's Curse 417, Yawn 545, Foresight and Miracle Eye 432, Lock-On 378, Psych Up 452 |
+| The target of a hold | Bind 235, Wrap 248 and Clamp 255, then the user, seven forms; Fire Spin and Whirlpool 242, Sand Tomb 245, Magma Storm 1247, three |
+
+What the move costs or gives the user drains or fills its bar before the line; Charge's and Stockpile's come before their
+stages. After a hit's effectiveness line: 82 with the target drained, 279 with the user's recoil. A crash says 268 after
+the miss. The user's fall, by either or by Self-Destruct, Explosion and Memento, comes last, after the target's. A one-hit knock-out says 775. A move of several strikes plays its animation, the hit's sound and the bar once
+for each strike, with 774 after a critical one, and at the end says 46 with how many. A miss of a move at both foes says 24, about
+the target, and a healing move at full HP 187.
+
+Evidence: `tools/harness/view_battle_halts.py`, a single trainer battle, `uses-`, `hurt-`, `ghost-` and `drawn-` cases for
+both sides, one run each: `likely`. Read from the bank, not seen: Aromatherapy, Sketch, Toxic Spikes' and Stealth Rock's forms but
+the two seen each, and the lines that only a double battle has (192, 196), a `guess` as to where they stand.
+
 **The lines of a battle, said and not said.** Bank 368 of `msgdata/pl_msg.narc`, the first entry of each; a line about a
 battler takes + 1 for a wild one, + 2 for a trainer's. The entries not said yet are `likely`: read from the bank, not seen
 in the running game but where the last column says so. "Known" is what the engine keeps of the turn for the screen
@@ -847,22 +870,23 @@ in the running game but where the last column says so. "Known" is what the engin
 | The turn's end: Aqua Ring, Ingrain, Wish, Dry Skin | 1030, 539, 533, 635, 1090 | yes | yes |
 | A berry that heals | 908 | yes | yes |
 | A stage that rises, falls, goes no further, or is kept by an ability | 750-773, 142, 145, 664, 669, 704, 732 | yes | yes |
-| A one-hit knock-out | 775 | no | yes, by the move |
-| How often a move of several strikes hit | 46 | no | yes |
-| Recoil; a drain | 279; 82 | no | yes |
+| A one-hit knock-out | 775 | yes | yes, by the move |
+| How often a move of several strikes hit | 46 | yes | yes |
+| Recoil; a drain; a crash | 279; 82; 268 | yes | yes |
 | Asleep, paralysed, frozen, in love, in confusion, flinching, loafing as its move comes; a turn of recharging | 299, 130, 111, 165 and 172, 150 and 797, 181, 832, 360 | yes | yes |
 | Falls asleep, is poisoned (badly), burned, paralysed, frozen, confused | 47, 63 (79), 85, 120, 101, 156 | yes | yes |
 | Is so already; is not affected | 57, 76, 98, 133, 159; 60 | yes; no | yes; no |
 | Wakes, thaws, leaves confusion | 302, 114, 153 | yes | yes |
 | Cured by an ability, by a held item | 740, 717; 875-893 | no | no |
-| Weather begins, by a move; by an ability | 799, 804, 807, 810; 619, 695, 698, 701 | no | no |
-| Leech Seed planted; a curse laid; a hold begins | 290; 417; 235-255 | no | no |
-| Reflect and Light Screen, Safeguard, Mist begin; end | 190-196, 198, 271; 148, 203, 288 | no | no |
+| Weather begins, by a move; by an ability | 799, 804, 807, 810; 619, 695, 698, 701 | yes; no | yes; no |
+| Leech Seed planted; a curse laid; a hold begins | 290; 417; 235-255 | yes | yes |
+| Reflect and Light Screen, Safeguard, Mist begin; end | 190-196, 198, 271; 148, 203, 288 | yes; no | yes; no |
 | Protected by Protect, Mist, Safeguard | 15, 273, 200 | yes | yes |
-| A move fails; nothing happens (Splash); has no target | 796; 795; 1234 | yes; no; no | yes; no; no |
-| Disable, Taunt, Torment, Encore land, and bar a move | 366, 500, 494, 372; 609, 613, 612 | the bar alone | the bar alone |
-| Spikes, Toxic Spikes, Stealth Rock laid; they hurt | 427, 1063, 1077; 429, 1079 | no | no |
-| A substitute made, hit, gone | 348, 354, 357 | no | no |
+| A move fails; nothing happens (Splash); has no target | 796; 795; 1234 | yes; yes; no | yes; yes; no |
+| Disable, Taunt, Torment, Encore land, and bar a move | 366, 500, 494, 372; 609, 613, 612 | yes; yes but 612 | yes; yes but 612 |
+| Spikes, Toxic Spikes, Stealth Rock laid; they hurt | 427, 1063, 1077; 429, 1079 | yes but Spikes, which the engine refuses; no | yes; no |
+| A substitute made, hit, gone | 348, 354, 357 | yes; no | yes; no |
+| Magnitude's number, Bide, Uproar, Spite's PP, Future Sight, one dragged out by Roar | 448; 332, 335; 308, 311; 398; 472; 603 | no | no |
 | Water Absorb and Volt Absorb heal | 635 | yes | yes |
 | An ability shown as its battler comes in: Pressure, Mold Breaker, Frisk, Anticipation, Forewarn, Trace | 1238 (the first two not measured), 1118, 1106, 1109, 679 | no | Trace no, the others in part (`shownAbility`) |
 | Static and its like at a touch; Rough Skin and Aftermath | 123, 66, 88, 707, 50; 672, 1099 | yes; no | yes; no |

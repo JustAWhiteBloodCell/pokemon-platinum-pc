@@ -261,6 +261,7 @@ Result<void> playBellyDrum(Context &c) {
 	if (a.hit) {
 		self.stages[Attack] = kMaxStage;
 		self.hp = static_cast<std::uint16_t>(self.hp - half);
+		a.recoiled = half;
 		pass(c.state);
 	}
 	c.turn.actions.push_back(a);
@@ -542,7 +543,7 @@ Result<void> playMorningSun(Context &c) {
 			w == Weather::None  ? std::uint32_t{self.maxHp} / kSunlessHealShare
 			: w == Weather::Sun ? std::max<std::uint32_t>(self.maxHp * kSunHealTop / kSunHealShare, 1u)
 			                    : std::max<std::uint32_t>(self.maxHp / kWeatherHealShare, 1u);
-		self.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(self.hp + heal, self.maxHp));
+		a.drained = healed(self, heal);
 		pass(c.state);
 	}
 	c.turn.actions.push_back(a);

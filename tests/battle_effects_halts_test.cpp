@@ -81,6 +81,35 @@ void haltsKept() {
 	}
 }
 
+// What a move cost, gave and began (docs/design/battle-view.md, What a move begins), on synthetic moves.
+static void beginningsKept() {
+	Data d = data();
+	constexpr std::uint16_t kMade = 138;  // not the ROM's number
+	const auto play = [&](Effect effect, MoveKind kind, std::uint8_t power, std::uint16_t hp) {
+		d.moves[kMade] = mv(effect, raw(kind), power, raw(Type::Normal), 100);
+		d.moves[kMade].target = raw(power > 0 || effect == Effect::Curse ? Target::Chosen : Target::User);
+		BattleState s = wild(5);
+		s.battlers[0].moves = {kMade, 0, 0, 0};
+		s.battlers[0].pp = {10, 0, 0, 0};
+		s.battlers[0].speed = 200;
+		s.battlers[0].maxHp = 80;
+		s.battlers[0].hp = hp;
+		s.battlers[1].hp = s.battlers[1].maxHp = 400;
+		const auto t = step(s, {.enemySlot = 0}, d);
+		PT_CHECK(t && !t->actions.empty() && t->actions.front().move == kMade);
+		return t && !t->actions.empty() ? t->actions.front() : Action{};
+	};
+	const Action struck = play(Effect::DoubleHit, MoveKind::Physical, 30, 80);
+	PT_CHECK(struck.blows.size() == 2 && struck.blows[0].damage + struck.blows[1].damage == struck.damage);
+	PT_CHECK(play(Effect::Recover, MoveKind::Status, 0, 70).drained == 10);
+	PT_CHECK(play(Effect::Recover, MoveKind::Status, 0, 80).outcome == Outcome::Full);
+	PT_CHECK(play(Effect::Substitute, MoveKind::Status, 0, 80).recoiled == 20);
+	PT_CHECK(play(Effect::BellyDrum, MoveKind::Status, 0, 80).recoiled == 40);
+	const Action curse = play(Effect::Curse, MoveKind::Status, 0, 80);
+	PT_CHECK(curse.recoiled == 0 && curse.stages.size() == 3 && curse.stages[0].stage == Speed && curse.stages[0].amount == -1);
+	PT_CHECK(play(Effect::Stockpile, MoveKind::Status, 0, 80).told == 1);
+}
+
 // What a move came to (docs/design/battle-view.md, Statuses and failures), on synthetic moves of accuracy 0 or 100.
 void outcomesKept() {
 	Data d = data();
@@ -122,6 +151,7 @@ void outcomesKept() {
 		PT_CHECK(a->has == c.has);
 	}
 	// Static's paralysis is its holder's doing, and a miss is told from a failure.
+	d.moves[kMade].target = raw(Target::Chosen);
 	std::size_t touched = 0, missed = 0;
 	for (std::uint32_t seed = 0; seed < 64; ++seed) {
 		d.moves[kMade] = mv(Effect::PlainDamage, raw(MoveKind::Physical), 40, raw(Type::Normal), 50);
@@ -146,4 +176,5 @@ void outcomesKept() {
 		}
 	}
 	PT_CHECK(touched > 0 && missed > 0);
+	beginningsKept();
 }

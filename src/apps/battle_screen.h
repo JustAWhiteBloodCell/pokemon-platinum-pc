@@ -126,7 +126,7 @@ struct Beat {
 	std::uint8_t other = sim::battle::kNoBattler;  // Line: whose name buffer 2 holds, if a battler's
 	std::uint8_t otherAbility = 0;           // Line: when not 0, buffer 3 holds this ability's name
 	std::array<std::uint16_t, 6> stats{};    // Stats: as sim::battle::Gain has them
-	bool moveFirst = false;                  // Line: `move`'s name is in buffer 0 and `side`'s in buffer 1
+	bool moveFirst = false;                  // Line: `move`'s name, or `number`, is in buffer 0 and `side`'s name in buffer 1
 	bool operator==(const Beat &) const = default;
 
 	static constexpr std::uint32_t kSwitchBegins = 2, kSwitchEnds = 3;  // NextFoe's `number`

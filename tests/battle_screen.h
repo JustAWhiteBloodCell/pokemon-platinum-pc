@@ -24,7 +24,7 @@ inline input::Actions press(std::initializer_list<Action> actions) {
 
 inline apps::BattleText text() {
 	apps::BattleText t;
-	t.battle.resize(1000);
+	t.battle.resize(1300);
 	t.moveUse.resize(1500);
 	t.species.resize(494);
 	return t;
@@ -88,6 +88,7 @@ void turnsEnd();
 void stages();
 void halts();
 void statuses();
+void begun();
 void newcomerInPlay(const rom::Image &image, const fs::Tree &tree, const render::Device &device);
 // Where the menu asks for a command: whether each side is shown as the game's battle has it.
 bool shownAsInGame(const apps::BattlePlay &play, const apps::Game &game);

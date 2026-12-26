@@ -153,6 +153,12 @@ Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target, const
 	return true;
 }
 
+std::uint16_t healed(Battler &b, std::uint32_t amount) {
+	const auto gain = static_cast<std::uint16_t>(std::min<std::uint32_t>(amount, b.maxHp - b.hp));
+	b.hp = static_cast<std::uint16_t>(b.hp + gain);
+	return gain;
+}
+
 bool moveStage(BattleState &s, Action &a, std::uint8_t b, Stage stage, int amount) {
 	std::uint8_t &now = s.battlers[b].stages[stage];
 	const auto moved = static_cast<std::uint8_t>(std::clamp<int>(now + amount, kMinStage, kMaxStage));

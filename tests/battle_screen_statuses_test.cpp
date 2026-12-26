@@ -92,12 +92,17 @@ void failures() {
 		return h.lines.back();
 	};
 	PT_CHECK(line(Outcome::Misses) == 12 && line(Outcome::Lands) == 12 && line(Outcome::Fails) == 796);
+	PT_CHECK(line(Outcome::Avoided) == 25 && line(Outcome::Full) == 187);
 	PT_CHECK(line(Outcome::Fails, {}, true) == 796 && line(Outcome::Protected) == 16);
 	PT_CHECK(line(Outcome::Safeguarded, {}, true) == 201 && line(Outcome::Misted, {}, true) == 274);
 	PT_CHECK(line(Outcome::Already, Ailment::Sleep, true) == 58 && line(Outcome::Already, Ailment::Burn, true) == 99);
 	PT_CHECK(line(Outcome::Already, Ailment::Paralysis, true) == 134 && line(Outcome::Already, Ailment::Poison, true) == 77);
 	PT_CHECK(line(Outcome::Already, Ailment::Confusion, true) == 160);
 	PT_CHECK(line(Outcome::Absorbed) == 639);
+	sim::battle::Action crash{.battler = 0, .target = 1, .recoiled = 3};
+	crash.outcome = Outcome::Misses;
+	const Heard crashed = told(crash);
+	PT_CHECK((crashed.lines == std::vector<std::uint16_t>{kUsed, 12, 268}) && crashed.drains.size() == 1);
 	sim::battle::Action healed{.battler = 0, .target = 1, .absorbed = 3};
 	healed.outcome = Outcome::Absorbed;
 	const Heard h = told(healed, Ability::WaterAbsorb);

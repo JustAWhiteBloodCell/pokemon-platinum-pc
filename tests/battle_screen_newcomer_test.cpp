@@ -286,7 +286,7 @@ void turnedBack() {
 	before.reserveMember[0] = 1;
 	apps::BattleScreen s = opened(before);
 	sim::battle::Turn turn;
-	turn.actions = {{.battler = 1, .move = kUTurn, .hit = true, .damage = 3}, {.battler = 0, .move = kTackle, .hit = true, .damage = 20}};
+	turn.actions = {{.battler = 1, .target = 0, .move = kUTurn, .hit = true, .damage = 3}, {.battler = 0, .move = kTackle, .hit = true, .damage = 20}};
 	turn.forcedIn = 1;
 	auto after = with(before, 1, second(9), 1);
 	after.battlers[0].hp = 20;

@@ -31,8 +31,8 @@ constexpr std::array kTold{
 	Told{Ailment::Confusion, 156, 0, 159, 2001, 4, 10, 106},
 	Told{Ailment::Love, 162, 707, 0, 2025, 4, 18, 125},
 };
-constexpr std::uint16_t kFailed = 796, kProtected = 15, kSafeguarded = 200, kMisted = 273;  // kFailed: one form
-constexpr std::uint16_t kHealedBy = 635, kUseless = 638, kRested = 205, kHealthBack = 184;
+constexpr std::uint16_t kFailed = 796, kAvoided = 24, kProtected = 15, kSafeguarded = 200, kMisted = 273;  // kFailed: one form
+constexpr std::uint16_t kHealedBy = 635, kUseless = 638, kRested = 205, kFullHp = 187, kCrashed = 268, kHealthBack = 184;
 constexpr std::uint32_t kRestToLine = 158;  // from Rest's own sleep's sound to its line
 
 std::uint16_t formed(const StageTeller &teller, std::uint16_t first, std::uint8_t b) {
@@ -68,12 +68,19 @@ void tellFailure(const StageTeller &teller, const sim::battle::Action &action, s
 	switch (action.outcome) {
 	case Outcome::Lands:
 	case Outcome::Misses: say(teller, {.entry = formed(teller, kMissed, self), .side = self}); break;
+	case Outcome::Avoided: say(teller, {.entry = formed(teller, kAvoided, target), .side = target}); break;
 	case Outcome::Fails: say(teller, {.entry = kFailed, .side = self}); break;
 	case Outcome::Protected: say(teller, {.entry = formed(teller, kProtected, target), .side = target}); break;
 	case Outcome::Safeguarded: say(teller, {.entry = formed(teller, kSafeguarded, target), .side = target}); break;
 	case Outcome::Misted: say(teller, {.entry = formed(teller, kMisted, target), .side = target}); break;
 	case Outcome::Already: say(teller, {.entry = alreadyLine(teller, action), .side = target}); break;
+	case Outcome::Full: say(teller, {.entry = formed(teller, kFullHp, self), .side = self}); break;
 	case Outcome::Absorbed: absorbed(teller, action, hp); break;
+	}
+	if (action.recoiled != 0 && self < hp.size()) {
+		say(teller, {.entry = formed(teller, kCrashed, self), .side = self});
+		hp[self] = static_cast<std::uint16_t>(hp[self] - std::min(hp[self], action.recoiled));
+		teller.beats.push_back({.kind = Beat::Kind::Drain, .side = self, .hp = hp[self]});
 	}
 }
 
