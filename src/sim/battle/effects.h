@@ -125,6 +125,16 @@ void arrive(BattleState &state, std::uint8_t battler, const Data &data);
 // The Lock-On on `battler` and by it end, as it leaves (battle-moves.md, Lock-On).
 void unlock(BattleState &state, std::uint8_t battler);
 
+// A battler's reserves: the trainer's, or the player's bench, and the place of the one out.
+struct Bench {
+	std::uint8_t &count;
+	std::array<Battler, 5> &member;
+	std::array<std::uint8_t, 5> &place;
+	std::uint8_t &out;
+	std::uint8_t &party;
+};
+Bench benchOf(BattleState &s, std::uint8_t battler);
+
 // `battler` goes out for its side's reserve `index` (the trainer's, or the player's bench): the one going out
 // keeps its HP and PP and takes its place among the reserves again, in party order, and the newcomer comes in
 // with nothing of the one before it kept (battle.md, The trainer's switch-out test; battle-moves.md, Roar and

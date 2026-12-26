@@ -785,7 +785,7 @@ int main() {
 	noFoeLeft();
 	sideOutAtTheEnd();
 	foesItems();
-	multis();
+	multis(), trainersSwitch();
 	allOthers(), surfDoubles();
 	menuChecks();
 	saveAndLoad();

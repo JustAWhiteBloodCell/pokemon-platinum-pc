@@ -171,6 +171,9 @@ constexpr std::uint16_t kBarryPartner = 607;
 constexpr std::uint16_t kVeilstonePartner = 624, kSpearPartner = 619;
 constexpr std::array<std::uint16_t, 2> kVeilstoneFoes{848, 849}, kSpearFoes{528, 407};
 
+// The speed of the party's first in battle_doubles.py's states, as their battles open.
+constexpr std::uint32_t kOpenedSpeed = 9;
+
 struct MultiBattle {
 	std::string_view cases;  // what the names of its cases begin with
 	std::array<std::uint16_t, 2> foes{};
@@ -253,7 +256,10 @@ void gamesTurns() {
 			s.trapper = carried.trapper;
 			s.stored = carried.stored;
 			s.struckBy = carried.struckBy;
-			s.hitBy = carried.hitBy;
+			s.aimedLast = carried.aimedLast;
+			s.aimedLastBy = carried.aimedLastBy;
+			s.enemyMember = carried.enemyMember;
+			s.secondMember = carried.secondMember;
 			s.chant = carried.chant;
 			s.screens = carried.screens;
 			s.used = carried.used;
@@ -300,7 +306,10 @@ void gamesTurns() {
 			for (Battler &b : s.battlers)
 				b.moveEffects &= ~kLockMarks;
 			if (k == 0)
-				noteSpeeds(s);  // the sorts as the battle opens; the cases do not change a speed
+				noteSpeeds(s);  // the sorts as the battle opens
+			// These cases write battler 0's speed after them, so the first choice still reads its own (battle-moves.md, Gyro Ball).
+			if (k == 0 && (r.name.starts_with("spear") || r.name.starts_with("veilstone")))
+				s.compared[0] = kOpenedSpeed;
 			s.rng.state = want.rng;
 			s.aiFlags = d->trainers[two ? foes[0] : 368].aiFlags;
 			if (two) {
@@ -411,7 +420,7 @@ void gamesTurns() {
 				}
 			}
 			for (std::uint8_t e : {std::uint8_t{1}, std::uint8_t{3}}) {
-				if (was[e] > 0 && t->trainerItem[e] == 0) {
+				if (was[e] > 0 && t->trainerItem[e] == 0 && !t->switchedIn[e]) {
 					++choices;
 					if (t->enemy[e / 2].slot != want.slots[e] || (!locked[e] && t->enemy[e / 2].target != want.targets[e])) {
 						ok = false;
@@ -450,7 +459,7 @@ void gamesTurns() {
 					why += std::format(" prize {} for {};", one && other ? *one + *other : 0, r.money[1] - r.money[0]);
 				}
 			}
-			if (multi && was[2] > 0) {
+			if (multi && was[2] > 0 && !t->switchedIn[2]) {
 				++choices;
 				if (partnerCalls && t->partner) {
 					const auto called = std::ranges::find_if(t->actions, [&](const Action &a) {

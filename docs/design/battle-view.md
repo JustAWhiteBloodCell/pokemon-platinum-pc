@@ -456,7 +456,9 @@ with both that are out first, was not seen in the game and is a `guess`. A switc
 (`DoubleNewcomers::switches`) is the single battle's, before any move: line 985, whatever the foes' HP, the ball, line
 979 and the next one's ball (one run each for battler 0 and battler 2: 985 to 979 in 182 frames, 979 to the ball in 126
 and to the first move in 238; `likely` for the lines at other HP). Pokémon opens the members, Cancel goes back, and the
-second battler cannot take the first's pick. `battle_screen_doubles_test.cpp` checks the order, the empty places and the
+second battler cannot take the first's pick. When one of two trainers or the partner switches
+(`DoubleNewcomers::trainerSwitches`), the newcomer takes its place before the turn's moves with no line and no ball: the
+game's pictures of it are not measured. `battle_screen_doubles_test.cpp` checks the order, the empty places and the
 rows.
 
 **Two-turn moves** (Fly, Dig, Dive, Bounce, Shadow Force, SolarBeam). The turn the user goes away or charges has no

@@ -259,7 +259,7 @@ void enter(BattleState &state, const Battler &newcomer, std::uint8_t side, const
 	let(state, side);
 	arrive(state, side, data);
 	state.trapper[side] = kNoBattler;
-	state.hitBy[side] = 0;
+	state.aimedLast[side] = 0;
 	if (side == 1) {
 		state.lastMove = 0;
 		state.lastMoveUnknown = false;

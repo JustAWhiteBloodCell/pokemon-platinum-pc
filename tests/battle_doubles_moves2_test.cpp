@@ -467,3 +467,57 @@ void rollout() {
 	}
 	PT_CHECK(s.battlers[0].pp[0] == 19 && s.battlers[0].pp[1] == 35);
 }
+
+// The multi battle's switch-out (battle-doubles.md, Multi battles: the switch-out check): a member that the last move
+// used on the battler cannot hurt, and that hurts its user, comes in 1 in 2 times; one that resists it, 1 in 3. The
+// battler gives up its action, and goes to the member's place with its HP.
+void trainersSwitch() {
+	constexpr std::uint8_t kLastType = 11, kUsersType = 12, kMembersType = 13;
+	constexpr std::uint16_t kLast = 86, kMembersMove = 85;  // not the ROM's numbers
+	constexpr std::uint16_t kNext = 7;                      // the member's species
+	constexpr std::uint32_t kSeeds = 128;
+	Data d = data();
+	d.moves[kLast] = mv(0, raw(MoveKind::Physical), 40, raw(Target::Chosen));
+	d.moves[kLast].type = kLastType;
+	d.moves[kMembersMove] = mv(0, raw(MoveKind::Physical), 40, raw(Target::Chosen));
+	d.moves[kMembersMove].type = raw(Type::Fire);
+	struct Case {
+		std::uint8_t tenths;
+		std::uint32_t odds;
+	};
+	for (const Case &c : {Case{0, 2}, Case{5, 3}}) {
+		d.types.rows = {{kLastType, kMembersType, c.tenths}, {raw(Type::Fire), kUsersType, 20}};
+		for (const std::uint8_t who : {std::uint8_t{1}, std::uint8_t{2}, std::uint8_t{3}}) {
+			std::uint32_t switched = 0;
+			for (std::uint32_t seed = 0; seed < kSeeds; ++seed) {
+				BattleState s = four(9, 10, 9, 9, 0x51170000 + seed * 0x1F3D);
+				s.multi = true;
+				const auto user = static_cast<std::uint8_t>(who - 1);
+				s.battlers[user].types = {kUsersType, kUsersType};
+				s.aimedLast[who] = kLast;
+				s.aimedLastBy[who] = user;
+				Battler next = s.battlers[who];
+				next.species = kNext;
+				next.types = {kMembersType, kMembersType};
+				next.moves = {kMembersMove, 0, 0, 0};
+				auto &members = who == 1 ? s.reserve : who == 2 ? s.partnerReserve : s.secondReserve;
+				auto &places = who == 1 ? s.reserveMember : who == 2 ? s.partnerReserveMember : s.secondReserveMember;
+				members[0] = next;
+				places[0] = 1;
+				(who == 1 ? s.reserves : who == 2 ? s.partnerReserves : s.secondReserves) = 1;
+				auto turn = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+				PT_CHECK(turn.has_value());
+				if (!turn || !turn->switchedIn[who]) {
+					PT_CHECK(turn && s.battlers[who].species != kNext);
+					continue;
+				}
+				++switched;
+				PT_CHECK(*turn->switchedIn[who] == 1 && s.battlers[who].species == kNext);
+				PT_CHECK(members[0].species != kNext && places[0] == 0 && members[0].hp == members[0].maxHp);
+				PT_CHECK(std::ranges::none_of(turn->actions, [&](const Action &a) { return a.battler == who; }));
+			}
+			constexpr std::uint32_t kSlack = 20;
+			PT_CHECK(switched + kSlack > kSeeds / c.odds && switched < kSeeds / c.odds + kSlack);
+		}
+	}
+}

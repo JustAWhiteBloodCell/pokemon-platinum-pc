@@ -52,15 +52,6 @@ struct Striker {
 	std::uint8_t level = 0;
 };
 
-// A battler's reserves: the trainer's, or the player's bench, and the place of the one out.
-struct Bench {
-	std::uint8_t &count;
-	std::array<Battler, 5> &member;
-	std::array<std::uint8_t, 5> &place;
-	std::uint8_t &out;
-	std::uint8_t &party;
-};
-
 // The user's stages a damaging move's chance changes, each by `amount` (battle.md: AncientPower; Metal Claw;
 // battle-moves.md, Steel Wing; Leaf Storm).
 struct RaiseChance {
@@ -75,7 +66,6 @@ Result<bool> chanceToRaise(Lcg &rng, Battler &user, const Battler &target, const
                            const RaiseChance &raise);
 Result<void> synchronized(Battler &user, const Battler &target, const Move &move);
 bool traceable(const BattleState &state, std::uint8_t battler);
-Bench benchOf(BattleState &s, std::uint8_t battler);
 std::uint16_t taken(const Context &c, std::uint8_t target, std::uint32_t amount);
 std::array<std::uint8_t, 2> foesOf(std::uint8_t b);
 std::uint8_t aimAt(BattleState &s, std::uint8_t who, std::uint8_t chosen);

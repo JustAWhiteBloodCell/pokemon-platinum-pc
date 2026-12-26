@@ -789,19 +789,34 @@ only in battler 0's friendship, which the game raises at a level-up and the engi
 | the newcomer counted from its own turn | 37 of 48 |
 
 **The switch-out check.** Before the first AI battler's choice, each of battlers 1, 2 and 3 in that order asks whether
-it switches out (0x022241A4; the explainer's reading, `~/pt-explainer/out/ai-switch-draws.txt`, `likely`):
+it switches out (0x022241A4). The tests are the single battle's (battle.md, The trainer's switch-out test), with these
+differences:
 
-1. No draw while the foe's trainer has no member left to send, or the foe is held.
-2. Otherwise, when the foe has a damaging move super effective against the opponent across (battler 0 for foe 1, 2
-   for foe 3) or that opponent's partner, standing ones only, it draws once (0x02223CA7). 1 in 3 goes on to the
-   absorbing-ability test, which switches only to a reserve whose ability absorbs the type of the last damaging move
-   that struck the foe.
-3. Then each such move draws once (0x02223BC1) and keeps the foe in 9 times in 10.
-4. Stages raised by 4 or more keep it in; then test h of the single battle (battle.md, The trainer's switch-out test)
-   against the last move that struck it.
+1. No draw while the battler's trainer has no member left to send, or the battler is held.
+2. The super-effective moves are counted against each standing opponent, the one across (battler 0 for foe 1, 2 for
+   foe 3) and then its partner. With any, one draw (0x02223CA7): 1 in 3 goes on to the absorbing-ability test.
+3. Then each such move draws once (0x02223BC1) and keeps the battler in 9 times in 10. Stages raised by 4 or more
+   keep it in.
+4. Test h reads the last move used on the battler since its own last action, and looks for a reserve with a move super
+   effective against the one that used it.
 
-The record files these draws under the turn they open. The engine refuses a switch to an absorbing reserve and a test
-h that would draw.
+A battler that switches makes no choice. It goes out before any move, in the turn's order, and the newcomer's ability
+pass follows, as at the player's switch (A switch by choice). The one that left waits among its trainer's members with the
+HP, PP and status it had.
+
+Without the rule, the engine differs in more of the 194 turns of the `spear` and `barry-out` cases, in which a battler
+switches 17 times:
+
+| Left out or changed | Turns more that differ |
+|---|---|
+| the switch, its draws kept | 17 |
+| test h | 24 |
+| the last move forgotten after the battler's own action | 34 |
+| test h against the one across, not the one that used the move | 4 |
+| a move that missed not counted | 0: `likely`, from the single battle's rule |
+
+**Not measured:** a switch to a reserve that absorbs the last move, or two switches in one turn (played, `likely`); a
+switch onto Stealth Rock or Toxic Spikes, or beside Pursuit (refused).
 
 | Claim | Confidence | Evidence |
 |---|---|---|
@@ -852,8 +867,8 @@ and Earthquake at a Flying type in five, one of them in every field.
 The other four (`barry-out-ally` 1, 4, 5 and 7, turn 3) differ in battler 0's HP alone, and that is the case, not the rule:
 battler 0 gains a level on that turn, and the case has written 300 as its highest HP where its party entry has 23. The new
 highest HP is 28. The game adds the 5 the entry gains (294 to 299); the engine adds the difference to the battler's own
-highest HP, 28 - 300 (294 to 22). With no HP written the two are one. In ally1 the game then has 28, the new highest HP;
-why there alone is not looked into.
+highest HP, 28 - 300 (294 to 22). With no HP written the two are one. In ally1, and in ally0 turn 4, the game then has 28, the
+new highest HP; why in these two is not looked into.
 
 **Not measured, refused by the engine:** a user with Mold Breaker beside Levitate; a Ground move of several strikes at a
 battler that Gravity brings down.
@@ -861,18 +876,22 @@ battler that Gravity brings down.
 ## The old records: what still differs
 
 `battle_doubles_record_test` over all 11,262 turns of the kept records, the old files under the names their cases have
-now: 10,998 the same, 75 differ, 189 are refused (O322). Before the replay knew the battles in Veilstone City (848 and
+now: 11,079 the same, 67 differ, 116 are refused (O322). Before the replay knew the battles in Veilstone City (848 and
 849 beside 624) and on the Spear Pillar (528 and 407 beside 619) and Hidden Power's type in the switch-out check, 344
 differed and 403 were refused.
 
 | Cause of a difference | Turns | Needs |
 |---|---|---|
-| Spear Pillar's cases | 17 of 72 | not looked into |
+| `spear-weak`, each after a first turn that is refused | 7 | the AI's estimate with a held item or the like |
 | `veilstone3` turns 7 and 8, after a turn that is refused | 2 | the touch abilities after a move of several strikes |
 | `rollout-foes`: the record holds several turns in one, 4 or 5 PP gone in each | 24 | a new record |
-| a level gained under the case's forced highest HP | 23 | a new record (`guess`) |
+| a level gained under the case's forced highest HP | 25 | a new record (`guess`) |
 | a record without the friendship field | 6 | a new record (`guess`) |
 | `sound-mine`: a foe's choice of Growl at Soundproof | 3 | not looked into |
+
+The other Spear Pillar turns are all the same. The cases write battler 0's speed after the opening, and the first choice
+still reads the speed stored there for Gyro Ball (battle-moves.md, Gyro Ball), 9 in the party's entry: with the written 120
+in its place the first turn of all six `spear` cases differs, by one draw of foe 3's.
 
 Of the 70 Veilstone turns all replay the same but five: two differ after a refused one, three are refused. Seven differed
 until the engine kept the AI's memory of the partner's shown Cute Charm (battle.md, The AI's memory of an ability).
@@ -890,7 +909,6 @@ The record holds the target of the move the partner's Metronome called, and the 
 
 | Refused | Turns |
 |---|---|
-| the switch-out check with a reserve's super-effective move | 73 |
 | a recharge move at a speed tie | 40 |
 | the AI with an Electric move beside a Ground Lightning Rod | 24 |
 | Flame Body 12, Effect Spore 10, Poison Point 10 or Static 7 at Synchronize | 39 |

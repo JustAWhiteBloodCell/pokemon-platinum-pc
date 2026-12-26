@@ -116,7 +116,7 @@ struct Lasting {
 [[nodiscard]] Result<Choice> chooseEnemy(BattleState &state, std::uint8_t battler, const Data &data);
 
 // A multi battle foe's or partner's switch-out check before its choice (battle-doubles.md, Multi battles: the
-// switch-out check): its draws while it stays in; a switch, or a step that would draw and is not measured, is refused.
-[[nodiscard]] Result<void> multiSwitchCheck(BattleState &state, std::uint8_t battler, const Data &data);
+// switch-out check), with its draws: the reserve that comes in for it, none while it stays in.
+[[nodiscard]] Result<std::optional<std::size_t>> multiSwitchCheck(BattleState &state, std::uint8_t battler, const Data &data);
 
 }  // namespace pt::sim::battle

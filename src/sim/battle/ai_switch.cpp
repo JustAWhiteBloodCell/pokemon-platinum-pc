@@ -108,14 +108,15 @@ std::unexpected<Error> afterPlayerSwitch() {
 
 // The absorbing-ability test: with a super-effective move, 1 in 3 goes on; then a reserve whose ability absorbs the
 // last move's type comes in on an odd draw.
-Result<Decision> absorbTest(BattleState &state, std::span<const Battler> reserves, const Move *last, bool any) {
+Result<Decision> absorbTest(BattleState &state, const Battler &self, std::span<const Battler> reserves, const Move *last,
+                            bool any) {
 	const bool absorber = std::ranges::any_of(reserves, [](const Battler &r) {
 		return r.ability == Ability::VoltAbsorb || r.ability == Ability::WaterAbsorb || r.ability == Ability::FlashFire;
 	});
 	if ((any && state.rng.next() % kAbsorbOdds != 0) || !absorber) {
 		return Decision{};
 	}
-	if (state.lastMoveUnknown) {
+	if (state.count == kSides && state.lastMoveUnknown) {
 		return afterPlayerSwitch();
 	}
 	struct Absorb {
@@ -126,7 +127,7 @@ Result<Decision> absorbTest(BattleState &state, std::span<const Battler> reserve
 		{{Type::Fire, Ability::FlashFire}, {Type::Water, Ability::WaterAbsorb}, {Type::Electric, Ability::VoltAbsorb}}};
 	const auto found = last == nullptr ? absorbs.end()
 	                                   : std::ranges::find_if(absorbs, [&](const Absorb &a) { return last->type == a.type; });
-	if (found == absorbs.end() || state.battlers[1].ability == found->ability) {
+	if (found == absorbs.end() || self.ability == found->ability) {
 		return Decision{};
 	}
 	for (std::size_t r = 0; r < reserves.size(); ++r) {
@@ -139,14 +140,14 @@ Result<Decision> absorbTest(BattleState &state, std::span<const Battler> reserve
 
 // The stay-in tests: each super-effective move keeps the battler in 9 times in 10 (test e needs a sleeping Pokémon,
 // which no battle here has); test g, stages raised by 4 or more in all.
-bool staysIn(BattleState &state, const std::array<bool, 4> &effective) {
+bool staysIn(BattleState &state, const Battler &self, const std::vector<bool> &effective) {
 	for (const bool e : effective) {
 		if (e && state.rng.next() % kStayOdds != 0) {
 			return true;
 		}
 	}
 	int raised = 0;
-	for (const std::uint8_t stage : state.battlers[1].stages) {
+	for (const std::uint8_t stage : self.stages) {
 		raised += stage > kNeutralStage ? stage - kNeutralStage : 0;
 	}
 	return raised >= kRaisedStages;
@@ -162,9 +163,9 @@ std::uint8_t reserveFlags(const Move &last, const Battler &reserve, const Data &
 }
 
 // Test h: a reserve that takes the last move with no effect (1 in 2), then one that resists it (1 in 3), and has a
-// move super effective against the opponent.
-Result<Decision> resistTest(BattleState &state, std::span<const Battler> reserves, const Move *last, const Data &data) {
-	const Battler &target = state.battlers[0];
+// move super effective against `target`, the one that used it.
+Result<Decision> resistTest(BattleState &state, const Battler &target, std::span<const Battler> reserves, const Move *last,
+                            const Data &data) {
 	std::vector<std::array<bool, 4>> hits;
 	bool hitter = false;
 	for (const Battler &r : reserves) {
@@ -182,7 +183,7 @@ Result<Decision> resistTest(BattleState &state, std::span<const Battler> reserve
 		}
 		hits.push_back(h);
 	}
-	if (hitter && state.lastMoveUnknown) {
+	if (hitter && state.count == kSides && state.lastMoveUnknown) {
 		return afterPlayerSwitch();
 	}
 	if (!hitter || last == nullptr) {
@@ -239,24 +240,24 @@ Result<Decision> switchTest(BattleState &state, const Data &data) {
 		}
 		last = (*m)->power != 0 ? *m : nullptr;
 	}
-	auto absorbed = absorbTest(state, reserves, last, std::ranges::contains(*effective, true));
+	auto absorbed = absorbTest(state, self, reserves, last, std::ranges::contains(*effective, true));
 	if (!absorbed || *absorbed) {
 		return absorbed;
 	}
-	if (staysIn(state, *effective)) {
+	if (staysIn(state, self, std::vector<bool>(effective->begin(), effective->end()))) {
 		return Decision{};
 	}
-	return resistTest(state, reserves, last, data);
+	return resistTest(state, target, reserves, last, data);
 }
 
-Result<void> multiSwitchCheck(BattleState &state, std::uint8_t battler, const Data &data) {
+Result<std::optional<std::size_t>> multiSwitchCheck(BattleState &state, std::uint8_t battler, const Data &data) {
 	const Battler &self = state.battlers[battler];
 	const std::span<const Battler> reserves =
 		battler == 1   ? std::span<const Battler>(state.reserve.data(), state.reserves)
 		: battler == 2 ? std::span<const Battler>(state.partnerReserve.data(), state.partnerReserves)
 		               : std::span<const Battler>(state.secondReserve.data(), state.secondReserves);
 	if (reserves.empty() || (self.condition & kTrapTurns) != 0) {
-		return {};  // no member to switch to, or held: no draw
+		return Decision{};  // no member to switch to, or held: no draw
 	}
 	// The opponent across, then its partner, each only while standing (guess: across is battler - 1).
 	const auto across = static_cast<std::uint8_t>(battler - 1);
@@ -266,8 +267,7 @@ Result<void> multiSwitchCheck(BattleState &state, std::uint8_t battler, const Da
 	if (auto none = touchesNone(self, read, state.gravity != 0, data); !none || *none) {
 		return none ? fail(kTouchesNone) : std::unexpected(none.error());
 	}
-	std::vector<std::array<bool, 4>> effective;
-	bool any = false;
+	std::vector<bool> effective;
 	for (const std::uint8_t o : opponents) {
 		const Battler &opponent = state.battlers[o];
 		if (opponent.hp == 0) {
@@ -285,68 +285,21 @@ Result<void> multiSwitchCheck(BattleState &state, std::uint8_t battler, const Da
 		for (std::size_t m = 0; m < e->size(); ++m) {
 			(*e)[m] = (*e)[m] && self.moves[m] < data.moves.size() && data.moves[self.moves[m]].power != 0;
 		}
-		any = any || std::ranges::contains(*e, true);
-		effective.push_back(*e);
+		effective.insert(effective.end(), e->begin(), e->end());
 	}
-	// The absorbing-ability test goes on 1 in 3: it switches only to a reserve whose ability absorbs the type of the
-	// move that last struck the battler.
-	if (any && state.rng.next() % kAbsorbOdds == 0 && state.hitBy[battler] != 0) {
-		auto last = moveOf(data, state.hitBy[battler]);
-		if (!last) {
-			return std::unexpected(last.error());
+	const Move *last = nullptr;
+	if (state.aimedLast[battler] != 0) {
+		auto m = moveOf(data, state.aimedLast[battler]);
+		if (!m) {
+			return std::unexpected(m.error());
 		}
-		const bool absorbable = (*last)->type == Type::Fire || (*last)->type == Type::Water ||
-		                        (*last)->type == Type::Electric;
-		const bool absorber = std::ranges::any_of(reserves, [](const Battler &r) {
-			return r.ability == Ability::VoltAbsorb || r.ability == Ability::WaterAbsorb ||
-			       r.ability == Ability::FlashFire;
-		});
-		if (absorbable && absorber) {
-			return fail("battle: a multi battle's switch to an absorbing reserve is not measured");
-		}
+		last = (*m)->power != 0 ? *m : nullptr;
 	}
-	for (const auto &e : effective) {
-		for (const bool hit : e) {
-			if (hit && state.rng.next() % kStayOdds != 0) {
-				return {};
-			}
-		}
+	auto absorbed = absorbTest(state, self, reserves, last, std::ranges::contains(effective, true));
+	if (!absorbed || *absorbed || staysIn(state, self, effective)) {
+		return absorbed;
 	}
-	int raised = 0;
-	for (const std::uint8_t stage : self.stages) {
-		raised += stage > kNeutralStage ? stage - kNeutralStage : 0;
-	}
-	if (raised >= kRaisedStages) {
-		return {};
-	}
-	// Test h draws only after a move struck the battler, for a reserve that takes it with no effect or resists it
-	// and has a super-effective move against an opponent.
-	if (state.hitBy[battler] == 0) {
-		return {};
-	}
-	auto last = moveOf(data, state.hitBy[battler]);
-	if (!last) {
-		return std::unexpected(last.error());
-	}
-	for (const Battler &r : reserves) {
-		if ((reserveFlags(**last, r, data) & (noneFlag | weakFlag)) == 0) {
-			continue;
-		}
-		for (const std::uint8_t o : opponents) {
-			if (state.battlers[o].hp == 0) {
-				continue;
-			}
-			auto e = effectiveMoves(r, state.battlers[o], state.gravity != 0, data);
-			if (!e) {
-				return std::unexpected(e.error());
-			}
-			if (std::ranges::contains(*e, true)) {
-				return fail("battle: a multi battle's switch test with a reserve's super-effective move is not "
-				            "measured");
-			}
-		}
-	}
-	return {};
+	return resistTest(state, state.battlers[state.aimedLastBy[battler]], reserves, last, data);
 }
 
 // The AI's choice with a move Imprison blocks is refused: the game leaves it out of the choice in a way not measured

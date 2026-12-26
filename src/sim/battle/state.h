@@ -244,14 +244,17 @@ struct BattleState {
 	std::uint8_t secondReserves = 0;
 	std::array<Battler, 5> secondReserve{};
 	std::array<std::uint8_t, 5> secondReserveMember{};
+	std::uint8_t secondMember = 0;  // the place of the one out; a multi battle's partner's is partnerMember
 	// A multi battle's partner (battler 2): the same, from the partner's party (battle-doubles.md, Multi battles: the
 	// partner's replacement).
 	std::uint8_t partnerReserves = 0;
 	std::array<Battler, 5> partnerReserve{};
 	std::array<std::uint8_t, 5> partnerReserveMember{};
-	// By battler: the last damaging move that struck it since it came in, 0 for none; a multi battle foe's
-	// switch-out check reads it (battle-doubles.md, Multi battles: the switch-out check).
-	std::array<std::uint16_t, 4> hitBy{};
+	// In a double battle, by battler: the last move used on it since it came in and since its own last action, landed or
+	// missed, 0 for none, and who used it; a multi battle's switch-out check reads them (battle-doubles.md, Multi
+	// battles: the switch-out check).
+	std::array<std::uint16_t, 4> aimedLast{};
+	std::array<std::uint8_t, 4> aimedLastBy{};
 	// By battler: the last move aimed at it and that move's type, move 0 for none. A move at one battler or at the
 	// foes writes it as it lands and clears it as it misses, has no effect or fails; a move at its user, a side or the
 	// field clears it (battle-moves-2.md, Conversion 2).
@@ -465,6 +468,8 @@ struct Turn {
 	std::vector<Shared> shared{};
 	std::uint32_t moneyLost = 0;  // set by sim::wild when the player loses (battle.md, Losing)
 	std::optional<std::uint8_t> enemySwitched{};  // the trainer's member it switched to, by party place
+	// The same in a double battle beside or against two trainers, by battler.
+	std::array<std::optional<std::uint8_t>, 4> switchedIn{};
 	// The trainer's member Roar or Baton Pass brought in, by party place.
 	std::optional<std::uint8_t> forcedIn{};
 	// The player's member Roar or Baton Pass brought in, by party place.

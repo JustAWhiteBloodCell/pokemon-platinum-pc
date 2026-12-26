@@ -103,9 +103,17 @@ bool usesRage(const Battler &b, std::uint8_t slot, const Data &data) {
 }
 
 // The move last used on the trainer's Pokémon, missed or not, until that one's own action ends: the switch-out test
-// reads it (battle.md, The trainer's switch-out test).
-void noteAimed(BattleState &state, std::uint8_t who, const Turn &turn) {
+// reads it (battle.md, The trainer's switch-out test). In a double battle, on each battler; `from` is `who`'s first action.
+void noteAimed(BattleState &state, std::uint8_t who, std::size_t from, const Turn &turn) {
 	if (state.count != kSides) {
+		state.aimedLast[who] = 0;
+		for (std::size_t i = from; i < turn.actions.size(); ++i) {
+			const Action &a = turn.actions[i];
+			if (a.battler == who && a.target != who && a.target < state.count) {
+				state.aimedLast[a.target] = a.move;
+				state.aimedLastBy[a.target] = who;
+			}
+		}
 		return;
 	}
 	if (who == 1) {
@@ -136,7 +144,7 @@ Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, cons
 		return r;
 	}
 	afterMove(state, who, from, data, turn);
-	noteAimed(state, who, turn);
+	noteAimed(state, who, from, turn);
 	if (!faintEnds(state, turn)) {
 		return closeTurn(state, data, turn);
 	}
@@ -296,14 +304,14 @@ std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int
 }
 
 Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, const Data &data, Turn &turn,
-                   const std::array<std::optional<Battler>, 2> &swaps) {
+                   const std::array<std::optional<Battler>, 2> &swaps, const TrainerSwaps &trainerSwaps) {
 	for (std::size_t b = 0; b < turn.opened.size(); ++b) {
 		turn.opened[b] = state.battlers[b].hp;
 	}
 	std::array<int, 4> priority{};
 	std::array<bool, 4> beforeMoves{};
 	for (std::uint8_t b = 0; b < state.count; ++b) {
-		beforeMoves[b] = turn.trainerItem[b] != 0 || swapOf(swaps, b);
+		beforeMoves[b] = turn.trainerItem[b] != 0 || swapOf(swaps, b) || trainerSwaps[b];
 		if (standing(state, b) && !beforeMoves[b]) {
 			auto m = checked(state, b, choice[b], data);
 			if (!m) {
@@ -359,6 +367,12 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			arrivalPass(state, data);  // a move's, and nothing else is drawn (battle-doubles.md, A switch by choice)
 			continue;
 		}
+		if (trainerSwaps[who]) {
+			turn.switchedIn[who] = benchOf(state, who).place[*trainerSwaps[who]];
+			swapIn(state, who, *trainerSwaps[who], data);
+			arrivalPass(state, data);  // as the player's
+			continue;
+		}
 		if (beforeMoves[who]) {
 			if (auto r = useItem(state.battlers[who], turn.trainerItem[who], data); !r && !past(data, r.error())) {
 				return r;
@@ -384,7 +398,7 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			return r;
 		}
 		afterMove(state, who, from, data, turn);
-		noteAimed(state, who, turn);
+		noteAimed(state, who, from, turn);
 		if (state.ran) {
 			state.turns += 1;  // a move ended the battle: no more draws (battle-moves.md, Roar and Whirlwind)
 			return {};
@@ -652,6 +666,7 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 	}
 	// Against two trainers every AI battler's switch-out check comes before the first choice (battle-doubles.md, Multi
 	// battles: the switch-out check).
+	TrainerSwaps trainerSwaps{};
 	for (std::uint8_t e : {std::uint8_t{1}, std::uint8_t{2}, std::uint8_t{3}}) {
 		const bool chosenByAi = state.multi || (state.twoTrainers && e != 2);
 		if (chosenByAi && standing(state, e) && !lockedSlot(state.battlers[e], data) && state.encored[e] == 0) {
@@ -661,6 +676,13 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 					return std::unexpected(checked.error());
 				}
 				state.rng = before;  // with playing on it stays in
+			} else if (*checked && hazardous(state, e)) {
+				if (auto r = unmeasured(data,
+				    "battle: a multi battle's switch out onto Stealth Rock or Toxic Spikes is not measured"); !r) {
+					return std::unexpected(r.error());
+				}
+			} else {
+				trainerSwaps[e] = *checked;
 			}
 		}
 	}
@@ -668,7 +690,7 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 	// Multi battles).
 	for (std::uint8_t e : {std::uint8_t{1}, std::uint8_t{2}, std::uint8_t{3}}) {
 		const bool partner = e == 2;
-		if (!standing(state, e) || (partner && !state.multi)) {
+		if (!standing(state, e) || (partner && !state.multi) || trainerSwaps[e]) {
 			continue;
 		}
 		if (const auto locked = lockedSlot(state.battlers[e], data)) {
@@ -700,15 +722,16 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 		}
 	}
 	const auto pursues = [&](std::uint8_t e) {
-		return standing(state, e) && turn.trainerItem[e] == 0 &&
+		return standing(state, e) && turn.trainerItem[e] == 0 && !trainerSwaps[e] && !swapOf(input.swaps, e) &&
 		       data.moves[moveIn(state.battlers[e], choice[e].slot)].effect == raw(Effect::Pursuit);
 	};
-	if ((input.swaps[0] || input.swaps[1]) && (pursues(1) || pursues(3))) {
+	const bool playersLeave = input.swaps[0] || input.swaps[1] || trainerSwaps[2];
+	if ((playersLeave && (pursues(1) || pursues(3))) || ((trainerSwaps[1] || trainerSwaps[3]) && (pursues(0) || pursues(2)))) {
 		if (auto r = unmeasured(data, "battle: Pursuit at a switch in a double battle is not measured"); !r) {
 			return std::unexpected(r.error());
 		}
 	}
-	if (auto r = fight(state, choice, data, turn, input.swaps); !r) {
+	if (auto r = fight(state, choice, data, turn, input.swaps, trainerSwaps); !r) {
 		return std::unexpected(r.error());
 	}
 	return turn;

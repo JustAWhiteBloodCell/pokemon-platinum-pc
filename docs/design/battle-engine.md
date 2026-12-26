@@ -19,7 +19,8 @@ The two formats differ only where the game differs, and the turn reads the battl
 - **A faint.** It ends a single battle, with its measured draws. In a double battle the turn goes on, with
   experience and a replacement.
 - **What is measured.** A single battle plays a plain hit on a target its type cannot touch, a faint from any move,
-  and the last move used (for the switch-out test); a double battle refuses these until a record shows them.
+  and the last move used (for the switch-out test); a double battle refuses these until a record shows them, as
+  one does for the switch-out test against two trainers.
 
 ## Modules
 

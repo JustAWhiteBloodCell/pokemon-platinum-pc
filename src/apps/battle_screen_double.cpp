@@ -122,6 +122,16 @@ public:
 			screen_.beats.push_back(ownPart(b, OwnSwitch::Part::None));
 		}
 	}
+	// The trainers' switches out, before any move too: the newcomer takes its place, with no lines yet (battle-view.md, In a
+	// double battle).
+	void trainerSwitches(const sim::battle::Turn &turn) {
+		for (std::uint8_t b = 0; b < turn.switchedIn.size(); ++b) {
+			const auto in = turn.switchedIn[b] ? waiting(before_, b, *turn.switchedIn[b]) : std::nullopt;
+			if (in) {
+				comesIn(b, *in);
+			}
+		}
+	}
 	// After action `i`: its newcomer takes its place in `shown`, for the lines after it, and in `hp`.
 	void afterAction(std::size_t i, std::array<std::uint16_t, 4> &hp) {
 		for (std::uint8_t side = 0; side < brought_.size(); ++side) {
@@ -153,6 +163,18 @@ public:
 	}
 
 private:
+	// The member at `place` of battler `b`'s trainer's party, as it waits: the partner's, or one of two foes'.
+	static std::optional<Battler> waiting(const BattleState &state, std::uint8_t b, std::uint8_t place) {
+		const auto &places = b == 1 ? state.reserveMember : b == 2 ? state.partnerReserveMember : state.secondReserveMember;
+		const auto &members = b == 1 ? state.reserve : b == 2 ? state.partnerReserve : state.secondReserve;
+		const std::size_t count = b == 1 ? state.reserves : b == 2 ? state.partnerReserves : state.secondReserves;
+		for (std::size_t i = 0; i < std::min(count, places.size()); ++i) {
+			if (places[i] == place) {
+				return members[i];
+			}
+		}
+		return std::nullopt;
+	}
 	void comesIn(std::uint8_t battler, const Battler &in) {
 		screen_.beats.push_back({.kind = Beat::Kind::Enter, .side = battler, .number = static_cast<std::uint32_t>(screen_.entering.size())});
 		screen_.entering.push_back(in);
@@ -564,6 +586,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 	DoubleNewcomers newcomers(screen, turn, data);
 	screen.comers.clear();
 	newcomers.switches(text, pacing);
+	newcomers.trainerSwitches(turn);
 	std::array<std::uint16_t, 4> hp{};
 	for (std::size_t b = 0; b < 4; ++b) {
 		hp[b] = screen.shown.battlers[b].hp;

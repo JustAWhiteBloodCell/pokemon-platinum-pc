@@ -200,7 +200,6 @@ void strike(Context &c, std::uint8_t target, std::uint16_t dealt) {
 	if (dealt != 0 && c.move.kind != raw(MoveKind::Status)) {
 		c.turn.struck[target][c.move.kind] = {.damage = dealt, .from = c.who};
 		c.turn.lastStruck[target] = {.damage = dealt, .from = c.who};
-		s.hitBy[target] = c.id;
 	}
 	if ((foe.condition & kBideTurns) != 0) {
 		s.stored[target] = static_cast<std::uint16_t>(s.stored[target] + dealt);

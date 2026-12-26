@@ -3,6 +3,7 @@
 // The turn's own parts, shared by turn*.cpp and by nothing else (turn.h is the interface).
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 
@@ -15,6 +16,10 @@ using formats::move::Move;
 
 // Shadow Tag, Arena Trap and Magnet Pull keep a foe from running or switching (battle.md, Abilities).
 inline constexpr std::array kTrappers{Ability::ShadowTag, Ability::ArenaTrap, Ability::MagnetPull};
+
+// By battler: the reserve a trainer's switch-out check brings in for it, in place of a move (battle-doubles.md, Multi
+// battles: the switch-out check).
+using TrainerSwaps = std::array<std::optional<std::size_t>, 4>;
 
 // The parts the files share (each is described where it is defined).
 void opening(BattleState &state);
@@ -36,7 +41,7 @@ Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice 
 std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int, 4> &priority,
                                         const std::array<bool, 4> &usesItem = {});
 Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, const Data &data, Turn &turn,
-                   const std::array<std::optional<Battler>, 2> &swaps = {});
+                   const std::array<std::optional<Battler>, 2> &swaps = {}, const TrainerSwaps &trainerSwaps = {});
 void comeIn(BattleState &state, std::uint8_t battler, const Battler &member, const Data &data);
 // The member that takes `battler`'s place in this turn, or none.
 const Battler *swapOf(const std::array<std::optional<Battler>, 2> &swaps, std::uint8_t battler);

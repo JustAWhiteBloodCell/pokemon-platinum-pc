@@ -112,11 +112,11 @@ Result<void> switchMeasured(const Battler &self, const Battler &target, std::spa
                             const Data &data);
 Result<std::array<bool, 4>> effectiveMoves(const Battler &self, const Battler &target, const Data &data);
 std::unexpected<Error> afterPlayerSwitch();
-Result<Decision> absorbTest(BattleState &state, std::span<const Battler> reserves, const Move *last,
-                            bool any);
-bool staysIn(BattleState &state, const std::array<bool, 4> &effective);
+Result<Decision> absorbTest(BattleState &state, const Battler &self, std::span<const Battler> reserves,
+                            const Move *last, bool any);
+bool staysIn(BattleState &state, const Battler &self, const std::vector<bool> &effective);
 std::uint8_t reserveFlags(const Move &last, const Battler &reserve, const Data &data);
-Result<Decision> resistTest(BattleState &state, std::span<const Battler> reserves, const Move *last,
+Result<Decision> resistTest(BattleState &state, const Battler &target, std::span<const Battler> reserves, const Move *last,
                             const Data &data);
 Result<Decision> switchTest(BattleState &state, const Data &data);
 Result<void> unblocked(const BattleState &state, std::uint8_t battler);

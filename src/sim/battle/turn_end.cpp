@@ -588,25 +588,15 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 // draw picks the opponent the AI scores against, the other when that one is down; then the single battle's pick of
 // the next Pokémon; then the member comes in. Refused: hazards on its side.
 Result<void> replaceFoes(BattleState &state, const Data &data) {
-	struct Party {
-		std::uint8_t battler;
-		std::uint8_t BattleState::*count;
-		std::array<Battler, 5> BattleState::*members;
-		std::array<std::uint8_t, 5> BattleState::*places;
-	};
-	constexpr std::array<Party, 3> kFoes{{
-		{1, &BattleState::reserves, &BattleState::reserve, &BattleState::reserveMember},
-		{2, &BattleState::partnerReserves, &BattleState::partnerReserve, &BattleState::partnerReserveMember},
-		{3, &BattleState::secondReserves, &BattleState::secondReserve, &BattleState::secondReserveMember},
-	}};
-	for (const Party &p : kFoes) {
-		std::uint8_t &count = state.*p.count;
-		std::array<Battler, 5> &members = state.*p.members;
-		std::array<std::uint8_t, 5> &places = state.*p.places;
-		if (standing(state, p.battler) || count == 0) {
+	for (const std::uint8_t battler : {std::uint8_t{1}, std::uint8_t{2}, std::uint8_t{3}}) {
+		if (battler == 2 && !state.multi) {
+			continue;  // the player's own
+		}
+		Bench bench = benchOf(state, battler);
+		if (standing(state, battler) || bench.count == 0) {
 			continue;
 		}
-		const std::uint8_t side = p.battler % kSides;
+		const std::uint8_t side = battler % kSides;
 		if (state.rocks[side] || state.toxicSpikes[side] != 0) {
 			if (auto r = unmeasured(data,
 			                         "battle: a multi battle's battler sent in onto hazards is not measured"); !r) {
@@ -621,24 +611,25 @@ Result<void> replaceFoes(BattleState &state, const Data &data) {
 		if (!standing(state, opponent)) {
 			opponent = opponent == first ? second : first;
 		}
-		auto picked = count == 1 ? Result<std::size_t>{0}
-		                         : nextMember(std::span<const Battler>(members.data(), count), state.battlers[p.battler],
+		auto picked = bench.count == 1 ? Result<std::size_t>{0}
+		                         : nextMember(std::span<const Battler>(bench.member.data(), bench.count), state.battlers[battler],
 		                                      state.battlers[opponent], data);
 		if (!picked && !past(data, picked.error())) {
 			return std::unexpected(picked.error());
 		}
 		const std::size_t at = picked.value_or(0);
-		enter(state, members[at], p.battler, data);
+		enter(state, bench.member[at], battler, data);
 		// It counts as coming in on the next turn, as a player's member sent in after a faint (battle-doubles.md,
 		// Multi battles: the partner's replacement).
-		state.arrived[p.battler] = state.turns + 1;
-		for (std::size_t i = at; i + 1 < count; ++i) {
-			members[i] = members[i + 1];
-			places[i] = places[i + 1];
+		state.arrived[battler] = state.turns + 1;
+		bench.out = bench.place[at];
+		for (std::size_t i = at; i + 1 < bench.count; ++i) {
+			bench.member[i] = bench.member[i + 1];
+			bench.place[i] = bench.place[i + 1];
 		}
-		count -= 1;
-		members[count] = {};
-		places[count] = 0;
+		bench.count -= 1;
+		bench.member[bench.count] = {};
+		bench.place[bench.count] = 0;
 	}
 	return {};
 }

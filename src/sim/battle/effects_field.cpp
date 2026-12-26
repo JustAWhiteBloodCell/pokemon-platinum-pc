@@ -336,6 +336,12 @@ void unlock(BattleState &state, std::uint8_t battler) {
 
 
 Bench benchOf(BattleState &s, std::uint8_t battler) {
+	if (battler == 2 && s.multi) {
+		return Bench{s.partnerReserves, s.partnerReserve, s.partnerReserveMember, s.partnerMember, s.playerParty};
+	}
+	if (battler == 3 && twoFoes(s)) {
+		return Bench{s.secondReserves, s.secondReserve, s.secondReserveMember, s.secondMember, s.enemyParty};
+	}
 	if (battler % kSides == 1) {
 		return Bench{s.reserves, s.reserve, s.reserveMember, s.enemyMember, s.enemyParty};
 	}
@@ -486,6 +492,7 @@ void swapIn(BattleState &state, std::uint8_t battler, std::size_t index, const D
 	// The player's last move at the foe: 0 after a new foe, and not known after the player's own switch.
 	state.lastMove = 0;
 	state.lastMoveUnknown = battler % kSides == 0;
+	state.aimedLast[battler] = 0;
 }
 
 }  // namespace pt::sim::battle

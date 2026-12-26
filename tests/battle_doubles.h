@@ -32,6 +32,7 @@ void menuChecks();
 void heldUntilReplaced();
 void saveAndLoad();
 void multis();
+void trainersSwitch();
 void sorting();
 void passes();
 void leaving();
