@@ -712,6 +712,7 @@ int main() {
 	moveSurvey();
 	doubles();
 	multis();
+	wildPair();
 	scripted();
 	giratinaOrigin();
 	gifts();

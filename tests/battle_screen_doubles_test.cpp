@@ -23,6 +23,7 @@ void doubles() {
 	d.moves[45].effect = 18;  // Growl: lowers Attack, at both foes
 	d.moves[45].target = 4;
 	sim::battle::BattleState state;
+	state.kind = sim::battle::Kind::Trainer;
 	const sim::battle::BattleState single = battle(sim::battle::Kind::Trainer);
 	state.battlers = {single.battlers[0], single.battlers[1], single.battlers[0], single.battlers[1]};
 	state.battlers[0].pp = {35, 40, 0, 0};
@@ -477,6 +478,55 @@ void openingInADouble() {
 		PT_CHECK(boxed[1] > opens[1] && boxed[3] == boxed[1] + 12 && boxed[2] == boxed[0] + 12 && boxed[3] < opens[2]);
 		PT_CHECK(lines == (two ? std::vector<std::uint16_t>{992, 991, 978} : std::vector<std::uint16_t>{969, 973, 978}));
 	}
+}
+
+// Two wild Pokémon beside a companion (battle-view.md, Opening): they cry as they stand there, the two lines, the player's
+// side's two balls, the menu; then Run is a choice, and its turn says so.
+void openingOfAPair() {
+	constexpr std::uint16_t kWildPair = 967, kPartnerAndGo = 993, kGotAway = 781;
+	constexpr std::uint8_t kRun = 3;
+	const apps::Pacing pacing;
+	const sim::battle::Data d = data();
+	const sim::battle::BattleState single = battle(sim::battle::Kind::Wild);
+	sim::battle::BattleState state;
+	state.kind = sim::battle::Kind::Wild;
+	state.count = 4;
+	state.multi = true;
+	state.battlers = {single.battlers[0], single.battlers[1], single.battlers[0], single.battlers[1]};
+	apps::DoubleScreen s = apps::openDouble(state, d);
+	apps::playDoubleOpening(s, {state.battlers[0]}, text(), pacing);
+	std::size_t opens = 0;
+	std::vector<int> pans;
+	std::vector<std::uint16_t> lines;
+	for (int f = 1; f < 10000 && s.menu == apps::BattleMenu::None; ++f) {
+		(void)apps::stepDoubleScreen(s, {}, d, pacing);
+		for (const auto &sound : s.panned) {
+			opens += sound.sequence == apps::kBallOpenSound ? 1u : 0u;
+		}
+		for (const apps::Cry &heard : s.cries) {
+			pans.push_back(heard.pan);
+		}
+		if (s.line && (lines.empty() || lines.back() != s.line->entry)) {
+			lines.push_back(s.line->entry);
+		}
+	}
+	PT_CHECK(opens == 2 && pans.size() == 4 && pans[0] == pans[1] && pans[2] == pans[3] && pans[0] != pans[2]);
+	PT_CHECK(lines == (std::vector<std::uint16_t>{kWildPair, kPartnerAndGo}));
+	PT_CHECK(s.menu == apps::BattleMenu::Commands && !s.opening && s.asking == 0);
+	const input::Actions confirm = press({Action::Confirm});
+	s.command = kRun;
+	const auto made = apps::stepDoubleScreen(s, confirm, d, pacing);
+	PT_CHECK(made && (*made)[0].run);
+	sim::battle::Turn turn;
+	turn.ran = true;
+	apps::playDoubleTurn(s, turn, std::nullopt, d, text(), pacing);
+	PT_CHECK(!s.beats.empty() && s.beats.back().kind == Beat::Kind::Line && s.beats.back().entry == kGotAway && s.ending);
+	// Against a trainer the game refuses.
+	state.kind = sim::battle::Kind::Trainer;
+	apps::DoubleScreen t = apps::openDouble(state, d);
+	(void)apps::stepDoubleScreen(t, {}, d, pacing);
+	t.command = kRun;
+	PT_CHECK(!apps::stepDoubleScreen(t, confirm, d, pacing) && t.beats.size() == 1);
 }
 
 }  // namespace pt::battle_screen_test

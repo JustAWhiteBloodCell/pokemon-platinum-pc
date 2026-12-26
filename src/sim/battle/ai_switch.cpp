@@ -547,15 +547,10 @@ Result<std::size_t> nextMember(std::span<const Battler> party, const Battler &fa
 	return mostDamage(party, left, fainted, opponent, data);
 }
 
-Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data) {
-	if (auto r = unblocked(state, 1); !r && !past(data, r.error())) {
-		return std::unexpected(r.error());
-	}
-	if (state.kind == Kind::Trainer) {
-		return chooseTrainer(state, data, nullptr);
-	}
-	const Battler &self = state.battlers[1];
-	if (state.taunted[1] != 0 || state.disabled[1] != 0 || (self.condition & kTormented) != 0) {
+// A wild battler's move: one draw over the slots it can use (battle.md, The enemy's choice).
+Result<std::uint8_t> wildSlot(BattleState &state, std::uint8_t battler, const Data &data) {
+	const Battler &self = state.battlers[battler];
+	if (state.taunted[battler] != 0 || state.disabled[battler] != 0 || (self.condition & kTormented) != 0) {
 		if (auto r = unmeasured(data,
 		    "battle: a taunted, disabled or tormented wild Pokémon's choice is not measured"); !r) {
 			return std::unexpected(r.error());
@@ -572,6 +567,16 @@ Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data) {
 		return kStruggleSlot;  // no draw (battle-moves.md, Struggle)
 	}
 	return slots[static_cast<std::size_t>(state.rng.next() % count)];
+}
+
+Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data) {
+	if (auto r = unblocked(state, 1); !r && !past(data, r.error())) {
+		return std::unexpected(r.error());
+	}
+	if (state.kind == Kind::Trainer) {
+		return chooseTrainer(state, data, nullptr);
+	}
+	return wildSlot(state, 1, data);
 }
 
 }  // namespace pt::sim::battle

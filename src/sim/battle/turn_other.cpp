@@ -20,9 +20,21 @@ std::unexpected<Error> fail(std::string message) {
 
 }  // namespace
 
+// Whether battler 0 gets away from battler 1: with no draw by its ability or its speed, else by one (battle.md, Running).
+// Of two wild Pokémon only battler 1's speed counts (battle-doubles.md, Two wild Pokémon beside a companion).
+bool getsAway(BattleState &state) {
+	const Battler &self = state.battlers[0], &foe = state.battlers[1];
+	if (self.ability == Ability::RunAway || self.speed >= foe.speed) {
+		return true;
+	}
+	const std::uint32_t odds = (self.speed * 128u / foe.speed + 30u * state.escapes) & 0xFF;
+	state.escapes += 1;
+	return state.rng.next() % 256 < odds;
+}
+
 // The player's run, after the enemy's choice (battle.md, Running).
 Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, Turn turn) {
-	const Battler &self = state.battlers[0], &foe = state.battlers[1];
+	const Battler &self = state.battlers[0];
 	if ((self.moveEffects & kRooted) != 0) {
 		return fail("battle: running while rooted by Ingrain is not measured");
 	}
@@ -32,13 +44,7 @@ Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, T
 	}
 	BattleState next = state;
 	openAction(next);
-	bool away = self.ability == Ability::RunAway || self.speed >= foe.speed;
-	if (!away) {
-		const std::uint32_t odds = (self.speed * 128u / foe.speed + 30u * next.escapes) & 0xFF;
-		away = next.rng.next() % 256 < odds;
-		next.escapes += 1;
-	}
-	if (away) {
+	if (getsAway(next)) {
 		next.over = next.ran = true;
 		state = std::move(next);
 		return turn;
@@ -278,6 +284,26 @@ void comeIn(BattleState &state, std::uint8_t battler, const Battler &member, con
 const Battler *swapOf(const std::array<std::optional<Battler>, 2> &swaps, std::uint8_t battler) {
 	const auto &swap = swaps[battler / 2u & 1u];
 	return battler % kSides == 0 && swap ? &*swap : nullptr;
+}
+
+// A run in a double battle (battle-doubles.md, Two wild Pokémon beside a companion).
+Result<void> admittedRun(const BattleState &state) {
+	if (state.kind != Kind::Wild || !standing(state, 0)) {
+		return fail("battle: running is from wild Pokémon, by a battler that stands");
+	}
+	const Battler &self = state.battlers[0];
+	if (self.ability == Ability::RunAway) {
+		return {};
+	}
+	if ((self.moveEffects & kRooted) != 0 || (self.condition & (kHeld | kTrapTurns)) != 0) {
+		return fail("battle: running while rooted, held or bound");
+	}
+	for (const std::uint8_t foe : {std::uint8_t{1}, std::uint8_t{3}}) {
+		if (standing(state, foe) && std::ranges::contains(kTrappers, static_cast<Ability>(state.battlers[foe].ability))) {
+			return fail("battle: a run beside Shadow Tag, Arena Trap or Magnet Pull is not measured");
+		}
+	}
+	return {};
 }
 
 // Whether the double battle's player battlers that `input` switches can leave (battle-doubles.md, A switch by choice).

@@ -31,8 +31,8 @@ Beat doubleLine(const DoubleScreen &screen, const BattleText &text, const Pacing
 }
 
 // A double battle against a trainer: the player's form for 0 and 2, the trainer's for 1 and 3.
-std::uint16_t doubleForm(std::uint8_t battler) {
-	return battler % 2 == 0 ? 0 : 2;
+std::uint16_t doubleForm(sim::battle::Kind kind, std::uint8_t battler) {
+	return battler % 2 == 0 ? 0 : kind == sim::battle::Kind::Wild ? 1 : 2;
 }
 
 // The lines of a bench member's part of the experience: it has no bar. `risen` counts its levels over the turn.
@@ -265,9 +265,9 @@ void cryFoes(DoubleScreen &screen, const Pacing &pacing) {
 namespace {
 
 // The frames a line of a double battle's opening stays once its letters are out: a page before another, two trainers'
-// line about their Pokémon, one trainer's; and the frames from a throw to the foes standing there and to the menu, less
+// line about their Pokémon, one trainer's, two wild Pokémon's, a companion's; and the frames from a throw to the foes standing there and to the menu, less
 // the cries' delays (battle-view.md, Opening).
-constexpr std::uint32_t kPageStays = 104, kEachSentStays = 120, kSentBothStays = 18;
+constexpr std::uint32_t kPageStays = 104, kEachSentStays = 120, kSentBothStays = 18, kPairStays = 141, kPartnerStays = 11;
 constexpr std::uint32_t kFoesStand = 150, kThrowsToMenu = 245;
 
 // The foes' balls as the battle opens: one trainer's from the first place on, two trainers' in three places each.
@@ -296,6 +296,19 @@ std::uint32_t sayPages(DoubleScreen &screen, std::uint16_t entry, std::uint32_t 
 	return frames;
 }
 
+// Two wild Pokémon beside a companion (battle-view.md, Opening): both stand there from the start.
+void playPairOpening(DoubleScreen &screen, const BattleText &text, const Pacing &pacing) {
+	const auto cries = [&](std::uint8_t b) { return cryWait(pacing, screen.shown.battlers[b].species, b); };
+	BattleOpening opening;
+	opening.ofFour = true;
+	opening.start(OpeningPart::Slide);
+	screen.opening = opening;
+	screen.beats = {wait(kStandsAt + kStandsToLine + std::max(cries(1), cries(3)))};
+	sayPages(screen, kWildPair, kPairStays, false, text, pacing);
+	sayPages(screen, kPartnerAndGo, kPartnerStays, true, text, pacing);
+	screen.beats.insert(screen.beats.end(), {part(OpeningPart::PlayerThrow), wait(kThrowsToMenu + std::max(cries(0), cries(2)))});
+}
+
 }  // namespace
 
 MessageBuffers battle_parts::doubleOpeningNames(const DoubleScreen &screen, std::uint16_t entry, const BattleText &text) {
@@ -305,11 +318,17 @@ MessageBuffers battle_parts::doubleOpeningNames(const DoubleScreen &screen, std:
 	case kSentBoth: return {one[0], one[1], name(1), name(3)};
 	case kEachSent: return {one[0], one[1], name(1), two[0], two[1], name(3)};
 	case kGoBoth: return {name(0), name(2)};
+	case kWildPair: return {name(1), name(3)};
+	case kPartnerAndGo: return {screen.partnerNames[0], screen.partnerNames[1], name(2), name(0)};
 	default: return {one[0], one[1], two[0], two[1]};
 	}
 }
 
 void playDoubleOpening(DoubleScreen &screen, const std::vector<Battler> &party, const BattleText &text, const Pacing &pacing) {
+	if (screen.shown.kind == sim::battle::Kind::Wild) {
+		playPairOpening(screen, text, pacing);
+		return;
+	}
 	const bool two = screen.shown.twoTrainers, named = !screen.trainerNames[0][1].empty();
 	BattleOpening opening;
 	opening.trainer = opening.ofFour = true;
@@ -461,8 +480,14 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 				screen.menu = BattleMenu::Members;
 				screen.member = screen.out[screen.asking / 2u & 1u];
 				screen.switching = true;
+			} else if (confirm && screen.command == 3) {
+				if (screen.shown.kind == sim::battle::Kind::Wild) {
+					return choose(screen, {.run = true});
+				}
+				screen.menu = BattleMenu::None;
+				screen.beats.push_back({Beat::Kind::Line, kBattleBank, kNoRunning, 0, 0, pacing.hold * 2});
 			} else if (confirm) {
-				screen.notice = true;  // Bag and Run are not played in a double battle (O84)
+				screen.notice = true;  // the bag is not played in a double battle (O84)
 			}
 			return std::nullopt;
 		}
@@ -589,12 +614,13 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 	for (std::size_t b = 0; b < 4; ++b) {
 		hp[b] = screen.shown.battlers[b].hp;
 	}
+	const auto form = [kind = screen.shown.kind](std::uint8_t b) { return doubleForm(kind, b); };
 	std::array<bool, 4> eaten{};
 	const auto eat = [&](std::uint8_t b) {
 		const Battler &x = screen.shown.battlers[b];
 		const auto to = eaten[b] ? std::nullopt : berryHeal(x, after, b, hp[b], turn.berried[b]);
 		if (to) {
-			playBerry(screen.beats, text, pacing, b, doubleForm(b), battlerName(x, text).size(), x.item, *to);
+			playBerry(screen.beats, text, pacing, b, form(b), battlerName(x, text).size(), x.item, *to);
 			hp[b] = *to;
 			eaten[b] = true;
 		}
@@ -607,7 +633,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		const MoveSoundList &heard = soundsFor(sounds, pacing, data, action);
 		if (leaves(data, action)) {
 			playLeaving(screen.beats, *twoTurn,
-						doubleLine(screen, text, pacing, kBattleBank, static_cast<std::uint16_t>(twoTurn->line + doubleForm(self)),
+						doubleLine(screen, text, pacing, kBattleBank, static_cast<std::uint16_t>(twoTurn->line + form(self)),
 								   self, pacing.hold),
 						heard, self);
 			lastUser = self;
@@ -626,7 +652,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 				return a.battler == action.battler && a.hit && factorOf(a) != 0;
 			});
 			const Beat used = doubleLine(screen, text, pacing, kMoveUseMessages,
-										 static_cast<std::uint16_t>(3 * action.move + doubleForm(self)), self,
+										 static_cast<std::uint16_t>(3 * action.move + form(self)), self,
 										 lands ? usedHold(pacing, data, action.move) : pacing.statusNoScene);
 			playUsed(screen.beats, used, lands ? heard : MoveSoundList{}, cryOf(screen.shown.battlers[self]), self);
 			if (twoTurn != nullptr) {
@@ -636,7 +662,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		}
 		if (!action.hit) {
 			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank,
-											  static_cast<std::uint16_t>(kMissed + doubleForm(self)), self, pacing.hold));
+											  static_cast<std::uint16_t>(kMissed + form(self)), self, pacing.hold));
 			eat(self);
 			continue;
 		}
@@ -651,7 +677,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		}
 		if (factor == 0) {
 			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank,
-											  static_cast<std::uint16_t>(kNoEffect + doubleForm(other)), other, pacing.hold));
+											  static_cast<std::uint16_t>(kNoEffect + form(other)), other, pacing.hold));
 		} else if (factor > 100 && action.damage > 0) {
 			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank, kSuper, other, pacing.hold));
 		} else if (factor < 100 && action.damage > 0) {
@@ -663,7 +689,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 			screen.beats.push_back(cry(cryOf(screen.shown.battlers[other]), kCryFaint, other));
 			screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.faint});
 			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank,
-											  static_cast<std::uint16_t>(kFainted + doubleForm(other)), other, pacing.hold));
+											  static_cast<std::uint16_t>(kFainted + form(other)), other, pacing.hold));
 		}
 		newcomers.afterAction(i, hp);
 	}
@@ -673,7 +699,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		}
 	}
 	playEnds({.beats = screen.beats, .hp = hp,
-			  .who = [&](std::uint8_t b) -> const Battler & { return screen.shown.battlers[b]; }, .form = doubleForm,
+			  .who = [&](std::uint8_t b) -> const Battler & { return screen.shown.battlers[b]; }, .form = form,
 			  .eat = eat, .gains = [](const sim::battle::Turn::EndStep &) {}},
 			 turn.ends, text, pacing);
 	std::array<std::uint8_t, 4> level{};
@@ -704,7 +730,10 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 					   screen.out[b / 2u], text, pacing);
 		}
 	}
-	if (won) {
+	if (turn.ran) {
+		screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank, kGotAway, 0, pacing.hold));
+	}
+	if (won && screen.shown.kind == sim::battle::Kind::Trainer) {
 		screen.beats.push_back({Beat::Kind::Victory});  // after the experience (play-audio.md, The battles' music)
 	}
 	const std::array<Battler, 4> last = screen.shown.battlers;

@@ -193,11 +193,12 @@ struct MultiBattle {
 	std::array<std::uint16_t, 2> foes{};
 	std::uint16_t partner = 0;
 };
-constexpr std::array<MultiBattle, 5> kMultiBattles{{{"multi", kMultiFoes, kMultiPartner},
+constexpr std::array<MultiBattle, 6> kMultiBattles{{{"multi", kMultiFoes, kMultiPartner},
                                                     {"forest", kForestFoes, kForestPartner},
                                                     {"barry", kMultiFoes, kBarryPartner},
                                                     {"veilstone", kVeilstoneFoes, kVeilstonePartner},
-                                                    {"spear", kSpearFoes, kSpearPartner}}};
+                                                    {"spear", kSpearFoes, kSpearPartner},
+                                                    {"wild", {}, kForestPartner}}};  // two wild Pokémon, no trainers
 
 void gamesTurns() {
 	const char *rom = std::getenv("PT_ROM"), *path = std::getenv("PT_BATTLE_DOUBLES");
@@ -227,6 +228,8 @@ void gamesTurns() {
 		// Two single trainers, 201 and 204, with no partner; the party has a third member.
 		const bool pair = r.name.starts_with("pair") || r.name.starts_with("out-pair");
 		const bool two = multi || pair;
+		const bool wild = r.name.starts_with("wild");
+		const Kind kind = wild ? Kind::Wild : Kind::Trainer;
 		const auto foes = pair ? kForestFoes : fight.foes;
 		const std::uint16_t partner = fight.partner;
 		// The partner's members after the first: its replacement comes from them.
@@ -237,7 +240,7 @@ void gamesTurns() {
 		}
 		// The foes' members after the first, from the ROM's parties: a foe's replacement comes from them.
 		std::array<std::vector<Battler>, 2> foeParties;
-		for (std::size_t f = 0; f < 2 && two; ++f) {
+		for (std::size_t f = 0; f < 2 && two && !wild; ++f) {
 			if (auto p = trainerParty(foes[f], *d)) {
 				foeParties[f].assign(p->begin() + 1, p->end());
 			}
@@ -246,7 +249,7 @@ void gamesTurns() {
 		const bool three = r.name.starts_with("replace") || r.name.starts_with("rocks-foes") ||
 		                   r.name.starts_with("roar-three") ||
 		                   (pair && !r.name.starts_with("pair-items-down"));
-		const bool spent = r.name.starts_with("multi-lose") || out;
+		const bool spent = r.name.starts_with("multi-lose") || out || wild;
 		std::uint8_t reserves = (three || multi) && !spent ? 1 : 0;
 		// A roar-three case's third member, for Roar's pick: as it first comes in, found by its party's
 		// maximum HP where the battlers out have the case's (battle_doubles.py, BIG).
@@ -263,14 +266,14 @@ void gamesTurns() {
 		// the screens, the last moves used, Gravity, Safeguard, Protect's counters, Taunt's, Charge's,
 		// Encore's and Disable's turns, Lock-On, Future Sight, the compared speeds, the turn count, when each
 		// battler came in and the moves Mirror Move reads.
-		BattleState carried{.kind = Kind::Trainer, .count = 4};
+		BattleState carried{.kind = kind, .count = 4};
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
 			if (!want.began && k + 1 == r.turns.size()) {
 				++unfinished;  // the recorder's A stayed on a barred move until it gave up: the game played no turn
 				continue;
 			}
-			BattleState s{.kind = Kind::Trainer, .count = 4};
+			BattleState s{.kind = kind, .count = 4};
 			s.trapper = carried.trapper;
 			s.stored = carried.stored;
 			s.struckBy = carried.struckBy;
@@ -329,12 +332,12 @@ void gamesTurns() {
 			if (k == 0 && (r.name.starts_with("spear") || r.name.starts_with("veilstone")))
 				s.compared[0] = kOpenedSpeed;
 			s.rng.state = want.rng;
-			s.aiFlags = d->trainers[two ? foes[0] : 368].aiFlags;
+			s.aiFlags = wild ? 0 : d->trainers[two ? foes[0] : 368].aiFlags;
 			if (two) {
 				s.multi = multi;
 				s.twoTrainers = pair;
 				s.partnerFlags = multi ? d->trainers[partner].aiFlags : 0;
-				s.secondFlags = d->trainers[foes[1]].aiFlags;
+				s.secondFlags = wild ? 0 : d->trainers[foes[1]].aiFlags;
 				if (k == 0) {
 					for (std::size_t i = 0; i < foeParties[0].size() && i < s.reserve.size(); ++i) {
 						s.reserve[s.reserves] = foeParties[0][i];
@@ -484,7 +487,7 @@ void gamesTurns() {
 						why += std::format(" battler {} left {} HP for {};", b, s.battlers[b].hp, *r.left[b]);
 					}
 			}
-			if (two && s.over && !beaten && r.money.size() == 2) {
+			if (two && !wild && s.over && !beaten && r.money.size() == 2) {
 				// A win pays both foes' prizes (battle-doubles.md, Multi battles).
 				auto one = prize(foes[0], *d), other = prize(foes[1], *d);
 				if (!one || !other || r.money[1] - r.money[0] != *one + *other) {

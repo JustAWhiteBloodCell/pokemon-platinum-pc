@@ -346,6 +346,7 @@ struct DoubleScreen {
 	std::vector<std::uint16_t> playerName;
 	// As BattleScreen's, for the one or two trainers: a second has empty names when there is none.
 	std::array<std::array<std::vector<std::uint16_t>, 2>, 2> trainerNames;
+	std::array<std::vector<std::uint16_t>, 2> partnerNames;  // a companion's class and name
 	std::optional<std::uint32_t> trainerOff;
 	std::uint8_t trainerShown = 0;
 	std::optional<MoveQuestion> learn;  // as BattleScreen's

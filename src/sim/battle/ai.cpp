@@ -1,4 +1,5 @@
 #include "sim/battle/ai_internal.h"
+#include "sim/battle/effects.h"
 #include "sim/battle/play_on.h"
 
 #include <algorithm>
@@ -149,6 +150,27 @@ Result<Aim> allyBest(BattleState &state, std::uint8_t battler) {
 	return Aim{.slot = pick, .score = top >= score::kUsable ? top : score::kEmpty};
 }
 
+// A wild battler's choice beside another (battle-doubles.md, Two wild Pokémon beside a companion): its slot, then for a
+// move at one chosen battler a foe drawn as Metronome's is.
+Result<Choice> chooseWild(BattleState &state, std::uint8_t battler, const Data &data) {
+	const auto slot = wildSlot(state, battler, data);
+	if (!slot) {
+		return std::unexpected(slot.error());
+	}
+	const std::uint16_t move = *slot == kStruggleSlot ? std::uint16_t{0} : state.battlers[battler].moves[*slot];
+	const Target aim = move != 0 && move < data.moves.size() ? static_cast<Target>(data.moves[move].target) : Target::User;
+	switch (aim) {
+	case Target::Chosen:
+		return Choice{.slot = *slot, .target = pickFoe(state, battler)};
+	case Target::User:
+	case Target::UserSide:
+	case Target::UserOrAlly:
+		return Choice{.slot = *slot, .target = battler};
+	default:
+		return Choice{.slot = *slot, .target = standing(state, 2) ? std::uint8_t{2} : std::uint8_t{0}};
+	}
+}
+
 Result<Choice> chooseEnemy(BattleState &state, std::uint8_t battler, const Data &data) {
 	const bool partner = state.multi && battler == 2;
 	if (state.count != 4 || (battler % 2 == 0 && !partner) || !standing(state, battler)) {
@@ -156,6 +178,9 @@ Result<Choice> chooseEnemy(BattleState &state, std::uint8_t battler, const Data 
 	}
 	if (auto r = unblocked(state, battler); !r && !past(data, r.error())) {
 		return std::unexpected(r.error());
+	}
+	if (state.kind == Kind::Wild && !partner) {
+		return chooseWild(state, battler, data);
 	}
 	state.rng.next();  // the foe pick; the choice does not read it
 	for (std::size_t i = 0; i < kAiValues; ++i) {

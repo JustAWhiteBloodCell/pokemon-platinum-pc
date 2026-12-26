@@ -39,7 +39,7 @@ constexpr std::uint16_t kWildAppeared = 965, kChallenged = 969, kSentOut = 972, 
 						kNoItems = 593, kForfeitQuestion = 955, kForfeited = 956, kYesNoWords = 940,
 						kBoosted = 2, kGrew = 3, kLearnt = 4, kSwitchQuestion = 835, kSwitchWords = 1215, kCancelWord = 928, kThrew = 857, kBrokeFree = 863, kCaught = 867;
 // A double battle's opening: two trainers' challenge, one trainer's two Pokémon, two trainers' and the player's.
-constexpr std::uint16_t kBothChallenged = 992, kSentBoth = 973, kEachSent = 991, kGoBoth = 978;
+constexpr std::uint16_t kBothChallenged = 992, kSentBoth = 973, kWildPair = 967, kPartnerAndGo = 993, kEachSent = 991, kGoBoth = 978;
 
 // Where a menu's four entries are drawn, in rows of two (Fight and Bag over Pokémon and Run; the moves; the double
 // battle's targets): each column's and row's text, its left edge and top. The cursor is drawn kCursorLead to the left

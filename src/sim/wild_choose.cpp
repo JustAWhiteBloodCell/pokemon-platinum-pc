@@ -506,13 +506,14 @@ bool sharesFromBench(const State &state, std::size_t m, const battle::Data &data
 // The part of the turn's foes that the bench's holders take (battle.md, Items that change the experience). Its place
 // among `turn`'s gains is by foe, after the battlers' own.
 Result<void> shareWithBench(State &next, battle::Turn &turn, std::uint8_t place, const battle::Data &data) {
+	const battle::Kind kind = next.doubles->kind;
 	for (const battle::Turn::Shared &fallen : turn.shared) {
 		for (std::size_t m = 0; m < next.party.size(); ++m) {
 			battle::Battler &p = next.party[m];
 			if (!sharesFromBench(next, m, data) || !battle::gains(p, false, data)) {
 				continue;
 			}
-			auto gained = battle::gain(p, fallen.foe, battle::Kind::Trainer, data,
+			auto gained = battle::gain(p, fallen.foe, kind, data,
 									   {.out = fallen.out, .holders = fallen.holders, .wasOut = false,
 										.traded = p.trainerId != next.trainerId, .place = place});
 			if (!gained) {
@@ -570,7 +571,7 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 	const std::size_t players = state.doubles->multi ? 1 : 2;  // a multi battle's battler 2 is the partner's
 	for (std::size_t k = 0; k < players; ++k) {
 		const auto b = static_cast<std::uint8_t>(2 * k);
-		if (state.doubles->battlers[b].hp != 0 && !choices[k].switchTo) {
+		if (state.doubles->battlers[b].hp != 0 && !choices[k].switchTo && !choices[k].run) {
 			if (auto ok = battle::aimed(*state.doubles, b, choices[k], world.battle); !ok) {
 				return std::unexpected(ok.error());
 			}
@@ -578,7 +579,7 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 	}
 	State next = state;
 	battle::BattleState d = *next.doubles;
-	battle::TurnInput input{.player = choices};
+	battle::TurnInput input{.player = choices, .run = choices[0].run};
 	if (auto swapped = swapMembers(next, input, world, players); !swapped) {
 		return std::unexpected(swapped.error());
 	}
@@ -617,10 +618,12 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 	for (std::size_t k = 0; k < players; ++k) {
 		giveBack(next.party[next.doublesMembers[k]], d.battlers[2 * k]);
 	}
-	if (d.battlers[0].hp == 0 && (d.multi || d.battlers[2].hp == 0)) {
+	if (d.ran) {
+		next.last = Outcome::Ran;
+	} else if (d.battlers[0].hp == 0 && (d.multi || d.battlers[2].hp == 0)) {
 		next.last = Outcome::Lost;
-		const std::uint32_t lost = battle::moneyLost(next.party, next.badges, next.money, world.battle);
-		next.money -= lost;
+		turn->moneyLost = battle::moneyLost(next.party, next.badges, next.money, world.battle);
+		next.money -= turn->moneyLost;
 		next.levelled = 0;
 		next.learning.clear();
 	} else {
@@ -638,6 +641,10 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 		}
 		battle::findItems(next.party, d.rng, world.battle);
 		next.last = Outcome::Won;
+	}
+	if (d.kind == battle::Kind::Wild && next.metIn && next.last != Outcome::Lost) {
+		const battle::Battler &foe = d.battlers[1];
+		roamers::battleOver(next.roamers, foe, foe.hp == 0, *next.metIn, world.roamerWays, next.field);
 	}
 	radar::clear(next.radar);
 	next.doubles.reset();

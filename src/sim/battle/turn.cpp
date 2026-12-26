@@ -304,14 +304,14 @@ std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int
 }
 
 Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, const Data &data, Turn &turn,
-                   const std::array<std::optional<Battler>, 2> &swaps, const TrainerSwaps &trainerSwaps) {
+                   const std::array<std::optional<Battler>, 2> &swaps, const TrainerSwaps &trainerSwaps, bool run) {
 	for (std::size_t b = 0; b < turn.opened.size(); ++b) {
 		turn.opened[b] = state.battlers[b].hp;
 	}
 	std::array<int, 4> priority{};
 	std::array<bool, 4> beforeMoves{};
 	for (std::uint8_t b = 0; b < state.count; ++b) {
-		beforeMoves[b] = turn.trainerItem[b] != 0 || swapOf(swaps, b) || trainerSwaps[b];
+		beforeMoves[b] = turn.trainerItem[b] != 0 || swapOf(swaps, b) || trainerSwaps[b] || (run && b == 0);
 		if (standing(state, b) && !beforeMoves[b]) {
 			auto m = checked(state, b, choice[b], data);
 			if (!m) {
@@ -348,6 +348,14 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 		const auto speedOrder = sortBySpeed(state);
 		if (!standing(state, who)) {
 			// a battler down still reaches the move's end (battle-doubles.md, Double battles: a whole turn)
+			pass(state);
+			continue;
+		}
+		if (run && who == 0) {
+			if (getsAway(state)) {
+				state.over = state.ran = turn.ran = true;
+				return {};
+			}
 			pass(state);
 			continue;
 		}
@@ -620,8 +628,11 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 	if (state.replacing != kNoBattler) {
 		return fail(std::format("battle: battler {} waits for a member to come in", state.replacing));
 	}
-	if (input.run || input.switchTo || input.ball || input.heal || input.enemySlot) {
-		return fail("battle: a run, a ball, an item or a forced enemy move in a double battle is not played");
+	if (input.switchTo || input.ball || input.heal || input.enemySlot) {
+		return fail("battle: a ball, an item or a forced enemy move in a double battle is not played");
+	}
+	if (auto r = input.run ? admittedRun(state) : Result<void>{}; !r) {
+		return std::unexpected(r.error());
 	}
 	if (auto r = admittedSwaps(state, input, data); !r) {
 		return std::unexpected(r.error());
@@ -643,7 +654,7 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 	turn.benchHolders = input.benchHolders;
 	std::array<Choice, 4> choice{input.player[0], {}, input.player[1], {}};
 	for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
-		if (swapOf(input.swaps, b)) {
+		if (swapOf(input.swaps, b) || (input.run && b == 0)) {
 			continue;
 		}
 		if (const auto locked = lockedSlot(state.battlers[b], data)) {
@@ -723,7 +734,7 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 			return std::unexpected(r.error());
 		}
 	}
-	if (auto r = fight(state, choice, data, turn, input.swaps, trainerSwaps); !r) {
+	if (auto r = fight(state, choice, data, turn, input.swaps, trainerSwaps, input.run); !r) {
 		return std::unexpected(r.error());
 	}
 	return turn;

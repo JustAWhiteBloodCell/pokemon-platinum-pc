@@ -28,6 +28,7 @@ HERE = Path(__file__).resolve().parent
 WORK = ROOT / ".harness" / "work"
 STATE = "doubles-trainer-interp.dst"
 STATE3 = "doubles-three-interp.dst"   # the same with a third Turtwig, a copy of the second, in the party
+STATEW = "wild-pair-interp.dst"   # two wild Pokémon beside the companion, from field_wild_pair.py state
 STATEM = "multi-trainer-interp.dst"   # a multi battle: the player and partner PARTNER against FOES (command 672)
 STATEF = "multi-forest-interp.dst"    # Eterna Forest's pair 201 and 204 beside the companion (229, flag 0x961)
 STATEP = "pair-forest-interp.dst"     # the same pair with no companion: two single trainers, three members in the party
@@ -49,6 +50,9 @@ SETUP = 0x0221FC97                # the AI's four values per target
 # The switch-out check's draws (battle-doubles.md, Multi battles: the switch-out check), before an AI battler's choice.
 SWITCH_DRAWS = {0x02223CA7, 0x02223BC1, 0x02223C63, 0x02223DD3, 0x02224023}
 AI_DRAWS = {FIRST_CHOICE, SETUP, 0x022201A9, 0x0221FF5D, 0x0221FFE9, 0x02220F49} | SWITCH_DRAWS  # 0x02220F49: guess
+# A wild battler's choice: its slot, then its target (battle-doubles.md, Two wild Pokémon beside a companion).
+WILD_CHOICE = 0x02260E1B
+WILD_DRAWS = {WILD_CHOICE, 0x02253BC5}
 PASS_CALLS = (0x0224FFA2, 0x02250618, 0x0224BAAE)   # where the 0x0225B88F passes are called (battle.md, A whole turn)
 MAGNEMITE_BOX = (190, 45)         # the top-right box of the target menu, battler 1
 FIGHT_BUTTON, FIRST_MOVE = (128, 90), (60, 45)   # the command menu's Fight, and the move menu's top-left box
@@ -92,6 +96,7 @@ class Case(NamedTuple):
 	aim_first: bool = False   # both player battlers aim at battler 1 while it stands, by touches, not A
 	idle: int = IDLE   # frames with no draw that end the record: more where faints and experience follow the last draw
 	bags: tuple = ()   # each foe's trainer's bag items, up to four, written into the AI's work area (set_bags)
+	wild: bool = False   # from STATEW: a multi battle against two wild Pokémon, the player's party one member
 	led: tuple = ()   # from led_state(): (battler, ability) written at the battle's start, so its opening plays it
 	swaps: tuple = ()   # these player battlers give their places to the third member, then the fourth, in the first turn; with `three`
 
@@ -1703,6 +1708,22 @@ CASES.update({f"trace-led-fear-{k}": Case(
 	(0x6F000000 + 0x2F4051F * k) & 0xFFFFFFFF, 3,
 	{**TOUGH, (0, ABILITY): bytes([36]), **{(b, ABILITY): bytes([held]) for b, held in FEARED}}, whole_hp=True, led=FEARED)
 	for k in range(2)})
+# Two wild Pokémon beside the companion (battle-doubles.md): their choices, with one, two and four moves; one of them
+# or the companion down; the end by each side. The partner keeps its moves.
+TWO_WILD = {**moves(0, 33, 33), **LONG}
+WILD_CASES = {
+	"plain": (6, 4, TWO_WILD),
+	"four": (6, 4, {**TWO_WILD, **moves(1, 33, 45, 43, 98), **moves(3, 98, 28, 110, 33)}),
+	"one": (5, 2, {**TWO_WILD, **moves(1, 33), **moves(3, 45)}),
+	"foe1": (4, 2, {**TWO_WILD, (1, HP): u16(1)}),
+	"foe3": (4, 2, {**TWO_WILD, (3, HP): u16(1)}),
+	"alone": (4, 2, {**TWO_WILD, (2, HP): u16(1)}),
+	"win": (6, 2, {**moves(0, 33, 33)}),
+	"loss": (4, 2, {**TWO_WILD, (0, HP): u16(1)}),
+}
+CASES.update({f"wild-{name}{k}": Case((0x71000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, turns, edits, multi=True,
+                                      reserve_down=True, whole_hp=True, idle=1200, wild=True)
+	for i, (name, (turns, count, edits)) in enumerate(WILD_CASES.items()) for k in range(count)})
 MONEY = BLOCK0 + 0x7C   # the player's money (saves.md): read at the case's start and end, for the prize
 
 MULTI = False   # the case being run is a multi battle's
@@ -1896,7 +1917,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	MULTI = case.multi
 	n = Nds(rom, jit=False)
 	n.load(STATES / (led_state(case.led) if case.led
-	                 else fight_state(case.fight) if case.fight else STATEP if case.pair else STATEF if case.forest
+	                 else STATEW if case.wild else fight_state(case.fight) if case.fight else STATEP if case.pair else STATEF if case.forest
 	                 else STATEB if case.barry else STATEM if case.multi else STATE3 if case.three else STATE))
 	for (who, offset), data in case.edits.items():
 		if who == 2 and case.three and offset in (MOVES, PP):
@@ -1923,7 +1944,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		for k in range(4):
 			n.w16(at + 2 * k, items[k] if k < len(items) else 0)
 		n.write(count, bytes([len(items)]))
-	if case.reserve_down:
+	if case.reserve_down and not case.wild:
 		party_hp(n, 2 if case.pair else 1, 0)
 	n.w32(BATTLE_RNG, case.seed)
 	pids = {i: n.u32(PLAYER_PARTY + 0xEC * SLOTS[i]) for i in (0, 2) if i in SLOTS}
@@ -1936,6 +1957,9 @@ def run_case(rom: str, name: str, out: Path) -> None:
 
 	def on_draw(a, s):
 		lr = n.register("r14")
+		if lr == WILD_CHOICE and st["acted"]:   # battler 1's, or 3's with 1 down, opens the turn
+			close()
+			st["rng0"] = st["rng"]
 		# The foe pick also retargets a move whose target fainted: only a pick the AI's setup follows opens a turn.
 		# The switch-out check's draws just before the pick belong to the turn it opens.
 		if lr == SETUP and st["acted"] and st["draws"] and st["draws"][-1].startswith(f"{FIRST_CHOICE:08x}:"):
@@ -1953,9 +1977,10 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			st["switches"] = 0
 		if lr == FIRST_CHOICE:
 			st["before_pick"] = st["rng"]
-		if not st["acted"] and lr not in AI_DRAWS:
+		acts = lr not in AI_DRAWS and not (case.wild and lr in WILD_DRAWS)
+		if not st["acted"] and acts:
 			st["chosen"] = choices()   # the battle's last turn closes after its memory is freed
-		st["acted"] = st["acted"] or lr not in AI_DRAWS
+		st["acted"] = st["acted"] or acts
 		st["draws"].append(f"{lr:08x}:{n.read(CONTEXT + ATTACKER, 1)[0]}:{n.read(CONTEXT + TARGET, 1)[0]}")
 		st["rng"] = n.u32(BATTLE_RNG)
 		st["drawn"] = n.frame

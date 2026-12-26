@@ -327,11 +327,12 @@ struct Choice {
 	// In a double battle, in place of a move: the party place of the member that takes the battler's place
 	// (battle-doubles.md, A switch by choice).
 	std::optional<std::uint8_t> switchTo{};
+	bool run = false;  // in place of a move: battler 0's, beside a companion against two wild Pokémon
 	bool operator==(const Choice &) const = default;
 };
 
 // What the player chose, and optionally what the enemy must do this turn (force_enemy, as the harness's): the AI
-// still chooses, drawing as it would, and the forced slot replaces its choice. A run, a switch, a ball or an item is
+// still chooses, drawing as it would, and the forced slot replaces its choice. A switch, a ball or an item is
 // a single battle's only.
 // What a ball's factor looks at besides the battle (sim/battle/balls.h).
 struct ThrowAt {
@@ -507,6 +508,7 @@ struct Turn {
 		bool operator==(const Throw &) const = default;
 	};
 	std::optional<Throw> thrown{};
+	bool ran = false;      // a double battle's: battler 0 got away, which ends it
 	bool foeFled = false;  // a roamer left, which ends the battle as a run does (battle.md, A roamer's flight)
 	std::optional<std::uint16_t> healed{};  // the HP an item gave the fighter, when the turn's action was one
 	// The Great Marsh's battle: the balls left after the turn; bait's or mud's draw % 10; the wild Pokémon

@@ -746,6 +746,7 @@ int main() {
 	switchInADouble();
 	trainersSwitchInADouble();
 	openingInADouble();
+	openingOfAPair();
 	opening();
 	moveSounds();
 	twoTurnMoves();

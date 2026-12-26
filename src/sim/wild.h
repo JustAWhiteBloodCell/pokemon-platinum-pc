@@ -71,7 +71,8 @@ struct World {
 struct When {
 	std::uint8_t hour = 12, month = 1, day = 1;
 	bool bike = false, swarm = false;
-	bool partner = false;  // someone walks along: no roamer is met
+	// The trainer who walks along, or 0: two wild Pokémon come and no roamer is met (encounters.md, Beside a companion).
+	std::uint16_t partner = 0;
 };
 [[nodiscard]] Result<World> readWorld(const rom::Image &image);
 

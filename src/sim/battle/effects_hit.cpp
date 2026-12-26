@@ -182,7 +182,7 @@ Result<void> giveExperience(BattleState &s, const Battler &foe, const Data &data
 			continue;
 		}
 		terms.traded = winner.trainerId != s.playerId;
-		auto gained = gain(winner, foe, Kind::Trainer, data, terms);
+		auto gained = gain(winner, foe, s.kind, data, terms);
 		if (!gained) {
 			return std::unexpected(gained.error());
 		}

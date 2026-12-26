@@ -523,6 +523,20 @@ from the party menu on a grass tile of Route 201, with the field generator pinne
 Engine: `sim::scentDraw`, the slot draw alone, none at rate 0; and `sim::wild::scent`, which makes `wild::arrive`'s
 checks around it and returns false where nothing is met (the caller then starts script 2028).
 
+## Beside a companion
+
+With flag 0x961 set and a trainer in variable 0x403F (Eterna Forest's companion is trainer 608), one step's rate checks
+start a battle against two wild Pokémon ([battle-doubles.md](battle-doubles.md#two-wild-pokémon-beside-a-companion)).
+
+1. The checks of the rule above, once.
+2. The slot draw and the first Pokémon's draws, as for one alone: the first is the one met without the companion.
+3. A slot draw of its own and the second Pokémon's draws. No second rate check.
+
+The companion's party is built in between and leaves the field generator as it was. `confirmed` by
+`tools/harness/field_wild_pair.py meet` on Eterna Forest's grass: three seeds, each with the companion (two foes) and
+without (one, the same as the first of the two). No roamer is looked for beside a companion: `guess`. The same on water
+and by Sweet Scent: `guess`.
+
 ## Not tried
 
 - What resets the step counter; whether it counts steps anywhere or only in grass.

@@ -41,10 +41,13 @@ Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice 
 std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int, 4> &priority,
                                         const std::array<bool, 4> &usesItem = {});
 Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, const Data &data, Turn &turn,
-                   const std::array<std::optional<Battler>, 2> &swaps = {}, const TrainerSwaps &trainerSwaps = {});
+                   const std::array<std::optional<Battler>, 2> &swaps = {}, const TrainerSwaps &trainerSwaps = {},
+                   bool run = false);
+bool getsAway(BattleState &state);
 void comeIn(BattleState &state, std::uint8_t battler, const Battler &member, const Data &data);
 // The member that takes `battler`'s place in this turn, or none.
 const Battler *swapOf(const std::array<std::optional<Battler>, 2> &swaps, std::uint8_t battler);
+Result<void> admittedRun(const BattleState &state);
 Result<void> admittedSwaps(const BattleState &state, const TurnInput &input, const Data &data);
 Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input, const Data &data);
 Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &data);

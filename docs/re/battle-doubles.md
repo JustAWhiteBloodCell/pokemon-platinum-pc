@@ -885,6 +885,34 @@ new highest HP; why in these two is not looked into.
 **Not measured, refused by the engine:** a user with Mold Breaker beside Levitate; a Ground move of several strikes at a
 battler that Gravity brings down.
 
+## Two wild Pokémon beside a companion
+
+With a companion along (flag 0x961, its trainer in variable 0x403F) a step that meets wild Pokémon meets two: a multi
+battle against battlers 1 and 3, with the companion's first Pokémon as battler 2. How they are drawn is in
+[encounters.md](encounters.md#beside-a-companion). Measured beside trainer 608 with `field_wild_pair.py` and the `wild-`
+cases of `battle_doubles.py` (interpreter, 2026-12-26).
+
+| What | Rule | Confidence |
+|---|---|---|
+| A wild one's choice | As in a single battle one draw takes the slot among the usable moves. Only a move at one chosen battler draws again, if both of the player's side stand: even is battler 2, odd 0. A move at itself aims at itself; a move at several records battler 2, or 0 once 2 is down | `confirmed` |
+| Order of the choices | Battler 1, the companion's by its trainer's AI (Multi battles), battler 3. One that is down draws nothing | `confirmed` |
+| Experience | A wild battle's, with no half more; a win pays nothing | `likely` |
+| The player's Pokémon down | The battle is lost though the companion's stands, with the money of any loss | `likely` |
+| Running | At its place before every move, after the four opening draws. Only battler 1's speed counts: not slower than it gets away with no draw, else battle.md's draw (Running). After a failure four pass draws, and the others act | `confirmed` |
+| Running, battler 1 down | Its speed still counts: at 50 against its 150 and battler 3's 9 a draw was made | `likely` |
+| A ball, both standing | The bag refuses its Use with a line of its own; no turn, no ball and no draw is spent | `confirmed` |
+| A ball, one standing | It is thrown at that one: one shake's draw where it failed at once, after the opening draws, two pass draws, then the others act | `likely` |
+
+The replay: 65 of 65 turns of 14 `wild-` cases the same, with these rules (the run and the ball are not in it).
+
+| Engine changed to | Turns the same |
+|---|---|
+| the second draw's even is battler 0 | 12 |
+| no second draw | 15 |
+| a move at several records battler 0 | 25 |
+
+The engine does not take a ball in a double battle yet (open item O84).
+
 ## The old records: what still differs
 
 `battle_doubles_record_test` over the 11,258 turns of the kept records, the old files under the names their cases have

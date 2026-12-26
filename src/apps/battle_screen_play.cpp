@@ -209,7 +209,7 @@ Result<void> BattlePlay::open(const Game &game, DoubleScreen &opened, bool shows
 	opening_ = std::move(*art);
 	opening_.second = std::move(*second);
 	openingBall_ = opened.balls[0];
-	if (shows && opened.shown.multi) {
+	if (shows && opened.shown.multi && opened.shown.kind == sim::battle::Kind::Trainer) {
 		cryFoes(opened, pacing_);
 	} else if (shows) {
 		playDoubleOpening(opened, game.wild().party, text_, pacing_);
@@ -242,6 +242,9 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 		for (std::size_t k = 0; k < foes.size(); ++k) {
 			opened.trainerNames[k] = foes[k] != 0 ? trainerNames(foes[k], data_, text_) : opened.trainerNames[k];
 			opened.foeParty[k] = foes[k] < data_.trainers.size() ? data_.trainers[foes[k]].count : std::uint8_t{0};
+		}
+		if (const std::uint16_t partner = game.wild().partner; partner != 0) {
+			opened.partnerNames = trainerNames(partner, data_, text_);
 		}
 		if (auto loaded = loadTrainers(foes); !loaded) {
 			return loaded;

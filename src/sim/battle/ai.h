@@ -19,6 +19,7 @@ namespace pt::sim::battle {
 
 // The enemy's choice of slot, drawing from the battle's generator as the game does (battle.md, "The enemy's choice").
 [[nodiscard]] Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data);
+[[nodiscard]] Result<std::uint8_t> wildSlot(BattleState &state, std::uint8_t battler, const Data &data);
 
 // The trainer AI's score of each of `self`'s slots against `target` (battle.md, The enemy's choice): 100 for a move,
 // -1 for an empty slot, then each set flag of `flags`, lowest first, drawing the chance draws as it goes. Neither the

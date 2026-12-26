@@ -288,6 +288,10 @@ BattleOpening::Heard BattleOpening::step() {
 	if (!trainer && at(OpeningPart::Slide, kSlideStands)) {
 		boxes[1] = 0;
 		out.cries.push_back(1);
+		if (ofFour) {
+			boxes[3] = 0;
+			out.cries.push_back(3);
+		}
 	}
 	if (at(OpeningPart::Rows, 1)) {
 		sound(kBallRowSound);
@@ -357,12 +361,13 @@ BattleStage openingStage(const BattleOpening &opening, const OpeningArt &art, co
 		stage.white = static_cast<std::uint8_t>(std::max<std::int64_t>(0, kMixParts - kColorStep * passes(*slid, kColorsFrom)));
 		stage.box = static_cast<std::uint8_t>(std::min<std::int64_t>(kMixParts, kColorStep * passes(*slid, kBoxFrom)));
 		if (!opening.trainer) {
-			stage.pokemon[1].tint = {kBlack, static_cast<std::uint8_t>(std::max<std::int64_t>(0, kFoeDark - passes(*slid, kFoeLitFrom)))};
+			const auto dark = static_cast<std::uint8_t>(std::max<std::int64_t>(0, kFoeDark - passes(*slid, kFoeLitFrom)));
+			stage.pokemon[1].tint = stage.pokemon[3].tint = {kBlack, dark};
 		}
 	}
 	for (std::size_t b = 0; b < (opening.ofFour ? 4u : 2u); ++b) {
 		stage.hpBoxes[b] = opening.boxes[b] ? boxComing(*opening.boxes[b]) : std::nullopt;
-		if (b == 1 && !opening.trainer) {
+		if (b % 2 == 1 && !opening.trainer) {
 			continue;
 		}
 		stage.pokemon[b] = opening.outs[b] ? grownOut(art.colors, balls[b], *opening.outs[b]) : PokemonShown{.hidden = true};

@@ -172,6 +172,76 @@ void doubles() {
 	PT_CHECK(!wild::beginTrainer(one, w, {.enemy1 = 4}) && !one.doubles);
 }
 
+// Beside a companion a step meets two wild Pokémon (encounters.md, Beside a companion): one pair of rate checks, then a
+// slot draw and a Pokémon twice. No prize; a run by battler 1's speed; experience without a trainer battle's half more.
+void wildPair() {
+	constexpr std::uint16_t kCompanion = 3;
+	wild::World w = world();
+	w.battle.trainers.resize(4);
+	w.battle.parties.resize(4);
+	w.battle.classGenders = {0, 0, 1};
+	w.battle.trainers[kCompanion].trainerClass = 2;
+	formats::trainer::Member m;
+	m.level = 3;
+	m.species = 2;
+	w.battle.parties[kCompanion] = {m};
+	const wild::When beside{.hour = 12, .partner = kCompanion};
+	wild::State s = walker(seedWhere(true));
+	s.money = 100;
+	const auto met = wild::arrive(s, w, 0, grass, beside);
+	PT_CHECK(met && *met && s.doubles && !s.battle);
+	if (!s.doubles) {
+		return;
+	}
+	Lcg field{seedWhere(true)};
+	field.next();
+	field.next();
+	std::array<Battler, 2> foes;
+	for (Battler &foe : foes) {
+		field.next();
+		foe = battle::wildPokemon(field, 2, 3, w.battle).value_or(Battler{});
+	}
+	PT_CHECK(s.field == field && s.doubles->battlers[1] == foes[0] && s.doubles->battlers[3] == foes[1]);
+	PT_CHECK(s.doubles->kind == battle::Kind::Wild && s.doubles->multi && s.partner == kCompanion && s.trainer == 0);
+	const auto saved = wild::load(wild::save(s));
+	PT_CHECK(saved && *saved == s);
+
+	const battle::Choice run{.run = true};
+	wild::State fast = s;
+	fast.doubles->battlers[0].speed = 50;
+	fast.doubles->battlers[1].speed = 40;
+	fast.doubles->battlers[3].speed = 100;
+	PT_CHECK(wild::chooseDouble(fast, w, {run, {}}) && !fast.doubles && fast.last == wild::Outcome::Ran);
+	bool stayed = false, away = false;
+	for (std::uint32_t seed = 0; seed < 32; ++seed) {
+		wild::State slow = s;
+		slow.doubles->battlers[0].speed = 40;
+		slow.doubles->battlers[1].speed = 100;
+		slow.doubles->battlers[3].speed = 1;
+		slow.doubles->rng.state = seed * 0x01234567u;
+		const auto turn = wild::chooseDouble(slow, w, {run, {}});
+		PT_CHECK(turn && turn->ran == !slow.doubles);
+		if (!turn) {
+			return;
+		}
+		PT_CHECK(turn->ran || slow.doubles->escapes == 1);
+		PT_CHECK(turn->ran == turn->actions.empty());
+		(turn->ran ? away : stayed) = true;
+	}
+	PT_CHECK(stayed && away);
+
+	const std::uint32_t before = s.party[0].experience;
+	wild::State won = s;
+	for (int i = 0; i < 20 && won.doubles; ++i) {
+		const std::uint8_t foe = won.doubles->battlers[1].hp > 0 ? 1 : 3;
+		PT_CHECK(wild::chooseDouble(won, w, {battle::Choice{0, foe}, {}}));
+	}
+	// Each foe's yield is halved for the two who were out against it, but the companion takes none of the player's.
+	const std::uint32_t whole = w.battle.species[2].experienceYield * 3u / 7u;
+	const std::uint32_t gained = won.party[0].experience - before;
+	PT_CHECK(!won.doubles && won.last == wild::Outcome::Won && won.money == 100 && gained > 0 && gained <= 2 * whole);
+}
+
 // Command 672's multi battle: the player's one out and a partner against two trainers of one Pokémon each (battle.md,
 // Multi battles), played to its end.
 void multis() {

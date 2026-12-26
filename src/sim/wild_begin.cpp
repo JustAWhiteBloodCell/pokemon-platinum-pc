@@ -63,6 +63,53 @@ Result<void> startWild(State &next, const World &world, std::size_t fighter, std
 	return engage(next, world, fighter, *enemy, zone, behaviour);
 }
 
+// Two wild Pokémon against the party's `fighter` and the first Pokémon of the trainer `partner`
+// (battle-doubles.md, Two wild Pokémon beside a companion).
+Result<void> engagePair(State &next, const World &world, std::size_t fighter, const std::array<battle::Battler, 2> &foes,
+                        std::uint16_t partner, std::uint16_t zone, std::uint8_t behaviour) {
+	if (partner >= world.battle.trainers.size()) {
+		return fail(std::format("wild: no trainer {}", partner));
+	}
+	auto player = fighterOf(next.party[fighter], world);
+	auto beside = battle::trainerParty(partner, world.battle);
+	if (!player || !beside) {
+		return std::unexpected(player ? beside.error() : player.error());
+	}
+	battle::BattleState d{.kind = battle::Kind::Wild, .count = battle::kDoubleCount};
+	if (beside->empty() || beside->size() > d.partnerReserve.size() + 1) {
+		return fail(std::format("wild: trainer {} has {} Pokémon", partner, beside->size()));
+	}
+	d.multi = true;
+	d.battlers = {*player, foes[0], beside->front(), foes[1]};
+	for (std::size_t i = 1; i < beside->size(); ++i) {
+		d.partnerReserve[d.partnerReserves] = (*beside)[i];
+		d.partnerReserveMember[d.partnerReserves++] = static_cast<std::uint8_t>(i);
+	}
+	for (std::size_t i = 0; i < next.party.size(); ++i) {
+		d.playerReserves += battle::able(next.party[i]) && i != fighter;
+	}
+	d.partnerFlags = world.battle.trainers[partner].aiFlags;
+	d.criticals = true;
+	d.rng = battle::seeded(next.battleSeed.value_or(next.field.state));
+	next.battleSeed.reset();
+	d.playerId = next.trainerId;
+	next.battlePlace = zone < world.zonePlaces.size() ? world.zonePlaces[zone] : 0;
+	d.place = next.battlePlace;
+	next.battleTerrain = terrainOf(world, behaviour, zone < world.zoneBackgrounds.size() ? world.zoneBackgrounds[zone] : 0xFF);
+	d.terrain = next.battleTerrain.value_or(battle::kNoTerrain);
+	battle::openBattle(d, world.battle);
+	for (const battle::Battler &foe : foes) {
+		markDex(next.dexSeen, foe.species);
+	}
+	next.doubles = d;
+	next.doublesMembers = {static_cast<std::uint8_t>(fighter), static_cast<std::uint8_t>(fighter)};
+	next.participants = static_cast<std::uint8_t>(1u << fighter);
+	next.partner = partner;
+	next.last.reset();
+	next.metIn.reset();
+	return {};
+}
+
 // arrive and scent: the tile's checks, then the draw `how` names, then the battle.
 Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, const When &when,
                   Draw how, std::optional<std::uint16_t> marshBalls) {
@@ -104,7 +151,7 @@ Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uin
 	const bool passed = how == Draw::Scent ? (water ? record.surf.rate : record.grassRate) != 0
 						: water			   ? waterGate(next.field, next.steps, record.surf.rate, general)
 										   : grassGate(next.field, next.steps, record.grassRate, general);
-	if (passed && !marshBalls && !when.partner) {
+	if (passed && !marshBalls && when.partner == 0) {
 		roamer = roamers::met(next.roamers, zone, next.field);
 	}
 	if (roamer) {
@@ -142,6 +189,23 @@ Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uin
 			return std::unexpected(r.error());
 		}
 		next.battle->roamer = true;
+	} else if (when.partner != 0 && !marshBalls) {
+		// The first as ever, then a slot draw of its own and the second (encounters.md, Beside a companion).
+		auto first = battle::wildPokemon(next.field, (*met)->species, (*met)->level, world.battle);
+		if (!first) {
+			return std::unexpected(first.error());
+		}
+		auto also = water ? waterScent(next.field, record.surf) : scentDraw(next.field, record, when.hour, when.swarm);
+		if (!also || !*also) {
+			return also ? fail(std::format("wild: encounter record {} gives no second Pokémon", id)) : std::unexpected(also.error());
+		}
+		auto second = battle::wildPokemon(next.field, (*also)->species, (*also)->level, world.battle);
+		if (!second) {
+			return std::unexpected(second.error());
+		}
+		if (auto r = engagePair(next, world, *fighter, {*first, *second}, when.partner, zone, behaviour); !r) {
+			return std::unexpected(r.error());
+		}
 	} else if (auto r = startWild(next, world, *fighter, (*met)->species, (*met)->level, zone, behaviour); !r) {
 		return std::unexpected(r.error());
 	}

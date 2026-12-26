@@ -21,8 +21,6 @@ since. Those runs also ended the turn too soon after a knock-out, on every seed;
   its damage, and a trainer may choose otherwise.
 - In a battle, holding A does not speed a line's letters up, as it does in the game.
 - In a double battle you can fight or switch, but not use an item yet.
-- Where someone walks with you, as in Eterna Forest, a wild battle is one against one; the game has two wild
-  Pokémon against you both.
 - A PC's mailbox, Hall of Fame records and Ball Capsules close at once, and so does one person's interview.
 - After the League, the Battle Factory ends when its first battle starts.
 - Pokémon evolve after a battle, by a stone or by a Rare Candy, but not yet by a trade, which needs link play.

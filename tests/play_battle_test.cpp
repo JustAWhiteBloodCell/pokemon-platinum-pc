@@ -30,10 +30,19 @@ namespace pt::play_test {
 // Walks right into the grass until its battle. The people nearby draw from the field's generator too, so it is
 // pinned at every update.
 void walkToBattle(apps::Game &g) {
-	for (int frames = 0; frames < 60 && !g.battle(); ++frames) {
+	for (int frames = 0; frames < 60 && !g.battle() && !g.doubles(); ++frames) {
 		g.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
 		PT_CHECK(g.step({.dx = 1}));
 	}
+}
+
+// One turn with the first move: of a single battle, or of the one against two wild Pokémon beside a companion.
+rom::Result<sim::battle::Turn> attack(apps::Game &g) {
+	if (!g.doubles()) {
+		return g.choose({});
+	}
+	const std::uint8_t foe = g.doubles()->battlers[1].hp > 0 ? 1 : 3;
+	return g.chooseDouble({sim::battle::Choice{.slot = 0, .target = foe}, sim::battle::Choice{}});
 }
 
 void grassToBattle(const rom::Image &image) {
@@ -107,8 +116,9 @@ void grassToBattle(const rom::Image &image) {
 	apps::Game &l = **losing;
 	walkToBattle(l);
 	std::uint32_t paid = 0;
-	for (int i = 0; i < 30 && l.battle(); ++i) {
-		auto turn = l.choose({});
+	PT_CHECK(l.doubles().has_value());  // the companion's flag is set, with trainer 7: two wild Pokémon
+	for (int i = 0; i < 30 && (l.battle() || l.doubles()); ++i) {
+		auto turn = attack(l);
 		PT_CHECK(turn.has_value());
 		if (!turn) {
 			std::fprintf(stderr, "%s\n", turn.error().message.c_str());
@@ -116,7 +126,7 @@ void grassToBattle(const rom::Image &image) {
 		}
 		paid = turn->moneyLost;
 	}
-	PT_CHECK(!l.battle() && l.wild().last == sim::wild::Outcome::Lost);
+	PT_CHECK(!l.battle() && !l.doubles() && l.wild().last == sim::wild::Outcome::Lost);
 	PT_CHECK(l.state().zone == 414 && l.state().x == 8 && l.state().z == 8 && l.state().facing == sim::Facing::Up);
 	// The white-out makes home's outside tile the escape location (field-movement.md, From the party menu).
 	PT_CHECK(l.state().escape == (sim::Location{411, 116, 886, sim::Facing::Down}));
@@ -158,8 +168,8 @@ void grassToBattle(const rom::Image &image) {
 	}
 	apps::Game &c = **atCentre;
 	walkToBattle(c);
-	for (int i = 0; i < 30 && c.battle(); ++i) {
-		PT_CHECK(c.choose({}));
+	for (int i = 0; i < 30 && (c.battle() || c.doubles()); ++i) {
+		PT_CHECK(attack(c));
 	}
 	PT_CHECK(c.state().zone == 420 && c.state().x == 8 && c.state().z == 6 && c.scripts().number == 0x7E5);
 	PT_CHECK(c.wild().party[0].hp == 0 && c.wild().party[0].pp[0] < 35);

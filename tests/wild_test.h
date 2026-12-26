@@ -42,6 +42,7 @@ void playTime();
 void terrains();
 void doubles();
 void multis();
+void wildPair();
 void scripted();
 void giratinaOrigin();
 void gifts();

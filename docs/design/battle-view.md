@@ -205,6 +205,19 @@ balls and the cries below; the boxes' are read off two of its battles' pictures:
 | the first ball, 5 | The player's boxes, 12 frames apart |
 | the second ball, 113 to 147, and its cry's delay | The menu, by the species' animation; ours 126 |
 
+**Two wild Pokémon beside a companion** stand there from the start, as one does. `confirmed` by `field_wild_pair.py opening`
+(two battles, 2026-12-26):
+
+| From | What |
+|---|---|
+| 123 | Both cry, and both boxes come |
+| 186, 189 | Line 967 names both: 180 and the later cry's delay |
+| the line, 277 | Line 993: the companion's Pokémon on its first page, the player's on its second |
+| the line, 397 | The first of the player's side's balls opens, the second 25 frames later |
+| the line, 567 | The menu |
+
+The companion's own picture and throw are not drawn.
+
 A page of 992 or 991 stays 104 frames before the next. A multi battle's opening is not measured, and has only
 the foes' cries.
 
