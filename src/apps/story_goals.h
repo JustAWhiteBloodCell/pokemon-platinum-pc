@@ -34,7 +34,8 @@ struct StoryRunOptions {
 	std::size_t first = 0;              // the goal to begin with
 	std::uint16_t lastStretch = 0xFFFF;
 	std::function<rom::Result<void>(std::size_t goal)> reached;  // after each goal
-	// Set: after each goal the walk tries whether it could train (StoryWalk::canTrain), and this hears where it could not.
+	// Set: before each goal the walk tries whether a battle lost on its way could be made good (StoryWalk::canTrain), and
+	// this hears where it could not.
 	std::function<void(std::size_t goal, const std::string &why)> untrained;
 };
 struct StoryRunEnd {

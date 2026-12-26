@@ -102,6 +102,19 @@ message's keys), a wandering person's first wait, the walked steps' variable and
 
 `pt_play --new-game --state FILE --picture OUT.ppm` draws a state that `--keep` left.
 
+`--keep` leaves three files a goal:
+
+- `.state`: the whole game, but a later engine with another state format cannot read it;
+- `.sav`: the game's own battery save, whose format stays, so `--save FILE.sav --goal K` goes on from it on any engine,
+  as CONTINUE does;
+- `.run`: text, with what a game save does not hold: the generators' states, the step counter, the report's counts and
+  the ways known. A run that goes on takes them, so its seed's draws go on too and do not begin again.
+
+Lost from a game save are the people's places, which are the zone's own again. So the draws of people who walk come at
+other frames, and the run plays on differently from the one that did not stop.
+
+A state kept after that needs the same `--save` with its `--from`.
+
 ## Ways
 
 A second game, the scout, takes a copy of the state and tries each direction from each tile it can stand on, by play's
@@ -128,9 +141,10 @@ party's HP a wild battle is run from, and the walk goes to the nurse. After a lo
 named last and heals. Both times it walks back to the zone it was in and plays the goal again. A new move takes the
 place of the weakest if it is better; moves the way needs (Cut, Rock Smash and so on) are kept.
 
-`--training 1` tries after each goal whether the walk could train there: from the nurse on foot to that grass. Then the
-game is put back. A grass it cannot reach is reported, and the run ends at 1. It is a check of the list, not a run of
-the story: its searches can teach the walk ways it would not know.
+`--training 1` tries before each goal whether a battle lost on its way could be made good. It puts the player where that
+loss would wake them, by the game's own rule, and goes to that grass, to the nurse, and back to the zone or to the
+goal's first one. Then the game and the ways known are put back. What it cannot reach is reported, and the run ends at
+1. A loss later in a goal may still leave from another place.
 
 ## The goal list
 
@@ -146,6 +160,8 @@ the story: its searches can teach the walk ways it would not know.
 | `nurse ZONE X Z WAY`, `grass ZONE X Z WAY` | where these are from now on |
 | `teach ITEM MEMBER SLOT` | a TM or HM from the bag |
 | `ride` | gets on the Bicycle |
+| `gate ZONE` | from now on gets on the Bicycle before it enters this zone |
+| `way FROM TO [X Z WAY]` | a way between two zones, as the town map shows it, known from now on; with a tile, by that tile and the step past it |
 
 Numbers only, no text of the game.
 

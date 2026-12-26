@@ -30,7 +30,7 @@ constexpr std::uint32_t kWeakPart = 3;        // weak() with less than 1 of this
 constexpr std::uint32_t kChanceSeed = 1;
 constexpr int kChanceDraws = 100000;
 constexpr std::uint16_t kBicycle = 450;       // the item
-constexpr std::string_view kWaysFile = ".ways";  // beside a kept state
+constexpr std::string_view kRunFile = ".run";  // beside a kept state
 
 struct Beside {
 	std::int32_t dx, dz;  // from the person to the player
@@ -39,15 +39,27 @@ struct Beside {
 constexpr std::array<Beside, 4> kBeside{
 	{{0, 1, Facing::Up}, {0, -1, Facing::Down}, {1, 0, Facing::Left}, {-1, 0, Facing::Right}}};
 
+Result<std::vector<std::uint8_t>> bytesOf(const std::filesystem::path &file) {
+	std::ifstream in(file, std::ios::binary);
+	std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+	return bytes.empty() ? std::unexpected(Error{"cannot read " + file.string()}) : Result<std::vector<std::uint8_t>>(bytes);
+}
+
 }  // namespace
 
 Result<std::unique_ptr<StoryWalk>> StoryWalk::create(const rom::Image &image, const StoryWalkOptions &options) {
-	const fs::Tree tree(image);
-	auto tables = sim::new_game::readRomTables(tree);
-	auto file = tables ? sim::new_game::newGameFile(*tables, {}, {.name = {kCapitalA}}) : std::unexpected(tables.error());
+	const bool goesOn = !options.save.empty();
+	Result<std::vector<std::uint8_t>> file;
+	if (goesOn) {
+		file = bytesOf(options.save);
+	} else {
+		const fs::Tree tree(image);
+		auto tables = sim::new_game::readRomTables(tree);
+		file = tables ? sim::new_game::newGameFile(*tables, {}, {.name = {kCapitalA}}) : std::unexpected(tables.error());
+	}
 	auto save = file ? formats::readSave(*file) : std::unexpected(file.error());
 	if (!save) {
-		return std::unexpected(Error{"the new game's file: " + save.error().message});
+		return std::unexpected(Error{(goesOn ? options.save.string() : "the new game's file") + ": " + save.error().message});
 	}
 	PlayOptions play;
 	play.rules = options.rules;
@@ -55,11 +67,19 @@ Result<std::unique_ptr<StoryWalk>> StoryWalk::create(const rom::Image &image, co
 		return std::unexpected(started.error());
 	}
 	play.saveFile = *file;
-	play.newGame = true;
+	play.newGame = !goesOn;
 	play.passages = true;
 	play.evolutionScene = true;
 	play.playOn = true;
 	play.fieldSeed = options.seed;
+	if (goesOn) {
+		// The clock goes on from the save's last reading: year, month, day, weekday, hour, minute, second.
+		const auto &r = save->clock.reading;
+		play.date = {r[0], r[1], r[2]};
+		play.hour = r[4];
+		play.minute = r[5];
+		play.second = r[6];
+	}
 	auto walk = std::make_unique<StoryWalk>(Made{});
 	walk->options_ = options;
 	auto scout = Game::create(image, play);
@@ -75,6 +95,11 @@ Result<std::unique_ptr<StoryWalk>> StoryWalk::create(const rom::Image &image, co
 	walk->game_ = std::move(*game);
 	if (auto started = walk->game_->fieldStarted(); !started) {
 		return std::unexpected(started.error());
+	}
+	if (goesOn) {
+		if (auto read = walk->readRun(options.save, true); !read) {
+			return std::unexpected(read.error());
+		}
 	}
 	return walk;
 }
@@ -416,23 +441,39 @@ StoryWalk::Ended StoryWalk::train(std::uint8_t level) {
 					 : std::unexpected(Error{std::format("level {} is not reached in {} steps", level, kTrainSteps)});
 }
 
-Result<void> StoryWalk::canTrain() {
+Result<void> StoryWalk::canTrain(std::optional<std::uint16_t> next) {
 	if (!nurse_ || !grass_) {
 		return {};  // too early in the story to train
 	}
 	const std::vector<std::uint8_t> before = game_->save();
+	const std::uint16_t from = game_->state().zone;
 	const WalkTally tally = tally_;
 	const std::set<PassedOver> passed = passedOver_;
+	const auto ways = ways_;  // what the check learns the walk must not know
 	Result<void> out;
 	for (int k = 0; k < kTrainingTries; ++k) {
 		const auto went = [&]() -> Ended {
-			if (const auto to = heal(); !to || *to != WalkEnd::Done) {
+			if (auto woke = game_->wakeAsAfterLoss(); !woke) {
+				return std::unexpected(woke.error());
+			}
+			if (const auto to = settle(); !to || *to != WalkEnd::Done) {
 				return to;
 			}
 			if (const auto to = toZone(grass_->zone); !to || *to != WalkEnd::Done) {
 				return to;
 			}
-			return toTile(grass_->x, grass_->z);
+			if (const auto to = toTile(grass_->x, grass_->z); !to || *to != WalkEnd::Done) {
+				return to;
+			}
+			if (const auto to = heal(); !to || *to != WalkEnd::Done) {
+				return to;
+			}
+			const auto back = toZone(from);
+			if (!back && next && *next != from) {
+				say("  the check: " + back.error().message);
+				return toZone(*next);
+			}
+			return back;
 		}();
 		out = went ? Result<void>{} : std::unexpected(went.error());
 		if (!went || *went == WalkEnd::Done) {
@@ -442,6 +483,7 @@ Result<void> StoryWalk::canTrain() {
 	}
 	tally_ = tally;
 	passedOver_ = passed;
+	ways_ = ways;
 	if (auto back = game_->load(before); !back) {
 		return back;
 	}
@@ -482,31 +524,113 @@ StoryWalk::Ended StoryWalk::ride() {
 }
 
 Result<void> StoryWalk::keep(const std::filesystem::path &file) const {
-	const std::vector<std::uint8_t> bytes = game_->save();
-	std::ofstream out(file, std::ios::binary);
-	out.write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-	std::ofstream ways(file.string() + std::string(kWaysFile));
+	const auto write = [](const std::filesystem::path &to, const std::vector<std::uint8_t> &bytes) {
+		std::ofstream out(to, std::ios::binary);
+		out.write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+		return static_cast<bool>(out);
+	};
+	const std::filesystem::path save = std::filesystem::path(file).replace_extension(".sav");
+	bool written = write(file, game_->save());
+	if (const auto saved = game_->saveBytes(); saved) {
+		written = write(save, *saved) && written;
+	} else {
+		say("  no game save here: " + saved.error().message);
+	}
+	std::ofstream run(std::filesystem::path(file).replace_extension(kRunFile));
+	const Game::Generators drawn = game_->generators();
+	run << "field " << drawn.field << "\nsteps " << unsigned{drawn.steps} << "\ntwister " << drawn.twister.at();
+	for (const std::uint32_t w : drawn.twister.words()) {
+		run << ' ' << w;
+	}
+	const WalkTally &t = tally_;
+	run << std::format("\ntally {} {} {} {} {} {} {} {} {}\n", t.steps, t.battles, t.doubles, t.lost, t.ran, t.nursed,
+					   t.grassSteps, t.met, t.metExpected);
+	for (const std::uint8_t place : t.places) {
+		run << "place " << unsigned{place} << '\n';
+	}
+	for (const PassedOver &passed : passedOver_) {
+		run << "passed " << passed.zone << ' ' << passed.what << '\n';
+	}
 	for (const auto &[from, zones] : ways_) {
 		for (const std::uint16_t to : zones) {
-			ways << from << ' ' << to << '\n';
+			run << "way " << from << ' ' << to << '\n';
 		}
 	}
-	return out && ways ? Result<void>{} : std::unexpected(Error{"cannot write " + file.string()});
+	written = written && run.flush();
+	return written ? Result<void>{} : std::unexpected(Error{"cannot write " + file.string()});
 }
 
 Result<void> StoryWalk::goOn(const std::filesystem::path &file) {
-	std::ifstream in(file, std::ios::binary);
-	const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-	if (bytes.empty()) {
-		return std::unexpected(Error{"cannot read " + file.string()});
+	const auto bytes = bytesOf(file);
+	if (!bytes) {
+		return std::unexpected(bytes.error());
 	}
-	if (auto loaded = game_->load(bytes); !loaded) {
+	if (auto loaded = game_->load(*bytes); !loaded) {
 		return loaded;
 	}
-	std::ifstream ways(file.string() + std::string(kWaysFile));
-	for (std::uint16_t from = 0, to = 0; ways >> from >> to;) {
-		ways_[from].insert(to);
+	return readRun(file, false);  // the state holds its generators
+}
+
+Result<void> StoryWalk::readRun(const std::filesystem::path &file, bool generators) {
+	const std::filesystem::path from = std::filesystem::path(file).replace_extension(kRunFile);
+	std::ifstream in(from);
+	if (!in) {
+		say("  no " + from.string() + ": the generators begin at the seed, the counts at 0");
+		return {};
 	}
+	const auto refuse = [&](std::string_view line) {
+		return std::unexpected(Error{std::format("{}: cannot read {}", from.string(), line.substr(0, line.find(' ')))});
+	};
+	Game::Generators drawn = game_->generators();
+	WalkTally tally;
+	std::set<PassedOver> passed;
+	auto ways = ways_;
+	for (std::string line; std::getline(in, line);) {
+		std::istringstream words(line);
+		std::string name;
+		unsigned small = 0;
+		words >> name;
+		if (name == "field") {
+			words >> drawn.field;
+		} else if (name == "steps") {
+			words >> small;
+			drawn.steps = static_cast<std::uint8_t>(small);
+		} else if (name == "twister") {
+			std::size_t at = 0;
+			std::array<std::uint32_t, sim::Twister::kWords> state{};
+			words >> at;
+			for (std::uint32_t &w : state) {
+				words >> w;
+			}
+			drawn.twister = sim::Twister(state, at);
+		} else if (name == "tally") {
+			words >> tally.steps >> tally.battles >> tally.doubles >> tally.lost >> tally.ran >> tally.nursed >>
+				tally.grassSteps >> tally.met >> tally.metExpected;
+		} else if (name == "place") {
+			words >> small;
+			tally.places.insert(static_cast<std::uint8_t>(small));
+		} else if (name == "passed") {
+			PassedOver one;
+			words >> one.zone >> std::ws;
+			std::getline(words, one.what);
+			passed.insert(std::move(one));
+		} else if (name == "way") {
+			std::uint16_t a = 0, b = 0;
+			words >> a >> b;
+			ways[a].insert(b);
+		} else {
+			return refuse(line);
+		}
+		if (words.fail()) {
+			return refuse(line);
+		}
+	}
+	if (generators) {
+		game_->goOnWith(drawn);
+	}
+	tally_ = tally;
+	passedOver_ = std::move(passed);
+	ways_ = std::move(ways);
 	return {};
 }
 

@@ -216,6 +216,20 @@ rom::Result<void> Game::afterTurn(sim::wild::State wild) {
 	return evolutionScene_ ? rom::Result<void>{} : evolveAtOnce();
 }
 
+rom::Result<void> Game::wakeAsAfterLoss() {
+	sim::FieldState state = state_;
+	script::ScriptState scripts = scripts_;
+	if (auto woke = whiteOut(wild_, state, scripts); !woke) {
+		return woke;
+	}
+	script::zoneMusicStarts(scripts);
+	box_ = {};
+	box_.frame = frameOf(scripts.options);
+	state_ = std::move(state);
+	scripts_ = std::move(scripts);
+	return {};
+}
+
 rom::Result<void> Game::whiteOut(const sim::wild::State &wild, sim::FieldState &state,
 								 script::ScriptState &scripts) const {
 	constexpr std::uint16_t clearedFlag = 0x961, zeroedVariable = 0x403F;
@@ -272,6 +286,12 @@ rom::Result<void> Game::whiteOut(const sim::wild::State &wild, sim::FieldState &
 	}
 	scripts.number = number;
 	return {};
+}
+
+void Game::goOnWith(const Generators &generators) {
+	wild_.field.state = generators.field;
+	wild_.steps = generators.steps;
+	twister_ = generators.twister;
 }
 
 void Game::pin(const Pins &pins) {

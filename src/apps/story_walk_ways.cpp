@@ -277,6 +277,13 @@ std::uint16_t StoryWalk::nextZone(std::uint16_t to, const std::set<std::uint16_t
 	return hop;
 }
 
+void StoryWalk::setWay(std::uint16_t from, std::uint16_t to, std::optional<WalkSpot> exit) {
+	ways_[from].insert(to);
+	if (exit) {
+		exits_[{from, to}] = *exit;
+	}
+}
+
 StoryWalk::Ended StoryWalk::toZone(std::uint16_t zone) {
 	tried_.clear();
 	hit_.clear();
@@ -288,6 +295,20 @@ StoryWalk::Ended StoryWalk::toZone(std::uint16_t zone) {
 		// A search that fails has seen all it can reach here: another way, perhaps learnt from it, may lead round.
 		std::set<std::uint16_t> closed;
 		std::uint16_t hop = nextZone(zone, closed);
+		if (gates_.contains(hop) && game_->state().ride == sim::Ride::Walk) {
+			if (const auto on = ride(); !on || *on != WalkEnd::Done) {
+				return on;
+			}
+		}
+		if (const auto exit = exits_.find({game_->state().zone, hop}); exit != exits_.end()) {
+			const WalkSpot by = exit->second;
+			auto left = toTile(by.x, by.z);
+			left = left && *left == WalkEnd::Done ? step(by.facing) : left;
+			if (!left || *left != WalkEnd::Done) {
+				return left;
+			}
+			continue;
+		}
 		auto found = search({.zone = hop});
 		while (found && !found->goal && closed.insert(hop).second) {
 			hop = nextZone(zone, closed);
@@ -303,7 +324,9 @@ StoryWalk::Ended StoryWalk::toZone(std::uint16_t zone) {
 			return end;
 		}
 	}
-	return std::unexpected(rom::Error{std::format("zone {} is not reached after {} searches", zone, kMostSearches)});
+	const sim::FieldState &at = game_->state();
+	return std::unexpected(rom::Error{std::format("zone {} is not reached after {} searches, from zone {} at {},{}", zone,
+												  kMostSearches, at.zone, at.x, at.z)});
 }
 
 StoryWalk::Ended StoryWalk::toTile(std::int32_t x, std::int32_t z) {

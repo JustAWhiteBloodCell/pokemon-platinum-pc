@@ -61,6 +61,7 @@ goal
 	at 175 797 u
 goal
 	nurse 6 8 6 u
+	way 3 6
 	to 29
 	at 6 4 u
 	press
@@ -93,6 +94,7 @@ goal
 stretch  # Oreburgh City: the mine and the first badge
 goal flag 394
 	nurse 48 8 6 u
+	way 45 48
 	to 198
 	to 199
 	at 23 17 r
@@ -132,6 +134,8 @@ goal
 	grass 346 182 689 u
 	to 426
 	nurse 428 8 6 u
+	way 346 426
+	way 426 428
 	heal
 
 stretch  # Route 205, Floaroma Meadow, the Valley Windworks
@@ -176,6 +180,7 @@ goal
 stretch  # Eterna City, its gym
 goal var 0x407A 2
 	nurse 69 8 6 u
+	way 65 69
 	heal
 	to 65
 	at 303 525
@@ -184,6 +189,7 @@ goal
 	to 65
 	to 365
 	grass 365 358 530 u
+	way 65 365
 goal flag 536
 	to 65
 	talk 31
@@ -224,11 +230,13 @@ goal var 0x4002 1
 	to 80
 	at 6 7 d
 goal
-	nurse 48 8 6 u  # down the road, not up it
-	grass 353 298 721 u
-	to 350
-	to 351
-	at 6 11 d
+	gate 80  # a lost battle wakes the player north of it, on foot
+	gate 350  # from its south end too
+	way 80 350 6 12 d  # past the guard, on the mat, and out
+	way 350 351  # the road, then the guard's house at its end, and the road's last tiles past it
+	way 351 353 6 12 d  # on the mat, one more step down goes out
+	way 350 353
+	way 351 80 6 2 u
 	to 353
 goal var 0x408C 1
 	to 353
@@ -248,6 +256,7 @@ goal var 0x40F6 1
 	at 460 727 r
 goal
 	nurse 101 8 6 u
+	way 86 101
 	heal
 	to 86
 	to 354
@@ -277,6 +286,8 @@ goal var 0x4073 1
 stretch  # Route 210, Route 215, Veilstone City
 goal
 	nurse 435 8 6 u
+	way 433 435
+	way 433 362
 	heal
 	to 433
 	to 362
@@ -290,6 +301,7 @@ goal var 0x40F5 1
 stretch  # Veilstone City, its gym
 goal badge 2
 	nurse 134 8 6 u
+	way 132 134
 	grass 382 641 599 u  # Route 210 is not reached from here
 	heal
 	to 132

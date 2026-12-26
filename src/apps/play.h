@@ -68,6 +68,9 @@ public:
 	// Ends the battle that is on when it cannot go on, as a run with no prize or loss, and drops the script that asked
 	// for it (play.md, After an error). On an error the state is unchanged.
 	[[nodiscard]] rom::Result<void> leaveBattle();
+	// The player where a battle lost here would wake them, with the script that heals started; the wild state and its
+	// draws stay. For the story walk's check of its ways (story-walk.md). On an error the state is unchanged.
+	[[nodiscard]] rom::Result<void> wakeAsAfterLoss();
 	// Whether the battle that is on takes no choice of the player's: no move at any foe, no member and, in a wild
 	// battle, no run. It tries each on a copy. Only something not made or not measured does this: the game's own
 	// refusals (no running from a trainer, no PP) always leave a choice.
@@ -320,6 +323,16 @@ public:
 		std::optional<std::uint8_t> steps{};
 	};
 	void pin(const Pins &pins);
+	// The generators' states and the step counter, which a battery save does not hold: for a walk that goes on from one
+	// (story-walk.md) to draw on as if it had not stopped.
+	struct Generators {
+		std::uint32_t field = 0;
+		std::uint8_t steps = 0;
+		sim::Twister twister{0};
+		bool operator==(const Generators &) const = default;
+	};
+	[[nodiscard]] Generators generators() const { return {wild_.field.state, wild_.steps, twister_}; }
+	void goOnWith(const Generators &generators);
 	// The rules again from their folder; on an error the old rules stay.
 	[[nodiscard]] rom::Result<void> reload();
 	// A screen that closed the field (the bag, the party, the Pokédex) closed: the field starts again, and the zone's

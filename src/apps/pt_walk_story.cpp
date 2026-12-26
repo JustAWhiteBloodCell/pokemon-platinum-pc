@@ -36,10 +36,10 @@ unsigned long number(const std::string &text) { return std::strtoul(text.c_str()
 int main(int argc, char **argv) {
 	std::map<std::string, std::string> given{{"--goals", "tools/story/goals.txt"}, {"--rules", "scripts/field"},
 											 {"--starter", "0"}, {"--until", "65535"}, {"--goal", "0"},
-											 {"--seed", ""}, {"--keep", ""}, {"--from", ""}, {"--training", "0"}};
+											 {"--seed", ""}, {"--keep", ""}, {"--from", ""}, {"--save", ""}, {"--training", "0"}};
 	if (argc < 2 || argc % 2 != 0) {
 		return fail("usage: pt_walk_story ROM --seed N [--goals FILE] [--rules DIR] [--starter 0-2] [--until STRETCH] "
-					"[--keep DIR] [--from FILE --goal K] [--training 1]");
+					"[--keep DIR] [--save FILE.sav] [--from FILE.state] [--goal K] [--training 1]");
 	}
 	for (int k = 2; k + 1 < argc; k += 2) {
 		const auto option = given.find(argv[k]);
@@ -65,6 +65,7 @@ int main(int argc, char **argv) {
 	apps::StoryWalkOptions options;
 	options.rules = given.at("--rules");
 	options.seed = static_cast<std::uint32_t>(number(given.at("--seed")));
+	options.save = given.at("--save");
 	options.starter = static_cast<std::uint8_t>(number(given.at("--starter")));
 	options.say = [](const std::string &line) { std::printf("%s\n", line.c_str()); };
 	auto made = apps::StoryWalk::create(*image, options);
@@ -74,7 +75,7 @@ int main(int argc, char **argv) {
 	apps::StoryWalk &walk = **made;
 	const std::string from = given.at("--from"), keep = given.at("--keep");
 	apps::StoryRunOptions run;
-	run.first = from.empty() ? 0 : number(given.at("--goal"));
+	run.first = from.empty() && options.save.empty() ? 0 : number(given.at("--goal"));
 	run.lastStretch = static_cast<std::uint16_t>(number(given.at("--until")));
 	if (!from.empty()) {
 		if (auto on = walk.goOn(from); !on) {
@@ -94,14 +95,14 @@ int main(int argc, char **argv) {
 	if (number(given.at("--training")) != 0) {
 		run.untrained = [&](std::size_t k, const std::string &why) {
 			trains = false;
-			std::printf("NO TRAINING after goal %zu: %s\n", k, why.c_str());
+			std::printf("NO TRAINING on the way to goal %zu: %s\n", k, why.c_str());
 		};
 	}
 	const apps::StoryRunEnd end = apps::runStory(walk, *goals, run);
 	const apps::WalkTally &t = walk.tally();
 	const auto &s = walk.game().state();
 	std::printf("seed %u%s: %zu of %zu goals, stretch %u played, zone %u at %d,%d, step %llu\n", options.seed,
-				from.empty() ? "" : " from a kept state", end.goals, goals->size(), end.stretch, s.zone, s.x, s.z,
+				!from.empty() ? " from a kept state" : options.save.empty() ? "" : " from a game save", end.goals, goals->size(), end.stretch, s.zone, s.x, s.z,
 				static_cast<unsigned long long>(t.steps));
 	std::printf("  battles %u, %u of them double, lost %u, ran %u, nurse %u; passed over %zu\n", t.battles, t.doubles,
 				t.lost, t.ran, t.nursed, walk.passedOver().size());

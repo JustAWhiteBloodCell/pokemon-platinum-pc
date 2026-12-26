@@ -27,6 +27,9 @@ namespace pt::apps {
 struct StoryWalkOptions {
 	std::filesystem::path rules = "scripts/field";
 	std::uint32_t seed = 1;     // the field generator's state at the new game; nothing writes it after that
+	// A game save that keep() left, to go on from as CONTINUE does, in place of a new game. With no .run file beside it the
+	// generators begin at `seed` again.
+	std::filesystem::path save{};
 	std::uint8_t starter = 0;   // the ball picked, 0-2
 	std::function<void(const std::string &)> say;  // a line of the walk's log; may be empty
 };
@@ -94,17 +97,27 @@ public:
 	[[nodiscard]] rom::Result<void> teach(std::uint16_t item, std::uint8_t member, std::uint8_t slot);
 	// On the Bicycle by its button, if not on it already.
 	[[nodiscard]] Ended ride();
-	// Whether a lost battle could be made good from here: from the nurse on foot to the grass where the walk trains. Tried
-	// on the game itself, which is then put back, tally and all.
-	[[nodiscard]] rom::Result<void> canTrain();
+	// The walk gets on the Bicycle before it enters `zone`, whose guard lets no one through on foot.
+	void setGate(std::uint16_t zone) { gates_.insert(zone); }
+	// A way from one zone to the next, as the town map shows it, before the walk has seen it; with `exit`, by that tile
+	// and the step past it, whatever zone that enters: a house that joins two parts of one road leads on to `to`.
+	void setWay(std::uint16_t from, std::uint16_t to, std::optional<WalkSpot> exit = std::nullopt);
+	// Whether a lost battle could be made good from here: from where it would wake the player to the grass where the walk
+	// trains, to the nurse, and back to this zone or to `next`, where the way goes on. Tried on the game itself, which is
+	// then put back, tally, ways and all.
+	[[nodiscard]] rom::Result<void> canTrain(std::optional<std::uint16_t> next = std::nullopt);
 	// Under a third of the party's HP is left.
 	bool weak() const;
 
-	// The state and the ways known, for a later run to go on from.
+	// The state; the game save (the same name with .sav), whose format stays; and in text (.run) what neither holds: the
+	// generators, the tally and the ways known. For a later run to go on from. Where the game cannot be saved, the log says
+	// why. goOn() needs the walk made from the same save, if any.
 	[[nodiscard]] rom::Result<void> keep(const std::filesystem::path &file) const;
 	[[nodiscard]] rom::Result<void> goOn(const std::filesystem::path &file);
 
 private:
+	// The .run file beside `file`; `generators` takes its generators too. No such file changes nothing.
+	[[nodiscard]] rom::Result<void> readRun(const std::filesystem::path &file, bool generators);
 	struct Place {
 		std::int32_t x = 0, z = 0, y = 0;
 		bool onBridge = false;
@@ -171,6 +184,8 @@ private:
 	// By zone, the tile a script was entered from, and the way: how often, in this order.
 	std::map<std::tuple<std::uint16_t, std::int32_t, std::int32_t, std::optional<sim::Facing>>, int> entered_;
 	std::optional<WalkSpot> nurse_, grass_;
+	std::set<std::uint16_t> gates_;
+	std::map<std::pair<std::uint16_t, std::uint16_t>, WalkSpot> exits_;  // setWay()'s, by the zones from and to
 	std::string lastScriptError_;
 	std::optional<script::Message> lastShown_;
 	std::map<std::array<std::uint32_t, 4>, double> chances_;  // countGrass's, by what the rule reads

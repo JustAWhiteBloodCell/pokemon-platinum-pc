@@ -41,6 +41,12 @@ StoryWalk::Ended teach(StoryWalk &walk, const Numbers &n) {
 	const auto taught = walk.teach(word(n[0]), byte(n[1]), byte(n[2]));
 	return taught ? StoryWalk::Ended(WalkEnd::Done) : std::unexpected(taught.error());
 }
+// The way's numbers with no tile, or the exit's tile and the step past it.
+StoryWalk::Ended way(StoryWalk &walk, const Numbers &n) {
+	const std::uint16_t from = word(n[0]);
+	walk.setWay(from, word(n[1]), n.size() == 5 ? std::optional(WalkSpot{from, n[2], n[3], static_cast<Facing>(n[4])}) : std::nullopt);
+	return WalkEnd::Done;
+}
 WalkSpot spot(const Numbers &n) { return {word(n[0]), n[1], n[2], static_cast<Facing>(n[3])}; }
 
 constexpr std::array kOrders{
@@ -55,6 +61,8 @@ constexpr std::array kOrders{
 	Order{"ride", 0, 0, [](StoryWalk &w, const Numbers &) { return w.ride(); }},
 	Order{"nurse", 4, 4, [](StoryWalk &w, const Numbers &n) { w.setNurse(spot(n)); return StoryWalk::Ended(WalkEnd::Done); }, true},
 	Order{"grass", 4, 4, [](StoryWalk &w, const Numbers &n) { w.setGrass(spot(n)); return StoryWalk::Ended(WalkEnd::Done); }, true},
+	Order{"way", 2, 5, way, true},
+	Order{"gate", 1, 1, [](StoryWalk &w, const Numbers &n) { w.setGate(word(n[0])); return StoryWalk::Ended(WalkEnd::Done); }, true},
 };
 
 struct Condition {
@@ -104,7 +112,10 @@ std::optional<std::int32_t> numberOf(std::string_view text) {
 
 // The way of the orders that end in one is a number under kWays' size.
 bool wayRight(std::string_view name, const Numbers &n) {
-	const std::size_t place = name == "at" ? 2 : name == "nurse" || name == "grass" ? 3 : n.size();
+	if (name == "way" && n.size() != 2 && n.size() != 5) {
+		return false;
+	}
+	const std::size_t place = name == "at" ? 2 : name == "nurse" || name == "grass" ? 3 : name == "way" ? 4 : n.size();
 	return n.size() <= place || std::cmp_less(n[place], kWays.size());
 }
 
@@ -255,15 +266,24 @@ Result<std::vector<StoryGoal>> readStoryGoals(std::string_view text) {
 StoryRunEnd runStory(StoryWalk &walk, const std::vector<StoryGoal> &goals, const StoryRunOptions &options) {
 	StoryRunEnd end;
 	end.goals = std::min(options.first, goals.size());
-	for (std::size_t k = 0; k < end.goals; ++k) {
-		for (const StoryWord &order : goals[k].orders) {
+	const auto keepOrders = [&](const StoryGoal &goal) {
+		for (const StoryWord &order : goal.orders) {
 			if (kOrders.at(order.kind).kept) {
 				(void)kOrders.at(order.kind).run(walk, order.numbers);  // sets a spot, which cannot fail
 			}
 		}
-	}
+	};
+	std::for_each_n(goals.begin(), end.goals, keepOrders);
 	for (std::size_t k = end.goals; k < goals.size() && goals[k].stretch <= options.lastStretch; ++k) {
 		const StoryGoal &goal = goals[k];
+		if (options.untrained) {
+			keepOrders(goal);  // a battle lost on the goal's way finds them made
+			const auto to = std::ranges::find(goal.orders, "to", [](const StoryWord &o) { return kOrders.at(o.kind).name; });
+			const auto next = to != goal.orders.end() ? std::optional(word(to->numbers[0])) : std::nullopt;
+			if (auto can = walk.canTrain(next); !can) {
+				options.untrained(k, can.error().message);
+			}
+		}
 		if (auto done = play(walk, goal); !done) {
 			end.stopped = std::format("goal {} (line {}): {}", k, goal.line, done.error().message);
 			return end;
@@ -273,11 +293,6 @@ StoryRunEnd runStory(StoryWalk &walk, const std::vector<StoryGoal> &goals, const
 			if (auto kept = options.reached(k); !kept) {
 				end.stopped = kept.error().message;
 				return end;
-			}
-		}
-		if (options.untrained) {
-			if (auto can = walk.canTrain(); !can) {
-				options.untrained(k, can.error().message);
 			}
 		}
 		if (k + 1 == goals.size() || goals[k + 1].stretch != goal.stretch) {

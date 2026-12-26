@@ -42,12 +42,35 @@ void reads() {
 	PT_CHECK(goals->back().until.empty() && goals->back().orders.size() == 1);
 }
 
+// A battle lost before any Pokémon Center wakes the player at home, wherever it was, with no script left to hang.
+void wakesAtHome(const rom::Image &image) {
+	constexpr std::uint16_t kRoute201 = 342, kHome = 414;
+	constexpr int kFrames = 5000, kPressEvery = 10;
+	apps::PlayOptions options;
+	options.rules = PT_SOURCE_DIR "/scripts/field";
+	options.zone = kRoute201;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	const auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		return;
+	}
+	apps::Game &g = **game;
+	const auto wild = g.wild();
+	PT_CHECK(g.wakeAsAfterLoss().has_value() && g.state().zone == kHome && !g.scripts().contexts.empty());
+	PT_CHECK(g.wild() == wild);
+	for (int k = 0; k < kFrames && !g.scripts().contexts.empty(); ++k) {
+		PT_CHECK(g.step({}, k % kPressEvery == 0).has_value());
+	}
+	PT_CHECK(g.scripts().contexts.empty() && g.state().zone == kHome && g.scriptError().empty());
+}
+
 void refuses() {
 	for (const std::string_view text :
 		 {"", "stretch\n", "goal\n", "to 4\n", "stretch\nto 4\n", "stretch 1\ngoal\n", "stretch\ngoal\n\tto\n",
 		  "stretch\ngoal\n\tto 4 5\n", "stretch\ngoal\n\tto -1\n", "stretch\ngoal\n\tto 65536\n",
 		  "stretch\ngoal\n\tto 4x\n", "stretch\ngoal\n\tto 99999999999999999999\n", "stretch\ngoal\n\tat 1 2 4\n",
-		  "stretch\ngoal\n\tnurse 1 2 3\n", "stretch\ngoal\n\tfly 3\n", "stretch\ngoal flag\n", "stretch\ngoal luck 3\n"}) {
+		  "stretch\ngoal\n\tnurse 1 2 3\n", "stretch\ngoal\n\tgate\n", "stretch\ngoal\n\tway 3\n", "stretch\ngoal\n\tway 3 4 5\n", "stretch\ngoal\n\tway 3 4 5 6 7\n", "stretch\ngoal\n\tfly 3\n", "stretch\ngoal flag\n", "stretch\ngoal luck 3\n"}) {
 		const auto goals = apps::readStoryGoals(text);
 		PT_CHECK(!goals.has_value());
 		if (goals) {
@@ -145,6 +168,46 @@ void waitsForTheBag(const rom::Image &image) {
 	}));
 }
 
+// What a walk keeps as a game save, another goes on from: the place, the party, the bag, the story's flags and variables,
+// the generators' states and the run's counts.
+void goesOnFromTheSave(const rom::Image &image, const apps::StoryWalk &walk) {
+	const auto dir = std::filesystem::temp_directory_path() / ("pt_story_walk_save_" + std::to_string(::getpid()));
+	std::filesystem::create_directory(dir);
+	PT_CHECK(walk.keep(dir / "goal.state").has_value());
+	apps::StoryWalkOptions options;
+	options.rules = PT_SOURCE_DIR "/scripts/field";
+	options.seed = kSeed;
+	options.save = dir / "goal.sav";
+	auto on = apps::StoryWalk::create(image, options);
+	PT_CHECK(on.has_value());
+	std::ofstream(dir / "goal.run") << "field one\n";
+	PT_CHECK(!apps::StoryWalk::create(image, options).has_value());
+	std::filesystem::remove(dir / "goal.run");  // without it the generators begin at the seed
+	const auto fresh = apps::StoryWalk::create(image, options);
+	PT_CHECK(fresh.has_value() && (*fresh)->game().generators().twister == sim::Twister(kSeed) &&
+			 (*fresh)->tally().steps == 0);
+	options.save = dir / "none.sav";
+	PT_CHECK(!apps::StoryWalk::create(image, options).has_value());
+	if (on) {
+		const apps::Game &was = walk.game(), &is = (*on)->game();
+		PT_CHECK(is.state().zone == was.state().zone && is.state().x == was.state().x && is.state().z == was.state().z);
+		PT_CHECK(is.state().facing == was.state().facing && is.wild().bag == was.wild().bag);
+		PT_CHECK(is.scripts().flags == was.scripts().flags && is.scripts().saved == was.scripts().saved);
+		PT_CHECK(is.wild().party.size() == 1 && is.wild().respawn == was.wild().respawn);
+		if (is.wild().party.size() == was.wild().party.size() && !is.wild().party.empty()) {
+			const auto &a = is.wild().party.front(), &b = was.wild().party.front();
+			PT_CHECK(a.personality == b.personality && a.level == b.level && a.hp == b.hp && a.experience == b.experience);
+			PT_CHECK(a.moves == b.moves && a.pp == b.pp);
+		}
+		PT_CHECK(is.generators() == was.generators() && (*on)->passedOver() == walk.passedOver());
+		const apps::WalkTally &a = (*on)->tally(), &b = walk.tally();
+		PT_CHECK(a.steps == b.steps && a.battles == b.battles && a.places == b.places && a.metExpected == b.metExpected);
+	} else {
+		std::fprintf(stderr, "story_walk_test: from the save: %s\n", on.error().message.c_str());
+	}
+	std::filesystem::remove_all(dir);
+}
+
 void playsFirstStretch(const char *rom) {
 	const auto image = rom::Image::load(rom);
 	PT_CHECK(image.has_value());
@@ -156,6 +219,7 @@ void playsFirstStretch(const char *rom) {
 		return;
 	}
 	repelNeedsOne(*image);
+	wakesAtHome(*image);
 	hatchesOnTheWay(*image);
 	waitsForTheBag(*image);
 	apps::StoryWalkOptions options;
@@ -182,6 +246,7 @@ void playsFirstStretch(const char *rom) {
 	if (!end.stopped.empty()) {
 		std::fprintf(stderr, "story_walk_test: %s\n", end.stopped.c_str());
 	}
+	goesOnFromTheSave(*image, **walk);
 	// Whether it could train is tried and taken back: nothing to try yet, then a nurse whom no way leads to.
 	const auto before = (*walk)->game().save();
 	const std::uint64_t steps = (*walk)->tally().steps;
