@@ -1651,7 +1651,7 @@ The count falls at the turn's end after the screens and with no draw.
 
 The engine refuses:
 - a barred move;
-- a Ground move at a Flying or Levitate foe;
+- a Ground move of several strikes at a Flying or Levitate battler;
 - an AI battler holding a barred move;
 - Gravity beside Magnet Rise.
 
@@ -1733,9 +1733,8 @@ In a double battle: [battle-doubles.md](battle-doubles.md), Surf.
 | Spread | the double battle's 3/4 at each hit while at least 2 battlers other than the defender stand (see Discharge) |
 | Draws per target | the usual ones: accuracy, critical hit, random factor |
 | A battler underground from Dig (the defender's +0x80 bit 0x80) | doubles its power; the engine never holds the bit: it is refused as a battler's state |
-| Levitate's hold against Ground moves | played in a single battle (battle.md, A type it cannot touch) |
-| A double battle, a Ground move beside a battler with Levitate | refused |
-| A double battle under Gravity, beside a Flying or Levitate battler | refused |
+| Levitate's hold against Ground moves | battle.md, A type it cannot touch; in a double battle [battle-doubles.md](battle-doubles.md), Ground moves |
+| By a user with Mold Breaker, beside a battler with Levitate | refused |
 
 The AI:
 
@@ -1751,7 +1750,7 @@ on another move); with it, none.
 `confirmed`: `battle_doubles.py`'s quake cases, Earthquake beside Tackle for the player battlers against Tackle and
 Growl or Leer, and for Magnemite and Ralts, six turns at 300 HP: 12 cases, 72 of 72 turns the same.
 
-**Not measured:** Dig's underground state; Levitate.
+**Not measured:** Dig's underground state.
 
 ## Held items
 

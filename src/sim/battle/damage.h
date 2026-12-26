@@ -29,6 +29,8 @@ namespace pt::sim::battle {
 [[nodiscard]] formats::move::Move charged(const formats::move::Move &move, const Battler &user);
 [[nodiscard]] formats::move::Move sported(const formats::move::Move &move, std::uint32_t sports);
 
+// `target` as Gravity leaves it to a Ground move, which then reaches Flying types and Levitate (battle-moves.md, Gravity).
+[[nodiscard]] Battler grounded(Battler target, const formats::move::Move &move, bool gravity);
 [[nodiscard]] bool untouched(const formats::move::Move &move, const Battler &target, const formats::move::TypeTable &types);
 
 // The speed the turn order compares: staged, then a quarter when kParalysed (battle.md, Paralysis).

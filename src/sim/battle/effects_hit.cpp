@@ -661,14 +661,9 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 	if (a.hit && unhurt(m, foe, c.data.types) && m.effect == Effect::CrashOnMiss) {
 		return crashed(c, target, a, random);
 	}
-	if (a.hit && unhurt(m, foe, c.data.types)) {
+	if (a.hit && unhurt(m, grounded(foe, m, s.gravity != 0), c.data.types)) {
 		if (!untouched(m, foe, c.data.types)) {
 			showAbility(s, target);  // Levitate
-		}
-		// Magnet Rise's immunity is measured with a chance and in a double battle (battle-moves.md, Magnet
-		// Rise).
-		if (!lifted(m, foe) && s.count == 4) {
-			return untouchable(c, target);
 		}
 		c.turn.actions.push_back(a);
 		return {};
@@ -679,7 +674,7 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		if (!struck) {
 			return std::unexpected(struck.error());
 		}
-		const Battler hit = braced(s, c.who, target);
+		const Battler hit = grounded(braced(s, c.who, target), m, s.gravity != 0);
 		auto d = damage(striking(s, c.who), hit, *struck, c.data.types, a.critical, random, spread,
 		                screenedAt(s, target, *struck), weatherAt(s), gendersOf(self, hit, c.data));
 		if (!d) {

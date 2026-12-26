@@ -109,17 +109,15 @@ std::uint16_t heldHeal(BattleState &state, std::uint8_t who, const Data &data) {
 	return gained;
 }
 
-// Levitate's hold against Ground moves is played in a single battle, as a type that cannot be touched
-// (battle.md, A type it cannot touch); in a double battle, or against Mold Breaker, a Ground move that can
-// reach a battler with it is refused (battle-moves.md, Earthquake).
+// Levitate's hold against Ground moves is played as a type that cannot be touched (battle.md, A type it cannot touch;
+// battle-doubles.md, Ground moves); against Mold Breaker a Ground move that can reach a battler with it is refused.
 Result<void> levitating(const BattleState &state, std::uint8_t who, const Move &m) {
-	if (m.type != Type::Ground || m.kind == MoveKind::Status ||
-	    (state.count < kDoubleCount && state.battlers[who].ability != Ability::MoldBreaker)) {
+	if (m.type != Type::Ground || m.kind == MoveKind::Status || state.battlers[who].ability != Ability::MoldBreaker) {
 		return {};
 	}
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		if (b != who && standing(state, b) && state.battlers[b].ability == Ability::Levitate) {
-			return fail("battle: a Ground move beside Levitate is not measured");
+			return fail("battle: a Ground move by Mold Breaker beside Levitate is not measured");
 		}
 	}
 	return {};
@@ -140,8 +138,8 @@ void noteMirrored(BattleState &state, const Turn &turn, std::size_t from, const 
 }
 
 
-// What Gravity changes that the engine does not play is refused: a barred move used, and a Ground move beside a
-// battler that is Flying or has Levitate, which Gravity brings down (battle-moves.md, Gravity).
+// What Gravity changes that the engine does not play is refused: a barred move used, and a Ground move of several
+// strikes beside a battler that is Flying or has Levitate, which Gravity brings down (battle-moves.md, Gravity).
 Result<void> underGravity(const BattleState &state, std::uint8_t who, std::uint16_t id, const Move &m) {
 	if (state.gravity == 0) {
 		return {};
@@ -157,8 +155,9 @@ Result<void> underGravity(const BattleState &state, std::uint8_t who, std::uint1
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		any = any || (b != who && aloft(b));
 	}
-	if (m.type == Type::Ground && m.kind != MoveKind::Status && any) {
-		return fail("battle: a Ground move beside a Flying or Levitate battler under Gravity is not measured");
+	const bool strikes = m.effect == Effect::DoubleHit || m.effect == Effect::MultiHit;
+	if (m.type == Type::Ground && strikes && any) {
+		return fail("battle: a Ground move of several strikes at a battler Gravity brings down is not measured");
 	}
 	return {};
 }

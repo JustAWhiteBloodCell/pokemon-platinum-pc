@@ -241,6 +241,16 @@ Move sported(const Move &move, std::uint32_t sports) {
 	return used;
 }
 
+Battler grounded(Battler target, const Move &move, bool gravity) {
+	if (gravity && move.type == Type::Ground) {
+		std::ranges::replace(target.types, raw(Type::Flying), raw(Type::Normal));  // which Ground hits evenly
+		if (target.ability == Ability::Levitate) {
+			target.ability = 0;
+		}
+	}
+	return target;
+}
+
 bool untouched(const Move &move, const Battler &target, const TypeTable &types) {
 	return lifted(move, target) || (effectFlags(move.type, target.types, types, isIdentified(target)) & noneFlag) != 0;
 }

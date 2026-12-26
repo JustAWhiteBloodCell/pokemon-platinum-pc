@@ -137,7 +137,7 @@ Result<void> scoreMetalBurst(Scoring &c, std::size_t s) {
 constexpr std::uint8_t kDreamOdds = 51;
 constexpr int kDreamFavour = 3;
 void scoreDreamEater(Scoring &c, std::size_t s, const Move &m) {
-	if (boostedScore(c.self, m, c.target, c.data) <= kHalfScore) {
+	if (boostedScore(c, m) <= kHalfScore) {
 		return;
 	}
 	if ((c.target.status & kSleepBits) == 0) {

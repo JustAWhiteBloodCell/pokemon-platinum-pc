@@ -54,25 +54,35 @@ bool fixedAmount(const Move &m) {
 	       std::ranges::any_of(kFixedEstimates, [&](const auto &row) { return m.effect == row.first; });
 }
 
-// The AI's effectiveness score of move `m` at `target`: the chart's, or 0 where Magnet Rise lifts it, as the battle's
-// type routine reads it (battle-moves.md, Magnet Rise).
-std::uint32_t moveScore(const Move &m, const Battler &target, const Data &data) {
-	return lifted(m, target) ? 0 : typeScore(m.type, target.types, data.types, kNeutralScore);
+// Whether `target` floats over move `m` of `self`'s: by Magnet Rise, or by its true Levitate (battle-moves.md, Magnet
+// Rise; battle-doubles.md, Ground moves).
+static bool floats(const Battler &self, const Move &m, const Battler &target) {
+	return lifted(m, target) || (m.type == Type::Ground && target.ability == Ability::Levitate &&
+	                             self.ability != Ability::MoldBreaker);
+}
+
+// The AI's effectiveness score of move `m` at the target: the chart's, or 0 where it floats, as the battle's type
+// routine reads it.
+std::uint32_t moveScore(const Scoring &c, const Move &m) {
+	const Battler target = grounded(c.target, m, c.gravity);
+	return floats(c.self, m, target) ? 0 : typeScore(m.type, target.types, c.data.types, kNeutralScore);
 }
 
 // Flag 1's reading of a move's effect: 40 times the same-type boost (double with Adaptability) times the chart; a
 // reading the half-again boost moved off a step is folded back onto it (battle.md, Flag 1).
 constexpr std::array<std::pair<std::uint32_t, std::uint32_t>, 4> kBoostFolds{
 	{{120, kDoubleScore}, {240, kFourTimesScore}, {30, kHalfScore}, {15, kQuarterScore}}};
-std::uint32_t boostedScore(const Battler &self, const Move &m, const Battler &target, const Data &data) {
-	if (lifted(m, target)) {
+std::uint32_t boostedScore(const Scoring &c, const Move &m) {
+	const Battler &self = c.self;
+	const Battler target = grounded(c.target, m, c.gravity);
+	if (floats(self, m, target)) {
 		return 0;
 	}
 	std::uint32_t start = kNeutralScore;
 	if (m.type == self.types[0] || m.type == self.types[1]) {
 		start = self.ability == Ability::Adaptability ? start * kAdaptabilityFactor : start * kBoostTenths / kFactorUnit;
 	}
-	const std::uint32_t score = typeScore(m.type, target.types, data.types, start);
+	const std::uint32_t score = typeScore(m.type, target.types, c.data.types, start);
 	const auto *fold = std::ranges::find(kBoostFolds, score, &std::pair<std::uint32_t, std::uint32_t>::first);
 	return fold != kBoostFolds.end() ? fold->second : score;
 }
@@ -101,7 +111,7 @@ Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defende
                                  std::uint32_t attackerSpeed, std::uint32_t defenderSpeed, const Screens &screens,
                                  Weather weather, bool doubles) {
 	// Psywave's estimate is a draw, made where flag 0 scores the move (drawEstimates).
-	if (lifted(m, defender) || unestimated(m) || m.effect == Effect::Psywave) {
+	if (floats(attacker, m, defender) || unestimated(m) || m.effect == Effect::Psywave) {
 		return 0;
 	}
 	if (std::ranges::find(kSpeedPowered, static_cast<Effect>(m.effect)) != kSpeedPowered.end()) {

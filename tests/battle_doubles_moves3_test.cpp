@@ -445,21 +445,40 @@ void heldItems() {
 	PT_CHECK(!step(klutz, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
 }
 
-// Earthquake (battle-moves.md, Earthquake): every other battler, the user's partner too; refused beside
-// Levitate.
+// Earthquake (battle-moves.md, Earthquake): every other battler, the user's partner too.
 void earthquake() {
 	Data d = data();
 	constexpr std::uint16_t kQuake = 92;  // not the ROM's number
 	d.moves[kQuake] = mv(raw(Effect::Earthquake), raw(MoveKind::Physical), 100, raw(Target::AllOthers));
 	d.moves[kQuake].type = raw(Type::Ground);
+	d.types.rows = {{raw(Type::Ground), raw(Type::Flying), 0}};
 	BattleState s = four(20, 10, 19, 9, 0xEA57);
 	s.battlers[0].moves = {kQuake, 0, 0, 0};
 	auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
 	PT_CHECK(t && s.battlers[2].hp < s.battlers[2].maxHp && s.battlers[3].hp < s.battlers[3].maxHp);
-	BattleState l = four(20, 10, 19, 9, 0xEA57);
-	l.battlers[0].moves = {kQuake, 0, 0, 0};
-	l.battlers[2].ability = raw(Ability::Levitate);
-	PT_CHECK(!step(l, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+	// Levitate and a Flying type keep the move off (battle-doubles.md, Ground moves) but for Gravity;
+	// a user with Mold Breaker is refused.
+	for (const bool gravity : {false, true}) {
+		BattleState l = four(20, 10, 19, 9, 0xEA57);
+		l.battlers[0].moves = {kQuake, 0, 0, 0};
+		l.battlers[2].ability = raw(Ability::Levitate);
+		l.battlers[3].types = {raw(Type::Flying), raw(Type::Flying)};
+		l.gravity = gravity ? 5 : 0;
+		const BattleState before = l;
+		auto turn = step(l, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		PT_CHECK(turn && turn->actions[0].battler == 0 && turn->actions[0].move == kQuake);
+		if (!turn) {
+			continue;
+		}
+		std::array<int, 4> lost{};
+		for (const Action &a : turn->actions) {
+			lost[a.target] += a.battler == 0 && a.move == kQuake ? a.damage : 0;
+		}
+		PT_CHECK(lost[1] > 0 && (lost[2] > 0) == gravity && (lost[3] > 0) == gravity);
+		BattleState breaker = before;
+		breaker.battlers[0].ability = raw(Ability::MoldBreaker);
+		PT_CHECK(!step(breaker, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+	}
 }
 
 // Lightning Rod (battle-doubles.md, Lightning Rod): an Electric move at one foe goes to the battler with the ability,

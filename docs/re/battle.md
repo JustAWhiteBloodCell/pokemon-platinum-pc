@@ -2422,7 +2422,7 @@ What the battle's last screens draw, and the money message's text, are not follo
 
 ## A type it cannot touch
 
-In a single battle (a double battle is refused, below):
+In a single battle, and in a double battle for a move played as one hit:
 
 | Move | Draws | Then |
 |---|---|---|
@@ -2437,7 +2437,8 @@ In a single battle (a double battle is refused, below):
 | immune2 | the player's Double Kick and Fury Attack at a Ghost Starly, and the Starly's Selfdestruct at a Ghost player | 18 cases, 81 of 81 turns | no draws at such a target: 9 of 21 |
 
 **Not measured, refused by the engine:**
-- the same in a double battle;
+- a move of several strikes or fixed damage at such a target in a double battle (Selfdestruct's moves there are played as
+  in a single battle, not measured);
 - Levitate against a user with Mold Breaker.
 
 ## The engine's turn

@@ -242,7 +242,7 @@ Result<bool> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 		return true;
 	};
 	const bool breaker = c.self.ability == raw(Ability::MoldBreaker);
-	const bool reached = !untouched(m, c.target, c.data.types);
+	const bool reached = !untouched(m, grounded(c.target, m, c.gravity), c.data.types);
 	// Natural Gift's and the one-hit knock-outs' own blocks read the chart (battle-moves.md, Natural Gift; Horn Drill).
 	const bool ownChart = m.effect == Effect::NaturalGift || m.effect == Effect::OneHitKnockOut;
 	const bool lifted = m.type == Type::Ground && c.target.ability == Ability::Levitate && !breaker && !c.gravity;

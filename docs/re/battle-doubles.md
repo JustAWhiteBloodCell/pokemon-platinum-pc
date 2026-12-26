@@ -809,10 +809,31 @@ fights a single battle (`tests/play_companion_test.cpp`). `confirmed`: the `fore
 with their own moves (Pachirisu's Bide, Quick Attack, Charm and Spark; Chansey's Soft-Boiled, Refresh and Egg Bomb):
 8 cases, 48 of 48 turns and 144 enemy choices the same.
 
+**Ground moves.** Beside a battler that floats, by Levitate or as a Flying type:
+
+| Case | Rule |
+|---|---|
+| Levitate or a Flying type, no Gravity | the move makes its usual draws at that battler and does nothing to it; the others are hit as usual. A Levitate is then known to the AI |
+| Gravity | the move hits Levitate, and the Flying type counts as if it were not there |
+| The AI's readings of a move's effect | 0 at a target whose Levitate holds the move off, seen or not; under Gravity as the hit's |
+
+`confirmed` by the old records below: the 120 turns beside Levitate, 15 under Gravity and 15 of `ground-bone-foe-`, which
+differed or were refused before, are the game's. So are the 24 with an Electric move at a Ground holder of Lightning Rod,
+and Earthquake at a Flying type in five, one of them in every field.
+
+The other four (`barry-out-ally` 1, 4, 5 and 7, turn 3) differ in battler 0's HP alone, and that is the case, not the rule:
+battler 0 gains a level on that turn, and the case has written 300 as its highest HP where its party entry has 23. The new
+highest HP is 28. The game adds the 5 the entry gains (294 to 299); the engine adds the difference to the battler's own
+highest HP, 28 - 300 (294 to 22). With no HP written the two are one. In ally1 the game then has 28, the new highest HP;
+why there alone is not looked into.
+
+**Not measured, refused by the engine:** a user with Mold Breaker beside Levitate; a Ground move of several strikes at a
+battler that Gravity brings down.
+
 ## The old records: what still differs
 
 `battle_doubles_record_test` over all 11,262 turns of the kept records, the old files under the names their cases have
-now: 10,822 the same, 86 differ, 354 are refused (O322). Before the replay knew the battles in Veilstone City (848 and
+now: 10,998 the same, 75 differ, 189 are refused (O322). Before the replay knew the battles in Veilstone City (848 and
 849 beside 624) and on the Spear Pillar (528 and 407 beside 619) and Hidden Power's type in the switch-out check, 344
 differed and 403 were refused.
 
@@ -821,9 +842,8 @@ differed and 403 were refused.
 | Spear Pillar's cases | 17 of 72 | not looked into |
 | `veilstone3` turns 7 and 8, after a turn that is refused | 2 | the touch abilities after a move of several strikes |
 | `rollout-foes`: the record holds several turns in one, 4 or 5 PP gone in each | 24 | a new record |
-| a level gained under the case's forced highest HP | 19 | a new record (`guess`) |
+| a level gained under the case's forced highest HP | 23 | a new record (`guess`) |
 | a record without the friendship field | 6 | a new record (`guess`) |
-| `ground-bone-foe-`: a foe with Bone Club, a player's Levitate; the generator differs from turn 1 | 15 | not looked into |
 | `sound-mine`: a foe's choice of Growl at Soundproof | 3 | not looked into |
 
 Of the 70 Veilstone turns all replay the same but five: two differ after a refused one, three are refused. Seven differed
@@ -842,12 +862,9 @@ The record holds the target of the move the partner's Metronome called, and the 
 
 | Refused | Turns |
 |---|---|
-| a Ground move beside Levitate | 120 |
-| the switch-out check with a reserve's super-effective move | 74 |
+| the switch-out check with a reserve's super-effective move | 73 |
 | a recharge move at a speed tie | 40 |
-| a move whose type cannot touch its battler (24 at a Ground Lightning Rod) | 29 |
 | the AI with an Electric move beside a Ground Lightning Rod | 24 |
-| a Ground move under Gravity beside Flying or Levitate | 15 |
 | Flame Body 12, Effect Spore 10, Poison Point 10 or Static 7 at Synchronize | 39 |
 | the AI's estimate with a held item or the like; a slot Torment bars | 4 each |
 | a slot without PP | 2 |

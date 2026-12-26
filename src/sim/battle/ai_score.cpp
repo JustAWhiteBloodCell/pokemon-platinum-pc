@@ -78,7 +78,7 @@ Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 		}
 		c.score[s] += c.estimated[s] != 0 && !fixedAmount(m) ? score::kHelpedAttack : 0;
 	}
-	const std::uint32_t factor = boostedScore(c.self, m, c.target, c.data);
+	const std::uint32_t factor = boostedScore(c, m);
 	const bool chart = !fixedAmount(m);
 	if (chart && (factor == kHalfScore || factor == kQuarterScore)) {
 		if (c.targetPartner == nullptr) {
@@ -167,7 +167,7 @@ Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags
 		}
 		if (c.moves[s] != nullptr && aiDamaging(*c.moves[s])) {
 			const Move used = sported(charged(*c.moves[s], c.self), c.sports);
-			auto d = aiEstimate(c.self, c.target, used, c.data, c.selfSpeed, c.targetSpeed, c.targetScreens,
+			auto d = aiEstimate(c.self, grounded(c.target, used, c.gravity), used, c.data, c.selfSpeed, c.targetSpeed, c.targetScreens,
 			                    c.acting, c.targetPartner != nullptr);
 			if (!d && !past(c.data, d.error())) {
 				return std::unexpected(d.error());
@@ -200,7 +200,7 @@ Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags
 		if ((*m)->effect == Effect::LevelDamage || ((*m)->power > 0 && (*m)->kind != MoveKind::Status)) {
 			// Natural Gift at its berry's power and type, as for the AI's own moves (battle-moves.md, Natural Gift).
 			const Move used = sported(charged(hidden(gifted(**m, *partner, c.data.gifts), *partner), *partner), c.sports);
-			auto d = aiEstimate(*partner, c.target, used, c.data, c.partnerSpeed, c.targetSpeed, c.targetScreens,
+			auto d = aiEstimate(*partner, grounded(c.target, used, c.gravity), used, c.data, c.partnerSpeed, c.targetSpeed, c.targetScreens,
 			                    c.acting, c.targetPartner != nullptr);
 			if (!d && !past(c.data, d.error())) {
 				return std::unexpected(d.error());
