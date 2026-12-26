@@ -114,7 +114,7 @@ bool focuses(Patient &p, const Bytes &bytes, const battle::Data &) {
 	return true;
 }
 
-// PP up to each move's own, as no PP Ups are kept. The battler's copy gets it too where it holds the same move.
+// PP up to each move's most. The battler's copy gets it too where it holds the same move.
 bool refills(Patient &p, const Bytes &bytes, const battle::Data &data) {
 	if ((bytes[medicine::kHpKinds] & (medicine::kOnePp | medicine::kEveryPp)) == 0) {
 		return false;
@@ -128,7 +128,7 @@ bool refills(Patient &p, const Bytes &bytes, const battle::Data &data) {
 			continue;
 		}
 		const bool shared = fighting != nullptr && fighting->moves[k] == move;
-		const std::uint8_t most = data.moves[move].pp, has = shared ? fighting->pp[k] : p.entry.pp[k];
+		const std::uint8_t most = battle::mostPp(data.moves[move].pp, p.entry.ppUps[k]), has = shared ? fighting->pp[k] : p.entry.pp[k];
 		if (has >= most) {
 			continue;
 		}

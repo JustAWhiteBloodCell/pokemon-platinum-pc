@@ -453,6 +453,7 @@ void giveBack(battle::Battler &entry, const battle::Battler &out) {
 		if ((out.counters & battle::kMimickedFirst << slot) == 0) {
 			entry.moves[slot] = out.moves[slot];
 			entry.pp[slot] = out.pp[slot];
+			entry.ppUps[slot] = out.ppUps[slot];
 		}
 	}
 	entry.status = battle::statusKept(out);

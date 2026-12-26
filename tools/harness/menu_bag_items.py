@@ -51,6 +51,8 @@ class Member:
             struct.pack_into("<H", d, self.a + 2, f["item"])
         if "friend" in f:
             d[self.a + 0xC] = f["friend"]
+        if "moves" in f:
+            struct.pack_into("<4H", d, self.b, *f["moves"])
         if "pp" in f:
             d[self.b + 8:self.b + 12] = bytes(f["pp"])
         if "ups" in f:
@@ -112,9 +114,21 @@ CASES = {
     "Leppa": (154, [dict(pp=[0, 40, 0, 0])], PICK, 69, 0, True, dict(pp=[10, 40, 0, 0])),
     "Elixir": (40, [dict(pp=[5, 3, 0, 0])], [], 69, 0, True, dict(pp=[15, 13, 0, 0])),
     "Elixir at full PP": (40, [{}], [], 105, None, False, {}),
-    "PP Up": (51, [{}], PICK, 72, 0, True, None),
+    "PP Up": (51, [{}], PICK, 72, 0, True, dict(pp=[42, 40, 0, 0], ups=[1, 0, 0, 0], friend=81)),
+    "PP Up at 3 PP": (51, [dict(pp=[3, 40, 0, 0])], PICK, 72, 0, True,
+                      dict(pp=[10, 40, 0, 0], ups=[1, 0, 0, 0], friend=81)),
+    "PP Up, the third": (51, [dict(pp=[10, 40, 0, 0], ups=[2, 1, 0, 0])], PICK, 72, 0, True,
+                         dict(pp=[17, 40, 0, 0], ups=[3, 1, 0, 0], friend=81)),
+    "PP Up, a move of 5": (51, [dict(moves=[63, 33, 0, 0], pp=[2, 35, 0, 0])], PICK, 72, 0, True,
+                           dict(pp=[3, 35, 0, 0], ups=[1, 0, 0, 0], friend=81)),
+    "PP Up, a move of 1": (51, [dict(moves=[166, 33, 0, 0], pp=[1, 35, 0, 0])], PICK, 105, None, False, {}),
     "PP Up at 3": (51, [dict(ups=[3, 0, 0, 0])], PICK, 105, None, False, {}),
-    "PP Max": (53, [{}], PICK, 72, 0, True, None),
+    "PP Max": (53, [dict(pp=[3, 40, 0, 0])], PICK, 72, 0, True, dict(pp=[24, 40, 0, 0], ups=[3, 0, 0, 0], friend=81)),
+    "PP Max from 2": (53, [dict(moves=[15, 33, 0, 0], pp=[7, 35, 0, 0], ups=[2, 0, 0, 0])], PICK, 72, 0, True,
+                      dict(pp=[13, 35, 0, 0], ups=[3, 0, 0, 0], friend=81)),
+    "Max Ether with 2 ups": (39, [dict(pp=[3, 40, 0, 0], ups=[2, 0, 0, 0])], PICK, 69, 0, True,
+                             dict(pp=[49, 40, 0, 0])),
+    "Elixir with ups": (40, [dict(pp=[40, 45, 0, 0], ups=[3, 1, 0, 0])], [], 69, 0, True, dict(pp=[50, 48, 0, 0])),
     "Rare Candy": (50, [{}], [], 193, 0, True, None),
     "Sacred Ash": (44, [dict(hp=0), dict(hp=12), dict(hp=0)], [(200, "a"), (400, "a")], 70, 0, True, None),
     "Sacred Ash, none fainted": (44, [{}, dict(hp=12), {}], [], None, None, False, {}),
@@ -147,7 +161,8 @@ def main() -> int:
         nds.w32(PARTY - 4, len(members))
         for n, fields in enumerate(members):
             Member(nds, n).write(**fields)
-        before = Member(nds, 0).shown()
+        first = Member(nds, 0)
+        before, known = first.shown(), struct.unpack_from("<4H", first.data, first.b)
         nds.run(10)
         for key, wait in (("x", 30), ("down", 12), ("a", 90)):
             tap(nds, key, wait)
@@ -171,7 +186,9 @@ def main() -> int:
         nds.hold()
         frame[0] = 0
         after = Member(nds, 0).shown()
-        entries = [n for _, kind, n in log if kind == "entry" and n in ANSWERS]
+        # The list of moves reads their names by the moves' numbers, of which some are answers' too.
+        names = known if PICK[0] in presses else ()
+        entries = [n for _, kind, n in log if kind == "entry" and n in ANSWERS and n not in names]
         sounds = [f for f, kind, n in log if kind == "sound" and n == HEALED]
         changed = {k: after[k] for k in before if after[k] != before[k]}
         # The answers' frames, and the item's, move by one with the frame the pick is read on.

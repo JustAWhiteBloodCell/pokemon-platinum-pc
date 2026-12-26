@@ -51,7 +51,10 @@ std::optional<std::size_t> effortStat(const formats::item::Item &item) {
 	return (p[kFriendKinds] & kLastEffortBit) != 0 ? std::optional(kEffortStats - 1) : std::nullopt;
 }
 
-bool picksMove(const formats::item::Item &item) { return (item.partyParameters[kHpKinds] & kOnePp) != 0; }
+bool picksMove(const formats::item::Item &item) {
+	const auto &p = item.partyParameters;
+	return (p[kHpKinds] & kOnePp) != 0 || (p[kPpUpKinds] & (kPpUp | kPpMax)) != 0;
+}
 
 bool evolves(const formats::item::Item &item) {
 	return item.partyUse && item.fieldUse == kEvolutionItem && (item.partyParameters[kKinds] & kEvolves) != 0;
@@ -80,14 +83,14 @@ bool played(const formats::item::Item &item) {
 		return false;
 	}
 	for (std::size_t i = 0; i < p.size(); ++i) {
-		const bool known = i == kCures || i == kKinds || i >= kHpKinds;
+		const bool known = i == kCures || i == kKinds || i >= kPpUpKinds;
 		if (!known && p[i] != 0) {
 			return false;
 		}
 	}
-	return (p[kCures] & ~kAllCures) == 0 && (p[kKinds] & ~(kRevives | kWholeParty)) == 0 &&
+	return (p[kCures] & ~kAllCures) == 0 && (p[kPpUpKinds] & ~(kPpUp | kPpMax)) == 0 && (p[kKinds] & ~(kRevives | kWholeParty)) == 0 &&
 		   (p[kHpKinds] & ~(kRestoresHp | kOnePp | kEveryPp | kEffortBits)) == 0 && (p[kFriendKinds] & ~(kLastEffortBit | kBefriends)) == 0 &&
-		   (p[kCures] != 0 || p[kKinds] != 0 || p[kHpKinds] != 0 || effortStat(item));
+		   (p[kCures] != 0 || p[kKinds] != 0 || p[kPpUpKinds] != 0 || p[kHpKinds] != 0 || effortStat(item));
 }
 
 namespace {
@@ -110,7 +113,7 @@ std::optional<Effect> effect(const battle::Battler &member, const formats::item:
 		return std::nullopt;
 	}
 	const auto &p = item.partyParameters;
-	Effect out{member.hp, member.status, member.effort, member.pp, friendshipStep(member, item)};
+	Effect out{member.hp, member.status, member.effort, member.pp, member.ppUps, friendshipStep(member, item)};
 	bool cures = false;
 	for (const Cure &c : kCureBits) {
 		if ((p[kCures] & c.bit) != 0 && (member.status & found(c)) != 0) {
@@ -129,13 +132,21 @@ std::optional<Effect> effect(const battle::Battler &member, const formats::item:
 		trains = out.effort != member.effort || (amount < 0 && out.friendship > 0);
 	}
 	for (std::size_t slot = 0; slot < kMoves; ++slot) {
-		const bool chosen = (p[kHpKinds] & kEveryPp) != 0 || (picksMove(item) && slot == moves.slot);
-		if (chosen && member.moves[slot] != 0 && member.pp[slot] < moves.full[slot]) {
-			const int points = p[kPpAmount] == kAllPp ? moves.full[slot] : p[kPpAmount];
-			out.pp[slot] = static_cast<std::uint8_t>(std::min<int>(member.pp[slot] + points, moves.full[slot]));
+		const std::uint8_t base = moves.base[slot], ups = member.ppUps[slot], most = battle::mostPp(base, ups);
+		const bool picked = slot == moves.slot;
+		const bool restores = (p[kHpKinds] & kEveryPp) != 0 || ((p[kHpKinds] & kOnePp) != 0 && picked);
+		if (restores && member.moves[slot] != 0 && member.pp[slot] < most) {
+			const int points = p[kPpAmount] == kAllPp ? most : p[kPpAmount];
+			out.pp[slot] = static_cast<std::uint8_t>(std::min<int>(member.pp[slot] + points, most));
+		}
+		const bool raises = (p[kPpUpKinds] & (kPpUp | kPpMax)) != 0 && picked;
+		if (raises && member.moves[slot] != 0 && ups < battle::kPpUpsMost && base >= kFewestPp) {
+			const bool all = (p[kPpUpKinds] & kPpMax) != 0;
+			out.ppUps[slot] = all ? battle::kPpUpsMost : static_cast<std::uint8_t>(ups + 1);
+			out.pp[slot] = static_cast<std::uint8_t>(member.pp[slot] + battle::mostPp(base, out.ppUps[slot]) - most);
 		}
 	}
-	if (!cures && !revive && !heal && !trains && out.pp == member.pp) {
+	if (!cures && !revive && !heal && !trains && out.pp == member.pp && out.ppUps == member.ppUps) {
 		return std::nullopt;
 	}
 	for (const Cure &c : kCureBits) {

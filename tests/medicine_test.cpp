@@ -155,14 +155,51 @@ void powerPoints() {
 	PT_CHECK(!medicine::effect(b, ether, {full, 0}) && (after(elixir, 0) == Pp{35, 40, 0, 0}));
 	b.pp = full;
 	PT_CHECK(!medicine::effect(b, elixir, {full, 0}) && !medicine::effect(b, ether, {full, 3}));
+	b.pp = {3, 40, 0, 0};
+	b.ppUps = {2, 1, 0, 0};
+	PT_CHECK((after(maxEther, 0) == Pp{49, 40, 0, 0}) && (after(elixir, 0) == Pp{13, 48, 0, 0}));
 }
 
-// Only cures, revives, HP, effort values and PP restored are played: PP Up, levels and the other fields' uses are not.
+// PP Up and PP Max (menu_bag_items.py): the PP rise by what the most PP do; none at three, for an empty slot or for a
+// move of 1 PP.
+void ppUps() {
+	using Four = std::array<std::uint8_t, medicine::kMoves>;
+	const auto raiser = [](std::uint8_t kind) {
+		formats::item::Item out = record(0, 0, false, 0);
+		out.partyParameters[medicine::kPpUpKinds] = kind;
+		return out;
+	};
+	const formats::item::Item up = raiser(medicine::kPpUp), most = raiser(medicine::kPpMax);
+	PT_CHECK(medicine::played(up) && medicine::played(most) && medicine::picksMove(up) && medicine::picksMove(most));
+	struct Case {
+		const formats::item::Item &item;
+		std::uint8_t base, pp, ups, ppAfter, upsAfter;
+	};
+	for (const Case &c : {Case{up, 35, 35, 0, 42, 1}, Case{up, 35, 3, 0, 10, 1}, Case{up, 35, 10, 2, 17, 3},
+						  Case{up, 5, 2, 0, 3, 1}, Case{most, 35, 3, 0, 24, 3}, Case{most, 30, 7, 2, 13, 3}}) {
+		sim::battle::Battler b = member(kMaxHp);
+		b.moves = {33, 110, 0, 0};
+		b.pp = {c.pp, 40, 0, 0};
+		b.ppUps = {c.ups, 1, 0, 0};
+		const auto got = medicine::effect(b, c.item, {Four{c.base, 40, 0, 0}, 0});
+		PT_CHECK(got && got->pp == (Four{c.ppAfter, 40, 0, 0}) && got->ppUps == (Four{c.upsAfter, 1, 0, 0}));
+	}
+	sim::battle::Battler b = member(kMaxHp);
+	b.moves = {33, 166, 0, 0};
+	b.pp = {3, 1, 0, 0};
+	b.ppUps = {3, 0, 0, 0};
+	const Four base{35, 1, 0, 0};
+	for (std::uint8_t slot = 0; slot < 3; ++slot) {
+		PT_CHECK(!medicine::effect(b, up, {base, slot}) && !medicine::effect(b, most, {base, slot}));
+	}
+}
+
+// Only cures, revives, HP, effort values and PP are played: levels and the other fields' uses are not.
 void played() {
 	PT_CHECK(medicine::played(potion) && medicine::played(revive) && medicine::played(fullRestore));
-	formats::item::Item ppUp = record(0, 0, false, 0), ash = record(0, medicine::kRevives | medicine::kWholeParty, true, medicine::kAllHp);
-	ppUp.partyParameters[4] = 0x40;
-	PT_CHECK(!medicine::played(ppUp) && medicine::played(ash) && medicine::wholeParty(ash) && !medicine::wholeParty(revive));
+	formats::item::Item other = record(0, 0, false, 0), ash = record(0, medicine::kRevives | medicine::kWholeParty, true, medicine::kAllHp);
+	other.partyParameters[4] = 0x10;
+	PT_CHECK(!medicine::played(other) && medicine::played(ash) && medicine::wholeParty(ash) && !medicine::wholeParty(revive));
 	formats::item::Item notField = potion;
 	notField.fieldUse = 0;
 	PT_CHECK(!medicine::played(notField));
@@ -174,6 +211,7 @@ int main() {
 	effects();
 	efforts();
 	powerPoints();
+	ppUps();
 	played();
 	return pt::test::finish("medicine_test");
 }

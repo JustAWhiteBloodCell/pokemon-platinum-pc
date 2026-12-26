@@ -87,7 +87,7 @@ FighterLooks fighterLooks(const Battler &battler, const sim::battle::Data &data,
 		const std::uint16_t move = battler.moves[k];
 		if (move != 0 && move < data.moves.size()) {
 			looks.moveTypes[k] = data.moves[move].type;
-			looks.maxPp[k] = data.moves[move].pp;
+			looks.maxPp[k] = sim::battle::mostPp(data.moves[move].pp, battler.ppUps[k]);
 			const auto effect = static_cast<sim::battle::Effect>(data.moves[move].effect);
 			using sim::battle::Effect;
 			looks.sendsBack[k] = effect == Effect::BatonPass || effect == Effect::UTurn;

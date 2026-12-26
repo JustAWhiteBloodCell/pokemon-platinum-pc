@@ -523,14 +523,10 @@ rom::Result<void> Game::takeScriptChanges(sim::FieldState &state, script::Script
 		}
 		sim::battle::Battler &b = wild.party[f.slot];
 		if (f.move != script::kForgetMove) {
-			b.moves[f.moveSlot] = f.move;
-			b.pp[f.moveSlot] = moves[f.move].pp;
+			sim::battle::setMove(b, f.moveSlot, f.move, moves[f.move].pp);
 			continue;
 		}
-		std::shift_left(b.moves.begin() + f.moveSlot, b.moves.end(), 1);
-		std::shift_left(b.pp.begin() + f.moveSlot, b.pp.end(), 1);
-		b.moves.back() = 0;
-		b.pp.back() = 0;
+		sim::battle::dropMove(b, f.moveSlot);
 	}
 	// 442's gains (script-commands/400-499.md, Command 442).
 	const auto saved = startSave_ ? std::span<const formats::PartyMember>(startSave_->party)

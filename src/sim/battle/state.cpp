@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 67;
+constexpr std::uint32_t kVersion = 68;
 // The byte for who fights beside whom: BattleState::multi, BattleState::twoTrainers, else 0.
 constexpr std::uint8_t kMultiKind = 1, kTwoTrainersKind = 2;
 
@@ -86,6 +86,7 @@ void saveBattler(std::vector<std::uint8_t> &out, const Battler &b) {
 		put(out, m, 2);
 	}
 	out.insert(out.end(), b.pp.begin(), b.pp.end());
+	out.insert(out.end(), b.ppUps.begin(), b.ppUps.end());
 	out.insert(out.end(), b.stages.begin(), b.stages.end());
 	put(out, b.personality, 4);
 	put(out, b.ivs, 4);
@@ -127,6 +128,12 @@ Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at
 	}
 	for (std::uint8_t &p : b.pp) {
 		p = static_cast<std::uint8_t>(get(bytes, at, 1));
+	}
+	for (std::uint8_t &ups : b.ppUps) {
+		ups = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (ups > kPpUpsMost) {
+			return fail("a battler has more than 3 PP Ups");
+		}
 	}
 	for (std::uint8_t &st : b.stages) {
 		st = static_cast<std::uint8_t>(get(bytes, at, 1));

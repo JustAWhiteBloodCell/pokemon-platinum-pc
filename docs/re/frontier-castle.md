@@ -91,7 +91,7 @@ In the engine, play gives the copies (`facilityParty`):
 | Copy | Engine |
 |---|---|
 | HP of a copy brought to 50 | stays short of its most by as much as before (`guess`) |
-| most PP | the moves' own, as play keeps no PP Ups |
+| most PP | the moves' own and a fifth for each PP Up, as in play (`guess`) |
 
 ## A new set
 

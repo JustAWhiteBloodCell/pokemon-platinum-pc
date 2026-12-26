@@ -252,8 +252,7 @@ rom::Result<void> Game::closeMoveLearn(std::optional<MoveLearnt> learnt) {
 		if (!listed) {
 			return std::unexpected(Error{std::format("548: move {} was not offered to member {}", move, member)});
 		}
-		b.moves[slot] = move;
-		b.pp[slot] = moves[move].pp;
+		sim::battle::setMove(b, slot, move, moves[move].pp);
 		scripts_.screenWords[1] = script::kMoveLearnt;
 	}
 	scripts_.screen.reset();
@@ -461,7 +460,7 @@ rom::Result<void> Game::giveItem(std::uint8_t member, std::uint16_t item) {
 	return {};
 }
 
-std::array<std::uint8_t, sim::medicine::kMoves> Game::fullPp(std::uint8_t member) const {
+std::array<std::uint8_t, sim::medicine::kMoves> Game::basePp(std::uint8_t member) const {
 	std::array<std::uint8_t, sim::medicine::kMoves> out{};
 	const auto &moves = wildWorld_->battle.moves;
 	for (std::size_t slot = 0; member < wild_.party.size() && slot < out.size(); ++slot) {
@@ -498,7 +497,7 @@ rom::Result<void> Game::useMedicine(std::uint8_t member, std::uint16_t item, std
 		return std::unexpected(Error{"USE: no party member " + std::to_string(member) + " or item " + std::to_string(item)});
 	}
 	const std::optional<sim::medicine::Effect> effect = sim::medicine::effect(
-		wild_.party[member], wildWorld_->items[item], {fullPp(member), slot});
+		wild_.party[member], wildWorld_->items[item], {basePp(member), slot});
 	if (!effect) {
 		return std::unexpected(Error{"USE: item " + std::to_string(item) + " would have no effect"});
 	}
@@ -515,6 +514,7 @@ rom::Result<void> Game::useMedicine(std::uint8_t member, std::uint16_t item, std
 		wild_.bag = std::move(bag);
 	}
 	b.pp = effect->pp;
+	b.ppUps = effect->ppUps;
 	b.hp = effect->hp;
 	b.status = effect->status;
 	befriend(b, effect->friendship);

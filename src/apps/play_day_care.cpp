@@ -24,6 +24,7 @@ rom::Result<sim::battle::Battler> savedBattler(const formats::PartyMember &m) {
 	for (std::size_t i = 0; i < 4; ++i) {
 		b.moves[i] = m.move(i);
 		b.pp[i] = m.pp(i);
+		b.ppUps[i] = std::min(m.ppUps(i), sim::battle::kPpUpsMost);
 	}
 	b.personality = m.personality;
 	b.ivs = m.ivs();

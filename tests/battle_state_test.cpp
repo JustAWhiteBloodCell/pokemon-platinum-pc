@@ -30,6 +30,7 @@ void saveAndLoad() {
 	s.criticals = false;
 	s.turns = 3;
 	s.battlers[0].stages[Attack] = 4;
+	s.battlers[0].ppUps = {3, 0, 1, 2};
 	s.chant = {3, 0};
 	s.trapper = {1, kNoBattler, kNoBattler, kNoBattler};
 	s.trapMove = {35, 0, 0, 250};

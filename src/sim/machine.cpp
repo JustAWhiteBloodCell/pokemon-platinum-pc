@@ -40,8 +40,7 @@ std::optional<std::uint8_t> freeSlot(const battle::Battler &member) {
 
 void teach(battle::Battler &member, std::uint8_t slot, std::uint16_t move, std::uint8_t pp) {
 	if (slot < member.moves.size()) {
-		member.moves[slot] = move;
-		member.pp[slot] = pp;
+		battle::setMove(member, slot, move, pp);
 	}
 }
 

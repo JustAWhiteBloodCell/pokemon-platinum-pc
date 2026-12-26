@@ -106,7 +106,7 @@ stands. It is not compared with the game's.
 `Game::boxAsk` runs the request through `sim::boxes`' rules with `Game::boxData`:
 
 - `mail`: the item's pocket is the mail pocket.
-- `box`: each move's PP to its most (the move's, and a fifth more for each PP Up in the saved entry), Shaymin to
+- `box`: each move's PP to its most (`sim::battle::mostPp`, with its PP Ups), Shaymin to
   form 0, HP full and no status.
 - `open`: the save's entry as a battler, its level from its experience and its stats from that, HP full.
 - `stow` (for move items' requests): the item into the Bag when its pocket has room.

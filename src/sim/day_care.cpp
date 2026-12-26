@@ -168,12 +168,10 @@ Result<std::uint16_t> takeBack(DayCare &d, std::vector<battle::Battler> &party, 
 				auto empty = std::ranges::find(b.moves, std::uint16_t{0});
 				if (empty == b.moves.end()) {
 					// All four known: the first is pushed out and the rest move up.
-					std::shift_left(b.moves.begin(), b.moves.end(), 1);
-					std::shift_left(b.pp.begin(), b.pp.end(), 1);
+					battle::dropMove(b, 0);
 					empty = b.moves.end() - 1;
 				}
-				*empty = m.move;
-				b.pp[static_cast<std::size_t>(empty - b.moves.begin())] = data.moves[m.move].pp;
+				battle::setMove(b, static_cast<std::size_t>(empty - b.moves.begin()), m.move, data.moves[m.move].pp);
 			}
 		}
 		b.level = *level;

@@ -124,8 +124,7 @@ Result<void> take(wild::State &state, battle::Battler &b, std::uint16_t species,
 }
 
 void teach(battle::Battler &b, std::size_t slot, std::uint16_t move, const battle::Data &data) {
-	b.moves[slot] = move;
-	b.pp[slot] = data.moves[move].pp;
+	battle::setMove(b, slot, move, data.moves[move].pp);
 }
 
 }  // namespace

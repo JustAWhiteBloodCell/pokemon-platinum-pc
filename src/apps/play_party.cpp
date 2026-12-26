@@ -392,7 +392,7 @@ rom::Result<std::vector<script::FacilityMember>> facilityParty(std::span<const s
 								 .maxHp = b->maxHp, .moves = b->moves, .pp = b->pp, .status = b->status,
 								 .item = b->item, .ability = b->ability, .egg = b->egg};
 		for (std::size_t k = 0; k < m.moves.size(); ++k) {
-			m.maxPp[k] = m.moves[k] != 0 && m.moves[k] < data.moves.size() ? data.moves[m.moves[k]].pp : 0;
+			m.maxPp[k] = m.moves[k] != 0 && m.moves[k] < data.moves.size() ? sim::battle::mostPp(data.moves[m.moves[k]].pp, b->ppUps[k]) : 0;
 		}
 		out.push_back(m);
 	}
@@ -499,9 +499,10 @@ void Game::healParty(std::vector<sim::battle::Battler> &party) const {
 	for (sim::battle::Battler &b : party) {
 		b.hp = b.maxHp;
 		b.status = 0;
-		std::ranges::transform(b.moves, b.pp.begin(), [&](std::uint16_t id) {
-			return id != 0 && id < moves.size() ? moves[id].pp : std::uint8_t{0};
-		});
+		for (std::size_t m = 0; m < b.moves.size(); ++m) {
+			const std::uint16_t id = b.moves[m];
+			b.pp[m] = id != 0 && id < moves.size() ? sim::battle::mostPp(moves[id].pp, b.ppUps[m]) : std::uint8_t{0};
+		}
 	}
 }
 

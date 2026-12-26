@@ -64,6 +64,9 @@ std::uint16_t answerOf(const formats::item::Item &item, const sim::battle::Battl
 	if (const auto stat = sim::medicine::effortStat(item)) {
 		return effortAnswer(before, effect, *stat);
 	}
+	if (effect.ppUps != before.ppUps) {
+		return kPpRaisedEntry;
+	}
 	if (effect.pp != before.pp) {
 		return kPpRestoredEntry;
 	}

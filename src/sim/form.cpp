@@ -91,19 +91,13 @@ void setForm(battle::Battler &b, std::uint8_t form, const formats::SpeciesRecord
 void setRotomForm(battle::Battler &b, const script::RotomForm &change, const formats::SpeciesRecord &record,
 				  const std::function<std::uint8_t(std::uint16_t)> &movePp) {
 	const std::uint16_t move = kRotomMoves[change.form];
-	const auto give = [&](std::size_t slot, std::uint16_t id) {
-		b.moves[slot] = id;
-		b.pp[slot] = movePp(id);
-	};
+	const auto give = [&](std::size_t slot, std::uint16_t id) { battle::setMove(b, slot, id, movePp(id)); };
 	bool found = false;
 	for (std::size_t slot = 0; slot < b.moves.size();) {
 		const bool formMove = b.moves[slot] != 0 && std::ranges::find(kRotomMoves, b.moves[slot]) != kRotomMoves.end();
 		found = found || formMove;
 		if (formMove && move == 0) {
-			std::shift_left(b.moves.begin() + static_cast<std::ptrdiff_t>(slot), b.moves.end(), 1);
-			std::shift_left(b.pp.begin() + static_cast<std::ptrdiff_t>(slot), b.pp.end(), 1);
-			b.moves.back() = 0;
-			b.pp.back() = 0;
+			battle::dropMove(b, slot);
 			continue;
 		}
 		if (formMove) {

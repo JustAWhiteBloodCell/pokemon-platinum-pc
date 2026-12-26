@@ -934,7 +934,7 @@ ENTRY,HP,POINTS`) against the game's upper screen at frame 160: the message box 
 but the Potion at 5 HP, still printing there; the icons differ only by their frame. Where to look came from the
 explainer (field use 1, the record's bytes). Not run: Max Revive, a revive or Full Restore on a fainted member past
 Revive, an egg, confusion's cure (not a field status). Berries, vitamins and herbs: `tools/harness/menu_bag_items.py`,
-same state and speed. Not played, so the bag stays: PP Up and PP Max (O265).
+same state and speed.
 
 **Evolution items** (field use 20, byte 1's 0x08; `sim::medicine::evolves`). Each panel says ABLE! or UNABLE! (entries
 178 and 179) in place of its HP. A on a member plays 0x5DC. One that cannot gets entry 105, and the item is kept. One
@@ -962,7 +962,21 @@ fainted member (13 of 43 HP after a rise of 13) and level 100. Ours starts the l
 over the list of its moves. A on a move plays 0x5DC; on the next frame the item leaves the bag, the PP rises, 0x5EC
 plays and entry 69 prints, or entry 105 at full PP. An Elixir asks for no move: frames as a cure's, entry 69
 (`confirmed`, `menu_bag_items.py`). The list is drawn in our window at the top right, not as the game draws it, and B
-on it goes back to picking a member (`guess`). A move's full PP is its base PP: play keeps no PP Ups (O265).
+on it goes back to picking a member (`guess`).
+
+**PP Up and PP Max** (byte 4's 0x40 and 0x80; `sim::medicine::kPpUp`). They ask for a move as an Ether does; the answer
+is entry 72, or 105 when nothing is done. `confirmed` by `menu_bag_items.py`, 10 cases:
+
+| Fact | Seen |
+|---|---|
+| A move's most PP is its base and a fifth of it for each PP Up, up to three (`sim::battle::mostPp`) | base 35 with two: a Max Ether fills to 49; base 40 with one: an Elixir to 48 |
+| PP Up adds one, PP Max makes them three | from 0, 2 |
+| The PP rise by what the most PP rise | base 35, 3 PP: 10 after PP Up, 24 after PP Max; base 5, 2 PP: 3 |
+| The friendship rises | 78 to 81 |
+| None at three, or for a move of 1 PP (Sketch); the item is kept | entry 105 |
+
+The least base PP is 5 by the explainer's reading (`likely`); no move has 2, 3 or 4. A battler keeps its PP Ups
+(`Battler::ppUps`), and a slot that takes a new move starts with none (`sim::battle::setMove`).
 
 **Sacred Ash** asks for no member (`sim::medicine::wholeParty`, `FieldMenus::stepAsh`). The fainted members come in
 order: each goes to full HP with 0x5EC, the count and entry 70, and A or B plays 0x5DC and goes on. After the last

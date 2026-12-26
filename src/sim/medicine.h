@@ -33,6 +33,10 @@ inline constexpr std::uint8_t kFirstEffortBit = 0x08, kLastEffortBit = 0x01, kBe
 // picked, or of each, by byte 14's points, kAllPp for all.
 inline constexpr std::uint8_t kWholeParty = 0x02, kOnePp = 0x01, kEveryPp = 0x02, kAllPp = 127;
 inline constexpr std::size_t kPpAmount = 14, kMoves = 4;
+// Byte 4's kPpUp, one PP Up for the move picked, and kPpMax, all three: its PP rise by what its most PP do. A move of
+// fewer than kFewestPp takes none.
+inline constexpr std::size_t kPpUpKinds = 4;
+inline constexpr std::uint8_t kPpUp = 0x40, kPpMax = 0x80, kFewestPp = 5;
 // An item raises an effort value up to kItemEffort, while the six together stay within kAllEffort; one that lowers a
 // value above kItemEffort takes it there.
 inline constexpr int kItemEffort = 100, kAllEffort = 510;
@@ -44,7 +48,7 @@ inline constexpr int kItemEffort = 100, kAllEffort = 510;
 [[nodiscard]] std::optional<std::size_t> effortStat(const formats::item::Item &item);
 
 // Whether the field plays the item: medicine or a berry whose party-use bytes only cure statuses, revive, restore HP or
-// change an effort value, with or without friendship, or restore PP. Others (PP Up, PP Max, levels) are not played.
+// change an effort value, with or without friendship, restore PP or raise a move's PP Ups. Others (levels) are not.
 [[nodiscard]] bool played(const formats::item::Item &item);
 
 // Whether the item makes a member evolve: the party screen says of each whether it can, and has no other effect.
@@ -58,21 +62,21 @@ inline constexpr int kItemEffort = 100, kAllEffort = 510;
 [[nodiscard]] bool picksMove(const formats::item::Item &item);
 [[nodiscard]] bool wholeParty(const formats::item::Item &item);
 
-// The member's moves as a PP item needs them: each one's full PP, and the slot picked.
+// The member's moves as a PP item needs them: each one's base PP, and the slot picked.
 struct MovePp {
-	std::array<std::uint8_t, kMoves> full{};
+	std::array<std::uint8_t, kMoves> base{};
 	std::uint8_t slot = 0;
 };
 
 // What the item does to `member`, or none when it would have no effect (the game's check): a cure needs the member to
 // have one of its statuses (confusion is not one in the field), a revive needs it fainted, HP needs it neither fainted
 // nor at full HP, a raise of an effort value needs room for it, and a lowering a value above 0 or friendship below its
-// top, and PP a move below its full PP. An egg takes none.
+// top, PP a move below its most, and a PP Up a move with fewer than three. An egg takes none.
 struct Effect {
 	std::uint16_t hp = 0;      // the HP after
 	std::uint32_t status = 0;  // the status word after
 	std::array<std::uint8_t, kEffortStats> effort{};  // the effort values after: when they change, the stats follow
-	std::array<std::uint8_t, kMoves> pp{};            // the moves' PP after
+	std::array<std::uint8_t, kMoves> pp{}, ppUps{};   // the moves' PP and PP Ups after
 	int friendship = 0;  // the step of its band: a rise gains by the member's item, ball and egg place
 };
 [[nodiscard]] std::optional<Effect> effect(const battle::Battler &member, const formats::item::Item &item,

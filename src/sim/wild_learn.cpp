@@ -30,11 +30,6 @@ battle::Battler *outAs(State &state, std::uint8_t member) {
 	return nullptr;
 }
 
-void put(battle::Battler &b, std::size_t slot, std::uint16_t move, std::uint8_t pp) {
-	b.moves[slot] = move;
-	b.pp[slot] = pp;
-}
-
 }  // namespace
 
 void asksFor(State &state, std::uint8_t member, const battle::Gain &gain) {
@@ -71,9 +66,9 @@ Result<void> learn(State &state, const battle::Data &data, std::optional<std::ui
 	battle::Battler *out = outAs(next, member);
 	if (slot) {
 		const std::uint8_t pp = data.moves[*move].pp;
-		put(entry, *slot, *move, pp);
+		battle::setMove(entry, *slot, *move, pp);
 		if (out != nullptr && (out->counters & battle::kMimickedFirst << *slot) == 0) {
-			put(*out, *slot, *move, pp);
+			battle::setMove(*out, *slot, *move, pp);
 		}
 	}
 	// A double battle's entry takes its level back at the end only.

@@ -22,8 +22,6 @@ Shown shownOf(const sim::battle::Battler &b) {
 			   {b.maxHp, b.attack, b.defence, b.spAttack, b.spDefence, b.speed}, b.moves};
 	return Shown{b.species, b.form, b.egg, b.item, c};
 }
-constexpr std::size_t kPpUpsAt = 0x0C;  // section B: a byte a move (saves.md, Party entry)
-constexpr unsigned kPpUpFifths = 5, kPpUpsMost = 3;
 
 }  // namespace
 
@@ -35,15 +33,13 @@ sim::boxes::Data Game::boxData() const {
 	};
 	d.box = [this](const sim::battle::Battler &b) -> rom::Result<sim::battle::Battler> {
 		sim::battle::Battler out = b;
-		// Each move's PP at its most: the move's, a fifth more for each PP Up in the saved entry (none for a catch).
-		const formats::PartyMember *saved = savedEntry(b);
+		// Each move's PP at its most.
 		const auto &moves = wildWorld_->battle.moves;
 		for (std::size_t i = 0; i < out.moves.size(); ++i) {
 			if (out.moves[i] == 0 || out.moves[i] >= moves.size()) {
 				continue;
 			}
-			const unsigned base = moves[out.moves[i]].pp, up = saved ? std::min<unsigned>(saved->section(1)[kPpUpsAt + i], kPpUpsMost) : 0;
-			out.pp[i] = static_cast<std::uint8_t>(base + base * up / kPpUpFifths);
+			out.pp[i] = sim::battle::mostPp(moves[out.moves[i]].pp, out.ppUps[i]);
 		}
 		if (out.species == kShaymin && out.form != 0) {
 			const formats::SpeciesRecord *record = sim::form::recordOf(kShaymin, 0, wildWorld_->battle.species, formRecords_);

@@ -235,7 +235,7 @@ void FieldMenus::stepTeachInMenus(const std::vector<sim::battle::Battler> &party
 // The item's effect on `member` starts, or its refusal.
 void FieldMenus::giveMedicine(const sim::battle::Battler &before, std::uint8_t member) {
 	const formats::item::Item &record = itemMenuArt_->records[medicine_->item];
-	const sim::medicine::MovePp moves{member < fullPps_.size() ? fullPps_[member] : decltype(sim::medicine::MovePp::full){},
+	const sim::medicine::MovePp moves{member < basePps_.size() ? basePps_[member] : decltype(sim::medicine::MovePp::base){},
 									  medicine_->row};
 	const bool shown = member < members_.size() && members_[member];
 	pickForMedicine(*medicine_, *medicineArt_, record, member, before, sim::medicine::effect(before, record, moves),
@@ -597,9 +597,9 @@ void FieldMenus::takeParty(const Game &game) {
 		}
 	}
 	bag_ = game.wild().bag;
-	fullPps_.clear();
+	basePps_.clear();
 	for (std::size_t n = 0; n < party.size(); ++n) {
-		fullPps_.push_back(game.fullPp(static_cast<std::uint8_t>(n)));
+		basePps_.push_back(game.basePp(static_cast<std::uint8_t>(n)));
 	}
 	machines_ = game.machineMoves();
 	teachFits_.assign(members_.size(), std::nullopt);

@@ -25,7 +25,8 @@ void companionPair(const rom::Image &image, const apps::PlayOptions &base) {
 	member.speed = 40;
 	member.hp = member.maxHp = 90;
 	member.moves = {33, 110, 0, 0};
-	member.pp = {35, 40, 0, 0};
+	member.pp = {42, 40, 0, 0};
+	member.ppUps = {1, 0, 0, 0};
 	for (const bool beaten : {false, true}) {
 		apps::PlayOptions options = base;
 		options.party = {member, member, member};

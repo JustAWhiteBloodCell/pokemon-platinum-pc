@@ -136,6 +136,7 @@ struct PartyMember {
 	}
 	std::uint16_t move(std::size_t slot) const { return word(section(1), 2 * slot); }
 	std::uint8_t pp(std::size_t slot) const { return section(1)[8 + slot]; }
+	std::uint8_t ppUps(std::size_t slot) const { return section(1)[0x0C + slot]; }
 	// The IVs, 5 bits each from bit 0: HP, attack, defence, speed, special attack, special defence (B +0x10, the
 	// battler's +0x14 packing, battle.md); bits 30 and 31 are dropped.
 	std::uint32_t ivs() const {

@@ -270,8 +270,8 @@ public:
 														  std::optional<std::uint8_t> slot);
 	// The member that gained the level evolves, if it does (evolution.md, By an item).
 	[[nodiscard]] rom::Result<void> endLevelItem();
-	// Each of the member's moves' full PP, 0 for an empty slot.
-	[[nodiscard]] std::array<std::uint8_t, sim::medicine::kMoves> fullPp(std::uint8_t member) const;
+	// Each of the member's moves' base PP, 0 for an empty slot.
+	[[nodiscard]] std::array<std::uint8_t, sim::medicine::kMoves> basePp(std::uint8_t member) const;
 	// USE on a TM or HM (field-menus.md, TMs and HMs): its move into `member`'s `slot` with its base PP, a TM used up
 	// (not an HM), the friendship raised (sim::machine::kTaughtFriendship). The slot is the first free one, or with four
 	// moves known one whose move is not an HM's. Refused: a member that cannot learn it, or another slot.

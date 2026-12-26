@@ -250,8 +250,7 @@ Result<std::optional<LearnPlace>> learnMoves(Battler &b, LearnPlace from, const 
 			if (empty == b.moves.end()) {
 				return from;
 			}
-			*empty = m.move;
-			b.pp[static_cast<std::size_t>(empty - b.moves.begin())] = data.moves[m.move].pp;
+			setMove(b, static_cast<std::size_t>(empty - b.moves.begin()), m.move, data.moves[m.move].pp);
 			learnt.push_back({m.move, from.level});
 		}
 	}
@@ -341,8 +340,7 @@ Result<std::optional<LearnPlace>> answerMove(Battler &b, LearnPlace place, std::
 	}
 	Battler next = b;
 	if (slot) {
-		next.moves[*slot] = move;
-		next.pp[*slot] = data.moves[move].pp;
+		setMove(next, *slot, move, data.moves[move].pp);
 	}
 	++place.entry;
 	auto waits = learnMoves(next, place, data, learnt);

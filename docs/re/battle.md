@@ -1753,8 +1753,8 @@ wording is not measured.
 **In the engine.** `sim/battle_medicine.cpp` has one handler for each part, in the game's order. `sim::wild::choose`
 with `Choice::Kind::Item` applies them to the member's entry and, for the fighter, to a copy of the battle; the turn
 takes the fighter from it (`TurnInput::treated`) after the enemy has chosen against the battler as it was, and
-`Turn::healed` says the HP given. `wild::usable` refuses what would have no effect. PP stops at the move's own, as PP
-Ups are not kept. Not played: PP Up, vitamins, Rare Candy, the flutes and the Poké Doll.
+`Turn::healed` says the HP given. `wild::usable` refuses what would have no effect. PP stops at the move's most, with
+its PP Ups. Not played: PP Up, vitamins, Rare Candy, the flutes and the Poké Doll.
 
 ## Experience
 

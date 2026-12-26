@@ -1,6 +1,8 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -28,6 +30,7 @@ struct Battler {
 	std::uint16_t hp = 0, maxHp = 0;
 	std::array<std::uint16_t, 4> moves{};  // move ids, 0 for none
 	std::array<std::uint8_t, 4> pp{};
+	std::array<std::uint8_t, 4> ppUps{};  // each move's PP Ups, up to kPpUpsMost (saves.md, Party entry: B + 0x0C)
 	std::array<std::uint8_t, 8> stages{6, 6, 6, 6, 6, 6, 6, 6};  // indexed by Stage, 6 neutral
 	std::uint32_t personality = 0;  // battler +0x68
 	std::uint32_t ivs = 0;          // battler +0x14: HP, attack, defence, speed, special attack, special defence, 5 bits each
@@ -59,6 +62,26 @@ struct Battler {
 	std::uint16_t eggPlace = 0;
 	bool operator==(const Battler &) const = default;
 };
+
+inline constexpr std::uint8_t kPpUpsMost = 3;
+// The most PP of a move: its base, and a fifth of it for each PP Up (items.md, PP Up and PP Max).
+[[nodiscard]] constexpr std::uint8_t mostPp(std::uint8_t base, std::uint8_t ups) {
+	constexpr unsigned kFifths = 5;
+	return static_cast<std::uint8_t>(base + unsigned{base} * ups / kFifths);
+}
+// A slot with a new move: `pp` of it and no PP Ups. A slot emptied, the moves after it going up one.
+inline void setMove(Battler &b, std::size_t slot, std::uint16_t move, std::uint8_t pp) {
+	b.moves[slot] = move;
+	b.pp[slot] = pp;
+	b.ppUps[slot] = 0;
+}
+inline void dropMove(Battler &b, std::size_t slot) {
+	const auto from = static_cast<std::ptrdiff_t>(slot);
+	std::shift_left(b.moves.begin() + from, b.moves.end(), 1);
+	std::shift_left(b.pp.begin() + from, b.pp.end(), 1);
+	std::shift_left(b.ppUps.begin() + from, b.ppUps.end(), 1);
+	setMove(b, b.moves.size() - 1, 0, 0);
+}
 
 // Whether a party member can be sent in: not fainted and not an egg.
 [[nodiscard]] inline bool able(const Battler &b) { return b.hp > 0 && !b.egg; }
@@ -523,7 +546,7 @@ struct Turn {
 // One battler as bytes, as the battle state keeps it, for a party kept beside a battle; no version or checksum of its
 // own. loadBattler reads at `at` and moves it past.
 inline constexpr std::size_t kBattlerBytes =
-	2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2 + 1 + 4 + 4 + 4 + 4 + 4 + 6 + 4 + 22 + 1 + 1 + 1 + 1 + 2;
+	2 + 2 + 1 + 10 + 4 + 8 + 4 + 4 + 8 + 4 + 4 + 2 + 1 + 4 + 4 + 4 + 4 + 4 + 6 + 4 + 22 + 1 + 1 + 1 + 1 + 2;
 
 void saveBattler(std::vector<std::uint8_t> &out, const Battler &battler);
 

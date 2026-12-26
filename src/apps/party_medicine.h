@@ -34,7 +34,7 @@ inline constexpr std::uint16_t kPoisonCuredEntry = 65, kParalysisCuredEntry = 66
 							   kFreezeCuredEntry = 68, kSleepCuredEntry = 91;
 // An effort value raised, buffer 1 its stat; one lowered with friendship up, one lowered alone, and friendship up alone.
 // The question over a member's moves (a PP item), and PP restored.
-inline constexpr std::uint16_t kWhichMoveEntry = 40, kPpRestoredEntry = 69;
+inline constexpr std::uint16_t kWhichMoveEntry = 40, kPpRestoredEntry = 69, kPpRaisedEntry = 72;
 inline constexpr std::uint16_t kTrainedEntry = 75, kLoweredFriendlierEntry = 110, kLoweredEntry = 111,
 							   kFriendlierEntry = 112;
 // The heal's sound, as the HP starts counting up or the cure's answer prints.

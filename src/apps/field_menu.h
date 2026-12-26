@@ -551,7 +551,7 @@ private:
 	std::optional<Medicine> medicine_;
 	std::optional<MedicineArt> medicineArt_;  // read when USE on medicine first opens
 	std::optional<MedicineUsed> medicineUsed_;
-	std::vector<std::array<std::uint8_t, sim::medicine::kMoves>> fullPps_;  // each member's moves', as the last step saw them
+	std::vector<std::array<std::uint8_t, sim::medicine::kMoves>> basePps_;  // each member's moves', as the last step saw them
 	std::optional<Teach> teach_;
 	std::optional<MachineArt> machineArt_;  // read when USE on a TM or HM first opens
 	std::optional<Taught> taught_;
