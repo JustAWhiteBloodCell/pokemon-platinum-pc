@@ -455,6 +455,7 @@ Result<void> foreseenLanding(BattleState &s, const Data &data, Turn &turn) {
 			return fail("battle: Future Sight landing on a substitute is not measured");
 		}
 		Action a{.battler = by, .slot = 0, .target = b, .move = s.foreseenMove[b]};
+		a.foreseen = true;
 		auto hit = hits(s.battlers[by], foe, **m, static_cast<std::uint16_t>(s.rng.next()), s.gravity != 0,
 		                veiled(s, by, b));
 		if (!hit) {
@@ -469,6 +470,8 @@ Result<void> foreseenLanding(BattleState &s, const Data &data, Turn &turn) {
 			a.damage = std::min(s.foreseenDamage[b], foe.hp);
 			foe.hp = static_cast<std::uint16_t>(foe.hp - a.damage);
 		}
+		turn.ends.push_back({.kind = Turn::EndStep::Kind::Foreseen, .battler = b, .hp = foe.hp,
+							 .count = static_cast<std::uint8_t>(turn.actions.size())});
 		turn.actions.push_back(a);
 	}
 	return {};

@@ -115,7 +115,8 @@ bool leaves(const sim::battle::Data &data, const sim::battle::Action &action) {
 const MoveSoundList &soundsFor(const MoveSounds *sounds, const Pacing &pacing, const sim::battle::Data &data,
 							   const sim::battle::Action &action) {
 	static const MoveSoundList none;
-	const bool strikes = twoTurnShown(data, action.move) != nullptr && !leaves(data, action);
+	const bool strikes = (twoTurnShown(data, action.move) != nullptr && !leaves(data, action)) ||
+						 action.bides == sim::battle::Action::Bides::Frees;
 	const std::size_t row = (action.battler & 1u) + (strikes ? kSecondForm : 0);
 	const bool animated = sounds != nullptr && pacing.move != pacing.moveNoScene && action.move < (*sounds)[row].size();
 	return animated ? (*sounds)[row][action.move] : none;
@@ -239,6 +240,8 @@ void laterBuffers(MessageBuffers &buffers, const Beat &line, const BattleText &t
 		buffers[next] = statName(line, text);
 	} else if (line.move != 0 && line.ability != 0) {
 		buffers[next] = secondBuffer({.move = line.move}, text);
+	} else if (line.move != 0 && line.number != 0) {
+		buffers[next] = numberCodes(line.number);  // the PP a move lost
 	}
 }
 
@@ -316,6 +319,10 @@ std::optional<Battler> benched(const BattleState &state, std::uint8_t side, std:
 	return at == end ? std::nullopt : std::optional(bench[static_cast<std::size_t>(at - places.begin())]);
 }
 
+bool dragsOut(const sim::battle::Data &data, const sim::battle::Action &action) {
+	return action.move < data.moves.size() && data.moves[action.move].effect == raw(sim::battle::Effect::Roar);
+}
+
 std::optional<std::uint8_t> emptiedBy(const sim::battle::Data &data, const sim::battle::Action &action) {
 	using sim::battle::Effect;
 	if (!action.hit || action.move >= data.moves.size()) {
@@ -381,8 +388,8 @@ void playGain(BattleScreen &screen, const sim::battle::Gain &gain, std::uint8_t 
 class Newcomers {
 public:
 	Newcomers(BattleScreen &screen, const sim::battle::Turn &turn, const std::optional<BattleState> &after,
-			  std::array<std::uint16_t, 2> &hp)
-		: screen_(screen), after_(after), hp_(hp), before_(screen.shown), forced_{turn.playerForcedIn, turn.forcedIn} {
+			  std::array<std::uint16_t, 2> &hp, const StageTeller &teller)
+		: screen_(screen), after_(after), hp_(hp), teller_(teller), before_(screen.shown), forced_{turn.playerForcedIn, turn.forcedIn} {
 		screen_.entering = {};
 		screen_.enteringLooks.reset();
 		screen_.nextFoe.reset();
@@ -394,14 +401,14 @@ public:
 	void afterAction(const sim::battle::Data &data, const sim::battle::Action &action) {
 		for (std::uint8_t side = 0; side < 2; ++side) {
 			if (forced_[side] && emptiedBy(data, action) == side) {
-				enter(side, *std::exchange(forced_[side], std::nullopt));
+				bring(side, dragsOut(data, action));
 			}
 		}
 	}
 	void afterActions() {
 		for (std::uint8_t side = 0; side < 2; ++side) {
 			if (forced_[side]) {
-				enter(side, *std::exchange(forced_[side], std::nullopt));
+				bring(side, false);
 			}
 		}
 	}
@@ -436,6 +443,11 @@ public:
 	[[nodiscard]] const BattleState &before() const { return before_; }
 
 private:
+	// The member forced or passed in, with what is said of it; `dragged` by Roar.
+	void bring(std::uint8_t side, bool dragged) {
+		enter(side, *std::exchange(forced_[side], std::nullopt));
+		tellBrought(teller_, side, dragged, std::array<std::uint8_t, 1>{static_cast<std::uint8_t>(side ^ 1u)}, screen_.shown, hp_);
+	}
 	void enter(std::uint8_t side, std::uint8_t member) {
 		const std::optional<Battler> bench = benched(before_, side, member);
 		if (!bench && !after_) {
@@ -455,6 +467,7 @@ private:
 	BattleScreen &screen_;
 	const std::optional<BattleState> &after_;
 	std::array<std::uint16_t, 2> &hp_;
+	const StageTeller &teller_;
 	BattleState before_;
 	std::array<std::optional<std::uint8_t>, 2> forced_;
 	std::array<std::optional<std::uint8_t>, 2> in_;  // the last to come in, by party place
@@ -489,14 +502,17 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 			eaten[side] = true;
 		}
 	};
-	Newcomers newcomers(screen, turn, after, hp);
 	const StageTeller teller = tellerOf(screen, text, pacing);
+	Newcomers newcomers(screen, turn, after, hp, teller);
 	if (turn.enemySwitched) {
 		tellComing(teller, 1, std::array<std::uint8_t, 1>{0}, screen.shown, hp[1]);
 		hp[1] = static_cast<std::uint16_t>(hp[1] - lostToRocks(screen.shown, 1, screen.shown.battlers[1]));
 	}
 	const sim::battle::Action *last = nullptr;
 	for (const sim::battle::Action &action : turn.actions) {
+		if (action.foreseen) {
+			break;  // the last, told at the turn's end
+		}
 		if (const auto *done = std::exchange(last, &action)) {
 			newcomers.afterAction(data, *done);
 		}
@@ -518,11 +534,22 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		const bool lands = landed(action) && factor != 0;
 		// One that finds a stage at its limit or kept says so first, and is then animated if another moves.
 		bool stays = tellsFirst({&action, 1});
-		const Beat used = line(screen, text, pacing, kMoveUseMessages, static_cast<std::uint16_t>(3 * action.move + form), self,
-							   lands && !stays ? usedHold(pacing, data, action.move) : pacing.statusNoScene);
-		playUsed(screen.beats, used, lands && !stays ? heard : MoveSoundList{}, cryOf(screen.shown.battlers[self]), self);
+		const bool waits = stays || numbered(action, data);
+		const Beat says = usedLine(action, form);
+		const Beat used = line(screen, text, pacing, says.bank, says.entry, self,
+							   lands && !waits ? usedHold(pacing, data, action.move) : pacing.statusNoScene);
+		playUsed(screen.beats, used, lands && !waits ? heard : MoveSoundList{}, cryOf(screen.shown.battlers[self]), self);
 		if (twoTurn != nullptr) {
 			playBack(screen.beats, lands && !heard.empty(), self);
+		}
+		const auto animate = [&] {
+			playUsed(screen.beats, wait(usedHold(pacing, data, action.move)), heard, cryOf(screen.shown.battlers[self]), self);
+		};
+		if (numbered(action, data)) {
+			tellNumber(teller, action);
+			if (lands) {
+				animate();
+			}
 		}
 		if (!landed(action)) {
 			tellFailure(teller, action, hp);
@@ -530,9 +557,6 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 			eat(self);
 			continue;
 		}
-		const auto animate = [&] {
-			playUsed(screen.beats, wait(usedHold(pacing, data, action.move)), heard, cryOf(screen.shown.battlers[self]), self);
-		};
 		tellHit(teller, action, factor, hp, animate);
 		tellRoused(teller, action, other);
 		tellBegun(teller, action, data, hp);
@@ -599,7 +623,8 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 					  risen->number = step.maxHp;
 					  grown = true;
 				  }
-			  }},
+			  },
+			  .foreseen = [&](const sim::battle::Turn::EndStep &step) { tellForeseen(teller, turn.actions.at(step.count), hp); }},
 			 turn.ends, text, pacing);
 	gain();
 	if (won && !wild) {

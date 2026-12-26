@@ -367,10 +367,10 @@ void bideTurns3() {
 		auto t1 = step(s, {.enemySlot = 0}, d);
 		PT_CHECK(t1 && (s.battlers[0].condition & (kBideLock | kBideTurns)) == (kBideLock | 0x200) && s.battlers[0].pp[0] == 34);
 		auto t2 = step(s, {.enemySlot = 0}, d);
-		PT_CHECK(t2 && (s.battlers[0].condition & kBideTurns) == 0x100 && s.battlers[0].pp[0] == 34);
+		PT_CHECK(t2 && t2->actions[0].bides == Action::Bides::Stores && (s.battlers[0].condition & kBideTurns) == 0x100 && s.battlers[0].pp[0] == 34);
 		const std::uint16_t taken = static_cast<std::uint16_t>(200 - s.battlers[0].hp);
 		auto t3 = step(s, {.enemySlot = 0}, d);
-		PT_CHECK(t3 && s.battlers[0].condition == 0 && t3->actions[0].battler == 0);
+		PT_CHECK(t3 && s.battlers[0].condition == 0 && t3->actions[0].battler == 0 && t3->actions[0].bides == Action::Bides::Frees);
 		PT_CHECK(t3 && t3->actions[0].damage == 2 * taken && s.battlers[1].hp == 200 - 2 * taken);
 	}
 	BattleState stopped = wild(3);

@@ -114,7 +114,13 @@ Result<void> playMagnitude(Context &c) {
 	Context rolledContext{.state = c.state, .who = c.who, .choice = c.choice, .move = rolled, .data = c.data,
 	                      .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
 	                      .previous = c.previous};
-	return playDamage(rolledContext);
+	constexpr std::uint16_t kLeastMagnitude = 4;
+	const std::size_t before = c.turn.actions.size();
+	auto played = playDamage(rolledContext);
+	for (std::size_t i = before; i < c.turn.actions.size(); ++i) {
+		c.turn.actions[i].told = static_cast<std::uint16_t>(kLeastMagnitude + (band - kMagnitudeBands.begin()));
+	}
+	return played;
 }
 
 // Present's bands (battle-moves-2.md, Present): a draw's low byte below each bound gives that power; at or past the

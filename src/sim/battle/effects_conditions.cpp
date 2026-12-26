@@ -162,7 +162,10 @@ Result<void> playBide(Context &c) {
 		self.condition |= kBideLock | kBideStart;
 		s.stored[c.who] = 0;
 		s.struckBy[c.who] = kNoBattler;
-	} else if (((self.condition -= kBideTurn) & kBideTurns) == 0) {
+	} else if (((self.condition -= kBideTurn) & kBideTurns) != 0) {
+		a.bides = Action::Bides::Stores;
+	} else {
+		a.bides = Action::Bides::Frees;
 		self.condition &= ~kBideLock;
 		if (s.stored[c.who] == 0 || s.struckBy[c.who] == kNoBattler) {
 			a.hit = false;

@@ -79,6 +79,13 @@ void futureSightEnds() {
 	const BattleState hit = due(200, kGhost), felled = due(1, 1);
 	PT_CHECK(hit.battlers[1].hp < 200 && !hit.over && hit.foreseen[1] == 0);
 	PT_CHECK(felled.over && felled.battlers[1].hp == 0 && felled.battlers[0].hp == 200);
+	BattleState s = against(kFutureSight, 200);
+	(void)step(s, {.enemySlot = 0}, d);
+	(void)step(s, {.enemySlot = 0}, d);
+	const auto lands = step(s, {.enemySlot = 0}, d);
+	const auto told = lands ? std::ranges::find(lands->ends, Turn::EndStep::Kind::Foreseen, &Turn::EndStep::kind) : decltype(lands->ends.begin()){};
+	PT_CHECK(lands && told != lands->ends.end() && told->battler == 1 && lands->actions.at(told->count).foreseen &&
+	         lands->actions.at(told->count).hit);
 }
 
 // U-turn (battle-moves.md, U-turn) that knocks its target out: at a wild foe nobody goes back; at a trainer's with one

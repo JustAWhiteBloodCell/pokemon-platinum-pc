@@ -92,10 +92,13 @@ void uproar() {
 	auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
 	const std::uint32_t turns = (s.battlers[0].condition & kUproarTurns) >> kUproarShift;
 	PT_CHECK(t && turns >= kUproarLeast - 1 && turns <= kUproarLeast + kUproarSpread - 2);
+	const auto began = actionBy(t, 0);
+	const auto goesOn = t ? std::ranges::find(t->ends, Turn::EndStep::Kind::Uproar, &Turn::EndStep::kind) : decltype(t->ends.begin()){};
+	PT_CHECK(t && began && began->uproars && goesOn != t->ends.end() && goesOn->battler == 0 && goesOn->count == turns);
 	const auto pp = s.battlers[0].pp[0];
 	t = step(s, {.player = {Choice{1, 1}, Choice{0, 1}}}, d);  // the slot asked for is not the one used
 	const auto locked = actionBy(t, 0);
-	PT_CHECK(locked && locked->move == kUproarMove && s.battlers[0].pp[0] == pp &&
+	PT_CHECK(locked && !locked->uproars && locked->move == kUproarMove && s.battlers[0].pp[0] == pp &&
 	         (s.battlers[0].condition & kUproarTurns) >> kUproarShift == turns - 1);
 }
 
@@ -278,12 +281,13 @@ void spite() {
 	const std::uint8_t pp = s.battlers[1].pp[0];
 	t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
 	const auto second = actionBy(t, 0);
+	PT_CHECK(second && second->told == 33 && second->cut == kSpitePp);
 	PT_CHECK(second && second->hit && s.battlers[1].pp[0] == pp - kSpitePp - 1);  // its own use takes 1 too
 	s.battlers[1].pp[0] = kLow;
 	s.battlers[1].speed = 30;  // first now: its Tackle leaves 1, and Spite takes that
 	t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
 	const auto third = actionBy(t, 0);
-	PT_CHECK(third && third->hit && s.battlers[1].pp[0] == 0);
+	PT_CHECK(third && third->hit && third->cut == 1 && s.battlers[1].pp[0] == 0);
 }
 
 // Gust (battle.md, Gust) is plain damage while no battler is in the air; Splash (battle.md, Splash) does nothing.
@@ -344,6 +348,8 @@ void magnitude() {
 	auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
 	PT_CHECK(t.has_value() && s.battlers[1].hp < 100 && s.battlers[2].hp < 100 && s.battlers[3].hp < 100);
 	PT_CHECK(s.battlers[0].hp == 100);
+	const auto rolled = actionBy(t, 0);
+	PT_CHECK(rolled && rolled->told >= 4 && rolled->told <= 10);
 }
 
 // Endeavor (battle-moves.md, Endeavor): the target's HP down to the user's; no change at a target with no

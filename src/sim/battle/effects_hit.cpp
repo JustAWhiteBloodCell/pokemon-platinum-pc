@@ -448,6 +448,7 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 	} else if (e == Effect::Uproar && (self.condition & kUproarTurns) == 0) {
 		// The uproar's turns, a draw % 4 + 3, set by its first hit (battle-moves.md, Uproar).
 		self.condition |= (s.rng.next() % kUproarSpread + kUproarLeast) << kUproarShift;
+		a.uproars = true;
 	} else if (const RaiseChance *raise = raiseChanceOf(m)) {
 		const auto before = self.stages;
 		r = take(chanceToRaise(s.rng, self, foe, m, *raise), a.raisedSelf);

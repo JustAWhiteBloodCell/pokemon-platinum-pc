@@ -2,6 +2,7 @@
 
 #include "apps/battle_screen_begins.h"
 #include "apps/battle_screen_halts.h"
+#include "apps/battle_screen_statuses.h"
 
 #include <algorithm>
 #include <array>
@@ -17,8 +18,9 @@ using sim::battle::Effect;
 // foes'), the user or the target (three), the user about the target or the target about the user (seven, pairForm).
 enum class About : std::uint8_t { Nobody, OwnSide, OtherSide, User, Target, UserAndTarget, TargetAndUser };
 
-// What buffer 1 holds beside the battlers: what the action has for it (Action::told), or the move itself, in buffer 0.
-enum class Names : std::uint8_t { Nothing, Itself, Move, Ability, Count };
+// What buffer 1 holds beside the battlers: what the action has for it (Action::told), or the move itself, in buffer 0. Cut:
+// a move, and in buffer 2 the PP it lost.
+enum class Names : std::uint8_t { Nothing, Itself, Move, Ability, Count, Cut };
 
 // Bank 368, the first of each line's forms.
 struct Begun {
@@ -71,6 +73,8 @@ constexpr std::array kBegun{
 	Begun{Effect::LeechSeed, 290, About::Target},
 	Begun{Effect::Disable, 366, About::Target, Names::Move},
 	Begun{Effect::Encore, 372, About::Target},
+	Begun{Effect::Spite, 398, About::Target, Names::Cut},
+	Begun{Effect::FutureSight, 472},
 	Begun{Effect::Torment, 494, About::Target},
 	Begun{Effect::Taunt, 500, About::Target},
 	Begun{Effect::Embargo, 1135, About::Target},
@@ -100,6 +104,10 @@ constexpr std::array kHolds{
 };
 
 constexpr std::uint16_t kRecoils = 279, kDrained = 82, kOneHit = 775, kChimes = 821, kAroma = 592, kHealBell = 215;
+constexpr std::uint16_t kUproars = 308, kDestined = 478, kStoring = 332, kUnleashed = 335, kMagnitude = 448;
+// Future Sight's landing: its line, then from the letters being out its two sounds and the hit.
+constexpr std::uint16_t kTookForeseen = 475, kForeseenFirst = 1948, kForeseenSecond = 1903;
+constexpr std::uint32_t kForeseenSounds = 69, kForeseenBetween = 22, kForeseenToHit = 67;
 constexpr std::uint16_t kStrikes = 46;   // buffer 0 holds how many
 constexpr std::uint32_t kPlain = 100;  // percent
 
@@ -133,6 +141,10 @@ void tellAbout(const StageTeller &teller, const sim::battle::Action &action, std
 		said.moveFirst = true;
 		break;
 	case Names::Move: said.move = action.told; break;
+	case Names::Cut:
+		said.move = action.told;
+		said.number = action.cut;
+		break;
 	case Names::Ability: said.ability = static_cast<std::uint8_t>(action.told); break;
 	case Names::Count: said.number = action.told; break;
 	}
@@ -258,11 +270,57 @@ void tellBegun(const StageTeller &teller, const sim::battle::Action &action, con
 	} else if (effect == Effect::HealBell) {
 		tellAbout(teller, action, action.move == kHealBell ? kChimes : kAroma, About::Nobody);
 	}
+	if (action.uproars) {
+		tellAbout(teller, action, kUproars, About::User);
+	}
+	if (static_cast<sim::battle::MoveId>(action.move) == sim::battle::MoveId::DoomDesire) {
+		say(teller, {.entry = static_cast<std::uint16_t>(kDestined + teller.form(self)), .side = self, .move = action.move});
+		return;
+	}
 	const auto *begun = std::ranges::find(kBegun, effect, &Begun::effect);
 	// Curse by one that is no Ghost only moves its stages.
 	if (begun != kBegun.end() && (begun->effect != Effect::Curse || action.recoiled != 0)) {
 		const std::uint16_t first = teller.ofFour && begun->inDouble != 0 ? begun->inDouble : begun->line;
 		tellAbout(teller, action, first, begun->about, begun->names);
+	}
+}
+
+Beat usedLine(const sim::battle::Action &action, std::uint16_t form) {
+	using Bides = sim::battle::Action::Bides;
+	if (action.bides == Bides::No) {
+		return {.bank = kMoveUseMessages, .entry = static_cast<std::uint16_t>(3 * action.move + form)};
+	}
+	return {.bank = kBattleBank, .entry = static_cast<std::uint16_t>((action.bides == Bides::Stores ? kStoring : kUnleashed) + form)};
+}
+
+bool numbered(const sim::battle::Action &action, const sim::battle::Data &data) {
+	return action.move < data.moves.size() && data.moves[action.move].effect == raw(Effect::Magnitude) && action.told != 0;
+}
+
+void tellNumber(const StageTeller &teller, const sim::battle::Action &action) {
+	say(teller, {.entry = kMagnitude, .side = action.battler, .number = action.told, .moveFirst = true});
+}
+
+void tellForeseen(const StageTeller &teller, const sim::battle::Action &action, std::span<std::uint16_t> hp) {
+	const std::uint8_t b = action.target;
+	if (b >= hp.size()) {
+		return;
+	}
+	say(teller, {.entry = static_cast<std::uint16_t>(kTookForeseen + teller.form(b)), .side = b, .move = action.move});
+	if (!landed(action)) {
+		tellFailure(teller, action, hp);
+		return;
+	}
+	if (teller.scene() && !teller.beats.empty()) {
+		teller.beats.back().frames = teller.beats.back().out + kForeseenSounds;
+		teller.beats.push_back(sound(kForeseenFirst, panOf(b)));
+		teller.beats.push_back(wait(kForeseenBetween));
+		teller.beats.push_back(sound(kForeseenSecond, panOf(b)));
+		teller.beats.push_back(wait(kForeseenToHit));
+	}
+	tellHit(teller, action, kPlain, hp, [] {});
+	if (hp[b] == 0) {
+		tellFall(teller, b);
 	}
 }
 

@@ -892,8 +892,23 @@ which says nothing here. 148, a second line for a screen's end in the bank, came
 `tools/harness/view_battle_unsaid.py`'s `in-` cases, the player's switch in a single trainer battle, one run each: the order is
 `confirmed`, the frames `likely`. The same lines at an opening, for a foe and in a double battle are `likely`: the forms are read
 from the bank. Which of two tied moves Forewarn shows, and which of two items Frisk does, is a `guess`; their draws are measured.
-Slow Start (1112) and Download (622) were seen, but the engine does not play those abilities yet. One that Roar, U-turn or Baton
-Pass brings in is not told of.
+Slow Start (1112) and Download (622) were seen, but the engine does not play those abilities yet. One that Roar or Whirlwind
+brings in is first told of as dragged out: it stands there 213 frames after the move's line, the ball's sound (1798) comes 49 to 67
+after, and 92 later 603, `confirmed` for a foe and the player's own (`roar-` cases). That its arrival's lines follow, as those of
+one U-turn or Baton Pass brings in, is `likely`.
+
+**Moves whose lines come at other places.** The tool's cases of each name, single trainer battle, both sides; one run each, so
+the lines and their order are `confirmed` and the frames `likely`; in a double battle all is `likely`.
+
+| Move | What is said |
+|---|---|
+| Magnitude | its own line, 126 frames, 448 with the number, 90 to the animation |
+| Bide | on its later turns 332 in place of the move's line, with the same animation, then 335 with the second one |
+| Uproar | 308 after its first hit; at each turn's end 311, and at the last 314 |
+| Spite | 398 with the move and the PP it lost |
+| Future Sight | 472; as it lands, at the turn's end, 475 with its name, then sounds 1948 and 1903 before the hit. Doom Desire's 478 is `likely` |
+
+How well Future Sight's hit works is not said, as its landing reads no type.
 
 **The lines of a battle, said and not said.** Bank 368 of `msgdata/pl_msg.narc`, the first entry of each; a line about a
 battler takes + 1 for a wild one, + 2 for a trainer's. The entries not said yet are `likely`: read from the bank, not seen
@@ -927,7 +942,7 @@ in the running game but where the last column says so. "Known" is what the engin
 | Disable, Taunt, Torment, Encore land, and bar a move | 366, 500, 494, 372; 609, 613, 612 | yes; yes but 612 | yes; yes but 612 |
 | Spikes, Toxic Spikes, Stealth Rock laid; they hurt | 427, 1063, 1077; 63 or 79, 1079 | yes but Spikes, which the engine refuses | yes |
 | A substitute made, hit, gone | 348, 354, 357 | yes | yes |
-| Magnitude's number, Bide, Uproar, Spite's PP, Future Sight, one dragged out by Roar | 448; 332, 335; 308, 311; 398; 472; 603 | no | no |
+| Magnitude's number, Bide, Uproar, Spite's PP, Future Sight, one dragged out by Roar | 448; 332, 335; 308, 311, 314; 398; 472, 475; 603 | yes | yes |
 | Water Absorb and Volt Absorb heal | 635 | yes | yes |
 | An ability shown as its battler comes in: Pressure, Mold Breaker, Frisk, Anticipation, Forewarn, Trace; Slow Start, Download | 1238, 1087, 1118, 1106, 1109, 679; 1112, 622 | yes; no | yes; no |
 | Static and its like at a touch; Rough Skin and Aftermath | 123, 66, 88, 707, 50; 672, 1099 | yes | yes |

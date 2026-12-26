@@ -431,6 +431,8 @@ std::optional<Battler> benched(const BattleState &state, std::uint8_t side, std:
 // The battler whose place `action` can give to another member: its user's, for Baton Pass or U-turn, or its target's, for
 // Roar and Whirlwind.
 std::optional<std::uint8_t> emptiedBy(const sim::battle::Data &data, const sim::battle::Action &action);
+// Whether it was dragged out: by Roar or Whirlwind.
+bool dragsOut(const sim::battle::Data &data, const sim::battle::Action &action);
 
 // Whether `a` and `b` are the same Pokémon.
 inline bool sameOne(const Battler &a, const Battler &b) {
@@ -500,7 +502,7 @@ struct EndScene {
 	std::function<const Battler &(std::uint8_t)> who;
 	std::function<std::uint16_t(std::uint8_t)> form;
 	std::function<void(std::uint8_t)> eat;
-	std::function<void(const sim::battle::Turn::EndStep &)> gains;
+	std::function<void(const sim::battle::Turn::EndStep &)> gains, foreseen;
 };
 // Whether battler `b` eats its berry among the turn's end's steps, not before them.
 bool eatsAtEnd(const sim::battle::Turn &turn, std::uint8_t b);

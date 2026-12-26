@@ -18,6 +18,10 @@ namespace pt::apps::battle_parts {
 void tellComing(const StageTeller &teller, std::uint8_t b, std::span<const std::uint8_t> foes, const BattleState &state,
 				std::uint16_t hp);
 
+// The same for one that a move brought in at place `b`, in `hp` too; `dragged` out by Roar or Whirlwind, which is said first.
+void tellBrought(const StageTeller &teller, std::uint8_t b, bool dragged, std::span<const std::uint8_t> foes, const BattleState &state,
+				 std::span<std::uint16_t> hp);
+
 // The same for each battler of `state`, by speed, as a battle opens.
 void tellOpeners(const StageTeller &teller, const BattleState &state);
 

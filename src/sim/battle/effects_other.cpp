@@ -405,7 +405,9 @@ Result<void> playSpite(Context &c) {
 	const auto slot = static_cast<std::size_t>(std::ranges::find(foe.moves, last) - foe.moves.begin());
 	a.hit = *hit && last != 0 && slot < foe.moves.size() && foe.pp[slot] != 0;
 	if (a.hit) {
-		foe.pp[slot] = static_cast<std::uint8_t>(foe.pp[slot] - std::min(foe.pp[slot], kSpitePp));
+		a.told = last;
+		a.cut = std::min(foe.pp[slot], kSpitePp);
+		foe.pp[slot] = static_cast<std::uint8_t>(foe.pp[slot] - a.cut);
 		pass(s);
 	}
 	c.turn.actions.push_back(a);

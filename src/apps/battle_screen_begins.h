@@ -25,6 +25,16 @@ void tellBegun(const StageTeller &teller, const sim::battle::Action &action, con
 // was its last, and its fall is still to come, after its target's.
 [[nodiscard]] bool tellTouchLosses(const StageTeller &teller, const sim::battle::Turn &turn, std::size_t at, std::span<std::uint16_t> hp);
 
+// The line that begins `action`, by its user's `form`: that it uses its move, or what Bide does on a later turn.
+[[nodiscard]] Beat usedLine(const sim::battle::Action &action, std::uint16_t form);
+
+// Whether Magnitude's number is told, and its line: after the move's own and before its animation.
+[[nodiscard]] bool numbered(const sim::battle::Action &action, const sim::battle::Data &data);
+void tellNumber(const StageTeller &teller, const sim::battle::Action &action);
+
+// Future Sight or Doom Desire, `action`, lands on its target: its line, its hit, in `hp` too, and the fall.
+void tellForeseen(const StageTeller &teller, const sim::battle::Action &action, std::span<std::uint16_t> hp);
+
 // The user's fall, where `action` took its last HP: after its target's.
 void tellSpent(const StageTeller &teller, const sim::battle::Action &action, std::span<std::uint16_t> hp);
 

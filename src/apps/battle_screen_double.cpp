@@ -82,7 +82,7 @@ public:
 		for (std::size_t i = 0; i < turn.actions.size(); ++i) {
 			const auto place = emptiedBy(data, turn.actions[i]);
 			if (place && forced[*place % 2u]) {
-				brought_[*place % 2u] = {.action = i, .battler = *place, .member = *forced[*place % 2u]};
+				brought_[*place % 2u] = {.action = i, .battler = *place, .member = *forced[*place % 2u], .dragged = dragsOut(data, turn.actions[i])};
 			}
 		}
 	}
@@ -102,13 +102,14 @@ public:
 		}
 	}
 	// After action `i`: its newcomer takes its place in `shown`, for the lines after it, and in `hp`.
-	void afterAction(std::size_t i, std::array<std::uint16_t, 4> &hp) {
+	void afterAction(std::size_t i, std::array<std::uint16_t, 4> &hp, const StageTeller &teller) {
 		for (std::uint8_t side = 0; side < brought_.size(); ++side) {
 			const auto &b = brought_[side];
 			const auto in = b && b->action == i ? benched(before_, side, b->member) : std::nullopt;
 			if (in) {
 				comesIn(b->battler, *in);
 				hp[b->battler] = in->hp;
+				tellBrought(teller, b->battler, b->dragged, foesBySpeed(before_, b->battler), before_, hp);
 			}
 		}
 	}
@@ -213,6 +214,7 @@ private:
 	struct Brought {
 		std::size_t action = 0;
 		std::uint8_t battler = 0, member = 0;
+		bool dragged = false;
 	};
 	DoubleScreen &screen_;
 	BattleState before_;
@@ -607,6 +609,9 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 	bool waits = false;  // the move's animation, for a stage that moves
 	for (std::size_t i = 0; i < turn.actions.size(); ++i) {
 		const sim::battle::Action &action = turn.actions[i];
+		if (action.foreseen) {
+			break;  // the last, told at the turn's end
+		}
 		tellHalts(teller, turn, i, hp);
 		const std::uint8_t self = action.battler & 3, other = action.target & 3;
 		const TwoTurnShown *twoTurn = twoTurnShown(data, action.move);
@@ -620,6 +625,9 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 			eat(self);
 			continue;
 		}
+		const auto animate = [&] {
+			playUsed(screen.beats, wait(usedHold(pacing, data, action.move)), heard, cryOf(screen.shown.battlers[self]), self);
+		};
 		const auto factorOf = [&](const sim::battle::Action &a) {
 			const formats::move::Move *move = a.move < data.moves.size() ? &data.moves[a.move] : nullptr;
 			return move != nullptr && move->power > 0 ? effectiveness(move->type, screen.shown.battlers[a.target & 3], data) : 100;
@@ -629,16 +637,23 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		if (lastUser != self) {
 			// One that does nothing to any target has no animation (battle-view.md, Playing).
 			const bool lands = std::ranges::any_of(turn.actions, [&](const sim::battle::Action &a) {
-				return a.battler == action.battler && landed(a) && factorOf(a) != 0;
+				return a.battler == action.battler && !a.foreseen && landed(a) && factorOf(a) != 0;
 			});
 			// As in a single battle, one that first finds a stage at its limit or kept is not animated yet.
 			waits = tellsFirst(std::span(turn.actions).subspan(i));
-			const Beat used = doubleLine(screen, text, pacing, kMoveUseMessages,
-										 static_cast<std::uint16_t>(3 * action.move + form(self)), self,
-										 lands && !waits ? usedHold(pacing, data, action.move) : pacing.statusNoScene);
-			playUsed(screen.beats, used, lands && !waits ? heard : MoveSoundList{}, cryOf(screen.shown.battlers[self]), self);
+			const bool number = numbered(action, data);
+			const Beat says = usedLine(action, form(self));
+			const Beat used = doubleLine(screen, text, pacing, says.bank, says.entry, self,
+										 lands && !waits && !number ? usedHold(pacing, data, action.move) : pacing.statusNoScene);
+			playUsed(screen.beats, used, lands && !waits && !number ? heard : MoveSoundList{}, cryOf(screen.shown.battlers[self]), self);
 			if (twoTurn != nullptr) {
 				playBack(screen.beats, lands && !heard.empty(), self);
+			}
+			if (number) {
+				tellNumber(teller, action);
+				if (lands) {
+					animate();
+				}
 			}
 			lastUser = self;
 		}
@@ -648,9 +663,6 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 			eat(self);
 			continue;
 		}
-		const auto animate = [&] {
-			playUsed(screen.beats, wait(usedHold(pacing, data, action.move)), heard, cryOf(screen.shown.battlers[self]), self);
-		};
 		tellHit(teller, action, factor, hp, animate);
 		tellRoused(teller, action, other);
 		tellBegun(teller, action, data, hp);
@@ -666,7 +678,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 			tellFall(teller, self);
 		}
 		tellSpent(teller, action, hp);
-		newcomers.afterAction(i, hp);
+		newcomers.afterAction(i, hp, teller);
 	}
 	tellHalts(teller, turn, turn.actions.size(), hp);
 	for (std::uint8_t b = 0; b < 4; ++b) {
@@ -676,7 +688,8 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 	}
 	playEnds({.beats = screen.beats, .hp = hp,
 			  .who = [&](std::uint8_t b) -> const Battler & { return screen.shown.battlers[b]; }, .form = form,
-			  .eat = eat, .gains = [](const sim::battle::Turn::EndStep &) {}},
+			  .eat = eat, .gains = [](const sim::battle::Turn::EndStep &) {},
+			  .foreseen = [&](const sim::battle::Turn::EndStep &step) { tellForeseen(teller, turn.actions.at(step.count), hp); }},
 			 turn.ends, text, pacing);
 	std::array<std::uint8_t, 4> level{};
 	for (std::size_t b = 0; b < 4; ++b) {

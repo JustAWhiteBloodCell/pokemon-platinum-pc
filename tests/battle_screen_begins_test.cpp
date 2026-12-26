@@ -66,7 +66,7 @@ void begins() {
 	const std::vector<Row> rows{
 		{Effect::RainDance, 799, 799}, {Effect::Reflect, 194, 195}, {Effect::Safeguard, 198, 199}, {Effect::StealthRock, 1078, 1077},
 		{Effect::Protect, 282, 283}, {Effect::Taunt, 501, 500}, {Effect::LeechSeed, 291, 290}, {Effect::Yawn, 546, 548},
-		{Effect::LockOn, 379, 381},
+		{Effect::LockOn, 379, 381}, {Effect::FutureSight, 472, 473},
 	};
 	for (const Row &row : rows) {
 		PT_CHECK(told(row.effect, 0).lines == Lines{row.byPlayer} && told(row.effect, 1).lines == Lines{row.byWild});
@@ -79,6 +79,55 @@ void begins() {
 	PT_CHECK(told(Effect::HealBell, 0, {}, 215).lines == Lines{821} && told(Effect::HealBell, 0, {}, 312).lines == Lines{592});
 	PT_CHECK(told(Effect::OneHitKnockOut, 0, {.damage = 9}).lines == Lines{775});
 	PT_CHECK(told(Effect::PlainDamage, 0).lines.empty());
+	const Beat cut = told(Effect::Spite, 0, {.told = 33, .cut = 4}).beats.front();
+	PT_CHECK(cut.entry == 399 && cut.side == 1 && cut.move == 33 && cut.number == 4);
+	PT_CHECK(told(Effect::Uproar, 1, {.uproars = true}).lines == Lines{309} && told(Effect::Uproar, 1).lines.empty());
+	PT_CHECK(told(Effect::FutureSight, 0, {}, std::to_underlying(sim::battle::MoveId::DoomDesire)).lines == Lines{478});
+}
+
+// Bide's later turns and Magnitude's number, in a whole turn, and Future Sight's landing at a turn's end.
+void inTurns() {
+	auto d = data();
+	const auto words = text();
+	const auto lines = [&](const sim::battle::Turn &turn) {
+		apps::BattleScreen s = apps::openBattle(battle(sim::battle::Kind::Wild), d, words, {});
+		s.beats.clear();
+		apps::playTurn(s, turn, std::nullopt, std::nullopt, d, words, {});
+		std::vector<std::pair<std::uint16_t, std::uint16_t>> out;
+		for (const Beat &b : s.beats) {
+			if (b.kind == Beat::Kind::Line) {
+				out.emplace_back(b.bank, b.entry);
+			}
+		}
+		return out;
+	};
+	const auto acts = [](const Action &action) {
+		sim::battle::Turn turn;
+		turn.actions.push_back(action);
+		return turn;
+	};
+	using Said = std::vector<std::pair<std::uint16_t, std::uint16_t>>;
+	constexpr std::uint16_t kBattle = 368, kUses = apps::kMoveUseMessages, kUsesMove = 3 * kMove;
+	const Action waits{.battler = 1, .target = 0, .move = kMove, .hit = true, .bides = Action::Bides::Stores};
+	Action frees = waits;
+	frees.bides = Action::Bides::Frees;
+	frees.hit = false;
+	frees.outcome = sim::battle::Outcome::Fails;
+	PT_CHECK((lines(acts(waits)) == Said{{kBattle, 333}}));
+	PT_CHECK((lines(acts(frees)) == Said{{kBattle, 336}, {kBattle, 796}}));
+
+	d.moves[kMove].effect = static_cast<std::uint16_t>(std::to_underlying(Effect::Magnitude));
+	const Action quake{.battler = 0, .target = 1, .move = kMove, .hit = true, .damage = 1, .told = 7};
+	PT_CHECK((lines(acts(quake)) == Said{{kUses, kUsesMove}, {kBattle, 448}}));
+
+	sim::battle::Turn lands;
+	lands.actions = {{.battler = 0, .target = 1, .move = kMove, .hit = true, .damage = 2, .foreseen = true}};
+	lands.ends = {{.kind = sim::battle::Turn::EndStep::Kind::Foreseen, .battler = 1},
+				  {.kind = sim::battle::Turn::EndStep::Kind::Uproar, .battler = 0, .hp = 10, .count = 0}};
+	PT_CHECK((lines(lands) == Said{{kBattle, 476}, {kBattle, 314}}));
+	lands.actions[0].hit = false;
+	lands.ends[1].count = 2;
+	PT_CHECK(lines(lands).front().second == 476 && lines(lands).size() == 3 && lines(lands).back().second == 311);
 }
 
 void holds() {
@@ -163,6 +212,7 @@ void begun() {
 	costs();
 	decoys();
 	touches();
+	inTurns();
 }
 
 }  // namespace pt::battle_screen_test

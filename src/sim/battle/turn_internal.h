@@ -75,7 +75,7 @@ Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input,
 Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &data);
 Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &data);
 Result<void> weatherStep(BattleState &state, const Data &data, Turn &turn);
-Result<void> uproarStep(BattleState &state, const Data &data, const Turn &turn);
+Result<void> uproarStep(BattleState &state, const Data &data, Turn &turn);
 Result<void> rampageStep(BattleState &state, const Data &data, const Turn &turn);
 Result<void> drowsyStep(BattleState &state, const Data &data);
 Result<void> sapped(BattleState &state, std::uint8_t b, const Data &data, Turn &turn);

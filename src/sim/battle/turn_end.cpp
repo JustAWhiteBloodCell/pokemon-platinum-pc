@@ -140,7 +140,7 @@ Result<void> weatherStep(BattleState &state, const Data &data, Turn &turn, std::
 // Uproar's step at the turn's end (battle-moves.md, Uproar): its turns fall by 1, and at 0 it ends. A battler
 // asleep while one runs, and an uproar whose user did not hit this turn, are refused: the waking and the
 // early end are not measured.
-Result<void> uproarStep(BattleState &state, const Data &data, const Turn &turn) {
+Result<void> uproarStep(BattleState &state, const Data &data, Turn &turn) {
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		Battler &x = state.battlers[b];
 		if ((x.condition & kUproarTurns) == 0) {
@@ -159,6 +159,8 @@ Result<void> uproarStep(BattleState &state, const Data &data, const Turn &turn) 
 			}
 		}
 		x.condition -= kUproarTurn;
+		turn.ends.push_back({.kind = EndKind::Uproar, .battler = b, .hp = x.hp,
+							 .count = static_cast<std::uint8_t>((x.condition & kUproarTurns) >> kUproarShift)});
 	}
 	return {};
 }

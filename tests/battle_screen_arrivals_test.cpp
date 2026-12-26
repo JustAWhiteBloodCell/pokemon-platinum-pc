@@ -104,9 +104,27 @@ void inATurn() {
 	PT_CHECK(s.shown.battlers[1].species == 399 && s.shown.battlers[1].hp == 13);
 }
 
+// Who Roar drags out is told of before what its arrival says; who else a move brings in has only the latter.
+void brought() {
+	auto state = battle(sim::battle::Kind::Trainer);
+	state.arrivals[1] = named(Ability::Pressure);
+	state.arrivals[1].species = state.battlers[1].species;
+	state.arrivals[1].rocks = 3;
+	const auto words = text();
+	const apps::Pacing pacing;
+	for (const bool dragged : {true, false}) {
+		apps::BattleScreen s = apps::openBattle(state, data(), words, {});
+		s.beats.clear();
+		std::array<std::uint16_t, 2> hp{kHp, kHp};
+		apps::battle_parts::tellBrought(apps::battle_parts::tellerOf(s, words, pacing), 1, dragged, std::array<std::uint8_t, 1>{0}, state, hp);
+		PT_CHECK(linesOf({s.beats.begin(), s.beats.end()}) == (dragged ? Lines{605, 1081, 1240} : Lines{1081, 1240}) && hp[1] == kHp - 3);
+	}
+}
+
 }  // namespace
 
 void arrivals() {
+	brought();
 	abilities();
 	hazards();
 	inATurn();

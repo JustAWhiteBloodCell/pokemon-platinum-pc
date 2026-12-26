@@ -38,6 +38,9 @@ constexpr std::array kAnnounced{
 	Announced{Ability::SnowWarning, 701, Shows::Nothing, false, 2052, 41, 195},
 };
 constexpr std::uint16_t kTraced = 679, kStones = 1079;
+// Who Roar drags out: its line, after the ball's sound (battle-view.md, What is said as one comes in).
+constexpr std::uint16_t kDragged = 603, kBallOpens = 1798;
+constexpr std::uint32_t kDraggedToSound = 67, kOpensToLine = 92;
 
 // `in`'s arrival in place `b`; another's, or none, says nothing.
 Arrival arrivalOf(const BattleState &state, std::uint8_t b, const Battler &in) {
@@ -92,6 +95,18 @@ void tellComing(const StageTeller &teller, std::uint8_t b, std::span<const std::
 	}
 	announce(teller, b, arrival);
 	tellIntimidate(teller, b, foes, state);
+}
+
+void tellBrought(const StageTeller &teller, std::uint8_t b, bool dragged, std::span<const std::uint8_t> foes, const BattleState &state,
+				 std::span<std::uint16_t> hp) {
+	if (dragged) {
+		teller.beats.push_back(wait(kDraggedToSound));
+		teller.beats.push_back(sound(kBallOpens, panOf(b)));
+		teller.beats.push_back(wait(kOpensToLine));
+		say(teller, {.entry = static_cast<std::uint16_t>(kDragged + teller.form(b)), .side = b});
+	}
+	tellComing(teller, b, foes, state, hp[b]);
+	hp[b] = static_cast<std::uint16_t>(hp[b] - std::min(hp[b], lostToRocks(state, b, teller.who(b))));
 }
 
 void tellOpeners(const StageTeller &teller, const BattleState &state) {

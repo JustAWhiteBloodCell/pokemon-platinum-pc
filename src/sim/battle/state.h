@@ -452,7 +452,13 @@ struct Action {
 	// Whether a substitute took the hit, and faded by it.
 	enum class Decoy : std::uint8_t { None, Hit, Gone };
 	Decoy decoy = Decoy::None;
-	std::uint16_t told = 0;      // what its line names: Disable's, Mimic's or Sketch's move, Stockpile's count, Worry Seed's ability
+	std::uint16_t told = 0;      // what its line names: Disable's, Mimic's, Sketch's or Spite's move, Stockpile's count, Worry Seed's ability, Magnitude's number
+	std::uint8_t cut = 0;        // the PP Spite took
+	// Which of Bide's later turns it is, and that an uproar began with it.
+	enum class Bides : std::uint8_t { No, Stores, Frees };
+	Bides bides = Bides::No;
+	bool uproars = false;
+	bool foreseen = false;       // Future Sight or Doom Desire landing at the turn's end, as EndStep::Kind::Foreseen says when
 	bool operator==(const Action &) const = default;
 };
 
@@ -625,10 +631,11 @@ struct Turn {
 		// WeatherOn: `weather` goes on, before it hurts anyone; WeatherOff: it stops. Gains: a trainer's Pokémon fell in the
 		// steps before it, with a member left, and gives its experience here: `battler`, the fighter, has the HP it left.
 		// DryLoss and DryGain: Dry Skin in sun and in rain; LetGo: a hold ends; Perish: `count` is told, and at 0 it falls.
-		// Over: what `move` began is over, on battler `battler`'s side.
+		// Over: what `move` began is over, on battler `battler`'s side. Uproar: `count` turns left, 0 as it calms down.
+		// Foreseen: the turn's action `count` lands.
 		enum class Kind : std::uint8_t {
 			WeatherOn, WeatherOff, Gains, Wish, Sand, Hail, DryLoss, DryGain, Ring, Roots, Berry, Seed, Poison, Burn, Curse,
-			Hold, LetGo, Perish, Over,
+			Hold, LetGo, Perish, Over, Uproar, Foreseen,
 		};
 		Kind kind = Kind::WeatherOn;
 		std::uint8_t battler = 0;
@@ -638,7 +645,7 @@ struct Turn {
 		std::uint16_t gainerHp = 0;           // and their HP after it
 		std::uint8_t weather = 0;             // WeatherOn, WeatherOff: a Weather
 		std::uint16_t move = 0;               // Hold, LetGo: the move that holds; Over
-		std::uint8_t count = 0;               // Perish: before it falls
+		std::uint8_t count = 0;               // Perish: before it falls; Uproar; Foreseen
 		bool operator==(const EndStep &) const = default;
 	};
 	std::vector<EndStep> ends{};

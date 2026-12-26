@@ -43,6 +43,17 @@ POTION, LETTER_A = 17, 299
 PAIRS = {"reflect-safeguard": (REFLECT, SAFEGUARD), "mist-light": (MIST, LIGHT_SCREEN), "reflect-sand": (REFLECT, SANDSTORM),
          "safeguard-mist": (SAFEGUARD, MIST), "reflects": (REFLECT, REFLECT), "chant-mist": (LUCKY_CHANT, MIST),
          "gravity-safeguard": (GRAVITY, SAFEGUARD), "gravity-chant": (GRAVITY, LUCKY_CHANT)}
+BIDE, UPROAR, SPITE, FUTURE_SIGHT, ROAR, MAGNITUDE, RAIN_DANCE = 117, 253, 180, 248, 46, 222, 240
+SHED_SKIN, HYDRATION, PARALYSED, BADLY = 61, 93, 0x40, 0x80
+# A held berry by its item, and the move that gives what it cures.
+BERRIES = {"cheri": (149, 86), "chesto": (150, 147), "pecha": (151, 77), "rawst": (152, 261), "persim": (156, 109), "lum": (157, 86)}
+
+
+def sides(move: int, turns: int, other: int = SPLASH) -> dict:
+	"""`move` for `turns` turns, by the player and by the foe."""
+	return {0: ((move, other),) * turns, 1: ((other, move),) * turns}
+
+
 TURN = 2400   # frames of a turn at most
 GEODUDE = 74
 ARRIVALS = {"pressure": 46, "mold-breaker": 104, "frisk": 119, "anticipation": 107, "forewarn": 108, "drizzle": 2, "sand": 45,
@@ -52,6 +63,12 @@ ARRIVALS = {"pressure": 46, "mold-breaker": 104, "frisk": 119, "anticipation": 1
 CASES = {
 	**{f"in-{name}": (((IN, TACKLE),), ability, {}) for name, ability in ARRIVALS.items()},
 	**{f"kept-{name}": (((IN, SPLASH),), 0, extra) for name, extra in KEEPS.items()},
+	**{f"{name}-{last}-{b}": (sides(move, last, other)[b], 0, {}) for b in (0, 1) for name, move, turns, other in (
+		("magnitude", MAGNITUDE, (1,), SPLASH), ("bide", BIDE, (1, 2, 3), TACKLE), ("uproar", UPROAR, (1, 2, 3, 5), SPLASH),
+		("spite", SPITE, (2,), TACKLE), ("future-sight", FUTURE_SIGHT, (1, 3), SPLASH), ("roar", ROAR, (1,), SPLASH)) for last in turns},
+	**{f"berry-{name}-{b}": (sides(move, 1)[b ^ 1], 0, {(b, ITEM): u16(item)}) for b in (0, 1) for name, (item, move) in BERRIES.items()},
+	**{f"shed-{k}": (((SPLASH, SPLASH),) * k, 0, {(0, ABILITY): bytes([SHED_SKIN]), (0, STATUS): u16(PARALYSED)}) for k in (1, 2, 3)},
+	"hydration": (((RAIN_DANCE, SPLASH),), 0, {(0, ABILITY): bytes([HYDRATION]), (0, STATUS): u16(PARALYSED)}),
 	"in-rocks": (((SPLASH, STEALTH_ROCK), (IN, SPLASH)), 0, {}),
 	"in-rocks-pressure": (((SPLASH, STEALTH_ROCK), (IN, SPLASH)), 46, {}),
 	"in-layer-pressure": (((SPLASH, TOXIC_SPIKES), (IN, SPLASH)), 46, {}),
