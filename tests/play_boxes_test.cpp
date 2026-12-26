@@ -48,6 +48,13 @@ void boxesServed(const rom::Image &image, const apps::PlayOptions &base) {
 	s.y = 854;
 	s.trainerId = kTrainerId;
 	s.party = {member(kTurtwig, 0x8F5A81AF), member(kChimchar, 0x12345678)};
+	// Turtwig's PP Ups, a byte a move: Tackle's 35 PP go to 42 with one in the box, Withdraw's 40 to 64 with three.
+	constexpr std::size_t kPpUpsAt = 0x0C;
+	constexpr std::uint8_t kWithdraw = 110;
+	const std::array<std::uint8_t, 4> kMost{42, 64, 0, 0};
+	s.party[0].section(1)[2] = kWithdraw;
+	s.party[0].section(1)[kPpUpsAt] = 1;
+	s.party[0].section(1)[kPpUpsAt + 1] = 3;
 	auto file = formats::writeSave(blankChip(), s);
 	auto save = file ? formats::readSave(*file) : blank;
 	PT_CHECK(file && save);
@@ -98,6 +105,8 @@ void boxesServed(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(back && back->party.size() == 1 && back->boxes[0] && back->boxes[0]->species() == kTurtwig);
 	if (!back)
 		return;
+	PT_CHECK(back->boxes[0] && back->boxes[0]->pp(0) == kMost[0] && back->boxes[0]->pp(1) == kMost[1] &&
+			 back->boxes[0]->section(1)[kPpUpsAt] == 1 && back->boxes[0]->section(1)[kPpUpsAt + 1] == 3);
 	// From that save, withdraw: A, WITHDRAW takes box 1's first back to the party's end.
 	game = open(1, *back, *out);
 	PT_CHECK(game.has_value());
@@ -109,7 +118,7 @@ void boxesServed(const rom::Image &image, const apps::PlayOptions &base) {
 	press(input::Action::Confirm);
 	const auto &party = (*game)->wild().party;
 	PT_CHECK(errors.empty() && party.size() == 2 && party[1].species == kTurtwig && party[1].hp == party[1].maxHp);
-	PT_CHECK(party[1].level > 0 && party[1].maxHp > 0);
+	PT_CHECK(party[1].level > 0 && party[1].maxHp > 0 && party[1].pp == kMost);
 	press(input::Action::Cancel);
 	press(input::Action::Down);
 	press(input::Action::Confirm);
