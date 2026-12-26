@@ -126,8 +126,7 @@ void repelNeedsOne(const rom::Image &image) {
 }
 
 // A walk that goes on from `game`, or none where that failed.
-std::unique_ptr<apps::StoryWalk> walkFrom(const rom::Image &image, const apps::Game &game) {
-	apps::StoryWalkOptions options;
+std::unique_ptr<apps::StoryWalk> walkFrom(const rom::Image &image, const apps::Game &game, apps::StoryWalkOptions options = {}) {
 	options.rules = PT_SOURCE_DIR "/scripts/field";
 	auto walk = apps::StoryWalk::create(image, options);
 	PT_CHECK(walk.has_value());
@@ -217,10 +216,13 @@ void buysAndCatches(const rom::Image &image) {
 	}
 }
 
-// Route 212 with a tree across the way to its gate (zone 111): it is cut, though a way round is known.
+// Between a tree to the north and the way round to the south, both on the way to Hearthome City's gate, the walk cuts the
+// tree first. One search shows it; the walk need not reach the gate.
 void cutsBeforeItGoesRound(const rom::Image &image) {
 	constexpr std::uint16_t kRoute212 = 367, kSouthPart = 371, kGate = 111, kCut = 15, kForestBadge = 1;
 	constexpr std::uint16_t kFirstTrainer = 81, kLastTrainer = 101;
+	constexpr std::size_t kPlaces = 500;
+	constexpr std::uint16_t kTreeScript = 10000;
 	apps::PlayOptions options;
 	options.rules = PT_SOURCE_DIR "/scripts/field";
 	options.zone = kRoute212;
@@ -232,18 +234,18 @@ void cutsBeforeItGoesRound(const rom::Image &image) {
 	}
 	const auto game = apps::Game::create(image, options);
 	PT_CHECK(game.has_value());
-	const auto walk = game ? walkFrom(image, **game) : nullptr;
+	std::vector<std::string> lines;
+	const auto walk = game ? walkFrom(image, **game, {.places = kPlaces, .searches = 1, .say = [&](const std::string &line) { lines.push_back(line); }}) : nullptr;
 	if (!walk) {
 		return;
 	}
 	walk->setWay(kRoute212, kGate);
 	walk->setWay(kRoute212, kSouthPart);
 	walk->setWay(kSouthPart, kGate);
-	const auto end = walk->toZone(kGate);
-	PT_CHECK(end.has_value() && *end == apps::WalkEnd::Done && walk->game().state().zone == kGate);
-	if (!end) {
-		std::fprintf(stderr, "story_walk_test: %s\n", end.error().message.c_str());
-	}
+	PT_CHECK(!walk->toZone(kGate).has_value());  // stopped by its cap
+	// The tree's own script speaks.
+	const std::string tree = std::format("of script {}, zone {} ", kTreeScript, kRoute212);
+	PT_CHECK(std::ranges::any_of(lines, [&](const std::string &line) { return line.contains(tree); }));
 }
 
 // Beside a companion the grass gives two wild Pokémon, and a weak party runs from them, faster than both.

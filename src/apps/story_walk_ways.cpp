@@ -14,8 +14,6 @@ using sim::Facing;
 constexpr std::array kWays{Facing::Up, Facing::Down, Facing::Left, Facing::Right};
 constexpr int kScoutHold = 16, kScoutFrames = 240;  // frames a direction is held, and a step may take with its warp
 constexpr std::uint32_t kScoutSeed = 0x5C007;
-constexpr std::size_t kMostPlaces = 12000;
-constexpr int kMostSearches = 400;  // of one order: battles and people on the way make it search again
 // Scripts from here on are common ones (game-scripts.md); trainers on the way start one of them each time.
 constexpr std::uint16_t kFirstCommonScript = 2000;
 // What a move clears out of the way, by its look, and the move: a rock (Rock Smash) and a tree (Cut).
@@ -122,7 +120,7 @@ rom::Result<StoryWalk::Found> StoryWalk::search(const Aim &aim) {
 		found.goal = Way{};
 		return found;
 	}
-	while (!open.empty() && from.size() < kMostPlaces) {
+	while (!open.empty() && from.size() < options_.places) {
 		const Place at = open.front();
 		open.pop_front();
 		const std::vector<std::uint8_t> state = std::move(states.at(at));
@@ -288,7 +286,7 @@ StoryWalk::Ended StoryWalk::toZone(std::uint16_t zone) {
 	tried_.clear();
 	hit_.clear();
 	entered_.clear();
-	for (int k = 0; k < kMostSearches; ++k) {
+	for (int k = 0; k < options_.searches; ++k) {
 		if (game_->state().zone == zone) {
 			return WalkEnd::Done;
 		}
@@ -334,7 +332,7 @@ StoryWalk::Ended StoryWalk::toZone(std::uint16_t zone) {
 	}
 	const sim::FieldState &at = game_->state();
 	return std::unexpected(rom::Error{std::format("zone {} is not reached after {} searches, from zone {} at {},{}", zone,
-												  kMostSearches, at.zone, at.x, at.z)});
+												  options_.searches, at.zone, at.x, at.z)});
 }
 
 StoryWalk::Ended StoryWalk::toTile(std::int32_t x, std::int32_t z) {
@@ -342,7 +340,7 @@ StoryWalk::Ended StoryWalk::toTile(std::int32_t x, std::int32_t z) {
 	hit_.clear();
 	entered_.clear();
 	const std::uint16_t zone = game_->state().zone;
-	for (int k = 0; k < kMostSearches; ++k) {
+	for (int k = 0; k < options_.searches; ++k) {
 		if (game_->state().zone != zone) {
 			return std::unexpected(rom::Error{std::format("the way to {},{} left zone {}", x, z, zone)});
 		}
@@ -360,7 +358,7 @@ StoryWalk::Ended StoryWalk::toTile(std::int32_t x, std::int32_t z) {
 			return end;
 		}
 	}
-	return std::unexpected(rom::Error{std::format("{},{} is not reached after {} searches", x, z, kMostSearches)});
+	return std::unexpected(rom::Error{std::format("{},{} is not reached after {} searches", x, z, options_.searches)});
 }
 
 StoryWalk::Ended StoryWalk::step(Facing way) {

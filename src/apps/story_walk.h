@@ -31,6 +31,8 @@ struct StoryWalkOptions {
 	// generators begin at `seed` again.
 	std::filesystem::path save{};
 	std::uint8_t starter = 0;   // the ball picked, 0-2
+	std::size_t places = 12000;  // the most places one search looks at
+	int searches = 400;  // the most of one order: battles and people on the way make it search again
 	std::function<void(const std::string &)> say;  // a line of the walk's log; may be empty
 };
 
