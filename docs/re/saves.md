@@ -861,7 +861,7 @@ The Hall of Fame is extra save block 0, kept outside the two halves: two copies 
 |---|---|
 | `tools/harness/script_fame_chunk.py` | writes made copies over the game's buffer as it loads them and reads command 655's answer |
 | `tools/harness/script_fame_write.py` | runs command 176 with such copies and reads the block as the game writes it |
-| `src/formats/save.cpp` | reads the count (`readFameEntries`) and adds an entry (`addFameEntry`); save_test covers both |
+| `src/formats/save_fame.cpp` | reads the count (`readFameEntries`) and adds an entry (`addFameEntry`); save_test covers both |
 
 The game clear (command 176):
 
@@ -870,7 +870,7 @@ The game clear (command 176):
 2. Unless the count is 9,999 or more: fills the entry at the ring position with the party's members that are not
    eggs, packed from record 0 with the rest zero, and the date; moves the position on, back to 0 after 29; and adds 1
    to the count.
-3. Writes both copies with the loaded copy's counter plus 1 (5 over a loaded 4, below; `src/formats/save.cpp` adds 1).
+3. Writes both copies with the loaded copy's counter plus 1 (5 over a loaded 4, below; `src/formats/save_fame.cpp` adds 1).
 
 `confirmed` by script_fame_write.py, with 387, an egg and 390 in the party:
 
