@@ -4,6 +4,7 @@
 #include <array>
 #include <charconv>
 #include <format>
+#include <iterator>
 #include <limits>
 #include <optional>
 
@@ -41,6 +42,12 @@ StoryWalk::Ended teach(StoryWalk &walk, const Numbers &n) {
 	const auto taught = walk.teach(word(n[0]), byte(n[1]), byte(n[2]));
 	return taught ? StoryWalk::Ended(WalkEnd::Done) : std::unexpected(taught.error());
 }
+// The ball's item, then the species wanted.
+StoryWalk::Ended caught(StoryWalk &walk, const Numbers &n) {
+	std::vector<std::uint16_t> species;
+	std::ranges::transform(n.begin() + 1, n.end(), std::back_inserter(species), word);
+	return walk.catchOne(word(n[0]), species);
+}
 // The way's numbers with no tile, or the exit's tile and the step past it.
 StoryWalk::Ended way(StoryWalk &walk, const Numbers &n) {
 	const std::uint16_t from = word(n[0]);
@@ -58,6 +65,8 @@ constexpr std::array kOrders{
 	Order{"heal", 0, 0, [](StoryWalk &w, const Numbers &) { return w.heal(); }},
 	Order{"train", 1, 1, [](StoryWalk &w, const Numbers &n) { return w.train(byte(n[0])); }},
 	Order{"teach", 3, 3, teach},
+	Order{"buy", 2, 2, [](StoryWalk &w, const Numbers &n) { w.setWish(word(n[0]), word(n[1])); return StoryWalk::Ended(WalkEnd::Done); }},
+	Order{"catch", 2, 5, caught},
 	Order{"ride", 0, 0, [](StoryWalk &w, const Numbers &) { return w.ride(); }},
 	Order{"nurse", 4, 4, [](StoryWalk &w, const Numbers &n) { w.setNurse(spot(n)); return StoryWalk::Ended(WalkEnd::Done); }, true},
 	Order{"grass", 4, 4, [](StoryWalk &w, const Numbers &n) { w.setGrass(spot(n)); return StoryWalk::Ended(WalkEnd::Done); }, true},

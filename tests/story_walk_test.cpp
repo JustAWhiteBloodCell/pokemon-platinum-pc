@@ -18,6 +18,7 @@
 #include "apps/story_goals.h"
 #include "rom_fixture.h"
 #include "sim/eggs.h"
+#include "sim/bag.h"
 #include "sim/map_block.h"
 #include "script/state.h"
 #include "script/state_requests.h"
@@ -103,7 +104,7 @@ void refuses() {
 		 {"", "stretch\n", "goal\n", "to 4\n", "stretch\nto 4\n", "stretch 1\ngoal\n", "stretch\ngoal\n\tto\n",
 		  "stretch\ngoal\n\tto 4 5\n", "stretch\ngoal\n\tto -1\n", "stretch\ngoal\n\tto 65536\n",
 		  "stretch\ngoal\n\tto 4x\n", "stretch\ngoal\n\tto 99999999999999999999\n", "stretch\ngoal\n\tat 1 2 4\n",
-		  "stretch\ngoal\n\tnurse 1 2 3\n", "stretch\ngoal\n\tgate\n", "stretch\ngoal\n\tway 3\n", "stretch\ngoal\n\tway 3 4 5\n", "stretch\ngoal\n\tway 3 4 5 6 7\n", "stretch\ngoal\n\tfly 3\n", "stretch\ngoal flag\n", "stretch\ngoal luck 3\n"}) {
+		  "stretch\ngoal\n\tnurse 1 2 3\n", "stretch\ngoal\n\tgate\n", "stretch\ngoal\n\tway 3\n", "stretch\ngoal\n\tway 3 4 5\n", "stretch\ngoal\n\tway 3 4 5 6 7\n", "stretch\ngoal\n\tbuy 4\n", "stretch\ngoal\n\tcatch 4\n", "stretch\ngoal\n\tfly 3\n", "stretch\ngoal flag\n", "stretch\ngoal luck 3\n"}) {
 		const auto goals = apps::readStoryGoals(text);
 		PT_CHECK(!goals.has_value());
 		if (goals) {
@@ -172,6 +173,77 @@ void hatchesOnTheWay(const rom::Image &image) {
 	PT_CHECK(end.has_value() && *end == apps::WalkEnd::Done);
 	const auto &party = walk->game().wild().party;
 	PT_CHECK(party.size() == 2 && !party[1].egg && walk->passedOver().empty());
+}
+
+// Balls bought at Pastoria City's mart, then one of Route 201's Pokémon caught with them.
+void buysAndCatches(const rom::Image &image) {
+	constexpr std::uint16_t kMart = 121, kRoute201 = 342, kPokeBall = 4, kBalls = 20;
+	apps::PlayOptions options;
+	options.rules = PT_SOURCE_DIR "/scripts/field";
+	options.zone = kMart;
+	options.at = std::array<std::int32_t, 2>{3, 7};
+	options.facing = sim::Facing::Up;
+	options.money = 50000;
+	options.party = {{.species = 387, .level = 6, .defence = 90, .speed = 40, .spDefence = 90, .hp = 90, .maxHp = 90, .moves = {33, 0, 0, 0}, .pp = {35, 0, 0, 0}}};
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	auto walk = game ? walkFrom(image, **game) : nullptr;
+	if (!walk) {
+		return;
+	}
+	walk->setWish(kPokeBall, kBalls);
+	const auto bought = walk->press();
+	const auto balls = [&] { return sim::bag::count(walk->game().wild().bag, walk->game().itemPockets(), kPokeBall).value_or(0); };
+	PT_CHECK(bought.has_value() && *bought == apps::WalkEnd::Done && balls() == kBalls);
+	PT_CHECK(walk->game().wild().money < options.money && walk->passedOver().empty());
+	if (!bought) {
+		std::fprintf(stderr, "story_walk_test: %s\n", bought.error().message.c_str());
+	}
+
+	options.zone = kRoute201;
+	options.at = std::array<std::int32_t, 2>{116, 854};
+	options.bag = walk->game().wild().bag;
+	game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	walk = game ? walkFrom(image, **game) : nullptr;
+	if (!walk) {
+		return;
+	}
+	walk->setGrass({kRoute201, 116, 854, sim::Facing::Right});
+	const auto caught = walk->catchOne(kPokeBall, {396, 399, 401});
+	PT_CHECK(caught.has_value() && *caught == apps::WalkEnd::Done && walk->game().wild().party.size() == 2 && balls() < kBalls);
+	if (!caught) {
+		std::fprintf(stderr, "story_walk_test: %s\n", caught.error().message.c_str());
+	}
+}
+
+// Route 212 with a tree across the way to its gate (zone 111): it is cut, though a way round is known.
+void cutsBeforeItGoesRound(const rom::Image &image) {
+	constexpr std::uint16_t kRoute212 = 367, kSouthPart = 371, kGate = 111, kCut = 15, kForestBadge = 1;
+	constexpr std::uint16_t kFirstTrainer = 81, kLastTrainer = 101;
+	apps::PlayOptions options;
+	options.rules = PT_SOURCE_DIR "/scripts/field";
+	options.zone = kRoute212;
+	options.at = std::array<std::int32_t, 2>{462, 811};
+	options.badges = 1u << kForestBadge;
+	options.party = {{.species = 387, .level = 50, .hp = 150, .maxHp = 150, .moves = {kCut, 0, 0, 0}, .pp = {30, 0, 0, 0}}};
+	for (std::uint16_t trainer = kFirstTrainer; trainer <= kLastTrainer; ++trainer) {
+		PT_CHECK(script::setFlag(options.scripts, static_cast<std::uint16_t>(sim::kFirstBeatenFlag + trainer), true).has_value());
+	}
+	const auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	const auto walk = game ? walkFrom(image, **game) : nullptr;
+	if (!walk) {
+		return;
+	}
+	walk->setWay(kRoute212, kGate);
+	walk->setWay(kRoute212, kSouthPart);
+	walk->setWay(kSouthPart, kGate);
+	const auto end = walk->toZone(kGate);
+	PT_CHECK(end.has_value() && *end == apps::WalkEnd::Done && walk->game().state().zone == kGate);
+	if (!end) {
+		std::fprintf(stderr, "story_walk_test: %s\n", end.error().message.c_str());
+	}
 }
 
 // Beside a companion the grass gives two wild Pokémon, and a weak party runs from them, faster than both.
@@ -289,6 +361,8 @@ void playsFirstStretch(const char *rom) {
 	wakesAtHome(*image);
 	hatchesOnTheWay(*image);
 	runsFromTwo(*image);
+	cutsBeforeItGoesRound(*image);
+	buysAndCatches(*image);
 	waitsForTheBag(*image);
 	apps::StoryWalkOptions options;
 	options.rules = PT_SOURCE_DIR "/scripts/field";

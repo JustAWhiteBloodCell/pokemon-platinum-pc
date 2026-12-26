@@ -87,6 +87,11 @@ public:
 	[[nodiscard]] Ended wait(std::uint32_t frames);
 	// The party's leader to `level` in the grass at `grass`.
 	[[nodiscard]] Ended train(std::uint8_t level);
+	// In that grass until the party has one of `species`: `ball` is thrown at the first met, with no blow before. A species
+	// already in the party is enough.
+	[[nodiscard]] Ended catchOne(std::uint16_t ball, const std::vector<std::uint16_t> &species);
+	// The next mart's clerk sells the walk `item`, until the bag has `count`.
+	void setWish(std::uint16_t item, std::uint16_t count) { wish_ = {item, count}; }
 	// To the nurse and healed; an error if the party is not whole after it.
 	[[nodiscard]] Ended heal();
 	void setNurse(const WalkSpot &nurse) { nurse_ = nurse; }
@@ -150,6 +155,10 @@ private:
 
 	static Place placeOf(const Game &game);
 	bool busy() const;
+	// Walks in the grass at `grass_`, healed when weak, until `done` holds; `what` names it in an error.
+	template <class Done>
+	[[nodiscard]] Ended inGrass(const Done &done, const std::string &what);
+	[[nodiscard]] rom::Result<void> shop();  // buys the wish, if any, and closes the mart
 	[[nodiscard]] rom::Result<void> holds(std::uint16_t item) const;  // an error if the bag has none
 	void say(const std::string &line) const;
 	void note(const std::string &what);
@@ -188,6 +197,9 @@ private:
 	std::optional<WalkSpot> nurse_, grass_;
 	std::set<std::uint16_t> gates_;
 	std::map<std::pair<std::uint16_t, std::uint16_t>, WalkSpot> exits_;  // setWay()'s, by the zones from and to
+	std::optional<std::array<std::uint16_t, 2>> wish_;  // an item and how many the bag is to have
+	std::uint16_t ball_ = 0;                // thrown at a wild one of prey_
+	std::vector<std::uint16_t> prey_;
 	std::string lastScriptError_;
 	std::optional<script::Message> lastShown_;
 	std::map<std::array<std::uint32_t, 4>, double> chances_;  // countGrass's, by what the rule reads

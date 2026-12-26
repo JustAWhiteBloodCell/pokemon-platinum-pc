@@ -352,3 +352,86 @@ stretch  # Pastoria City's gym
 goal badge 3
 	to 122
 	talk 0
+
+stretch  # after the Galactic grunt, Route 210's north part, Celestic Town
+goal flag 259
+	to 120
+	talk 27
+	talk 21
+goal flag 260
+	to 374
+	to 373
+	talk 30
+goal var 0x407C 6
+	to 376
+	at 8 3 u
+	to 336
+	talk 5
+goal  # Route 210 lies up a slope from Route 215: round by Route 212, Hearthome City and Solaceon Town
+	to 373
+	to 376
+	at 8 11 d
+	to 374
+	to 120
+	heal
+	to 120
+	to 121
+	buy 4 20
+	at 3 7 u
+	press
+	to 120
+goal party 3  # one that can learn Surf, from Route 213's grass
+	catch 4 418 422
+	to 120
+goal
+	way 367 111  # Route 212 leads up to Hearthome City, as the town map shows
+	way 111 86
+	to 371
+	to 367
+	to 111
+	to 86
+goal
+	nurse 101 8 6 u
+	way 86 101
+	grass 354 435 725 u
+	heal
+	to 86
+	to 356
+	to 433
+goal
+	nurse 435 8 6 u
+	way 433 435
+	grass 362 561 610 u
+	heal
+	to 433
+goal flag 432
+	to 362
+	talk 19
+goal beat 68  # he turns about; unbeaten he may shut the way, and the way south along the plank leads nowhere
+	to 363
+	at 511 531
+	at 503 530
+	at 500 530
+	at 497 530 l
+	at 496 530 l
+	at 495 530 l
+	talk 9
+goal
+	to 442
+goal
+	nurse 443 8 6 u
+	way 442 443
+	grass 363 485 528 u  # on the town's side of the plank
+	heal
+goal flag 166
+	to 442
+	talk 2
+goal flag 167  # seen the picture: Cyrus comes, and a battle
+	heal
+	to 442
+	to 449
+	at 9 3 u
+	press
+goal var 0x4074 1  # lost, he stays in the ruins until he is beaten
+	to 449
+	talk 1

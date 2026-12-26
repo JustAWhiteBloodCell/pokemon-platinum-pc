@@ -246,7 +246,7 @@ StoryWalk::Ended StoryWalk::tryAnother(const Found &found, const std::string &wh
 	if (next != nullptr) {
 		++tried_[{zone, next->script}];
 		++entered_[tileOf(*next)];
-		say(std::format("  into script {} of zone {}", next->script, zone));
+		say(std::format("  into script {} of zone {} from {},{}", next->script, zone, at.x, at.z));
 		return follow(*next);
 	}
 	return std::unexpected(rom::Error{std::format("{} from zone {} at {},{}", why, zone, at.x, at.z)});
@@ -310,7 +310,15 @@ StoryWalk::Ended StoryWalk::toZone(std::uint16_t zone) {
 			continue;
 		}
 		auto found = search({.zone = hop});
-		while (found && !found->goal && closed.insert(hop).second) {
+		// A rock or a tree that a move clears, or a trainer who looks across the way, comes before the way round: that
+		// may lead back over a ledge.
+		const auto barred = [&](const Found &by) {
+			const std::uint16_t here = game_->state().zone;
+			return std::ranges::any_of(by.barriers, [&](const auto &b) { return hit_[{here, b.first}] < kClearTries; }) ||
+				   (std::ranges::contains(by.scripts, sim::kSightScript, &Way::script) &&
+					tried_[{here, sim::kSightScript}] < kCommonScriptTries);
+		};
+		while (found && !found->goal && !barred(*found) && closed.insert(hop).second) {
 			hop = nextZone(zone, closed);
 			if (!closed.contains(hop)) {
 				found = search({.zone = hop});

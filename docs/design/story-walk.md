@@ -80,8 +80,8 @@ try. Its second row counts from the new game to the end, without the battles aft
 Seeds 2 to 5 were played with the old choice up to there; from stretch 19 on all five have the new one.
 
 **Passed over: two rules, both on seed 1.** In that double battle, a stage lowered on a battler with Hyper Cutter; play
-has the game's own rule since 1c816254. On Route 214, Speed Boost on the turn its holder switched in, which is not
-measured yet. The lost tries of Route 215 met four more: two moves at a foe whose type they cannot touch, Metronome
+has the game's own rule since 1c816254. On Route 214, Speed Boost on the turn its holder switched in, which play has
+since 4b51f44d. The lost tries of Route 215 met four more: two moves at a foe whose type they cannot touch, Metronome
 calling a move with no handler, and Struggle in a double battle.
 
 **Lost and trained before each gym.** After a loss the walk trains two levels. Lost in each stretch that ends in a gym's
@@ -178,10 +178,11 @@ game's to come. So a way is picked by the ground alone, and the walk meets what 
 The report counts the steps on tiles that meet wild Pokémon, the battles they began, and how many the engine's encounter
 gate gives on average for the same steps. The two should be about equal.
 
-A step that starts a script ends a way. If no way leads to the goal, the walk goes into the nearest script, as a
-player walks into a scene, and searches again: first one it has entered least often from its tile, then the nearest.
-The nearest alone went to and fro at Eterna Forest's entrance, where the companion joins and leaves. Before a script
-it clears a rock or a tree away, if a member knows Rock Smash or Cut. Each zone it sees behind an edge or a warp is
+A step that starts a script ends a way. If no way leads to the goal, the walk goes into the nearest script, as a player
+walks into a scene, and searches again: first one it has entered least often from its tile, then the nearest. The
+nearest alone went to and fro at Eterna Forest's entrance, where the companion joins and leaves. Before a script, and
+before a way round through other zones, it clears a rock or a tree away, if a member knows Rock Smash or Cut. Before a
+way round it also goes past a trainer who looks across the way. Each zone it sees behind an edge or a warp is
 remembered, so that it finds its way back from where a lost battle wakes it.
 
 On the Bicycle the walk goes from tile to tile without letting the pad go. Cycling Road pulls a rider who does.
@@ -216,6 +217,8 @@ goal's first one. Then the game and the ways known are put back. What it cannot 
 | `heal`, `train LEVEL` | to the nurse; in the grass until the leader has the level |
 | `nurse ZONE X Z WAY`, `grass ZONE X Z WAY` | where these are from now on |
 | `teach ITEM MEMBER SLOT` | a TM or HM from the bag |
+| `buy ITEM COUNT` | the next mart sells the walk the item, until the bag has so many; `at` and `press` go to the clerk |
+| `catch BALL SPECIES...` | in the grass until the party has one of the species; the ball is thrown at the first met |
 | `ride` | gets on the Bicycle |
 | `gate ZONE` | from now on gets on the Bicycle before it enters this zone |
 | `way FROM TO [X Z WAY]` | a way between two zones, as the town map shows it, known from now on; with a tile, by that tile and the step past it |
@@ -226,7 +229,8 @@ Numbers only, no text of the game.
 
 Battles and screens are answered through `Game`'s calls, not through the drawn screens and their keys, so a fault of a
 screen does not show here. A choice box takes its first answer, SHIFT's question a no, and a Pokémon that hatches gets
-no nickname. A shop is closed with nothing bought, which the report lists, so there are no bought Potions or Balls.
+no nickname. A shop the list names no purchase for is closed with nothing bought, which the report lists; no Potion is
+bought or used.
 
 The way through a puzzle is in the list, not found by the walk: in Veilstone City's gym each bag to push, from which
 tile and which way. The walk waits while a bag slides.

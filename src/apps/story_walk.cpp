@@ -198,9 +198,7 @@ Result<bool> StoryWalk::answerScreen() {
 		return answered(g.nameMember({}));
 	}
 	if (s.shop) {
-		note("a shop closed, nothing bought");
-		g.closeShop();
-		return true;
+		return answered(shop());
 	}
 	if (s.goodsShop) {
 		note("a shop closed, nothing bought");
@@ -246,7 +244,8 @@ Result<void> StoryWalk::frame(const sim::FieldInput &input, bool confirm, bool h
 	if (game_->box().shown != lastShown_) {
 		lastShown_ = game_->box().shown;
 		if (lastShown_) {
-			say(std::format("    message {}:{} of script {}", lastShown_->bank, lastShown_->index, game_->scripts().number));
+			say(std::format("    message {}:{} of script {}, zone {} at {},{}", lastShown_->bank, lastShown_->index, game_->scripts().number,
+							at.zone, at.x, at.z));
 		}
 	}
 	if (game_->scriptError() != lastScriptError_) {
@@ -402,9 +401,9 @@ StoryWalk::Ended StoryWalk::heal() {
 	return whole ? Ended(WalkEnd::Done) : std::unexpected(Error{"the nurse did not heal the party"});
 }
 
-StoryWalk::Ended StoryWalk::train(std::uint8_t level) {
-	const auto trained = [&] { return !game_->wild().party.empty() && game_->wild().party.front().level >= level; };
-	if (trained()) {
+template <class Done>
+StoryWalk::Ended StoryWalk::inGrass(const Done &done, const std::string &what) {
+	if (done()) {
 		return WalkEnd::Done;
 	}
 	if (!grass_) {
@@ -412,7 +411,7 @@ StoryWalk::Ended StoryWalk::train(std::uint8_t level) {
 	}
 	const WalkSpot grass = *grass_;
 	int dry = 0;
-	for (int k = 0; k < kTrainSteps && !trained(); ++k) {
+	for (int k = 0; k < kTrainSteps && !done(); ++k) {
 		const std::uint32_t before = tally_.battles;
 		const auto went = [&]() -> Ended {
 			if (const auto to = toZone(grass.zone); !to || *to != WalkEnd::Done) {
@@ -437,8 +436,41 @@ StoryWalk::Ended StoryWalk::train(std::uint8_t level) {
 													 grass.z, grass.zone)});
 		}
 	}
-	return trained() ? Ended(WalkEnd::Done)
-					 : std::unexpected(Error{std::format("level {} is not reached in {} steps", level, kTrainSteps)});
+	return done() ? Ended(WalkEnd::Done) : std::unexpected(Error{std::format("{} in {} steps", what, kTrainSteps)});
+}
+
+StoryWalk::Ended StoryWalk::train(std::uint8_t level) {
+	return inGrass([&] { return !game_->wild().party.empty() && game_->wild().party.front().level >= level; },
+				   std::format("level {} is not reached", level));
+}
+
+StoryWalk::Ended StoryWalk::catchOne(std::uint16_t ball, const std::vector<std::uint16_t> &species) {
+	ball_ = ball;
+	prey_ = species;
+	const auto caught = inGrass(
+		[&] {
+			return std::ranges::any_of(game_->wild().party, [&](const sim::battle::Battler &member) {
+				return !member.egg && std::ranges::contains(species, member.species);
+			});
+		},
+		"none is caught");
+	prey_.clear();
+	return caught;
+}
+
+Result<void> StoryWalk::shop() {
+	Result<void> done;
+	if (const auto wish = std::exchange(wish_, std::nullopt); !wish) {
+		note("a shop closed, nothing bought");
+	} else if (const auto held = sim::bag::count(game_->wild().bag, game_->itemPockets(), (*wish)[0]); !held) {
+		done = std::unexpected(held.error());
+	} else if (*held < (*wish)[1]) {
+		if (const auto sold = game_->buy((*wish)[0], static_cast<std::uint16_t>((*wish)[1] - *held)); !sold) {
+			done = std::unexpected(sold.error());
+		}
+	}
+	game_->closeShop();
+	return done;
 }
 
 Result<void> StoryWalk::canTrain(std::optional<std::uint16_t> next) {

@@ -114,6 +114,9 @@ Result<void> StoryWalk::fight() {
 		if (run) {
 			choices.push_back({.kind = sim::wild::Choice::Kind::Run});
 		}
+		if (wild.trainer == 0 && std::ranges::contains(prey_, foe.species) && holds(ball_)) {
+			choices.insert(choices.begin(), {.kind = sim::wild::Choice::Kind::Item, .item = ball_});
+		}
 		std::array<std::uint8_t, 4> slots{0, 1, 2, 3};
 		std::ranges::stable_sort(slots, std::greater{}, [&](std::uint8_t slot) { return score(me, foe, slot); });
 		if (score(me, foe, slots[0]) <= 0) {
