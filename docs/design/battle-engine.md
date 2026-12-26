@@ -30,6 +30,7 @@ These live under `src/sim/battle/`. Each module depends only on the ones before 
 |---|---|
 | `constants.h` | Named effect ids (`Effect`), stages, status and condition bits, abilities and types the engine reads, odds and denominators, move targets |
 | `ai_constants.h` | The trainer AI's flags and scores (included by `constants.h`) |
+| `move_ids.h` | The moves the engine knows by number (included by `constants.h`) |
 | `state` | `Battler`, `BattleState`, `Choice`, `TurnInput`, `Turn`, `Action`; save and load |
 | `data` | `Data` and `readData`: move records, the type table, species, trainers, rates |
 | `play_on` | What a turn does in play where a rule is not measured (Playing on, below) |

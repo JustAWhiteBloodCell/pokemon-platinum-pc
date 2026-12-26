@@ -54,6 +54,20 @@ struct Sky {
 constexpr std::array kSkies{Sky{Weather::Rain, 801, 2044, 70, 208, 803}, Sky{Weather::Sand, 805, 2022, 52, 172, 806},
 							Sky{Weather::Sun, 808, 1532, 53, 200, 809}, Sky{Weather::Hail, 811, 2052, 80, 258, 812}};
 
+// What lasted some turns on a side, or on both: its line as it is over, for the player's side and the foes'.
+struct RunsOut {
+	sim::battle::MoveId move;
+	std::uint16_t line;
+	bool named = true;  // the line says the move's name
+	bool sided = true;
+};
+constexpr std::array kRunOut{
+	RunsOut{sim::battle::MoveId::Reflect, 288},         RunsOut{sim::battle::MoveId::LightScreen, 288},
+	RunsOut{sim::battle::MoveId::Mist, 288},            RunsOut{sim::battle::MoveId::Safeguard, 203, false},
+	RunsOut{sim::battle::MoveId::Tailwind, 1232, false}, RunsOut{sim::battle::MoveId::LuckyChant, 1085, false},
+	RunsOut{sim::battle::MoveId::Gravity, 1004, false, false},
+};
+
 // A curse, roots, a hold and Leech Seed show their animation first, `length` frames long.
 struct Animation {
 	std::array<Heard, 4> sounds;  // number 0: no more
@@ -93,6 +107,10 @@ public:
 			if (sky != kSkies.end()) {
 				rage(*sky, step.kind == Kind::WeatherOn);
 			}
+			return;
+		}
+		if (step.kind == Kind::Over) {
+			runOut(step);
 			return;
 		}
 		if (step.kind == Kind::Gains) {
@@ -196,6 +214,18 @@ private:
 			return;
 		}
 		animated(held->animation, said(kHeldLine, step.battler, kAnimatedBarAt, {.move = step.move}), step);
+	}
+	void runOut(const Turn::EndStep &step) {
+		const auto *ends = std::ranges::find(kRunOut, static_cast<sim::battle::MoveId>(step.move), &RunsOut::move);
+		if (ends == kRunOut.end()) {
+			return;
+		}
+		Beat named{.move = ends->named ? step.move : std::uint16_t{0}};
+		Beat out = line(text_, pacing_, kBattleBank, static_cast<std::uint16_t>(ends->line + (ends->sided ? step.battler % 2u : 0u)),
+						step.battler, kStays, ends->named ? secondBuffer(named, text_).size() : 0);
+		out.move = named.move;
+		out.moveFirst = ends->named;
+		s_.beats.push_back(out);
 	}
 	void rage(const Sky &sky, bool goesOn) {
 		if (!goesOn) {

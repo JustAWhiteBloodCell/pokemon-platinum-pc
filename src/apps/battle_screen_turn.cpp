@@ -534,10 +534,14 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		tellBegun(teller, action, data, hp);
 		tellStages(teller, action, stays, animate);
 		tellGiven(teller, action, hp);
+		const bool costFall = tellTouchLosses(teller, turn, static_cast<std::size_t>(&action - turn.actions.data()), hp);
 		eat(self);
 		eat(other);
 		if (hp[other] == 0) {
 			tellFall(teller, other);
+		}
+		if (costFall) {
+			tellFall(teller, self);
 		}
 		tellSpent(teller, action, hp);
 		if (hp[other] == 0) {

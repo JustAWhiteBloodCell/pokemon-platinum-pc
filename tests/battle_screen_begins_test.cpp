@@ -104,12 +104,65 @@ void costs() {
 	PT_CHECK((falls.lines == Lines{279, 30}) && falls.drains == Lines{0} && blast.lines == Lines{30} && blast.drains == Lines{0});
 }
 
+// A hit a substitute takes says so and drains no HP; one that ends it then says that too.
+void decoys() {
+	auto d = data();
+	const auto state = battle(sim::battle::Kind::Wild);
+	const auto words = text();
+	const apps::Pacing pacing;
+	const auto lines = [&](std::uint8_t by, Action::Decoy decoy, std::uint32_t factor = 100) {
+		apps::BattleScreen s = apps::openBattle(state, d, words, {});
+		s.beats.clear();
+		std::array<std::uint16_t, 2> hp{state.battlers[0].hp, state.battlers[1].hp};
+		const auto before = hp;
+		apps::battle_parts::tellHit(apps::battle_parts::tellerOf(s, words, pacing),
+									{.battler = by, .target = static_cast<std::uint8_t>(by ^ 1), .hit = true, .decoy = decoy}, factor, hp, [] {});
+		Lines out;
+		for (const Beat &b : s.beats) {
+			PT_CHECK(b.kind != Beat::Kind::Drain);
+			if (b.kind == Beat::Kind::Line) {
+				out.push_back(b.entry);
+			}
+		}
+		PT_CHECK(hp == before);
+		return out;
+	};
+	PT_CHECK(lines(1, Action::Decoy::Hit) == Lines{354} && lines(0, Action::Decoy::Hit) == Lines{355});
+	PT_CHECK((lines(0, Action::Decoy::Gone) == Lines{355, 358} && lines(1, Action::Decoy::Hit, 200) == Lines{354, 780}));
+}
+
+// Rough Skin's and Aftermath's cost, told of the holder and the mover; true at the mover's last HP.
+void touches() {
+	auto d = data();
+	const auto state = battle(sim::battle::Kind::Trainer);
+	const auto words = text();
+	const apps::Pacing pacing;
+	const auto cost = [&](std::uint8_t mover, sim::battle::Ability ability, std::uint16_t left) {
+		apps::BattleScreen s = apps::openBattle(state, d, words, {});
+		s.beats.clear();
+		std::array<std::uint16_t, 2> hp{state.battlers[0].hp, state.battlers[1].hp};
+		sim::battle::Turn turn;
+		turn.touchLosses.push_back({.action = 1, .battler = mover, .by = static_cast<std::uint8_t>(mover ^ 1),
+									.ability = std::to_underlying(ability), .hp = left});
+		const auto teller = apps::battle_parts::tellerOf(s, words, pacing);
+		PT_CHECK(!apps::battle_parts::tellTouchLosses(teller, turn, 0, hp) && s.beats.empty());
+		PT_CHECK(apps::battle_parts::tellTouchLosses(teller, turn, 1, hp) == (left == 0));
+		PT_CHECK(s.beats.size() == 2 && s.beats[0].kind == Beat::Kind::Drain && s.beats[0].side == mover && s.beats[0].hp == left);
+		PT_CHECK(hp[mover] == left && s.beats[1].ability == std::to_underlying(ability) && s.beats[1].other == mover);
+		return s.beats[1].entry;
+	};
+	PT_CHECK(cost(0, sim::battle::Ability::RoughSkin, 5) == 677 && cost(1, sim::battle::Ability::RoughSkin, 5) == 674);
+	PT_CHECK(cost(0, sim::battle::Ability::Aftermath, 0) == 1104 && cost(1, sim::battle::Ability::Aftermath, 5) == 1101);
+}
+
 }  // namespace
 
 void begun() {
 	begins();
 	holds();
 	costs();
+	decoys();
+	touches();
 }
 
 }  // namespace pt::battle_screen_test

@@ -435,6 +435,9 @@ struct Action {
 	bool holds = false;          // the target's hold began with it (battle-moves.md, Wrap and Bind)
 	bool spent = false;          // the user's HP went into it whole (Self-Destruct, Memento), and this is its last action
 	std::vector<Blow> blows{};   // a multi-hit move's strikes, in order
+	// Whether a substitute took the hit, and faded by it.
+	enum class Decoy : std::uint8_t { None, Hit, Gone };
+	Decoy decoy = Decoy::None;
 	std::uint16_t told = 0;      // what its line names: Disable's, Mimic's or Sketch's move, Stockpile's count, Worry Seed's ability
 	bool operator==(const Action &) const = default;
 };
@@ -453,6 +456,15 @@ struct Halt {
 	std::uint16_t hp = 0;               // HurtsItself: what it has left
 	std::uint8_t other = kNoBattler;    // InLove: with whom
 	bool operator==(const Halt &) const = default;
+};
+
+// HP a mover lost to the ability of who it touched, Rough Skin or Aftermath, for the screen.
+struct TouchLoss {
+	std::size_t action = 0;  // the place in Turn::actions of the move that touched
+	std::uint8_t battler = 0, by = 0;
+	std::uint8_t ability = 0;
+	std::uint16_t hp = 0;    // what it has left
+	bool operator==(const TouchLoss &) const = default;
 };
 
 // A place in a species' learnset, which a level-up goes through: the moves of `level`, from entry `entry` on.
@@ -485,6 +497,7 @@ struct Turn {
 	std::optional<Choice> partner{};  // a multi battle's battler 2, as the AI chose; input.player[1] is not read
 	std::vector<Action> actions;  // the moves used, in order; a battler that did not move has none
 	std::vector<Halt> halts;
+	std::vector<TouchLoss> touchLosses{};
 	// By battler: its HP as the turn's moves began (battle-moves.md, Assurance).
 	std::array<std::uint16_t, 4> opened{};
 	std::array<bool, 4> fullyParalysed{};  // by battler (battle.md, Paralysis)
@@ -598,9 +611,10 @@ struct Turn {
 		// WeatherOn: `weather` goes on, before it hurts anyone; WeatherOff: it stops. Gains: a trainer's Pokémon fell in the
 		// steps before it, with a member left, and gives its experience here: `battler`, the fighter, has the HP it left.
 		// DryLoss and DryGain: Dry Skin in sun and in rain; LetGo: a hold ends; Perish: `count` is told, and at 0 it falls.
+		// Over: what `move` began is over, on battler `battler`'s side.
 		enum class Kind : std::uint8_t {
 			WeatherOn, WeatherOff, Gains, Wish, Sand, Hail, DryLoss, DryGain, Ring, Roots, Berry, Seed, Poison, Burn, Curse,
-			Hold, LetGo, Perish,
+			Hold, LetGo, Perish, Over,
 		};
 		Kind kind = Kind::WeatherOn;
 		std::uint8_t battler = 0;
@@ -609,7 +623,7 @@ struct Turn {
 		std::uint8_t gainer = kNoBattler;     // Seed: who it feeds
 		std::uint16_t gainerHp = 0;           // and their HP after it
 		std::uint8_t weather = 0;             // WeatherOn, WeatherOff: a Weather
-		std::uint16_t move = 0;               // Hold, LetGo: the move that holds
+		std::uint16_t move = 0;               // Hold, LetGo: the move that holds; Over
 		std::uint8_t count = 0;               // Perish: before it falls
 		bool operator==(const EndStep &) const = default;
 	};

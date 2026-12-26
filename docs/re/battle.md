@@ -806,8 +806,10 @@ battler half that, at least 1: Abilities), with no draw of its own.
 
 1. The battlers are sorted by speed anew as the moves are over (Speed), so a battler that Agility made the faster goes
    first though it moved second; at equal speeds that sort's own draw decides, not the turn's order.
-2. The weather's loss comes first, for one battler after the other in that order.
-3. Then each battler runs all its steps before the next one begins: Aqua Ring's gain, Leech Seed, poison or the burn,
+2. What lasts some turns on a side runs out first (battle-moves.md, Reflect and Light Screen, The countdown), then the
+   weather goes on or stops.
+3. The weather's loss comes next, for one battler after the other in that order.
+4. Then each battler runs all its steps before the next one begins: Aqua Ring's gain, Leech Seed, poison or the burn,
    the curse.
 
 | Case | What happens |

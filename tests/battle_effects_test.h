@@ -59,5 +59,7 @@ void uTurnFaint();
 void lastMoveEnds();
 void thickFat();
 void shownAbility();
+void toldToScreen();
+void runsOut();
 void haltsKept();
 void outcomesKept();

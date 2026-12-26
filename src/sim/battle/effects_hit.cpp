@@ -615,12 +615,14 @@ bool absorb(Context &c, std::uint8_t target, Action &a) {
 
 // A hit at a substitute: it takes the damage, up to its HP, and fades at 0; the battler behind it is
 // untouched, and no after-hit effect or touch follows (battle-moves.md, Substitute).
-void hitSubstitute(BattleState &s, std::uint8_t target, std::uint16_t damage) {
+Action::Decoy hitSubstitute(BattleState &s, std::uint8_t target, std::uint16_t damage) {
 	std::uint16_t &left = s.substitute[target];
 	left = static_cast<std::uint16_t>(left - std::min(left, damage));
-	if (left == 0) {
-		s.battlers[target].condition &= ~kSubstitute;
+	if (left != 0) {
+		return Action::Decoy::Hit;
 	}
+	s.battlers[target].condition &= ~kSubstitute;
+	return Action::Decoy::Gone;
 }
 
 Result<void> hitOne(Context &c, std::uint8_t target) {
@@ -702,7 +704,7 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 			return std::unexpected(d.error());
 		}
 		if (behindSubstitute(s, c.who, target)) {
-			hitSubstitute(s, target, *d);
+			a.decoy = hitSubstitute(s, target, *d);
 			if (m.effect == Effect::Struggle) {  // the cost is paid here too: not measured
 				if (auto r = struggleCost(c, target, a); !r) {
 					return r;

@@ -153,13 +153,62 @@ void blow(const StageTeller &teller, std::uint8_t b, const sim::battle::Blow &bl
 	}
 }
 
+// The substitute of battler `b` took the hit: its line, and as it fades its animation and another, both of which wait for
+// the player.
+constexpr std::uint16_t kDecoyHit = 354, kDecoyGone = 357, kFades = 1984, kReturns = 1983;
+constexpr std::uint32_t kFadesToReturns = 72, kReturnsToLine = 36;
+void tellDecoy(const StageTeller &teller, std::uint8_t b, sim::battle::Action::Decoy decoy, std::uint32_t factor) {
+	const auto waiting = [&](std::uint16_t entry) {
+		say(teller, {.entry = static_cast<std::uint16_t>(entry + teller.form(b)), .side = b});
+		teller.beats.back().frames = teller.beats.back().out + teller.pacing.waited;
+	};
+	teller.beats.push_back(hitSound(factor, b));
+	teller.beats.push_back(wait(teller.pacing.afterDrain));
+	waiting(kDecoyHit);
+	if (decoy != sim::battle::Action::Decoy::Gone) {
+		return;
+	}
+	if (teller.scene()) {
+		teller.beats.push_back(sound(kFades, panOf(b)));
+		teller.beats.push_back(wait(kFadesToReturns));
+		teller.beats.push_back(sound(kReturns, panOf(b)));
+		teller.beats.push_back(wait(kReturnsToLine));
+	}
+	waiting(kDecoyGone);
+}
+
+// The line of an ability that cost the mover HP: its holder, then the mover, seven forms.
+struct Cost {
+	sim::battle::Ability ability;
+	std::uint16_t line;
+};
+constexpr std::array kCosts{Cost{sim::battle::Ability::RoughSkin, 672}, Cost{sim::battle::Ability::Aftermath, 1099}};
+
 }  // namespace
+
+bool tellTouchLosses(const StageTeller &teller, const sim::battle::Turn &turn, std::size_t at, std::span<std::uint16_t> hp) {
+	bool fell = false;
+	for (const sim::battle::TouchLoss &loss : turn.touchLosses) {
+		const auto *cost = std::ranges::find(kCosts, static_cast<sim::battle::Ability>(loss.ability), &Cost::ability);
+		if (loss.action != at || loss.battler >= hp.size() || cost == kCosts.end()) {
+			continue;
+		}
+		bar(teller, hp, loss.battler, loss.hp);
+		say(teller, {.entry = static_cast<std::uint16_t>(cost->line + pairForm(teller.form(loss.by), teller.form(loss.battler))),
+					 .side = loss.by, .ability = loss.ability, .other = loss.battler});
+		fell = loss.hp == 0;
+	}
+	return fell;
+}
 
 void tellHit(const StageTeller &teller, const sim::battle::Action &action, std::uint32_t factor, std::span<std::uint16_t> hp,
 			 const std::function<void()> &animate) {
 	const std::uint8_t b = action.target;
 	if (b >= hp.size()) {
 		return;
+	}
+	if (action.decoy != sim::battle::Action::Decoy::None) {
+		tellDecoy(teller, b, action.decoy, factor);
 	}
 	if (action.damage > 0 && action.blows.empty()) {
 		blow(teller, b, {.damage = action.damage, .critical = action.critical}, factor, hp);
@@ -172,7 +221,7 @@ void tellHit(const StageTeller &teller, const sim::battle::Action &action, std::
 	}
 	if (factor == 0) {
 		say(teller, {.entry = static_cast<std::uint16_t>(kNoEffect + teller.form(b)), .side = b});
-	} else if (action.damage > 0 && factor != kPlain) {
+	} else if ((action.damage > 0 || action.decoy != sim::battle::Action::Decoy::None) && factor != kPlain) {
 		say(teller, {.entry = factor > kPlain ? kSuper : kNotVery, .side = b});
 	}
 	if (!action.blows.empty()) {

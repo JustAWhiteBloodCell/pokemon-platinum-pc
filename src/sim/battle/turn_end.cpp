@@ -43,6 +43,27 @@ void tell(Turn &turn, const BattleState &state, Turn::EndStep::Kind kind, std::u
 	turn.ends.push_back({.kind = kind, .battler = b, .hp = state.battlers[b].hp});
 }
 
+// What lasts some turns on a side runs out, first of all at the turn's end, a kind for both sides before the next
+// (battle-moves.md, Reflect and Light Screen).
+void sidesRunOut(BattleState &state, Turn &turn) {
+	const auto falls = [&](std::uint8_t &left, std::uint8_t side, MoveId move) {
+		if (left != 0 && --left == 0) {
+			turn.ends.push_back({.kind = EndKind::Over, .battler = side, .move = raw(move)});
+		}
+	};
+	for (const auto &[kind, move] : {std::pair{kReflect, MoveId::Reflect}, std::pair{kLightScreen, MoveId::LightScreen}}) {
+		for (std::uint8_t side = 0; side < kSides; ++side) {
+			falls(state.screens[side][kind], side, move);
+		}
+	}
+	for (const auto &[lasting, move] : {std::pair{&BattleState::mist, MoveId::Mist}, std::pair{&BattleState::safeguard, MoveId::Safeguard},
+	                                    std::pair{&BattleState::tailwind, MoveId::Tailwind}, std::pair{&BattleState::chant, MoveId::LuckyChant}}) {
+		for (std::uint8_t side = 0; side < kSides; ++side) {
+			falls((state.*lasting)[side], side, move);
+		}
+	}
+}
+
 Result<void> drySkinStep(BattleState &state, Weather w, const Data &data, Turn &turn, std::span<const std::uint8_t> order) {
 	for (const std::uint8_t b : order) {
 		Battler &x = state.battlers[b];
@@ -322,6 +343,7 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 			}
 		}
 	}
+	sidesRunOut(state, turn);
 	// Wish's heal, by place, before the weather's step (battle-moves.md, Wish): the battler there now heals; a
 	// fainted one does not, and the wish ends.
 	for (std::uint8_t b = 0; b < state.count; ++b) {
@@ -475,28 +497,6 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 			}
 		}
 	}
-	for (auto &side : state.screens) {  // battle-moves.md, Reflect and Light Screen
-		for (std::uint8_t &left : side) {
-			if (left != 0) {
-				--left;
-			}
-		}
-	}
-	for (std::uint8_t &left : state.mist) {  // after the screens, before Safeguard (battle-moves.md, Mist)
-		if (left != 0) {
-			--left;
-		}
-	}
-	for (std::uint8_t &left : state.safeguard) {  // after the screens (battle-moves.md, Safeguard)
-		if (left != 0) {
-			--left;
-		}
-	}
-	for (std::uint8_t &left : state.tailwind) {  // `guess`: after Safeguard (battle-moves.md, Tailwind)
-		if (left != 0) {
-			--left;
-		}
-	}
 	// Encore's count (battle-moves.md, Encore): 0 when its move left the slot or ran out of PP; at 0 the next
 	// end frees it.
 	for (std::uint8_t b = 0; b < state.encored.size(); ++b) {
@@ -543,13 +543,8 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 			--left;
 		}
 	}
-	if (state.gravity != 0) {  // battle-moves.md, Gravity
-		--state.gravity;
-	}
-	for (std::uint8_t &left : state.chant) {
-		if (left != 0) {
-			--left;
-		}
+	if (state.gravity != 0 && --state.gravity == 0) {  // battle-moves.md, Gravity
+		turn.ends.push_back({.kind = EndKind::Over, .move = raw(MoveId::Gravity)});
 	}
 	if (auto r = uproarStep(state, data, turn); !r) {
 		return r;

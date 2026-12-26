@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "sim/battle/ai_constants.h"
+#include "sim/battle/move_ids.h"
 
 // The numbers the battle engine reads, by name (docs/design/battle-engine.md, Constants). What each one means in the
 // game, and how it was measured, is in docs/re/battle.md.
@@ -375,60 +376,6 @@ enum class Type : std::uint8_t {
 	Dark = 17,
 	Typeless = 0xFF,  // confusion's hit on itself
 };
-
-// Moves the engine names (moves.md: move ids).
-enum class MoveId : std::uint16_t {
-	SonicBoom = 49,
-	GyroBall = 360,
-	TrickRoom = 433,
-	Earthquake = 89,
-	Magnitude = 222,
-	Blizzard = 59,
-	Transform = 144,
-	Mimic = 102,
-	Sketch = 166,
-	MirrorMove = 119,
-	Encore = 227,
-	Struggle = 165,
-	SeismicToss = 69,
-	NightShade = 101,
-	FutureSight = 248,
-	HelpingHand = 270,
-	SleepTalk = 214,
-	Acupressure = 367,
-	Tailwind = 366,
-	Roar = 46,
-	Whirlwind = 18,
-	Snore = 173,
-	Imprison = 286,
-	DoomDesire = 353,
-	Discharge = 435,
-	Surf = 57,
-	Protect = 182,
-	Endure = 203,
-	Detect = 197,
-	Growl = 45,
-	Sing = 47,
-	Supersonic = 48,
-	Screech = 103,
-	Uproar = 253,
-	HyperVoice = 304,
-	MetalSound = 319,
-	GrassWhistle = 320,
-	BugBuzz = 405,
-	Chatter = 448,
-};
-
-// Soundproof (battle.md, Abilities): the sound moves it blocks, and the trainer AI's list, which leaves out
-// Hyper Voice.
-inline constexpr std::array kSoundMoves{
-	MoveId::Growl,      MoveId::Roar,         MoveId::Sing,       MoveId::Supersonic,
-	MoveId::Screech,    MoveId::Snore,        MoveId::Uproar,     MoveId::MetalSound,
-	MoveId::GrassWhistle, MoveId::HyperVoice, MoveId::BugBuzz,    MoveId::Chatter};
-inline constexpr std::array kAiSoundMoves{
-	MoveId::Growl,      MoveId::Roar,         MoveId::Sing,       MoveId::Supersonic,
-	MoveId::Screech,    MoveId::Snore,        MoveId::Uproar,     MoveId::MetalSound,
-	MoveId::GrassWhistle, MoveId::BugBuzz,    MoveId::Chatter};
 
 // A move record's target field (moves.md): one chosen battler, both foes, every battler but the user, the user, or
 // the user's side, or one the move picks.

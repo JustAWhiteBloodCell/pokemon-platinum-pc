@@ -194,6 +194,22 @@ void levels() {
 			 s.beats.front().stats == turn.gain->stats[1]);
 }
 
+// What runs out on a side: a screen's line has its move's name first, the others their own words.
+void sidesRunOut() {
+	const auto state = battle(sim::battle::Kind::Trainer);
+	const auto over = [&](std::uint16_t move, std::uint8_t side) {
+		sim::battle::Turn turn;
+		turn.ends = {{.kind = Step::Kind::Over, .battler = side, .move = move}};
+		const auto s = ended(state, turn, state);
+		const auto line = std::ranges::find(s.beats, K::Line, &Beat::kind);
+		PT_CHECK(line != s.beats.end() && line->moveFirst == (line->entry == 288 || line->entry == 289) &&
+				 line->move == (line->moveFirst ? move : 0));
+		return line != s.beats.end() ? line->entry : std::uint16_t{0};
+	};
+	PT_CHECK(over(115, 0) == 288 && over(113, 1) == 289 && over(54, 0) == 288 && over(219, 0) == 203 && over(219, 1) == 204);
+	PT_CHECK(over(366, 0) == 1232 && over(366, 1) == 1233 && over(381, 1) == 1086 && over(356, 0) == 1004);
+}
+
 void inADouble() {
 	auto state = battle(sim::battle::Kind::Trainer);
 	state.count = sim::battle::kDoubleCount;
@@ -218,6 +234,7 @@ void turnsEnd() {
 	named();
 	falls();
 	levels();
+	sidesRunOut();
 	inADouble();
 }
 

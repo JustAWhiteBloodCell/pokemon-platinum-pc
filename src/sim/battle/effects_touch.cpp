@@ -138,11 +138,19 @@ Result<void> sporingTouch(Context &c, std::uint8_t target) {
 	return {};
 }
 
+// The mover loses `loss` HP to the ability of `holder`, which it touched.
+void loseTo(Context &c, std::uint8_t holder, std::uint16_t loss) {
+	Battler &self = c.state.battlers[c.who];
+	self.hp = static_cast<std::uint16_t>(self.hp - loss);
+	c.turn.touchLosses.push_back({.action = c.turn.actions.size(), .battler = c.who, .by = holder,
+	                              .ability = c.state.battlers[holder].ability, .hp = self.hp});
+}
+
 // Rough Skin's touch: the toucher loses an eighth of its maximum HP, at least 1, with no draw; Magic Guard
 // keeps it whole (battle.md, Abilities).
 constexpr std::uint16_t kRoughShare = 8;
-Result<void> roughTouch(Context &c, std::uint8_t) {
-	Battler &self = c.state.battlers[c.who];
+Result<void> roughTouch(Context &c, std::uint8_t target) {
+	const Battler &self = c.state.battlers[c.who];
 	if (self.ability == raw(Ability::MagicGuard)) {
 		return {};
 	}
@@ -150,7 +158,7 @@ Result<void> roughTouch(Context &c, std::uint8_t) {
 	if (loss >= self.hp) {
 		return fail("battle: a toucher fainting from Rough Skin is not measured");
 	}
-	self.hp = static_cast<std::uint16_t>(self.hp - loss);
+	loseTo(c, target, loss);
 	return {};
 }
 
@@ -242,7 +250,7 @@ static bool bursts(const Context &c, std::uint8_t target) {
 void burst(Context &c, std::uint8_t target) {
 	constexpr std::uint16_t kBurstLossShare = 4;
 	BattleState &s = c.state;
-	Battler &self = s.battlers[c.who];
+	const Battler &self = s.battlers[c.who];
 	if (!bursts(c, target) || self.hp == 0 || self.ability == raw(Ability::MagicGuard)) {
 		return;
 	}
@@ -251,7 +259,7 @@ void burst(Context &c, std::uint8_t target) {
 			return;
 		}
 	}
-	self.hp = static_cast<std::uint16_t>(self.hp - std::clamp<int>(self.maxHp / kBurstLossShare, 1, self.hp));
+	loseTo(c, target, static_cast<std::uint16_t>(std::clamp<int>(self.maxHp / kBurstLossShare, 1, self.hp)));
 }
 
 // The same fall by a move whose order with the loss is not measured: Counter, Bide or U-turn.

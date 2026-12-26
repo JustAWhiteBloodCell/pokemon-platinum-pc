@@ -1596,7 +1596,10 @@ special one by Light Screen:
 | Effect 0xBA (battle-moves-2.md, Brick Break) | skips it too (the explainer's reading) |
 
 **The countdown.** Phase 9 of the turn's end lowers Reflect's count for side 0 then side 1, then Light Screen's, then
-Mist's, Safeguard's, Tailwind's and Lucky Chant's, with no draw; at 0 the bit goes. A faint or a switch leaves the
+Mist's, Safeguard's, Tailwind's and Lucky Chant's, with no draw; at 0 the bit goes. All of it comes before the weather's
+step and the losses: `confirmed` by the order of the lines in `view_battle_unsaid.py`'s `both-` cases, of two begun in one
+turn with both battlers poisoned (Reflect then Safeguard, Light Screen then Mist, Mist then Safeguard, Mist then Lucky
+Chant, Reflect then the sand's end, each before poison; Reflect of both sides, the player's first); the rest `likely`. A faint or a switch leaves the
 screen (`guess`: no clear but the countdown was found).
 
 **The AI:**

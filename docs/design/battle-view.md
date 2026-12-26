@@ -854,6 +854,21 @@ Evidence: `tools/harness/view_battle_halts.py`, a single trainer battle, `uses-`
 both sides, one run each: `likely`. Read from the bank, not seen: Aromatherapy, Sketch, Toxic Spikes' and Stealth Rock's forms but
 the two seen each, and the lines that only a double battle has (192, 196), a `guess` as to where they stand.
 
+**What a hit meets and what runs out.** `tools/harness/view_battle_unsaid.py`, a single trainer battle, one run a case,
+`confirmed` for the order and `likely` for the frames:
+
+| What | On the screen |
+|---|---|
+| Rough Skin | after the hit's bar the mover's falls, then 672, the holder first: seven forms |
+| Aftermath | the same with 1099, before the holder falls; a mover that it takes falls after the holder |
+| A hit a substitute takes | its sound, no bar, and 354, which waits for the player; then how the type takes it (780) |
+| The substitute's last | after 354 its animation (sounds 1984 and, 72 frames later, 1983), and 36 on, 357, which waits too |
+| What runs out at the turn's end | first of all, before the weather: Reflect, Light Screen, Mist, Safeguard, Tailwind, Lucky Chant, each for the player's side, then the foes'; 40 frames after the letters the next step |
+
+Read or guessed, not seen: Light Screen after Reflect, Tailwind's place and Safeguard's before Lucky Chant's (the order of the counts,
+battle-moves.md, Reflect and Light Screen), Gravity's place, 357 before 780 in one hit, and a critical hit on a substitute,
+which says nothing here. 148, a second line for a screen's end in the bank, came in none.
+
 **The lines of a battle, said and not said.** Bank 368 of `msgdata/pl_msg.narc`, the first entry of each; a line about a
 battler takes + 1 for a wild one, + 2 for a trainer's. The entries not said yet are `likely`: read from the bank, not seen
 in the running game but where the last column says so. "Known" is what the engine keeps of the turn for the screen
@@ -880,16 +895,16 @@ in the running game but where the last column says so. "Known" is what the engin
 | Cured by an ability, by a held item | 740, 717; 875-893 | no | no |
 | Weather begins, by a move; by an ability | 799, 804, 807, 810; 619, 695, 698, 701 | yes; no | yes; no |
 | Leech Seed planted; a curse laid; a hold begins | 290; 417; 235-255 | yes | yes |
-| Reflect and Light Screen, Safeguard, Mist begin; end | 190-196, 198, 271; 148, 203, 288 | yes; no | yes; no |
+| Reflect and Light Screen, Safeguard, Mist, Tailwind, Lucky Chant, Gravity begin; end | 190-196, 198, 271, 1230, 1241, 997; 288, 203, 288, 1232, 1085, 1004 | yes | yes |
 | Protected by Protect, Mist, Safeguard | 15, 273, 200 | yes | yes |
 | A move fails; nothing happens (Splash); has no target | 796; 795; 1234 | yes; yes; no | yes; yes; no |
 | Disable, Taunt, Torment, Encore land, and bar a move | 366, 500, 494, 372; 609, 613, 612 | yes; yes but 612 | yes; yes but 612 |
 | Spikes, Toxic Spikes, Stealth Rock laid; they hurt | 427, 1063, 1077; 429, 1079 | yes but Spikes, which the engine refuses; no | yes; no |
-| A substitute made, hit, gone | 348, 354, 357 | yes; no | yes; no |
+| A substitute made, hit, gone | 348, 354, 357 | yes | yes |
 | Magnitude's number, Bide, Uproar, Spite's PP, Future Sight, one dragged out by Roar | 448; 332, 335; 308, 311; 398; 472; 603 | no | no |
 | Water Absorb and Volt Absorb heal | 635 | yes | yes |
 | An ability shown as its battler comes in: Pressure, Mold Breaker, Frisk, Anticipation, Forewarn, Trace | 1238 (the first two not measured), 1118, 1106, 1109, 679 | no | Trace no, the others in part (`shownAbility`) |
-| Static and its like at a touch; Rough Skin and Aftermath | 123, 66, 88, 707, 50; 672, 1099 | yes; no | yes; no |
+| Static and its like at a touch; Rough Skin and Aftermath | 123, 66, 88, 707, 50; 672, 1099 | yes | yes |
 | An item used by the player or a trainer | 1206, 1207-1214 | no | yes |
 
 **Not drawn yet** (O41): the particles; after a catch, the ball's fading, the jingle (sequence 0x467 in the game), the

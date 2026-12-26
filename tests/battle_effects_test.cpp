@@ -776,6 +776,8 @@ int main() {
 	speedBoostIn();
 	uTurnFaint();
 	shownAbility();
+	toldToScreen();
+	runsOut();
 	haltsKept();
 	outcomesKept();
 	lastMoveEnds();

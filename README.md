@@ -20,8 +20,8 @@ holder comes in. Play has the game's own for both now.
 
 - Where a battle rule is not measured yet, the battle goes on by a simpler one than the game's: a move may do only
   its damage, and a trainer may choose otherwise.
-- A battle leaves a few things unsaid: what an ability does as its Pokémon comes in, that a screen ended, that rocks or
-  spikes hurt, or which item was used. The rules behind them are played. Moves have no animation yet.
+- A battle leaves a few things unsaid: what an ability does as its Pokémon comes in, that rocks or spikes hurt, or
+  which item was used. The rules behind them are played. Moves have no animation yet.
 - In a battle, holding A does not speed a line's letters up, as it does in the game.
 - A PC's Hall of Fame records and Ball Capsules close at once, and you cannot write a letter on Mail yet.
 - After the League, the Battle Factory ends when its first battle starts.

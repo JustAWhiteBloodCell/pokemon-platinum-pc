@@ -5,6 +5,7 @@
 
 #include "apps/battle_screen_stages.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <span>
@@ -19,6 +20,10 @@ void tellHit(const StageTeller &teller, const sim::battle::Action &action, std::
 // The HP a landed `action` cost or gave its user, in `hp` too, and the line of what it began, by its move's effect.
 void tellBegun(const StageTeller &teller, const sim::battle::Action &action, const sim::battle::Data &data,
 			   std::span<std::uint16_t> hp);
+
+// The HP the turn's action `at` cost its user by the ability of who it touched, in `hp` too, with its line; true when it
+// was its last, and its fall is still to come, after its target's.
+[[nodiscard]] bool tellTouchLosses(const StageTeller &teller, const sim::battle::Turn &turn, std::size_t at, std::span<std::uint16_t> hp);
 
 // The user's fall, where `action` took its last HP: after its target's.
 void tellSpent(const StageTeller &teller, const sim::battle::Action &action, std::span<std::uint16_t> hp);

@@ -140,6 +140,70 @@ void thickFat() {
 	PT_CHECK(hit(pinched, proof, of(95)) == hit(attacker, plain, of(71)));
 }
 
+// What the screen is told of a touch and of a substitute (battle-view.md, The lines of a battle).
+void toldToScreen() {
+	Data d = data();
+	d.moves[33].flags |= kContact;
+	const auto played = [&](Ability ability, std::uint16_t foeHp, std::uint16_t decoy) {
+		BattleState s = against(33, foeHp);
+		s.battlers[1].ability = raw(ability);
+		if (decoy != 0) {
+			s.battlers[1].condition |= kSubstitute;
+			s.substitute[1] = decoy;
+		}
+		const auto turn = step(s, {.enemySlot = 0}, d);
+		PT_CHECK(turn && !turn->actions.empty());
+		return turn ? *turn : Turn{};
+	};
+	const auto lost = [&](Ability ability, std::uint16_t foeHp, int share) {
+		const Turn turn = played(ability, foeHp, 0);
+		PT_CHECK(turn.touchLosses.size() == 1);
+		if (turn.touchLosses.empty()) {
+			return false;
+		}
+		const TouchLoss &loss = turn.touchLosses.front();
+		const Action &touch = turn.actions[loss.action];
+		const int most = against(33, foeHp).battlers[0].maxHp;
+		return loss.battler == 0 && loss.by == 1 && loss.ability == raw(ability) && touch.battler == 0 && touch.damage > 0 &&
+		       loss.hp <= most - most / share;
+	};
+	PT_CHECK(lost(Ability::RoughSkin, 200, 8) && lost(Ability::Aftermath, 1, 4));
+	PT_CHECK(played(Ability::Aftermath, 200, 0).touchLosses.empty() && played(Ability::KeenEye, 200, 0).touchLosses.empty());
+	const auto decoyed = [&](std::uint16_t left) {
+		const Turn turn = played(Ability::RoughSkin, 200, left);
+		const auto at = std::ranges::find(turn.actions, std::uint8_t{0}, &Action::battler);
+		return at != turn.actions.end() && at->damage == 0 && turn.touchLosses.empty() ? at->decoy : Action::Decoy::None;
+	};
+	PT_CHECK(decoyed(1) == Action::Decoy::Gone && decoyed(150) == Action::Decoy::Hit);
+}
+
+// What runs out at a turn's end goes first, before the weather, a kind for both sides at a time, and Gravity last
+// (battle-moves.md, Reflect and Light Screen); each is told once, as its count gets to 0.
+void runsOut() {
+	using Step = Turn::EndStep;
+	const Data d = data();
+	BattleState s = against(45, 200);
+	s.battlers[1].moves = {45, 0, 0, 0};
+	s.screens = {{{2, 1}, {1, 0}}};
+	s.mist = {0, 1};
+	s.safeguard = {1, 0};
+	s.tailwind = {0, 1};
+	s.chant = {1, 0};
+	s.gravity = 1;
+	s.weather = Weather::Rain;
+	s.weatherLeft = 1;
+	const auto over = [](MoveId move, std::uint8_t side) { return Step{.kind = Step::Kind::Over, .battler = side, .move = raw(move)}; };
+	const auto first = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(first && first->ends == (std::vector<Step>{over(MoveId::Reflect, 1), over(MoveId::LightScreen, 0), over(MoveId::Mist, 1),
+	                                                   over(MoveId::Safeguard, 0), over(MoveId::Tailwind, 1), over(MoveId::LuckyChant, 0),
+	                                                   {.kind = Step::Kind::WeatherOff, .weather = std::to_underlying(Weather::Rain)},
+	                                                   over(MoveId::Gravity, 0)}));
+	const auto second = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(second && second->ends == std::vector<Step>{over(MoveId::Reflect, 0)});
+	const auto third = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(third && third->ends.empty());
+}
+
 // The AI's memory of an ability (battle.md, The AI's memory of an ability): a message that names it is remembered until
 // its holder goes, saved with the battle, and ends the guesses.
 void shownAbility() {
