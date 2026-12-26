@@ -149,6 +149,8 @@ public:
 
 	// The game's time of day, which the field's light follows; noon until it is set.
 	void setTime(std::uint8_t hour, std::uint8_t minute, std::uint8_t second);
+	// The light of a zone at that time, for a scene that keeps the field's; `sight` how it is looked at, a unit vector.
+	assets::SeenLight lightIn(std::uint16_t zone, const std::array<float, 3> &sight) const { return lights_.of(zone, time_, sight); }
 
 	// The weather's part of the field's own picture, from the next at(): its fog, and a texture the screen's size behind
 	// the zone, where nothing else is drawn. The caller keeps the texture as an overlay's.

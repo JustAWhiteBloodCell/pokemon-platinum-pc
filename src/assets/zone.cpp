@@ -234,6 +234,7 @@ Result<void> ZoneBuilder::add(const convert::Mesh &mesh, std::array<float, 3> of
 				out.ambient = mesh.materials[material].ambient;
 				out.specular = mesh.materials[material].specular;
 				out.emission = mesh.materials[material].emission;
+				out.materialMoves = animatedAlpha[material];
 			}
 			if (moves[material]) {
 				out.uv = moveTexture(*moves[material], out.uv);

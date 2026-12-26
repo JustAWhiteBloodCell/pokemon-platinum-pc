@@ -26,6 +26,8 @@
 #include "apps/shop_screen.h"
 #include "apps/starter_screen.h"
 #include "apps/swirl_screen.h"
+#include "apps/play_sail.h"
+#include "script/sail.h"
 #include "apps/trade_screen_play.h"
 #include "apps/evolution_play.h"
 #include "apps/place_sign.h"
@@ -82,6 +84,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	std::unique_ptr<apps::PlaceSign> sign;
 	std::unique_ptr<apps::LegendDrawing> legendDrawing;  // made for 763's scene
 	std::unique_ptr<apps::SwirlDrawing> swirlDrawing;  // made at 800's first picture
+	std::unique_ptr<apps::SailDrawing> sailDrawing;    // made for 573's scene at sea
 	std::vector<std::uint16_t> playerName;
 	for (const std::uint16_t code : options.playerName) {
 		if (code == 0xFFFF) {
@@ -156,6 +159,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		drawing.reset();
 		starterDrawing.reset();
 		swirlDrawing.reset();
+		sailDrawing.reset();
 		legendDrawing.reset();
 		weather.reset();
 		sign.reset();
@@ -261,6 +265,16 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 				swirlDrawing = std::move(*made);
 			}
 			return swirlDrawing->scene(shot);
+		}
+		// 573's scene at sea has the screen between the fades around it.
+		if (const auto at = g.scripts().sail ? script::sailSea(*g.scripts().sail) : std::nullopt) {
+			drawing->fieldLeft();
+			if (!sailDrawing) {
+				sailDrawing = apps::SailDrawing::create(*renderer, tree, cache);
+			}
+			const std::uint8_t dark = g.scripts().fade ? apps::fadeLevel(*g.scripts().fade) : std::uint8_t{0};
+			const auto light = drawing->lightIn(g.state().zone, apps::SailDrawing::sight());
+			return sailDrawing->scene(g.scripts().sail->kind, *at, light, dark);
 		}
 		if (trade->screen()) {
 			drawing->fieldLeft();

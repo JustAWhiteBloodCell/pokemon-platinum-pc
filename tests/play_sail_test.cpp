@@ -6,9 +6,11 @@
 #include <cstdlib>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "apps/play.h"
 #include "apps/play_drawing.h"
+#include "apps/play_sail.h"
 #include "play.h"
 #include "render/renderer.h"
 #include "rom_fixture.h"
@@ -93,6 +95,48 @@ void shipLeaves(render::Renderer &renderer, const rom::Image &image, const fs::T
 	}
 }
 
+// The scene at sea of each trip: something is drawn, black at the end of its fade, and it moves.
+void atSea(render::Renderer &renderer, const rom::Image &image, const fs::Tree &tree) {
+	const auto lights = assets::readFieldLights(image, tree);
+	PT_CHECK(lights.has_value());
+	if (!lights) {
+		return;
+	}
+	constexpr std::uint32_t kNoon = 12 * 60 * 60 / 2;
+	const assets::SeenLight light = lights->of(33, kNoon, apps::SailDrawing::sight());
+	const auto drawing = apps::SailDrawing::create(renderer, tree, nullptr);
+	for (std::uint8_t kind = 0; kind < script::kSailKinds; ++kind) {
+		std::vector<std::uint8_t> before;
+		for (const std::uint16_t at : std::array<std::uint16_t, 5>{30, 60, 100, 150, 201}) {
+			const std::uint8_t dark = at == 201 ? 16 : 0;
+			const auto scene = drawing->scene(kind, at, light, dark);
+			PT_CHECK(scene.has_value());
+			if (!scene) {
+				std::fprintf(stderr, "%s\n", scene.error().message.c_str());
+				return;
+			}
+			auto drawn = renderer.render(*scene);
+			PT_CHECK(drawn.has_value());
+			if (!drawn) {
+				return;
+			}
+			std::size_t black = 0;
+			for (std::size_t i = 0; i < drawn->rgba.size(); i += 4) {
+				black += drawn->rgba[i] + drawn->rgba[i + 1] + drawn->rgba[i + 2] == 0;
+			}
+			PT_CHECK(dark != 0 ? black == drawn->rgba.size() / 4 : black < drawn->rgba.size() / 100);
+			PT_CHECK(drawn->rgba != before);
+			before = drawn->rgba;
+			if (dark == 0) {
+				const auto night = drawing->scene(kind, at, lights->of(33, 0, apps::SailDrawing::sight()), dark);
+				auto other = night ? renderer.render(*night) : std::unexpected(render::Error{"no scene"});
+				PT_CHECK(other && other->rgba != drawn->rgba);  // the hour's light is on it
+			}
+			write(*drawn, "sea-" + std::to_string(kind) + "-" + std::to_string(at));
+		}
+	}
+}
+
 }  // namespace
 
 void sailed(const rom::Image &image, apps::PlayOptions options) {
@@ -104,6 +148,7 @@ void sailed(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(renderer.has_value());
 	if (renderer) {
 		shipLeaves(*renderer, image, tree, options);
+		atSea(*renderer, image, tree);
 	}
 }
 

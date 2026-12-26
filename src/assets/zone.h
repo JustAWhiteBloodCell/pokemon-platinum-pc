@@ -42,6 +42,7 @@ struct ZoneVertex {
 	std::array<float, 3> normal{};
 	std::uint8_t lights = 0;
 	std::array<std::uint8_t, 3> diffuse{}, ambient{}, specular{}, emission{};
+	bool materialMoves = false;  // an animation of its material gives its colors, for which no light's own ever stand
 	bool operator==(const ZoneVertex &) const = default;
 };
 
