@@ -25,49 +25,76 @@ through. `src/apps/story_walk*`, `src/apps/story_goals*`, the list in `tools/sto
 
 ## Result
 
-2026-12-25, 14:17 to 14:40, seeds 1 to 5, each one run from a new game to Hearthome City, on ed429ceb with the list in
-`tools/story/goals.txt`; one program and one list for the five. That commit's walk and list are here as 534e84d3, on
-an engine that has other changes too, among them the switch by choice in a double battle; the seeds have not been run
-on it.
+2026-12-26, 02:36 to 03:36, seeds 1 to 5, each from a new game to Veilstone City's badge, on 1314141e with its list (put
+into main as 70df98bb). Seeds 2 to 5 played it in one run. **Seed 1 stopped once** and went on after a repair of the
+walk, so it is not one unbroken run.
 
 | Stretches | Reached | Places entered | Played | Clean |
 |---|---|---|---|---|
 | 1 to 7 | the first badge, then the double battle back in Jubilife City | 12 of 124 | 5 of 5 seeds | 5 of 5 seeds |
 | 8 | Route 204, the Ravaged Path, Floaroma Town | 15 of 124 | 5 of 5 seeds | 5 of 5 seeds |
 | 9 | Floaroma Meadow, the Valley Windworks, Route 205 | 18 of 124 | 5 of 5 seeds | 5 of 5 seeds |
-| 10 | Eterna Forest, Eterna City | 20 of 124 | 5 of 5 seeds | 4 of 5 seeds |
+| 10 | Eterna Forest, Eterna City | 20 of 124 | 5 of 5 seeds | 5 of 5 seeds |
 | 11 | Route 211's west end, Eterna City's gym | 21 of 124 | 5 of 5 seeds | 5 of 5 seeds |
 | 12 | Team Galactic's building, the Bicycle | 23 of 124 | 5 of 5 seeds | 5 of 5 seeds |
 | 13 | Route 206 with its Cycling Road, Route 207 | 25 of 124 | 5 of 5 seeds | 5 of 5 seeds |
 | 14 | Mt. Coronet, Route 208, Hearthome City | 28 of 124 | 5 of 5 seeds | 5 of 5 seeds |
+| 15 | Hearthome City's Contest Hall and gym | 29 of 124 | 5 of 5 seeds | 5 of 5 seeds |
+| 16 | Route 209, Solaceon Town | 31 of 124 | 5 of 5 seeds | 5 of 5 seeds |
+| 17 | Routes 210 and 215, Veilstone City | 34 of 124 | 5 of 5 seeds, one after a repair | 4 of 5 seeds |
+| 18 | Veilstone City's gym | 34 of 124 | 5 of 5 seeds | 5 of 5 seeds |
 
-| Seed | Battles | Lost | Trips to the nurse | Wild Pokémon met (the gate's average) | Time |
-|---|---|---|---|---|---|
-| 1 | 176 | 3 | 16 | 141 (159.0) | 282 s |
-| 2 | 188 | 4 | 15 | 153 (163.0) | 275 s |
-| 3 | 193 | 3 | 15 | 158 (134.2) | 231 s |
-| 4 | 231 | 6 | 20 | 198 (192.3) | 297 s |
-| 5 | 169 | 4 | 17 | 136 (143.3) | 261 s |
+| Seed | Goals | Battles | Double | Lost | Trips to the nurse | Wild Pokémon met (the gate's average) | Time |
+|---|---|---|---|---|---|---|---|
+| 1, to its stop | 55 of 57 | 2430 | 19 | 35 | 79 | 2358 (2339.8) | 1361 s |
+| 1, gone on from goal 54 | 57 of 57 | 991 | 5 | 19 | 51 | 933 (927.6) | 39 s more |
+| 2 | 57 of 57 | 887 | 5 | 16 | 42 | 835 (811.6) | 603 s |
+| 3 | 57 of 57 | 193 | 3 | 4 | 19 | 155 (151.9) | 310 s |
+| 4 | 57 of 57 | 560 | 5 | 12 | 34 | 512 (512.2) | 445 s |
+| 5 | 57 of 57 | 234 | 3 | 5 | 22 | 190 (183.8) | 342 s |
 
-**Passed over: one rule, on seed 5.** In Eterna Forest a foe used Protect, or the player did, in a turn of a single
-battle in which the other side made no move: a run, a ball, an item or a switch. By our code only such a turn is
-refused (battle-moves.md, Protect and Detect); the battle itself was not looked at. The rule has been measured since.
-That counts only what the engine knew it did not know: these runs and the ones before also ended the turn too soon
-after a knock-out, on every seed (battle.md, The turn's end after a knock-out).
+**Seed 1's stop.** On Route 215 its leader, at level 60, lost one double battle 15 times, with training between. The
+foes send in Drifblim, a Ghost that flies. Of the leader's moves only Leaf Storm touches it, and its 5 PP had gone to
+weak foes. So the walk's choice of a move was changed (Battles, below) in 14684675. Seed 1 went on from its game save of
+the goal before, on that program, whose engine has newer battle rules too (915db8df), and won the battle at its first
+try. Its second row counts from the new game to the end, without the battles after goal 54 that the save took back.
+Seeds 2 to 5 were played with the old choice.
 
-**The five runs before these**, the same day on 568f2b09 (done at 13:53), reached Hearthome City on 3 of 5 seeds.
-Seeds 4 and 5 left Team Galactic's building weak, went for the nurse first, and stood behind the trees they had cut,
-which had grown back. That was the walk's fault: since then it cuts a tree that bars its way.
+**Passed over: one rule, on seed 1**, in that double battle: a stage lowered on a battler with Hyper Cutter. The lost
+tries met four more: two moves at a foe whose type they cannot touch, Metronome calling a move with no handler, and
+Struggle in a double battle.
 
-Pictures of the first 20 places, from seed 2's kept states of an earlier run, and of the eight new ones, from its
-states of this run, were looked at. In the new ones nothing was missing or out of place: Route 211, Team Galactic's
-building, the Cycle Shop, Routes 206, 207 and 208, Mt. Coronet and Hearthome City, one spot of each. They were not
-compared with the game's.
+**Lost and trained before each gym.** After a loss the walk trains two levels. Lost in each stretch that ends in a gym's
+badge, and the leader's level at the badge:
+
+| Seed | Oreburgh | Eterna | Hearthome | Veilstone |
+|---|---|---|---|---|
+| 1 | 0, 17 | 1, 28 | 14, 60 | 0, 61 |
+| 2 | 0, 17 | 0, 28 | 11, 55 | 0, 58 |
+| 3 | 0, 17 | 1, 28 | 0, 32 | 0, 37 |
+| 4 | 0, 17 | 2, 30 | 8, 49 | 0, 51 |
+| 5 | 0, 17 | 3, 32 | 0, 34 | 0, 39 |
+
+That is the walk's plain play, not the engine's difficulty: it buys nothing, uses no item in a battle, and fights with
+one Pokémon far above the rest of its party.
+
+**What the list tells the walk.** It finds its way through a zone itself. The list adds what a player reads off the town
+map or a sign: that a town has a Pokémon Center, which route joins two towns, that the Cycling Road's guards let no one
+through on foot, and that the guards' house at its south end joins the road's two parts.
+
+**What these runs lack against the game.** A wild battle beside a companion, as in Eterna Forest, was a single battle;
+the game has two wild Pokémon there and the companion beside the player. The engine has it since d6fb6d08, which none of
+these runs played.
+
+Pictures of the new places, one spot each, from the states kept, were looked at: Hearthome City's gym, Routes 209, 210
+and 215, Solaceon Town, Veilstone City and its gym. Nothing was missing or out of place. They were not compared with
+the game's.
 
 Places are those of [the story's order](../re/story-order.md), 124 in all. One counts when every seed's walk entered one
 of its zones and met every goal of the list up to there; the report prints their ids. It does not mean that all of the
 place was seen: the list goes only where the story leads. Passed by so far: Poketch Co., Jubilife TV, the Global
-Terminal, the Mining Museum and the Flower Shop.
+Terminal, the Mining Museum, the Flower Shop, the Old Chateau, Wayward Cave, Amity Square, the Poffin House, the Foreign
+Building, the Day Care, Solaceon Ruins and the Cafe.
 
 ## The match with the game
 

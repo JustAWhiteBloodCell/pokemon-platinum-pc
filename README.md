@@ -11,9 +11,9 @@ Last updated 2026-12-26.
 
 **Overall: 108 of 124 places in story order (87%) have no trainer, wild Pokémon or script command that play refuses**
 (`pt_story`; [story](docs/re/battle.md#coverage)). This does not mean that 87% can be played through: an automatic
-[story walk](docs/design/story-walk.md) has played through 28 of the 124 without help, from a new game to Hearthome City,
-on 5 of 5 seeds. One battle rule (Protect) was replaced by a simpler one on those runs, on one seed; it is measured
-since. Those runs also ended the turn too soon after a knock-out, on every seed; that is corrected since.
+[story walk](docs/design/story-walk.md) has played through 34 of the 124 without help, from a new game to Veilstone
+City's badge, on 5 of 5 seeds. One of the five stopped once, on Route 215: its choice of moves was repaired, and it went
+on from there. One battle rule (Hyper Cutter against a lowered stage) was replaced by a simpler one, on that seed.
 
 **Known problems, being fixed.** Where something is not made yet, play drops it, says so and goes on.
 
