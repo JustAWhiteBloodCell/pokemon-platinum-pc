@@ -895,7 +895,7 @@ The other four (`barry-out-ally` 1, 4, 5 and 7, turn 3) differ in battler 0's HP
 battler 0 gains a level on that turn, and the case has written 300 as its highest HP where its party entry has 23. The new
 highest HP is 28. The game adds the 5 the entry gains (294 to 299); the engine adds the difference to the battler's own
 highest HP, 28 - 300 (294 to 22). With no HP written the two are one. In ally1, and in ally0 turn 4, the game then has 28, the
-new highest HP; why in these two is not looked into.
+new highest HP: the next loss cuts it to that ([The old records](#the-old-records-what-still-differs)).
 
 **Not measured, refused by the engine:** a user with Mold Breaker beside Levitate; a Ground move of several strikes at a
 battler that Gravity brings down.
@@ -950,14 +950,14 @@ The draws and the HP after the turn are the game's. An item on a battler under E
 ## The old records: what still differs
 
 `battle_doubles_record_test` over the 11,258 turns of the kept records, the old files under the names their cases have
-now: 11,203 the same, 55 differ, none is refused (O322). Four turns of the `torment-foes` cases are left out: the recorder
+now: 11,203 the same, 55 differ, none is refused. All 55 are the records' own faults; what they were to show is recorded anew. Four turns of the `torment-foes` cases are left out: the recorder
 stood at a move Torment bars, and they hold no opening draws.
 
 | Cause of a difference | Turns | Needs |
 |---|---|---|
-| `rollout-foes`: the record holds several turns in one, 4 or 5 PP gone in each | 24 | a new record |
+| `rollout-foes`: the record holds several turns in one, 4 or 5 PP gone in each | 24 | nothing: the twelve `rollout-foe1-` and `rollout-foe3-` cases, one user each, replay |
 | a level gained under the case's forced highest HP | 25 | nothing: the case's own HP (below) |
-| a record without the friendship field, its lines one word short | 6 | a new record |
+| a record without the friendship field, its lines one word short | 6 | nothing: the 14 `friend-` cases recorded again, 28 of 28 turns the same |
 
 **A level gained under a forced highest HP.** Those cases write a highest HP of 300 or 999 into the battle, where the party's
 is 23 at level 6. The game adds what the party's highest HP rose by (2 to level 7, 5 to level 8); the engine takes the
