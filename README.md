@@ -7,7 +7,7 @@ gamepad, up to 10x speed with every frame drawn. Not an emulator, and it comes w
 
 You can start a new game or continue your save, walk the overworld, talk to people, choose a starter, fight wild and
 trainer battles, catch Pokémon, shop, trade in the game, use field moves and save. The table says how far each part is.
-Last updated 2026-12-25.
+Last updated 2026-12-26.
 
 **Overall: 108 of 124 places in story order (87%) have no trainer, wild Pokémon or script command that play refuses**
 (`pt_story`; [story](docs/re/battle.md#coverage)). This does not mean that 87% can be played through: an automatic
