@@ -65,6 +65,37 @@ void wakesAtHome(const rom::Image &image) {
 	PT_CHECK(g.scripts().contexts.empty() && g.state().zone == kHome && g.scriptError().empty());
 }
 
+// Far above the foe the move with the most PP that does something, else the strongest; never one its type cannot touch.
+void picksMoves(const apps::StoryWalk &walk) {
+	constexpr std::uint16_t kCut = 15, kRockSmash = 249, kEarthquake = 89, kLeafStorm = 437;
+	constexpr std::size_t kCutSlot = 0, kLeafStormSlot = 3;
+	constexpr std::uint8_t kHigh = 60, kNear = 45, kLow = 25;
+	const auto &species = walk.game().battleData().species;
+	constexpr std::uint16_t kTorterra = 389, kDrifblim = 426, kLickitung = 108;
+	sim::battle::Battler user, foe;
+	user.species = kTorterra;
+	user.types = species.at(kTorterra).types;
+	user.level = kHigh;
+	user.attack = user.spAttack = 100;
+	user.moves = {kCut, kRockSmash, kEarthquake, kLeafStorm};
+	user.pp = {30, 15, 10, 5};
+	const auto best = [&](std::uint16_t against, std::uint8_t level) {
+		foe.types = species.at(against).types;
+		foe.level = level;
+		std::size_t slot = 0;
+		for (std::size_t k = 1; k < user.moves.size(); ++k) {
+			slot = walk.score(user, foe, k) > walk.score(user, foe, slot) ? k : slot;
+		}
+		return slot;
+	};
+	PT_CHECK(best(kLickitung, kLow) == kCutSlot && best(kLickitung, kNear) == kLeafStormSlot);
+	PT_CHECK(best(kDrifblim, kLow) == kLeafStormSlot && best(kDrifblim, kNear) == kLeafStormSlot);
+	PT_CHECK(walk.score(user, foe, kCutSlot) == 0);
+	PT_CHECK(walk.touches(user, foe));
+	user.pp[kLeafStormSlot] = 0;
+	PT_CHECK(walk.score(user, foe, kLeafStormSlot) < 0 && !walk.touches(user, foe));
+}
+
 void refuses() {
 	for (const std::string_view text :
 		 {"", "stretch\n", "goal\n", "to 4\n", "stretch\nto 4\n", "stretch 1\ngoal\n", "stretch\ngoal\n\tto\n",
@@ -246,6 +277,7 @@ void playsFirstStretch(const char *rom) {
 	if (!end.stopped.empty()) {
 		std::fprintf(stderr, "story_walk_test: %s\n", end.stopped.c_str());
 	}
+	picksMoves(**walk);
 	goesOnFromTheSave(*image, **walk);
 	// Whether it could train is tried and taken back: nothing to try yet, then a nurse whom no way leads to.
 	const auto before = (*walk)->game().save();

@@ -106,6 +106,9 @@ public:
 	// trains, to the nurse, and back to this zone or to `next`, where the way goes on. Tried on the game itself, which is
 	// then put back, tally, ways and all.
 	[[nodiscard]] rom::Result<void> canTrain(std::optional<std::uint16_t> next = std::nullopt);
+	// How good the move in a slot is against this foe, the most the best; 0 for one that does nothing, less for none.
+	double score(const sim::battle::Battler &user, const sim::battle::Battler &foe, std::size_t slot) const;
+	bool touches(const sim::battle::Battler &user, const sim::battle::Battler &foe) const;  // with a move, by its type
 	// Under a third of the party's HP is left.
 	bool weak() const;
 
@@ -159,7 +162,6 @@ private:
 	void countGrass(std::uint8_t stepsBefore);
 	std::optional<std::uint8_t> slotFor(const sim::battle::Battler &member, std::uint16_t move) const;
 	double worth(const sim::battle::Battler &user, std::uint16_t move) const;
-	double score(const sim::battle::Battler &user, const sim::battle::Battler &foe, std::size_t slot) const;
 	[[nodiscard]] Ended settle();
 	[[nodiscard]] rom::Result<bool> tap();  // A for a frame; whether it started anything
 	[[nodiscard]] rom::Result<void> hold(sim::Facing way);

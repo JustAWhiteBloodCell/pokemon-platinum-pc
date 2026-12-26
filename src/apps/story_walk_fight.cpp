@@ -20,6 +20,7 @@ constexpr std::uint32_t kPlainScore = 10;  // sim::battle::typeScore's start: te
 // Cut, Fly, Surf, Strength, Waterfall, Rock Smash, Rock Climb and Defog, by move number: the way on needs them.
 constexpr std::array<std::uint16_t, 8> kFieldMoves{15, 19, 57, 70, 127, 249, 431, 432};
 constexpr double kFieldMoveWorth = 1000;
+constexpr int kFarAbove = 20;  // levels over the foe at which any move that does something will do
 
 double powerOf(const formats::move::Move &move) { return move.power == 1 ? kUnknownPower : move.power; }
 double sureOf(const formats::move::Move &move) { return move.accuracy == 0 ? 1.0 : move.accuracy / 100.0; }
@@ -38,7 +39,7 @@ double StoryWalk::worth(const sim::battle::Battler &user, std::uint16_t move) co
 	return powerOf(m) * sureOf(m) * (std::ranges::contains(user.types, m.type) ? kSameType : 1.0);
 }
 
-// By what a player sees: the foe's species gives its types; its stats are not looked at.
+// By what a player sees: the foe's level, and its types by its species; its stats are not looked at.
 double StoryWalk::score(const sim::battle::Battler &user, const sim::battle::Battler &foe, std::size_t slot) const {
 	const auto &data = game_->battleData();
 	const std::uint16_t move = user.moves.at(slot);
@@ -47,8 +48,14 @@ double StoryWalk::score(const sim::battle::Battler &user, const sim::battle::Bat
 	}
 	const auto &m = data.moves[move];
 	const double hit = m.kind == 1 ? user.spAttack : user.attack;
-	return powerOf(m) * sureOf(m) * (std::ranges::contains(user.types, m.type) ? kSameType : 1.0) * hit *
-		   sim::battle::typeScore(m.type, foe.types, data.types, kPlainScore) / kPlainScore;
+	const double strength = powerOf(m) * sureOf(m) * (std::ranges::contains(user.types, m.type) ? kSameType : 1.0) * hit *
+							sim::battle::typeScore(m.type, foe.types, data.types, kPlainScore) / kPlainScore;
+	// The strong move, with its few PP, is kept for a foe that needs it.
+	return strength > 0 && user.level >= foe.level + kFarAbove ? user.pp.at(slot) : strength;
+}
+
+bool StoryWalk::touches(const sim::battle::Battler &user, const sim::battle::Battler &foe) const {
+	return std::ranges::any_of(std::array<std::size_t, 4>{0, 1, 2, 3}, [&](std::size_t slot) { return score(user, foe, slot) > 0; });
 }
 
 std::optional<std::uint8_t> StoryWalk::slotFor(const sim::battle::Battler &member, std::uint16_t move) const {
@@ -91,15 +98,16 @@ Result<void> StoryWalk::evolve() {
 Result<void> StoryWalk::fight() {
 	const auto &wild = game_->wild();
 	std::vector<sim::wild::Choice> choices;
-	const auto switches = [&] {
+	// The members that can come in; with a foe, only those with a move that does something to it.
+	const auto switches = [&](const sim::battle::Battler *against) {
 		for (std::uint8_t m = 0; m < wild.party.size(); ++m) {
-			if (m != wild.fighting && sim::battle::able(wild.party[m])) {
+			if (m != wild.fighting && sim::battle::able(wild.party[m]) && (against == nullptr || touches(wild.party[m], *against))) {
 				choices.push_back({.kind = sim::wild::Choice::Kind::Switch, .member = m});
 			}
 		}
 	};
 	if (sim::wild::waiting(wild)) {
-		switches();
+		switches(nullptr);
 	} else {
 		const auto &me = wild.battle->battlers.at(0), &foe = wild.battle->battlers.at(1);
 		const bool run = wild.trainer == 0 && weak();
@@ -108,10 +116,13 @@ Result<void> StoryWalk::fight() {
 		}
 		std::array<std::uint8_t, 4> slots{0, 1, 2, 3};
 		std::ranges::stable_sort(slots, std::greater{}, [&](std::uint8_t slot) { return score(me, foe, slot); });
+		if (score(me, foe, slots[0]) <= 0) {
+			switches(&foe);
+		}
 		for (const std::uint8_t slot : slots) {
 			choices.push_back({.slot = slot});
 		}
-		switches();
+		switches(nullptr);
 		if (wild.trainer == 0 && !run) {
 			choices.push_back({.kind = sim::wild::Choice::Kind::Run});
 		}
@@ -158,6 +169,20 @@ Result<void> StoryWalk::fightDouble() {
 			}
 		}
 		std::ranges::stable_sort(out, std::greater{}, &Pick::score);
+		if (!out.empty() && out.front().score <= 0) {
+			const auto &party = game_->wild().party;
+			for (std::uint8_t m = 0; m < party.size(); ++m) {
+				const bool can = std::ranges::any_of(std::array{1, 3}, [&](int foe) {
+					const auto &them = state.battlers.at(static_cast<std::size_t>(foe));
+					return them.hp != 0 && touches(party[m], them);
+				});
+				if (sim::battle::able(party[m]) && can) {
+					sim::battle::Choice in{};
+					in.switchTo = m;  // refused for a member that is out already
+					out.insert(out.begin(), {0, in});
+				}
+			}
+		}
 		return out;
 	};
 	const auto first = picks(0), second = picks(2);
