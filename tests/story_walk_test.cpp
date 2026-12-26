@@ -182,6 +182,16 @@ void playsFirstStretch(const char *rom) {
 	if (!end.stopped.empty()) {
 		std::fprintf(stderr, "story_walk_test: %s\n", end.stopped.c_str());
 	}
+	// Whether it could train is tried and taken back: nothing to try yet, then a nurse whom no way leads to.
+	const auto before = (*walk)->game().save();
+	const std::uint64_t steps = (*walk)->tally().steps;
+	PT_CHECK((*walk)->canTrain().has_value());
+	const auto &at = (*walk)->game().state();
+	constexpr std::int32_t kOffTheMap = 500;
+	(*walk)->setNurse({at.zone, at.x + kOffTheMap, at.z, sim::Facing::Up});
+	(*walk)->setGrass({at.zone, at.x, at.z, sim::Facing::Up});
+	PT_CHECK(!(*walk)->canTrain().has_value());
+	PT_CHECK((*walk)->game().save() == before && (*walk)->tally().steps == steps);
 }
 
 }  // namespace

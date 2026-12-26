@@ -67,7 +67,7 @@ goal
 goal
 	to 3
 	at 172 777 u
-goal
+goal flag 502
 	talk 24
 	talk 25
 	talk 27
@@ -91,7 +91,7 @@ goal
 	at 265 749 r
 
 stretch  # Oreburgh City: the mine and the first badge
-goal
+goal flag 394
 	nurse 48 8 6 u
 	to 198
 	to 199
@@ -143,7 +143,7 @@ goal
 	to 426
 	to 256
 	at 12 49 u
-goal
+goal flag 398
 	to 426
 	to 347
 	to 200
@@ -279,7 +279,7 @@ goal
 	heal
 	to 433
 	to 362
-	grass 362 553 607 u
+	grass 362 561 610 u  # not the grass west of it, up a slope only the Bicycle climbs
 	to 382
 goal var 0x40F5 1
 	to 149

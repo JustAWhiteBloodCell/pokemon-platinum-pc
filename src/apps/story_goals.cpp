@@ -275,6 +275,11 @@ StoryRunEnd runStory(StoryWalk &walk, const std::vector<StoryGoal> &goals, const
 				return end;
 			}
 		}
+		if (options.untrained) {
+			if (auto can = walk.canTrain(); !can) {
+				options.untrained(k, can.error().message);
+			}
+		}
 		if (k + 1 == goals.size() || goals[k + 1].stretch != goal.stretch) {
 			end.stretch = goal.stretch;
 		}

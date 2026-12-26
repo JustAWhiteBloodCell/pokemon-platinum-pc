@@ -3,7 +3,7 @@
 `pt_walk_story` plays the story from a new game by a list of goals, without a window, to show how far it can be played
 through. `src/apps/story_walk*`, `src/apps/story_goals*`, the list in `tools/story/goals.txt`.
 
-    pt_walk_story ROM --seed N [--until STRETCH] [--keep DIR] [--from FILE --goal K]
+    pt_walk_story ROM --seed N [--until STRETCH] [--keep DIR] [--from FILE --goal K] [--training 1]
 
 ## What counts
 
@@ -127,6 +127,10 @@ member. It uses what a player sees: not the foe's stats, and no turn is tried on
 party's HP a wild battle is run from, and the walk goes to the nurse. After a loss it trains two levels in the grass
 named last and heals. Both times it walks back to the zone it was in and plays the goal again. A new move takes the
 place of the weakest if it is better; moves the way needs (Cut, Rock Smash and so on) are kept.
+
+`--training 1` tries after each goal whether the walk could train there: from the nurse on foot to that grass. Then the
+game is put back. A grass it cannot reach is reported, and the run ends at 1. It is a check of the list, not a run of
+the story: its searches can teach the walk ways it would not know.
 
 ## The goal list
 

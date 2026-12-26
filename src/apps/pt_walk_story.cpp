@@ -2,10 +2,11 @@
 // at the new game. Prints each goal as it is reached and what play passed over, then a report.
 //
 // usage: pt_walk_story ROM --seed N [--goals FILE] [--rules DIR] [--starter 0-2] [--until STRETCH] [--keep DIR]
-//                      [--from FILE --goal K]
+//                      [--from FILE --goal K] [--training 1]
 //   --goals  the list (default tools/story/goals.txt)
 //   --keep   write the state after each goal there: a state of the player's game, never for the repository
 //   --from   go on from a kept state, before goal K; the report says so
+//   --training  1: after each goal try the way from the nurse to the grass, put the game back, and end at 1 if one failed
 // Ends at 0 when the list, or stretch STRETCH, is played to its end, else at 1.
 #include <cstdio>
 #include <cstdlib>
@@ -35,10 +36,10 @@ unsigned long number(const std::string &text) { return std::strtoul(text.c_str()
 int main(int argc, char **argv) {
 	std::map<std::string, std::string> given{{"--goals", "tools/story/goals.txt"}, {"--rules", "scripts/field"},
 											 {"--starter", "0"}, {"--until", "65535"}, {"--goal", "0"},
-											 {"--seed", ""}, {"--keep", ""}, {"--from", ""}};
+											 {"--seed", ""}, {"--keep", ""}, {"--from", ""}, {"--training", "0"}};
 	if (argc < 2 || argc % 2 != 0) {
 		return fail("usage: pt_walk_story ROM --seed N [--goals FILE] [--rules DIR] [--starter 0-2] [--until STRETCH] "
-					"[--keep DIR] [--from FILE --goal K]");
+					"[--keep DIR] [--from FILE --goal K] [--training 1]");
 	}
 	for (int k = 2; k + 1 < argc; k += 2) {
 		const auto option = given.find(argv[k]);
@@ -89,6 +90,13 @@ int main(int argc, char **argv) {
 					party.empty() ? 0u : party.front().maxHp);
 		return keep.empty() ? rom::Result<void>{} : walk.keep(std::format("{}/goal-{:03}.state", keep, k));
 	};
+	bool trains = true;
+	if (number(given.at("--training")) != 0) {
+		run.untrained = [&](std::size_t k, const std::string &why) {
+			trains = false;
+			std::printf("NO TRAINING after goal %zu: %s\n", k, why.c_str());
+		};
+	}
 	const apps::StoryRunEnd end = apps::runStory(walk, *goals, run);
 	const apps::WalkTally &t = walk.tally();
 	const auto &s = walk.game().state();
@@ -110,5 +118,5 @@ int main(int argc, char **argv) {
 		std::printf("STOPPED %s\n", end.stopped.c_str());
 		return 1;
 	}
-	return 0;
+	return trains ? 0 : 1;
 }

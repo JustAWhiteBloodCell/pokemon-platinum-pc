@@ -25,6 +25,7 @@ constexpr int kSettleFrames = 60000;          // a scene's most
 constexpr int kStill = 4;                     // frames with nothing going on that end a scene
 constexpr int kTalkTries = 40;                // the person may walk off
 constexpr int kTrainSteps = 6000, kDrySteps = 400;  // steps in the grass in all, and without one battle
+constexpr int kTrainingTries = 5;  // of the way to the grass, which a lost battle or a scene can break off
 constexpr std::uint32_t kWeakPart = 3;        // weak() with less than 1 of this many parts of the HP
 constexpr std::uint32_t kChanceSeed = 1;
 constexpr int kChanceDraws = 100000;
@@ -413,6 +414,38 @@ StoryWalk::Ended StoryWalk::train(std::uint8_t level) {
 	}
 	return trained() ? Ended(WalkEnd::Done)
 					 : std::unexpected(Error{std::format("level {} is not reached in {} steps", level, kTrainSteps)});
+}
+
+Result<void> StoryWalk::canTrain() {
+	if (!nurse_ || !grass_) {
+		return {};  // too early in the story to train
+	}
+	const std::vector<std::uint8_t> before = game_->save();
+	const WalkTally tally = tally_;
+	const std::set<PassedOver> passed = passedOver_;
+	Result<void> out;
+	for (int k = 0; k < kTrainingTries; ++k) {
+		const auto went = [&]() -> Ended {
+			if (const auto to = heal(); !to || *to != WalkEnd::Done) {
+				return to;
+			}
+			if (const auto to = toZone(grass_->zone); !to || *to != WalkEnd::Done) {
+				return to;
+			}
+			return toTile(grass_->x, grass_->z);
+		}();
+		out = went ? Result<void>{} : std::unexpected(went.error());
+		if (!went || *went == WalkEnd::Done) {
+			break;
+		}
+		out = std::unexpected(Error{"the way to the grass was broken off each time"});
+	}
+	tally_ = tally;
+	passedOver_ = passed;
+	if (auto back = game_->load(before); !back) {
+		return back;
+	}
+	return out;
 }
 
 Result<void> StoryWalk::holds(std::uint16_t item) const {

@@ -94,6 +94,9 @@ public:
 	[[nodiscard]] rom::Result<void> teach(std::uint16_t item, std::uint8_t member, std::uint8_t slot);
 	// On the Bicycle by its button, if not on it already.
 	[[nodiscard]] Ended ride();
+	// Whether a lost battle could be made good from here: from the nurse on foot to the grass where the walk trains. Tried
+	// on the game itself, which is then put back, tally and all.
+	[[nodiscard]] rom::Result<void> canTrain();
 	// Under a third of the party's HP is left.
 	bool weak() const;
 
