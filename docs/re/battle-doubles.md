@@ -409,7 +409,7 @@ The engine (`TurnInput::swaps`, `comeIn`; `Choice::switchTo` in `sim::wild::choo
 - a battler that is rooted, held or locked in a move or faces Shadow Tag, Arena Trap or Magnet Pull.
 
 **Pursuit at a switch.** As a battler goes out, each foe that chose Pursuit and has yet to act strikes it, whomever it had
-aimed at, foe 1 before foe 2 though slower: its PP, a critical-hit and a random-factor draw, double power, no accuracy draw.
+aimed at, battler 1 before battler 3 though slower: its PP, a critical-hit and a random-factor draw, double power, no accuracy draw.
 Then the newcomer comes in, with the one closing pass of any switch. At its own place in the turn that foe has
 only the pass of a battler that does not move. Of two that go out in one turn, only the first is struck. One knocked out as it leaves is
 replaced by the member chosen, with no other draw.
@@ -419,9 +419,11 @@ Magnet Pull lets one go that is not a Steel type. Seen by the pictures of `pair-
 Grass type: `likely`, one run each; that Magnet Pull keeps a Steel type is from the explainer's reading of the trainer's test (battle.md).
 
 **What lies on the side.** The newcomer loses HP to Stealth Rock, or is poisoned by Toxic Spikes (badly by two layers), before that
-pass, with no draw, as in a single battle (battle-moves.md).
+pass, with no draw. In a single battle one sent in after a faint onto Toxic Spikes does draw
+([battle-moves-3.md](battle-moves-3.md#toxic-spikes)).
 
-@@RESULT@@
+`likely`, one run each: `battle_doubles.py`'s 20 cases `pair-swap-pursuit`, `-rocks`, `-layer` and `-layers`, played again by the
+engine, 68 of 68 turns the same. With a draw as one comes in onto Toxic Spikes, 64 of 68: the four cases with layers differ.
 
 In a multi battle the partner's battler takes no choice.
 

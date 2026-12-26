@@ -595,7 +595,7 @@ its types:
 | Do not avoid it | Flying, Levitate and Magnet Rise |
 | When | right after the send-out, before the faint check |
 | The engine plays it | for a double battle's replacement |
-| The engine refuses | a faint from it, and the single battle's switches onto rocks |
+| The engine refuses | a faint from it, and the single battle's switches onto rocks; in play the battle goes on there, and the newcomer is hurt as above (`guess`) |
 
 The AI:
 
@@ -681,7 +681,8 @@ A Pokémon sent in after a faint onto the layers:
 | Not poisoned | a Flying type or one with Levitate |
 | Not poisoned, in the explainer's reading (`likely`) | one with a status, a Steel type, or one on a side under Safeguard |
 | Refused | a grounded Poison type taking the layers up, Magic Guard, Gravity, Immunity and Leaf Guard |
-| Refused: other ways in onto them | a free or chosen switch in a single battle, Roar, Baton Pass, U-turn, the trainer's switch out, a member sent in after a faint in a double battle |
+| Not measured: a free or chosen switch in a single battle, the trainer's switch out, a member sent in after a faint in a double battle | a replay refuses it; in play the battle goes on, and the newcomer is poisoned by the rules above without the draw (`guess`) |
+| Refused: other ways in onto them | Roar, Baton Pass, U-turn |
 
 `confirmed`, `battle_turns.py`:
 
