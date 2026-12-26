@@ -25,9 +25,13 @@ through. `src/apps/story_walk*`, `src/apps/story_goals*`, the list in `tools/sto
 
 ## Result
 
-2026-12-26, 02:36 to 03:36, seeds 1 to 5, each from a new game to Veilstone City's badge, on 1314141e with its list (put
-into main as 70df98bb). Seeds 2 to 5 played it in one run. **Seed 1 stopped once** and went on after a repair of the
-walk, so it is not one unbroken run.
+2026-12-26, seeds 1 to 5, from a new game to Pastoria City's badge: 39 of the 124 places. It was played in two parts,
+because a walk goes on from what is won, not from a new game each time.
+
+- Stretches 1 to 18, to Veilstone City's badge: from a new game, on 1314141e with its list (put into main as 70df98bb).
+  Seeds 2 to 5 played it in one run. **Seed 1 stopped once** and went on after a repair of the walk.
+- Stretches 19 to 21: each seed from its own game save at the end of stretch 18, so on a newer engine, on cc852754 (put
+  into main as 330975db, on newer battle rules). All five played it in one run.
 
 | Stretches | Reached | Places entered | Played | Clean |
 |---|---|---|---|---|
@@ -43,6 +47,11 @@ walk, so it is not one unbroken run.
 | 16 | Route 209, Solaceon Town | 31 of 124 | 5 of 5 seeds | 5 of 5 seeds |
 | 17 | Routes 210 and 215, Veilstone City | 34 of 124 | 5 of 5 seeds, one after a repair | 4 of 5 seeds |
 | 18 | Veilstone City's gym | 34 of 124 | 5 of 5 seeds | 5 of 5 seeds |
+| 19 | the double battle at Veilstone City's storehouse | 34 of 124 | 5 of 5 seeds | 5 of 5 seeds |
+| 20 | Route 214, Valor Lakefront, Route 213, Pastoria City | 39 of 124 | 5 of 5 seeds | 4 of 5 seeds |
+| 21 | Pastoria City's gym | 39 of 124 | 5 of 5 seeds | 5 of 5 seeds |
+
+To Veilstone City's badge:
 
 | Seed | Goals | Battles | Double | Lost | Trips to the nurse | Wild Pokémon met (the gate's average) | Time |
 |---|---|---|---|---|---|---|---|
@@ -53,48 +62,65 @@ walk, so it is not one unbroken run.
 | 4 | 57 of 57 | 560 | 5 | 12 | 34 | 512 (512.2) | 445 s |
 | 5 | 57 of 57 | 234 | 3 | 5 | 22 | 190 (183.8) | 342 s |
 
+On to Pastoria City's badge, counted from the new game; the time is this part's:
+
+| Seed | Goals | Battles | Double | Lost | Trips to the nurse | Wild Pokémon met (the gate's average) | Time |
+|---|---|---|---|---|---|---|---|
+| 1 | 62 of 62 | 1484 | 6 | 25 | 63 | 1412 (1413.4) | 136 s |
+| 2 | 62 of 62 | 1239 | 6 | 20 | 52 | 1177 (1163.1) | 118 s |
+| 3 | 62 of 62 | 238 | 4 | 5 | 23 | 192 (185.3) | 80 s |
+| 4 | 62 of 62 | 566 | 6 | 12 | 36 | 513 (514.4) | 44 s |
+| 5 | 62 of 62 | 905 | 4 | 17 | 43 | 842 (798.0) | 204 s |
+
 **Seed 1's stop.** On Route 215 its leader, at level 60, lost one double battle 15 times, with training between. The
 foes send in Drifblim, a Ghost that flies. Of the leader's moves only Leaf Storm touches it, and its 5 PP had gone to
 weak foes. So the walk's choice of a move was changed (Battles, below) in 14684675. Seed 1 went on from its game save of
 the goal before, on that program, whose engine has newer battle rules too (915db8df), and won the battle at its first
 try. Its second row counts from the new game to the end, without the battles after goal 54 that the save took back.
-Seeds 2 to 5 were played with the old choice.
+Seeds 2 to 5 were played with the old choice up to there; from stretch 19 on all five have the new one.
 
-**Passed over: one rule, on seed 1**, in that double battle: a stage lowered on a battler with Hyper Cutter. The lost
-tries met four more: two moves at a foe whose type they cannot touch, Metronome calling a move with no handler, and
-Struggle in a double battle.
+**Passed over: two rules, both on seed 1.** In that double battle, a stage lowered on a battler with Hyper Cutter; play
+has the game's own rule since 1c816254. On Route 214, Speed Boost on the turn its holder switched in, which is not
+measured yet. The lost tries of Route 215 met four more: two moves at a foe whose type they cannot touch, Metronome
+calling a move with no handler, and Struggle in a double battle.
 
 **Lost and trained before each gym.** After a loss the walk trains two levels. Lost in each stretch that ends in a gym's
 badge, and the leader's level at the badge:
 
-| Seed | Oreburgh | Eterna | Hearthome | Veilstone |
-|---|---|---|---|---|
-| 1 | 0, 17 | 1, 28 | 14, 60 | 0, 61 |
-| 2 | 0, 17 | 0, 28 | 11, 55 | 0, 58 |
-| 3 | 0, 17 | 1, 28 | 0, 32 | 0, 37 |
-| 4 | 0, 17 | 2, 30 | 8, 49 | 0, 51 |
-| 5 | 0, 17 | 3, 32 | 0, 34 | 0, 39 |
+| Seed | Oreburgh | Eterna | Hearthome | Veilstone | Pastoria |
+|---|---|---|---|---|---|
+| 1 | 0, 17 | 1, 28 | 14, 60 | 0, 61 | 5, 72 |
+| 2 | 0, 17 | 0, 28 | 11, 55 | 0, 58 | 4, 67 |
+| 3 | 0, 17 | 1, 28 | 0, 32 | 0, 37 | 1, 42 |
+| 4 | 0, 17 | 2, 30 | 8, 49 | 0, 51 | 0, 52 |
+| 5 | 0, 17 | 3, 32 | 0, 34 | 0, 39 | 12, 64 |
 
+At Pastoria one of seed 2's, two of seed 5's and seed 3's only loss are the rival's battle at the gym's door.
 That is the walk's plain play, not the engine's difficulty: it buys nothing, uses no item in a battle, and fights with
 one Pokémon far above the rest of its party.
 
 **What the list tells the walk.** It finds its way through a zone itself. The list adds what a player reads off the town
 map or a sign: that a town has a Pokémon Center, which route joins two towns, that the Cycling Road's guards let no one
-through on foot, and that the guards' house at its south end joins the road's two parts.
+through on foot, and that the guards' house at its south end joins the road's two parts. For Route 213 it adds that the
+hotel's front building joins its two parts, that a house leads from it to Pastoria City, and where its grass is.
 
-**What these runs lack against the game.** A wild battle beside a companion, as in Eterna Forest, was a single battle;
-the game has two wild Pokémon there and the companion beside the player. The engine has it since d6fb6d08, which none of
-these runs played.
+**What these runs lack against the game.** A wild battle beside a companion, as in Eterna Forest, was a single battle in
+stretch 10; the game has two wild Pokémon there and the companion beside the player. The engine has it since d6fb6d08.
+Beside the five, not one of them, seed 3 played the Forest again on that engine from its game save there: three
+wild pairs, all won, nothing passed over. It aimed at both foes and never ran; `story_walk_test` has a weak party run
+from such a pair.
 
-Pictures of the new places, one spot each, from the states kept, were looked at: Hearthome City's gym, Routes 209, 210
-and 215, Solaceon Town, Veilstone City and its gym. Nothing was missing or out of place. They were not compared with
-the game's.
+Pictures of the new places, one spot each, from kept states, were looked at: Hearthome City's gym, Routes 209, 210, 213,
+214 and 215, Solaceon Town, Veilstone City and its gym, Valor Lakefront, Pastoria City and its gym, and the menu of a
+battle with two wild Pokémon beside the companion. Nothing was missing or out of place. They were not compared with the
+game's.
 
 Places are those of [the story's order](../re/story-order.md), 124 in all. One counts when every seed's walk entered one
 of its zones and met every goal of the list up to there; the report prints their ids. It does not mean that all of the
 place was seen: the list goes only where the story leads. Passed by so far: Poketch Co., Jubilife TV, the Global
 Terminal, the Mining Museum, the Flower Shop, the Old Chateau, Wayward Cave, Amity Square, the Poffin House, the Foreign
-Building, the Day Care, Solaceon Ruins and the Cafe.
+Building, the Day Care, Solaceon Ruins, the Cafe, the Veilstone Store, the Game Corner, Ruin Maniac Cave, the
+Restaurant, Footstep House and the Great Marsh.
 
 ## The match with the game
 
@@ -168,8 +194,9 @@ always the strongest left seed 1's leader with no PP for the one move that could
 sees: the foe's level and types, not its stats, and no turn is tried on a copy first. If no move does anything to a foe,
 it aims at the other one, or a member that can comes in. Each choice in a double battle is in the log. Under a third of
 the party's HP a wild battle is run from, also one with two wild Pokémon beside a companion, and the walk goes to the
-nurse. After a loss it trains two levels in the grass named last and heals. Both times it walks back to the zone it was in and plays the goal again. A new move takes the
-place of the weakest if it is better; moves the way needs (Cut, Rock Smash and so on) are kept.
+nurse. After a loss it trains two levels in the grass named last and heals. Both times it walks back to the zone it was
+in and plays the goal again. A new move takes the place of the weakest if it is better; moves the way needs (Cut, Rock
+Smash and so on) are kept.
 
 `--training 1` tries before each goal whether a battle lost on its way could be made good. It puts the player where that
 loss would wake them, by the game's own rule, and goes to that grass, to the nurse, and back to the zone or to the
