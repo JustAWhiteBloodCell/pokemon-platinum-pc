@@ -56,11 +56,11 @@ void writeSentence(render::Picture &out, const PhraseArt &art, const PhraseView 
 				   const std::vector<std::uint16_t> &colors) {
 	const Window &w = kPhraseWindow;
 	const std::uint16_t ink = colorAt(colors, w.row, w.ink), shadow = colorAt(colors, w.row, w.shadow);
-	if (view.sentence >= art.sentences.size()) {
+	if (view.sentenceKind >= art.sentences.size() || view.sentence >= art.sentences[view.sentenceKind].size()) {
 		return;
 	}
 	std::int64_t x = w.x, y = w.y;
-	for (const formats::Token &t : art.sentences[view.sentence].tokens) {
+	for (const formats::Token &t : art.sentences[view.sentenceKind][view.sentence].tokens) {
 		if (t.kind == formats::Token::Kind::Character) {
 			const std::uint16_t code = t.code;
 			x = writeLetters(out, art.font, std::span(&code, 1), x, y, ink, shadow);
@@ -234,7 +234,7 @@ void darken(render::Picture &p, std::int64_t rows, unsigned evy) {
 
 render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 	const bool sentence = view.kind == PhraseKind::Sentence;
-	const std::vector<std::uint16_t> &colors = sentence ? art.colors : art.wordColors;
+	const std::vector<std::uint16_t> colors = sentence ? phraseColors(art, view.sentenceKind) : art.colors;
 	render::Picture out = clear();
 	for (std::int64_t y = 0; y < kHeight; ++y) {
 		for (std::int64_t x = 0; x < kWidth; ++x) {

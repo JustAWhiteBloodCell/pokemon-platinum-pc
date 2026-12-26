@@ -20,6 +20,7 @@
 #include "formats/sound.h"
 #include "formats/species.h"
 #include "rom/bytes.h"
+#include "script/interview.h"
 #include "script/looks.h"
 #include "script/phrase_words.h"
 #include "script/score.h"
@@ -530,6 +531,16 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	// 541's group records (script-commands/500-599.md, Command 541): the save's, or a new game's none in use.
 	game->scripts_.groups = options.startSave ? groupsFrom(*options.startSave) : script::newGroupRecords();
 	// Geonet's place (script-commands/500-599.md, Command 517): the save's, or none on a new game.
+	// A save play made before it kept 165's phrases has zeros there: a new game's then.
+	if (options.startSave && script::interview::kindsHold(options.startSave->interviewPhrases)) {
+		game->scripts_.interviewPhrases = options.startSave->interviewPhrases;
+	} else {
+		auto first = script::interview::readNewPhrases(image);
+		if (!first) {
+			return std::unexpected(Error{"165's phrases: " + first.error().message});
+		}
+		game->scripts_.interviewPhrases = *first;
+	}
 	game->scripts_.geonet = options.startSave ? geonetFrom(*options.startSave) : script::GeonetRecord{};
 	game->groupId_ = sim::Twister(options.trainerId).next();
 	game->box_.frame = frameOf(options.scripts.options);

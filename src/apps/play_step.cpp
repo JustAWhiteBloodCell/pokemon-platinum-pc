@@ -21,6 +21,7 @@
 #include "formats/sound.h"
 #include "formats/species.h"
 #include "rom/bytes.h"
+#include "script/interview.h"
 #include "script/looks.h"
 #include "script/score.h"
 #include "script/shop.h"
@@ -451,6 +452,9 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 		refuse("command 634: " + viewed.error().message);
 	}
 	stepLegendScene(scripts, legendTargets_, wild_.field.state, taken);
+	if (auto asked = script::interview::step(scripts, told); !asked) {
+		refuse("command 165: " + asked.error().message);
+	}
 	const auto tileBefore = scriptTile(state);
 	world_->follow(state, scripts);
 	const std::uint16_t zoneBefore = state.zone;

@@ -20,6 +20,7 @@
 #include "formats/sound.h"
 #include "formats/species.h"
 #include "rom/bytes.h"
+#include "script/interview.h"
 #include "script/looks.h"
 #include "script/score.h"
 #include "sim/machine.h"
@@ -99,6 +100,12 @@ rom::Result<void> Game::choosePartyMember(std::optional<std::uint8_t> slot, bool
 }
 
 rom::Result<void> Game::closePhrase(std::optional<std::array<std::uint16_t, 2>> words) {
+	if (script::interview::wantsPhrase(scripts_)) {
+		if (auto taken = script::interview::answer(scripts_, words); !taken) {
+			return std::unexpected(Error{taken.error().message});
+		}
+		return {};
+	}
 	if (scripts_.screen == script::Screen::PhraseWords || scripts_.screen == script::Screen::PhraseWord) {
 		// 580's two words or 579's one (script-commands/500-599.md): the script writes them and 1.
 		auto chosen = scripts_.screen == script::Screen::PhraseWords

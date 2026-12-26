@@ -21,6 +21,8 @@ namespace pt::apps {
 
 // The word groups as bank 436 names them, in the grid's order, left to right and down.
 inline constexpr std::size_t kPhraseGroups = 12;
+// The kinds of sentence: 0 to 2 the interview's (165), 4 command 782's.
+inline constexpr std::size_t kPhraseSentenceKinds = 5;
 
 // graphic/pmsi.narc's layers: on the top screen the frame (BG0), the list (BG1, 512 x 256) and the backdrop (BG3) in
 // one palette; on the bottom screen one layer, the mode buttons copied into it, and its own palette. The text: the
@@ -30,9 +32,9 @@ struct PhraseArt {
 	formats::g2d::Screen frame, list, backdrop, modes;
 	formats::g2d::Tiles frameTiles, listTiles, backdropTiles, modeTiles;
 	std::array<formats::g2d::Screen, 2> buttons;  // a mode button chosen and not
-	// The top screen's colours with row 0 the kind's (kKindRow) for 782's sentence, and with row 0 the file's own for
-	// 579's and 580's words.
-	std::vector<std::uint16_t> colors, wordColors, modeColors;
+	// The top screen's colours as the file has them, as 579's and 580's words show them; a sentence's have the row of
+	// its kind in row 0 (phraseColors).
+	std::vector<std::uint16_t> colors, modeColors;
 	formats::Font font, buttonFont;
 	MessageArt box;  // the message's frame, the field's in style 0
 	formats::g2d::Cells cells;  // the top screen's sprites: members 7 (cells), 9 (tiles) and 10 (colours)
@@ -42,7 +44,8 @@ struct PhraseArt {
 	formats::g2d::Cells buttonCells;  // the bottom screen's: members 22 (cells), 24 (tiles) and 25 (colours)
 	formats::g2d::Tiles buttonTiles;
 	formats::g2d::Palettes buttonColors;
-	std::vector<formats::Message> groups, plates, lines, sentences;
+	std::vector<formats::Message> groups, plates, lines;
+	std::array<std::vector<formats::Message>, kPhraseSentenceKinds> sentences;  // by the phrase's kind
 	std::vector<std::vector<formats::Message>> words;  // the eleven word banks, in the ids' order
 	std::array<std::vector<std::uint16_t>, kPhraseGroups> lists;  // each group's words in their order (ARM9's lists)
 };
@@ -73,8 +76,11 @@ struct PhraseLocks {
 // A group's words, in its list's order, those `locks` keeps out left out; a group with none is not open.
 [[nodiscard]] std::vector<std::uint16_t> phraseWords(const PhraseArt &art, std::size_t group,
 													 const PhraseLocks &locks);
-// How many word slots a sentence of bank 449 has (its slot commands); 0 for a sentence it does not hold.
-[[nodiscard]] std::size_t phraseSlots(const PhraseArt &art, std::uint16_t sentence);
+// How many word slots a sentence of a kind has (its slot commands); 0 for a sentence its bank does not hold.
+[[nodiscard]] std::size_t phraseSlots(const PhraseArt &art, std::uint16_t sentence,
+									  std::size_t sentenceKind = kPhraseKind);
+// The top screen's colours for a sentence of a kind.
+[[nodiscard]] std::vector<std::uint16_t> phraseColors(const PhraseArt &art, std::size_t sentenceKind);
 
 // What the screen asks for (the app's kind byte): one word (579), two words (580) or a sentence's words (782).
 enum class PhraseKind : std::uint8_t { OneWord, TwoWords, Sentence };
@@ -83,7 +89,7 @@ enum class PhraseKind : std::uint8_t { OneWord, TwoWords, Sentence };
 inline constexpr std::uint16_t kNoWord = 0xFFFF;
 inline constexpr std::size_t kPhraseWords = 2;
 
-// What the screen shows as it opens: the phrase's sentence (in bank 449, command 782's kind) and words, and which
+// What the screen shows as it opens: the phrase's sentence (in its kind's bank) and words, and which
 // groups the player may pick from (the rest show as ???).
 // Where the cursor stands: while the phrase is chosen, on a word's slot or on CONFIRM or CANCEL; or, a slot chosen,
 // on one of the groups (PhraseView::group, kPhraseGroups for the groups' CANCEL); or, a group chosen, on one of its
@@ -110,6 +116,7 @@ struct PhraseView {
 	PhraseKind kind = PhraseKind::Sentence;
 	std::size_t slot = 0;  // the slot the words are chosen for
 	std::uint16_t sentence = 0;
+	std::uint16_t sentenceKind = kPhraseKind;
 	std::array<std::uint16_t, kPhraseWords> words{kNoWord, kNoWord};
 	std::array<bool, kPhraseGroups> groups{};
 	PhraseLocks locks{};  // what the lists leave out

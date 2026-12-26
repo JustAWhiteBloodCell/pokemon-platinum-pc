@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "formats/sound.h"
+#include "script/interview.h"
 #include "script/movement.h"
 #include "script/runner.h"
 
@@ -89,6 +90,61 @@ Result<LegendRun> loadLegend(Reader &r) {
 		s.target = static_cast<std::uint8_t>(r.get(1));
 	}
 	return run;
+}
+
+void saveInterview(std::vector<std::uint8_t> &out, const ScriptState &s) {
+	put(out, s.interview ? 1 : 0, 1);
+	if (s.interview) {
+		put(out, static_cast<std::uint8_t>(s.interview->part), 1);
+		put(out, s.interview->topic, 1);
+		put(out, s.interview->frame, 2);
+		put(out, s.interview->confirmed ? 1 : 0, 1);
+		for (const std::uint16_t word : s.interview->words) {
+			put(out, word, 2);
+		}
+	}
+	put(out, s.interviewPhrases ? 1 : 0, 1);
+	for (const InterviewPhrase &phrase : s.interviewPhrases.value_or(InterviewPhrases{})) {
+		for (const std::uint16_t word : phrase) {
+			put(out, word, 2);
+		}
+	}
+}
+
+Result<void> loadInterview(Reader &r, ScriptState &s) {
+	const auto open = r.get(1);
+	if (open > 1) {
+		return fail("the script state has a bad mark for 165's interview");
+	}
+	if (open == 1) {
+		InterviewRun run;
+		run.part = static_cast<InterviewPart>(r.get(1));
+		run.topic = static_cast<std::uint8_t>(r.get(1));
+		run.frame = static_cast<std::uint16_t>(r.get(2));
+		const auto confirmed = r.get(1);
+		run.confirmed = confirmed == 1;
+		for (std::uint16_t &word : run.words) {
+			word = static_cast<std::uint16_t>(r.get(2));
+		}
+		if (confirmed > 1 || !interview::valid(run)) {
+			return fail("165's interview is in no state it can be in");
+		}
+		s.interview = run;
+	}
+	const auto kept = r.get(1);
+	if (kept > 1) {
+		return fail("the script state has a bad mark for 165's phrases");
+	}
+	InterviewPhrases phrases{};
+	for (InterviewPhrase &phrase : phrases) {
+		for (std::uint16_t &word : phrase) {
+			word = static_cast<std::uint16_t>(r.get(2));
+		}
+	}
+	if (kept == 1) {
+		s.interviewPhrases = phrases;
+	}
+	return {};
 }
 
 }  // namespace
@@ -270,6 +326,7 @@ void saveScreens(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	if (s.legend) {
 		saveLegend(out, *s.legend);
 	}
+	saveInterview(out, s);
 }
 
 Result<void> loadScreens(Reader &r, ScriptState &s) {
@@ -626,7 +683,7 @@ Result<void> loadScreens(Reader &r, ScriptState &s) {
 		}
 		s.legend = *run;
 	}
-	return {};
+	return loadInterview(r, s);
 }
 
 }  // namespace pt::script::state_parts
@@ -670,6 +727,7 @@ void dropScripts(ScriptState &s) {
 	s.screen.reset();
 	s.lighthouseView.reset();
 	s.legend.reset();
+	s.interview.reset();
 	s.frontier.reset();
 	s.shop.reset();
 	s.goodsShop.reset();

@@ -356,6 +356,7 @@ formats::Save Game::liveSave() const {
 	s.patchRecords = gardenRecords(garden_, startSave_ ? std::span<const std::uint8_t>(startSave_->patchRecords)
 												  : std::span<const std::uint8_t>{});
 	s.phrase = phrase_.phrase;
+	s.interviewPhrases = scripts_.interviewPhrases.value_or(s.interviewPhrases);
 	s.greetingsUnlocked = phrase_.greetings;
 	s.trendyUnlocked = phrase_.trendy;
 	s.phraseWallpapers = scripts_.phraseWallpapers.value_or(s.phraseWallpapers);
@@ -440,6 +441,7 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.patchRecords = gardenRecords(garden_, startSave_ ? std::span<const std::uint8_t>(startSave_->patchRecords)
 												  : std::span<const std::uint8_t>{});
 	s.phrase = phrase_.phrase;
+	s.interviewPhrases = scripts_.interviewPhrases.value_or(s.interviewPhrases);
 	s.greetingsUnlocked = phrase_.greetings;
 	s.trendyUnlocked = phrase_.trendy;
 	s.phraseWallpapers = scripts_.phraseWallpapers.value_or(s.phraseWallpapers);

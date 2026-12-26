@@ -616,6 +616,26 @@ struct LegendRun {
 	bool operator==(const LegendRun &) const = default;
 };
 
+// 165's interview while its screen is open (script::interview, docs/re/script-commands/100-199.md, Command 165): where
+// it is, the frames since, the topic, and the phrase screen's answer.
+enum class InterviewPart : std::uint8_t {
+	Opening, Topics, Question, FadeOut, Phrase, Back, FadeIn, Another, Thanks, MindChanged
+};
+inline constexpr std::size_t kInterviewParts = 10, kInterviewTopics = 4, kInterviewWords = 2;
+inline constexpr std::uint16_t kLongestInterviewWait = 60;  // `frame` stops here, past every wait
+struct InterviewRun {
+	InterviewPart part = InterviewPart::Opening;
+	std::uint8_t topic = 0;
+	std::uint16_t frame = 0;
+	bool confirmed = false;
+	std::array<std::uint16_t, kInterviewWords> words{};
+	bool operator==(const InterviewRun &) const = default;
+};
+// Its saved phrases, one a topic: the kind, the sentence and the two words (saves.md).
+inline constexpr std::size_t kInterviewWordsAt = 2;
+using InterviewPhrase = std::array<std::uint16_t, kInterviewWordsAt + kInterviewWords>;
+using InterviewPhrases = std::array<InterviewPhrase, kInterviewTopics>;
+
 // 634's trip to its view and back (script-commands/200-299.md, Commands 278 and 634): the tile in zone 164 it goes back
 // to, and whether A or B was taken, after which `screenFrames` counts from the key.
 struct LighthouseView {

@@ -177,11 +177,13 @@ Result<PhraseArt> readPhraseArt(const fs::Tree &tree) {
 	art.groups = std::move(*groups);
 	art.plates = std::move(*plates);
 	art.lines = std::move(*lines);
-	auto sentences = bank(tree, kSentenceBank, art.font, 1);
-	if (!sentences) {
-		return std::unexpected(sentences.error());
+	for (std::size_t kind = 0; kind < kSentenceBanks.size(); ++kind) {
+		auto sentences = bank(tree, kSentenceBanks[kind], art.font, 1);
+		if (!sentences) {
+			return std::unexpected(sentences.error());
+		}
+		art.sentences[kind] = std::move(*sentences);
 	}
-	art.sentences = std::move(*sentences);
 	for (std::size_t b = 0; b < kWordBanks.size(); ++b) {
 		auto words = bank(tree, kWordBanks[b], art.font, kWordCounts[b]);
 		if (!words) {
@@ -194,16 +196,12 @@ Result<PhraseArt> readPhraseArt(const fs::Tree &tree) {
 		return std::unexpected(lists.error());
 	}
 	art.lists = std::move(*lists);
-	// Palette row 0 is the kind's row (see kKindRow).
-	if (art.colors.size() < (kKindRow + 1) * kRowColors) {
+	if (art.colors.size() < (kFirstKindRow + kPhraseSentenceKinds) * kRowColors) {
 		return std::unexpected(Error{std::string(kArchive) + ": the palette has no row for the phrase's kind"});
 	}
 	for (const std::uint8_t k : {kQuitInk, kQuitShadow}) {
 		art.menu.windowColors[k] = colorAt(art.colors, kQuitRow, k);
 	}
-	art.wordColors = art.colors;
-	const auto kindRow = art.colors.begin() + static_cast<std::ptrdiff_t>(kKindRow * kRowColors);
-	std::copy_n(kindRow, kRowColors, art.colors.begin());
 	return art;
 }
 
@@ -270,11 +268,21 @@ std::size_t phraseLetter(std::uint16_t code) {
 	return code >= kLetterA && code < kLetterA + kAlphabet ? std::size_t{code} - kLetterA : kAlphabet;
 }
 
-std::size_t phraseSlots(const PhraseArt &art, std::uint16_t sentence) {
-	if (sentence >= art.sentences.size()) {
+std::vector<std::uint16_t> phraseColors(const PhraseArt &art, std::size_t sentenceKind) {
+	std::vector<std::uint16_t> out = art.colors;
+	const std::size_t row = (kFirstKindRow + sentenceKind) * kRowColors;
+	if (sentenceKind < kPhraseSentenceKinds && row + kRowColors <= art.colors.size()) {
+		std::copy_n(art.colors.begin() + static_cast<std::ptrdiff_t>(row), kRowColors, out.begin());
+	}
+	return out;
+}
+
+std::size_t phraseSlots(const PhraseArt &art, std::uint16_t sentence, std::size_t sentenceKind) {
+	if (sentenceKind >= art.sentences.size() || sentence >= art.sentences[sentenceKind].size()) {
 		return 0;
 	}
-	return static_cast<std::size_t>(std::ranges::count_if(art.sentences[sentence].tokens, [](const formats::Token &t) {
+	const std::vector<formats::Token> &tokens = art.sentences[sentenceKind][sentence].tokens;
+	return static_cast<std::size_t>(std::ranges::count_if(tokens, [](const formats::Token &t) {
 		return t.kind == formats::Token::Kind::Command && t.code == kSlotCommand;
 	}));
 }

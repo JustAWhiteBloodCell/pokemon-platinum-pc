@@ -21,7 +21,7 @@ on from there. One battle rule (Hyper Cutter against a lowered stage) was replac
   its damage, and a trainer may choose otherwise.
 - In a battle, holding A does not speed a line's letters up, as it does in the game.
 - In a double battle you can fight or switch, but not use an item yet.
-- A PC's mailbox, Hall of Fame records and Ball Capsules close at once, and so does one person's interview.
+- A PC's mailbox, Hall of Fame records and Ball Capsules close at once.
 - After the League, the Battle Factory ends when its first battle starts.
 - Pokémon evolve after a battle, by a stone or by a Rare Candy, but not yet by a trade, which needs link play.
 
@@ -44,7 +44,7 @@ Most of the others were found by reading the code and wait for a test.
 | 🟡 | People and scripts | 688 of 720 commands; 3,493 of 4,079 scripts run to their end | Scripts and level scripts run as the game runs them; text waits for A or B; people walk and look round by themselves; trainers see the player, show the "!" and walk up, hidden ones pop out ([game-scripts](docs/re/game-scripts.md)) |
 | 🟡 | Battles | 866 of 927 trainers | The trainers' side matches the game turn by turn, singles and multi; the player's choices have gaps; the way in, the opening, a next Pokémon and a thrown ball are drawn ([battle](docs/re/battle.md#coverage)) |
 | ✅ | Trades | 4 of 4 trades | In-game trades: pick, swap, save and the demo, its backdrops as the game draws them, with a lit ball ([trade](docs/design/trade.md)) |
-| 🟡 | Menus | 19 of 23 screens scripts open | Field, list and choice menus; party with SWITCH and ITEM, bag, mart, save, naming and Town Map screens; berries, vitamins and PP items; scratch cards, the Spear Pillar scene, hatching, tutors, Hall of Fame, credits ([field menus](docs/design/field-menus.md)) |
+| 🟡 | Menus | 20 of 23 screens scripts open | Field, list and choice menus; party with SWITCH and ITEM, bag, mart, save, naming and Town Map screens; berries, vitamins and PP items; scratch cards, the Spear Pillar scene, hatching, tutors, Hall of Fame, credits ([field menus](docs/design/field-menus.md)) |
 | 🟡 | Title and new game | 6 of 7 screens | Title, main menu, Rowan's talk, naming screens and a new game's save; talk text, figure fades and the ball's Pokémon and closing shrink timed ([intro](docs/design/intro.md)) |
 | 🟡 | Saves | 38 of 38 sections | 30 read and written, each block from the copy the game loads; 8 that need link play or Wi-Fi kept as they are; play writes the journal, but adds nothing to TV yet ([saves](docs/re/saves.md)) |
 | 🟡 | Sound | 27 of 27 kinds of sound | Music by place, time and story, trainers' own and victory music, the low HP alarm, cries, field and move sounds ([play audio](docs/design/play-audio.md)) |

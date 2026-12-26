@@ -4,6 +4,7 @@
 
 #include "apps/battle_screen.h"
 #include "apps/menu_draw.h"
+#include "script/interview.h"
 #include "sim/eggs.h"
 #include "assets/battle_art.h"
 #include "formats/encounters.h"
@@ -112,7 +113,8 @@ rom::Result<std::span<const PlayDrawing::Overlay>> FieldMenus::overlays(render::
 		}
 		overlays_.push_back({{0, 0}, {256, 192}, whiteTexture_.get()});
 	}
-	if (black > 0) {
+	// The phrase screen has its own picture while the field under it is black (165).
+	if (black > 0 && !phrase_) {
 		if (blackDrawn_ != black || !blackTexture_) {
 			if (auto kept = keep(renderer, blackTexture_, fadePicture(false, black)); !kept) {
 				return std::unexpected(kept.error());

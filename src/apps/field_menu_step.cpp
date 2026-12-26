@@ -5,6 +5,7 @@
 #include "apps/battle_screen.h"
 #include "apps/menu_draw.h"
 #include "apps/naming_screen.h"
+#include "script/interview.h"
 #include "sim/eggs.h"
 #include "assets/battle_art.h"
 #include "formats/encounters.h"
@@ -188,7 +189,9 @@ void FieldMenus::openScreens(const Game &game) {
 		namingBuffers_[0] = species < species_.size() ? characters(species_[species]) : std::vector<std::uint16_t>{};
 	}
 	const std::optional<script::Screen> &open = game.scripts().screen;
-	const std::optional<PhraseKind> kind = open == script::Screen::Phrase		 ? std::optional(PhraseKind::Sentence)
+	const bool interviewed = script::interview::wantsPhrase(game.scripts());
+	const std::optional<PhraseKind> kind = open == script::Screen::Phrase || interviewed
+												   ? std::optional(PhraseKind::Sentence)
 										   : open == script::Screen::PhraseWords ? std::optional(PhraseKind::TwoWords)
 										   : open == script::Screen::PhraseWord	 ? std::optional(PhraseKind::OneWord)
 																				 : std::nullopt;
@@ -197,18 +200,14 @@ void FieldMenus::openScreens(const Game &game) {
 	} else if (!phrase_ && !phraseEnded_) {
 		// 782, 579 and 580 open the phrase screen over the field, the script waiting for it (field-menus.md, The phrase
 		// screen); 579's and 580's slots start empty, as the commands empty their variables.
-		const SavedPhrase &saved = game.phrase();
+		// 165's interview opens it for its topic's phrase (script-commands/100-199.md, Command 165).
+		const std::array<std::uint16_t, 4> phrase =
+			interviewed ? (*game.scripts().interviewPhrases)[game.scripts().interview->topic] : game.phrase().phrase;
+		const std::uint16_t sentenceKind = interviewed ? phrase[kPhraseKindAt] : kPhraseKind;
 		const PhraseLocks locks = phraseLocksOf(game);
-		phraseChoices_ = phraseChoices(phraseArt_, saved.phrase[kPhraseSentenceAt], locks);
+		phraseChoices_ = phraseChoices(phraseArt_, phrase[kPhraseSentenceAt], locks, sentenceKind);
 		phraseChoices_.slots = kindSlots(*kind, phraseChoices_.slots);
-		phrase_ = PhraseScreen{};
-		phrase_->view.kind = *kind;
-		phrase_->view.sentence = saved.phrase[kPhraseSentenceAt];
-		if (*kind == PhraseKind::Sentence) {
-			std::ranges::copy_n(saved.phrase.begin() + kPhraseWordsAt, kPhraseWords, phrase_->view.words.begin());
-		}
-		phrase_->view.groups = phraseChoices_.open;
-		phrase_->view.locks = locks;
+		phrase_ = openPhrase(*kind, sentenceKind, phrase, phraseChoices_, locks);
 	}
 	if (game.scripts().screen != script::Screen::Autograph) {
 		autograph_.reset();  // a state loaded without 299's screen closes it
@@ -402,7 +401,7 @@ bool FieldMenus::stepScreens(const Game &game, const input::Actions &pressed, co
 		return true;
 	}
 	if (phrase_) {
-		stepPhrase(*phrase_, pressed, phraseChoices_);
+		stepPhrase(*phrase_, pointedPhrase(*phrase_, phraseChoices_, pressed, pointer_), phraseChoices_);
 		sounds_.insert(sounds_.end(), phrase_->sounds.begin(), phrase_->sounds.end());
 		if (phrase_->end != PhraseEnd::Open) {
 			phraseEnded_ = phrase_->end == PhraseEnd::Confirmed ? std::optional{phrase_->view.words} : std::nullopt;

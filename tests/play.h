@@ -137,6 +137,7 @@ void darkRoomInPlay(const rom::Image &image, const apps::PlayOptions &base);
 // The picture shakes after a step on which poison hurts, and the sound is heard once.
 void poisonShakes(const rom::Image &image, const apps::PlayOptions &base);
 void servedAtOnce();
+void interviewAnswered(const rom::Image &image, const apps::PlayOptions &base);
 void tramRidden(const rom::Image &image, apps::PlayOptions options);
 void sailed(const rom::Image &image, apps::PlayOptions options);
 void ownColors(const rom::Image &image, const apps::PlayOptions &options);

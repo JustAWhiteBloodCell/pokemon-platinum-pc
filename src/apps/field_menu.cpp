@@ -2,6 +2,7 @@
 
 #include "apps/battle_screen.h"
 #include "apps/menu_draw.h"
+#include "script/interview.h"
 #include "sim/eggs.h"
 #include "assets/battle_art.h"
 #include "formats/encounters.h"
@@ -208,8 +209,12 @@ rom::Result<render::Picture> FieldMenus::scriptMenuOf(const script::Menu &menu, 
 		}
 		texts.push_back(lettersWithBuffers((**bank)[option.entry], buffers));
 	}
+	// 165's menu is wider than its text asks for.
+	const std::uint32_t wide = menu.moveNames || menu.speciesNames			 ? std::uint32_t{kTutorListColumns}
+							   : menu.bank == script::interview::kBank ? script::interview::kMenuColumns
+																			 : 0;
 	return scriptMenuPicture(menu_, font_, texts,
-							 {menu.columns, menu.cursor, menu.list, listTop_, menu.moveNames || menu.speciesNames ? kTutorListColumns : 0});
+							 {menu.columns, menu.cursor, menu.list, listTop_, wide});
 }
 
 bool FieldMenus::boardShown(const script::ScriptState &scripts, const MessageBox &box) {

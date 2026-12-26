@@ -97,7 +97,9 @@ inline constexpr std::array<std::int32_t, 2> kGroupsCancelCursorAt{132, 150};  /
 inline constexpr std::array<std::int32_t, 2> kSlotFrameAt{74, 16}, kGroupCursorAt{48, 54};
 
 // The message banks: the groups' names, the plates' words and the screen's lines.
-inline constexpr std::uint16_t kGroupBank = 436, kLineBank = 437, kPlateBank = 438, kSentenceBank = 449;
+inline constexpr std::uint16_t kGroupBank = 436, kLineBank = 437, kPlateBank = 438;
+// The sentences' banks, by the phrase's kind (field-menus.md, The phrase screen).
+inline constexpr std::array<std::uint16_t, kPhraseSentenceKinds> kSentenceBanks{448, 450, 446, 447, 449};
 
 using script::kWordBanks;
 
@@ -105,11 +107,11 @@ using script::kWordCounts;
 
 using script::kWordIdBits;
 
-// The sentence's slot command (its parameter the slot) and the sentence's colours: palette row 0 is row 5's while
-// 782's kind is shown.
+// The sentence's slot command (its parameter the slot) and the sentence's colours: palette row 0 is
+// the row kFirstKindRow past the phrase's kind.
 inline constexpr std::uint16_t kSlotCommand = 0x11C;
 
-inline constexpr std::size_t kKindRow = 5;
+inline constexpr std::size_t kFirstKindRow = 1;
 
 inline constexpr std::size_t kLocked = 12, kChoose = 0, kConfirm = 0, kCancel = 1, kLastLine = 12;
 

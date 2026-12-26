@@ -212,6 +212,7 @@ void writes() {
 	s->groups[5] = formats::GroupRecord{{0x12C, 0xFFFF}, {0x130, 0xFFFF}, 1, 2, 0x12345678, 0x9ABCDEF0};
 	s->specialSlot.fill(0x5A);
 	s->phrase = {4, 0, 1105, 0xFFFF};
+	s->interviewPhrases[3] = {1, 4, 1058, 0xFFFF};
 	s->greetingsUnlocked = 0x3F;
 	s->trendyUnlocked = 0x80000001;
 	s->dexNational = 5;
@@ -304,6 +305,7 @@ void writes() {
 			 rom::le16(rom::Bytes(*out), 0x27FA) == 0x12C);
 	PT_CHECK(r->watch == s->watch && rom::Bytes(*out)[0x1160] == 0x03 && rom::Bytes(*out)[0x1160 + 0x117] == 0xA5);
 	PT_CHECK(r->specialSlot.back() == 0x5A && rom::Bytes(*out)[0x27C4] == 0x5A && rom::Bytes(*out)[0x27C4 + 0x24] != 0x5A);
+	PT_CHECK(r->interviewPhrases == s->interviewPhrases && rom::le16(rom::Bytes(*out), 0x73B8) == 1058);
 	PT_CHECK(r->phrase == s->phrase && rom::le16(rom::Bytes(*out), 0x281C) == 1105);
 	PT_CHECK(r->greetingsUnlocked == 0x3F && rom::le32(rom::Bytes(*out), 0xCEB4) == 0x80000001);
 	PT_CHECK(r->options == 0x4ED2 && r->repel == 150 && rom::Bytes(*out)[0x8073] == 150);

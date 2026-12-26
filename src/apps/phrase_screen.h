@@ -37,7 +37,8 @@ struct PhraseChoices {
 };
 // The slots a kind shows: 579's one and 580's two; a sentence's are its own (phraseSlots).
 [[nodiscard]] std::size_t kindSlots(PhraseKind kind, std::size_t sentenceSlots);
-[[nodiscard]] PhraseChoices phraseChoices(const PhraseArt &art, std::uint16_t sentence, const PhraseLocks &locks);
+[[nodiscard]] PhraseChoices phraseChoices(const PhraseArt &art, std::uint16_t sentence, const PhraseLocks &locks,
+										  std::size_t sentenceKind = kPhraseKind);
 
 // How the screen ended: CONFIRM chose the phrase, or the player left it as it was.
 enum class PhraseEnd : std::uint8_t { Open, Confirmed, Quit };
@@ -49,6 +50,17 @@ struct PhraseScreen {
 	std::vector<std::uint16_t> sounds;  // started on this frame
 	bool operator==(const PhraseScreen &) const = default;
 };
+
+// The screen as it opens on a saved phrase (its kind, sentence and words); 579's and 580's slots start empty.
+[[nodiscard]] PhraseScreen openPhrase(PhraseKind kind, std::size_t sentenceKind,
+									  const std::array<std::uint16_t, 4> &phrase, const PhraseChoices &choices,
+									  const PhraseLocks &locks);
+
+// The mouse over the top screen, as presses (docs/design/controls.md, The PC interface): moving over a plate, a group,
+// a word or YES and NO puts the cursor there, and a click there also presses Confirm; a click on a word's slot opens
+// the groups, and one on a list's arrow moves the list a row.
+[[nodiscard]] input::Actions pointedPhrase(PhraseScreen &screen, const PhraseChoices &choices, input::Actions pressed,
+										   const input::Pointer &pointer);
 
 // One DS frame with the keys newly pressed on it.
 void stepPhrase(PhraseScreen &screen, input::Actions pressed, const PhraseChoices &choices);

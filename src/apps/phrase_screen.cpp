@@ -1,6 +1,10 @@
 #include "apps/phrase_screen.h"
 
 #include <algorithm>
+#include <optional>
+
+#include "apps/phrase_view_parts.h"
+#include "apps/pointing.h"
 
 namespace pt::apps {
 
@@ -193,21 +197,174 @@ using Handler = void (*)(PhraseScreen &, input::Actions, const PhraseChoices &);
 // One handler per place the cursor stands, in PhraseCursor's order.
 constexpr std::array<Handler, 6> kHandlers{onSlot, onPlate, onPlate, onGroup, onWord, onQuestion};
 
+// The mouse over each part of the screen.
+using pointing::Spot;
+namespace parts = phrase_parts;
+
+constexpr int px(std::int64_t v) { return static_cast<int>(v); }
+constexpr Spot spotOf(const parts::Window &w) { return {px(w.x), px(w.y), px(w.w), px(w.h)}; }
+
+// Puts the cursor at `cursor` with its sprites shown at once.
+void aim(PhraseView &view, PhraseCursor cursor) {
+	view.cursor = cursor;
+	view.clock = view.arrows = 0;
+}
+
+// The slot under the pointer: a sentence's is anywhere on the phrase's window (782's and 165's have one the cursor
+// takes), 579's and 580's are their own fills.
+std::optional<std::size_t> slotAt(const PhraseView &view, const input::Pointer &pointer) {
+	if (view.kind == PhraseKind::Sentence) {
+		constexpr std::array kPhrase{spotOf(parts::kPhraseWindow)};
+		return pointing::spotAt(kPhrase, pointer);
+	}
+	const auto &lefts = parts::kWordSlotsLeft[static_cast<std::size_t>(view.kind)];
+	std::array<Spot, kPhraseWords> slots{};
+	for (std::size_t n = 0; n < slots.size(); ++n) {
+		if (lefts[n] >= 0) {
+			slots[n] = {px(lefts[n]), px(parts::kWordSlotTop), px(parts::kSlotWidth), px(parts::kSentenceLine)};
+		}
+	}
+	return pointing::spotAt(slots, pointer);
+}
+
+using Pointed = input::Actions (*)(PhraseScreen &, const PhraseChoices &, input::Actions, const input::Pointer &);
+
+input::Actions overPhrase(PhraseScreen &screen, const PhraseChoices &, input::Actions pressed,
+						  const input::Pointer &pointer) {
+	PhraseView &view = screen.view;
+	if (view.incomplete) {
+		return pointing::goesOn(pressed, pointer);
+	}
+	constexpr std::array kPlates{spotOf(parts::kPlateWindows[0]), spotOf(parts::kPlateWindows[1])};
+	const auto plate = pointing::spotAt(kPlates, pointer);
+	const auto slot = plate ? std::nullopt : slotAt(view, pointer);
+	if (!plate && !slot) {
+		return pressed;
+	}
+	const PhraseCursor to = !plate ? PhraseCursor::Slot : *plate == 0 ? PhraseCursor::Confirm : PhraseCursor::Cancel;
+	if (view.cursor != to || (slot && view.slot != *slot)) {
+		aim(view, to);
+		view.slot = slot.value_or(view.slot);
+	}
+	return pointer.clicked ? pointing::with(pressed, Action::Confirm) : pressed;
+}
+
+input::Actions overGroups(PhraseScreen &screen, const PhraseChoices &, input::Actions pressed,
+						  const input::Pointer &pointer) {
+	PhraseView &view = screen.view;
+	if (view.abc) {
+		return pressed;  // the letters' page has no groups
+	}
+	std::array<Spot, kPhraseGroups + 1> spots{};  // the groups, then their CANCEL
+	const auto n = static_cast<std::int64_t>(kPhraseGroups);
+	for (std::int64_t g = 0; g < n; ++g) {
+		spots[static_cast<std::size_t>(g)] = {px(parts::kGroupWindow.x + parts::kListRight + parts::kGroupColumnStep * (g % parts::kGroupColumns)),
+											  px(parts::kGroupWindow.y - parts::kGroupsUp + parts::kGroupRowStep * (g / parts::kGroupColumns)),
+											  px(parts::kGroupWindow.w), px(parts::kGroupWindow.h)};
+	}
+	spots[kPhraseGroups] = {px(parts::kGroupsCancel.x + parts::kListRight), px(parts::kGroupsCancel.y - parts::kGroupsUp), px(parts::kGroupsCancel.w),
+							px(parts::kGroupsCancel.h)};
+	const auto over = pointing::spotAt(spots, pointer);
+	if (over && *over != view.group && (pointer.moved || pointer.clicked)) {
+		view.group = *over;
+		aim(view, PhraseCursor::Group);
+	}
+	return over && pointer.clicked ? pointing::with(pressed, Action::Confirm) : pressed;
+}
+
+input::Actions overWords(PhraseScreen &screen, const PhraseChoices &choices, input::Actions pressed,
+						 const input::Pointer &pointer) {
+	PhraseView &view = screen.view;
+	const std::size_t count = choices.words[view.group].size();
+	constexpr int kArrow = 16;  // an arrow's cell, about its centre
+	constexpr Spot kUp{px(parts::kUpArrowAt[0]) - kArrow / 2, px(parts::kUpArrowAt[1]) - kArrow / 2, kArrow, kArrow};
+	constexpr Spot kDown{px(parts::kDownArrowAt[0]) - kArrow / 2, px(parts::kDownArrowAt[1]) - kArrow / 2, kArrow, kArrow};
+	const std::size_t rows = (count + kPhraseListColumns - 1) / kPhraseListColumns;
+	const auto scroll = [&](std::size_t top) {
+		// The cursor stays on a row shown.
+		view.top = top;
+		const std::size_t column = view.word % kPhraseListColumns;
+		const std::size_t row = std::clamp(view.word / kPhraseListColumns, top, top + kPhraseListRows - 1);
+		view.word = std::min(row * kPhraseListColumns + column, count - 1);
+		aim(view, PhraseCursor::Word);
+		screen.sounds.push_back(kPhraseMoveSound);
+	};
+	if (view.top > 0 && pointing::clickedIn(kUp, pointer)) {
+		scroll(view.top - 1);
+		return pressed;
+	}
+	if (view.top + kPhraseListRows < rows && pointing::clickedIn(kDown, pointer)) {
+		scroll(view.top + 1);
+		return pressed;
+	}
+	std::array<Spot, kPhraseListRows * kPhraseListColumns> spots{};
+	for (std::size_t i = 0; i < spots.size(); ++i) {
+		spots[i] = {px(parts::kListX + parts::kListColumnStep * static_cast<std::int64_t>(i % kPhraseListColumns)),
+					px(parts::kListY + parts::kListRowStep * static_cast<std::int64_t>(i / kPhraseListColumns)), px(parts::kSlotWidth),
+					px(parts::kListRowStep)};
+	}
+	const auto over = pointing::spotAt(spots, pointer);
+	const std::size_t word = view.top * kPhraseListColumns + over.value_or(0);
+	if (!over || word >= count) {
+		return pressed;
+	}
+	if (word != view.word && (pointer.moved || pointer.clicked)) {
+		view.word = word;
+		aim(view, PhraseCursor::Word);
+	}
+	return pointer.clicked ? pointing::with(pressed, Action::Confirm) : pressed;
+}
+
+input::Actions overQuestion(PhraseScreen &screen, const PhraseChoices &, input::Actions pressed,
+							const input::Pointer &pointer) {
+	constexpr std::size_t kAnswers = 2;
+	constexpr int kWidthInFrame = px(parts::kQuitColumns * parts::kTile);
+	return pointing::pickRow(screen.view.quit,
+							 pointing::rowAt(pointer, px(parts::kQuitAt[0]), px(parts::kQuitAt[1]), kWidthInFrame, kAnswers), pressed,
+							 pointer);
+}
+
+// One handler per place the cursor stands, in PhraseCursor's order.
+constexpr std::array<Pointed, 6> kPointed{overPhrase, overPhrase, overPhrase, overGroups, overWords, overQuestion};
+
 }  // namespace
 
-PhraseChoices phraseChoices(const PhraseArt &art, std::uint16_t sentence, const PhraseLocks &locks) {
+PhraseChoices phraseChoices(const PhraseArt &art, std::uint16_t sentence, const PhraseLocks &locks,
+							std::size_t sentenceKind) {
 	PhraseChoices choices;
 	for (std::size_t g = 0; g < kPhraseGroups; ++g) {
 		choices.words[g] = phraseWords(art, g, locks);
 		choices.open[g] = !choices.words[g].empty();
 	}
-	choices.slots = phraseSlots(art, sentence);
+	choices.slots = phraseSlots(art, sentence, sentenceKind);
 	return choices;
 }
 
 std::size_t kindSlots(PhraseKind kind, std::size_t sentenceSlots) {
 	constexpr std::array<std::size_t, 2> kWordSlots{1, 2};
 	return kind == PhraseKind::Sentence ? sentenceSlots : kWordSlots[static_cast<std::size_t>(kind)];
+}
+
+PhraseScreen openPhrase(PhraseKind kind, std::size_t sentenceKind, const std::array<std::uint16_t, 4> &phrase,
+						const PhraseChoices &choices, const PhraseLocks &locks) {
+	PhraseScreen screen;
+	screen.view.kind = kind;
+	screen.view.sentence = phrase[kPhraseSentenceAt];
+	screen.view.sentenceKind = static_cast<std::uint16_t>(sentenceKind);
+	if (kind == PhraseKind::Sentence) {
+		std::ranges::copy_n(phrase.begin() + kPhraseWordsAt, kPhraseWords, screen.view.words.begin());
+	}
+	screen.view.groups = choices.open;
+	screen.view.locks = locks;
+	return screen;
+}
+
+input::Actions pointedPhrase(PhraseScreen &screen, const PhraseChoices &choices, input::Actions pressed,
+							 const input::Pointer &pointer) {
+	if (!pointer.at || (!pointer.moved && !pointer.clicked) || screen.opening > 0 || screen.end != PhraseEnd::Open) {
+		return pressed;
+	}
+	return kPointed[static_cast<std::size_t>(screen.view.cursor)](screen, choices, pressed, pointer);
 }
 
 void stepPhrase(PhraseScreen &screen, input::Actions pressed, const PhraseChoices &choices) {

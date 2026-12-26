@@ -460,6 +460,9 @@ struct ScriptState {
 	std::optional<LighthouseView> lighthouseView;
 	// 763's scene while its screen is open, for play to run (sim::stepLegend).
 	std::optional<LegendRun> legend;
+	// 165's interview while its screen is open, and its saved phrases, play's from the save; written back.
+	std::optional<InterviewRun> interview;
+	std::optional<InterviewPhrases> interviewPhrases;
 	// Asked by 235: the white-out a lost battle gives (wake at the respawn, its common script), for whoever runs the
 	// field to make and clear (script-commands/200-299.md, Command 235).
 	bool whiteOut = false;

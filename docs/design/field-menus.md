@@ -10,14 +10,14 @@ repels and the Escape Rope ([pocket-screen.md](pocket-screen.md)); the mart and 
 ([records-screen.md](records-screen.md)); the save prompt; the starter and nickname screens.
 
 The README counts the screens `script::Screen` names that play draws and serves, but for `Reset`, which is no screen:
-19 of 23. Served: 800's swirl, 782's phrases,
+20 of 23. Served: 800's swirl, 782's phrases,
 579's word and 580's two words (the same screen), 299's autograph, 428's hatch, 176's game clear, 548's
 move-learning screen, 171's boxes in modes 0 and 1 ([boxes](boxes.md)), 170's Town Map to look at
 ([town-map](town-map.md), In play) and 376's two bags, for a mulch and for a berry ([pocket-screen](pocket-screen.md),
 Picking for a script), 541's group name (The group name), 517's Geonet (Geonet), 278's contest record (The contest
 record), 738's scratch cards, 763's scene (The Spear Pillar scene), 634's view from the Vista Lighthouse and 257's
-contest stage ([contest](contest.md)). `apps::serveAtOnce` closes the other four in the frame they open: 165's interview
-(O153), 177's Hall of Fame records (O257), 435's mailbox (O305) and 169's Ball Capsule editor (O306). None of the four
+contest stage ([contest](contest.md)), and 165's interview
+([Command 165](../re/script-commands/100-199.md)). `apps::serveAtOnce` closes the other three in the frame they open: 177's Hall of Fame records (O257), 435's mailbox (O305) and 169's Ball Capsule editor (O306). None of the three
 needs link play or Wi-Fi.
 
 Positions are on the DS's upper screen, in 8-pixel tiles of BG layer 3. Where a claim says `likely`, it is the explainer
@@ -298,17 +298,30 @@ it showed (`confirmed` for those runs, from the screens, the sounds 0x02005748 s
 - The GROUP MODE and ABC MODE buttons are not sprites (the bottom screen shows none outside a list): a layer, likely
   from the eight small screens, members 12 to 19 (a `guess`).
 - The lists need more than 20 frames to open: a key 20 frames after A is lost.
+- A phrase's kind picks its sentences' bank and palette row 0, the file's row kind + 1:
+
+| Kind | Bank | Shown by | Confidence |
+|---|---|---|---|
+| 0 | 448 | 165, before a battle | the bank `likely`, the row `guess` from the others |
+| 1 | 450 | 165, on winning and on being number one | `confirmed`: the sentence and the window's colour read off the screen |
+| 2 | 446 | 165, on losing | `confirmed` the same way |
+| 3 | 447 | the writing of a Mail, which play does not do yet | the row `confirmed` by the window's colour in a scratch run; the bank `likely` |
+| 4 | 449 | 782 | `confirmed` |
+
+- The mouse (`apps::pointedPhrase`), our own: moving over a plate, a group, a word or YES and NO puts the cursor there,
+  a click takes it; a click on the phrase opens the groups; a click on a list's arrow moves the list a row. ABC MODE's
+  letters take no click.
 
 ### The screens left, by how a story meets them
 
-Which of the screens play does not draw yet (O153) a story playthrough must pass. From a walk of the ROM's script and
+Which of these screens a story playthrough must pass; play serves them all. From a walk of the ROM's script and
 event files (`likely`: static, every jump and call followed whether taken or not; not run): each command has one
 use, in one entry, and no other entry reaches it.
 
 | Command | Its entry | Started by | On the story's path |
 |---|---|---|---|
 | 299, autograph | common script 9011 (file 213, entry 11) | a person in each of 18 zones | no: talking to them is a choice |
-| 165, interview | common script 2033 (file 211, entry 33) | a person in zone 326 | no |
+| 165, interview | common script 2033 (file 211, entry 33) | a person in zone 326 | no: talking to them is a choice |
 | 170, Town Map | common script 2508 (file 1, entry 8) | no event, sign, trigger or command 20: the code | not known |
 | 782, phrases | zone 28's script file, entry 18 | zone 28's own script | no |
 

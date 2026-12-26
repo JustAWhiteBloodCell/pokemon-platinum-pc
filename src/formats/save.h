@@ -374,6 +374,8 @@ struct Save {
 	// for none); and section 34 (block 0 + 0xCEB0): the greetings' and the trendy words' unlocked bits
 	// (field-menus.md, The phrase screen). Written back.
 	std::array<std::uint16_t, 4> phrase{};
+	// 165's four answers, a topic each, section 23 + 0xABC (block 0 + 0x739C): as `phrase`, each. Written back.
+	std::array<std::array<std::uint16_t, 4>, 4> interviewPhrases{};
 	std::uint32_t greetingsUnlocked = 0, trendyUnlocked = 0;
 	// Section 14 (block 0 + 0x4644): bit X when record X of its first 11 (0x74 bytes each) has the u32 0x2345 at its
 	// start, and bit X when photo X of the 5 from + 0x4FC (0x98 bytes each) has it (script-commands/300-399.md,

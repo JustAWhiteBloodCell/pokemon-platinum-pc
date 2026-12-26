@@ -59,6 +59,7 @@ constexpr std::size_t extraSaveAt = 0x2811;  // section 10 + 0x74D, its bit 0 re
 constexpr std::uint8_t extraSaveBit = 0x01;
 // The phrase 782 edits, section 10 + 0x754: four u16s; section 34's two u32s of unlocked words (field-menus.md, The
 // phrase screen).
+constexpr std::size_t interviewPhrasesAt = 0x739C, phraseBytes = 8;
 constexpr std::size_t phraseAt = 0x2818, phraseUnlocksAt = 0xCEB0;
 // Section 14's records and photos, and the u32 that marks one in use (script-commands/300-399.md, Commands 302 and
 // 303); section 10's special slot (script-commands/700-799.md, Command 754).
@@ -166,6 +167,9 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.dexLanguages = b[dexLanguagesAt];
 	for (std::size_t i = 0; i < s.phrase.size(); ++i) {
 		s.phrase[i] = le16(b, phraseAt + 2 * i);
+		for (std::size_t topic = 0; topic < s.interviewPhrases.size(); ++topic) {
+			s.interviewPhrases[topic][i] = le16(b, interviewPhrasesAt + topic * phraseBytes + 2 * i);
+		}
 	}
 	s.greetingsUnlocked = le32(b, phraseUnlocksAt);
 	for (std::size_t x = 0; x < recordsInUse; ++x) {
@@ -642,6 +646,9 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	b[dexLanguagesAt] = s.dexLanguages;
 	for (std::size_t i = 0; i < s.phrase.size(); ++i) {
 		put16(b + phraseAt + 2 * i, s.phrase[i]);
+		for (std::size_t topic = 0; topic < s.interviewPhrases.size(); ++topic) {
+			put16(b + interviewPhrasesAt + topic * phraseBytes + 2 * i, s.interviewPhrases[topic][i]);
+		}
 	}
 	put32(b + phraseUnlocksAt, s.greetingsUnlocked);
 	std::ranges::copy(s.specialSlot, b + specialSlotAt);
