@@ -48,6 +48,18 @@ void sorting() {
 	PT_CHECK(order[0] == 1 && three.rng.state == probe.state);
 }
 
+// The draws of a pass over `s`, up to eight.
+int passDraws(BattleState s) {
+	sim::Lcg probe = s.rng;
+	pass(s);
+	int n = 0;
+	while (n < 8 && probe.state != s.rng.state) {
+		probe.next();
+		++n;
+	}
+	return n;
+}
+
 void passes() {
 	BattleState s = four(1, 2, 3, 4, 0);
 	PT_CHECK(passDraws(s) == 4);
@@ -56,8 +68,54 @@ void passes() {
 	s.battlers[2].hp = 0;  // neither side has both foes: the multi battle's records
 	PT_CHECK(passDraws(s) == 0);
 	s.battlers[2].hp = s.battlers[3].hp = 4;
-	s.battlers[1].ability = static_cast<std::uint8_t>(Ability::Trace);  // a foe Trace refuses
+	s.battlers[1].ability = static_cast<std::uint8_t>(Ability::Multitype);  // a foe Trace refuses
 	PT_CHECK(passDraws(s) == 2);
+	// Trace (battle.md, Trace): battler 0, second in the order, copies the foe its draw picks; the pass begins again.
+	s.battlers[0].ability = static_cast<std::uint8_t>(Ability::Trace);
+	s.battlers[1].ability = static_cast<std::uint8_t>(Ability::Static);
+	s.battlers[3].ability = static_cast<std::uint8_t>(Ability::Intimidate);
+	s.speedOrder = {2, 0, 1, 3};
+	std::array<bool, 2> picked{};
+	for (std::uint32_t seed = 0; seed < 8; ++seed) {
+		BattleState t = s;
+		t.rng.state = seed;
+		sim::Lcg probe = t.rng;
+		probe.next();  // battler 2's
+		const bool odd = probe.next() % 2 == 1;
+		PT_CHECK(passDraws(t) == 2 + 4);
+		pass(t);
+		const Ability taken = odd ? Ability::Static : Ability::Intimidate;
+		PT_CHECK(t.battlers[0].ability == taken && t.battlers[2].ability == s.battlers[2].ability);
+		PT_CHECK(t.shownAbility[0] == t.battlers[0].ability && t.shownAbility[odd ? 1 : 3] == t.battlers[0].ability);
+		PT_CHECK(t.battlers[1].stages[Attack] == (odd ? 6 : 5) && t.battlers[3].stages[Attack] == (odd ? 6 : 5));
+		picked[odd] = true;
+	}
+	PT_CHECK(picked[0] && picked[1]);
+	// One foe Trace refuses: the other, with no draw of the holder's; both: nothing, and it keeps Trace.
+	s.battlers[1].ability = static_cast<std::uint8_t>(Ability::Multitype);
+	PT_CHECK(passDraws(s) == 2);  // the foes' picks of 0 and 2
+	BattleState one = s;
+	pass(one);
+	PT_CHECK(one.battlers[0].ability == Ability::Intimidate);
+	s.battlers[3].ability = static_cast<std::uint8_t>(Ability::Forecast);
+	pass(s);
+	PT_CHECK(s.battlers[0].ability == Ability::Trace);
+}
+
+// A copied ability goes as its holder leaves: the trainer's Pokémon is on the bench with its species' own.
+void leaving() {
+	BattleState s = four(1, 2, 3, 4, 0);
+	s.count = 2;
+	s.battlers[1].ability = static_cast<std::uint8_t>(Ability::Trace);
+	s.reserve[0] = s.battlers[1];
+	s.reserves = 1;
+	s.reserveMember[0] = 1;
+	s.reserve[0].ability = static_cast<std::uint8_t>(Ability::Guts);
+	giveAbility(s, 1, static_cast<std::uint8_t>(Ability::Static));
+	giveAbility(s, 1, static_cast<std::uint8_t>(Ability::Insomnia));  // Worry Seed's after it
+	swapIn(s, 1, 0, Data{});
+	PT_CHECK(s.battlers[1].ability == Ability::Guts && s.reserve[0].ability == Ability::Trace);
+	PT_CHECK(s.ownAbility[1] == 0);
 }
 
 // Follow Me (battle-moves.md, Follow Me): the other side's moves at one foe go to its user for the rest of

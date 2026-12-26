@@ -595,6 +595,18 @@ void truant() {
 		auto t = step(s, {.enemySlot = 0}, d);
 		PT_CHECK(t && t->loafed[1] == (k % 2 == 1) && (s.battlers[1].pp[0] == pp) == (k % 2 == 1));
 	}
+	// One switched in by choice on a turn acts on the next, and loafs on the one after it.
+	BattleState in = wild(7);
+	Battler newcomer = in.battlers[0];
+	newcomer.ability = raw(Ability::Truant);
+	newcomer.moves = {45, 0, 0, 0};
+	newcomer.pp = {30, 0, 0, 0};
+	in.battlers[0].hp = in.battlers[0].maxHp = newcomer.hp = newcomer.maxHp = 300;
+	PT_CHECK(step(in, {.enemySlot = 0, .switchTo = newcomer}, d).has_value());
+	for (const bool loafs : {false, true, false}) {
+		auto t = step(in, {.enemySlot = 0}, d);
+		PT_CHECK(t && t->loafed[0] == loafs);
+	}
 }
 
 // Foresight (battle-moves-2.md, Foresight): no draw; once identified, a Ghost type takes a Normal move whose

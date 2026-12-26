@@ -740,7 +740,7 @@ Result<void> playWorrySeed(Context &c) {
 		if ((foe.status & kSleepBits) != 0) {
 			return fail("battle: Worry Seed at a sleeping battler is not measured");
 		}
-		foe.ability = raw(Ability::Insomnia);
+		giveAbility(s, target, raw(Ability::Insomnia));
 		showAbility(s, target);
 		pass(s);
 	}
@@ -764,7 +764,7 @@ Result<void> playRolePlay(Context &c) {
 		if (std::ranges::contains(kCopyUnmeasured, static_cast<Ability>(foe.ability))) {
 			return fail(std::format("battle: Role Play taking ability {} is not measured", foe.ability));
 		}
-		self.ability = foe.ability;
+		giveAbility(s, c.who, foe.ability);
 		showAbility(s, c.who);
 		pass(s);
 	}

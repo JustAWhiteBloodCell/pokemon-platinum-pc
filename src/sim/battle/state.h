@@ -263,6 +263,14 @@ struct BattleState {
 	// By battler: the ability a message has named since it came in, 0 for none; the trainer's AI then knows it (battle.md,
 	// The AI's memory of an ability).
 	std::array<std::uint8_t, 4> shownAbility{};
+	// By battler: the ability it came in with, once a move or Trace gave it another, 0 before; it has that one again as it
+	// leaves (battle.md, Trace).
+	std::array<std::uint8_t, 4> ownAbility{};
+	// By battler: whether it came in as its side's action of turn `arrived`, so its own first turn is the next; Truant
+	// counts from there (battle.md, Truant).
+	std::array<bool, 4> cameInTurn{};
+	// The battlers in the order of the last sort by speed, in which a pass goes over them (battle.md, Trace).
+	std::array<std::uint8_t, 4> speedOrder{0, 1, 2, 3};
 	// Mist's turns left by side, 0 for none (battle-moves.md, Mist).
 	std::array<std::uint8_t, 2> mist{};
 	// By battler: its substitute's HP while the condition word has kSubstitute (battle-moves.md, Substitute).

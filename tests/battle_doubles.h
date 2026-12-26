@@ -34,6 +34,7 @@ void saveAndLoad();
 void multis();
 void sorting();
 void passes();
+void leaving();
 void followMe();
 void lightningRod();
 void digDoubles();

@@ -243,6 +243,23 @@ void turns() {
 		const int expected = foes == Ability::Overgrow ? kNeutralStage - 1 : kNeutralStage;
 		PT_CHECK(opened.battlers[0].stages[Attack] == expected);
 	}
+	// Trace (battle.md, Trace): a lead's takes the foe's Intimidate as the battle begins, and both lose a stage; its draw is
+	// one more. A foe with Multitype gives nothing, and no draw is made.
+	for (const auto &[foes, draws] : {std::pair{Ability::Intimidate, 3}, std::pair{Ability::Multitype, 0}}) {
+		Battler mine = wild(31).battlers[0], theirs = wild(31).battlers[1];
+		mine.ability = raw(Ability::Trace);
+		theirs.ability = raw(foes);
+		const BattleState opened = begin(Kind::Wild, mine, theirs, 1, false, d);
+		const bool takes = foes == Ability::Intimidate;
+		PT_CHECK(opened.battlers[0].ability == (takes ? foes : Ability::Trace));
+		PT_CHECK(opened.battlers[0].stages[Attack] == kNeutralStage - (takes ? 1 : 0));
+		PT_CHECK(opened.battlers[1].stages[Attack] == kNeutralStage - (takes ? 1 : 0));
+		Lcg probe{1};
+		for (int i = 0; i < 4 + draws + (mine.speed == theirs.speed ? 2 : 0); ++i) {
+			probe.next();
+		}
+		PT_CHECK(opened.rng.state == probe.state);
+	}
 	// Natural Cure (battle.md, Abilities): no status is kept as its battler leaves.
 	{
 		Battler cured = wild(37).battlers[0];

@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 65;
+constexpr std::uint32_t kVersion = 66;
 // The byte for who fights beside whom: BattleState::multi, BattleState::twoTrainers, else 0.
 constexpr std::uint8_t kMultiKind = 1, kTwoTrainersKind = 2;
 
@@ -68,7 +68,7 @@ constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 
                               4 + 4 * 2 + 4 + 4 + 4 + 4 + 2 + 4 * 3 + 4 * 3 + 4 + 2 + 2 + 2 +
                               1 + 2 + 1 + 1 + 1 + 1 + 4 * 2 + 1 + 5 * (kBattlerBytes + 1) + 1 + 1 + 1 + 2 +
                               4 * 2 + 4 * 4 * 2 + 4 * 2 + 1 + 1 + 5 * (kBattlerBytes + 1) + 4 * 2 + 4 * 4 * 2 + 2 + 4 * 2 + 4 + 1 + 1 + 5 * (kBattlerBytes + 1) + 1 + 4 +
-                              4 * 3 + 4 * 2 + 1 + 4 * 2 + 2 + 4;
+                              4 * 3 + 4 * 2 + 1 + 4 * 2 + 2 + 4 + 4 + 4 + 4;
 
 }  // namespace
 
@@ -353,6 +353,15 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	}
 	for (std::uint8_t ability : s.shownAbility) {
 		put(out, ability, 1);
+	}
+	for (std::uint8_t ability : s.ownAbility) {
+		put(out, ability, 1);
+	}
+	for (bool came : s.cameInTurn) {
+		put(out, came ? 1 : 0, 1);
+	}
+	for (std::uint8_t battler : s.speedOrder) {
+		put(out, battler, 1);
 	}
 	for (std::uint8_t left : s.mist) {
 		put(out, left, 1);
@@ -652,6 +661,15 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 	for (std::uint8_t &ability : s.shownAbility) {
 		ability = static_cast<std::uint8_t>(get(bytes, at, 1));
 	}
+	for (std::uint8_t &ability : s.ownAbility) {
+		ability = static_cast<std::uint8_t>(get(bytes, at, 1));
+	}
+	for (bool &came : s.cameInTurn) {
+		came = get(bytes, at, 1) != 0;
+	}
+	for (std::uint8_t &battler : s.speedOrder) {
+		battler = static_cast<std::uint8_t>(get(bytes, at, 1));
+	}
 	for (std::uint8_t &left : s.mist) {
 		left = static_cast<std::uint8_t>(get(bytes, at, 1));
 		if (left > kMistTurns) {
@@ -732,6 +750,9 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 	s.criticals = criticals == 1;
 	s.multi = multi == kMultiKind;
 	s.twoTrainers = multi == kTwoTrainersKind;
+	if (std::ranges::any_of(s.speedOrder, [&](std::uint8_t b) { return b >= s.battlers.size(); })) {
+		return fail("the battle state sorts a battler it does not have");
+	}
 	if ((s.secondReserves != 0 && !twoFoes(s)) || (s.partnerReserves != 0 && !s.multi)) {
 		return fail("the battle state has a second foe's or a partner's reserves outside a multi battle");
 	}

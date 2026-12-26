@@ -85,17 +85,25 @@ void hold(Lcg &rng, Battler &target);
 // Whether `battler` is one of the battle's and has HP left.
 [[nodiscard]] bool standing(const BattleState &state, std::uint8_t battler);
 
-// A pass's draws (battle-doubles.md, Double battles: passes): Trace's pick, one for each battler, standing or
-// not, whose foes all stand without an ability Trace refuses. A single battle with a battler down draws none.
-[[nodiscard]] std::uint8_t passDraws(const BattleState &state);
+// A pass (battle-doubles.md, Double battles: passes): Trace's pick, a draw for each battler, standing or not, whose foes
+// all stand without an ability Trace refuses; none in a single battle with a battler down. A holder of Trace takes its
+// foe's ability, and the pass begins again (battle.md, Trace).
+using Copied = std::array<bool, 4>;   // the battlers whose Trace copied
+[[nodiscard]] Copied tracePass(BattleState &state);
 
 // What the screens on `target`'s side make of a physical and a special move at it: 2/3 in a double battle while both
 // battlers of that side stand, else a half (battle-moves.md, Reflect and Light Screen).
 [[nodiscard]] Screens screensAt(const BattleState &state, std::uint8_t target);
+// The pass after a move, with the weather or Intimidate a holder of Trace copied.
 void pass(BattleState &state);
 void passFallen(BattleState &state);
+// The pass as a battler comes in: all that a copied ability does then.
+void arrivalPass(BattleState &state, const Data &data);
 // The foe a move with no chosen target strikes, one draw while both stand (effects_conditions.cpp).
 std::uint8_t pickFoe(BattleState &s, std::uint8_t who);
+
+// `battler` takes `ability` until it leaves; the one it came in with is kept (battle.md, Trace).
+void giveAbility(BattleState &state, std::uint8_t battler, std::uint8_t ability);
 
 // A message names `battler`'s ability, which the trainer's AI remembers until it faints or leaves (battle.md, The AI's
 // memory of an ability).

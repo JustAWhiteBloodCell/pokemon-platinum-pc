@@ -355,7 +355,8 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 		}
 		if (const Battler *in = swapOf(swaps, who)) {
 			comeIn(state, who, *in, data);
-			pass(state);  // a move's, and nothing else is drawn (battle-doubles.md, A switch by choice)
+			state.cameInTurn[who] = true;
+			arrivalPass(state, data);  // a move's, and nothing else is drawn (battle-doubles.md, A switch by choice)
 			continue;
 		}
 		if (beforeMoves[who]) {
@@ -714,7 +715,7 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 }
 
 std::array<std::uint8_t, 4> sortBySpeed(BattleState &state) {
-	return sortForTurn(state, {});
+	return state.speedOrder = sortForTurn(state, {});
 }
 
 Result<Turn> step(BattleState &live, const TurnInput &input, const Data &data) {
@@ -754,16 +755,21 @@ Result<void> aimed(const BattleState &state, std::uint8_t battler, const Choice 
 BattleState begin(Kind kind, const Battler &player, const Battler &enemy, std::uint32_t seed, bool criticals,
                   const Data &data) {
 	BattleState s{.kind = kind, .battlers = {player, enemy}, .rng = {seed}, .criticals = criticals};
+	const auto draw = [&s](int times) {
+		for (int i = 0; i < times; ++i) {
+			s.rng.next();
+		}
+	};
+	const int sorts = player.speed == enemy.speed ? 1 : 0;  // a speed sort before the ability pass and after it
+	draw(4 + sorts);  // four as the battle opens
+	(void)tracePass(s);
 	// the leads' abilities before the first choice, in speed order, so a slower lead's weather stays
 	// (battle.md, Abilities)
 	const bool enemyFirst = enemy.speed > player.speed;
 	arrive(s, enemyFirst ? 1 : 0, data);
 	arrive(s, enemyFirst ? 0 : 1, data);
 	noteSpeeds(s);  // the sorts as the battle opens
-	const int sorts = player.speed == enemy.speed ? 1 : 0;  // a speed sort before the ability pass and after it
-	for (int i = 0; i < 4 + sorts + 2 + sorts; ++i) {  // four as the battle opens, the pass's two
-		s.rng.next();
-	}
+	draw(sorts);
 	return s;
 }
 

@@ -2940,6 +2940,39 @@ with Intimidate coming in, against the player as it is, with Hyper Cutter, with 
 
 The battle-start path is the same rule, from the explainer (`likely`): a case's record begins after it.
 
+### Trace
+
+A battler with Trace (ability 36) takes a foe's ability in the ability pass, the four draws of battle-doubles.md, Double
+battles: passes. The pass goes over the battlers in the order of the last sort by speed.
+
+| Its foes that stand and can be copied | What it takes |
+|---|---|
+| both | by the pick's draw: odd the lower-numbered foe (0 or 1), even the other |
+| one | that one, with no draw |
+| none | nothing; it keeps Trace, and each later pass tries again |
+
+- Trace, Forecast and Multitype cannot be copied. Each of the fourteen others tried was: Static, Drizzle, Sand Stream,
+  Intimidate, Pressure, Forewarn, Frisk, Mold Breaker, Wonder Guard, Truant, Slow Start, Download, Flower Gift, Levitate.
+- As one copies, the pass stops there and begins again with the first battler, so the draws up to it are made twice. With
+  Trace at both of the player's battlers it begins again twice.
+- The copied ability then acts as if its holder had just come in: a copied Intimidate lowers both foes' Attack.
+- The pick comes before the weather abilities and Intimidate of battlers that come in together (`likely`: the explainer's
+  order of the pass's parts).
+- The holder has the ability it came in with again when it comes back (`likely`: the battler is made again from its party
+  entry). The same holds for Worry Seed's and Role Play's.
+- A copied Truant counts from the turn after a switch by choice: the newcomer acts on its first own turn and loafs on the
+  next (Truant).
+
+`confirmed` by `battle_turns.py`'s trace cases (each ability copied by a member that comes in, and five by Trace written
+at the first choice, on either side) and `battle_doubles.py`'s (the pick, by its draw, in 18 cases; one foe that can be
+copied; both battlers with Trace; Intimidate and the weather). The replay: 167 of
+183 single-battle turns and 70 of 78 double-battle turns are the same, the pick in every one.
+
+| The others | Turns | Why |
+|---|---|---|
+| refused | 8 and 6 | the copied Wonder Guard, Slow Start or Download, a foe with Forecast, or a second Pressure in a double battle, none played |
+| differ: `trace-*-intimidate`, `trace-fear`, `trace-in-forewarn` | 8 and 2 | the case (`likely`): it writes a foe's Intimidate or Forewarn at the first choice, after the opening, and the game plays that ability at its next pass; the copy itself is right. The leads' own are measured in [battle-doubles.md](battle-doubles.md), The opening |
+
 ### Natural Cure
 
 **Natural Cure** (30): its battler's status is cleared as it leaves the battle by a switch, and as the battle ends in
@@ -3187,7 +3220,9 @@ entry turn written at 0x022545F2):
 `confirmed`: `battle_turns.py`'s truant cases, the Starly with it, the player's battler with it, and the Starly
 confused too: 18 cases, 96 of 96 turns the same; with no loaf, 18 of 36.
 
-Refused, as not measured: Truant on a battler sent in during the battle; a loaf asleep, frozen or in a move's lock
+A battler the player switched in by choice counts from the next turn, `confirmed` by the trace-in-truant cases.
+
+Refused, as not measured: Truant on a battler sent in otherwise during the battle; a loaf asleep, frozen or in a move's lock
 (Bide, a rampage, Uproar, Rollout, a recharge); Sucker Punch at a Truant battler.
 
 ### Flame Body
@@ -3530,7 +3565,7 @@ The engine keeps the byte in its state and stores, clears and reads it as above,
 
 The engine refuses 28 more turns, of rules it does not play: Clear Body and Hyper Cutter at Growl, Colour Change, Flash
 Fire, Motor Drive, Insomnia, Immunity, Limber, Water Veil, Own Tempo and Synchronize at a status move, Oblivious, Sturdy,
-and Fake Out after the first turn. What the game stores there is `confirmed` by the draws alone. Trace is not played (O331).
+and Fake Out after the first turn. What the game stores there is `confirmed` by the draws alone.
 
 ## Not known
 

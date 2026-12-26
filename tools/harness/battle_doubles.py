@@ -1679,6 +1679,15 @@ CASES.update({f"seen-{name}-{k}": Case(
 	                                      (b, ABILITY): bytes([held[b // 2]])}.items()},
 	 **moves(1, 33), **moves(3, 33), **{(b, f): u16(700) for b in range(4) for f in (HP, MAX_HP)}}, whole_hp=True)
 	for i, (name, held) in enumerate(SHOWN_AT.items()) for k in range(3)})
+# Trace in a double battle (battle.md, Trace): battler 0's, or both player's battlers', or a foe's; the foes' abilities
+# differ, so the one copied tells the pick. `one`: only the second foe's can be copied; `down`: the first foe falls first.
+TRACE_AT = {"pick": {0: 36, 1: 9, 3: 24}, "both": {0: 36, 2: 36, 1: 9, 3: 24}, "foe": {3: 36, 0: 9, 2: 24},
+            "one": {0: 36, 1: 121, 3: 9}, "fear": {0: 36, 1: 22, 3: 22}, "rain": {0: 36, 1: 2, 3: 2},
+            "press": {0: 36, 1: 46, 3: 104}}
+CASES.update({f"trace-{name}-{k}": Case(
+	(0x6E000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 3,
+	{**TOUGH, **{(b, ABILITY): bytes([held]) for b, held in at.items()}}, whole_hp=True)
+	for i, (name, at) in enumerate(TRACE_AT.items()) for k in range(6 if name in ("pick", "both", "foe") else 2)})
 MONEY = BLOCK0 + 0x7C   # the player's money (saves.md): read at the case's start and end, for the prize
 
 MULTI = False   # the case being run is a multi battle's

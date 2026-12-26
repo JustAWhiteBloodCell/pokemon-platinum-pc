@@ -60,7 +60,7 @@ Result<void> roarOut(Context &c, Action &a, std::uint8_t target) {
 	a.hit = true;
 	c.turn.actions.push_back(a);
 	swapIn(s, target, static_cast<std::size_t>(found - reserved.begin()), c.data);
-	pass(s);  // the newcomer's ability pass: a pass, a draw for each battler
+	arrivalPass(s, c.data);  // the newcomer's: a pass, a draw for each battler
 	(target % kSides == 1 ? c.turn.forcedIn : c.turn.playerForcedIn) = bench.out;
 	pass(s);
 	return {};
@@ -181,7 +181,7 @@ Result<void> playBatonPass(Context &c) {
 	in.condition = leaving.condition & kPassedCondition;
 	in.moveEffects = leaving.moveEffects & kPassedMoveEffects;
 	s.perish[side] = perish;  // with its mark, Perish Song's count (battle-moves.md, Perish Song)
-	pass(s);  // the newcomer's ability pass
+	arrivalPass(s, c.data);  // the newcomer's
 	(side == 1 ? c.turn.forcedIn : c.turn.playerForcedIn) = bench.out;
 	pass(s);
 	return {};
@@ -244,7 +244,7 @@ Result<void> playUTurn(Context &c) {
 	}
 	swapIn(s, c.who, *picked, c.data);
 	(c.who == 1 ? c.turn.forcedIn : c.turn.playerForcedIn) = bench.out;
-	pass(s);
+	arrivalPass(s, c.data);
 	return {};
 }
 

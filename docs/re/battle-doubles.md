@@ -76,8 +76,7 @@ Ralts' choices follow Flag 7 and Quick Attack (below).
 
 **Passes.** A pass from 0x0225B88F is Trace's pick of a foe to copy, made for every battler whether it has Trace or
 not. A battler, standing or down, draws once when both its foes stand and neither has Trace, Forecast or Multitype
-(abilities 36, 59 and 121). The reading is the explainer's (`~/pt-explainer/out/pass-draws.txt`, `likely` for the
-abilities, which no case gives a foe).
+(abilities 36, 59 and 121; `confirmed` by the trace cases, [battle.md](battle.md), Trace, which has what a holder does).
 
 | Battlers down | Trace passes |
 |---|---|

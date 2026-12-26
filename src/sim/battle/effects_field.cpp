@@ -212,29 +212,77 @@ Screens screensAt(const BattleState &state, std::uint8_t target) {
 	return {side[kReflect] != 0 ? cut : Screened::None, side[kLightScreen] != 0 ? cut : Screened::None};
 }
 
-std::uint8_t passDraws(const BattleState &state) {
-	if (state.count < kDoubleCount && !(standing(state, 0) && standing(state, 1))) {
-		return 0;  // the single battle records draw nothing once a battler is down
+void showAbility(BattleState &state, std::uint8_t battler) {
+	state.shownAbility[battler] = state.battlers[battler].ability;
+}
+
+// Drizzle, Sand Stream, Drought and Snow Warning as their holder comes in: their weather in place of any
+// other, without end; nothing if that weather is already up without end (battle.md, Abilities).
+void bringWeather(BattleState &state, std::uint8_t battler) {
+	const Weather brought = weatherBroughtBy(state.battlers[battler].ability);
+	if (brought == Weather::None || !standing(state, battler)) {
+		return;
 	}
-	std::uint8_t n = 0;
-	for (std::uint8_t b = 0; b < state.count; ++b) {
-		const auto left = static_cast<std::uint8_t>(b ^ 1u);
-		const auto right = static_cast<std::uint8_t>(state.count == kDoubleCount ? b ^ 3u : left);
-		if (traceable(state, left) && traceable(state, right)) {
-			++n;
+	state.weather = brought;
+	state.weatherLeft = kWeatherEndless;
+	showAbility(state, battler);
+}
+
+// The foe Trace takes for `battler` (battle.md, Trace): a draw while both foes stand and can be copied, odd for the
+// lower-numbered and even for the other; else the one that can be, with no draw. The draw is made for every battler.
+std::optional<std::uint8_t> traced(BattleState &state, std::uint8_t battler) {
+	const auto low = static_cast<std::uint8_t>(battler % kSides ^ 1u);
+	const auto high = static_cast<std::uint8_t>(state.count == kDoubleCount ? low + kSides : low);
+	const bool first = traceable(state, low), second = traceable(state, high);
+	if (first && second) {
+		return state.rng.next() % 2 == 1 ? low : high;
+	}
+	return first ? std::optional(low) : second ? std::optional(high) : std::nullopt;
+}
+
+void giveAbility(BattleState &state, std::uint8_t battler, std::uint8_t ability) {
+	std::uint8_t &has = state.battlers[battler].ability, &own = state.ownAbility[battler];
+	if (own == 0) {
+		own = has;
+	}
+	has = ability;
+}
+
+Copied tracePass(BattleState &state) {
+	Copied copied{};
+	if (state.count < kDoubleCount && !(standing(state, 0) && standing(state, 1))) {
+		return copied;  // the single battle records draw nothing once a battler is down
+	}
+	for (std::size_t i = 0; i < state.speedOrder.size();) {
+		const std::uint8_t b = state.speedOrder[i++];
+		const auto foe = b < state.count ? traced(state, b) : std::nullopt;
+		if (foe && standing(state, b) && state.battlers[b].ability == Ability::Trace) {
+			giveAbility(state, b, state.battlers[*foe].ability);
+			state.shownAbility[b] = state.shownAbility[*foe] = state.battlers[b].ability;
+			copied[b] = true;
+			i = 0;  // the pass begins again
 		}
 	}
-	return n;
+	return copied;
 }
 
 void pass(BattleState &state) {
-	for (std::uint8_t i = passDraws(state); i > 0; --i) {
-		state.rng.next();
+	const Copied copied = tracePass(state);
+	for (const std::uint8_t b : state.speedOrder) {
+		if (copied[b]) {
+			bringWeather(state, b);
+			intimidate(state, b);
+		}
 	}
 }
 
-void showAbility(BattleState &state, std::uint8_t battler) {
-	state.shownAbility[battler] = state.battlers[battler].ability;
+void arrivalPass(BattleState &state, const Data &data) {
+	const Copied copied = tracePass(state);
+	for (const std::uint8_t b : state.speedOrder) {
+		if (copied[b]) {
+			arrive(state, b, data);
+		}
+	}
 }
 
 // A pass once a battler of a single battle is down (battle.md, Fainting): one draw for the one left standing, none when
@@ -252,6 +300,8 @@ void let(BattleState &state, std::uint8_t battler) {
 	state.mirrored[battler] = 0;  // and the move Mirror Move would play (battle-moves.md, Mirror Move)
 	state.protects[battler] = 0;  // `guess`: so is Protect's counter (battle-moves.md, Protect and Detect)
 	state.seen[battler] = {};     // and the moves the AI has seen it use (battle.md, The AI's seen moves)
+	state.ownAbility[battler] = 0;
+	state.cameInTurn[battler] = false;
 	state.shownAbility[battler] = 0;  // and the ability it was shown (battle.md, The AI's memory of an ability)
 	state.taunted[battler] = 0;   // `guess`: and Taunt's turns (battle-moves.md, Taunt)
 	state.charged[battler] = 0;   // and Charge's, as its mark goes on a switch (battle-moves.md, Charge)
@@ -293,18 +343,6 @@ Bench benchOf(BattleState &s, std::uint8_t battler) {
 	return Bench{s.playerReserves, s.playerBench, s.playerBenchMember, out, s.playerParty};
 }
 
-
-// Drizzle, Sand Stream, Drought and Snow Warning as their holder comes in: their weather in place of any
-// other, without end; nothing if that weather is already up without end (battle.md, Abilities).
-void bringWeather(BattleState &state, std::uint8_t battler) {
-	const Weather brought = weatherBroughtBy(state.battlers[battler].ability);
-	if (brought == Weather::None || !standing(state, battler)) {
-		return;
-	}
-	state.weather = brought;
-	state.weatherLeft = kWeatherEndless;
-	showAbility(state, battler);
-}
 
 // Forewarn's score of a move (battle.md, Abilities): its power, or for a move of power 1, by its effect.
 std::uint32_t forewarnScore(const Move &m) {
@@ -402,6 +440,9 @@ void swapIn(BattleState &state, std::uint8_t battler, std::size_t index, const D
 	going = state.battlers[battler];
 	if (const auto kept = std::exchange(state.roosted[battler], std::nullopt)) {
 		going.types = *kept;  // its Flying type back as it leaves (battle-moves.md, Roost)
+	}
+	if (state.ownAbility[battler] != 0) {
+		going.ability = state.ownAbility[battler];
 	}
 	going.stages.fill(kNeutralStage);
 	going.condition = 0;

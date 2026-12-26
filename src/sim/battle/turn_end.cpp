@@ -772,7 +772,7 @@ Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
 			return {};
 		}
 	}
-	pass(state);
+	arrivalPass(state, data);
 	(void)sortBySpeed(state);
 	state.turns += 1;
 	return {};

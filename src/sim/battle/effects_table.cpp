@@ -492,10 +492,10 @@ bool fits(const Family &f, const Move &m) {
 }
 
 // Whether a Truant battler loafs this turn: the turn's parity differs from its entry turn's (battle.md,
-// Abilities). One on the field from the battle's start acts on even turns.
+// Truant). One on the field from the battle's start acts on even turns.
 bool loafs(const BattleState &s, std::uint8_t who) {
 	constexpr std::uint32_t kParity = 1;
-	return s.battlers[who].ability == raw(Ability::Truant) && (s.turns & kParity) != (s.arrived[who] & kParity);
+	return s.battlers[who].ability == raw(Ability::Truant) && (s.turns & kParity) != ((s.arrived[who] + (s.cameInTurn[who] ? 1u : 0u)) & kParity);
 }
 
 // The before-move hooks, in the game's order (battle.md, Freeze; Flinching; Sleep; Confusion; Paralysis;
@@ -513,7 +513,7 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 	// (battle.md, Abilities).
 	if (self.ability == raw(Ability::Truant)) {
 		constexpr std::uint32_t kLocks = kBideLock | kBideTurns | kRampageTurns | kUproarTurns | kRecharging;
-		if (s.arrived[who] != 0) {
+		if (s.arrived[who] != 0 && !s.cameInTurn[who]) {
 			return fail(std::format("battle: Truant on battler {}, sent in during the battle, is not measured", who));
 		}
 		if (loafs(s, who) && ((self.status & (kSleepTurns | kFreezeBit)) != 0 || (self.condition & kLocks) != 0 ||

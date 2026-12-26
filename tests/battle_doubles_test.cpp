@@ -722,6 +722,7 @@ int main() {
 	sorting();
 	battleKinds();
 	passes();
+	leaving();
 	followMe();
 	lightningRod();
 	digDoubles();

@@ -211,10 +211,10 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 	next.battlers[0].moveEffects = 0;
 	next.battlers[0].counters = 0;
 	let(next, 0);
+	next.cameInTurn[0] = true;
 	arrive(next, 0, data);
 	next.trapper[0] = kNoBattler;
-	next.rng.next();  // the newcomer's ability pass
-	next.rng.next();
+	arrivalPass(next, data);
 	if (pursued) {
 		if (auto r = closeTurn(next, data, turn); !r) {
 			return std::unexpected(r.error());
@@ -239,8 +239,7 @@ Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t p
 	openAction(next);
 	const std::uint8_t member = next.reserveMember[index];
 	swapIn(next, 1, index, data);
-	next.rng.next();  // the newcomer's ability pass
-	next.rng.next();
+	arrivalPass(next, data);
 	if (auto r = alone(next, 0, playerSlot, data, turn); !r) {
 		return std::unexpected(r.error());
 	}
@@ -345,7 +344,7 @@ Result<void> replace(BattleState &state, std::uint8_t battler, const Battler &me
 		// The turn's second closing sort, with the newcomer (battle-doubles.md, Two single trainers).
 		(void)sortBySpeed(state);
 	}
-	pass(state);  // the turn's closing pass
+	arrivalPass(state, data);  // the turn's closing pass
 	(void)sortBySpeed(state);
 	return {};
 }
@@ -367,8 +366,7 @@ Result<void> sendIn(BattleState &state, const Battler &newcomer, const Data &dat
 	}
 	state.over = state.battlers[1 - side].hp == 0;  // both down: the player's comes in next
 	if (!state.over) {  // the ability pass, one for both newcomers (battle.md, The turn's end after a knock-out)
-		state.rng.next();
-		state.rng.next();
+		arrivalPass(state, data);
 	}
 	return {};
 }
