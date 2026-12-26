@@ -189,6 +189,31 @@ void grassToBattle(const rom::Image &image) {
 	PT_CHECK(!w.scripts().whiteOut && w.wild().money == 3500 && w.wild().party[0].hp == 1);
 	PT_CHECK(w.state().escape == (sim::Location{411, 116, 886, sim::Facing::Down}));
 	weak.scripts.whiteOut = false;
+	// The Cycling Road's gate (zone 80) keeps the player on the Bicycle by a flag that its script sets on the first idle
+	// frame after the way in from the road. The way out puts it out (map-load.md), and Eterna City allows the Bicycle
+	// with the flag set before the entry.
+	apps::PlayOptions gate = weak;
+	PT_CHECK(script::setFlag(gate.scripts, sim::kCompanionFlag, false));
+	gate.zone = 80;
+	gate.at = std::array<std::int32_t, 2>{7, 12};
+	auto ridden = apps::Game::create(image, gate);
+	PT_CHECK(ridden.has_value());
+	const auto kept = [](const apps::Game &at) { return script::flag(at.scripts(), sim::kKeepBikeFlag).value_or(false); };
+	constexpr int kFrames = 200;
+	int set = 0, out = 0;
+	for (; ridden && set < kFrames && !kept(**ridden); ++set) {
+		PT_CHECK((*ridden)->step({}));
+	}
+	for (; ridden && out < kFrames && (*ridden)->state().zone == 80; ++out) {
+		PT_CHECK((*ridden)->step({.dz = 1}));
+	}
+	std::printf("play_test: the gate's flag set after %d frames, out after %d\n", set, out);
+	PT_CHECK(ridden && set < kFrames && (*ridden)->state().zone == 350 && !kept(**ridden));
+	PT_CHECK(script::setFlag(gate.scripts, sim::kKeepBikeFlag, true));
+	gate.zone = 65;
+	gate.at = std::array<std::int32_t, 2>{305, 531};
+	auto rides = apps::Game::create(image, gate);
+	PT_CHECK(rides.has_value() && (*rides)->checkBike() == sim::BikeCheck::Allowed);
 	// 348's badges join the player's.
 	weak.scripts.badgesGiven = 0x01;
 	auto badged = apps::Game::create(image, weak);
