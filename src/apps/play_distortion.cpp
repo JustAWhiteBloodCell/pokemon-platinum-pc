@@ -120,6 +120,9 @@ rom::Result<void> Game::distortionAfter(const sim::FieldState &state, sim::Field
 	if (zone == nullptr) {
 		return {};
 	}
+	if (distortion::lateLiftComes(next.zone, scripts_, scripts)) {
+		scripts.sounds.push_back(distortion::kFloorSound);
+	}
 	const bool moving = state.motion == sim::Motion::Walk || state.motion == sim::Motion::Run ||
 						state.motion == sim::Motion::Leap;
 	const bool stepped = moving && next.motion == sim::Motion::Stand &&

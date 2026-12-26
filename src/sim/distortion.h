@@ -219,6 +219,7 @@ struct Floating {
 	bool trodden = false;                // the player is on its tile
 	bool shown = true;
 	bool loops = false;                  // its animation, all the time
+	bool slow = false;                   // comes at half the pace
 };
 
 // The zone put up below this one, on the way down (overlay 9's list); none for the last of the way and the two apart.
@@ -233,6 +234,9 @@ struct Floating {
 // platforms, then its single models. A lift not placed is not shown; the one that rides is under the player.
 [[nodiscard]] std::vector<Floating> floating(const Tables &tables, std::uint16_t number, const FieldState &field,
 											 const script::ScriptState &scripts);
+// 580's lift down is drawn only once a flag its scene sets is on (distortion-world.md, Lifts): whether this step set it
+// with the player in the zone, which asks for kFloorSound.
+[[nodiscard]] bool lateLiftComes(std::uint16_t number, const script::ScriptState &before, const script::ScriptState &after);
 // The draws of the field generator as the field is built in the zone, one a floor that bobs, its own and the zone
 // below's; and as a ride leads into it from `from`, those of the zone that is newly put up.
 [[nodiscard]] std::uint32_t floorDraws(const Tables &tables, std::uint16_t number);

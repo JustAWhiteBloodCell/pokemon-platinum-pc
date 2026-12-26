@@ -33,6 +33,9 @@ constexpr std::array<Single, 4> kSingles{{{573, kWayOut, {55, 289, 39}},
 										  {583, kWayOut, {116, 65, 74}}}};
 constexpr std::uint16_t kStoryVariable = 0x4055;
 
+// The lift that is not drawn until its scene has set the flag; it carries the player without it.
+constexpr std::uint16_t kLateLiftZone = 580, kLateLift = 1, kLateLiftFlag = 0x977;
+
 // The zones whose floors are put up with a zone's: the zone below it on the way down.
 struct Below {
 	std::uint16_t zone = 0, below = 0;
@@ -99,8 +102,10 @@ std::vector<Floating> floating(const Tables &tables, std::uint16_t number, const
 	const auto lifts = tables.lifts.find(number);
 	const std::span<const Lift> placedHere = lifts == tables.lifts.end() ? std::span<const Lift>{} : lifts->second;
 	for (const Lift &lift : placedHere) {
+		const bool late = number == kLateLiftZone && lift.id == kLateLift;
+		const bool hidden = late && !script::flag(scripts, kLateLiftFlag).value_or(false);
 		Floating drawn{static_cast<std::uint16_t>(lift.link), placeOf(zone, lift.at, static_cast<std::uint16_t>(lift.link)),
-					   false, false, placed(lift, state)};
+					   false, false, placed(lift, state) && !hidden, false, late};
 		if (lift.kind == LiftKind::Platform) {
 			const auto moved = movedBy(tables, state, lift.id);
 			for (std::size_t axis = 0; axis < moved.size(); ++axis) {
@@ -110,7 +115,7 @@ std::vector<Floating> floating(const Tables &tables, std::uint16_t number, const
 			// The ride's lift in either zone: as far from its tile as the player is.
 			const std::int32_t up = field.y - (lift.at.y - zone.origin.y) * FieldWorld::kTileUnits;
 			drawn.at[1] += up / (FieldWorld::kTileUnits / kUnits);
-			drawn.shown = true;
+			drawn.shown = !hidden;
 		}
 		out.push_back(drawn);
 	}
@@ -121,6 +126,11 @@ std::vector<Floating> floating(const Tables &tables, std::uint16_t number, const
 		}
 	}
 	return out;
+}
+
+bool lateLiftComes(std::uint16_t number, const script::ScriptState &before, const script::ScriptState &after) {
+	const auto on = [](const script::ScriptState &s) { return script::flag(s, kLateLiftFlag).value_or(false); };
+	return number == kLateLiftZone && !on(before) && on(after);
 }
 
 std::optional<std::uint16_t> zoneBelow(std::uint16_t number) {

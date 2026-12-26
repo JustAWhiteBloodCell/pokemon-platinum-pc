@@ -121,8 +121,10 @@ A press (`pressFloors`, before `press`) and ops 15 and 16 change the groups; `Ga
 floor and lift, whether it is shown and its place. Opacity and the place in the bobbing are the drawing's own, as
 nothing in the simulation reads them, but the generator's draws are the simulation's (`Game::putUpFloors`): at each
 start of the field, and as a ride or a wall walk changes the zone. The drawing starts each floor's bobbing by its place
-in the list, not by the draw. While a ride goes on its lift is drawn under the player. A platform of op 1 is drawn as
-far on as the op has come (`platformMoved`), and the player it carries with it (`FieldState::drawShift`).
+in the list, not by the draw. While a ride goes on its lift is drawn under the player.
+580's lift down comes at half the floors' pace once flag 0x977 is on; `lateLiftComes` asks for its sound. A platform of
+op 1 is drawn as far on as the op has come (`platformMoved`), and the player it carries with it
+(`FieldState::drawShift`).
 
 ## Hooks in play's step
 

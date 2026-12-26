@@ -588,6 +588,7 @@ private:
 	// A floating floor as it is drawn: its opacity and its place in the bobbing.
 	struct Afloat {
 		int opacity = 0;
+		bool waits = false;  // a slow one: no change of opacity at the next step
 		int halfSteps = 0;
 		bool rising = false;
 	};

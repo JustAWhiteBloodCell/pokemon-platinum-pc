@@ -113,6 +113,19 @@ void floors() {
 	tables.zones[kLast] = Zone{};
 	PT_CHECK(script::setVariable(scripts, kStory, 13) && !floating(tables, kLast, f, scripts).at(0).shown);
 	PT_CHECK(script::setVariable(scripts, kStory, 14) && floating(tables, kLast, f, scripts).at(0).shown);
+	// 580's lift 1 is drawn, slowly, once its flag is on, even under its rider (its lift 0 always).
+	constexpr std::uint16_t kLate = 580, kLateFlag = 0x977;
+	tables.zones[kLate] = z;
+	tables.lifts[kLate] = {Lift{0, {9, kHeight, 9}, 0, LiftKind::Up, 0, 18, kLiftAlways},
+						   Lift{1, {6, kHeight, 4}, 0, LiftKind::Down, 0, 19, kLiftAlways}};
+	const auto late = [&] { return floating(tables, kLate, f, scripts); };
+	PT_CHECK(late().at(5).shown && !late().at(5).slow && !late().at(6).shown && late().at(6).slow);
+	s.ride = distortion::Ride{kLate, 1, 0, 0};
+	PT_CHECK(!late().at(6).shown);
+	const script::ScriptState before = scripts;
+	PT_CHECK(script::setFlag(scripts, kLateFlag, true) && late().at(6).shown);
+	PT_CHECK(lateLiftComes(kLate, before, scripts) && !lateLiftComes(kLate, scripts, scripts));
+	PT_CHECK(!lateLiftComes(kZone, before, scripts));
 	// A platform moves with op 1 and is back once the sequence has ended.
 	s = {};
 	Op out = op(kPlatformOp), home = op(kPlatformOp);

@@ -30,7 +30,7 @@ rom::Result<void> PlayDrawing::drawFloating(const sim::FieldState &state, const 
 		for (std::size_t i = 0; i < shownFloating_.size(); ++i) {
 			// The game draws where each starts; here it is spread by the floor's place in the list.
 			const auto spread = static_cast<int>(i * 5 % static_cast<std::size_t>(kHalfSteps));
-			afloat_.push_back({shownFloating_[i].shown ? kOpaque : 0, spread, i % 2 == 0});
+			afloat_.push_back({shownFloating_[i].shown ? kOpaque : 0, false, spread, i % 2 == 0});
 		}
 		afloatZone_ = state.zone;
 		afloatFrame_ = state.frames;
@@ -44,7 +44,8 @@ rom::Result<void> PlayDrawing::drawFloating(const sim::FieldState &state, const 
 		const bool plant = floor.kind == kTree || floor.kind == kRock;
 		const int fade = (floor.shown ? 1 : -1) * (plant ? kPlantFade : 1);
 		for (std::uint64_t s = 0; s < steps; ++s) {
-			now.opacity = std::clamp(now.opacity + fade, 0, kOpaque);
+			now.waits = floor.slow && !now.waits;
+			now.opacity = now.waits ? now.opacity : std::clamp(now.opacity + fade, 0, kOpaque);
 			now.halfSteps += now.rising ? -1 : 1;
 			if (now.halfSteps < 0 || now.halfSteps >= kHalfSteps) {
 				now.halfSteps = std::clamp(now.halfSteps, 0, kHalfSteps - 1);

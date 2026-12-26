@@ -459,6 +459,16 @@ So an up lift is there only after the player came down by its down lift.
 
 `guess`: a lift placed stays until its zone's objects go, even when its bit is cleared meanwhile.
 
+**580's lift down**, id 1 at (85, 115, 86). `confirmed` by `tools/harness/distortion_late_lift.py`, but for the last
+row.
+
+| Fact | Confidence |
+|---|---|
+| Nothing of its platform is drawn while flag 0x977 is clear; it carries the player all the same | `confirmed` |
+| As the flag is set, sound 0x5CC plays once and the platform comes in over about 125 frames, half the floors' pace | `confirmed` |
+| With the flag set before the zone starts it is whole at once, with no sound | `confirmed` |
+| The ROM's scripts set the flag in one place, script file 387, with the talk to person 134 ([580](#580-6-to-7-by-talking)) | the one place is `confirmed`, by a search of the script files; that it is 134's talk is `likely` |
+
 **The first bits.** Run: `tools/harness/distortion_lift_bits.py`, 2026-12-18: 221's own tail into 573, as
 `distortion_lift.py` runs it.
 
