@@ -2,6 +2,7 @@
 #include <format>
 
 #include "apps/play.h"
+#include "sim/mailbox.h"
 #include "apps/play_parts.h"
 #include "formats/text.h"
 
@@ -357,6 +358,7 @@ formats::Save Game::liveSave() const {
 												  : std::span<const std::uint8_t>{});
 	s.phrase = phrase_.phrase;
 	s.interviewPhrases = scripts_.interviewPhrases.value_or(s.interviewPhrases);
+	s.mailbox = scripts_.mailbox.value_or(s.mailbox);
 	s.greetingsUnlocked = phrase_.greetings;
 	s.trendyUnlocked = phrase_.trendy;
 	s.phraseWallpapers = scripts_.phraseWallpapers.value_or(s.phraseWallpapers);
@@ -442,6 +444,7 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 												  : std::span<const std::uint8_t>{});
 	s.phrase = phrase_.phrase;
 	s.interviewPhrases = scripts_.interviewPhrases.value_or(s.interviewPhrases);
+	s.mailbox = scripts_.mailbox.value_or(s.mailbox);
 	s.greetingsUnlocked = phrase_.greetings;
 	s.trendyUnlocked = phrase_.trendy;
 	s.phraseWallpapers = scripts_.phraseWallpapers.value_or(s.phraseWallpapers);
@@ -577,6 +580,15 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 			return std::unexpected(evolved.error());
 		}
 		s.party.push_back(*m);
+	}
+	// The letters given and taken in play (docs/design/mail.md).
+	for (std::size_t i = 0; i < s.party.size(); ++i) {
+		for (const formats::HeldMail &letter : scripts_.letters) {
+			if (letter.personality == s.party[i].personality) {
+				std::ranges::copy(sim::mailbox::heldRecord(letter, s.party[i].item()),
+								  s.party[i].battle.begin() + formats::kHeldMailAt);
+			}
+		}
 	}
 	// The ribbons 561 gave (script-commands/500-599.md, Commands 560, 561 and 563).
 	for (std::size_t i = 0; i < s.party.size(); ++i) {

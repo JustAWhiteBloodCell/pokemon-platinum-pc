@@ -340,7 +340,8 @@ bool serveAtOnce(script::ScriptState &scripts) {
 								 Screen::ContestStage, Screen::Boxes,	   Screen::Reset,		Screen::TownMapView,
 								 Screen::MulchBag,	   Screen::BerryBag,	Screen::GroupName,
 								 Screen::Geonet,	   Screen::ContestRecord, Screen::Unnamed634,
-								 Screen::Legend,	   Screen::CardPick,	Screen::PhraseInterview};
+								 Screen::Legend,	   Screen::CardPick,	Screen::PhraseInterview,
+								 Screen::Mailbox};
 	// 171's screen is made for its five modes (docs/design/boxes.md); a mode past them closes at once.
 	const bool boxesNotMade = scripts.screen == Screen::Boxes &&
 							  scripts.screenWords[0] > static_cast<std::uint16_t>(apps::BoxMode::Compare);
@@ -349,7 +350,7 @@ bool serveAtOnce(script::ScriptState &scripts) {
 		// (closePhrase, closeAutograph, closeHatch, closeMoveLearn), 171's (closeBoxes), 170's (closeTownMapView) and
 		// 376's (closeBagPick), 541's group name (nameGroup), 517's Geonet (closeGeonet) and 278's
 		// contest record (closeContestRecord), 634's view (stepLighthouseView), 763's scene (stepLegendScene),
-		// 738's scratch cards (closeScratchCards) and 165's interview (script::interview::step);
+		// 738's scratch cards (closeScratchCards) and 165's interview (script::interview::step), 435's mailbox (closeMailbox);
 		// 257's is played at once (Game::runScripts); 176's game clear and 477 2's reset are never left (Game::step;
 		// the window goes to the title).
 		scripts.screen.reset();

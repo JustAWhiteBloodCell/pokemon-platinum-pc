@@ -163,7 +163,7 @@ add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp 
 	src/script/commands_day_care.cpp
 	src/script/commands_frontier.cpp src/script/commands_facilities.cpp src/script/commands_points.cpp src/script/commands_tower.cpp src/script/tower_records.cpp src/script/tower_team.cpp src/script/commands_records.cpp src/script/commands_berries.cpp src/script/commands_ribbons.cpp src/script/commands_tutors.cpp src/script/sizes.cpp
 	src/script/commands_gifts.cpp src/script/commands_shops.cpp src/script/commands_keys.cpp src/script/commands_map.cpp
-	src/script/commands_tv.cpp src/script/commands_groups.cpp src/script/commands_link.cpp src/script/commands_chatot.cpp src/script/commands_tv_set.cpp src/script/commands_underground.cpp src/script/commands_dex.cpp src/script/phrase_words.cpp src/script/tram.cpp src/script/sail.cpp src/script/interview.cpp
+	src/script/commands_tv.cpp src/script/commands_groups.cpp src/script/commands_link.cpp src/script/commands_chatot.cpp src/script/commands_tv_set.cpp src/script/commands_underground.cpp src/script/commands_dex.cpp src/script/phrase_words.cpp src/script/tram.cpp src/script/sail.cpp src/script/interview.cpp src/script/state_mail.cpp
 	src/script/commands_battle.cpp src/script/commands_honey.cpp src/script/shop.cpp src/script/score.cpp src/script/looks.cpp
 	src/script/contest.cpp src/script/commands_contest.cpp)
 target_link_libraries(pt_script PUBLIC pt_journal pt_events pt_sound pt_battledata pt_frontier_formats pt_watch)
@@ -265,7 +265,7 @@ add_test(NAME trade_screen COMMAND trade_screen_test)
 set_tests_properties(trade_screen PROPERTIES ENVIRONMENT "VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING=1;LIBGL_ALWAYS_SOFTWARE=1")
 # The game's battery save: blocks, footers, checksums, block 0's fields and party entries (docs/re/saves.md).
 # Set PT_SAVE to a .dsv the game wrote to read it as well.
-add_library(pt_save STATIC src/formats/save.cpp src/formats/save_daycare.cpp src/formats/save_daily.cpp src/formats/save_extra.cpp src/formats/save_halves.cpp src/formats/save_journal.cpp src/formats/save_parts.cpp src/formats/save_watch.cpp
+add_library(pt_save STATIC src/formats/save.cpp src/formats/save_daycare.cpp src/formats/save_daily.cpp src/formats/save_extra.cpp src/formats/save_halves.cpp src/formats/save_journal.cpp src/formats/save_parts.cpp src/formats/mail.cpp src/formats/save_watch.cpp
 	src/formats/save_boxes.cpp)
 target_link_libraries(pt_save PUBLIC pt_rom)
 add_executable(save_test tests/save_test.cpp)
@@ -463,7 +463,7 @@ add_executable(fishing_test tests/fishing_test.cpp)
 target_link_libraries(fishing_test PRIVATE pt_encounter pt_battle)
 add_test(NAME fishing COMMAND fishing_test)
 add_library(pt_wild STATIC src/sim/wild.cpp src/sim/wild_begin.cpp src/sim/wild_choose.cpp src/sim/wild_learn.cpp src/sim/wild_save.cpp
-	src/sim/bag.cpp src/sim/medicine.cpp src/sim/battle_medicine.cpp src/sim/machine.cpp src/sim/form.cpp
+	src/sim/bag.cpp src/sim/mailbox.cpp src/sim/medicine.cpp src/sim/battle_medicine.cpp src/sim/machine.cpp src/sim/form.cpp
 	src/sim/evolution.cpp src/sim/roamers.cpp
 	src/sim/wild_radar.cpp)
 target_link_libraries(pt_wild PUBLIC pt_battle pt_boxes pt_encounter pt_fs pt_save)
@@ -529,7 +529,7 @@ add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_zone_music.cpp s
 	src/apps/play_drawing_water.cpp src/apps/play_drawing_movers.cpp src/apps/play_drawing_bags.cpp src/apps/play_drawing_floating.cpp src/apps/distortion_backdrop.cpp src/apps/play_drawing_canalave.cpp src/apps/play_sail.cpp src/apps/play_message.cpp
 	src/apps/play_berries.cpp src/apps/play_roamers.cpp src/apps/play_party.cpp src/apps/play_contest.cpp
 	src/apps/play_save.cpp src/apps/play_watch.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp src/apps/play_step_end.cpp src/apps/play_tv.cpp src/apps/play_heard.cpp src/apps/play_mud.cpp src/apps/play_drop.cpp src/apps/play_fishing.cpp src/apps/play_radar.cpp src/apps/play_journal.cpp
-	src/apps/play_day_care.cpp src/apps/evolution_game.cpp src/apps/play_boxes.cpp src/apps/box_screen.cpp
+	src/apps/play_day_care.cpp src/apps/evolution_game.cpp src/apps/play_boxes.cpp src/apps/play_mail.cpp src/apps/box_screen.cpp
 	src/apps/play_distortion.cpp src/apps/play_map_block.cpp src/apps/play_frontier.cpp src/apps/play_facility.cpp)
 target_link_libraries(pt_play_core PUBLIC pt_frontier pt_contest pt_berries pt_sim pt_wild pt_eggs pt_day_care pt_mart pt_assets pt_render pt_save pt_text pt_player_options pt_new_game pt_trade)
 # One step of play in the window, without the window.
@@ -563,7 +563,7 @@ target_compile_definitions(field_match_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURC
 add_test(NAME field_match COMMAND field_match_test)
 add_executable(play_test tests/play_test.cpp tests/play_movers_test.cpp tests/play_battle_test.cpp tests/play_berries_test.cpp tests/play_field_test.cpp tests/play_passage_test.cpp tests/play_companion_test.cpp
 	tests/play_saves_test.cpp
-	tests/play_screens_test.cpp tests/play_day_care_test.cpp tests/play_scripts_test.cpp tests/play_served_test.cpp tests/play_interview_test.cpp tests/play_talk_test.cpp tests/play_distortion_test.cpp
+	tests/play_screens_test.cpp tests/play_day_care_test.cpp tests/play_scripts_test.cpp tests/play_served_test.cpp tests/play_interview_test.cpp tests/play_mail_test.cpp tests/play_talk_test.cpp tests/play_distortion_test.cpp
 	tests/play_map_block_test.cpp tests/play_boxes_test.cpp tests/play_frontier_test.cpp tests/play_drop_test.cpp tests/play_radar_test.cpp
 	tests/play_grass_test.cpp tests/play_shadow_test.cpp tests/play_dark_test.cpp
 	tests/play_prints_test.cpp tests/play_traces_test.cpp tests/play_center_test.cpp tests/play_sail_test.cpp tests/play_colors_test.cpp)
@@ -609,7 +609,8 @@ target_link_libraries(pt_town_map PUBLIC pt_menu_draw pt_play_core pt_input)
 add_executable(town_map_test tests/town_map_test.cpp)
 target_link_libraries(town_map_test PRIVATE pt_town_map)
 add_test(NAME town_map COMMAND town_map_test)
-add_library(pt_field_menu STATIC src/apps/pointing_script.cpp src/apps/field_menu.cpp src/apps/field_menu_items.cpp src/apps/field_menu_overlays.cpp src/apps/field_menu_step.cpp src/apps/field_menu_geonet.cpp src/apps/field_menu_record.cpp src/apps/field_menu_legend.cpp src/apps/legend_shot.cpp src/apps/field_menu_scratch.cpp
+add_library(pt_field_menu STATIC src/apps/mailbox_menu.cpp src/apps/mailbox_view.cpp
+	src/apps/pointing_script.cpp src/apps/field_menu.cpp src/apps/field_menu_items.cpp src/apps/field_menu_overlays.cpp src/apps/field_menu_step.cpp src/apps/field_menu_geonet.cpp src/apps/field_menu_record.cpp src/apps/field_menu_legend.cpp src/apps/legend_shot.cpp src/apps/field_menu_scratch.cpp
 	src/apps/field_menu_windows.cpp src/apps/hatch_screen.cpp src/apps/move_learn_screen.cpp src/apps/move_learn_view.cpp src/apps/contest_screen.cpp src/apps/contest_view.cpp src/apps/field_menu_contest.cpp src/apps/field_menu_team.cpp src/apps/fame_screen.cpp src/apps/fame_screen_save.cpp src/apps/credits_screen.cpp src/apps/party_screen.cpp src/apps/party_screen_contest.cpp src/apps/party_screen_team.cpp src/apps/party_give.cpp src/apps/party_member.cpp src/apps/field_menu_member.cpp
 						  src/apps/party_medicine.cpp src/apps/party_machine.cpp src/apps/box_view.cpp)
 target_link_libraries(pt_field_menu PUBLIC pt_town_map pt_menu_draw pt_naming_screen pt_phrase_screen pt_autograph_screen pt_scratch_screen pt_pocket_screen pt_dex_screen pt_card_screen pt_options_screen pt_play_core pt_battle_screen pt_battle_view_core pt_input)
@@ -769,6 +770,9 @@ target_link_libraries(pt_phrase_screen PUBLIC pt_menu_draw pt_play_core pt_input
 add_executable(phrase_screen_test tests/phrase_screen_test.cpp)
 target_link_libraries(phrase_screen_test PRIVATE pt_phrase_screen)
 add_test(NAME phrase_screen COMMAND phrase_screen_test)
+add_executable(mailbox_test tests/mailbox_test.cpp)
+target_link_libraries(mailbox_test PRIVATE pt_field_menu)
+add_test(NAME mailbox COMMAND mailbox_test)
 add_library(pt_touch_answers STATIC src/apps/touch_answers.cpp)
 target_link_libraries(pt_touch_answers PUBLIC pt_menu_draw)
 add_library(pt_scratch_screen STATIC src/apps/scratch_screen.cpp src/apps/scratch_view.cpp)

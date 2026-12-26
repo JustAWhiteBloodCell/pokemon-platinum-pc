@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "formats/mail.h"
 #include "formats/save_journal.h"
 #include "formats/save_parts.h"
 #include "script/watch.h"
@@ -463,6 +464,10 @@ struct ScriptState {
 	// 165's interview while its screen is open, and its saved phrases, play's from the save; written back.
 	std::optional<InterviewRun> interview;
 	std::optional<InterviewPhrases> interviewPhrases;
+	// The PC's mailbox (435, 436; docs/design/mail.md), play's from the save, and the letters its GIVE put in the
+	// party's hands since; written back. None where play gives none, and 436 then fails.
+	std::optional<formats::Mailbox> mailbox;
+	std::vector<formats::HeldMail> letters;
 	// Asked by 235: the white-out a lost battle gives (wake at the respawn, its common script), for whoever runs the
 	// field to make and clear (script-commands/200-299.md, Command 235).
 	bool whiteOut = false;

@@ -68,7 +68,8 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 	}
 	takeParty(game);
 	openScreens(game);
-	if (scratch_.step(*tree_, game, pressed, held, pointer, sounds_) || stepScreens(game, pressed, held) ||
+	if (scratch_.step(*tree_, game, pressed, held, pointer, sounds_) ||
+		mailbox_.step(*tree_, game, font_.glyphs.size(), {pressed, pointer, letterFrames_, sounds_}) || stepScreens(game, pressed, held) ||
 		stepPartyAndBag(game, pressed)) {
 		return true;
 	}

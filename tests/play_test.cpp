@@ -24,8 +24,6 @@
 using namespace pt;
 #include "play.h"
 
-using namespace pt;
-
 namespace pt::play_test {
 
 // The picture is the field's animation counter / 4 within the facing's group, the run's groups from 16 (play.md).
@@ -723,6 +721,7 @@ void playersRom(Part &part) {
 	part.run(savesFromPlay, *image, options);
 	part.run(ridesFromSave, *image, options);
 	part.run(interviewAnswered, *image, options);
+	part.run(mailboxUsed, *image, options);
 	part.run(playersSaveCatch, *image, options);
 	part.run(talking, *image, options);
 	part.run(itemBall, *image, options);

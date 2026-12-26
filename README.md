@@ -23,7 +23,7 @@ Speed Boost as its holder comes in, which is being measured.
 - A battle leaves a few things unsaid: what an ability does as its Pokémon comes in, that a screen ended, that rocks or
   spikes hurt, or which item was used. The rules behind them are played. Moves have no animation yet.
 - In a battle, holding A does not speed a line's letters up, as it does in the game.
-- A PC's mailbox, Hall of Fame records and Ball Capsules close at once.
+- A PC's Hall of Fame records and Ball Capsules close at once, and you cannot write a letter on Mail yet.
 - After the League, the Battle Factory ends when its first battle starts.
 - Pokémon evolve after a battle, by a stone or by a Rare Candy, but not yet by a trade, which needs link play.
 

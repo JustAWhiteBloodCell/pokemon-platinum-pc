@@ -28,6 +28,7 @@
 #include "sim/field_parts.h"
 #include "sim/rng.h"
 #include "sim/eggs.h"
+#include "sim/mailbox.h"
 #include "sim/mart.h"
 #include "sim/medicine.h"
 #include "sim/new_game.h"
@@ -541,6 +542,9 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		}
 		game->scripts_.interviewPhrases = *first;
 	}
+	// The mailbox (docs/design/mail.md): the save's, or a new game's empty one.
+	game->scripts_.mailbox = options.startSave ? sim::mailbox::startBox(options.startSave->mailbox)
+												   : sim::mailbox::emptyBox();
 	game->scripts_.geonet = options.startSave ? geonetFrom(*options.startSave) : script::GeonetRecord{};
 	game->groupId_ = sim::Twister(options.trainerId).next();
 	game->box_.frame = frameOf(options.scripts.options);

@@ -234,6 +234,9 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 	if (scratch_.screen()) {
 		return scratchOverlay(renderer);
 	}
+	if (mailbox_.open()) {
+		return mailboxOverlay(renderer);
+	}
 	if (geonet_ && geonetArt_) {
 		const GeonetLook look{&*geonetArt_, &menu_, &text_, &font_, yes_, no_};
 		if (auto kept = keep(renderer, geonetTexture_, geonetPicture(look, *geonet_)); !kept) {

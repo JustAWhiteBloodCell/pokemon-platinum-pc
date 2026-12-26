@@ -23,6 +23,7 @@
 #include "script/interview.h"
 #include "script/looks.h"
 #include "script/score.h"
+#include "sim/mailbox.h"
 #include "sim/machine.h"
 #include "script/shop.h"
 #include "sim/eggs.h"
@@ -464,6 +465,7 @@ rom::Result<void> Game::giveItem(std::uint8_t member, std::uint16_t item) {
 	}
 	wild_.bag = std::move(bag);
 	wild_.party[member].item = item;
+	sim::mailbox::letterGone(scripts_.letters, wild_.party, member);
 	return {};
 }
 
@@ -485,6 +487,7 @@ rom::Result<void> Game::takeItem(std::uint8_t member) {
 		return std::unexpected(Error{"TAKE: " + added.error().message});
 	}
 	wild_.party[member].item = 0;
+	sim::mailbox::letterGone(scripts_.letters, wild_.party, member);
 	return {};
 }
 

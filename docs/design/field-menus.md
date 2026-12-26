@@ -17,8 +17,10 @@ move-learning screen, 171's boxes in modes 0 and 1 ([boxes](boxes.md)), 170's To
 Picking for a script), 541's group name (The group name), 517's Geonet (Geonet), 278's contest record (The contest
 record), 738's scratch cards, 763's scene (The Spear Pillar scene), 634's view from the Vista Lighthouse and 257's
 contest stage ([contest](contest.md)), and 165's interview
-([Command 165](../re/script-commands/100-199.md)). `apps::serveAtOnce` closes the other three in the frame they open: 177's Hall of Fame records (O257), 435's mailbox (O305) and 169's Ball Capsule editor (O306). None of the three
-needs link play or Wi-Fi.
+([Command 165](../re/script-commands/100-199.md)). 435's mailbox ([mail.md](mail.md)) is made but
+for writing a letter (O305), and counts once that is in.
+`apps::serveAtOnce` closes the other two in the frame they open: 177's Hall of Fame records (O257) and 169's Ball
+Capsule editor (O306). Neither needs link play or Wi-Fi.
 
 Positions are on the DS's upper screen, in 8-pixel tiles of BG layer 3. Where a claim says `likely`, it is the explainer
 session's reading of the game's code, not run here.

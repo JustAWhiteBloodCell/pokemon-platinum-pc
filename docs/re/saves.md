@@ -702,14 +702,17 @@ Section 15 (block 0 + 0x4E80, 0x460 bytes): 20 records of 0x38. The layout is th
 | Offset | Size | Field | Confidence |
 |---|---|---|---|
 | 0x00 | 4 | The writer's trainer id | `likely` |
-| 0x04 | 3 × 1 | The writer's gender, language and game version | `likely` |
+| 0x04 | 3 × 1 | The writer's gender (its colour in the list), language and game version | `confirmed` for the gender, else `likely` |
 | 0x07 | 1 | The mail's kind, 0-11; from 12 on the record is empty (the game writes 0xFF) | `confirmed`: command 436 counts 0 and 11, not 12, 0xFE and 0xFF |
-| 0x08 | 8 × 2 | The writer's name | `likely` |
-| 0x18 | 3 × 2 | Up to three party icons: the number in bits 0-11, the palette above; 0xFFFF none | `likely` |
+| 0x08 | 8 × 2 | The writer's name | `confirmed`: shown in the list and on the letter |
+| 0x18 | 3 × 2 | Up to three party icons: the number in bits 0-11, the palette above; 0xFFFF none | `confirmed`: every pixel on twelve letters |
 | 0x1E | 2 | Three forms of 5 bits, for the icons of the special forms | `likely` |
-| 0x20 | 3 × 8 | Three phrases, as section 10's | `likely` |
+| 0x20 | 3 × 8 | Three phrases, as section 10's | `confirmed`: read on twelve letters |
 
-The party screen puts a mail here, and the mailbox (command 435) gives it back or throws it away (`likely`).
+The party screen puts a mail here (`likely`), and the mailbox (command 435) gives it to a Pokémon or throws it away
+(`confirmed`, [mail.md](../design/mail.md)). An emptied record: zeros, language 2, version 12, kind 0xFF, 0xFFFF in the name,
+the icons, and each phrase's kind and words, 0 in its sentence (`confirmed`). A Pokémon that holds a letter has the same
+0x38 bytes at battle value + 0x14 of its party entry (`confirmed`).
 
 ## The journal
 

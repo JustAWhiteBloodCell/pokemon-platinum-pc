@@ -34,6 +34,7 @@
 #include "apps/menu_window.h"
 #include "apps/field_menu_geonet.h"
 #include "apps/field_menu_scratch.h"
+#include "apps/mailbox_menu.h"
 #include "apps/field_menu_legend.h"
 #include "apps/field_menu_record.h"
 #include "apps/naming_screen.h"
@@ -295,6 +296,7 @@ public:
 	[[nodiscard]] bool takeTownMapViewed() { return std::exchange(townMapViewed_, false); }
 	// 517's Geonet while it is open, and once it closed the place registered on it, if any (Game::closeGeonet).
 	[[nodiscard]] const std::optional<GeonetScreen> &geonet() const { return geonet_; }
+	[[nodiscard]] MailboxMenu &mailbox() { return mailbox_; }  // 435's mailbox (docs/design/mail.md)
 	[[nodiscard]] ScratchMenu &scratch() { return scratch_; }  // 738's scratch cards (Game::closeScratchCards)
 	// 278's contest record while open, and once closed (Game::closeContestRecord).
 	[[nodiscard]] bool contestRecordOpen() const { return recordPicture_.has_value(); }
@@ -732,7 +734,7 @@ private:
 	std::optional<CardShown> cardDrawn_;
 	std::shared_ptr<const render::Texture> cardTexture_;
 	// Fly's town map: its tables and pictures, the question (bank 615 entry 0), the menus it hid, and what it chose.
-	rom::Result<void> scratchOverlay(render::Renderer &renderer);
+	rom::Result<void> scratchOverlay(render::Renderer &renderer), mailboxOverlay(render::Renderer &renderer);
 	rom::Result<void> menuOverlays(render::Renderer &renderer, const script::ScriptState &scripts, const MessageBox &box);
 	TownMapData mapData_;
 	TownMapArt mapArt_;
@@ -745,8 +747,10 @@ private:
 	std::optional<GeonetScreen> geonet_;
 	std::optional<std::pair<std::uint8_t, std::uint8_t>> geonetRegistered_;
 	std::optional<std::optional<std::pair<std::uint8_t, std::uint8_t>>> geonetEnded_;  // until stepMenusInPlay takes it
-	std::shared_ptr<const render::Texture> geonetTexture_, scratchTexture_;
+	std::shared_ptr<const render::Texture> geonetTexture_, scratchTexture_, mailTexture_, mailBlackTexture_;
+	std::uint8_t mailBlackDrawn_ = 0;
 	ScratchMenu scratch_;
+	MailboxMenu mailbox_;
 	std::optional<render::Picture> recordPicture_;
 	bool recordClosed_ = false;  // until stepMenusInPlay takes them
 	std::shared_ptr<const render::Texture> recordTexture_, legendTexture_;

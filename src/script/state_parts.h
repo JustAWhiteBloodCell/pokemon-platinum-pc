@@ -74,6 +74,8 @@ void saveContexts(std::vector<std::uint8_t> &out, const ScriptState &s);
 Result<void> loadContexts(Reader &r, ScriptState &s);
 void saveItems(std::vector<std::uint8_t> &out, const ScriptState &s);
 Result<void> loadItems(Reader &r, ScriptState &s);
+void saveMail(std::vector<std::uint8_t> &out, const ScriptState &s);
+Result<void> loadMail(Reader &r, ScriptState &s);
 void saveScreens(std::vector<std::uint8_t> &out, const ScriptState &s);
 Result<void> loadScreens(Reader &r, ScriptState &s);
 void saveRibbons(std::vector<std::uint8_t> &out, const ScriptState &s);
