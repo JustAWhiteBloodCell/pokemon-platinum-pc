@@ -139,6 +139,7 @@ void poisonShakes(const rom::Image &image, const apps::PlayOptions &base);
 void servedAtOnce();
 void tramRidden(const rom::Image &image, apps::PlayOptions options);
 void sailed(const rom::Image &image, apps::PlayOptions options);
+void ownColors(const rom::Image &image, const apps::PlayOptions &options);
 void towerRest();
 void frontierGiven();
 void usedRecordsGiven();
