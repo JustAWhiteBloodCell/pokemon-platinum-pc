@@ -13,8 +13,8 @@ Last updated 2026-12-26.
 (`pt_story`; [story](docs/re/battle.md#coverage)). This does not mean that 87% can be played through: an automatic
 [story walk](docs/design/story-walk.md) has played through 39 of the 124 without help, from a new game to Pastoria
 City's badge, on 5 of 5 seeds. One of the five stopped once, on Route 215: its choice of moves was repaired, and it
-went on from there. On that seed two battle rules were replaced by simpler ones: Hyper Cutter, which play has now, and
-Speed Boost as its holder comes in, which is being measured.
+went on from there. On that seed two battle rules were replaced by simpler ones: Hyper Cutter, and Speed Boost as its
+holder comes in. Play has the game's own for both now.
 
 **Known problems, being fixed.** Where something is not made yet, play drops it, says so and goes on.
 
