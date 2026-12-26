@@ -2873,7 +2873,7 @@ No draw for either.
 
 | Ability | Rule | Refused |
 |---|---|---|
-| **Rough Skin** (24) | after a hit with a move that touches lands on its holder and deals damage, the toucher, standing and without Magic Guard, loses an eighth of its maximum HP (at least 1) (`~/pt-explainer/out/story-batch4-league-225-227.txt`) | a toucher it would knock out |
+| **Rough Skin** (24) | after a hit with a move that touches lands on its holder and deals damage, the toucher, standing and without Magic Guard, loses an eighth of its maximum HP (at least 1) (`~/pt-explainer/out/story-batch4-league-225-227.txt`) | one that falls to it at a strike of a move of several |
 | **Speed Boost** (3) | at each turn's end, after Ingrain's heal, its standing holder's speed rises by 1, not past +6; not on the turn its holder is switched in, by either side (`~/pt-explainer/out/story-batch2-a.txt`) | |
 
 `confirmed` by `battle_turns.py`'s marsh cases, the wild Starly or the player's battler with either against Tackle, and
@@ -2889,8 +2889,6 @@ When its holder comes in:
 
 The engine plays all 11 cases the same, 52 of 52 turns; with a rise on the turn of the switch, 26 of 33 (a case stops at its
 first turn that differs).
-
-**Not measured:** a toucher fainting from Rough Skin.
 
 ### Shed Skin and Hydration
 
@@ -2925,7 +2923,7 @@ at least 1 and no more than it has.
 | no loss | a mover with Magic Guard; Damp on the holder's side or the mover's, on a battler still standing; a fall to poison |
 | the mover falls too | after the holder; in a single battle with both down the faint's own draw is not made |
 | moves of several strikes | the loss comes with the strike that knocks out, the last |
-| fixed damage | Seismic Toss, which touches, brings the loss too |
+| moves with their own damage | Seismic Toss, Super Fang, Counter, Bide and U-turn bring the loss too; a U-turn's user loses it before it goes back |
 | draws | none |
 
 The explainer's reading said where to look (`~/pt-explainer/out/o44-refusals.txt`, section 9); by it, unlike the rest
@@ -2944,8 +2942,7 @@ here, Mold Breaker does not stop the loss (`likely`). `confirmed` for the table 
   freed, so the wild foe's HP reads wrong. The draws agree, and aftermath-mine-next plays the same fall in full.
 - With both down and a member to come the replay leaves the draws out, as for any such faint (Fainting).
 
-**Not measured:** Counter, Metal Burst, Bide and U-turn against a holder (the engine reports
-them); whether the faint's draw is also not made when Self-Destruct or recoil takes both (`guess`: the engine
+**Not measured:** whether the faint's draw is also not made when Self-Destruct or recoil takes both (`guess`: the engine
 makes none).
 
 ### The touch abilities in a double battle
@@ -3103,8 +3100,26 @@ with Limber, already burned, at 5 HP and with Gust (16, no touch): 38 cases, 194
 | Limber not read | 121 of 128 |
 | Gust touching | 0 of 8 |
 
-Refused, as not measured: Static after fixed damage, Bide, Beat Up or U-turn. A
+After a move with its own damage: the next section. Refused, as not measured: after Beat Up and the one-hit knock-outs. A
 toucher with Synchronize: Synchronize after a touch. In a double battle: The touch abilities in a double battle.
+
+### The touch at moves with their own damage
+
+Counter, Bide's release, U-turn, Seismic Toss, Super Fang and Endeavor touch, and the holder's ability answers them as it does an
+ordinary hit: after the damage, with its usual draw, before the faints and the pass. Metal Burst does not touch.
+
+| Case | Rule |
+|---|---|
+| the mover falls to Rough Skin, after any hit | it is down as after any faint, and the holder stands. If it moved first and the battle goes on, the holder's move goes at no target: its PP is spent, with no draw |
+| the holder falls with Aftermath and the loss takes the mover | both are down |
+| U-turn's user falls to either | it does not go back; its trainer picks the next one as after a faint |
+| Endeavor at a holder with no more HP than its user | it fails, and nothing answers |
+
+`confirmed` by `battle_turns.py`'s `answer-` cases, each move at Aftermath, Rough Skin and Static, with HP enough and with too
+little, and with the mover first and last: 112 cases, 233 of 233 turns the same. Without the touch, 128 of the first 170.
+In six of them the first mover falls so, and the holder's PP is one less with no draw made.
+A U-turn's user was watched frame by frame in two of them: it lost an eighth to Rough Skin and a quarter to Aftermath, and then
+its place was taken.
 
 ### The touch as the holder faints
 

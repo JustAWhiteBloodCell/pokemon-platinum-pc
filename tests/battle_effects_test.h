@@ -61,6 +61,7 @@ void lastMoveEnds();
 void thickFat();
 void shownAbility();
 void toldToScreen();
+void ownDamageTouches();
 void runsOut();
 void toldOfArrivals();
 void keptInBattle();

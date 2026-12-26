@@ -72,12 +72,13 @@ bool battleEnds(const BattleState &state) {
 	return lost || won;
 }
 
-// After the first mover knocks itself out in its confusion, the other's move goes at no target: its PP spent,
-// with no draw (battle.md, Confusion).
+// The other's move once the first mover has knocked itself out: at no target, its PP spent, no draw (battle.md, Confusion).
 void moveAtNothing(BattleState &state, std::uint8_t who, const Choice &choice, Turn &turn) {
 	Battler &self = state.battlers[who];
-	if (choice.slot < self.pp.size() && self.pp[choice.slot] > 0) {
-		self.pp[choice.slot] -= 1;
+	if (choice.slot < self.pp.size()) {  // not Struggle; the PP comes off the first slot holding the move
+		const auto at = std::ranges::distance(self.moves.begin(), std::ranges::find(self.moves, self.moves[choice.slot]));
+		std::uint8_t &pp = self.pp[static_cast<std::size_t>(at)];
+		pp -= std::min<std::uint8_t>(pp, 1);
 	}
 	turn.actions.push_back({.battler = who, .slot = choice.slot, .move = moveIn(self, choice.slot)});
 }
@@ -443,14 +444,15 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 					passFallen(state);  // the fainted side's action, not made
 				}
 				// A first mover down by its own Memento or Self-Destruct (battle-moves.md, those sections; Recoil) or
-				// by its recoil or its Curse in a battle that goes on leaves the other's PP spent; one down by
-				// its crash does not.
+				// by its recoil, its Curse or a touch in a battle that goes on leaves the other's PP spent; one down
+				// by its crash does not.
 				constexpr std::array kSpending{raw(Effect::Memento), raw(Effect::Selfdestruct)};
 				constexpr std::array kRecoiling{raw(Effect::Recoil), raw(Effect::RecoilThird), raw(Effect::HeadSmash),
 				                                raw(Effect::FlareBlitz), raw(Effect::Curse)};
+				const bool touched = !turn.touchLosses.empty() && turn.touchLosses.back().battler == who;
 				if (!standing(state, who) && chosen < data.moves.size() &&
 				    (std::ranges::contains(kSpending, data.moves[chosen].effect) ||
-				     (!ends && std::ranges::contains(kRecoiling, data.moves[chosen].effect)))) {
+				     (!ends && (touched || std::ranges::contains(kRecoiling, data.moves[chosen].effect))))) {
 					moveAtNothing(state, other, choice[other], turn);
 				}
 			}

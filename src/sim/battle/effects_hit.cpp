@@ -728,17 +728,19 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		if (auto r = afterHit(c, target, a); !r) {
 			return r;
 		}
-		const bool spent = a.recoiled != 0 && self.hp == 0;
+		bool spent = a.recoiled != 0 && self.hp == 0;
 		if (auto r = secondary(c, target, a); !r) {
 			return r;
 		}
+		const bool stood = self.hp > 0;
 		if (auto r = touched(c, target, a); !r) {
 			return r;
 		}
+		spent = spent || (stood && self.hp == 0);
 		if (auto r = fainted(c, target); !r) {
 			return r;
 		}
-		if (spent) {  // by its recoil or Struggle's cost: `fainted` leaves a user that was down before it
+		if (spent) {  // by its recoil, Struggle's cost or Rough Skin: `fainted` leaves a user that was down before it
 			if (auto r = knockedOut(s, c.who, c.data, c.turn); !r) {
 				return r;
 			}

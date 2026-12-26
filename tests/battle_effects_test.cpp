@@ -778,6 +778,7 @@ int main() {
 	uTurnFaint();
 	shownAbility();
 	toldToScreen();
+	ownDamageTouches();
 	runsOut();
 	toldOfArrivals();
 	keptInBattle();

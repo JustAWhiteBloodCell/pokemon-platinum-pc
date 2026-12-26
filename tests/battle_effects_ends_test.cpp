@@ -185,6 +185,54 @@ void toldToScreen() {
 	PT_CHECK(decoyed(1) == Action::Decoy::Gone && decoyed(150) == Action::Decoy::Hit);
 }
 
+// The touch at moves with their own damage (battle.md): Rough Skin's eighth and Aftermath's quarter from Counter, Bide,
+// Seismic Toss and U-turn, and the toucher that falls to them, after an ordinary hit too.
+void ownDamageTouches() {
+	constexpr std::uint16_t kCounter = 68, kToss = 69, kBide = 117, kTackle = 33;
+	Data d = data();
+	d.moves[kCounter] = mv(Effect::Counter, raw(MoveKind::Physical), 1, 0, 100, -5);
+	d.moves[kCounter].target = raw(Target::Varies);
+	d.moves[kToss] = mv(Effect::LevelDamage, raw(MoveKind::Physical), 1, 0, 100);
+	d.moves[kUTurn] = mv(Effect::UTurn, raw(MoveKind::Physical), 70, 0, 100);
+	for (const std::uint16_t m : {kCounter, kToss, kBide, kUTurn, kTackle}) {
+		d.moves[m].flags |= kContact;
+	}
+	struct End {
+		std::vector<TouchLoss> losses;
+		std::uint16_t hp = 0, foeHp = 0;
+		bool over = false;
+	};
+	const auto played = [&](std::uint16_t move, Ability ability, std::uint16_t hp, std::uint16_t foeHp) {
+		BattleState s = against(move, foeHp);
+		s.battlers[0].hp = hp;
+		s.battlers[1].ability = raw(ability);
+		s.battlers[1].moves = {move == kCounter ? kTackle : kGrowl, 0, 0, 0};
+		if (move == kBide) {  // about to be let go
+			s.battlers[0].condition = kBideLock | kBideTurn;
+			s.stored[0] = 10;
+			s.struckBy[0] = 1;
+		}
+		const auto turn = step(s, {.enemySlot = 0}, d);
+		PT_CHECK(turn.has_value());
+		return End{turn ? turn->touchLosses : std::vector<TouchLoss>{}, s.battlers[0].hp, s.battlers[1].hp, s.over};
+	};
+	const auto lost = [](const End &e, Ability by, int share) {
+		return !e.losses.empty() && e.losses.back().by == 1 && e.losses.back().ability == raw(by) && e.losses.back().hp == e.hp && e.hp <= 200 - 200 / share;
+	};
+	for (const std::uint16_t move : {kCounter, kToss, kBide, kUTurn}) {
+		const End rough = played(move, Ability::RoughSkin, 200, 200);
+		PT_CHECK(rough.foeHp < 200 && !rough.over && lost(rough, Ability::RoughSkin, 8));
+		const End last = played(move, Ability::Aftermath, 200, 1);
+		PT_CHECK(last.foeHp == 0 && last.over && lost(last, Ability::Aftermath, 4));
+	}
+	for (const std::uint16_t move : {kToss, kBide, kUTurn, kTackle}) {
+		const End fell = played(move, Ability::RoughSkin, 25, 200);  // an eighth of its 200
+		PT_CHECK(fell.hp == 0 && fell.foeHp > 0 && fell.over);
+		const End both = played(move, Ability::Aftermath, 50, 1);
+		PT_CHECK(both.hp == 0 && both.foeHp == 0 && both.over);
+	}
+}
+
 // What runs out at a turn's end goes first, before the weather, a kind for both sides at a time, and Gravity last
 // (battle-moves.md, Reflect and Light Screen); each is told once, as its count gets to 0.
 void runsOut() {

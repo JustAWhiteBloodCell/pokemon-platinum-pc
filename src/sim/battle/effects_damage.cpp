@@ -291,6 +291,9 @@ Result<void> playMultiHit(Context &c) {
 		if (i + 1 < count && foe.hp > 0 && (self.status & kSleepTurns) != 0) {
 			return fail("battle: a user put to sleep between its strikes is not measured");
 		}
+		if (self.hp == 0) {
+			return fail("battle: a user that falls to Rough Skin at one of its strikes is not measured");
+		}
 		if (foe.hp > 0) {
 			pass(s);
 		} else if (auto r = fainted(c, target); !r) {
@@ -436,12 +439,9 @@ Result<void> playFixed(Context &c) {
 	const std::uint16_t fixed = amount->second(c, target, drawn);
 	a.hit = a.hit && fixed != 0;  // Endeavor fails at a target with no more HP than its user
 	if (a.hit) {
-		if (auto r = touchUnmeasured(c, target); !r) {
-			return r;
-		}
 		a.damage = taken(c, target, fixed);
 		strike(c, target, a.damage);
-		if (auto r = fainted(c, target); !r) {
+		if (auto r = answered(c, target, a); !r) {
 			return r;
 		}
 		pass(s);
@@ -524,12 +524,9 @@ Result<void> playCounter(Context &c) {
 	}
 	a.hit = *aimed && dealt;
 	if (a.hit) {
-		if (auto r = touchUnmeasured(c, target); !r) {
-			return r;
-		}
 		a.damage = taken(c, target, burst ? hit.damage * kBurstTop / kBurstShare : 2u * hit.damage);
 		strike(c, target, a.damage);
-		if (auto r = burstUnmeasured(c, target); !r) {
+		if (auto r = answered(c, target, a); !r) {
 			return r;
 		}
 		pass(s);

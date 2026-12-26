@@ -686,6 +686,45 @@ CASES.update({f"aftermath-{name}-{k}": case._replace(
 	seed=(0xC3000000 + 0x3D4C5B7 * k + 0x51F2B3 * i) & 0xFFFFFFFF)
 	for i, (name, case) in enumerate(AFTERMATHS.items()) for k in range(3)})
 
+# Counter, Metal Burst (368), Bide, U-turn (369), Seismic Toss (69), Super Fang (162) and Endeavor (283) by the player at a foe
+# whose ability answers a touch: Aftermath as they knock it out, and Rough Skin (24) or Static (9) at one that stands (battle.md,
+# The touch at moves with their own damage). `next`: a member behind on both sides. `mine`: the trainer's U-turn at the player's.
+METAL_BURST, U_TURN = 368, 369
+ANSWERS = {"after": (AFTERMATH, 1), "rough": (24, 200), "static": (9, 200)}
+FOE_TOUCHES = {(1, 0x0C): u16(33) * 4, (1, 0x2C): bytes([30] * 4)}
+TOUCHERS = {"counter": (COUNTER, 2), "metal": (METAL_BURST, 2), "bide": (BIDE, 4), "uturn": (U_TURN, 2), "toss": (69, 3), "fang": (162, 3), "endeavor": (283, 2)}
+CASES.update({f"answer-{move}-{name}-{k}": Case(
+	WILD, (0xC5000000 + 0x3D4C5B7 * k + 0x51F2B3 * i + 0x10203 * j) & 0xFFFFFFFF, None, turns,
+	{**LONG, **player_move(number, 20), **FOE_TOUCHES, **PLAYER_SLOWER, (1, ABILITY): bytes([ability]), (1, HP): u16(hp)},
+	closing=name == "after")
+	for i, (move, (number, turns)) in enumerate(TOUCHERS.items()) for j, (name, (ability, hp)) in enumerate(ANSWERS.items())
+	if (move, name) != ("endeavor", "after") for k in range(3)})
+# The mover with too little HP to stand: both fall to Aftermath, and the mover alone to Rough Skin after an ordinary hit too.
+# The foe that falls is of level 2, as in OUTLASTS.
+CASES.update({f"answer-{move}-{name}-low-{k}": Case(
+	TWO if name == "rough" else PAIR, (0xC5800000 + 0x3D4C5B7 * k + 0x51F2B3 * i) & 0xFFFFFFFF, None, turns,
+	{**LONG, **player_move(number, 20), **FOE_TOUCHES, **PLAYER_SLOWER, (1, ABILITY): bytes([ability]), (1, HP): u16(hp),
+	 (0, HP): u16(24), **({(1, LEVEL): bytes([2])} if name == "after" else {})},
+	closing=name == "after", flags=1, switch="faint" if name == "rough" else "", send_after=2400)
+	for i, (move, (number, turns)) in enumerate({**TOUCHERS, "tackle": (33, 2)}.items())
+	for name, (ability, hp) in ANSWERS.items() if name != "static" and (move, name) != ("endeavor", "after") for k in range(2)})
+# The mover first and down to Rough Skin: the foe's move goes at nothing.
+CASES.update({f"answer-{move}-first-low-{k}": Case(
+	TWO, (0xC8000000 + 0x3D4C5B7 * k + 0x51F2B3 * i) & 0xFFFFFFFF, None, 2,
+	{**LONG, **player_move(number, 20), **FOE_TOUCHES, **PLAYER_FASTER, (1, ABILITY): bytes([24]), (1, HP): u16(200), (0, HP): u16(20)},
+	flags=1, switch="faint", send_after=2400)
+	for i, (move, number) in enumerate({"tackle": 33, "uturn": U_TURN}.items()) for k in range(2)})
+CASES.update({f"answer-uturn-{name}-next{low}-{k}": Case(
+	TRAINER, (0xC6000000 + 0x3D4C5B7 * k + 0x51F2B3 * i) & 0xFFFFFFFF, None, 2,
+	{**LONG, **player_move(U_TURN, 20), (1, ABILITY): bytes([ability]), (1, HP): u16(hp), **({(0, HP): u16(20)} if low else {})},
+	switch="baton", player_hp=(20 if low else 200, 200), flags=1, mine=((390, (33,)),), reserves=((19, (33,)),))
+	for i, (name, (ability, hp)) in enumerate(ANSWERS.items()) for low in ("", "-low") for k in range(2)})
+CASES.update({f"answer-uturn-{name}-mine-{k}": Case(
+	PAIR, (0xC7000000 + 0x3D4C5B7 * k + 0x51F2B3 * i) & 0xFFFFFFFF, None, 2,
+	{**LONG, (0, ABILITY): bytes([ability]), (0, HP): u16(hp), (1, 0x0C): u16(U_TURN) + u16(0) * 3, (1, 0x2C): bytes([20])},
+	switch="faint", send_after=2400, flags=1, reserves=((19, (33,)), (390, (52, 33))))
+	for i, (name, (ability, hp)) in enumerate(ANSWERS.items()) for k in range(2)})
+
 # The turn's end after a knock-out that leaves the fallen side a member (battle.md, Fainting): the one left standing
 # with poison, a burn, a curse, the fallen one's Leech Seed, or sand (201) the fallen one called first; the player
 # after the trainer's falls, a wild foe or a trainer's after the player's falls. And a player with no member left,

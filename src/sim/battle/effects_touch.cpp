@@ -155,10 +155,7 @@ Result<void> roughTouch(Context &c, std::uint8_t target) {
 		return {};
 	}
 	const auto loss = static_cast<std::uint16_t>(std::max(self.maxHp / kRoughShare, 1));
-	if (loss >= self.hp) {
-		return fail("battle: a toucher fainting from Rough Skin is not measured");
-	}
-	loseTo(c, target, loss);
+	loseTo(c, target, std::min(loss, self.hp));
 	return {};
 }
 
@@ -230,8 +227,23 @@ Result<void> touched(Context &c, std::uint8_t target, const Action &a) {
 	return done;
 }
 
-// A touch of a holder in kTouches on a path whose order is not measured: fixed damage, Bide, Beat Up or U-turn
-// (battle.md, Abilities).
+// A hit of a move with its own amount, once its damage is dealt: the touch, then the faints, the target's before the
+// mover's (battle.md, The touch at moves with their own damage).
+Result<void> answered(Context &c, std::uint8_t target, const Action &a) {
+	const Battler &self = c.state.battlers[c.who];
+	const bool stood = self.hp > 0;
+	if (auto r = touched(c, target, a); !r) {
+		return r;
+	}
+	const bool felled = stood && self.hp == 0;
+	if (auto r = fainted(c, target); !r) {
+		return r;
+	}
+	return felled ? knockedOut(c.state, c.who, c.data, c.turn) : Result<void>{};
+}
+
+// A touch of a holder in kTouches on a path whose order is not measured: Beat Up or a one-hit knock-out (battle.md,
+// Abilities).
 Result<void> touchUnmeasured(const Context &c, std::uint8_t target) {
 	if (touchOf(c.state.battlers[target]) != nullptr && (c.move.flags & kContact) != 0) {
 		return fail("battle: a touch ability after this kind of hit is not measured");
@@ -260,11 +272,6 @@ void burst(Context &c, std::uint8_t target) {
 		}
 	}
 	loseTo(c, target, static_cast<std::uint16_t>(std::clamp<int>(self.maxHp / kBurstLossShare, 1, self.hp)));
-}
-
-// The same fall by a move whose order with the loss is not measured: Counter, Bide or U-turn.
-Result<void> burstUnmeasured(const Context &c, std::uint8_t target) {
-	return bursts(c, target) ? fail("battle: a faint with Aftermath by this kind of hit is not measured") : Result<void>{};
 }
 
 }  // namespace pt::sim::battle
