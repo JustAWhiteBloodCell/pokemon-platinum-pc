@@ -19,7 +19,6 @@ since. Those runs also ended the turn too soon after a knock-out, on every seed;
 
 - Where a battle rule is not measured yet, the battle goes on by a simpler one than the game's: a move may do only
   its damage, and a trainer may choose otherwise.
-- A double battle starts without the effects its first Pokémon bring in, such as Intimidate or a weather ability.
 - In a battle, holding A does not speed a line's letters up, as it does in the game.
 - After the League, the Battle Factory ends when its first battle starts.
 - Pokémon evolve after a battle, by a stone or by a Rare Candy, but not yet by a trade, which needs link play.

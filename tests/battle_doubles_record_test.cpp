@@ -532,6 +532,66 @@ void gamesTurns() {
 
 // With PT_ROM: what each trainer of battle kind 2 uses that a double battle does not play (battle-doubles.md,
 // Double battles: the ROM's trainers).
+// With PT_ROM and PT_BATTLE_OPENINGS set (tools/harness/battle_openings.py writes the file), each recorded opening of a
+// battle is played from the same battlers and generator: its generator, stages, abilities and weather after it.
+void gamesOpenings() {
+	const char *rom = std::getenv("PT_ROM"), *path = std::getenv("PT_BATTLE_OPENINGS");
+	if (rom == nullptr || path == nullptr) {
+		return;
+	}
+	auto image = rom::Image::load(rom);
+	PT_CHECK(image.has_value());
+	auto data = image ? readData(*image) : std::unexpected(image.error());
+	std::ifstream file(path);
+	PT_CHECK(data.has_value() && pt::test::recordFormat(file, "format battle_openings 1", path));
+	if (!data) {
+		return;
+	}
+	std::string line, name;
+	BattleState s;
+	std::uint32_t expected = 0;
+	int same = 0, differ = 0;
+	bool matches = true;
+	while (std::getline(file, line)) {
+		std::istringstream in(line);
+		std::string word;
+		in >> word;
+		std::size_t b = 0;
+		Battler after;
+		if (word == "opening") {
+			in >> name;
+			s = {.kind = Kind::Trainer, .count = std::uint8_t(name.starts_with("single-") ? 2 : 4), .rng = {}};
+		} else if (word == "battler") {
+			PT_CHECK(in >> b && b < 4 && readBattler(in, s.battlers[b]));
+		} else if (word == "rng") {
+			in >> std::hex >> s.rng.state >> expected;
+			openBattle(s, *data);
+			matches = s.rng.state == expected;
+		} else if (word == "end") {
+			PT_CHECK(in >> b && b < 4 && readBattler(in, after));
+			matches = matches && s.battlers[b].stages == after.stages && s.battlers[b].ability == after.ability;
+		} else if (word == "weather") {
+			std::uint32_t weather = 0;
+			in >> weather;
+			// two bits a weather: one for a move's, one for an ability's (battle-moves-3.md, Sandstorm; Rain Dance)
+			const Weather up = (weather & 0x03) != 0   ? Weather::Rain
+			                   : (weather & 0x0C) != 0 ? Weather::Sand
+			                   : (weather & 0x30) != 0 ? Weather::Sun
+			                   : (weather & 0xC0) != 0 ? Weather::Hail
+			                                           : Weather::None;
+			matches = matches && up == s.weather;
+			if (matches) {
+				++same;
+			} else {
+				++differ;
+				std::printf("battle_doubles_test: opening %s differs: rng %08x for %08x\n", name.c_str(), s.rng.state, expected);
+			}
+		}
+	}
+	std::printf("battle_doubles_test: openings: %d the same, %d differ\n", same, differ);
+	PT_CHECK(differ == 0 && same > 0);
+}
+
 void trainersSurvey() {
 	const char *rom = std::getenv("PT_ROM");
 	if (rom == nullptr)

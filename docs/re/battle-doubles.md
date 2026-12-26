@@ -69,6 +69,35 @@ order and the draws of all 83 turns the engine's replay below compares.
 A paralysed battler's speed is quartered in the sort (`likely`: a paralysed Turtwig, status 0x40 at battler +0x6C,
 moved last and its tie draws stopped).
 
+**The opening.** From the battle's start to the first choice, in a double battle against one trainer, against two single
+trainers and beside a partner alike, and in a single battle:
+
+1. The generator is seeded and four draws follow, as the battle is set up (battle.md, The battle's start); one run of each
+   kind.
+2. A sort by speed.
+3. The ability pass (Passes), where Trace copies.
+4. What each lead's ability does as it comes in ([battle.md](battle.md), Abilities), from the fastest battler: Intimidate
+   lowers both foes' Attack, and of two weathers the slower lead's stays. Tied leads go in the first sort's order.
+5. A sort by speed.
+
+| Lead's ability | Draws in step 4 |
+|---|---|
+| Intimidate, a weather, Pressure, Mold Breaker, Anticipation | none |
+| Forewarn, Frisk | battle.md, Forewarn and Frisk |
+
+Hazards cannot lie yet. `confirmed` by `tools/harness/battle_openings.py`: 172 cases, 43 in each of
+the four kinds of battle, with each ability above in a lead at either side, equal and unequal speeds, and Trace. All 172
+come out as the game's: generator, stages, abilities and weather (`battle_doubles_test`, `PT_BATTLE_OPENINGS`). In 108 of
+them, recorded twice, the draws are the same again.
+
+| Without | Openings that would differ, by the record |
+|---|---|
+| the sorts' draws at equal speeds | 35 |
+| Frisk's draw | 6 |
+| Forewarn's draws for status moves and empty slots | 11 |
+
+**Not measured:** the order of two leads whose abilities draw; leads with other abilities.
+
 **Priority**: the sort after the choices, which gives the turn's order, puts a standing battler with a higher priority
 first and draws a tie only between equal priorities; the other sorts are by speed alone (`confirmed`: the quick cases,
 both player battlers with Quick Attack, 48 turns the same, generator and all). With Quick Attack beside Tackle,

@@ -357,9 +357,9 @@ std::uint32_t forewarnScore(const Move &m) {
 	return std::ranges::contains(kCounters, static_cast<Effect>(m.effect)) ? kCounterScore : kVariedScore;
 }
 
-// Forewarn as its holder comes in (battle.md, Abilities): the foes' best-scored move is shown. Each move that
-// ties the best so far draws once; with no move scored, a foe and one of its moves are drawn. The draws pick
-// only the move shown, so the engine makes them and reads nothing.
+// Forewarn as its holder comes in (battle.md, Forewarn): the foes' best-scored move is shown. Each move slot that ties
+// the best so far draws once, from a best of 0 on, so status moves and empty slots draw until a move scores. With none
+// scored a foe, of two, and one of its moves are drawn after that. The draws pick only the move shown, so the engine makes them and reads nothing.
 void forewarn(BattleState &state, std::uint8_t battler, const Data &data) {
 	if (state.battlers[battler].ability != raw(Ability::Forewarn) || !standing(state, battler)) {
 		return;
@@ -370,22 +370,32 @@ void forewarn(BattleState &state, std::uint8_t battler, const Data &data) {
 			continue;
 		}
 		for (const std::uint16_t id : state.battlers[foe].moves) {
-			if (id == 0 || id >= data.moves.size()) {
-				continue;
-			}
-			const std::uint32_t score = forewarnScore(data.moves[id]);
+			const std::uint32_t score = id != 0 && id < data.moves.size() ? forewarnScore(data.moves[id]) : 0;
 			if (score > best) {
 				best = score;
-			} else if (score != 0 && score == best) {
+			} else if (score == best) {
 				state.rng.next();
 			}
 		}
 	}
 	if (best == 0) {
-		state.rng.next();  // the foe
-		state.rng.next();  // its move
+		if (state.count == kDoubleCount) {
+			state.rng.next();
+		}
+		state.rng.next();
 	}
 	showAbility(state, battler);
+}
+
+// Frisk as its holder comes in (battle.md, Frisk): of two foes that stand and hold an item, one is drawn to be shown.
+void frisk(BattleState &state, std::uint8_t battler) {
+	if (state.battlers[battler].ability != raw(Ability::Frisk) || !standing(state, battler)) {
+		return;
+	}
+	const auto foes = foesOf(battler);
+	if (std::ranges::all_of(foes, [&](std::uint8_t f) { return standing(state, f) && state.battlers[f].item != 0; })) {
+		state.rng.next();
+	}
 }
 
 // The abilities that only a message tells of as their holder comes in: Pressure and Mold Breaker always, Anticipation
@@ -414,6 +424,7 @@ void arrive(BattleState &state, std::uint8_t battler, const Data &data) {
 	bringWeather(state, battler);
 	intimidate(state, battler);
 	forewarn(state, battler, data);
+	frisk(state, battler);
 	announce(state, battler, data);
 }
 

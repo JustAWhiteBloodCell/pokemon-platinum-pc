@@ -529,4 +529,24 @@ Result<Turn> stepMarsh(BattleState &state, const TurnInput &input, const Data &d
 	return turn;
 }
 
+Lcg seeded(std::uint32_t seed) {
+	constexpr int kSetupDraws = 4;
+	Lcg rng{seed};
+	for (int i = 0; i < kSetupDraws; ++i) {
+		rng.next();
+	}
+	return rng;
+}
+
+void openBattle(BattleState &state, const Data &data) {
+	(void)sortBySpeed(state);
+	(void)tracePass(state);
+	for (const std::uint8_t b : state.speedOrder) {
+		if (b < state.count) {
+			arrive(state, b, data);
+		}
+	}
+	(void)sortBySpeed(state);
+}
+
 }  // namespace pt::sim::battle

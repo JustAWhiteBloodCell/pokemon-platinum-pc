@@ -2707,7 +2707,7 @@ Huge Power dealt the game's damage, not the engine's).
 | Refused only where they act | Plus, Minus and Storm Drain in a double battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin with a status; Aftermath as its battler faints from Counter, Metal Burst, Bide or U-turn; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch |
 | Played or refused where they act, by the code that reads them | the rest, among them the pinch abilities, Levitate, Synchronize and the weather abilities |
 | Act once the battle is won | Pickup and Honey Gather (Items found after a battle) |
-| Do nothing the battle reads (`guess`) | Stench, Illuminate, Anticipation and Frisk |
+| Do nothing the battle reads (`guess`) | Stench, Illuminate and Anticipation |
 | Acts only on the one-hit moves, which are refused | Sturdy |
 
 Single-battle trainers with nothing refused up front: 722 before the table, 490 with it; then, as each was played:
@@ -2916,13 +2916,19 @@ Energy's mark, five turns: 16 cases, 80 of 80 turns the same, 33 critical hits; 
 1. The foes' standing Pokémon's moves are scored: a move of power 1 by its effect (one-hit knock-outs 150; Counter,
    Mirror Coat and Metal Burst 120; any other 80), any other move by its power.
 2. Each move that ties the best score so far draws once; the draw picks only the move shown.
-3. With no move scored (status moves only), a foe and one of its moves are drawn: two draws
-   (`~/pt-explainer/out/story-batch5-stark-224-230.txt`, `likely`; the case for it, a lead fainting to poison, does not
-   run in battle_turn_test, which brings a reserve in only after a faint to a move).
+   The best begins at 0 and an empty slot scores 0 as a status move does, so every slot draws until a move scores.
+3. With no move scored (status moves only), one of the foe's moves is drawn, in a double battle after a draw for the foe.
 
 `confirmed` for the ties: `battle_turns.py`'s forewarn cases, a reserve with Forewarn coming in as Intimidate's do,
 against Tackle alone, Pound and Scratch, Tackle with both, Counter and Mirror Coat after Tackle, and Horn Drill after
-Tackle: 19 cases, 76 of 76 turns the same; without the draws, the 11 with a tie differ on their first turn.
+Tackle: 19 cases, 76 of 76 turns the same; without the draws, the 11 with a tie differ on their first turn. The rest is
+`confirmed` by the forewarn cases of `battle_openings.py` ([battle-doubles.md](battle-doubles.md), The opening).
+
+### Frisk
+
+**Frisk** (119), as its battler comes in, shows a foe's held item. In a double battle where both foes stand and both hold
+one, a draw picks which. With one item or none, and in a single battle, nothing is drawn. `confirmed` by the frisk cases
+of `battle_openings.py` ([battle-doubles.md](battle-doubles.md), The opening).
 
 ### Intimidate
 
@@ -2938,7 +2944,8 @@ Tackle: 19 cases, 76 of 76 turns the same; without the draws, the 11 with a tie 
 with Intimidate coming in, against the player as it is, with Hyper Cutter, with Clear Body and at -6: 16 cases, 80 of
 80 turns the same. With no drop, 60 of 64; with nothing keeping it, 40 of 48; past -6, 76 of 80.
 
-The battle-start path is the same rule, from the explainer (`likely`): a case's record begins after it.
+At the battle's start it is the same rule, `confirmed` by the intimidate cases of `battle_openings.py`
+([battle-doubles.md](battle-doubles.md), The opening).
 
 ### Trace
 

@@ -754,22 +754,8 @@ Result<void> aimed(const BattleState &state, std::uint8_t battler, const Choice 
 
 BattleState begin(Kind kind, const Battler &player, const Battler &enemy, std::uint32_t seed, bool criticals,
                   const Data &data) {
-	BattleState s{.kind = kind, .battlers = {player, enemy}, .rng = {seed}, .criticals = criticals};
-	const auto draw = [&s](int times) {
-		for (int i = 0; i < times; ++i) {
-			s.rng.next();
-		}
-	};
-	const int sorts = player.speed == enemy.speed ? 1 : 0;  // a speed sort before the ability pass and after it
-	draw(4 + sorts);  // four as the battle opens
-	(void)tracePass(s);
-	// the leads' abilities before the first choice, in speed order, so a slower lead's weather stays
-	// (battle.md, Abilities)
-	const bool enemyFirst = enemy.speed > player.speed;
-	arrive(s, enemyFirst ? 1 : 0, data);
-	arrive(s, enemyFirst ? 0 : 1, data);
-	noteSpeeds(s);  // the sorts as the battle opens
-	draw(sorts);
+	BattleState s{.kind = kind, .battlers = {player, enemy}, .rng = seeded(seed), .criticals = criticals};
+	openBattle(s, data);
 	return s;
 }
 

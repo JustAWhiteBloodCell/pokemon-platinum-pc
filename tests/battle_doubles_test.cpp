@@ -7,16 +7,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <format>
-#include <map>
 #include <optional>
-#include <set>
-#include <fstream>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include "record_format.h"
 #include "battle_doubles.h"
 #include "rom/rom.h"
 #include "rom_fixture.h"
@@ -723,6 +718,7 @@ int main() {
 	battleKinds();
 	passes();
 	leaving();
+	openings();
 	followMe();
 	lightningRod();
 	digDoubles();
@@ -795,6 +791,7 @@ int main() {
 	saveAndLoad();
 	heldUntilReplaced();
 	gamesTurns();
+	gamesOpenings();
 	trainersSurvey();
 	return test::finish("battle_doubles_test");
 }

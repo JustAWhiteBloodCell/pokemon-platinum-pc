@@ -131,7 +131,8 @@ records replay in `battle_turn_test` (single battles) and `battle_doubles_test` 
 A single-battle record begins with the line `format battle_turns 2` (`battle_turns.py`, `FORMAT`), and every
 battler, member and turn line has its set number of words; `battle_turn_test` refuses a file that breaks either,
 by name and line, rather than misread it. Double-battle and Great Marsh records begin with `format battle_doubles
-1` and `format battle_marsh 1` (`battle_doubles.py` and `battle_marsh.py`, `FORMAT`), and each replay reads only
+1` and `format battle_marsh 1` (`battle_doubles.py` and `battle_marsh.py`, `FORMAT`), battles' openings with `format
+battle_openings 1` (`battle_openings.py`, replayed with `PT_BATTLE_OPENINGS`), and each replay reads only
 its own kind (`tests/record_format.h`), so a singles replay cannot misread a doubles file. A change to a line's
 fields raises the number, and old records are recorded again.
 The singles cases are in one table for each theme: `battle_cases_moves.py`, `battle_cases_abilities.py`,

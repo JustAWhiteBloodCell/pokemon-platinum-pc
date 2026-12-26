@@ -311,12 +311,12 @@ Result<void> beginDouble(State &state, const World &world, std::uint16_t number,
 		d.battlers[2 * k + 1] = (*party)[k];
 	}
 	State next = state;
-	d.rng.state = next.battleSeed.value_or(next.field.state);
+	d.rng = battle::seeded(next.battleSeed.value_or(next.field.state));
 	next.battleSeed.reset();
 	d.aiFlags = trainer.aiFlags;
 	// trainer 368's double battle draws for critical hits (battle-doubles.md, Double battles)
 	d.criticals = true;
-	battle::noteSpeeds(d);  // the sorts as the battle opens
+	battle::openBattle(d, world.battle);
 	d.playerId = next.trainerId;
 	for (const battle::Battler &foe : *party) {
 		markDex(next.dexSeen, foe.species);
@@ -404,9 +404,9 @@ Result<void> beginTwoFoes(State &state, const World &world, const TrainerStart &
 	d.secondFlags = world.battle.trainers[start.enemy2].aiFlags;
 	d.criticals = true;  // as in trainer 368's double battle (battle-doubles.md, Double battles)
 	State next = state;
-	d.rng.state = next.battleSeed.value_or(next.field.state);
+	d.rng = battle::seeded(next.battleSeed.value_or(next.field.state));
 	next.battleSeed.reset();
-	battle::noteSpeeds(d);
+	battle::openBattle(d, world.battle);
 	d.playerId = next.trainerId;
 	markDex(next.dexSeen, d.battlers[1].species);
 	markDex(next.dexSeen, d.battlers[3].species);

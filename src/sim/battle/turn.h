@@ -64,10 +64,16 @@ namespace pt::sim::battle {
 // an odd draw.
 [[nodiscard]] std::array<std::uint8_t, 4> sortBySpeed(BattleState &state);
 
-// A battle's start (battle.md, "The battle's start"): the generator from `seed`, then the four draws as the battle
-// opens and one ability pass's two, with a draw before and after the pass when the speeds are equal, so the first
-// turn's choice is the next draw.
+// A battle's start (battle.md, "The battle's start"): the generator from `seed`, then the four draws as the battle is set
+// up and its opening, so the first turn's choice is the next draw.
 [[nodiscard]] BattleState begin(Kind kind, const Battler &player, const Battler &enemy, std::uint32_t seed,
                                 bool criticals, const Data &data);
+
+// A battle's generator from its seed, past the four draws as the battle is set up.
+[[nodiscard]] Lcg seeded(std::uint32_t seed);
+
+// A battle's opening (battle-doubles.md, Double battles: the opening), with its battlers and generator set: a sort by
+// speed, the ability pass, what each lead's ability does as it comes in, from the fastest, and a sort.
+void openBattle(BattleState &state, const Data &data);
 
 }  // namespace pt::sim::battle

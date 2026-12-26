@@ -85,7 +85,12 @@ void doubles() {
 	PT_CHECK(wild::beginTrainer(s, w, {.enemy1 = 4}) && s.doubles && !s.battle && s.trainer == 4);
 	if (!s.doubles)
 		return;
-	PT_CHECK((s.doublesMembers == std::array<std::uint8_t, 2>{1, 2}) && s.doubles->rng.state == 0x2468ACE0);
+	PT_CHECK((s.doublesMembers == std::array<std::uint8_t, 2>{1, 2}));
+	// Past the draws of its start (battle-doubles.md, Double battles: the opening): four as it is set up, and the opening's.
+	battle::BattleState opened = *s.doubles;
+	opened.rng = battle::seeded(0x2468ACE0);
+	battle::openBattle(opened, w.battle);
+	PT_CHECK(s.doubles->rng.state == opened.rng.state);
 	PT_CHECK(s.doubles->criticals && s.doubles->aiFlags == 1 && s.doubles->battlers[1].species == 2);
 	PT_CHECK(s.party[1].friendship == before.party[1].friendship);  // class 2: no rise
 	// A leader's class raises every member's friendship as the battle starts, the battler's copy too (battle.md,

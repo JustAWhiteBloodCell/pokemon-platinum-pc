@@ -118,6 +118,25 @@ void leaving() {
 	PT_CHECK(s.ownAbility[1] == 0);
 }
 
+// The opening (battle-doubles.md, Double battles: the opening): a sort, the pass, the leads' abilities from the fastest, a
+// sort; so the slower holder's weather stays, and a Trace copies before the others act.
+void openings() {
+	for (const bool rainLast : {false, true}) {
+		BattleState s = four(40, 10, 20, 30, 5);
+		s.battlers[0].ability = static_cast<std::uint8_t>(rainLast ? Ability::SandStream : Ability::Drizzle);
+		s.battlers[1].ability = static_cast<std::uint8_t>(rainLast ? Ability::Drizzle : Ability::SandStream);
+		s.battlers[3].ability = static_cast<std::uint8_t>(Ability::Intimidate);
+		sim::Lcg probe = s.rng;
+		openBattle(s, Data{});
+		PT_CHECK(s.weather == (rainLast ? Weather::Rain : Weather::Sand) && s.weatherLeft == kWeatherEndless);
+		PT_CHECK(s.battlers[0].stages[Attack] == 5 && s.battlers[2].stages[Attack] == 5 && s.battlers[1].stages[Attack] == 6);
+		for (int i = 0; i < 4; ++i) {
+			probe.next();
+		}
+		PT_CHECK(s.rng.state == probe.state);
+	}
+}
+
 // Follow Me (battle-moves.md, Follow Me): the other side's moves at one foe go to its user for the rest of
 // the turn.
 void followMe() {

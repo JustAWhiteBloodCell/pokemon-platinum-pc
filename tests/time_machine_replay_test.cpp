@@ -423,6 +423,9 @@ void doubleBattle(const rom::Image &image, const fs::Tree &tree, const std::file
 	constexpr std::uint16_t kDoubleTrainer = 112;
 	apps::PlayOptions options = battleOptions(kDoubleTrainer);
 	options.party[0].hp = 1;  // a member comes in for it
+	for (auto &member : options.party) {
+		member.attack = 5;  // so the battle takes more than a turn
+	}
 	auto p = begin(image, tree, data, options);
 	if (!p) {
 		return;
