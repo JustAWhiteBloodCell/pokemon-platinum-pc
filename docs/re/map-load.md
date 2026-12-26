@@ -4,7 +4,7 @@ What a map load resets in the scripts' memory (the field: [field-movement.md](fi
 from the house state of `script_commands.py`; it does not record the ROM revision or the CPU mode.
 
 Code: `sim::clearMapLoadFlags`, called first in `Game::enterZone`, before the zone's entry level scripts, on every
-warp and every edge crossed.
+warp and every edge crossed; Strength, Flash and Defog in `FieldWorld::entered`.
 
 ## Flags 0-63 and variables 0x4000-0x401F
 
@@ -21,6 +21,20 @@ run.
 | Stay in Route 202 for as long | kept | kept | kept |
 
 On the walk into Jubilife, the routine the explainer named for the clear (ARM9 0x0203F1C4) starts once.
+
+## The entry's own flags
+
+Run: `tools/harness/field_entry_clears.py`, with flags 0-79 and those near the listed ones set and variables around the
+listed ones filled, on warps (190) into Routes 206 and 207 and walks over the edge between them, both ways. Nothing else
+that was filled was cleared. `confirmed`:
+
+| Flag or variable | A warp | An edge |
+|---|---|---|
+| 0x962 (Strength), 0x96D and 0x996, variable 0x4034 | cleared | cleared |
+| 0x994 | cleared | kept |
+| 0x97A (Flash) and 0x97B (Defog) | cleared, but not into a cave (field-movement.md) | kept |
+
+Flag 0x965 goes too, with any step (script-commands/300-399.md, Command 356).
 
 **What the clear means for the game's scripts.** Which of these flags and variables the scripts use as per-zone
 state is the scripts' affair.

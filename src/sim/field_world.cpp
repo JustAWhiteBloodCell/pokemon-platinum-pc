@@ -641,11 +641,24 @@ Result<void> FieldWorld::enter(FieldState &state, const script::ScriptState &scr
 namespace {
 constexpr std::size_t kMapLoadFlagBytes = 64 / 8;  // flags 0-63
 constexpr std::size_t kMapLoadVariables = 32;  // variables 0x4000-0x401F
+constexpr std::array<std::uint16_t, 2> kEntryFlags{0x96D, kKeepBikeFlag};
+constexpr std::uint16_t kWarpFlag = 0x994, kEntryVariable = 0x4034;
+
+void clear(script::ScriptState &scripts, std::uint16_t flag) {
+	scripts.flags[flag / 8u] &= static_cast<std::uint8_t>(~(1u << flag % 8u));
+}
 }  // namespace
 
-void clearMapLoadFlags(script::ScriptState &scripts) {
+void clearMapLoadFlags(script::ScriptState &scripts, bool warped) {
 	std::fill_n(scripts.flags.begin(), kMapLoadFlagBytes, std::uint8_t{0});
 	std::fill_n(scripts.saved.begin(), kMapLoadVariables, std::uint16_t{0});
+	for (const std::uint16_t flag : kEntryFlags) {
+		clear(scripts, flag);
+	}
+	if (warped) {
+		clear(scripts, kWarpFlag);
+	}
+	scripts.saved[kEntryVariable - script::kFirstSaved] = 0;
 }
 
 }  // namespace pt::sim

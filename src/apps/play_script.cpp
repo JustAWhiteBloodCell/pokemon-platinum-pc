@@ -659,10 +659,10 @@ rom::Result<void> Game::runAtOnce(const sim::FieldState &state, script::ScriptSt
 rom::Result<void> Game::enterZone(sim::FieldState &state, script::ScriptState &scripts,
 								   const sim::FieldState *left) const {
 	// A zone entry drops 703's held music, and a warp's rebuilt avatar 201's slope ride (script-commands/700-799.md,
-	// Command 703; 200-299.md, Command 201); every map load clears flags 0-63 and variables 0x4000-0x401F (map-load.md).
+	// Command 703; 200-299.md, Command 201); every map load clears its flags and variables (map-load.md).
 	scripts.heldMusic = 0;
 	scripts.slopeRide = false;
-	sim::clearMapLoadFlags(scripts);
+	sim::clearMapLoadFlags(scripts, left == nullptr);
 	scripts.refused = {};
 	scripts.templateMoves.clear();  // the zone left's
 	if (left == nullptr && state.zone != state_.zone) {

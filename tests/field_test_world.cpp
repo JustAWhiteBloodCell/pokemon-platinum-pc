@@ -545,14 +545,17 @@ void calendarDays() {
 void mapLoadFlags() {
 	script::ScriptState s;
 	constexpr std::uint16_t kMark = 0x1234;
-	for (const std::uint16_t id : std::array<std::uint16_t, 4>{1, 63, 64, 0x4000})
+	for (const std::uint16_t id : std::array<std::uint16_t, 7>{1, 63, 64, 0x4000, 0x96D, 0x994, 0x996})
 		PT_CHECK(script::setFlag(s, id, true).has_value());
-	for (const std::uint16_t id : std::array<std::uint16_t, 4>{0x4000, 0x401F, 0x4020, 0x8000})
+	for (const std::uint16_t id : std::array<std::uint16_t, 5>{0x4000, 0x401F, 0x4020, 0x4034, 0x8000})
 		PT_CHECK(script::setVariable(s, id, kMark).has_value());
-	sim::clearMapLoadFlags(s);
+	sim::clearMapLoadFlags(s, false);
+	PT_CHECK(!*script::flag(s, 0x96D) && *script::flag(s, 0x994) && !*script::flag(s, 0x996) && *script::variable(s, 0x4034) == 0);
 	PT_CHECK(!*script::flag(s, 1) && !*script::flag(s, 63) && *script::flag(s, 64) && *script::flag(s, 0x4000));
 	PT_CHECK(*script::variable(s, 0x4000) == 0 && *script::variable(s, 0x401F) == 0);
 	PT_CHECK(*script::variable(s, 0x4020) == kMark && *script::variable(s, 0x8000) == kMark);
+	sim::clearMapLoadFlags(s, true);
+	PT_CHECK(!*script::flag(s, 0x994));
 	calendarDays();
 	fallRides();
 }

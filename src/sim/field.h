@@ -217,8 +217,8 @@ struct HiddenItem {
 };
 // The table from its bytes; too few bytes, or a word that should be zero and is not, are errors.
 [[nodiscard]] Result<std::vector<HiddenItem>> parseHiddenItems(std::span<const std::uint8_t> code);
-// Every map load clears flags 0-63 and variables 0x4000-0x401F, by a warp or across a zone's edge (map-load.md).
-void clearMapLoadFlags(script::ScriptState &scripts);
+// What every map load clears, by a warp (`warped`) or across a zone's edge (map-load.md).
+void clearMapLoadFlags(script::ScriptState &scripts, bool warped);
 
 // The Distortion World's listed people (field-movement.md, Listed people): overlay 9's table at kListedTable holds
 // pairs of a u32 zone and a pointer to a null-ended list of pointers to kListedRecordSize-byte records: a u16 condition
