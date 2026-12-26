@@ -25,6 +25,11 @@ void put32(std::uint8_t *at, std::uint32_t v) {
 }
 
 constexpr std::size_t kFameRingAt = 0x2AA8, kFameCountAt = 0x2AAC;
+// An entry: six members' records, then the date. A record's level, form, personality and trainer's id follow its species.
+constexpr std::size_t kRecordBytes = 0x3C, kRecords = 6, kLevelAt = 2, kFormAt = 3, kPersonalityAt = 4, kTrainerIdAt = 8,
+					  kNicknameAt = 0xC, kTrainerNameAt = 0x22, kMovesAt = 0x32;
+constexpr std::size_t kYearAt = 0x168, kMonthAt = 0x16A, kDayAt = 0x16B;
+static_assert(kDayAt < fameEntryBytes && fameEntryCount * fameEntryBytes <= kFameRingAt);
 constexpr std::size_t kFameCounterAt = 4, kFameSizeAt = 8, kFameIdAt = 12, kFameCrcAt = 14;
 
 // The Hall of Fame copy the game loads: where it starts and its footer's counter, or none when neither holds.
@@ -55,6 +60,23 @@ Result<std::optional<FameCopy>> loadedFameCopy(Bytes chip) {
 	return std::optional<FameCopy>{FameCopy{fameAt[0], *a}};
 }
 
+FameMember memberOf(Bytes record) {
+	FameMember f;
+	f.species = le16(record, 0);
+	f.level = record[kLevelAt];
+	f.form = record[kFormAt];
+	f.personality = le32(record, kPersonalityAt);
+	f.trainerId = le32(record, kTrainerIdAt);
+	const auto codes = [&](auto &out, std::size_t at) {
+		for (std::size_t i = 0; i < out.size(); ++i)
+			out[i] = le16(record, at + 2 * i);
+	};
+	codes(f.nickname, kNicknameAt);
+	codes(f.trainerName, kTrainerNameAt);
+	codes(f.moves, kMovesAt);
+	return f;
+}
+
 }  // namespace
 
 Result<std::uint32_t> readFameEntries(Bytes chip) {
@@ -69,12 +91,37 @@ Result<std::uint32_t> readFameEntries(Bytes chip) {
 	return le32(block, kFameCountAt);
 }
 
+Result<std::vector<FameEntry>> readFameRecords(Bytes chip) {
+	auto copy = loadedFameCopy(chip);
+	if (!copy)
+		return std::unexpected(copy.error());
+	std::vector<FameEntry> out;
+	if (!*copy)
+		return out;
+	const Bytes block = chip.subspan((*copy)->at, fameBytes);
+	const std::uint32_t ring = le32(block, kFameRingAt), count = le32(block, kFameCountAt);
+	if (ring >= fameEntryCount)
+		return fail(std::format("save: the Hall of Fame's ring at {}, past its {} entries", ring, fameEntryCount));
+	// The ring's position is where the next entry goes: the newest is the one before it.
+	for (std::uint32_t n = 0; n < std::min<std::uint32_t>(count, fameEntryCount); ++n) {
+		const std::size_t slot = (ring + fameEntryCount - 1 - n) % fameEntryCount;
+		const Bytes entry = block.subspan(slot * fameEntryBytes, fameEntryBytes);
+		FameEntry e{.number = count - n, .date = {le16(entry, kYearAt), entry[kMonthAt], entry[kDayAt]}, .members = {}};
+		for (std::size_t r = 0; r < kRecords; ++r) {
+			if (FameMember m = memberOf(entry.subspan(r * kRecordBytes, kRecordBytes)); m.species != 0)
+				e.members.push_back(m);
+		}
+		out.push_back(std::move(e));
+	}
+	return out;
+}
+
 FameMember fameMember(const PartyMember &m) {
-	constexpr std::size_t kFormAt = 0x18, kFormShift = 3, kTrainerNameLength = 8;
+	constexpr std::size_t kFormByteAt = 0x18, kFormShift = 3, kTrainerNameLength = 8;
 	FameMember f;
 	f.species = m.species();
 	f.level = m.level();
-	f.form = static_cast<std::uint8_t>(m.section(1)[kFormAt] >> kFormShift);
+	f.form = static_cast<std::uint8_t>(m.section(1)[kFormByteAt] >> kFormShift);
 	f.personality = m.personality;
 	f.trainerId = m.trainerId();
 	f.nickname = m.nickname();
@@ -88,8 +135,6 @@ FameMember fameMember(const PartyMember &m) {
 
 Result<void> addFameEntry(std::span<std::uint8_t> chip, std::span<const PartyMember> party, FameDate date,
                           bool firstClear) {
-	constexpr std::size_t kRecordBytes = 0x3C, kRecords = 6, kNicknameAt = 0xC, kTrainerNameAt = 0x22,
-	                      kMovesAt = 0x32, kYearAt = 0x168, kMonthAt = 0x16A, kDayAt = 0x16B;
 	constexpr std::uint32_t kCountCap = 9999;
 	auto copy = loadedFameCopy(chip);
 	if (!copy)
@@ -112,10 +157,10 @@ Result<void> addFameEntry(std::span<std::uint8_t> chip, std::span<const PartyMem
 			const FameMember f = fameMember(m);
 			std::uint8_t *r = entry + kRecordBytes * record++;
 			put16(r, f.species);
-			r[2] = f.level;
-			r[3] = f.form;
-			put32(r + 4, f.personality);
-			put32(r + 8, f.trainerId);
+			r[kLevelAt] = f.level;
+			r[kFormAt] = f.form;
+			put32(r + kPersonalityAt, f.personality);
+			put32(r + kTrainerIdAt, f.trainerId);
 			for (std::size_t i = 0; i < f.nickname.size(); ++i)
 				put16(r + kNicknameAt + 2 * i, f.nickname[i]);
 			for (std::size_t i = 0; i < f.trainerName.size(); ++i)

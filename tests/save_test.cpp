@@ -680,9 +680,58 @@ void fameEntryAdded() {
 	PT_CHECK(!formats::addFameEntry(shortChip, party, date, false));
 }
 
+// The entries read back, the newest first (formats::readFameRecords).
+void fameRecordsRead() {
+	using formats::fameAt, formats::fameBytes, formats::fameEntryCount;
+	const std::vector<formats::PartyMember> party{fameMon(387, 5), fameMon(390, 11, true), fameMon(392, 7)};
+	Blob chip(formats::saveChipSize, 0);
+	const auto none = formats::readFameRecords(chip);
+	PT_CHECK(none && none->empty());
+	const auto add = [&](std::uint8_t day) { return formats::addFameEntry(chip, party, {26, 12, day}, false).has_value(); };
+	PT_CHECK(add(1) && add(2));
+	const auto two = formats::readFameRecords(chip);
+	PT_CHECK(two && two->size() == 2);
+	if (two && two->size() == 2) {
+		const formats::FameEntry &newest = two->front();
+		PT_CHECK(newest.number == 2 && newest.date.year == 26 && newest.date.month == 12 && newest.date.day == 2);
+		PT_CHECK(two->back().number == 1 && two->back().date.day == 1);
+		PT_CHECK(newest.members.size() == 2);
+		if (newest.members.size() == 2) {
+			const formats::FameMember &m = newest.members[0];
+			PT_CHECK(m.species == 387 && m.level == 5 && m.trainerId == 0x1234 && m.moves[0] == 33);
+			PT_CHECK(m.nickname[0] == 0x2B && m.trainerName[0] == 0x2C && newest.members[1].species == 392);
+		}
+	}
+	// A ring gone round: 30 entries of the 32 made, the oldest two written over.
+	for (std::uint8_t day = 3; day <= fameEntryCount + 2; ++day)
+		PT_CHECK(add(day));
+	const auto full = formats::readFameRecords(chip);
+	PT_CHECK(full && full->size() == fameEntryCount);
+	if (full && full->size() == fameEntryCount) {
+		PT_CHECK(full->front().number == 32 && full->front().date.day == 32);
+		PT_CHECK(full->back().number == 3 && full->back().date.day == 3);
+	}
+	// One copy that holds is enough; without any there are none.
+	chip[fameAt[1] + 5] ^= 1;
+	const auto one = formats::readFameRecords(chip);
+	PT_CHECK(one && one->size() == fameEntryCount);
+	chip[fameAt[0] + 5] ^= 1;
+	const auto lost = formats::readFameRecords(chip);
+	PT_CHECK(lost && lost->empty());
+	// A count past what was written gives entries without members; a ring past the end and a cut chip are refused.
+	putFame(chip, fameAt[0], 0xFFFFFFFF, 9, 0);
+	const auto strange = formats::readFameRecords(chip);
+	PT_CHECK(strange && strange->size() == fameEntryCount && strange->front().number == 0xFFFFFFFF);
+	putFame(chip, fameAt[0], 7, 9, fameEntryCount);
+	PT_CHECK(!formats::readFameRecords(chip));
+	chip.resize(fameAt[1] + fameBytes + formats::fameFooterSize - 1);
+	PT_CHECK(!formats::readFameRecords(chip));
+}
+
 int main() {
 	crc();
 	fameEntries();
+	fameRecordsRead();
 	hallCells();
 	fameEntryAdded();
 	sectionOrders();

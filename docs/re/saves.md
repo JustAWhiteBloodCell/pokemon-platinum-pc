@@ -861,7 +861,7 @@ The Hall of Fame is extra save block 0, kept outside the two halves: two copies 
 |---|---|
 | `tools/harness/script_fame_chunk.py` | writes made copies over the game's buffer as it loads them and reads command 655's answer |
 | `tools/harness/script_fame_write.py` | runs command 176 with such copies and reads the block as the game writes it |
-| `src/formats/save_fame.cpp` | reads the count (`readFameEntries`) and adds an entry (`addFameEntry`); save_test covers both |
+| `src/formats/save_fame.cpp` | reads the count (`readFameEntries`) and the entries (`readFameRecords`), and adds one (`addFameEntry`); save_test covers all three |
 
 The game clear (command 176):
 

@@ -293,6 +293,16 @@ FameMember fameMember(const PartyMember &m);
 // then written with the loaded copy's counter and 1. Refuses a short chip and a ring position past the ring.
 Result<void> addFameEntry(std::span<std::uint8_t> chip, std::span<const PartyMember> party, FameDate date,
                           bool firstClear);
+
+// One entry of the Hall of Fame: its number, counted from the first ever made, its date and its members in order.
+struct FameEntry {
+	std::uint32_t number = 0;
+	FameDate date;
+	std::vector<FameMember> members;
+};
+// The entries the ring still holds, 30 at most, the newest first, of the copy readFameEntries counts; none where no
+// copy holds. A record without a species is left out. Refuses a short chip and a ring position past the ring.
+Result<std::vector<FameEntry>> readFameRecords(Bytes chip);
 // The entry's 236 bytes, encrypted, with the checksum made again from the sections.
 std::array<std::uint8_t, partyEntrySize> writePartyMember(const PartyMember &m);
 
