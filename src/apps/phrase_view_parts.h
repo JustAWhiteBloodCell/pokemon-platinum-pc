@@ -94,7 +94,12 @@ inline constexpr std::size_t kGreetingsBank = 6, kTrendyBank = 9, kGreetings = 6
 inline constexpr std::size_t kSlotFrame = 1, kGroupCursor = 3, kGroupsCancelCursor = 11;
 
 inline constexpr std::array<std::int32_t, 2> kGroupsCancelCursorAt{132, 150};  // cell 11 over the groups' CANCEL row
-inline constexpr std::array<std::int32_t, 2> kSlotFrameAt{74, 16}, kGroupCursorAt{48, 54};
+inline constexpr std::array<std::int32_t, 2> kGroupCursorAt{48, 54};
+
+// The cursor on a sentence without slots: cell 10 round the phrase's window.
+inline constexpr std::size_t kSentenceFrame = 10;
+
+inline constexpr std::array<std::int32_t, 2> kSentenceFrameAt{128, 24};
 
 // The message banks: the groups' names, the plates' words and the screen's lines.
 inline constexpr std::uint16_t kGroupBank = 436, kLineBank = 437, kPlateBank = 438;

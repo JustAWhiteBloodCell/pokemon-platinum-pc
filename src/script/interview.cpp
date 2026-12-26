@@ -27,9 +27,6 @@ constexpr std::uint16_t kLeaveKeys = pad::a | pad::b | pad::up | pad::down | pad
 // menu again, from NO to the thanks, and black after the phrase screen before the field shows.
 constexpr std::uint16_t kToMessage = 5, kToMenu = 8, kToThanks = 3, kBlackFrames = 45;
 
-// The phrase's kind for each topic, as the game's table has them.
-constexpr std::array<std::uint16_t, kInterviewTopics> kTopicKinds{0, 1, 2, 1};
-
 void print(ScriptState &s, std::uint16_t entry) {
 	s.message = Message{kBank, entry};
 	s.windowOpen = true;
@@ -147,7 +144,7 @@ Result<void> onFadeIn(ScriptState &s, InterviewRun &run, const Input &) {
 	if (!s.interviewPhrases) {
 		return std::unexpected(Error{"165: no phrases to answer with"});
 	}
-	std::ranges::copy(run.words, (*s.interviewPhrases)[run.topic].begin() + kInterviewWordsAt);
+	(*s.interviewPhrases)[run.topic] = run.phrase;
 	print(s, kAnother);
 	turnTo(run, InterviewPart::Another);
 	return {};
@@ -192,10 +189,10 @@ Result<void> onMindChanged(ScriptState &s, InterviewRun &run, const Input &input
 
 Result<void> onThanks(ScriptState &s, InterviewRun &run, const Input &input) {
 	if (run.frame == kToThanks) {
-		const bool named = run.words[0] != kNoPhraseWord;
+		const bool named = run.phrase[kInterviewWordsAt] != kNoPhraseWord;
 		if (named) {
 			s.buffers[0] = Text::PhraseWord;
-			s.bufferValues[0] = run.words[0];
+			s.bufferValues[0] = run.phrase[kInterviewWordsAt];
 		}
 		print(s, named ? kThanksForWord : kThanks);
 	} else if (run.frame > kToThanks) {
@@ -243,8 +240,9 @@ rom::Result<InterviewPhrases> readNewPhrases(const rom::Image &image) {
 	return out;
 }
 
-bool kindsHold(const InterviewPhrases &phrases) {
-	return std::ranges::equal(phrases, kTopicKinds, {}, [](const InterviewPhrase &p) { return p[0]; });
+bool saved(const InterviewPhrases &phrases) {
+	return phrases != InterviewPhrases{} &&
+		   std::ranges::all_of(phrases, [](const InterviewPhrase &p) { return p[0] < kSentenceKinds; });
 }
 
 bool wantsPhrase(const ScriptState &state) {
@@ -252,13 +250,13 @@ bool wantsPhrase(const ScriptState &state) {
 		   state.interview->part == InterviewPart::Phrase;
 }
 
-Result<void> answer(ScriptState &state, std::optional<std::array<std::uint16_t, kInterviewWords>> words) {
+Result<void> answer(ScriptState &state, std::optional<InterviewPhrase> phrase) {
 	if (!wantsPhrase(state)) {
 		return std::unexpected(Error{"165 waits for no phrase"});
 	}
 	InterviewRun &run = *state.interview;
-	run.confirmed = words.has_value();
-	run.words = words.value_or(run.words);
+	run.confirmed = phrase.has_value();
+	run.phrase = phrase.value_or(run.phrase);
 	turnTo(run, InterviewPart::Back);
 	return {};
 }

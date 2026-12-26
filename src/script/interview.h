@@ -20,13 +20,13 @@ inline constexpr std::uint32_t kMenuColumns = 13;  // the topic menu's window, i
 inline constexpr rom::CodeTable kNewPhrases{std::nullopt, 0xE54A2};
 [[nodiscard]] rom::Result<InterviewPhrases> readNewPhrases(const rom::Image &image);
 
-// Whether each phrase is of its topic's kind, as every save of the game has them.
-[[nodiscard]] bool kindsHold(const InterviewPhrases &phrases);
+// Whether a save has the phrases: each of a kind there is, which the player may have changed, and not zeros alone.
+inline constexpr std::uint16_t kSentenceKinds = 5;
+[[nodiscard]] bool saved(const InterviewPhrases &phrases);
 
-// Whether the interview waits for the phrase screen, and that screen's answer: the two words, or none when left.
+// Whether the interview waits for the phrase screen, and that screen's answer: the phrase, or none when left.
 [[nodiscard]] bool wantsPhrase(const ScriptState &state);
-[[nodiscard]] Result<void> answer(ScriptState &state,
-								  std::optional<std::array<std::uint16_t, kInterviewWords>> words);
+[[nodiscard]] Result<void> answer(ScriptState &state, std::optional<InterviewPhrase> phrase);
 
 // One frame of the interview while its screen is open; it closes the screen at its end.
 [[nodiscard]] Result<void> step(ScriptState &state, const Input &input);

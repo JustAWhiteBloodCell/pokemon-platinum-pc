@@ -142,6 +142,66 @@ void inputCases() {
 	}
 }
 
+// menu_phrase.py's turn-* cases and a sentence's slots, on synthetic sentences: two a kind, the first with two slots,
+// the second with none. Left and Right go round the kinds; Up and Down go through the slots, then to CONFIRM and back
+// to the last.
+void sentenceCases() {
+	using input::Action;
+	apps::PhraseChoices choices;
+	apps::PhrasePlaces two;
+	two.count = 2;
+	two.at = {{{26, 8}, {26, 24}}};
+	for (auto &kind : choices.sentences) {
+		kind = {two, apps::PhrasePlaces{}};
+	}
+	apps::PhraseScreen start;
+	start.view.sentenceKind = 4;
+	start.view.sentence = 0;
+	start.view.words = {7, 9};
+	const auto moves = [](std::size_t n) { return std::vector<std::uint16_t>(n, apps::kPhraseMoveSound); };
+	apps::PhraseScreen s = start;
+	PT_CHECK(play(s, {Action::Right}, choices) == moves(1) && s.view.sentenceKind == 4 && s.view.sentence == 1);
+	PT_CHECK(play(s, {Action::Right}, choices) == moves(1) && s.view.sentenceKind == 0 && s.view.sentence == 0);
+	PT_CHECK(play(s, {Action::Left, Action::Left, Action::Left}, choices) == moves(3));
+	PT_CHECK(s.view.sentenceKind == 3 && s.view.sentence == 1 && s.view.words == start.view.words);
+	// Without slots A goes to CONFIRM.
+	PT_CHECK(play(s, {Action::Confirm}, choices) == moves(1) && s.view.cursor == apps::PhraseCursor::Confirm);
+	s = start;
+	PT_CHECK(play(s, {Action::Up}, choices).empty() && s.view.slot == 0);
+	PT_CHECK(play(s, {Action::Down}, choices) == moves(1) && s.view.slot == 1);
+	PT_CHECK(play(s, {Action::Down}, choices) == moves(1) && s.view.cursor == apps::PhraseCursor::Confirm);
+	PT_CHECK(play(s, {Action::Up}, choices) == moves(1) && s.view.cursor == apps::PhraseCursor::Slot);
+	PT_CHECK(s.view.slot == 1 && play(s, {Action::Up}, choices) == moves(1) && s.view.slot == 0);
+	// Turned from the second slot, the cursor is on the first; the phrase kept is the one shown.
+	PT_CHECK(play(s, {Action::Down, Action::Left, Action::Left}, choices) == moves(3) && s.view.slot == 0);
+	PT_CHECK((apps::phraseOf(choices, s.view) == std::array<std::uint16_t, 4>{3, 0, 7, 9}));
+	// A sentence with fewer slots saves no word it does not show.
+	PT_CHECK(play(s, {Action::Right}, choices) == moves(1));
+	PT_CHECK((apps::phraseOf(choices, s.view) == std::array<std::uint16_t, 4>{3, 1, apps::kNoWord, apps::kNoWord}));
+	// The mouse: a side arrow turns the sentence, a slot takes the cursor and opens the groups, and the window beside
+	// the slots does nothing.
+	const auto click = [&](apps::PhraseScreen &screen, float x, float y) {
+		constexpr float kAcross = 256, kDown = 192;
+		const input::Pointer at{.at = std::array{x / kAcross, y / kDown}, .moved = true, .clicked = true};
+		apps::stepPhrase(screen, apps::pointedPhrase(screen, choices, {}, at), choices);
+	};
+	s = start;
+	for (int f = 0; f < 40; ++f)
+		apps::stepPhrase(s, {}, choices);
+	click(s, 250, 24);
+	PT_CHECK(s.view.sentenceKind == 4 && s.view.sentence == 1);
+	click(s, 6, 24);
+	PT_CHECK(s.view.sentenceKind == 4 && s.view.sentence == 0);
+	click(s, 200, 30);
+	PT_CHECK(s.view.cursor == apps::PhraseCursor::Slot && s.view.slot == 0);
+	click(s, 60, 30);
+	PT_CHECK(s.view.cursor == apps::PhraseCursor::Group && s.view.slot == 1);
+	s.view.sentenceKind = 3;
+	s.view.sentence = 1;
+	choices.sentences[3][1].count = 1;
+	PT_CHECK((apps::phraseOf(choices, s.view) == std::array<std::uint16_t, 4>{3, 1, 7, apps::kNoWord}));
+}
+
 // menu_phrase.py's cases for 579 (k0) and 580 (k1): empty slots, no sentence, a frame at the slot under the cursor;
 // CONFIRM asks only with every slot filled. A wait (none) presses nothing, for a list's closing.
 void kindCases(const apps::PhraseArt &art, const apps::PhraseView &shown) {
@@ -316,6 +376,11 @@ void playersRom() {
 		{"abc-mode-back", {Action::Menu, Action::Menu}},
 		{"confirm-left", {Action::Down, Action::Left}},
 		{"cancel-right", {Action::Down, Action::Right, Action::Right}},
+		{"turn-left", {Action::Left}},
+		{"turn-back", {Action::Right, Action::Left}},
+		{"turn-kind", std::vector<Action>(21, Action::Left)},
+		{"turn-bare", std::vector<Action>(5, Action::Right)},
+		{"turn-slot", {Action::Left, Action::Left, Action::Left, Action::Down}},
 	};
 	constexpr int firstPress = 60, gap = 30, shown = 98;
 	// The cases' save opens STATUS to FEELINGS and UNION (the new game's greeting, bank 441 entry 1, only); two set
@@ -369,6 +434,7 @@ void wordEntries() {
 
 int main() {
 	inputCases();
+	sentenceCases();
 	wordEntries();
 	locks();
 	playersRom();

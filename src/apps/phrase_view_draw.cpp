@@ -107,12 +107,29 @@ void writeWordSlots(render::Picture &out, const PhraseArt &art, const PhraseView
 	}
 }
 
-// The slot frame's place for 579's or 580's slot under the cursor: the slot's middle, as kSlotFrameAt is for the
-// sentence's.
+// The slot frame's place: the middle of the slot under the cursor.
 std::array<std::int32_t, 2> wordFrameAt(const PhraseView &view) {
 	const auto &lefts = kWordSlotsLeft[static_cast<std::size_t>(view.kind)];
 	const std::int64_t left = lefts[std::min<std::size_t>(view.slot, lefts.size() - 1)];
 	return {static_cast<std::int32_t>(left + kSlotWidth / 2), static_cast<std::int32_t>(kWordSlotTop + kSentenceLine / 2)};
+}
+
+// The frame round what the cursor is on: the sentence's slot, 579's or 580's, or a whole sentence without slots.
+void drawSlotFrame(render::Picture &out, const PhraseArt &art, const PhraseView &view) {
+	if (view.kind != PhraseKind::Sentence) {
+		const auto at = wordFrameAt(view);
+		drawCellAt(out, art.cells, kSlotFrame, art.spriteTiles, art.spriteColors, at[0], at[1]);
+		return;
+	}
+	const PhrasePlaces places = phrasePlaces(art, view.sentence, view.sentenceKind);
+	if (places.count == 0) {
+		drawCellAt(out, art.cells, kSentenceFrame, art.spriteTiles, art.spriteColors, kSentenceFrameAt[0],
+				   kSentenceFrameAt[1]);
+		return;
+	}
+	const auto &at = places.at[std::min(view.slot, places.count - 1)];
+	drawCellAt(out, art.cells, kSlotFrame, art.spriteTiles, art.spriteColors,
+			   at[0] + static_cast<std::int32_t>(kSlotWidth / 2), at[1] + static_cast<std::int32_t>(kSentenceLine / 2));
 }
 
 // A message's lines, split at its line breaks, without its commands.
@@ -375,10 +392,9 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 	place(out, frame);
 	const bool slotShown = at == PhraseCursor::Slot && (asking || blinkShown(view.clock));
 	if (choosing || listing || slotShown) {
-		const std::array<std::int32_t, 2> place = sentence ? kSlotFrameAt : wordFrameAt(view);
-		drawCellAt(out, art.cells, kSlotFrame, art.spriteTiles, art.spriteColors, place[0], place[1]);
+		drawSlotFrame(out, art, view);
 	}
-	if (sentence && at == PhraseCursor::Slot && view.clock >= 0) {
+	if (sentence && at == PhraseCursor::Slot && view.arrows >= 0) {
 		const std::int32_t step = arrowStep(view.arrows);
 		drawCellAt(out, art.cells, kLeftArrow, art.spriteTiles, art.spriteColors, kArrowAt[0][0] - step,
 				   kArrowAt[0][1]);

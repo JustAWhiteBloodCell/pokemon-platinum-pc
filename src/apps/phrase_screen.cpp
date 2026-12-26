@@ -30,6 +30,13 @@ void moveTo(PhraseScreen &screen, PhraseCursor cursor, std::int32_t lag = kMoveS
 	screen.sounds.push_back(kPhraseMoveSound);
 }
 
+// The cursor on another slot or sentence: its frame shown again `lag` frames on, the arrows stepping on.
+void moveSlot(PhraseScreen &screen, std::int32_t lag = kMoveSprites) {
+	const std::int32_t arrows = screen.view.arrows;
+	moveTo(screen, PhraseCursor::Slot, lag);
+	screen.view.arrows = arrows;
+}
+
 // Asks `question` from where the cursor is, its cursor on `answer`.
 void ask(PhraseScreen &screen, PhraseQuestion question, std::uint8_t answer) {
 	screen.view.asked = screen.view.cursor;
@@ -39,21 +46,53 @@ void ask(PhraseScreen &screen, PhraseQuestion question, std::uint8_t answer) {
 	screen.sounds.push_back(kPhraseMoveSound);
 }
 
+// The next sentence, or the one before: through a kind's, then into the next kind, round all five. The words stay in
+// their slots, and the cursor goes to the first (tools/harness/menu_phrase.py, turn-*).
+void turnSentence(PhraseScreen &screen, const PhraseChoices &choices, bool next) {
+	PhraseView &view = screen.view;
+	const auto &kinds = choices.sentences;
+	if (view.sentenceKind >= kinds.size() || std::ranges::any_of(kinds, [](const auto &k) { return k.empty(); })) {
+		return;
+	}
+	const auto count = static_cast<std::uint16_t>(kinds.size());
+	if (next && view.sentence + 1U < kinds[view.sentenceKind].size()) {
+		++view.sentence;
+	} else if (next) {
+		view.sentenceKind = static_cast<std::uint16_t>((view.sentenceKind + 1) % count);
+		view.sentence = 0;
+	} else if (view.sentence > 0) {
+		--view.sentence;
+	} else {
+		view.sentenceKind = static_cast<std::uint16_t>((view.sentenceKind + count - 1) % count);
+		view.sentence = static_cast<std::uint16_t>(kinds[view.sentenceKind].size() - 1);
+	}
+	view.slot = 0;
+	moveSlot(screen, kTurnSprites);
+}
+
 // On the phrase: Down to CONFIRM, A to the groups, B asks whether to quit with the cursor on NO; the question and
 // its window show at once and the arrows go on stepping. `menu` switches between GROUP MODE and ABC MODE, as the
 // bottom screen's buttons do. With 580's two words, Left and Right move between the slots
-// (tools/harness/menu_phrase.py).
+// (tools/harness/menu_phrase.py); on a sentence Up and Down do, Left and Right turn the sentence, and A on one without
+// slots goes to CONFIRM.
 void onSlot(PhraseScreen &screen, input::Actions keys, const PhraseChoices &choices) {
 	std::size_t &slot = screen.view.slot;
-	if (screen.view.kind != PhraseKind::Sentence && pressed(keys, Action::Right) && slot + 1 < choices.slots) {
+	const bool sentence = screen.view.kind == PhraseKind::Sentence;
+	const std::size_t slots = slotsShown(choices, screen.view);
+	const Action onward = sentence ? Action::Down : Action::Right, back = sentence ? Action::Up : Action::Left;
+	if (pressed(keys, onward) && slot + 1 < slots) {
 		++slot;
-		moveTo(screen, PhraseCursor::Slot);
-	} else if (screen.view.kind != PhraseKind::Sentence && pressed(keys, Action::Left) && slot > 0) {
+		moveSlot(screen);
+	} else if (pressed(keys, back) && slot > 0) {
 		--slot;
-		moveTo(screen, PhraseCursor::Slot);
+		moveSlot(screen);
+	} else if (sentence && (pressed(keys, Action::Right) || pressed(keys, Action::Left))) {
+		turnSentence(screen, choices, pressed(keys, Action::Right));
 	} else if (pressed(keys, Action::Menu)) {
 		screen.view.abc = !screen.view.abc;
 		screen.sounds.push_back(kPhraseModeSound);
+	} else if (pressed(keys, Action::Confirm) && slots == 0) {
+		moveTo(screen, PhraseCursor::Confirm);
 	} else if (pressed(keys, Action::Confirm)) {
 		screen.view.group = 0;
 		screen.opening = kGroupsOpenFrames;
@@ -90,13 +129,14 @@ void onQuestion(PhraseScreen &screen, input::Actions keys, const PhraseChoices &
 void onPlate(PhraseScreen &screen, input::Actions keys, const PhraseChoices &choices) {
 	const bool onConfirm = screen.view.cursor == PhraseCursor::Confirm;
 	const auto &words = screen.view.words;
-	const auto slots = words.begin() + static_cast<std::ptrdiff_t>(std::min(choices.slots, words.size()));
-	const auto empty = static_cast<std::size_t>(std::count(words.begin(), slots, kNoWord));
+	const std::size_t slots = std::min(slotsShown(choices, screen.view), words.size());
+	const auto empty = static_cast<std::size_t>(
+		std::count(words.begin(), words.begin() + static_cast<std::ptrdiff_t>(slots), kNoWord));
 	constexpr std::array kTakesMessage{Action::Confirm, Action::Cancel, Action::Up,
 									   Action::Down,	Action::Left,	Action::Right};
 	if (screen.view.incomplete) {
 		screen.view.incomplete = std::ranges::none_of(kTakesMessage, [&](Action a) { return pressed(keys, a); });
-	} else if (pressed(keys, Action::Confirm) && onConfirm && empty > 0 && empty < choices.slots) {
+	} else if (pressed(keys, Action::Confirm) && onConfirm && empty > 0 && empty < slots) {
 		screen.view.incomplete = true;
 		screen.view.clock = -kIncompleteSprites;
 		screen.sounds.push_back(kPhraseMoveSound);
@@ -210,12 +250,23 @@ void aim(PhraseView &view, PhraseCursor cursor) {
 	view.clock = view.arrows = 0;
 }
 
-// The slot under the pointer: a sentence's is anywhere on the phrase's window (782's and 165's have one the cursor
-// takes), 579's and 580's are their own fills.
-std::optional<std::size_t> slotAt(const PhraseView &view, const input::Pointer &pointer) {
-	if (view.kind == PhraseKind::Sentence) {
+// The slot under the pointer: a sentence's own, and for one with fewer than two anywhere on the phrase's window; 579's
+// and 580's are their fills.
+std::optional<std::size_t> slotAt(const PhraseView &view, const PhraseChoices &choices, const input::Pointer &pointer) {
+	if (view.kind == PhraseKind::Sentence && slotsShown(choices, view) < kPhraseWords) {
 		constexpr std::array kPhrase{spotOf(parts::kPhraseWindow)};
 		return pointing::spotAt(kPhrase, pointer);
+	}
+	if (view.kind == PhraseKind::Sentence && !choices.sentences[0].empty()) {
+		std::array<Spot, kPhraseWords> slots{};
+		const PhrasePlaces &places = choices.sentences[view.sentenceKind][view.sentence];
+		for (std::size_t n = 0; n < slots.size(); ++n) {
+			slots[n] = {places.at[n][0], places.at[n][1], px(parts::kSlotWidth), px(parts::kSentenceLine)};
+		}
+		return pointing::spotAt(slots, pointer);
+	}
+	if (view.kind == PhraseKind::Sentence) {
+		return std::nullopt;
 	}
 	const auto &lefts = parts::kWordSlotsLeft[static_cast<std::size_t>(view.kind)];
 	std::array<Spot, kPhraseWords> slots{};
@@ -229,15 +280,24 @@ std::optional<std::size_t> slotAt(const PhraseView &view, const input::Pointer &
 
 using Pointed = input::Actions (*)(PhraseScreen &, const PhraseChoices &, input::Actions, const input::Pointer &);
 
-input::Actions overPhrase(PhraseScreen &screen, const PhraseChoices &, input::Actions pressed,
+input::Actions overPhrase(PhraseScreen &screen, const PhraseChoices &choices, input::Actions pressed,
 						  const input::Pointer &pointer) {
 	PhraseView &view = screen.view;
 	if (view.incomplete) {
 		return pointing::goesOn(pressed, pointer);
 	}
+	// The arrows at the phrase's sides: a click turns the sentence.
+	constexpr int kArrow = px(parts::kSentenceLine);
+	constexpr std::array kArrows{Spot{0, px(parts::kArrowAt[0][1]) - kArrow / 2, kArrow, kArrow},
+								 Spot{px(parts::kWidth) - kArrow, px(parts::kArrowAt[1][1]) - kArrow / 2, kArrow, kArrow}};
+	if (view.kind == PhraseKind::Sentence && view.cursor == PhraseCursor::Slot && pointer.clicked) {
+		if (const auto arrow = pointing::spotAt(kArrows, pointer)) {
+			return pointing::with(pressed, *arrow == 0 ? Action::Left : Action::Right);
+		}
+	}
 	constexpr std::array kPlates{spotOf(parts::kPlateWindows[0]), spotOf(parts::kPlateWindows[1])};
 	const auto plate = pointing::spotAt(kPlates, pointer);
-	const auto slot = plate ? std::nullopt : slotAt(view, pointer);
+	const auto slot = plate ? std::nullopt : slotAt(view, choices, pointer);
 	if (!plate && !slot) {
 		return pressed;
 	}
@@ -337,7 +397,20 @@ PhraseChoices phraseChoices(const PhraseArt &art, std::uint16_t sentence, const 
 		choices.open[g] = !choices.words[g].empty();
 	}
 	choices.slots = phraseSlots(art, sentence, sentenceKind);
+	for (std::size_t kind = 0; kind < choices.sentences.size(); ++kind) {
+		for (std::size_t n = 0; n < art.sentences[kind].size(); ++n) {
+			choices.sentences[kind].push_back(phrasePlaces(art, static_cast<std::uint16_t>(n), kind));
+		}
+	}
 	return choices;
+}
+
+std::size_t slotsShown(const PhraseChoices &choices, const PhraseView &view) {
+	if (view.kind != PhraseKind::Sentence || view.sentenceKind >= choices.sentences.size() ||
+		view.sentence >= choices.sentences[view.sentenceKind].size()) {
+		return choices.slots;
+	}
+	return choices.sentences[view.sentenceKind][view.sentence].count;
 }
 
 std::size_t kindSlots(PhraseKind kind, std::size_t sentenceSlots) {
@@ -357,6 +430,11 @@ PhraseScreen openPhrase(PhraseKind kind, std::size_t sentenceKind, const std::ar
 	screen.view.groups = choices.open;
 	screen.view.locks = locks;
 	return screen;
+}
+
+std::array<std::uint16_t, 4> phraseOf(const PhraseChoices &choices, const PhraseView &view) {
+	const std::size_t slots = slotsShown(choices, view);
+	return {view.sentenceKind, view.sentence, slots > 0 ? view.words[0] : kNoWord, slots > 1 ? view.words[1] : kNoWord};
 }
 
 input::Actions pointedPhrase(PhraseScreen &screen, const PhraseChoices &choices, input::Actions pressed,

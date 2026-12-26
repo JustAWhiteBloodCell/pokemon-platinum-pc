@@ -380,10 +380,10 @@ public:
 	[[nodiscard]] std::optional<std::vector<std::uint16_t>> takeGroupName() {
 		return std::exchange(groupNamed_, std::nullopt);
 	}
-	// 782's phrase screen while it is open (field-menus.md, The phrase screen), and how it closed, once: CONFIRM's two
-	// words, or none for a quit. The caller answers the script (Game::closePhrase).
+	// 782's phrase screen while it is open (field-menus.md, The phrase screen), and how it closed, once: CONFIRM's
+	// phrase, or none for a quit. The caller answers the script (Game::closePhrase).
 	[[nodiscard]] const std::optional<PhraseScreen> &phrase() const { return phrase_; }
-	[[nodiscard]] std::optional<std::optional<std::array<std::uint16_t, 2>>> takePhrase() {
+	[[nodiscard]] std::optional<std::optional<std::array<std::uint16_t, 4>>> takePhrase() {
 		return std::exchange(phraseEnded_, std::nullopt);
 	}
 	// 299's autograph screen while it is open (field-menus.md, The autograph screen), and its canvas once YES closed
@@ -605,7 +605,7 @@ private:
 	PhraseArt phraseArt_;
 	std::optional<PhraseScreen> phrase_;
 	PhraseChoices phraseChoices_;
-	std::optional<std::optional<std::array<std::uint16_t, 2>>> phraseEnded_;
+	std::optional<std::optional<std::array<std::uint16_t, 4>>> phraseEnded_;
 	std::optional<PhraseView> phraseDrawn_;
 	std::shared_ptr<const render::Texture> phraseTexture_;
 	std::optional<AutographArt> autographArt_;  // read as 299 opens, in the options' frame style

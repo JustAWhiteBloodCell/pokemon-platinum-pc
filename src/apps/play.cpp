@@ -492,6 +492,10 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		game->poffinCase_ = options.startSave->poffinCase;
 		game->phrase_ = SavedPhrase{options.startSave->phrase, options.startSave->greetingsUnlocked,
 									options.startSave->trendyUnlocked};
+		// A save play made before it kept a new game's phrase has none, with kind 0.
+		if (game->phrase_.phrase == std::array<std::uint16_t, 4>{0, 0, kNoPhraseWord, kNoPhraseWord}) {
+			game->phrase_.phrase = SavedPhrase{}.phrase;
+		}
 	}
 	game->date_ = options.date;
 	game->wild_.dexCaught = options.dexCaught;
@@ -533,7 +537,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	game->scripts_.groups = options.startSave ? groupsFrom(*options.startSave) : script::newGroupRecords();
 	// Geonet's place (script-commands/500-599.md, Command 517): the save's, or none on a new game.
 	// A save play made before it kept 165's phrases has zeros there: a new game's then.
-	if (options.startSave && script::interview::kindsHold(options.startSave->interviewPhrases)) {
+	if (options.startSave && script::interview::saved(options.startSave->interviewPhrases)) {
 		game->scripts_.interviewPhrases = options.startSave->interviewPhrases;
 	} else {
 		auto first = script::interview::readNewPhrases(image);

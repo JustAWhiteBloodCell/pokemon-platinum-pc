@@ -100,15 +100,16 @@ rom::Result<void> Game::choosePartyMember(std::optional<std::uint8_t> slot, bool
 	return {};
 }
 
-rom::Result<void> Game::closePhrase(std::optional<std::array<std::uint16_t, 2>> words) {
+rom::Result<void> Game::closePhrase(std::optional<std::array<std::uint16_t, 4>> phrase) {
 	if (script::interview::wantsPhrase(scripts_)) {
-		if (auto taken = script::interview::answer(scripts_, words); !taken) {
+		if (auto taken = script::interview::answer(scripts_, phrase); !taken) {
 			return std::unexpected(Error{taken.error().message});
 		}
 		return {};
 	}
 	if (scripts_.screen == script::Screen::PhraseWords || scripts_.screen == script::Screen::PhraseWord) {
 		// 580's two words or 579's one (script-commands/500-599.md): the script writes them and 1.
+		const auto words = phrase.transform([](const auto &p) { return std::array{p[kPhraseWordsAt], p[kPhraseWordsAt + 1]}; });
 		auto chosen = scripts_.screen == script::Screen::PhraseWords
 							  ? script::phraseWordsChosen(scripts_, words)
 							  : script::phraseWordChosen(scripts_, words.transform([](const auto &w) { return w[0]; }));
@@ -120,12 +121,11 @@ rom::Result<void> Game::closePhrase(std::optional<std::array<std::uint16_t, 2>> 
 	if (scripts_.screen != script::Screen::Phrase) {
 		return std::unexpected(Error{"no phrase screen is open"});
 	}
-	if (words) {
+	if (phrase) {
 		if (auto set = script::setVariable(scripts_, scripts_.screenVariable, 1); !set) {
 			return std::unexpected(Error{"782's variable: " + set.error().message});
 		}
-		phrase_.phrase[kPhraseKindAt] = kPhraseKind;
-		std::ranges::copy(*words, phrase_.phrase.begin() + kPhraseWordsAt);
+		phrase_.phrase = *phrase;
 	}
 	scripts_.screen.reset();
 	return {};

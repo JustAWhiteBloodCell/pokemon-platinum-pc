@@ -9,7 +9,10 @@ test-bed script's 73 starts, V (a saved variable, 0x4080) is set to 0x1234 and t
 - down to CONFIRM, then A twice: V 1;
 - A, down, right and A (the STATUS words), A on the first word, then down to CONFIRM and A twice: V 1, and the u16 at
   block 0 + 0x281C (section 10 + 0x758) differs from a quit's.
-The explainer named the routines. About 1 min. usage: run.sh script_phrase_screen.py ROM
+- Right, then CONFIRM: the sentence at + 0x281A is the next; five Rights reach one without a slot, saved without words;
+- a phrase of kind 2 written before 782 is saved as it was, and one with two words on a sentence with one slot loses the
+  second.
+The explainer named the routines. About 2 min. usage: run.sh script_phrase_screen.py ROM
 """
 import sys
 from pathlib import Path
@@ -22,15 +25,20 @@ from script_commands import words  # noqa: E402
 PHRASE, CRY = 782, 76
 V, BEFORE = sc.LEFT_SIGN, 0x1234
 BLOCK0, BLOCK_SIZE, PLAY_TIME = 0x0227E1B0, 0x20000, range(0x8A, 0x8E)
-FIRST_WORD = 0x281C
+FIRST_WORD, SAVED_PHRASE = 0x281C, 0x2818
+NONE = 0xFFFF
 QUIT = {200: "b", 240: "up", 280: "a"}
 CONFIRM = {200: "down", 240: "a", 300: "a"}
 EDIT = {200: "a", 240: "down", 260: "right", 280: "a", 320: "a", 400: "down", 440: "a", 500: "a"}
+TURN = {200: "right", **{at + 40: key for at, key in CONFIRM.items()}}
+BARE = {**{200 + 24 * n: "right" for n in range(5)}, **{at + 160: key for at, key in CONFIRM.items()}}
 
 
-def ran(nds: Nds, keys: dict, frames: int = 800) -> dict:
+def ran(nds: Nds, keys: dict, frames: int = 800, phrase: tuple = ()) -> dict:
     nds.load(str(sc.HOUSE))
     sc.keys(nds, sc.TO_HER)
+    if phrase:
+        nds.write(BLOCK0 + SAVED_PHRASE, words(*phrase))
     nds.write(sc.variable(V), words(BEFORE))
     got, frame, done = {}, [0], []
 
@@ -86,6 +94,15 @@ def main() -> int:
           and bool(differ(edit["save"], quit_["save"]))
           and differ(edit["save"], quit_["save"]) <= {FIRST_WORD, FIRST_WORD + 1},
           (edit.get("v"), sorted(map(hex, differ(edit["save"], quit_["save"])))))
+    word = 0x501
+    for name, keys, first, want in (
+            ("Right turns the sentence", TURN, (), (4, 1, word, NONE)),
+            ("a sentence without a slot keeps no word", BARE, (), (4, 5, NONE, NONE)),
+            ("another kind stays", CONFIRM, (2, 3, 0x459, NONE), (2, 3, 0x459, NONE)),
+            ("a word without a slot goes", CONFIRM, (4, 0, 0x459, 0x473), (4, 0, 0x459, NONE))):
+        got = ran(nds, keys, phrase=first)
+        saved = got["save"][SAVED_PHRASE:SAVED_PHRASE + 8]
+        check(f"{name}: V 1, the phrase {want}", got["v"] == 1 and saved == words(*want), (got["v"], saved.hex()))
     return 1 if failed else 0
 
 

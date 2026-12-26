@@ -165,12 +165,13 @@ void stepLegendScene(script::ScriptState &scripts, const sim::LegendTargets &tar
 [[nodiscard]] rom::Result<sim::battle::Battler> savedBattler(const formats::PartyMember &m);
 
 // The phrase 782 edits and the words it may use (field-menus.md, The phrase screen): save section 10 + 0x754's kind,
-// sentence and two words, and section 34's bits of the greetings and the trendy words unlocked. A new game's has no
-// words and bank 441 entry 1, its own language's greeting, alone (`guess` for the phrase).
-inline constexpr std::uint16_t kNoPhraseWord = 0xFFFF, kPhraseKind = 4;  // 782's kind
+// sentence and two words, and section 34's bits of the greetings and the trendy words unlocked. A new game's has one
+// word, and of the greetings bank 441 entry 1, its own language's, alone (menu_phrase.py's save has both).
+inline constexpr std::uint16_t kNoPhraseWord = 0xFFFF, kPhraseKind = 4;  // a new game's kind
+inline constexpr std::uint16_t kNewPhraseWord = 0x501;
 inline constexpr std::size_t kPhraseKindAt = 0, kPhraseSentenceAt = 1, kPhraseWordsAt = 2;
 struct SavedPhrase {
-	std::array<std::uint16_t, 4> phrase{0, 0, kNoPhraseWord, kNoPhraseWord};
+	std::array<std::uint16_t, 4> phrase{kPhraseKind, 0, kNewPhraseWord, kNoPhraseWord};
 	std::uint32_t greetings = 1U << 1, trendy = 0;
 	bool operator==(const SavedPhrase &) const = default;
 };

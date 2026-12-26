@@ -65,6 +65,10 @@ CASES = {
     "quit-back": ("b", "b"),
     "abc-mode": (ABC_MODE,),
     "abc-mode-back": (ABC_MODE, GROUP_MODE),
+    # Left and Right turn the sentence; Up and Down go through its slots. One Right alone is no case: the picture falls
+    # on the frame the blink shows again, which the game's turn moves by one.
+    "turn-left": ("left",), "turn-kind": ("left",) * 21, "turn-back": ("right", "left"),
+    "turn-bare": ("right",) * 5, "turn-slot": ("left",) * 3 + ("down",),
 }
 # 579's one word and 580's two (field-menus.md, The phrase screen): a case named k0-... runs `579 0 0x4100 0x4101`, and
 # k1-... `580 0 0x4100 0x4101 0x4102`, in place of 782. "l" presses L, which the screen ignores: a wait.

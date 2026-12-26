@@ -99,7 +99,7 @@ void saveInterview(std::vector<std::uint8_t> &out, const ScriptState &s) {
 		put(out, s.interview->topic, 1);
 		put(out, s.interview->frame, 2);
 		put(out, s.interview->confirmed ? 1 : 0, 1);
-		for (const std::uint16_t word : s.interview->words) {
+		for (const std::uint16_t word : s.interview->phrase) {
 			put(out, word, 2);
 		}
 	}
@@ -123,7 +123,7 @@ Result<void> loadInterview(Reader &r, ScriptState &s) {
 		run.frame = static_cast<std::uint16_t>(r.get(2));
 		const auto confirmed = r.get(1);
 		run.confirmed = confirmed == 1;
-		for (std::uint16_t &word : run.words) {
+		for (std::uint16_t &word : run.phrase) {
 			word = static_cast<std::uint16_t>(r.get(2));
 		}
 		if (confirmed > 1 || !interview::valid(run)) {

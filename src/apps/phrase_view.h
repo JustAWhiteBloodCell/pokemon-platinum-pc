@@ -23,6 +23,7 @@ namespace pt::apps {
 inline constexpr std::size_t kPhraseGroups = 12;
 // The kinds of sentence: 0 to 2 the interview's (165), 4 command 782's.
 inline constexpr std::size_t kPhraseSentenceKinds = 5;
+inline constexpr std::size_t kPhraseWords = 2;  // the most slots a sentence has
 
 // graphic/pmsi.narc's layers: on the top screen the frame (BG0), the list (BG1, 512 x 256) and the backdrop (BG3) in
 // one palette; on the bottom screen one layer, the mode buttons copied into it, and its own palette. The text: the
@@ -79,6 +80,13 @@ struct PhraseLocks {
 // How many word slots a sentence of a kind has (its slot commands); 0 for a sentence its bank does not hold.
 [[nodiscard]] std::size_t phraseSlots(const PhraseArt &art, std::uint16_t sentence,
 									  std::size_t sentenceKind = kPhraseKind);
+// Where a sentence's slots are on the top screen: the top left of each one's fill, by the word it holds.
+struct PhrasePlaces {
+	std::size_t count = 0;
+	std::array<std::array<std::int32_t, 2>, kPhraseWords> at{};
+	bool operator==(const PhrasePlaces &) const = default;
+};
+[[nodiscard]] PhrasePlaces phrasePlaces(const PhraseArt &art, std::uint16_t sentence, std::size_t sentenceKind);
 // The top screen's colours for a sentence of a kind.
 [[nodiscard]] std::vector<std::uint16_t> phraseColors(const PhraseArt &art, std::size_t sentenceKind);
 
@@ -87,7 +95,6 @@ enum class PhraseKind : std::uint8_t { OneWord, TwoWords, Sentence };
 
 // A word's id names one of eleven banks by range (field-menus.md, The phrase screen); kNoWord is an empty slot.
 inline constexpr std::uint16_t kNoWord = 0xFFFF;
-inline constexpr std::size_t kPhraseWords = 2;
 
 // What the screen shows as it opens: the phrase's sentence (in its kind's bank) and words, and which
 // groups the player may pick from (the rest show as ???).

@@ -204,7 +204,7 @@ void FieldMenus::openScreens(const Game &game) {
 		// 165's interview opens it for its topic's phrase (script-commands/100-199.md, Command 165).
 		const std::array<std::uint16_t, 4> phrase =
 			interviewed ? (*game.scripts().interviewPhrases)[game.scripts().interview->topic] : game.phrase().phrase;
-		const std::uint16_t sentenceKind = interviewed ? phrase[kPhraseKindAt] : kPhraseKind;
+		const std::uint16_t sentenceKind = phrase[kPhraseKindAt] < kPhraseSentenceKinds ? phrase[kPhraseKindAt] : kPhraseKind;
 		const PhraseLocks locks = phraseLocksOf(game);
 		phraseChoices_ = phraseChoices(phraseArt_, phrase[kPhraseSentenceAt], locks, sentenceKind);
 		phraseChoices_.slots = kindSlots(*kind, phraseChoices_.slots);
@@ -405,7 +405,7 @@ bool FieldMenus::stepScreens(const Game &game, const input::Actions &pressed, co
 		stepPhrase(*phrase_, pointedPhrase(*phrase_, phraseChoices_, pressed, pointer_), phraseChoices_);
 		sounds_.insert(sounds_.end(), phrase_->sounds.begin(), phrase_->sounds.end());
 		if (phrase_->end != PhraseEnd::Open) {
-			phraseEnded_ = phrase_->end == PhraseEnd::Confirmed ? std::optional{phrase_->view.words} : std::nullopt;
+			phraseEnded_ = phrase_->end == PhraseEnd::Confirmed ? std::optional{phraseOf(phraseChoices_, phrase_->view)} : std::nullopt;
 			phrase_.reset();
 		}
 		return true;

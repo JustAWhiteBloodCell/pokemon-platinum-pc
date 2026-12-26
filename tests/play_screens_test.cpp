@@ -521,6 +521,15 @@ void phraseServed(const rom::Image &image, const apps::PlayOptions &base) {
 		PT_CHECK(kept->second == 1 && kept->first.phrase[2] == kThirdStatus);
 		PT_CHECK(kept->first.phrase[3] == apps::kNoPhraseWord && kept->first.trendyUnlocked == 1);
 	}
+	// Right turns the sentence; five turns on is one without slots, where A goes to CONFIRM and no word is kept
+	// (script_phrase_screen.py).
+	if (const auto turned = served({Action::Right, Action::Down, Action::Confirm, Action::Confirm})) {
+		PT_CHECK((turned->first.phrase == std::array<std::uint16_t, 4>{4, 1, kFirstWord, apps::kNoPhraseWord}));
+	}
+	if (const auto bare = served({Action::Right, Action::Right, Action::Right, Action::Right, Action::Right,
+								  Action::Confirm, Action::Confirm, Action::Confirm})) {
+		PT_CHECK((bare->first.phrase == std::array<std::uint16_t, 4>{4, 5, apps::kNoPhraseWord, apps::kNoPhraseWord}));
+	}
 	// 580's two words: STATUS's third, then Right and TRAINER's first in the second slot, CONFIRM and YES. The
 	// variables hold them, V 1, and the save's phrase is as it was.
 	const std::vector<Action> third{Action::Confirm, Action::Down, Action::Right, Action::Confirm, Action::Down,

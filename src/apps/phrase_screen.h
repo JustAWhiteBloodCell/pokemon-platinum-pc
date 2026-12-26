@@ -27,6 +27,8 @@ inline constexpr std::int32_t kOpenSprites = 18, kMoveSprites = 2, kListMoveSpri
 // From A on CONFIRM with some slots empty to the plate's blink starting again, read from the game's pictures at 12
 // times in the 160 frames after it (tools/harness/menu_phrase.py).
 inline constexpr std::int32_t kIncompleteSprites = 4;
+// After a turn of the sentence: 4 in most of the game's turns, up to a frame either way; the arrows step on.
+inline constexpr std::int32_t kTurnSprites = 4;
 
 // What the screen chooses from: each group's words (phraseWords) and how many slots the sentence has.
 // A group is open while it has a word (`likely`, field-menus.md).
@@ -34,7 +36,11 @@ struct PhraseChoices {
 	std::array<std::vector<std::uint16_t>, kPhraseGroups> words;
 	std::array<bool, kPhraseGroups> open{};
 	std::size_t slots = 1;
+	// The slots of every sentence, by kind: Left and Right go through the sentences.
+	std::array<std::vector<PhrasePlaces>, kPhraseSentenceKinds> sentences;
 };
+// The slots shown: the sentence's under the view, or `slots` where the choices have no sentences.
+[[nodiscard]] std::size_t slotsShown(const PhraseChoices &choices, const PhraseView &view);
 // The slots a kind shows: 579's one and 580's two; a sentence's are its own (phraseSlots).
 [[nodiscard]] std::size_t kindSlots(PhraseKind kind, std::size_t sentenceSlots);
 [[nodiscard]] PhraseChoices phraseChoices(const PhraseArt &art, std::uint16_t sentence, const PhraseLocks &locks,
@@ -55,6 +61,10 @@ struct PhraseScreen {
 [[nodiscard]] PhraseScreen openPhrase(PhraseKind kind, std::size_t sentenceKind,
 									  const std::array<std::uint16_t, 4> &phrase, const PhraseChoices &choices,
 									  const PhraseLocks &locks);
+
+// The phrase under the view as CONFIRM saves it: its kind, sentence and words, none for a word the sentence has no
+// slot for (field-menus.md, The phrase screen).
+[[nodiscard]] std::array<std::uint16_t, 4> phraseOf(const PhraseChoices &choices, const PhraseView &view);
 
 // The mouse over the top screen, as presses (docs/design/controls.md, The PC interface): moving over a plate, a group,
 // a word or YES and NO puts the cursor there, and a click there also presses Confirm; a click on a word's slot opens

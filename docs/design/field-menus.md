@@ -213,9 +213,25 @@ More of the "open" case, read the same way:
 Input (`stepPhrase` in `phrase_screen.h`; the drawing is `phrase_view.h`), each point pressed in a menu_phrase.py
 case or in probes of the same start (presses at chosen gaps), `confirmed`:
 
-- On the phrase, Down goes to CONFIRM, then Right or Left to the other plate, either way round ("cancel",
-  "cancel-right", "confirm-left"), Up to the phrase. A on the phrase opens the
-  groups with the cursor on the first, open or not. Each move and each A plays 0x5DC.
+- On the phrase (`confirmed` for 782, 165 and a letter in scratch runs, for 782 also "turn-*" and
+  script_phrase_screen.py):
+
+  | Key | Does |
+  |---|---|
+  | Right, Left | The next sentence or the one before: twenty a kind, then the next kind, round all five. The words stay in their slots and the cursor goes to the first |
+  | Down, Up | The next slot or the one before; from the last, Down goes to CONFIRM, and Up comes back to it. Up on the first does nothing, no sound |
+  | A | The groups, the cursor on the first, open or not; on a sentence without a slot, CONFIRM |
+
+  Each move and each A plays 0x5DC. The frame is round the slot, wherever the sentence has it, and round the whole
+  window (cell 10) for a sentence without one.
+  A turn and a move between slots start the frame's blink again: in the game's OAM 4 frames after a turn's press, give
+  or take one, and 1 after a move's. The arrows step on (a scratch run, `confirmed`). Until then the game shows the
+  old frame, ours none.
+- On CONFIRM, Right or Left goes to the other plate, either way round ("cancel", "cancel-right", "confirm-left").
+- CONFIRM saves the kind, the sentence and the words shown: a word the sentence has no slot for is saved as 0xFFFF
+  (script_phrase_screen.py).
+- The mouse: a click on a slot opens the groups for it, and one on a side arrow turns the sentence (ours, not the
+  game's).
 - B on the phrase (0x5DC) asks at once, in the same frame's picture 2 frames on, whether to quit: bank 437 entry 8 in
   the message box and YES and NO (entries 9 and 10) in a window 8 x 4 tiles, its frame's top left at (176, 112),
   the cursor on NO. Its letters are row 11's colours 1 and 2, the words 14 pixels from the window's left, and the
@@ -245,7 +261,7 @@ case or in probes of the same start (presses at chosen gaps), `confirmed`:
   lists opened 30 frames apart their steps fell on the same frames, the first 9 short of a multiple of 20 after the
   screen opens. The game's picture after a frame shows the sprites of the frame before.
 - `phrase_screen_test` steps the screen through each case's presses from its opening and draws it at the case's
-  frame; menu_phrase.py finds every pixel of both screens equal in all forty-seven cases, 782's and 579's and 580's
+  frame; menu_phrase.py finds every pixel of both screens equal in all fifty-two cases, 782's and 579's and 580's
   (two cases set section 34 first, the test giving each its `PhraseLocks`).
 - The mode buttons (touched on the DS) take `menu` on the phrase ([controls.md](controls.md)).
 
@@ -254,10 +270,10 @@ screens equal at 5 bits in each case with an engine picture (`confirmed`). Not d
 lists opened in a case, the cursor on ABC MODE's letters and the fades.
 
 Play (`FieldMenus`, `Game::closePhrase`): when 782 opens the screen, the field menus open it over the field with the
-save's phrase (section 10 + 0x754: the kind, 4 for 782, the sentence and two words, by the explainer's reading;
+save's phrase (section 10 + 0x754: the kind, the sentence and two words; a new game's is kind 4, sentence 0, word 0x501;
 `Save::phrase`) and the locks of section 34 (`Save::greetingsUnlocked`, `trendyUnlocked`), event flag 0x964 and the
 species seen, step it with the field's keys and show its top screen. CONFIRM writes 1 to 782's variable and keeps the
-words with kind 4; quitting leaves both. The phrase and section 34 are in the game's state and written back on
+phrase; quitting leaves both. The phrase and section 34 are in the game's state and written back on
 saving (`play_test`'s `phraseServed`). From 782's one script, zone 28's person 12 at (12, 13), `pt_play --zone 28
 --at 12,14 --facing up --talk --keys ... --picture OUT` (keys A every 40 steps) opens the screen at step 417; a
 STATUS word, CONFIRM and YES close it with kind 4 and the word kept, and the script goes on with its message for 1,
@@ -307,7 +323,7 @@ it showed (`confirmed` for those runs, from the screens, the sounds 0x02005748 s
 | 0 | 448 | 165, before a battle | the bank `likely`, the row `guess` from the others |
 | 1 | 450 | 165, on winning and on being number one | `confirmed`: the sentence and the window's colour read off the screen |
 | 2 | 446 | 165, on losing | `confirmed` the same way |
-| 3 | 447 | the writing of a Mail, which play does not do yet | the row `confirmed` by the window's colour in a scratch run; the bank `likely` |
+| 3 | 447 | the writing of a Mail, which play does not do yet | the row `confirmed` by the window's colour and the bank by its sentences on the screen, in scratch runs |
 | 4 | 449 | 782 | `confirmed` |
 
 - The mouse (`apps::pointedPhrase`), our own: moving over a plate, a group, a word or YES and NO puts the cursor there,

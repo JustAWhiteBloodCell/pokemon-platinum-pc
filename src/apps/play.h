@@ -136,7 +136,7 @@ public:
 	// 782's phrase screen closes: CONFIRM with its two words writes 1 to 782's variable and keeps the phrase, kind
 	// 782's, its sentence as it was; none leaves both as they were. The script goes on at the next step. Refused
 	// with no phrase screen open.
-	[[nodiscard]] rom::Result<void> closePhrase(std::optional<std::array<std::uint16_t, 2>> words);
+	[[nodiscard]] rom::Result<void> closePhrase(std::optional<std::array<std::uint16_t, 4>> phrase);
 	// 299's autograph screen closes with YES (field-menus.md, The autograph screen): `canvas` becomes the trainer
 	// card's signature (section 19 + 0x20), written back on saving, and game record 0x72 counts one more, up to its
 	// cap. The script goes on at the next step. Refused with no autograph screen open.

@@ -113,7 +113,7 @@ Result<PhraseArt> readPhraseArt(const fs::Tree &tree) {
 	if (!spriteColors) {
 		return std::unexpected(spriteColors.error());
 	}
-	if (cells->cells.size() <= std::max({kLeftArrow, kRightArrow, kPlateCursor, kWordCursor, kDownArrow, kUpArrow,
+	if (cells->cells.size() <= std::max({kSentenceFrame, kLeftArrow, kRightArrow, kPlateCursor, kWordCursor, kDownArrow, kUpArrow,
 										 kGroupsCancelCursor})) {
 		return std::unexpected(Error{std::string(kArchive) + ": too few cells"});
 	}
@@ -285,6 +285,30 @@ std::size_t phraseSlots(const PhraseArt &art, std::uint16_t sentence, std::size_
 	return static_cast<std::size_t>(std::ranges::count_if(tokens, [](const formats::Token &t) {
 		return t.kind == formats::Token::Kind::Command && t.code == kSlotCommand;
 	}));
+}
+
+PhrasePlaces phrasePlaces(const PhraseArt &art, std::uint16_t sentence, std::size_t sentenceKind) {
+	PhrasePlaces out;
+	if (sentenceKind >= art.sentences.size() || sentence >= art.sentences[sentenceKind].size()) {
+		return out;
+	}
+	std::int64_t x = kPhraseWindow.x, y = kPhraseWindow.y;
+	for (const formats::Token &t : art.sentences[sentenceKind][sentence].tokens) {
+		if (t.kind == formats::Token::Kind::Character) {
+			const std::uint16_t code = t.code;
+			x += lettersWidth(art.font, std::span(&code, 1));
+		} else if (t.kind == formats::Token::Kind::Layout && t.code == formats::text::newline) {
+			x = kPhraseWindow.x;
+			y += kSentenceLine;
+		} else if (t.kind == formats::Token::Kind::Command && t.code == kSlotCommand && !t.params.empty()) {
+			if (t.params[0] < out.at.size()) {
+				out.at[t.params[0]] = {static_cast<std::int32_t>(x + kSlotGap), static_cast<std::int32_t>(y)};
+				out.count = std::max<std::size_t>(out.count, t.params[0] + 1U);
+			}
+			x += kSlotGap + kSlotWidth + kSlotGap;
+		}
+	}
+	return out;
 }
 
 }  // namespace pt::apps
