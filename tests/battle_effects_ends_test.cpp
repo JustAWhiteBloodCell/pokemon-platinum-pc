@@ -1,5 +1,5 @@
 // Move effects that end a battler's turn or its battle (docs/re/battle.md; battle-moves.md): recoil that knocks its
-// user out, Future Sight's landing, U-turn's knock-out, and the last move the switch-out test reads.
+// user out, Future Sight's landing, U-turn's knock-out, the last move the switch-out test reads; and some abilities (No Guard, Thick Fat).
 
 #include "battle_effects_test.h"
 #include "battle_fixture.h"
@@ -46,6 +46,21 @@ void recoilFaint() {
 	s.battlers[0].hp = 1;
 	auto t = step(s, {.enemySlot = 0}, d);
 	PT_CHECK(t && s.over && s.battlers[0].hp == 0 && s.battlers[1].hp > 0 && s.battlers[1].hp < 200);
+}
+
+// Speed Boost (battle.md, Rough Skin and Speed Boost): not at the end of the turn its holder switches in, then at each.
+void speedBoostIn() {
+	const Data d = data();
+	BattleState s = against(kGrowl, 200);
+	Battler holder = s.battlers[0];
+	holder.ability = raw(Ability::SpeedBoost);
+	PT_CHECK(step(s, {.enemySlot = 0}, d).has_value());
+	PT_CHECK(step(s, {.enemySlot = 0, .switchTo = holder}, d).has_value());
+	PT_CHECK(s.battlers[0].ability == raw(Ability::SpeedBoost) && s.battlers[0].stages[Speed] == kNeutralStage);
+	for (int risen = 1; risen <= 2; ++risen) {
+		PT_CHECK(step(s, {.enemySlot = 0}, d).has_value());
+		PT_CHECK(s.battlers[0].stages[Speed] == kNeutralStage + risen);
+	}
 }
 
 // Future Sight (battle-moves.md, Future Sight): its landing reads no type and may knock the target out.
@@ -164,4 +179,18 @@ void shownAbility() {
 		return n;
 	};
 	PT_CHECK(draws(Ability::Pressure) + 2 == draws(Ability::KeenEye));
+}
+
+// No Guard on either battler (battle.md, Abilities): every move hits, its accuracy draw still made: a wild
+// turn of two damaging moves draws 21 times, as when both hit.
+void noGuard() {
+	const Data d = data();
+	for (std::uint32_t seed = 0; seed < 200; ++seed) {
+		BattleState g = wild(seed);
+		g.battlers[1].moves = {33, 0, 0, 0};
+		g.battlers[1].pp = {35, 0, 0, 0};
+		g.battlers[seed % 2].ability = raw(Ability::NoGuard);
+		auto gt = step(g, {}, d);
+		PT_CHECK(gt && gt->actions[0].hit && (g.over || (gt->actions[1].hit && g.rng.state == after(seed, 21))));
+	}
 }

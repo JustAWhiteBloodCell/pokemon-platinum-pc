@@ -753,6 +753,11 @@ CASES.update({f"tieswitch-{name}-{k}": Case(TRAINER, (0xBD800000 + 0x4D5E6F7 * k
 	for i, (name, speed, lead) in enumerate((("lead", 100, 100), *((f"next{v}", v, 100) for v in range(5, 13))))
 	for k in range(6 if name == "lead" else 2)})
 
+# The same switch to a Starly with Speed Boost (3) and Ember, which Mud-Slap does not touch (battle.md, Rough Skin and Speed Boost).
+CASES.update({f"boost-trainer-{k}": Case(TRAINER, (0xBDC00000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	{**LONG, **player_move(MUD_SLAP, 10), (1, 0x0C): u16(33), (1, LEVEL): bytes([2]), (0, SPEED): u16(100),
+	 (1, SPEED): u16(100)}, switch="enemy", reserves=((396, (52,), 3),)) for k in range(4)})
+
 # A faint at the turn's end by sand (201) or hail (258), which the other side calls (battle.md, A faint at the turn's
 # end); the player calling it is Steel and Ice, which neither hurts.
 SKIES = (("sand", 201), ("hail", 258))

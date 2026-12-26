@@ -374,16 +374,11 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 			}
 		}
 		// Speed Boost raises the holder's speed next, with no draw, below +6; not for one sent in during the
-		// turn, whose turn of arrival is the next (battle.md, Abilities). One switched in at the turn's start
-		// is not measured.
+		// turn, by a switch too: its first turn is the next (battle.md, Rough Skin and Speed Boost).
 		if (x.ability == Ability::SpeedBoost && x.hp > 0) {
-			if (state.turns != 0 && state.arrived[b] == state.turns) {
-				if (auto r = unmeasured(data,
-				    "battle: Speed Boost on the turn its holder switched in is not measured"); !r) {
-					return r;
-				}
-			}
-			if (x.stages[Speed] < kMaxStage && state.arrived[b] != state.turns + 1) {
+			// The trainer's reserve that comes in for its action has the next turn in `arrived` already (swapIn).
+			const std::uint32_t first = state.arrived[b] + (state.cameInTurn[b] ? 1u : 0u);
+			if (x.stages[Speed] < kMaxStage && first <= state.turns) {
 				++x.stages[Speed];
 			}
 		}

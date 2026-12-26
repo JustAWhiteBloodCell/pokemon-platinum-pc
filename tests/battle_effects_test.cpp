@@ -719,20 +719,6 @@ void imprison() {
 	PT_CHECK(saved && *saved == s);
 }
 
-// No Guard on either battler (battle.md, Abilities): every move hits, its accuracy draw still made: a wild
-// turn of two damaging moves draws 21 times, as when both hit.
-void noGuard() {
-	const Data d = data();
-	for (std::uint32_t seed = 0; seed < 200; ++seed) {
-		BattleState g = wild(seed);
-		g.battlers[1].moves = {33, 0, 0, 0};
-		g.battlers[1].pp = {35, 0, 0, 0};
-		g.battlers[seed % 2].ability = raw(Ability::NoGuard);
-		auto gt = step(g, {}, d);
-		PT_CHECK(gt && gt->actions[0].hit && (g.over || (gt->actions[1].hit && g.rng.state == after(seed, 21))));
-	}
-}
-
 int main() {
 	paralysis();
 	noGuard();
@@ -787,6 +773,7 @@ int main() {
 	naturalGift();
 	recoilFaint();
 	futureSightEnds();
+	speedBoostIn();
 	uTurnFaint();
 	shownAbility();
 	haltsKept();

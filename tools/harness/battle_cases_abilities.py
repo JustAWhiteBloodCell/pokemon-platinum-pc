@@ -619,12 +619,13 @@ CASES.update({
 LED = ({1: 22}, {1: 108}, {0: 22})
 
 # Trace (battle.md, Trace). `trace-in`: the player's Geodude comes in with it against a foe that holds each ability;
+# `boost-in`: it comes in with Speed Boost (battle.md, Rough Skin and Speed Boost).
 # `trace-set`: it is written at the first choice, so the turn's first pass finds it; `trace-foe`: the trainer's Pokémon
 # has it; `trace-next`: the foe's ability cannot be copied, then a foe with one that can comes in.
-TRACE = 36
+TRACE, SPEED_BOOST = 36, 3
 TRACED = {"static": STATIC, "drizzle": 2, "sand": 45, "intimidate": 22, "pressure": 46, "forewarn": 108, "frisk": 119,
           "mold": 104, "wonder": 25, "truant": 54, "slow": 112, "download": 88, "flower": 122, "levitate": LEVITATE,
-          "multitype": 121, "forecast": 59, "trace": TRACE}
+          "multitype": 121, "forecast": 59, "trace": TRACE, "boost": SPEED_BOOST}
 CASES.update({
 	**{f"trace-in-{name}-{k}": Case(PAIR, (0x61000000 + 0x3D4C5B7 * k + 0x51F2B3 * i) & 0xFFFFFFFF, None, 4,
 	                                {**FOE_HUGE, (1, 0x0C): u16(33) + u16(0), (1, 0x2C): bytes([35, 0]),
@@ -632,6 +633,10 @@ CASES.update({
 	                                switch="turn1", player_hp=(400, 400), mine=((GEODUDE, (SPLASH,), TRACE),),
 	                                flags=FLAG_ZERO)
 	   for i, (name, ability) in enumerate(TRACED.items()) for k in range(2)},
+	**{f"boost-in-{k}": Case(PAIR, (0x64000000 + 0x3D4C5B7 * k) & 0xFFFFFFFF, None, 4,
+	                         {**FOE_HUGE, (1, 0x0C): u16(33) + u16(0), (1, 0x2C): bytes([35, 0])},
+	                         switch="turn1", player_hp=(400, 400), mine=((GEODUDE, (SPLASH,), SPEED_BOOST),),
+	                         flags=FLAG_ZERO) for k in range(3)},
 	**{f"trace-{who}-{name}-{k}": Case(TRAINER, (base + 0x3D4C5B7 * k + 0x51F2B3 * i) & 0xFFFFFFFF, None, 4,
 	                                   {**SEEN, **player_move(33), (side, ABILITY): bytes([TRACE]),
 	                                    (1 - side, ABILITY): bytes([TRACED[name]]), (1, 0x0C): u16(33) + u16(0),

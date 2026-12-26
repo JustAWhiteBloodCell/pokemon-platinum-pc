@@ -2063,10 +2063,9 @@ sand and Speed Boost first touch it at the end of its own first turn.
 |---|---|---|---|
 | outlast, 33: a loss on the one left standing, on either side, and the player's last falling to its poison | 103 of 103 turns | 25 of 51 | 8 of 37 |
 | counts, 56: each count, over the player's knock-out by a wild foe | 490 of 490 | 423 of 438 | 195 of 244 |
-| atend, 20: a bad poison, Speed Boost, and a foe that its poison takes after the player's fell | 52 of 54 | 4 of 24 | 6 of 22 |
+| atend, 20: a bad poison, Speed Boost, and a foe that its poison takes after the player's fell | 58 of 58 | 4 of 24 | 6 of 22 |
 
 - A case stops at a turn it cannot go on from, so a wrong rule plays fewer turns.
-- Atend's other two turns are refused (Speed Boost, below).
 - Records made before these did not show the rule: in none of them did the one left standing have a loss to take.
   All of the older single-battle records were played again; five turns came out otherwise, each recorded in the middle
   of a level gained.
@@ -2852,13 +2851,21 @@ No draw for either.
 | Ability | Rule | Refused |
 |---|---|---|
 | **Rough Skin** (24) | after a hit with a move that touches lands on its holder and deals damage, the toucher, standing and without Magic Guard, loses an eighth of its maximum HP (at least 1) (`~/pt-explainer/out/story-batch4-league-225-227.txt`) | a toucher it would knock out |
-| **Speed Boost** (3) | at each turn's end, after Ingrain's heal, its standing holder's speed rises by 1, not past +6; not for one sent in during the turn (`~/pt-explainer/out/story-batch2-a.txt`) | one switched in at the turn's start |
+| **Speed Boost** (3) | at each turn's end, after Ingrain's heal, its standing holder's speed rises by 1, not past +6; not on the turn its holder is switched in, by either side (`~/pt-explainer/out/story-batch2-a.txt`) | |
 
 `confirmed` by `battle_turns.py`'s marsh cases, the wild Starly or the player's battler with either against Tackle, and
 Rough Skin against ThunderShock, which does not touch: 15 cases, 75 of 75 turns the same; without both, 24 of 35.
 
-A trainer's holder sent in after a faint has its first rise at the end of its own first turn (atend-next-boost, 2 cases;
-in play the engine gives the rise and still reports the turn as not measured).
+When its holder comes in:
+
+| Way in | First rise | Cases |
+|---|---|---|
+| the player's switch by choice | at the end of the next turn, `confirmed` | boost-in, 3; trace-in-boost, 2, where Trace copies it as its holder comes in |
+| the trainer's switch out | at the end of the next turn, `confirmed` | boost-trainer, 4, of which two switch |
+| the trainer's next after a faint | at the end of its own first turn, `confirmed` | atend-next-boost, 2 |
+
+The engine plays all 11 cases the same, 52 of 52 turns; with a rise on the turn of the switch, 26 of 33 (a case stops at its
+first turn that differs).
 
 **Not measured:** a toucher fainting from Rough Skin.
 
@@ -2997,8 +3004,8 @@ battles: passes. The pass goes over the battlers in the order of the last sort b
 | one | that one, with no draw |
 | none | nothing; it keeps Trace, and each later pass tries again |
 
-- Trace, Forecast and Multitype cannot be copied. Each of the fourteen others tried was: Static, Drizzle, Sand Stream,
-  Intimidate, Pressure, Forewarn, Frisk, Mold Breaker, Wonder Guard, Truant, Slow Start, Download, Flower Gift, Levitate.
+- Trace, Forecast and Multitype cannot be copied. Each of the fifteen others tried was: Static, Drizzle, Sand Stream,
+  Intimidate, Pressure, Forewarn, Frisk, Mold Breaker, Wonder Guard, Truant, Slow Start, Download, Flower Gift, Levitate, Speed Boost.
 - As one copies, the pass stops there and begins again with the first battler, so the draws up to it are made twice. With
   Trace at both of the player's battlers it begins again twice.
 - The copied ability then acts as if its holder had just come in: a copied Intimidate lowers both foes' Attack.

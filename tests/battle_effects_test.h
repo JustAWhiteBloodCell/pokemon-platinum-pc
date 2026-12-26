@@ -53,6 +53,8 @@ void freezing();
 void wrapAndBind();
 void recoilFaint();
 void futureSightEnds();
+void speedBoostIn();
+void noGuard();
 void uTurnFaint();
 void lastMoveEnds();
 void thickFat();
