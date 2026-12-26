@@ -384,6 +384,7 @@ formats::Save Game::liveSave() const {
 	s.journal.front() = scripts_.journal;
 	s.dexGiven = scripts_.dexGiven ? 1 : 0;
 	s.runningShoes = scripts_.runningShoes ? 1 : 0;
+	s.poisonSteps = scripts_.poisonSteps;
 	s.dexGenders = scripts_.dexGenders ? 1 : 0;
 	s.dexLanguages = scripts_.dexLanguages ? 1 : 0;
 	s.dexNational = scripts_.section7Mark;
@@ -477,6 +478,7 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.journal.front() = scripts_.journal;
 	s.dexGiven = scripts_.dexGiven ? 1 : 0;
 	s.runningShoes = scripts_.runningShoes ? 1 : 0;
+	s.poisonSteps = scripts_.poisonSteps;
 	s.dexGenders = scripts_.dexGenders ? 1 : 0;
 	s.dexLanguages = scripts_.dexLanguages ? 1 : 0;
 	s.dexNational = scripts_.section7Mark;

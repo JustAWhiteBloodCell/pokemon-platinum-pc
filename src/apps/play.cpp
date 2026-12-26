@@ -615,6 +615,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.dexSeen = save.dexSeen;
 	options.scripts.dexGiven = save.dexGiven != 0;
 	options.scripts.runningShoes = save.runningShoes != 0;
+	options.scripts.poisonSteps = std::min(save.poisonSteps, script::kPoisonStepsTop);
 	options.scripts.dexGenders = save.dexGenders != 0;
 	options.scripts.dexLanguages = save.dexLanguages != 0;
 	options.scripts.section7Mark = save.dexNational;

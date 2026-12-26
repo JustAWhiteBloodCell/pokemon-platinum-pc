@@ -284,6 +284,7 @@ Section 6.
 | 0x12EA | | CONTINUE compares it with its zone's and calls the game's error routine when they differ | the explainer's reading (`likely`) | |
 | 0x130C | 2 | Section 6 + 0x8C, the bike's gear: 0 steady, 1 speeding up; a new B press on the bike switches it | `confirmed` in RAM (field-movement.md, The bicycle) | |
 | 0x130E | 2 | The running shoes, 1 once given (section 6 + 0x8E; script-commands/300-399.md, Commands 345 and 346) | `confirmed` in RAM by `tools/harness/script_shoes.py`; not changed in a save file and loaded | reads it and writes it back |
+| 0x1314 | 2 | Section 6 + 0x94: the field poison's step count, 0 to 3 ([field-movement.md](field-movement.md#poison)) | `confirmed` in RAM by `tools/harness/script_poison_count.py`; not changed in a save file and loaded | reads it and writes it back |
 
 ### Pokédex
 

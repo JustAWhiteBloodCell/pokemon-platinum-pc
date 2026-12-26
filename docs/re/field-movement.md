@@ -1196,8 +1196,8 @@ fresh load.
 | The member at the end loses friendship by its band: 100 became 95, 200 became 190, and 3 became 0 (event 7, the same numbers as a faint far above's, battle.md, Friendship) |
 
 The explainer's reading, `likely`, not run:
-- The count is a saved u16 in the field block (0x0203A790, then 0x0203A78C), cut to 0-3 after each step. It counts
-  every step, poisoned or not, and nothing here clears it. No generator is drawn.
+- The routines that read and keep the count are at 0x0203A790 and 0x0203A78C. It counts every step, poisoned or not,
+  and nothing here clears it. No generator is drawn.
 - The step that starts 2003 runs nothing else of the chain: no Great Marsh step, egg step, repel step or encounter. A
   step that only hurts goes on through the chain.
 - 2003 holds the people, calls 503 for each party place and shows message 213:66 with the member's name for each it
@@ -1215,8 +1215,12 @@ The picture's shake on such a step: `confirmed` by `tools/harness/poison_shake.p
 | Shift, a frame each | 1, 0, 2, 0, 3, 0, 2, 0 and 1 pixels |
 | The field | does not wait for it |
 
-Play keeps the count in the script state (`ScriptState::poisonSteps`) and runs the rule in `sim::poison::step`; the
-shake is drawn (`apps::poisonShake`) and sound 1552 played, and the count is not yet written to a save's field block (O200).
+**The count** is a u16 of the save's section 6, at + 0x94. `confirmed` by `tools/harness/script_poison_count.py`: it goes
+up by 1 a step and round from 3 to 0, the HP falls on the steps that bring it to 0, and with 3, 2, 1 or 0 written there
+the first HP falls on step 1, 2, 3 or 4.
+
+Play keeps the count in the script state (`ScriptState::poisonSteps`), reads it from a save and writes it back, and
+runs the rule in `sim::poison::step`; the shake is drawn (`apps::poisonShake`) and sound 1552 played.
 
 ## Friendship by walking
 
