@@ -189,7 +189,7 @@ void distortionHop(const rom::Image &image, const apps::PlayOptions &base) {
 	}
 	std::printf("play_test: zone 573's hop: leapt at %d, on (%d, %d) at %d, a script at %d, 0x4055 = %d\n", leapt,
 				g.state().x, g.state().z, landed, scene, script::variable(g.scripts(), kProgress).value_or(0));
-	PT_CHECK(leapt >= 0 && landed - leapt == 23 && g.state().x == kX && scene >= landed);
+	PT_CHECK(leapt >= 0 && landed - leapt == sim::distortion::kHopFrames && g.state().x == kX && scene >= landed);
 }
 
 // Giratina's battle to the way out (distortion-world.md, Listed people at a field start): in 582 with 0x4055 at 13,

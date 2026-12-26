@@ -326,11 +326,10 @@ Also `likely` from the explainer, not run:
 - Only the player jumps: people never enter a ledge tile.
 - On landing the game starts a dust effect unless the tile is grass, water or similar, and a grass rustle on grass.
 - The bike's hop over behaviours 0x5A-0x5D moves three tiles in 48 frames, with only the landing's sound; the explainer
-  reads that a walker hops them too.
+  reads that a walker hops them too. On foot `confirmed` ([distortion-world.md](distortion-world.md), The hop on
+  0x5A-0x5D).
 
-Those hop tiles, with bit 15 set, are only in grids 269-275 of zones 573-579, whose headers lack the bike bit. A warp
-there by command 190 left the player standing still, off the asked tile, and not moving with the pad, so the hop is
-not run.
+Those hop tiles, with bit 15 set, are only in grids 269-275 of zones 573-579, whose headers lack the bike bit.
 
 In the engine (`scripts/field/step.lua`, `Motion::Jump`):
 - a ledge for the faced direction gives the jump, two tiles (`kLedgeTiles`) in `FRAMES.jump`, before the test for a

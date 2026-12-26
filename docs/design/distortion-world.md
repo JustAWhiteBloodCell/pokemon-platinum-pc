@@ -66,7 +66,7 @@ Each is a function of the state, the input and the ROM's tables, in `distortion:
   region of the same face. `behaviour(...)` gives the cell's low byte.
 - `walk(state, input)`: in planes 2-5 the step itself, with the normal walk's timings (a turn, a walk, a run with the
   running shoes, a bump) and the hop on 0x5A-0x5D (`Motion::Leap`, 3 tiles); play calls it in place of `Field::step`.
-  In plane 1 the normal step runs; the hop there is not made yet.
+  In plane 1 the normal step runs, with its own hop.
 - `press(state, direction)`: before the step, on a decision frame with a direction held: a transition on the
   player's tile whose key is the direction starts `turn` and uses up the press. (The press sequences of zones 577 and
   579 are not built.)
@@ -97,8 +97,9 @@ next routine in this frame), later (the next routine next frame) or done (the ne
 | 15, 16 | show and hide 582's groups of floors on their frames: 269 and 341 in all | as in the harness |
 | 4, 10 | the wall walks, started by `wallPress`: the frames, the zone on the frame after the mid target, the tile move and plane at the end; then op 10's walks as a movement list for the field, and op 4's three slides played in the op (`wallSlides`: a tile toward -x at frames 0, 2 and 6, facing right; the field's lists have no slide) | both |
 
-An op not built fails with its number, so play stops plainly rather than going on wrong. Every frame count is the
-explainer's reading, not measured; ops 13's and 14's are taken as op 12's (a guess), and the hop's as the walk's 23.
+An op not built fails with its number, so play stops plainly rather than going on wrong. The frame counts are the
+explainer's reading, but for those the harness has measured (`distortion_scenes.py`, `distortion_planes.py`): ops 0, 1,
+11, 12, 13 and 14 and the hop.
 
 ## Lifts
 
@@ -142,10 +143,10 @@ not a warp.
 
 The hop on 0x5A-0x5D in plane 1 is in the walk's rules (`scripts/field/step.lua`): with the rules' input
 `distortion` (1 in zones 573-583, `kFirstZone` to `kLastZone`), a walker facing such a tile the way it names leaps
-3 tiles over it, blocked or not, as `Motion::Leap` in 23 frames (planes 2-5's `kHopFrames`). `play_test`
+3 tiles over it, blocked or not, as `Motion::Leap` in 47 frames (planes 2-5's `kHopFrames`). `play_test`
 (`distortionHop`) hops from grid (19, 39) of zone 573 over (19, 40) and (19, 41) to (19, 42), the zone's first
-trigger, landing 23 frames after the hop starts, and the trigger's script starts the next frame. The game's hop is not
-run in the harness (re, Harness checks c). Zone 573's map has ground heights on only 111 of its tiles, so the player's height
+trigger, landing 47 frames after the hop starts, and the trigger's script starts the next frame. The game's takes 48
+frames there too (`tools/harness/distortion_planes.py`). Zone 573's map has ground heights on only 111 of its tiles, so the player's height
 there, which the triggers compare, is also open (asked of the explainer).
 
 `play_test` checks zone 581's trigger in play: with 0x4055 at 8, a step onto grid (10, 44) starts script 4 and, when

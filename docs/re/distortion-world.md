@@ -152,7 +152,9 @@ made.
 
 ## Planes
 
-The player's plane is bits 8-12 of a word of the player's record. `likely` for this table and the two lines below it:
+The player's plane is bits 8-12 of the first word of the player's own structure (not of the map object's record), a bit
+each: plane n is bit 7 + n. `confirmed` for planes 2 to 5 by `tools/harness/distortion_planes.py`; `likely` for the
+rest of this table and the two lines below it:
 
 | Plane | Surface |
 |---|---|
@@ -164,7 +166,8 @@ The player's plane is bits 8-12 of a word of the player's record. `likely` for t
 - A region's face f gives plane f + 2; no region gives plane 1.
 - The current region's index is saved in the kind-9 save data, bits 25-28 of its first word.
 
-The next tile of a step, by plane (`likely`; directions 0 up, 1 down, 2 left, 3 right):
+The next tile of a step, by plane (`likely`; `confirmed` by `tools/harness/distortion_planes.py`, 16 frames a
+tile, for up and right on planes 3 and 4 and up and left on plane 5; directions 0 up, 1 down, 2 left, 3 right):
 
 | Plane | Up | Down | Left | Right |
 |---|---|---|---|---|
@@ -205,7 +208,13 @@ Standing on a transition's tile and pressing its key:
 3. The press is used up: no step follows (`likely`).
 
 A step is 2 frames, so a turn takes 32 frames (`confirmed` by `tools/harness/distortion_scenes.py`, 574's onto the
-wall).
+wall). `confirmed` by `tools/harness/distortion_planes.py` for two of zone 575's, floor to
+wall and wall to floor, and two of 577's, floor to the other wall and wall to ceiling:
+
+| Checked | Holds |
+|---|---|
+| The move | 16 even parts, one each second frame |
+| At the end | the record's tile and plane; in 575 sound 0x647, no other |
 
 ## Step triggers and sequences
 
@@ -642,12 +651,21 @@ In the Distortion World the walk turns the bike's ramp flag into action 0x75.
 | 0x5C | left |
 | 0x5D | right |
 
-Action 0x75: a hop of 0x2000 in every second frame for 48 frames, 3 tiles, with no sound (`likely`; op 0's same action
-takes 48, `confirmed`).
+Action 0x75: a hop of 0x2000 in every second frame for 48 frames, 3 tiles. `confirmed` by
+`tools/harness/distortion_planes.py`, over 575's 0x5B down and 0x5A up, on a region's floor (the walk to
+them is over moving platforms, so the check moves the player to the tile before them), and over 573's 0x5B on the normal
+map:
+
+| Checked | Holds |
+|---|---|
+| The move | 24 even parts, one each second frame |
+| The player is drawn raised, in pixels, part by part | 4, 6, 6, 8, 10, 10, 11, 12, 12, 12, 12, 12, 11, 11, 10, 9, 9, 8, 8, 6, 4, 4, 0, 0 |
+| Sound | 0x647 as it lands; none at the start |
 
 ## Harness checks
 
-Not run yet, but for the lift (Lifts). Each starts from the story's way in: zone 221's own tail (800, 161, 808 1 and
+Run by `tools/harness/distortion_planes.py`: a's plane bits, not its region bits; b on four transitions; c in 575, and in
+573 on the normal map. Not run: d and e. Each starts from the story's way in: zone 221's own tail (800, 161, 808 1 and
 190 into 573), as `tools/harness/distortion_lift.py` runs it from the test-bed script.
 
 a. In zone 575, the plane bits and region bits on the floors: plane 2, a region 0-3.

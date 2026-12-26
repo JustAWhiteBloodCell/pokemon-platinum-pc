@@ -38,9 +38,9 @@ local DOOR = 0x69
 local LEDGES = { [0x3A] = UP, [0x3B] = DOWN, [0x39] = LEFT, [0x38] = RIGHT }  -- behaviour -> the way it is jumped
 local LEDGE_TILES = 2  -- tiles a jump moves
 -- The Distortion World's hop (distortion-world.md, The hop on 0x5A-0x5D; input distortion): facing such a tile the
--- way it names, the player leaps 3 tiles over it, blocked or not, in 24 frames (sim::distortion's kHopFrames).
+-- way it names, the player leaps 3 tiles over it, blocked or not, in 48 frames (sim::distortion's kHopFrames).
 local HOPS = { [0x5A] = UP, [0x5B] = DOWN, [0x5C] = LEFT, [0x5D] = RIGHT }
-local HOP_TILES, HOP_FRAMES = 3, 23
+local HOP_TILES, HOP_FRAMES = 3, 47
 -- Tiles a walker enters and the bike bumps into: deep grass (3) and the mud of 0xA4-0xA7 (field-movement.md, The
 -- bicycle: confirmed for 3 and 0xA4, the rest the explainer's reading).
 local NO_BIKE = { [0x03] = true, [0xA4] = true, [0xA5] = true, [0xA6] = true, [0xA7] = true }
