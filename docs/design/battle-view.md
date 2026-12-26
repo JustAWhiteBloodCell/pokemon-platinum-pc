@@ -751,6 +751,72 @@ game is not measured here. The partner's name is in no line yet: the opening and
 double battle (O84). `battle_screen_test` runs Jubilife's multi battle (partner 613 against 414 and 415) from a
 script in play with A at each menu: the partner is never asked, the player's Turtwig wins and both prizes are paid.
 
+**Stat changes** (`battle_screen_stages.cpp`; `sim::battle::StageNote` says what each action did). Entries of bank 368, the
+first for the player's battler, + 1 a wild one's, + 2 a trainer's; the stat's name is bank 551's, by its number.
+
+| What happens | Line | When |
+|---|---|---|
+| A stage rises, by 2 or more | 750, 753 | after the move's animation, or after a hit's effectiveness line: sequence 2059 as the stage changes, the line 86 frames after it |
+| A stage falls, by 2 or more | 762, 765 | the same, with sequence 2058 |
+| The move's second stage at the same battler | the same | right after the first line, without a sound |
+| It will not go higher, lower | 142, 145 | straight after the "used" line, with no animation of the move |
+| Neither of a move's two stages will | 768, 771 | the same |
+| Kept by Clear Body or White Smoke; by Hyper Cutter | 669; 704 | the same; of two stages, one line |
+
+- The line goes by what the move asks: 765 for a fall of 2 with only one stage left.
+- Of two stages that fall, a first that stays has its line before the animation, and the second then falls; a second
+  that stays has none. Of two that rise, one at the limit has none.
+- A chance after a hit that finds the stage at its limit or kept has no line, nor has a user's own fall at the lowest.
+- With the battle scene off there is no sound and no wait: the line comes at once.
+- In a double battle each target's lines stand at its place among the targets, the kept one's too.
+- Intimidate, as its battler has come in: sequence 2058, and the line 86 frames after it, for each foe, the fastest first;
+  or the keeping one's line alone. Seven entries for each, by whose ability it is and at whom: player's at player's side, at a
+  wild one, at a trainer's; a wild one's at the player's, at a wild one; a trainer's at the player's, at a trainer's. They are
+  662-668 for the fall and 727-733 for the kept one, whose holder is named first.
+
+Evidence: `tools/harness/view_battle_stages.py` (single, a case each) and `battle_doubles.py` with `PT_DOUBLES_LINES=1`
+(the double's order, and Intimidate at a switch: 664 and 732 for all three abilities). One run each: `likely`. The other
+entries of the seven are `likely` too, read from the bank. `guess`: Intimidate's lines as a battle opens and after a faint, taken
+as at a switch. Not told: Intimidate of one that a move brings in (O164), and one that takes Attack from -5 to -6 as it
+comes in after a faint, which our screen sees only when it is at -6.
+
+**The lines of a battle, said and not said.** Bank 368 of `msgdata/pl_msg.narc`, the first entry of each; a line about a
+battler takes + 1 for a wild one, + 2 for a trainer's. The entries not said yet are `likely`: read from the bank, not seen
+in the running game but where the last column says so. "Known" is what the engine keeps of the turn for the screen
+(`sim::battle::Turn`): with no there, the engine must note it first.
+
+| What | Entries | Said | Known |
+|---|---|---|---|
+| A miss, no effect by type, a critical hit, not very and super effective | 12, 27, 774, 779, 780 | yes | yes |
+| A faint, experience, a level, a move learnt | 30, 1 and 2, 3, 4 | yes | yes |
+| The first turn of Fly, Dig, Dive, Bounce, Shadow Force, SolarBeam | 223, 226, 229, 232, 1082, 214 | yes | yes |
+| The same of Razor Wind, Skull Bash, Sky Attack | 211, 217, 220 | no | yes |
+| The turn's end: weather goes on or stops, sand and hail hurt | 801, 805, 808, 811; 803, 806, 809, 812; 285 | yes | yes |
+| The turn's end: poison, a burn, a curse, Leech Seed, a hold and its end, Perish Song's count | 73, 95, 424, 296, 262, 265, 439 | yes | yes |
+| The turn's end: Aqua Ring, Ingrain, Wish, Dry Skin | 1030, 539, 533, 635, 1090 | yes | yes |
+| A berry that heals | 908 | yes | yes |
+| A stage that rises, falls, goes no further, or is kept by an ability | 750-773, 142, 145, 664, 669, 704, 732 | yes | yes |
+| A one-hit knock-out | 775 | no | yes, by the move |
+| How often a move of several strikes hit | 46 | no | yes |
+| Recoil; a drain | 279; 82 | no | yes |
+| Asleep, paralysed, frozen, in love, in confusion, flinching, loafing as its move comes; a turn of recharging | 299, 130, 111, 165 and 172, 150 and 797, 181, 832, 360 | no: the battler's turn passes with no word | yes |
+| Falls asleep, is poisoned (badly), burned, paralysed, frozen, confused | 47, 63 (79), 85, 120, 101, 156 | no | that it did, not which |
+| Is so already; is not affected | 57, 76, 98, 133, 159; 60 | no | no |
+| Wakes, thaws, leaves confusion | 302, 114, 153 | no | no |
+| Cured by an ability, by a held item | 740, 717; 875-893 | no | no |
+| Weather begins, by a move; by an ability | 799, 804, 807, 810; 619, 695, 698, 701 | no | no |
+| Leech Seed planted; a curse laid; a hold begins | 290; 417; 235-255 | no | no |
+| Reflect and Light Screen, Safeguard, Mist begin; end | 190-196, 198, 271; 148, 203, 288 | no | no |
+| Protected by Protect, Mist, Safeguard | 15, 273, 200 | no | in part: Protect |
+| A move fails; has no target | 796, 795; 1234 | no: 12 for a failure | no |
+| Disable, Taunt, Torment, Encore land, and bar a move | 366, 500, 494, 372; 609, 613, 612 | no | the bar alone |
+| Spikes, Toxic Spikes, Stealth Rock laid; they hurt | 427, 1063, 1077; 429, 1079 | no | no |
+| A substitute made, hit, gone | 348, 354, 357 | no | no |
+| Water Absorb and Volt Absorb heal | 635 | no | yes |
+| An ability shown as its battler comes in: Pressure, Mold Breaker, Frisk, Anticipation, Forewarn, Trace | 1238 (the first two not measured), 1118, 1106, 1109, 679 | no | Trace no, the others in part (`shownAbility`) |
+| Static and its like at a touch; Rough Skin and Aftermath | 123, 66, 88, 707, 50; 672, 1099 | no | that a status came |
+| An item used by the player or a trainer | 1206, 1207-1214 | no | yes |
+
 **Not drawn yet** (O41): the particles; after a catch, the ball's fading, the jingle (sequence 0x467 in the game), the
-Pokédex line (871) and page and the nickname question; stat changes, the stats and moves a level brings, the fainted Pokémon's drop (it stays until the end), the
+Pokédex line (871) and page and the nickname question; the stats and moves a level brings, the fainted Pokémon's drop (it stays until the end), the
 party's DS list in battle, a multi battle's opening and the bob.

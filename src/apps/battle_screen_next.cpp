@@ -2,6 +2,7 @@
 
 #include "apps/battle_screen.h"
 #include "apps/battle_screen_parts.h"
+#include "apps/battle_screen_stages.h"
 
 #include <algorithm>
 #include <utility>
@@ -258,6 +259,11 @@ void playComers(DoubleScreen &screen, const BattleState &after, const BattleText
 		screen.nextFoes[place].letters = pacing.letter * lettersOf(text, kBattleBank, kSentOut, {names[0].size(), names[1].size(), name, 0});
 		said.frames = said.out = screen.nextFoes[place].letters + toNext;
 		screen.beats.push_back(said);
+	}
+	StageTeller teller = tellerOf(screen, text, pacing);
+	teller.who = [&after](std::uint8_t b) -> const Battler & { return after.battlers[b & 3]; };
+	for (const std::uint8_t b : screen.comers) {
+		tellIntimidate(teller, b, foesBySpeed(after, b), after);
 	}
 	screen.comers.clear();
 }

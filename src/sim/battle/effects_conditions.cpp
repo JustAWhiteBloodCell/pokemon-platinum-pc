@@ -110,14 +110,20 @@ Result<void> changeStats(Context &c, const StatChange change) {
 		if (a.hit && !failed) {
 			// Each stage on its own: one at the limit does not stop the other (battle.md, Stat-stage moves).
 			for (const Stage st : {change.stage, change.also}) {
+				if (st == Hp || misted) {
+					continue;
+				}
 				// one kept by its ability: the move still lands, with the same draws after
-				const bool kept = st == Hp || misted || (!change.self && change.amount < 0 && keptByAbility(whose, st));
-				if (!kept) {
-					std::uint8_t &stage = whose.stages[st];
-					stage = static_cast<std::uint8_t>(std::clamp<int>(stage + change.amount, kMinStage, kMaxStage));
+				const bool kept = !change.self && change.amount < 0 && keptByAbility(whose, st);
+				// Of two stages only a first that would fall is told to stay (battle-view.md, Stat changes).
+				const bool told = change.also == Hp || (st == change.stage && change.amount < 0);
+				if ((kept || !moveStage(s, a, targets[i], st, change.amount)) && told) {
+					a.stages.push_back({kept ? StageNote::Kind::Kept : StageNote::Kind::Limit, targets[i], st, change.amount});
 				}
 			}
 			pass(s);
+		} else if (a.hit && !gated) {
+			a.stages.push_back({StageNote::Kind::BothLimit, targets[i], change.stage, change.amount});
 		}
 		c.turn.actions.push_back(a);
 	}
@@ -454,7 +460,6 @@ Result<void> playMetronome(Context &c) {
 // added counted.
 Result<void> playStockpile(Context &c) {
 	BattleState &s = c.state;
-	Battler &self = s.battlers[c.who];
 	Action a = actionOf(c, c.who);
 	a.hit = s.stockpile[c.who] < kStockpileMost;
 	if (a.hit) {
@@ -462,10 +467,7 @@ Result<void> playStockpile(Context &c) {
 		pass(s);
 		for (const auto &[stat, added] : {std::pair{Defence, &s.piledDefence[c.who]},
 		                                  std::pair{SpDefence, &s.piledSpDefence[c.who]}}) {
-			if (std::uint8_t &stage = self.stages[stat]; stage != kMaxStage) {
-				++stage;
-				++*added;
-			}
+			*added = static_cast<std::uint8_t>(*added + (moveStage(s, a, c.who, stat, 1) ? 1 : 0));
 		}
 	}
 	c.turn.actions.push_back(a);

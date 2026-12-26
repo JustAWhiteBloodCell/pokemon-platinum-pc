@@ -15,6 +15,7 @@
 #include "sim/options.h"
 
 #include "apps/battle_screen_parts.h"
+#include "apps/battle_screen_stages.h"
 
 namespace pt::apps {
 
@@ -28,11 +29,6 @@ constexpr std::uint16_t kBothFoes = 0x04;
 Beat doubleLine(const DoubleScreen &screen, const BattleText &text, const Pacing &pacing, std::uint16_t bank,
 				std::uint16_t entry, std::uint8_t battler, std::uint32_t after) {
 	return line(text, pacing, bank, entry, battler, after, battlerName(screen.shown.battlers[battler & 3], text).size());
-}
-
-// A double battle against a trainer: the player's form for 0 and 2, the trainer's for 1 and 3.
-std::uint16_t doubleForm(sim::battle::Kind kind, std::uint8_t battler) {
-	return battler % 2 == 0 ? 0 : kind == sim::battle::Kind::Wild ? 1 : 2;
 }
 
 // The lines of a bench member's part of the experience: it has no bar. `risen` counts its levels over the turn.
@@ -176,6 +172,7 @@ private:
 		comesIn(b, in);
 		sendOwn(screen_, b, in, kOutLettersToTurn, text, pacing);
 		screen_.beats.push_back(ownPart(b, OwnSwitch::Part::None));
+		tellIntimidate(tellerOf(screen_, text, pacing), b, foesBySpeed(before_, b), before_);
 	}
 	// `state` has the newcomer out.
 	void foeSwitches(const BattleState &state, std::uint8_t b, const BattleText &text, const Pacing &pacing) {
@@ -197,6 +194,7 @@ private:
 		out.frames = out.out = out.out + kNextLettersToOpen + kNextOpenToMenu + cryWait(pacing, in.species, b);
 		screen_.beats.push_back(out);
 		screen_.beats.push_back({.kind = Beat::Kind::NextFoe, .side = b, .number = Beat::kSwitchEnds});
+		tellIntimidate(tellerOf(screen_, text, pacing), b, foesBySpeed(before_, b), before_);
 	}
 	void comesIn(std::uint8_t battler, const Battler &in) {
 		screen_.beats.push_back({.kind = Beat::Kind::Enter, .side = battler, .number = static_cast<std::uint32_t>(screen_.entering.size())});
@@ -313,6 +311,7 @@ MessageBuffers battle_parts::doubleOpeningNames(const DoubleScreen &screen, std:
 void playDoubleOpening(DoubleScreen &screen, const std::vector<Battler> &party, const BattleText &text, const Pacing &pacing) {
 	if (screen.shown.kind == sim::battle::Kind::Wild) {
 		playPairOpening(screen, text, pacing);
+		tellIntimidates(tellerOf(screen, text, pacing), screen.shown);
 		return;
 	}
 	const bool two = screen.shown.twoTrainers, named = !screen.trainerNames[0][1].empty();
@@ -344,6 +343,7 @@ void playDoubleOpening(DoubleScreen &screen, const std::vector<Battler> &party, 
 	} else {
 		screen.beats.push_back(wait(menu));
 	}
+	tellIntimidates(tellerOf(screen, text, pacing), screen.shown);
 }
 
 void showDrain(DoubleScreen &screen, const DrainClock &clock) {
@@ -620,6 +620,8 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		}
 	};
 	std::optional<std::uint8_t> lastUser;
+	const StageTeller teller = tellerOf(screen, text, pacing);
+	bool waits = false;  // the move's animation, for a stage that moves
 	for (std::size_t i = 0; i < turn.actions.size(); ++i) {
 		const sim::battle::Action &action = turn.actions[i];
 		const std::uint8_t self = action.battler & 3, other = action.target & 3;
@@ -645,10 +647,12 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 			const bool lands = std::ranges::any_of(turn.actions, [&](const sim::battle::Action &a) {
 				return a.battler == action.battler && a.hit && factorOf(a) != 0;
 			});
+			// As in a single battle, one that first finds a stage at its limit or kept is not animated yet.
+			waits = tellsFirst(std::span(turn.actions).subspan(i));
 			const Beat used = doubleLine(screen, text, pacing, kMoveUseMessages,
 										 static_cast<std::uint16_t>(3 * action.move + form(self)), self,
-										 lands ? usedHold(pacing, data, action.move) : pacing.statusNoScene);
-			playUsed(screen.beats, used, lands ? heard : MoveSoundList{}, cryOf(screen.shown.battlers[self]), self);
+										 lands && !waits ? usedHold(pacing, data, action.move) : pacing.statusNoScene);
+			playUsed(screen.beats, used, lands && !waits ? heard : MoveSoundList{}, cryOf(screen.shown.battlers[self]), self);
 			if (twoTurn != nullptr) {
 				playBack(screen.beats, lands && !heard.empty(), self);
 			}
@@ -677,6 +681,9 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		} else if (factor < 100 && action.damage > 0) {
 			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank, kNotVery, other, pacing.hold));
 		}
+		tellStages(teller, action, waits, [&] {
+			playUsed(screen.beats, wait(usedHold(pacing, data, action.move)), heard, cryOf(screen.shown.battlers[self]), self);
+		});
 		eat(self);
 		eat(other);
 		if (action.damage > 0 && hp[other] == 0) {
@@ -762,8 +769,8 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		}
 		for (const std::uint8_t b : {std::uint8_t{1}, std::uint8_t{3}}) {
 			// A foe behind this one is still down as this one's row shows.
-			const std::array<bool, 2> waits{false, b == 1 && falls[3]};
-			screen.nextFoes[b / 2u] = {.row = rowOfTwo({&*after, waits[1] ? &before : &*after}, waits, screen.foeParty),
+			const std::array<bool, 2> down{false, b == 1 && falls[3]};
+			screen.nextFoes[b / 2u] = {.row = rowOfTwo({&*after, down[1] ? &before : &*after}, down, screen.foeParty),
 									   .battler = b, .ofFour = true};
 		}
 		settleAway(screen.beats, screen.away, *after, data);

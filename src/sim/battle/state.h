@@ -383,6 +383,17 @@ struct TurnInput {
 };
 
 // One move as it was played, in order: one per target it reached.
+// What a move or an ability did to a battler's stage, for the screen's lines (battle-view.md, Stat changes).
+struct StageNote {
+	// Limit: it was at its highest or lowest. BothLimit: so were both the move changes, told as one. Kept: by its ability.
+	enum class Kind : std::uint8_t { Moved, Limit, BothLimit, Kept };
+	Kind kind = Kind::Moved;
+	std::uint8_t battler = 0;
+	std::uint8_t stage = 0;   // a Stage
+	std::int8_t amount = 0;   // as the move asks, though less may be left to go
+	bool operator==(const StageNote &) const = default;
+};
+
 struct Action {
 	std::uint8_t battler = 0, slot = 0, target = 1;
 	std::uint16_t move = 0;
@@ -398,6 +409,7 @@ struct Action {
 	std::uint8_t strikes = 0;      // the strikes that landed, for a multi-hit move
 	std::uint16_t recoiled = 0;    // HP the user lost to recoil or its Curse (battle-moves.md, Recoil; Curse)
 	std::uint16_t absorbed = 0;    // HP the target regained by Water Absorb or Volt Absorb (battle.md)
+	std::vector<StageNote> stages{};  // in order
 	bool operator==(const Action &) const = default;
 };
 

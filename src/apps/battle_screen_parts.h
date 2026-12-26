@@ -149,6 +149,11 @@ inline std::uint16_t formOf(std::uint8_t side, const BattleState &state) {
 	return side == 0 ? 0 : state.kind == sim::battle::Kind::Trainer ? 2 : 1;
 }
 
+// The same in a double battle: the player's form for 0 and 2.
+inline std::uint16_t doubleForm(sim::battle::Kind kind, std::uint8_t battler) {
+	return battler % 2 == 0 ? 0 : kind == sim::battle::Kind::Wild ? 1 : 2;
+}
+
 inline std::array<std::uint8_t, 4> rgba(std::uint16_t c) {
 	const auto five = [&](int shift) { return static_cast<std::uint8_t>((c >> shift & 31) << 3 | (c >> shift & 31) >> 2); };
 	return {five(0), five(5), five(10), 255};
@@ -513,8 +518,11 @@ void drawStats(render::Picture &out, const std::deque<Beat> &beats, const Battle
 void playLearnt(std::deque<Beat> &beats, const sim::battle::Gain &gain, std::uint8_t level, std::uint8_t side,
 				std::size_t nameLength, std::uint8_t member, const BattleText &text, const Pacing &pacing);
 
-// A line's buffer 1: its item's or move's name, else its number.
+// A line's buffer 1: its item's, move's or stat's name and the like, else its number.
 std::vector<std::uint16_t> secondBuffer(const Beat &line, const BattleText &text);
+// Its buffers 2 and 3, where it has them: another battler, by `name`, and that one's ability or a stat's name.
+void laterBuffers(MessageBuffers &buffers, const Beat &line, const BattleText &text,
+				  const std::function<std::vector<std::uint16_t>(std::uint8_t)> &name);
 
 // A throw of bait or mud in the Great Marsh and what the wild Pokémon makes of it (battle.md, The Great Marsh's battle).
 void playMarshThrow(BattleScreen &screen, const sim::battle::Turn::Marsh &marsh, const BattleText &text,

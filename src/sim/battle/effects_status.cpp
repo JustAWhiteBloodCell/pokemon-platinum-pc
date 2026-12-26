@@ -133,9 +133,13 @@ bool chanceToFlinch(Lcg &rng, const Battler &user, const Battler &target, const 
 	       target.ability != Ability::InnerFocus;
 }
 
-Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target, const Move &move, bool misted) {
+Stage loweredBy(const Move &move) {
 	constexpr std::array<Stage, 6> stages{Attack, Defence, Speed, SpAttack, SpDefence, Accuracy};
-	const Stage stage = stages[static_cast<std::size_t>(move.effect - raw(Effect::LowerAttackChance))];
+	return stages[static_cast<std::size_t>(move.effect - raw(Effect::LowerAttackChance))];
+}
+
+Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target, const Move &move, bool misted) {
+	const Stage stage = loweredBy(move);
 	// The draw of a paralysis chance, before the target's HP is checked (battle-moves-2.md, Stat drops by
 	// chance).
 	if (!chancePasses(rng, user, move) || target.hp == 0 || misted || target.ability == Ability::ShieldDust) {
@@ -145,6 +149,17 @@ Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target, const
 		return false;
 	}
 	--target.stages[stage];
+	return true;
+}
+
+bool moveStage(BattleState &s, Action &a, std::uint8_t b, Stage stage, int amount) {
+	std::uint8_t &now = s.battlers[b].stages[stage];
+	const auto moved = static_cast<std::uint8_t>(std::clamp<int>(now + amount, kMinStage, kMaxStage));
+	if (moved == now) {
+		return false;
+	}
+	now = moved;
+	a.stages.push_back({.battler = b, .stage = stage, .amount = static_cast<std::int8_t>(amount)});
 	return true;
 }
 

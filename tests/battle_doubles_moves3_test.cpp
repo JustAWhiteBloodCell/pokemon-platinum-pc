@@ -221,25 +221,45 @@ void itemless() {
 }
 
 // Tickle (battle-moves.md, Tickle): the target's Attack and Defense one stage down each; with both at -6 it
-// fails.
+// fails. What it notes for the screen (battle-view.md, Stat changes): of the two, only a first that stays.
 void tickle() {
 	Data d = data();
 	constexpr std::uint16_t kTickleMove = 84;  // not the ROM's number
 	d.moves[kTickleMove] = mv(raw(Effect::Tickle), raw(MoveKind::Status), 0, raw(Target::Chosen));
-	const auto run = [&](std::uint8_t start) {
+	using Notes = std::vector<StageNote>;
+	using NoteKind = StageNote::Kind;
+	Notes noted;
+	const auto run = [&](std::uint8_t start, std::uint8_t defence, Ability ability = {}) {
+		noted.clear();
 		BattleState s = four(20, 10, 19, 9, 0x71C1);
+		s.battlers[1].ability = raw(ability);
 		s.battlers[0].moves = {kTickleMove, 0, 0, 0};
 		s.battlers[2].moves = {61, 0, 0, 0};
 		s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
-		s.battlers[1].stages[Attack] = s.battlers[1].stages[Defence] = start;
+		s.battlers[1].stages[Attack] = start;
+		s.battlers[1].stages[Defence] = defence;
 		auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
 		PT_CHECK(t.has_value());
+		for (const Action &a : t ? t->actions : std::vector<Action>{}) {
+			if (a.move == kTickleMove) {
+				noted = a.stages;
+			}
+		}
 		return s.battlers[1].stages;
 	};
-	const auto lowered = run(kNeutralStage);
+	const auto lowered = run(kNeutralStage, kNeutralStage);
+	PT_CHECK((noted == Notes{{NoteKind::Moved, 1, Attack, -1}, {NoteKind::Moved, 1, Defence, -1}}));
 	PT_CHECK(lowered[Attack] == kNeutralStage - 1 && lowered[Defence] == kNeutralStage - 1);
-	const auto limited = run(kMinStage);
+	const auto limited = run(kMinStage, kMinStage);
 	PT_CHECK(limited[Attack] == kMinStage && limited[Defence] == kMinStage);
+	PT_CHECK((noted == Notes{{NoteKind::BothLimit, 1, Attack, -1}}));
+	(void)run(kMinStage, kNeutralStage);
+	PT_CHECK((noted == Notes{{NoteKind::Limit, 1, Attack, -1}, {NoteKind::Moved, 1, Defence, -1}}));
+	(void)run(kNeutralStage, kMinStage);
+	PT_CHECK((noted == Notes{{NoteKind::Moved, 1, Attack, -1}}));
+	const auto clear = run(kNeutralStage, kNeutralStage, Ability::ClearBody);
+	PT_CHECK(clear[Attack] == kNeutralStage && clear[Defence] == kNeutralStage);
+	PT_CHECK((noted == Notes{{NoteKind::Kept, 1, Attack, -1}}));
 }
 
 // Disable (battle-moves.md, Disable): the target's last move is barred for 3 to 6 turns, less the first

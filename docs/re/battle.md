@@ -2978,6 +2978,11 @@ of `battle_openings.py` ([battle-doubles.md](battle-doubles.md), The opening).
 with Intimidate coming in, against the player as it is, with Hyper Cutter, with Clear Body and at -6: 16 cases, 80 of
 80 turns the same. With no drop, 60 of 64; with nothing keeping it, 40 of 48; past -6, 76 of 80.
 
+In a double battle each foe is taken for itself, the fastest first: one that keeps its Attack leaves the other's fall alone.
+`confirmed` for the stages: `battle_doubles.py`'s `pair-swap-scare` cases, the player's second battler changing to one with
+Intimidate at two trainers' Pokémon, with none and with Hyper Cutter, White Smoke or Clear Body on one of them: 15 of 15
+turns the same. The order is `likely`: read from the lines of one of them.
+
 At the battle's start it is the same rule, `confirmed` by the intimidate cases of `battle_openings.py`
 ([battle-doubles.md](battle-doubles.md), The opening).
 

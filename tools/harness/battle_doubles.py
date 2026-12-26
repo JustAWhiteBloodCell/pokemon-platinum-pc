@@ -83,6 +83,7 @@ PLAYER_PARTY = 0x022C9A48         # the battle's copy of the player's party, whe
 PARTY_STEP = 0x5B0   # from there to battler 1's party, then 2's and 3's (as their entries' personalities show)
 VALUES_OPEN = 1   # in an entry's u16 at +4: its battle values are not encrypted
 FETCH = 0x0200B1EC   # a text entry is read from a bank: r1 its number
+PLAY_SOUND = 0x02005748   # a sequence starts: r0 its number
 IDLE = 2400   # frames with no draw: the battle has ended or waits for something A does not give
 
 
@@ -106,6 +107,7 @@ class Case(NamedTuple):
 	led: tuple = ()   # from led_state(): (battler, ability) written at the battle's start, so its opening plays it
 	swaps: tuple = ()   # these player battlers give their places to the third member, then the fourth, in the first turn; with `three`
 	swap_turn: int = 0   # the turn of `swaps`, counted from 0
+	third: int = 0   # with `three`: the third member's ability, written into its party entry
 	items: tuple = ()   # from STATEI: these player battlers use a Potion in the first turn, as pairs (battler, member's place)
 	ball: int = 0   # with `wild`: this ball is thrown in the second turn, once one of the two is down (battle_turns.py, BALL_AT)
 
@@ -1547,6 +1549,11 @@ for i, (name, swaps, edits) in enumerate((
 		("both-later", (0, 2), {**PLAIN, **FAST_SECOND}), ("both-tie", (0, 2), {**PLAIN, (0, SPEED): u16(50), (2, SPEED): u16(50)}))):
 	CASES.update({f"pair-swap-{name}{k}": Case((0xCD000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 3, {**edits, **LONG},
 	                                           pair=True, three=True, swaps=swaps) for k in range(4)})
+# The third member has Intimidate, and a foe an ability that keeps its attack, or neither (battle.md, Intimidate).
+CASES.update({f"pair-swap-scare-{ability}-{foe}": Case(0xCE000000 + 0x2F4051F * foe + 0x10001 * ability, 3,
+                                                       {**PLAIN, **LONG, **({(foe, ABILITY): bytes([ability])} if ability else {})},
+                                                       pair=True, three=True, swaps=(0,), third=22)
+              for ability, foe in ((0, 1), (52, 1), (52, 3), (29, 1), (73, 3))})
 # The same as a foe has Pursuit, or onto what the foes laid in the turn before: Stealth Rock, one layer of Toxic Spikes, two.
 # `down`: the one that leaves has 1 HP.
 PURSUIT, STEALTH_ROCK = 228, 446
@@ -1867,6 +1874,17 @@ def party_match(n: Nds, i: int, slot: int | None = None, whole: bool = False) ->
 	n.write(e + 0x88, struct.pack("<50H", *crypt(stats, pid)))
 
 
+def party_ability(n: Nds, slot: int, ability: int) -> None:
+	"""Set the ability of the battle's copy of party entry `slot`: section A's byte 13 (saves.md, Party entry)."""
+	e = PLAYER_PARTY + 0xEC * slot
+	pid, flags, check = struct.unpack("<IHH", n.read(e, 8))
+	halves = crypt(list(struct.unpack("<64H", n.read(e + 8, 128))), check)
+	at = 16 * ORDERS[(pid >> 13 & 31) % 24].index("A") + 6
+	halves[at] = halves[at] & 0xFF | ability << 8
+	check = sum(halves) & 0xFFFF
+	n.write(e, struct.pack("<IHH", pid, flags, check) + struct.pack("<64H", *crypt(halves, check)))
+
+
 def held_after(n: Nds, pids: dict) -> list[str]:
 	"""After the battle, each player battler's held item and HP in the field's party, found by its personality (saves.md,
 	Party entry): "held BATTLER ITEM" and "left BATTLER HP". The entry as before the battle while it has not ended. The
@@ -2010,6 +2028,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	if case.three:
 		# the third member: the case's moves for battler 2, at full HP
 		party_match(n, 2, slot=2, whole=case.whole_hp)
+		if case.third:
+			party_ability(n, 2, case.third)
 	if len(case.swaps) == 2:
 		# and a fourth, its copy; the word before the entries counts them
 		n.write(PLAYER_PARTY + 3 * 0xEC, n.read(PLAYER_PARTY + 2 * 0xEC, 0xEC))
@@ -2104,8 +2124,12 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				n.hook("write", bag_at(n, foe)[0] + 2 * k, on_spend(foe, k), size=2)
 	for call in PASS_CALLS:
 		n.hook("exec", call, lambda a, s: st["draws"].append(f"call:{a:08x}"))
-	if os.environ.get("PT_DOUBLES_LINES"):   # each text entry read, with the draws of its turn so far
-		n.hook("exec", FETCH, lambda a, s: print(f"{name} turn {len(turns)} after {len(st['draws'])}: entry {n.register('r1')}", flush=True))
+	if os.environ.get("PT_DOUBLES_LINES"):   # each text entry read and sequence started, with the draws of its turn so far
+		def tell(what: str):
+			return lambda a, s: print(f"{name} turn {len(turns)} after {len(st['draws'])} frame {n.frame}: {what} "
+			                          f"{n.register('r1' if what == 'entry' else 'r0')}", flush=True)
+		n.hook("exec", FETCH, tell("entry"))
+		n.hook("exec", PLAY_SOUND, tell("sound"))
 	give_up = n.frame + 30000
 	shown = []
 

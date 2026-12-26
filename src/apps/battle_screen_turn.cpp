@@ -14,6 +14,7 @@
 #include "sim/options.h"
 
 #include "apps/battle_screen_parts.h"
+#include "apps/battle_screen_stages.h"
 
 namespace pt::apps {
 
@@ -202,6 +203,10 @@ void playBerry(std::deque<Beat> &beats, const BattleText &text, const Pacing &pa
 	beats.push_back(said);
 }
 
+static std::vector<std::uint16_t> statName(const Beat &line, const BattleText &text) {
+	return line.stat < text.stages.size() ? text.stages[line.stat] : std::vector<std::uint16_t>{};
+}
+
 std::vector<std::uint16_t> secondBuffer(const Beat &line, const BattleText &text) {
 	if (line.move != 0) {
 		return line.move < text.movesInLines.size() ? characters(text.movesInLines[line.move]) : std::vector<std::uint16_t>{};
@@ -212,7 +217,24 @@ std::vector<std::uint16_t> secondBuffer(const Beat &line, const BattleText &text
 	if (line.ability != 0) {
 		return line.ability < text.abilities.size() ? characters(text.abilities[line.ability]) : std::vector<std::uint16_t>{};
 	}
+	if (line.stat != 0) {
+		return statName(line, text);
+	}
 	return line.item != 0 ? itemName(text, line.item) : numberCodes(line.number);
+}
+
+void laterBuffers(MessageBuffers &buffers, const Beat &line, const BattleText &text,
+				  const std::function<std::vector<std::uint16_t>(std::uint8_t)> &name) {
+	std::size_t next = 2;
+	if (line.other != sim::battle::kNoBattler) {
+		buffers[next++] = name(line.other);
+	}
+	if (line.otherAbility != 0) {
+		buffers[next++] = secondBuffer({.ability = line.otherAbility}, text);
+	}
+	if (line.stat != 0 && line.ability != 0) {
+		buffers[next] = statName(line, text);
+	}
 }
 
 void playMarshThrow(BattleScreen &screen, const sim::battle::Turn::Marsh &marsh, const BattleText &text,
@@ -461,6 +483,10 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		}
 	};
 	Newcomers newcomers(screen, turn, after, hp);
+	const StageTeller teller = tellerOf(screen, text, pacing);
+	if (turn.enemySwitched) {
+		tellIntimidate(teller, 1, std::array<std::uint8_t, 1>{0}, screen.shown);
+	}
 	const sim::battle::Action *last = nullptr;
 	for (const sim::battle::Action &action : turn.actions) {
 		if (const auto *done = std::exchange(last, &action)) {
@@ -481,9 +507,11 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		const std::uint32_t factor = move != nullptr && move->power > 0 ? effectiveness(move->type, screen.shown.battlers[other], data) : 100;
 		// A move that misses or does nothing has no animation (battle-view.md, Playing).
 		const bool lands = action.hit && factor != 0;
+		// One that finds a stage at its limit or kept says so first, and is then animated if another moves.
+		bool stays = tellsFirst({&action, 1});
 		const Beat used = line(screen, text, pacing, kMoveUseMessages, static_cast<std::uint16_t>(3 * action.move + form), self,
-							   lands ? usedHold(pacing, data, action.move) : pacing.statusNoScene);
-		playUsed(screen.beats, used, lands ? heard : MoveSoundList{}, cryOf(screen.shown.battlers[self]), self);
+							   lands && !stays ? usedHold(pacing, data, action.move) : pacing.statusNoScene);
+		playUsed(screen.beats, used, lands && !stays ? heard : MoveSoundList{}, cryOf(screen.shown.battlers[self]), self);
 		if (twoTurn != nullptr) {
 			playBack(screen.beats, lands && !heard.empty(), self);
 		}
@@ -509,6 +537,9 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		} else if (factor < 100 && action.damage > 0) {
 			screen.beats.push_back(line(screen, text, pacing, kBattleBank, kNotVery, other, pacing.hold));
 		}
+		tellStages(teller, action, stays, [&] {
+			playUsed(screen.beats, wait(usedHold(pacing, data, action.move)), heard, cryOf(screen.shown.battlers[self]), self);
+		});
 		eat(self);
 		eat(other);
 		if (hp[other] == 0) {

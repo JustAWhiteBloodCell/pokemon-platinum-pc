@@ -78,6 +78,10 @@ Result<void> giveExperience(BattleState &s, const Battler &foe, const Data &data
 void strike(Context &c, std::uint8_t target, std::uint16_t dealt);
 Result<void> fainted(Context &c, std::uint8_t target);
 Action actionOf(const Context &c, std::uint8_t target);
+// The stage a stat-drop chance's move lowers.
+Stage loweredBy(const Move &move);
+// Battler `b`'s stage up or down by `amount`, as far as it goes, noted in `a` for the screen when it moves at all.
+bool moveStage(BattleState &s, Action &a, std::uint8_t b, Stage stage, int amount);
 std::unexpected<Error> untouchable(const Context &c, std::uint8_t target);
 bool guarded(const BattleState &s, std::uint8_t target);
 Result<void> drainAfter(Context &c, std::uint8_t target, Action &a);

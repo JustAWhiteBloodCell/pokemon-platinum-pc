@@ -298,29 +298,25 @@ Result<void> halfRecoil(Context &c, std::uint8_t, Action &a) {
 
 // Close Combat: the user's defence, then its special defence, one stage down with no draw, also when the target
 // faints; a stage at its floor stays (battle-moves.md, Close Combat).
-Result<void> lowerOwnDefences(Context &c, std::uint8_t, Action &) {
+Result<void> lowerOwnDefences(Context &c, std::uint8_t, Action &a) {
 	Battler &self = c.state.battlers[c.who];
 	if (self.ability == Ability::Simple) {
 		return fail("battle: Close Combat with Simple is not measured");
 	}
 	for (const Stage stage : {Defence, SpDefence}) {
-		if (self.stages[stage] > kMinStage) {
-			self.stages[stage] -= 1;
-		}
+		moveStage(c.state, a, c.who, stage, -1);
 	}
 	return {};
 }
 
 // Hammer Arm: the user's speed one stage down with no draw, also when the target faints; at its floor it stays
 // (battle-moves.md, Hammer Arm).
-Result<void> lowerOwnSpeed(Context &c, std::uint8_t, Action &) {
+Result<void> lowerOwnSpeed(Context &c, std::uint8_t, Action &a) {
 	Battler &self = c.state.battlers[c.who];
 	if (self.ability == Ability::Simple) {
 		return fail("battle: Hammer Arm with Simple is not measured");
 	}
-	if (self.stages[Speed] > kMinStage) {
-		self.stages[Speed] -= 1;
-	}
+	moveStage(c.state, a, c.who, Speed, -1);
 	return {};
 }
 
@@ -421,6 +417,9 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 		r = take(chanceToBurnOrPoison(s.rng, self, foe, m), a.statusTarget);
 	} else if (lowersByChance(m)) {
 		r = take(chanceToLower(s.rng, self, foe, m, s.mist[target % kSides] != 0), a.lowered);
+		if (a.lowered) {
+			a.stages.push_back({.battler = target, .stage = loweredBy(m), .amount = -1});
+		}
 	} else if (e == Effect::Trap || e == Effect::Whirlpool) {
 		if ((foe.condition & kTrapTurns) == 0) {
 			hold(s.rng, foe);
@@ -445,7 +444,13 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 		// The uproar's turns, a draw % 4 + 3, set by its first hit (battle-moves.md, Uproar).
 		self.condition |= (s.rng.next() % kUproarSpread + kUproarLeast) << kUproarShift;
 	} else if (const RaiseChance *raise = raiseChanceOf(m)) {
+		const auto before = self.stages;
 		r = take(chanceToRaise(s.rng, self, foe, m, *raise), a.raisedSelf);
+		for (const Stage st : std::span(raise->stages).first(raise->count)) {
+			if (self.stages[st] != before[st]) {
+				a.stages.push_back({.battler = c.who, .stage = st, .amount = static_cast<std::int8_t>(raise->amount)});
+			}
+		}
 	}
 	if (!r) {
 		return r;

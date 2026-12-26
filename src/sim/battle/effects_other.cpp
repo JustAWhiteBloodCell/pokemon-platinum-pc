@@ -176,8 +176,7 @@ Result<void> playAcupressure(Context &c) {
 	Action a = actionOf(c, target);
 	a.hit = count != 0;
 	if (a.hit) {
-		std::uint8_t &stage = whose.stages[open[s.rng.next() % count]];
-		stage = static_cast<std::uint8_t>(std::min<int>(stage + kAcupressureRise, kMaxStage));
+		moveStage(s, a, target, open[s.rng.next() % count], kAcupressureRise);
 		pass(s);
 	}
 	c.turn.actions.push_back(a);
@@ -539,7 +538,7 @@ Result<void> playSwagger(Context &c) {
 	a.hit = *hit && !(top && confused);
 	if (a.hit) {
 		if (!top) {
-			foe.stages[Attack] = static_cast<std::uint8_t>(std::min<int>(foe.stages[Attack] + kSwaggerStages, kMaxStage));
+			moveStage(s, a, target, Attack, kSwaggerStages);
 		}
 		if (!confused && !guarded(s, target)) {
 			if (auto r = confuseTarget(s.rng, foe); !r) {
@@ -641,8 +640,7 @@ Result<void> playCharge(Context &c) {
 	s.charged[c.who] = kChargeTurns;
 	Action a = actionOf(c, c.who);
 	a.hit = true;
-	if (std::uint8_t &stage = self.stages[SpDefence]; stage != kMaxStage) {
-		++stage;
+	if (moveStage(s, a, c.who, SpDefence, 1)) {
 		pass(s);
 	}
 	c.turn.actions.push_back(a);

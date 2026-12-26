@@ -768,6 +768,7 @@ int main() {
 	question();
 	newcomers();
 	turnsEnd();
+	stages();
 	playersRom();
 	playersGame();
 	formsInPlay();

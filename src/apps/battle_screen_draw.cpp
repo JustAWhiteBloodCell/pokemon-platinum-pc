@@ -357,6 +357,7 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 						 : side >= kFirstMember && member < screen.party.size() ? battlerName(screen.party[member], text)
 																				 : battlerName(screen.shown.battlers[side & 1], text);
 			buffers[1] = secondBuffer(*screen.line, text);
+			laterBuffers(buffers, *screen.line, text, [&](std::uint8_t b) { return battlerName(screen.shown.battlers[b & 1u], text); });
 			if (screen.line->moveFirst) {
 				std::swap(buffers[0], buffers[1]);
 			}
@@ -465,6 +466,7 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 							 ? battlerName(screen.party[member], text)
 							 : battlerName(screen.shown.battlers[side & 3], text);
 			buffers[1] = secondBuffer(*screen.line, text);
+			laterBuffers(buffers, *screen.line, text, [&](std::uint8_t b) { return battlerName(screen.shown.battlers[b & 3u], text); });
 			if (screen.line->moveFirst) {
 				std::swap(buffers[0], buffers[1]);
 			}
