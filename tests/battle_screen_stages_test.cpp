@@ -153,7 +153,31 @@ void intimidates() {
 
 }  // namespace
 
+// A line the menu makes gets its letters' time and a hold; a line that has its time, and one of several, are left alone.
+static void menuLines() {
+	const apps::Pacing pacing;
+	constexpr std::uint32_t kLetters = 60;
+	auto words = text();
+	words.battle[40].tokens.assign(kLetters, {formats::Token::Kind::Character, 0x12B, {}});
+	words.battle[40].tokens.push_back({formats::Token::Kind::Layout, formats::text::pageWait, {}});
+	apps::BattleScreen s = apps::openBattle(battle(sim::battle::Kind::Wild), data(), words, pacing);
+	const auto teller = apps::battle_parts::tellerOf(s, words, pacing);
+	const Beat barred{.kind = Beat::Kind::Line, .bank = 368, .entry = 40, .side = 1, .frames = 1,
+					  .ability = std::to_underlying(Ability::ShadowTag)};
+	s.beats = {barred};
+	apps::battle_parts::timeMenuLine(teller);
+	PT_CHECK(s.beats.size() == 1 && s.beats[0].entry == 40 && s.beats[0].side == 1 && s.beats[0].ability == barred.ability);
+	PT_CHECK(s.beats[0].out == kLetters * pacing.letter && s.beats[0].frames == s.beats[0].out + pacing.waited);
+	const auto timed = s.beats;
+	apps::battle_parts::timeMenuLine(teller);
+	PT_CHECK(s.beats == timed);
+	s.beats = {barred, barred};
+	apps::battle_parts::timeMenuLine(teller);
+	PT_CHECK(s.beats.size() == 2 && s.beats[0] == barred);
+}
+
 void stages() {
+	menuLines();
 	singles();
 	twoTargets();
 	intimidates();

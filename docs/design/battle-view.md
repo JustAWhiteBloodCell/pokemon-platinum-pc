@@ -736,7 +736,9 @@ battle's (`likely`, not measured in a double battle).
 **Kept in** ([battle.md](../re/battle.md), Kept in). A member chosen for a Pokémon that can't be switched out is not
 taken: the line (bank 3's 78) stands over the members until a press (`stays`). Run beside a trapping ability, or under a hold,
 says 40 or 794 and opens the menu again, with no turn (`barredFromRunning`). Both also in a double battle, where the lines
-are `likely`.
+are `likely`. A line the menu makes stays, once its letters are out, 150 frames if it ends in a wait
+for the player and 50 if not, as our other lines do (`timeMenuLine`). In the game the next menu's line comes 192 frames after
+the letters of 40 and of 794 with no press (`run-` cases, one run each); how much of that is the menu opening is not measured.
 
 **The bag in a double battle** (`stepDoubleItem`). Bag opens the pocket screen for the asked battler, then the members and
 the moves as in Catching below; the item is that battler's action. The game plays it at once and then asks the next

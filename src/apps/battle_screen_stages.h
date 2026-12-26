@@ -31,6 +31,9 @@ struct StageTeller {
 // Every page of `said`, whose other fields name its buffers.
 void say(const StageTeller &teller, Beat said);
 
+// Gives the line that the menu has just made, the only beat, its time: the menu's step does not have the text.
+void timeMenuLine(const StageTeller &teller);
+
 // The place among seven entries for a line of a battler of form `one` about a battler of form `other`.
 [[nodiscard]] std::uint16_t pairForm(std::uint16_t one, std::uint16_t other);
 

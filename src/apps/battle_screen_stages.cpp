@@ -90,9 +90,21 @@ void say(const StageTeller &teller, Beat said) {
 	for (std::uint16_t page = 0; page < pages; ++page) {
 		said.page = page;
 		said.out = static_cast<std::uint32_t>(apps::lettersOf(*message, page, buffers)) * teller.pacing.letter;
-		said.frames = said.out + (page + 1 < pages ? kPageStays : teller.pacing.hold);
+		said.frames = said.out + (page + 1 < pages ? kPageStays : endsWaiting(*message) ? teller.pacing.waited : teller.pacing.hold);
 		teller.beats.push_back(said);
 	}
+}
+
+void timeMenuLine(const StageTeller &teller) {
+	if (teller.beats.size() != 1) {
+		return;
+	}
+	const Beat menu = teller.beats.front();
+	if (menu.kind != Beat::Kind::Line || menu.out != 0 || messageOf(teller.text, menu.bank, menu.entry) == nullptr) {
+		return;
+	}
+	teller.beats.clear();
+	say(teller, menu);
 }
 
 std::uint16_t pairForm(std::uint16_t one, std::uint16_t other) {

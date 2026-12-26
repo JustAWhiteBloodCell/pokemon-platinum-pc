@@ -17,6 +17,7 @@
 #include "sim/options.h"
 
 #include "apps/battle_screen_parts.h"
+#include "apps/battle_screen_stages.h"
 
 namespace pt::apps {
 
@@ -311,6 +312,7 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 						 : doubleScreen_->menu == BattleMenu::Pockets
 							 ? stepDoublePockets(game, pressed)
 							 : stepDoubleScreen(*doubleScreen_, pressed, data_, pacing_, drain_, pointer);
+	timeMenuLine(tellerOf(*doubleScreen_, text_, pacing_));
 	sounds_.insert(sounds_.end(), doubleScreen_->sounds.begin(), doubleScreen_->sounds.end());
 	if (doubleScreen_->menu != BattleMenu::None) {
 		const auto &use = doubleScreen_->chosen[0].use;
@@ -482,6 +484,7 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 											  : screen_->menu == BattleMenu::Pockets
 												  ? stepPockets(game, pressed)
 												  : stepBattleScreen(*screen_, pressed, pacing_, drain_, pointer);
+	timeMenuLine(tellerOf(*screen_, text_, pacing_));
 	sounds_.insert(sounds_.end(), screen_->sounds.begin(), screen_->sounds.end());
 	cries_ = screen_->cries;
 	panned_ = screen_->panned;
@@ -509,6 +512,7 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		}
 		if (screen_->facility && choice->kind == sim::wild::Choice::Kind::Run) {
 			screen_->beats.push_back({Beat::Kind::Line, kBattleBank, kForfeited, kPlayerSide, 0, pacing_.hold * 2});
+			timeMenuLine(tellerOf(*screen_, text_, pacing_));
 		}
 		playTurn(*screen_, *turn, game.battle(), game.battle() ? std::nullopt : game.wild().last, data_, text_, pacing_,
 				 &moveSounds_);
