@@ -76,6 +76,10 @@ void companionPair(const rom::Image &image, const apps::PlayOptions &base) {
 		            g.doubles() ? "not over" : g.wild().last == sim::wild::Outcome::Won ? "won" : "not won");
 		PT_CHECK(!g.doubles() && g.wild().last == sim::wild::Outcome::Won);
 		PT_CHECK(g.scripts().battleResult == script::battleEnd::kWon);
+		// After it the party is whole again (field_companion_heal.py).
+		for (const sim::battle::Battler &b : g.wild().party) {
+			PT_CHECK(b.hp == b.maxHp && b.status == 0 && b.pp[0] == member.pp[0] && b.pp[1] == member.pp[1]);
+		}
 	}
 }
 

@@ -494,4 +494,15 @@ rom::Result<script::TrainerKind> trainerKinds(const fs::Tree &tree) {
 	};
 }
 
+void Game::healParty(std::vector<sim::battle::Battler> &party) const {
+	const auto &moves = wildWorld_->battle.moves;
+	for (sim::battle::Battler &b : party) {
+		b.hp = b.maxHp;
+		b.status = 0;
+		std::ranges::transform(b.moves, b.pp.begin(), [&](std::uint16_t id) {
+			return id != 0 && id < moves.size() ? moves[id].pp : std::uint8_t{0};
+		});
+	}
+}
+
 }  // namespace pt::apps

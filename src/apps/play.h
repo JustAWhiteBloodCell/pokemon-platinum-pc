@@ -550,6 +550,8 @@ private:
 	// Trainer sight (docs/re/trainer-sight.md): whether a trainer saw the player, its records filled and script 3928
 	// started.
 	[[nodiscard]] rom::Result<bool> trainerSight(const sim::FieldState &state, script::ScriptState &scripts);
+	// Every member, fainted ones too: all HP and PP, no status (command 334; a battle won beside the companion).
+	void healParty(std::vector<sim::battle::Battler> &party) const;
 	[[nodiscard]] rom::Result<void> takeScriptChanges(sim::FieldState &state, script::ScriptState &scripts,
 													  sim::wild::State &wild);
 	// Into another zone: its entry, and after a warp (not a walk across the border) the field's start.

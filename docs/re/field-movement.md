@@ -1222,6 +1222,19 @@ the first HP falls on step 1, 2, 3 or 4.
 Play keeps the count in the script state (`ScriptState::poisonSteps`), reads it from a save and writes it back, and
 runs the rule in `sim::poison::step`; the shake is drawn (`apps::poisonShake`) and sound 1552 played.
 
+## After a battle beside a companion
+
+`confirmed` by `tools/harness/field_companion_heal.py`, from a wild battle by 701 won with one Pokémon while a second
+waits with 5 HP, poison and 1 PP in its first move:
+
+| Flag 0x961 | The second after the battle |
+|---|---|
+| set | all its HP and PP and no status; command 334's routine (0x02097284) ran once |
+| clear | as before the battle |
+
+A battle that ends in another way but a loss does the same (`likely`, the explainer's reading). Play heals in
+`Game::afterTurn`, before the field starts again; a Frontier battle is left out (`guess`).
+
 ## Friendship by walking
 
 | Fact |

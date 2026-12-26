@@ -194,6 +194,10 @@ rom::Result<void> Game::afterTurn(sim::wild::State wild) {
 	// 236 and 235 do (distortion-world.md, Listed people at a field start).
 	const bool ended = !on && (wild_.battle || wild_.doubles);
 	if (ended && !facility && wild.last != sim::wild::Outcome::Lost) {
+		// Beside the companion the party is healed (field-movement.md, After a battle beside a companion).
+		if (script::flag(scripts, script::kCompanionFlag).value_or(false)) {
+			healParty(wild.party);
+		}
 		if (auto started = startField(state, scripts); !started) {
 			return started;
 		}
