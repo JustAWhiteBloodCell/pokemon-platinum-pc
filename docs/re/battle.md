@@ -2341,13 +2341,16 @@ party entry the heal reads: 295 of 295 turns replay.
 |---|---|---|
 | Full Restore (item 23) | the HP is above 0 and below a quarter of the maximum | heals all of it and every status |
 | an item that heals HP (byte 5's 0x04) | below a quarter, or when the HP missing exceed byte 13's amount (a Potion with 25 missing, not with 20) | heals that amount, or all for 255 |
-| a cure (byte 0's bits) | the battler has a status the item cures | a Burn Heal cured a burn |
+| a cure (byte 0's bits) | the battler has the status of the lowest bit the item has: a Full Heal (0x3F) is for sleep alone, `confirmed` below | a Burn Heal cured a burn, a Full Heal sleep |
 | an X item (the nibbles of bytes 1-4) | on the battler's first turn out only | raises its stat one stage |
 
 | X item | X Attack (57) | X Defend (58) | X Speed (59) | X Accuracy (60) | X Special (61) | X Sp. Def (62) |
 |---|---|---|---|---|---|---|
 | Stat | Attack | Defence | Speed | accuracy | Special Attack | Special Defence |
 
+- A Full Heal was used on a sleeping Pokémon, and not on one poisoned (at 40 and at 200 of 200 HP), burned, paralysed or
+  confused, though in like runs an Antidote, a Burn Heal and a Parlyz Heal were (one run each: the
+  status and the trainer's bag written in memory, the item's line and the status watched). Two trainers of the ROM have one.
 - An X Attack in slot 0 or 1 was spent by the first Pokémon on turn 0; one in slot 2 with a count of three opened
   after the faint and went to the newcomer on its first turn.
 - The X Attack also raised its battler's friendship by 1, from 70 and from 100 (`confirmed`, `pair-items-x`, a double

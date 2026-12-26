@@ -25,12 +25,12 @@ namespace {
 // The trainer's bag items (docs/re/battle.md, The trainer's items), with synthetic party-use bytes: a Potion
 // heals 20, a Full Restore all and every status, a Burn Heal cures a burn, an X Attack raises Attack by one.
 void trainerItems() {
-	constexpr std::uint16_t kPotion = 17, kBurnHeal = 19, kFullRestore = 23, kXAttack = 57, kGuardSpec = 55;
+	constexpr std::uint16_t kPotion = 17, kBurnHeal = 19, kFullRestore = 23, kFullHeal = 27, kXAttack = 57, kGuardSpec = 55;
 	Data d = data();
 	d.partyUse.resize(468);
 	d.partyUse[kPotion][5] = 0x04;
 	d.partyUse[kPotion][13] = 20;
-	d.partyUse[kFullRestore][0] = 0x3F;
+	d.partyUse[kFullRestore][0] = d.partyUse[kFullHeal][0] = 0x3F;
 	d.partyUse[kFullRestore][5] = 0x04;
 	d.partyUse[kFullRestore][13] = 255;
 	d.partyUse[kBurnHeal][0] = 0x04;
@@ -52,36 +52,37 @@ void trainerItems() {
 	const std::uint32_t seed = s.rng.state;
 	auto used = trainerItem(s, d);
 	PT_CHECK(used && *used == kPotion && s.trainerItems == (std::array<std::uint16_t, 4>{}) && s.rng.state == seed);
+	const auto uses = [&](std::uint16_t item) { return trainerItem(s, d).value_or(std::uint16_t{0xFFFF}).value_or(0) == item; };
 	// A Potion waits until more than 20 HP are missing.
 	s = trainerWith({kPotion, 0, 0, 0}, 180);
 	used = trainerItem(s, d);
 	PT_CHECK(used && !*used && s.trainerItems[0] == kPotion);
 	// The Full Restore only below a quarter.
 	s = trainerWith({kFullRestore, 0, 0, 0}, 50);
-	used = trainerItem(s, d);
-	PT_CHECK(used && !*used);
+	PT_CHECK(uses(0));
 	s = trainerWith({kFullRestore, 0, 0, 0}, 49);
 	s.battlers[1].status = kBurned;
-	used = trainerItem(s, d);
-	PT_CHECK(used && *used == kFullRestore);
+	PT_CHECK(uses(kFullRestore));
 	PT_CHECK(useItem(s.battlers[1], kFullRestore, d) && s.battlers[1].hp == 200 && s.battlers[1].status == 0);
 	// A cure only for its status.
 	s = trainerWith({kBurnHeal, 0, 0, 0}, 200);
-	used = trainerItem(s, d);
-	PT_CHECK(used && !*used);
+	PT_CHECK(uses(0));
 	s.battlers[1].status = kBurned;
-	used = trainerItem(s, d);
-	PT_CHECK(used && *used == kBurnHeal);
+	PT_CHECK(uses(kBurnHeal));
+	// A Full Heal for sleep alone, the first of what it cures.
+	for (const std::uint32_t status : {kSleepTurns, kPoisoned, kBurned, kParalysed}) {
+		s = trainerWith({kFullHeal, 0, 0, 0}, 200);
+		s.battlers[1].status = status;
+		PT_CHECK(uses(status == kSleepTurns ? kFullHeal : std::uint16_t{0}));
+	}
 	// Slot 2 waits until the living are at most the items at the start - 1: with three, after one faint.
 	s = trainerWith({0, 0, kPotion, 0}, 100);
 	s.trainerItemCount = 3;
 	s.reserves = 2;
 	s.reserve[0].hp = s.reserve[1].hp = 10;
-	used = trainerItem(s, d);
-	PT_CHECK(used && !*used);
+	PT_CHECK(uses(0));
 	s.reserve[1].hp = 0;
-	used = trainerItem(s, d);
-	PT_CHECK(used && *used == kPotion);
+	PT_CHECK(uses(kPotion));
 	// Beside another trainer battler 3 has its own bag, count and party, and battler 1's stay as they are.
 	s = trainerWith({kPotion, 0, 0, 0}, 100);
 	s.battlers[3] = s.battlers[1];
@@ -96,11 +97,9 @@ void trainerItems() {
 	PT_CHECK(used && *used == kPotion && s.secondItems[1] == 0 && s.trainerItems[0] == kPotion);
 	// An X Attack on the battler's first turn out alone; Guard Spec. is refused.
 	s = trainerWith({kXAttack, 0, 0, 0}, 200);
-	used = trainerItem(s, d);
-	PT_CHECK(used && !*used);
+	PT_CHECK(uses(0));
 	s.arrived[1] = s.turns;
-	used = trainerItem(s, d);
-	PT_CHECK(used && *used == kXAttack);
+	PT_CHECK(uses(kXAttack));
 	s.battlers[1].friendship = 100;
 	PT_CHECK(useItem(s.battlers[1], kXAttack, d) && s.battlers[1].stages[Attack] == kNeutralStage + 1 &&
 	         s.battlers[1].friendship == 101);

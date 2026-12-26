@@ -84,7 +84,9 @@ Result<bool> wanted(std::uint16_t item, const Battler &b, bool firstTurn, const 
 		return b.hp != 0 && (low || b.maxHp - b.hp > use[kAmountByte]);
 	}
 	if ((use[kCuresByte] & kAnyCure) != 0) {
-		return needed(use, b) != 0;
+		// Only the first of what it cures counts: a Full Heal is for sleep alone (battle.md, The trainer's items).
+		const auto cures = static_cast<std::uint8_t>(use[kCuresByte] & kAnyCure);
+		return (needed(use, b) & (cures & -cures)) != 0;
 	}
 	if (firstTurn && !trainerItemPlayed(item, data)) {
 		return fail(std::format("battle: the trainer's item {} is not measured", item));
