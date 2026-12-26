@@ -121,7 +121,7 @@ bool StoryWalk::busy() const {
 	const Game &g = *game_;
 	const sim::FieldState &s = g.state();
 	return !g.scripts().contexts.empty() || g.box().shown || g.battle() || g.doubles() || g.wild().evolving ||
-		   g.moveWaiting() || s.motion != sim::Motion::Stand || s.doorExit || s.passage || s.bagSlide ||
+		   g.moveWaiting() || s.motion != sim::Motion::Stand || s.doorExit || s.passage || s.bagSlide || s.liftRide ||
 		   !s.scripted.empty();
 }
 

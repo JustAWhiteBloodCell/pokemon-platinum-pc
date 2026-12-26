@@ -248,6 +248,34 @@ void cutsBeforeItGoesRound(const rom::Image &image) {
 	PT_CHECK(std::ranges::any_of(lines, [&](const std::string &line) { return line.contains(tree); }));
 }
 
+// Up a lift of the Canalave Gym and down again: from the lift's own tile the way is a step off it and back on.
+void ridesBackDown(const rom::Image &image) {
+	constexpr std::uint16_t kGym = 35;
+	constexpr std::array<std::int32_t, 2> kFoot{11, 14}, kLift{11, 13}, kBelow{11, 15};  // kBelow is a wall on the floor above
+	constexpr int kArrive = 10;  // frames for the zone's script to set the lifts
+	constexpr std::int32_t kUp = 10;  // tiles
+	apps::PlayOptions options;
+	options.rules = PT_SOURCE_DIR "/scripts/field";
+	options.zone = kGym;
+	options.at = kFoot;
+	const auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	for (int k = 0; game && k < kArrive; ++k) {
+		PT_CHECK((*game)->step({}).has_value());
+	}
+	const auto walk = game ? walkFrom(image, **game) : nullptr;
+	if (!walk) {
+		return;
+	}
+	const auto up = walk->toTile(kLift[0], kLift[1]);
+	PT_CHECK(up.has_value() && walk->game().state().y == kUp * sim::FieldWorld::kTileUnits);
+	const auto down = walk->toTile(kBelow[0], kBelow[1]);
+	PT_CHECK(down.has_value() && *down == apps::WalkEnd::Done && walk->game().state().y == 0);
+	if (!down) {
+		std::fprintf(stderr, "story_walk_test: %s\n", down.error().message.c_str());
+	}
+}
+
 // Beside a companion the grass gives two wild Pokémon, and a weak party runs from them, faster than both.
 void runsFromTwo(const rom::Image &image) {
 	constexpr std::uint16_t kRoute201 = 342, kPartnerVariable = 0x403F, kPartner = 7;
@@ -364,6 +392,7 @@ void playsFirstStretch(const char *rom) {
 	hatchesOnTheWay(*image);
 	runsFromTwo(*image);
 	cutsBeforeItGoesRound(*image);
+	ridesBackDown(*image);
 	buysAndCatches(*image);
 	waitsForTheBag(*image);
 	apps::StoryWalkOptions options;

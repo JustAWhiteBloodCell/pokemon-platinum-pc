@@ -89,7 +89,7 @@ StoryWalk::ScoutEnd StoryWalk::scoutStep(Facing way) {
 		if (!g.scripts().contexts.empty()) {
 			return ScoutEnd::Script;
 		}
-		if (!held && s.motion == sim::Motion::Stand && !s.doorExit && !s.passage && s.scripted.empty()) {
+		if (!held && s.motion == sim::Motion::Stand && !s.doorExit && !s.passage && !s.liftRide && s.scripted.empty()) {
 			return ScoutEnd::Stands;
 		}
 	}

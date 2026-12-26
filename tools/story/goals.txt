@@ -437,6 +437,7 @@ goal flag 167  # seen the picture: Cyrus comes, and a battle
 goal var 0x4074 1  # lost, he stays in the ruins until he is beaten
 	to 449
 	talk 1
+
 stretch  # Route 218, Canalave City
 goal  # Surf, for the member caught on Route 213
 	teach 422 2 3
