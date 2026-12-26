@@ -43,7 +43,7 @@ struct Scoring {
 	std::uint16_t selfUsed;
 	std::uint8_t selfProtects, targetProtects;
 	std::array<std::uint16_t, 4> targetSeen;
-	std::uint8_t targetShown;
+	std::uint8_t targetShown, targetPartnerShown;
 	bool nothingUsed;
 	std::uint8_t stockpile;
 	std::uint16_t usedItem;

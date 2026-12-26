@@ -28,9 +28,6 @@ Result<void> paralysingTouch(Context &c, std::uint8_t) {
 	if (self.status != 0) {
 		return {};
 	}
-	if (self.ability == raw(Ability::Synchronize)) {
-		return fail("battle: Static on a battler with Synchronize is not measured");
-	}
 	if (s.rng.next() % kTouchRoll >= kTouchOdds) {
 		return {};
 	}
@@ -48,9 +45,6 @@ Result<void> burningTouch(Context &c, std::uint8_t) {
 	Battler &self = s.battlers[c.who];
 	if (self.status != 0) {
 		return {};
-	}
-	if (self.ability == raw(Ability::Synchronize)) {
-		return fail("battle: Flame Body on a battler with Synchronize is not measured");
 	}
 	if (s.rng.next() % kTouchRoll >= kTouchOdds) {
 		return {};
@@ -70,9 +64,6 @@ Result<void> poisoningTouch(Context &c, std::uint8_t) {
 	Battler &self = s.battlers[c.who];
 	if (self.status != 0) {
 		return {};
-	}
-	if (self.ability == raw(Ability::Synchronize)) {
-		return fail("battle: Poison Point on a battler with Synchronize is not measured");
 	}
 	if (s.rng.next() % kTouchRoll >= kTouchOdds) {
 		return {};
@@ -123,9 +114,6 @@ Result<void> sporingTouch(Context &c, std::uint8_t target) {
 	Battler &self = s.battlers[c.who];
 	if (self.status != 0) {
 		return {};
-	}
-	if (self.ability == raw(Ability::Synchronize)) {
-		return fail("battle: Effect Spore on a battler with Synchronize is not measured");
 	}
 	if (s.battlers[target].hp == 0) {
 		return fail("battle: Effect Spore as its holder faints is not measured");
@@ -183,6 +171,35 @@ const Touch *touchOf(const Battler &holder) {
 	return at == kTouches.end() ? nullptr : &*at;
 }
 
+// What Synchronize passes back, and the types and the ability that keep it off (battle.md, Synchronize after a touch).
+struct Returned {
+	std::uint32_t status;
+	std::array<Type, 2> types;
+	Ability keeps;
+};
+constexpr std::array kReturned{Returned{kPoisoned, {Type::Poison, Type::Steel}, Ability::Immunity},
+                               Returned{kBurned, {Type::Fire, Type::Fire}, Ability::WaterVeil},
+                               Returned{kParalysed, {}, Ability::Limber}};
+
+// Synchronize on the toucher: the holder takes the status its touch gave, with no draw, unless it has one or cannot take
+// it. Sleep does not come back.
+void passedBack(BattleState &s, std::uint8_t toucher, std::uint8_t target) {
+	Battler &holder = s.battlers[target];
+	const auto *back = std::ranges::find(kReturned, s.battlers[toucher].status, &Returned::status);
+	if (back == kReturned.end() || holder.hp == 0 || holder.status != 0) {
+		return;
+	}
+	const bool typed = back->status != kParalysed && std::ranges::any_of(holder.types, [&](std::uint8_t t) {
+		return std::ranges::contains(back->types, static_cast<Type>(t));
+	});
+	const bool sunGuard = holder.ability == raw(Ability::LeafGuard) && weatherAt(s) == Weather::Sun;
+	if (typed || sunGuard || holder.ability == raw(back->keeps) || guarded(s, target)) {
+		return;
+	}
+	holder.status |= back->status;
+	showAbility(s, toucher);
+}
+
 }  // namespace
 
 // After a hit that touched its target: the holder's ability by kTouches, one draw % kTouchRoll below
@@ -198,6 +215,9 @@ Result<void> touched(Context &c, std::uint8_t target, const Action &a) {
 	const Result<void> done = t->touch(c, target);
 	if (done && c.state.battlers[c.who] != before) {
 		showAbility(c.state, target);
+		if (before.status == 0 && before.ability == raw(Ability::Synchronize)) {
+			passedBack(c.state, c.who, target);
+		}
 	}
 	return done;
 }

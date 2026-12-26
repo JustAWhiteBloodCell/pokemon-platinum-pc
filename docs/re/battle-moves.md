@@ -2044,8 +2044,9 @@ and 30% of its HP and slower and faster than the player: 29 cases, 87 of 87 turn
 This settles the AI's speed-order test (command 36 with 1): the target moving first. At equal speeds the test draws
 once (0x022535C7, the turn order's tie routine) and never reads the target first, whatever the draw (the explainer's
 reading, `~/pt-explainer/out/ai-cmd36-tie.txt`), so the AI takes its own side's branch. `confirmed` by the beam cases
-at speed 100 against the player's 100: 18 cases, 43 turns the same and none different; the other 5 are refused, where
-the trainer uses Hyper Beam at the tie (below).
+at speed 100 against the player's 100: 47 cases, 141 of 141 turns the same. A foe that recharges
+makes no choice, so the record ends the turn before at the next one's four opening draws, past the tie draw of that
+turn's order; the replay counts that draw, and without it 4 of the turns differ.
 
 `confirmed`: `battle_doubles.py`'s recharge cases, Hyper Beam beside Tackle and Tackle beside Hyper Beam for the player
 battlers against Tackle and Growl or Leer, and for Magnemite or Ralts beside the other with Tackle and Growl or Leer,
@@ -2055,8 +2056,6 @@ mark of a turn's start, so each foe case has one Hyper Beam user.
 
 **Not measured:**
 - a recharging battler asleep or frozen (refused);
-- a recharge move chosen at a speed tie (refused: the generator parts from the game's in the turn it is used or the
-  next, in 4 of the beam cases at speed 100);
 - flag 2 with Truant (Truant's draw is the explainer's reading);
 - flags 3, 4, 6 and from 8;
 - a substitute;

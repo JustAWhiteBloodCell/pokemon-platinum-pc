@@ -518,7 +518,7 @@ The trainer's AI, flag 7:
 | Lightning Rod on | Score |
 |---|---|
 | The AI battler's own partner | An Electric move but Discharge -10 |
-| The target's partner | Nothing (the explainer read -1 there, and -8 more for a Ground partner) |
+| The target's partner | Nothing until the AI has been shown its Lightning Rod (battle.md, The AI's memory of an ability), then -1, and -8 more when it is Ground |
 
 The explainer: `~/pt-explainer/out/lightningrod-stormdrain-single.txt`, `doubles-ai-2.txt`.
 
@@ -534,13 +534,16 @@ The explainer: `~/pt-explainer/out/lightningrod-stormdrain-single.txt`, `doubles
 | No redirect | 70 of 120 |
 | Only foes draw the move | 96 of 120 |
 | Without the -10 | 115 of 120 |
-| With the -1 at the target's partner | 119 of 120 |
+| With the -1 at a target's partner whose ability was not shown | 119 of 120 |
+
+A redirect shows the ability to the AI: its message names it. `confirmed` by the rod-foes-ground cases, a Ground Lightning
+Rod beside the target: 4 cases, 24 of 24 turns the same, and 23 with the redirect not shown. `likely`: the two amounts, the
+explainer's; with either one left out all 24 are still the same.
 
 **Not measured, refused by the engine:**
 
 - Lightning Rod beside Follow Me;
-- Lightning Rod beside an Electric move at a random foe (target kind 2) or at a fallen target;
-- the AI's Electric move beside a Ground target's partner with it.
+- Lightning Rod beside an Electric move at a random foe (target kind 2) or at a fallen target.
 
 **Beat Up** (251, effect 154) in a multi battle strikes with the user's own trainer's party only:
 
@@ -909,9 +912,6 @@ The record holds the target of the move the partner's Metronome called, and the 
 
 | Refused | Turns |
 |---|---|
-| a recharge move at a speed tie | 40 |
-| the AI with an Electric move beside a Ground Lightning Rod | 24 |
-| Flame Body 12, Effect Spore 10, Poison Point 10 or Static 7 at Synchronize | 39 |
 | the AI's estimate with a held item or the like; a slot Torment bars | 4 each |
 | a slot without PP | 2 |
 | Cute Charm's kind of ability after a move of several strikes | 2 |

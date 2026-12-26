@@ -721,6 +721,8 @@ int main() {
 	openings();
 	followMe();
 	lightningRod();
+	rodShown();
+	touchReturned();
 	digDoubles();
 	uTurnDoubles();
 	rampageDoubles();

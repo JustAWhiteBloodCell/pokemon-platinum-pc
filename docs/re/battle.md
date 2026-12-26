@@ -2888,8 +2888,22 @@ on the attacker and the defender of each hit: the after-hit routine has no test 
 compares only the holder's gender and the attacker's (`likely`, `~/pt-explainer/out/battlekind-refusals-b2483408.txt`).
 
 `confirmed` by `battle_doubles.py`'s touch cases, each ability on both foes against the player battlers' Tackle and on
-both player battlers against the foes' Tackle, at 999 HP: 48 cases, 249 of 288 turns the same and 39 refused, where the
-foe Ralts's Synchronize answers a status (not measured); with the touch abilities not acting in doubles, 60 of 288.
+both player battlers against the foes' Tackle, at 999 HP: 48 cases, 288 of 288 turns the same.
+With the touch abilities not acting in doubles, 60 of 288 (run while the next section's 39 turns were refused).
+
+### Synchronize after a touch
+
+When a touch ability gives a toucher with Synchronize poison, a burn or paralysis, the ability's holder takes the same
+status, with no draw.
+
+| Point | Confidence |
+|---|---|
+| The holder takes the status, no draw more or less | `confirmed`: the touch cases in which the foe Ralts, with Synchronize, touches a player battler with Static, Flame Body, Poison Point or Effect Spore; without the rule 15 of their turns differ |
+| Nothing happens to a holder with a status | `likely`, `~/pt-explainer/out/spread-sync.txt` |
+| The holder's type, ability, Leaf Guard in sun and Safeguard keep it off as they keep off the touch's own | `guess`: the engine plays it so |
+| Effect Spore's sleep does not come back | `likely`, the same file: the statuses passed are poison, burn and paralysis |
+| Synchronize is shown to the AI (The AI's memory of an ability) | `likely`: no recorded turn depends on it |
+| A single battle does the same | `likely`: the same routine; no record |
 
 ### Anger Point and Scrappy
 
@@ -3011,8 +3025,8 @@ with Limber, already burned, at 5 HP and with Gust (16, no touch): 38 cases, 194
 | Limber not read | 121 of 128 |
 | Gust touching | 0 of 8 |
 
-Refused, as not measured: Static after a strike of a multi-hit move, fixed damage, Bide, Beat Up or U-turn; a toucher
-with Synchronize. In a double battle: The touch abilities in a double battle.
+Refused, as not measured: Static after a strike of a multi-hit move, fixed damage, Bide, Beat Up or U-turn. A
+toucher with Synchronize: Synchronize after a touch. In a double battle: The touch abilities in a double battle.
 
 ### The touch as the holder faints
 
@@ -3246,7 +3260,7 @@ Refused, as not measured: Truant on a battler sent in otherwise during the battl
 with Water Veil, already paralysed, and with Gust (no touch): 24 cases, 144 of 144 turns the same. With no burn, 123 of
 128; Water Veil not read, 110 of 116; a draw at a toucher with a status, 93 of 104.
 
-Refused, as not measured: the paths Static refuses and a toucher with Synchronize. As the holder faints: above, the
+Refused, as not measured: the paths Static refuses. As the holder faints: above, the
 touch as the holder faints.
 
 ### Poison Point
@@ -3261,7 +3275,7 @@ is, with Immunity, as a Steel type, as a Poison type, already paralysed, and wit
 turns the same. With no poison, 103 of 111; Immunity not read, 118 of 122; the Steel type not read, 126 of 128; the
 Poison type not read, 131 of 133.
 
-Refused, as not measured: the paths Static refuses and a toucher with Synchronize. As the holder faints: above, the
+Refused, as not measured: the paths Static refuses. As the holder faints: above, the
 touch as the holder faints.
 
 ### Steadfast
@@ -3435,7 +3449,7 @@ Limber, Insomnia or Immunity, already poisoned, and with Gust (no touch): 31 cas
 | Insomnia not read | 174 of 177 |
 | Immunity not read | 178 of 180 |
 
-Refused, as not measured: the touch as the holder faints, a toucher with Synchronize, the sleep in an uproar and the
+Refused, as not measured: the touch as the holder faints, the sleep in an uproar and the
 paths Static refuses. In a double battle it plays (`abilityActsInDoubles` in data.cpp refuses no ability): The touch
 abilities in a double battle.
 
@@ -3548,6 +3562,7 @@ cleared when the battler faints and when it is switched out.
 | at contact | Static, Poison Point, Effect Spore, Cute Charm, Rough Skin |
 | at a move it takes or keeps off | Water Absorb, Volt Absorb, Flash Fire, Motor Drive, Soundproof, Levitate, Sturdy, Insomnia, Immunity, Limber, Water Veil, Own Tempo, Oblivious, Inner Focus, Suction Cups |
 | after a move | Synchronize, Colour Change |
+| as it draws a move to itself in a double battle | Lightning Rod (battle-doubles.md, Lightning Rod); Storm Drain the same way (`likely`) |
 | as it comes in | Drizzle, Drought, Sand Stream, Snow Warning, Pressure, Mold Breaker, Forewarn, Anticipation; Trace stores the copied ability for both battlers |
 | acts, and is not stored | Intimidate (the foe's Attack fell), Frisk (its line 1118 was read), Speed Boost (the Speed rose), Clear Body, Hyper Cutter, Keen Eye |
 

@@ -360,6 +360,7 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .selfUsed = state.used[self], .selfProtects = state.protects[self],
 	        .targetProtects = state.protects[target], .targetSeen = state.seen[target],
 	        .targetShown = state.shownAbility[target],
+	        .targetPartnerShown = state.count == 4 ? state.shownAbility[target ^ 2u] : std::uint8_t{0},
 	        .nothingUsed = state.battleLast == 0, .stockpile = state.stockpile[self],
 	        .usedItem = state.usedItem[self], .usedMoves = usedCount(state.usedMoves[self]),
 	        .selfReserves = reservesOf(state, self),

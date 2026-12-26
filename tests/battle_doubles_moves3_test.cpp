@@ -498,8 +498,67 @@ void lightningRod() {
 			auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
 			const std::uint8_t struck = breaks ? 1 : holder;
 			PT_CHECK(t && s.battlers[struck].hp < s.battlers[struck].maxHp);
+			PT_CHECK(s.shownAbility[holder] == (breaks ? 0 : raw(Ability::LightningRod)));
 		}
 	}
+}
+
+// The trainer AI's Electric move beside the target's partner with Lightning Rod (battle-doubles.md, Lightning Rod):
+// nothing until the AI has been shown the ability, then -1, and -8 more at a Ground partner.
+void rodShown() {
+	Data d = data();
+	constexpr std::uint16_t kShock = 91;  // not the ROM's number
+	d.moves[kShock] = d.moves[33];
+	d.moves[kShock].type = raw(Type::Electric);
+	const auto scored = [&](Type type, std::uint8_t shown) {
+		BattleState s = four(20, 10, 19, 9, 0x10D1);
+		s.battlers[1].moves = {kShock, 0, 0, 0};
+		s.battlers[2].ability = raw(Ability::LightningRod);
+		s.battlers[2].types = {raw(type), raw(type)};
+		s.shownAbility[2] = shown;
+		const auto aim = bestAgainst(s, 1, 0, d);
+		PT_CHECK(aim.has_value());
+		return aim ? aim->score : 0;
+	};
+	constexpr std::uint8_t kRod = raw(Ability::LightningRod);
+	const int unseen = scored(Type::Normal, 0);
+	PT_CHECK(scored(Type::Ground, 0) == unseen);
+	PT_CHECK(scored(Type::Normal, kRod) == unseen - 1 && scored(Type::Ground, kRod) == unseen - 9);
+}
+
+// Synchronize on a battler that a touch ability gives a status (battle.md, Synchronize after a touch): the holder takes
+// it too with no more draws, but for sleep, a status it has, or a type that cannot take it.
+void touchReturned() {
+	Data d = data();
+	d.moves[33].flags |= kContact;
+	constexpr std::uint32_t kSeeds = 60;
+	const auto run = [&](std::uint32_t seed, Ability holder, Ability toucher, std::uint8_t type, std::uint32_t status) {
+		BattleState s = four(20, 10, 19, 9, 0x70C40000 + seed * 0x1F3D);
+		s.battlers[2].moves = s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
+		s.battlers[1].hp = s.battlers[1].maxHp = 999;
+		s.battlers[1].types = {type, type};
+		s.battlers[1].ability = raw(holder);
+		s.battlers[1].status = status;
+		s.battlers[0].ability = raw(toucher);
+		PT_CHECK(step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value());
+		return s;
+	};
+	constexpr std::uint8_t kPlain = raw(Type::Normal);
+	std::uint32_t returned = 0;
+	for (std::uint32_t seed = 0; seed < kSeeds; ++seed) {
+		const BattleState burnt = run(seed, Ability::FlameBody, Ability::Synchronize, kPlain, 0);
+		PT_CHECK(burnt.battlers[0].status == burnt.battlers[1].status);
+		returned += burnt.battlers[1].status == kBurned ? 1u : 0u;
+		const BattleState alone = run(seed, Ability::FlameBody, Ability::Overgrow, kPlain, 0);
+		PT_CHECK(alone.battlers[1].status == 0 && alone.battlers[0].status == burnt.battlers[0].status);
+		PT_CHECK(alone.rng.state == burnt.rng.state);
+		PT_CHECK(run(seed, Ability::FlameBody, Ability::Synchronize, raw(Type::Fire), 0).battlers[1].status == 0);
+		PT_CHECK(run(seed, Ability::PoisonPoint, Ability::Synchronize, raw(Type::Steel), 0).battlers[1].status == 0);
+		PT_CHECK(run(seed, Ability::PoisonPoint, Ability::Synchronize, kPlain, kBurned).battlers[1].status == kBurned);
+		const BattleState spored = run(seed, Ability::EffectSpore, Ability::Synchronize, kPlain, 0);
+		PT_CHECK((spored.battlers[1].status & kSleepTurns) == 0);
+	}
+	PT_CHECK(returned > 0);
 }
 
 // Dig in a double battle (battle-doubles.md, Bounce and Dig): the second turn strikes the target chosen on the

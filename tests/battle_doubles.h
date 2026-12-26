@@ -39,6 +39,8 @@ void leaving();
 void openings();
 void followMe();
 void lightningRod();
+void rodShown();
+void touchReturned();
 void digDoubles();
 void uTurnDoubles();
 void rampageDoubles();

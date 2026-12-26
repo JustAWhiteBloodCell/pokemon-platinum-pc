@@ -249,8 +249,8 @@ void noteAimed(BattleState &s, std::uint8_t who, const Move &used, std::uint16_t
 
 // Lightning Rod in a double battle (battle-doubles.md, Lightning Rod): an Electric move aimed at one battler goes to
 // the first in turn order, other than its user, that stands with the ability, unless the user has Normalize or Mold
-// Breaker. Storm Drain does the same with a Water move. No draw. Beside Follow Me on the other side it is not measured.
-Result<void> drawnToRod(const BattleState &s, std::uint8_t who, const Move &m, const std::array<std::uint8_t, 4> &order,
+// Breaker, and the AI is shown the ability. Storm Drain does the same with a Water move. No draw. Beside Follow Me on the other side it is not measured.
+Result<void> drawnToRod(BattleState &s, std::uint8_t who, const Move &m, const std::array<std::uint8_t, 4> &order,
                         Choice &choice) {
 	const std::uint8_t self = s.battlers[who].ability;
 	const std::uint8_t follow = s.followed[(who + 1u) % kSides];
@@ -271,7 +271,10 @@ Result<void> drawnToRod(const BattleState &s, std::uint8_t who, const Move &m, c
 		return fail("battle: Lightning Rod or Storm Drain beside a move at a random foe or a fallen target, or Follow "
 		            "Me, is not measured");
 	}
-	choice.target = *holder;
+	if (choice.target != *holder) {
+		choice.target = *holder;
+		showAbility(s, *holder);
+	}
 	return {};
 }
 

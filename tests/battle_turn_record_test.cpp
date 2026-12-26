@@ -466,8 +466,14 @@ void gamesTurns() {
 			// A faint that leaves its side a member to send in: the record may come before the game's closing draws.
 			const bool goesOn = (s.battlers[0].hp == 0 && s.playerReserves > 0) ||
 			                    (s.battlers[1].hp == 0 && s.reserves > 0);
+			// A foe that recharges makes no choice, and the record ends the turn before it at the next one's four opening
+			// draws, past the sort's draw at equal speeds (battle-moves.md, Recharge).
+			Lcg reached = s.rng;
+			if (!s.over && (s.battlers[1].condition & kRecharging) != 0 && turnSpeed(s, 0) == turnSpeed(s, 1)) {
+				reached.next();
+			}
 			const bool ok = got[0] == want.battlers[0] && got[1] == want.battlers[1] &&
-			                (s.rng.state == want.rng || (s.over && goesOn)) &&
+			                (reached.state == want.rng || (s.over && goesOn)) &&
 			                first == want.first;
 			same += ok;
 			if (!ok) {

@@ -40,8 +40,8 @@ Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 		return c.partner != nullptr &&
 		       std::ranges::find(c.partner->moves, raw(MoveId::HelpingHand)) != c.partner->moves.end();
 	};
-	// An Electric move but Discharge: -10 when the AI's own partner has Lightning Rod; none for the target's partner
-	// with it, unless that partner is Ground, which is not measured (battle-doubles.md, Lightning Rod).
+	// An Electric move but Discharge: -10 when the AI's own partner has Lightning Rod; for the target's partner -1, and
+	// -8 more when it is Ground, only once the AI has been shown its Lightning Rod (battle-doubles.md, Lightning Rod).
 	const auto rod = [](const Battler *b) { return b != nullptr && b->ability == Ability::LightningRod; };
 	const auto grounded = [](const Battler *b) { return b->types[0] == Type::Ground || b->types[1] == Type::Ground; };
 	// Storm Drain's terms for a Water move are not measured (battle-doubles.md, Lightning Rod).
@@ -50,8 +50,8 @@ Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 		return fail("battle: trainer AI flag 7 with a Water move beside Storm Drain is not measured");
 	}
 	if (m.type == Type::Electric && c.self.moves[s] != raw(MoveId::Discharge)) {
-		if (rod(c.targetPartner) && grounded(c.targetPartner)) {
-			return fail("battle: trainer AI flag 7 with an Electric move beside a Ground Lightning Rod is not measured");
+		if (c.targetPartner != nullptr && c.targetPartnerShown == raw(Ability::LightningRod)) {
+			c.score[s] += score::kRodShown + (grounded(c.targetPartner) ? score::kRodGround : 0);
 		}
 		if (rod(c.partner)) {
 			c.score[s] += score::kUseless;
@@ -235,7 +235,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 	          .targetTaunted = lasting.targetTaunted, .targetLast = lasting.targetLast,
 	          .selfUsed = lasting.selfUsed, .selfProtects = lasting.selfProtects,
 	          .targetProtects = lasting.targetProtects, .targetSeen = lasting.targetSeen,
-	          .targetShown = lasting.targetShown,
+	          .targetShown = lasting.targetShown, .targetPartnerShown = lasting.targetPartnerShown,
 	          .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
 	          .usedItem = lasting.usedItem, .usedMoves = lasting.usedMoves,
 	          .selfReserves = lasting.selfReserves, .targetReserves = lasting.targetReserves, .selfBench = lasting.selfBench, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,

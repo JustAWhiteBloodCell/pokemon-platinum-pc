@@ -318,16 +318,6 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 				return std::unexpected(m.error());
 			}
 			priority[b] = (*m)->priority;
-			// A recharge move at a speed tie: the replay parts from the game after it (battle-moves.md, Recharge).
-			if ((*m)->effect == raw(Effect::Recharge)) {
-				for (std::uint8_t o = 0; o < state.count; ++o) {
-					if (o != b && standing(state, o) && turnSpeed(state, o) == turnSpeed(state, b)) {
-						if (auto r = unmeasured(data, "battle: a recharge move at a speed tie is not measured"); !r) {
-							return r;
-						}
-					}
-				}
-			}
 		}
 	}
 	for (std::uint8_t b = 0; b < state.count; ++b) {

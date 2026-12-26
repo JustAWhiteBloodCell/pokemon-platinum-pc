@@ -72,6 +72,7 @@ inline constexpr int kPressLow = -1, kPressWell = 2;
 inline constexpr int kPressTop = -10;
 // Flag 7's partner term for Discharge and Surf (battle-doubles.md, Discharge; Surf): a partner it cannot hurt, one weak to
 // it, any other.
+inline constexpr int kRodShown = -1, kRodGround = -8;  // flag 7: the target's partner with a Lightning Rod it has shown
 inline constexpr int kPartnerSafe = 3, kPartnerWeak = -10, kPartnerHit = -3;
 // Flag 7's partner term for Earthquake (battle-moves.md, Earthquake): a partner that floats, one it hurts
 // badly, any other.
