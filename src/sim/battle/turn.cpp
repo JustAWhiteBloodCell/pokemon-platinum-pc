@@ -333,7 +333,7 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 	opening(state);
 	// The battlers with an action as the turn's moves start, and those still to act (battle-moves.md, Protect
 	// and Detect).
-	std::array<bool, 4> acting{};
+	std::array<bool, 4> acting{}, pursued{};
 	std::uint8_t left = 0;
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		turn.pending[b] = standing(state, b) && !beforeMoves[b] ? moveIn(state.battlers[b], choice[b].slot) : std::uint16_t{0};
@@ -352,15 +352,34 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			continue;
 		}
 		if (actsForMove(instead, who)) {
-			if (!playInstead(state, who, instead, data, turn)) {
+			if (swapOf(instead.swaps, who) != nullptr) {
+				if (auto r = pursueLeaver(state, who, choice, data, turn, pursued); !r) {
+					return r;
+				}
+			}
+			const auto goesOn = playInstead(state, who, instead, data, turn);
+			if (!goesOn) {
+				return std::unexpected(goesOn.error());
+			}
+			if (!*goesOn) {
 				return {};
 			}
 			continue;
 		}
+		if (pursued[who]) {
+			pass(state);
+			continue;
+		}
 		if (trainerSwaps[who]) {
+			if (auto r = pursueLeaver(state, who, choice, data, turn, pursued); !r) {
+				return r;
+			}
 			turn.switchedIn[who] = benchOf(state, who).place[*trainerSwaps[who]];
 			turn.switchOrder.push_back(who);
 			swapIn(state, who, *trainerSwaps[who], data);
+			if (auto r = landOn(state, who, data); !r) {
+				return r;
+			}
 			arrivalPass(state, data);  // as the player's
 			continue;
 		}
@@ -488,9 +507,8 @@ Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input,
 		}
 	}
 	// Shadow Tag, Arena Trap and Magnet Pull keep a foe from running or switching (battle.md, Abilities)
-	const auto foeAbility = static_cast<Ability>(state.battlers[1].ability);
-	if ((input.run || input.switchTo) && std::ranges::contains(kTrappers, foeAbility)) {
-		return fail("battle: a run or a switch beside Shadow Tag, Arena Trap or Magnet Pull is not measured");
+	if ((input.run || input.switchTo) && keptIn(state, 0)) {
+		return fail("battle: a run or a switch beside Shadow Tag, Arena Trap or Magnet Pull");
 	}
 	if (input.switchTo && input.switchTo->hp == 0) {
 		return fail("battle: a switch is played only to a Pokémon able to fight");
@@ -675,11 +693,6 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 					return std::unexpected(checked.error());
 				}
 				state.rng = before;  // with playing on it stays in
-			} else if (*checked && hazardous(state, e)) {
-				if (auto r = unmeasured(data,
-				    "battle: a multi battle's switch out onto Stealth Rock or Toxic Spikes is not measured"); !r) {
-					return std::unexpected(r.error());
-				}
 			} else {
 				trainerSwaps[e] = *checked;
 			}
@@ -718,16 +731,6 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 			turn.partner = choice[e];
 		} else {
 			turn.enemy[e / 2] = choice[e];
-		}
-	}
-	const auto pursues = [&](std::uint8_t e) {
-		return standing(state, e) && turn.trainerItem[e] == 0 && !trainerSwaps[e] && !actsForMove(instead, e) &&
-		       data.moves[moveIn(state.battlers[e], choice[e].slot)].effect == raw(Effect::Pursuit);
-	};
-	const bool playersLeave = input.swaps[0] || input.swaps[1] || trainerSwaps[2];
-	if ((playersLeave && (pursues(1) || pursues(3))) || ((trainerSwaps[1] || trainerSwaps[3]) && (pursues(0) || pursues(2)))) {
-		if (auto r = unmeasured(data, "battle: Pursuit at a switch in a double battle is not measured"); !r) {
-			return std::unexpected(r.error());
 		}
 	}
 	for (std::size_t place = 0; place < input.treatedAt.size(); ++place) {  // once the foes have chosen

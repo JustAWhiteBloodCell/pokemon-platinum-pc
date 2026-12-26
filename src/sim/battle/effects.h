@@ -176,7 +176,7 @@ void swapIn(BattleState &state, std::uint8_t battler, std::size_t index, const D
 // refused.
 [[nodiscard]] bool hazardous(const BattleState &state, std::uint8_t battler);
 
-// Toxic Spikes on the side of `battler`, just come in (battle-moves.md, Toxic Spikes): one draw, then
+// Toxic Spikes on the side of `battler`, just come in (battle-moves-3.md, Toxic Spikes), with no draw:
 // poisoned at one layer, badly at two; not for a Flying type, Levitate, one with a status, a Steel type or a
 // side under Safeguard. A Poison type taking the layers up, Magic Guard, Gravity, Immunity and Leaf Guard are
 // refused.

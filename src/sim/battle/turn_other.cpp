@@ -227,6 +227,9 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 	next.cameInTurn[0] = true;
 	arrive(next, 0, data);
 	next.trapper[0] = kNoBattler;
+	if (auto r = landOn(next, 0, data); !r) {
+		return std::unexpected(r.error());
+	}
 	arrivalPass(next, data);
 	if (pursued) {
 		if (auto r = closeTurn(next, data, turn); !r) {
@@ -252,6 +255,9 @@ Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t p
 	openAction(next);
 	const std::uint8_t member = next.reserveMember[index];
 	swapIn(next, 1, index, data);
+	if (auto r = landOn(next, 1, data); !r) {
+		return std::unexpected(r.error());
+	}
 	arrivalPass(next, data);
 	if (auto r = alone(next, 0, playerSlot, data, turn); !r) {
 		return std::unexpected(r.error());
@@ -298,10 +304,49 @@ bool actsForMove(const PlayerActs &instead, std::uint8_t battler) {
 	return battler % 2 == 0 && (instead.swaps[place] || instead.uses[place] || (battler == 0 && (instead.run || instead.ball)));
 }
 
-bool playInstead(BattleState &state, std::uint8_t who, const PlayerActs &instead, const Data &data, Turn &turn) {
+Result<void> landOn(BattleState &state, std::uint8_t battler, const Data &data) {
+	const auto rocked = rocksIn(state, battler, data);  // battle-moves.md, Stealth Rock
+	if (!rocked && !past(data, rocked.error())) {
+		return std::unexpected(rocked.error());
+	}
+	Battler &b = state.battlers[battler];
+	b.hp = static_cast<std::uint16_t>(b.hp - rocked.value_or(0));
+	if (auto r = spikesIn(state, battler); !r && !past(data, r.error())) {
+		return r;
+	}
+	return {};
+}
+
+Result<void> pursueLeaver(BattleState &state, std::uint8_t leaver, const std::array<Choice, 4> &choice, const Data &data, Turn &turn,
+                          std::array<bool, 4> &pursued) {
+	for (std::uint8_t foe = (leaver + 1u) % kSides; foe < state.count; foe = static_cast<std::uint8_t>(foe + kSides)) {
+		const std::uint16_t move = turn.pending[foe];
+		if (move == 0 || move >= data.moves.size() || data.moves[move].effect != Effect::Pursuit || !standing(state, foe) ||
+		    !standing(state, leaver)) {
+			continue;
+		}
+		const BattleState before = state;
+		const Turn turnBefore = turn;
+		if (auto r = pursue(state, foe, choice[foe].slot, leaver, data, turn); r) {
+			pursued[foe] = true;
+			turn.pending[foe] = 0;
+		} else if (past(data, r.error())) {
+			state = before;  // a move like any other, at its place
+			turn = turnBefore;
+		} else {
+			return r;
+		}
+	}
+	return {};
+}
+
+Result<bool> playInstead(BattleState &state, std::uint8_t who, const PlayerActs &instead, const Data &data, Turn &turn) {
 	const std::size_t place = who / 2u;
 	if (instead.swaps[place]) {
 		comeIn(state, who, *instead.swaps[place], data);
+		if (auto r = landOn(state, who, data); !r) {
+			return std::unexpected(r.error());
+		}
 		turn.switchOrder.push_back(who);
 		state.cameInTurn[who] = true;
 		arrivalPass(state, data);  // a move's, and nothing else is drawn (battle-doubles.md, A switch by choice)
@@ -357,6 +402,17 @@ Result<std::optional<BallThrown>> admittedItems(const BattleState &state, const 
 	return BallThrown{.item = *input.ball, .value = *value};
 }
 
+bool keptIn(const BattleState &state, std::uint8_t b) {
+	const bool steel = std::ranges::contains(state.battlers[b].types, raw(Type::Steel));
+	for (std::uint8_t foe = (b + 1u) % kSides; foe < state.count; foe = static_cast<std::uint8_t>(foe + kSides)) {
+		const auto by = static_cast<Ability>(state.battlers[foe].ability);
+		if (standing(state, foe) && (by == Ability::ShadowTag || by == Ability::ArenaTrap || (by == Ability::MagnetPull && steel))) {
+			return true;
+		}
+	}
+	return false;
+}
+
 // A run in a double battle (battle-doubles.md, Two wild Pokémon beside a companion).
 Result<void> admittedRun(const BattleState &state) {
 	if (state.kind != Kind::Wild || !standing(state, 0)) {
@@ -369,10 +425,8 @@ Result<void> admittedRun(const BattleState &state) {
 	if ((self.moveEffects & kRooted) != 0 || (self.condition & (kHeld | kTrapTurns)) != 0) {
 		return fail("battle: running while rooted, held or bound");
 	}
-	for (const std::uint8_t foe : {std::uint8_t{1}, std::uint8_t{3}}) {
-		if (standing(state, foe) && std::ranges::contains(kTrappers, static_cast<Ability>(state.battlers[foe].ability))) {
-			return fail("battle: a run beside Shadow Tag, Arena Trap or Magnet Pull is not measured");
-		}
+	if (keptIn(state, 0)) {
+		return fail("battle: a run beside Shadow Tag, Arena Trap or Magnet Pull");
 	}
 	return {};
 }
@@ -394,15 +448,8 @@ Result<void> admittedSwaps(const BattleState &state, const TurnInput &input, con
 		if ((out.moveEffects & kRooted) != 0 || (out.condition & kHeld) != 0) {
 			return fail("battle: a switch while rooted by Ingrain or held by Mean Look is not measured");
 		}
-		for (const std::uint8_t foe : {std::uint8_t{1}, std::uint8_t{3}}) {
-			if (standing(state, foe) && std::ranges::contains(kTrappers, static_cast<Ability>(state.battlers[foe].ability))) {
-				return fail("battle: a switch beside Shadow Tag, Arena Trap or Magnet Pull is not measured");
-			}
-		}
-		if (hazardous(state, b)) {
-			if (auto r = unmeasured(data, "battle: a switch onto Stealth Rock or Toxic Spikes is not measured"); !r) {
-				return r;
-			}
+		if (keptIn(state, b)) {
+			return fail("battle: a switch beside Shadow Tag, Arena Trap or Magnet Pull");
 		}
 	}
 	return {};
@@ -424,11 +471,9 @@ Result<void> replace(BattleState &state, std::uint8_t battler, const Battler &me
 			return r;
 		}
 	}
-	auto rocked = rocksIn(state, battler, data);  // battle-moves.md, Stealth Rock
-	if (!rocked && !past(data, rocked.error())) {
-		return std::unexpected(rocked.error());
+	if (auto r = landOn(state, battler, data); !r) {
+		return r;
 	}
-	state.battlers[battler].hp = static_cast<std::uint16_t>(state.battlers[battler].hp - rocked.value_or(0));
 	// Both down at once is not measured: with playing on the second waits after the first.
 	const auto other = static_cast<std::uint8_t>(battler ^ 2);
 	if (data.playOn && !state.multi && !standing(state, other) && state.playerReserves > 0) {
@@ -456,7 +501,11 @@ Result<void> sendIn(BattleState &state, const Battler &newcomer, const Data &dat
 		}
 	}
 	enter(state, newcomer, side, data);
-	if (auto r = spikesIn(state, side); !r && !past(data, r.error())) {
+	if (state.toxicSpikes[side] != 0) {
+		// One as it comes in onto the layers after a faint, poisoned or not, measured; its use is not known.
+		state.rng.next();
+	}
+	if (auto r = landOn(state, side, data); !r) {
 		return r;
 	}
 	state.over = state.battlers[1 - side].hp == 0;  // both down: the player's comes in next
@@ -476,7 +525,7 @@ Result<void> shiftIn(BattleState &state, const Battler &newcomer, const Data &da
 		}
 	}
 	enter(state, newcomer, 0, data);
-	return {};
+	return landOn(state, 0, data);
 }
 
 Result<std::uint8_t> sendInNext(BattleState &state, const Data &data) {

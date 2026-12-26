@@ -199,6 +199,20 @@ void doubles() {
 		PT_CHECK(!wild::chooseDouble(swap, w, {to(2), to(0)}) && swap == unswapped);
 		PT_CHECK(wild::chooseDouble(swap, w, {to(2), battle::Choice{0, 1}}).has_value());
 		PT_CHECK(swap.doublesMembers[0] == 2 && swap.party[0].hp == unswapped.doubles->battlers[0].hp && (swap.participants & 7) == 7);
+
+		// Struck by Pursuit as it leaves, it keeps the damage in the party (battle-doubles.md, A switch by choice).
+		constexpr std::uint16_t kChase = 228;
+		wild::World chasing = w;
+		chasing.battle.moves.resize(std::max<std::size_t>(chasing.battle.moves.size(), kChase + 1u));
+		chasing.battle.moves[kChase] = {.effect = battle::raw(battle::Effect::Pursuit), .power = 1, .accuracy = 100, .pp = 20};
+		wild::State chased = unswapped;
+		for (const std::size_t foe : {std::size_t{1}, std::size_t{3}}) {
+			chased.doubles->battlers[foe].moves = {kChase, 0, 0, 0};
+			chased.doubles->battlers[foe].pp = {20, 0, 0, 0};
+		}
+		const auto left = wild::chooseDouble(chased, chasing, {to(2), battle::Choice{0, 1}});
+		PT_CHECK(left && left->leftWith[0] && *left->leftWith[0] < unswapped.doubles->battlers[0].hp);
+		PT_CHECK(left && left->leftWith[0] && chased.doublesMembers[0] == 2 && chased.party[0].hp == *left->leftWith[0]);
 	}
 	const wild::State waiting = three;
 	PT_CHECK(!wild::chooseDouble(three, w, {}) && three == waiting);

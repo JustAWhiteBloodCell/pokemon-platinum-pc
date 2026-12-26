@@ -412,7 +412,8 @@ void gamesTurns() {
 			const bool partnerCalls = partners < d->moves.size() && d->moves[partners].effect == Effect::Metronome;
 			TurnInput input{.player = {Choice{want.slots[0], want.targets[0]},
 			                           multi ? Choice{} : Choice{want.slots[2], want.targets[2]}}};
-			if (k == 0 && r.name.starts_with("pair-swap-")) {
+			const bool laid = r.name.contains("rocks") || r.name.contains("layer");  // in the first turn, and the switch in the second
+			if (k == (laid ? 1u : 0u) && r.name.starts_with("pair-swap-")) {
 				// The third member, and the fourth in the `both` cases, as they came in: whole, their stages neutral;
 				// they do not act in the turn.
 				const bool both = r.name.contains("both"), second = r.name.contains("second");
@@ -422,6 +423,7 @@ void gamesTurns() {
 					}
 					Battler in = want.battlers[2 * place];
 					in.hp = in.maxHp;
+					in.status = 0;
 					in.stages.fill(kNeutralStage);
 					input.swaps[place] = in;
 					++swaps;

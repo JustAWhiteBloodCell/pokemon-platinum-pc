@@ -76,11 +76,17 @@ Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std
 		return std::unexpected(d.error());
 	}
 	a.damage = taken(c, target, *d);
-	if (a.damage == foe.hp) {
+	const bool single = state.count == 2;
+	if (a.damage == foe.hp && (single || target % kSides != 0)) {
 		return fail("battle: a knock-out by Pursuit at a switch is not measured");
 	}
 	strike(c, target, a.damage);
-	pass(state);
+	if (single) {
+		pass(state);
+	}
+	if (target % kSides == 0) {
+		turn.leftWith[target / kSides] = foe.hp;
+	}
 	turn.actions.push_back(a);
 	return {};
 }

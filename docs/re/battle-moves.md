@@ -414,7 +414,7 @@ as a Grass, Ghost and Psychic type: 36 cases, 174 of 174 turns the same.
 | without flag 2's terms | 225 of 243 |
 
 **Not measured, refused by the engine:** a pursuer with a status or condition, Pressure on the battler leaving, a
-knock-out by Pursuit at a switch, the player's Pursuit at the trainer's switch, the trainer's AI with effect 128 under
+knock-out by Pursuit at a switch in a single battle, the player's Pursuit at the trainer's switch there, the trainer's AI with effect 128 under
 flags 3, 4, 6 and from 8, and under flag 2 at a target that knows U-turn (the record of seen moves is not kept).
 
 ## Future Sight

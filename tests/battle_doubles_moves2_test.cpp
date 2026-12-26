@@ -568,6 +568,27 @@ void switchesByChoice() {
 		const auto turn = step(t, both, d);
 		PT_CHECK(turn && turn->switchOrder == (second == 20 ? std::vector<std::uint8_t>{2, 0} : std::vector<std::uint8_t>{0, 2}));
 	}
+	// Pursuit's foes strike the one that leaves, wherever they aimed, in the order of their places and once each; the newcomer
+	// meets what lies on its side (battle-doubles.md, A switch by choice).
+	Data chasing = d;
+	constexpr std::uint16_t kChase = 228;
+	chasing.moves.resize(std::max<std::size_t>(chasing.moves.size(), kChase + 1u));
+	chasing.moves[kChase] = mv(raw(Effect::Pursuit), raw(MoveKind::Physical), 40, raw(Target::Chosen));
+	BattleState hunted = s;
+	for (const std::uint8_t foe : {std::uint8_t{1}, std::uint8_t{3}}) {
+		hunted.battlers[foe].moves = {kChase, 0, 0, 0};
+		hunted.battlers[foe].pp = {20, 0, 0, 0};
+	}
+	hunted.battlers[0].hp = hunted.battlers[0].maxHp = 300;
+	hunted.rocks[0] = true;
+	const auto chased = step(hunted, in(0), chasing);
+	PT_CHECK(chased && chased->actions.size() >= 2 && chased->actions[0].battler == 1 && chased->actions[1].battler == 3);
+	if (chased && chased->actions.size() >= 2) {
+		const int struck = chased->actions[0].damage + chased->actions[1].damage;
+		PT_CHECK(chased->actions[0].target == 0 && chased->actions[1].target == 0 && chased->leftWith[0] == 300 - struck);
+		PT_CHECK(std::ranges::count_if(chased->actions, [](const Action &a) { return a.battler % 2 == 1; }) == 2);
+		PT_CHECK(hunted.battlers[0].hp < fresh.hp && hunted.battlers[1].pp[0] == 19);
+	}
 	const auto refused = [&](auto change, TurnInput input) {
 		BattleState t = s;
 		change(t, input);
@@ -577,6 +598,12 @@ void switchesByChoice() {
 	PT_CHECK(refused([](BattleState &t, TurnInput &) { t.battlers[0].moveEffects |= kRooted; }, in(0)));
 	PT_CHECK(refused([](BattleState &t, TurnInput &) { t.battlers[0].condition |= kHeld; }, in(0)));
 	PT_CHECK(refused([](BattleState &t, TurnInput &) { t.battlers[3].ability = raw(Ability::ShadowTag); }, in(1)));
+	const auto pull = [](BattleState &t, TurnInput &) { t.battlers[1].ability = raw(Ability::MagnetPull); };
+	const auto steel = [&](BattleState &t, TurnInput &input) {
+		pull(t, input);
+		t.battlers[0].types = {raw(Type::Steel), raw(Type::Steel)};
+	};
+	PT_CHECK(!refused(pull, in(0)) && refused(steel, in(0)));
 	PT_CHECK(refused([](BattleState &t, TurnInput &) { t.battlers[0].hp = 0; }, in(0)));
 	PT_CHECK(refused([](BattleState &, TurnInput &input) { input.swaps[0]->hp = 0; }, in(0)));
 	PT_CHECK(refused([](BattleState &t, TurnInput &) { t.multi = true; }, in(1)));  // the partner's

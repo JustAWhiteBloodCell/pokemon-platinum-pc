@@ -14,8 +14,9 @@ namespace pt::sim::battle {
 
 using formats::move::Move;
 
-// Shadow Tag, Arena Trap and Magnet Pull keep a foe from running or switching (battle.md, Abilities).
-inline constexpr std::array kTrappers{Ability::ShadowTag, Ability::ArenaTrap, Ability::MagnetPull};
+// Whether an ability of a foe that stands keeps battler `b` from running or switching: Shadow Tag, Arena Trap, and Magnet
+// Pull a Steel type (battle-doubles.md, A switch by choice).
+[[nodiscard]] bool keptIn(const BattleState &state, std::uint8_t b);
 
 // By battler: the reserve a trainer's switch-out check brings in for it, in place of a move (battle-doubles.md, Multi
 // battles: the switch-out check).
@@ -53,7 +54,13 @@ struct PlayerActs {
 	std::optional<BallThrown> ball{};
 };
 // Such an action at its place in the turn; false once it ended the battle.
-[[nodiscard]] bool playInstead(BattleState &state, std::uint8_t who, const PlayerActs &instead, const Data &data, Turn &turn);
+// The foes' Pursuit at `leaver` as it goes out in a double battle (battle-doubles.md, A switch by choice): each foe of it
+// that has yet to use the one it chose. They do not act again: `pursued`.
+Result<void> pursueLeaver(BattleState &state, std::uint8_t leaver, const std::array<Choice, 4> &choice, const Data &data, Turn &turn,
+                          std::array<bool, 4> &pursued);
+// What lies on `battler`'s side meets it as it comes in: Stealth Rock, then Toxic Spikes.
+Result<void> landOn(BattleState &state, std::uint8_t battler, const Data &data);
+[[nodiscard]] Result<bool> playInstead(BattleState &state, std::uint8_t who, const PlayerActs &instead, const Data &data, Turn &turn);
 // An item's foe pick, or a ball's: a draw with one foe standing too, and nothing reads the foe (battle-doubles.md, Items
 // from the bag).
 inline void itemPick(BattleState &state) { state.rng.next(); }

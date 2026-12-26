@@ -141,7 +141,6 @@ Result<void> spikesIn(BattleState &state, std::uint8_t battler) {
 	if (x.ability == Ability::MagicGuard) {
 		return fail("battle: Toxic Spikes at Magic Guard is not measured");
 	}
-	state.rng.next();  // one draw as a battler comes in onto the layers, poisoned or not, measured; its use is not known
 	if (state.gravity != 0) {
 		return fail("battle: Toxic Spikes under Gravity is not measured");
 	}

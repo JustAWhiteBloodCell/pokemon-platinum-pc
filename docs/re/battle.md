@@ -1953,7 +1953,7 @@ engine. The explainer had read the rules (`~/pt-explainer/out/o44-refusals.txt`,
 **Refused by the engine:**
 
 - any of these while a move holds the player's battler (Bide, a recharge, a rampage), where the game does not ask;
-- a run or a switch beside Shadow Tag, Arena Trap or Magnet Pull;
+- a run or a switch beside Shadow Tag or Arena Trap, or a Steel type's beside Magnet Pull;
 - a switch rooted by Ingrain or held by Mean Look;
 - any of them in a turn in which the trainer switches or uses an item.
 

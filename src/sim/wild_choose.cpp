@@ -312,6 +312,9 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	} else {
 		follow(next, b, *turn, switched, b.battlers[1].hp == 0);
 	}
+	if (switched && turn->leftWith[0]) {
+		next.party[state.fighting].hp = *turn->leftWith[0];
+	}
 	if (const auto after = turn->faintFriendship[0]; after) {
 		next.party[next.fighting].friendship = *after;
 	}
@@ -637,6 +640,9 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 	}
 	turn->used = *healed;
 	for (std::size_t k = 0; k < players; ++k) {
+		if (turn->leftWith[k]) {
+			next.party[state.doublesMembers[k]].hp = *turn->leftWith[k];
+		}
 		if (const auto after = turn->faintFriendship[2 * k]; after) {
 			next.party[next.doublesMembers[k]].friendship = *after;
 		}

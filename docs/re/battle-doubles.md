@@ -406,9 +406,22 @@ instead, 24 of the 30: the three with battler 2 the faster and three of equal sp
 
 The engine (`TurnInput::swaps`, `comeIn`; `Choice::switchTo` in `sim::wild::chooseDouble`) refuses, as not measured:
 
-- Pursuit at a switch;
-- a battler that is rooted, held or locked in a move or faces Shadow Tag, Arena Trap or Magnet Pull;
-- spikes or rocks on the player's side.
+- a battler that is rooted, held or locked in a move or faces Shadow Tag, Arena Trap or Magnet Pull.
+
+**Pursuit at a switch.** As a battler goes out, each foe that chose Pursuit and has yet to act strikes it, whomever it had
+aimed at, foe 1 before foe 2 though slower: its PP, a critical-hit and a random-factor draw, double power, no accuracy draw.
+Then the newcomer comes in, with the one closing pass of any switch. At its own place in the turn that foe has
+only the pass of a battler that does not move. Of two that go out in one turn, only the first is struck. One knocked out as it leaves is
+replaced by the member chosen, with no other draw.
+
+**Kept in.** Beside a foe's Shadow Tag or Arena Trap the member's screen says that the Pokémon can't be switched out, and stays;
+Magnet Pull lets one go that is not a Steel type. Seen by the pictures of `pair-trap-23`, `-71` (either foe) and `-42`, a
+Grass type: `likely`, one run each; that Magnet Pull keeps a Steel type is from the explainer's reading of the trainer's test (battle.md).
+
+**What lies on the side.** The newcomer loses HP to Stealth Rock, or is poisoned by Toxic Spikes (badly by two layers), before that
+pass, with no draw, as in a single battle (battle-moves.md).
+
+@@RESULT@@
 
 In a multi battle the partner's battler takes no choice.
 
@@ -827,8 +840,8 @@ switches 17 times:
 | test h against the one across, not the one that used the move | 4 |
 | a move that missed not counted | 0: `likely`, from the single battle's rule |
 
-**Not measured:** a switch to a reserve that absorbs the last move, or two switches in one turn (played, `likely`); a
-switch onto Stealth Rock or Toxic Spikes, or beside Pursuit (refused).
+**Not measured:** a switch to a reserve that absorbs the last move, or two switches in one turn, a
+switch onto Stealth Rock or Toxic Spikes, or beside the player's Pursuit (played, `likely`).
 
 | Claim | Confidence | Evidence |
 |---|---|---|

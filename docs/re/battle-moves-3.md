@@ -677,11 +677,11 @@ A Pokémon sent in after a faint onto the layers:
 |---|---|
 | One layer | poisoned (status 0x08) |
 | Two layers | badly poisoned (0x80 with the counter at 0, which rises at the turn's end as Toxic's) |
-| Draw | one as it comes in onto the layers, poisoned or not |
+| Draw | one as it comes in onto the layers, poisoned or not; none for a chosen switch in a double battle ([battle-doubles.md](battle-doubles.md)) |
 | Not poisoned | a Flying type or one with Levitate |
 | Not poisoned, in the explainer's reading (`likely`) | one with a status, a Steel type, or one on a side under Safeguard |
 | Refused | a grounded Poison type taking the layers up, Magic Guard, Gravity, Immunity and Leaf Guard |
-| Refused: every other way in onto them | a free or chosen switch, Roar, Baton Pass, U-turn, the trainer's switch out, a double battle |
+| Refused: other ways in onto them | a free or chosen switch in a single battle, Roar, Baton Pass, U-turn, the trainer's switch out, a member sent in after a faint in a double battle |
 
 `confirmed`, `battle_turns.py`:
 
