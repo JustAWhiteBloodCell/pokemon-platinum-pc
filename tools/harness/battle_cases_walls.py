@@ -90,3 +90,16 @@ CASES.update({f"wallend-{effect}-{name}-{k}": Case(
 	{**LONG, (0, SPEED): u16(200), **player_move(MOVES[effect]), (1, 0x0C): u16(TACKLE) + u16(0) * 3, (1, 0x2C): bytes([35, 0, 0, 0]),
 	 (1, CONDITION): u32(STANDS), (1, SUBSTITUTE_HP): u16(hp)}, closing=True)
 	for effect in (7, 168) for i, (name, hp) in enumerate(WALLS.items()) for k in range(2)})
+# The trainer's Substitute beside Tackle, by its own HP; and at full HP after each move of the player's that the choice
+# reads: Hypnosis, Toxic, Thunder Wave, Will-O-Wisp, Confuse Ray, Leech Seed, and Growl, which it does not.
+SUBSTITUTE = 164
+CHOOSER = {**LONG, (1, 0x0C): u16(TACKLE) + u16(SUBSTITUTE) + u16(0) * 2, (1, 0x2C): bytes([35, 10, 0, 0])}
+CASES.update({f"subai{flags}-{hp}-{k}": Case(
+	TRAINER, (0xE8000000 + 0x3D4C5B7 * k + 0x51F2B3 * hp + 0x100000 * flags) & 0xFFFFFFFF, None, 3,
+	{**CHOOSER, **player_move(SPLASH), (0, SPEED): u16(20), (1, SPEED): u16(80), (1, HP): u16(hp)}, flags=flags)
+	for flags in (0x01, 0x04, 0x07) for hp in (200, 170, 120, 90, 50) for k in range(3)})
+CASES.update({f"subai-{order}-{move}-{k}": Case(
+	TRAINER, (0xEC000000 + 0x3D4C5B7 * k + 0x51F2B3 * move + 0x1357 * i) & 0xFFFFFFFF, None, 4,
+	{**CHOOSER, **player_move(move), (0, SPEED): u16(speed), (1, SPEED): u16(80)}, flags=0x04)
+	for i, (order, speed) in enumerate({"faster": 20, "slower": 200}.items()) for move in (95, 92, 86, 261, 109, 73, 45)
+	for k in range(3)})

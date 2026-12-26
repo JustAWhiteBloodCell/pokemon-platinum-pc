@@ -783,6 +783,7 @@ int main() {
 	toldOfArrivals();
 	behindASubstitute();
 	paralysisExpert();
+	substituteChoice();
 	spikesAtNewcomers();
 	keptInBattle();
 	haltsKept();

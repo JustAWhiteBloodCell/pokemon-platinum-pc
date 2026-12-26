@@ -305,6 +305,35 @@ void paralysisExpert() {
 	PT_CHECK(even > kSeeds / 4 && even < kSeeds * 3 / 4);
 }
 
+// The trainer's Substitute (battle-moves-3.md, Substitute) beside Tackle: never with one up or too little HP, and less often
+// as its HP falls.
+void substituteChoice() {
+	Data d = data();
+	constexpr std::uint16_t kDoll = 90;
+	d.moves[kDoll] = mv(Effect::Substitute, raw(MoveKind::Status), 0, 0, 0);
+	const auto chosen = [&](aiFlag::Bit flag, std::uint16_t hp, std::uint32_t condition) {
+		int n = 0;
+		for (std::uint32_t seed = 0; seed < 64; ++seed) {
+			BattleState s = wild(seed * 0x10001);
+			s.kind = Kind::Trainer;
+			s.aiFlags = aiFlag::mask(flag);
+			s.battlers[1].moves = {kDoll, 33, 0, 0};
+			s.battlers[1].pp = {10, 35, 0, 0};
+			s.battlers[1].hp = hp;
+			s.battlers[1].maxHp = 200;
+			s.battlers[1].condition = condition;
+			const auto slot = chooseEnemy(s, d);
+			PT_CHECK(slot.has_value());
+			n += slot && *slot == 0;
+		}
+		return n;
+	};
+	using aiFlag::Bit;
+	PT_CHECK(chosen(Bit::Basic, 200, 0) > 0 && chosen(Bit::Basic, 200, kSubstitute) == 0);
+	PT_CHECK(chosen(Bit::Basic, 50, 0) == 0 && chosen(Bit::Basic, 52, 0) > 0);
+	PT_CHECK(chosen(Bit::Expert, 200, 0) > chosen(Bit::Expert, 90, 0));
+}
+
 // What runs out at a turn's end goes first, before the weather, a kind for both sides at a time, and Gravity last
 // (battle-moves.md, Reflect and Light Screen); each is told once, as its count gets to 0.
 void runsOut() {

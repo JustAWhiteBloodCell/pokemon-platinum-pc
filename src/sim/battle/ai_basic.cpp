@@ -24,7 +24,11 @@ bool swapGains(const Scoring &c, std::array<Stage, 2> stages) {
 	return std::ranges::any_of(stages, [&](Stage k) { return c.target.stages[k] > c.self.stages[k]; });
 }
 
-const std::array<Useless, 81> kUselessWhen{{
+constexpr std::uint32_t kSubstituteLowHp = 25;
+const std::array<Useless, 83> kUselessWhen{{
+	// Substitute with one up, or too little HP for it (battle-moves-3.md, Substitute).
+	{Effect::Substitute, [](const Scoring &c, const Move &) { return (c.self.condition & kSubstitute) != 0; }, score::kEncored},
+	{Effect::Substitute, [](const Scoring &c, const Move &) { return hpPercent(c.self) <= kSubstituteLowHp; }},
 	// Endeavor at a type it cannot touch (battle-moves.md, Endeavor); Hidden Power again (battle-moves.md,
 	// Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},

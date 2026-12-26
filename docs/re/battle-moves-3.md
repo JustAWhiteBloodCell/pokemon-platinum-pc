@@ -69,8 +69,26 @@ bag's items on a battler under it (refused); a switch (`guess`: the count goes, 
 player's Substitute at a Starly with Tackle alone, six turns: 15 cases, 82 of 82 turns the same. With the hit on the
 battler behind it, 33 of 44; with one pass when it is made, 25 of 36.
 
-**Not measured, refused by the engine:** Substitute in a hold; the trainer's choice of Substitute itself (flag 0 gives -10 with one up
-or below 26% of HP, flag 2 draws by HP: `likely`).
+**Not measured, refused by the engine:** Substitute in a hold; the trainer's choice of it under flags past 0, 1, 2 and 7.
+
+The trainer's choice of Substitute (the explainer's reading, `~/pt-explainer/out/ai-effects-after-league.txt`):
+
+| Flag | Its own state | Score |
+|---|---|---|
+| 0 | a substitute up | -8, and nothing more |
+| 0 | HP at 25% or less | -10 |
+| 2 | it knows Focus Punch (264; `likely`, not run) | a draw at 96 for +1 |
+| 2 | HP at 90% or less; at 70% or less; at 50% or less | at each, a draw at 100 for -1 |
+| 2, then, when the AI moves first | the target's last move gives sleep, poison, bad poison, paralysis or a burn, and the target has no status | a draw at 100 for +1 |
+| 2, the same | that move confuses and the target is not confused, or is Leech Seed and the target is not seeded | a draw at 100 for +1 |
+
+`confirmed`: `battle_turns.py`'s 87 `subai` cases, Substitute beside Tackle under flags 0x01, 0x04 and 0x07 at five HPs, and after
+seven moves of the player's, the player slower and faster; and `wallown-164`, behind its own. 300 turns: 297 the same, 3 refused (the
+3 first turns refused are a Will-O-Wisp at a Fire type).
+
+Each rule left out breaks the record. Of the 297 turns, still the same: 142 without the draws by HP, 243 without the draw for
+the target's last move, 246 with that draw for a slower AI too, 285 without flag 0's -8, 292 without its -10 (a replay stops at
+a case's first difference).
 
 ### What a substitute keeps off
 
@@ -111,7 +129,7 @@ A case stops at its first difference:
 | no drain or recoil | 1,207 |
 | the substitute read before Keen Eye | 1,254 |
 
-**The trainer's choice** at one behind a substitute, or behind its own, is what it is without: no flag from 0 to 2 reads it, but for Substitute itself.
+**The trainer's choice** at one behind a substitute, or behind its own, is what it is without: no flag from 0 to 2 reads it, but flag 0 for [Substitute itself](#substitute).
 `confirmed`: the `wallai` and `wallown` cases, Tackle beside a move of each of 55 effects at a substitute, and beside Swords Dance,
 Recover, Light Screen, Growl and Protect behind its own, under flags 0x07: 338 of 338 turns played are the same.
 

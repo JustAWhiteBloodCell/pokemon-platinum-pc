@@ -66,6 +66,7 @@ void runsOut();
 void toldOfArrivals();
 void behindASubstitute();
 void paralysisExpert();
+void substituteChoice();
 void spikesAtNewcomers();
 void keptInBattle();
 void haltsKept();

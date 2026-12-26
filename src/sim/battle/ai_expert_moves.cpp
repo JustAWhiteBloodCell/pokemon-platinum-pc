@@ -171,6 +171,34 @@ void scoreParalyse(Scoring &c, std::size_t s) {
 	}
 }
 
+// Substitute (battle-moves-3.md, Substitute): a draw for -1 at each step its own HP is down; then, when the AI moves first,
+// a draw for +1 at a target whose last move gives what the target itself has not.
+constexpr std::uint16_t kFocusPunchMove = 264;
+constexpr std::uint8_t kPunchOdds = 96, kDollOdds = 100;
+constexpr std::array<std::uint32_t, 3> kDollSteps{90, 70, 50};
+constexpr std::array kGivesStatus{Effect::PutToSleep, Effect::Toxic, Effect::Poison, Effect::Paralyse, Effect::WillOWisp};
+void scoreSubstitute(Scoring &c, std::size_t s) {
+	if (std::ranges::contains(c.self.moves, kFocusPunchMove)) {
+		c.chance(s, kPunchOdds, 1);
+	}
+	const std::uint32_t own = hpPercent(c.self);
+	for (const std::uint32_t step : kDollSteps) {
+		if (own <= step) {
+			c.chance(s, kDollOdds, -1);
+		}
+	}
+	if (targetFirst(c, 1) || c.targetLast == 0 || c.targetLast >= c.data.moves.size()) {
+		return;
+	}
+	const auto last = static_cast<Effect>(c.data.moves[c.targetLast].effect);
+	const bool wanted = (std::ranges::contains(kGivesStatus, last) && c.target.status == 0) ||
+	                    (last == Effect::Confuse && (c.target.condition & kConfusionTurns) == 0) ||
+	                    (last == Effect::LeechSeed && (c.target.moveEffects & kSeeded) == 0);
+	if (wanted) {
+		c.chance(s, kDollOdds, 1);
+	}
+}
+
 // Heal Bell (battle-moves.md, Heal Bell): -5 when neither the AI's battler nor its party has a status. No draw.
 constexpr int kHealBellNoneCured = -5;
 Result<void> scoreHealBell(Scoring &c, std::size_t s) {
@@ -194,6 +222,9 @@ Result<void> scoreMoveBlocks(Scoring &c, std::size_t s, const Move &m) {
 	}
 	if (m.effect == Effect::Paralyse) {
 		scoreParalyse(c, s);
+	}
+	if (m.effect == Effect::Substitute) {
+		scoreSubstitute(c, s);
 	}
 	if (m.effect == Effect::MirrorMove) {
 		scoreMirrorMove(c, s);
