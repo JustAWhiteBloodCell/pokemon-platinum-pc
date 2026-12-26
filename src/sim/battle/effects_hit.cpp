@@ -342,7 +342,7 @@ Result<void> spinAfter(Context &c, std::uint8_t, Action &) {
 // Wake-Up Slap wakes a target it leaves standing (battle-moves.md, Wake-Up Slap).
 Result<void> wakeAfter(Context &c, std::uint8_t target, Action &a) {
 	Battler &foe = c.state.battlers[target];
-	if (foe.hp > 0) {
+	if (foe.hp > 0 && a.decoy == Action::Decoy::None) {
 		a.woken = (foe.status & kSleepTurns) != 0;
 		foe.status &= ~kSleepTurns;
 	}
@@ -404,8 +404,10 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 		return {};
 	};
 	Result<void> r{};
-	if (guarded(s, target) && std::ranges::find(kStatusChances, e) != kStatusChances.end()) {
-		// the chance's draw is made; Safeguard stops what it would give (battle-moves.md, Safeguard)
+	// A substitute that took the hit keeps off what the chance would give, but not its draw (battle-moves-3.md, Substitute).
+	const bool walled = a.decoy != Action::Decoy::None;
+	if ((guarded(s, target) || walled) && std::ranges::find(kStatusChances, e) != kStatusChances.end()) {
+		// the chance's draw is made; Safeguard or the substitute stops what it would give (battle-moves.md, Safeguard)
 		s.rng.next();
 	} else if (e == Effect::ParalysisChance || e == Effect::ThunderFang) {
 		r = take(chanceToParalyse(s.rng, self, foe, m), a.paralysedTarget);
@@ -420,12 +422,12 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 		}
 		r = take(chanceToBurnOrPoison(s.rng, self, foe, m), a.statusTarget);
 	} else if (lowersByChance(m)) {
-		r = take(chanceToLower(s.rng, self, foe, m, s.mist[target % kSides] != 0), a.lowered);
+		r = take(chanceToLower(s.rng, self, foe, m, walled || s.mist[target % kSides] != 0), a.lowered);
 		if (a.lowered) {
 			a.stages.push_back({.battler = target, .stage = loweredBy(m), .amount = -1});
 		}
 	} else if (e == Effect::Trap || e == Effect::Whirlpool) {
-		if ((foe.condition & kTrapTurns) == 0) {
+		if (!walled && (foe.condition & kTrapTurns) == 0) {
 			hold(s.rng, foe);
 			if ((foe.condition & kTrapTurns) != 0) {
 				s.trapper[target] = c.who;
@@ -463,14 +465,14 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 	}
 	if (e == Effect::FlinchChance || e == Effect::Stomp || e == Effect::Twister || e == Effect::IceFang ||
 	    e == Effect::FireFang || e == Effect::ThunderFang || e == Effect::FakeOut || e == Effect::Snore) {
-		const bool flinched = chanceToFlinch(s.rng, self, foe, m);
+		const bool flinched = chanceToFlinch(s.rng, self, foe, m) && !walled;
 		c.turn.flinched[target] = c.turn.flinched[target] || flinched;
 	}
 	if ((self.status != ownStatus && foe.ability == Ability::Synchronize) ||
 	    (e == Effect::FakeOut && foe.ability == Ability::InnerFocus && foe.hp > 0)) {
 		showAbility(s, target);
 	}
-	if (m.type == Type::Fire && a.damage > 0 && foe.hp > 0 && (foe.status & kFreezeBit) != 0) {
+	if (m.type == Type::Fire && !walled && a.damage > 0 && foe.hp > 0 && (foe.status & kFreezeBit) != 0) {
 		if (self.ability == Ability::Normalize) {
 			return fail("battle: a Fire move with Normalize on a frozen target is not measured");
 		}
@@ -615,7 +617,7 @@ bool absorb(Context &c, std::uint8_t target, Action &a) {
 }
 
 // A hit at a substitute: it takes the damage, up to its HP, and fades at 0; the battler behind it is
-// untouched, and no after-hit effect or touch follows (battle-moves.md, Substitute).
+// untouched, and no touch follows (battle-moves-3.md, Substitute).
 Action::Decoy hitSubstitute(BattleState &s, std::uint8_t target, std::uint16_t damage) {
 	std::uint16_t &left = s.substitute[target];
 	left = static_cast<std::uint16_t>(left - std::min(left, damage));
@@ -624,6 +626,14 @@ Action::Decoy hitSubstitute(BattleState &s, std::uint8_t target, std::uint16_t d
 	}
 	s.battlers[target].condition &= ~kSubstitute;
 	return Action::Decoy::Gone;
+}
+
+bool struckSubstitute(Context &c, std::uint8_t target, Action &a, std::uint16_t damage) {
+	if (!behindSubstitute(c.state, c.who, target)) {
+		return false;
+	}
+	a.decoy = hitSubstitute(c.state, target, damage);
+	return true;
 }
 
 Result<void> hitOne(Context &c, std::uint8_t target) {
@@ -705,11 +715,16 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 			return std::unexpected(d.error());
 		}
 		if (behindSubstitute(s, c.who, target)) {
+			a.damage = std::min<std::uint16_t>(s.substitute[target], *d);  // what a drain or a recoil is a share of
 			a.decoy = hitSubstitute(s, target, *d);
-			if (m.effect == Effect::Struggle) {  // the cost is paid here too: not measured
-				if (auto r = struggleCost(c, target, a); !r) {
-					return r;
-				}
+			if (auto r = afterHit(c, target, a); !r) {
+				return r;
+			}
+			if (auto r = secondary(c, target, a); !r) {
+				return r;
+			}
+			a.damage = 0;
+			if (self.hp == 0) {  // by its recoil, or Struggle's cost
 				if (auto r = knockedOut(s, c.who, c.data, c.turn); !r) {
 					return r;
 				}

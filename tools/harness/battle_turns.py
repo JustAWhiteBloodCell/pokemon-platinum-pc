@@ -8,8 +8,8 @@
 
 	battle_turns.py ball ROM                  a ball at a foe away with a two-turn move is refused (through run.sh)
 
-The cases are in battle_cases_moves.py, battle_cases_abilities.py, battle_cases_ai.py, battle_cases_hazards.py and battle_cases_turns.py, and what
-those share is in battle_case.py. A new case goes in the table of its theme.
+The cases are in battle_cases_moves.py, battle_cases_abilities.py, battle_cases_ai.py, battle_cases_hazards.py, battle_cases_turns.py and
+battle_cases_walls.py, and what those share is in battle_case.py. A new case goes in the table of its theme.
 
 Run record and compare with the host's Python: each case runs in its own process through tools/harness/run.sh.
 
@@ -35,16 +35,17 @@ from battle_force import BATTLE_RNG, BATTLER_SIZE, BATTLERS, force_enemy, STATES
 from nds import jobs, lcg_draws, Nds, ROOT  # noqa: E402
 from battle_doubles import COUNTERS, growth, IVS, MOVE_EFFECTS, MOVES, party_match, PERSONALITY, PP  # noqa: E402
 from battle_case import (ABILITY, BALLS, Case, CONDITION, DESTINY_BOUND, FLY, HEALS, HELD_ITEM, HP, led_state, LEVEL,  # noqa: E402
-                         LONG, MAX_HP, PAIR, PLAYER_FASTER, player_move, SHADOW_FORCE, STATUS, TRAINER, TWO, TYPES,
+                         LONG, MAX_HP, PAIR, PLAYER_FASTER, player_move, SHADOW_FORCE, STATUS, SUBSTITUTE_HP, TRAINER, TWO, TYPES,
                          u16, WILD)
 import battle_cases_moves  # noqa: E402
 import battle_cases_abilities  # noqa: E402
 import battle_cases_ai  # noqa: E402
 import battle_cases_hazards  # noqa: E402
+import battle_cases_walls  # noqa: E402
 import battle_cases_turns  # noqa: E402
 
 CASES: dict[str, Case] = {}
-for table in (battle_cases_moves, battle_cases_abilities, battle_cases_ai, battle_cases_hazards, battle_cases_turns):
+for table in (battle_cases_moves, battle_cases_abilities, battle_cases_ai, battle_cases_hazards, battle_cases_turns, battle_cases_walls):
 	if twice := CASES.keys() & table.CASES.keys():
 		sys.exit(f"battle_turns: a case name in two tables: {sorted(twice)}")
 	CASES.update(table.CASES)
@@ -253,6 +254,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		lines.append(f"hazards {side} {int(rocks)} {layers}")
 	if case.compared:
 		lines.append("compared " + " ".join(str(n.u32(COMPARED + 4 * i)) for i in (0, 1)))
+	if any(offset == SUBSTITUTE_HP for _, offset in case.edits):
+		lines.append("substitute " + " ".join(str(n.u16(BATTLERS + BATTLER_SIZE * i + SUBSTITUTE_HP)) for i in (0, 1)))
 	if any(offset == HELD_ITEM for _, offset in case.edits):
 		lines.append("held " + " ".join(str(n.u16(BATTLERS + BATTLER_SIZE * i + HELD_ITEM)) for i in (0, 1)))
 	if case.items:

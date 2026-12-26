@@ -13,6 +13,7 @@ using namespace pt::test::battle;
 namespace {
 
 constexpr std::uint16_t kGrowl = 45, kFutureSight = 125, kUTurn = 369;
+constexpr std::uint16_t kWall = 60;  // a substitute's HP
 
 // The player's move against a foe that only growls, the player first.
 BattleState against(std::uint16_t move, std::uint16_t foeHp) {
@@ -231,6 +232,77 @@ void ownDamageTouches() {
 		const End both = played(move, Ability::Aftermath, 50, 1);
 		PT_CHECK(both.hp == 0 && both.foeHp == 0 && both.over);
 	}
+}
+
+// Moves at a battler behind a substitute (battle-moves-3.md, What a substitute keeps off): it takes the damage, keeps off
+// what the hit would give and most status moves, and lets some through; what the hit costs or gives its user stays.
+void behindASubstitute() {
+	Data d = data();
+	constexpr std::uint16_t kMove = 90;
+	struct End {
+		Battler self, foe;
+		std::uint16_t left = 0;
+		Outcome outcome = Outcome::Lands;
+		std::vector<Blow> blows;
+	};
+	const auto played = [&](Effect effect, std::uint8_t power, std::uint16_t wall = kWall) {
+		const MoveKind kind = power == 0 ? MoveKind::Status : MoveKind::Physical;
+		d.moves[kMove] = mv(effect, raw(kind), power, 0, 100);
+		d.moves[kMove].effectChance = 100;
+		BattleState s = against(kMove, 200);
+		s.battlers[0].hp = 100;
+		s.battlers[1].condition |= kSubstitute;
+		s.substitute[1] = wall;
+		const auto turn = step(s, {.enemySlot = 0}, d);
+		PT_CHECK(turn && !turn->actions.empty());
+		return turn && !turn->actions.empty()
+		           ? End{s.battlers[0], s.battlers[1], s.substitute[1], turn->actions[0].outcome, turn->actions[0].blows}
+		           : End{};
+	};
+	for (const Effect e : {Effect::ParalysisChance, Effect::PoisonChance, Effect::ConfusionChance, Effect::LowerDefenceChance, Effect::Trap}) {
+		const End end = played(e, 20);
+		PT_CHECK(end.left < kWall && end.foe.hp == 200 && end.foe.status == 0 && end.foe.condition == kSubstitute);
+		PT_CHECK(end.foe.stages[Defence] == kNeutralStage);
+	}
+	PT_CHECK(played(Effect::Recoil, 40).self.hp < 100 && played(Effect::Drain, 40).self.hp > 100);
+	PT_CHECK(played(Effect::HammerArm, 40).self.stages[Speed] == kNeutralStage - 1);
+	const End broken = played(Effect::DoubleHit, 40, 1);  // the second blow is at the battler behind it
+	PT_CHECK(broken.blows.size() == 2 && broken.blows[0].decoy == Decoy::Gone && broken.blows[1].decoy == Decoy::None);
+	PT_CHECK(broken.foe.hp < 200 && broken.foe.hp == 200 - broken.blows[1].damage && (broken.foe.condition & kSubstitute) == 0);
+	for (const Effect e : {Effect::Poison, Effect::Confuse, Effect::LowerAttack, Effect::LeechSeed, Effect::Yawn, Effect::Swagger}) {
+		const End end = played(e, 0);
+		PT_CHECK(end.outcome == Outcome::Fails && end.left == kWall && end.foe.status == 0 && end.foe.condition == kSubstitute);
+		PT_CHECK(end.foe.stages[Attack] == kNeutralStage && (end.foe.moveEffects & kSeeded) == 0);
+	}
+	PT_CHECK((played(Effect::Torment, 0).foe.condition & kTormented) != 0);
+}
+
+// Flag 2's paralysing move (battle.md, Sleep and Thunder Wave) beside Tackle: nearly always the choice at a faster target,
+// and as often as a tie gives at a slower one.
+void paralysisExpert() {
+	Data d = data();
+	constexpr std::uint16_t kWave = 90;
+	constexpr int kSeeds = 128;
+	d.moves[kWave] = mv(Effect::Paralyse, raw(MoveKind::Status), 0, 0, 100);
+	const auto chosen = [&](std::uint16_t speed) {
+		int n = 0;
+		for (std::uint32_t seed = 0; seed < kSeeds; ++seed) {
+			BattleState s = wild(seed * 0x10001);
+			s.kind = Kind::Trainer;
+			s.aiFlags = aiFlag::mask(aiFlag::Bit::Expert);
+			s.battlers[0].speed = speed;
+			s.battlers[1].speed = 80;
+			s.battlers[1].moves = {kWave, 33, 0, 0};
+			s.battlers[1].pp = {20, 35, 0, 0};
+			const auto slot = chooseEnemy(s, d);
+			PT_CHECK(slot.has_value());
+			n += slot && *slot == 0;
+		}
+		return n;
+	};
+	PT_CHECK(chosen(200) > kSeeds * 4 / 5);
+	const int even = chosen(20);
+	PT_CHECK(even > kSeeds / 4 && even < kSeeds * 3 / 4);
 }
 
 // What runs out at a turn's end goes first, before the weather, a kind for both sides at a time, and Gravity last

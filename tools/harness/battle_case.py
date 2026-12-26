@@ -55,6 +55,10 @@ def u16(v: int) -> bytes:
 
 
 STRONG = {(0, LEVEL): bytes([30]), (0, 0x02): u16(60), (1, HP): u16(120), (1, MAX_HP): u16(120)}
+def u32(v: int) -> bytes:
+	return v.to_bytes(4, "little")
+
+
 LONG = {(i, f): u16(200) for i in (0, 1) for f in (HP, MAX_HP)}   # many turns before anyone faints
 HUGE = {(i, f): u16(999) for i in (0, 1) for f in (HP, MAX_HP)}   # more still, under a growing hurt
 SLOW = {**LONG, (0, 0x06): u16(50), (1, 0x06): u16(100)}   # the player slower: a run draws
@@ -114,6 +118,7 @@ ROCK_TOMB, ACID, IRON_TAIL, MUD_SLAP = 317, 51, 231, 189
 MIRROR_MOVE = 119
 STATUS = 0x6C   # the battler's status word: 0x40 paralysed (battle.md, Paralysis)
 CONDITION = 0x70   # the condition word: bits 0-2 the confusion counter (battle.md, Confusion)
+SUBSTITUTE_HP = 0xA0   # the HP its substitute has left (battle-moves-3.md, Substitute)
 DESTINY_BOUND = 0x02000000   # its Destiny Bond bit (battle-moves.md, Destiny Bond)
 FLY, SHADOW_FORCE = 19, 467
 PLAYER_FASTER, PLAYER_SLOWER = ORDER["slower"], ORDER["faster"]   # ORDER names the trainer's side

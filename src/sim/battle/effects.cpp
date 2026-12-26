@@ -50,6 +50,9 @@ Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std
 		return fail("battle: Pursuit at a switch from a battler with a status or condition, or at Pressure, is not "
 		            "measured");
 	}
+	if (behindSubstitute(state, who, target)) {
+		return fail("battle: Pursuit at a switch from behind a substitute is not measured");
+	}
 	self.pp[spent] -= 1;
 	Move m = data.moves[id];
 	m.power = static_cast<std::uint8_t>(std::min<unsigned>(m.power * kPursuitFactor, UINT8_MAX));
@@ -451,9 +454,6 @@ Result<void> foreseenLanding(BattleState &s, const Data &data, Turn &turn) {
 		if (!m) {
 			return std::unexpected(m.error());
 		}
-		if ((foe.condition & kSubstitute) != 0) {
-			return fail("battle: Future Sight landing on a substitute is not measured");
-		}
 		Action a{.battler = by, .slot = 0, .target = b, .move = s.foreseenMove[b]};
 		a.foreseen = true;
 		auto hit = hits(s.battlers[by], foe, **m, static_cast<std::uint16_t>(s.rng.next()), s.gravity != 0,
@@ -466,7 +466,9 @@ Result<void> foreseenLanding(BattleState &s, const Data &data, Turn &turn) {
 			return fail("battle: No Guard at a hidden battler is not measured");
 		}
 		a.hit = *hit && !away;
-		if (a.hit) {
+		if (a.hit && (foe.condition & kSubstitute) != 0) {
+			a.decoy = hitSubstitute(s, b, s.foreseenDamage[b]);
+		} else if (a.hit) {
 			a.damage = std::min(s.foreseenDamage[b], foe.hp);
 			foe.hp = static_cast<std::uint16_t>(foe.hp - a.damage);
 		}

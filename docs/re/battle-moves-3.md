@@ -60,7 +60,8 @@ bag's items on a battler under it (refused); a switch (`guess`: the count goes, 
 | Fails | with a substitute already up (the condition word's bit 0x01000000), or with HP no more than the cost |
 | Takes | the user loses the cost, the bit is set, and the substitute has the cost as its HP (battler +0xA0) |
 | Passes | two when it is made, one when it fails |
-| A hit at a battler behind it | goes to the substitute: its HP falls by the damage, at most what it has, and at 0 the bit goes; the battler keeps its HP, and no touch ability or after-hit effect follows |
+| A hit at a battler behind it | goes to the substitute: its HP falls by the damage, at most what it has, and at 0 the bit goes; the battler keeps its HP, and no touch ability follows; the rest is [below](#what-a-substitute-keeps-off) |
+| Baton Pass | passes the bit and the HP the substitute has left |
 | Engine | keeps the substitute's HP in the battle state |
 
 `confirmed`: `battle_turns.py`'s substitute cases, the wild Starly with Substitute beside Tackle at full HP, at 40 of
@@ -68,10 +69,54 @@ bag's items on a battler under it (refused); a switch (`guess`: the count goes, 
 player's Substitute at a Starly with Tackle alone, six turns: 15 cases, 82 of 82 turns the same. With the hit on the
 battler behind it, 33 of 44; with one pass when it is made, 25 of 36.
 
-**Not measured, refused by the engine:** any move at a battler behind a substitute but a plain hit (status moves,
-secondary chances, drains, recoil, multi-hit moves); Baton Pass passing it; Substitute in a hold; the trainer AI
-beside a substitute (flag 0 gives -10 with one up or below 26% of HP, flag 2 draws by HP:
-`likely`); a sound move through it; the hit that breaks it with a touch.
+**Not measured, refused by the engine:** Substitute in a hold; the trainer's choice of Substitute itself (flag 0 gives -10 with one up
+or below 26% of HP, flag 2 draws by HP: `likely`).
+
+### What a substitute keeps off
+
+| Move at a battler behind one | Rule |
+|---|---|
+| A hit with a chance to give a status, a confusion, a flinch or a lower stage | the chance is drawn, and nothing is given |
+| A hit that holds its target | does not hold it |
+| What the hit changes of the user: Close Combat's stages, Hyper Beam's rest, Rapid Spin | as at a battler |
+| A drain, or recoil | the user heals or loses its share of what the substitute lost |
+| Several blows | each goes to the substitute while it stands; those after it breaks go to the battler |
+| A fixed damage, a one-hit knock-out, Counter's and Metal Burst's answer | the substitute takes it |
+| Future Sight as it lands | the substitute takes it |
+| Dream Eater at one asleep | fails, with no accuracy draw |
+| A status, a confusion, Swagger, Yawn, Leech Seed, Mimic, Pain Split, Mean Look, Embargo, Worry Seed | fails after its accuracy draw, if it has one |
+| A lower stage | fails after its accuracy draw; but one the target's ability keeps (Keen Eye) is told and drawn as without a substitute |
+| Attract, Taunt, Torment, Encore, Disable, Spite, Foresight, Miracle Eye, Psych Up, Role Play, Power Swap, Guard Swap | goes through |
+
+`confirmed`, `battle_turns.py`, one move an effect at the wild Starly behind a substitute of 60 HP on two seeds, and of 1 HP, which the first hit breaks, on one:
+
+| Cases | Turns the same |
+|---|---|
+| 433 `wall-` and `wall2-`, 134 effects and 11 that need something first | 1,263 of the 1,271 played; the 8 others are the first two rows below |
+| 6 `wallpass`, Baton Pass by either side; a substitute of 4 HP breaks at the next member's second Tackle | 20 of 20 |
+
+| Cases that do not count | Why |
+|---|---|
+| Self-Destruct and Memento by the player's last (7, 168) | the record ends at the user's faint, before the hit |
+| Return and Frustration once the substitute is gone (121, 123) | the record does not hold the friendship |
+| Sketch, Fake Out again, Fling, a taunted, disabled or tormented wild Pokémon's next choice | refused with no substitute too |
+
+A case stops at its first difference:
+
+| Engine changed | Turns the same, of the 1,263 |
+|---|---|
+| the chance not drawn | 978 |
+| what the chance gives given | 1,146 |
+| the stages lowered | 1,183 |
+| no drain or recoil | 1,207 |
+| the substitute read before Keen Eye | 1,254 |
+
+**The trainer's choice** at one behind a substitute, or behind its own, is what it is without: no flag from 0 to 2 reads it, but for Substitute itself.
+`confirmed`: the `wallai` and `wallown` cases, Tackle beside a move of each of 55 effects at a substitute, and beside Swords Dance,
+Recover, Light Screen, Growl and Protect behind its own, under flags 0x07: 338 of 338 turns played are the same.
+
+**Not measured, refused by the engine:** Spit Up, Last Resort and a Ghost's Curse at a substitute, Bide let go at one, and Pursuit at a
+switch from behind one. **Not measured:** a double battle's; Trick, Magic Coat and Snatch beside one; flags past 2.
 
 ## Refresh
 

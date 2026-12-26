@@ -223,9 +223,6 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	if (self.ability == Ability::Scrappy && ghostly(target)) {
 		return fail("battle: the trainer AI with Scrappy at a Ghost is not measured");
 	}
-	if (((self.condition | target.condition) & kSubstitute) != 0) {
-		return fail("battle: the trainer AI beside a substitute is not measured");
-	}
 	// Flag 1 at a target four times weak to the move's type (battle.md: Sandstorm; Sunny Day).
 	const bool typedStatus = weatherSetBy(m.effect) != Weather::None || m.effect == Effect::StealthRock ||
 	                         m.effect == Effect::AquaRing;

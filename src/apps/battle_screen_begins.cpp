@@ -229,11 +229,15 @@ void tellHit(const StageTeller &teller, const sim::battle::Action &action, std::
 		if (i > 0) {
 			animate();
 		}
-		blow(teller, b, action.blows[i], factor, hp);
+		if (action.blows[i].decoy != sim::battle::Decoy::None) {
+			tellDecoy(teller, b, action.blows[i].decoy, factor);
+		} else {
+			blow(teller, b, action.blows[i], factor, hp);
+		}
 	}
 	if (factor == 0) {
 		say(teller, {.entry = static_cast<std::uint16_t>(kNoEffect + teller.form(b)), .side = b});
-	} else if ((action.damage > 0 || action.decoy != sim::battle::Action::Decoy::None) && factor != kPlain) {
+	} else if ((action.damage > 0 || !action.blows.empty() || action.decoy != sim::battle::Action::Decoy::None) && factor != kPlain) {
 		say(teller, {.entry = factor > kPlain ? kSuper : kNotVery, .side = b});
 	}
 	if (!action.blows.empty()) {

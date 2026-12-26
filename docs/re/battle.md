@@ -689,6 +689,18 @@ status moves (`confirmed`: the trainer cases, flags 0x23). The explainer reads m
 
 The engine refuses those but Volt Absorb, which it plays (Abilities, Water Absorb).
 
+Under flag 2 the paralysing move (effect 67) is favoured at a target that is the faster:
+
+| Point | Rule |
+|---|---|
+| The order test | the AI's speeds; at equal speeds one draw, read as the AI first |
+| The target the faster | a draw; its low byte at 20 or more puts the move above a plain hit |
+| How much | +3 in the engine, a `guess`: only that it is more than Tackle's score is seen |
+| The target's HP | not read, at 200, 120 or 50 of 200 |
+
+`confirmed`: `battle_turns.py`'s `waveai` cases, Thunder Wave beside Tackle under flag 0x04, the target faster, slower and as fast: 36 cases, 108
+of 108 turns the same. Without the rule the two `wallai-67` cases differ at their first turn.
+
 **Cases.** `battle_turns.py`'s sleep and wave cases: the player's Hypnosis or Thunder Wave against the wild Starly with
 Tackle in both slots, the Starly's beside Tackle, and the trainer's beside Tackle. 36 cases, 360 of 360 turns the
 same: 61 statuses landed, 91 turns asleep, 33 stops by full paralysis.
@@ -701,8 +713,8 @@ same: 61 statuses landed, 91 turns asleep, 33 stops by full paralysis.
 - a battler both asleep and confused;
 - both moves in a double battle.
 
-The explainer also reads Leaf Guard in sun, a substitute, Safeguard and Uproar as blocking them; none of those is
-played.
+A substitute blocks them ([battle-moves-3.md](battle-moves-3.md#what-a-substitute-keeps-off)). The explainer also reads Leaf Guard in sun,
+Safeguard and Uproar as blocking them; none of those is played.
 
 ### Asleep
 

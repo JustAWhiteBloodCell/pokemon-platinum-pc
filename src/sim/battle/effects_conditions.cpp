@@ -79,7 +79,7 @@ Result<void> changeStats(Context &c, const StatChange change) {
 		Action a = actionOf(c, targets[i]);
 		a.hit = true;
 		bool misted = false;
-		bool gated = false;  // the move's own test at the foe failed (Captivate)
+		bool gated = false;  // the move's own test at the foe failed (Captivate), or a substitute stands before it
 		if (!change.self && aloft(c, targets[i], c.move)) {
 			if (unguarded(c, targets[i])) {
 				return fail("battle: No Guard at a battler in the air or underground is not measured");
@@ -100,7 +100,9 @@ Result<void> changeStats(Context &c, const StatChange change) {
 				}
 				// A foe's drop on a side under Mist is kept, as by an ability, before the abilities are read: the
 				// move still lands, with the same draws (battle-moves.md, Mist).
-				gated = !*passed;
+				// An ability that keeps the stage is read before the substitute (battle-moves-3.md, What a substitute keeps off).
+				const bool kept = change.amount < 0 && keptByAbility(whose, change.stage);
+				gated = !*passed || (!kept && behindSubstitute(s, c.who, targets[i]));
 				misted = change.amount < 0 && s.mist[targets[i] % kSides] != 0;
 			}
 		}
@@ -176,6 +178,9 @@ Result<void> playBide(Context &c) {
 				return fail("battle: Bide's release at a Ghost type or with both foes down is not measured");
 			}
 			a.target = target;
+			if (behindSubstitute(s, c.who, target)) {
+				return fail("battle: Bide's release at a substitute is not measured");
+			}
 			a.damage = taken(c, target, 2u * s.stored[c.who]);
 			if (a.damage == foe.hp && s.count == 4) {
 				return fail("battle: a faint from Bide in a double battle is not measured");

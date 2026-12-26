@@ -276,10 +276,16 @@ Result<void> playMultiHit(Context &c) {
 		if (!d) {
 			return std::unexpected(d.error());
 		}
+		a.critical = a.critical || critical;
+		if (struckSubstitute(c, target, a, *d)) {
+			a.blows.push_back({.critical = critical, .decoy = std::exchange(a.decoy, Decoy::None)});
+			a.strikes += 1;
+			pass(s);
+			continue;
+		}
 		const std::uint16_t dealt = taken(c, target, *d);
 		strike(c, target, dealt);
 		a.damage = static_cast<std::uint16_t>(a.damage + dealt);
-		a.critical = a.critical || critical;
 		a.blows.push_back({.damage = dealt, .critical = critical});
 		a.strikes += 1;
 		// The holder's touch acts after each strike (battle.md, The touch at a move of several strikes).
@@ -374,6 +380,12 @@ Result<void> playBeatUp(Context &c) {
 		std::uint32_t amount = attack * kBeatUpPower * levelTerm / defence / kBeatUpShare + kBeatUpLeast;
 		amount *= *drawn ? static_cast<std::uint32_t>(kCriticalFactor) : 1u;
 		amount = std::max<std::uint32_t>(amount * random / kRandomTop, 1);
+		if (struckSubstitute(c, target, a, static_cast<std::uint16_t>(amount))) {
+			a.blows.push_back({.critical = *drawn, .decoy = std::exchange(a.decoy, Decoy::None)});
+			a.strikes += 1;
+			pass(s);
+			continue;
+		}
 		if (auto r = touchUnmeasured(c, target); !r) {
 			return r;
 		}
@@ -439,10 +451,12 @@ Result<void> playFixed(Context &c) {
 	const std::uint16_t fixed = amount->second(c, target, drawn);
 	a.hit = a.hit && fixed != 0;  // Endeavor fails at a target with no more HP than its user
 	if (a.hit) {
-		a.damage = taken(c, target, fixed);
-		strike(c, target, a.damage);
-		if (auto r = answered(c, target, a); !r) {
-			return r;
+		if (!struckSubstitute(c, target, a, fixed)) {
+			a.damage = taken(c, target, fixed);
+			strike(c, target, a.damage);
+			if (auto r = answered(c, target, a); !r) {
+				return r;
+			}
 		}
 		pass(s);
 	}
@@ -475,7 +489,9 @@ Result<void> playOneHit(Context &c) {
 		pass(s);
 		return {};
 	}
-	if (a.hit) {
+	if (a.hit && struckSubstitute(c, target, a, foe.maxHp)) {
+		pass(s);
+	} else if (a.hit) {
 		if (auto r = touchUnmeasured(c, target); !r) {
 			return r;
 		}
@@ -524,10 +540,13 @@ Result<void> playCounter(Context &c) {
 	}
 	a.hit = *aimed && dealt;
 	if (a.hit) {
-		a.damage = taken(c, target, burst ? hit.damage * kBurstTop / kBurstShare : 2u * hit.damage);
-		strike(c, target, a.damage);
-		if (auto r = answered(c, target, a); !r) {
-			return r;
+		const std::uint32_t back = burst ? hit.damage * kBurstTop / kBurstShare : 2u * hit.damage;
+		if (!struckSubstitute(c, target, a, static_cast<std::uint16_t>(std::min<std::uint32_t>(back, UINT16_MAX)))) {
+			a.damage = taken(c, target, back);
+			strike(c, target, a.damage);
+			if (auto r = answered(c, target, a); !r) {
+				return r;
+			}
 		}
 		pass(s);
 	}
@@ -548,7 +567,9 @@ Result<void> playStatus(Context &c) {
 		return std::unexpected(hit.error());
 	}
 	a.hit = *hit;
-	if (a.hit && guarded(s, target)) {
+	if (a.hit && behindSubstitute(s, c.who, target)) {
+		a.outcome = Outcome::Fails;  // after the accuracy draw, with no other (battle-moves-3.md, Substitute)
+	} else if (a.hit && guarded(s, target)) {
 		// Safeguard stops it after the accuracy draw, with no other draw (battle-moves.md, Safeguard).
 	} else if (absorb(c, target, a)) {
 	} else if (a.hit) {
@@ -585,13 +606,11 @@ Result<void> playStatus(Context &c) {
 }
 
 // Dream Eater (battle-moves-2.md, Dream Eater): Absorb's hit and drain at a sleeping target; at one awake it fails
-// after the accuracy draw, as Feint does. A substitute is refused.
+// after the accuracy draw, as Feint does.
 Result<void> playDreamEater(Context &c) {
-	const Battler &foe = c.state.battlers[aimAt(c.state, c.who, c.choice.target)];
-	if ((foe.condition & kSubstitute) != 0) {
-		return fail("battle: Dream Eater at a substitute is not measured");
-	}
-	return (foe.status & kSleepBits) != 0 ? playDamage(c) : playFailed(c);
+	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
+	const bool eats = (c.state.battlers[target].status & kSleepBits) != 0 && !behindSubstitute(c.state, c.who, target);
+	return eats ? playDamage(c) : playFailed(c);
 }
 
 }  // namespace pt::sim::battle

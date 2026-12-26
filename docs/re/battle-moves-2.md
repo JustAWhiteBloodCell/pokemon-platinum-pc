@@ -406,7 +406,7 @@ The explainer read the test as the AI's own status with -1 on a failed draw
 | with no drain | 130 of 146 | 54 of 72 |
 | hitting a target that is awake | 160 of 165 | 54 of 72 |
 
-**Not measured, refused by the engine:** a substitute; Liquid Ooze, as for Absorb; the AI at a type it cannot touch,
+**Not measured, refused by the engine:** Liquid Ooze, as for Absorb; the AI at a type it cannot touch,
 and under flags past 0, 1, 2 and 7.
 
 ## Perish Song: both faint

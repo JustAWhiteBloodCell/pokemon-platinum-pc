@@ -368,6 +368,25 @@ const Family *familyOf(const Move &m) {
 	return nullptr;
 }
 
+// What a substitute keeps off (battle-moves-3.md, What a substitute keeps off); a status move and a stage move ask for
+// themselves, and a hit goes to the substitute.
+constexpr std::array kKeptOff{Effect::LeechSeed, Effect::Mimic,    Effect::PainSplit, Effect::MeanLook, Effect::Swagger,
+                              Effect::Yawn,      Effect::Embargo,  Effect::WorrySeed};
+constexpr std::array kUnmeasuredAtSubstitute{Effect::SpitUp, Effect::LastResort};
+
+// A move a substitute keeps off: its accuracy draw, if it has one, and the pass at the end.
+Result<void> playKeptOff(Context &c) {
+	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
+	if (c.move.accuracy == 0) {
+		return playMissed(c, Outcome::Fails);
+	}
+	auto hit = aimHits(c, target, c.move);
+	if (!hit) {
+		return std::unexpected(hit.error());
+	}
+	return playMissed(c, *hit ? Outcome::Fails : Outcome::Misses);
+}
+
 // The move's family plays it. A move a protection stops, of a family whose handler does not test it, is refused
 // while another battler is protected (battle-moves.md, Protect and Detect).
 Result<void> play(Context &c, const Move &m) {
@@ -439,15 +458,16 @@ Result<void> play(Context &c, const Move &m) {
 	if (user.ability == Ability::Scrappy && ghostFoe && scrappyType) {
 		return fail("battle: Scrappy's Normal or Fighting move beside a Ghost is not measured");
 	}
-	// Behind a substitute only a plain hit is measured, and Baton Pass would pass it (battle-moves.md,
-	// Substitute).
+	if (std::ranges::contains(kKeptOff, static_cast<Effect>(m.effect)) &&
+	    behindSubstitute(c.state, c.who, aimAt(c.state, c.who, c.choice.target))) {
+		return playKeptOff(c);
+	}
 	bool walled = false;
 	for (std::uint8_t b = 0; b < c.state.count; ++b) {
 		walled = walled || behindSubstitute(c.state, c.who, b);
 	}
-	const bool foeMove = std::ranges::contains(kAtFoes, static_cast<Target>(m.target));
-	if ((walled && foeMove && m.effect != raw(Effect::PlainDamage)) ||
-	    (m.effect == raw(Effect::BatonPass) && (c.state.battlers[c.who].condition & kSubstitute) != 0)) {
+	const bool cursing = m.effect == Effect::Curse && ghostly(c.state.battlers[c.who]);
+	if (walled && (cursing || std::ranges::contains(kUnmeasuredAtSubstitute, static_cast<Effect>(m.effect)))) {
 		return fail(std::format("battle: move of effect {} beside a substitute is not measured", m.effect));
 	}
 	if (auto r = family->handler(c); !r) {

@@ -423,10 +423,14 @@ struct Given {
 // Why a move did nothing to its target, for the screen (Avoided: a miss of a move at both foes); Lands where it did, or where the action has no word on it.
 enum class Outcome : std::uint8_t { Lands, Misses, Avoided, Fails, Protected, Safeguarded, Misted, Already, Absorbed, Full };
 
+// Whether a substitute took the hit, and faded by it.
+enum class Decoy : std::uint8_t { None, Hit, Gone };
+
 // One strike of a move of several.
 struct Blow {
 	std::uint16_t damage = 0;
 	bool critical = false;
+	Decoy decoy = Decoy::None;
 	bool operator==(const Blow &) const = default;
 };
 
@@ -453,9 +457,8 @@ struct Action {
 	bool holds = false;          // the target's hold began with it (battle-moves.md, Wrap and Bind)
 	bool spent = false;          // the user's HP went into it whole (Self-Destruct, Memento), and this is its last action
 	std::vector<Blow> blows{};   // a multi-hit move's strikes, in order
-	// Whether a substitute took the hit, and faded by it.
-	enum class Decoy : std::uint8_t { None, Hit, Gone };
-	Decoy decoy = Decoy::None;
+	using Decoy = battle::Decoy;
+	Decoy decoy = Decoy::None;   // of a multi-hit move, each of its blows' instead
 	std::uint16_t told = 0;      // what its line names: Disable's, Mimic's, Sketch's or Spite's move, Stockpile's count, Worry Seed's ability, Magnitude's number
 	std::uint8_t cut = 0;        // the PP Spite took
 	// Which of Bide's later turns it is, and that an uproar began with it.

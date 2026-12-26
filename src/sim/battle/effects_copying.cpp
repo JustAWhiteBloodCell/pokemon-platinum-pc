@@ -232,9 +232,6 @@ Result<void> playSwap(Context &c) {
 	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
 	Battler &self = c.state.battlers[c.who];
 	Battler &foe = c.state.battlers[target];
-	if ((foe.condition & kSubstitute) != 0) {
-		return fail("battle: Power Swap or Guard Swap at a substitute is not measured");
-	}
 	const auto stages =
 	    c.move.effect == raw(Effect::PowerSwap) ? std::array{Attack, SpAttack} : std::array{Defence, SpDefence};
 	for (const Stage k : stages) {

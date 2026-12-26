@@ -115,6 +115,9 @@ void breakScreens(Context &c, std::uint8_t target, const Action &a);
 // takes heals it a quarter of its HP, with no draw, and the move does nothing more. True when it did.
 bool absorb(Context &c, std::uint8_t target, Action &a);
 Result<void> hitOne(Context &c, std::uint8_t target);
+// Whether `target`'s substitute took `damage` in its place, noted in the action (battle-moves-3.md, Substitute).
+[[nodiscard]] Decoy hitSubstitute(BattleState &s, std::uint8_t target, std::uint16_t damage);
+[[nodiscard]] bool struckSubstitute(Context &c, std::uint8_t target, Action &a, std::uint16_t damage);
 Result<std::uint16_t> gyroBallPower(const Context &c, const Move &, std::uint8_t target);
 Result<std::uint16_t> slapPower(const Context &c, const Move &m, std::uint8_t target);
 Result<std::uint16_t> weightPower(const Context &c, const Move &, std::uint8_t target);

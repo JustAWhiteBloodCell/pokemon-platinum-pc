@@ -64,6 +64,8 @@ void toldToScreen();
 void ownDamageTouches();
 void runsOut();
 void toldOfArrivals();
+void behindASubstitute();
+void paralysisExpert();
 void spikesAtNewcomers();
 void keptInBattle();
 void haltsKept();

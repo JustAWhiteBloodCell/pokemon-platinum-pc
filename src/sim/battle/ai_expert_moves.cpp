@@ -162,6 +162,15 @@ void scoreMirrorMove(Scoring &c, std::size_t s) {
 	}
 }
 
+// Thunder Wave and the like (battle.md, Sleep and Thunder Wave): a draw in favour at a target that is the faster.
+constexpr std::uint8_t kParalyseOdds = 20;
+constexpr int kParalyseFavour = 3;  // the amount a guess: more than a plain hit's score
+void scoreParalyse(Scoring &c, std::size_t s) {
+	if (targetFirst(c, 1)) {
+		c.chance(s, kParalyseOdds, kParalyseFavour);
+	}
+}
+
 // Heal Bell (battle-moves.md, Heal Bell): -5 when neither the AI's battler nor its party has a status. No draw.
 constexpr int kHealBellNoneCured = -5;
 Result<void> scoreHealBell(Scoring &c, std::size_t s) {
@@ -182,6 +191,9 @@ Result<void> scoreHealBell(Scoring &c, std::size_t s) {
 Result<void> scoreMoveBlocks(Scoring &c, std::size_t s, const Move &m) {
 	if (m.effect == Effect::DreamEater) {
 		scoreDreamEater(c, s, m);
+	}
+	if (m.effect == Effect::Paralyse) {
+		scoreParalyse(c, s);
 	}
 	if (m.effect == Effect::MirrorMove) {
 		scoreMirrorMove(c, s);

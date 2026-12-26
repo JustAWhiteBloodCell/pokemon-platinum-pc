@@ -518,7 +518,7 @@ Result<void> playRecharge(Context &c) {
 		return r;
 	}
 	const bool landed = std::any_of(c.turn.actions.begin() + static_cast<std::ptrdiff_t>(before), c.turn.actions.end(),
-	                                [&](const Action &a) { return a.battler == c.who && a.hit && a.damage > 0; });
+	                                [&](const Action &a) { return a.battler == c.who && a.hit && (a.damage > 0 || a.decoy != Decoy::None); });
 	if (landed) {
 		c.state.battlers[c.who].condition |= kRecharging;
 	}

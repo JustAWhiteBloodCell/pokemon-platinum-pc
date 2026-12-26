@@ -206,6 +206,9 @@ std::vector<Recorded> readTurns(const char *path) {
 			in >> side >> rocks >> layers;
 			out.back().start.rocks[side & 1] = rocks != 0;
 			out.back().start.toxicSpikes[side & 1] = static_cast<std::uint8_t>(layers);
+		} else if (word == "substitute" && !out.empty()) {
+			// the HP of a substitute that stands as the case begins (battle_cases_walls.py)
+			in >> out.back().start.substitute[0] >> out.back().start.substitute[1];
 		} else if (word == "held" && !out.empty()) {
 			// each battler's held item, for a case that sets one (battle_turns.py; battle-moves.md, Natural Gift)
 			for (Battler &b : out.back().start.battlers | std::views::take(2)) {

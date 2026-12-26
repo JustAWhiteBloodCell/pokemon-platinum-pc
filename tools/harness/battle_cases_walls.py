@@ -1,0 +1,92 @@
+"""battle_turns.py's cases of a move at a battler behind a substitute, one move an effect (battle-moves-3.md, What a
+substitute keeps off). The wild Pokémon stands behind one that is there as the case begins, with 60 HP or with 1, so the hit breaks it."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from battle_case import (Case, CONDITION, FEMALE_FOE, HELD_ITEM, HP, LONG, MALE, player_move, SPEED, STATUS, SUBSTITUTE_HP, TRAINER,  # noqa: E402
+                         TYPES, u16, u32, WILD)
+
+CASES: dict[str, Case] = {}
+
+TACKLE = 33
+GROUND = (42, 73, 126, 147, 256)   # the effects whose move here is of type Ground: the wild one loses its Flying
+STANDS = 0x01000000   # the condition word's substitute bit
+# The effect's number, and a move that has it; of those with a chance, the one with the highest.
+MOVES = {
+	147: 89, 257: 57, 69: 249, 1: 79, 2: 188, 3: 202, 4: 257, 5: 58, 6: 192, 7: 120, 17: 129, 18: 45, 19: 43, 20: 81, 23: 28, 24: 230,
+	27: 37, 28: 46, 29: 154, 31: 157, 33: 92, 36: 161, 38: 12, 40: 162, 41: 82, 42: 328, 43: 75, 44: 24, 45: 26, 48: 36, 49: 109,
+	58: 204, 59: 103, 60: 184, 62: 319, 66: 77, 67: 86, 68: 62, 70: 196, 71: 296, 72: 295, 73: 189, 76: 223, 78: 233, 80: 63, 81: 99,
+	82: 102, 84: 73, 86: 50, 87: 69, 88: 149, 90: 227, 91: 220, 95: 166, 99: 175, 100: 180, 101: 206, 103: 98, 105: 168, 106: 212, 109: 174,
+	113: 193, 117: 205, 118: 207, 119: 210, 120: 213, 121: 216, 123: 218, 125: 221, 126: 222, 128: 228, 129: 229, 130: 49, 135: 237,
+	138: 211, 139: 232, 140: 246, 143: 244, 146: 239, 149: 16, 150: 23, 151: 76, 152: 87, 154: 251, 158: 252, 159: 253, 165: 259, 167: 261,
+	168: 262, 175: 269, 178: 272, 185: 279, 186: 280, 187: 281, 188: 282, 189: 283, 190: 323, 196: 67, 198: 38, 202: 305, 204: 315, 205: 321,
+	207: 327, 209: 440, 216: 357, 217: 358, 218: 359, 219: 360, 221: 362, 223: 364, 224: 365, 228: 369, 229: 370, 230: 371, 231: 372,
+	232: 373, 237: 378, 243: 384, 244: 385, 245: 386, 247: 388, 248: 389, 253: 394, 256: 91, 260: 59, 261: 250, 263: 340, 265: 445, 267: 448,
+	269: 457, 273: 424, 274: 423, 275: 422, 276: 451,
+}
+WALLS = {"stands": 60, "breaks": 1}
+CASES.update({f"wall-{effect}-{name}-{k}": Case(
+	WILD, (0xD0000000 + 0x3D4C5B7 * k + 0x51F2B3 * effect + 0x1357 * i) & 0xFFFFFFFF, None, 3,
+	{**LONG, (0, SPEED): u16(200), **player_move(move), (1, 0x0C): u16(TACKLE) + u16(0) * 3, (1, 0x2C): bytes([35, 0, 0, 0]),
+	 (1, CONDITION): u32(STANDS), (1, SUBSTITUTE_HP): u16(hp),
+	 **({(1, TYPES): bytes([0, 0])} if effect in GROUND else {})})
+	for effect, move in MOVES.items() for i, (name, hp) in enumerate(WALLS.items()) for k in range(2 - i)})
+# The moves that need something more: a slower user that answers a hit, a sleeper, an item, or a turn away first.
+ASLEEP = 4
+SPECIAL = {
+	89: (68, {(0, SPEED): u16(1)}), 227: (368, {(0, SPEED): u16(1)}), 8: (138, {(1, STATUS): u16(ASLEEP)}),
+	92: (173, {(0, STATUS): u16(ASLEEP)}), 148: (248, {}), 155: (19, {}), 255: (291, {}), 272: (467, {}),
+	222: (363, {(0, HELD_ITEM): u16(168)}), 233: (374, {(0, HELD_ITEM): u16(217)}),
+	120: (213, {**MALE, **FEMALE_FOE}),
+}
+CASES.update({f"wall2-{effect}-{name}-{k}": Case(
+	WILD, (0xD8000000 + 0x3D4C5B7 * k + 0x51F2B3 * effect + 0x1357 * i) & 0xFFFFFFFF, None, 4,
+	{**LONG, (0, SPEED): u16(200), **player_move(move), (1, 0x0C): u16(TACKLE) + u16(0) * 3, (1, 0x2C): bytes([35, 0, 0, 0]),
+	 (1, CONDITION): u32(STANDS), (1, SUBSTITUTE_HP): u16(hp), **extra})
+	for effect, (move, extra) in SPECIAL.items() for i, (name, hp) in enumerate(WALLS.items()) for k in range(2 - i)})
+# The trainer's choice between Tackle and a move of each effect, at the player's behind a substitute.
+SPLASH = 150
+AI_EFFECTS = (1, 18, 19, 20, 23, 24, 28, 33, 38, 49, 58, 59, 60, 62, 66, 67, 82, 84, 86, 90, 91, 106, 109, 113, 118, 119, 120, 143, 158,
+              165, 167, 175, 178, 187, 189, 205, 219, 232, 243, 244, 247, 2, 4, 5, 6, 17, 31, 42, 43, 48, 76, 103, 126, 147, 257)
+AI_SPLASH = {**LONG, **player_move(SPLASH), (0, SPEED): u16(200)}
+CASES.update({f"wallai-{effect}-{k}": Case(
+	TRAINER, (0xDA000000 + 0x3D4C5B7 * k + 0x51F2B3 * effect) & 0xFFFFFFFF, None, 3,
+	{**AI_SPLASH, (1, 0x0C): u16(TACKLE) + u16(MOVES[effect]) + u16(0) * 2, (1, 0x2C): bytes([35, 20, 0, 0]),
+	 (0, CONDITION): u32(STANDS), (0, SUBSTITUTE_HP): u16(150)}, flags=0x07)
+	for effect in AI_EFFECTS for k in range(2)})
+# The same behind its own substitute: Substitute, Swords Dance, Recover, Light Screen, Growl, Protect.
+CASES.update({f"wallown-{move}-{k}": Case(
+	TRAINER, (0xDC000000 + 0x3D4C5B7 * k + 0x51F2B3 * move) & 0xFFFFFFFF, None, 3,
+	{**AI_SPLASH, (1, 0x0C): u16(TACKLE) + u16(move) + u16(0) * 2, (1, 0x2C): bytes([35, 20, 0, 0]),
+	 (1, CONDITION): u32(STANDS), (1, SUBSTITUTE_HP): u16(150)}, flags=0x07)
+	for move in (164, 14, 105, 113, 45, 182) for k in range(2)})
+# Baton Pass from behind one, on each side; then a turn at the one that came in.
+BATON = 226
+CASES.update({f"wallpass-{k}": Case(
+	TRAINER, 0xDD000000 + 0x3D4C5B7 * k, None, 3,
+	{**LONG, **player_move(BATON, 20), (1, 0x0C): u16(TACKLE) + u16(0) * 3, (0, CONDITION): u32(STANDS), (0, SUBSTITUTE_HP): u16(150)},
+	switch="baton", flags=1, player_hp=(200, 200), mine=((390, (TACKLE,)),)) for k in range(2)})
+# With 4 HP left, which one Tackle does not take and two do: that the HP go with it.
+CASES.update({f"wallpass-low-{k}": Case(
+	TRAINER, 0xDF000000 + 0x3D4C5B7 * k, None, 4,
+	{**LONG, **player_move(BATON, 20), (1, 0x0C): u16(TACKLE) + u16(0) * 3, (0, CONDITION): u32(STANDS), (0, SUBSTITUTE_HP): u16(4)},
+	switch="baton", flags=1, player_hp=(200, 200), mine=((390, (TACKLE,)),)) for k in range(2)})
+CASES.update({f"wallpass-foe-{k}": Case(
+	TRAINER, 0xDE000000 + 0x3D4C5B7 * k, 0, 3,
+	{**LONG, (1, 0x0C): u16(BATON) + u16(TACKLE) + u16(0) * 2, (1, 0x2C): bytes([20, 30]), (1, CONDITION): u32(STANDS),
+	 (1, SUBSTITUTE_HP): u16(150)},
+	switch="enemy", flags=0, player_hp=(200, 200), reserves=((390, (TACKLE,)), (19, (TACKLE,)))) for k in range(2)})
+# The trainer's Thunder Wave beside Tackle under flag 2, by who is faster and by the HP of its target.
+WAVE = 86
+CASES.update({f"waveai-{order}-{hp}-{k}": Case(
+	TRAINER, (0xE0000000 + 0x3D4C5B7 * k + 0x51F2B3 * hp + 0x100000 * i) & 0xFFFFFFFF, None, 3,
+	{**LONG, **player_move(SPLASH), (0, HP): u16(hp), (0, SPEED): u16(speed), (1, SPEED): u16(80),
+	 (1, 0x0C): u16(TACKLE) + u16(WAVE) + u16(0) * 2, (1, 0x2C): bytes([35, 20, 0, 0])}, flags=0x04)
+	for i, (order, speed) in enumerate({"slower": 200, "faster": 20, "tie": 80}.items()) for hp in (200, 120, 50) for k in range(4)})
+# The moves that end their user in a wild battle, read at the battle's end.
+CASES.update({f"wallend-{effect}-{name}-{k}": Case(
+	WILD, (0xE4000000 + 0x3D4C5B7 * k + 0x51F2B3 * effect + 0x1357 * i) & 0xFFFFFFFF, None, 2,
+	{**LONG, (0, SPEED): u16(200), **player_move(MOVES[effect]), (1, 0x0C): u16(TACKLE) + u16(0) * 3, (1, 0x2C): bytes([35, 0, 0, 0]),
+	 (1, CONDITION): u32(STANDS), (1, SUBSTITUTE_HP): u16(hp)}, closing=True)
+	for effect in (7, 168) for i, (name, hp) in enumerate(WALLS.items()) for k in range(2)})

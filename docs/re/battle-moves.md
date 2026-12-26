@@ -253,8 +253,7 @@ Any other pair gives none. From the level down:
 | without flag 2's draws | 170 of 190 |
 | each level one higher | 220 of 236 |
 
-**Not measured, refused by the engine:** either at a substitute (the explainer reads it as swapping anyway, `guess`),
-and either in a double battle.
+**Not measured, refused by the engine:** either in a double battle. (Either at a substitute swaps all the same: [battle-moves-3.md](battle-moves-3.md#what-a-substitute-keeps-off).)
 
 ## Close Combat
 
@@ -453,7 +452,7 @@ wild and trainer's, both ways: 31 cases, 134 of 134 turns the same.
 | On a slot where nobody stands at that moment it is lost, with no draw |
 | Once a faint has ended the battle, nothing lands |
 
-**Not measured, refused by the engine:** a landing on a substitute, two landing at one turn's end, flag 7 beside a
+**Not measured, refused by the engine:** two landing at one turn's end, flag 7 beside a
 partner that knows Future Sight or Doom Desire, and the trainer's AI with effect 148 under flags 3, 4 and 6.
 
 ## Imprison
@@ -2710,7 +2709,7 @@ at 100% or 70%, the trainer's Pokémon at 100%, 50% or 35%, and the wild Starly'
 | the order lines swapped | 111 of 117 |
 | the target's HP kept | 78 of 92 |
 
-**Not measured, refused by the engine:** Pain Split in a double battle or at a substitute; flag 3.
+**Not measured, refused by the engine:** Pain Split in a double battle; flag 3.
 
 ## Eruption and Water Spout
 
@@ -3088,7 +3087,7 @@ turns at 999 HP: 72 of 72 turns the same.
 | without flag 0's tests | 68 |
 
 **Not measured:** a seeded battler that faints from the loss, and Liquid Ooze (both refused); Magic Guard on either
-side (refused for the AI); Big Root and Heal Block; a substitute (`likely`: it fails); the seeder switched out
+side (refused for the AI); Big Root and Heal Block; the seeder switched out
 (`guess`: whoever stands in its slot gains); Baton Pass; flag 2's block (refused).
 
 ## Payback
