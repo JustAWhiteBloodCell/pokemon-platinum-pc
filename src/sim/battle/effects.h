@@ -78,9 +78,9 @@ namespace pt::sim::battle {
 // Wrap's or Bind's hold after a hit on a standing target not already held: the length draw, r % 4 + 3.
 void hold(Lcg &rng, Battler &target);
 
-// Whether the target's ability keeps a foe from lowering `stage` (battle.md, Stat-stage moves): Keen Eye its
-// accuracy. Refused: abilities said to keep other stages, until measured.
-[[nodiscard]] Result<bool> keptByAbility(const Battler &target, Stage stage);
+// Whether the target's ability keeps a foe from lowering `stage` (battle.md, Stat-stage moves): Keen Eye its accuracy,
+// Hyper Cutter its attack, Clear Body and White Smoke each of them.
+[[nodiscard]] bool keptByAbility(const Battler &target, Stage stage);
 
 // Whether `battler` is one of the battle's and has HP left.
 [[nodiscard]] bool standing(const BattleState &state, std::uint8_t battler);

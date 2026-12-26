@@ -759,7 +759,7 @@ Flag 2's block for effect 70 (`~/pt-explainer/out/ai-flag2-part3.txt`):
 `confirmed` by `battle_turns.py`'s slow2 cases, each of the three and Bubble beside Tackle under flags 0x07, by the
 order: 34 cases, 102 of 102 turns the same; without the block, 48 of 66.
 
-**Not measured, refused by the engine:** Clear Body, White Smoke and Hyper Cutter (attack) on the target. Shield Dust
+Clear Body, White Smoke and Hyper Cutter on the target keep the stage ([battle.md](battle.md#stat-stage-moves)). Shield Dust
 and Serene Grace: [Abilities at an added chance](battle.md#abilities).
 
 ## Feint

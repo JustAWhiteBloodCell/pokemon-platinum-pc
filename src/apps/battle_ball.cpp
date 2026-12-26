@@ -1,5 +1,7 @@
 #include "apps/battle_ball.h"
 
+#include "apps/battle_opening.h"
+
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -244,14 +246,17 @@ PokemonShown grownOut(const BallColors &colors, std::uint16_t item, std::uint32_
 
 std::uint32_t BallThrow::earlier() const { return ball == kMasterBall ? kMasterEarlier : 0; }
 
-BattleStage throwStage(const BallThrow &thrown, const std::vector<formats::Image> &pictures, const BallColors &colors) {
+BattleStage throwStage(const BallThrow &thrown, const std::vector<formats::Image> &pictures, const BallColors &colors,
+					   std::optional<std::uint8_t> ofFour) {
 	BattleStage stage;
+	// The same flight, moved by as much as that foe's place is from a single battle's.
+	const BallPlace alone = ballPlace(1, false), there = ofFour ? ballPlace(*ofFour, true) : alone;
 	const std::uint32_t late = thrown.frames + thrown.earlier();
 	const auto ball = late < kShutAt ? flying(thrown.frames) : shut(thrown, late);
 	if (ball) {
-		placeBall(stage, pictures, ball->cell, ball->x, ball->y, ball->tint, ball->angle);
+		placeBall(stage, pictures, ball->cell, ball->x + there.x - alone.x, ball->y + there.y - alone.y, ball->tint, ball->angle);
 	}
-	PokemonShown &foe = stage.pokemon[1];
+	PokemonShown &foe = stage.pokemon[ofFour ? *ofFour & 3u : 1u];
 	const std::uint32_t out = kBreakAt[std::min<std::size_t>(thrown.shakes, kBreakAt.size() - 1)] + kOutAfterBreak;
 	if (thrown.frames >= kFoeGoesAt && (thrown.caught || late < out)) {
 		const std::int64_t left = kFullPokemonSize - kGrowStep * ((std::int64_t{thrown.frames} - kFoeGoesAt) / kPassFrames + 1);

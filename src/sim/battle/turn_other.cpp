@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "sim/battle/balls.h"
+#include "sim/battle/effects_internal.h"
 
 namespace pt::sim::battle {
 namespace {
@@ -113,12 +114,28 @@ Result<Turn> enemyAlone(BattleState &state, BattleState next, std::uint8_t enemy
 
 // A ball's catch value, or why it cannot be thrown; checked before the enemy's choice draws.
 Result<std::uint32_t> throwable(const BattleState &state, std::uint16_t ball, const ThrowAt &at, const Data &data) {
-	const Battler &foe = state.battlers[1];
+	const Battler &foe = state.battlers[at.foe & 3];
 	if (foe.species >= data.species.size()) {
 		return fail(std::format("battle: no species {}", foe.species));
 	}
 	const auto tenths = ballTenths(state, ball, at);
 	return tenths ? catchValue(foe, *tenths, data.species[foe.species].catchRate, foe.status) : tenths;
+}
+
+// A thrown ball's shakes: a draw each until one fails or four pass (battle.md, Catching).
+Turn::Throw shaken(BattleState &state, const BallThrown &ball) {
+	const bool master = ball.item == kMasterBall;
+	Turn::Throw t{.ball = ball.item};
+	if (!master && ball.value >= 255) {
+		t.shakes = 4;
+	} else {
+		const std::uint16_t below = master ? 0x4103 : shakeThreshold(ball.value);
+		while (t.shakes < 4 && state.rng.next() < below) {
+			++t.shakes;
+		}
+	}
+	t.caught = master || t.shakes == 4;
+	return t;
 }
 
 // The player's ball, after the enemy's choice (battle.md, Catching): the turn's opening draws, a draw a shake until
@@ -127,18 +144,8 @@ Result<Turn> thrown(BattleState &state, std::uint16_t ball, std::uint32_t value,
                     const Data &data, Turn turn) {
 	BattleState next = state;
 	openAction(next);
-	Turn::Throw t{.ball = ball};
-	if (ball != kMasterBall && value >= 255) {
-		t.shakes = 4;
-	} else {
-		const std::uint16_t below = ball == kMasterBall ? 0x4103 : shakeThreshold(value);
-		while (t.shakes < 4 && next.rng.next() < below) {
-			++t.shakes;
-		}
-	}
-	t.caught = ball == kMasterBall || t.shakes == 4;
-	turn.thrown = t;
-	if (t.caught) {
+	turn.thrown = shaken(next, {.item = ball, .value = value});
+	if (turn.thrown->caught) {
 		next.over = next.caught = true;
 		next.turns += 1;
 		state = std::move(next);
@@ -284,6 +291,70 @@ void comeIn(BattleState &state, std::uint8_t battler, const Battler &member, con
 const Battler *swapOf(const std::array<std::optional<Battler>, 2> &swaps, std::uint8_t battler) {
 	const auto &swap = swaps[battler / 2u & 1u];
 	return battler % kSides == 0 && swap ? &*swap : nullptr;
+}
+
+bool actsForMove(const PlayerActs &instead, std::uint8_t battler) {
+	const std::size_t place = battler / 2u;
+	return battler % 2 == 0 && (instead.swaps[place] || instead.uses[place] || (battler == 0 && (instead.run || instead.ball)));
+}
+
+bool playInstead(BattleState &state, std::uint8_t who, const PlayerActs &instead, const Data &data, Turn &turn) {
+	const std::size_t place = who / 2u;
+	if (instead.swaps[place]) {
+		comeIn(state, who, *instead.swaps[place], data);
+		turn.switchOrder.push_back(who);
+		state.cameInTurn[who] = true;
+		arrivalPass(state, data);  // a move's, and nothing else is drawn (battle-doubles.md, A switch by choice)
+		return true;
+	}
+	if (who == 0 && instead.run) {
+		if (getsAway(state)) {
+			state.over = state.ran = turn.ran = true;
+			return false;
+		}
+	} else {
+		itemPick(state);
+		if (who == 0 && instead.ball) {
+			turn.thrown = shaken(state, *instead.ball);
+			if (turn.thrown->caught) {
+				state.over = state.caught = true;
+				return false;
+			}
+		}
+	}
+	pass(state);
+	return true;
+}
+
+// The bag's items in a double battle (battle-doubles.md, Items from the bag): the ball's throw, if there is one.
+Result<std::optional<BallThrown>> admittedItems(const BattleState &state, const TurnInput &input, const Data &data) {
+	for (std::size_t place = 0; place < input.uses.size(); ++place) {
+		const auto b = static_cast<std::uint8_t>(2 * place);
+		if (input.uses[place] && (!standing(state, b) || (state.multi && b == 2) || input.swaps[place] || input.run)) {
+			return fail(std::format("battle: an item is not battler {}'s action", b));
+		}
+		if (input.treatedAt[place] && (state.battlers[b].moveEffects & kEmbargoed) != 0) {
+			return fail("battle: a bag item on a battler under Embargo is not measured");
+		}
+	}
+	if (!input.ball) {
+		return std::nullopt;
+	}
+	const std::uint8_t foe = input.throwAt.foe;
+	if (state.kind != Kind::Wild || input.run || input.uses[0] || input.swaps[0] || !standing(state, 0)) {
+		return fail("battle: a ball is thrown only alone, in a wild battle");
+	}
+	if ((foe != 1 && foe != 3) || !standing(state, foe) || standing(state, foe ^ 2)) {
+		return fail("battle: a ball is aimed at the last wild Pokémon standing");
+	}
+	if (hiddenAway(state.battlers[foe], data)) {
+		return fail("battle: a ball cannot be aimed at a hidden Pokémon");
+	}
+	auto value = throwable(state, *input.ball, input.throwAt, data);
+	if (!value) {
+		return std::unexpected(value.error());
+	}
+	return BallThrown{.item = *input.ball, .value = *value};
 }
 
 // A run in a double battle (battle-doubles.md, Two wild Pokémon beside a companion).

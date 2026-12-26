@@ -20,11 +20,16 @@ std::unexpected<Error> fail(std::string message) {
 
 }  // namespace
 
-Result<bool> keptByAbility(const Battler &target, Stage stage) {
-	if (target.ability == Ability::ClearBody || target.ability == Ability::WhiteSmoke || (target.ability == Ability::HyperCutter && stage == Attack)) {
-		return fail(std::format("battle: lowering a stage of a battler with ability {} is not measured", target.ability));
-	}
-	return target.ability == Ability::KeenEye && stage == Accuracy;
+bool keptByAbility(const Battler &target, Stage stage) {
+	struct Keeper {
+		Ability ability;
+		std::optional<Stage> stage;  // none: each of them
+	};
+	constexpr std::array<Keeper, 4> keepers{{{Ability::ClearBody, std::nullopt}, {Ability::WhiteSmoke, std::nullopt},
+	                                         {Ability::HyperCutter, Attack}, {Ability::KeenEye, Accuracy}}};
+	return std::ranges::any_of(keepers, [&](const Keeper &k) {
+		return target.ability == k.ability && (!k.stage || *k.stage == stage);
+	});
 }
 
 bool cannotMove(Lcg &rng, const Battler &b) {
@@ -136,11 +141,7 @@ Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target, const
 	if (!chancePasses(rng, user, move) || target.hp == 0 || misted || target.ability == Ability::ShieldDust) {
 		return false;  // Mist refuses it silently, after the draw (battle-moves.md, Mist)
 	}
-	auto kept = keptByAbility(target, stage);
-	if (!kept) {
-		return std::unexpected(kept.error());
-	}
-	if (*kept || target.stages[stage] == kMinStage) {
+	if (keptByAbility(target, stage) || target.stages[stage] == kMinStage) {
 		return false;
 	}
 	--target.stages[stage];

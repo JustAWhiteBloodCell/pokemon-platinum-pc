@@ -28,6 +28,7 @@ struct Treatment {
 	battle::Battler member;
 	std::optional<battle::BattleState> battle;
 	std::uint16_t hp = 0;
+	std::uint8_t battler = battle::kNoBattler;  // the member's, or none while it is on the bench
 };
 Result<Treatment> treat(const State &state, const World &world, const Choice &choice);
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes);

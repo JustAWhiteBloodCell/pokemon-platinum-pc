@@ -303,11 +303,7 @@ Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 		if (!twoAbilities(c)) {  // with two, the guess above has read it
 			Battler taken = target;
 			taken.ability = raw(undrawnAbility(c));
-			auto blocked = keptByAbility(taken, change->stage);
-			if (!blocked) {
-				return std::unexpected(blocked.error());
-			}
-			c.score[s] += *blocked ? score::kUseless : 0;
+			c.score[s] += keptByAbility(taken, change->stage) ? score::kUseless : 0;
 		}
 	}
 	return {};

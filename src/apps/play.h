@@ -83,6 +83,8 @@ public:
 	// One turn of the double battle that is on, with the moves of battlers 0 and 2 (sim::wild::chooseDouble); its end
 	// as choose's. On an error the state is unchanged.
 	[[nodiscard]] rom::Result<sim::battle::Turn> chooseDouble(const std::array<sim::battle::Choice, 2> &choices);
+	// What an item of battler 0's would give, for the menu that asks battler 2 (sim::wild::given).
+	[[nodiscard]] std::optional<sim::wild::Given> itemGives(const sim::battle::Choice::Use &use) const;
 	// Party member `member` in for the double battle's fainted battler that waits (sim::wild::replaceDouble). On an
 	// error the state is unchanged.
 	[[nodiscard]] rom::Result<void> replaceDouble(std::uint8_t member);

@@ -492,6 +492,9 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 	for (const OwnSwitch &own : screen.own) {
 		stageOwnSwitch(drawn.stage, own, opening != nullptr ? *opening : none, screen.balls[own.battler & 3]);
 	}
+	if (screen.thrown && opening != nullptr) {
+		drawn.stage = throwStage(*screen.thrown, opening->thrown, opening->colors, screen.thrownAt);
+	}
 	render::Picture out = doubleBattlePicture(drawn);
 	if (screen.trainerOff) {
 		drawTrainer(out, trainers[screen.trainerShown & 1], *screen.trainerOff);
@@ -505,6 +508,12 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 	if (screen.menu == BattleMenu::Commands) {
 		drawCommands(out, pen, text, screen.command, screen.asking == 2 && screen.shown.battlers[0].hp > 0,
 					 screen.shown.marsh);
+	} else if (screen.menu == BattleMenu::Moves && screen.itemUse && screen.member < screen.party.size()) {
+		const FighterLooks &looks = screen.itemUse->looks[screen.member];
+		const auto place = std::ranges::find(screen.out, screen.member);  // the one out has its PP as the battle left it
+		const bool fights = place != screen.out.end() && !(screen.shown.multi && place != screen.out.begin());
+		const Battler &member = fights ? screen.shown.battlers[static_cast<std::size_t>(2 * (place - screen.out.begin()))] : screen.party[screen.member];
+		drawMoves(out, pen, text, member, screen.move, looks.maxPp, looks.moveTypes);
 	} else if (screen.menu == BattleMenu::Moves) {
 		drawMoves(out, pen, text, screen.shown.battlers[screen.asking & 3], screen.move, screen.looks[k].maxPp,
 				  screen.looks[k].moveTypes);
@@ -531,9 +540,9 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 			}
 		}
 	}
-	if (screen.notice) {
+	if (screen.notice || screen.noEffect) {
 		panel(out, text.box, 0, 18, 32, 6);
-		pen.write(plainCodes("NOT THERE YET"), 16, 156);
+		pen.write(plainCodes(screen.noEffect ? "NO EFFECT" : "NOT THERE YET"), 16, 156);
 	}
 	return out;
 }

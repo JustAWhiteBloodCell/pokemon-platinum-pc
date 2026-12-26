@@ -654,3 +654,17 @@ CASES.update({
 	                            (1, HP): u16(5), (1, LEVEL): bytes([2]), (1, 0x0C): u16(33) + u16(0)},
 	                           switch="enemy", reserves=((19, (33,), INTIMIDATE),)) for k in range(3)},
 })
+
+# A stage lowered on Hyper Cutter (52), Clear Body (29) or White Smoke (73), beside the seen- cases' Growl (battle.md,
+# Stat-stage moves): the trainer's Leer; Aurora Beam's chance (62, 10 in 100) with Serene Grace's double; Rock Tomb's
+# (317, always).
+WHITE_SMOKE, LEER, AURORA_BEAM, ROCK_TOMB = 73, 43, 62, 317
+CASES.update({
+	f"kept-{name}-{k}": Case(TRAINER, (0x67000000 + 0x3D4C5B7 * k + 0x51F2B3 * i) & 0xFFFFFFFF, None, turns,
+	                         {**SEEN, (0, ABILITY): bytes([ability]), (1, ABILITY): bytes([SERENE_GRACE]),
+	                          (1, 0x0C): u16(move) + u16(0), (1, 0x2C): bytes([35, 0])}, flags=FLAG_ZERO)
+	for i, (name, ability, move, turns) in enumerate((
+		("cutter-leer", HYPER_CUTTER, LEER, 4), ("clear-leer", CLEAR_BODY, LEER, 4), ("smoke-growl", WHITE_SMOKE, GROWL, 4),
+		("cutter-aurora", HYPER_CUTTER, AURORA_BEAM, 10), ("clear-tomb", CLEAR_BODY, ROCK_TOMB, 4),
+		("cutter-tomb", HYPER_CUTTER, ROCK_TOMB, 4))) for k in range(2)
+})

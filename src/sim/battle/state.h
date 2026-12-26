@@ -328,6 +328,13 @@ struct Choice {
 	// (battle-doubles.md, A switch by choice).
 	std::optional<std::uint8_t> switchTo{};
 	bool run = false;  // in place of a move: battler 0's, beside a companion against two wild Pokémon
+	// In a double battle, in place of a move: a bag item, a ball or one for a member (battle-doubles.md, Items from the bag).
+	struct Use {
+		std::uint16_t item = 0;
+		std::uint8_t member = 0, moveSlot = 0;  // by party place; of its moves, for an item that gives one move PP
+		bool operator==(const Use &) const = default;
+	};
+	std::optional<Use> use{};
 	bool operator==(const Choice &) const = default;
 };
 
@@ -338,6 +345,7 @@ struct Choice {
 struct ThrowAt {
 	std::uint8_t hour = 12;
 	bool caughtBefore = false;  // the Pokédex has the foe's species as caught
+	std::uint8_t foe = 1;       // the battler it is thrown at
 };
 
 // The player's battler and its side's Mist as an item leaves them (sim/battle_medicine.h). The enemy chooses first,
@@ -361,6 +369,10 @@ struct TurnInput {
 	std::optional<std::uint16_t> heal{};
 	std::optional<Treated> treated{};  // with a `heal` of 0: what the item made of the fighter
 	ThrowAt throwAt{};                 // with `ball`
+	// In a double battle: whose action is a bag item, and what the items made of battlers 0 and 2, once the foes have
+	// chosen. A `ball` there is battler 0's.
+	std::array<bool, 2> uses{};
+	std::array<std::optional<Treated>, 2> treatedAt{};
 	// A double battle's: the standing members on the bench that hold an Exp. Share, who take their part of the
 	// experience (battle.md, Items that change the experience)
 	std::uint8_t benchHolders = 0;
@@ -510,6 +522,7 @@ struct Turn {
 	std::optional<Throw> thrown{};
 	bool ran = false;      // a double battle's: battler 0 got away, which ends it
 	bool foeFled = false;  // a roamer left, which ends the battle as a run does (battle.md, A roamer's flight)
+	std::array<std::optional<std::uint16_t>, 2> used{};  // a double battle's: the HP items gave battlers 0 and 2
 	std::optional<std::uint16_t> healed{};  // the HP an item gave the fighter, when the turn's action was one
 	// The Great Marsh's battle: the balls left after the turn; bait's or mud's draw % 10; the wild Pokémon
 	// fled; the last ball missed.

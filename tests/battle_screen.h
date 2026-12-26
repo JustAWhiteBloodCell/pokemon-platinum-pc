@@ -72,6 +72,7 @@ void comersInADouble();
 void switchInADouble();
 void trainersSwitchInADouble();
 void openingInADouble();
+void bagInADouble();
 void openingOfAPair();
 void opening();
 void moveSounds();

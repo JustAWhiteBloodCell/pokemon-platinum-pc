@@ -33,8 +33,7 @@ void doubles() {
 	};
 	apps::DoubleScreen s = apps::openDouble(state, d);
 	PT_CHECK(!step(s, {}) && s.menu == apps::BattleMenu::Commands && s.asking == 0);
-	PT_CHECK(!step(s, {Action::Right}) && !step(s, {Action::Confirm}) && s.notice && s.menu == apps::BattleMenu::Commands);
-	PT_CHECK(!step(s, {Action::Left}) && !step(s, {Action::Confirm}) && s.menu == apps::BattleMenu::Moves && !s.notice);
+	PT_CHECK(!step(s, {Action::Confirm}) && s.menu == apps::BattleMenu::Moves);
 	PT_CHECK(!step(s, {Action::Confirm}) && s.menu == apps::BattleMenu::Targets && s.target == 0);  // the left foe
 	PT_CHECK(!step(s, {Action::Down}) && s.target == 2 && !step(s, {Action::Confirm}) && s.menu == apps::BattleMenu::Targets);
 	PT_CHECK(!step(s, {Action::Up}) && !step(s, {Action::Right}) && s.target == 1);
@@ -482,6 +481,85 @@ void openingInADouble() {
 
 // Two wild Pokémon beside a companion (battle-view.md, Opening): they cry as they stand there, the two lines, the player's
 // side's two balls, the menu; then Run is a choice, and its turn says so.
+// The bag in a double battle: whom an item is for, by each battler, the HP it gives, and a ball at the foe that is left.
+void bagInADouble() {
+	constexpr std::uint16_t kPotion = 17;
+	const apps::Pacing pacing;
+	const sim::battle::Data d = data();
+	const sim::battle::BattleState single = battle(sim::battle::Kind::Wild);
+	sim::battle::BattleState state;
+	state.kind = sim::battle::Kind::Wild;
+	state.battlers = {single.battlers[0], single.battlers[1], single.battlers[0], single.battlers[1]};
+	state.battlers[0].hp = 5;
+	apps::DoubleScreen s = apps::openDouble(state, d);
+	const auto key = [&](Action a) { return apps::stepDoubleScreen(s, press({a}), d, pacing); };
+	(void)apps::stepDoubleScreen(s, {}, d, pacing);
+	s.party.assign(3, state.battlers[0]);
+	s.party[2].moves = {33, 45, 0, 0};
+	s.out = {0, 1};
+	const auto open = [&](bool asksMove) {
+		s.itemUse = apps::ItemUse{.item = kPotion, .asksMove = asksMove, .looks = std::vector<apps::FighterLooks>(3)};
+		s.menu = apps::BattleMenu::Members;
+		s.member = 0;
+	};
+	PT_CHECK(!key(Action::Right) && !key(Action::Confirm) && s.menu == apps::BattleMenu::Pockets);
+	PT_CHECK(!key(Action::Confirm) && s.menu == apps::BattleMenu::Pockets);  // the pocket screen has the keys
+	open(false);
+	PT_CHECK(!key(Action::Cancel) && s.menu == apps::BattleMenu::Pockets && !s.itemUse);
+	open(false);
+	PT_CHECK(!key(Action::Confirm) && s.asking == 2 && s.menu == apps::BattleMenu::Commands && !s.itemUse);
+	apps::showGiven(s, sim::wild::Given{.battler = 0, .hp = 4});  // the second menu shows the HP; going back takes it away
+	PT_CHECK(s.drainHp[0] == 9 * 256 && s.drainHp[2] == state.battlers[2].hp * 256u);
+	apps::showGiven(s, std::nullopt);
+	PT_CHECK(s.drainHp[0] == 5 * 256);
+	open(true);
+	PT_CHECK(!key(Action::Down) && !key(Action::Confirm) && s.menu == apps::BattleMenu::Moves && s.member == 2);
+	PT_CHECK(!key(Action::Down) && !key(Action::Confirm) && !key(Action::Up) && !key(Action::Right));  // no move there
+	const auto made = key(Action::Confirm);
+	using Use = sim::battle::Choice::Use;
+	PT_CHECK(made && (*made)[0].use == (Use{.item = kPotion, .member = 0}));
+	PT_CHECK(made && (*made)[1].use == (Use{.item = kPotion, .member = 2, .moveSlot = 1}));
+
+	const auto run = [&] {
+		for (int f = 0; f < 10000 && s.menu == apps::BattleMenu::None && !s.done; ++f) {
+			(void)apps::stepDoubleScreen(s, {}, d, pacing);
+		}
+	};
+	sim::battle::Turn healed;
+	healed.used[0] = 4;
+	sim::battle::BattleState after = state;
+	after.battlers[0].hp = 9;
+	apps::playDoubleTurn(s, healed, after, d, text(), pacing);
+	PT_CHECK(!s.beats.empty() && s.beats.front().kind == Beat::Kind::Drain && s.beats.front().side == 0 && s.beats.front().hp == 9);
+	run();
+	PT_CHECK(s.shown.battlers[0].hp == 9 && s.menu == apps::BattleMenu::Commands);
+
+	s.shown.battlers[1].hp = after.battlers[1].hp = 0;
+	sim::battle::Turn missed;
+	missed.thrown = {sim::battle::kPokeBall, 1, false};
+	s.menu = apps::BattleMenu::None;
+	apps::playDoubleTurn(s, missed, after, d, text(), pacing);
+	bool flew = false;
+	for (int f = 0; f < 10000 && s.menu == apps::BattleMenu::None; ++f) {
+		(void)apps::stepDoubleScreen(s, {}, d, pacing);
+		if (s.thrown) {
+			flew = true;
+			PT_CHECK(s.thrownAt == 3 && s.thrown->shakes == 1 && !s.thrown->caught);
+		}
+	}
+	PT_CHECK(flew && !s.thrown && s.menu == apps::BattleMenu::Commands);
+	// The flight ends as far from a single battle's place as the foe's ball place is.
+	const std::vector<formats::Image> cells(20, formats::Image{8, 8, std::vector<std::uint8_t>(256, 255)});
+	const apps::BallThrow landed{.ball = sim::battle::kPokeBall, .shakes = 3, .caught = true, .frames = 200};
+	const auto alone = apps::throwStage(landed, cells, {}), ofFour = apps::throwStage(landed, cells, {}, 3);
+	const apps::BallPlace from = apps::ballPlace(1, false), to = apps::ballPlace(3, true);
+	PT_CHECK(alone.pictures.size() == 1 && ofFour.pictures.size() == 1);
+	PT_CHECK(!alone.pictures.empty() && !ofFour.pictures.empty() &&
+	         ofFour.pictures[0].left - alone.pictures[0].left == to.x - from.x &&
+	         ofFour.pictures[0].top - alone.pictures[0].top == to.y - from.y);
+	PT_CHECK(ofFour.pokemon[3].hidden && !ofFour.pokemon[1].hidden);
+}
+
 void openingOfAPair() {
 	constexpr std::uint16_t kWildPair = 967, kPartnerAndGo = 993, kGotAway = 781;
 	constexpr std::uint8_t kRun = 3;

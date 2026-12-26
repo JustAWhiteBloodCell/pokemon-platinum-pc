@@ -112,7 +112,7 @@ rom::Result<sim::battle::Turn> Game::choose(const sim::wild::Choice &choice) {
 
 rom::Result<sim::battle::Turn> Game::chooseDouble(const std::array<sim::battle::Choice, 2> &choices) {
 	sim::wild::State wild = wild_;
-	auto turn = sim::wild::chooseDouble(wild, *wildWorld_, choices);
+	auto turn = sim::wild::chooseDouble(wild, *wildWorld_, choices, hour_);
 	if (!turn) {
 		return turn;
 	}
@@ -120,6 +120,10 @@ rom::Result<sim::battle::Turn> Game::chooseDouble(const std::array<sim::battle::
 		return std::unexpected(taken.error());
 	}
 	return turn;
+}
+
+std::optional<sim::wild::Given> Game::itemGives(const sim::battle::Choice::Use &use) const {
+	return sim::wild::given(wild_, *wildWorld_, use);
 }
 
 rom::Result<void> Game::answer(std::optional<std::uint8_t> member) {

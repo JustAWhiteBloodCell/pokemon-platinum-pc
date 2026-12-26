@@ -76,6 +76,8 @@ struct BallThrow {
 };
 
 // Where the ball and the foe stand on this frame; `pictures` are the ball's.
-[[nodiscard]] BattleStage throwStage(const BallThrow &thrown, const std::vector<formats::Image> &pictures, const BallColors &colors);
+// `battler` is the foe it is thrown at, one of four where it is not a single battle's.
+[[nodiscard]] BattleStage throwStage(const BallThrow &thrown, const std::vector<formats::Image> &pictures, const BallColors &colors,
+									 std::optional<std::uint8_t> ofFour = std::nullopt);
 
 }  // namespace pt::apps

@@ -716,7 +716,7 @@ battle (O41). `pt_battle_view --double S0,S1,S2,S3` draws one.
 
 In play (`apps::DoubleScreen`, `apps::BattlePlay`) a double battle (`Game::doubles`) asks each standing battler of the
 player's in turn, 0 then 2, with the game's question (message 921 with that battler's name) and the single battle's
-commands and moves; only Fight is played (O84). A move at one foe then shows our one-screen target grid: the other
+commands and moves. A move at one foe then shows our one-screen target grid: the other
 side's battlers 3 and 1 in the top row, the player's 0 and 2 below, as the game's lower screen places them; the cursor
 starts on battler 3, or 1 when 3 has fainted, and only a standing foe is taken. A move at both foes (Growl, Leer)
 needs no target. Cancel goes back a menu. On battler 2's commands the fourth command is CANCEL (message 928) in place
@@ -732,6 +732,14 @@ once the beats end, with no way back; a member that is out or has fainted is not
 `Game::replaceDouble`. It comes out for the fainted battler (In a double battle) and the menu asks again. Our members list is the single battle's, not the game's lower
 screen. When the battle ends, the screen closes after the turn's beats, as a single battle's. The pacing is the single
 battle's (`likely`, not measured in a double battle).
+
+**The bag in a double battle** (`stepDoubleItem`). Bag opens the pocket screen for the asked battler, then the members and
+the moves as in Catching below; the item is that battler's action. The game plays it at once and then asks the next
+battler, with RUN in place of CANCEL, as it cannot be taken back ([battle-doubles.md](../re/battle-doubles.md#items-from-the-bag)).
+Ours is played as the turn starts, so CANCEL still goes back. While battler 2 is asked battler 0's item shows in the HP bar
+(`showGiven`), without its lines. If the battle refuses an item,
+as the last Potion chosen twice, NO EFFECT shows and battler 0 is asked again. A ball flies to the last wild Pokémon
+standing: the single battle's flight, moved to that foe's place (`guess`, the game's flight is not measured there).
 
 In a multi battle (`BattleRequest::partner`, the player and a partner trainer against two trainers) only battler 0 is
 asked: battler 2 is the partner's, and the battle chooses for it (`Turn::partner`). When battler 0 falls, a member

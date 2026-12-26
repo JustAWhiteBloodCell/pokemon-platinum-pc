@@ -304,14 +304,14 @@ std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int
 }
 
 Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, const Data &data, Turn &turn,
-                   const std::array<std::optional<Battler>, 2> &swaps, const TrainerSwaps &trainerSwaps, bool run) {
+                   const PlayerActs &instead, const TrainerSwaps &trainerSwaps) {
 	for (std::size_t b = 0; b < turn.opened.size(); ++b) {
 		turn.opened[b] = state.battlers[b].hp;
 	}
 	std::array<int, 4> priority{};
 	std::array<bool, 4> beforeMoves{};
 	for (std::uint8_t b = 0; b < state.count; ++b) {
-		beforeMoves[b] = turn.trainerItem[b] != 0 || swapOf(swaps, b) || trainerSwaps[b] || (run && b == 0);
+		beforeMoves[b] = turn.trainerItem[b] != 0 || trainerSwaps[b] || actsForMove(instead, b);
 		if (standing(state, b) && !beforeMoves[b]) {
 			auto m = checked(state, b, choice[b], data);
 			if (!m) {
@@ -351,19 +351,10 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			pass(state);
 			continue;
 		}
-		if (run && who == 0) {
-			if (getsAway(state)) {
-				state.over = state.ran = turn.ran = true;
+		if (actsForMove(instead, who)) {
+			if (!playInstead(state, who, instead, data, turn)) {
 				return {};
 			}
-			pass(state);
-			continue;
-		}
-		if (const Battler *in = swapOf(swaps, who)) {
-			comeIn(state, who, *in, data);
-			turn.switchOrder.push_back(who);
-			state.cameInTurn[who] = true;
-			arrivalPass(state, data);  // a move's, and nothing else is drawn (battle-doubles.md, A switch by choice)
 			continue;
 		}
 		if (trainerSwaps[who]) {
@@ -377,7 +368,7 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			if (auto r = useItem(state.battlers[who], turn.trainerItem[who], data); !r && !past(data, r.error())) {
 				return r;
 			}
-			(void)pickFoe(state, who);  // nothing reads the foe it draws
+			itemPick(state);
 			pass(state);
 			continue;
 		}
@@ -628,9 +619,14 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 	if (state.replacing != kNoBattler) {
 		return fail(std::format("battle: battler {} waits for a member to come in", state.replacing));
 	}
-	if (input.switchTo || input.ball || input.heal || input.enemySlot) {
-		return fail("battle: a ball, an item or a forced enemy move in a double battle is not played");
+	if (input.switchTo || input.heal || input.enemySlot) {
+		return fail("battle: a single battle's action in a double battle");
 	}
+	const auto ball = admittedItems(state, input, data);
+	if (!ball) {
+		return std::unexpected(ball.error());
+	}
+	const PlayerActs instead{.swaps = input.swaps, .uses = input.uses, .run = input.run, .ball = *ball};
 	if (auto r = input.run ? admittedRun(state) : Result<void>{}; !r) {
 		return std::unexpected(r.error());
 	}
@@ -654,7 +650,7 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 	turn.benchHolders = input.benchHolders;
 	std::array<Choice, 4> choice{input.player[0], {}, input.player[1], {}};
 	for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
-		if (swapOf(input.swaps, b) || (input.run && b == 0)) {
+		if (actsForMove(instead, b)) {
 			continue;
 		}
 		if (const auto locked = lockedSlot(state.battlers[b], data)) {
@@ -725,7 +721,7 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 		}
 	}
 	const auto pursues = [&](std::uint8_t e) {
-		return standing(state, e) && turn.trainerItem[e] == 0 && !trainerSwaps[e] && !swapOf(input.swaps, e) &&
+		return standing(state, e) && turn.trainerItem[e] == 0 && !trainerSwaps[e] && !actsForMove(instead, e) &&
 		       data.moves[moveIn(state.battlers[e], choice[e].slot)].effect == raw(Effect::Pursuit);
 	};
 	const bool playersLeave = input.swaps[0] || input.swaps[1] || trainerSwaps[2];
@@ -734,7 +730,13 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 			return std::unexpected(r.error());
 		}
 	}
-	if (auto r = fight(state, choice, data, turn, input.swaps, trainerSwaps, input.run); !r) {
+	for (std::size_t place = 0; place < input.treatedAt.size(); ++place) {  // once the foes have chosen
+		if (const auto &treated = input.treatedAt[place]) {
+			state.battlers[2 * place] = treated->battler;
+			state.mist[0] = std::max(state.mist[0], treated->mist);
+		}
+	}
+	if (auto r = fight(state, choice, data, turn, instead, trainerSwaps); !r) {
 		return std::unexpected(r.error());
 	}
 	return turn;

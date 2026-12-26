@@ -901,7 +901,7 @@ cases of `battle_doubles.py` (interpreter, 2026-12-26).
 | Running | At its place before every move, after the four opening draws. Only battler 1's speed counts: not slower than it gets away with no draw, else battle.md's draw (Running). After a failure four pass draws, and the others act | `confirmed` |
 | Running, battler 1 down | Its speed still counts: at 50 against its 150 and battler 3's 9 a draw was made | `likely` |
 | A ball, both standing | The bag refuses its Use with a line of its own; no turn, no ball and no draw is spent | `confirmed` |
-| A ball, one standing | It is thrown at that one: one shake's draw where it failed at once, after the opening draws, two pass draws, then the others act | `likely` |
+| A ball, one standing | It is thrown at that one: after the opening draws one draw as for a foe's pick, then a draw a shake; after a failure two pass draws, then the others act | `likely` |
 
 The replay: 65 of 65 turns of 14 `wild-` cases the same, with these rules (the run and the ball are not in it).
 
@@ -911,7 +911,26 @@ The replay: 65 of 65 turns of 14 `wild-` cases the same, with these rules (the r
 | no second draw | 15 |
 | a move at several records battler 0 | 25 |
 
-The engine does not take a ball in a double battle yet (open item O84).
+## Items from the bag
+
+The `pair-item-` and `wild-ball-` cases of `battle_doubles.py` (interpreter, 2026-12-26): a Potion for a battler of the
+player's at 100 of 200 HP.
+
+| What | Rule | Confidence |
+|---|---|---|
+| When the item plays | As it is chosen, before the next battler is asked: its line, the HP bar and the HP line, about 500 frames. The other battler's menu then shows the new HP | `confirmed` |
+| What the foes know | They have chosen by then, from the HP before it | `confirmed` |
+| Its place in the turn | Before every move. The faster of the two that used one first (measured both ways round, 60 against 50). For each a foe-pick draw, then one pass | `confirmed` |
+| The draw with one foe left | made all the same: `confirmed` for a ball, `likely` for an item, a trainer's too: the same picker | |
+| A ball | At the last wild Pokémon standing (above); a trainer's battle refuses it, as a single one does | `likely` |
+
+The replay: 55 of 55 turns the same, 36 in the item cases (in the later turns the recorder's A chose the bag again, and the
+first member got every Potion) and 19 in the ball cases, their shakes and catches with them. With no pick where one foe
+stands, 47; with no pick at all, 14. In the turns with a ball the game records place 0, not 2, for a move at both foes; it
+changes nothing seen, and why is not known.
+
+The engine takes both choices and then plays the items; the screen shows the first one's HP while it asks for the second.
+The draws and the HP after the turn are the game's. An item on a battler under Embargo is refused (not measured).
 
 ## The old records: what still differs
 

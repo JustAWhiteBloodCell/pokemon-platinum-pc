@@ -221,20 +221,6 @@ std::size_t trainerOf(const DoubleScreen &screen, std::uint8_t battler) {
 	return screen.trainerNames[k][1].empty() ? 0 : k;
 }
 
-bool ask(DoubleScreen &screen, std::uint8_t from) {
-	const std::uint8_t last = screen.shown.multi ? 0 : 2;
-	for (std::uint8_t b = from; b <= last; b = static_cast<std::uint8_t>(b + 2)) {
-		if (screen.shown.battlers[b].hp > 0) {
-			screen.asking = b;
-			screen.menu = BattleMenu::Commands;
-			screen.command = 0;
-			screen.move = 0;
-			return true;
-		}
-	}
-	return false;
-}
-
 }  // namespace battle_parts
 
 DoubleScreen openDouble(const BattleState &state, const sim::battle::Data &data) {
@@ -368,20 +354,6 @@ void showDrain(DoubleScreen &screen, const DrainClock &clock) {
 	}
 }
 
-namespace {
-
-// The asked battler's choice is `made`: the next battler is asked, or both choices are the turn's.
-std::optional<std::array<sim::battle::Choice, 2>> choose(DoubleScreen &screen, const sim::battle::Choice &made) {
-	screen.chosen[screen.asking / 2u & 1u] = made;
-	if (screen.asking == 0 && ask(screen, 2)) {
-		return std::nullopt;
-	}
-	screen.menu = BattleMenu::None;
-	return screen.chosen;
-}
-
-}  // namespace
-
 std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen &screen, input::Actions pressed,
 																			const sim::battle::Data &data, const Pacing &pacing,
 																			const DrainClock &clock, const input::Pointer &pointer) {
@@ -389,14 +361,14 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 	screen.cries.clear();
 	screen.panned.clear();
 	screen.stopped.clear();
-	if (screen.done) {
+	if (screen.done || screen.menu == BattleMenu::Pockets) {
 		return std::nullopt;
 	}
 	if (screen.menu != BattleMenu::None) {
 		const Battler &self = screen.shown.battlers[screen.asking];
 		// As stepBattleScreen: a move key picks the move, the mouse points and clicks (controls.md, The PC interface).
 		const std::optional<std::uint8_t> slot = moveKey(pressed);
-		const bool asked = screen.menu == BattleMenu::Commands || screen.menu == BattleMenu::Moves;
+		const bool asked = !screen.itemUse && (screen.menu == BattleMenu::Commands || screen.menu == BattleMenu::Moves);
 		if (asked && slot && self.moves[*slot] != 0 && self.pp[*slot] > 0) {
 			screen.menu = BattleMenu::Moves;
 			screen.move = *slot;
@@ -409,7 +381,10 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 			pressed = pointAt(kTargetGrid, screen.target, pressed, pointer);
 		}
 		if (pressed.any()) {
-			screen.notice = false;
+			screen.notice = screen.noEffect = false;
+		}
+		if (screen.menu == BattleMenu::Moves && screen.itemUse) {
+			return stepDoubleItem(screen, pressed);
 		}
 		const bool confirm = input::has(pressed, Action::Confirm), cancel = input::has(pressed, Action::Cancel);
 		if (screen.menu == BattleMenu::Members) {
@@ -423,6 +398,9 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 			}
 			if ((input::has(pressed, Action::Left) || input::has(pressed, Action::Right)) && (cursor ^ 1u) < count) {
 				cursor ^= 1;
+			}
+			if (screen.itemUse) {
+				return stepDoubleItem(screen, pressed);
 			}
 			const bool able = cursor < count && screen.party[cursor].hp > 0 && !screen.party[cursor].egg &&
 							  std::ranges::find(screen.out, cursor) == screen.out.end();
@@ -487,7 +465,7 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 				screen.menu = BattleMenu::None;
 				screen.beats.push_back({Beat::Kind::Line, kBattleBank, kNoRunning, 0, 0, pacing.hold * 2});
 			} else if (confirm) {
-				screen.notice = true;  // the bag is not played in a double battle (O84)
+				screen.menu = BattleMenu::Pockets;
 			}
 			return std::nullopt;
 		}
@@ -508,6 +486,9 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 		return std::nullopt;
 	}
 	stepLateCries(screen);
+	if (screen.thrown) {
+		++screen.thrown->frames;
+	}
 	for (const BattleOpening::Heard &now : {screen.opening ? screen.opening->step() : BattleOpening::Heard{},
 											screen.nextFoes[0].step(), screen.nextFoes[1].step(), screen.own[0].step(), screen.own[1].step(),
 											screen.own[2].step(), screen.own[3].step()}) {
@@ -538,7 +519,9 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 			}
 		} else if (instant.kind == Beat::Kind::OwnSwitch) {
 			screen.own[instant.side & 3u].start(static_cast<OwnSwitch::Part>(instant.number));
-		} else if (!heard(screen, instant)) {
+		} else if (instant.kind == Beat::Kind::Throw) {
+			screen.thrown = BallThrow{static_cast<std::uint16_t>(instant.number), instant.side, instant.entry != 0, 0};
+		} else if (instant.kind != Beat::Kind::Foe && !heard(screen, instant)) {  // the throw's stage hides the foe
 			break;
 		}
 		screen.beats.pop_front();
@@ -546,6 +529,9 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 	if (screen.beats.empty()) {
 		screen.line.reset();
 		screen.opening.reset();
+		if (screen.thrown && !screen.thrown->caught) {
+			screen.thrown.reset();
+		}
 		if (screen.comers.empty()) {  // else they wait for the members' answer
 			screen.nextFoes = {};
 			screen.own = {};
@@ -610,9 +596,17 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 	DoubleNewcomers newcomers(screen, turn, data);
 	screen.comers.clear();
 	newcomers.switches(turn, text, pacing);
+	if (turn.thrown) {
+		screen.thrownAt = screen.shown.battlers[1].hp > 0 ? 1 : 3;
+		playThrow(screen, *turn.thrown, text, pacing, screen.thrownAt);
+	}
 	std::array<std::uint16_t, 4> hp{};
 	for (std::size_t b = 0; b < 4; ++b) {
 		hp[b] = screen.shown.battlers[b].hp;
+		if (b % 2 == 0 && turn.used[b / 2].value_or(0) != 0) {
+			hp[b] = static_cast<std::uint16_t>(hp[b] + *turn.used[b / 2]);
+			screen.beats.push_back({Beat::Kind::Drain, 0, 0, static_cast<std::uint8_t>(b), hp[b], 0});
+		}
 	}
 	const auto form = [kind = screen.shown.kind](std::uint8_t b) { return doubleForm(kind, b); };
 	std::array<bool, 4> eaten{};

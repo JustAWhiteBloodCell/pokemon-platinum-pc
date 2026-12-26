@@ -347,16 +347,23 @@ struct Choice {
 // A turn of the double battle that is on (battle::step): the moves of battlers 0 and 2, in that order, a
 // fainted one's ignored. Each battler's experience is given as a foe falls. When it ends, the members out take back
 // their HP, PP, level, stats, moves, experience and effort values; a win pays the trainer's prize and a loss costs
-// money, as in a single battle, in `last`. Moves only: running, switching and items are not played in a double
-// battle. Refused: a standing member's choice that battle::aimed refuses (a fainted foe, the ally, a move
+// money, as in a single battle, in `last`. A choice may also be a switch, a bag item, or against wild
+// Pokémon a run or a ball at the last of them; `hour` is for the ball. Refused: a standing member's choice that battle::aimed refuses (a fainted foe, the ally, a move
 // not played). On an error the state is unchanged.
 [[nodiscard]] Result<battle::Turn> chooseDouble(State &state, const World &world,
-                                                         const std::array<battle::Choice, 2> &choices);
+                                                         const std::array<battle::Choice, 2> &choices,
+                                                         std::uint8_t hour = 12);
 // After a turn that left a player battler fainted with members able to come in (BattleState::replacing), `member`
 // comes in for it (battle::replace); the fainted member takes back its HP, PP, level, stats, moves,
 // experience and effort values. chooseDouble refuses until then. Refused: no battler waiting, a member that is out,
 // has fainted or does not exist. On an error the state is unchanged.
 [[nodiscard]] Result<void> replaceDouble(State &state, const World &world, std::uint8_t member);
+// The HP an item chosen in a double battle would give a battler that is out: which, and how much; none for any other item.
+struct Given {
+	std::uint8_t battler = 0;
+	std::uint16_t hp = 0;
+};
+[[nodiscard]] std::optional<Given> given(const State &state, const World &world, const battle::Choice::Use &use);
 // Whether the player can use `item` in the battle that is on, as choose would take it, with one in the bag: a ball
 // in a wild battle, or medicine (battle_medicine::played) used on party member `member`. Without `member`, medicine is
 // checked as far as it can be.

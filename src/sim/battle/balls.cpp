@@ -19,8 +19,8 @@ std::uint32_t always(const BattleState &, const ThrowAt &) {
 	return Tenths;
 }
 
-std::uint32_t net(const BattleState &state, const ThrowAt &) {
-	const auto &types = state.battlers[1].types;
+std::uint32_t net(const BattleState &state, const ThrowAt &at) {
+	const auto &types = state.battlers[at.foe & 3].types;
 	const bool caught = std::ranges::any_of(types, [](std::uint8_t t) { return t == raw(Type::Water) || t == raw(Type::Bug); });
 	return caught ? 30 : kPlain;
 }
@@ -29,9 +29,9 @@ std::uint32_t dive(const BattleState &state, const ThrowAt &) {
 	return state.terrain == kWaterTerrain ? 35 : kPlain;
 }
 
-std::uint32_t nest(const BattleState &state, const ThrowAt &) {
+std::uint32_t nest(const BattleState &state, const ThrowAt &at) {
 	constexpr std::uint32_t kLevels = 40;
-	const std::uint32_t level = state.battlers[1].level;
+	const std::uint32_t level = state.battlers[at.foe & 3].level;
 	return level < kLevels ? std::max(kLevels - level, kPlain) : kPlain;
 }
 

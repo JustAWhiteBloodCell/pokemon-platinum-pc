@@ -3129,7 +3129,7 @@ Flag 2 scores Tickle as a Defense drop (`~/pt-explainer/out/effect-205.txt`):
 | `battle_doubles.py`'s tickle | the same shape as Payback's | 72 of 72 turns the same; with Attack alone lowered, 30 of them are the same |
 | `battle_turns.py`'s tickle2 | Tickle beside Tackle under flags 0x07, the AI at 100% or 50%, the player's Defense at +0 or -3 and its HP at 100% or 60% | 16 cases, 32 of 32 turns the same; scored as an Attack drop, 7 of 18 |
 
-**Not measured:** Clear Body, White Smoke and Hyper Cutter (refused); Mist; a substitute; flags 3 and 5 (refused).
+**Not measured:** Clear Body, White Smoke and Hyper Cutter (each stage kept or lowered on its own); Mist; a substitute; flags 3 and 5 (refused).
 
 ## Disable
 

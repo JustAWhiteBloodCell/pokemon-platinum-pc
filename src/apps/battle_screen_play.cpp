@@ -59,7 +59,7 @@ Result<BattlePlay> BattlePlay::create(const rom::Image &image, const fs::Tree &t
 	return out;
 }
 
-std::optional<sim::wild::Choice> BattlePlay::stepPockets(const Game &game, const input::Actions &pressed) {
+std::optional<std::uint16_t> BattlePlay::stepPocketMenu(const Game &game, const input::Actions &pressed, BattleMenu &menu) {
 	if (!pockets_) {
 		pockets_ = openPocketScreen(pocketMemory_, game.wild().bag);
 	}
@@ -68,24 +68,52 @@ std::optional<sim::wild::Choice> BattlePlay::stepPockets(const Game &game, const
 	if (chosen || pockets_->closed) {
 		pocketMemory_ = pockets_->at;
 		pockets_.reset();
-		screen_->menu = chosen ? BattleMenu::None : BattleMenu::Commands;
+		menu = chosen ? BattleMenu::None : BattleMenu::Commands;
 	}
+	return chosen;
+}
+
+std::optional<ItemUse> BattlePlay::itemUseOf(const Game &game, std::uint16_t item, const std::vector<Battler> &party) const {
+	const auto &records = game.itemRecords();
+	const bool medicine = item < records.size() && sim::battle_medicine::played(records[item]);
+	if (!medicine || sim::battle_medicine::forFighter(records[item])) {
+		return std::nullopt;
+	}
+	ItemUse use{.item = item, .asksMove = sim::battle_medicine::asksMove(records[item]), .looks = {}};
+	for (const Battler &member : party) {
+		use.looks.push_back(fighterLooks(member, data_, member.trainerId != game.wild().trainerId));
+	}
+	return use;
+}
+
+std::optional<sim::wild::Choice> BattlePlay::stepPockets(const Game &game, const input::Actions &pressed) {
+	const std::optional<std::uint16_t> chosen = stepPocketMenu(game, pressed, screen_->menu);
 	if (!chosen) {
 		return std::nullopt;
 	}
-	const auto &records = game.itemRecords();
-	const sim::wild::State &wild = game.wild();
-	const bool medicine = *chosen < records.size() && sim::battle_medicine::played(records[*chosen]);
-	if (!medicine || sim::battle_medicine::forFighter(records[*chosen])) {
-		return sim::wild::Choice{.kind = sim::wild::Choice::Kind::Item, .member = wild.fighting, .item = *chosen};
+	const std::uint8_t fighting = game.wild().fighting;
+	screen_->itemUse = itemUseOf(game, *chosen, screen_->party);
+	if (!screen_->itemUse) {
+		return sim::wild::Choice{.kind = sim::wild::Choice::Kind::Item, .member = fighting, .item = *chosen};
 	}
-	ItemUse use{.item = *chosen, .asksMove = sim::battle_medicine::asksMove(records[*chosen]), .looks = {}};
-	for (const Battler &member : screen_->party) {
-		use.looks.push_back(fighterLooks(member, data_, member.trainerId != wild.trainerId));
-	}
-	screen_->itemUse = std::move(use);
 	screen_->menu = BattleMenu::Members;
-	screen_->member = wild.fighting;
+	screen_->member = fighting;
+	return std::nullopt;
+}
+
+std::optional<std::array<sim::battle::Choice, 2>> BattlePlay::stepDoublePockets(const Game &game, const input::Actions &pressed) {
+	DoubleScreen &screen = *doubleScreen_;
+	const std::optional<std::uint16_t> chosen = stepPocketMenu(game, pressed, screen.menu);
+	if (!chosen) {
+		return std::nullopt;
+	}
+	const std::uint8_t member = screen.out[screen.asking / 2u & 1u];
+	screen.itemUse = itemUseOf(game, *chosen, screen.party);
+	if (!screen.itemUse) {
+		return choose(screen, {.use = sim::battle::Choice::Use{.item = *chosen, .member = member}});
+	}
+	screen.menu = BattleMenu::Members;
+	screen.member = member;
 	return std::nullopt;
 }
 
@@ -277,8 +305,17 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 	if (!asked) {
 		return std::unexpected(asked.error());
 	}
-	const auto choices = *asked ? std::nullopt : stepDoubleScreen(*doubleScreen_, pressed, data_, pacing_, drain_, pointer);
-	sounds_ = doubleScreen_->sounds;
+	bag_ = game.wild().bag;
+	const auto choices = *asked ? std::nullopt
+						 : doubleScreen_->menu == BattleMenu::Pockets
+							 ? stepDoublePockets(game, pressed)
+							 : stepDoubleScreen(*doubleScreen_, pressed, data_, pacing_, drain_, pointer);
+	sounds_.insert(sounds_.end(), doubleScreen_->sounds.begin(), doubleScreen_->sounds.end());
+	if (doubleScreen_->menu != BattleMenu::None) {
+		const auto &use = doubleScreen_->chosen[0].use;
+		const bool used = doubleScreen_->asking == 2 && doubleScreen_->shown.battlers[0].hp > 0 && use;
+		showGiven(*doubleScreen_, used ? game.itemGives(*use) : std::nullopt);
+	}
 	cries_ = doubleScreen_->cries;
 	panned_ = doubleScreen_->panned;
 	stopped_ = doubleScreen_->stopped;
@@ -287,6 +324,10 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 		auto turn = game.chooseDouble(*choices);
 		if (!turn) {
 			(void)ask(*doubleScreen_, 0);
+			if (std::ranges::any_of(*choices, [](const sim::battle::Choice &c) { return c.use.has_value(); })) {
+				doubleScreen_->noEffect = true;  // no turn is taken, as in a single battle
+				return {};
+			}
 			return std::unexpected(Error{"the battle refused the choice: " + turn.error().message});
 		}
 		const bool won = !game.doubles() && game.wild().last == sim::wild::Outcome::Won;
@@ -317,6 +358,13 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 			return std::unexpected(Error{"the battle refused the member: " + (sent ? std::string("the battle ended") : sent.error().message)});
 		}
 		playDoubleReplace(*doubleScreen_, *game.doubles(), text_, pacing_);
+	}
+	if (doubleScreen_->thrown && doubleScreen_->thrown->frames == 0) {
+		auto pictures = readBallPictures(*tree_, doubleScreen_->thrown->ball);
+		if (!pictures) {
+			return std::unexpected(Error{"the thrown ball: " + pictures.error().message});
+		}
+		opening_.thrown = std::move(*pictures);
 	}
 	for (const OwnSwitch &own : doubleScreen_->own) {
 		const std::uint16_t ball = ballOf(game.wild(), doubleScreen_->shown.battlers[own.battler & 3]);
@@ -620,9 +668,10 @@ Result<render::Scene> BattlePlay::scene(render::Renderer &renderer, std::uint64_
 		render::Picture picture;
 		if (doubleScreen_) {
 			showDrain(*doubleScreen_, drain_);
-			picture = doubleScreenPicture(*doubleScreen_, doubleArt_, boxes_, text_, trainerPictures_, &opening_);
-		} else if (pockets_) {
+		} else {
 			showDrain(*screen_, drain_);
+		}
+		if (pockets_) {
 			const std::optional<std::uint16_t> item = shownItem(bag_, *pockets_);
 			auto icon = itemIcons_.find(item);
 			if (icon == itemIcons_.end()) {
@@ -630,8 +679,9 @@ Result<render::Scene> BattlePlay::scene(render::Renderer &renderer, std::uint64_
 				icon = itemIcons_.emplace(item, read ? std::optional<ItemIcon>(std::move(*read)) : std::nullopt).first;
 			}
 			picture = pocketPicture(pocketArt_, bag_, *pockets_, icon->second ? &*icon->second : nullptr);
+		} else if (doubleScreen_) {
+			picture = doubleScreenPicture(*doubleScreen_, doubleArt_, boxes_, text_, trainerPictures_, &opening_);
 		} else {
-			showDrain(*screen_, drain_);
 			picture = battleScreenPicture(*screen_, art_, boxes_, text_, trainerPictures_[0], &opening_);
 		}
 		if (!texture_ || picture.rgba != drawn_.rgba) {

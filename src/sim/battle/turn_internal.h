@@ -40,14 +40,33 @@ std::uint8_t lockedTarget(const BattleState &s, std::uint8_t who);
 Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice &c, const Data &data);
 std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int, 4> &priority,
                                         const std::array<bool, 4> &usesItem = {});
+// A ball's throw: the item, and the foe's catch value for it.
+struct BallThrown {
+	std::uint16_t item = 0;
+	std::uint32_t value = 0;
+};
+// What the player's battlers do in a double battle in place of a move; a run and a ball are battler 0's.
+struct PlayerActs {
+	std::array<std::optional<Battler>, 2> swaps{};
+	std::array<bool, 2> uses{};
+	bool run = false;
+	std::optional<BallThrown> ball{};
+};
+// Such an action at its place in the turn; false once it ended the battle.
+[[nodiscard]] bool playInstead(BattleState &state, std::uint8_t who, const PlayerActs &instead, const Data &data, Turn &turn);
+// An item's foe pick, or a ball's: a draw with one foe standing too, and nothing reads the foe (battle-doubles.md, Items
+// from the bag).
+inline void itemPick(BattleState &state) { state.rng.next(); }
+[[nodiscard]] bool actsForMove(const PlayerActs &instead, std::uint8_t battler);
+Turn::Throw shaken(BattleState &state, const BallThrown &ball);
 Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, const Data &data, Turn &turn,
-                   const std::array<std::optional<Battler>, 2> &swaps = {}, const TrainerSwaps &trainerSwaps = {},
-                   bool run = false);
+                   const PlayerActs &instead = {}, const TrainerSwaps &trainerSwaps = {});
 bool getsAway(BattleState &state);
 void comeIn(BattleState &state, std::uint8_t battler, const Battler &member, const Data &data);
 // The member that takes `battler`'s place in this turn, or none.
 const Battler *swapOf(const std::array<std::optional<Battler>, 2> &swaps, std::uint8_t battler);
 Result<void> admittedRun(const BattleState &state);
+Result<std::optional<BallThrown>> admittedItems(const BattleState &state, const TurnInput &input, const Data &data);
 Result<void> admittedSwaps(const BattleState &state, const TurnInput &input, const Data &data);
 Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input, const Data &data);
 Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &data);

@@ -40,6 +40,8 @@ struct Recorded {
 		std::array<Battler, 4> battlers{};
 		std::uint32_t drawn = 0;  // how many draws the game made
 		std::vector<std::uint8_t> passed;  // the battlers whose action a pass closed, in order
+		std::uint32_t shakes = 0;  // of them a ball's
+		std::vector<std::uint8_t> used;  // the battlers that used an item: a foe-pick draw with the pass right after it
 		bool began = false;       // the turn's opening draws are among them
 	};
 	std::string name;
@@ -146,9 +148,17 @@ std::vector<Recorded> readRecord(const char *path) {
 		} else if (word == "draws" && !out.empty() && !out.back().turns.empty()) {
 			// "call:" marks a pass and "spent:" an item, which draw nothing.
 			Recorded::After &turn = out.back().turns.back();
+			std::optional<std::uint8_t> picked;
 			for (std::string draw; in >> draw;) {
+				constexpr std::string_view kPickDraw = "0225705b:";
+				if (picked && draw.starts_with("call:")) {
+					turn.used.push_back(*picked);
+				}
+				picked = draw.starts_with(kPickDraw) && draw.size() > kPickDraw.size()
+				             ? std::optional(static_cast<std::uint8_t>(draw[kPickDraw.size()] - '0')) : std::nullopt;
 				turn.drawn += !draw.starts_with("call:") && !draw.starts_with("spent:");
 				turn.began |= draw.starts_with(kOpeningDraw);
+				turn.shakes += draw.starts_with("0224a939:");  // battle_turns.py, SHAKE_LR
 				// A pass's draws name the battler that acts: "0225b88f:2:0".
 				constexpr std::string_view kPassDraw = "0225b88f:";
 				if (draw.starts_with(kPassDraw) && draw.size() > kPassDraw.size()) {
@@ -213,7 +223,7 @@ void gamesTurns() {
 	if (!d || d->trainers.size() <= kVeilstoneFoes[1])
 		return;
 	std::size_t played = 0, same = 0, refused = 0, unfinished = 0, levels = 0, choices = 0, retargets = 0, spread = 0, misses = 0, criticals = 0,
-	            faints = 0, threes = 0, replacements = 0, unrecordedReplacements = 0, swaps = 0, ordered = 0,
+	            faints = 0, threes = 0, replacements = 0, unrecordedReplacements = 0, swaps = 0, ordered = 0, items = 0,
 	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, flinches = 0, statuses = 0, residuals = 0, squeezes = 0, drops = 0, bides = 0, inflicted = 0, strikes = 0, slept = 0, frozen = 0;
 	for (const Recorded &r : readRecord(path)) {
 		if (r.name.starts_with("natural"))
@@ -417,6 +427,27 @@ void gamesTurns() {
 					++swaps;
 				}
 			}
+			if (r.name.starts_with("pair-item-")) {
+				// A Potion by each battler the record names (battle-doubles.md, Items from the bag). In the first turn for its
+				// user, or for battler 2 by 0 in `other`; later the recorder's A repeats the bag, on the first member.
+				constexpr std::uint16_t kPotionHeals = 20;
+				for (const std::uint8_t b : want.used) {
+					const std::size_t to = k > 0 ? 0 : r.name.contains("other") ? 1 : b / 2u;
+					input.uses[b / 2u] = true;
+					Treated treated = input.treatedAt[to].value_or(Treated{.battler = s.battlers[2 * to], .mist = s.mist[0]});
+					treated.battler.hp = std::min<std::uint16_t>(treated.battler.maxHp, static_cast<std::uint16_t>(treated.battler.hp + kPotionHeals));
+					input.treatedAt[to] = treated;
+					++items;
+				}
+			}
+			if (k >= 1 && r.name.starts_with("wild-ball-")) {
+				// A ball at the last wild one, in every turn after the first where the record throws one.
+				if (want.shakes > 0) {
+					input.ball = r.name.contains("-1-") ? std::uint16_t{1} : std::uint16_t{4};
+					input.throwAt.foe = s.battlers[1].hp > 0 ? 1 : 3;
+					++items;
+				}
+			}
 			auto t = step(s, input, *d);
 			carried = s;
 			++played;
@@ -428,6 +459,16 @@ void gamesTurns() {
 			}
 			bool ok = true;
 			std::string why;
+			if (input.ball && *input.ball != 1) {
+				// Every draw but a failed last one is a shake; a Master Ball catches whatever they are.
+				const std::uint32_t shakes = t->thrown ? t->thrown->shakes + (t->thrown->shakes < 4 ? 1u : 0u) : 0u;
+				if (shakes != want.shakes) {
+					ok = false;
+					const Battler &foe = s.battlers[input.throwAt.foe];
+					why += std::format(" {} shake draws for {} (species {}, hp {}/{}, status {}, caught {});", shakes, want.shakes, foe.species,
+					                   foe.hp, foe.maxHp, foe.status, t->thrown && t->thrown->caught);
+				}
+			}
 			if (input.swaps[0] && input.swaps[1]) {
 				std::vector<std::uint8_t> order = want.passed;
 				std::erase_if(order, [](std::uint8_t b) { return b % 2 == 1; });
@@ -455,12 +496,16 @@ void gamesTurns() {
 					why += " replacement refused: " + in.error().message + ";";
 				}
 			}
+			// Beside a ball the game notes battler 0 for a move at both, which hits both all the same.
+			const auto spreadAtBall = [&](std::uint8_t e) {
+				return input.ball && d->moves[s.battlers[e].moves[want.slots[e] % 4]].target == raw(Target::BothFoes);
+			};
 			for (std::uint8_t e : {std::uint8_t{1}, std::uint8_t{3}}) {
 				if (was[e] > 0 && t->trainerItem[e] == 0 && !t->switchedIn[e]) {
 					++choices;
 					// a battler that struggles keeps the word's first slot
 					const std::uint8_t slot = t->enemy[e / 2].slot == kStruggleSlot ? std::uint8_t{0} : t->enemy[e / 2].slot;
-					if (slot != want.slots[e] || (!locked[e] && t->enemy[e / 2].target != want.targets[e])) {
+					if (slot != want.slots[e] || (!locked[e] && !spreadAtBall(e) && t->enemy[e / 2].target != want.targets[e])) {
 						ok = false;
 						why += std::format(" enemy {} chose {}>{} for {}>{};", e, t->enemy[e / 2].slot,
 						                   t->enemy[e / 2].target, want.slots[e], want.targets[e]);
@@ -572,9 +617,9 @@ void gamesTurns() {
 	std::printf("battle_doubles_test: %zu of %zu recorded turns the same, %zu refused; %zu levels gained, "
 	            "%zu enemy choices, %zu "
 	            "retargets, %zu spread hits, %zu misses, %zu critical hits, %zu faints, %zu turns with a battler down, "
-	            "%zu replacements (%zu not recorded), %zu switches (%zu turns with the order of two), %zu kParalysed, %zu fully kParalysed, %zu confused, %zu hurt in confusion, %zu drains, %zu flinch chances passed, %zu kBurned or kPoisoned, %zu losses to poison or a burn, %zu to a hold, %zu stat drops by chance, %zu Bide releases, %zu put to sleep, kParalysed or confused by a status move, %zu strikes of multi-hit moves, %zu turns asleep, %zu turns frozen\n",
+	            "%zu replacements (%zu not recorded), %zu switches (%zu turns with the order of two), %zu items, %zu kParalysed, %zu fully kParalysed, %zu confused, %zu hurt in confusion, %zu drains, %zu flinch chances passed, %zu kBurned or kPoisoned, %zu losses to poison or a burn, %zu to a hold, %zu stat drops by chance, %zu Bide releases, %zu put to sleep, kParalysed or confused by a status move, %zu strikes of multi-hit moves, %zu turns asleep, %zu turns frozen\n",
 	            same, played, refused, levels, choices, retargets, spread, misses, criticals, faints, threes,
-	            replacements, unrecordedReplacements, swaps, ordered, paralyses, fullyParalysed, confused, hurt, drains, flinches, statuses, residuals, squeezes, drops, bides, inflicted, strikes, slept, frozen);
+	            replacements, unrecordedReplacements, swaps, ordered, items, paralyses, fullyParalysed, confused, hurt, drains, flinches, statuses, residuals, squeezes, drops, bides, inflicted, strikes, slept, frozen);
 	PT_CHECK(played > 0 && same == played);
 }
 

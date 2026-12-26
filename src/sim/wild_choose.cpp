@@ -555,10 +555,51 @@ Result<void> swapMembers(State &next, battle::TurnInput &input, const World &wor
 	return {};
 }
 
+// The bag items that `input`'s choices use in a double battle, in the order chosen, out of the bag and on their members;
+// the battlers they are for change once the foes have chosen (battle-doubles.md, Items from the bag). The HP each gave.
+Result<std::array<std::optional<std::uint16_t>, 2>> useItems(State &next, battle::TurnInput &input, const World &world, std::size_t players) {
+	std::array<std::optional<std::uint16_t>, 2> healed{};
+	State after = next;
+	for (std::size_t k = 0; k < players; ++k) {
+		const auto &use = input.player[k].use;
+		if (!use || next.doubles->battlers[2 * k].hp == 0) {
+			continue;
+		}
+		const bool ball = use->item >= battle::kMasterBall && use->item <= battle::kLastBall;
+		if (auto r = usable(after, world, use->item, ball ? std::nullopt : std::optional{use->member}); !r) {
+			return std::unexpected(r.error());
+		}
+		if (auto r = bag::take(after.bag, world.itemPockets, use->item, 1); !r) {
+			return std::unexpected(r.error());
+		}
+		if (ball) {
+			const std::uint8_t foe = next.doubles->battlers[1].hp > 0 ? 1 : 3;
+			input.ball = use->item;
+			input.throwAt = {input.throwAt.hour, dexHas(next.dexCaught, next.doubles->battlers[foe].species), foe};
+			continue;
+		}
+		auto done = treat(after, world, {.slot = use->moveSlot, .member = use->member, .item = use->item});
+		if (!done) {
+			return std::unexpected(done.error());
+		}
+		after.party[use->member] = done->member;
+		if (done->battle) {
+			after.doubles = *done->battle;
+			auto &gave = healed[done->battler / 2u];
+			gave = static_cast<std::uint16_t>(gave.value_or(0) + done->hp);
+			input.treatedAt[done->battler / 2u] = battle::Treated{done->battle->battlers[done->battler], done->battle->mist[0]};
+		}
+		input.uses[k] = true;
+	}
+	next.bag = after.bag;
+	next.party = after.party;
+	return healed;
+}
+
 }  // namespace
 
 Result<battle::Turn> chooseDouble(State &state, const World &world,
-                                           const std::array<battle::Choice, 2> &choices) {
+                                           const std::array<battle::Choice, 2> &choices, std::uint8_t hour) {
 	if (!state.doubles) {
 		return fail("wild: no double battle is on");
 	}
@@ -571,7 +612,7 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 	const std::size_t players = state.doubles->multi ? 1 : 2;  // a multi battle's battler 2 is the partner's
 	for (std::size_t k = 0; k < players; ++k) {
 		const auto b = static_cast<std::uint8_t>(2 * k);
-		if (state.doubles->battlers[b].hp != 0 && !choices[k].switchTo && !choices[k].run) {
+		if (state.doubles->battlers[b].hp != 0 && !choices[k].switchTo && !choices[k].run && !choices[k].use) {
 			if (auto ok = battle::aimed(*state.doubles, b, choices[k], world.battle); !ok) {
 				return std::unexpected(ok.error());
 			}
@@ -579,9 +620,13 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 	}
 	State next = state;
 	battle::BattleState d = *next.doubles;
-	battle::TurnInput input{.player = choices, .run = choices[0].run};
+	battle::TurnInput input{.player = choices, .run = choices[0].run, .throwAt = {.hour = hour}};
 	if (auto swapped = swapMembers(next, input, world, players); !swapped) {
 		return std::unexpected(swapped.error());
+	}
+	const auto healed = useItems(next, input, world, players);
+	if (!healed) {
+		return std::unexpected(healed.error());
 	}
 	for (std::size_t m = 0; m < next.party.size(); ++m) {
 		input.benchHolders = static_cast<std::uint8_t>(input.benchHolders + (sharesFromBench(next, m, world.battle) ? 1 : 0));
@@ -590,6 +635,7 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 	if (!turn) {
 		return std::unexpected(turn.error());
 	}
+	turn->used = *healed;
 	for (std::size_t k = 0; k < players; ++k) {
 		if (const auto after = turn->faintFriendship[2 * k]; after) {
 			next.party[next.doublesMembers[k]].friendship = *after;
@@ -620,6 +666,11 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 	}
 	if (d.ran) {
 		next.last = Outcome::Ran;
+	} else if (d.caught) {
+		if (auto r = catchInto(next, world, d.battlers[input.throwAt.foe], input.ball.value_or(0)); !r) {
+			return std::unexpected(r.error());
+		}
+		next.last = Outcome::Caught;
 	} else if (d.battlers[0].hp == 0 && (d.multi || d.battlers[2].hp == 0)) {
 		next.last = Outcome::Lost;
 		turn->moneyLost = battle::moneyLost(next.party, next.badges, next.money, world.battle);
@@ -644,7 +695,7 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 	}
 	if (d.kind == battle::Kind::Wild && next.metIn && next.last != Outcome::Lost) {
 		const battle::Battler &foe = d.battlers[1];
-		roamers::battleOver(next.roamers, foe, foe.hp == 0, *next.metIn, world.roamerWays, next.field);
+		roamers::battleOver(next.roamers, foe, d.caught || foe.hp == 0, *next.metIn, world.roamerWays, next.field);
 	}
 	radar::clear(next.radar);
 	next.doubles.reset();

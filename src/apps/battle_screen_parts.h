@@ -324,7 +324,8 @@ inline Beat wait(std::uint32_t frames) {
 
 // The thrown ball's beats, timed from the throw's sound as the game's (battle-view.md, Catching). A catch shows three
 // shakes whatever the draws.
-inline void playThrow(BattleScreen &screen, const sim::battle::Turn::Throw &thrown, const BattleText &text, const Pacing &pacing) {
+template <typename Screen>
+void playThrow(Screen &screen, const sim::battle::Turn::Throw &thrown, const BattleText &text, const Pacing &pacing, std::uint8_t target = 1) {
 	Beat threw = line(text, pacing, kBattleBank, kThrew, kPlayerSide, kThrowAfterLine, screen.playerName.size(),
 					  itemName(text, thrown.ball).size());
 	threw.item = thrown.ball;
@@ -354,9 +355,9 @@ inline void playThrow(BattleScreen &screen, const sim::battle::Turn::Throw &thro
 		end = kBreakAt[shakes] - sooner;
 		events.emplace_back(end, sound(kBreakSound));
 		events.emplace_back(end + kOutAfterBreak, Beat{Beat::Kind::Foe, 0, 0, 0, 0, 0, 0, 1});
-		const Battler &foe = screen.shown.battlers[1];
-		const std::uint32_t late = cryWait(pacing, foe.species, 1);
-		events.emplace_back(end + kOutAfterBreak + kGrownAt + late, cry(cryOf(foe), appearingCry(foe), 1));
+		const Battler &foe = screen.shown.battlers[target];
+		const std::uint32_t late = cryWait(pacing, foe.species, target);
+		events.emplace_back(end + kOutAfterBreak + kGrownAt + late, cry(cryOf(foe), appearingCry(foe), target));
 		end += kBreakAfterLine + late;
 	}
 	std::uint32_t now = 0;
@@ -370,10 +371,10 @@ inline void playThrow(BattleScreen &screen, const sim::battle::Turn::Throw &thro
 	screen.beats.push_back(wait(end - now));
 	if (thrown.caught) {
 		screen.beats.push_back({Beat::Kind::Victory});
-		screen.beats.push_back(line(screen, text, pacing, kBattleBank, kCaught, 1, pacing.hold));
+		screen.beats.push_back(line(text, pacing, kBattleBank, kCaught, target, pacing.hold, battlerName(screen.shown.battlers[target], text).size()));
 	} else {
-		screen.beats.push_back(line(screen, text, pacing, kBattleBank, static_cast<std::uint16_t>(kBrokeFree + shakes), 0,
-									pacing.hold));
+		screen.beats.push_back(line(text, pacing, kBattleBank, static_cast<std::uint16_t>(kBrokeFree + shakes), 0, pacing.hold,
+								   battlerName(screen.shown.battlers[0], text).size()));
 	}
 }
 
@@ -522,5 +523,7 @@ void playMarshThrow(BattleScreen &screen, const sim::battle::Turn::Marsh &marsh,
 // The menu for the first standing battler of the player's from `from` on, or the end of asking. In a multi battle
 // the partner's battler 2 chooses for itself (battle-doubles.md, Multi battles): only battler 0 is asked.
 bool ask(DoubleScreen &screen, std::uint8_t from);
+// The asked battler's choice is `made`: the next battler is asked, or both choices are the turn's.
+std::optional<std::array<sim::battle::Choice, 2>> choose(DoubleScreen &screen, const sim::battle::Choice &made);
 
 }  // namespace pt::apps::battle_parts

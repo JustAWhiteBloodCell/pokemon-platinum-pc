@@ -337,6 +337,13 @@ void dropsByChance() {
 	target.stages[Accuracy] = 0;
 	Lcg r{7};
 	PT_CHECK(chanceToLower(r, user, target, mud, false) == false && target.stages[Accuracy] == 0 && r.state == after(7, 1));
+	const auto keeps = [](Ability ability, Stage stage) {
+		Battler holder;
+		holder.ability = raw(ability);
+		return keptByAbility(holder, stage);
+	};
+	PT_CHECK(keeps(Ability::HyperCutter, Attack) && !keeps(Ability::HyperCutter, Defence) && !keeps(Ability::KeenEye, Attack));
+	PT_CHECK(keeps(Ability::ClearBody, Speed) && keeps(Ability::WhiteSmoke, Attack) && keeps(Ability::KeenEye, Accuracy));
 	target.stages[Accuracy] = 6;
 	target.ability = 51;  // Keen Eye
 	PT_CHECK(chanceToLower(r, user, target, mud, false) == false && target.stages[Accuracy] == 6);
@@ -345,7 +352,7 @@ void dropsByChance() {
 	PT_CHECK(chanceToLower(r, user, target, mud, false) == false && target.stages[Accuracy] == 6);
 	target.hp = 10;
 	target.ability = 29;  // Clear Body
-	PT_CHECK(!chanceToLower(r, user, target, mud, false).has_value());
+	PT_CHECK(chanceToLower(r, user, target, mud, false) == false && target.stages[Accuracy] == 6);
 }
 
 // Bide (battle-moves.md, Bide): one PP, the lock and a counter of 2; the next turn stores; the third deals

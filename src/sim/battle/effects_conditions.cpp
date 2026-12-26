@@ -78,7 +78,7 @@ Result<void> changeStats(Context &c, const StatChange change) {
 		Battler &whose = s.battlers[targets[i]];
 		Action a = actionOf(c, targets[i]);
 		a.hit = true;
-		bool kept = false;  // by the target's ability: the move still lands, with the same draws after
+		bool misted = false;
 		bool gated = false;  // the move's own test at the foe failed (Captivate)
 		if (!change.self && aloft(c, targets[i], c.move)) {
 			if (unguarded(c, targets[i])) {
@@ -100,12 +100,7 @@ Result<void> changeStats(Context &c, const StatChange change) {
 				// A foe's drop on a side under Mist is kept, as by an ability, before the abilities are read: the
 				// move still lands, with the same draws (battle-moves.md, Mist).
 				gated = !*passed;
-				kept = change.amount < 0 && s.mist[targets[i] % kSides] != 0;
-				auto blocked = kept ? Result<bool>(true) : keptByAbility(whose, change.stage);
-				if (!blocked) {
-					return std::unexpected(blocked.error());
-				}
-				kept = *blocked;
+				misted = change.amount < 0 && s.mist[targets[i] % kSides] != 0;
 			}
 		}
 		// Both stages at the limit: the move fails, with a miss's draws (battle.md: Calm Mind; Tickle).
@@ -115,7 +110,9 @@ Result<void> changeStats(Context &c, const StatChange change) {
 		if (a.hit && !failed) {
 			// Each stage on its own: one at the limit does not stop the other (battle.md, Stat-stage moves).
 			for (const Stage st : {change.stage, change.also}) {
-				if (!kept && st != Hp) {
+				// one kept by its ability: the move still lands, with the same draws after
+				const bool kept = st == Hp || misted || (!change.self && change.amount < 0 && keptByAbility(whose, st));
+				if (!kept) {
 					std::uint8_t &stage = whose.stages[st];
 					stage = static_cast<std::uint8_t>(std::clamp<int>(stage + change.amount, kMinStage, kMaxStage));
 				}

@@ -314,6 +314,7 @@ A move whose effect only changes a stage (move record byte 0; moves.md) changes 
 | After the move, the stage changed or at its limit | the 0x0225B88F pass draws 4 values, as after a damaging hit |
 | After the move, the accuracy draw missed | the pass draws 2 |
 | Keen Eye (ability 51) on the target | keeps the target's accuracy: Sand Attack at the wild Starly lands, changes nothing, and draws the same |
+| Hyper Cutter (52) on the target, for its attack; Clear Body (29) and White Smoke (73), for each stage | the same: kept, with the draws of a stage that falls, and no draw of its own. The other target's stage falls. A line names the ability (below) |
 | Speed stages | count in the turn order (Turn order) |
 
 `confirmed` by `tools/harness/battle_turns.py`'s `stat-` cases (Stat-stage cases in The engine's turn), every turn's
@@ -331,8 +332,18 @@ The ROM's moves use these stat-stage effects and no other, as 1585bb65 listed th
 211 and 205 joined the table): 10, 11, 13, 16, 18-20, 23, 24, 50-54, 58-60, 62 and 156. The explainer reads the
 numbers between them as other scripts (`likely`), and the engine plays none of those. The `stat-` cases use all of
 them but 18 (Growl, move 45). Growl is in other cases: the lastclass cases, the trainer's and the player's (The last
-move's class), and the calm cases, the trainer's (Calm Mind). Other abilities said to keep stages (Clear Body 29,
-Hyper Cutter 52, White Smoke 73) are refused by the engine.
+move's class), and the calm cases, the trainer's (Calm Mind).
+
+**Hyper Cutter, Clear Body and White Smoke**, `confirmed` by the kept- cases (interpreter, 2026-12-26):
+
+| Cases | What they play | Turns the same |
+|---|---|---|
+| `battle_doubles.py` | Growl beside Leer at two battlers, one a holder, each of the four in turn, by the trainers and by the player | 16 cases, 64 of 64. Hyper Cutter keeping each stage: 32; White Smoke or Clear Body keeping only attack: 48 each |
+| `battle_turns.py` | the trainer's Leer, Growl, Rock Tomb and Aurora Beam at the player's holder | 12 cases, 60 of 60 |
+
+The line, an entry of bank 368 (`PT_DOUBLES_LINES`), stands where the fallen stage's would: for Hyper Cutter 704 at a
+holder of the player's and 706 at a trainer's, for the other two 669 and 671. A chance drop's is not looked at. Our screen
+shows none of them. Not measured: a user with Mold Breaker, and Tickle or Memento at a holder.
 
 ### Calm Mind
 

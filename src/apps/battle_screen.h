@@ -340,6 +340,10 @@ struct DoubleScreen {
 	std::vector<PannedSound> panned;    // and its Sound beats with a pan
 	std::vector<std::uint16_t> stopped;  // and its Stop beats
 	bool notice = false;
+	bool noEffect = false;               // as BattleScreen's
+	std::optional<ItemUse> itemUse;      // as BattleScreen's
+	std::optional<BallThrow> thrown;     // as BattleScreen's, at battler `thrownAt`
+	std::uint8_t thrownAt = 1;
 	bool ending = false;
 	bool won = false;  // the victory's music has started
 	bool done = false;
@@ -363,6 +367,10 @@ inline constexpr std::array<std::uint8_t, 4> kDoubleTargets{3, 1, 0, 2};
 // The foes' cries as a double battle opens, before its other beats, each after its species' delay and battler 3's a
 // ball later (play-audio.md, Cries).
 void cryFoes(DoubleScreen &screen, const Pacing &pacing);
+// An item's frame with the members or their moves open (BattleMenu::Members, Moves; `itemUse` set): both choices once made.
+std::optional<std::array<sim::battle::Choice, 2>> stepDoubleItem(DoubleScreen &screen, const input::Actions &pressed);
+// The player's HP bars while a menu is open, with what battler 0's item gives while battler 2 is asked.
+void showGiven(DoubleScreen &screen, const std::optional<sim::wild::Given> &given);
 // The opening as play shows it (battle-view.md, Opening), before the first menu: `party` is the player's, and the
 // foes' trainers' names and party sizes are the screen's. Not for a multi battle, whose own is not measured.
 void playDoubleOpening(DoubleScreen &screen, const std::vector<sim::battle::Battler> &party, const BattleText &text, const Pacing &pacing);
@@ -484,6 +492,12 @@ private:
 	// The pocket screen's frame: Confirm on an item is the choice, which Game may refuse (sim::wild::usable).
 	// Medicine asks for a member first (BattleScreen::itemUse).
 	[[nodiscard]] std::optional<sim::wild::Choice> stepPockets(const Game &game, const input::Actions &pressed);
+	// The same for the asked battler of a double battle.
+	[[nodiscard]] std::optional<std::array<sim::battle::Choice, 2>> stepDoublePockets(const Game &game, const input::Actions &pressed);
+	// The pocket screen's frame, with its sounds; `menu` is what it leaves: None with an item, Commands closed.
+	[[nodiscard]] std::optional<std::uint16_t> stepPocketMenu(const Game &game, const input::Actions &pressed, BattleMenu &menu);
+	// Who the item can be for, when a member is asked for.
+	[[nodiscard]] std::optional<ItemUse> itemUseOf(const Game &game, std::uint16_t item, const std::vector<sim::battle::Battler> &party) const;
 	// The front pictures of the trainers the battle opens against, 0 for none.
 	[[nodiscard]] rom::Result<void> loadTrainers(const std::array<std::uint16_t, 2> &trainers);
 	// The way in's frame; whether it still has the screen.

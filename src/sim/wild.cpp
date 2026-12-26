@@ -237,18 +237,39 @@ std::optional<std::uint8_t> terrainOf(const World &world, std::uint8_t behaviour
 	return world.backgroundTerrains[background];
 }
 
+namespace {
+
+// The battler that is party member `member`, or none.
+std::uint8_t battlerOf(const State &state, std::uint8_t member) {
+	if (state.battle) {
+		return member == state.fighting ? std::uint8_t{0} : battle::kNoBattler;
+	}
+	const std::size_t players = state.doubles->multi ? 1 : 2;
+	for (std::size_t k = 0; k < players; ++k) {
+		if (state.doublesMembers[k] == member) {
+			return static_cast<std::uint8_t>(2 * k);
+		}
+	}
+	return battle::kNoBattler;
+}
+
+}  // namespace
+
 Result<Treatment> treat(const State &state, const World &world, const Choice &choice) {
-	if (!state.battle || choice.member >= state.party.size() || choice.item >= world.items.size()) {
+	const std::optional<battle::BattleState> &on = state.battle ? state.battle : state.doubles;
+	if (!on || choice.member >= state.party.size() || choice.item >= world.items.size()) {
 		return fail(std::format("wild: item {} on party member {}", choice.item, choice.member));
 	}
 	Treatment out{.member = state.party[choice.member], .battle = {}};
 	battle_medicine::Patient patient{.entry = out.member, .moveSlot = choice.slot, .place = state.battlePlace};
-	const bool fighting = choice.member == state.fighting;
+	out.battler = battlerOf(state, choice.member);
+	const bool fighting = out.battler != battle::kNoBattler;
 	if (fighting) {
-		out.battle = *state.battle;
+		out.battle = *on;
+		patient.battler = out.battler;
 		patient.battle = &*out.battle;
 	}
-	const std::uint16_t before = fighting ? out.battle->battlers[0].hp : out.member.hp;
+	const std::uint16_t before = fighting ? out.battle->battlers[out.battler].hp : out.member.hp;
 	const formats::item::Item &item = world.items[choice.item];
 	if (!battle_medicine::played(item)) {
 		return fail(std::format("wild: item {} in battle is not played (O44)", choice.item));
@@ -256,16 +277,23 @@ Result<Treatment> treat(const State &state, const World &world, const Choice &ch
 	if (!battle_medicine::use(patient, item, world.battle)) {
 		return fail(std::format("wild: item {} would have no effect on party member {}", choice.item, choice.member));
 	}
-	const std::uint16_t after = fighting ? out.battle->battlers[0].hp : out.member.hp;
+	const std::uint16_t after = fighting ? out.battle->battlers[out.battler].hp : out.member.hp;
 	out.hp = static_cast<std::uint16_t>(after - before);
 	return out;
 }
 
+std::optional<Given> given(const State &state, const World &world, const battle::Choice::Use &use) {
+	const auto done = state.doubles ? treat(state, world, {.slot = use.moveSlot, .member = use.member, .item = use.item})
+	                                : Result<Treatment>(fail("wild: no double battle is on"));
+	return done && done->battle ? std::optional(Given{done->battler, done->hp}) : std::nullopt;
+}
+
 Result<void> usable(const State &state, const World &world, std::uint16_t item, std::optional<std::uint8_t> member) {
-	if (!state.battle) {
+	const std::optional<battle::BattleState> &on = state.battle ? state.battle : state.doubles;
+	if (!on) {
 		return fail("wild: no battle is on");
 	}
-	if (waiting(state)) {
+	if (state.battle ? waiting(state) : on->replacing != battle::kNoBattler) {
 		return fail("wild: the fighter fainted: send another in first");
 	}
 	auto held = bag::count(state.bag, world.itemPockets, item);
@@ -276,7 +304,7 @@ Result<void> usable(const State &state, const World &world, std::uint16_t item, 
 		return fail(std::format("wild: the bag holds no item {}", item));
 	}
 	if (item >= battle::kMasterBall && item <= battle::kLastBall) {
-		if (state.battle->kind == battle::Kind::Trainer) {
+		if (on->kind == battle::Kind::Trainer) {
 			return fail("wild: a ball cannot be thrown at a trainer's Pokémon");
 		}
 		if (state.party.size() >= partyLimit && !boxes::firstEmptyFrom(state.boxes)) {

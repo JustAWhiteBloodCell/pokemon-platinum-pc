@@ -13,6 +13,7 @@ with no draw. Recorded per turn: the generator before its first draw, the slots 
 address with the attacker and target the battle context holds then (and call:ADDR where a pass is called), and the
 four battlers after. Interpreter; each case runs in its own process. Prints numbers and ids only."""
 import argparse
+import os
 import struct
 import subprocess
 import sys
@@ -32,6 +33,7 @@ STATEW = "wild-pair-interp.dst"   # two wild Pokémon beside the companion, from
 STATEM = "multi-trainer-interp.dst"   # a multi battle: the player and partner PARTNER against FOES (command 672)
 STATEF = "multi-forest-interp.dst"    # Eterna Forest's pair 201 and 204 beside the companion (229, flag 0x961)
 STATEP = "pair-forest-interp.dst"     # the same pair with no companion: two single trainers, three members in the party
+STATEI = "pair-bag-interp.dst"        # STATEP with 30 Potions and 30 Poké Balls in the bag
 STATEB = "multi-barry-interp.dst"     # the multi battle beside BARRY, a partner with more than one Pokémon
 BARRY = 607                           # Spear Pillar's partner (the Turtwig variant), six Pokémon
 PARTNER, FOES = 613, (414, 415)        # Jubilife's script 4 picks its partner from 613-618
@@ -57,11 +59,14 @@ PASS_CALLS = (0x0224FFA2, 0x02250618, 0x0224BAAE)   # where the 0x0225B88F passe
 MAGNEMITE_BOX = (190, 45)         # the top-right box of the target menu, battler 1
 FIGHT_BUTTON, FIRST_MOVE = (128, 90), (60, 45)   # the command menu's Fight, and the move menu's top-left box
 POKEMON_BUTTON = (215, 175)   # the command menu's Pokémon
+POTION, POKE_BALL, MASTER_BALL = 17, 4, 1
+MEMBER_AT = ((64, 40), (190, 40), (64, 85))   # by a member's place, as an item asks whom it is for
 THIRD_PANEL, SHIFT = (60, 75), (128, 100)   # the party screen's third member, then its Shift button
 FOURTH_PANEL = (190, 85)
 MULTI_PANEL = (190, 28)   # the party screen's second member, top right: a multi battle's reserve
 WAIT = 600    # frames with no draw while a player battler is down: the game waits for the replacement
 LEAD = 5
+MENU_UP = 500   # frames from a choice's last draw until the menu surely takes a touch
 TYPES, ABILITY, LEVEL, HP, MAX_HP, STATUS, CONDITION = 0x24, 0x27, 0x34, 0x4C, 0x50, 0x6C, 0x70
 MOVES, PP, IVS, PERSONALITY = 0x0C, 0x2C, 0x14, 0x68
 # the move-effect word: Imprison's marks, Magnet Rise's bit (battle-moves.md, Imprison)
@@ -77,6 +82,7 @@ PARTY_SLOT = 0x219C               # + battler: its member's place in the party
 PLAYER_PARTY = 0x022C9A48         # the battle's copy of the player's party, where experience is written as it is won
 PARTY_STEP = 0x5B0   # from there to battler 1's party, then 2's and 3's (as their entries' personalities show)
 VALUES_OPEN = 1   # in an entry's u16 at +4: its battle values are not encrypted
+FETCH = 0x0200B1EC   # a text entry is read from a bank: r1 its number
 IDLE = 2400   # frames with no draw: the battle has ended or waits for something A does not give
 
 
@@ -99,6 +105,9 @@ class Case(NamedTuple):
 	wild: bool = False   # from STATEW: a multi battle against two wild Pokémon, the player's party one member
 	led: tuple = ()   # from led_state(): (battler, ability) written at the battle's start, so its opening plays it
 	swaps: tuple = ()   # these player battlers give their places to the third member, then the fourth, in the first turn; with `three`
+	swap_turn: int = 0   # the turn of `swaps`, counted from 0
+	items: tuple = ()   # from STATEI: these player battlers use a Potion in the first turn, as pairs (battler, member's place)
+	ball: int = 0   # with `wild`: this ball is thrown in the second turn, once one of the two is down (battle_turns.py, BALL_AT)
 
 
 def fight_state(fight: tuple) -> str:
@@ -1538,6 +1547,34 @@ for i, (name, swaps, edits) in enumerate((
 		("both-later", (0, 2), {**PLAIN, **FAST_SECOND}), ("both-tie", (0, 2), {**PLAIN, (0, SPEED): u16(50), (2, SPEED): u16(50)}))):
 	CASES.update({f"pair-swap-{name}{k}": Case((0xCD000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 3, {**edits, **LONG},
 	                                           pair=True, three=True, swaps=swaps) for k in range(4)})
+# The same as a foe has Pursuit, or onto what the foes laid in the turn before: Stealth Rock, one layer of Toxic Spikes, two.
+# `down`: the one that leaves has 1 HP.
+PURSUIT, STEALTH_ROCK = 228, 446
+for i, (name, swaps, edits, turn) in enumerate((
+		("pursuit1", (0,), {**PLAIN, **moves(1, PURSUIT, PURSUIT)}, 0), ("pursuit3", (0,), {**PLAIN, **moves(3, PURSUIT, PURSUIT)}, 0),
+		("pursuit-second", (2,), {**PLAIN, **moves(1, PURSUIT, PURSUIT)}, 0),
+		("pursuit-two", (0,), {**PLAIN, **moves(1, PURSUIT, PURSUIT), **moves(3, PURSUIT, PURSUIT)}, 0),
+		("pursuit-both", (0, 2), {**PLAIN, **FAST_FIRST, **moves(1, PURSUIT, PURSUIT)}, 0),
+		("pursuit-down", (0,), {**PLAIN, **moves(1, PURSUIT, PURSUIT), (0, HP): u16(1)}, 0),
+		("rocks", (0,), {**PLAIN, **moves(1, STEALTH_ROCK, STEALTH_ROCK)}, 1),
+		("rocks-second", (2,), {**PLAIN, **moves(3, STEALTH_ROCK, STEALTH_ROCK)}, 1),
+		("layer", (0,), {**PLAIN, **moves(1, TOXIC_SPIKES, TOXIC_SPIKES)}, 1),
+		("layers", (0,), {**PLAIN, **moves(1, TOXIC_SPIKES, TOXIC_SPIKES), **moves(3, TOXIC_SPIKES, TOXIC_SPIKES)}, 1))):
+	CASES.update({f"pair-swap-{name}{k}": Case((0xC5000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 3 + turn,
+	                                           {**LONG, **edits}, pair=True, three=True, swaps=swaps, swap_turn=turn)
+	              for k in range(4)})
+# A switch the game refuses: a foe's Shadow Tag (23), Arena Trap (71) or Magnet Pull (42), for the pictures alone.
+CASES.update({f"pair-trap-{ability}-{foe}": Case(0xC6000000 + ability, 1, {**PLAIN, **LONG, (foe, ABILITY): bytes([ability])},
+                                                 pair=True, three=True, swaps=(0,)) for ability in (23, 71, 42) for foe in (1, 3)})
+# A Potion in the first turn (battle-doubles.md, Items from the bag): battler 0's, battler 2's, both; for its user, for the
+# other, for the member on the bench. Foes with Tackle, or Quick Attack; the player's side slower than the foes or faster.
+HURT = {(b, HP): u16(100) for b in (0, 2)}
+for i, (name, items, edits) in enumerate((
+		("first", ((0, 0),), PLAIN), ("second", ((2, 1),), PLAIN), ("both", ((0, 0), (2, 1)), {**PLAIN, **FAST_FIRST}),
+		("both-later", ((0, 0), (2, 1)), {**PLAIN, **FAST_SECOND}), ("other", ((0, 1),), PLAIN),
+		("quick", ((0, 0),), {**PLAYER, **QUICK}))):
+	CASES.update({f"pair-item-{name}{k}": Case((0xCF000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 3, {**edits, **LONG, **HURT},
+	                                           pair=True, three=True, whole_hp=True, items=items) for k in range(3)})
 # The same with hail, which battler 0's Hail starts, in place of poison: it takes a sixteenth of all four.
 HAILS, LITTLE = moves(0, HAIL, HAIL), u16(10)
 for i, (name, who, fields) in enumerate((
@@ -1724,6 +1761,16 @@ WILD_CASES = {
 CASES.update({f"wild-{name}{k}": Case((0x71000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, turns, edits, multi=True,
                                       reserve_down=True, whole_hp=True, idle=1200, wild=True)
 	for i, (name, (turns, count, edits)) in enumerate(WILD_CASES.items()) for k in range(count)})
+# A ball at the one left: battler 1 with 3 down, 3 with 1 down, by a Poké Ball and by a Master Ball.
+# `hard`: the one left as a species of a low catch rate, which shakes off a Poké Ball.
+SPECIES, HARD = 0x00, u16(387)
+BALL_FOES = {"at1": {(3, HP): u16(1)}, "at3": {(1, HP): u16(1)},
+             "hard1": {(3, HP): u16(1), (1, SPECIES): HARD}, "hard3": {(1, HP): u16(1), (3, SPECIES): HARD}}
+CASES.update({f"wild-ball-{name}-{ball}-{k}": Case(
+	(0x72000000 + 0x2F4051F * k + 0x51F2B3 * i + 0x10101 * ball) & 0xFFFFFFFF, 3, {**TWO_WILD, (0, SPEED): u16(200), **edits}, multi=True, reserve_down=True,
+	whole_hp=True, idle=1500, wild=True, ball=ball)
+	for i, (name, edits) in enumerate(BALL_FOES.items()) for ball in ((POKE_BALL,) if name.startswith("hard") else (POKE_BALL, MASTER_BALL)) for k in range(2 if ball == POKE_BALL else 1)})
+ITEM_PLAYS = 700   # frames for an item's two lines and the HP bar, after which the next menu is open
 MONEY = BLOCK0 + 0x7C   # the player's money (saves.md): read at the case's start and end, for the prize
 
 MULTI = False   # the case being run is a multi battle's
@@ -1750,6 +1797,13 @@ CASES.update({f"ghosts-ai-{who}-{k}": Case((0xD4000000 + 0x2F4051F * k + 0x51F2B
 CASES.update({f"recoil-down-{who}-{k}": Case((0xD6000000 + 0x2F4051F * k + 0x51F2B3 * who) & 0xFFFFFFFF, 3,
                                              {**PLAIN, **LONG, **moves(who, 36, 36 if who % 2 == 0 else 0),
                                               (who, HP): u16(1), (who, SPEED): u16(99)}) for who in range(4) for k in range(2)})
+# Stages lowered at one holder of the two a move is aimed at (battle.md, Stat-stage moves): Growl beside Leer by the foes
+# at battler 0 or 2 with Hyper Cutter, Clear Body or White Smoke, and by the player's two at battler 1 or 3.
+CASES.update({f"kept-{ability}-{holder}-{k}": Case((0xD5000000 + 0x2F4051F * k + 0x51F2B3 * holder + 0x10001 * ability) & 0xFFFFFFFF, 4,
+                                                   {**LONG, **moves(holder ^ 1, 45), **moves(holder ^ 3, 43),
+                                                    **moves(holder, 33, 33), **moves(holder ^ 2, 33, 33),
+                                                    (holder, ABILITY): bytes([ability])})
+              for ability in (52, 29, 73) for holder in range(4) for k in range(1 + (ability == 52))})
 # SonicBoom by battler 1 at two battlers with just the HP it takes, or with less (battle.md, Fixed damage).
 CASES.update({f"boom-down-1-{k}": Case((0xD3000000 + 0x2F4051F * k + 0x51F2B3) & 0xFFFFFFFF, 3,
                                        {**PLAIN, **LONG, **moves(1, 49),
@@ -1876,11 +1930,12 @@ def foe_hp(n: Nds, foe: int) -> None:
 
 
 def start(n: Nds, three: bool, multi: bool = False, forest: bool = False, barry: bool = False,
-          pair: bool = False, fight: tuple | None = None) -> None:
+          pair: bool = False, fight: tuple | None = None, bag: bool = False) -> None:
 	"""From the house state, starts trainer 368's double battle with two-wild's party, and with `three` a copy of its
 	second member as a third (saves.md, Party count), or with `multi` a multi battle beside PARTNER against FOES, or
 	with `pair` FOREST_PAIR's battle with no companion, or with `fight` that partner and foes; returns at the battle's
 	start."""
+	from battle_turns import BAG_BALLS, BAG_MEDICINE
 	from script_commands import patched, words
 	n.load(STATES / "two-wild-interp.dst")
 	party = bytearray(n.read(BLOCK0 + PARTY_SECTION, PARTY_BYTES))
@@ -1901,13 +1956,16 @@ def start(n: Nds, three: bool, multi: bool = False, forest: bool = False, barry:
 		if pair:
 			at, bit = flag(COMPANION_FLAG)
 			m.write(at, bytes([m.u8(at) & ~bit & 0xFF]))
+		if bag:
+			m.write(BAG_MEDICINE, u16(POTION) + u16(30))
+			m.write(BAG_BALLS, u16(POKE_BALL) + u16(30))
 	patched(n, command, before=before)
 
 
 def make_state(rom: str, three: bool, multi: bool = False, forest: bool = False, barry: bool = False,
-               pair: bool = False, fight: tuple | None = None, led: tuple = ()) -> None:
+               pair: bool = False, fight: tuple | None = None, led: tuple = (), bag: bool = False) -> None:
 	n = Nds(rom, jit=False, battery=ROOT / ".harness/battery/field_timing")
-	start(n, three or pair, multi, forest, barry, pair, fight)
+	start(n, three or pair, multi, forest, barry, pair, fight, bag)
 	begin = WORK / "doubles-begin.dst"
 	WORK.mkdir(parents=True, exist_ok=True)
 	if led:
@@ -1929,7 +1987,7 @@ def make_state(rom: str, three: bool, multi: bool = False, forest: bool = False,
 	species = [n.u16(BATTLERS + BATTLER_SIZE * i) for i in range(4)]
 	if 0 in species:
 		sys.exit(f"battle_doubles: battlers not set {LEAD} frames before the first choice: {species}")
-	name = led_state(led) if led else fight_state(fight) if fight else STATEP if pair else STATEF if forest else STATEB if barry \
+	name = led_state(led) if led else fight_state(fight) if fight else STATEI if bag else STATEP if pair else STATEF if forest else STATEB if barry \
 		else STATEM if multi else STATE3 if three else STATE
 	n.save(STATES / name)
 	print(f"saved {name}: {first[0] - begun - LEAD} frames after the battle's script started; species {species}",
@@ -1938,12 +1996,13 @@ def make_state(rom: str, three: bool, multi: bool = False, forest: bool = False,
 
 
 def run_case(rom: str, name: str, out: Path) -> None:
+	from battle_turns import BAG_BUTTON, BALL_AT, BALL_POCKET, HEAL_AT, HEAL_POCKET, USE_BUTTON   # it imports this module
 	global MULTI
 	case = CASES[name]
 	MULTI = case.multi
 	n = Nds(rom, jit=False)
 	n.load(STATES / (led_state(case.led) if case.led
-	                 else STATEW if case.wild else fight_state(case.fight) if case.fight else STATEP if case.pair else STATEF if case.forest
+	                 else STATEI if case.items else STATEW if case.wild else fight_state(case.fight) if case.fight else STATEP if case.pair else STATEF if case.forest
 	                 else STATEB if case.barry else STATEM if case.multi else STATE3 if case.three else STATE))
 	for (who, offset), data in case.edits.items():
 		if who == 2 and case.three and offset in (MOVES, PP):
@@ -1979,6 +2038,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		at, count = bag_at(n, foe)
 		lines.append(f"bag {foe} " + " ".join(str(n.u16(at + 2 * k)) for k in range(4)) + f" {n.u8(count)}")
 	turns: list[str] = []
+	pictures = os.environ.get("PT_DOUBLES_PICTURES")   # a folder for a picture after each touch, to find a menu's places
 	st = {"rng": case.seed, "draws": [], "drawn": n.frame, "acted": False, "switches": 0}
 
 	def on_draw(a, s):
@@ -2010,6 +2070,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		st["draws"].append(f"{lr:08x}:{n.read(CONTEXT + ATTACKER, 1)[0]}:{n.read(CONTEXT + TARGET, 1)[0]}")
 		st["rng"] = n.u32(BATTLE_RNG)
 		st["drawn"] = n.frame
+		if pictures and case.items:
+			print(f"draw {lr:08x} frame {n.frame} hp {[n.u16(BATTLERS + BATTLER_SIZE * i + HP) for i in range(4)]}", flush=True)
 
 	def choices():
 		return ([n.u16(MOVE_SLOTS + 2 * b) for b in range(4)], [n.u32(CONTEXT + CHOSEN_TARGET + 16 * b) for b in range(4)])
@@ -2042,20 +2104,62 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				n.hook("write", bag_at(n, foe)[0] + 2 * k, on_spend(foe, k), size=2)
 	for call in PASS_CALLS:
 		n.hook("exec", call, lambda a, s: st["draws"].append(f"call:{a:08x}"))
+	if os.environ.get("PT_DOUBLES_LINES"):   # each text entry read, with the draws of its turn so far
+		n.hook("exec", FETCH, lambda a, s: print(f"{name} turn {len(turns)} after {len(st['draws'])}: entry {n.register('r1')}", flush=True))
 	give_up = n.frame + 30000
-	if case.swaps:
-		n.run(200)
+	shown = []
+
+	def touches(*points, frames: int = 8) -> None:
+		for spot in points:
+			n.touch(*spot)
+			n.run(frames)
+			n.touch(None)
+			n.run(90)
+			if pictures:
+				n.run(6, render=6)
+				n.screenshot(f"{pictures}/{name}-{len(shown)}.png", "both")
+				shown.append(spot)
+
+	def swap_in() -> None:
+		"""Each of `swaps` gives its place to a member, the other battler uses its first move; then until a move acts."""
 		for b in (0, 2):
 			swap = (POKEMON_BUTTON, FOURTH_PANEL if b == 2 and len(case.swaps) == 2 else THIRD_PANEL, SHIFT)
 			for spot in swap if b in case.swaps else (FIGHT_BUTTON, FIRST_MOVE, MAGNEMITE_BOX):
-				n.touch(*spot)
-				n.run(4)
-				n.touch(None)
-				n.run(90)
+				touches(spot, frames=4)
 		while not st["acted"] and n.frame < give_up:
 			n.run(1)
+
+	if case.swaps and case.swap_turn == 0:
+		n.run(200)
+		swap_in()
+	if case.items:
+		n.run(300)
+		used = dict(case.items)
+		for b in (0, 2):
+			touches(*((BAG_BUTTON, HEAL_POCKET, HEAL_AT[POTION], USE_BUTTON, MEMBER_AT[used[b]]) if b in used
+			          else (FIGHT_BUTTON, FIRST_MOVE, MAGNEMITE_BOX)))
+			n.run(ITEM_PLAYS)
+			if pictures:
+				print(f"asked {b} frame {n.frame} hp {[n.u16(BATTLERS + BATTLER_SIZE * i + HP) for i in range(4)]} draws {len(st['draws'])}", flush=True)
+		while not st["acted"] and n.frame < give_up:
+			n.run(1)
+	thrown = False
 	replaced = False
+	swapped = not case.swaps or case.swap_turn == 0
 	while len(turns) < case.turns and n.frame < give_up:
+		if not swapped and len(turns) == case.swap_turn:
+			if n.frame - st["drawn"] < MENU_UP:
+				n.run(10)
+				continue
+			swap_in()
+			swapped = True
+			continue
+		if case.ball and len(turns) == 1 and not thrown:
+			if n.frame - st["drawn"] < MENU_UP:
+				n.run(10)
+				continue
+			touches(BAG_BUTTON, BALL_POCKET, BALL_AT[case.ball], USE_BUTTON)
+			thrown = True
 		down = any(n.u16(BATTLERS + BATTLER_SIZE * b + HP) == 0 for b in (0, 2))
 		if case.multi:
 			down = n.u16(BATTLERS + HP) == 0 and not case.reserve_down   # only battler 0 is the player's to replace
@@ -2082,7 +2186,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		n.run(4)
 		n.hold()
 		n.run(26)
-		if n.u16(BATTLERS + BATTLER_SIZE * 3 + HP) == 0:
+		if n.u16(BATTLERS + BATTLER_SIZE * 3 + HP) == 0 and not case.ball:   # a ball's case asks for no target
 			# The target menu's cursor rests on the fainted battler's empty box, where A does nothing.
 			n.touch(*MAGNEMITE_BOX)
 			n.run(4)
@@ -2200,6 +2304,7 @@ def main() -> None:
 	s.add_argument("--forest", action="store_true", help=f"save {STATEF}, a multi battle beside the companion")
 	s.add_argument("--barry", action="store_true", help=f"save {STATEB}, a multi battle beside {BARRY}")
 	s.add_argument("--pair", action="store_true", help=f"save {STATEP}, two single trainers with no partner")
+	s.add_argument("--bag", action="store_true", help=f"with --pair: save {STATEI}, with Potions and balls")
 	s.add_argument("--fight", type=int, nargs=3, metavar=("PARTNER", "FOE1", "FOE2"),
 	               help="save fight_state(), a multi battle of these trainers")
 	s.add_argument("--led", type=int, nargs="+", default=[], metavar="BATTLER ABILITY",
@@ -2220,7 +2325,7 @@ def main() -> None:
 	a = p.parse_args()
 	if a.command == "state":
 		make_state(a.rom, a.three, a.multi or a.forest or a.barry or a.fight is not None, a.forest, a.barry, a.pair,
-		           a.fight, tuple(zip(a.led[::2], a.led[1::2])))
+		           a.fight, tuple(zip(a.led[::2], a.led[1::2])), a.bag)
 	elif a.command == "companion":
 		companion(a.rom)
 	elif a.command == "bags":

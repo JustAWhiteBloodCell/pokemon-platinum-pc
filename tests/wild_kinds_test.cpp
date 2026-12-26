@@ -112,6 +112,50 @@ void doubles() {
 	PT_CHECK(!wild::choose(s, w, {}));  // not the single battle's menu
 	auto saved = wild::load(wild::save(s));
 	PT_CHECK(saved && *saved == s);
+	{  // items (battle-doubles.md, Items from the bag): one by each, given before the foes' moves; a ball is refused
+		constexpr std::uint16_t kPotion = 17;
+		constexpr std::size_t kKinds = 5, kHp = 13;
+		wild::World bag = w;
+		bag.itemPockets.assign(20, 1);
+		bag.itemPockets[battle::kPokeBall] = 2;
+		bag.items.resize(20);
+		bag.items[kPotion].partyUse = 1;
+		bag.items[kPotion].partyParameters[kKinds] = 4;
+		bag.items[kPotion].partyParameters[kHp] = 20;
+		wild::State hurt = s;
+		hurt.bag[1] = {{kPotion, 2}};
+		hurt.bag[2] = {{battle::kPokeBall, 5}};
+		hurt.doubles->battlers[0].hp = 10;
+		hurt.doubles->battlers[2].hp = 30;
+		const auto use = [](std::uint16_t id, std::uint8_t who) {
+			return battle::Choice{.use = battle::Choice::Use{.item = id, .member = who}};
+		};
+		const auto gives = wild::given(hurt, bag, *use(kPotion, 2).use);
+		PT_CHECK(gives && gives->battler == 2 && gives->hp == 20 && !wild::given(hurt, bag, *use(battle::kPokeBall, 1).use));
+		wild::State both = hurt;
+		const auto t = wild::chooseDouble(both, bag, {use(kPotion, 1), use(kPotion, 2)});
+		PT_CHECK(t && t->used[0] == 20 && t->used[1] == 20 && both.bag[1].empty() && both.doubles);
+		std::array<int, 4> lost{};
+		for (const battle::Action &action : t ? t->actions : std::vector<battle::Action>{}) {
+			PT_CHECK(action.battler % 2 == 1);
+			lost[action.target & 3] += action.damage;
+		}
+		PT_CHECK(both.doubles && both.doubles->battlers[0].hp == 30 - lost[0] && both.doubles->battlers[2].hp == 50 - lost[2]);
+		wild::State other = hurt;  // the second's Potion for the first, which moves
+		const auto o = wild::chooseDouble(other, bag, {battle::Choice{0, 1}, use(kPotion, 1)});
+		PT_CHECK(o && o->used[0] == 20 && !o->used[1] && other.bag[1][0].count == 1);
+		// The last one is gone by the second's choice; a ball at a trainer's; a member not hurt: nothing is taken.
+		wild::State one = hurt;
+		one.bag[1][0].count = 1;
+		wild::State same = one;
+		PT_CHECK(!wild::chooseDouble(same, bag, {use(kPotion, 1), use(kPotion, 2)}) && same == one);
+		same = hurt;
+		PT_CHECK(!wild::chooseDouble(same, bag, {use(battle::kPokeBall, 1), battle::Choice{0, 1}}) && same == hurt);
+		same = s;
+		same.bag = hurt.bag;
+		const wild::State whole = same;
+		PT_CHECK(!wild::chooseDouble(same, bag, {use(kPotion, 1), battle::Choice{0, 1}}) && same == whole);
+	}
 	const std::uint32_t experience = s.party[1].experience;
 	for (int i = 0; i < 20 && s.doubles; ++i) {
 		auto t = wild::chooseDouble(s, w, {battle::Choice{0, 1}, battle::Choice{0, 3}});
@@ -230,6 +274,25 @@ void wildPair() {
 	}
 	PT_CHECK(stayed && away);
 
+	{  // a ball only at the last one standing, whichever it is; the catch ends the battle
+		wild::World bag = w;
+		bag.itemPockets.assign(20, 2);
+		bag.items.resize(20);
+		const battle::Choice ball{.use = battle::Choice::Use{.item = battle::kMasterBall}};
+		wild::State two = s;
+		two.bag[2] = {{battle::kMasterBall, 2}};
+		const wild::State unthrown = two;
+		PT_CHECK(!wild::chooseDouble(two, bag, {ball, {}}) && two == unthrown);
+		for (const std::uint8_t down : {std::uint8_t{1}, std::uint8_t{3}}) {
+			wild::State last = two;
+			last.doubles->battlers[down].hp = 0;
+			const Battler left = last.doubles->battlers[down ^ 2];
+			const auto t = wild::chooseDouble(last, bag, {ball, {}});
+			PT_CHECK(t && t->thrown && t->thrown->caught && t->actions.empty() && !last.doubles);
+			PT_CHECK(last.last == wild::Outcome::Caught && last.party.size() == 2 && last.bag[2][0].count == 1);
+			PT_CHECK(last.party.back().personality == left.personality && last.caught.size() == 1);
+		}
+	}
 	const std::uint32_t before = s.party[0].experience;
 	wild::State won = s;
 	for (int i = 0; i < 20 && won.doubles; ++i) {
