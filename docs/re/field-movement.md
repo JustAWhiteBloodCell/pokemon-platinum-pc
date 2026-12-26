@@ -292,8 +292,12 @@ Play:
 
 Not made (O112): other registered items; the walking step's sounds on 3 and 0xA4; the explainer's other bike-blocked
 tiles; the bridge state the game keeps (the engine goes by the tile); the Explorer Kit; the sounds; the forced moves
-of 0xD7, 0xD8 and 0x20 and the ramps; getting off on entering a zone where the bike is not allowed; a save made on
-the bike.
+of 0xD7, 0xD8 and 0x20 and the ramps; getting off on entering a zone where the bike is not allowed.
+
+A save made on the bike or on the water continues so ([saves.md](saves.md#the-location)). Flag 0x996 is set only in the
+Cycling Road's two gate houses (zones 80 and 351, files 88 and 436), on the road's side of the guard. The guard
+turns back who comes to it without the Bicycle, from the road too, so on foot there is no way out: a save that play made
+without the ride gets the Bicycle again as it loads (`Game::mountOnRoad`).
 
 ## Ledges
 
@@ -771,7 +775,7 @@ on the door outside 46 frames after that, then steps one tile out of it on their
 |---|---|---|
 | 0x65, 0x5E or 0x5F | 389 | |
 | The side and lower exits above | some 330 | |
-| Others: 0x6E 189, 0x69 177, 0x6A, 0x67, 0x6B, 0x2C, 0x60 | the rest | on stepping onto the tile (`guess`, question 8) |
+| Others: 0x6E 189, 0x69 177, 0x6A, 0x67, 0x6B, 0x2C, 0x60 | the rest | on stepping onto the tile (`guess`, question 8; for 0x6E seen in a scratch run at zone 350's (304, 576): the step warps, and a press while standing on it does nothing) |
 | 0 | 54 | never |
 
 | Fact | Confidence | Evidence |

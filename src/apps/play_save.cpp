@@ -414,6 +414,10 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.returnPoint = state_.returnPoint;
 	s.bikeGear = state_.fastGear ? 1 : 0;
 	s.onBridge = state_.onBridge;
+	s.ride = static_cast<std::uint16_t>(state_.ride);
+	// The game keeps the Bicycle's music and 703's in one word; 80's and the rest are not in it.
+	s.musicOverride = scripts_.heldMusic != 0 ? scripts_.heldMusic
+					  : scripts_.music == script::kBikeMusic ? script::kBikeMusic : std::uint16_t{0};
 	s.registeredItem = state_.registered;
 	if (state_.x < 0 || state_.z < 0 || state_.x > 0xFFFF || state_.z > 0xFFFF) {
 		return fail(std::format("the player's tile ({}, {}) cannot be saved", state_.x, state_.z));

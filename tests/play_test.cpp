@@ -721,6 +721,7 @@ void playersRom(Part &part) {
 	part.run(honeyTree, *image, options);
 	part.run(continuesAtReturn, *image, options);
 	part.run(savesFromPlay, *image, options);
+	part.run(ridesFromSave, *image, options);
 	part.run(playersSaveCatch, *image, options);
 	part.run(talking, *image, options);
 	part.run(itemBall, *image, options);

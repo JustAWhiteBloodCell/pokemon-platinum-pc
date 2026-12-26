@@ -125,6 +125,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	start.returnPoint = options.returnPoint;
 	start.fastGear = options.fastGear;
 	start.onBridge = options.onBridge;
+	start.ride = options.ride;
 	start.registered = options.registered;
 	start.x = at[0];
 	start.z = at[1];
@@ -554,9 +555,21 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	if (auto started = game->startField(game->state_, game->scripts_); !started) {
 		return std::unexpected(started.error());
 	}
+	if (game->startSave_) {
+		if (auto mounted = game->mountOnRoad(); !mounted) {
+			return std::unexpected(mounted.error());
+		}
+	}
 	game->putUpFloors(game->state_.zone, std::nullopt, game->wild_.field);
 	return game;
 }
+
+namespace {
+// The save's word for how the player rides; one the game never writes is on foot, as its look is there.
+sim::Ride rideOf(std::uint16_t word) {
+	return word <= static_cast<std::uint16_t>(sim::Ride::Surf) ? static_cast<sim::Ride>(word) : sim::Ride::Walk;
+}
+}  // namespace
 
 rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options) {
 	if (save.zone > 0xFFFF) {
@@ -572,12 +585,18 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.returnPoint = save.returnPoint;
 	options.fastGear = save.bikeGear != 0;
 	options.onBridge = save.onBridge;
+	options.ride = rideOf(save.ride);
 	options.registered = static_cast<std::uint16_t>(save.registeredItem);
 	options.at = std::array<std::int32_t, 2>{save.x, save.y};
 	options.facing = static_cast<sim::Facing>(save.facing);
 	options.playerName = save.name;
 	options.rivalName = save.rivalName;
 	options.scripts = {};
+	if (save.musicOverride == script::kBikeMusic) {
+		options.scripts.music = save.musicOverride;
+	} else if (save.musicOverride == script::kCyclingRoadMusic) {
+		options.scripts.heldMusic = save.musicOverride;
+	}
 	options.scripts.saved = save.variables;
 	options.scripts.flags = save.flags;
 	options.scripts.gender = save.gender;

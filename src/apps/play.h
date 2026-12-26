@@ -296,6 +296,10 @@ public:
 	// The Bicycle's check here, and its use: on or off the bike (sim::FieldWorld::bikeCheck and useBike).
 	[[nodiscard]] rom::Result<sim::BikeCheck> checkBike() const;
 	[[nodiscard]] rom::Result<void> useBike();
+	// A save made before play kept the ride can stand on foot on the Cycling Road or on its side of the guard, where
+	// the game never has a walker and the guard lets none out: the player gets on the Bicycle, where the game's own
+	// check would allow it but for the road's refusals.
+	[[nodiscard]] rom::Result<void> mountOnRoad();
 	// A rod's check here, the message it gives (bank, entry; none when it is allowed), and its use: the cast begins
 	// (field-movement.md, Fishing).
 	[[nodiscard]] rom::Result<sim::fishing::Check> checkRod() const;

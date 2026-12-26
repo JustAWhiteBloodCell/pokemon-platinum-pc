@@ -164,6 +164,8 @@ void writes() {
 	s->coins = 9876;  // block 0 + 0x88
 	s->runningShoes = 1;  // block 0 + 0x130E
 	s->poisonSteps = 3;   // block 0 + 0x1314
+	s->ride = 1;          // block 0 + 0x1310
+	s->musicOverride = 0x480;  // block 0 + 0x12E4
 	s->swarmWord = 0x282055AA;  // block 0 + 0x7F28, and the word a new day writes with it
 	s->dayWord = 0x12345678;
 	s->swarmsStarted = 1;  // block 0 + 0x8072, 539's mark
@@ -257,6 +259,8 @@ void writes() {
 	PT_CHECK(r->roamPresent == 342 && r->roamers[5] == roamer && r->roamers[0] == formats::Save::Roamer{});
 	PT_CHECK(rom::le16(rom::Bytes(*out), 0x8064) == 144 && (*out)[0x8068] == 60 && (*out)[0x806A] == 1 && (*out)[0x8071] == 9);
 	PT_CHECK(r->poisonSteps == 3 && rom::le16(rom::Bytes(*out), 0x1314) == 3);
+	PT_CHECK(r->ride == 1 && rom::le16(rom::Bytes(*out), 0x1310) == 1);
+	PT_CHECK(r->musicOverride == 0x480 && rom::le16(rom::Bytes(*out), 0x12E4) == 0x480);
 	PT_CHECK(r->runningShoes == 1 && rom::le16(rom::Bytes(*out), 0x130E) == 1);
 	PT_CHECK(r->swarmWord == 0x282055AA && rom::le32(rom::Bytes(*out), 0x7F28) == 0x282055AA);
 	PT_CHECK(r->dayWord == 0x12345678 && rom::le32(rom::Bytes(*out), 0x7F24) == 0x12345678);

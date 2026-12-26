@@ -54,6 +54,7 @@ inline constexpr std::uint16_t kPlayerObject = 0xFF;
 // The ways an object faces, and the badges a save holds.
 // The bike's music, which getting on plays and keeps over the zone's (script-commands/200-299.md, Command 200).
 inline constexpr std::uint16_t kBikeMusic = 0x480;
+inline constexpr std::uint16_t kCyclingRoadMusic = 0x4A5;  // 703's
 inline constexpr std::uint16_t kFacings = 4, kBadges = 8, kLastSpecies = 493;
 // The bytes of the Pokédex's seen bits (save section 7 + 0x44).
 inline constexpr std::size_t kDexBytes = 0x40;

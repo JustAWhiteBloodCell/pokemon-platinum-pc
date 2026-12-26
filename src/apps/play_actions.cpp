@@ -381,6 +381,32 @@ rom::Result<void> Game::startScript(std::uint16_t number, std::optional<std::uin
 
 rom::Result<sim::BikeCheck> Game::checkBike() const { return world_->bikeCheck(state_, scripts_); }
 
+rom::Result<void> Game::mountOnRoad() {
+	const auto kept = script::flag(scripts_, sim::kKeepBikeFlag);
+	if (!kept) {
+		return std::unexpected(Error{kept.error().message});
+	}
+	if (state_.ride != sim::Ride::Walk || (!*kept && !scripts_.slopeRide)) {
+		return {};
+	}
+	script::ScriptState free = scripts_;
+	free.slopeRide = false;
+	if (auto cleared = script::setFlag(free, sim::kKeepBikeFlag, false); !cleared) {
+		return std::unexpected(Error{cleared.error().message});
+	}
+	auto check = world_->bikeCheck(state_, free);
+	if (!check) {
+		return std::unexpected(check.error());
+	}
+	if (*check == sim::BikeCheck::Allowed) {
+		state_.ride = sim::Ride::Bike;
+		if (scripts_.heldMusic == 0) {
+			scripts_.music = script::kBikeMusic;
+		}
+	}
+	return {};
+}
+
 rom::Result<void> Game::useBike() {
 	sim::FieldState state = state_;
 	script::ScriptState scripts = scripts_;

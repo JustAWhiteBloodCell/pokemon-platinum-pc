@@ -316,7 +316,6 @@ Result<std::uint16_t> onBicycleAnswer(Machine &m) { return std::uint16_t{m.input
 // 703 (script-commands/700-799.md, Command 703): no operands. The field's music becomes the Cycling Road's, held in the
 // save until the next zone entry.
 Result<Flow> onHoldMusic(Machine &m) {
-	constexpr std::uint16_t kCyclingRoadMusic = 0x4A5;
 	m.state().heldMusic = kCyclingRoadMusic;
 	return Flow::Continue;
 }

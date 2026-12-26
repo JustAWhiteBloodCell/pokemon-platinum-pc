@@ -491,6 +491,12 @@ struct Save {
 	// The bike's gear, section 6's u16 at + 0x8C (block 0 + 0x130C): 0 the steady gear, 1 the one that speeds up
 	// (re/field-movement.md, The bicycle).
 	std::uint16_t bikeGear = 0;
+	// How the player rides, section 6's u16 at + 0x90 (block 0 + 0x1310): 0 on foot, 1 on the Bicycle, 2 on the water
+	// (saves.md, The location).
+	std::uint16_t ride = 0;
+	// The music in place of the zone's, section 6's u16 at + 0x64 (block 0 + 0x12E4): the Bicycle's, the Cycling
+	// Road's (703), or 0.
+	std::uint16_t musicOverride = 0;
 	// The player's record in section 11 has the bit of a person on a bridge (field-movement.md, Bridges).
 	bool onBridge = false;
 	// The item on Y, section 3's word at + 0x770 (block 0 + 0xDA0), 0 for none (re/field-movement.md, The bicycle).

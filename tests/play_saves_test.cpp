@@ -654,4 +654,101 @@ void continuesAtReturn(const rom::Image &image, const apps::PlayOptions &base) {
 	}
 }
 
+// How the player rides is in the save (saves.md, The location; tools/harness/script_ride_save.py): the Bicycle past the
+// Cycling Road's guard, the water, and a save made without the word on the road's side of the guard, which play puts on
+// the Bicycle again, so that it gets out.
+void ridesFromSave(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kGate = 80, kRoad = 350, kCity = 65, kTwinleaf = 411, kOnBike = 1, kOnWater = 2, kUnknown = 3;
+	constexpr int kFrames = 1200;
+	auto blank = formats::readSave(blankChip());
+	PT_CHECK(blank.has_value());
+	if (!blank)
+		return;
+	blank->name.fill(0xFFFF);
+	const auto from = [&](const formats::Save &save) {
+		apps::PlayOptions options = base;
+		PT_CHECK(apps::startFromSave(save, options).has_value());
+		options.saveFile = blankChip();
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		return game ? std::move(*game) : nullptr;
+	};
+	const auto saved = [](apps::Game &game) {
+		auto bytes = game.saveBytes();
+		PT_CHECK(bytes.has_value());
+		if (!bytes)
+			std::printf("play_test: a ride saved: %s\n", bytes.error().message.c_str());
+		auto read = bytes ? formats::readSave(*bytes) : std::unexpected(bytes.error());
+		PT_CHECK(read.has_value());
+		return read ? *read : formats::Save{};
+	};
+	const auto kept = [](const apps::Game &g) { return script::flag(g.scripts(), sim::kKeepBikeFlag).value_or(false); };
+	const auto walk = [](apps::Game &g, std::int8_t dz, std::uint16_t zone) {
+		int k = 0;
+		for (; k < kFrames && g.state().zone != zone; ++k)
+			PT_CHECK(g.step({.dz = dz}).has_value());
+		return k;
+	};
+
+	formats::Save past = *blank;
+	past.zone = kGate;
+	past.x = 7;
+	past.y = 12;
+	past.facing = 1;
+	past.ride = kOnBike;
+	past.musicOverride = script::kBikeMusic;
+	past.flags[sim::kKeepBikeFlag / 8] |= static_cast<std::uint8_t>(1 << sim::kKeepBikeFlag % 8);
+	auto bike = from(past);
+	if (!bike)
+		return;
+	PT_CHECK(bike->state().ride == sim::Ride::Bike && bike->scripts().music == script::kBikeMusic && kept(*bike));
+	PT_CHECK(bike->checkBike() == sim::BikeCheck::CantGetOff);
+	const formats::Save again = saved(*bike);
+	PT_CHECK(again.ride == kOnBike && again.musicOverride == script::kBikeMusic);
+	const int out = walk(*bike, 1, kRoad);
+	for (int k = 0; k < 60; ++k)
+		PT_CHECK(bike->step({}).has_value());
+	PT_CHECK(bike->state().zone == kRoad && bike->state().ride == sim::Ride::Bike);
+
+	formats::Save old = saved(*bike);
+	PT_CHECK(old.zone == kRoad && old.ride == kOnBike);
+	const std::uint16_t roadMusic = old.musicOverride;
+	old.ride = 0;
+	auto road = from(old);
+	past.ride = 0;
+	auto gate = from(past);
+	past.x = 7;
+	past.y = 3;  // the city's side of the guard, where a walker belongs
+	past.flags[sim::kKeepBikeFlag / 8] = 0;
+	auto walker = from(past);
+	if (!road || !gate || !walker)
+		return;
+	PT_CHECK(road->state().ride == sim::Ride::Bike && gate->state().ride == sim::Ride::Bike);
+	PT_CHECK(walker->step({}).has_value() && walker->state().ride == sim::Ride::Walk);
+	// Off the gate's own tile first: it is taken by a step onto it, not from it (field-movement.md, Warps).
+	for (int k = 0; k < 40; ++k)
+		PT_CHECK(road->step({.dz = 1}).has_value());
+	const int in = walk(*road, -1, kGate), city = walk(*road, -1, kCity);
+	std::printf("play_test: a ride saved: the road after %d frames, music %#x; back in the gate after %d, the city %d, at (%d, %d)\n",
+				out, roadMusic, in, city, road->state().x, road->state().z);
+	PT_CHECK(road->state().zone == kCity && !kept(*road) && road->checkBike() == sim::BikeCheck::Allowed);
+
+	formats::Save water = *blank;
+	water.zone = kTwinleaf;
+	water.x = 108;
+	water.y = 893;
+	water.facing = 1;
+	water.ride = kOnWater;
+	auto surf = from(water);
+	if (!surf)
+		return;
+	PT_CHECK(surf->state().ride == sim::Ride::Surf && saved(*surf).ride == kOnWater);
+	for (int k = 0; k < 40; ++k)
+		PT_CHECK(surf->step({.dz = 1}).has_value());
+	PT_CHECK(surf->state().ride == sim::Ride::Surf && surf->state().z > 893);
+	water.ride = kUnknown;
+	auto unknown = from(water);
+	PT_CHECK(unknown && unknown->state().ride == sim::Ride::Walk);
+}
+
 }  // namespace pt::play_test

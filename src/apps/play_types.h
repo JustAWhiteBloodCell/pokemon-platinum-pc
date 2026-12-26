@@ -60,6 +60,7 @@ struct PlayOptions {
 	// A walked warp takes its time, with its fades and walks (sim::Passage): for pt_play, as above.
 	bool passages = false;
 	bool onBridge = false;
+	sim::Ride ride = sim::Ride::Walk;  // how the player rides as the game starts
 	std::uint16_t registered = 0;  // the item on Y, from the save
 	std::optional<std::array<std::int32_t, 2>> at;  // a tile; by default the zone's first warp
 	std::uint16_t look = 0;  // the player's character, by the look table: 0 the boy, 263 the girl

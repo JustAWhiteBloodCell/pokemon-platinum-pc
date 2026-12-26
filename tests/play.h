@@ -177,6 +177,7 @@ void propAnimated(const rom::Image &image, const fs::Tree &tree, apps::PlayOptio
 void liftDrawn(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions options);
 void fromSave(const rom::Image &image, const apps::PlayOptions &base);
 void continuesAtReturn(const rom::Image &image, const apps::PlayOptions &base);
+void ridesFromSave(const rom::Image &image, const apps::PlayOptions &base);
 void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base);
 void playersSaveCatch(const rom::Image &image, const apps::PlayOptions &base);
 void messageBox();

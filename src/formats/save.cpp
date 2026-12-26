@@ -71,7 +71,8 @@ constexpr std::size_t partyCountAt = 0x9C, partyAt = 0xA0, rivalNameAt = 0x27E8;
 constexpr std::size_t stoneWordAt = 0x27F8;
 constexpr std::size_t variablesAt = 0xDAC, flagsAt = variablesAt + 2 * savedVariableCount;
 // The zone the game continues in, and the player's record: its facing byte and its tile (docs/re/saves.md).
-constexpr std::size_t previousZoneAt = 0x12A8, bikeGearAt = 0x130C, registeredAt = 0xDA0, zoneByteAt = 0x12EA;
+constexpr std::size_t previousZoneAt = 0x12A8, bikeGearAt = 0x130C, rideAt = 0x1310, musicOverrideAt = 0x12E4,
+					  registeredAt = 0xDA0, zoneByteAt = 0x12EA;
 // Section 6's record 3, five words.
 constexpr std::size_t returnPointAt = 0x12BC, kRecordWord = 4;
 constexpr std::size_t zoneAt = 0x1280, locationXAt = 0x1288, locationYAt = 0x128C, facingAt = 0x2865, startXAt = 0x287E, startYAt = 0x2882;
@@ -267,6 +268,8 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 		*word = le32(b, returnPointAt + kRecordWord * k++);
 	}
 	s.bikeGear = le16(b, bikeGearAt);
+	s.ride = le16(b, rideAt);
+	s.musicOverride = le16(b, musicOverrideAt);
 	s.onBridge = (le32(b, peopleAt) & kPersonOnBridge) != 0;
 	s.registeredItem = le32(b, registeredAt);
 	s.facing = b[facingAt];
@@ -698,6 +701,8 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 		put32(b + returnPointAt + kRecordWord * k++, word);
 	}
 	put16(b + bikeGearAt, s.bikeGear);
+	put16(b + rideAt, s.ride);
+	put16(b + musicOverrideAt, s.musicOverride);
 	put32(b + registeredAt, s.registeredItem);
 	// A save with no player's record (a new game's: its people are saved from the field at the first save) gets one,
 	// or CONTINUE has no player.
