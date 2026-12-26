@@ -53,11 +53,11 @@ struct BattleOpening {
 };
 
 // The frames of an opening's steps that the lines wait for: until the rows come and until the first line of a
-// trainer's battle, until a wild Pokémon stands there and until its line, and from a throw to the menu.
-inline constexpr std::uint32_t kRowsAt = 97, kRowsToLine = 3, kStandsAt = 121, kStandsToLine = 59, kThrowToMenu = 191;
-// Those after a Pokémon stands there are for one that cries at once: its species' delay (cryWait) is added.
-// From the start of the foe's trainer's line about their Pokémon to the player's own.
-inline constexpr std::uint32_t kFoeSendsOut = 149;
+// trainer's battle, until a wild Pokémon stands there, and from the
+// player's throw until theirs does. What follows waits for the animation of the one that stands there (entranceWait).
+inline constexpr std::uint32_t kRowsAt = 97, kRowsToLine = 3, kStandsAt = 121, kThrowToStands = 97;
+// From the start of the foe's trainer's line about their Pokémon to the player's own, less that one's animation (entranceWait).
+inline constexpr std::uint32_t kFoeSendsOut = 69;
 // And at least this long after its letters and its line break, which are out later at the slow text speed
 // (battle-view.md, Letters).
 inline constexpr std::uint32_t kSentOutStays = 4;

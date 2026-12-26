@@ -115,7 +115,7 @@ constexpr std::uint16_t kThrowSound = 0x70A, kOpenSound = 0x708, kShakeSound = 0
 constexpr std::array<std::pair<std::uint32_t, std::uint16_t>, 5> kDropSounds{
 	{{186, 0x5E6}, {200, 0x5E6}, {212, 0x5E7}, {220, 0x5E8}, {224, 0x5E9}}};
 
-constexpr std::uint32_t kThrowAfterLine = 8, kCaughtLineAfter = 54, kBreakAfterLine = 80;
+constexpr std::uint32_t kThrowAfterLine = 8, kCaughtLineAfter = 54, kBreakToLine = 21, kBreakLeast = 72;
 
 // A move's animation (play-audio.md, Move sounds): frames from its line's letters being out to its script's time 0,
 // as Tackle's and Growl's opening commands wait; and the frames a cry wait (command 66) stands for, Starly's cry in
@@ -363,7 +363,7 @@ void playThrow(Screen &screen, const sim::battle::Turn::Throw &thrown, const Bat
 		const Battler &foe = screen.shown.battlers[target];
 		const std::uint32_t late = cryWait(pacing, foe.species, target);
 		events.emplace_back(end + kOutAfterBreak + kGrownAt + late, cry(cryOf(foe), appearingCry(foe), target));
-		end += kBreakAfterLine + late;
+		end += std::max({kBreakToLine + entranceWait(pacing, foe.species, target), kBreakLeast, kOutAfterBreak + kGrownAt + late});
 	}
 	std::uint32_t now = 0;
 	for (const auto &[at, beat] : events) {

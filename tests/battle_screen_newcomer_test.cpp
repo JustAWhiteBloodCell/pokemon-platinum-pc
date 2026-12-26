@@ -105,8 +105,9 @@ void nextComesOut() {
 	next.frames = 0;
 	std::vector<std::pair<std::uint32_t, std::uint16_t>> sounds;
 	std::uint32_t cried = 0, box = 0;
+	constexpr std::uint32_t kUsualAnimation = 59;
 	const std::uint32_t opens = apps::kNextRowToLine + kLetters + apps::kNextLettersToOpen;
-	for (std::uint32_t f = 1; f <= opens + apps::kNextOpenToMenu; ++f) {
+	for (std::uint32_t f = 1; f <= opens + apps::kNextOpenToMenu + kUsualAnimation; ++f) {
 		const auto heard = next.step();
 		for (const auto &sound : heard.sounds) {
 			sounds.emplace_back(f, sound.sequence);
@@ -149,7 +150,8 @@ void nextInTheBattle() {
 		(waits ? empty : before) += 1;
 		said = said || (waits && s.line && s.line->entry == 972 && s.line->side == apps::kFoeTrainer);
 	}
-	PT_CHECK(said && !s.nextFoe && empty == apps::kNextRowToLine + apps::kNextLettersToOpen + apps::kNextOpenToMenu);
+	PT_CHECK(said && !s.nextFoe && empty == apps::kNextRowToLine + apps::kNextLettersToOpen + apps::kNextOpenToMenu +
+									  apps::entranceWait(pacing, kSecondFoe, 1));
 	PT_CHECK(shows(s, 1, kSecondFoe, 9, 29));
 }
 

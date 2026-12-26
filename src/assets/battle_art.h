@@ -78,6 +78,9 @@ inline constexpr std::uint16_t kLastSpecies = 493;
 // bytes of its record in pl_poke_data.narc (battle-view.md, The delay before a cry).
 struct CryDelay {
 	std::uint8_t front = 0, back = 0;
+	// The frames from standing there to its animation's end, as a foe and on the player's side (battle-view.md, The
+	// animation as one comes in).
+	std::uint16_t moves = 0, backMoves = 0;
 };
 // `records` is the archive's one member; it must have every species.
 [[nodiscard]] rom::Result<std::vector<CryDelay>> cryDelays(std::span<const std::uint8_t> records);

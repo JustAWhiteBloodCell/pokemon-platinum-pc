@@ -127,6 +127,15 @@ std::uint32_t cryWait(const Pacing &pacing, std::uint16_t species, std::uint8_t 
 	return steps == 0 ? 0 : steps * 2 - 1;
 }
 
+std::uint32_t entranceWait(const Pacing &pacing, std::uint16_t species, std::uint8_t side) {
+	constexpr std::uint32_t kUsual = 59, kOwnLeast = 95, kOwnOver = 44;  // the player's side's, to the menu
+	const bool known = species < pacing.cryDelays.size();
+	if (side % 2 == 1) {
+		return known ? pacing.cryDelays[species].moves : kUsual;
+	}
+	return known ? std::max(kOwnLeast, pacing.cryDelays[species].backMoves + kOwnOver) : kOwnLeast;
+}
+
 BattleScreen openBattle(const BattleState &state, const sim::battle::Data &data, const BattleText &text, const Pacing &pacing) {
 	BattleScreen screen;
 	screen.shown = state;
@@ -148,8 +157,8 @@ BattleScreen openBattle(const BattleState &state, const sim::battle::Data &data,
 void playOpening(BattleScreen &screen, const std::vector<Battler> &party, std::size_t foes, const BattleText &text,
 				 const Pacing &pacing) {
 	const bool trainer = screen.shown.kind == sim::battle::Kind::Trainer;
-	const std::array<std::uint32_t, 2> cryWaits{cryWait(pacing, screen.shown.battlers[0].species, 0),
-												cryWait(pacing, screen.shown.battlers[1].species, 1)};
+	const std::uint32_t toMenu = kThrowToStands + entranceWait(pacing, screen.shown.battlers[0].species, 0);
+	const std::uint32_t entrance = entranceWait(pacing, screen.shown.battlers[1].species, 1);
 	BattleOpening opening;
 	opening.trainer = trainer;
 	opening.rows[0] = rowOf(party);
@@ -159,10 +168,10 @@ void playOpening(BattleScreen &screen, const std::vector<Battler> &party, std::s
 	screen.opening = opening;
 	Beat go = line(screen, text, pacing, kBattleBank, kGo, 0, 0);
 	if (!trainer) {
-		screen.beats = {wait(kStandsAt + kStandsToLine + cryWaits[1]), line(screen, text, pacing, kBattleBank, kWildAppeared, 1, pacing.hold)};
+		screen.beats = {wait(kStandsAt + entrance), line(screen, text, pacing, kBattleBank, kWildAppeared, 1, pacing.hold)};
 		go.frames = go.out + kGoToThrow;
 		go.out = go.frames;  // the throw waits for the whole line
-		screen.beats.insert(screen.beats.end(), {go, part(OpeningPart::PlayerThrow), wait(kThrowToMenu + cryWaits[0])});
+		screen.beats.insert(screen.beats.end(), {go, part(OpeningPart::PlayerThrow), wait(toMenu)});
 		tellOpeners(tellerOf(screen, text, pacing), screen.shown);
 		return;
 	}
@@ -181,8 +190,8 @@ void playOpening(BattleScreen &screen, const std::vector<Battler> &party, std::s
 	const bool named = !names[1].empty();  // a Frontier's trainer has no name in the bank
 	screen.beats.push_back(named ? says(kChallenged, 0) : wait(kUnnamedStands));
 	screen.beats.insert(screen.beats.end(), {part(OpeningPart::FoeRowGone), part(OpeningPart::FoeThrow)});
-	screen.beats.push_back(named ? says(kSentOut, kFoeSendsOut + cryWaits[1]) : wait(kFoeSendsOut + cryWaits[1]));
-	go.frames = go.out = go.least = kThrowToMenu + cryWaits[0];
+	screen.beats.push_back(named ? says(kSentOut, kFoeSendsOut + entrance) : wait(kFoeSendsOut + entrance));
+	go.frames = go.out = go.least = toMenu;
 	screen.beats.insert(screen.beats.end(), {part(OpeningPart::PlayerRowGone), part(OpeningPart::PlayerThrow), go});
 	tellOpeners(tellerOf(screen, text, pacing), screen.shown);
 }
@@ -573,7 +582,7 @@ void playNextFoe(BattleScreen &screen, const BattleText &text, const Pacing &pac
 	const auto came = static_cast<std::uint16_t>(foe.hp + lostToRocks(screen.shown, 1, foe));
 	foe.hp = came;  // drawn so until the rocks' line
 	const auto &names = screen.trainerNames;
-	const std::uint32_t toMenu = kNextLettersToOpen + kNextOpenToMenu + cryWait(pacing, foe.species, 1);
+	const std::uint32_t toMenu = kNextLettersToOpen + kNextOpenToMenu + entranceWait(pacing, foe.species, 1);
 	screen.beats.push_back({.kind = Beat::Kind::NextFoe, .number = 1});
 	screen.beats.push_back(wait(kNextRowToLine));
 	if (names[1].empty()) {  // a Frontier's trainer has no name in the bank
@@ -630,7 +639,7 @@ void playSwitch(BattleScreen &screen, std::uint8_t member, const FighterLooks &l
 	screen.mustSwitch = false;
 	Beat go = line(text, pacing, kBattleBank, sendingLine(screen.shown.battlers[1]), 0, 0, battlerName(*screen.coming, text).size());
 	screen.own.outLetters = go.out;
-	go.frames = go.out = go.out + kOutLettersToTurn + cryWait(pacing, screen.coming->species, 0);
+	go.frames = go.out = go.out + kOutLettersToStands + entranceWait(pacing, screen.coming->species, 0);
 	// The clock starts with SendIn, whose frame the line's lacks.
 	screen.beats.push_back(ownPart(OwnSwitch::Part::ComesOut));
 	screen.beats.push_back({Beat::Kind::SendIn, 0, 0, 0, 0, 0});

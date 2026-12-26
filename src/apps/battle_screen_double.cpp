@@ -196,7 +196,7 @@ private:
 		screen_.beats.push_back(wait(kNextRowToLine));
 		Beat out = says(kSentOut);
 		screen_.switchedFoes[b / 2u] = {.row = rowOfTwo({&state, &state}, {}, screen_.foeParty), .letters = out.out, .battler = b, .ofFour = true};
-		out.frames = out.out = out.out + kNextLettersToOpen + kNextOpenToMenu + cryWait(pacing, in.species, b);
+		out.frames = out.out = out.out + kNextLettersToOpen + kNextOpenToMenu + entranceWait(pacing, in.species, 1);
 		screen_.beats.push_back(out);
 		screen_.beats.push_back({.kind = Beat::Kind::NextFoe, .side = b, .number = Beat::kSwitchEnds});
 		tellIn(b, text, pacing);
@@ -261,10 +261,17 @@ void cryFoes(DoubleScreen &screen, const Pacing &pacing) {
 namespace {
 
 // The frames a line of a double battle's opening stays once its letters are out: a page before another, two trainers'
-// line about their Pokémon, one trainer's, two wild Pokémon's, a companion's; and the frames from a throw to the foes standing there and to the menu, less
-// the cries' delays (battle-view.md, Opening).
+// line about their Pokémon, one trainer's, two wild Pokémon's, a companion's; and the
+// frames from a side's line to what follows, less the animation of the first and of the second of it (entranceWait; battle-view.md,
+// Opening).
 constexpr std::uint32_t kPageStays = 104, kEachSentStays = 120, kSentBothStays = 18, kPairStays = 141, kPartnerStays = 11;
-constexpr std::uint32_t kFoesStand = 150, kThrowsToMenu = 245;
+constexpr std::uint32_t kFirstFoe = 70, kSecondFoe = 95, kFirstToMenu = 127, kSecondToMenu = 148;
+
+// The frames from the start of the player's side's throw to the menu.
+std::uint32_t throwsToMenu(const DoubleScreen &screen, const Pacing &pacing) {
+	const auto entrance = [&](std::uint8_t b) { return entranceWait(pacing, screen.shown.battlers[b].species, b); };
+	return std::max(kFirstToMenu + entrance(0), kSecondToMenu + entrance(2));
+}
 
 // The foes' balls as the battle opens: one trainer's from the first place on, two trainers' in three places each.
 std::array<RowBall, kRowBalls> foesRow(const std::array<std::uint8_t, 2> &sizes, bool two) {
@@ -300,15 +307,15 @@ void lastFor(Beat &said, std::uint32_t least) {
 
 // Two wild Pokémon beside a companion (battle-view.md, Opening): both stand there from the start.
 void playPairOpening(DoubleScreen &screen, const BattleText &text, const Pacing &pacing) {
-	const auto cries = [&](std::uint8_t b) { return cryWait(pacing, screen.shown.battlers[b].species, b); };
+	const auto entrance = [&](std::uint8_t b) { return entranceWait(pacing, screen.shown.battlers[b].species, b); };
 	BattleOpening opening;
 	opening.ofFour = true;
 	opening.start(OpeningPart::Slide);
 	screen.opening = opening;
-	screen.beats = {wait(kStandsAt + kStandsToLine + std::max(cries(1), cries(3)))};
+	screen.beats = {wait(kStandsAt + std::max(entrance(1), entrance(3)))};
 	sayPages(screen, kWildPair, kPairStays, false, text, pacing);
 	sayPages(screen, kPartnerAndGo, kPartnerStays, true, text, pacing);
-	screen.beats.insert(screen.beats.end(), {part(OpeningPart::PlayerThrow), wait(kThrowsToMenu + std::max(cries(0), cries(2)))});
+	screen.beats.insert(screen.beats.end(), {part(OpeningPart::PlayerThrow), wait(throwsToMenu(screen, pacing))});
 }
 
 }  // namespace
@@ -348,8 +355,8 @@ void playDoubleOpening(DoubleScreen &screen, const std::vector<Battler> &party, 
 	screen.beats.insert(screen.beats.end(), {part(OpeningPart::FoeRowGone), part(OpeningPart::FoeThrow)});
 	const std::uint32_t said = !named ? 0
 							   : sayPages(screen, two ? kEachSent : kSentBoth, two ? kEachSentStays : kSentBothStays, true, text, pacing);
-	const auto cries = [&](std::uint8_t b) { return cryWait(pacing, screen.shown.battlers[b].species, b); };
-	if (const std::uint32_t stand = kFoesStand + std::max(cries(1), cries(3)); said == 0) {
+	const auto entrance = [&](std::uint8_t b) { return entranceWait(pacing, screen.shown.battlers[b].species, b); };
+	if (const std::uint32_t stand = std::max(kFirstFoe + entrance(1), kSecondFoe + entrance(3)); said == 0) {
 		screen.beats.push_back(wait(stand));
 	} else {
 		lastFor(screen.beats.back(), stand - std::min(stand, said - screen.beats.back().frames));
@@ -357,7 +364,7 @@ void playDoubleOpening(DoubleScreen &screen, const std::vector<Battler> &party, 
 	screen.beats.insert(screen.beats.end(), {part(OpeningPart::PlayerRowGone), part(OpeningPart::PlayerThrow)});
 	const std::size_t go = screen.beats.size();
 	sayPages(screen, kGoBoth, 0, true, text, pacing);
-	const std::uint32_t menu = kThrowsToMenu + std::max(cries(0), cries(2));
+	const std::uint32_t menu = throwsToMenu(screen, pacing);
 	if (screen.beats.size() > go) {
 		screen.beats.back().frames = 0;
 		lastFor(screen.beats.back(), menu);

@@ -23,7 +23,7 @@ using Heard = std::pair<std::uint32_t, std::uint16_t>;
 struct Thrown {
 	std::vector<std::pair<std::uint32_t, std::uint16_t>> sounds;  // frame from the throw's sound, sequence
 	std::vector<std::uint16_t> lines;
-	std::optional<std::uint32_t> hidden, shown, cried;  // frames from the throw's sound
+	std::optional<std::uint32_t> hidden, shown, cried, broke;  // frames from the throw's sound
 };
 
 Thrown playThrown(const sim::battle::Turn::Throw &thrown, const apps::Pacing &pacing = {}) {
@@ -55,6 +55,9 @@ Thrown playThrown(const sim::battle::Turn::Throw &thrown, const apps::Pacing &pa
 		}
 		if (from && s.foeHidden != hidden) {
 			(s.foeHidden ? out.hidden : out.shown) = frame - *from;
+		}
+		if (from && !out.broke && s.line && s.line->entry == 863) {
+			out.broke = frame - *from;
 		}
 		if (s.line && (out.lines.empty() || out.lines.back() != s.line->entry)) {
 			out.lines.push_back(s.line->entry);
@@ -152,6 +155,12 @@ void throwing() {
 	slow.cryDelays.assign(battle(sim::battle::Kind::Wild).battlers[1].species + 1u, {.front = 60, .back = 0});
 	const Thrown late = playThrown({.ball = 4, .shakes = 0, .caught = false}, slow);
 	PT_CHECK(late.cried == 285u + 18 + 119 && late.lines.size() >= 2 && late.lines[1] == 863);
+	// The line waits for its animation, too.
+	const auto breaks = [&](std::uint16_t moves) {
+		slow.cryDelays.back() = {.moves = moves};
+		return playThrown({.ball = 4, .shakes = 0, .caught = false}, slow).broke;
+	};
+	PT_CHECK(breaks(50) == 285u + 72 && breaks(60) == 285u + 21 + 60 && breaks(150) == 285u + 21 + 150);
 	// A catch: three shakes whatever the draws, the click, the catch's line; the foe stays in the ball.
 	const Thrown caught = playThrown({.ball = 1, .shakes = 0, .caught = true});
 	PT_CHECK(caught.sounds.size() == 11 && caught.sounds[9] == Heard(408, 0x5FE) &&

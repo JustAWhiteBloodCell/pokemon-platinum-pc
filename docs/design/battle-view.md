@@ -179,7 +179,7 @@ opening, and read off the same runs' pictures and objects for the places; most s
 | 0 | The ground and the platforms are white, the message box black. Sound 0x84F at 1, 0x850 at 44 |
 | 54 | The platforms come in 8 dots a step, 34 steps, the foe's from the left and the player's from the right, with who stands on them; the background drifts 4 dots a step to its rest |
 | 58, 102 | The ground's colours come back, then the box's, 2 sixteenths a step |
-| 121 | A wild Pokémon, till then half black, clears; it cries, its HP box comes in 24 dots a step, and its line (965) follows at 180, and its cry's delay later |
+| 121 | A wild Pokémon, till then half black, clears; it cries, its HP box comes in 24 dots a step, and its line (965) follows when its front animation ends (below) |
 | 97 | A trainer's battle: both rows of six balls come in, bars first, 18 dots a step, and spread out. Sound 0x711, then 0x712 for each Pokémon and 0x713 for each empty place as it stops; both rows' balls sound as the player's row has them, whatever the foe's. The line (969) is at 100 |
 
 Then a trainer's row goes, line 972 is said, the trainer steps off 5 dots a step and a ball opens where their Pokémon
@@ -187,7 +187,7 @@ will stand (46 frames after the start of the throw, sound 0x706); it grows from 
 ball's colour (by item, `kBallColors` in overlay 16), which fades, and cries at full size; its box comes at 114. The player's part
 is the same after line 979: their picture throws in eight pictures (`poketool/trgra/trbgra.narc`, five members a
 player), the ball leaves the hand at 33, flies an arc of 20 steps that hangs 4 at its top, and opens at 94; the box
-comes at 98 and the menu 191 after the throw's start, and the cry's delay later. The balls are `pl_batt_obj.narc`'s, four members an item
+comes at 98 and the menu when its animation ends (below). The balls are `pl_batt_obj.narc`'s, four members an item
 (`kBalls`); the rows' pictures are its members 340 (tiles), 341 (cells) and 110 (colours).
 
 **In a double battle** (`playDoubleOpening`) the slide and the rows are the single battle's. Two trainers stand with
@@ -201,9 +201,9 @@ balls and the cries below; the boxes' are read off two of its battles' pictures:
 | 100 | The challenge, 3 frames after the rows' sound: line 992 for two trainers, 969 for one. Both came a frame later in one battle of seven |
 | its letters and 150 | The foes' line, 991 or 973, and the throw. The balls open 48 and 73 frames after the line, at (216, 88) and (176, 80) |
 | the first ball, 72 | The foes' boxes come in, the second 12 frames after the first |
-| the foes' letters and 18 for 973, 120 for 991 | The player's line, 978, and the throw of two balls. They open 98 and 123 frames after the line, at (40, 144) and (80, 152) |
+| the foes' letters and 18 for 973, 120 for 991, or later when their animations end | The player's line, 978, and the throw of two balls. They open 98 and 123 frames after the line, at (40, 144) and (80, 152) |
 | the first ball, 5 | The player's boxes, 12 frames apart |
-| the second ball, 113 to 147, and its cry's delay | The menu, by the species' animation; ours 126 |
+| the line, 261 to 332 | The menu, when both animations have ended (The animation as one comes in) |
 
 **Two wild Pokémon beside a companion** stand there from the start, as one does. `confirmed` by `field_wild_pair.py opening`
 (two battles, 2026-12-26):
@@ -211,7 +211,7 @@ balls and the cries below; the boxes' are read off two of its battles' pictures:
 | From | What |
 |---|---|
 | 123 | Both cry, and both boxes come |
-| 186, 189 | Line 967 names both: 180 and the later cry's delay |
+| 186, 189 | Line 967 names both: the longer of their front animations (`likely`) |
 | the line, 277 | Line 993: the companion's Pokémon on its first page, the player's on its second |
 | the line, 397 | The first of the player's side's balls opens, the second 25 frames later |
 | the line, 567 | The menu |
@@ -339,8 +339,8 @@ each; trainer 195 two runs, and 162 at FAST):
 | SLOW, set by the letters | 244 | 244 | 260 | 292 | 276 | 276 |
 | MID | 162 | 162 | 154 | 148 | 140 | 172 |
 
-The ball's wait by species is not known: 148 and 140 are the letters', and ours, 149 and the cry's delay, is right for 74
-and 178 for 135 (O324). Not built: the box emptied 7 frames before the next line.
+The ball's wait is the animation's (below): 162 for species 74, 154 for 135 and 172 for 469. 148 and 140 are the
+letters'. Not built: the box emptied 7 frames before the next line.
 
 A key speeds a line up by the field's rule (`battle_parts::printLine`): Confirm or Cancel pressed while it prints, and held,
 gives a letter a frame. The line ends as much earlier as its last letter comes, and so do the ball and the picture timed
@@ -421,12 +421,44 @@ behind. 0 cries at once, else 2 x the byte - 1 frames later. `confirmed` by `too
 within a frame: eight wild battles, the foes' bytes 0, 10 and 12 and the player's 4, 11, 12, 13 and 15; and the first
 Pokémon of six trainers, bytes 0, 7, 12, 13 and 15. `view_battle_next.py` finds the same bytes in use for a trainer's
 next Pokémon and for the one the player sends in after a faint, in single and double battles, within 3 frames; the
-player's switch by choice was not run and is `likely`. What follows waits for the cry and the front animation, which
-differ by species (49 to 123 frames after the cry to a wild one's line); ours is one time after every cry. One that
+player's switch by choice was not run and is `likely`. What follows waits for its animation, below. One that
 breaks out of a ball cries 18 frames after the break's sound, and the delay later: `confirmed` to within a frame for
-seven species with the bytes 0, 10, 13 and 15, written over the wild one's; its line then comes 52 to 108 frames after
-the cry, ours 62. As a double battle opens, the second ball of a side opens 25 frames after the first, and each cries 18
+seven species with the bytes 0, 10, 13 and 15, written over the wild one's. As a double battle opens, the second ball of a side opens 25 frames after the first, and each cries 18
 frames after its own ball, the player's first 22, and the delay later: four battles, each cry within 2 frames.
+
+**The animation as one comes in** (`apps::entranceWait`, `animationFrames`). A Pokémon that comes in moves and changes its
+picture, and what follows waits for the longer of the two; neither is drawn. Both are in the species' record above, for a foe
+from its start and for the player's side from + 0x2B:
+
+| Record | What |
+|---|---|
+| + 1 | Which movement; both sides share one list. They take 31 to 135 frames (`MOVEMENTS` in the check below) |
+| + 2 | Its delay, 2 frames each |
+| + 3 | Ten steps of 4 bytes. The first byte is a picture, 0 or 1, and the second its time; a step takes 2 x (time + 1) frames, and the end 3 more |
+| a step 0xFF | The end |
+| a step 0xFE - n | Back to step n, until those steps have played as often as its second byte says |
+
+| What follows | Frames |
+|---|---|
+| a wild one's line, 965 | the animation's from the frame it stands there |
+| the player's, 979, after a trainer's Pokémon as the battle opens | 69 and the animation's after line 972 |
+| the menu, after a trainer's next one | 39 and the animation's after its ball opens; 27 to the next row or line in a double battle |
+| the line of one that breaks out of a ball | 21 and the animation's after the break's sound; never less than 72 |
+| the menu, after the player's Pokémon | 44 and the animation's from the frame it stands there, 97 after the throw's start; never less than 95 |
+| in a double battle's opening, the player's line 978 after the foes' | the longer of 70 and the first one's animation, and 95 and the second's, after line 973 |
+| there, the menu | the longer of 171 and the first one's animation, and 192 and the second's, after line 978 |
+| the turn's first move or the menu, after the player's switch | the same, from 69 after its line's letters |
+
+`confirmed` by `tools/harness/view_battle_entrance.py` for the first two rows, to the frame, 32 species and six trainers, and the
+rule gives the 93 openings it was found on; and for the player's Pokémon as the battle opens, to within a frame: 22 species, 22
+of 22, and 138 of the 140 openings it was found on. The other two are Unown's, which comes 3 frames early, and why is not known.
+One that breaks out of a ball: 19 species, each to within a frame, five of them at the least wait.
+The movements 26, 27, 50, 53, 54, 56, 59, 60, 63, 70, 75, 76, 126, 127, 133 and 139 are never longer than the pictures of the
+species that have them, so their own frames are not known. The other rows are `likely`: the times `view_battle_next.py` saw for
+species 41 and 266, within 2 frames, and `view_battle_switch.py` for Turtwig. In a double
+battle the foes' is right to the frame in two battles with one trainer, whose two Pokémon are alike; with two trainers their
+line's letters took longer. The menu's was within 7 frames in eleven battles with other Pokémon on the player's side, and
+`view_battle_double_opening.py` checks it in seven more: the spread is not explained. One of the player's side that comes in later in a double battle has the time of its cry's delay (O324).
 
 **The player's switch** (`apps::OwnSwitch`, `playSwitch`), in a single battle. In frames from each part's start:
 
@@ -439,7 +471,7 @@ frames after its own ball, the player's first 22, and the delay later: four batt
 | sound + 95 | The line that sends the next one out |
 | that line's letters out + 15 | The ball flies the opening's arc, from (9, 100) and with no trainer |
 | + 76 | It opens, sound 0x706; the Pokémon grows from 5 frames later, the HP box comes from 11 later |
-| + 164 | The turn's first move, or the menu, and the cry's delay later |
+| + 69 | From here its animation counts, and then the turn's first move, or the menu, comes (The animation as one comes in) |
 
 After a faint it starts at the line that sends out. The line is picked by the foe's HP, in thousandths of its full HP: under
 100 it is 982, under 325 983, under 550 981, under 775 980, and else, or with none left, 979. The game picks the call-back

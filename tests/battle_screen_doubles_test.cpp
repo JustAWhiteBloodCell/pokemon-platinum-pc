@@ -482,6 +482,34 @@ void openingInADouble() {
 		PT_CHECK(boxed[1] > opens[1] && boxed[3] == boxed[1] + 12 && boxed[2] == boxed[0] + 12 && boxed[3] < opens[2]);
 		PT_CHECK(lines == (two ? std::vector<std::uint16_t>{992, 991, 978} : std::vector<std::uint16_t>{969, 973, 978}));
 	}
+	// A slow animation keeps what follows waiting, the second one's longer (battle-view.md, The animation as one comes in).
+	const auto waits = [&](std::size_t slow) {
+		apps::Pacing timed;
+		timed.letter = 1;
+		timed.cryDelays.assign(5, {.moves = 100, .backMoves = 100});
+		timed.cryDelays[slow + 1] = {.moves = 200, .backMoves = 200};
+		sim::battle::BattleState state;
+		state.kind = sim::battle::Kind::Trainer;
+		state.count = 4;
+		state.battlers = {single.battlers[0], single.battlers[1], single.battlers[0], single.battlers[1]};
+		for (std::size_t b = 0; b < 4; ++b) {
+			state.battlers[b].species = static_cast<std::uint16_t>(b + 1);
+		}
+		apps::DoubleScreen s = apps::openDouble(state, d);
+		s.trainerNames[0] = {std::vector<std::uint16_t>{1}, std::vector<std::uint16_t>{2}};
+		apps::playDoubleOpening(s, {state.battlers[0], state.battlers[2]}, text(), timed);
+		std::array<int, 3> at{};  // the foes' line, the player's, the menu
+		for (int f = 1; f < 10000 && s.menu == apps::BattleMenu::None; ++f) {
+			(void)apps::stepDoubleScreen(s, {}, d, timed);
+			at[0] = at[0] == 0 && s.line && s.line->entry == 973 ? f : at[0];
+			at[1] = at[1] == 0 && s.line && s.line->entry == 978 ? f : at[1];
+			at[2] = f;
+		}
+		return std::array{at[1] - at[0], at[2] - at[1]};
+	};
+	const auto mine = waits(0), foes = waits(1), mySecond = waits(2), theirSecond = waits(3);
+	PT_CHECK(mine[0] == mySecond[0] && foes[0] == mine[0] + 75 && theirSecond[0] == mine[0] + 100);
+	PT_CHECK(foes[1] == theirSecond[1] && mine[1] == foes[1] + 79 && mySecond[1] == foes[1] + 100);
 }
 
 // Two wild Pokémon beside a companion (battle-view.md, Opening): they cry as they stand there, the two lines, the player's

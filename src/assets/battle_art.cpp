@@ -345,6 +345,68 @@ Result<formats::Image> shadowPicture(const fs::Tree &tree, std::uint8_t size) {
 	return out;
 }
 
+// The animation as one comes in (battle-view.md), in a species' record, of either side: which movement, its delay, and ten steps of
+// four bytes, a picture and its time first. A step's first byte may end the steps or go back to an earlier one, so many
+// times in all. Times are in steps of 2 frames.
+constexpr std::size_t kMovementAt = 1, kMovementDelayAt = 2, kPictureSteps = 3, kPictureStepSize = 4, kPictureStepCount = 10;
+constexpr std::uint8_t kPicturesEnd = 0xFF, kPicturesBack = 0xFE, kPicturesBackLast = kPicturesBack - (kPictureStepCount - 1);
+constexpr std::uint32_t kLongestAnimation = 1000;  // no species of the ROM comes near it
+constexpr std::uint32_t kPicturesOver = 3;  // from the last picture's end
+
+// The frames each movement takes, of a foe or of the player's side. One that is not here is never longer than its species'
+// pictures.
+struct Movement {
+	std::uint8_t id, frames;
+};
+constexpr std::array kMovements{
+	Movement{0, 55}, Movement{1, 45}, Movement{2, 47}, Movement{3, 87}, Movement{4, 103}, Movement{5, 45}, Movement{6, 31},
+	Movement{7, 75}, Movement{8, 47}, Movement{9, 107}, Movement{10, 119}, Movement{11, 55}, Movement{12, 87},
+	Movement{13, 107}, Movement{14, 83}, Movement{15, 71}, Movement{16, 87}, Movement{17, 107}, Movement{18, 47},
+	Movement{19, 73}, Movement{20, 47}, Movement{21, 55}, Movement{22, 107}, Movement{23, 87}, Movement{24, 53},
+	Movement{25, 55}, Movement{29, 55}, Movement{51, 71}, Movement{52, 71}, Movement{55, 87}, Movement{57, 45},
+	Movement{61, 83}, Movement{64, 47}, Movement{67, 47}, Movement{68, 47}, Movement{69, 37}, Movement{71, 83},
+	Movement{72, 83}, Movement{73, 83}, Movement{77, 71}, Movement{78, 55}, Movement{79, 71}, Movement{80, 71},
+	Movement{81, 55}, Movement{82, 71}, Movement{84, 103}, Movement{85, 135}, Movement{86, 67}, Movement{87, 67},
+	Movement{88, 97}, Movement{89, 47}, Movement{90, 47}, Movement{91, 87}, Movement{92, 71}, Movement{93, 71},
+	Movement{94, 55}, Movement{95, 79}, Movement{96, 83}, Movement{97, 91}, Movement{98, 79}, Movement{104, 75},
+	Movement{105, 45}, Movement{106, 103}, Movement{108, 55}, Movement{109, 71}, Movement{110, 55}, Movement{125, 47},
+	Movement{128, 67}, Movement{129, 107}, Movement{130, 127}, Movement{131, 71}, Movement{132, 67}, Movement{134, 31},
+	Movement{135, 75}, Movement{136, 107}, Movement{138, 87}, Movement{140, 107}, Movement{141, 107}};
+
+std::uint32_t pictureFrames(std::span<const std::uint8_t> record) {
+	std::array<std::uint8_t, kPictureStepCount> gone{};  // the times each step has gone back
+	std::uint32_t steps = 0;
+	std::size_t at = 0;
+	while (at < kPictureStepCount) {
+		const std::uint8_t picture = record[kPictureSteps + kPictureStepSize * at], time = record[kPictureSteps + kPictureStepSize * at + 1];
+		if (picture == kPicturesEnd) {
+			break;
+		}
+		if (picture < kPicturesBackLast) {
+			steps += time + 1u;
+			++at;
+			continue;
+		}
+		const std::size_t to = kPicturesBack - picture;
+		if (to >= at) {
+			break;  // it can only go back
+		}
+		if (gone[at] + 1u < time) {
+			++gone[at];
+			at = to;
+		} else {
+			++at;
+		}
+	}
+	return 2 * steps + kPicturesOver;
+}
+
+std::uint16_t animationFrames(std::span<const std::uint8_t> record) {
+	const auto *movement = std::ranges::find(kMovements, record[kMovementAt], &Movement::id);
+	const std::uint32_t moves = (movement != kMovements.end() ? movement->frames : 0u) + 2u * record[kMovementDelayAt];
+	return static_cast<std::uint16_t>(std::min<std::uint32_t>(std::max(moves, pictureFrames(record)), kLongestAnimation));
+}
+
 }  // namespace
 
 Result<std::vector<CryDelay>> cryDelays(std::span<const std::uint8_t> records) {
@@ -354,7 +416,8 @@ Result<std::vector<CryDelay>> cryDelays(std::span<const std::uint8_t> records) {
 			return fail<std::vector<CryDelay>>("the cries' delays: pl_poke_data ends in species " + std::to_string(species));
 		}
 		const auto record = records.subspan(species * kSpeciesDataSize, kSpeciesDataSize);
-		out.push_back({record[kFrontCryAt], record[kBackCryAt]});
+		out.push_back({record[kFrontCryAt], record[kBackCryAt], animationFrames(record),
+					   animationFrames(record.subspan(kBackCryAt))});
 	}
 	return out;
 }

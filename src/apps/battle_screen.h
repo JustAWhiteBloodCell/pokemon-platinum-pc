@@ -72,7 +72,7 @@ struct Pacing {
 	std::uint32_t trainerSlide = 26;  // a trainer's way in or out, 5 pixels every second frame
 	std::uint32_t sendOut = 173; // the player's Pokémon coming out, after its line
 	std::uint32_t expStep = 1;   // the EXP bar moves one pixel
-	std::vector<assets::CryDelay> cryDelays{};  // by species; one that is not there cries at once
+	std::vector<assets::CryDelay> cryDelays{};  // by species; one that is not there cries at once and moves as most do
 };
 
 // How an HP bar drains (pc.md R5): at the DS's rate, a step every few frames as Pacing says, or in a fixed time of
@@ -86,6 +86,8 @@ struct DrainClock {
 
 // The frames from when `species` stands there to its cry, seen from the front on side 1 and from behind on side 0.
 [[nodiscard]] std::uint32_t cryWait(const Pacing &pacing, std::uint16_t species, std::uint8_t side);
+// The frames from when `species` stands there to what follows its animation: on side 1 the next line, on side 0 the menu.
+[[nodiscard]] std::uint32_t entranceWait(const Pacing &pacing, std::uint16_t species, std::uint8_t side);
 
 // A cry asked for whose species' delay is not over.
 struct LateCry {

@@ -262,7 +262,7 @@ void playComers(DoubleScreen &screen, const BattleState &after, const BattleText
 			sendOwn(screen, b, in, last ? kOutLettersToTurn : kOutLettersToOpen + kOutOpenToNext, text, pacing);
 			continue;
 		}
-		const std::uint32_t toNext = kNextLettersToOpen + (last ? kNextOpenToMenu : kNextOpenToNext) + cryWait(pacing, in.species, b);
+		const std::uint32_t toNext = kNextLettersToOpen + (last ? kNextOpenToMenu : kNextOpenToNext) + entranceWait(pacing, in.species, b);
 		const auto &names = screen.trainerNames[trainerOf(screen, b)];
 		screen.beats.push_back({.kind = Beat::Kind::NextFoe, .side = b, .number = 1});
 		screen.beats.push_back(wait(kNextRowToLine));

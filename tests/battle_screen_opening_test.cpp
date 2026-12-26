@@ -152,7 +152,7 @@ void openingParts() {
 	// A ball opens, the Pokémon grows from it and cries, and its box comes in.
 	BattleOpening thrown = with(OpeningPart::PlayerThrow, 0);
 	std::uint32_t opened = 0, cried = 0;
-	for (std::uint32_t f = 1; f <= apps::kThrowToMenu; ++f) {
+	for (std::uint32_t f = 1; f <= apps::kThrowToStands + 95; ++f) {
 		const BattleOpening::Heard heard = thrown.step();
 		opened = heard.sounds.empty() ? opened : f;
 		cried = heard.cries.empty() ? cried : f;
@@ -175,21 +175,48 @@ void openingParts() {
 	PT_CHECK((apps::rowOf(party) == std::array{Fainted, Well, Status, Empty, Empty, Empty}));
 }
 
-// The delay before a cry (battle-view.md): its two bytes of each species' record, a file that ends early refused; and a
-// wild Pokémon's cry and line that much later, in the opening's step.
+// The delay before a cry and the front animation (battle-view.md): a species' record, a file that ends early refused; and a
+// wild Pokémon's cry later by the one, its line by the other, in the opening's step.
 void cryDelays() {
+	constexpr std::uint8_t kSlow = 13;  // a movement of 107 frames
 	constexpr std::size_t kRecord = 0x59, kBack = 0x2B;
 	std::vector<std::uint8_t> records((assets::kLastSpecies + 1u) * kRecord);
 	records[41 * kRecord] = 10;
 	records[41 * kRecord + kBack] = 4;
+	records[41 * kRecord + 2] = 9;  // its movement begins 18 frames later
+	records[41 * kRecord + kBack + 1] = kSlow;
 	const auto read = assets::cryDelays(records);
 	PT_CHECK(read && read->size() == assets::kLastSpecies + 1u && (*read)[41].front == 10 && (*read)[41].back == 4 && (*read)[40].front == 0);
 	for (const std::size_t size : {std::size_t{0}, kRecord - 1, kRecord, records.size() - 1}) {
 		PT_CHECK(!assets::cryDelays(std::span(records).first(size)));
 	}
 
+	// The longer of the movement and the pictures, each a time and a step of 2 frames, and 3 frames over.
+	const auto moves = [&](std::uint8_t movement, std::uint8_t delay, std::initializer_list<std::uint8_t> steps) {
+		std::vector<std::uint8_t> one = records;
+		const std::size_t at = 7 * kRecord;
+		one[at + 1] = movement;
+		one[at + 2] = delay;
+		std::size_t step = at + 3;
+		for (auto s = steps.begin(); s != steps.end(); s += 2, step += 4) {
+			one[step] = s[0];
+			one[step + 1] = s[1];
+		}
+		one[step] = 0xFF;
+		const auto got = assets::cryDelays(one);
+		return got ? (*got)[7].moves : std::uint16_t{0};
+	};
+	constexpr std::uint8_t kShort = 70, kFromFirst = 0xFE, kFromSecond = 0xFD;  // kShort's own frames are not known
+	PT_CHECK(moves(kSlow, 0, {}) == 107 && moves(kSlow, 7, {}) == 121 && moves(kShort, 0, {}) == 3);
+	PT_CHECK(moves(kShort, 0, {0, 8, 1, 25}) == 73);
+	PT_CHECK(moves(kShort, 0, {0, 6, 1, 6, kFromFirst, 2}) == 59);
+	PT_CHECK(moves(kShort, 0, {0, 8, 0, 6, 1, 6, kFromSecond, 2}) == 77);
+	PT_CHECK(moves(kShort, 0, {0, 6, 1, 6, 0xF9, 2}) == 31);                      // forward: the end
+	PT_CHECK(moves(kShort, 0, {0, 255, kFromFirst, 255}) == 1000);                // at most
+	PT_CHECK(moves(200, 0, {0, 4}) == 13);                                        // no such movement
+
 	apps::Pacing pacing;
-	PT_CHECK(apps::cryWait(pacing, 41, 1) == 0);  // no table
+	PT_CHECK(apps::cryWait(pacing, 41, 1) == 0 && apps::entranceWait(pacing, 41, 1) == 59);  // no table
 	pacing.cryDelays = *read;
 	PT_CHECK(apps::cryWait(pacing, 41, 1) == 19 && apps::cryWait(pacing, 41, 0) == 7 && apps::cryWait(pacing, 40, 1) == 0);
 	PT_CHECK(apps::cryWait(pacing, assets::kLastSpecies + 1u, 1) == 0);
@@ -209,7 +236,11 @@ void cryDelays() {
 	};
 	const auto [cries, says] = begins(40);
 	const auto [later, saysLater] = begins(41);
-	PT_CHECK(cries != 0 && later == cries + 19 && says > cries && saysLater == says + 19);
+	PT_CHECK(cries != 0 && later == cries + 19 && says > cries && saysLater == says + 18);
+	// The player's side: 44 over its animation to the menu, and never less than 95.
+	PT_CHECK(apps::entranceWait(pacing, 41, 1) == 73 && apps::entranceWait(pacing, 41, 0) == 151 && apps::entranceWait(pacing, 40, 0) == 99);
+	pacing.cryDelays[40].backMoves = 40;
+	PT_CHECK(apps::entranceWait(pacing, 40, 0) == 95 && apps::entranceWait(apps::Pacing{}, 41, 0) == 95);
 }
 
 void openingInPlay() {
@@ -221,6 +252,13 @@ void openingInPlay() {
 	const fs::Tree tree(*image);
 	const auto delays = assets::readCryDelays(tree);
 	PT_CHECK(delays && (*delays)[66].front == 10 && (*delays)[387].back == 13);  // view_battle_cry.py's
+	// view_battle_entrance.py's: the longer one is the movement, or the pictures with no way back, one from the first or the second.
+	for (const auto &[species, frames] : {std::pair{271, 55}, {145, 87}, {415, 121}, {316, 81}, {73, 101}, {424, 59}, {469, 103}, {235, 87}, {352, 77}}) {
+		PT_CHECK(delays && (*delays)[static_cast<std::size_t>(species)].moves == frames);
+	}
+	for (const auto &[species, frames] : {std::pair{387, 75}, {433, 93}, {130, 63}, {440, 125}, {200, 125}, {109, 127}}) {
+		PT_CHECK(delays && (*delays)[static_cast<std::size_t>(species)].backMoves == frames);
+	}
 	// The player's line after the foe's (battle-view.md, Letters): the ball sets it at MID and FAST for trainer 195's
 	// Geodude, the letters at SLOW for every trainer.
 	if (auto words = apps::readBattleText(tree); auto real = sim::battle::readData(*image)) {
@@ -230,8 +268,8 @@ void openingInPlay() {
 			std::uint32_t letter, frames;
 		};
 		for (const auto &[trainer, species, letter, frames] :
-		     {Seen{195, 74, 8, 244}, {195, 74, 4, 162}, {195, 74, 1, 162}, {246, 74, 8, 244}, {320, 135, 8, 260}, {1, 396, 8, 276},
-		      {261, 469, 8, 276}}) {
+		     {Seen{195, 74, 8, 244}, {195, 74, 4, 162}, {195, 74, 1, 162}, {246, 74, 8, 244}, {320, 135, 8, 260}, {320, 135, 4, 154}, {1, 396, 8, 276},
+		      {261, 469, 8, 276}, {261, 469, 4, 172}}) {
 			apps::Pacing pacing;
 			pacing.letter = letter;
 			pacing.cryDelays = *delays;

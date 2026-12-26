@@ -2,7 +2,7 @@
 """How a double battle opens (docs/design/battle-view.md, Opening, In a double battle): battles begun by 229 from the
 test-bed script against two trainers and against one of battle kind 2, the player's two Pokémon given. Checked by frame
 from the battle's first call: the rows' sounds; from each side's line, its two balls' opening, both cries, each after its
-species' delay (view_battle_cry.py), and the lines of the HP boxes; and the foes' balls' sounds, which follow the player's
+species' delay (view_battle_cry.py), and the lines of the HP boxes; the menu, by the animations; and the foes' balls' sounds, which follow the player's
 row, and what the foes' row shows: one trainer's party from the first place on, two trainers' in three places each, the
 second's from the fourth on. The sounds and the row in three single battles too. Interpreter, about 7 min. usage: run.sh tools/harness/view_battle_double_opening.py ROM"""
 import sys
@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "re"))
 import script_commands as sc  # noqa: E402
 import view_battle_cry as vc  # noqa: E402
+import view_battle_entrance as ve  # noqa: E402
 import view_battle_lines as v  # noqa: E402
 import view_battle_opening as vo  # noqa: E402
 from battle_force import BATTLER_SIZE, BATTLERS  # noqa: E402
@@ -30,6 +31,8 @@ SINGLE = (((387,), (18, 0)), ((387, 41, 403), (1, 0)), ((387, 41, 403, 66), (4, 
 SIDES = {"foes'": {"opens": 48, "second": 25, "cries": (18, 18), "box": (1, 44)},
          "player's": {"opens": 98, "second": 25, "cries": (22, 19), "box": (0, 4)}}
 NEAR = 2
+# From the player's line to the menu, less the first one's animation and the second's (view_battle_entrance.py).
+TO_MENU, NEAR_MENU = (171, 192), 7
 # The foes' row stands this long after its sound. A Poké Ball is red at the top of its place, an empty place is not; the
 # first place is the right one.
 ROW_STANDS, PLACES_Y, PLACES_X, PLACE_EACH = 120, 45, (93, 77, 61, 45, 29, 13), 3
@@ -110,6 +113,9 @@ def main() -> int:
 			due = sorted(ball + cry + late for ball, cry, late in zip(balls, side["cries"], waits))
 			check(f"the {name} cries", seen("cry", None, said)[:2], due, NEAR)
 			place, later = side["box"]
+			if line == GO:
+				lasts = [ve.lasts(records[vc.RECORD * species[b] + byte:]) for b in battlers]
+				check("the menu", [seen("line", v.MENU, said)[0] - said], [max(a + b for a, b in zip(TO_MENU, lasts))], NEAR_MENU)
 			check(f"the {name} boxes", seen("line", BOX, said)[:1], [balls[place] + later], 1)
 	print("== all ok" if not wrong else f"== {wrong} wrong")
 	return bool(wrong)
