@@ -78,14 +78,15 @@ def keep_menu(rom: str, off: bool) -> None:
 	n.save(STATES / (KEPT_OFF if off else KEPT))
 
 
-def play(n: Nds, name: str, state: str) -> None:
-	who, move, extra = CASES[name]
+def play(n: Nds, name: str, case: tuple, state: str, seed: int | None = None, watched: tuple = (STAGES, 8)) -> None:
+	"""One case: (who, move, writes, and the other's move if not Splash); logs the lines, the sounds and the `watched` bytes."""
+	who, move, extra, *other = case
 	n.load(STATES / state)
 	edits = {**{(b, f): u16(200) for b in (0, 1) for f in (HP, MAX_HP)}, (0, SPEED): u16(99), (1, SPEED): u16(9),
-	         **{(b, ABILITY): bytes([0]) for b in (0, 1)}, **moves(who, *[move] * 4), **moves(who ^ 1, *[SPLASH] * 4), **extra}
+	         **{(b, ABILITY): bytes([0]) for b in (0, 1)}, **moves(who, *[move] * 4), **moves(who ^ 1, *[other[0] if other else SPLASH] * 4), **extra}
 	for (b, offset), data in edits.items():
 		n.write(BATTLERS + BATTLER_SIZE * b + offset, data)
-	n.w32(BATTLE_RNG, LANDS if who == 0 and move in (ROCK_TOMB, OVERHEAT) else SEED)
+	n.w32(BATTLE_RNG, seed if seed is not None else LANDS if who == 0 and move in (ROCK_TOMB, OVERHEAT) else SEED)
 	log.clear()
 	for x, y in (FIGHT, FIRST_MOVE):
 		n.touch(x, y)
@@ -95,7 +96,7 @@ def play(n: Nds, name: str, state: str) -> None:
 	start = n.frame - 46
 
 	def stages() -> str:
-		return " ".join(str(v) for b in (0, 1) for v in n.read(BATTLERS + BATTLER_SIZE * b + STAGES, 8))
+		return " ".join(str(v) for b in (0, 1) for v in n.read(BATTLERS + BATTLER_SIZE * b + watched[0], watched[1]))
 
 	last, over = stages(), False
 	while not over and n.frame < start + TURN:
@@ -104,7 +105,7 @@ def play(n: Nds, name: str, state: str) -> None:
 			last = now
 			log.append((n.frame, "stages", now))
 		over = any(kind == "line" and what[1] == WHAT_WILL and f > start + 60 for f, kind, what in log)
-	print("\ncase", name)
+	print("\ncase", name if seed is None else f"{name} seed {seed:#x}")
 	for f, kind, what in log:
 		if f >= start:
 			print(f - start, kind, *([f"{what[0]:#x}", what[1]] if kind == "line" else [what]))
@@ -112,6 +113,15 @@ def play(n: Nds, name: str, state: str) -> None:
 
 
 log: list[tuple] = []
+
+
+def opened(rom: str, off: bool) -> tuple[Nds, str]:
+	state = KEPT_OFF if off else KEPT
+	n = Nds(rom, jit=False)
+	n.load(STATES / state)
+	n.hook("exec", MESSAGE_FETCH, lambda a, s: log.append((n.frame, "line", (n.register("r0"), n.register("r1")))))
+	n.hook("exec", PLAY_SOUND, lambda a, s: log.append((n.frame, "sound", n.register("r0"))))
+	return n, state
 
 
 def main() -> int:
@@ -123,13 +133,9 @@ def main() -> int:
 	if words_after[:1] == ["menu"]:
 		keep_menu(sys.argv[1], off)
 		return 0
-	state = KEPT_OFF if off else KEPT
-	n = Nds(sys.argv[1], jit=False)
-	n.load(STATES / state)
-	n.hook("exec", MESSAGE_FETCH, lambda a, s: log.append((n.frame, "line", (n.register("r0"), n.register("r1")))))
-	n.hook("exec", PLAY_SOUND, lambda a, s: log.append((n.frame, "sound", n.register("r0"))))
+	n, state = opened(sys.argv[1], off)
 	for name in [w for w in words_after if w != "off"] or CASES:
-		play(n, name, state)
+		play(n, name, CASES[name], state)
 	return 0
 
 

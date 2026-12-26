@@ -23,9 +23,10 @@ namespace pt::sim::battle {
 // 0 it wakes and moves (battle.md, Sleep).
 [[nodiscard]] bool sleeps(Battler &battler);
 
-// Whether a frozen `battler` stays frozen through its move `move` (battle.md, Freeze): one draw, 1 in 5 thaws, and
-// Flame Wheel, Sacred Fire and Flare Blitz thaw it whatever the draw. False for a battler not frozen, with no draw.
-[[nodiscard]] bool staysFrozen(Lcg &rng, Battler &battler, const formats::move::Move &move);
+// What becomes of a frozen `battler` as it uses `move` (battle.md, Freeze): one draw, 1 in 5 thaws, and
+// Flame Wheel, Sacred Fire and Flare Blitz thaw it whatever the draw. None for a battler not frozen, with no draw.
+enum class Frost : std::uint8_t { None, Stays, Thaws, Melts };  // Melts: by such a move
+[[nodiscard]] Frost frostOf(Lcg &rng, Battler &battler, const formats::move::Move &move);
 
 // Ice Fang's freeze chance after a hit (battle.md, Freeze): one draw, made for a target knocked out too.
 [[nodiscard]] Result<bool> chanceToFreeze(Lcg &rng, const Battler &user, Battler &target,

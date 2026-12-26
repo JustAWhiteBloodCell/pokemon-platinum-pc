@@ -15,7 +15,7 @@
 #include "sim/options.h"
 
 #include "apps/battle_screen_parts.h"
-#include "apps/battle_screen_stages.h"
+#include "apps/battle_screen_halts.h"
 
 namespace pt::apps {
 
@@ -624,6 +624,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 	bool waits = false;  // the move's animation, for a stage that moves
 	for (std::size_t i = 0; i < turn.actions.size(); ++i) {
 		const sim::battle::Action &action = turn.actions[i];
+		tellHalts(teller, turn, i, hp);
 		const std::uint8_t self = action.battler & 3, other = action.target & 3;
 		const TwoTurnShown *twoTurn = twoTurnShown(data, action.move);
 		const MoveSoundList &heard = soundsFor(sounds, pacing, data, action);
@@ -681,19 +682,18 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		} else if (factor < 100 && action.damage > 0) {
 			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank, kNotVery, other, pacing.hold));
 		}
+		tellRoused(teller, action, other);
 		tellStages(teller, action, waits, [&] {
 			playUsed(screen.beats, wait(usedHold(pacing, data, action.move)), heard, cryOf(screen.shown.battlers[self]), self);
 		});
 		eat(self);
 		eat(other);
 		if (action.damage > 0 && hp[other] == 0) {
-			screen.beats.push_back(cry(cryOf(screen.shown.battlers[other]), kCryFaint, other));
-			screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.faint});
-			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank,
-											  static_cast<std::uint16_t>(kFainted + form(other)), other, pacing.hold));
+			tellFall(teller, other);
 		}
 		newcomers.afterAction(i, hp);
 	}
+	tellHalts(teller, turn, turn.actions.size(), hp);
 	for (std::uint8_t b = 0; b < 4; ++b) {
 		if (!eatsAtEnd(turn, b)) {
 			eat(b);

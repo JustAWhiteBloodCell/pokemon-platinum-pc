@@ -20,11 +20,15 @@ struct StageTeller {
 	const Pacing &pacing;
 	std::function<const Battler &(std::uint8_t)> who;
 	std::function<std::uint16_t(std::uint8_t)> form;
+	[[nodiscard]] bool scene() const { return pacing.move != pacing.moveNoScene; }  // the battle scene is on
 };
 
 // A single battle's: who comes in in place of who is drawn. A double battle's: who is drawn.
 [[nodiscard]] StageTeller tellerOf(BattleScreen &screen, const BattleText &text, const Pacing &pacing);
 [[nodiscard]] StageTeller tellerOf(DoubleScreen &screen, const BattleText &text, const Pacing &pacing);
+
+// The place among seven entries for a line of a battler of form `one` about a battler of form `other`.
+[[nodiscard]] std::uint16_t pairForm(std::uint16_t one, std::uint16_t other);
 
 // Whether the move whose targets are the first of `actions` first tells of a stage that stays, and only then plays its
 // animation, if at all.

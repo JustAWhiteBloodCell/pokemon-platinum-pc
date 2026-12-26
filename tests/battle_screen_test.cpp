@@ -769,6 +769,7 @@ int main() {
 	newcomers();
 	turnsEnd();
 	stages();
+	halts();
 	playersRom();
 	playersGame();
 	formsInPlay();

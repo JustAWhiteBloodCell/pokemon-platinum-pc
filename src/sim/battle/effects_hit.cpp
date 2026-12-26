@@ -337,9 +337,10 @@ Result<void> spinAfter(Context &c, std::uint8_t, Action &) {
 
 // What a damaging hit does to its user, by the move's effect.
 // Wake-Up Slap wakes a target it leaves standing (battle-moves.md, Wake-Up Slap).
-Result<void> wakeAfter(Context &c, std::uint8_t target, Action &) {
+Result<void> wakeAfter(Context &c, std::uint8_t target, Action &a) {
 	Battler &foe = c.state.battlers[target];
 	if (foe.hp > 0) {
+		a.woken = (foe.status & kSleepTurns) != 0;
 		foe.status &= ~kSleepTurns;
 	}
 	return {};
@@ -469,6 +470,7 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 			return fail("battle: a Fire move with Normalize on a frozen target is not measured");
 		}
 		foe.status &= ~kFreezeBit;  // battle.md, Freeze
+		a.thawed = true;
 	}
 	return {};
 }

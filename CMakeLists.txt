@@ -445,7 +445,7 @@ foreach(module state damage party effects ai turn)
 	target_link_libraries(battle_${module}_test PRIVATE pt_battle pt_fs)
 	add_test(NAME battle_${module} COMMAND battle_${module}_test)
 endforeach()
-target_sources(battle_effects_test PRIVATE tests/battle_effects_moves_test.cpp tests/battle_effects_ends_test.cpp
+target_sources(battle_effects_test PRIVATE tests/battle_effects_moves_test.cpp tests/battle_effects_ends_test.cpp tests/battle_effects_halts_test.cpp
 	tests/battle_effects_chances_test.cpp)
 target_sources(battle_turn_test PRIVATE tests/battle_turn_actions_test.cpp tests/battle_turn_record_test.cpp)
 # A double battle against a trainer (docs/re/battle-doubles.md, Double battles).
@@ -581,13 +581,15 @@ add_library(pt_battle_view_core STATIC src/apps/battle_view.cpp)
 target_link_libraries(pt_battle_view_core PUBLIC pt_assets pt_render pt_text)
 add_library(pt_battle_screen STATIC src/apps/battle_ball.cpp src/apps/battle_opening.cpp src/apps/battle_way_in.cpp src/apps/battle_learn.cpp src/apps/battle_screen.cpp src/apps/battle_screen_next.cpp src/apps/battle_screen_double.cpp
 	src/apps/battle_screen_bag.cpp src/apps/battle_screen_draw.cpp src/apps/battle_screen_play.cpp src/apps/battle_screen_trainer.cpp
-	src/apps/battle_screen_turn.cpp src/apps/battle_screen_end.cpp src/apps/battle_screen_stages.cpp)
+	src/apps/battle_screen_turn.cpp src/apps/battle_screen_end.cpp src/apps/battle_screen_stages.cpp
+	src/apps/battle_screen_halts.cpp)
 target_link_libraries(pt_battle_screen PUBLIC pt_battle_view_core pt_play_core pt_pocket_screen pt_input)
 target_link_libraries(pt_battle_screen PRIVATE pt_field_menu)  # trainerFront; the two libraries use each other
 target_link_libraries(pt_battle_screen PRIVATE pt_game_audio)  # wildBattleMusic, by which a legend's way in is known
 add_executable(battle_screen_test tests/battle_screen_test.cpp tests/battle_screen_doubles_test.cpp tests/battle_screen_rom_test.cpp
 	tests/battle_screen_turn_test.cpp tests/battle_screen_forms_test.cpp tests/battle_screen_newcomer_test.cpp
-	tests/battle_screen_end_test.cpp tests/battle_screen_opening_test.cpp tests/battle_screen_stages_test.cpp)
+	tests/battle_screen_end_test.cpp tests/battle_screen_opening_test.cpp tests/battle_screen_stages_test.cpp
+	tests/battle_screen_halts_test.cpp)
 target_link_libraries(battle_screen_test PRIVATE pt_battle_screen)
 target_compile_definitions(battle_screen_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME battle_screen COMMAND battle_screen_test)

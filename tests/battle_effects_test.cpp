@@ -789,6 +789,7 @@ int main() {
 	futureSightEnds();
 	uTurnFaint();
 	shownAbility();
+	haltsKept();
 	lastMoveEnds();
 	thickFat();
 	chlorophyll();

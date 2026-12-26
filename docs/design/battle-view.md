@@ -780,6 +780,31 @@ entries of the seven are `likely` too, read from the bank. `guess`: Intimidate's
 as at a switch. Not told: Intimidate of one that a move brings in (O164), and one that takes Attack from -5 to -6 as it
 comes in after a faint, which our screen sees only when it is at -6.
 
+**Halts** (`battle_screen_halts.cpp`; `sim::battle::Halt`, in the order the engine meets them): what a battler's status does as
+its move comes. The first entry of each, + 1 for a wild one's, + 2 for a trainer's; frames from the letters being out.
+
+| Cause | Line | Sound of its animation | To what comes next | With the battle scene off |
+|---|---|---|---|---|
+| Frozen | 111 | 2052, twice, 18 apart | 179 | 48 |
+| Thaws, by the draw or a hit | 114 | none | 45 | the same |
+| Thaws, by its own move | 117, with the move | none | 50 (`guess`) | the same |
+| Asleep; wakes, by itself or by Wake-Up Slap | 299; 302 | 2013; none | 189; 44 | 48; the same |
+| Paralysed | 130 | 1970 | 140 | 48 |
+| Confused, whether it then moves or not | 150 | 2001, 4 times, 10 apart | 156 | 36 |
+| Hurts itself | 797, one form | the plain hit's, 1790, at 35 | its bar, then as after a hit | the same |
+| Is confused no more | 153 | none | 42 | the same |
+| In love, whether it then moves or not; held by it | 165-171, seven forms as Intimidate's; 172 | 2025, 4 times, 18 apart; none | 175; 48 | 36; the same |
+| Flinches | 181 | none | 53 | the same |
+| Recharges | 360 | none | 48 | the same |
+| Loafs with Truant | 832 | none | 50 (`guess`) | the same |
+| Taunted; its move is disabled | 613; 609, both with the move | none | the wait for the player | the same |
+
+The first sound of an animation comes 50 frames after the letters are out. A hit that thaws or wakes says so after its
+effectiveness line. Evidence: `tools/harness/view_battle_halts.py`, a single battle, four seeds where a draw decides; one run
+each: `likely`. Truant's and Disable's lines are read from the bank, not seen: `likely`; in a double battle none was
+recorded, and the same lines and times are taken there: `guess`. Seen there too, and not said as the engine refuses
+those turns: a berry that cures (875-893), and Shed Skin at the turn's end (717).
+
 **The lines of a battle, said and not said.** Bank 368 of `msgdata/pl_msg.narc`, the first entry of each; a line about a
 battler takes + 1 for a wild one, + 2 for a trainer's. The entries not said yet are `likely`: read from the bank, not seen
 in the running game but where the last column says so. "Known" is what the engine keeps of the turn for the screen
@@ -799,17 +824,17 @@ in the running game but where the last column says so. "Known" is what the engin
 | A one-hit knock-out | 775 | no | yes, by the move |
 | How often a move of several strikes hit | 46 | no | yes |
 | Recoil; a drain | 279; 82 | no | yes |
-| Asleep, paralysed, frozen, in love, in confusion, flinching, loafing as its move comes; a turn of recharging | 299, 130, 111, 165 and 172, 150 and 797, 181, 832, 360 | no: the battler's turn passes with no word | yes |
+| Asleep, paralysed, frozen, in love, in confusion, flinching, loafing as its move comes; a turn of recharging | 299, 130, 111, 165 and 172, 150 and 797, 181, 832, 360 | yes | yes |
 | Falls asleep, is poisoned (badly), burned, paralysed, frozen, confused | 47, 63 (79), 85, 120, 101, 156 | no | that it did, not which |
 | Is so already; is not affected | 57, 76, 98, 133, 159; 60 | no | no |
-| Wakes, thaws, leaves confusion | 302, 114, 153 | no | no |
+| Wakes, thaws, leaves confusion | 302, 114, 153 | yes | yes |
 | Cured by an ability, by a held item | 740, 717; 875-893 | no | no |
 | Weather begins, by a move; by an ability | 799, 804, 807, 810; 619, 695, 698, 701 | no | no |
 | Leech Seed planted; a curse laid; a hold begins | 290; 417; 235-255 | no | no |
 | Reflect and Light Screen, Safeguard, Mist begin; end | 190-196, 198, 271; 148, 203, 288 | no | no |
 | Protected by Protect, Mist, Safeguard | 15, 273, 200 | no | in part: Protect |
 | A move fails; has no target | 796, 795; 1234 | no: 12 for a failure | no |
-| Disable, Taunt, Torment, Encore land, and bar a move | 366, 500, 494, 372; 609, 613, 612 | no | the bar alone |
+| Disable, Taunt, Torment, Encore land, and bar a move | 366, 500, 494, 372; 609, 613, 612 | the bar alone | the bar alone |
 | Spikes, Toxic Spikes, Stealth Rock laid; they hurt | 427, 1063, 1077; 429, 1079 | no | no |
 | A substitute made, hit, gone | 348, 354, 357 | no | no |
 | Water Absorb and Volt Absorb heal | 635 | no | yes |

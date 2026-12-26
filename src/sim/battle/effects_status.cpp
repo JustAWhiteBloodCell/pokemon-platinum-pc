@@ -59,15 +59,16 @@ Result<bool> chanceToParalyse(Lcg &rng, Battler &user, Battler &target, const Mo
 	return true;
 }
 
-bool staysFrozen(Lcg &rng, Battler &b, const Move &m) {
+Frost frostOf(Lcg &rng, Battler &b, const Move &m) {
 	if ((b.status & kFreezeBit) == 0) {
-		return false;
+		return Frost::None;
 	}
-	if (rng.next() % kThawOdds != 0 && m.effect != Effect::BurnAndThaw && m.effect != Effect::FlareBlitz) {
-		return true;
+	const bool drawn = rng.next() % kThawOdds == 0;
+	if (!drawn && m.effect != Effect::BurnAndThaw && m.effect != Effect::FlareBlitz) {
+		return Frost::Stays;
 	}
 	b.status &= ~kFreezeBit;
-	return false;
+	return drawn ? Frost::Thaws : Frost::Melts;
 }
 
 Result<bool> chanceToFreeze(Lcg &rng, const Battler &user, Battler &target, const Move &move) {

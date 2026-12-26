@@ -403,6 +403,7 @@ struct Action {
 	bool confusedTarget = false;   // the move confused the target
 	std::uint16_t drained = 0;     // HP the user regained (battle.md, Drain)
 	bool statusTarget = false;     // the target fell asleep, was kParalysed by a status move, kBurned, kPoisoned or frozen
+	bool thawed = false, woken = false;  // the hit thawed the target; woke it (Wake-Up Slap)
 	bool lowered = false;          // the move's chance lowered one of the target's stages
 	bool raisedSelf = false;       // the move's chance raised the user's five stats
 	bool inflicted = false;        // a status move put the target to sleep, kParalysed or confused it
@@ -411,6 +412,22 @@ struct Action {
 	std::uint16_t absorbed = 0;    // HP the target regained by Water Absorb or Volt Absorb (battle.md)
 	std::vector<StageNote> stages{};  // in order
 	bool operator==(const Action &) const = default;
+};
+
+// What a battler's status did as its move came, for the screen (battle-view.md, Halts), in the order it came.
+struct Halt {
+	// Dazed, InLove: told whether it then moves or not. Thaws: by the draw; Melts: by its own move.
+	enum class Kind : std::uint8_t {
+		Frozen, Thaws, Melts, Loafs, Recharges, Flinches, Sleeps, Wakes, Disabled, Taunted, Dazed, ClearsUp, HurtsItself, Paralysed,
+		InLove, HeldByLove,
+	};
+	Kind kind = Kind::Frozen;
+	std::uint8_t battler = 0;
+	std::size_t before = 0;             // the place in Turn::actions it comes before
+	std::uint16_t move = 0;             // the move that came
+	std::uint16_t hp = 0;               // HurtsItself: what it has left
+	std::uint8_t other = kNoBattler;    // InLove: with whom
+	bool operator==(const Halt &) const = default;
 };
 
 // A place in a species' learnset, which a level-up goes through: the moves of `level`, from entry `entry` on.
@@ -442,6 +459,7 @@ struct Turn {
 	std::array<Choice, 2> enemy{};  // a double battle's battlers 1 and 3, as the AI chose
 	std::optional<Choice> partner{};  // a multi battle's battler 2, as the AI chose; input.player[1] is not read
 	std::vector<Action> actions;  // the moves used, in order; a battler that did not move has none
+	std::vector<Halt> halts;
 	// By battler: its HP as the turn's moves began (battle-moves.md, Assurance).
 	std::array<std::uint16_t, 4> opened{};
 	std::array<bool, 4> fullyParalysed{};  // by battler (battle.md, Paralysis)

@@ -14,7 +14,7 @@
 #include "sim/options.h"
 
 #include "apps/battle_screen_parts.h"
-#include "apps/battle_screen_stages.h"
+#include "apps/battle_screen_halts.h"
 
 namespace pt::apps {
 
@@ -225,7 +225,7 @@ std::vector<std::uint16_t> secondBuffer(const Beat &line, const BattleText &text
 
 void laterBuffers(MessageBuffers &buffers, const Beat &line, const BattleText &text,
 				  const std::function<std::vector<std::uint16_t>(std::uint8_t)> &name) {
-	std::size_t next = 2;
+	std::size_t next = line.ability != 0 ? 2 : 1;
 	if (line.other != sim::battle::kNoBattler) {
 		buffers[next++] = name(line.other);
 	}
@@ -492,6 +492,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		if (const auto *done = std::exchange(last, &action)) {
 			newcomers.afterAction(data, *done);
 		}
+		tellHalts(teller, turn, static_cast<std::size_t>(&action - turn.actions.data()), hp);
 		const std::uint8_t self = action.battler & 1, other = self ^ 1;
 		const std::uint16_t form = formOf(self, screen.shown);
 		const MoveSoundList &heard = soundsFor(sounds, pacing, data, action);
@@ -537,21 +538,19 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		} else if (factor < 100 && action.damage > 0) {
 			screen.beats.push_back(line(screen, text, pacing, kBattleBank, kNotVery, other, pacing.hold));
 		}
+		tellRoused(teller, action, other);
 		tellStages(teller, action, stays, [&] {
 			playUsed(screen.beats, wait(usedHold(pacing, data, action.move)), heard, cryOf(screen.shown.battlers[self]), self);
 		});
 		eat(self);
 		eat(other);
 		if (hp[other] == 0) {
-			const Battler &fainted = other == 0 && screen.coming ? *screen.coming : screen.shown.battlers[other];
-			screen.beats.push_back(cry(cryOf(fainted), kCryFaint, other));
-			screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.faint});
-			screen.beats.push_back(line(screen, text, pacing, kBattleBank,
-										static_cast<std::uint16_t>(kFainted + formOf(other, screen.shown)), other, pacing.hold));
+			tellFall(teller, other);
 			break;
 		}
 	}
 	newcomers.afterActions();
+	tellHalts(teller, turn, turn.actions.size(), hp);
 	for (const std::uint8_t b : {std::uint8_t{0}, std::uint8_t{1}}) {
 		if (!eatsAtEnd(turn, b)) {
 			eat(b);

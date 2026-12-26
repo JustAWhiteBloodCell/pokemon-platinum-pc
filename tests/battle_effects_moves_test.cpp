@@ -561,6 +561,7 @@ void wakeUpSlap() {
 		e.battlers[1].status = asleep ? 3 : 0;
 		auto r = step(e, {.enemySlot = 0}, d);
 		PT_CHECK(r && (e.battlers[1].status & kSleepTurns) == 0);
+		PT_CHECK(r && !r->actions.empty() && (!r->actions[0].hit || r->actions[0].woken == asleep));
 		return r ? 300 - e.battlers[1].hp : -1;
 	};
 	PT_CHECK(struck(false) > 0 && struck(true) > struck(false));
@@ -598,16 +599,16 @@ void freezing() {
 		Battler b;
 		b.status = kFreezeBit;
 		Lcg r{seed};
-		const bool stays = staysFrozen(r, b, plain);
+		const bool stays = frostOf(r, b, plain) == Frost::Stays;
 		PT_CHECK(r.state == after(seed, 1) && stays == (Lcg{seed}.next() % 5 != 0) && ((b.status & kFreezeBit) != 0) == stays);
 		thawed += !stays;
 		Battler w;
 		w.status = kFreezeBit;
 		Lcg rw{seed};
-		PT_CHECK(!staysFrozen(rw, w, wheel) && rw.state == after(seed, 1) && w.status == 0);
+		PT_CHECK(frostOf(rw, w, wheel) != Frost::Stays && rw.state == after(seed, 1) && w.status == 0);
 		Battler awake;
 		Lcg none{seed};
-		PT_CHECK(!staysFrozen(none, awake, plain) && none.state == seed);
+		PT_CHECK(frostOf(none, awake, plain) == Frost::None && none.state == seed);
 
 		Battler user, target, ice, down, burnt;
 		target.hp = ice.hp = burnt.hp = 10;

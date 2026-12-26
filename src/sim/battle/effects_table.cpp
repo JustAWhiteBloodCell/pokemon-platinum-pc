@@ -4,6 +4,7 @@
 #include "sim/battle/effects_internal.h"
 
 #include <algorithm>
+#include <bit>
 #include <array>
 #include <format>
 #include <span>
@@ -505,6 +506,9 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 	const Move &m = data.moves[id];
 	Battler &self = s.battlers[who];
 	self.condition &= ~kDestinyBond;  // the bond ends as its holder acts, before any check (battle-moves.md, Destiny Bond)
+	const auto told = [&](Halt::Kind kind, std::uint16_t hp = 0, std::uint8_t other = kNoBattler) {
+		turn.halts.push_back({kind, who, turn.actions.size(), id, hp, other});
+	};
 	const bool confused = (self.condition & kConfusionTurns) != 0, biding = (self.condition & kBideTurns) != 0;
 	if (biding && (confused || (self.status & (kSleepTurns | kFreezeBit)) != 0)) {
 		return fail(std::format("battle: Bide's turns of battler {} confused, asleep or frozen are not measured", who));
@@ -523,6 +527,7 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 		}
 		if (loafs(s, who)) {
 			turn.loafed[who] = true;
+			told(Halt::Kind::Loafs);
 			return false;
 		}
 	}
@@ -534,11 +539,15 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 		}
 		self.condition &= ~kRecharging;
 		turn.recharged[who] = true;
+		told(Halt::Kind::Recharges);
 		return false;
 	}
-	if (staysFrozen(s.rng, self, m)) {  // before a flinch (battle.md, Freeze)
-		turn.frozen[who] = true;
-		return false;
+	if (const Frost frost = frostOf(s.rng, self, m); frost != Frost::None) {  // before a flinch (battle.md, Freeze)
+		told(frost == Frost::Stays ? Halt::Kind::Frozen : frost == Frost::Thaws ? Halt::Kind::Thaws : Halt::Kind::Melts);
+		if (frost == Frost::Stays) {
+			turn.frozen[who] = true;
+			return false;
+		}
 	}
 	if (turn.flinched[who]) {
 		// Burn, poison and paralysis play no part before the flinch (battle.md, Flinching).
@@ -546,6 +555,7 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 			return fail(std::format("battle: a flinch of battler {} asleep or confused is not measured",
 			                        who));
 		}
+		told(Halt::Kind::Flinches);
 		self.condition &= ~(kBideLock | kBideTurns);  // a flinch ends Bide (battle-moves.md, Bide)
 		// Steadfast: a Speed stage up after the flinch, with no draw (battle.md, Abilities)
 		if (self.ability == raw(Ability::Steadfast) && self.stages[Speed] < kMaxStage) {
@@ -554,17 +564,22 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 		return false;
 	}
 	// Snore is used through sleep (battle-moves.md, Snore).
-	if (sleeps(self) && m.effect != raw(Effect::Snore)) {
-		turn.slept[who] = true;
-		return false;
+	if (const bool slept = (self.status & kSleepTurns) != 0, still = sleeps(self); slept) {
+		told(still ? Halt::Kind::Sleeps : Halt::Kind::Wakes);
+		if (still && m.effect != raw(Effect::Snore)) {
+			turn.slept[who] = true;
+			return false;
+		}
 	}
 	// Disable's bar, then Taunt's: after a flinch and sleep, before confusion (battle.md: Disable; Taunt).
 	if (s.disabled[who] != 0 && s.disabled[who] == id) {
 		turn.barred[who] = true;
+		told(Halt::Kind::Disabled);
 		return false;
 	}
 	if (s.taunted[who] != 0 && m.power == 0) {
 		turn.barred[who] = true;
+		told(Halt::Kind::Taunted);
 		return false;
 	}
 	auto hurt = hurtsItself(s.rng, self, data.types);
@@ -572,6 +587,12 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 		return std::unexpected(hurt.error());
 	}
 	turn.hurtItself[who] = *hurt;
+	if (confused) {
+		told((self.condition & kConfusionTurns) != 0 ? Halt::Kind::Dazed : Halt::Kind::ClearsUp);
+	}
+	if (*hurt) {
+		told(Halt::Kind::HurtsItself, self.hp);
+	}
 	if (*hurt && self.hp == 0) {
 		if (auto r = knockedOut(s, who, data, turn); !r) {
 			return std::unexpected(r.error());
@@ -580,14 +601,21 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 	}
 	if (*hurt || cannotMove(s.rng, self)) {
 		turn.fullyParalysed[who] = !*hurt;
+		if (!*hurt) {
+			told(Halt::Kind::Paralysed);
+		}
 		self.condition &= ~(kBideLock | kBideTurns);  // full paralysis ends Bide (battle-moves.md, Bide)
 		return false;
 	}
 	// Infatuation's draw, after paralysis's: half the time the move is stopped (battle.md, Infatuation).
-	if ((self.condition & kInfatuation) != 0 && (s.rng.next() & kInfatuationGoes) == 0) {
-		turn.infatuated[who] = true;
-		self.condition &= ~(kBideLock | kBideTurns);  // as full paralysis, it ends Bide
-		return false;
+	if (const std::uint32_t loved = self.condition & kInfatuation; loved != 0) {
+		told(Halt::Kind::InLove, 0, static_cast<std::uint8_t>(std::countr_zero(loved / kInfatuatedBy)));
+		if ((s.rng.next() & kInfatuationGoes) == 0) {
+			turn.infatuated[who] = true;
+			told(Halt::Kind::HeldByLove);
+			self.condition &= ~(kBideLock | kBideTurns);  // as full paralysis, it ends Bide
+			return false;
+		}
 	}
 	return true;
 }
