@@ -460,4 +460,19 @@ void stepPhrase(PhraseScreen &screen, input::Actions pressed, const PhraseChoice
 	kHandlers[static_cast<std::size_t>(screen.view.cursor)](screen, pressed, choices);
 }
 
+PhraseLocks phraseLocksOf(const Game &game) {
+	constexpr std::uint16_t kMovesFlag = 0x964;
+	constexpr std::size_t kBitsPerByte = 8;
+	PhraseLocks locks{.greetings = game.phrase().greetings, .trendy = game.phrase().trendy};
+	const auto moves = script::flag(game.scripts(), kMovesFlag);
+	locks.moves = moves && *moves;
+	const auto &seen = game.wild().dexSeen;
+	locks.seen.assign(seen.size() * kBitsPerByte + 1, false);
+	for (std::size_t species = 1; species < locks.seen.size(); ++species) {
+		const unsigned byte = seen[(species - 1) / kBitsPerByte];
+		locks.seen[species] = ((byte >> ((species - 1) % kBitsPerByte)) & 1U) != 0;
+	}
+	return locks;
+}
+
 }  // namespace pt::apps

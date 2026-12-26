@@ -10,15 +10,14 @@ repels and the Escape Rope ([pocket-screen.md](pocket-screen.md)); the mart and 
 ([records-screen.md](records-screen.md)); the save prompt; the starter and nickname screens.
 
 The README counts the screens `script::Screen` names that play draws and serves, but for `Reset`, which is no screen:
-20 of 23. Served: 800's swirl, 782's phrases,
+21 of 23. Served: 800's swirl, 782's phrases,
 579's word and 580's two words (the same screen), 299's autograph, 428's hatch, 176's game clear, 548's
 move-learning screen, 171's boxes in modes 0 and 1 ([boxes](boxes.md)), 170's Town Map to look at
 ([town-map](town-map.md), In play) and 376's two bags, for a mulch and for a berry ([pocket-screen](pocket-screen.md),
 Picking for a script), 541's group name (The group name), 517's Geonet (Geonet), 278's contest record (The contest
 record), 738's scratch cards, 763's scene (The Spear Pillar scene), 634's view from the Vista Lighthouse and 257's
-contest stage ([contest](contest.md)), and 165's interview
-([Command 165](../re/script-commands/100-199.md)). 435's mailbox ([mail.md](mail.md)) is made but
-for writing a letter (O305), and counts once that is in.
+contest stage ([contest](contest.md)), 165's interview
+([Command 165](../re/script-commands/100-199.md)) and 435's mailbox ([mail.md](mail.md)).
 `apps::serveAtOnce` closes the other two in the frame they open: 177's Hall of Fame records (O257) and 169's Ball
 Capsule editor (O306). Neither needs link play or Wi-Fi.
 
@@ -752,8 +751,7 @@ cursor's frame grey. The game's items, in this order: SUMMARY (146), the member'
 moves, in the blue of the male sign, SWITCH (145), ITEM (147; MAIL, 148, for a member that holds one: `likely`) and
 CANCEL (152). An egg's are SUMMARY, SWITCH and CANCEL. In zone 493 there is no SWITCH and no ITEM (`likely`, the
 explainer's reading). Ours shows the items that work: the field moves that play starts from here (not Cut,
-which the game lists too), SWITCH, ITEM and CANCEL; SUMMARY and MAIL are to come (O49), so a member that holds a letter
-has neither ITEM nor MAIL.
+which the game lists too), SWITCH, ITEM or MAIL, and CANCEL; SUMMARY is to come (O49).
 
 Up and Down move round the items, from the first to the last too. B, or A on CANCEL, goes back to the members with
 the cursor on the same one. Every press that does something has sound 0x5DC. A on a move hands it to play, which asks
@@ -778,9 +776,8 @@ goes back to the members with the cursor on the same one.
   A key item cannot be held: bank 7's text 46 (buffer 0 the item), closed without a sound, and the bag stays. B or CLOSE
   BAG goes back to the members.
 
-MAIL, for a holder of a letter, opens READ, TAKE and CANCEL under text 39. READ shows the letter. TAKE asks whether it
-goes to the PC (43): YES sends it there (46); NO or B asks whether the letter may be lost (47), and YES gives the paper
-back to the bag (51). Not built: play's state has no letters (O49).
+MAIL, for a holder of a letter, opens READ, TAKE and CANCEL under text 39, and GIVE of a Mail opens the writing screen:
+[mail.md](mail.md).
 
 `confirmed` by `tools/harness/menu_item.py`, seven cases, each checking its texts, the held items and the bag;
 `field_menu_test` plays the first five. Text speed MID; the frames were not compared.
@@ -1354,6 +1351,6 @@ appears and puts the box a tile up and left of its tile. Play closes the box in 
 
 ## Not done
 
-Eggs' and forms' icons, the status sprites, and SUMMARY and MAIL of a member's menu are not done (O49). A fade
+Eggs' and forms' icons, the status sprites, and SUMMARY of a member's menu are not done (O49). A fade
 is not drawn over the battle or the party screen, and a script stopped by an error after a fade out leaves the screen
 at the colour (O52).

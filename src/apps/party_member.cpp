@@ -23,7 +23,7 @@ std::int32_t slid(std::uint32_t frames) {
 }  // namespace
 
 MemberMenu memberMenuOf(std::uint8_t member, const sim::battle::Battler &b, std::uint16_t zone, bool mail) {
-	MemberMenu out{member, {}, 0, false};
+	MemberMenu out{.member = member};
 	for (const std::uint16_t move : b.moves) {
 		if (const auto use = sim::partyUseOf(move); use && !b.egg) {
 			out.rows.push_back({MemberItem::Move, *use, move});
@@ -31,8 +31,8 @@ MemberMenu memberMenuOf(std::uint8_t member, const sim::battle::Battler &b, std:
 	}
 	if (zone != kNoSwitchZone) {
 		out.rows.push_back({MemberItem::Switch});
-		if (!b.egg && !mail) {
-			out.rows.push_back({MemberItem::Item});
+		if (!b.egg) {
+			out.rows.push_back({mail ? MemberItem::Mail : MemberItem::Item});
 		}
 	}
 	out.rows.push_back({MemberItem::Cancel});
@@ -40,7 +40,11 @@ MemberMenu memberMenuOf(std::uint8_t member, const sim::battle::Battler &b, std:
 }
 
 MemberMenu itemMenuOf(std::uint8_t member) {
-	return {member, {{MemberItem::Give}, {MemberItem::Take}, {MemberItem::Cancel}}, 0, true};
+	return {member, {{MemberItem::Give}, {MemberItem::Take}, {MemberItem::Cancel}}, 0, MemberMenuKind::Item};
+}
+
+MemberMenu mailMenuOf(std::uint8_t member) {
+	return {member, {{MemberItem::Read}, {MemberItem::Take}, {MemberItem::Cancel}}, 0, MemberMenuKind::Mail};
 }
 
 rom::Result<MemberArt> readMemberArt(const fs::Tree &tree, const formats::Font &font) {
@@ -59,7 +63,8 @@ rom::Result<MemberArt> readMemberArt(const fs::Tree &tree, const formats::Font &
 	}
 	const auto words = [&](std::uint16_t entry) { return characters((*bank)[entry]); };
 	return MemberArt{words(kSwitchEntry), words(kItemEntry), words(kGiveEntry), words(kTakeEntry), words(kContestCancelEntry),
-					 words(kWhereEntry), (*bank)[kDoWhatEntry], (*bank)[kDoWhatItemEntry], (*bank)[kNothingHeldEntry],
+					 words(kWhereEntry), words(kMailEntry), words(kReadEntry), (*bank)[kDoWhatEntry], (*bank)[kDoWhatItemEntry],
+					 (*bank)[kDoWhatMailEntry], (*bank)[kNothingHeldEntry],
 					 (*bank)[kTakenEntry], (*bank)[kNoRoomEntry], std::move(*moves)};
 }
 
@@ -71,7 +76,9 @@ const std::vector<std::uint16_t> &wordOf(const MemberArt &art, MemberItem item) 
 	case MemberItem::Move: return kNone;  // its name goes over the empty row, in its own colour
 	case MemberItem::Switch: return art.switches;
 	case MemberItem::Item: return art.item;
+	case MemberItem::Mail: return art.mail;
 	case MemberItem::Give: return art.give;
+	case MemberItem::Read: return art.read;
 	case MemberItem::Take: return art.take;
 	case MemberItem::Cancel: return art.cancel;
 	}
@@ -114,7 +121,10 @@ void drawMemberQuestion(render::Picture &out, const PartyArt &party, const Membe
 	constexpr std::uint32_t kColumn = 2;
 	MessageBuffers buffers;
 	buffers[0] = name;
-	pasteOpaque(out, messagePicture(menu.items ? art.doWhatItem : art.doWhat, 0, party.font, party.box, buffers, {kColumn, kDoWhatColumns}),
+	const formats::Message &question = menu.kind == MemberMenuKind::Item ? art.doWhatItem
+									   : menu.kind == MemberMenuKind::Mail ? art.doWhatMail
+																		   : art.doWhat;
+	pasteOpaque(out, messagePicture(question, 0, party.font, party.box, buffers, {kColumn, kDoWhatColumns}),
 				kMessageBoxAt[0], kMessageBoxAt[1]);
 }
 

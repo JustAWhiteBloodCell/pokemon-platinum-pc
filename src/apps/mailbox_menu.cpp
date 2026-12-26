@@ -69,6 +69,7 @@ std::optional<MailboxStage> MailboxMenu::stage() const {
 void MailboxMenu::takeRows(const Game &game) {
 	rows_.clear();
 	records_.clear();
+	kinds_.clear();
 	const auto &box = game.scripts().mailbox;
 	if (!box) {
 		return;
@@ -76,6 +77,7 @@ void MailboxMenu::takeRows(const Game &game) {
 	for (const std::uint8_t record : sim::mailbox::filled(*box)) {
 		if (const auto mail = formats::mailOf((*box)[record])) {
 			records_.push_back(record);
+			kinds_.push_back(mail->kind);
 			rows_.push_back({mail->name, mail->gender != 0});
 		}
 	}
@@ -114,8 +116,32 @@ void MailboxMenu::backToList() {
 void MailboxMenu::answerErase(bool bagTook) {
 	if (state_) {
 		say(bagTook ? MailboxEntry::InBag : MailboxEntry::BagFull, 0, 1);
-		enter(MailboxStage::Notice);
+		if (state_->stage != MailboxStage::FromParty) {
+			enter(MailboxStage::Notice);
+		}
 	}
+}
+
+std::optional<std::uint8_t> MailboxMenu::rewriting() const {
+	return stage() == MailboxStage::Rewriting ? std::optional(state_->record) : std::nullopt;
+}
+
+// Back from the party screen, or from the paper, which are black by now.
+void MailboxMenu::leaveBlack() {
+	enter(MailboxStage::FromParty);
+	state_->frames = kLetterLeaves;
+}
+
+void MailboxMenu::rewriteDone(std::uint8_t papers) {
+	if (!rewriting()) {
+		return;
+	}
+	if (papers == 0) {
+		mail_.reset();
+	} else {
+		ask_ = EraseMail{state_->record, papers};
+	}
+	leaveBlack();
 }
 
 bool MailboxMenu::step(const fs::Tree &tree, const Game &game, std::size_t glyphs, const MailboxInput &in) {
@@ -142,7 +168,8 @@ bool MailboxMenu::step(const fs::Tree &tree, const Game &game, std::size_t glyph
 	takeRows(game);
 	// The letter picked is gone in a state loaded since: the list again.
 	const bool about = state_->stage != MailboxStage::List && state_->stage != MailboxStage::Notice &&
-					   state_->stage != MailboxStage::FromParty && !state_->given;
+					   state_->stage != MailboxStage::FromParty && !state_->given &&
+					   state_->stage != MailboxStage::Rewriting;
 	if ((about && !std::ranges::contains(records_, state_->record)) || state_->cursor > rows_.size()) {
 		backToList();
 	}
@@ -170,6 +197,8 @@ bool MailboxMenu::step(const fs::Tree &tree, const Game &game, std::size_t glyph
 	case MailboxStage::FromParty:
 		stepFade(in);
 		break;
+	case MailboxStage::Rewriting:
+		return false;  // the menus' GIVE has the frame
 	}
 	return true;
 }
@@ -201,7 +230,7 @@ void MailboxMenu::stepList(const MailboxInput &in) {
 	} else if (confirm) {
 		s.record = records_[s.cursor];
 		s.menu = 0;
-		mail_ = formats::Mail{.name = rows_[s.cursor].name};
+		mail_ = formats::Mail{.kind = kinds_[s.cursor], .name = rows_[s.cursor].name};
 		say(MailboxEntry::Which, 0, in.letterFrames);
 		enter(MailboxStage::Menu);
 	}
@@ -246,6 +275,7 @@ void MailboxMenu::stepMenu(const Game &game, const fs::Tree &tree, const Mailbox
 	} else if (confirm && s.menu == kMenuGive) {
 		s.party = 0;
 		s.partyFrames = 0;
+		s.rewrites = false;
 		enter(MailboxStage::ToParty);
 	} else if (confirm) {
 		backToList();
@@ -305,9 +335,11 @@ void MailboxMenu::answer(bool yes, const MailboxInput &in) {
 		enter(MailboxStage::HoldIt);
 	} else if (state_->stage == MailboxStage::EraseIt) {
 		backToList();
+	} else if (yes) {
+		paperItem_ = sim::mailbox::paperOf(mail_->kind);
+		state_->rewrites = true;
+		enter(MailboxStage::ToParty);
 	} else {
-		// NO; and YES too, until there is a screen to write on (O305): the paper goes to the bag, as when that screen is
-		// left without a letter.
 		ask_ = EraseMail{state_->record};
 	}
 }
@@ -364,7 +396,9 @@ void MailboxMenu::stepFade(const MailboxInput &in) {
 	case MailboxStage::ToLetter:
 	case MailboxStage::ToParty:
 		if (s.frames >= kFadeFrames + kBlackBeforeLetter) {
-			enter(s.stage == MailboxStage::ToLetter ? MailboxStage::Letter : MailboxStage::Party);
+			enter(s.stage == MailboxStage::ToLetter ? MailboxStage::Letter
+				  : s.rewrites						? MailboxStage::Rewriting
+													: MailboxStage::Party);
 		}
 		return;
 	case MailboxStage::Letter: {
@@ -397,6 +431,8 @@ std::uint8_t MailboxMenu::black() const {
 	}
 	const std::uint16_t frames = state_->frames;
 	switch (state_->stage) {
+	case MailboxStage::Rewriting:
+		return kBlendFull;  // until the menus' party screen shows
 	case MailboxStage::ToLetter:
 	case MailboxStage::ToParty:
 		return frames < kStepFrames ? std::uint8_t{0} : outLevel(static_cast<std::uint16_t>(frames - kStepFrames));
@@ -486,27 +522,20 @@ rom::Result<void> FieldMenus::mailboxOverlay(render::Renderer &renderer) {
 													   bagLettersShown(party->print));
 			pasteOpaque(shown, box, kMessageBoxAt[0], kMessageBoxAt[1]);
 		}
-		if (auto kept = keep(renderer, mailTexture_, shown); !kept) {
+		if (auto kept = keep(renderer, mail_.texture, shown); !kept) {
 			return kept;
 		}
 		mailbox_.redraw();
-	} else if (mailbox_.changed() || !mailTexture_) {
+		mail_.screen.redraw();
+	} else if (mailbox_.changed() || !mail_.texture) {
 		const MailboxMenu::Look look{&menu_, &text_, &font_, &phraseArt_, &partyArt_.iconColors, &yes_, &no_};
-		if (auto kept = keep(renderer, mailTexture_, mailbox_.picture(look)); !kept) {
+		if (auto kept = keep(renderer, mail_.texture, mailbox_.picture(look)); !kept) {
 			return kept;
 		}
+		mail_.screen.redraw();
 	}
-	whole(mailTexture_);
-	if (const std::uint8_t black = mailbox_.black(); black > 0) {
-		if (mailBlackDrawn_ != black || !mailBlackTexture_) {
-			if (auto kept = keep(renderer, mailBlackTexture_, fadePicture(false, black)); !kept) {
-				return kept;
-			}
-			mailBlackDrawn_ = black;
-		}
-		whole(mailBlackTexture_);
-	}
-	return {};
+	whole(mail_.texture);
+	return mailBlack(renderer, mailbox_.black());
 }
 
 }  // namespace pt::apps

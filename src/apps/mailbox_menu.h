@@ -18,15 +18,16 @@ class Game;
 
 // List: the letters. Menu: what to do with one, once its question is printed. ToLetter, Letter and FromLetter: READ, from
 // the fade out to the fade in. EraseIt and HoldIt: ERASE's two questions. Notice: a message until A or B. ToParty, Party,
-// PartySays and FromParty: GIVE, its party screen between the fades, and what it says once a member is picked.
+// PartySays and FromParty: GIVE, its party screen between the fades, and what it says once a member is picked. Rewriting:
+// HoldIt's YES, while the menus' own GIVE has the party screen and the new letter (mail_menus.cpp).
 enum class MailboxStage : std::uint8_t {
-	List, Menu, EraseIt, HoldIt, Notice, ToLetter, Letter, FromLetter, ToParty, Party, PartySays, FromParty
+	List, Menu, EraseIt, HoldIt, Notice, ToLetter, Letter, FromLetter, ToParty, Party, PartySays, FromParty, Rewriting
 };
 
 // What the menu asks of the game, once each: a letter erased (answerErase says what became of its paper), a letter
 // given to a party member, or the screen closed.
 struct EraseMail {
-	std::uint8_t record = 0;
+	std::uint8_t record = 0, papers = 1;
 };
 struct GiveMail {
 	std::uint8_t record = 0, member = 0;
@@ -58,6 +59,11 @@ public:
 	[[nodiscard]] std::optional<rom::Error> takeError();
 	[[nodiscard]] std::optional<MailboxAsk> takeAsk();
 	void answerErase(bool bagTook);
+	// The record whose paper is being given again, and that paper; and the end of it: no `papers` for the bag, as a new
+	// letter is given, or else the letter is erased as for NO.
+	[[nodiscard]] std::optional<std::uint8_t> rewriting() const;
+	[[nodiscard]] std::uint16_t paper() const { return paperItem_; }
+	void rewriteDone(std::uint8_t papers);
 
 	[[nodiscard]] bool open() const { return state_.has_value(); }
 	[[nodiscard]] std::optional<MailboxStage> stage() const;
@@ -95,6 +101,7 @@ private:
 		std::uint8_t party = 0;    // the party screen's cursor
 		std::uint16_t partyFrames = 0;
 		bool given = false;        // PartySays: the member holds the letter now
+		bool rewrites = false;     // ToParty: for Rewriting
 		MailboxEntry entry = MailboxEntry::Which;  // the text in the box
 		BagPrinting print;
 		bool operator==(const State &) const = default;
@@ -102,6 +109,7 @@ private:
 	rom::Result<void> read(const fs::Tree &tree, std::size_t glyphs);
 	void takeRows(const Game &game);
 	void enter(MailboxStage stage);
+	void leaveBlack();
 	void say(MailboxEntry entry, std::uint16_t page, std::uint8_t each);
 	void backToList();
 	[[nodiscard]] MessageBuffers buffers() const;
@@ -116,13 +124,14 @@ private:
 	std::vector<std::uint16_t> prompt_;
 	formats::Message given_, refusal_;
 	std::optional<State> state_, drawn_;
-	std::vector<std::uint8_t> records_;  // the filled ones
+	std::vector<std::uint8_t> records_, kinds_;  // the filled ones, and their papers
 	std::vector<MailboxRow> rows_, rowsDrawn_;
 	std::optional<formats::Mail> mail_;  // the letter picked
 	std::optional<PaperArt> paper_;
 	std::array<std::optional<formats::g2d::Tiles>, formats::kMailIcons> icons_{};
 	std::optional<MailboxAsk> ask_;
 	std::optional<rom::Error> error_;
+	std::uint16_t paperItem_ = 0;  // Rewriting's
 	bool closed_ = false;  // the list has gone; the script's screen is still open
 	std::uint8_t closing_ = 0;  // the frames until it is asked to close
 };

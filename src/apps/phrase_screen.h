@@ -46,6 +46,10 @@ struct PhraseChoices {
 [[nodiscard]] PhraseChoices phraseChoices(const PhraseArt &art, std::uint16_t sentence, const PhraseLocks &locks,
 										  std::size_t sentenceKind = kPhraseKind);
 
+// What locks the words in `game`: section 34's bits, event flag 0x964 for the moves and the species seen
+// (field-menus.md, The phrase screen).
+[[nodiscard]] PhraseLocks phraseLocksOf(const Game &game);
+
 // How the screen ended: CONFIRM chose the phrase, or the player left it as it was.
 enum class PhraseEnd : std::uint8_t { Open, Confirmed, Quit };
 

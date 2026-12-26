@@ -233,7 +233,7 @@ void memberItems(const rom::Image &image) {
 	const auto itemMenu = [&](std::uint8_t member) {
 		PT_CHECK(menus->party() == member);
 		steps({Action::Confirm, Action::Up, Action::Up, Action::Confirm});  // CANCEL, then ITEM
-		PT_CHECK(menus->memberMenu() && menus->memberMenu()->items && menus->memberMenu()->rows.size() == 3);
+		PT_CHECK(menus->memberMenu() && menus->memberMenu()->kind == apps::MemberMenuKind::Item && menus->memberMenu()->rows.size() == 3);
 	};
 	const auto take = [&](std::uint8_t member, apps::Taking answer) {
 		itemMenu(member);

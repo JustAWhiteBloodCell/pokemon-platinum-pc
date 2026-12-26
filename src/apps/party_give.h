@@ -43,20 +43,24 @@ struct Give {
 	BagPrinting print;
 	std::uint8_t cursor = 0;            // YES 0, NO 1
 	bool fromMember = false;            // ITEM's GIVE: it ends on the party screen
+	bool mail = false;                  // a paper: its letter is written first (docs/design/mail.md)
+	std::optional<std::uint8_t> record;  // the mailbox's record whose paper it is; none: from the bag
 	std::vector<std::uint16_t> sounds;  // asked for by the last step
 	bool operator==(const Give &) const = default;
 };
 // YES/NO opens kGiveYesNoAfter frames after the question is done (L after its last letter).
 inline constexpr std::uint8_t kGiveYesNoAfter = 3;
 // What a step ends in: back to the bag, or the item given to the member now (play takes it from the bag and puts the
-// member's old item back).
-enum class GiveEnd : std::uint8_t { Back, Given };
+// member's old item back), or a letter to write before that.
+enum class GiveEnd : std::uint8_t { Back, Given, Write };
 
 // The member at the cursor picked, holding `held` (`mail`: Mail): plays kPocketChoiceSound and prints the answer (the
 // item is given), the question when it holds an item, or kMailHeldEntry when it holds Mail.
 [[nodiscard]] std::optional<GiveEnd> pickForGive(Give &give, const GiveArt &art, const ItemMenuArt &items,
 												 std::uint8_t member, std::uint16_t held, bool mail,
 												 std::vector<std::uint16_t> name, std::uint8_t each);
+// The letter is written and given: the answer prints.
+void answerWritten(Give &give, const GiveArt &art, const ItemMenuArt &items, std::uint8_t each);
 // The buffers of the stage's message.
 [[nodiscard]] MessageBuffers giveBuffers(const GiveArt &art, const ItemMenuArt &items, const Give &give);
 // One frame after the pick. Holding: a printed page waits for A or B (kPageSound), the last opens YES/NO. Switching:

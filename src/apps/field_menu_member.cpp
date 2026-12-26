@@ -7,6 +7,7 @@
 
 #include "apps/menu_draw.h"
 #include "apps/pointing.h"
+#include "sim/mailbox.h"
 
 namespace pt::apps {
 
@@ -34,13 +35,16 @@ void FieldMenus::giveFromMember(const Game &game, std::uint16_t item) {
 		return;  // the bag stays, as for a choice not done
 	}
 	const formats::item::Item &record = itemMenuArt_->records[item];
-	if (record.pocket() == static_cast<std::uint8_t>(formats::Pocket::mail)) {
-		return;  // giving Mail opens the mail writer: not done
-	}
 	if ((record.flags & kItemNoGive) != 0) {
 		if (auto message = messageOf({kBagBank, kNotHeldEntry})) {
 			bagMessage_ = BagMessage{std::move(*message), characters(pocketArt_.names.at(item)), true, std::nullopt, true};
 		}
+		return;
+	}
+	const bool mail = sim::mailbox::kindOf(item).has_value();
+	if (mail && game.wild().party.at(*bagFor_).item == 0) {
+		mail_.paper = item;
+		writeLetter(game, *bagFor_, item);  // straight from the bag; stepLetter goes on
 		return;
 	}
 	const std::uint8_t member = *std::exchange(bagFor_, std::nullopt);
@@ -49,6 +53,7 @@ void FieldMenus::giveFromMember(const Game &game, std::uint16_t item) {
 	give_ = Give{};
 	give_->item = item;
 	give_->fromMember = true;
+	give_->mail = mail;
 	const std::uint16_t held = game.wild().party.at(member).item;
 	const auto &shown = members_.at(member);
 	if (pickForGive(*give_, *giveArt_, *itemMenuArt_, member, held, shown && shown->held == HeldMark::Mail,
@@ -60,6 +65,11 @@ void FieldMenus::giveFromMember(const Game &game, std::uint16_t item) {
 
 bool FieldMenus::stepMemberMenu(const Game &game, const input::Actions &pressed) {
 	using input::Action;
+	if (mail_.take) {
+		++partyFrames_;
+		stepTakeLetter(game, pressed);
+		return true;
+	}
 	if (take_) {
 		++partyFrames_;
 		if (stepTake(*take_, pointing::goesOn(pressed, pointer_), letterFrames_)) {
@@ -125,6 +135,10 @@ bool FieldMenus::stepMemberMenu(const Game &game, const input::Actions &pressed)
 		memberMenu_.reset();
 	} else if (confirm && row.item == MemberItem::Item) {
 		memberMenu_ = itemMenuOf(m.member);
+	} else if (confirm && row.item == MemberItem::Mail) {
+		memberMenu_ = mailMenuOf(m.member);
+	} else if (confirm && m.kind == MemberMenuKind::Mail) {
+		mailOfMember(game, m.member, row.item);
 	} else if (confirm && row.item == MemberItem::Take) {
 		const std::uint8_t member = m.member;
 		memberMenu_.reset();

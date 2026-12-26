@@ -568,7 +568,7 @@ target_compile_definitions(field_match_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURC
 add_test(NAME field_match COMMAND field_match_test)
 add_executable(play_test tests/play_test.cpp tests/play_movers_test.cpp tests/play_battle_test.cpp tests/play_berries_test.cpp tests/play_field_test.cpp tests/play_passage_test.cpp tests/play_companion_test.cpp
 	tests/play_saves_test.cpp
-	tests/play_screens_test.cpp tests/play_day_care_test.cpp tests/play_scripts_test.cpp tests/play_served_test.cpp tests/play_interview_test.cpp tests/play_mail_test.cpp tests/play_talk_test.cpp tests/play_distortion_test.cpp
+	tests/play_screens_test.cpp tests/play_day_care_test.cpp tests/play_scripts_test.cpp tests/play_served_test.cpp tests/play_interview_test.cpp tests/play_mail_test.cpp tests/play_letters_test.cpp tests/play_talk_test.cpp tests/play_distortion_test.cpp
 	tests/play_map_block_test.cpp tests/play_boxes_test.cpp tests/play_frontier_test.cpp tests/play_drop_test.cpp tests/play_radar_test.cpp
 	tests/play_grass_test.cpp tests/play_shadow_test.cpp tests/play_dark_test.cpp
 	tests/play_prints_test.cpp tests/play_traces_test.cpp tests/play_center_test.cpp tests/play_sail_test.cpp tests/play_colors_test.cpp)
@@ -616,7 +616,7 @@ target_link_libraries(pt_town_map PUBLIC pt_menu_draw pt_play_core pt_input)
 add_executable(town_map_test tests/town_map_test.cpp)
 target_link_libraries(town_map_test PRIVATE pt_town_map)
 add_test(NAME town_map COMMAND town_map_test)
-add_library(pt_field_menu STATIC src/apps/mailbox_menu.cpp src/apps/mailbox_view.cpp
+add_library(pt_field_menu STATIC src/apps/mailbox_menu.cpp src/apps/mailbox_view.cpp src/apps/mail_writer.cpp src/apps/mail_take.cpp src/apps/mail_menus.cpp
 	src/apps/pointing_script.cpp src/apps/field_menu.cpp src/apps/field_menu_items.cpp src/apps/field_menu_overlays.cpp src/apps/field_menu_step.cpp src/apps/field_menu_geonet.cpp src/apps/field_menu_record.cpp src/apps/field_menu_legend.cpp src/apps/legend_shot.cpp src/apps/field_menu_scratch.cpp
 	src/apps/field_menu_windows.cpp src/apps/hatch_screen.cpp src/apps/move_learn_screen.cpp src/apps/move_learn_view.cpp src/apps/contest_screen.cpp src/apps/contest_view.cpp src/apps/field_menu_contest.cpp src/apps/field_menu_team.cpp src/apps/fame_screen.cpp src/apps/fame_screen_save.cpp src/apps/credits_screen.cpp src/apps/party_screen.cpp src/apps/party_screen_contest.cpp src/apps/party_screen_team.cpp src/apps/party_give.cpp src/apps/party_member.cpp src/apps/field_menu_member.cpp
 						  src/apps/party_medicine.cpp src/apps/party_machine.cpp src/apps/box_view.cpp)

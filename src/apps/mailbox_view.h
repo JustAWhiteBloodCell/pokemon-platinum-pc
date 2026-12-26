@@ -76,4 +76,24 @@ struct LetterLook {
 };
 [[nodiscard]] render::Picture letterPicture(const LetterLook &look, const formats::Mail &mail);
 
+// The writing screen (docs/design/mail.md, Writing a letter): a plate for each phrase, and CONFIRM's and CANCEL's.
+inline constexpr std::size_t kWriterPlates = formats::kMailPhrases + 2, kConfirmPlate = formats::kMailPhrases,
+							 kCancelPlate = kConfirmPlate + 1;
+// mail_gra.narc member 36: the plates' screen, over any paper's tiles; and bank 409's texts.
+inline constexpr std::uint16_t kWriterBank = 409;
+enum class WriterEntry : std::uint8_t { Confirm, Cancel, NothingWritten, StopGiving, Count };
+struct WriterArt {
+	formats::g2d::Screen plates;
+	std::vector<formats::Message> texts;
+	[[nodiscard]] const formats::Message &text(WriterEntry entry) const { return texts.at(static_cast<std::size_t>(entry)); }
+};
+[[nodiscard]] rom::Result<WriterArt> readWriterArt(const fs::Tree &tree, std::size_t glyphs);
+// The plate under a pixel; none off them.
+[[nodiscard]] std::optional<std::size_t> writerPlateAt(std::array<int, 2> pixel);
+// A plate's grey: at rest, and at its brightest under the cursor.
+inline constexpr std::uint8_t kPlateRest = 16, kPlateBright = 28;
+// The paper with its plates over it, `chosen` in `level`'s grey and the others at rest, and the phrases written.
+[[nodiscard]] render::Picture writerPicture(const LetterLook &look, const WriterArt &art, const formats::Mail &mail,
+											std::size_t chosen, std::uint8_t level);
+
 }  // namespace pt::apps

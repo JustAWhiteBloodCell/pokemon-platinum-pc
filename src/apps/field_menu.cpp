@@ -398,7 +398,7 @@ void FieldMenus::forget() {
 	scriptMenuDrawn_.reset();
 	boardDrawn_.reset();
 	for (auto *texture : {&autographTexture_, &boxTexture_, &contestTexture_, &fameTexture_, &floorTexture_,
-						  &geonetTexture_, &hatchTexture_, &learnTexture_, &legendTexture_, &mailTexture_, &mailBlackTexture_, &phraseTexture_, &recordTexture_, &scratchTexture_,
+						  &geonetTexture_, &hatchTexture_, &learnTexture_, &legendTexture_, &mail_.texture, &mail_.black, &phraseTexture_, &recordTexture_, &scratchTexture_,
 						  &tutorCosts_}) {
 		texture->reset();
 	}
@@ -465,8 +465,13 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 			}
 		}
 	}
+	if (const auto written = menus.letters().takeWritten()) {
+		failed(game.writeMail(*written));
+	}
 	if (const MemberAsks asks = menus.takeMemberAsks(); asks.taken) {
 		failed(game.takeItem(*asks.taken));
+	} else if (asks.mailed) {
+		failed(game.sendMail(*asks.mailed));
 	} else if (asks.switched) {
 		failed(game.swapMembers(asks.switched->first, asks.switched->second));
 	}
@@ -520,7 +525,7 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 	}
 	if (const auto asked = menus.mailbox().takeAsk()) {
 		if (const auto *erase = std::get_if<EraseMail>(&*asked)) {
-			const auto kept = game.eraseMail(erase->record);
+			const auto kept = game.eraseMail(erase->record, erase->papers);
 			failed(kept.transform([](bool) {}));
 			menus.mailbox().answerErase(kept.value_or(false));
 		} else if (const auto *give = std::get_if<GiveMail>(&*asked)) {

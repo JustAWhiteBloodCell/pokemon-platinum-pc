@@ -95,6 +95,9 @@ rom::Result<std::span<const PlayDrawing::Overlay>> FieldMenus::overlays(render::
 	if (auto under = menuOverlays(renderer, scripts, box); !under) {
 		return std::unexpected(under.error());
 	}
+	if (auto letter = letterOverlay(renderer); !letter) {
+		return std::unexpected(letter.error());
+	}
 	if (cover && cover->dark > 0) {
 		if (coverDrawn_ != cover->dark || !coverTexture_) {
 			if (auto kept = keep(renderer, coverTexture_, fadePicture(false, cover->dark)); !kept) {
@@ -234,7 +237,10 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 	if (scratch_.screen()) {
 		return scratchOverlay(renderer);
 	}
-	if (mailbox_.open()) {
+	if (mail_.screen.covers()) {
+		return {};  // letterOverlay draws it
+	}
+	if (mailbox_.open() && !(mailbox_.rewriting() && give_)) {
 		return mailboxOverlay(renderer);
 	}
 	if (geonet_ && geonetArt_) {
@@ -432,7 +438,7 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 			contestArt_ = std::move(*art);
 		}
 		const MemberShown membersNow{
-			memberMenu_ ? std::optional(std::pair{memberMenu_->member, memberMenu_->items}) : std::nullopt, switch_, take_};
+			memberMenu_ ? std::optional(std::pair{memberMenu_->member, memberMenu_->kind}) : std::nullopt, switch_, take_, mail_.take};
 		if (!partyDrawn_ || std::get<0>(*partyDrawn_) != *partyCursor_ || std::get<1>(*partyDrawn_) != shown ||
 			std::get<2>(*partyDrawn_) != frames || std::get<3>(*partyDrawn_) != give_ ||
 			std::get<4>(*partyDrawn_) != medicine_ || std::get<5>(*partyDrawn_) != teach_ || contestDrawn_ != contestMenu_ ||
@@ -445,7 +451,7 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 																				   : nullptr;
 			const bool picked = (give_ && give_->stage != GiveStage::Choosing) ||
 								(medicine_ && medicine_->stage != MedicineStage::Choosing) ||
-								(teach_ && teach_->stage > TeachStage::Choosing) || contestMenu_ || memberMenu_ || take_ ||
+								(teach_ && teach_->stage > TeachStage::Choosing) || contestMenu_ || memberMenu_ || take_ || mail_.take ||
 								(team_ && team_->menu);
 			std::optional<PartyChange> change;
 			if (switch_) {
@@ -484,6 +490,9 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 			}
 			if (take_) {
 				drawTake(picture, partyArt_, memberArt_, *take_);
+			}
+			if (mail_.take && mail_.takeArt && itemMenuArt_) {
+				drawMailTake(picture, partyArt_, *itemMenuArt_, *mail_.takeArt, *mail_.take);
 			}
 			membersDrawn_ = membersNow;
 			contestDrawn_ = contestMenu_;

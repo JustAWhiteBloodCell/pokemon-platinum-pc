@@ -25,22 +25,7 @@ void noteLetter(std::vector<formats::HeldMail> &letters, std::span<const battle:
 
 }  // namespace
 
-formats::MailRecord emptyRecord() {
-	// The writer's language and game stay (saves.md, The mailbox); the name, the icons and the words are the end mark.
-	constexpr std::uint8_t kLanguage = 2, kGame = 12, kNone = 0xFF;
-	constexpr std::size_t kLanguageAt = 5, kGameAt = 6, kNameAt = 8, kFormsAt = 0x1E, kPhrasesAt = 0x20;
-	constexpr std::size_t kPhraseBytes = 8, kSentenceAt = 2;
-	formats::MailRecord out{};
-	std::fill(out.begin() + kNameAt, out.end(), kNone);
-	out[kLanguageAt] = kLanguage;
-	out[kGameAt] = kGame;
-	out[formats::mailKindAt] = kNone;
-	out[kFormsAt] = out[kFormsAt + 1] = 0;
-	for (std::size_t at = kPhrasesAt; at < out.size(); at += kPhraseBytes) {
-		out[at + kSentenceAt] = out[at + kSentenceAt + 1] = 0;
-	}
-	return out;
-}
+formats::MailRecord emptyRecord() { return formats::emptyMail(); }
 
 formats::Mailbox emptyBox() {
 	formats::Mailbox out;
@@ -64,22 +49,27 @@ std::vector<std::uint8_t> filled(const formats::Mailbox &box) {
 	return out;
 }
 
-rom::Result<bool> toBag(formats::Mailbox &box, std::size_t record, bag::Bag &bag, std::span<const std::uint8_t> pockets) {
+rom::Result<bool> toBag(formats::Mailbox &box, std::size_t record, bag::Bag &bag, std::span<const std::uint8_t> pockets,
+						std::uint8_t papers) {
 	const auto kind = kindAt(box, record);
 	if (!kind) {
 		return std::unexpected(kind.error());
 	}
-	const auto room = bag::room(bag, pockets, paperOf(*kind), 1);
-	if (!room) {
-		return std::unexpected(rom::Error{"the mailbox: " + room.error().message});
-	}
-	if (*room) {
-		if (auto added = bag::add(bag, pockets, paperOf(*kind), 1); !added) {
-			return std::unexpected(rom::Error{"the mailbox: " + added.error().message});
+	bool took = false;
+	for (std::uint8_t n = 0; n < papers; ++n) {
+		const auto room = bag::room(bag, pockets, paperOf(*kind), 1);
+		if (!room) {
+			return std::unexpected(rom::Error{"the mailbox: " + room.error().message});
 		}
+		if (*room) {
+			if (auto added = bag::add(bag, pockets, paperOf(*kind), 1); !added) {
+				return std::unexpected(rom::Error{"the mailbox: " + added.error().message});
+			}
+		}
+		took = *room;
 	}
 	box[record] = emptyRecord();
-	return *room;
+	return took;
 }
 
 rom::Result<void> give(formats::Mailbox &box, std::size_t record, std::span<battle::Battler> party, std::size_t member,
@@ -103,9 +93,58 @@ void letterGone(std::vector<formats::HeldMail> &letters, std::span<const battle:
 	}
 }
 
+void hold(std::vector<formats::HeldMail> &letters, std::span<const battle::Battler> party, std::size_t member,
+		  const formats::MailRecord &letter) {
+	if (member < party.size()) {
+		noteLetter(letters, party, party[member].personality, letter);
+	}
+}
+
+std::optional<formats::MailRecord> letterOf(std::span<const formats::HeldMail> letters, const battle::Battler &holder) {
+	const auto kind = kindOf(holder.item);
+	if (!kind) {
+		return std::nullopt;
+	}
+	const auto kept = std::ranges::find(letters, holder.personality, &formats::HeldMail::personality);
+	if (kept != letters.end() && kept->record[formats::mailKindAt] == *kind) {
+		return kept->record;
+	}
+	formats::MailRecord bare = emptyRecord();
+	bare[formats::mailKindAt] = *kind;
+	return bare;
+}
+
+rom::Result<bool> toBox(formats::Mailbox &box, std::span<battle::Battler> party, std::size_t member,
+						std::vector<formats::HeldMail> &letters) {
+	const auto letter = member < party.size() ? letterOf(letters, party[member]) : std::nullopt;
+	if (!letter) {
+		return std::unexpected(rom::Error{std::format("the mailbox: party member {} holds no letter", member)});
+	}
+	const auto free = std::ranges::find_if_not(box, formats::holdsMail);
+	if (free == box.end()) {
+		return false;
+	}
+	*free = *letter;
+	party[member].item = 0;
+	letterGone(letters, party, member);
+	return true;
+}
+
 formats::MailRecord heldRecord(const formats::HeldMail &letter, std::uint16_t item) {
 	const bool held = formats::holdsMail(letter.record) && item == paperOf(letter.record[formats::mailKindAt]);
 	return held ? letter.record : emptyRecord();
+}
+
+std::vector<formats::HeldMail> startLetters(std::span<const formats::PartyMember> party) {
+	std::vector<formats::HeldMail> out;
+	for (const formats::PartyMember &m : party.first(std::min(party.size(), formats::kMostHeldMails))) {
+		formats::HeldMail letter{.personality = m.personality};
+		std::copy_n(m.battle.begin() + formats::kHeldMailAt, letter.record.size(), letter.record.begin());
+		if (kindOf(m.item()) && formats::holdsMail(heldRecord(letter, m.item()))) {
+			out.push_back(letter);
+		}
+	}
+	return out;
 }
 
 }  // namespace pt::sim::mailbox

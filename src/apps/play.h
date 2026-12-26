@@ -256,9 +256,13 @@ public:
 	[[nodiscard]] rom::Result<void> takeItem(std::uint8_t member);
 	// 435's mailbox while its screen is open (docs/design/mail.md): record `record`'s letter is erased and its paper goes to
 	// the bag (whether it had room), or goes to party member `member`; and the screen closes.
-	[[nodiscard]] rom::Result<bool> eraseMail(std::uint8_t record);
+	[[nodiscard]] rom::Result<bool> eraseMail(std::uint8_t record, std::uint8_t papers = 1);
 	[[nodiscard]] rom::Result<void> giveMail(std::uint8_t record, std::uint8_t member);
 	[[nodiscard]] rom::Result<void> closeMailbox();
+	// A letter written for a party member, whose paper it holds from now on (its old item goes to the bag): the paper
+	// comes out of the bag, or out of the mailbox's record, which is emptied. And a member's letter sent to the mailbox.
+	[[nodiscard]] rom::Result<void> writeMail(const WrittenMail &written);
+	[[nodiscard]] rom::Result<void> sendMail(std::uint8_t member);
 	// SWITCH (field-menus.md, Switching two members): two party members change places. Refused while a battle or an
 	// evolution is on or a move waits to be learnt, as these name members by their place.
 	[[nodiscard]] rom::Result<void> swapMembers(std::uint8_t one, std::uint8_t other);

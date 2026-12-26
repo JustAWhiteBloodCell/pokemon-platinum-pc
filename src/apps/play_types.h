@@ -21,6 +21,7 @@
 #include "formats/event.h"
 #include "formats/save.h"
 #include "formats/g2d.h"
+#include "formats/mail.h"
 #include "formats/text.h"
 #include "formats/trade.h"
 #include "fs/tree.h"
@@ -205,6 +206,12 @@ using PoffinCase = std::array<std::uint8_t, formats::kPoffinCaseBytes>;
 [[nodiscard]] rom::Result<void> takeTreeChanges(Garden &g, script::ScriptState &scripts,
 												std::optional<std::uint16_t> patch,
 												const formats::berries::GrowthTable &growth);
+// A letter written for party member `member` (docs/design/mail.md): on the paper of the mailbox's `record`, or on one from the bag.
+struct WrittenMail {
+	std::uint8_t member = 0;
+	formats::Mail mail;
+	std::optional<std::uint8_t> record;
+};
 // A party member's ball and egg place, from its catch in `caught` or else its entry in `saved` (by personality); 0
 // for each where neither has it.
 struct MemberOrigin {

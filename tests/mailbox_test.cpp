@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <vector>
 
+#include "apps/mail_writer.h"
 #include "apps/mailbox_view.h"
 #include "formats/mail.h"
 #include "rom_fixture.h"
@@ -79,6 +80,10 @@ void toBag() {
 	}
 	const sim::bag::Bag full = bag;
 	PT_CHECK(mailbox::toBag(box, 2, bag, pockets) == false && bag == full && mailbox::filled(box).empty());
+	// Two, for a letter stopped after the switch.
+	box[0] = letter();
+	bag = {};
+	PT_CHECK(mailbox::toBag(box, 0, bag, pockets, 2) == true && bag[static_cast<std::size_t>(formats::Pocket::mail)][0].count == 2);
 }
 
 void give() {
@@ -106,6 +111,75 @@ void give() {
 	PT_CHECK(letters.size() == 2 && letters[0].personality == 7 && letters[1].personality == 8);
 	mailbox::letterGone(letters, party, party.size());
 	PT_CHECK(letters.size() == 2);
+}
+
+void written() {
+	formats::Mail mail{.kind = 3, .gender = 1, .name = {0x12B, 0x12C}};
+	mail.icons = {formats::MailIcon{539, 0}, formats::MailIcon{486, 0, 1}, formats::MailIcon{26, 2, 2}};
+	mail.phrases[1] = {3, 7, {1155, formats::kNoMailWord}};
+	const formats::MailRecord r = formats::recordOf(mail, 0x89ABCDEF);
+	PT_CHECK(formats::mailOf(r) == mail && r[0] == 0xEF && r[3] == 0x89 && r[5] == 2 && r[6] == 12);
+	// The forms, five bits each (docs/design/mail.md, A letter's bytes); an unused phrase's sentence is 0.
+	PT_CHECK(r[0x1E] == 0x20 && r[0x1F] == 0x08 && r[0x20] == 0xFF && r[0x22] == 0 && r[0x2A] == 7);
+	// A name of eight letters has no room for its end mark: seven are kept.
+	mail.name.assign(8, 0x130);
+	PT_CHECK(formats::mailOf(formats::recordOf(mail, 0))->name.size() == 7);
+}
+
+void icons() {
+	std::vector<std::uint8_t> rows(540, 0);
+	rows[494] = 1;	// the egg's
+	const auto icon = [&](std::uint16_t species, std::uint8_t form, bool egg = false) {
+		sim::battle::Battler b;
+		b.species = species;
+		b.form = form;
+		b.egg = egg;
+		return apps::mailIconOf(b, rows);
+	};
+	using formats::MailIcon;
+	// As the game's letters have them.
+	PT_CHECK((icon(387, 0) == MailIcon{394, 0} && icon(387, 0, true) == MailIcon{501, 1} && icon(201, 5) == MailIcon{511, 0}));
+	PT_CHECK((icon(386, 1) == MailIcon{503, 0} && icon(386, 3) == MailIcon{505, 0} && icon(412, 0) == MailIcon{419, 0}));
+	PT_CHECK((icon(412, 2) == MailIcon{535, 0} && icon(413, 1) == MailIcon{536, 0} && icon(422, 1) == MailIcon{538, 0}));
+	PT_CHECK((icon(423, 1) == MailIcon{539, 0} && icon(479, 5) == MailIcon{486, 0, 5} && icon(487, 1) == MailIcon{494, 0, 1}));
+	PT_CHECK((icon(492, 1) == MailIcon{499, 0, 1} && icon(386, 9) == MailIcon{393, 0}));
+	std::vector<sim::battle::Battler> party(4);
+	const auto last = apps::mailIconsFrom(party, 3, rows), second = apps::mailIconsFrom(party, 1, rows);
+	PT_CHECK(last[0] && !last[1] && !last[2] && second[2]);
+}
+
+void taken() {
+	std::vector<sim::battle::Battler> party(2);
+	party[0].personality = 7;
+	party[1].personality = 8;
+	party[1].item = kPotion;
+	std::vector<formats::HeldMail> letters;
+	PT_CHECK(!mailbox::letterOf(letters, party[1]));
+	party[0].item = kPaper;	 // a paper without words
+	PT_CHECK(mailbox::letterOf(letters, party[0]) && (*mailbox::letterOf(letters, party[0]))[formats::mailKindAt] == kKind);
+	mailbox::hold(letters, party, 0, letter());
+	PT_CHECK(mailbox::letterOf(letters, party[0]) == letter());
+	formats::Mailbox box;
+	box.fill(letter(0));
+	PT_CHECK(mailbox::toBox(box, party, 0, letters) == false && party[0].item == kPaper);
+	box[6] = mailbox::emptyRecord();
+	PT_CHECK(!mailbox::toBox(box, party, 1, letters) && !mailbox::toBox(box, party, 2, letters));
+	PT_CHECK(mailbox::toBox(box, party, 0, letters) == true && box[6] == letter() && party[0].item == 0);
+	PT_CHECK(!mailbox::letterOf(letters, party[0]));
+	// A save's party: its letters, not what lies under another item.
+	std::vector<formats::PartyMember> saved(2);
+	for (std::size_t n = 0; n < saved.size(); ++n) {
+		saved[n].personality = static_cast<std::uint32_t>(n);
+		std::ranges::copy(letter(), saved[n].battle.begin() + formats::kHeldMailAt);
+	}
+	saved[1].section(0)[2] = kPaper;
+	PT_CHECK((mailbox::startLetters(saved) == std::vector<formats::HeldMail>{{1, letter()}}));
+}
+
+void plates() {
+	PT_CHECK((apps::writerPlateAt({30, 30}) == 0U && apps::writerPlateAt({230, 135}) == 2U && !apps::writerPlateAt({30, 58})));
+	PT_CHECK((apps::writerPlateAt({30, 170}) == apps::kCancelPlate && apps::writerPlateAt({200, 170}) == apps::kConfirmPlate));
+	PT_CHECK((!apps::writerPlateAt({128, 170}) && !apps::writerPlateAt({30, 190})));
 }
 
 void state() {
@@ -154,6 +228,10 @@ int main() {
 	boxes();
 	toBag();
 	give();
+	written();
+	icons();
+	taken();
+	plates();
 	state();
 	list();
 	if (failures > 0) {

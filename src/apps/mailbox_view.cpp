@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <span>
 #include <string>
+#include <utility>
 
 #include "apps/menu_draw.h"
 #include "apps/phrase_view_parts.h"
@@ -35,6 +36,8 @@ constexpr std::int64_t kIconX = 112, kIconY = 144, kIconPitch = 40;
 constexpr std::uint32_t kIconTiles = 4;  // an icon is 4 x 4 tiles
 // The letter's text is in colours 1 and 2 of its paper's second palette row.
 constexpr std::size_t kPaperInk = kRowColors + 1, kPaperShadow = kRowColors + 2;
+// While a letter is written its text has the fourth row's.
+constexpr std::size_t kWriterInk = 3 * kRowColors + 1, kWriterShadow = 3 * kRowColors + 2;
 
 template <typename T>
 rom::Result<T> member(const fs::Tree &tree, const char *archive, std::size_t n, rom::Result<T> (*read)(rom::Bytes)) {
@@ -170,7 +173,7 @@ rom::Result<PaperArt> readPaperArt(const fs::Tree &tree, std::uint8_t kind) {
 	if (!screen) {
 		return std::unexpected(screen.error());
 	}
-	if (colors->colors.size() <= kPaperShadow) {
+	if (colors->colors.size() <= kWriterShadow) {
 		return std::unexpected(rom::Error{"a paper's colours are too few"});
 	}
 	return PaperArt{std::move(*tiles), std::move(*screen), std::move(*colors)};
@@ -253,6 +256,85 @@ render::Picture letterPicture(const LetterLook &look, const formats::Mail &mail)
 			drawIcon(out, *(*look.icons)[n], std::span(look.iconColors->colors).subspan(row, kRowColors),
 					 kIconX - static_cast<std::int64_t>(n) * kIconPitch, kIconY);
 		}
+	}
+	return out;
+}
+
+rom::Result<WriterArt> readWriterArt(const fs::Tree &tree, std::size_t glyphs) {
+	constexpr std::size_t kPlates = 36;
+	auto bytes = tree.member(kBankArchive, kWriterBank);
+	auto texts = bytes ? formats::readBank(*bytes, glyphs) : std::unexpected(rom::Error{bytes.error().message});
+	if (!texts || texts->size() < static_cast<std::size_t>(WriterEntry::Count)) {
+		return std::unexpected(rom::Error{"the letter writer's texts do not read"});
+	}
+	auto plates = member<formats::g2d::Screen>(tree, kPapers, kPlates, formats::g2d::readScreen);
+	if (!plates) {
+		return std::unexpected(plates.error());
+	}
+	return WriterArt{std::move(*plates), std::move(*texts)};
+}
+
+namespace {
+
+// The plates in pixels, by their number, and the buttons' words' top.
+constexpr std::int64_t kPlateX = 3 * kTile, kPlateWidth = 26 * kTile, kPlateHeight = 4 * kTile;
+constexpr std::int64_t kButtonY = 156, kButtonWidth = 8 * kTile, kButtonHeight = 28, kConfirmX = 21 * kTile, kButtonTextY = 162;
+constexpr std::size_t kFirstPlateColor = 2;  // the plates' colours follow it, by their number
+
+std::array<std::int64_t, 4> plateAt(std::size_t plate) {
+	if (plate < formats::kMailPhrases) {
+		return {kPlateX, kPhraseY + static_cast<std::int64_t>(plate) * kPhrasePitch, kPlateWidth, kPlateHeight};
+	}
+	return {plate == kConfirmPlate ? kConfirmX : kPlateX, kButtonY, kButtonWidth, kButtonHeight};
+}
+
+}  // namespace
+
+std::optional<std::size_t> writerPlateAt(std::array<int, 2> pixel) {
+	for (std::size_t n = 0; n < kWriterPlates; ++n) {
+		const auto [x, y, width, height] = plateAt(n);
+		if (pixel[0] >= x && pixel[0] < x + width && pixel[1] >= y && pixel[1] < y + height) {
+			return n;
+		}
+	}
+	return std::nullopt;
+}
+
+render::Picture writerPicture(const LetterLook &look, const WriterArt &art, const formats::Mail &mail, std::size_t chosen,
+							  std::uint8_t level) {
+	// The DS adds all of a plate to a quarter of the paper under it, each 5-bit channel cut at its most.
+	constexpr unsigned kPaperShare = 4;
+	const std::vector<std::uint16_t> &colors = look.paper->colors.colors;
+	const formats::g2d::Tiles &tiles = look.paper->tiles;
+	render::Picture out = blackScreen();
+	drawLayer(out, look.paper->screen, tiles, colors);
+	const std::uint32_t rows = std::min<std::uint32_t>(art.plates.height, kScreenHeight),
+						columns = std::min<std::uint32_t>(art.plates.width, kScreenWidth);
+	for (std::uint32_t y = 0; y < rows; ++y) {
+		for (std::uint32_t x = 0; x < columns; ++x) {
+			const formats::g2d::ScreenEntry &e = art.plates.at(x / kTileSize, y / kTileSize);
+			const unsigned px = x % kTileSize, py = y % kTileSize;
+			const std::uint8_t v = tiles.pixel(e.tile, e.flipX ? kTileSize - 1 - px : px, e.flipY ? kTileSize - 1 - py : py);
+			if (v < kFirstPlateColor || v >= kFirstPlateColor + kWriterPlates) {
+				continue;
+			}
+			const unsigned plate = v - kFirstPlateColor == chosen ? level : kPlateRest;
+			const std::size_t at = (std::size_t{y} * kScreenWidth + x) * 4;
+			for (std::size_t c = 0; c < 3; ++c) {
+				const unsigned under = narrow8(out.rgba[at + c]) * kPaperShare / kBlendFull;
+				out.rgba[at + c] = widen5(std::min<unsigned>(plate + under, kChannelMask));
+			}
+		}
+	}
+	const std::uint16_t ink = colors[kWriterInk], shadow = colors[kWriterShadow];
+	for (std::size_t n = 0; n < mail.phrases.size(); ++n) {
+		writePhrase(out, *look.phrases, *look.font, mail.phrases[n], kPhraseY + static_cast<std::int64_t>(n) * kPhrasePitch, ink,
+					shadow);
+	}
+	for (const auto &[plate, entry] : {std::pair(kConfirmPlate, WriterEntry::Confirm), std::pair(kCancelPlate, WriterEntry::Cancel)}) {
+		const std::vector<std::uint16_t> word = characters(art.text(entry));
+		const std::int64_t x = plateAt(plate)[0] + (kButtonWidth - lettersWidth(*look.font, word)) / 2;
+		writeLetters(out, *look.font, word, x, kButtonTextY, ink, shadow);
 	}
 	return out;
 }

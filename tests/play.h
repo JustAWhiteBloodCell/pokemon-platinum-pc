@@ -138,6 +138,7 @@ void darkRoomInPlay(const rom::Image &image, const apps::PlayOptions &base);
 void poisonShakes(const rom::Image &image, const apps::PlayOptions &base);
 void servedAtOnce();
 void mailboxUsed(const rom::Image &image, const apps::PlayOptions &base);
+void lettersWritten(const rom::Image &image, const apps::PlayOptions &base);
 void interviewAnswered(const rom::Image &image, const apps::PlayOptions &base);
 void tramRidden(const rom::Image &image, apps::PlayOptions options);
 void sailed(const rom::Image &image, apps::PlayOptions options);

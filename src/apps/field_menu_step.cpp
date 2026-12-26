@@ -27,23 +27,6 @@ namespace {
 using rom::Error;
 using rom::Result;
 
-// What locks the phrase screen's words in `game`: section 34's bits, event flag 0x964 for the moves and the species
-// seen (field-menus.md, The phrase screen).
-PhraseLocks phraseLocksOf(const Game &game) {
-	constexpr std::uint16_t kMovesFlag = 0x964;
-	constexpr std::size_t kBitsPerByte = 8;
-	PhraseLocks locks{.greetings = game.phrase().greetings, .trendy = game.phrase().trendy};
-	const auto moves = script::flag(game.scripts(), kMovesFlag);
-	locks.moves = moves && *moves;
-	const auto &seen = game.wild().dexSeen;
-	locks.seen.assign(seen.size() * kBitsPerByte + 1, false);
-	for (std::size_t species = 1; species < locks.seen.size(); ++species) {
-		const unsigned byte = seen[(species - 1) / kBitsPerByte];
-		locks.seen[species] = ((byte >> ((species - 1) % kBitsPerByte)) & 1U) != 0;
-	}
-	return locks;
-}
-
 }  // namespace
 
 bool FieldMenus::step(const Game &game, const input::Actions &pressed, const input::Actions &held,
@@ -68,7 +51,7 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 	}
 	takeParty(game);
 	openScreens(game);
-	if (scratch_.step(*tree_, game, pressed, held, pointer, sounds_) ||
+	if (stepLetter(game, pressed) || scratch_.step(*tree_, game, pressed, held, pointer, sounds_) ||
 		mailbox_.step(*tree_, game, font_.glyphs.size(), {pressed, pointer, letterFrames_, sounds_}) || stepScreens(game, pressed, held) ||
 		stepPartyAndBag(game, pressed)) {
 		return true;

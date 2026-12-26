@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "apps/mail_take.h"
 #include "apps/party_screen.h"
 #include "apps/pocket_screen_menu.h"
 #include "apps/party_screen_contest.h"
@@ -16,7 +17,9 @@
 // (docs/design/field-menus.md, A member's menu, A member's item, Switching two members).
 namespace pt::apps {
 
-enum class MemberItem : std::uint8_t { Move, Switch, Item, Give, Take, Cancel };
+enum class MemberItem : std::uint8_t { Move, Switch, Item, Mail, Give, Read, Take, Cancel };
+// The member's own menu; ITEM's: GIVE, TAKE and CANCEL; or MAIL's: READ, TAKE and CANCEL.
+enum class MemberMenuKind : std::uint8_t { Member, Item, Mail };
 struct MemberRow {
 	MemberItem item = MemberItem::Cancel;
 	sim::PartyUse use{};      // Move: the field move's use
@@ -25,16 +28,17 @@ struct MemberRow {
 };
 struct MemberMenu {
 	std::uint8_t member = 0;
-	std::vector<MemberRow> rows;
+	std::vector<MemberRow> rows{};
 	std::uint8_t cursor = 0;
-	bool items = false;  // ITEM's: GIVE, TAKE and CANCEL
+	MemberMenuKind kind = MemberMenuKind::Member;
 	bool operator==(const MemberMenu &) const = default;
 };
 // The game lets no member move in this zone (`likely`, the explainer's reading).
 inline constexpr std::uint16_t kNoSwitchZone = 493;
 // The field moves of `b` that play makes, in the order of its moves, SWITCH, ITEM and CANCEL. An egg has no moves and
-// no ITEM, and a holder of Mail (`mail`) MAIL in its place, which is to come (O49).
+// no ITEM, and a holder of Mail (`mail`) MAIL in its place.
 [[nodiscard]] MemberMenu memberMenuOf(std::uint8_t member, const sim::battle::Battler &b, std::uint16_t zone, bool mail);
+[[nodiscard]] MemberMenu mailMenuOf(std::uint8_t member);
 [[nodiscard]] MemberMenu itemMenuOf(std::uint8_t member);
 
 // Bank 453 (CANCEL is kContestCancelEntry): the items and SWITCH's prompt while the second member is
@@ -43,8 +47,8 @@ inline constexpr std::uint16_t kSwitchEntry = 145, kItemEntry = 147, kGiveEntry 
 							   kWhereEntry = 30, kDoWhatItemEntry = 38, kNothingHeldEntry = 81, kTakenEntry = 82,
 							   kNoRoomEntry = 83;
 struct MemberArt {
-	std::vector<std::uint16_t> switches, item, give, take, cancel, where;
-	formats::Message doWhat, doWhatItem, nothingHeld, taken, noRoom;
+	std::vector<std::uint16_t> switches, item, give, take, cancel, where, mail, read;
+	formats::Message doWhat, doWhatItem, doWhatMail, nothingHeld, taken, noRoom;
 	std::vector<formats::Message> moves;  // by move, bank script::moveNameBank
 };
 [[nodiscard]] rom::Result<MemberArt> readMemberArt(const fs::Tree &tree, const formats::Font &font);
@@ -84,14 +88,15 @@ struct PartySwitch {
 // What these ask of play: the member whose item goes to the bag (Game::takeItem), and the two that change places
 // (Game::swapMembers).
 struct MemberAsks {
-	std::optional<std::uint8_t> taken;
+	std::optional<std::uint8_t> taken, mailed;  // mailed: its letter to the PC (Game::sendMail)
 	std::optional<std::pair<std::uint8_t, std::uint8_t>> switched;
 };
-// What of these the party's drawn picture shows: the menu's member and whether it is ITEM's, SWITCH and TAKE's answer.
+// What of these the party's drawn picture shows: the menu's member and kind, SWITCH, TAKE's answer and MAIL's.
 struct MemberShown {
-	std::optional<std::pair<std::uint8_t, bool>> menu;
+	std::optional<std::pair<std::uint8_t, MemberMenuKind>> menu;
 	std::optional<PartySwitch> switching;
 	std::optional<MemberTake> take;
+	std::optional<MailTake> mailTake;
 	bool operator==(const MemberShown &) const = default;
 };
 // Two frames of a slide's sound (sequence kSlideSound), and the frame on which the members change places in the party.

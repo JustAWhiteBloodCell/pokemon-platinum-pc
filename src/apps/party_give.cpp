@@ -78,6 +78,9 @@ std::optional<GiveEnd> stepSwitch(Give &give, const GiveArt &art, const ItemMenu
 	if (!yes) {
 		return GiveEnd::Back;
 	}
+	if (give.mail) {
+		return GiveEnd::Write;
+	}
 	startMessage(give, art, items, GiveStage::Switched, 0, each);
 	return GiveEnd::Given;
 }
@@ -119,9 +122,16 @@ std::optional<GiveEnd> pickForGive(Give &give, const GiveArt &art, const ItemMen
 	give.held = held;
 	give.name = std::move(name);
 	give.sounds = {kPocketChoiceSound};
+	if (give.mail && held == 0) {
+		return GiveEnd::Write;
+	}
 	const GiveStage stage = held == 0 ? GiveStage::Given : mail ? GiveStage::MailHeld : GiveStage::Holding;
 	startMessage(give, art, items, stage, 0, each);
 	return held == 0 ? std::optional(GiveEnd::Given) : std::nullopt;
+}
+
+void answerWritten(Give &give, const GiveArt &art, const ItemMenuArt &items, std::uint8_t each) {
+	startMessage(give, art, items, give.held == 0 ? GiveStage::Given : GiveStage::Switched, 0, each);
 }
 
 MessageBuffers giveBuffers(const GiveArt &art, const ItemMenuArt &items, const Give &give) {

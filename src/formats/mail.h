@@ -22,6 +22,7 @@ inline constexpr std::uint16_t kNoMailWord = 0xFFFF;
 struct MailIcon {
 	std::uint16_t number = 0;
 	std::uint8_t row = 0;
+	std::uint8_t form = 0;  // of the species whose number does not tell it (docs/design/mail.md, A letter's bytes)
 	bool operator==(const MailIcon &) const = default;
 };
 struct MailPhrase {
@@ -32,13 +33,16 @@ struct MailPhrase {
 struct Mail {
 	std::uint8_t kind = 0;    // the paper, 0-11
 	std::uint8_t gender = 0;  // the writer's: 1 a girl
-	std::vector<std::uint16_t> name;  // the writer's, without its end mark
+	std::vector<std::uint16_t> name{};  // the writer's, without its end mark
 	std::array<std::optional<MailIcon>, kMailIcons> icons{};
 	std::array<MailPhrase, kMailPhrases> phrases{};
 	bool operator==(const Mail &) const = default;
 };
 // The letter of a record; none for a record without one.
 [[nodiscard]] std::optional<Mail> mailOf(const MailRecord &record);
+// A record without a mail, as the game leaves one, and the record of a letter written by `trainerId`.
+[[nodiscard]] MailRecord emptyMail();
+[[nodiscard]] MailRecord recordOf(const Mail &mail, std::uint32_t trainerId);
 
 // The letter that a party member holds since play started, found by the Pokémon's personality; its held item is the
 // letter's paper. An empty record: it holds none now, whatever the save that play started from has.

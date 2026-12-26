@@ -194,7 +194,7 @@ void mailboxUsed(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(second.has_value());
 	if (!second)
 		return;
-	PT_CHECK((*second)->scripts().letters.empty() && (*second)->swapMembers(0, 1).has_value());
+	PT_CHECK((*second)->scripts().letters.size() == 1 && (*second)->swapMembers(0, 1).has_value());
 	const auto moved = saved(**second);
 	PT_CHECK(moved && moved->party[1].personality == 7 && moved->party[1].item() == 137 && letterOf(moved->party[1]) == given);
 	PT_CHECK(moved && letterOf(moved->party[0]) != given);

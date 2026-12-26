@@ -8,6 +8,7 @@
 #include "apps/pointing.h"
 #include "sim/battle/party.h"
 #include "sim/eggs.h"
+#include "sim/mailbox.h"
 #include "assets/battle_art.h"
 #include "formats/encounters.h"
 #include "formats/species.h"
@@ -97,6 +98,8 @@ void FieldMenus::stepItemMenuInBag(const input::Actions &pressed) {
 		usedItem_ = item;
 	} else if (*chosen == ItemChoice::Register || *chosen == ItemChoice::Deselect) {
 		register_ = *chosen == ItemChoice::Register ? item : std::uint16_t{0};
+	} else if (*chosen == ItemChoice::Check) {
+		checkPaper(item);
 	} else if (*chosen == ItemChoice::Give) {
 		openGive(item);
 	} else if (*chosen == ItemChoice::Trash) {
@@ -109,7 +112,7 @@ void FieldMenus::stepItemMenuInBag(const input::Actions &pressed) {
 			}
 		}
 	}
-	// CHECK TAG, CHECK and OPEN go back to the list: not done (pocket-screen.md, The item menu).
+	// CHECK TAG and OPEN go back to the list: not done (pocket-screen.md, The item menu).
 }
 
 bool FieldMenus::readGiveParts() {
@@ -127,13 +130,9 @@ void FieldMenus::openGive(std::uint16_t item) {
 	if (!readGiveParts()) {
 		return;  // the bag stays, as for a choice not done
 	}
-	const bool mail = item < itemMenuArt_->records.size() &&
-					  itemMenuArt_->records[item].pocket() == static_cast<std::uint8_t>(formats::Pocket::mail);
-	if (mail) {
-		return;  // giving Mail opens the mail writer: not done
-	}
 	give_ = Give{};
 	give_->item = item;
+	give_->mail = sim::mailbox::kindOf(item).has_value();
 	partyCursor_ = 0;
 	partyFrames_ = 0;
 }
@@ -418,7 +417,8 @@ std::pair<bool, bool> FieldMenus::stepPartyCursor(std::size_t members, const inp
 	return {back, input::has(pressed, Action::Confirm) && cursor < members};
 }
 
-void FieldMenus::stepGiveInParty(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed) {
+void FieldMenus::stepGiveInParty(const Game &game, const input::Actions &pressed) {
+	const std::vector<sim::battle::Battler> &party = game.wild().party;
 	++partyFrames_;
 	std::optional<GiveEnd> end;
 	if (give_->stage == GiveStage::Choosing) {
@@ -444,11 +444,10 @@ void FieldMenus::stepGiveInParty(const std::vector<sim::battle::Battler> &party,
 	give_->sounds.clear();
 	if (end == GiveEnd::Given) {
 		given_ = {give_->member, give_->item};
+	} else if (end == GiveEnd::Write) {
+		writeLetter(game, give_->member, give_->item);
 	} else if (end == GiveEnd::Back) {
-		if (!give_->fromMember) {
-			partyCursor_.reset();
-		}
-		give_.reset();
+		endGive(give_->stage == GiveStage::Given || give_->stage == GiveStage::Switched ? 0 : 1);
 	}
 }
 
@@ -648,7 +647,7 @@ bool FieldMenus::stepPartyAndBag(const Game &game, const input::Actions &pressed
 		return true;
 	}
 	if (give_) {
-		stepGiveInParty(party, pressed);
+		stepGiveInParty(game, pressed);
 		return true;
 	}
 	if (pockets_ && medicine_) {

@@ -549,6 +549,9 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	// The mailbox (docs/design/mail.md): the save's, or a new game's empty one.
 	game->scripts_.mailbox = options.startSave ? sim::mailbox::startBox(options.startSave->mailbox)
 												   : sim::mailbox::emptyBox();
+	if (options.startSave) {
+		game->scripts_.letters = sim::mailbox::startLetters(options.startSave->party);
+	}
 	game->scripts_.geonet = options.startSave ? geonetFrom(*options.startSave) : script::GeonetRecord{};
 	game->groupId_ = sim::Twister(options.trainerId).next();
 	game->box_.frame = frameOf(options.scripts.options);

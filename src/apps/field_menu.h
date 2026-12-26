@@ -34,6 +34,7 @@
 #include "apps/menu_window.h"
 #include "apps/field_menu_geonet.h"
 #include "apps/field_menu_scratch.h"
+#include "apps/mail_writer.h"
 #include "apps/mailbox_menu.h"
 #include "apps/field_menu_legend.h"
 #include "apps/field_menu_record.h"
@@ -297,6 +298,7 @@ public:
 	// 517's Geonet while it is open, and once it closed the place registered on it, if any (Game::closeGeonet).
 	[[nodiscard]] const std::optional<GeonetScreen> &geonet() const { return geonet_; }
 	[[nodiscard]] MailboxMenu &mailbox() { return mailbox_; }  // 435's mailbox (docs/design/mail.md)
+	[[nodiscard]] LetterMenus &letters() { return mail_; }  // and the letters written, read and taken over any menu
 	[[nodiscard]] ScratchMenu &scratch() { return scratch_; }  // 738's scratch cards (Game::closeScratchCards)
 	// 278's contest record while open, and once closed (Game::closeContestRecord).
 	[[nodiscard]] bool contestRecordOpen() const { return recordPicture_.has_value(); }
@@ -377,9 +379,7 @@ public:
 	[[nodiscard]] std::optional<std::vector<std::uint16_t>> takeName() { return std::exchange(named_, std::nullopt); }
 	// 541's group name, once its naming screen closed (field-menus.md, The group name): the caller answers the script
 	// (Game::nameGroup).
-	[[nodiscard]] std::optional<std::vector<std::uint16_t>> takeGroupName() {
-		return std::exchange(groupNamed_, std::nullopt);
-	}
+	[[nodiscard]] std::optional<std::vector<std::uint16_t>> takeGroupName() { return std::exchange(groupNamed_, {}); }
 	// 782's phrase screen while it is open (field-menus.md, The phrase screen), and how it closed, once: CONFIRM's
 	// phrase, or none for a quit. The caller answers the script (Game::closePhrase).
 	[[nodiscard]] const std::optional<PhraseScreen> &phrase() const { return phrase_; }
@@ -389,17 +389,13 @@ public:
 	// 299's autograph screen while it is open (field-menus.md, The autograph screen), and its canvas once YES closed
 	// it. The caller answers the script (Game::closeAutograph).
 	[[nodiscard]] const std::optional<AutographScreen> &autograph() const { return autograph_; }
-	[[nodiscard]] std::optional<AutographCanvas> takeAutograph() {
-		return std::exchange(autographEnded_, std::nullopt);
-	}
+	[[nodiscard]] std::optional<AutographCanvas> takeAutograph() { return std::exchange(autographEnded_, {}); }
 	// 428's hatch scene while it is open (field-menus.md, The hatch scene), the cry its last step started, and how it
 	// closed, once: the nickname the naming screen gave after YES, empty for NO or no letters. The caller answers the
 	// script (Game::closeHatch).
 	[[nodiscard]] const std::optional<HatchScreen> &hatch() const { return hatch_; }
 	[[nodiscard]] std::optional<std::uint16_t> hatchCry() const { return hatchCry_; }
-	[[nodiscard]] std::optional<std::vector<std::uint16_t>> takeHatch() {
-		return std::exchange(hatchEnded_, std::nullopt);
-	}
+	[[nodiscard]] std::optional<std::vector<std::uint16_t>> takeHatch() { return std::exchange(hatchEnded_, {}); }
 	// 548's move-learning screen while it is open (field-menus.md, The move-learning screen), and how it closed, once:
 	// the move and the slot it was written to, or none. The caller answers the script (Game::closeMoveLearn).
 	[[nodiscard]] const std::optional<MoveLearnScreen> &moveLearn() const { return learn_; }
@@ -455,7 +451,7 @@ private:
 	// whether the step goes back (B, or A on CANCEL), and whether it picks the member at the cursor.
 	std::pair<bool, bool> stepPartyCursor(std::size_t members, const input::Actions &pressed);
 	void openGive(std::uint16_t item);
-	void stepGiveInParty(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed);
+	void stepGiveInParty(const Game &game, const input::Actions &pressed);
 	void openMedicine(std::uint16_t item);
 	void giveMedicine(const sim::battle::Battler &before, std::uint8_t member);
 	void levelGoesOn(std::optional<MedicineEnd> end, const sim::battle::Battler &b);
@@ -735,6 +731,12 @@ private:
 	std::shared_ptr<const render::Texture> cardTexture_;
 	// Fly's town map: its tables and pictures, the question (bank 615 entry 0), the menus it hid, and what it chose.
 	rom::Result<void> scratchOverlay(render::Renderer &renderer), mailboxOverlay(render::Renderer &renderer);
+	// Letters over the other menus (mail_menus.cpp).
+	rom::Result<void> letterOverlay(render::Renderer &renderer), mailBlack(render::Renderer &renderer, std::uint8_t black);
+	void writeLetter(const Game &game, std::uint8_t member, std::uint16_t paper), endGive(std::uint8_t papers);
+	void readLetter(formats::Mail mail, LetterFrom from), checkPaper(std::uint16_t item);
+	bool stepLetter(const Game &game, const input::Actions &pressed);
+	void mailOfMember(const Game &game, std::uint8_t member, MemberItem row), stepTakeLetter(const Game &game, const input::Actions &pressed);
 	rom::Result<void> menuOverlays(render::Renderer &renderer, const script::ScriptState &scripts, const MessageBox &box);
 	TownMapData mapData_;
 	TownMapArt mapArt_;
@@ -747,10 +749,10 @@ private:
 	std::optional<GeonetScreen> geonet_;
 	std::optional<std::pair<std::uint8_t, std::uint8_t>> geonetRegistered_;
 	std::optional<std::optional<std::pair<std::uint8_t, std::uint8_t>>> geonetEnded_;  // until stepMenusInPlay takes it
-	std::shared_ptr<const render::Texture> geonetTexture_, scratchTexture_, mailTexture_, mailBlackTexture_;
-	std::uint8_t mailBlackDrawn_ = 0;
+	std::shared_ptr<const render::Texture> geonetTexture_, scratchTexture_;
 	ScratchMenu scratch_;
 	MailboxMenu mailbox_;
+	LetterMenus mail_;
 	std::optional<render::Picture> recordPicture_;
 	bool recordClosed_ = false;  // until stepMenusInPlay takes them
 	std::shared_ptr<const render::Texture> recordTexture_, legendTexture_;
