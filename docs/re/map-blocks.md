@@ -226,6 +226,11 @@ A slider, lift 10 (bit set: at x 18, height 10, z 22), stepped onto from (19, 22
 10 for the test): from 4 frames after the step's end the player's x went down a tile every 4 frames, 18 to 11, facing
 left all the while.
 
+No trainer sees the player on a lift: a trainer looks only at its own height (trainer-sight.md, The player's height), and
+none of the 24 lifts has an end at a trainer's height within its range (from the zone's events). `confirmed` by
+`tools/harness/map_block_sight.py`, ride: from (23, 12) onto slider 14 at (22, 12), height 20, with trainer 257 of the
+ground floor facing it from (22, 16), the bit flips as the step ends and the ride goes on to (7, 12).
+
 The sounds (0x611 at the start, 0x61A at the end) and the frames after the last move are the explainer's reading
 (`likely`), not measured.
 

@@ -49,16 +49,17 @@ def tile(nds: Nds) -> tuple[int, int]:
     return nds.u32(sc.PLAYER_RECORD + TILE_X), nds.u32(sc.PLAYER_RECORD + TILE_Z)
 
 
-def enter(nds: Nds, at: tuple[int, int], facing: int) -> int:
-    """A fresh load, warped into the gym at `at`; the field system's address."""
+def enter(nds: Nds, at: tuple[int, int], facing: int, zone: int = GYM, before=lambda nds: None) -> int:
+    """A fresh load, `before` run on it, warped into the zone at `at`; the field system's address."""
     nds.load(str(sc.HOUSE))
+    before(nds)
     sc.keys(nds, sc.TO_HER)
     field = []
 
     def on73(addr, n):
         if not field:
             field.append(nds.u32(nds.register("r0") + FIELD_SYSTEM))
-            nds.write(nds.u32(nds.register("r0") + 8) + 2, words(WARP, GYM, 0, *at, facing) + words(END))
+            nds.write(nds.u32(nds.register("r0") + 8) + 2, words(WARP, zone, 0, *at, facing) + words(END))
 
     hook = sc.handler(nds, 73)
     nds.hook("exec", hook, on73)

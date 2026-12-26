@@ -92,10 +92,23 @@ void trainerSight() {
 	// Ground 1.25 tiles or more from the trainer's height is a step it cannot take; less is not.
 	t.r.state.people = {at(0, 5, 20, Facing::Down)};
 	t.player(5, 23);
-	t.r.state.people[0].y = 0x13FFF;
+	t.r.state.people[0].y = t.r.state.y = 0x13FFF;
 	PT_CHECK(t.look() == one({0, 6, Facing::Down, 3}));
-	t.r.state.people[0].y = 0x14000;
+	t.r.state.people[0].y = t.r.state.y = 0x14000;
 	PT_CHECK(!t.look());
+	// The player's own height (tools/harness/map_block_sight.py): seen level with the trainer and one half tile over or
+	// under it, not two, nor on a floor 20 tiles above.
+	constexpr std::int32_t kHalf = sim::FieldWorld::kTileUnits / 2;
+	t.r.state.people = {at(0, 10, 10, Facing::Down)};
+	t.player(10, 13);
+	for (const std::int32_t trainer : {0, kHalf}) {
+		t.r.state.people[0].y = trainer;
+		for (const auto &[halves, seen] : {std::pair{-2, false}, {-1, true}, {0, true}, {1, true}, {2, false}, {40, false}}) {
+			t.r.state.y = trainer + halves * kHalf;
+			PT_CHECK(t.look().has_value() == seen);
+		}
+	}
+	t.r.state.y = 0;
 
 	// All four ways, up first; and a script of the second range (5000 on).
 	t.r.state.people = {at(1, 20, 10, Facing::Down), at(5, 40, 10, Facing::Up)};

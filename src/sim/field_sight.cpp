@@ -19,6 +19,14 @@ namespace {
 constexpr std::int64_t kBlockedBit = 0x8000, kBehaviour = 0xFF;
 constexpr std::int64_t kNoEntry = 0xFF;
 constexpr std::int64_t kStepHeight = 0x14000;
+// The player is seen at most one half tile over or under the trainer, each height counted in whole half tiles.
+constexpr std::int32_t kHalfTile = FieldWorld::kTileUnits / 2, kSeenHalves = 1;
+
+std::int32_t halvesOf(std::int32_t y) {
+	return (y - (y % kHalfTile + kHalfTile) % kHalfTile) / kHalfTile;
+}
+
+bool nearHeight(std::int32_t a, std::int32_t b) { return std::abs(halvesOf(a) - halvesOf(b)) <= kSeenHalves; }
 
 // Whether behaviour `b` has a wall on the side a person going `way` enters by: going up, its south side.
 bool walled(std::int64_t b, Facing way) {
@@ -127,6 +135,9 @@ Result<std::optional<Sight>> FieldWorld::sight(const FieldState &state, const sc
 	// How far person `n` sees the player along its first way that reaches them unblocked, if any.
 	const auto sees = [&](std::size_t n) -> Result<std::optional<Seen>> {
 		const Person &p = state.people[n];
+		if (!nearHeight(p.y, state.y)) {
+			return std::nullopt;
+		}
 		const auto [x, z] = tileOf(p);
 		for (const Facing way : waysOf(p.sight, p.facing)) {
 			const auto distance = distanceTo(x, z, way, p.range, tile);

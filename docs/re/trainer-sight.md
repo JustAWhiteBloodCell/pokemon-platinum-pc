@@ -9,6 +9,7 @@ the runs start from the house state of `script_commands.py` and use the interpre
 | Run | Where | Checks |
 |---|---|---|
 | `tools/harness/field_sight.py` | Route 202's first trainer (range 5, looking down) | The sight test |
+| `tools/harness/map_block_sight.py` | Route 202's first trainer, and trainer 257 in the Canalave Gym | The player's height |
 | `tools/harness/field_sight_companion.py` | Eterna Forest, between trainers 201 and 204 | Two at once |
 | `tools/harness/field_sight_double.py` | The same two people with other trainers' scripts | Two at once, without the companion |
 | `tools/harness/field_approach.py` | Route 202's first trainer; zone 385's event 4 | The approach, Hidden trainers |
@@ -43,7 +44,23 @@ blocking, and the order in the event pass.
 | The player is 1 to the range tiles ahead, in the person's row or column | `field_sight.py`: seen from 5 tiles below, not from 6 or from beside its column |
 | The player's tile is the one the game keeps for the player, which a step moves as it begins | `field_sight.py`: a walk onto its column is seen 2 frames after the player's next tile changes, before the walk ends |
 | Every tile between lets the person step on, and the player's tile too, but for the player (Blocking below) | |
+| The player's height and the person's, each counted in half tiles (records' +0x68), differ by at most 1 | `map_block_sight.py`: table below |
 | The person's beaten flag is clear | `field_sight.py`: not seen with its beaten flag set |
+
+**The player's height.** `confirmed` by `tools/harness/map_block_sight.py`, the player's height written and the trainer
+turned to the player's column:
+
+| Place | Player over the trainer, tiles | Seen |
+|---|---|---|
+| Route 202, trainer 1 | −0.5, 0, 0.5 | yes |
+| Route 202, trainer 1 | −1, 1, 2, 5, 20 | no |
+| Canalave Gym, trainer 257 | 0 | yes |
+| Canalave Gym, trainer 257 | 1, 2, 5, 9, 10, 20 | no |
+
+- The 16.16 height (+0x74) alone, 0.5 to 5 tiles up, changes nothing; the count of half tiles alone does.
+- The Canalave Gym's wall grids (map-blocks.md) do not matter: seen at 0 with the ground floor's grid blocked between,
+  not seen at 20 with floor 2's opened.
+- Not measured: which height counts within a step up or down stairs. Ours takes the one the step began at.
 
 **Blocking.** A tile lets the person step on when all of these hold:
 
@@ -63,7 +80,6 @@ blocking, and the order in the event pass.
 | right | west, 0x31, 0x35, 0x37, 0x4A |
 
 - Warps and ledges do not count.
-- The player's height is not compared.
 - Not copied: behaviour 0x59 blocks too where the height lookup gives a second layer.
 
 **Who is taken.**
