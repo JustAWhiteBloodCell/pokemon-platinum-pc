@@ -11,11 +11,11 @@ Last updated 2026-12-26.
 
 **Overall: 108 of 124 places in story order (87%) have no trainer, wild Pokémon or script command that play refuses**
 (`pt_story`; [story](docs/re/battle.md#coverage)). This does not mean that 87% can be played through: an automatic
-[story walk](docs/design/story-walk.md) has played through 41 of the 124 without help, from a new game to Celestic
-Town's ruins, on 5 of 5 seeds; a lost battle is tried again after training. Three of the five stopped once, on Routes
-210 and 215: the walk or its list was repaired, and they went on from there. On two seeds a battle rule was replaced
-by a simpler one: Hyper Cutter and Speed Boost, which play has now, and a switch onto Stealth Rock or
-Toxic Spikes, which play has now too.
+[story walk](docs/design/story-walk.md) has played through 43 of the 124 without help, from a new game to Canalave
+City's badge, on 5 of 5 seeds; a lost battle is tried again after training. Four of the five stopped on the way, one of
+them twice: the walk or its list was repaired, and they went on from there. On three seeds a battle rule was replaced by
+a simpler one, most often for a move at a Pokémon behind a substitute; play has all of these rules now but one, a
+trainer who switches or uses an item in the turn you switch.
 
 **Known problems, being fixed.** Where something is not made yet, play drops it, says so and goes on.
 

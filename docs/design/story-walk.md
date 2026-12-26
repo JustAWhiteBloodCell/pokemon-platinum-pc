@@ -25,9 +25,9 @@ through. `src/apps/story_walk*`, `src/apps/story_goals*`, the list in `tools/sto
 
 ## Result
 
-2026-12-26, seeds 1 to 5, from a new game to the end of Celestic Town's ruins: 41 of the 124 places. It was played in
-three parts, because a walk goes on from what is won, not from a new game each time. A battle lost is tried again, up to
-15 times a goal, with two levels of training between; how often each seed lost is below.
+2026-12-26, seeds 1 to 5, from a new game to Canalave City's badge: 43 of the 124 places. It was played in four parts,
+because a walk goes on from what is won, not from a new game each time. A battle lost is tried again, up to 15 times a
+goal, with two levels of training between; how often each seed lost is below.
 
 - Stretches 1 to 18, to Veilstone City's badge: from a new game, on 1314141e with its list (put into main as 70df98bb).
   Seeds 2 to 5 played it in one run. **Seed 1 stopped once** and went on after a repair of the walk.
@@ -37,6 +37,10 @@ three parts, because a walk goes on from what is won, not from a new game each t
   fixed (fc075056), which kept trainers from seeing the player after a mart, and newer battle rules (23ab898e). Seeds 1,
   3 and 5 played it in one run. **Seeds 2 and 4 stopped once**, at one place, and went on after a repair of the list, on
   71f04091, which has the same program.
+- Stretch 23: each seed from its own game save at the end of stretch 22, on c5e3fadb. Seeds 1, 4 and 5 played it in one
+  run. **Seeds 2 and 3 stopped once**, at one place in the gym, and went on from their game save before it on 5a51e385
+  (put into main as 3f96075a). There the walk's search and its choice of a move are changed, and the engine's sight is
+  mended (74ee12e0).
 
 | Stretches | Reached | Places entered | Played | Clean |
 |---|---|---|---|---|
@@ -56,6 +60,7 @@ three parts, because a walk goes on from what is won, not from a new game each t
 | 20 | Route 214, Valor Lakefront, Route 213, Pastoria City | 39 of 124 | 5 of 5 seeds | 4 of 5 seeds |
 | 21 | Pastoria City's gym | 39 of 124 | 5 of 5 seeds | 5 of 5 seeds |
 | 22 | Route 212, Route 210's north part, Celestic Town and its ruins | 41 of 124 | 5 of 5 seeds, two after a repair | 4 of 5 seeds |
+| 23 | Route 218, Canalave City and its gym | 43 of 124 | 5 of 5 seeds, two after a repair | 2 of 5 seeds |
 
 To Veilstone City's badge:
 
@@ -88,6 +93,16 @@ On to Celestic Town, counted from the new game; the last three columns are this 
 | 4 | 77 of 77 | 714 | 8 | 44 | 639 (648.7) | 2, and 3 taken back | 60 | 340 s to its stop, 142 s after |
 | 5 | 77 of 77 | 953 | 7 | 50 | 868 (830.9) | 1 | 67 | 238 s |
 
+On to Canalave City's badge, counted from the new game; the last three columns are this part's:
+
+| Seed | Goals | Battles | Double | Trips to the nurse | Wild Pokémon met (the gate's average) | Lost here | Leader's level at the end | Time |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 82 of 82 | 2044 | 8 | 95 | 1934 (1917.7) | 8 | 91 | 225 s |
+| 2 | 82 of 82 | 1306 | 9 | 62 | 1213 (1196.1) | 0, and 1 taken back | 71 | 80 s to its stop, 14 s after |
+| 3 | 82 of 82 | 416 | 10 | 40 | 333 (335.4) | 1 | 57 | 61 s to its stop, 32 s after |
+| 4 | 82 of 82 | 1463 | 9 | 83 | 1361 (1362.0) | 14 | 89 | 317 s |
+| 5 | 82 of 82 | 1726 | 8 | 88 | 1616 (1535.3) | 12 | 92 | 300 s |
+
 **Seeds 2's and 4's stop.** The last trainer on Route 210's way west turns about. While he looked away the walk slipped
 past him, and as long as he is unbeaten his tiles shut the way for its search. Its way to talk to him then led along the
 narrow plank to a dead end (open item O334). The list now names the last steps up to him. Both seeds went on from their
@@ -97,6 +112,17 @@ game saves of the goal before. The save took back what they had played of that g
 once on Route 210. All five won the battle with Cyrus in the ruins at their first try; a trial of seed 4 before them
 lost it twice and won the third.
 
+**Seeds 2's and 3's stop.** On the gym's second floor a trainer who stands on the ground floor, 20 tiles below, saw the
+player step onto a slider. The game does not allow that, and the engine does not since 74ee12e0. The battle kept the
+slider from starting. A step off it and back on starts it, but the walk's search did not wait for a lift's ride and
+took that tile for one it knew, so it found no way: the stop was the walk's. Both faults are mended, and both seeds
+then played the gym by the same list as the others.
+
+**Lost in stretch 23.** Seed 1 lost 7 battles to the gym's leader and 1 to a trainer there; seed 4 lost 6 to the leader,
+4 to the gym's trainers and 4 to the rival in the city; seed 5 lost 11 to the leader and 1 to a trainer. These three
+played the gym with the old choice of a move, seeds 2 and 3 with the new one (Battles, below). A trial of seed 3 with
+the old choice lost 14 battles in a row to the leader and gave up; with the new one it lost 1 and won.
+
 **Seed 1's stop.** On Route 215 its leader, at level 60, lost one double battle 15 times, with training between. The
 foes send in Drifblim, a Ghost that flies. Of the leader's moves only Leaf Storm touches it, and its 5 PP had gone to
 weak foes. So the walk's choice of a move was changed (Battles, below) in 14684675. Seed 1 went on from its game save of
@@ -104,23 +130,28 @@ the goal before, on that program, whose engine has newer battle rules too (915db
 try. Its second row counts from the new game to the end, without the battles after goal 54 that the save took back.
 Seeds 2 to 5 were played with the old choice up to there; from stretch 19 on all five have the new one.
 
-**Passed over: two rules on seed 1, one on seed 5.** On seed 1, in that double battle, a stage lowered on a battler
-with Hyper Cutter; play has the game's own rule since 1c816254. On Route 214, Speed Boost on the turn its holder
-switched in, which play has since 4b51f44d. The lost tries of Route 215 met four more: two moves at a foe whose type
-they cannot touch, Metronome calling a move with no handler, and Struggle in a double battle. On seed 5, on Route 210:
-a switch onto Stealth Rock or Toxic Spikes, in a battle it won. The part of seed 4 that was taken back met one more:
-both of the player's battlers down with a member left.
+**Passed over: two rules on seed 1, one on seed 5.** On seed 1, in that double battle, a stage lowered on a battler with
+Hyper Cutter; play has the game's own rule since 1c816254. On Route 214, Speed Boost on the turn its holder switched in,
+which play has since 4b51f44d. The lost tries of Route 215 met four more: two moves at a foe whose type they cannot
+touch, Metronome calling a move with no handler, and Struggle in a double battle. On seed 5, on Route 210: a switch onto
+Stealth Rock or Toxic Spikes, in a battle it won; play has the rule since ade55045. The part of seed 4 that was taken
+back met one more: both of the player's battlers down with a member left.
+
+**Passed over in stretch 23, on seeds 1, 4 and 5.** On Route 218, moves used at a Pokémon behind a substitute, of
+effects 69, 147, 204 and 257; play has them since 7faf9af8. The part of seed 2 that was taken back met one of them too.
+In one lost battle with the gym's leader, seed 5 met one more: the trainer's switch or item in the turn in which the
+player switches.
 
 **Lost and trained before each gym.** After a loss the walk trains two levels. Lost in each stretch that ends in a gym's
 badge, and the leader's level at the badge:
 
-| Seed | Oreburgh | Eterna | Hearthome | Veilstone | Pastoria |
-|---|---|---|---|---|---|
-| 1 | 0, 17 | 1, 28 | 14, 60 | 0, 61 | 5, 72 |
-| 2 | 0, 17 | 0, 28 | 11, 55 | 0, 58 | 4, 67 |
-| 3 | 0, 17 | 1, 28 | 0, 32 | 0, 37 | 1, 42 |
-| 4 | 0, 17 | 2, 30 | 8, 49 | 0, 51 | 0, 52 |
-| 5 | 0, 17 | 3, 32 | 0, 34 | 0, 39 | 12, 64 |
+| Seed | Oreburgh | Eterna | Hearthome | Veilstone | Pastoria | Canalave |
+|---|---|---|---|---|---|---|
+| 1 | 0, 17 | 1, 28 | 14, 60 | 0, 61 | 5, 72 | 8, 91 |
+| 2 | 0, 17 | 0, 28 | 11, 55 | 0, 58 | 4, 67 | 0, 71 |
+| 3 | 0, 17 | 1, 28 | 0, 32 | 0, 37 | 1, 42 | 1, 57 |
+| 4 | 0, 17 | 2, 30 | 8, 49 | 0, 51 | 0, 52 | 14, 89 |
+| 5 | 0, 17 | 3, 32 | 0, 34 | 0, 39 | 12, 64 | 12, 92 |
 
 At Pastoria one of seed 2's, two of seed 5's and seed 3's only loss are the rival's battle at the gym's door.
 That is the walk's plain play, not the engine's difficulty: it buys nothing, uses no item in a battle, and fights with
@@ -130,7 +161,8 @@ one Pokémon far above the rest of its party.
 map or a sign: that a town has a Pokémon Center, which route joins two towns, that the Cycling Road's guards let no one
 through on foot, and that the guards' house at its south end joins the road's two parts. For Route 213 it adds that the
 hotel's front building joins its two parts, that a house leads from it to Pastoria City, and where its grass is. For
-Route 210 it adds the way round by Route 212, and names the steps past the plank and up to the last trainer.
+Route 210 it adds the way round by Route 212, and names the steps past the plank and up to the last trainer. For
+Route 218 it names where to Surf from, and for Canalave City's gym the order of the lifts.
 
 **What these runs lack against the game.** A wild battle beside a companion, as in Eterna Forest, was a single battle in
 stretch 10; the game has two wild Pokémon there and the companion beside the player. The engine has it since d6fb6d08.
@@ -138,10 +170,11 @@ Beside the five, not one of them, seed 3 played the Forest again on that engine 
 wild pairs, all won, nothing passed over. It aimed at both foes and never ran; `story_walk_test` has a weak party run
 from such a pair.
 
-Pictures of the new places, one spot each, from kept states, were looked at: Hearthome City's gym, Routes 209, 210,
-213, 214 and 215, Solaceon Town, Veilstone City and its gym, Valor Lakefront, Pastoria City and its gym, the menu of a
-battle with two wild Pokémon beside the companion, Pastoria City's mart, Route 212, Route 210's north part, and
-Celestic Town with its ruins. Nothing was missing or out of place. They were not compared with the game's.
+Pictures of the new places, one spot each, from kept states, were looked at: Hearthome City's gym, Routes 209, 210, 213,
+214 and 215, Solaceon Town, Veilstone City and its gym, Valor Lakefront, Pastoria City and its gym, the menu of a battle
+with two wild Pokémon beside the companion, Pastoria City's mart, Route 212, Route 210's north part, and Celestic Town
+with its ruins, Route 218, and Canalave City with its Pokémon Center and gym. Nothing was missing or out of place. They
+were not compared with the game's.
 
 Places are those of [the story's order](../re/story-order.md), 124 in all. One counts when every seed's walk entered one
 of its zones and met every goal of the list up to there; the report prints their ids. It does not mean that all of the
