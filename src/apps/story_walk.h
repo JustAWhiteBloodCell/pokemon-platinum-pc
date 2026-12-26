@@ -167,6 +167,7 @@ private:
 	[[nodiscard]] rom::Result<void> frame(const sim::FieldInput &input, bool confirm, bool held);
 	[[nodiscard]] rom::Result<bool> answerScreen();  // true: it had the frame
 	[[nodiscard]] rom::Result<void> fight();
+	std::string toldTurn(const sim::wild::Choice &choice) const;
 	[[nodiscard]] rom::Result<void> fightDouble();
 	[[nodiscard]] rom::Result<void> evolve();
 	void battleEnded();

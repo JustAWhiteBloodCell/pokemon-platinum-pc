@@ -68,13 +68,13 @@ void wakesAtHome(const rom::Image &image) {
 	PT_CHECK(g.scripts().contexts.empty() && g.state().zone == kHome && g.scriptError().empty());
 }
 
-// Far above the foe the move with the most PP that does something, else the strongest; never one its type cannot touch.
+// Far above the foe the move with the most PP that it does not resist, else the strongest; never one that cannot touch it.
 void picksMoves(const apps::StoryWalk &walk) {
 	constexpr std::uint16_t kCut = 15, kRockSmash = 249, kEarthquake = 89, kLeafStorm = 437;
-	constexpr std::size_t kCutSlot = 0, kLeafStormSlot = 3;
+	constexpr std::size_t kCutSlot = 0, kRockSmashSlot = 1, kLeafStormSlot = 3;
 	constexpr std::uint8_t kHigh = 60, kNear = 45, kLow = 25;
 	const auto &species = walk.game().battleData().species;
-	constexpr std::uint16_t kTorterra = 389, kDrifblim = 426, kLickitung = 108;
+	constexpr std::uint16_t kTorterra = 389, kDrifblim = 426, kLickitung = 108, kSteelix = 208;
 	sim::battle::Battler user, foe;
 	user.species = kTorterra;
 	user.types = species.at(kTorterra).types;
@@ -92,6 +92,7 @@ void picksMoves(const apps::StoryWalk &walk) {
 		return slot;
 	};
 	PT_CHECK(best(kLickitung, kLow) == kCutSlot && best(kLickitung, kNear) == kLeafStormSlot);
+	PT_CHECK(best(kSteelix, kLow) == kRockSmashSlot);  // it resists Cut
 	PT_CHECK(best(kDrifblim, kLow) == kLeafStormSlot && best(kDrifblim, kNear) == kLeafStormSlot);
 	PT_CHECK(walk.score(user, foe, kCutSlot) == 0);
 	PT_CHECK(walk.touches(user, foe));

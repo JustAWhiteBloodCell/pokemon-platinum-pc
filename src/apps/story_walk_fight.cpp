@@ -20,7 +20,8 @@ constexpr std::uint32_t kPlainScore = 10;  // sim::battle::typeScore's start: te
 // Cut, Fly, Surf, Strength, Waterfall, Rock Smash, Rock Climb and Defog, by move number: the way on needs them.
 constexpr std::array<std::uint16_t, 8> kFieldMoves{15, 19, 57, 70, 127, 249, 431, 432};
 constexpr double kFieldMoveWorth = 1000;
-constexpr int kFarAbove = 20;  // levels over the foe at which any move that does something will do
+constexpr int kFarAbove = 20;  // levels over the foe at which any move the foe does not resist will do
+constexpr double kNotResisted = 100;  // more than any move's PP
 
 double powerOf(const formats::move::Move &move) { return move.power == 1 ? kUnknownPower : move.power; }
 double sureOf(const formats::move::Move &move) { return move.accuracy == 0 ? 1.0 : move.accuracy / 100.0; }
@@ -48,10 +49,14 @@ double StoryWalk::score(const sim::battle::Battler &user, const sim::battle::Bat
 	}
 	const auto &m = data.moves[move];
 	const double hit = m.kind == 1 ? user.spAttack : user.attack;
-	const double strength = powerOf(m) * sureOf(m) * (std::ranges::contains(user.types, m.type) ? kSameType : 1.0) * hit *
-							sim::battle::typeScore(m.type, foe.types, data.types, kPlainScore) / kPlainScore;
+	const std::uint32_t against = sim::battle::typeScore(m.type, foe.types, data.types, kPlainScore);
+	const double strength =
+		powerOf(m) * sureOf(m) * (std::ranges::contains(user.types, m.type) ? kSameType : 1.0) * hit * against / kPlainScore;
+	if (strength <= 0 || user.level < foe.level + kFarAbove) {
+		return strength;
+	}
 	// The strong move, with its few PP, is kept for a foe that needs it.
-	return strength > 0 && user.level >= foe.level + kFarAbove ? user.pp.at(slot) : strength;
+	return user.pp.at(slot) + (against >= kPlainScore ? kNotResisted : 0);
 }
 
 bool StoryWalk::touches(const sim::battle::Battler &user, const sim::battle::Battler &foe) const {
@@ -93,6 +98,15 @@ Result<void> StoryWalk::evolve() {
 	}
 }
 
+// A turn against a trainer, for the log, before it is played.
+std::string StoryWalk::toldTurn(const sim::wild::Choice &choice) const {
+	const auto &me = game_->wild().battle->battlers.at(0), &foe = game_->wild().battle->battlers.at(1);
+	const std::string what = choice.kind == sim::wild::Choice::Kind::Switch ? std::format("member {} in", choice.member)
+																			: std::format("move {}", me.moves.at(choice.slot));
+	return std::format("    turn: species {}, HP {}/{}, against {}, level {}, HP {}/{}: {}", me.species, me.hp, me.maxHp, foe.species,
+					   foe.level, foe.hp, foe.maxHp, what);
+}
+
 // A choice the battle refuses is not made again in that turn: the next best is tried, then another member, then
 // running. When none is taken, only something not made can be the cause, and play leaves the battle, as pt_play does.
 Result<void> StoryWalk::fight() {
@@ -132,8 +146,12 @@ Result<void> StoryWalk::fight() {
 	}
 	std::string why = "no choice";
 	for (std::size_t k = 0; k < choices.size(); ++k) {
+		const std::string told = wild.trainer != 0 ? toldTurn(choices[k]) : std::string();
 		auto turn = game_->choose(choices[k]);
 		if (turn) {
+			if (!told.empty()) {
+				say(told);
+			}
 			return {};
 		}
 		if (k == 0) {
