@@ -1955,9 +1955,27 @@ engine. The explainer had read the rules (`~/pt-explainer/out/o44-refusals.txt`,
 **Refused by the engine:**
 
 - any of these while a move holds the player's battler (Bide, a recharge, a rampage), where the game does not ask;
-- a run or a switch beside Shadow Tag or Arena Trap, or a Steel type's beside Magnet Pull;
-- a switch rooted by Ingrain or held by Mean Look;
+- a switch by a Pokémon that is kept in (below), as in the game;
 - any of them in a turn in which the trainer switches or uses an item.
+
+**Kept in.** What stops the player's switch by choice and its run from a wild Pokémon, each tested as it is chosen:
+
+| What | Stops | Not |
+|---|---|---|
+| a foe's Shadow Tag | both | one that has Shadow Tag too |
+| a foe's Arena Trap | both | a Flying type, Levitate |
+| a foe's Magnet Pull | a Steel type's, both | any other type |
+| Mean Look, a binding move's turns | both | |
+
+`confirmed` by `view_battle_unsaid.py`'s nine `kept-` and eleven `run-` cases, each beside one that differs in the one value
+written and is let go. Run Away runs from Shadow Tag (`run-shadow-tag-run-away`). No turn is played and nothing is
+drawn: the foe's choice was drawn as the menu opened. `guess`, from the explainer's reading: Ingrain's roots stop both; Magnet
+Rise frees from Arena Trap; Gravity puts a flier back within its reach. Not played: the items that free a Pokémon or put it
+on the ground (hold effects 63, 106 and 123).
+
+The members' screen says bank 3's 78 for a switch, with the name of the one that is out (seen in `kept-bound`'s picture, the
+member chosen renamed). For a run, bank 368's 40 names the wild holder and its ability (39 is the
+player's form), and 794 is a hold's. Engine: `mustStay` and `runBarred` (`turn_other.cpp`).
 
 **Experience shared.** A won battle's experience is split equally between the members that were out against the foe
 and can still fight, each share rounded down (`confirmed`, one win: a 16 gain became 8 and 8 after a switch on the

@@ -29,11 +29,12 @@ Result<BattleText> readBattleText(const fs::Tree &tree) {
 	if (!font || !box || !banks) {
 		return std::unexpected(!font ? font.error() : !box ? box.error() : banks.error());
 	}
-	BattleText out{std::move(*font), std::move(*box), {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}};
-	const std::array<std::pair<std::uint16_t, std::vector<formats::Message> *>, 11> wanted{{
+	BattleText out{std::move(*font), std::move(*box), {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}};
+	const std::array<std::pair<std::uint16_t, std::vector<formats::Message> *>, 12> wanted{{
 		{kBattleBank, &out.battle}, {kMoveUseMessages, &out.moveUse}, {kSpeciesNames, &out.species},
 		{kMoveNames, &out.moves}, {kMoveNamesInLines, &out.movesInLines}, {kTypeNames, &out.types}, {kItemNameBank, &out.items}, {kAbilityNames, &out.abilities},
-		{kTrainerNames, &out.trainerNames}, {kTrainerClasses, &out.trainerClasses}, {kTrainerLines, &out.trainerLines}}};
+		{kTrainerNames, &out.trainerNames}, {kTrainerClasses, &out.trainerClasses}, {kTrainerLines, &out.trainerLines},
+		{kMemberMessages, &out.members}}};
 	for (const auto &[n, into] : wanted) {
 		auto file = banks->member(n);
 		auto bank = file ? formats::readBank(*file, out.font.glyphs.size()) : std::unexpected(file.error());
@@ -284,6 +285,10 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 		return std::nullopt;
 	}
 	if (screen.menu == BattleMenu::Members) {
+		if (screen.stays) {  // the line, until any press
+			screen.stays = !pressed.any();
+			return std::nullopt;
+		}
 		const std::size_t count = std::min<std::size_t>(screen.party.size(), 6);
 		std::uint8_t &cursor = screen.member;
 		if (input::has(pressed, Action::Up)) {
@@ -299,6 +304,10 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 			return stepItemMember(screen, pressed, count);
 		}
 		if (input::has(pressed, Action::Confirm) && cursor < count && cursor != screen.fighting && screen.party[cursor].hp > 0) {
+			if (!screen.asking && !screen.passing && !screen.mustSwitch && sim::battle::mustStay(screen.shown, 0)) {
+				screen.stays = true;
+				return std::nullopt;
+			}
 			screen.menu = BattleMenu::None;
 			if (screen.asking) {
 				screen.answered = cursor;
@@ -394,6 +403,10 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 						return std::nullopt;
 					}
 					screen.menu = BattleMenu::None;
+					if (const auto barred = barredFromRunning(screen.shown, pacing)) {
+						screen.beats.push_back(*barred);
+						return std::nullopt;
+					}
 					return sim::wild::Choice{.kind = sim::wild::Choice::Kind::Run};
 				} else {
 					screen.notice = true;

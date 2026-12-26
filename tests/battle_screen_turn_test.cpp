@@ -160,6 +160,42 @@ void throwing() {
 	PT_CHECK(caught.lines == (std::vector<std::uint16_t>{857, 867}));
 }
 
+// A fighter that can't be switched out: the line in place of the turn, until a press; one that may leave goes.
+void staysIn() {
+	const apps::Pacing pacing;
+	apps::BattleScreen s = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), pacing);
+	(void)runBeats(s, pacing);
+	s.party.assign(2, s.shown.battlers[0]);
+	s.menu = apps::BattleMenu::Members;
+	s.member = 1;
+	const auto key = [&](Action a) { return apps::stepBattleScreen(s, press({a}), pacing); };
+	s.shown.battlers[0].condition = sim::battle::kHeld;
+	PT_CHECK(!key(Action::Confirm) && s.stays && s.menu == apps::BattleMenu::Members);
+	PT_CHECK(!apps::stepBattleScreen(s, {}, pacing) && s.stays && !key(Action::Cancel) && !s.stays);
+	PT_CHECK(s.menu == apps::BattleMenu::Members && s.member == 1);
+	s.shown.battlers[0].condition = 0;
+	const auto left = key(Action::Confirm);
+	PT_CHECK(left && left->kind == sim::wild::Choice::Kind::Switch && left->member == 1 && !s.stays);
+
+	// Run, barred the same way: a line and the menu again. Beside a trapping ability the line names its holder and it.
+	const auto runs = [&] {
+		(void)runBeats(s, pacing);
+		s.command = 3;
+		const auto choice = key(Action::Confirm);
+		return std::pair{choice.has_value(), s.beats.empty() ? apps::Beat{} : s.beats.front()};
+	};
+	s.menu = apps::BattleMenu::None;
+	s.shown.battlers[0].condition = sim::battle::kHeld;
+	auto [chosen, said] = runs();
+	PT_CHECK(!chosen && said.entry == 794 && said.ability == 0);
+	s.shown.battlers[0].condition = 0;
+	s.shown.battlers[1].ability = std::to_underlying(sim::battle::Ability::ShadowTag);
+	std::tie(chosen, said) = runs();
+	PT_CHECK(!chosen && said.entry == 40 && said.side == 1 && said.ability == s.shown.battlers[1].ability);
+	s.shown.battlers[1].ability = 0;
+	PT_CHECK(runs().first);
+}
+
 // Baton Pass (battle-moves.md, Baton Pass): with a member able to come in, the move opens the members, and the one
 // picked is the move's passTo; B goes back to the moves. With none able, the move is chosen at once.
 void batonPassPicks() {
@@ -205,6 +241,7 @@ void batonPassPicks() {
 
 // The members' menu, a switch's beats and the fighter drawn after it; and the menu that stays after a faint.
 void switching() {
+	staysIn();
 	const apps::Pacing pacing;
 	const auto d = data();
 	const auto start = battle(sim::battle::Kind::Wild);

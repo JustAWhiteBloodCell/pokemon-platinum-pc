@@ -25,6 +25,17 @@ namespace pt::sim::battle {
 // reserves. Returns its party place.
 [[nodiscard]] Result<std::uint8_t> sendInNext(BattleState &state, const Data &data);
 
+// Whether battler `b` can't be switched out by choice: rooted, under Mean Look, bound, or beside a trapping ability of a foe
+// (battle.md, Kept in). step refuses such a switch; Baton Pass and U-turn do not ask.
+[[nodiscard]] bool mustStay(const BattleState &state, std::uint8_t b);
+
+// What stops battler 0 from running from wild Pokémon: the foe whose ability it is, or none for a hold, a binding move or
+// its own roots. Run Away is not stopped. A single battle's step plays no turn for such a run; the player is asked again.
+struct Barred {
+	std::optional<std::uint8_t> by;
+};
+[[nodiscard]] std::optional<Barred> runBarred(const BattleState &state);
+
 // One turn; a refused turn changes nothing. In a single battle: the enemy's choice, the turn's opening draws, both moves in order, the closing draws. A run escapes or
 // fails as battle.md, Running, says; a failed run gives the enemy its move, as a switch does (Switching). A ball
 // draws for its shakes (battle.md, Catching) and, when it does not catch, gives the enemy its move as a failed run

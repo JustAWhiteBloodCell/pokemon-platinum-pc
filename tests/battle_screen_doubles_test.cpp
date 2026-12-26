@@ -297,6 +297,7 @@ void switchInADouble() {
 	const sim::battle::BattleState single = battle(sim::battle::Kind::Trainer);
 	sim::battle::BattleState state;
 	state.battlers = {single.battlers[0], single.battlers[1], single.battlers[0], single.battlers[1]};
+	state.count = sim::battle::kDoubleCount;
 	state.battlers[0].pp = state.battlers[2].pp = {35, 40, 0, 0};
 	const auto step = [&](apps::DoubleScreen &s, std::initializer_list<Action> keys) {
 		return apps::stepDoubleScreen(s, press(keys), d, pacing);
@@ -316,6 +317,10 @@ void switchInADouble() {
 	PT_CHECK(!step(s, {Action::Cancel}) && s.menu == apps::BattleMenu::Commands && s.asking == 0);
 	PT_CHECK(members());
 	s.member = 2;
+	s.shown.battlers[3].ability = std::to_underlying(sim::battle::Ability::ShadowTag);  // either foe keeps it in
+	PT_CHECK(!step(s, {Action::Confirm}) && s.stays && s.asking == 0 && s.menu == apps::BattleMenu::Members);
+	PT_CHECK(!step(s, {Action::Confirm}) && !s.stays && s.menu == apps::BattleMenu::Members);
+	s.shown.battlers[3].ability = 0;
 	PT_CHECK(!step(s, {Action::Confirm}) && s.asking == 2 && s.menu == apps::BattleMenu::Commands);
 	PT_CHECK(members());
 	s.member = 2;

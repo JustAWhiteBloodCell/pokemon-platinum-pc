@@ -295,3 +295,44 @@ void noGuard() {
 		PT_CHECK(gt && gt->actions[0].hit && (g.over || (gt->actions[1].hit && g.rng.state == after(seed, 21))));
 	}
 }
+
+// Who can't be switched out (battle.md, Kept in).
+void keptInBattle() {
+	const auto stays = [](Ability foe, auto change) {
+		BattleState s = against(33, 200);
+		s.battlers[0].types = {raw(Type::Normal), raw(Type::Normal)};
+		s.battlers[0].ability = 0;
+		s.battlers[1].ability = raw(foe);
+		change(s);
+		return mustStay(s, 0);
+	};
+	const auto typed = [](Type t) { return [t](BattleState &s) { s.battlers[0].types = {raw(Type::Normal), raw(t)}; }; };
+	const auto able = [](Ability a) { return [a](BattleState &s) { s.battlers[0].ability = raw(a); }; };
+	const auto plain = [](BattleState &) {};
+	PT_CHECK(!stays(Ability{}, plain) && stays(Ability::ShadowTag, plain) && stays(Ability::ArenaTrap, plain));
+	PT_CHECK(!stays(Ability::ShadowTag, able(Ability::ShadowTag)) && !stays(Ability::ArenaTrap, able(Ability::Levitate)));
+	PT_CHECK(!stays(Ability::ArenaTrap, typed(Type::Flying)) && stays(Ability::ShadowTag, typed(Type::Flying)));
+	PT_CHECK(stays(Ability::ArenaTrap, [&](BattleState &s) { typed(Type::Flying)(s), s.gravity = 1; }));
+	PT_CHECK(!stays(Ability::ArenaTrap, [](BattleState &s) { s.battlers[0].moveEffects |= kMagnetRisen; }));
+	PT_CHECK(!stays(Ability::MagnetPull, plain) && stays(Ability::MagnetPull, typed(Type::Steel)));
+	PT_CHECK(!stays(Ability::ShadowTag, [](BattleState &s) { s.battlers[1].hp = 0; }));
+	for (const std::uint32_t condition : {kHeld, kTrapTurn * 3}) {
+		PT_CHECK(stays(Ability{}, [&](BattleState &s) { s.battlers[0].condition = condition; }));
+	}
+	PT_CHECK(stays(Ability{}, [](BattleState &s) { s.battlers[0].moveEffects = kRooted; }));
+
+	// A run is stopped by the same, but not with Run Away; no turn is played, and only the foe's choice is drawn.
+	BattleState s = against(33, 200);
+	PT_CHECK(!runBarred(s));
+	s.battlers[1].ability = raw(Ability::ShadowTag);
+	PT_CHECK(runBarred(s) && runBarred(s)->by == 1);
+	const std::uint32_t turns = s.turns;
+	const auto run = step(s, {.run = true}, data());
+	PT_CHECK(run && run->actions.empty() && !s.ran && s.turns == turns);
+	s.battlers[0].ability = raw(Ability::RunAway);
+	PT_CHECK(!runBarred(s));
+	s.battlers[0].ability = 0;
+	s.battlers[1].ability = 0;
+	s.battlers[0].condition = kTrapTurn * 3;
+	PT_CHECK(runBarred(s) && !runBarred(s)->by);
+}

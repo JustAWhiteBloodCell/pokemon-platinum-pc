@@ -14,10 +14,6 @@ namespace pt::sim::battle {
 
 using formats::move::Move;
 
-// Whether an ability of a foe that stands keeps battler `b` from running or switching: Shadow Tag, Arena Trap, and Magnet
-// Pull a Steel type (battle-doubles.md, A switch by choice).
-[[nodiscard]] bool keptIn(const BattleState &state, std::uint8_t b);
-
 // By battler: the reserve a trainer's switch-out check brings in for it, in place of a move (battle-doubles.md, Multi
 // battles: the switch-out check).
 using TrainerSwaps = std::array<std::optional<std::size_t>, 4>;

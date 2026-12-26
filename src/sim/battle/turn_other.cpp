@@ -35,11 +35,7 @@ bool getsAway(BattleState &state) {
 
 // The player's run, after the enemy's choice (battle.md, Running).
 Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, Turn turn) {
-	const Battler &self = state.battlers[0];
-	if ((self.moveEffects & kRooted) != 0) {
-		return fail("battle: running while rooted by Ingrain is not measured");
-	}
-	if ((self.condition & kHeld) != 0 && self.ability != Ability::RunAway) {
+	if (runBarred(state)) {
 		// it cannot escape and is asked again: no turn, the enemy's choice drawn (battle-moves.md, Mean Look)
 		return turn;
 	}
@@ -403,15 +399,43 @@ Result<std::optional<BallThrown>> admittedItems(const BattleState &state, const 
 	return BallThrown{.item = *input.ball, .value = *value};
 }
 
-bool keptIn(const BattleState &state, std::uint8_t b) {
-	const bool steel = std::ranges::contains(state.battlers[b].types, raw(Type::Steel));
+namespace {
+
+// The foe that stands whose ability keeps battler `b` from running or leaving: Shadow Tag, but not from one with Shadow Tag;
+// Arena Trap, one that touches the ground; Magnet Pull, a Steel type (battle.md, Kept in).
+std::optional<std::uint8_t> trapperOf(const BattleState &state, std::uint8_t b) {
+	const Battler &self = state.battlers[b];
+	const auto is = [&](Type type) { return std::ranges::contains(self.types, raw(type)); };
+	const bool shadow = self.ability == Ability::ShadowTag, steel = is(Type::Steel);
+	const bool lifted = self.ability == Ability::Levitate || (self.moveEffects & kMagnetRisen) != 0 || is(Type::Flying);
+	const bool grounded = state.gravity > 0 || !lifted;
 	for (std::uint8_t foe = (b + 1u) % kSides; foe < state.count; foe = static_cast<std::uint8_t>(foe + kSides)) {
 		const auto by = static_cast<Ability>(state.battlers[foe].ability);
-		if (standing(state, foe) && (by == Ability::ShadowTag || by == Ability::ArenaTrap || (by == Ability::MagnetPull && steel))) {
-			return true;
+		if (standing(state, foe) && ((by == Ability::ShadowTag && !shadow) || (by == Ability::ArenaTrap && grounded) ||
+									 (by == Ability::MagnetPull && steel))) {
+			return foe;
 		}
 	}
-	return false;
+	return std::nullopt;
+}
+
+bool heldFast(const Battler &self) {
+	return (self.moveEffects & kRooted) != 0 || (self.condition & (kHeld | kTrapTurns)) != 0;
+}
+
+}  // namespace
+
+bool mustStay(const BattleState &state, std::uint8_t b) {
+	return heldFast(state.battlers[b]) || trapperOf(state, b);
+}
+
+std::optional<Barred> runBarred(const BattleState &state) {
+	const Battler &self = state.battlers[0];
+	if (self.ability == Ability::RunAway) {
+		return std::nullopt;
+	}
+	const auto by = trapperOf(state, 0);
+	return by || heldFast(self) ? std::optional<Barred>{Barred{by}} : std::nullopt;
 }
 
 // A run in a double battle (battle-doubles.md, Two wild Pokémon beside a companion).
@@ -419,17 +443,7 @@ Result<void> admittedRun(const BattleState &state) {
 	if (state.kind != Kind::Wild || !standing(state, 0)) {
 		return fail("battle: running is from wild Pokémon, by a battler that stands");
 	}
-	const Battler &self = state.battlers[0];
-	if (self.ability == Ability::RunAway) {
-		return {};
-	}
-	if ((self.moveEffects & kRooted) != 0 || (self.condition & (kHeld | kTrapTurns)) != 0) {
-		return fail("battle: running while rooted, held or bound");
-	}
-	if (keptIn(state, 0)) {
-		return fail("battle: a run beside Shadow Tag, Arena Trap or Magnet Pull");
-	}
-	return {};
+	return runBarred(state) ? fail("battle: running while rooted, held, bound or beside a trapping ability") : Result<void>{};
 }
 
 // Whether the double battle's player battlers that `input` switches can leave (battle-doubles.md, A switch by choice).
@@ -446,11 +460,8 @@ Result<void> admittedSwaps(const BattleState &state, const TurnInput &input, con
 		if (lockedSlot(out, data)) {
 			return fail("battle: a switch while a move holds the player's battler");
 		}
-		if ((out.moveEffects & kRooted) != 0 || (out.condition & kHeld) != 0) {
-			return fail("battle: a switch while rooted by Ingrain or held by Mean Look is not measured");
-		}
-		if (keptIn(state, b)) {
-			return fail("battle: a switch beside Shadow Tag, Arena Trap or Magnet Pull");
+		if (mustStay(state, b)) {
+			return fail("battle: this battler can't be switched out");
 		}
 	}
 	return {};

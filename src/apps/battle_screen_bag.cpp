@@ -1,5 +1,5 @@
-// A double battle's screen (docs/design/battle-view.md, Double battles): whose choice is asked, and whom an item from the
-// bag is for.
+// A double battle's screen (docs/design/battle-view.md, Double battles): whose choice is asked, its members, and whom an
+// item from the bag is for.
 #include "apps/battle_screen.h"
 #include "apps/battle_screen_parts.h"
 
@@ -29,6 +29,20 @@ std::optional<std::array<sim::battle::Choice, 2>> battle_parts::choose(DoubleScr
 	}
 	screen.menu = BattleMenu::None;
 	return screen.chosen;
+}
+
+std::optional<Beat> battle_parts::barredFromRunning(const BattleState &state, const Pacing &pacing) {
+	const auto barred = sim::battle::runBarred(state);
+	if (!barred) {
+		return std::nullopt;
+	}
+	Beat said{.kind = Beat::Kind::Line, .bank = kBattleBank, .entry = kCantEscape, .frames = pacing.hold * 2};
+	if (barred->by) {
+		said.entry = kPreventsEscape;
+		said.side = *barred->by;
+		said.ability = state.battlers[*barred->by].ability;
+	}
+	return said;
 }
 
 namespace {
@@ -75,6 +89,53 @@ void showGiven(DoubleScreen &screen, const std::optional<sim::wild::Given> &give
 		const std::uint32_t more = given && given->battler == b ? given->hp : std::uint32_t{0};
 		screen.drainHp[b] = (screen.shown.battlers[b].hp + more) * 256;
 	}
+}
+
+// The members, for a switch by choice, a fallen battler's place or an item; what is chosen, once each battler's is.
+std::optional<std::array<sim::battle::Choice, 2>> stepDoubleMembers(DoubleScreen &screen, const input::Actions &pressed) {
+	if (screen.stays) {  // the line, until any press
+		screen.stays = !pressed.any();
+		return std::nullopt;
+	}
+	const bool confirm = input::has(pressed, Action::Confirm), cancel = input::has(pressed, Action::Cancel);
+	const std::size_t count = std::min<std::size_t>(screen.party.size(), 6);
+	std::uint8_t &cursor = screen.member;
+	if (input::has(pressed, Action::Up) && cursor >= 2) {
+		cursor = static_cast<std::uint8_t>(cursor - 2);
+	}
+	if (input::has(pressed, Action::Down) && cursor + 2u < count) {
+		cursor = static_cast<std::uint8_t>(cursor + 2);
+	}
+	if ((input::has(pressed, Action::Left) || input::has(pressed, Action::Right)) && (cursor ^ 1u) < count) {
+		cursor ^= 1;
+	}
+	if (screen.itemUse) {
+		return stepDoubleItem(screen, pressed);
+	}
+	const bool able = cursor < count && screen.party[cursor].hp > 0 && !screen.party[cursor].egg &&
+					  std::ranges::find(screen.out, cursor) == screen.out.end();
+	if (!screen.switching) {
+		if (confirm && able) {
+			screen.sending = cursor;
+			screen.menu = BattleMenu::None;
+		}
+		return std::nullopt;
+	}
+	// The first battler's pick is not the second's too.
+	const bool taken = screen.asking == 2 && screen.shown.battlers[0].hp > 0 && screen.chosen[0].switchTo == cursor;
+	if (confirm && able && !taken) {
+		if (sim::battle::mustStay(screen.shown, screen.asking)) {
+			screen.stays = true;
+			return std::nullopt;
+		}
+		screen.switching = false;
+		return choose(screen, {.switchTo = cursor});
+	}
+	if (cancel) {
+		screen.switching = false;
+		screen.menu = BattleMenu::Commands;
+	}
+	return std::nullopt;
 }
 
 }  // namespace pt::apps

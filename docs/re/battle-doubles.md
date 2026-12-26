@@ -404,9 +404,9 @@ closing pass; then the foes act. No other draw. `confirmed`: the 30 turns come o
 ten, by the battler the first pass names. With the switches in the order of their places
 instead, 24 of the 30: the three with battler 2 the faster and three of equal speeds differ.
 
-The engine (`TurnInput::swaps`, `comeIn`; `Choice::switchTo` in `sim::wild::chooseDouble`) refuses, as not measured:
+The engine (`TurnInput::swaps`, `comeIn`; `Choice::switchTo` in `sim::wild::chooseDouble`) refuses:
 
-- a battler that is rooted, held or locked in a move or faces Shadow Tag, Arena Trap or Magnet Pull.
+- a battler that is kept in, as the game does ([battle.md](battle.md), Kept in), or locked in a move, as not measured.
 
 **Pursuit at a switch.** As a battler goes out, each foe that chose Pursuit and has yet to act strikes it, whomever it had
 aimed at, battler 1 before battler 3 though slower: its PP, a critical-hit and a random-factor draw, double power, no accuracy draw.
@@ -416,7 +416,7 @@ replaced by the member chosen, with no other draw.
 
 **Kept in.** Beside a foe's Shadow Tag or Arena Trap the member's screen says that the Pokémon can't be switched out, and stays;
 Magnet Pull lets one go that is not a Steel type. Seen by the pictures of `pair-trap-23`, `-71` (either foe) and `-42`, a
-Grass type: `likely`, one run each; that Magnet Pull keeps a Steel type is from the explainer's reading of the trainer's test (battle.md).
+Grass type: `likely`, one run each. Who else is let go was recorded in single battles ([battle.md](battle.md), Kept in).
 
 **What lies on the side.** The newcomer loses HP to Stealth Rock, or is poisoned by Toxic Spikes (badly by two layers), before that
 pass, with no draw. In a single battle one sent in after a faint onto Toxic Spikes does draw

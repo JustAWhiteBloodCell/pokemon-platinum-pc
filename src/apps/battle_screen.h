@@ -46,11 +46,13 @@ struct BattleText {
 	std::vector<formats::Message> trainerNames;    // bank 618, by trainer number
 	std::vector<formats::Message> trainerClasses;  // bank 619, by trainer class
 	std::vector<formats::Message> trainerLines;    // bank 0x269 (battle_screen_trainer.h)
+	std::vector<formats::Message> members;  // bank 3: what the members' screen says
 	MenuArt window;                                // a level's window
 	std::vector<std::vector<std::uint16_t>> stats;  // its rows' names
 	std::vector<std::vector<std::uint16_t>> stages;  // the names a line has for a Stage, by it (bank 551)
 };
-inline constexpr std::uint16_t kTrainerNames = 618, kTrainerClasses = 619, kAbilityNames = 610;
+inline constexpr std::uint16_t kTrainerNames = 618, kTrainerClasses = 619, kAbilityNames = 610, kMemberMessages = 3;
+inline constexpr std::uint16_t kCantBeSwitched = 78;  // of kMemberMessages, buffer 0 the battler's name
 inline constexpr std::uint16_t kMoveUseMessages = 0, kMoveNames = 648, kMoveNamesInLines = 647,
 							   kTypeNames = 624;
 [[nodiscard]] rom::Result<BattleText> readBattleText(const fs::Tree &tree);
@@ -187,6 +189,7 @@ struct BattleScreen {
 	std::optional<FighterLooks> enteringLooks;
 	bool noEffect = false;                     // the box says the item would do nothing
 	bool notice = false;                       // the box says a command is not there yet
+	bool stays = false;                        // the members' screen says that the fighter can't be switched out
 	bool ending = false;                       // the battle is over once the beats are shown
 	bool won = false;                          // the victory's music has started
 	bool done = false;                         // and they are
@@ -345,6 +348,7 @@ struct DoubleScreen {
 	std::vector<std::uint16_t> stopped;  // and its Stop beats
 	bool notice = false;
 	bool noEffect = false;               // as BattleScreen's
+	bool stays = false;                  // as BattleScreen's, of the battler asked
 	std::optional<ItemUse> itemUse;      // as BattleScreen's
 	std::optional<BallThrow> thrown;     // as BattleScreen's, at battler `thrownAt`
 	std::uint8_t thrownAt = 1;
@@ -373,6 +377,7 @@ inline constexpr std::array<std::uint8_t, 4> kDoubleTargets{3, 1, 0, 2};
 void cryFoes(DoubleScreen &screen, const Pacing &pacing);
 // An item's frame with the members or their moves open (BattleMenu::Members, Moves; `itemUse` set): both choices once made.
 std::optional<std::array<sim::battle::Choice, 2>> stepDoubleItem(DoubleScreen &screen, const input::Actions &pressed);
+std::optional<std::array<sim::battle::Choice, 2>> stepDoubleMembers(DoubleScreen &screen, const input::Actions &pressed);
 // The player's HP bars while a menu is open, with what battler 0's item gives while battler 2 is asked.
 void showGiven(DoubleScreen &screen, const std::optional<sim::wild::Given> &given);
 // The opening as play shows it (battle-view.md, Opening), before the first menu: `party` is the player's, and the

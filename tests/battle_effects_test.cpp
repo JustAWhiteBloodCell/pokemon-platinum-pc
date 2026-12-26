@@ -779,6 +779,7 @@ int main() {
 	toldToScreen();
 	runsOut();
 	toldOfArrivals();
+	keptInBattle();
 	haltsKept();
 	outcomesKept();
 	lastMoveEnds();

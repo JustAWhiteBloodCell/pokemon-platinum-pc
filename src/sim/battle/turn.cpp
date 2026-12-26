@@ -495,20 +495,13 @@ Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input,
 		}
 		value = *v;
 	}
-	if (input.switchTo && (state.battlers[0].moveEffects & kRooted) != 0) {
-		return fail("battle: a switch while rooted by Ingrain is not measured");
-	}
-	if (input.switchTo && (state.battlers[0].condition & kHeld) != 0) {
-		return fail("battle: a switch while held by Mean Look is not measured");
+	if (input.switchTo && mustStay(state, 0)) {
+		return fail("battle: this battler can't be switched out");
 	}
 	if (input.switchTo && hazardous(state, 0)) {
 		if (auto r = unmeasured(data, "battle: a switch onto Stealth Rock or Toxic Spikes is not measured"); !r) {
 			return std::unexpected(r.error());
 		}
-	}
-	// Shadow Tag, Arena Trap and Magnet Pull keep a foe from running or switching (battle.md, Abilities)
-	if ((input.run || input.switchTo) && keptIn(state, 0)) {
-		return fail("battle: a run or a switch beside Shadow Tag, Arena Trap or Magnet Pull");
 	}
 	if (input.switchTo && input.switchTo->hp == 0) {
 		return fail("battle: a switch is played only to a Pokémon able to fight");

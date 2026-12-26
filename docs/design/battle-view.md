@@ -733,6 +733,11 @@ once the beats end, with no way back; a member that is out or has fainted is not
 screen. When the battle ends, the screen closes after the turn's beats, as a single battle's. The pacing is the single
 battle's (`likely`, not measured in a double battle).
 
+**Kept in** ([battle.md](../re/battle.md), Kept in). A member chosen for a Pokémon that can't be switched out is not
+taken: the line (bank 3's 78) stands over the members until a press (`stays`). Run beside a trapping ability, or under a hold,
+says 40 or 794 and opens the menu again, with no turn (`barredFromRunning`). Both also in a double battle, where the lines
+are `likely`.
+
 **The bag in a double battle** (`stepDoubleItem`). Bag opens the pocket screen for the asked battler, then the members and
 the moves as in Catching below; the item is that battler's action. The game plays it at once and then asks the next
 battler, with RUN in place of CANCEL, as it cannot be taken back ([battle-doubles.md](../re/battle-doubles.md#items-from-the-bag)).

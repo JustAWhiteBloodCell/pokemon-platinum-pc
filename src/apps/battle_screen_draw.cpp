@@ -198,6 +198,27 @@ void drawMembers(render::Picture &out, const Pen &pen, const BattleText &text, s
 	}
 }
 
+// The line that battler `self` can't be switched out, over the members.
+void drawStays(render::Picture &out, const Pen &pen, const BattleText &text, const Battler &self) {
+	if (kCantBeSwitched >= text.members.size()) {
+		return;
+	}
+	constexpr std::int64_t kLeft = 16, kTop = 156, kRow = 16;
+	panel(out, text.box, 0, 18, 32, 6);
+	const std::array<std::vector<std::uint16_t>, 1> name{battlerName(self, text)};
+	std::vector<formats::Message> rows(1);
+	for (const formats::Token &t : text.members[kCantBeSwitched].tokens) {
+		if (t.kind == formats::Token::Kind::Layout && t.code == formats::text::newline) {
+			rows.emplace_back();
+		} else {
+			rows.back().tokens.push_back(t);
+		}
+	}
+	for (std::size_t k = 0; k < rows.size(); ++k) {
+		pen.write(characters(rows[k], name), kLeft, kTop + kRow * static_cast<std::int64_t>(k));
+	}
+}
+
 // The new move's question: its two buttons over the message box, or the list of moves to forget one from.
 void drawLearn(render::Picture &out, const Pen &pen, const BattleText &text, const MoveQuestion &learn) {
 	constexpr std::int64_t kTile = 8, kRow = 16;
@@ -412,6 +433,9 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 			members[screen.fighting].hp = hpOf(screen, 0);
 		}
 		drawMembers(out, pen, text, members, screen.member);
+		if (screen.stays) {
+			drawStays(out, pen, text, screen.shown.battlers[0]);
+		}
 	} else if (screen.menu == BattleMenu::Question) {
 		drawQuestion(out, pen, text, kSwitchWords, screen.answerCursor);
 	} else if (screen.menu == BattleMenu::Forfeit) {
@@ -528,6 +552,9 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 			}
 		}
 		drawMembers(out, pen, text, members, screen.member);
+		if (screen.stays) {
+			drawStays(out, pen, text, screen.shown.battlers[screen.asking & 3]);
+		}
 	} else if (screen.menu == BattleMenu::Targets) {
 		// The grid as kDoubleTargets: each battler's name, a fainted one's and the asking battler's left out.
 		panel(out, text.box, 0, 18, 32, 6);

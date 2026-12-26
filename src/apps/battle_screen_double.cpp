@@ -397,40 +397,7 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 		}
 		const bool confirm = input::has(pressed, Action::Confirm), cancel = input::has(pressed, Action::Cancel);
 		if (screen.menu == BattleMenu::Members) {
-			const std::size_t count = std::min<std::size_t>(screen.party.size(), 6);
-			std::uint8_t &cursor = screen.member;
-			if (input::has(pressed, Action::Up) && cursor >= 2) {
-				cursor = static_cast<std::uint8_t>(cursor - 2);
-			}
-			if (input::has(pressed, Action::Down) && cursor + 2u < count) {
-				cursor = static_cast<std::uint8_t>(cursor + 2);
-			}
-			if ((input::has(pressed, Action::Left) || input::has(pressed, Action::Right)) && (cursor ^ 1u) < count) {
-				cursor ^= 1;
-			}
-			if (screen.itemUse) {
-				return stepDoubleItem(screen, pressed);
-			}
-			const bool able = cursor < count && screen.party[cursor].hp > 0 && !screen.party[cursor].egg &&
-							  std::ranges::find(screen.out, cursor) == screen.out.end();
-			if (!screen.switching) {
-				if (confirm && able) {
-					screen.sending = cursor;
-					screen.menu = BattleMenu::None;
-				}
-				return std::nullopt;
-			}
-			// The first battler's pick is not the second's too.
-			const bool taken = screen.asking == 2 && screen.shown.battlers[0].hp > 0 && screen.chosen[0].switchTo == cursor;
-			if (confirm && able && !taken) {
-				screen.switching = false;
-				return choose(screen, {.switchTo = cursor});
-			}
-			if (cancel) {
-				screen.switching = false;
-				screen.menu = BattleMenu::Commands;
-			}
-			return std::nullopt;
+			return stepDoubleMembers(screen, pressed);
 		}
 		if (screen.menu == BattleMenu::Targets) {
 			if (input::has(pressed, Action::Left) || input::has(pressed, Action::Right)) {
@@ -468,10 +435,16 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 				screen.member = screen.out[screen.asking / 2u & 1u];
 				screen.switching = true;
 			} else if (confirm && screen.command == 3) {
-				if (screen.shown.kind == sim::battle::Kind::Wild) {
+				const bool wild = screen.shown.kind == sim::battle::Kind::Wild;
+				const auto barred = wild ? barredFromRunning(screen.shown, pacing) : std::nullopt;
+				if (wild && !barred) {
 					return choose(screen, {.run = true});
 				}
 				screen.menu = BattleMenu::None;
+				if (barred) {
+					screen.beats.push_back(*barred);
+					return std::nullopt;
+				}
 				screen.beats.push_back({Beat::Kind::Line, kBattleBank, kNoRunning, 0, 0, pacing.hold * 2});
 			} else if (confirm) {
 				screen.menu = BattleMenu::Pockets;

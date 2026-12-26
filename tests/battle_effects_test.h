@@ -62,5 +62,6 @@ void shownAbility();
 void toldToScreen();
 void runsOut();
 void toldOfArrivals();
+void keptInBattle();
 void haltsKept();
 void outcomesKept();

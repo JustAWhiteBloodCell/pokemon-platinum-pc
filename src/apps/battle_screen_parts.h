@@ -35,7 +35,7 @@ using sim::battle::BattleState;
 // a wild one's and a trainer's, one after another.
 constexpr std::uint16_t kWildAppeared = 965, kChallenged = 969, kSentOut = 972, kWithdrew = 989, kGo = 979, kWhatWill = 921, kCommandWords = 924, kPpWord = 938,
 						kHpNumbers = 937, kMissed = 12, kNoEffect = 27, kFainted = 30, kCritical = 774,
-						kNotVery = 779, kSuper = 780, kGotAway = 781, kFoeFled = 784, kNoBallsLeft = 850, kWatching = 849, kNoRunning = 793, kGained = 1,
+						kNotVery = 779, kSuper = 780, kGotAway = 781, kFoeFled = 784, kNoBallsLeft = 850, kWatching = 849, kNoRunning = 793, kCantEscape = 794, kPreventsEscape = 40, kGained = 1,
 						kNoItems = 593, kForfeitQuestion = 955, kForfeited = 956, kYesNoWords = 940,
 						kBoosted = 2, kGrew = 3, kLearnt = 4, kSwitchQuestion = 835, kSwitchWords = 1215, kCancelWord = 928, kThrew = 857, kBrokeFree = 863, kCaught = 867;
 // A double battle's opening: two trainers' challenge, one trainer's two Pokémon, two trainers' and the player's.
@@ -531,6 +531,8 @@ void playMarshThrow(BattleScreen &screen, const sim::battle::Turn::Marsh &marsh,
 // The menu for the first standing battler of the player's from `from` on, or the end of asking. In a multi battle
 // the partner's battler 2 chooses for itself (battle-doubles.md, Multi battles): only battler 0 is asked.
 bool ask(DoubleScreen &screen, std::uint8_t from);
+// The line for a run that is barred from wild Pokémon (battle.md, Kept in), or none; no turn is taken.
+std::optional<Beat> barredFromRunning(const BattleState &state, const Pacing &pacing);
 // The asked battler's choice is `made`: the next battler is asked, or both choices are the turn's.
 std::optional<std::array<sim::battle::Choice, 2>> choose(DoubleScreen &screen, const sim::battle::Choice &made);
 
