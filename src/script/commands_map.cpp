@@ -12,12 +12,6 @@
 
 namespace pt::script {
 
-namespace {
-
-// 369, 372 and 367 (script-commands/300-399.md, Commands 369, 367 and 372): the map block is zeroed and given a kind.
-// 369's is kind 2, kept as `hearthomeBlock` for the dark rooms' sight, its lift down; 372's kind 4, kept as
-// `veilstoneBlock` for the bags' push. 367's is the Pastoria Gym's, with the water at kStartingWaterLevel. Save
-// section 10's map block, emptied: no kind holds it.
 void emptyMapBlock(ScriptState &s) {
 	s.liftUp = false;
 	s.hearthomeBlock = false;
@@ -31,6 +25,11 @@ void emptyMapBlock(ScriptState &s) {
 	s.mapBlockBits.reset();
 }
 
+namespace {
+
+// 369, 372 and 367 (script-commands/300-399.md, Commands 369, 367 and 372): the map block is zeroed and given a kind.
+// 369's is kind 2, kept as `hearthomeBlock` for the dark rooms' sight, its lift down; 372's kind 4, kept as
+// `veilstoneBlock` for the bags' push. 367's is the Pastoria Gym's, with the water at kStartingWaterLevel.
 Result<Flow> onZeroMapBlock(Machine &m) {
 	emptyMapBlock(m.state());
 	return Flow::Continue;

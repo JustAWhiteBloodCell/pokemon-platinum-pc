@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <iterator>
 #include <map>
 #include <queue>
 
@@ -240,6 +241,111 @@ void bagWay(const rom::Image &image, const apps::PlayOptions &base) {
 		PT_CHECK(stands(end) && !stands(past));
 	}
 	PT_CHECK(walk(kBelowLeader));
+}
+
+namespace {
+std::size_t bagsIn(const apps::Game &g) {
+	return static_cast<std::size_t>(std::ranges::count(g.state().people, sim::map_block::kBagId, &sim::Person::id));
+}
+
+// Holds the pad `way`, A pressed now and then and each battle's first move picked, until the player stands in another
+// zone; false when that takes too long.
+bool leaves(apps::Game &g, sim::FieldInput way) {
+	constexpr int kFrames = 20000, kPressEvery = 10, kSettled = 200;
+	const std::uint16_t from = g.state().zone;
+	int after = 0;
+	bool fought = false;
+	for (int frame = 0; frame < kFrames && after < kSettled; ++frame) {
+		if (g.battle()) {
+			fought = true;
+			if (auto turn = g.choose({}); !turn) {
+				std::printf("play_test: zone %u: %s\n", from, turn.error().message.c_str());
+				return false;
+			}
+			continue;
+		}
+		const bool out = g.state().zone != from;
+		after += out ? 1 : 0;
+		if (auto stepped = g.step(out ? sim::FieldInput{} : way, frame % kPressEvery == 0); !stepped) {
+			std::printf("play_test: zone %u: %s\n", from, stepped.error().message.c_str());
+			return false;
+		}
+	}
+	if (after != kSettled) {
+		std::printf("play_test: still in zone %u at (%d, %d), fought %d, %s\n", from, g.state().x, g.state().z, fought,
+					g.scriptError().c_str());
+	}
+	return after == kSettled;
+}
+}  // namespace
+
+// The Veilstone Gym's bags stay in the gym: none is in the next zone, by the door or after a lost battle, and a state an
+// older build kept, with the bags carried into the Pokémon Center, loses them in its first frame.
+void bagsStay(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kGym = 133, kCity = 132, kCenter = 134;
+	constexpr std::uint16_t kDoorFree = 401;  // no one stands before the gym's door
+	constexpr std::size_t kBags = 20;
+	const auto begin = [&](std::uint16_t zone, std::array<std::int32_t, 2> at, sim::Facing facing, bool weak) {
+		apps::PlayOptions options = base;
+		options.zone = zone;
+		options.at = at;
+		options.facing = facing;
+		PT_CHECK(script::setFlag(options.scripts, kDoorFree, true));
+		if (weak) {
+			sim::battle::Battler member;
+			member.species = 387;
+			member.level = 1;
+			member.hp = member.maxHp = 1;
+			member.attack = member.defence = member.speed = member.spAttack = member.spDefence = 1;
+			member.moves = {33, 0, 0, 0};
+			member.pp = {35, 0, 0, 0};
+			options.party = {member};
+		}
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value() && (*game)->step({}).has_value());
+		return game ? std::move(*game) : nullptr;
+	};
+	const auto gym = begin(kGym, {12, 29}, sim::Facing::Down, false);
+	const auto lost = begin(kGym, {11, 14}, sim::Facing::Up, true);  // A talks to the trainer at (11, 13)
+	const auto center = begin(kCenter, {8, 6}, sim::Facing::Up, false);
+	if (!gym || !lost || !center) {
+		return;
+	}
+	PT_CHECK(bagsIn(*gym) == kBags && bagsIn(*lost) == kBags && bagsIn(*center) == 0);
+	const std::vector<std::uint8_t> inGym = gym->save();
+	constexpr sim::FieldInput kDown{0, 1, false, false}, kUp{0, -1, false, false};
+	PT_CHECK(leaves(*gym, kDown) && gym->state().zone == kCity);
+	PT_CHECK(bagsIn(*gym) == 0 && !gym->scripts().veilstoneBlock);
+	PT_CHECK(leaves(*gym, kUp) && gym->state().zone == kGym && bagsIn(*gym) == kBags);
+	PT_CHECK(leaves(*lost, {}) && lost->state().zone != kGym);
+	PT_CHECK(bagsIn(*lost) == 0 && !lost->scripts().veilstoneBlock);
+	std::printf("play_test: zone 133: out to zone %u and in again, %zu bags; lost, awake in zone %u\n", kCity,
+				bagsIn(*gym), lost->state().zone);
+
+	// The center's state with the gym's bags among its people and the gym's block: the field's bytes after their length,
+	// then the scripts' after theirs (Game::save).
+	sim::FieldState field = center->state();
+	const sim::FieldState there = [&] {
+		PT_CHECK(gym->load(inGym).has_value());
+		return gym->state();
+	}();
+	std::ranges::copy_if(there.people, std::back_inserter(field.people),
+						 [](const sim::Person &p) { return p.id == sim::map_block::kBagId; });
+	script::ScriptState scripts = center->scripts();
+	scripts.veilstoneBlock = true;
+	const std::vector<std::uint8_t> whole = center->save();
+	const std::size_t rest = sim::save(center->state()).size() + script::save(center->scripts()).size() + 8;
+	std::vector<std::uint8_t> old;
+	for (const auto &part : {sim::save(field), script::save(scripts)}) {
+		for (int byte = 0; byte < 4; ++byte) {
+			old.push_back(static_cast<std::uint8_t>(part.size() >> 8 * byte));
+		}
+		old.insert(old.end(), part.begin(), part.end());
+	}
+	old.insert(old.end(), whole.begin() + static_cast<std::ptrdiff_t>(rest), whole.end());
+	PT_CHECK(center->load(old).has_value() && bagsIn(*center) == kBags);
+	PT_CHECK(center->step({}).has_value() && bagsIn(*center) == 0);
+	PT_CHECK(leaves(*center, kDown) && center->state().zone == kCity && !center->scripts().veilstoneBlock);
 }
 
 }  // namespace pt::play_test

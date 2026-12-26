@@ -16,7 +16,9 @@ field adds what a ride or a slide under way needs, in `FieldState`, saved with i
 | `liftRide` | the Canalave Gym's lift being ridden, and the frames since it started |
 | `bagSlide` | the Veilstone Gym's bag being pushed: the person, the way, the tiles, and the frames since the push |
 
-A zone change ends a ride and a slide.
+A zone change ends a ride and a slide. On a warp to another zone `Game::enterZone` empties the whole block
+(`script::emptyMapBlock`) before the zone's own set-up command runs, as the game does
+([map-blocks](../re/map-blocks.md), Leaving). A walk over a border keeps it.
 
 ## Kind 2: the Hearthome Gym
 
@@ -42,9 +44,7 @@ lifts (their way, both ends and floors) and the four floors' wall grids.
 The field's rules take the walls as the walkways are taken: play gives `FieldWorld::useCanalaveWalls` the gym's
 `blocks`, and the rules' input `canalave` is 1 in zone 35 (`kCanalaveGym`) while 371's bits are set. Then
 `blocked` in `scripts/field/step.lua` asks the host function `canalave_blocks(x, z, y)` at the player's height in
-place of the map's collision, and `ground` keeps the player's height. The zone test stands in for the block being
-the zone's: the engine keeps 371's bits after the player leaves until another kind is set (a `guess` of where the
-game clears them). `play_test` (`canalaveLift`) walks from (11, 14) up onto lift 1, rides to 10 tiles, steps left
+place of the map's collision, and `ground` keeps the player's height. `play_test` (`canalaveLift`) walks from (11, 14) up onto lift 1, rides to 10 tiles, steps left
 to (10, 13) and is refused (9, 13), as `map_block_canalave.py` saw.
 
 `gymModels(gym, bits, field)` lists the floors and lifts to draw at the player's height, and
@@ -80,7 +80,8 @@ What draws them, on the bags' people, loading each model and swing when first sh
 of a lift there and asks for sound 0x611. Both act only while the scripts' state holds kind 3's bits.
 
 `Game::bagStep` runs in place of the field's step while `bagSlide` runs, and starts it when `bagPush` finds a push
-with no script running. `Game::liftAfter` places or takes away the bags after each step. `play_test` (`bagPush`)
+with no script running. `Game::liftAfter` places or takes away the bags after each step; they stand in zone 133 alone, so a state that an
+older build kept with bags in another zone loses them (`play_test`, `bagsStay`). `play_test` (`bagPush`)
 pushes the bag at (16, 10) right from (15, 10) in zone 133: it is on (18, 10) 93 frames after the push's first frame,
 and the player is free 104 frames later, on its own tile, with the stack at (19, 10) gone, as `map_block_bags.py`
 measured.

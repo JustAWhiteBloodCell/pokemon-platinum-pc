@@ -101,6 +101,7 @@ void frontierBattle();
 void frontierFactoryRom(const rom::Image &image, const fs::Tree &tree);
 void bagPush(const rom::Image &image, const apps::PlayOptions &base);
 void bagWay(const rom::Image &image, const apps::PlayOptions &base);
+void bagsStay(const rom::Image &image, const apps::PlayOptions &base);
 void canalaveLift(const rom::Image &image, const apps::PlayOptions &base);
 void liftRidesInPlay(const rom::Image &image, const apps::PlayOptions &base);
 void soundsStopped(const rom::Image &image, const apps::PlayOptions &base);

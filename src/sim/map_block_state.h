@@ -10,6 +10,7 @@ namespace pt::sim::map_block {
 inline constexpr std::size_t kLifts = 24;  // the Canalave Gym's lifts
 // The Canalave Gym's zone: the field takes its walls and keeps the player's height there while 371's bits are set.
 inline constexpr std::uint16_t kCanalaveGym = 35;
+inline constexpr std::uint16_t kVeilstoneGym = 133;  // the bags stand in no other zone
 // Whether the Canalave Gym's walls block a tile at a height (docs/design/map-blocks.md, Kind 3), by height, x and z.
 using GymWalls = std::function<bool(std::int32_t y, std::int32_t x, std::int32_t z)>;
 

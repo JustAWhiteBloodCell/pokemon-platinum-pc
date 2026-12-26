@@ -597,6 +597,8 @@ void tramRidden(const rom::Image &image, apps::PlayOptions options) {
 	}
 	const sim::FieldState &s = (*game)->state();
 	PT_CHECK(moved == kFirstMove && over == kGoesOn && s.x == kX && s.z == kToZ);
+	// The ride went over a border between two of the marsh's zones, which keeps the tram's stop.
+	PT_CHECK(s.zone != script::kFirstTramZone && (*game)->scripts().tramStop == std::uint8_t{1});
 	if (moved != kFirstMove || over != kGoesOn) {
 		std::fprintf(stderr, "tramRidden: moved at %d, over at %d, at %d,%d\n", moved, over, s.x, s.z);
 	}

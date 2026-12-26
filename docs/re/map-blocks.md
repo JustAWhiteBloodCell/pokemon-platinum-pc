@@ -10,6 +10,7 @@ it was seen.
 | Layout | a u32 kind, then 0x20 bytes of data |
 | Set by | a zone's set-up command (367, 369, 371, 372, 373, 603, 713, 752 or 754): it empties the block and gives it a kind on every entry |
 | Handlers the field calls by kind | start, end, and a wall test inside the step's blocking test |
+| Emptied | when the player leaves the zone by a warp: outside, the kind is 0 (Leaving, below) |
 | Other uses | the field asks "is the kind K?" at points of its step |
 
 | Kind | Where | Set by | Here |
@@ -21,6 +22,27 @@ it was seen.
 | 5 | the Sunyshore Gym's walkways | 373 | [field-movement](field-movement.md) |
 | 7 | the lifts of 603 and 604 | 603 | [field-movement](field-movement.md) |
 | 9 | the Distortion World | 754 | [distortion-world](distortion-world.md) |
+
+### Leaving
+
+`confirmed` by `tools/harness/map_block_bags.py` with `leave`: a warp (190) to the tile before a gym's door, then out
+by the pad. The block's kind and the objects of id 0xFD, read inside and outside:
+
+| Zone | Kind inside | Bags inside | Zone outside | Kind outside | Bags outside |
+|---|---|---|---|---|---|
+| 133, the Veilstone Gym | 4 | 20 | 132 | 0 | 0 |
+| 35, the Canalave Gym | 3 | 0 | 33 | 0 | 0 |
+| 89, a dark room of the Hearthome Gym | 2 | 0 | 88 | 0 | 0 |
+
+In again at zone 133's door, the kind is 4 and the 20 bags are back.
+
+`likely`, not run:
+
+- the other kinds (1, 5, 6, 7) go the same way;
+- a lost battle's warp empties it too;
+- a walk over a border keeps it. The Great Marsh's areas are zones side by side with one tram, and its set-up command,
+  526, changes nothing when the block already holds its kind
+  ([Commands 526 and 528](script-commands/500-599.md)). That would have no use if a border emptied the block.
 
 ## Kind 2: the Hearthome Gym
 

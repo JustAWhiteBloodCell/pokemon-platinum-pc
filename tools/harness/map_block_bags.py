@@ -17,12 +17,16 @@ And the player stays on its tile; after the 2- and 3-tile slides, a walk held ba
 player's tile at 214 and 232.
 A at a bag, and at a stack, starts script 0 once, with no sound, and a walk away held from the third frame is as early
 as without A. A pressed every 10 frames while a push holds the player starts nothing.
+`leave` alone: out of the gym by its door and in again, and out of the Canalave Gym (kind 3) and a dark room of the
+Hearthome Gym (kind 2) by theirs: the block's kind and the objects of the bags' id, before and after each door.
+usage: run.sh map_block_bags.py ROM [leave]
 """
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import script_commands as sc  # noqa: E402
+from map_block_canalave import block  # noqa: E402
 from nds import ROOT, Nds  # noqa: E402
 from script_commands import words  # noqa: E402
 
@@ -38,6 +42,11 @@ START_SCRIPT = 0x0203E880  # r1 the script's number
 BAG_ABOVE, STACK_ABOVE = (20, 18), (20, 12)  # the player's tiles, facing up as the warp leaves them
 PUSHED_FROM = (21, 25)
 A_EVERY, WALK_FRAMES, HELD_BY_PUSH = 10, 90, 125 + 104 + 4
+ZONE = 0x0227F430
+# Gyms by the kind of their block: the zone, the player's tile and the way through the door.
+DOORS = {4: (GYM, (12, 29), "down"), 3: (35, (16, 26), "down"), 2: (89, (8, 9), "down")}
+DOORS_BAGS = 4
+THROUGH, SETTLED = 60, 300  # frames the pad is held through a door, and until the next zone stands
 OPPOSITE = {"up": "down", "down": "up", "left": "right", "right": "left"}
 
 # The stacks these pushes break, by the bag and the way, and the pushes the camera goes with.
@@ -58,7 +67,7 @@ CASES = [
 ]
 
 
-def enter(nds: Nds, at: tuple[int, int]) -> None:
+def enter(nds: Nds, at: tuple[int, int], zone: int = GYM) -> None:
     nds.load(str(sc.HOUSE))
     sc.keys(nds, sc.TO_HER)
     done = []
@@ -66,7 +75,7 @@ def enter(nds: Nds, at: tuple[int, int]) -> None:
     def on73(addr, n):
         if not done:
             done.append(1)
-            nds.write(nds.u32(nds.register("r0") + 8) + 2, words(WARP, GYM, 0, *at, 0) + words(END))
+            nds.write(nds.u32(nds.register("r0") + 8) + 2, words(WARP, zone, 0, *at, 0) + words(END))
 
     hook = sc.handler(nds, 73)
     nds.hook("exec", hook, on73)
@@ -140,8 +149,41 @@ def a_at_bags(nds: Nds) -> int:
     return failed
 
 
+def leave(nds: Nds) -> int:
+    """Out by each gym's door, and for the bags in again: how many checks fail."""
+    failed = 0
+
+    def seen(what: str) -> tuple[int, int, int]:
+        got = nds.u32(ZONE), nds.u32(block(nds)), len(stack_tiles(nds))
+        print(f"  {what}: zone, kind, objects of the bags' id", got, "player", tile(nds, sc.PLAYER_RECORD),
+              flush=True)
+        return got
+
+    def through(way: str) -> None:
+        nds.hold(way)
+        nds.run(THROUGH)
+        nds.hold()
+        nds.run(SETTLED)
+
+    for kind, (zone, at, way) in DOORS.items():
+        enter(nds, at, zone)
+        inside = seen(f"zone {zone}, inside")
+        through(way)
+        outside = seen("outside")
+        ok = inside[:2] == (zone, kind) and outside[0] != zone and not outside[2]
+        if kind == DOORS_BAGS:
+            through(OPPOSITE[way])
+            again = seen("in again")
+            ok = ok and inside[1:] == again[1:] and again[2] > 0
+        failed += not ok
+        print("ok  " if ok else "FAIL", f"kind {kind} by its door: the kind outside is", outside[1], flush=True)
+    return failed
+
+
 def main() -> int:
     nds = Nds(sys.argv[1], jit=False, battery=ROOT / ".harness/battery/field_timing")
+    if sys.argv[2:] == ["leave"]:
+        return 1 if leave(nds) else 0
     failed = 0
     heard = []
     now = [0]

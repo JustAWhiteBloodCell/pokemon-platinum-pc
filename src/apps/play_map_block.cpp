@@ -74,7 +74,9 @@ std::optional<sim::FieldState> Game::bagStep(const sim::FieldState &state, scrip
 void Game::liftAfter(const sim::FieldState &state, sim::FieldState &next, script::ScriptState &scripts,
 					 std::vector<std::uint16_t> &sounds) const {
 	if (veilstone_) {
-		map_block::placeBags(*veilstone_, next, scripts.veilstoneBlock);  // kind 4's bags (map-blocks.md, Kind 4)
+		// Kind 4's bags (map-blocks.md, Kind 4). A state kept by an older build may have the kind in another zone.
+		const bool here = scripts.veilstoneBlock && next.zone == map_block::kVeilstoneGym;
+		map_block::placeBags(*veilstone_, next, here);
 	}
 	if (next.zone != state.zone) {
 		next.liftRide.reset();

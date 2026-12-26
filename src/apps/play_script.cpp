@@ -665,6 +665,10 @@ rom::Result<void> Game::enterZone(sim::FieldState &state, script::ScriptState &s
 	sim::clearMapLoadFlags(scripts);
 	scripts.refused = {};
 	scripts.templateMoves.clear();  // the zone left's
+	if (left == nullptr && state.zone != state_.zone) {
+		// Out by a warp; over a border it stays, as the Great Marsh's tram needs (map-blocks.md, Leaving).
+		script::emptyMapBlock(scripts);
+	}
 	if (auto ran = runLevel(state, scripts, sim::LevelKind::Entry); !ran) {
 		return ran;
 	}

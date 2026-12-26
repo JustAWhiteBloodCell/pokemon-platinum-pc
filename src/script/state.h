@@ -671,6 +671,9 @@ Result<std::uint16_t> value(const ScriptState &s, std::uint16_t operand);
 Result<bool> flag(const ScriptState &s, std::uint16_t id);
 Result<void> setFlag(ScriptState &s, std::uint16_t id, bool on);
 
+// Save section 10's map block, emptied: no kind holds it (docs/re/map-blocks.md).
+void emptyMapBlock(ScriptState &s);
+
 std::vector<std::uint8_t> save(const ScriptState &s);
 Result<ScriptState> load(std::span<const std::uint8_t> bytes);
 

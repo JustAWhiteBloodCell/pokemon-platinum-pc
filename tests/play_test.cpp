@@ -676,6 +676,7 @@ void playersRom(Part &part) {
 	part.run(darkRooms, *image, options);
 	part.run(bagPush, *image, options);
 	part.run(bagWay, *image, options);
+	part.run(bagsStay, *image, options);
 	part.run(canalaveLift, *image, options);
 	part.run(trainerSees, *image, options);
 	part.run(twoTrainersTogether, *image, options);
