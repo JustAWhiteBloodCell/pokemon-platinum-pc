@@ -562,8 +562,9 @@ The screen commands each open a screen and hold the script until it is left:
    it.
 2. The script waits (`Until::Screen`) until whoever runs the screen clears it, or the runner does for 800.
 
-Play draws 800's swirl until the runner ends it, and serves 782's phrase screen in the field menus (Command 782). It
-runs none of the others: it clears each in the frame it opens, none drawn (O153). Each command's paragraph in
+Play draws 800's swirl until the runner ends it, and serves the others in the field menus
+([field-menus.md](../design/field-menus.md)) but four, which it clears in the frame they open, none drawn: 165, 177, 435
+and 169 (O153, O257, O305, O306). Each command's paragraph in
 [script-commands/](script-commands/) has the evidence.
 
 | Command | `Screen` | The screen, and how it is left | Record |

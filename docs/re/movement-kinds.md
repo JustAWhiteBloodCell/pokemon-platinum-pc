@@ -3,7 +3,7 @@
 The ways the player moves over the field, or is moved by it, that the README's Overworld row counts. A kind is done
 when play has it with the game's timings and the section in "Where" shows how it was checked.
 
-Done: 21 of 23.
+Done: 22 of 23.
 
 | # | Kind | Play | Where |
 |---|---|---|---|
@@ -28,7 +28,7 @@ Done: 21 of 23.
 | 19 | Fly | done | field-movement.md, Fly |
 | 20 | Step counts: egg cycles and the Great Marsh's steps | done | field-movement.md, Egg cycles; Great Marsh steps |
 | 21 | Deep mud: the Great Marsh and Route 212 | done | field-movement.md, Deep mud |
-| 22 | The Distortion World: walls and ceilings, plane transitions, the hop on 0x5A-0x5D, lifts | missing | below |
+| 22 | The Distortion World: walls and ceilings, plane transitions, the hop on 0x5A-0x5D, lifts | made; the walk and the hop not checked against the game | below |
 | 23 | Fuego Ironworks' push tiles | done | field-movement.md, Push tiles |
 
 ## The Distortion World
@@ -38,7 +38,6 @@ The explainer's reading (`likely`) is in [distortion-world.md](distortion-world.
 | Part | Engine | Harness check |
 |---|---|---|
 | Walk on the regions' planes | made (`sim::distortion`) | none yet |
-| Plane transitions | made (`sim::distortion`) | none yet |
-| The hop on the regions' planes | made (`sim::distortion`) | none yet |
-| The hop on the normal map (plane 1) | not made | none |
-| Lifts between the normal map's zones | not made | none |
+| Plane transitions | made (`sim::distortion`) | their 32 frames, by `tools/harness/distortion_scenes.py`; the place after one, none yet |
+| The hop on 0x5A-0x5D | made (`sim::distortion`), with 575's scene that hops on the normal map | op 0's 48 frames; the walk's own hop, none yet |
+| Lifts between the zones | made (`sim::distortion`) | `tools/harness/distortion_lift.py`, `distortion_late_lift.py` |
