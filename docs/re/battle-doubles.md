@@ -398,9 +398,14 @@ left.
 | one draw more | 31 |
 | the foes' moves at the one that left | 34 |
 
+**Both of the player's in one turn** (ten `pair-swap-both` cases: battler 0 the faster, battler 2 the faster, equal
+speeds). The faster switches first, and of two equal ones either may, by the turn's own order. Each is followed by its
+closing pass; then the foes act. No other draw. `confirmed`: the 30 turns come out the same, and who switches first in the
+ten, by the battler the first pass names. With the switches in the order of their places
+instead, 24 of the 30: the three with battler 2 the faster and three of equal speeds differ.
+
 The engine (`TurnInput::swaps`, `comeIn`; `Choice::switchTo` in `sim::wild::chooseDouble`) refuses, as not measured:
 
-- both battlers switching in one turn;
 - Pursuit at a switch;
 - a battler that is rooted, held or locked in a move or faces Shadow Tag, Arena Trap or Magnet Pull;
 - spikes or rocks on the player's side.

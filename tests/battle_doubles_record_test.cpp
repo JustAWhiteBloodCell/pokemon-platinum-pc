@@ -38,6 +38,7 @@ struct Recorded {
 		std::array<std::uint8_t, 4> slots{}, targets{};
 		std::array<Battler, 4> battlers{};
 		std::uint32_t drawn = 0;  // how many draws the game made
+		std::vector<std::uint8_t> passed;  // the battlers whose action a pass closed, in order
 	};
 	std::string name;
 	std::array<std::optional<std::uint16_t>, 4> left{};  // a player battler's HP in the party after the battle
@@ -142,8 +143,18 @@ std::vector<Recorded> readRecord(const char *path) {
 			out.back().turns.push_back(a);
 		} else if (word == "draws" && !out.empty() && !out.back().turns.empty()) {
 			// "call:" marks a pass and "spent:" an item, which draw nothing.
-			for (std::string draw; in >> draw;)
-				out.back().turns.back().drawn += !draw.starts_with("call:") && !draw.starts_with("spent:");
+			Recorded::After &turn = out.back().turns.back();
+			for (std::string draw; in >> draw;) {
+				turn.drawn += !draw.starts_with("call:") && !draw.starts_with("spent:");
+				// A pass's draws name the battler that acts: "0225b88f:2:0".
+				constexpr std::string_view kPassDraw = "0225b88f:";
+				if (draw.starts_with(kPassDraw) && draw.size() > kPassDraw.size()) {
+					const auto who = static_cast<std::uint8_t>(draw[kPassDraw.size()] - '0');
+					if (!std::ranges::contains(turn.passed, who)) {
+						turn.passed.push_back(who);
+					}
+				}
+			}
 		} else if (word == "left" && !out.empty()) {
 			unsigned battler = 0, hp = 0;
 			PT_CHECK((in >> battler >> hp) && battler < 4);
@@ -198,7 +209,7 @@ void gamesTurns() {
 	if (!d || d->trainers.size() <= kVeilstoneFoes[1])
 		return;
 	std::size_t played = 0, same = 0, refused = 0, levels = 0, choices = 0, retargets = 0, spread = 0, misses = 0, criticals = 0,
-	            faints = 0, threes = 0, replacements = 0, unrecordedReplacements = 0, swaps = 0,
+	            faints = 0, threes = 0, replacements = 0, unrecordedReplacements = 0, swaps = 0, ordered = 0,
 	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, flinches = 0, statuses = 0, residuals = 0, squeezes = 0, drops = 0, bides = 0, inflicted = 0, strikes = 0, slept = 0, frozen = 0;
 	for (const Recorded &r : readRecord(path)) {
 		if (r.name.starts_with("natural"))
@@ -382,13 +393,19 @@ void gamesTurns() {
 			TurnInput input{.player = {Choice{want.slots[0], want.targets[0]},
 			                           multi ? Choice{} : Choice{want.slots[2], want.targets[2]}}};
 			if (k == 0 && r.name.starts_with("pair-swap-")) {
-				// The third member as it came in: whole, its stages neutral; it does not act in the turn.
-				const std::size_t place = r.name.contains("second") ? 1 : 0;
-				Battler in = want.battlers[2 * place];
-				in.hp = in.maxHp;
-				in.stages.fill(kNeutralStage);
-				input.swaps[place] = in;
-				++swaps;
+				// The third member, and the fourth in the `both` cases, as they came in: whole, their stages neutral;
+				// they do not act in the turn.
+				const bool both = r.name.contains("both"), second = r.name.contains("second");
+				for (const std::size_t place : {std::size_t{0}, std::size_t{1}}) {
+					if (!both && second != (place == 1)) {
+						continue;
+					}
+					Battler in = want.battlers[2 * place];
+					in.hp = in.maxHp;
+					in.stages.fill(kNeutralStage);
+					input.swaps[place] = in;
+					++swaps;
+				}
 			}
 			auto t = step(s, input, *d);
 			carried = s;
@@ -401,6 +418,15 @@ void gamesTurns() {
 			}
 			bool ok = true;
 			std::string why;
+			if (input.swaps[0] && input.swaps[1]) {
+				std::vector<std::uint8_t> order = want.passed;
+				std::erase_if(order, [](std::uint8_t b) { return b % 2 == 1; });
+				++ordered;
+				if (t->switchOrder != order) {
+					ok = false;
+					why += std::format(" battler {} switched first;", t->switchOrder.empty() ? 9 : t->switchOrder[0]);
+				}
+			}
 			// A player battler down after the turn and standing in the record was replaced; the member is the record's.
 			// The harness records no multi battle turn after a replacement (open item O106): the member is not in the record.
 			const bool unrecorded = s.replacing != 4 && k + 1 == r.turns.size() && want.battlers[s.replacing].hp == 0;
@@ -533,9 +559,9 @@ void gamesTurns() {
 	std::printf("battle_doubles_test: %zu of %zu recorded turns the same, %zu refused; %zu levels gained, "
 	            "%zu enemy choices, %zu "
 	            "retargets, %zu spread hits, %zu misses, %zu critical hits, %zu faints, %zu turns with a battler down, "
-	            "%zu replacements (%zu not recorded), %zu switches, %zu kParalysed, %zu fully kParalysed, %zu confused, %zu hurt in confusion, %zu drains, %zu flinch chances passed, %zu kBurned or kPoisoned, %zu losses to poison or a burn, %zu to a hold, %zu stat drops by chance, %zu Bide releases, %zu put to sleep, kParalysed or confused by a status move, %zu strikes of multi-hit moves, %zu turns asleep, %zu turns frozen\n",
+	            "%zu replacements (%zu not recorded), %zu switches (%zu turns with the order of two), %zu kParalysed, %zu fully kParalysed, %zu confused, %zu hurt in confusion, %zu drains, %zu flinch chances passed, %zu kBurned or kPoisoned, %zu losses to poison or a burn, %zu to a hold, %zu stat drops by chance, %zu Bide releases, %zu put to sleep, kParalysed or confused by a status move, %zu strikes of multi-hit moves, %zu turns asleep, %zu turns frozen\n",
 	            same, played, refused, levels, choices, retargets, spread, misses, criticals, faints, threes,
-	            replacements, unrecordedReplacements, swaps, paralyses, fullyParalysed, confused, hurt, drains, flinches, statuses, residuals, squeezes, drops, bides, inflicted, strikes, slept, frozen);
+	            replacements, unrecordedReplacements, swaps, ordered, paralyses, fullyParalysed, confused, hurt, drains, flinches, statuses, residuals, squeezes, drops, bides, inflicted, strikes, slept, frozen);
 	PT_CHECK(played > 0 && same == played);
 }
 

@@ -477,8 +477,8 @@ trainer who fights a double battle alone.
 **Two switches in one turn** play one after the other in the turn's order, the faster first (`Turn::switchOrder`).
 `confirmed` by the same tool: with foe 3 at speed 400 and the partner at 300 the foe's comes first, and with the speeds
 exchanged the partner's. Between the first's last ball and the next line pass 93 frames after the foe's and 124 after the
-partner's, with the cry and the animation. The player's own two take the same order (`guess`: not measured, and refused
-but where play goes on past such turns).
+partner's, with the cry and the animation. The player's own two take the same order
+([battle-doubles.md](../re/battle-doubles.md), A switch by choice); the frames between them are not measured.
 
 `battle_screen_doubles_test.cpp` checks the order, the empty places and the rows.
 

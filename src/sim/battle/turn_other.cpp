@@ -282,7 +282,6 @@ const Battler *swapOf(const std::array<std::optional<Battler>, 2> &swaps, std::u
 
 // Whether the double battle's player battlers that `input` switches can leave (battle-doubles.md, A switch by choice).
 Result<void> admittedSwaps(const BattleState &state, const TurnInput &input, const Data &data) {
-	std::uint8_t leaving = 0;
 	for (const std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
 		const Battler *in = swapOf(input.swaps, b);
 		if (in == nullptr) {
@@ -308,9 +307,8 @@ Result<void> admittedSwaps(const BattleState &state, const TurnInput &input, con
 				return r;
 			}
 		}
-		++leaving;
 	}
-	return leaving < 2 ? Result<void>{} : unmeasured(data, "battle: two switches in one turn are not measured");
+	return {};
 }
 
 Result<void> replace(BattleState &state, std::uint8_t battler, const Battler &member, const Data &data) {

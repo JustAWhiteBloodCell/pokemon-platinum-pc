@@ -19,7 +19,6 @@
 #include "rom/rom.h"
 #include "rom_fixture.h"
 #include "sim/battle.h"
-#include "sim/battle/play_on.h"
 
 using namespace pt;
 using namespace pt::sim::battle;
@@ -559,17 +558,14 @@ void switchesByChoice() {
 		}
 		PT_CHECK(struck);
 	}
-	// Both of the player's, refused but where play goes on: the faster goes first.
-	Data on = d;
-	playOnIn(on, [](const std::string &) {});
+	// Both of the player's: the faster goes first (battle_doubles.py, pair-swap-both).
 	for (const std::uint16_t second : {std::uint16_t{20}, std::uint16_t{5}}) {
 		BattleState t = s;
 		t.battlers[2].speed = second;
 		TurnInput both = in(0);
 		both.swaps[1] = fresh;
 		both.swaps[1]->personality = 0x4321;  // another member
-		PT_CHECK(!step(t, both, d));
-		const auto turn = step(t, both, on);
+		const auto turn = step(t, both, d);
 		PT_CHECK(turn && turn->switchOrder == (second == 20 ? std::vector<std::uint8_t>{2, 0} : std::vector<std::uint8_t>{0, 2}));
 	}
 	const auto refused = [&](auto change, TurnInput input) {
@@ -584,5 +580,4 @@ void switchesByChoice() {
 	PT_CHECK(refused([](BattleState &t, TurnInput &) { t.battlers[0].hp = 0; }, in(0)));
 	PT_CHECK(refused([](BattleState &, TurnInput &input) { input.swaps[0]->hp = 0; }, in(0)));
 	PT_CHECK(refused([](BattleState &t, TurnInput &) { t.multi = true; }, in(1)));  // the partner's
-	PT_CHECK(refused([&](BattleState &, TurnInput &input) { input.swaps[1] = fresh; }, in(0)));
 }
