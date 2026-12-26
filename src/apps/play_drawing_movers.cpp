@@ -225,4 +225,11 @@ rom::Result<void> PlayDrawing::drawMovers(const sim::FieldState &state, const re
 	return {};
 }
 
+float leapHeight(std::uint16_t frame) {
+	static constexpr float heights[] = {4,	6,	6,	8,	10, 10, 11, 12, 12, 12, 12, 12,
+										11, 11, 10, 9,	9,	8,	8,	6,	4,	4,	0,	0};
+	const std::size_t pair = frame / 2u;  // frame 0 is the hop's first
+	return pair < std::size(heights) ? heights[pair] : 0;
+}
+
 }  // namespace pt::apps

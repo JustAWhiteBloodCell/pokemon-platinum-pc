@@ -234,7 +234,8 @@ void AudioCues::movedSounds(const sim::FieldState &s, AudioCue &cue) const {
 	if (hops(s.motion) && s.frame == kJumpSoundFrame) {
 		cue.sounds.push_back(kJumpSound);
 	}
-	if (hops(motion_) && !hops(s.motion)) {
+	// The hop over 0x5A-0x5D has only the landing's (distortion-world.md, The hop on 0x5A-0x5D).
+	if ((hops(motion_) && !hops(s.motion)) || (motion_ == Motion::Leap && s.motion != Motion::Leap)) {
 		cue.sounds.push_back(kLandingSound);
 	}
 	if (zone_ && s.ride == sim::Ride::Bike && ride_ != sim::Ride::Bike) {

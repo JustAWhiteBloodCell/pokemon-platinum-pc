@@ -139,6 +139,9 @@ void sunkInMud(const rom::Image &image, const fs::Tree &tree, const apps::PlayOp
 	PT_CHECK(apps::sunkBy(0xA7, false) == 14 && apps::sunkBy(0xA7, true) == 0 && apps::sunkBy(0xA5, true) == 0);
 	PT_CHECK(apps::sunkBy(0xA1, false) == 12 && apps::sunkBy(0xA2, false) == 14 && apps::sunkBy(0xA3, true) == 16);
 	PT_CHECK(apps::sunkBy(0xA8, false) == 0 && apps::sunkBy(0x02, false) == 0);
+	// The hop over 0x5A-0x5D (distortion-world.md): two frames at each height, 4 pixels from its first, 0 on its last four.
+	PT_CHECK(apps::leapHeight(0) == 4 && apps::leapHeight(2) == 6 && apps::leapHeight(14) == 12 && apps::leapHeight(23) == 12);
+	PT_CHECK(apps::leapHeight(24) == 11 && apps::leapHeight(43) == 4 && apps::leapHeight(44) == 0 && apps::leapHeight(48) == 0);
 	auto stage = stageAt(image, tree, base, 371, {531, 845});
 	if (!stage) {
 		return;

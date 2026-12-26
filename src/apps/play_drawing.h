@@ -71,6 +71,8 @@ inline constexpr std::array<float, 3> kPatchPlace{0, 0, 1};
 [[nodiscard]] float hopHeight(std::uint16_t frame);
 // A ledge's jump: the player's height in pixels on frame `frame` of the jump (field-movement.md, Ledges).
 [[nodiscard]] float jumpHeight(std::uint16_t frame);
+// The same for the hop over 0x5A-0x5D (Motion::Leap; distortion-world.md, The hop on 0x5A-0x5D).
+[[nodiscard]] float leapHeight(std::uint16_t frame);
 // The frame of its animation a water switch of the Pastoria Gym shows, of `frames`: the level's own is pressed in, at the
 // last. A press plays it there and all others back from there (docs/re/moving-models.md, The water switches).
 [[nodiscard]] std::size_t switchFrame(std::uint32_t model, std::uint8_t level, const std::optional<script::WaterMove> &press,

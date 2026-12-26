@@ -628,8 +628,9 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		draw(playerLook_, state, {0, hopHeight(state.frame), 0});
 	} else if (state.climb && sim::climbMove(*state.climb).first != sim::ClimbPart::Wall) {
 		draw(playerLook_, state, {0, hopHeight(sim::climbMove(*state.climb).second), 0});
-	} else if (state.motion == sim::Motion::Jump) {
-		draw(state.ride == sim::Ride::Bike && bikeLook_ ? *bikeLook_ : playerLook_, state, {0, jumpHeight(state.frame), 0});
+	} else if (const bool leaps = state.motion == sim::Motion::Leap; leaps || state.motion == sim::Motion::Jump) {
+		const float raised = leaps ? leapHeight(state.frame) : jumpHeight(state.frame);
+		draw(state.ride == sim::Ride::Bike && bikeLook_ ? *bikeLook_ : playerLook_, state, {0, raised, 0});
 	} else if (state.ride == sim::Ride::Surf && surfLook_) {
 		draw(*surfLook_, state, {0, surfRise(state.frames) - kSurfSeat, 0});
 	} else if (state.ride == sim::Ride::Bike && bikeLook_) {

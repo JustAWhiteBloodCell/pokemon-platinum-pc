@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "apps/game_audio.h"
 #include "apps/play.h"
 #include "apps/play_drawing.h"
 #include "render/renderer.h"
@@ -169,7 +170,9 @@ void distortionHop(const rom::Image &image, const apps::PlayOptions &base) {
 	for (int k = 0; k < 20; ++k) {
 		PT_CHECK(g.step({}).has_value());
 	}
-	int leapt = -1, landed = -1, scene = -1;
+	apps::AudioCues cues({}, nullptr);
+	int leapt = -1, landed = -1, scene = -1, silent = -1;
+	std::vector<std::uint16_t> heard;  // from the leap's start to a frame after it
 	for (int k = 0; k < 600 && scene < 0; ++k) {
 		auto stepped = g.step(k < 2 ? sim::FieldInput{.dz = 1} : sim::FieldInput{});
 		PT_CHECK(stepped.has_value());
@@ -177,7 +180,15 @@ void distortionHop(const rom::Image &image, const apps::PlayOptions &base) {
 			std::printf("play_test: zone 573's hop: %s\n", stepped.error().message.c_str());
 			return;
 		}
-		if (leapt < 0 && g.state().motion == sim::Motion::Leap) {
+		const auto sounds = cues.next(g, true).sounds;
+		const bool leaps = g.state().motion == sim::Motion::Leap;
+		if (leaps || (leapt >= 0 && silent < 0)) {
+			heard.insert(heard.end(), sounds.begin(), sounds.end());
+		}
+		if (!leaps && leapt >= 0 && silent < 0) {
+			silent = k;
+		}
+		if (leapt < 0 && leaps) {
 			leapt = k;
 		}
 		if (landed < 0 && g.state().z == kTriggerZ) {
@@ -189,6 +200,7 @@ void distortionHop(const rom::Image &image, const apps::PlayOptions &base) {
 	}
 	std::printf("play_test: zone 573's hop: leapt at %d, on (%d, %d) at %d, a script at %d, 0x4055 = %d\n", leapt,
 				g.state().x, g.state().z, landed, scene, script::variable(g.scripts(), kProgress).value_or(0));
+	PT_CHECK(heard == std::vector<std::uint16_t>{apps::kLandingSound});
 	PT_CHECK(leapt >= 0 && landed - leapt == sim::distortion::kHopFrames && g.state().x == kX && scene >= landed);
 }
 

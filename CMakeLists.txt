@@ -567,7 +567,7 @@ add_executable(play_test tests/play_test.cpp tests/play_movers_test.cpp tests/pl
 	tests/play_map_block_test.cpp tests/play_boxes_test.cpp tests/play_frontier_test.cpp tests/play_drop_test.cpp tests/play_radar_test.cpp
 	tests/play_grass_test.cpp tests/play_shadow_test.cpp tests/play_dark_test.cpp
 	tests/play_prints_test.cpp tests/play_traces_test.cpp tests/play_center_test.cpp tests/play_sail_test.cpp tests/play_colors_test.cpp)
-target_link_libraries(play_test PRIVATE pt_play_core pt_play_notice pt_field_menu pt_swirl_screen pt_poketch_view)
+target_link_libraries(play_test PRIVATE pt_play_core pt_play_notice pt_field_menu pt_game_audio pt_swirl_screen pt_poketch_view)
 target_compile_definitions(play_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 # The longest test by far, so its cases run in parts side by side. It draws on a software device too.
 set(PT_PLAY_PARTS 6)

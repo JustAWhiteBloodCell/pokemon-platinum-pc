@@ -146,7 +146,8 @@ The hop on 0x5A-0x5D in plane 1 is in the walk's rules (`scripts/field/step.lua`
 3 tiles over it, blocked or not, as `Motion::Leap` in 47 frames (planes 2-5's `kHopFrames`). `play_test`
 (`distortionHop`) hops from grid (19, 39) of zone 573 over (19, 40) and (19, 41) to (19, 42), the zone's first
 trigger, landing 47 frames after the hop starts, and the trigger's script starts the next frame. The game's takes 48
-frames there too (`tools/harness/distortion_planes.py`). Zone 573's map has ground heights on only 111 of its tiles, so the player's height
+frames there too (`tools/harness/distortion_planes.py`). In every plane the player is drawn raised by `leapHeight`, and `AudioCues` plays the landing's
+sound. Zone 573's map has ground heights on only 111 of its tiles, so the player's height
 there, which the triggers compare, is also open (asked of the explainer).
 
 `play_test` checks zone 581's trigger in play: with 0x4055 at 8, a step onto grid (10, 44) starts script 4 and, when
