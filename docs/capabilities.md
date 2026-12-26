@@ -80,4 +80,5 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | boxes | pc box, box storage, deposit, withdraw, release a Pokémon | docs/re/boxes* docs/design/boxes* src/sim/boxes* src/apps/box_screen* src/apps/box_view* tests/boxes* tests/box_screen* tools/harness/box_* |
 | mail | mailbox, letter, mail screen | docs/design/mail.md src/apps/mail_* src/apps/mailbox_* src/formats/mail* src/sim/mail* tests/mail* tools/harness/mail_* |
 | hall-records | command 177: the past Hall of Fame entries looked at on a PC (176's game clear, fame_screen*, is field-menus') | docs/design/hall-records.md src/apps/hall_records* tests/hall_records* tools/harness/hall_records* |
+| ball-capsules | command 169: the PC's Ball Capsule editor, and which member has which capsule (the seals' burst in battle is battle-view's) | docs/design/ball-capsules.md src/apps/ball_capsules* src/formats/ball_capsules* src/sim/ball_capsules* tests/ball_capsules* tools/harness/ball_capsules* |
 | page-rewrite | page rewrite, compare a page | tools/re/compare_page.py tools/re/test_compare_page.py docs/re/battle-moves-3.md |

@@ -349,6 +349,7 @@ formats::Save Game::liveSave() const {
 	s.storeThird = storeThird_;
 	s.storeThirdPairs = storeThirdPairs_;
 	s.sealCounts = goodsHeld_.seals;
+	s.capsules = goodsHeld_.capsules;
 	s.battlePoints = goodsHeld_.points;
 	s.clock = {clock_.running, {clock_.last.year, clock_.last.month, clock_.last.day, clock_.last.weekday,
 				clock_.last.hour, clock_.last.minute, clock_.last.second}, clock_.days};
@@ -436,6 +437,7 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.storeThird = storeThird_;
 	s.storeThirdPairs = storeThirdPairs_;
 	s.sealCounts = goodsHeld_.seals;
+	s.capsules = goodsHeld_.capsules;
 	s.battlePoints = goodsHeld_.points;
 	s.clock = {clock_.running, {clock_.last.year, clock_.last.month, clock_.last.day, clock_.last.weekday,
 				clock_.last.hour, clock_.last.minute, clock_.last.second}, clock_.days};
@@ -589,6 +591,15 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 			if (letter.personality == s.party[i].personality) {
 				std::ranges::copy(sim::mailbox::heldRecord(letter, s.party[i].item()),
 								  s.party[i].battle.begin() + formats::kHeldMailAt);
+			}
+		}
+	}
+	// Their Ball Capsules (docs/design/ball-capsules.md).
+	for (formats::PartyMember &m : s.party) {
+		for (const formats::HeldCapsule &held : scripts_.heldCapsules) {
+			if (held.personality == m.personality) {
+				m.battle[formats::kHeldCapsuleAt] = held.number;
+				std::ranges::copy(held.design, m.battle.begin() + formats::kHeldDesignAt);
 			}
 		}
 	}

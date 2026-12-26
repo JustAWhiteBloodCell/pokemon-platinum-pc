@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "formats/ball_capsules.h"
 #include "formats/mail.h"
 #include "formats/save_journal.h"
 #include "formats/save_parts.h"
@@ -468,6 +469,8 @@ struct ScriptState {
 	// party's hands since; written back. None where play gives none, and 436 then fails.
 	std::optional<formats::Mailbox> mailbox;
 	std::vector<formats::HeldMail> letters;
+	// The party's Ball Capsules (169; docs/design/ball-capsules.md), play's from the save; written back.
+	std::vector<formats::HeldCapsule> heldCapsules;
 	// Asked by 235: the white-out a lost battle gives (wake at the respawn, its common script), for whoever runs the
 	// field to make and clear (script-commands/200-299.md, Command 235).
 	bool whiteOut = false;

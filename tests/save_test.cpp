@@ -242,7 +242,8 @@ void writes() {
 	s->frontier[0x0B] = 4321;
 	s->factoryBits = 0x5A;
 	s->hallBits = 0xA5;
-	s->capsules[0] = 44;  // read only: not written
+	s->capsules[0] = 44;
+	s->capsules[287] = 45;
 	auto out = formats::writeSave(base, *s);
 	PT_CHECK(out.has_value());
 	if (!out)
@@ -315,7 +316,7 @@ void writes() {
 	PT_CHECK(r->records == s->records && r->accessories == s->accessories && r->backdrops == s->backdrops);
 	PT_CHECK(rom::Bytes(*out)[0x4E38 + 0x20 + 4] == 0x40);  // accessory 99: bit 38 of the owned bits
 	PT_CHECK(r->storeSecond[0] == 5 && r->storeThird[39] == 7 && r->storeThirdPairs[39] == 3);
-	PT_CHECK(r->store[3] == 21 && r->sealCounts[79] == 99 && r->battlePoints == 9999 && r->capsules[0] != 44);
+	PT_CHECK(r->store[3] == 21 && r->sealCounts[79] == 99 && r->battlePoints == 9999 && r->capsules[0] == 44 && r->capsules[287] == 45);
 	PT_CHECK(r->clock == s->clock && rom::Bytes(*out)[0x10 + 4 + 4 * 4] == 23 && rom::Bytes(*out)[0x30] == 0x1A);
 	PT_CHECK(r->patchRecords == s->patchRecords && rom::Bytes(*out)[0x20C4 + 14 * 5 + 1] == 4 && r->poffins == 1);
 	PT_CHECK(r->poffinCase == s->poffinCase && rom::Bytes(*out)[0x52E8 + 8] == 5);

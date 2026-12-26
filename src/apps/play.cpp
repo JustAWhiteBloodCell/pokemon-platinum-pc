@@ -28,6 +28,7 @@
 #include "sim/field_parts.h"
 #include "sim/rng.h"
 #include "sim/eggs.h"
+#include "sim/ball_capsules.h"
 #include "sim/mailbox.h"
 #include "sim/mart.h"
 #include "sim/medicine.h"
@@ -551,6 +552,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 												   : sim::mailbox::emptyBox();
 	if (options.startSave) {
 		game->scripts_.letters = sim::mailbox::startLetters(options.startSave->party);
+		game->scripts_.heldCapsules = sim::capsules::startHeld(options.startSave->party);
 	}
 	game->scripts_.geonet = options.startSave ? geonetFrom(*options.startSave) : script::GeonetRecord{};
 	game->groupId_ = sim::Twister(options.trainerId).next();

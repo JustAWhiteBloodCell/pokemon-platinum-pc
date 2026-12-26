@@ -163,7 +163,7 @@ add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp 
 	src/script/commands_day_care.cpp
 	src/script/commands_frontier.cpp src/script/commands_facilities.cpp src/script/commands_points.cpp src/script/commands_tower.cpp src/script/tower_records.cpp src/script/tower_team.cpp src/script/commands_records.cpp src/script/commands_berries.cpp src/script/commands_ribbons.cpp src/script/commands_tutors.cpp src/script/sizes.cpp
 	src/script/commands_gifts.cpp src/script/commands_shops.cpp src/script/commands_keys.cpp src/script/commands_map.cpp src/script/map_block_bytes.cpp
-	src/script/commands_tv.cpp src/script/commands_groups.cpp src/script/commands_link.cpp src/script/commands_chatot.cpp src/script/commands_tv_set.cpp src/script/commands_underground.cpp src/script/commands_dex.cpp src/script/phrase_words.cpp src/script/tram.cpp src/script/sail.cpp src/script/interview.cpp src/script/state_mail.cpp
+	src/script/commands_tv.cpp src/script/commands_groups.cpp src/script/commands_link.cpp src/script/commands_chatot.cpp src/script/commands_tv_set.cpp src/script/commands_underground.cpp src/script/commands_dex.cpp src/script/phrase_words.cpp src/script/tram.cpp src/script/sail.cpp src/script/interview.cpp src/script/state_mail.cpp src/script/state_capsules.cpp
 	src/script/commands_battle.cpp src/script/commands_honey.cpp src/script/shop.cpp src/script/score.cpp src/script/looks.cpp
 	src/script/contest.cpp src/script/commands_contest.cpp)
 target_link_libraries(pt_script PUBLIC pt_journal pt_events pt_sound pt_battledata pt_frontier_formats pt_watch)
@@ -463,7 +463,7 @@ add_executable(fishing_test tests/fishing_test.cpp)
 target_link_libraries(fishing_test PRIVATE pt_encounter pt_battle)
 add_test(NAME fishing COMMAND fishing_test)
 add_library(pt_wild STATIC src/sim/wild.cpp src/sim/wild_begin.cpp src/sim/wild_choose.cpp src/sim/wild_learn.cpp src/sim/wild_save.cpp
-	src/sim/bag.cpp src/sim/mailbox.cpp src/sim/medicine.cpp src/sim/battle_medicine.cpp src/sim/machine.cpp src/sim/form.cpp
+	src/sim/bag.cpp src/sim/mailbox.cpp src/sim/ball_capsules.cpp src/sim/medicine.cpp src/sim/battle_medicine.cpp src/sim/machine.cpp src/sim/form.cpp
 	src/sim/evolution.cpp src/sim/roamers.cpp
 	src/sim/wild_radar.cpp)
 target_link_libraries(pt_wild PUBLIC pt_battle pt_boxes pt_encounter pt_fs pt_save)
@@ -777,6 +777,9 @@ target_link_libraries(pt_phrase_screen PUBLIC pt_menu_draw pt_play_core pt_input
 add_executable(phrase_screen_test tests/phrase_screen_test.cpp)
 target_link_libraries(phrase_screen_test PRIVATE pt_phrase_screen)
 add_test(NAME phrase_screen COMMAND phrase_screen_test)
+add_executable(ball_capsules_test tests/ball_capsules_test.cpp)
+target_link_libraries(ball_capsules_test PRIVATE pt_field_menu)
+add_test(NAME ball_capsules COMMAND ball_capsules_test)
 add_executable(mailbox_test tests/mailbox_test.cpp)
 target_link_libraries(mailbox_test PRIVATE pt_field_menu)
 add_test(NAME mailbox COMMAND mailbox_test)

@@ -453,7 +453,7 @@ struct Save {
 	std::array<std::uint8_t, kPoffinCaseBytes> poffinCase{};
 	// The shops of goods' holdings (shop-screen.md, Shops of goods): section 21 (block 0 + 0x6374) holds the seal
 	// capsules, then the seal counts by id - 1; section 23's u16 at + 0x954 (block 0 + 0x7234) the Battle Points. The
-	// store, the counts and the points are written back; the capsules are read only.
+	// store, the capsules, the counts and the points are written back.
 	std::array<std::uint8_t, kCapsuleBytes> capsules{};
 	std::array<std::uint8_t, kSealKinds> sealCounts{};
 	std::uint16_t battlePoints = 0;

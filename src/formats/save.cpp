@@ -478,6 +478,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	std::ranges::copy(s.storeSecond, b + storeSecondAt);
 	std::ranges::copy(s.storeThird, b + storeThirdAt);
 	std::ranges::copy(s.storeThirdPairs, b + storeThirdPairsAt);
+	std::ranges::copy(s.capsules, b + capsulesAt);
 	std::ranges::copy(s.sealCounts, b + sealCountsAt);
 	std::ranges::copy(s.patchRecords, b + berries::kPatchesAt);
 	std::ranges::copy(s.poffinCase, b + poffinCaseAt);
