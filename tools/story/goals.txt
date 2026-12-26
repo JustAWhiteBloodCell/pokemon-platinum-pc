@@ -415,7 +415,9 @@ goal beat 68  # he turns about; unbeaten he may shut the way, and the way south 
 	at 497 530 l
 	at 496 530 l
 	at 495 530 l
-	talk 9
+	at 494 530 u
+	at 494 529 u
+	press
 goal
 	to 442
 goal
