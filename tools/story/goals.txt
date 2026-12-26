@@ -437,3 +437,47 @@ goal flag 167  # seen the picture: Cyrus comes, and a battle
 goal var 0x4074 1  # lost, he stays in the ruins until he is beaten
 	to 449
 	talk 1
+stretch  # Route 218, Canalave City
+goal  # Surf, for the member caught on Route 213
+	teach 422 2 3
+goal
+	nurse 6 8 6 u
+	grass 346 182 689 u
+	to 3
+	heal
+	to 3
+goal
+	to 389
+	to 388
+	at 108 755 u  # north from the pier: the water west of it is closed in
+	press
+	to 390
+	to 33
+	to 36
+	at 8 6 u  # the nurse here, so that a lost battle leads back to this side of the water
+	press
+goal var 0x4078 1
+	nurse 36 8 6 u
+	way 36 33
+	grass 388 82 758 r
+	heal
+	to 33
+	at 47 723
+goal badge 5
+	heal
+	to 33
+	to 35
+	at 23 13 r  # the lifts, one after another; the way that is seen by the fewest trainers
+	at 29 21 d
+	at 21 23 u
+	at 19 22 l
+	at 4 26 r
+	at 2 23 u
+	at 9 4 r
+	at 18 4 r
+	at 26 15 d
+	at 29 23 u
+	at 29 10 u
+	at 24 9 r
+	at 17 9 l
+	talk 4
