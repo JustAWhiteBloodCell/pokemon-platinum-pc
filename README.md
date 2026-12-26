@@ -13,7 +13,8 @@ Last updated 2026-12-26.
 (`pt_story`; [story](docs/re/battle.md#coverage)). This does not mean that 87% can be played through: an automatic
 [story walk](docs/design/story-walk.md) has played through 34 of the 124 without help, from a new game to Veilstone
 City's badge, on 5 of 5 seeds. One of the five stopped once, on Route 215: its choice of moves was repaired, and it went
-on from there. One battle rule (Hyper Cutter against a lowered stage) was replaced by a simpler one, on that seed.
+on from there. One battle rule (Hyper Cutter against a lowered stage) was replaced by a simpler one, on that seed;
+play has the game's own since.
 
 **Known problems, being fixed.** Where something is not made yet, play drops it, says so and goes on.
 
