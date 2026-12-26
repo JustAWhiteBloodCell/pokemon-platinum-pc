@@ -33,7 +33,7 @@ using sim::battle::BattleState;
 
 // Entries of the battle's bank (battle-view.md, Playing). A message about a battler has three forms, the player's,
 // a wild one's and a trainer's, one after another.
-constexpr std::uint16_t kWildAppeared = 965, kChallenged = 969, kSentOut = 972, kGo = 979, kWhatWill = 921, kCommandWords = 924, kPpWord = 938,
+constexpr std::uint16_t kWildAppeared = 965, kChallenged = 969, kSentOut = 972, kWithdrew = 989, kGo = 979, kWhatWill = 921, kCommandWords = 924, kPpWord = 938,
 						kHpNumbers = 937, kMissed = 12, kNoEffect = 27, kFainted = 30, kCritical = 774,
 						kNotVery = 779, kSuper = 780, kGotAway = 781, kFoeFled = 784, kNoBallsLeft = 850, kWatching = 849, kNoRunning = 793, kGained = 1,
 						kNoItems = 593, kForfeitQuestion = 955, kForfeited = 956, kYesNoWords = 940,
@@ -407,6 +407,14 @@ Leaving leavingOf(const std::deque<Beat> &beats, std::uint32_t beatFrame, std::u
 
 // Which of the foes' trainers, 0 or 1, foe `battler` is: one trainer has both.
 std::size_t trainerOf(const DoubleScreen &screen, std::uint8_t battler);
+// A double battle's battler `battler` goes back or comes out from here on, or stands again.
+Beat ownPart(std::uint8_t battler, OwnSwitch::Part which);
+// `in` comes out of its ball for the player's side's battler `b`; the next beat is `after` frames from the line's last
+// letter, and the cry's delay.
+void sendOwn(DoubleScreen &screen, std::uint8_t b, const sim::battle::Battler &in, std::uint32_t after, const BattleText &text,
+			 const Pacing &pacing);
+// Everyone who comes in for a fallen one, `after` having them, one after the other in battler order.
+void playComers(DoubleScreen &screen, const sim::battle::BattleState &after, const BattleText &text, const Pacing &pacing);
 
 // What the names in `entry` stand for, a line of a double battle's opening or another with the foes' trainers' names.
 MessageBuffers doubleOpeningNames(const DoubleScreen &screen, std::uint16_t entry, const BattleText &text);

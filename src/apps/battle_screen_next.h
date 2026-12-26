@@ -9,6 +9,7 @@
 // Who comes in during a battle, drawing and sound only. A trainer's next Pokémon (docs/design/battle-view.md, The
 // next Pokémon): the row of their balls, line 972, and the ball that opens, on one clock from the row's sound. The
 // player's switch (battle-view.md, The player's switch): the fighter goes back into its ball and the next one is thrown.
+// A trainer's switch (battle-view.md, In a double battle) is the first half of the one and the whole of the other.
 namespace pt::apps {
 
 struct NextFoe {
@@ -41,6 +42,7 @@ inline constexpr std::uint32_t kNextOpenToNext = 78, kOutOpenToNext = 77;
 
 void stageNextFoe(BattleStage &stage, const NextFoe &next, const OpeningArt &art, std::uint16_t ball);
 
+// A fighter that goes back by choice, a trainer's too, and the player's side's next one that is thrown.
 struct OwnSwitch {
 	enum class Part : std::uint8_t { None, GoesBack, ComesOut };  // each on a clock of its own, from its line's start
 	Part part = Part::None;
@@ -55,6 +57,7 @@ struct OwnSwitch {
 
 // The frames from the last letter of the line that calls back to the next line, and from that one's to the menu or the
 // turn's first move.
+inline constexpr std::uint32_t kBackToRow = 94;  // a trainer's, to the frame before the row's sound
 inline constexpr std::uint32_t kBackToOutLine = 104, kOutLettersToOpen = 76, kOutLettersToTurn = 164;
 
 // The line that calls one of the player's back in a double battle, whatever the foes' HP; the next one's is 979, as in

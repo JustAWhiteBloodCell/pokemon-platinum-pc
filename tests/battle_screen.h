@@ -70,6 +70,7 @@ void multi();
 void rowsOfTwo();
 void comersInADouble();
 void switchInADouble();
+void trainersSwitchInADouble();
 void openingInADouble();
 void opening();
 void moveSounds();

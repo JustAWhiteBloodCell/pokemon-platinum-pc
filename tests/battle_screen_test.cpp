@@ -744,6 +744,7 @@ int main() {
 	rowsOfTwo();
 	comersInADouble();
 	switchInADouble();
+	trainersSwitchInADouble();
 	openingInADouble();
 	opening();
 	moveSounds();

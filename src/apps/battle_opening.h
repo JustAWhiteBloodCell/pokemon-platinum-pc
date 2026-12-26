@@ -102,8 +102,8 @@ inline constexpr std::uint32_t kSecondBallAfter = 25;
 // `pictures` are the ball's, which opens `later` than a first one.
 void placePlayerBall(BattleStage &stage, const std::vector<formats::Image> &pictures, std::uint32_t frames, std::int64_t hand,
 					 const BallPlace &to, std::uint32_t later = 0);
-// The player's ball where it opens and shuts, half open.
-void placeOpenBall(BattleStage &stage, const OpeningArt &art);
+// The ball of battler `battler` that stands where it opens and shuts, half open or shut.
+void placeStandingBall(BattleStage &stage, const OpeningArt &art, std::uint8_t battler, bool ofFour, bool open);
 // A foe's trainer's row of balls by itself, `up` dots above the opening's, `frames` after its sound: it comes in as one
 // and stands.
 void placeFoeRow(BattleStage &stage, const OpeningArt &art, const std::array<RowBall, kRowBalls> &row,

@@ -99,7 +99,8 @@ struct Beat {
 	// (MoveQuestion), and the beat stays until BattlePlay takes it away. Trainer: the foes' trainer `side`, 0 or 1, slides
 	// in (number 1) or out (0). Enter, no frame: `side`'s newcomer, `number` in the screen's `entering`, takes its place.
 	// Stats: a level's window (battle-view.md, A level) with `stats`, what they gained with `number` 1; Confirm or Cancel
-	// ends it. NextFoe, no frame: the foe's place is empty for BattleScreen::nextFoe (number 0), or its clock starts (1).
+	// ends it. NextFoe, no frame: the foe's place is empty for BattleScreen::nextFoe (number 0), or its clock starts (1);
+	// in a double battle also a switch's clock, DoubleScreen::switchedFoes' (kSwitchBegins), and its end (kSwitchEnds).
 	// OwnSwitch, no frame: BattleScreen::own's part `number` starts. Of a double battle's two of each, battler `side`'s.
 	enum class Kind : std::uint8_t {
 		Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry, Stop, Victory, Opening, Throw, Trainer, Away, Learn, Enter,
@@ -123,6 +124,8 @@ struct Beat {
 	std::array<std::uint16_t, 6> stats{};    // Stats: as sim::battle::Gain has them
 	bool moveFirst = false;                  // Line: `move`'s name is in buffer 0 and `side`'s in buffer 1
 	bool operator==(const Beat &) const = default;
+
+	static constexpr std::uint32_t kSwitchBegins = 2, kSwitchEnds = 3;  // NextFoe's `number`
 };
 
 inline constexpr std::uint8_t kPlayerSide = 4, kFoeTrainer = 5;  // past a double battle's battlers
@@ -323,10 +326,11 @@ struct DoubleScreen {
 	std::optional<sim::battle::BattleState> coming;  // the battle after the turn, drawn from its SendIn
 	std::vector<sim::battle::Battler> entering;      // who the Enter beats bring in, by the beat's number
 	// Who comes in for a fallen one (battle-view.md, In a double battle): the battlers, once every place of the player's
-	// has its member; then the clocks of the foes' two and of the player's side's two.
+	// has its member; then the clocks of the foes' two and of each battler that goes back or is thrown.
 	std::vector<std::uint8_t> comers;
 	std::array<NextFoe, 2> nextFoes{};
-	std::array<OwnSwitch, 2> own{};
+	std::array<NextFoe, 2> switchedFoes{};  // who a trainer's switch brings in this turn: in `nextFoes` while it plays
+	std::array<OwnSwitch, 4> own{};
 	std::array<std::uint8_t, 2> foeParty{};    // the foes' trainers' party sizes
 	std::optional<BattleOpening> opening;      // as BattleScreen's
 	std::array<std::uint16_t, 4> balls{sim::battle::kPokeBall, sim::battle::kPokeBall, sim::battle::kPokeBall, sim::battle::kPokeBall};

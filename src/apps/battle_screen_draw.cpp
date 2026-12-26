@@ -452,7 +452,7 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 		message = messageOf(text, screen.line->bank, screen.line->entry);
 		if (screen.line->side == kFoeTrainer) {
 			buffers = doubleOpeningNames(screen, screen.line->entry, text);
-			if (screen.line->entry == kSentOut) {
+			if (screen.line->entry == kSentOut || screen.line->entry == kWithdrew) {
 				const auto b = static_cast<std::uint8_t>(screen.line->number & 3);
 				std::ranges::copy(screen.trainerNames[trainerOf(screen, b)], buffers.begin());
 				buffers[2] = battlerName(screen.shown.battlers[b], text);

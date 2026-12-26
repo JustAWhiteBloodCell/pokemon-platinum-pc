@@ -456,10 +456,25 @@ with both that are out first, was not seen in the game and is a `guess`. A switc
 (`DoubleNewcomers::switches`) is the single battle's, before any move: line 985, whatever the foes' HP, the ball, line
 979 and the next one's ball (one run each for battler 0 and battler 2: 985 to 979 in 182 frames, 979 to the ball in 126
 and to the first move in 238; `likely` for the lines at other HP). Pokémon opens the members, Cancel goes back, and the
-second battler cannot take the first's pick. When one of two trainers or the partner switches
-(`DoubleNewcomers::trainerSwitches`), the newcomer takes its place before the turn's moves with no line and no ball: the
-game's pictures of it are not measured. `battle_screen_doubles_test.cpp` checks the order, the empty places and the
-rows.
+second battler cannot take the first's pick.
+
+When one of two trainers or the partner switches (`DoubleNewcomers::trainerSwitches`), it plays before the turn's moves. The
+partner's is the player's own switch: line 985, back into the ball, line 979, the ball. A foe's:
+
+| From | What |
+|---|---|
+| line 989 | Its letters, 4 frames each: the trainer withdrew it |
+| letters out + 9 | Sound 0x706 on the foes' side. The colour, the shrinking and the HP box go as in the player's switch |
+| sound + 4 | Its ball stands on the platform at its place, half open from 10 to 38, shut again, gone at 72 |
+| sound + 86 | The next one's row, with its sound, then all as for a next one after a faint |
+
+In the row the one that comes in has changed places with its trainer's first, who waits in the other's place.
+`tools/harness/view_battle_trainer_switch.py` checks the order of the lines and sounds and the frames between them, for a
+partner (985 to 979 in 186, 979 to the ball in 134) and for the second of two foes: `confirmed`, two runs each. `likely`: the ball's and the
+box's frames, read off one run's pictures, and the row's order, as both parties were whole. Not measured: the first foe's, a
+trainer who fights a double battle alone, and the order when two switch in one turn, ours the player's side first (`guess`).
+
+`battle_screen_doubles_test.cpp` checks the order, the empty places and the rows.
 
 **Two-turn moves** (Fly, Dig, Dive, Bounce, Shadow Force, SolarBeam). The turn the user goes away or charges has no
 "used" line: its animation plays, then one line of its own shows, bank 368's 223 (Fly), 226 (Dig), 229 (Dive), 232

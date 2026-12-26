@@ -203,6 +203,10 @@ void rowsOfTwo() {
 	state.secondReserve = {single.battlers[1], single.battlers[1]};
 	state.secondReserveMember = {1, 2};
 	PT_CHECK((row({false, true}, {1, 5}) == std::array{Well, Empty, Empty, Fainted, Well, Well}));
+	state.secondMember = 2;  // after a switch: the third is out, and the first waits, burned
+	state.secondReserveMember = {1, 0};
+	state.secondReserve[1].status = 1;
+	PT_CHECK((row({}, {1, 3}) == std::array{Well, Empty, Empty, Well, Well, Status}));
 	state.twoTrainers = false;
 	PT_CHECK((row({}, {4, 0}) == std::array{Well, Well, Status, Fainted, Empty, Empty}));
 }
@@ -260,7 +264,7 @@ void comersInADouble() {
 				came.push_back(b);
 				apps::BattleStage stage;
 				if (b == 2) {
-					apps::stageOwnSwitch(stage, s.own[1], art, sim::battle::kPokeBall);
+					apps::stageOwnSwitch(stage, s.own[2], art, sim::battle::kPokeBall);
 				} else {
 					apps::stageNextFoe(stage, s.nextFoes[b / 2u], art, sim::battle::kPokeBall);
 				}
@@ -342,6 +346,74 @@ void switchInADouble() {
 	}
 	PT_CHECK(lines.size() >= 3 && lines[0] == 985 && lines[1] == 979 && before == state.battlers[0].species && struck == 2);
 	PT_CHECK(s.menu == apps::BattleMenu::Commands && s.shown.battlers[0].hp == after.battlers[0].hp);
+}
+
+// The partner and the second foe switch before any move (battle-view.md, In a double battle): the partner's goes back and
+// the next one is thrown as the player's own; the foe's goes back to its ball, then the row, the line and the next one.
+void trainersSwitchInADouble() {
+	constexpr std::uint16_t kPartners = 2, kFoes = 3;  // the newcomers' species
+	const apps::Pacing pacing;
+	const sim::battle::Data d = data();
+	const sim::battle::BattleState single = battle(sim::battle::Kind::Trainer);
+	sim::battle::BattleState state;
+	state.multi = true;
+	state.battlers = {single.battlers[0], single.battlers[1], single.battlers[0], single.battlers[1]};
+	state.partnerReserves = state.secondReserves = 1;
+	state.partnerReserve[0] = state.battlers[2];
+	state.partnerReserve[0].species = kPartners;
+	state.secondReserve[0] = state.battlers[3];
+	state.secondReserve[0].species = kFoes;
+	state.partnerReserveMember[0] = state.secondReserveMember[0] = 1;
+	apps::DoubleScreen s = apps::openDouble(state, d);
+	s.beats.clear();
+	s.menu = apps::BattleMenu::None;
+	s.trainerNames[0] = {std::vector<std::uint16_t>{1}, std::vector<std::uint16_t>{2}};
+	s.trainerNames[1] = {std::vector<std::uint16_t>{3}, std::vector<std::uint16_t>{4, 5}};
+	s.foeParty = {1, 2};
+	sim::battle::Turn turn;
+	turn.switchedIn[2] = turn.switchedIn[3] = 1;
+	turn.actions = {{.battler = 0, .target = 3, .move = 33, .hit = true, .damage = 4}};
+	auto after = state;
+	after.battlers[2] = state.partnerReserve[0];
+	after.battlers[3] = state.secondReserve[0];
+	after.battlers[3].hp = static_cast<std::uint16_t>(after.battlers[3].hp - 4);
+	apps::playDoubleTurn(s, turn, after, d, text(), pacing);
+	PT_CHECK(s.shown.battlers[2].species == state.battlers[2].species && s.shown.battlers[3].species == state.battlers[3].species);
+	std::vector<std::uint16_t> lines;
+	std::vector<int> opens;  // each ball's sound, going back or coming out
+	int row = 0, withdrew = 0;
+	bool ballStood = false, emptied = false;
+	apps::OpeningArt art;
+	for (int f = 0; f < 10000 && s.menu == apps::BattleMenu::None; ++f) {
+		(void)apps::stepDoubleScreen(s, {}, d, pacing);
+		if (s.line && (lines.empty() || lines.back() != s.line->entry)) {
+			lines.push_back(s.line->entry);
+			withdrew = s.line->entry == 989 ? f : withdrew;
+			PT_CHECK(s.line->entry != 985 || s.shown.battlers[2].species == state.battlers[2].species);
+			PT_CHECK(s.line->entry != 979 || s.shown.battlers[2].species == kPartners);
+			PT_CHECK(s.line->entry != 989 || s.shown.battlers[3].species == state.battlers[3].species);
+			PT_CHECK(s.line->entry != 972 || s.shown.battlers[3].species == kFoes);
+		}
+		for (const auto &sound : s.panned) {
+			if (sound.sequence == apps::kBallOpenSound) {
+				opens.push_back(f);
+			}
+		}
+		row = std::ranges::contains(s.sounds, apps::kBallRowSound) ? f : row;  // from both sides alike
+		if (s.nextFoes[1].empty && !emptied) {
+			emptied = true;
+			PT_CHECK(s.nextFoes[1].row[4] == apps::RowBall::Well && s.nextFoes[1].row[1] == apps::RowBall::Empty);
+		}
+		apps::BattleStage stage;
+		apps::stageOwnSwitch(stage, s.own[3], art, sim::battle::kPokeBall);
+		ballStood = ballStood || (s.own[3].part == apps::OwnSwitch::Part::GoesBack && stage.pokemon[3].hidden);
+	}
+	PT_CHECK(lines.size() >= 4 && (std::vector(lines.begin(), lines.begin() + 4) == std::vector<std::uint16_t>{985, 979, 989, 972}));
+	PT_CHECK(opens.size() == 4 && ballStood && emptied);
+	// As the game's: its row sounds 86 frames after the foe's went back (battle-view.md, In a double battle).
+	constexpr int kBackToRowSound = 86;
+	PT_CHECK(opens.size() == 4 && opens[2] > withdrew && row == opens[2] + kBackToRowSound && opens[3] > row);
+	PT_CHECK(s.menu == apps::BattleMenu::Commands && !s.nextFoes[1].empty && s.shown.battlers[3].hp == after.battlers[3].hp);
 }
 
 // A double battle opens (battle-view.md, Opening): the rows, the lines, each side's two balls 25 frames apart and their

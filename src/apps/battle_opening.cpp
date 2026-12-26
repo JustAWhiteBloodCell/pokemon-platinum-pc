@@ -224,8 +224,9 @@ void placePlayerBall(BattleStage &stage, const std::vector<formats::Image> &pict
 	}
 }
 
-void placeOpenBall(BattleStage &stage, const OpeningArt &art) {
-	placeBall(stage, art.ball[0], kHalfOpenCell, kLanding[0], kLanding[1]);
+void placeStandingBall(BattleStage &stage, const OpeningArt &art, std::uint8_t battler, bool ofFour, bool open) {
+	const BallPlace at = ballPlace(battler, ofFour);
+	placeBall(stage, art.ball[battler % 2u], open ? kHalfOpenCell : 0, at.x, at.y);
 }
 
 void placeFoeBall(BattleStage &stage, const OpeningArt &art, std::uint32_t frames, const BallPlace &at) {

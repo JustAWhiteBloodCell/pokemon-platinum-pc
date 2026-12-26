@@ -1,5 +1,8 @@
 #include "apps/battle_screen_next.h"
 
+#include "apps/battle_screen.h"
+#include "apps/battle_screen_parts.h"
+
 #include <algorithm>
 #include <utility>
 
@@ -13,6 +16,8 @@ constexpr std::uint32_t kLettersToFade = 9, kOpenToBox = 29, kOpenToCry = 19;
 // The player's switch. From the last letter of the line that calls back: the sound; from that: the ball's colour washes
 // the fighter, a sixteenth a pass, the open ball stands before it, it shrinks into it, and its HP box leaves.
 constexpr std::uint32_t kLettersToBack = 9, kWashFrom = 2, kOpenBallFrom = 10, kShrinksFrom = 38, kBoxGoesFrom = 78;
+// A foe's ball stands before it, shut, till it opens, and once more after that.
+constexpr std::uint32_t kFoeBallStandsFrom = 4, kFoeBallStandsTo = 72;
 constexpr std::size_t kShrinkSteps = 8, kBoxEach = 24, kBoxSteps = 6;
 // From the last letter of the line that sends out: its ball opens; from that: it grows and its HP box comes. The hand is
 // further left than the trainer's of the opening.
@@ -69,8 +74,10 @@ std::array<RowBall, kRowBalls> rowOfTwo(const std::array<const sim::battle::Batt
 		const auto &bench = k == 0 ? states[k]->reserve : states[k]->secondReserve;
 		const auto &places = k == 0 ? states[k]->reserveMember : states[k]->secondReserveMember;
 		const std::size_t kept = std::min<std::size_t>(k == 0 ? states[k]->reserves : states[k]->secondReserves, bench.size());
+		const std::size_t fighting = k == 0 ? states[k]->enemyMember : states[k]->secondMember;
 		for (std::size_t n = 0; n < std::min<std::size_t>(sizes[k], kEach); ++n) {
-			const auto at = static_cast<std::size_t>(std::find(places.begin(), places.begin() + static_cast<std::ptrdiff_t>(kept), n) - places.begin());
+			const std::size_t place = n == fighting ? 0 : n;  // the one that is out has changed places with the first
+			const auto at = static_cast<std::size_t>(std::find(places.begin(), places.begin() + static_cast<std::ptrdiff_t>(kept), place) - places.begin());
 			out[kEach * k + n] = n == 0 ? fighter(k) : at < kept ? ballOf(bench[at]) : RowBall::Fainted;
 		}
 	}
@@ -129,7 +136,7 @@ BattleOpening::Heard OwnSwitch::step() {
 	}
 	++frames;
 	if (frames == (part == Part::GoesBack ? backLetters + kLettersToBack : outLetters + kOutLettersToOpen)) {
-		out.sounds.push_back({kBallOpenSound, kCryPanPlayer, {}});
+		out.sounds.push_back({kBallOpenSound, battler % 2 == 0 ? kCryPanPlayer : kCryPanFoe, {}});
 	}
 	if (part == Part::ComesOut && frames == outLetters + kOutLettersToOpen + kOutToGrow + kGrownAt) {
 		out.cries.push_back(battler);
@@ -153,8 +160,9 @@ void stageOwnSwitch(BattleStage &stage, const OwnSwitch &own, const OpeningArt &
 			shown.size = steps < kShrinkSteps ? static_cast<std::uint32_t>(kFullPokemonSize - kFullPokemonSize / kShrinkSteps * steps) : 0;
 			shown.hidden = shown.size == 0;
 		}
-		if (since >= kOpenBallFrom && since < kShrinksFrom) {
-			placeOpenBall(stage, art);
+		const bool open = since >= kOpenBallFrom && since < kShrinksFrom;
+		if (open || (own.battler % 2 == 1 && since >= kFoeBallStandsFrom && since < kFoeBallStandsTo)) {
+			placeStandingBall(stage, art, own.battler, own.ofFour, open);
 		}
 		if (since >= kBoxGoesFrom) {
 			const std::size_t steps = passesIn(since - kBoxGoesFrom) + 1;
@@ -207,5 +215,53 @@ std::uint16_t sendingLine(const sim::battle::Battler &foe) {
 	constexpr std::uint16_t kElse = 979;
 	return foe.hp == 0 || foe.maxHp == 0 ? kElse : lineBelow(kLines, std::uint32_t{foe.hp} * 1000 / foe.maxHp, kElse);
 }
+
+namespace battle_parts {
+
+Beat ownPart(std::uint8_t battler, OwnSwitch::Part which) {
+	return {.kind = Beat::Kind::OwnSwitch, .side = battler, .number = std::to_underlying(which)};
+}
+
+void sendOwn(DoubleScreen &screen, std::uint8_t b, const Battler &in, std::uint32_t after, const BattleText &text, const Pacing &pacing) {
+	Beat go = line(text, pacing, kBattleBank, kGo, b, 0, battlerName(in, text).size());
+	OwnSwitch &own = screen.own[b & 3u];
+	own.outLetters = go.out;
+	own.battler = b;
+	own.ofFour = true;
+	go.frames = go.out = go.out + after + cryWait(pacing, in.species, b);
+	screen.beats.push_back(ownPart(b, OwnSwitch::Part::ComesOut));
+	screen.beats.push_back(go);
+}
+
+void playComers(DoubleScreen &screen, const BattleState &after, const BattleText &text, const Pacing &pacing) {
+	std::ranges::sort(screen.comers);
+	for (std::size_t i = 0; i < screen.comers.size(); ++i) {
+		const std::uint8_t b = screen.comers[i];
+		const bool foe = b % 2 == 1, last = i + 1 == screen.comers.size();
+		const Battler &in = after.battlers[b];
+		const std::size_t place = b / 2u, name = battlerName(in, text).size();
+		screen.beats.push_back({.kind = Beat::Kind::Enter, .side = b, .number = static_cast<std::uint32_t>(screen.entering.size())});
+		screen.entering.push_back(in);
+		if (!foe) {
+			sendOwn(screen, b, in, last ? kOutLettersToTurn : kOutLettersToOpen + kOutOpenToNext, text, pacing);
+			continue;
+		}
+		const std::uint32_t toNext = kNextLettersToOpen + (last ? kNextOpenToMenu : kNextOpenToNext) + cryWait(pacing, in.species, b);
+		const auto &names = screen.trainerNames[trainerOf(screen, b)];
+		screen.beats.push_back({.kind = Beat::Kind::NextFoe, .side = b, .number = 1});
+		screen.beats.push_back(wait(kNextRowToLine));
+		if (names[1].empty()) {  // a Frontier's trainer has no name in the bank
+			screen.beats.push_back(wait(toNext));
+			continue;
+		}
+		Beat said{.bank = kBattleBank, .entry = kSentOut, .side = kFoeTrainer, .number = b};
+		screen.nextFoes[place].letters = pacing.letter * lettersOf(text, kBattleBank, kSentOut, {names[0].size(), names[1].size(), name, 0});
+		said.frames = said.out = screen.nextFoes[place].letters + toNext;
+		screen.beats.push_back(said);
+	}
+	screen.comers.clear();
+}
+
+}  // namespace battle_parts
 
 }  // namespace pt::apps
