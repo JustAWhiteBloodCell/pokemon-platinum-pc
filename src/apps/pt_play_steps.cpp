@@ -145,8 +145,8 @@ bool PlaySteps::whole(const apps::Game &game, const Stepped &did) const {
 }
 
 // The battle has the frame: the field waits (pc.md R2, R3).
-void PlaySteps::stepBattle(apps::Game &game, const input::Actions &pressed, const input::Pointer &pointer) {
-	auto stepped = battle->step(game, pressed, battleClock_, pointer);
+void PlaySteps::stepBattle(apps::Game &game, const input::Actions &pressed, const apps::StepInput &in) {
+	auto stepped = battle->step(game, pressed, battleClock_, in.pointer, in.held);
 	if (stepped) {
 		return;
 	}
@@ -229,7 +229,7 @@ Result<Stepped> PlaySteps::step(apps::Game &game, const apps::StepInput &in, con
 		}
 	} else if (battle->active(game)) {
 		did.battle = true;
-		stepBattle(game, pressed, in.pointer);
+		stepBattle(game, pressed, in);
 	} else if (auto evolved = evolution.step(game, pressed, in.held); !evolved || *evolved) {
 		// A member evolves after the battle: the field waits (evolution.md, In play).
 		if (!evolved) {

@@ -174,6 +174,7 @@ void playOpening(BattleScreen &screen, const std::vector<Battler> &party, std::s
 			const std::size_t foe = battlerName(screen.shown.battlers[1], text).size();
 			const std::uint32_t letters = lettersOf(text, kBattleBank, entry, {names[0].size(), names[1].size(), foe, 0}) + 1;
 			said.frames = said.out = std::max(frames, letters * pacing.letter + kSentOutStays);
+			said.least = frames;
 		}
 		return said;
 	};
@@ -181,7 +182,7 @@ void playOpening(BattleScreen &screen, const std::vector<Battler> &party, std::s
 	screen.beats.push_back(named ? says(kChallenged, 0) : wait(kUnnamedStands));
 	screen.beats.insert(screen.beats.end(), {part(OpeningPart::FoeRowGone), part(OpeningPart::FoeThrow)});
 	screen.beats.push_back(named ? says(kSentOut, kFoeSendsOut + cryWaits[1]) : wait(kFoeSendsOut + cryWaits[1]));
-	go.frames = go.out = kThrowToMenu + cryWaits[0];
+	go.frames = go.out = go.least = kThrowToMenu + cryWaits[0];
 	screen.beats.insert(screen.beats.end(), {part(OpeningPart::PlayerRowGone), part(OpeningPart::PlayerThrow), go});
 	tellOpeners(tellerOf(screen, text, pacing), screen.shown);
 }

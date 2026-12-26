@@ -774,6 +774,7 @@ int main() {
 	begun();
 	arrivals();
 	aids();
+	heldLetters();
 	playersRom();
 	playersGame();
 	formsInPlay();

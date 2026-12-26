@@ -95,7 +95,7 @@ private:
 	// A choice the battle refuses leaves the menu up, and the battle as it was. The battle is left only when it takes
 	// no other choice either.
 	void refusedChoice(apps::Game &game, const std::string &error);
-	void stepBattle(apps::Game &game, const input::Actions &pressed, const input::Pointer &pointer);
+	void stepBattle(apps::Game &game, const input::Actions &pressed, const apps::StepInput &in);
 	[[nodiscard]] rom::Result<void> stepField(apps::Game &game, const apps::StepInput &in, const input::Pointer &pointer,
 											  bool panelFocused);
 	void writeSave(apps::Game &game);

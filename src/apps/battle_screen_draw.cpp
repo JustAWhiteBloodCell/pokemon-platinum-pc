@@ -16,6 +16,7 @@
 
 #include "sim/options.h"
 
+#include "apps/battle_screen_letters.h"
 #include "apps/battle_screen_parts.h"
 
 namespace pt::apps {
@@ -253,17 +254,17 @@ void drawLearn(render::Picture &out, const Pen &pen, const BattleText &text, con
 	}
 }
 
-// The message box, with the letters its line has printed (printingFor).
+// The message box, with the letters its line has printed (printingFor, printLine).
 template <typename Screen>
-render::Picture shownLine(const Screen &screen, const formats::Message *message, std::uint16_t page, const BattleText &text,
-						  const MessageBuffers &buffers) {
-	if (message == nullptr) {
-		return messagePicture({}, page, text.font, text.box, buffers);
+render::Picture shownLine(const Screen &screen, const SaidLine &said, const BattleText &text) {
+	if (said.message == nullptr) {
+		return messagePicture({}, said.page, text.font, text.box, said.buffers);
 	}
 	const std::optional<std::uint32_t> frames = printingFor(screen);
-	return messagePicture(*message, page, text.font, text.box, buffers, {},
-						  frames ? lettersAfter(*message, page, buffers, screen.letterFrames, *frames)
-								 : std::numeric_limits<std::size_t>::max());
+	return messagePicture(*said.message, said.page, text.font, text.box, said.buffers, {},
+						  !frames ? std::numeric_limits<std::size_t>::max()
+						  : screen.printing ? screen.printing->letters
+											: lettersAfter(*said.message, said.page, said.buffers, screen.letterFrames, *frames));
 }
 
 }  // namespace
@@ -358,44 +359,7 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 		}
 		drawn.hpBoxes[side] = hpBoxPicture(boxes, text.font, side, shown);
 	}
-	MessageBuffers buffers;
-	const formats::Message *message = nullptr;
-	if (screen.asking && (screen.menu == BattleMenu::Question || screen.menu == BattleMenu::Members ||
-						  (screen.line && screen.line->entry == kSwitchQuestion))) {
-		message = messageOf(text, kBattleBank, kSwitchQuestion);
-		buffers[0] = (*screen.asking)[0];
-		buffers[1] = (*screen.asking)[1];
-		buffers[2] = battlerName(screen.shown.battlers[1], text);
-	} else if (screen.line) {
-		message = messageOf(text, screen.line->bank, screen.line->entry);
-		if (screen.line->side == kFoeTrainer) {
-			std::ranges::copy(screen.trainerNames, buffers.begin());
-			buffers[2] = screen.line->item != 0 ? itemName(text, screen.line->item) : battlerName(screen.shown.battlers[1], text);
-		} else {
-			const std::uint8_t side = screen.line->side;
-			const std::size_t member = side - std::min(side, kFirstMember);
-			buffers[0] = side == kPlayerSide										 ? screen.playerName
-						 : side >= kFirstMember && member < screen.party.size() ? battlerName(screen.party[member], text)
-																				 : battlerName(screen.shown.battlers[side & 1], text);
-			buffers[1] = secondBuffer(*screen.line, text);
-			laterBuffers(buffers, *screen.line, text, [&](std::uint8_t b) { return battlerName(screen.shown.battlers[b & 1u], text); });
-			if (screen.line->moveFirst) {
-				std::swap(buffers[0], buffers[1]);
-			}
-		}
-	} else if (screen.menu == BattleMenu::Forfeit) {
-		message = messageOf(text, kBattleBank, kForfeitQuestion);
-	} else if (screen.menu != BattleMenu::None) {
-		message = messageOf(text, kBattleBank, kWhatWill);
-		buffers[0] = battlerName(screen.shown.battlers[0], text);
-	}
-	if (screen.learn) {
-		message = messageOf(text, kBattleBank, std::to_underlying(screen.learn->line));
-		buffers = learnBuffers(*screen.learn);
-	}
-	// With no line the box is empty, as on a turn's first frame.
-	const std::uint16_t page = screen.learn ? screen.learn->page : screen.line ? screen.line->page : std::uint16_t{0};
-	drawn.message = shownLine(screen, message, page, text, buffers);
+	drawn.message = shownLine(screen, saidLine(screen, text), text);
 	if (screen.opening && opening != nullptr) {
 		drawn.stage = openingStage(*screen.opening, *opening, {trainer, {}}, {screen.balls[0], screen.balls[1], 0, 0});
 	}
@@ -471,41 +435,7 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 		shown.maxHp = battler.maxHp;
 		drawn.hpBoxes[b] = doubleHpBoxPicture(boxes, text.font, b, shown);
 	}
-	MessageBuffers buffers;
-	const formats::Message *message = nullptr;
-	if (screen.line) {
-		message = messageOf(text, screen.line->bank, screen.line->entry);
-		if (screen.line->side == kFoeTrainer) {
-			buffers = doubleOpeningNames(screen, screen.line->entry, text);
-			if (screen.line->entry == kSentOut || screen.line->entry == kWithdrew || screen.line->entry == kTrainerUsed) {
-				const auto b = static_cast<std::uint8_t>(screen.line->number & 3);
-				std::ranges::copy(screen.trainerNames[trainerOf(screen, b)], buffers.begin());
-				buffers[2] = screen.line->item != 0 ? itemName(text, screen.line->item) : battlerName(screen.shown.battlers[b], text);
-			}
-		} else {
-			const std::uint8_t side = screen.line->side;
-			const std::size_t member = side - std::min(side, kFirstMember);
-			buffers[0] = side == kPlayerSide ? screen.playerName
-						 : side >= kFirstMember && member < screen.party.size()
-							 ? battlerName(screen.party[member], text)
-							 : battlerName(screen.shown.battlers[side & 3], text);
-			buffers[1] = secondBuffer(*screen.line, text);
-			laterBuffers(buffers, *screen.line, text, [&](std::uint8_t b) { return battlerName(screen.shown.battlers[b & 3u], text); });
-			if (screen.line->moveFirst) {
-				std::swap(buffers[0], buffers[1]);
-			}
-		}
-	} else if (screen.menu != BattleMenu::None) {
-		message = messageOf(text, kBattleBank, kWhatWill);
-		buffers[0] = battlerName(screen.shown.battlers[screen.asking & 3], text);
-	}
-	if (screen.learn) {
-		message = messageOf(text, kBattleBank, std::to_underlying(screen.learn->line));
-		buffers = learnBuffers(*screen.learn);
-	}
-	// With no line the box is empty, as on a turn's first frame.
-	const std::uint16_t page = screen.learn ? screen.learn->page : screen.line ? screen.line->page : std::uint16_t{0};
-	drawn.message = shownLine(screen, message, page, text, buffers);
+	drawn.message = shownLine(screen, saidLine(screen, text), text);
 	const OpeningArt none;
 	if (screen.opening) {
 		drawn.stage = openingStage(*screen.opening, opening != nullptr ? *opening : none, trainers, screen.balls);

@@ -131,6 +131,19 @@ void stageNextFoe(BattleStage &stage, const NextFoe &next, const OpeningArt &art
 	}
 }
 
+void NextFoe::hasten(std::uint32_t early) {
+	if (frames && *frames <= kNextRowToLine + letters) {  // the line that prints is this one's
+		letters -= std::min(letters, early);
+	}
+}
+
+void OwnSwitch::hasten(std::uint32_t early) {
+	std::uint32_t &letters = part == Part::GoesBack ? backLetters : outLetters;
+	if (part != Part::None && frames <= letters) {
+		letters -= std::min(letters, early);
+	}
+}
+
 BattleOpening::Heard OwnSwitch::step() {
 	BattleOpening::Heard out;
 	if (part == Part::None) {

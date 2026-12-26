@@ -131,6 +131,7 @@ struct Beat {
 	std::uint32_t cured = 0;                 // Line: when not 0, the word for these status bits, in the buffer after those before
 	std::array<std::uint16_t, 6> stats{};    // Stats: as sim::battle::Gain has them
 	bool moveFirst = false;                  // Line: `move`'s name, or `number`, is in buffer 0 and `side`'s name in buffer 1
+	std::uint32_t least = 0;                 // Line: the frames it stays however soon its letters are out (battle_screen_letters.h)
 	bool operator==(const Beat &) const = default;
 
 	static constexpr std::uint32_t kSwitchBegins = 2, kSwitchEnds = 3;  // NextFoe's `number`
@@ -171,6 +172,7 @@ struct BattleScreen {
 	std::uint32_t drainFrom = 0;
 	std::optional<Beat> line;                  // the message the box shows
 	std::uint8_t letterFrames = 4;             // the frames its letters come apart, as Pacing::letter
+	std::optional<MessageBox> printing;        // its letters as a held key has them (printLine); none: as with no key
 	BattleMenu menu = BattleMenu::None;
 	std::uint8_t command = 0, move = 0;        // the cursor: Fight, Bag, Pokémon, Run in rows of two; moves the same
 	std::uint8_t member = 0;                   // the cursor in the members, in rows of two
@@ -319,6 +321,7 @@ struct DoubleScreen {
 	std::uint32_t drainFrom = 0;
 	std::optional<Beat> line;
 	std::uint8_t letterFrames = 4;            // as BattleScreen's
+	std::optional<MessageBox> printing;       // as BattleScreen's
 	BattleMenu menu = BattleMenu::None;
 	std::uint8_t asking = 0;                  // the battler the menu is for: 0 or 2
 	std::uint8_t command = 0, move = 0;
@@ -437,9 +440,9 @@ public:
 	}
 	// One frame: opens the screen if a battle began, steps it, and plays a choice. When Game refuses a choice, the menu
 	// stays up and the error is returned.
-	// `pointer` is over the battle's picture (stepBattleScreen).
+	// `pointer` is over the battle's picture (stepBattleScreen); `held`, the actions held, by which a line prints faster.
 	[[nodiscard]] rom::Result<void> step(Game &game, const input::Actions &pressed, std::uint64_t now = 0,
-										 const input::Pointer &pointer = {});
+										 const input::Pointer &pointer = {}, const input::Actions &held = {});
 	// Plays the way into each battle before it opens (battle-view.md, The way in); without this a battle opens at once.
 	void playWaysIn() { waysIn_ = true; }
 	// Whether the way in still needs the field's last picture, which scene() then draws from.
@@ -531,7 +534,7 @@ private:
 	// The player's battlers' moves on the open screen as the game has them now.
 	void showMoves(const Game &game);
 	// step for a double battle: opens its screen and art, steps it, and plays both choices through Game::chooseDouble.
-	[[nodiscard]] rom::Result<void> stepDouble(Game &game, const input::Actions &pressed, const input::Pointer &pointer);
+	[[nodiscard]] rom::Result<void> stepDouble(Game &game, const input::Actions &pressed, const input::Pointer &pointer, const input::Actions &held);
 
 	const fs::Tree *tree_;
 	sim::battle::Data data_;

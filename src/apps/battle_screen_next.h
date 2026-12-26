@@ -21,6 +21,8 @@ struct NextFoe {
 	bool ofFour = false;                  // a double battle's
 
 	[[nodiscard]] BattleOpening::Heard step();
+	// The line's letters are out this many frames early.
+	void hasten(std::uint32_t early);
 };
 
 // The frames from the row's sound to the line, and from the line's last letter to the ball's opening and from there to
@@ -53,6 +55,7 @@ struct OwnSwitch {
 
 	void start(Part which) { part = which, frames = 0; }
 	[[nodiscard]] BattleOpening::Heard step();
+	void hasten(std::uint32_t early);  // as NextFoe's
 };
 
 // The frames from the last letter of the line that calls back to the next line, and from that one's to the menu or the

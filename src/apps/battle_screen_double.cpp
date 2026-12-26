@@ -292,6 +292,12 @@ std::uint32_t sayPages(DoubleScreen &screen, std::uint16_t entry, std::uint32_t 
 	return frames;
 }
 
+// A line that no key ends, `least` frames long or more, however soon its letters are out.
+void lastFor(Beat &said, std::uint32_t least) {
+	said.least = least;
+	said.frames = said.out = std::max(said.frames, least);
+}
+
 // Two wild Pokémon beside a companion (battle-view.md, Opening): both stand there from the start.
 void playPairOpening(DoubleScreen &screen, const BattleText &text, const Pacing &pacing) {
 	const auto cries = [&](std::uint8_t b) { return cryWait(pacing, screen.shown.battlers[b].species, b); };
@@ -343,15 +349,18 @@ void playDoubleOpening(DoubleScreen &screen, const std::vector<Battler> &party, 
 	const std::uint32_t said = !named ? 0
 							   : sayPages(screen, two ? kEachSent : kSentBoth, two ? kEachSentStays : kSentBothStays, true, text, pacing);
 	const auto cries = [&](std::uint8_t b) { return cryWait(pacing, screen.shown.battlers[b].species, b); };
-	if (const std::uint32_t stand = kFoesStand + std::max(cries(1), cries(3)); said < stand) {
-		screen.beats.push_back(wait(stand - said));
+	if (const std::uint32_t stand = kFoesStand + std::max(cries(1), cries(3)); said == 0) {
+		screen.beats.push_back(wait(stand));
+	} else {
+		lastFor(screen.beats.back(), stand - std::min(stand, said - screen.beats.back().frames));
 	}
 	screen.beats.insert(screen.beats.end(), {part(OpeningPart::PlayerRowGone), part(OpeningPart::PlayerThrow)});
 	const std::size_t go = screen.beats.size();
 	sayPages(screen, kGoBoth, 0, true, text, pacing);
 	const std::uint32_t menu = kThrowsToMenu + std::max(cries(0), cries(2));
 	if (screen.beats.size() > go) {
-		screen.beats.back().frames = screen.beats.back().out = menu;
+		screen.beats.back().frames = 0;
+		lastFor(screen.beats.back(), menu);
 	} else {
 		screen.beats.push_back(wait(menu));
 	}

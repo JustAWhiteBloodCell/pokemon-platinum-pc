@@ -16,6 +16,7 @@
 #include "sim/machine.h"
 #include "sim/options.h"
 
+#include "apps/battle_screen_letters.h"
 #include "apps/battle_screen_parts.h"
 #include "apps/battle_screen_stages.h"
 
@@ -59,6 +60,12 @@ Result<BattlePlay> BattlePlay::create(const rom::Image &image, const fs::Tree &t
 	out.pacing_.cryDelays = std::move(*delays);
 	return out;
 }
+
+namespace {
+
+bool turnsPage(const input::Actions &keys) { return input::has(keys, Action::Confirm) || input::has(keys, Action::Cancel); }
+
+}  // namespace
 
 std::optional<std::uint16_t> BattlePlay::stepPocketMenu(const Game &game, const input::Actions &pressed, BattleMenu &menu) {
 	if (!pockets_) {
@@ -247,7 +254,7 @@ Result<void> BattlePlay::open(const Game &game, DoubleScreen &opened, bool shows
 	return {};
 }
 
-Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, const input::Pointer &pointer) {
+Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, const input::Pointer &pointer, const input::Actions &held) {
 	if (!doubleScreen_) {
 		const sim::battle::BattleState &state = *game.doubles();
 		DoubleScreen opened = openDouble(state, data_);
@@ -313,6 +320,7 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 							 ? stepDoublePockets(game, pressed)
 							 : stepDoubleScreen(*doubleScreen_, pressed, data_, pacing_, drain_, pointer);
 	timeMenuLine(tellerOf(*doubleScreen_, text_, pacing_));
+	printLine(*doubleScreen_, text_, pacing_, turnsPage(held), turnsPage(pressed));
 	sounds_.insert(sounds_.end(), doubleScreen_->sounds.begin(), doubleScreen_->sounds.end());
 	if (doubleScreen_->menu != BattleMenu::None) {
 		const auto &use = doubleScreen_->chosen[0].use;
@@ -392,7 +400,8 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 	return {};
 }
 
-Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::uint64_t now, const input::Pointer &pointer) {
+Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::uint64_t now, const input::Pointer &pointer,
+							  const input::Actions &held) {
 	drain_.now = now;
 	if (!screen_ && !doubleScreen_) {
 		// The scene and the text speed as the battle begins; the options cannot change during it.
@@ -406,7 +415,7 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		}
 	}
 	if (doubleScreen_ || (!screen_ && game.doubles())) {
-		return stepDouble(game, pressed, pointer);
+		return stepDouble(game, pressed, pointer, held);
 	}
 	if (!screen_) {
 		if (!game.battle()) {
@@ -485,6 +494,7 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 												  ? stepPockets(game, pressed)
 												  : stepBattleScreen(*screen_, pressed, pacing_, drain_, pointer);
 	timeMenuLine(tellerOf(*screen_, text_, pacing_));
+	printLine(*screen_, text_, pacing_, turnsPage(held), turnsPage(pressed));
 	sounds_.insert(sounds_.end(), screen_->sounds.begin(), screen_->sounds.end());
 	cries_ = screen_->cries;
 	panned_ = screen_->panned;

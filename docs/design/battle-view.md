@@ -340,9 +340,14 @@ each; trainer 195 two runs, and 162 at FAST):
 | MID | 162 | 162 | 154 | 148 | 140 | 172 |
 
 The ball's wait by species is not known: 148 and 140 are the letters', and ours, 149 and the cry's delay, is right for 74
-and 178 for 135 (O324). Not built: a key that speeds
-a line up as in the field (O323: a letter a frame while held; the next lines then come earlier too), and the box emptied
-7 frames before the next line.
+and 178 for 135 (O324). Not built: the box emptied 7 frames before the next line.
+
+A key speeds a line up by the field's rule (`battle_parts::printLine`): Confirm or Cancel pressed while it prints, and held,
+gives a letter a frame. The line ends as much earlier as its last letter comes, and so do the ball and the picture timed
+from that letter: the table's last row, for a move's line, has 40 frames for the letters and 42 for the next
+line, where the engine has 40 for both. That a trainer's ball and a switch's come earlier by the same is `likely`, from the
+three text speeds. A line that stays a time of its own keeps it: a trainer's Pokémon coming out as the battle opens, and the
+player's.
 
 Confirm or Cancel ends a line once its letters are out, but not a move's line. `likely`: one battle, a few lines each;
 the drop, the hold of the waiting lines and the effect of a press are not measured apart, and other moves' animations
