@@ -164,7 +164,7 @@ public:
 		formats::Person a, b;
 		a.id = 4, a.look = 5, a.movement = 9, a.facing = 2, a.x = 7, a.z = 7, a.height = 9, a.script = 1;
 		a.kind = 3;
-		b.id = 1, b.look = 6, b.movement = 12, b.facing = 4, b.x = 12, b.z = 3, b.height = 3;
+		b.id = 1, b.look = 6, b.movement = 12, b.flag = 21, b.facing = 4, b.x = 12, b.z = 3, b.height = 3;
 		formats::Person c;
 		c.id = 9, c.look = 101, c.flag = 20, c.x = 2, c.z = 2, c.script = formats::Person::noScript;
 		return std::vector<formats::Person>{a, b, c};

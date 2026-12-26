@@ -1523,6 +1523,7 @@ lists).
 | The game takes the first person record in use with the id, in array order, but never one with status bit 0x02000000 | `confirmed` | `tools/harness/field_scriptless.py`: Route 201 (zone 342) has two people with id 5, the professor (event 5, script 15) and event 7 (script 0xFFFF, the bit set). A 94 on id 5 moved the professor, and with the bit swapped between the two records the other one moved, though the professor's record comes first |
 | The bit is set when the person is made from an event whose script is 0xFFFF | `confirmed` | the same run |
 | Such people are still drawn and still block | `confirmed` | the same run |
+| Such people are placed whatever the flag of their word 8 says, which is a zone's number ([events.md](events.md)) | `confirmed` | `tools/harness/script_zone_flag.py`: with flag 342 set in zone 411, and 411 or 418 in zone 342, they are up; flag 370, a real one, hides its person |
 | The lookup is 0x0206251C, and where the bit is set | `likely` | the explainer named them |
 | No two people share an id once those without a script are left out, so the order never decides | | the explainer's reading of every event file |
 | Which other commands use the same lookup | | the explainer's reading, not run |

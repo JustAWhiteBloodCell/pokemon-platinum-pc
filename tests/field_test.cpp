@@ -81,13 +81,16 @@ void people() {
 	for (std::size_t n = 0; n < bytes.size(); ++n)
 		PT_CHECK(!sim::load(std::span(bytes).first(n)).has_value());
 
-	// With the flag set the third person is not placed; with the variable at 97 the look is 97.
+	// With the variable at 97 the look is 97. The third person has no script, so word 8 is no flag of theirs: they stay
+	// with flag 20 set. With flag 21 set the second person is not placed.
 	script::ScriptState scripts;
 	PT_CHECK(script::setVariable(scripts, 0x4020, 97));
 	auto other = r.state;
 	PT_CHECK(r.world.enter(other, scripts) && other.people.size() == 3 && other.people[2].look == 97);
 	PT_CHECK(script::setFlag(scripts, 20, true));
-	PT_CHECK(r.world.enter(other, scripts) && other.people.size() == 2 && other.people[1].index == 1);
+	PT_CHECK(r.world.enter(other, scripts) && other.people.size() == 3);
+	PT_CHECK(script::setFlag(scripts, 21, true));
+	PT_CHECK(r.world.enter(other, scripts) && other.people.size() == 2 && other.people[1].index == 2);
 
 	// 390 in a zone's entry script: the people placed next stand where it moved them (tools/harness/entry_moves.py).
 	scripts.templateMoves = {{4, 20, 9}, {4, 0, 0, script::TemplateMove::What::Facing, 3}};

@@ -344,12 +344,16 @@ constexpr std::uint16_t kFirstLookVariable = 0x4020;
 
 Result<std::optional<Person>> FieldWorld::personOf(std::uint16_t zone, std::size_t index, const formats::Person &e,
 												   const script::ScriptState &scripts, formats::tornworld::Tile origin) {
-	auto flagged = script::flag(scripts, e.flag);
-	if (!flagged) {
-		return fail(std::format("zone {} person {}: {}", zone, index, flagged.error().message));
-	}
-	if (*flagged) {
-		return std::nullopt;
+	// An event with no script has a zone's number in place of a flag, and its person is always there (field-movement.md,
+	// People named by id).
+	if (e.script != formats::Person::noScript) {
+		auto flagged = script::flag(scripts, e.flag);
+		if (!flagged) {
+			return fail(std::format("zone {} person {}: {}", zone, index, flagged.error().message));
+		}
+		if (*flagged) {
+			return std::nullopt;
+		}
 	}
 	Person p;
 	p.index = static_cast<std::uint16_t>(index);

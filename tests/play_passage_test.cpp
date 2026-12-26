@@ -339,8 +339,10 @@ void borderWalked(const rom::Image &image, const apps::PlayOptions &base) {
 		PT_CHECK(zone == kTown && s.x == kX && s.z == kZ + kPlayerSteps && (*game)->scripts().moving == 0 && s.scripted.empty());
 		PT_CHECK(!c.stays || (walker() != s.people.end() && walker()->x == c.x - kSteps && walker()->z == c.z));
 	}
-	// By the pad, a person both zones list stays where they had walked to.
+	// By the pad, a person both zones list stays where they had walked to. The town's event for them has no script and
+	// the route's number in its flag word, and the flag of that number does not hide them (script_zone_flag.py).
 	apps::PlayOptions options = base;
+	PT_CHECK(script::setFlag(options.scripts, kRoute, true).has_value());
 	options.zone = kRoute;
 	options.at = std::array<std::int32_t, 2>{kX, kBorder - 1};
 	options.scripts.moves = {{kBoth, {{kLeft, 2}}}};
