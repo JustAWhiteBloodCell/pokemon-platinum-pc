@@ -87,15 +87,17 @@ void lighthouseViewed() {
 
 }  // namespace
 
-// 473's list of leaders, the screens of 169 and 738 and 726's extra save are served
-// in the frame they are asked (O142, O153, O133); 437's, 712's and 782's screens and 800's swirl stay.
+// 473's list of leaders, 171's screen in a mode it has not and 726's extra save are served in the frame they
+// are asked (O142, O133); 437's, 712's, 782's and 169's screens and 800's swirl stay.
 void servedAtOnce() {
 	script::ScriptState scripts;
 	scripts.extraSaveAsked = true;
 	scripts.recordsScreen = std::uint8_t{1};
 	scripts.frontierRecord = script::FrontierRecord{};
 	scripts.towerRecord = script::TowerRecord{1, 2};
-	scripts.screen = script::Screen::BallCapsules;
+	constexpr std::uint16_t kNoBoxMode = 99;
+	scripts.screen = script::Screen::Boxes;  // in a mode that 171 has not
+	scripts.screenWords[0] = kNoBoxMode;
 	PT_CHECK(apps::serveAtOnce(scripts));
 	PT_CHECK(!scripts.extraSaveAsked && scripts.recordsScreen == 1);
 	PT_CHECK(scripts.frontierRecord && !scripts.towerRecord && !scripts.screen);
@@ -118,7 +120,7 @@ void servedAtOnce() {
 	PT_CHECK(scripts.screen == script::Screen::GameClear && !scripts.heal && !scripts.saveAsked);
 	scripts.screenFrames = 0;
 	scripts.screen.reset();
-	// A script that opens 169's screen goes on once play serves it: one entry (its offset 2, past the 0xFD13 that ends
+	// A script that opens 169's screen waits until play closes it: one entry (its offset 2, past the 0xFD13 that ends
 	// the table), then 169 and 2 (end).
 	constexpr std::uint16_t kBallCapsules = 169, kEnd = 2, kTableEnd = 0xFD13;
 	const std::vector<std::uint8_t> file{2, 0, 0, 0, kTableEnd & 0xFF, kTableEnd >> 8, kBallCapsules & 0xFF, kBallCapsules >> 8,
@@ -133,7 +135,12 @@ void servedAtOnce() {
 		PT_CHECK(script::step(opened, commands, files).has_value());
 		(void)apps::serveAtOnce(opened);
 	}
-	PT_CHECK(opened.contexts.empty() && !opened.screen);
+	PT_CHECK(!opened.contexts.empty() && opened.screen == script::Screen::BallCapsules);
+	opened.screen.reset();
+	for (int frame = 0; frame < 3 && !opened.contexts.empty(); ++frame) {
+		PT_CHECK(script::step(opened, commands, files).has_value());
+	}
+	PT_CHECK(opened.contexts.empty());
 	lighthouseViewed();
 }
 

@@ -240,6 +240,9 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 	if (hall_.screen.isOpen()) {
 		return hallOverlay(renderer);
 	}
+	if (capsules_.screen.isOpen()) {
+		return capsulesOverlay(renderer);
+	}
 	if (mail_.screen.covers()) {
 		return {};  // letterOverlay draws it
 	}

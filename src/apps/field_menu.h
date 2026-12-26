@@ -17,9 +17,9 @@
 #include "apps/party_member.h"
 #include "apps/party_machine.h"
 #include "apps/party_medicine.h"
-#include "apps/party_screen.h"
 #include "apps/play.h"
 #include "apps/autograph_view.h"
+#include "apps/ball_capsules_screen.h"
 #include "apps/box_view.h"
 #include "apps/credits_screen.h"
 #include "apps/fame_screen.h"
@@ -32,7 +32,6 @@
 #include "apps/move_learn_view.h"
 #include "apps/card_screen.h"
 #include "apps/dex_screen.h"
-#include "apps/menu_window.h"
 #include "apps/field_menu_geonet.h"
 #include "apps/field_menu_scratch.h"
 #include "apps/mail_writer.h"
@@ -298,6 +297,7 @@ public:
 	[[nodiscard]] MailboxMenu &mailbox() { return mailbox_; }  // 435's mailbox (docs/design/mail.md)
 	[[nodiscard]] LetterMenus &letters() { return mail_; }  // and the letters written, read and taken over any menu
 	[[nodiscard]] HallMenus &hall() { return hall_; }  // 177's Hall of Fame records (docs/design/hall-records.md)
+	[[nodiscard]] CapsuleMenus &capsules() { return capsules_; }  // 169's Ball Capsules (docs/design/ball-capsules.md)
 	[[nodiscard]] ScratchMenu &scratch() { return scratch_; }  // 738's scratch cards (Game::closeScratchCards)
 	// 278's contest record while open, and once closed (Game::closeContestRecord).
 	[[nodiscard]] bool contestRecordOpen() const { return recordPicture_.has_value(); }
@@ -730,12 +730,11 @@ private:
 	std::shared_ptr<const render::Texture> cardTexture_;
 	// Fly's town map: its tables and pictures, the question (bank 615 entry 0), the menus it hid, and what it chose.
 	rom::Result<void> scratchOverlay(render::Renderer &renderer), mailboxOverlay(render::Renderer &renderer);
-	// 177's records (hall_records_menus.cpp), and letters over the other menus (mail_menus.cpp).
-	rom::Result<void> hallOverlay(render::Renderer &renderer), letterOverlay(render::Renderer &renderer), mailBlack(render::Renderer &renderer, std::uint8_t black);
+	rom::Result<void> hallOverlay(render::Renderer &renderer), capsulesOverlay(render::Renderer &renderer), letterOverlay(render::Renderer &renderer), mailBlack(render::Renderer &renderer, std::uint8_t black);
 	void writeLetter(const Game &game, std::uint8_t member, std::uint16_t paper), endGive(std::uint8_t papers);
 	void readLetter(formats::Mail mail, LetterFrom from), checkPaper(std::uint16_t item);
-	bool stepLetter(const Game &game, const input::Actions &pressed);
-	bool stepHall(const Game &game, const input::Actions &pressed);
+	bool stepLetter(const Game &game, const input::Actions &pressed), stepHall(const Game &game, const input::Actions &pressed);
+	bool stepCapsules(const Game &game, const input::Actions &pressed, const input::Actions &held);
 	void mailOfMember(const Game &game, std::uint8_t member, MemberItem row), stepTakeLetter(const Game &game, const input::Actions &pressed);
 	rom::Result<void> menuOverlays(render::Renderer &renderer, const script::ScriptState &scripts, const MessageBox &box);
 	TownMapData mapData_;
@@ -751,6 +750,7 @@ private:
 	std::shared_ptr<const render::Texture> geonetTexture_, scratchTexture_;
 	ScratchMenu scratch_;
 	HallMenus hall_;
+	CapsuleMenus capsules_;
 	MailboxMenu mailbox_;
 	LetterMenus mail_;
 	std::optional<render::Picture> recordPicture_;

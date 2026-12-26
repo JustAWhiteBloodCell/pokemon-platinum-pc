@@ -563,13 +563,12 @@ The screen commands each open a screen and hold the script until it is left:
 2. The script waits (`Until::Screen`) until whoever runs the screen clears it, or the runner does for 800.
 
 Play draws 800's swirl until the runner ends it, and serves the others in the field menus
-([field-menus.md](../design/field-menus.md)) but one, which it clears in the frame it opens and does not draw: 169
-(O306). Each command's paragraph in
-[script-commands/](script-commands/) has the evidence.
+([field-menus.md](../design/field-menus.md)). Each command's paragraph in [script-commands/](script-commands/) has the
+evidence.
 
 | Command | `Screen` | The screen, and how it is left | Record |
 |---|---|---|---|
-| 169 | `BallCapsules` | The Ball Capsule editor; B | `script_screens.py` |
+| 169 | `BallCapsules` | The Ball Capsule editor; B ([ball-capsules.md](../design/ball-capsules.md)) | `script_screens.py`, `ball_capsules.py` |
 | 170 | `TownMapView` | The Town Map to look at; B | `script_screens.py` |
 | 171 | `Boxes` | The PC's boxes in a mode, its byte operand ([boxes.md](boxes.md)) | none: the explainer's reading, `likely` |
 | 800 | `Overlay121` | Not named, a swirl that play draws; it ends by itself after 266 frames, which the runner counts | `script_screens.py` |

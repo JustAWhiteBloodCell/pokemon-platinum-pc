@@ -2,8 +2,13 @@
 // the cases tools/harness/ball_capsules.py runs in the game.
 #include <algorithm>
 #include <array>
+#include <cstdlib>
+#include <fstream>
+#include <string>
 #include <vector>
 
+#include "apps/ball_capsules.h"
+#include "apps/menu_draw.h"
 #include "rom_fixture.h"
 #include "script/state.h"
 #include "sim/ball_capsules.h"
@@ -123,11 +128,65 @@ void saved() {
 	PT_CHECK(!script::load(script::save(s)));
 }
 
+// With the player's ROM: every picture reads and draws; into PT_CAPSULE_PICTURES as PPMs, to compare with the game's.
+void pictures(const rom::Image &image) {
+	const fs::Tree tree(image);
+	auto party = apps::readPartyArt(tree);
+	auto menu = apps::readMenuArt(tree);
+	auto art = party ? apps::readCapsuleArt(tree, party->font.glyphs.size()) : std::unexpected(party.error());
+	PT_CHECK(menu && art);
+	if (!menu || !art)
+		return;
+	const std::vector<std::uint16_t> yes{0x143, 0x12F, 0x13D}, no{0x138, 0x139};
+	const apps::CapsuleLook look{&*art, &*party, &*menu, &yes, &no};
+	const Bench b;
+	const capsules::Edit edit = capsules::edit(b.capsules, 0);
+	apps::CapsuleGrid grid;
+	grid.sealed[0] = true;
+	grid.says = apps::CapsuleEntry::Which;
+	apps::CapsuleGrid open = grid;
+	open.sealed[3] = true;
+	open.says = apps::CapsuleEntry::What;
+	open.rows = {apps::CapsuleEntry::Set, apps::CapsuleEntry::Edit, apps::CapsuleEntry::Shift, apps::CapsuleEntry::Quit};
+	apps::CapsuleEditor editor;
+	editor.edit = &edit;
+	editor.cells = {1, 5, 50};
+	editor.counts = {3, 99, 0};
+	apps::CapsuleEditor asks = editor;
+	asks.asks = std::uint8_t{0};
+	const char *folder = std::getenv("PT_CAPSULE_PICTURES");
+	std::vector<std::pair<std::string, render::Picture>> shown;
+	constexpr std::uint32_t kCornerPictures = 9;
+	for (std::uint32_t frames = 0; frames < kCornerPictures; ++frames) {  // the corners' marks, on their way out
+		editor.frames = frames;
+		shown.emplace_back("editor-" + std::to_string(frames), apps::capsuleEditorPicture(look, editor));
+	}
+	shown.emplace_back("grid", apps::capsuleGridPicture(look, grid));
+	shown.emplace_back("menu", apps::capsuleGridPicture(look, open));
+	shown.emplace_back("quit", apps::capsuleEditorPicture(look, asks));
+	shown.emplace_back("stage", apps::capsuleStagePicture(look, nullptr, 0));
+	for (const auto &[name, out] : shown) {
+		PT_CHECK(out.extent.width == apps::kScreenWidth && out.extent.height == apps::kScreenHeight);
+		if (folder == nullptr)
+			continue;
+		std::ofstream file(std::string(folder) + "/" + name + ".ppm", std::ios::binary);
+		file << "P6 " << out.extent.width << " " << out.extent.height << " 255\n";
+		for (std::size_t i = 0; i < out.rgba.size(); i += render::kRgbaBytes)
+			file.write(reinterpret_cast<const char *>(&out.rgba[i]), render::kColorChannels);
+	}
+}
+
 }  // namespace
 
 int main() {
 	members();
 	seals();
 	saved();
+	if (const char *path = std::getenv("PT_ROM")) {
+		const auto image = rom::Image::load(path);
+		PT_CHECK(image.has_value());
+		if (image)
+			pictures(*image);
+	}
 	return test::finish("ball_capsules_test");
 }

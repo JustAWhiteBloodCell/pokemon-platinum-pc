@@ -398,7 +398,7 @@ void FieldMenus::forget() {
 	scriptMenuDrawn_.reset();
 	boardDrawn_.reset();
 	for (auto *texture : {&autographTexture_, &boxTexture_, &contestTexture_, &fameTexture_, &floorTexture_,
-						  &geonetTexture_, &hall_.texture, &hatchTexture_, &learnTexture_, &legendTexture_, &mail_.texture, &mail_.black, &phraseTexture_, &recordTexture_, &scratchTexture_,
+						  &geonetTexture_, &hall_.texture, &capsules_.texture, &hatchTexture_, &learnTexture_, &legendTexture_, &mail_.texture, &mail_.black, &phraseTexture_, &recordTexture_, &scratchTexture_,
 						  &tutorCosts_}) {
 		texture->reset();
 	}
@@ -539,6 +539,15 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 	}
 	if (menus.hall().ended) {
 		failed(game.closeHall());
+	}
+	if (const auto error = menus.capsules().takeError()) {
+		errors.push_back(error->message);
+	}
+	for (const CapsuleAsk &ask : menus.capsules().screen.takeAsks()) {
+		failed(game.capsules(ask));
+	}
+	if (menus.capsules().ended) {
+		failed(game.capsules({CloseCapsules{}}));
 	}
 	if (menus.takeTownMapViewed()) {
 		failed(game.closeTownMapView());

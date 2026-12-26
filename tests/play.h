@@ -140,6 +140,7 @@ void poisonShakes(const rom::Image &image, const apps::PlayOptions &base);
 void servedAtOnce();
 void mailboxUsed(const rom::Image &image, const apps::PlayOptions &base);
 void hallLookedAt(const rom::Image &image, const apps::PlayOptions &base);
+void capsulesEdited(const rom::Image &image, const apps::PlayOptions &base);
 void lettersWritten(const rom::Image &image, const apps::PlayOptions &base);
 void interviewAnswered(const rom::Image &image, const apps::PlayOptions &base);
 void tramRidden(const rom::Image &image, apps::PlayOptions options);

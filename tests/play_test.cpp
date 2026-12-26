@@ -722,7 +722,7 @@ void playersRom(Part &part) {
 	part.run(ridesFromSave, *image, options);
 	part.run(interviewAnswered, *image, options);
 	part.run(mailboxUsed, *image, options);
-	part.run(lettersWritten, *image, options), part.run(hallLookedAt, *image, options);
+	part.run(lettersWritten, *image, options), part.run(hallLookedAt, *image, options), part.run(capsulesEdited, *image, options);
 	part.run(playersSaveCatch, *image, options);
 	part.run(talking, *image, options);
 	part.run(itemBall, *image, options);
