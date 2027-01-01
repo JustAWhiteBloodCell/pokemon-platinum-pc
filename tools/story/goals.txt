@@ -789,7 +789,7 @@ goal  # out of the warehouse to the nurse: a lost battle starts from there too
 	at 10 11 r
 	to 132
 	heal
-goal var 0x40D6 1  # the boss's floor
+goal flag 0x226  # the door before the boss; it opens once, so a lost battle must not ask for it again
 	heal
 	to 132
 	at 717 590 u
@@ -800,6 +800,25 @@ goal var 0x40D6 1  # the boss's floor
 	at 16 13 l
 	at 10 11 r
 	talk 1
+goal
+	at 3 15 l
+	at 7 14 l
+	at 47 3 r
+	at 51 6 r
+	at 24 7 u
+	at 10 11 r
+	to 132
+	heal
+goal var 0x40D6 1  # the boss's floor
+	heal
+	to 132
+	at 717 590 u
+	at 19 14 l
+	at 30 13 l
+	at 2 12 l
+	at 50 3 l
+	at 16 13 l
+	at 10 11 r
 	at 8 11
 goal
 	at 3 15 l
@@ -810,7 +829,7 @@ goal
 	at 10 11 r
 	to 132
 	heal
-goal flag 0xAD
+goal flag 0x97D  # the last room and its machine, in one: no battle comes between them
 	heal
 	to 132
 	at 717 590 u
@@ -823,6 +842,12 @@ goal flag 0xAD
 	to 497
 	to 494
 	talk 0
-goal flag 0x97D  # the machine
 	at 8 6 u
 	press
+goal  # out by the other side: the pad there comes out beside the street's door
+	way 494 497
+	way 497 308
+	way 308 305 20 17 r
+	way 305 132 42 22 d
+	to 132
+	heal
