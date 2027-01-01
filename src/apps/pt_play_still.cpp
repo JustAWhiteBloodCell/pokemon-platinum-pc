@@ -3,6 +3,8 @@
 #include <chrono>
 #include <cstdio>
 #include <fstream>
+#include <optional>
+#include <span>
 #include <thread>
 
 #include "apps/field_menu.h"
@@ -58,9 +60,9 @@ rom::Result<void> writeAtomically(const std::filesystem::path &path, std::span<c
 namespace {
 
 // --keys: `steps` steps with `keysAt`'s presses, each pressed on its first step and held to its last, the field menus
-// stepped first as in play, printing when 782's phrase screen and 299's autograph screen open and close, and the
-// save's phrase and the autograph's record after.
-rom::Result<void> stepWithKeys(apps::Game &game, const fs::Tree &tree, const KeysAt &keysAt, std::uint64_t steps) {
+// stepped first as in play, printing the sounds and the cry they start, when 782's phrase screen and 299's autograph
+// screen open and close, and the save's phrase and the autograph's record after. Returns the menus as they are then.
+rom::Result<apps::FieldMenus> stepWithKeys(apps::Game &game, const fs::Tree &tree, const KeysAt &keysAt, std::uint64_t steps) {
 	auto menus = apps::FieldMenus::create(tree);
 	if (!menus) {
 		return std::unexpected(menus.error());
@@ -77,7 +79,15 @@ rom::Result<void> stepWithKeys(apps::Game &game, const fs::Tree &tree, const Key
 				held.set(static_cast<std::size_t>(k.action));
 			}
 		}
-		if (!apps::stepMenusInPlay(*menus, game, pressed, held, errors)) {
+		if (apps::stepMenusInPlay(*menus, game, pressed, held, errors)) {
+			const auto at = static_cast<unsigned long long>(step);
+			for (const std::uint16_t sound : menus->sounds()) {
+				std::printf("step %llu: sound 0x%X\n", at, sound);
+			}
+			if (const auto cry = menus->hallCry()) {
+				std::printf("step %llu: the cry of species %u\n", at, *cry);
+			}
+		} else {
 			using input::Action;
 			const auto axis = [&](Action less, Action more) {
 				return static_cast<std::int8_t>(input::has(held, more) - input::has(held, less));
@@ -106,7 +116,7 @@ rom::Result<void> stepWithKeys(apps::Game &game, const fs::Tree &tree, const Key
 	std::printf("phrase: kind %u, sentence %u, words %u %u; autograph record %u; scripts running: %zu\n", phrase[0],
 				phrase[1], phrase[2], phrase[3], game.scripts().records[kAutographRecord],
 				game.scripts().contexts.size());
-	return {};
+	return menus;
 }
 
 }  // namespace
@@ -229,14 +239,6 @@ int runPicture(const rom::Image &image, const fs::Tree &tree, cache::Store *cach
 	auto &keysAt = args.keysAt;
 	auto &quitAfter = args.quitAfter;
 	apps::Tour tour;
-	if (auto keyed = keysAt.empty() ? rom::Result<void>{} : stepWithKeys(game, tree, keysAt, quitAfter); !keyed) {
-		return fail(keyed.error().message);
-	}
-	for (std::uint64_t step = 0; keysAt.empty() && step < quitAfter; ++step) {
-		if (auto stepped = talk ? game.step({}, step == 0) : game.step(tour.next(game.state())); !stepped) {
-			return fail(stepped.error().message);
-		}
-	}
 	auto device = render::Device::create({api, software});
 	if (!device) {
 		return fail(device.error().message);
@@ -244,6 +246,19 @@ int runPicture(const rom::Image &image, const fs::Tree &tree, cache::Store *cach
 	auto renderer = render::Renderer::create(**device, settings);
 	if (!renderer) {
 		return fail(renderer.error().message);
+	}
+	std::optional<apps::FieldMenus> menus;  // after the device, which must outlive the textures the menus keep
+	if (!keysAt.empty()) {
+		auto keyed = stepWithKeys(game, tree, keysAt, quitAfter);
+		if (!keyed) {
+			return fail(keyed.error().message);
+		}
+		menus.emplace(std::move(*keyed));
+	}
+	for (std::uint64_t step = 0; keysAt.empty() && step < quitAfter; ++step) {
+		if (auto stepped = talk ? game.step({}, step == 0) : game.step(tour.next(game.state())); !stepped) {
+			return fail(stepped.error().message);
+		}
 	}
 	auto drawing = apps::PlayDrawing::create(*renderer, image, tree, cache, options);
 	if (!drawing) {
@@ -274,7 +289,19 @@ int runPicture(const rom::Image &image, const fs::Tree &tree, cache::Store *cach
 			shownState.ride = sim::Ride::Surf;
 			shownState.frames = *surfShown;
 		}
-		auto scene = (*drawing)->at(shownState, kAspect, game.box());
+		// With --keys, what the menus show lies over the field, as in the window.
+		std::span<const apps::PlayDrawing::Overlay> over;
+		if (menus) {
+			const apps::UseFade fade = game.useFade();
+			auto overlays = menus->overlays(*renderer, game.scripts(), game.box(), fade.white, fade.black,
+											sim::passageCover(shownState));
+			if (!overlays) {
+				return fail(overlays.error().message);
+			}
+			over = *overlays;
+		}
+		const bool board = menus && apps::FieldMenus::boardShown(game.scripts(), game.box());
+		auto scene = (*drawing)->at(shownState, kAspect, board ? apps::MessageBox{} : game.box(), over);
 		if (!scene) {
 			return fail(scene.error().message);
 		}
