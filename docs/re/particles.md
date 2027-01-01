@@ -173,7 +173,24 @@ every START, and for 1, 6, 28, 31, 32, 33 and 34 in a double one; 12, 13, 29, 35
 | 2, 4 | As 1 in the one case run | `likely` |
 | 3, 16, 17, 4096, 4112 | Each another way, not understood | `guess` |
 
-An effect with no speed along its axis is the same with every DIRECTION (Ember). What BITS do is not known.
+An effect with no speed along its axis is the same with every DIRECTION (Ember). The shape its particles are born on
+keeps to the file's axis: Absorb's ring stands across x, and move 131's first particle is born at depth 0 (`confirmed`).
+
+| BITS | The point it sets, if the file has the block | Confidence |
+|---|---|---|
+| 16 | The magnet's | `confirmed` in Absorb and Giga Drain, by the player and by a foe |
+| 4096 | That of draw together | `confirmed` in BubbleBeam and Jump Kick, by the player and by a foe |
+| 2 | Not known; move 246 only | |
+
+Each bit has one more block after the others, `55 5`, then what, 0, N, D and 0. Without it the script stands still, as
+it does with a bit turned off or on in memory.
+
+| What | The point, less the emitter's place |
+|---|---|
+| 1 | Move 420 only, whose file has neither block: not seen |
+| 2 | The first Pokémon's place; of a magnet z is not lessened: 64 and -5248 in Absorb |
+| 3 | The second Pokémon's place |
+| 4 | N / D of the second's: 2 / 5 in BubbleBeam |
 
 ## A particle's step
 
@@ -182,7 +199,7 @@ One every 2 frames (`confirmed`: Ember's particles in memory). The rest is `like
 | Order | What |
 |---|---|
 | 1 | Its age as 0 to 255 of its life, or for a looping block of the round at 72 |
-| 2 | Size: start to middle until `in`, held until `out`, then to the end, in straight lines. Alpha: the same, times 1 - spread x a new random number each step. Colour: start until A, to the emitter's own by B, to the end by C; without the blend bit it jumps. Picture: the first whose number x length is over the age |
+| 2 | Size: start to middle until `in`, held until `out`, then to the end, in straight lines. Alpha: the same, times (255 - spread x a new random number each step) / 256 (`confirmed`, Jump Kick: 8, 25 and 16). Colour: start until A, to the emitter's own by B, to the end by C; without the blend bit it jumps. Picture: the first whose number x length is over the age |
 | 3 | The pushes, in the blocks' order, onto a sum; orbit, floor and draw together change the place itself |
 | 4 | The angle turns; speed x (384 + air) / 512, then + the sum; place + speed |
 | 5 | Its children, if it is old enough |
@@ -194,6 +211,7 @@ One every 2 frames (`confirmed`: Ember's particles in memory). The rest is `like
 | How many | The whole part of the burst; the rest is kept for the next |
 | Room | 200 particles and 20 emitters a slot |
 | Speed | Direction from the middle x (36) + axis x (40); from the middle itself a random direction, which on a tube is across its axis (`confirmed`, Ember) |
+| Child | It takes its first step in the step it is born in: one of a single step is seen at its parent only (`confirmed`, Absorb), though the emitter lasts a step longer (moves 33 and 84) |
 | Spread S | Size and speeds x (1 + S/256 - 2S/256 x r), life x (1 - S/256 x r), r new each time. A particle with no spread lives the steps at 62 (`confirmed`, Ember) |
 
 | Drawing | |

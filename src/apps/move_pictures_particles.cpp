@@ -103,7 +103,7 @@ std::int32_t ParticleDice::upTo(std::int32_t most) {
 }
 std::int32_t ParticleDice::either(std::int32_t most) { return upTo(2 * most + 1) - most; }
 
-void ParticlePlay::start(std::size_t n, Vector place, std::optional<Vector> way) {
+void ParticlePlay::start(std::size_t n, Vector place, const ParticleAim &aim) {
 	if (n >= effect_->emitters.size() || emitters_.size() >= kMostEmitters) {
 		return;
 	}
@@ -111,7 +111,9 @@ void ParticlePlay::start(std::size_t n, Vector place, std::optional<Vector> way)
 	Emitter started;
 	started.is = &e;
 	started.place = place;
-	started.way = way;
+	started.way = aim.way;
+	started.magnet = aim.magnet;
+	started.gather = aim.gather;
 	started.waits = static_cast<std::uint16_t>(e.wait + kShownAfter);
 	emitters_.push_front(std::move(started));
 }
@@ -127,7 +129,8 @@ std::size_t ParticlePlay::alive() const {
 void ParticlePlay::bear(Emitter &e) {
 	using particles::Shape;
 	const particles::Emitter &is = *e.is;
-	const Vector way = e.way.value_or(axisOf(is)), axis = e.way ? unit(way) : way;
+	// A script's way turns the speed only: the shape keeps to the file's axis.
+	const Vector axis = axisOf(is), way = e.way.value_or(axis);
 	const Vector across = unit(cross(axis, std::abs(axis[1]) < kOne ? Vector{0, kOne, 0} : Vector{kOne, 0, 0}));
 	const Vector up = cross(axis, across);
 	const auto random = [&] { return unit({dice_.either(kOne), dice_.either(kOne), dice_.either(kOne)}); };
@@ -205,7 +208,7 @@ void ParticlePlay::stepParticle(Emitter &e, Particle &p) {
 	}
 	if (const auto &a = is.alphas) {
 		const Fx value = between(a->start, a->middle, a->end, a->in, a->out, ageOf(a->loops));
-		p.blockAlpha = static_cast<std::uint8_t>(share(value, 256 - dice_.upTo(a->spread + 1), 256));
+		p.blockAlpha = static_cast<std::uint8_t>(share(value, kOldest - dice_.upTo(a->spread + 1), 256));
 	}
 	if (const auto &t = is.pictures; t && !t->picked) {
 		const int age = ageOf(t->loops);
@@ -230,16 +233,18 @@ void ParticlePlay::stepParticle(Emitter &e, Particle &p) {
 		}
 	}
 	if (is.magnet) {
+		const Vector &to = e.magnet ? *e.magnet : is.magnet->point;
 		for (std::size_t k = 0; k < push.size(); ++k) {
-			push[k] += times(is.magnet->point[k] - p.at[k] - p.speed[k], is.magnet->strength);
+			push[k] += times(to[k] - p.at[k] - p.speed[k], is.magnet->strength);
 		}
 	}
 	if (is.orbit) {
 		p.at = turned(p.at, is.orbit->axis, is.orbit->angle);
 	}
 	if (is.gather) {
+		const Vector &to = e.gather ? *e.gather : is.gather->point;
 		for (std::size_t k = 0; k < p.at.size(); ++k) {
-			p.at[k] += times(is.gather->point[k] - p.at[k], is.gather->share);
+			p.at[k] += times(to[k] - p.at[k], is.gather->share);
 		}
 	}
 	p.angle = static_cast<std::uint16_t>(p.angle + p.turn);
@@ -282,11 +287,12 @@ void ParticlePlay::bearChildren(Emitter &e, const Particle &p) {
 
 bool ParticlePlay::plays() const {
 	return std::ranges::any_of(emitters_, [](const Emitter &e) {
-		// Steps until one is gone: a particle's last children outlive it.
+		// Steps until one is gone: a particle's last children outlive it, and count a step longer than they are seen
+		// (`confirmed` by the lengths of moves 33 and 84).
 		const int children = e.is->child ? e.is->child->life + 1 : 0;
 		return e.is->emits == 0 || e.count < e.is->emits || !e.is->endsItself ||
 			   std::ranges::any_of(e.particles, [&](const Particle &p) { return p.life + 1 - p.age + children > kShownLate; }) ||
-			   std::ranges::any_of(e.children, [](const Child &c) { return c.life + 1 - c.age > kShownLate; });
+			   std::ranges::any_of(e.children, [](const Child &c) { return c.life + 2 - c.age > kShownLate; });
 	});
 }
 
@@ -299,15 +305,16 @@ void ParticlePlay::step() {
 		if ((e.is->emits == 0 || e.count < e.is->emits) && e.count % e.is->every == 0) {
 			bear(e);
 		}
+		for (Particle &p : e.particles) {
+			stepParticle(e, p);
+		}
+		// Those just born with them: one of a single step is seen at its parent only.
 		for (Child &c : e.children) {
 			for (std::size_t k = 0; k < c.at.size(); ++k) {
 				c.at[k] += c.speed[k] + (e.is->child->pushed && e.is->pull ? e.is->pull->push[k] : 0);
 			}
 			c.angle = static_cast<std::uint16_t>(c.angle + c.turn);
 			++c.age;
-		}
-		for (Particle &p : e.particles) {
-			stepParticle(e, p);
 		}
 		std::erase_if(e.children, [](const Child &c) { return c.age > c.life; });
 		std::erase_if(e.particles, [](const Particle &p) { return p.age > p.life; });

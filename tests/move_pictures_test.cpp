@@ -39,6 +39,21 @@ void frames(MovePictures &p, int count) {
 	}
 }
 
+// 24 dots in three passes, and the other way for a Pokémon of the foe's side, whoever attacks.
+void pushes() {
+	constexpr std::int32_t kOfAttacker = 258, kOfTarget = 264;
+	const auto pushed = [](std::int32_t who, std::uint8_t attacker, std::uint8_t battler) {
+		const std::vector<Step> script{{45, {52, 3, 3, 24, who}}, {1, {}}, {4, {}}};
+		PT_CHECK(MovePictures::whole(script));
+		MovePictures p(script, {}, {.attacker = attacker, .target = static_cast<std::uint8_t>(1 - attacker)});
+		frames(p, 8 * kTick);
+		return p.moved(battler)[0];
+	};
+	PT_CHECK(pushed(kOfAttacker, 0, 0) == 24 && pushed(kOfAttacker, 1, 1) == -24);
+	PT_CHECK(pushed(kOfTarget, 0, 1) == -24 && pushed(kOfTarget, 1, 0) == 24);
+	PT_CHECK(pushed(kOfAttacker, 0, 1) == 0);
+}
+
 void slides() {
 	// As Tackle: 4 passes by (14, -8), a wait, and back.
 	const std::vector<Step> script{{45, {57, 4, 4, 14, -8, 258}}, {1, {}}, {45, {57, 4, 4, -14, 8, 258}}, {1, {}}, {4, {}}};
@@ -239,9 +254,74 @@ void waysAndKinds() {
 	PT_CHECK(std::abs(leftAfter(1, 0, {}) - foes) <= 1);  // WHO 1: the two turned round
 }
 
+// The point its particles are drawn to, from the script's own block for the bit.
+void points() {
+	auto effect = dot();
+	effect.emitters[0].gather = particles::GatherBlock{.point = {}, .share = particles::kOne};	// there in one step
+	effect.emitters[0].axisSpeed = 0;
+	const MovePictures::Files files{{63, std::make_shared<particles::Effect>(effect)}};
+	const auto middleOf = [&](std::vector<std::int32_t> point) {
+		const std::vector<Step> script{{51, {0, 63}}, {46, {0, 0, 17}}, {55, {6, 0, 2, 1, 0, 4096, 0}}, {55, std::move(point)}, {50, {}}, {4, {}}};
+		PT_CHECK(MovePictures::whole(script));
+		MovePictures p(script, files, {});
+		frames(p, 5 * kTick);
+		formats::Image out{256, 192, std::vector<std::uint8_t>(256 * 192 * 4)};
+		p.draw(out);
+		int right = -1;
+		for (int k = 0; k < 256 * 192; ++k) {
+			right = out.rgba[static_cast<std::size_t>(k) * 4] != 0 ? std::max(right, k % 256) : right;
+		}
+		return right;
+	};
+	// The foe stands 59 dots right of the middle, 128.
+	PT_CHECK(std::abs(middleOf({5, 3, 0, 0, 0, 0}) - 187) <= 3);
+	PT_CHECK(std::abs(middleOf({5, 4, 0, 1, 2, 0}) - 157) <= 3);
+	const auto wholeWith = [](std::int32_t bits, std::vector<Step> blocks) {
+		std::vector<Step> script{{46, {0, 0, 17}}, {55, {6, 0, 2, 1, 0, bits, 0}}};
+		script.insert(script.end(), blocks.begin(), blocks.end());
+		return MovePictures::whole(script);
+	};
+	PT_CHECK(wholeWith(16 | 4096, {{55, {5, 3, 0, 0, 0, 0}}, {55, {5, 3, 0, 0, 0, 0}}}));
+	PT_CHECK(!wholeWith(16 | 4096, {{55, {5, 3, 0, 0, 0, 0}}}));  // a block short
+	PT_CHECK(!wholeWith(16, {{55, {5, 4, 0, 1, 0, 0}}}) && !wholeWith(16, {{55, {5, 9, 0, 0, 0, 0}}}) && !wholeWith(2, {{55, {5, 3, 0, 0, 0, 0}}}));
+}
+
+// A child that lives one step is drawn at its parent, never where the parent was.
+void childOfOneStep() {
+	particles::Effect effect = dot();
+	particles::Emitter &e = effect.emitters[0];
+	e.emits = 1;
+	e.axis = particles::Axis::X;
+	e.axisSpeed = 20 * 172;
+	e.air = 128;
+	e.parentsHidden = true;
+	particles::ChildBlock child;
+	child.life = child.count = child.every = 1;
+	child.size = 63;
+	e.child = child;
+	apps::ParticlePlay play(effect);
+	play.start(0, {});
+	bool seen = false;
+	for (int k = 0; k < 10; ++k) {
+		play.step();
+		formats::Image out{256, 192, std::vector<std::uint8_t>(256 * 192 * 4)};
+		apps::drawParticles(out, play);
+		int left = 256, right = -1;
+		for (int n = 0; n < 256 * 192; ++n) {
+			if (out.rgba[static_cast<std::size_t>(n) * 4] != 0) {
+				left = std::min(left, n % 256);
+				right = std::max(right, n % 256);
+			}
+		}
+		seen = seen || right >= 0;
+		PT_CHECK(right - left < 10);  // one, as its parent goes 20 dots a step
+	}
+	PT_CHECK(seen);
+}
+
 void notWhole() {
 	PT_CHECK(!MovePictures::whole(std::vector<Step>{{47, {0, 0, 0, 4}}, {4, {}}}));
-	PT_CHECK(!MovePictures::whole(std::vector<Step>{{45, {52, 3, 0, 0, 0}}, {4, {}}}));
+	PT_CHECK(!MovePictures::whole(std::vector<Step>{{45, {58, 3, 0, 0, 0}}, {4, {}}}));
 	PT_CHECK(!MovePictures::whole(std::vector<Step>{{45, {57, 1, 4}}, {4, {}}}));
 	PT_CHECK(!MovePictures::whole(std::vector<Step>{{46, {0, 0, 17}}, {4, {}}}));					  // no block
 	PT_CHECK(!MovePictures::whole(std::vector<Step>{{46, {0, 0, 17}}, {55, {6, 0, 2, 2, 16, 0, 0}}}));  // a direction
@@ -256,6 +336,7 @@ void extremes() {
 		{{0, {5}}, {0}},
 		{{45, {36, 5, 1, 0, 1, 2, 264}}, {2, 3, 4, 5}},
 		{{45, {57, 4, 4, 14, -8, 258}}, {2, 3, 4}},
+		{{45, {52, 3, 3, 24, 258}}, {2, 3}},
 		{{45, {34, 6, 8, 0, 1, 31, 10, 0}}, {3, 4, 6, 7}},
 		{{45, {33, 5, 0, 1, 0, 12, 0}}, {3, 4, 5}},
 	};
@@ -366,10 +447,13 @@ void playersRom() {
 
 int main() {
 	slides();
+	pushes();
 	shakesAndTints();
 	emitters();
 	tables();
 	waysAndKinds();
+	points();
+	childOfOneStep();
 	notWhole();
 	cries();
 	soundsHold();

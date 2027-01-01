@@ -96,6 +96,7 @@ private:
 		std::uint32_t who = 0;
 		std::int32_t x = 0, y = 0;
 		std::array<std::array<std::int32_t, 2>, kBattlers> from{};
+		bool bySide = false;  // a foe's Pokémon goes the other way, whoever attacks
 	};
 	struct Fade {
 		std::uint32_t who = 0;  // 0 the background

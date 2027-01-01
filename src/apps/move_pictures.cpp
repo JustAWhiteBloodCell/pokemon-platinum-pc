@@ -23,7 +23,7 @@ constexpr std::array<std::uint32_t, 18> kPassed{2, 3, 5, 10, 11, 13, 15, 22, 24,
 constexpr std::array<std::uint32_t, 10> kPlayed{kWait, kTaskWait, kEnd,	kTask,	kEmitter,
 													 kParticleWait, kLoad, kFree, kCry, kCryWait};
 
-enum TaskKind : std::int32_t { kBackground = 33, kTint = 34, kShake = 36, kSlide = 57, kOpening = 78 };
+enum TaskKind : std::int32_t { kBackground = 33, kTint = 34, kShake = 36, kPush = 52, kSlide = 57, kOpening = 78 };
 // How many words each has at least, and which of them are calculated with.
 struct KnownTask {
 	std::int32_t kind;
@@ -31,9 +31,11 @@ struct KnownTask {
 	std::span<const std::size_t> numbers;
 };
 constexpr std::array<std::size_t, 3> kBackgroundNumbers{3, 4, 5}, kSlideNumbers{2, 3, 4};
+constexpr std::array<std::size_t, 2> kPushNumbers{2, 3};
 constexpr std::array<std::size_t, 4> kTintNumbers{3, 4, 6, 7}, kShakeNumbers{2, 3, 4, 5};
-constexpr std::array<KnownTask, 5> kTasks{{{kBackground, 7, kBackgroundNumbers}, {kTint, 8, kTintNumbers},
-										   {kShake, 7, kShakeNumbers}, {kSlide, 6, kSlideNumbers}, {kOpening, 2, {}}}};
+constexpr std::array<KnownTask, 6> kTasks{{{kBackground, 7, kBackgroundNumbers}, {kTint, 8, kTintNumbers},
+										   {kShake, 7, kShakeNumbers}, {kPush, 5, kPushNumbers},
+										   {kSlide, 6, kSlideNumbers}, {kOpening, 2, {}}}};
 
 // The scripts are the ROM's: a number further from 0 than these makes its move not whole, so none can overflow. The
 // game's own reach 160 in a task, 96 in a wait and 27520 in an offset.
@@ -96,6 +98,14 @@ const KindStart *kindStart(std::int32_t start) {
 	return found != kKindStarts.end() ? &*found : nullptr;
 }
 enum Direction : std::int32_t { kFilesOwn = 0, kFromTo = 1 };
+// BITS of a place's block: each has a block of its own after the others, lowest first, with the point it sets.
+constexpr std::int32_t kSetsMagnet = 16, kSetsGather = 4096;
+constexpr std::array<std::int32_t, 2> kPointBits{kSetsMagnet, kSetsGather};
+constexpr std::size_t kPointBlock = 6;	// with its count: what, 0, and of what the share, over what; 0
+enum Point : std::int32_t { kFirst = 1, kFrom = 2, kTo = 3, kShareOfTo = 4 };
+
+// The blocks between a place's block and its points'.
+std::size_t pointsAfter(const std::vector<std::int32_t> &block) { return block[3] >= kAtOffset && block[3] <= kToPlus ? 2 : 1; }
 
 bool knownEmitter(std::span<const Step> script, std::size_t at) {
 	const Step &step = script[at];
@@ -107,8 +117,20 @@ bool knownEmitter(std::span<const Step> script, std::size_t at) {
 		return place == kOfFile || place == kAttacker || place == kTarget || place == kAttackersSide || place == kTargetsSide;
 	}
 	const auto *block = blockAfter(script, at, 0, kPlaceBlock);
-	if (block == nullptr || ((*block)[4] != kFilesOwn && (*block)[4] != kFromTo) || (*block)[5] != 0) {
+	if (block == nullptr || ((*block)[4] != kFilesOwn && (*block)[4] != kFromTo) ||
+		((*block)[5] & ~(kSetsMagnet | kSetsGather)) != 0) {
 		return false;
+	}
+	std::size_t past = pointsAfter(*block);
+	for (const std::int32_t bit : kPointBits) {
+		if (((*block)[5] & bit) == 0) {
+			continue;
+		}
+		const auto *point = blockAfter(script, at, past++, kPointBlock);
+		if (point == nullptr || (*point)[1] < kFirst || (*point)[1] > kShareOfTo ||
+			((*point)[1] == kShareOfTo && ((*point)[4] < 1 || !within((*point)[3], kMostNumber)))) {
+			return false;
+		}
 	}
 	const std::int32_t start = (*block)[3];
 	if (start > kToPlus || start < kStartOfFile) {
@@ -361,6 +383,9 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 		tasks_.push_back(Slide{.passes = std::max(o[2], 1), .who = who(5), .x = o[3] * way, .y = o[4] * way, .from = slid_});
 		break;
 	}
+	case kPush:
+		tasks_.push_back(Slide{.passes = std::max(o[2], 1), .who = who(4), .x = o[3], .from = slid_, .bySide = true});
+		break;
 	case kTint:
 		tasks_.push_back(Fade{.who = who(2), .gap = o[3], .to = o[6], .hold = o[7], .times = o[4],
 							  .colour = static_cast<std::uint16_t>(o[5]), .returns = true, .waits = kSlowLead});
@@ -397,7 +422,8 @@ bool MovePictures::pass(Slide &t) {
 	}
 	for (std::size_t b = 0; b < kBattlers; ++b) {
 		if ((t.who >> b & 1) != 0) {
-			slid_[b] = {t.from[b][0] + t.x * t.done / t.passes, t.from[b][1] + t.y * t.done / t.passes};
+			const std::int32_t x = t.bySide && foes(static_cast<std::uint8_t>(b)) ? -t.x : t.x;
+			slid_[b] = {t.from[b][0] + x * t.done / t.passes, t.from[b][1] + t.y * t.done / t.passes};
 		}
 	}
 	return false;
@@ -463,7 +489,7 @@ void MovePictures::startEmitter(std::size_t at) {
 		return;
 	}
 	Vector place{};
-	std::optional<Vector> way;
+	ParticleAim aim;
 	if (o[2] == kAttacker) {
 		place = placeOf(use_.attacker);
 	} else if (o[2] == kTarget) {
@@ -486,7 +512,7 @@ void MovePictures::startEmitter(std::size_t at) {
 		}
 		if (block[4] == kFromTo && use_.tables) {
 			const Vector lies = use_.tables->ways[rowOf(from)][rowOf(to)];
-			way = lies == Vector{} ? way : std::optional(lies);	// none to itself
+			aim.way = lies == Vector{} ? std::nullopt : std::optional(lies);  // none to itself
 		}
 		if (start >= kAtOffset && start <= kToPlus) {
 			const std::vector<std::int32_t> &offset = *blockAfter(script_, at, 1, kOffsetBlock);
@@ -495,8 +521,22 @@ void MovePictures::startEmitter(std::size_t at) {
 				place[k] += side * offset[2 + k];
 			}
 		}
+		std::size_t past = pointsAfter(block);
+		for (const std::int32_t bit : kPointBits) {
+			if ((block[5] & bit) == 0) {
+				continue;
+			}
+			const std::vector<std::int32_t> &point = *blockAfter(script_, at, past++, kPointBlock);
+			Vector there = placeOf(point[1] == kFirst || point[1] == kFrom ? from : to);
+			for (std::size_t k = 0; k < there.size(); ++k) {
+				there[k] = point[1] == kShareOfTo ? there[k] * point[3] / point[4] : there[k];
+				// The game leaves the magnet's depth as it is (particles.md, Places and ways).
+				there[k] -= bit == kSetsMagnet && k == 2 ? 0 : place[k];
+			}
+			(bit == kSetsMagnet ? aim.magnet : aim.gather) = there;
+		}
 	}
-	slot->second.start(static_cast<std::size_t>(o[1]), place, way);
+	slot->second.start(static_cast<std::size_t>(o[1]), place, aim);
 }
 
 std::array<std::int32_t, 2> MovePictures::moved(std::size_t battler) const {

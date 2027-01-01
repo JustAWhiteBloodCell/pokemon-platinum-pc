@@ -9,6 +9,7 @@
 #include <format>
 #include <fstream>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -38,7 +39,7 @@ void drawnMove(const rom::Image &image, const fs::Tree &tree, render::Renderer &
 	apps::PlayOptions options;
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
 	options.zone = 342;
-	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.at = std::array<std::int32_t, 2>{116, 854};
 	options.party = {{.species = kTurtwig, .level = 6, .attack = 14, .defence = 13, .speed = 30, .spAttack = 11, .spDefence = 13,
 					  .hp = 23, .maxHp = 23, .moves = {move, 0, 0, 0}, .pp = {35, 0, 0, 0}}};
 	options.scripts.battle = script::BattleRequest{.wildSpecies = kStarly, .wildLevel = 3};
@@ -100,14 +101,15 @@ sim::battle::Battler turtwig(std::uint16_t move, std::uint16_t speed) {
 			.hp = 23, .maxHp = 23, .moves = {move, 0, 0, 0}, .pp = {35, 0, 0, 0}};
 }
 
-// The moves one battler uses in a battle's first turn, by the way it goes at the most; the pictures into the folder.
-std::array<std::int32_t, 2> farthest(const rom::Image &image, const fs::Tree &tree, render::Renderer &renderer,
+// How far a battler goes at the most while its move of the first turn is drawn, none for one not drawn; the pictures
+// into the folder.
+std::optional<std::array<std::int32_t, 2>> farthest(const rom::Image &image, const fs::Tree &tree, render::Renderer &renderer,
 									 const script::BattleRequest &battle, std::vector<sim::battle::Battler> party,
 									 std::uint32_t seed, std::uint8_t battler, const std::string &name) {
 	apps::PlayOptions options;
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
 	options.zone = 342;
-	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.at = std::array<std::int32_t, 2>{116, 854};
 	options.party = std::move(party);
 	options.scripts.battle = battle;
 	options.playOn = true;	// past a rule that is not measured, as play goes
@@ -116,7 +118,7 @@ std::array<std::int32_t, 2> farthest(const rom::Image &image, const fs::Tree &tr
 	std::array<std::int32_t, 2> out{};
 	PT_CHECK(made.has_value() && play.has_value());
 	if (!made || !play) {
-		return out;
+		return std::nullopt;
 	}
 	apps::Game &g = **made;
 	g.pin({.battleSeed = seed});
@@ -149,27 +151,35 @@ std::array<std::int32_t, 2> farthest(const rom::Image &image, const fs::Tree &tr
 			break;
 		}
 	}
-	PT_CHECK(seen);
 	play->forget();
-	return out;
+	return seen ? std::optional(out) : std::nullopt;
 }
 
 // A foe's lunge goes down and to the left, the other way on both axes (move-pictures.md, Against the game).
 void foesMove(const rom::Image &image, const fs::Tree &tree, render::Renderer &renderer) {
 	constexpr std::uint16_t kSplash = 150, kFast = 30;
 	constexpr std::uint32_t kSeeds = 8;	 // the Starly has Growl too
+	constexpr std::uint16_t kWeedle = 13, kRage = 99;
 	std::array<std::int32_t, 2> went{};
 	for (std::uint32_t seed = 1; seed <= kSeeds && went[0] == 0; ++seed) {
 		went = farthest(image, tree, renderer, {.wildSpecies = kStarly, .wildLevel = 3}, {turtwig(kSplash, kFast)}, seed, 1,
-						std::format("foe{}", seed));
+						std::format("foe{}", seed)).value_or(went);
 	}
 	PT_CHECK(went == (std::array{-14, 8}));
+	std::optional<std::array<std::int32_t, 2>> stung;  // by a Weedle, whose String Shot is not drawn
+	for (std::uint32_t seed = 1; seed <= kSeeds && !stung; ++seed) {
+		stung = farthest(image, tree, renderer, {.wildSpecies = kWeedle, .wildLevel = 3}, {turtwig(kSplash, kFast)}, seed, 1, "f40");
+	}
+	PT_CHECK(stung.has_value());
+	PT_CHECK(farthest(image, tree, renderer, {.wildSpecies = kStarly, .wildLevel = 3}, {turtwig(kRage, kFast)}, 1, 0, "p99") ==
+			 (std::array{24, 0}));
 }
 
 // Fast enough to go before the trainer's, which are of level 44.
 void doublesMove(const rom::Image &image, const fs::Tree &tree, render::Renderer &renderer) {
 	constexpr std::uint16_t kEmber = 52, kTackle = 33, kTrainer = 687, kFast = 400;
-	(void)farthest(image, tree, renderer, {.enemy1 = kTrainer}, {turtwig(kEmber, kFast), turtwig(kTackle, kFast - 1)}, 1, 0, "d52");
+	PT_CHECK(farthest(image, tree, renderer, {.enemy1 = kTrainer}, {turtwig(kEmber, kFast), turtwig(kTackle, kFast - 1)}, 1, 0,
+					  "d52").has_value());
 	PT_CHECK(farthest(image, tree, renderer, {.enemy1 = kTrainer}, {turtwig(kTackle, kFast), turtwig(kTackle, kFast - 1)}, 1, 2,
 					  "d33") == (std::array{14, -8}));
 }
@@ -183,6 +193,14 @@ void drawnMoves(const rom::Image &image, const fs::Tree &tree, const render::Dev
 	for (const std::uint16_t move : kFirst) {
 		if (renderer) {
 			drawnMove(image, tree, *renderer, move);
+		}
+	}
+	// More moves of the player's to look at, from the environment.
+	if (const char *more = std::getenv("PT_MOVES"); more != nullptr && renderer) {
+		std::istringstream moves(more);
+		for (std::uint16_t move = 0; moves >> move;) {
+			(void)farthest(image, tree, *renderer, {.wildSpecies = kStarly, .wildLevel = 3}, {turtwig(move, 400)}, 1, 0,
+						   std::format("n{}", move));
 		}
 	}
 	if (renderer) {

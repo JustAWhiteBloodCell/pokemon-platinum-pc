@@ -12,23 +12,24 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 
 | | |
 |---|---|
-| Drawn whole | 192 of the game's 467 moves; 157 of the 378 the story's trainers know, 2,056 of their 4,592 uses |
+| Drawn whole | 215 of the game's 467 moves; 178 of the 378 the story's trainers know, 2,308 of their 4,592 uses |
 | State | None in a save or in the battle's state: the screen makes the player as the move starts and drops it after its end |
 | Random numbers | The player's own, from a fixed start; never the battle's |
 | Battle scene OFF | No pictures, as no sounds |
 | A file that does not read | The move keeps its sounds |
-| Cost | Made as the battle screen is, 20 ms for the waits of all sounds. A frame that draws: 0.26 ms on average and 11 ms at most (move 435, large turned squares), an effect held only while its move plays (one core, -O2) |
+| Cost | Made as the battle screen is, 25 ms for the waits of all sounds. A frame that draws: 0.21 ms on average and 7 ms at most (move 435, large turned squares), an effect held only while its move plays (one core, -O2) |
 
 ## Commands
 
 | Command | Drawn |
 |---|---|
 | 51, 46, 50, 53 | Loads a file into a slot, starts an emitter of it, waits for all, frees the slot |
-| 46's places | 0, 3, 4, 19 and 20; 17 with its START 0 to 27 but 12 and 13, DIRECTION 0 or 1 and no BITS ([particles.md](../re/particles.md#places-and-ways)) |
+| 46's places | 0, 3, 4, 19 and 20; 17 with its START 0 to 27 but 12 and 13, DIRECTION 0 or 1 and BITS 16 and 4096 ([particles.md](../re/particles.md#places-and-ways)) |
 | 45 33 | The background and the platforms toward a colour |
 | 45 34, its long form | A Pokémon toward a colour and back |
 | 45 36 | A Pokémon shakes |
 | 45 57 | A Pokémon slides |
+| 45 52 | A Pokémon goes sideways: dots and steps, the other way for one of the foe's side whoever attacks (`confirmed`: Rage 24 in 3 steps, Screech 8 in 8, by both sides) |
 | 45 78, 56 to 60 | The opening's copies of the Pokémon: nothing to see |
 
 A branch on the battle (71) takes its first way, which is the player's Leer's; the foe's is not measured.
@@ -88,13 +89,15 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | Growl | The shake's shape | |
 | Leer | The dark, the light's place, the HP boxes, the sound at 60 and the end | |
 | Poison Sting | The needle's start, way and frames; the purple on the target | Where the bubbles rise: random |
+| Absorb, BubbleBeam, Jump Kick, Spike Cannon, Drain Punch | The ways, sizes, colours and fading; Jump Kick's prints to the dot | Which way each starts: random |
+| A wild Pokémon's Poison Sting | The needle's start and way | The bubbles |
 | A wild Starly's Tackle | The lunge, down and to the left, and the burst | The sparks |
 | In a double battle, Tackle by battler 2 and Ember by battler 0, both on battler 3 | The lunge, the burst, the flame and the red | The sparks; the foes are of other species |
 
 A slide by a foe goes the other way on both axes: Tackle's is (-14, 8), by battler 1 in a single battle and by 3 in a
 double one (`confirmed`, `move_pictures_battle_test` checks it).
 
-Not compared: any other move, an aimed effect by a foe or in a double battle, and the other battlers of a double battle as targets.
+Not compared: any other move, an aimed effect in a double battle, and the other battlers of a double battle as targets.
 
 ## Sounds
 

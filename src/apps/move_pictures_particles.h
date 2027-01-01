@@ -19,6 +19,13 @@ struct ParticleDice {
 	std::int32_t either(std::int32_t most);     // -most to most
 };
 
+// What a script gives an emitter in place of its file's own.
+struct ParticleAim {
+	using Vector = formats::particles::Vector;
+	std::optional<Vector> way{};			   // of the speed along the axis, as long as it is
+	std::optional<Vector> magnet{}, gather{};  // of those blocks' points, from the emitter's place; nothing without them
+};
+
 class ParticlePlay {
 public:
 	using Fx = formats::particles::Fx;
@@ -42,7 +49,7 @@ public:
 	struct Emitter {
 		const formats::particles::Emitter *is = nullptr;
 		Vector place{};  // where the script puts it; its own offset is added
-		std::optional<Vector> way{};  // in place of the file's axis
+		std::optional<Vector> way{}, magnet{}, gather{};  // ParticleAim's
 		std::uint32_t count = 0, waits = 0;
 		Fx rest = 0;     // of a particle, kept for the next burst
 		std::deque<Particle> particles;  // the newest first
@@ -53,8 +60,7 @@ public:
 	explicit ParticlePlay(const formats::particles::Effect &effect, std::uint32_t dice = 1) : effect_(&effect), dice_{dice} {}
 
 	// Starts emitter `n` at `place`; a number the file does not have starts none.
-	// `way`, when given, in place of the axis its file names, as long as it is.
-	void start(std::size_t n, Vector place, std::optional<Vector> way = std::nullopt);
+	void start(std::size_t n, Vector place, const ParticleAim &aim = {});
 	void step();
 	// Steps the game's particles are ahead of what its screen shows, and so of these.
 	static constexpr int kShownLate = 3;
