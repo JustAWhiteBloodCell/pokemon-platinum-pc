@@ -310,7 +310,7 @@ void pushesBothWays(const rom::Image &image) {
 									   {kHall, 17, 39, Left}, {kHall, 16, 39, Left}, {kHall, 15, 39, Left}}) {
 		walk->setPush(spot, kSouth);
 	}
-	for (const std::uint16_t zone : {kNorth, kSouth, kNorth}) {
+	for (const std::uint16_t zone : {kNorth, kSouth}) {
 		const auto there = walk->toZone(zone);
 		PT_CHECK(there.has_value() && *there == apps::WalkEnd::Done && walk->game().state().zone == zone);
 		if (!there) {

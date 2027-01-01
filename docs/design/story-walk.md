@@ -25,7 +25,7 @@ through. `src/apps/story_walk*`, `src/apps/story_goals*`, the list in `tools/sto
 
 ## Result
 
-2027-01-01, seeds 1 to 5, from a new game to Lake Valor's cavern: 47 of the 124 places. It was played in five parts,
+2027-01-01, seeds 1 to 5, from a new game to Snowpoint City: 51 of the 124 places. It was played in six parts,
 because a walk goes on from what is won, not from a new game each time. A battle lost is tried again, up to 15 times a
 goal, with two levels of training between; how often each seed lost is below.
 
@@ -44,6 +44,10 @@ goal, with two levels of training between; how often each seed lost is below.
 - Stretch 24: each seed from its own state at the end of stretch 23, on 6298288e. All five played it in one run. That
   engine has newer battle rules, and a warp into a building takes the player off the Bicycle (8d51be98); a trial of seed
   1 without that rode out of a Pokémon Center and could not enter Route 210's tall grass.
+- Stretches 25 and 26: each seed from its own game save at the end of stretch 24, on 1f02fe30 with the list of 43abc4c3.
+  All five played stretch 25 in one run, and seeds 2 and 5 stretch 26. **Seeds 1, 3 and 4 stopped once**, at one place
+  in Mt. Coronet, and went on from their game save before it, in Eterna City, on 4bb61002 with the walk and the list of
+  4cb13134.
 
 | Stretches | Reached | Places entered | Played | Clean |
 |---|---|---|---|---|
@@ -65,6 +69,8 @@ goal, with two levels of training between; how often each seed lost is below.
 | 22 | Route 212, Route 210's north part, Celestic Town and its ruins | 41 of 124 | 5 of 5 seeds, two after a repair | 4 of 5 seeds |
 | 23 | Route 218, Canalave City and its gym | 43 of 124 | 5 of 5 seeds, two after a repair | 2 of 5 seeds |
 | 24 | Iron Island, Canalave Library, Lake Valor and its cavern | 47 of 124 | 5 of 5 seeds | 5 of 5 seeds |
+| 25 | Lake Verity with Team Galactic, by Veilstone City, Hearthome City and Oreburgh City | 47 of 124 | 5 of 5 seeds | 1 of 5 seeds |
+| 26 | Mt. Coronet's north side, Routes 216 and 217, Acuity Lakefront, Snowpoint City | 51 of 124 | 5 of 5 seeds, three after a repair | 5 of 5 seeds |
 
 To Veilstone City's badge:
 
@@ -117,6 +123,22 @@ On to Lake Valor's cavern, counted from the new game; no battle was lost here:
 | 4 | 88 of 88 | 1488 | 9 | 85 | 1384 (1381.6) | 89 | 114 s |
 | 5 | 88 of 88 | 1749 | 8 | 90 | 1638 (1556.3) | 92 | 93 s |
 
+On to Snowpoint City, counted from the new game:
+
+| Seed | Goals | Battles | Double | Lost at Lake Verity, on Route 216 | Trips to the nurse | Wild Pokémon met (the gate's average) | Leader's level at the end |
+|---|---|---|---|---|---|---|---|
+| 1 | 96 of 96 | 2117 | 10 | 0, 0 | 99 | 1986 (1971.3) | 93 |
+| 2 | 95 of 95 | 1515 | 11 | 0, 1 | 67 | 1398 (1369.1) | 76 |
+| 3 | 96 of 96 | 1482 | 13 | 3, 1 | 63 | 1372 (1362.5) | 68 |
+| 4 | 96 of 96 | 1548 | 11 | 0, 0 | 87 | 1423 (1412.7) | 91 |
+| 5 | 95 of 95 | 1796 | 10 | 0, 0 | 91 | 1668 (1589.0) | 94 |
+
+The repaired list has one goal more.
+
+**Seeds 1's, 3's and 4's stop.** Weak on Routes 216 and 217, they went back to the nurse in Eterna City. Mt. Coronet's
+boulders stood in their places again, and the list named the pushes only for the way north. Now the walk pushes the
+boulders that the list names each time it crosses, both ways, and the lodge on Route 216 is its nurse there.
+
 **Seeds 2's and 4's stop.** The last trainer on Route 210's way west turns about. While he looked away the walk slipped
 past him, and as long as he is unbeaten his tiles shut the way for its search. Its way to talk to him then led along the
 narrow plank to a dead end (open item O334). The list now names the last steps up to him. Both seeds went on from their
@@ -156,6 +178,10 @@ effects 69, 147, 204 and 257; play has them since 7faf9af8. The part of seed 2 t
 In one lost battle with the gym's leader, seed 5 met one more: the trainer's switch or item in the turn in which the
 player switches.
 
+**Passed over in stretch 25, on seeds 1, 2, 4 and 5.** In the two double battles at Lake Verity, on 1f02fe30: a trainer
+with AI flag 7 and only status moves (seeds 1, 2 and 4), and the trainer AI's guess of an ability with a move of effect
+265 (seed 5). Neither is measured.
+
 **Lost and trained before each gym.** After a loss the walk trains two levels. Lost in each stretch that ends in a gym's
 badge, and the leader's level at the badge:
 
@@ -179,7 +205,7 @@ Route 210 it adds the way round by Route 212, and names the steps past the plank
 218 it names where to Surf from, and for Canalave City's gym the order of the lifts. It names the long way from Canalave
 City back east, by Eterna City, Hearthome City, Solaceon Town and Veilstone City: Route 207's slope takes the Bicycle at
 full speed, which the walk does not do. Route 212 was not tried again after one trial that did not get through; it was
-on the Bicycle, before 8d51be98.
+on the Bicycle, before 8d51be98. For Mt. Coronet it names each push of a boulder.
 
 **What these runs lack against the game.** A wild battle beside a companion, as in Eterna Forest, was a single battle in
 stretch 10; the game has two wild Pokémon there and the companion beside the player. The engine has it since d6fb6d08.
@@ -191,7 +217,8 @@ Pictures of the new places, one spot each, from kept states, were looked at: Hea
 214 and 215, Solaceon Town, Veilstone City and its gym, Valor Lakefront, Pastoria City and its gym, the menu of a battle
 with two wild Pokémon beside the companion, Pastoria City's mart, Route 212, Route 210's north part, and Celestic Town
 with its ruins, Route 218, Canalave City with its Pokémon Center and gym, Iron Island's shore, Canalave Library's third
-floor, and Lake Valor with its cavern. Nothing was missing or out of place. They were not compared with the game's.
+floor, Lake Valor with its cavern, Lake Verity, Routes 216 and 217, Acuity Lakefront, and Snowpoint City. Nothing was
+missing or out of place. They were not compared with the game's.
 
 Places are those of [the story's order](../re/story-order.md), 124 in all. One counts when every seed's walk entered one
 of its zones and met every goal of the list up to there; the report prints their ids. It does not mean that all of the
