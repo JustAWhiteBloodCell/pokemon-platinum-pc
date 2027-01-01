@@ -25,9 +25,9 @@ through. `src/apps/story_walk*`, `src/apps/story_goals*`, the list in `tools/sto
 
 ## Result
 
-2027-01-01, seeds 1 to 5, from a new game to Lake Acuity: 52 of the 124 places. It was played in seven parts,
-because a walk goes on from what is won, not from a new game each time. A battle lost is tried again, up to 15 times a
-goal, with two levels of training between; how often each seed lost is below.
+2027-01-01, seeds 1 to 5, from a new game to Team Galactic's headquarters: 53 of the 124 places. It was played in eight
+parts, because a walk goes on from what is won, not from a new game each time. A battle lost is tried again, up to 15
+times a goal, with two levels of training between; how often each seed lost is below.
 
 - Stretches 1 to 18, to Veilstone City's badge: from a new game, on 1314141e with its list (put into main as 70df98bb).
   Seeds 2 to 5 played it in one run. **Seed 1 stopped once** and went on after a repair of the walk.
@@ -50,6 +50,8 @@ goal, with two levels of training between; how often each seed lost is below.
   4cb13134.
 - Stretch 27: each seed from its own game save at the end of stretch 26, on 6c25e79b with the list of cceec4c7. All five
   played it in one run.
+- Stretch 28: each seed from its own game save at the end of stretch 27, on 6d60ad01 with the list of 6cd9076d. All five
+  played it in one run. That engine has the four rules that stretches 25 and 27 passed over.
 
 | Stretches | Reached | Places entered | Played | Clean |
 |---|---|---|---|---|
@@ -74,6 +76,7 @@ goal, with two levels of training between; how often each seed lost is below.
 | 25 | Lake Verity with Team Galactic, by Veilstone City, Hearthome City and Oreburgh City | 47 of 124 | 5 of 5 seeds | 1 of 5 seeds |
 | 26 | Mt. Coronet's north side, Routes 216 and 217, Acuity Lakefront, Snowpoint City | 51 of 124 | 5 of 5 seeds, three after a repair | 5 of 5 seeds |
 | 27 | Snowpoint City's gym, Lake Acuity | 52 of 124 | 5 of 5 seeds | 0 of 5 seeds |
+| 28 | back over Mt. Coronet, Team Galactic's headquarters in Veilstone City | 53 of 124 | 5 of 5 seeds | 5 of 5 seeds |
 
 To Veilstone City's badge:
 
@@ -193,11 +196,13 @@ player switches.
 
 **Passed over in stretch 25, on seeds 1, 2, 4 and 5.** In the two double battles at Lake Verity, on 1f02fe30: a trainer
 with AI flag 7 and only status moves (seeds 1, 2 and 4), and the trainer AI's guess of an ability with a move of effect
-265 (seed 5). Neither is measured.
+265 (seed 5). Play has both since d3e58340: the four seeds played those battles again on 6d60ad01 from their game saves
+before them, won, and nothing was passed over.
 
 **Passed over in stretch 27, on all five.** In the battles with Snowpoint City's gym leader: a trainer with AI flag 1
 and a typed status move at a target four times weak to its type. In one that seed 3 lost, also recoil that knocks out
-both. Neither is in that engine.
+both. Neither is in that engine; play has them since 4bf52bfe and 8bec5a16. All five played the stretch again on
+6d60ad01 from their game saves before the gym: nothing was passed over, and each lost as often as before.
 
 **Lost and trained before each gym.** After a loss the walk trains two levels. Lost in each stretch that ends in a gym's
 badge, and the leader's level at the badge:
@@ -214,6 +219,8 @@ At Pastoria one of seed 2's, two of seed 5's and seed 3's only loss are the riva
 That is the walk's plain play, not the engine's difficulty: it buys nothing, uses no item in a battle, and fights with
 one Pokémon far above the rest of its party.
 
+**Lost in stretch 28.** One battle: seed 3's first try at the boss of Team Galactic's headquarters.
+
 **What the list tells the walk.** It finds its way through a zone itself. The list adds what a player reads off the town
 map or a sign: that a town has a Pokémon Center, which route joins two towns, that the Cycling Road's guards let no one
 through on foot, and that the guards' house at its south end joins the road's two parts. For Route 213 it adds that the
@@ -224,7 +231,8 @@ City back east, by Eterna City, Hearthome City, Solaceon Town and Veilstone City
 full speed, which the walk does not do. Route 212 was not tried again after one trial that did not get through; it was
 on the Bicycle, before 8d51be98. For Mt. Coronet it names each push of a boulder. Over the ice of Snowpoint City's gym
 it names the presses that were measured in the game ([ice and snow](../re/ice-and-snow.md#gym-walk)), since the search
-does not count which snowballs are broken.
+does not count which snowballs are broken. In Team Galactic's headquarters it names the stairs, the pads and where the
+key lies: some floors have parts that no way on that floor joins, and the search knows a floor as one place.
 
 **What these runs lack against the game.** A wild battle beside a companion, as in Eterna Forest, was a single battle in
 stretch 10; the game has two wild Pokémon there and the companion beside the player. The engine has it since d6fb6d08.
@@ -236,8 +244,9 @@ Pictures of the new places, one spot each, from kept states, were looked at: Hea
 214 and 215, Solaceon Town, Veilstone City and its gym, Valor Lakefront, Pastoria City and its gym, the menu of a battle
 with two wild Pokémon beside the companion, Pastoria City's mart, Route 212, Route 210's north part, and Celestic Town
 with its ruins, Route 218, Canalave City with its Pokémon Center and gym, Iron Island's shore, Canalave Library's third
-floor, Lake Valor with its cavern, Lake Verity, Routes 216 and 217, Acuity Lakefront, Snowpoint City and its gym, and
-Lake Acuity. Nothing was missing or out of place. They were not compared with the game's.
+floor, Lake Valor with its cavern, Lake Verity, Routes 216 and 217, Acuity Lakefront, Snowpoint City and its gym, Lake
+Acuity, and six spots in Team Galactic's headquarters. Nothing was missing or out of place. They were not compared with
+the game's.
 
 Places are those of [the story's order](../re/story-order.md), 124 in all. One counts when every seed's walk entered one
 of its zones and met every goal of the list up to there; the report prints their ids. It does not mean that all of the
