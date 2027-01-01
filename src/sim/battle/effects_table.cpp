@@ -451,9 +451,12 @@ Result<void> play(Context &c, const Move &m) {
 	if (user.ability == Ability::Scrappy && ghostFoe && scrappyType) {
 		return fail("battle: Scrappy's Normal or Fighting move beside a Ghost is not measured");
 	}
-	if (std::ranges::contains(kKeptOff, static_cast<Effect>(m.effect)) &&
-	    behindSubstitute(c.state, c.who, aimAt(c.state, c.who, c.choice.target))) {
-		return playKeptOff(c);
+	if (std::ranges::contains(kKeptOff, static_cast<Effect>(m.effect))) {
+		// Aimed once: a chosen target that is down takes a draw, and the handler asks again.
+		c.choice.target = aimAt(c.state, c.who, c.choice.target);
+		if (behindSubstitute(c.state, c.who, c.choice.target)) {
+			return playKeptOff(c);
+		}
 	}
 	bool walled = false;
 	for (std::uint8_t b = 0; b < c.state.count; ++b) {

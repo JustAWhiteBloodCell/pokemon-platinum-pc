@@ -674,3 +674,24 @@ void ghostsUntouched() {
 	const auto a = actionBy(t, 0);
 	PT_CHECK(a && a->damage == 11 && s.battlers[1].hp == 0 && !s.over);
 }
+
+// A move that a substitute keeps off, at a target that is down: one draw picks the other foe, as for any move
+// (battle-doubles.md, Double battles).
+void keptOffRetargets() {
+	Data d = data();
+	constexpr std::uint16_t kLook = 94;
+	d.moves[kLook] = mv(raw(Effect::MeanLook), raw(MoveKind::Status), 0, raw(Target::Chosen));
+	d.moves[kLook].accuracy = 0;
+	std::array<int, 2> draws{};
+	for (const std::uint8_t chosen : {std::uint8_t{3}, std::uint8_t{1}}) {  // standing, then down
+		BattleState s = four(40, 30, 20, 10, 0x51F2);
+		s.battlers[1].hp = 0;
+		s.battlers[0].moves[0] = kLook;
+		Turn turn;
+		const sim::Lcg before = s.rng;
+		PT_CHECK(act(s, 0, Choice{0, chosen}, d, {0, 2, 3, 1}, turn));
+		PT_CHECK(!turn.actions.empty() && turn.actions.back().target == 3);
+		draws[chosen == 1] = drawsBetween(before, s.rng);
+	}
+	PT_CHECK(draws[1] == draws[0] + 1);
+}
