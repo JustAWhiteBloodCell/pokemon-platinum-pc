@@ -119,6 +119,11 @@ bool sleeps(Battler &b) {
 	return (b.status & kSleepTurns) != 0;
 }
 
+bool keptAwake(const BattleState &state, const Battler &b) {
+	return b.ability != Ability::Soundproof &&
+	       std::ranges::any_of(std::span(state.battlers).first(state.count), [](const Battler &x) { return (x.condition & kUproarTurns) != 0; });
+}
+
 std::uint16_t drained(const Battler &user, std::uint16_t dealt) {
 	const std::uint16_t half = std::max<std::uint16_t>(1, dealt / kDrainShare);
 	return std::min<std::uint16_t>(half, user.maxHp - user.hp);

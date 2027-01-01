@@ -76,7 +76,10 @@ test).
 **A knock-out.** Recoil may bring its user to 0 HP: it faints as from a hit. When the first mover falls so and the
 battle goes on, the other's move goes at no target: only its PP is spent. `confirmed`: `battle_turns.py`'s
 recoilfaint cases, a user at 5 HP in a wild battle, on either side, and in a trainer's with a member behind: 11 cases,
-32 of 32 turns the same. Both falling at once is not measured. In a double battle too, before the hit's pass: `confirmed`
+32 of 32 turns the same. When the hit knocks the target out too, both fall, the user's line first, then the target's, and the battle
+is lost if the player has nobody left: `confirmed` by the recoilboth cases, Double-Edge by either side with both at 1 HP, in a wild and
+a trainer's battle, with a member behind and without: 24 cases, 24 of 24 turns
+the same; with no recoil as the target falls, none. The order is read from the game's message box. In a double battle too, before the hit's pass: `confirmed`
 by `battle_doubles.py`'s recoil-down cases, each of the four in turn at 1 HP: 8 cases, 20 of 24 turns the same, the other
 4 in the HP of a level gained under a forced highest HP. With that faint left out the same four
 turns also miss the experience it gives.
@@ -1376,7 +1379,7 @@ meet at one end: 12 cases, 120 of 120 turns the same; with the sleep after the l
 | Switching out clears the count | the explainer's reading, `likely` |
 
 **Not measured, refused by the engine:**
-- Yawn at Leaf Guard, under Safeguard or in an uproar (Insomnia and Vital Spirit: battle.md, What keeps a status off);
+- Yawn at Leaf Guard or under Safeguard (Insomnia and Vital Spirit: battle.md, What keeps a status off);
 - the AI's flags past 0, 1, 2 and 7;
 - two battlers falling asleep at one turn's end;
 - a drowsy battler in Bounce or Dig.
@@ -1516,7 +1519,7 @@ trainer's beside Tackle under flags 0x01 and 0x03: 36 cases, 288 of 288 turns th
 
 The AI under flags 0 and 1 has no test of its own for Rest (the explainer reads none, `likely`). The explainer reads
 its failures, in order, as Insomnia or Vital Spirit, already asleep, an uproar unless the user has Soundproof, and full
-HP (`likely`); the engine refuses the first three, not measured.
+HP (`likely`); the engine refuses the first two, not measured. The uproar: battle-moves-3.md, Uproar.
 
 Flag 2 (`~/pt-explainer/out/rest-37.txt`, block 0x108D) reads the order test of [Payback](#payback) with operand 1
 (the target first; at equal speeds a draw, read as the AI first), then the AI's own HP:

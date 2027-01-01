@@ -278,11 +278,6 @@ Result<void> recoil(Context &c, Action &a, std::uint16_t share) {
 		return {};
 	}
 	a.recoiled = std::min(std::max<std::uint16_t>(1, a.damage / share), self.hp);
-	if (a.recoiled == self.hp && c.state.battlers[a.target].hp == 0) {
-		if (auto r = unmeasured(c.data, "battle: recoil that knocks both battlers out is not measured"); !r) {
-			return r;
-		}
-	}
 	self.hp = static_cast<std::uint16_t>(self.hp - a.recoiled);
 	return {};
 }

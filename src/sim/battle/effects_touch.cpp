@@ -130,9 +130,8 @@ Result<void> sporingTouch(Context &c, std::uint8_t target) {
 	if (kept) {
 		return {};
 	}
-	const auto loud = [&](const Battler &b) { return (b.condition & kUproarTurns) != 0; };
-	if (spore.status == 0 && std::ranges::any_of(std::span(s.battlers).first(s.count), loud)) {
-		return fail("battle: Effect Spore's sleep in an uproar is not measured");
+	if (spore.status == 0 && keptAwake(s, self)) {
+		return {};  // battle-moves-3.md, Uproar
 	}
 	self.status |= spore.status != 0 ? spore.status : s.rng.next() % kLengthSpan + kSleepShortest;
 	return {};

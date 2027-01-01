@@ -686,13 +686,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		const bool costFall = tellTouchLosses(teller, turn, i, hp);
 		eat(self);
 		eat(other);
-		if (action.damage > 0 && hp[other] == 0) {
-			tellFall(teller, other);
-		}
-		if (costFall) {
-			tellFall(teller, self);
-		}
-		tellSpent(teller, action, hp);
+		tellFalls(teller, action, hp, action.damage > 0 && hp[other] == 0, costFall);
 		newcomers.afterAction(i, hp, teller);
 	}
 	tellHalts(teller, turn, turn.actions.size(), hp);

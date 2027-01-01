@@ -1092,10 +1092,37 @@ confused users among them.
 | Count | at each turn's end, after the field's steps and the battlers' own steps, the turns fall by 1 |
 | At 0 | the uproar ends, so it lasts 3 to 6 turns, counting the first |
 
-Refused:
-- a battler asleep while an uproar runs, since the game wakes it and keeps it awake;
-- a miss during the uproar, or a turn in which its user did not hit, since the game may end the uproar early;
-- Uproar beside Follow Me.
+Refused: Uproar beside Follow Me.
+
+**Sleep while one runs.** Soundproof shuts out the noise: its holder sleeps on and can be put to sleep.
+
+| When | What | Line |
+|---|---|---|
+| a sleeper's move comes | it wakes, with no count of its sleep, and moves | 305 |
+| the turn's end, before the uproar's turns fall | every sleeper wakes, in battler order | 305 |
+| a sleep move at a battler | its accuracy draw, then nothing | 323 at one in its own uproar, else 326 |
+| Rest | nothing, no HP either | the same two |
+| Yawn | fails | 796 |
+| Yawn's sleep comes due | the battler stays awake, after the uproar's own line | the same two |
+| the user is kept from moving (paralysis seen) | the uproar ends at that turn's end | 314 |
+| the user misses, or sleeps (with Soundproof) | the uproar goes on, its turns falling | 311 |
+
+`confirmed`: `battle_turns.py`'s loud cases, 42 cases, 168 of 168 turns the same, and `battle_doubles.py`'s loud cases, a partner asleep and the foes' Spore, 9 cases, 36 of 36.
+The lines are read from the game's message box in a case of each, but 326 at a sleep move and as Yawn's sleep comes due, which are `likely`
+(the explainer, `~/pt-explainer/out/effect-187.txt`), as is Effect Spore's sleep kept off.
+
+| Engine changed to | Cases that differ, of 51 |
+|---|---|
+| no uproar keeps anyone awake | 30 |
+| Soundproof not read | 6 |
+| no waking before a move | 9 |
+| no waking at the turn's end | 3 |
+| a sleep move lands | 6 |
+| Rest works | 6 |
+| Yawn works | 6 |
+| Yawn's sleep comes | 3 |
+| the uproar goes on past a stop | 1 |
+| its user's sleep ends it | 3 |
 
 The AI scores Uproar as a plain damaging move, picking a foe as its target as for a chosen move; flag 0's Soundproof
 test for sound moves is the only other term (`likely`). The engine measures it under flags 0, 1, 2 and 7: flag 2 has
@@ -1115,8 +1142,7 @@ Ralts on Tackle and Growl. 12 cases: 96 of 96 turns the same.
 | the user's own slot as a locked choice's target | 62 |
 | no lock | 62 |
 
-**Not measured:** sleep during an uproar (the wake at the turn's end and before a move, and sleep moves and Rest
-failing); its early end; Soundproof; Follow Me; flags 3 and 5. A record with both foes locked in an uproar has no AI
+**Not measured:** its end by a flinch, confusion or ice; Follow Me; flags 3 and 5. A record with both foes locked in an uproar has no AI
 draw to mark where a turn starts, so the cases keep Ralts off Uproar.
 
 ## False Swipe

@@ -33,7 +33,7 @@ constexpr std::array kTold{
 	Told{Ailment::Love, 162, 707, 0, 2025, 4, 18, 125},
 };
 constexpr std::uint16_t kFailed = 796, kAvoided = 24, kProtected = 15, kSafeguarded = 200, kMisted = 273;  // kFailed: one form
-constexpr std::uint16_t kHealedBy = 635, kUseless = 638, kRested = 205, kFullHp = 187, kCrashed = 268, kHealthBack = 184;
+constexpr std::uint16_t kHealedBy = 635, kUseless = 638, kRested = 205, kFullHp = 187, kCrashed = 268, kHealthBack = 184, kSleepless = 323, kKeptUp = 326;
 constexpr std::uint16_t kNotAffected = 27, kIneffective = 734, kMoveIneffective = 714, kKindled = 656, kAbilityRaised = 622;
 struct KeptOff {
 	Ability ability;
@@ -98,6 +98,8 @@ void tellFailure(const StageTeller &teller, const sim::battle::Action &action, s
 	case Outcome::Misses: say(teller, {.entry = formed(teller, kMissed, self), .side = self}); break;
 	case Outcome::Avoided: say(teller, {.entry = formed(teller, kAvoided, target), .side = target}); break;
 	case Outcome::Fails: say(teller, {.entry = kFailed, .side = self}); break;
+	case Outcome::Sleepless: say(teller, {.entry = formed(teller, kSleepless, target), .side = target}); break;
+	case Outcome::KeptUp: say(teller, {.entry = formed(teller, kKeptUp, target), .side = target}); break;
 	case Outcome::Protected: say(teller, {.entry = formed(teller, kProtected, target), .side = target}); break;
 	case Outcome::Safeguarded: say(teller, {.entry = formed(teller, kSafeguarded, target), .side = target}); break;
 	case Outcome::Misted: say(teller, {.entry = formed(teller, kMisted, target), .side = target}); break;

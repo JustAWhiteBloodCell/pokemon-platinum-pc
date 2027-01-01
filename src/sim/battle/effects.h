@@ -24,6 +24,9 @@ namespace pt::sim::battle {
 // 0 it wakes and moves (battle.md, Sleep).
 [[nodiscard]] bool sleeps(Battler &battler);
 
+// Whether an uproar keeps `battler` awake: any battler's, unless it has Soundproof (battle-moves-3.md, Uproar).
+[[nodiscard]] bool keptAwake(const BattleState &state, const Battler &battler);
+
 // What becomes of a frozen `battler` as it uses `move` (battle.md, Freeze): one draw, 1 in 5 thaws, and
 // Flame Wheel, Sacred Fire and Flare Blitz thaw it whatever the draw. None for a battler not frozen, with no draw.
 enum class Frost : std::uint8_t { None, Stays, Thaws, Melts };  // Melts: by such a move

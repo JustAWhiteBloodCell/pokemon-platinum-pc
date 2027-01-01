@@ -37,5 +37,8 @@ void tellForeseen(const StageTeller &teller, const sim::battle::Action &action, 
 
 // The user's fall, where `action` took its last HP: after its target's.
 void tellSpent(const StageTeller &teller, const sim::battle::Action &action, std::span<std::uint16_t> hp);
+// Who falls by an action: its target if `down`, its user by the touch if `cost`, and its user as by tellSpent, which
+// comes first when its recoil knocked it out (battle-moves.md, Recoil).
+void tellFalls(const StageTeller &teller, const sim::battle::Action &action, std::span<std::uint16_t> hp, bool down, bool cost);
 
 }  // namespace pt::apps::battle_parts

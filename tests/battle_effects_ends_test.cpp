@@ -48,6 +48,11 @@ void recoilFaint() {
 	s.battlers[0].hp = 1;
 	auto t = step(s, {.enemySlot = 0}, d);
 	PT_CHECK(t && s.over && s.battlers[0].hp == 0 && s.battlers[1].hp > 0 && s.battlers[1].hp < 200);
+	// Both down by one hit.
+	s = against(kTakeDown, 1);
+	s.battlers[0].hp = 1;
+	t = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(t && s.over && s.battlers[0].hp == 0 && s.battlers[1].hp == 0 && t->actions.size() == 1 && t->actions.front().recoiled == 1);
 }
 
 // Speed Boost (battle.md, Rough Skin and Speed Boost): not at the end of the turn its holder switches in, then at each.

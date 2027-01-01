@@ -251,9 +251,76 @@ void spins() {
 	PT_CHECK(t && t->actions.front().blown == all && (s.battlers[0].moveEffects & kSeeded) == 0);
 }
 
+// An uproar (battle-moves-3.md, Uproar) wakes a sleeper at the turn's end, or before its move, but not one with Soundproof; keeps off sleep moves,
+// Yawn, Yawn's sleep and Rest; and ends with its user kept from moving, but not by sleep.
+void uproars() {
+	using End = Turn::EndStep::Kind;
+	Data d = data();
+	d.moves[kTried] = mv(Effect::Uproar, 0, 50, raw(Type::Normal), 100);
+	d.moves[kTried].target = raw(Target::RandomFoe);
+	constexpr std::uint16_t kSleeps = kTried + 1;
+	d.moves.resize(std::max<std::size_t>(d.moves.size(), kSleeps + 1u));
+	const auto played = [&](Effect theirs, auto change) {
+		d.moves[kSleeps] = mv(theirs, 2, 0, raw(Type::Normal), 100);
+		if (theirs == Effect::Rest) {
+			d.moves[kSleeps].target = raw(Target::User);
+		}
+		BattleState s = wild(3);
+		s.battlers[0].moves = {kTried, 0, 0, 0};
+		s.battlers[1].moves = {45, 0, 0, 0};
+		for (Battler &b : s.battlers) {
+			b.hp = b.maxHp = 200;
+			b.pp = {20, 0, 0, 0};
+		}
+		s.battlers[0].speed = 200;
+		PT_CHECK(step(s, {.enemySlot = 0}, d).has_value() && (s.battlers[0].condition & kUproarTurns) >= 2 * kUproarTurn);
+		s.battlers[0].condition = 2 * kUproarTurn;
+		s.battlers[1].moves = {kSleeps, 0, 0, 0};
+		change(s);
+		auto t = step(s, {.enemySlot = 0}, d);
+		PT_CHECK(t.has_value());
+		return Tried{s, t.value_or(Turn{})};
+	};
+	const auto sleeper = [](Ability ability, std::uint16_t speed) {
+		return [=](BattleState &s) {
+			s.battlers[1].status = 4;
+			s.battlers[1].ability = raw(ability);
+			s.battlers[0].speed = speed;
+		};
+	};
+	const auto ended = [](const Tried &t, End kind) { return std::ranges::contains(t.turn.ends, kind, &Turn::EndStep::kind); };
+	const auto outcome = [](const Tried &t) { return t.turn.actions.back().outcome; };
+	const Tried before = played(Effect::LowerAttack, sleeper({}, 200)), proof = played(Effect::LowerAttack, sleeper(Ability::Soundproof, 200));
+	PT_CHECK(before.state.battlers[1].status == 0 && before.turn.actions.size() == 2 && !ended(before, End::Roused));
+	PT_CHECK(proof.state.battlers[1].status == 3);
+	const Tried after = played(Effect::LowerAttack, [&](BattleState &s) {
+		sleeper({}, 1)(s);
+		s.battlers[0].condition = 0;
+	});
+	PT_CHECK(after.state.battlers[1].status == 0 && ended(after, End::Roused));
+
+	const auto plain = [](BattleState &) {};
+	const Tried spore = played(Effect::PutToSleep, plain), yawn = played(Effect::Yawn, plain);
+	PT_CHECK(spore.state.battlers[0].status == 0 && outcome(spore) == Outcome::Sleepless);
+	PT_CHECK((yawn.state.battlers[0].moveEffects & kDrowsy) == 0 && !yawn.turn.actions.back().hit);
+	const Tried rest = played(Effect::Rest, [](BattleState &s) { s.battlers[1].hp = 150; });
+	PT_CHECK(rest.state.battlers[1].status == 0 && rest.state.battlers[1].hp < 150 && outcome(rest) == Outcome::KeptUp);
+	const Tried drowsy = played(Effect::LowerAttack, [](BattleState &s) { s.battlers[0].moveEffects |= kDrowsyTurn; });
+	PT_CHECK(drowsy.state.battlers[0].status == 0 && ended(drowsy, End::Sleepless));
+
+	const Tried asleep = played(Effect::LowerAttack, [](BattleState &s) {
+		s.battlers[0].status = 4;
+		s.battlers[0].ability = raw(Ability::Soundproof);
+	});
+	PT_CHECK((asleep.state.battlers[0].condition & kUproarTurns) == kUproarTurn);
+	const Tried frozen = played(Effect::LowerAttack, [](BattleState &s) { s.battlers[0].condition |= kRecharging; });
+	PT_CHECK((frozen.state.battlers[0].condition & kUproarTurns) == 0);
+}
+
 }  // namespace
 
 void keptOffAndKindled() {
+	uproars();
 	criticals();
 	oozes();
 	drowsyInSun();

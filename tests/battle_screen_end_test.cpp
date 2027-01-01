@@ -66,6 +66,9 @@ void losses() {
 	turn.ends = {{.kind = Step::Kind::Seed, .battler = 1, .hp = 13, .gainer = 0, .gainerHp = 20, .oozed = true}};
 	const auto oozed = shownOf(ended(state, turn, state).beats);
 	PT_CHECK(std::ranges::contains(oozed, std::pair{K::Line, std::uint32_t{720}}) && !std::ranges::contains(oozed, std::pair{K::Line, std::uint32_t{297}}));
+	// An uproar wakes one and keeps another awake.
+	turn.ends = {{.kind = Step::Kind::Roused, .battler = 1, .hp = 15}, {.kind = Step::Kind::Sleepless, .battler = 0, .hp = 23}, {.kind = Step::Kind::KeptUp, .battler = 1, .hp = 15}};
+	PT_CHECK(shownOf(ended(state, turn, state).beats) == (Shown{{K::Line, 306}, {K::Line, 323}, {K::Line, 327}}));
 	// Yawn's sleep as it comes, or what keeps it off.
 	turn.ends = {{.kind = Step::Kind::Dozes, .battler = 0, .hp = 23}, {.kind = Step::Kind::StaysAwake, .battler = 1, .hp = 15}};
 	PT_CHECK(shownOf(ended(state, turn, state).beats) == (Shown{{K::Line, 47}, {K::Line, 330}}));

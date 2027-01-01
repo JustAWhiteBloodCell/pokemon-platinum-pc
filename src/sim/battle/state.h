@@ -431,9 +431,9 @@ struct Given {
 };
 // Why a move did nothing to its target, for the screen (Avoided: a miss of a move at both foes); Lands where it did, or where
 // the action has no word on it. By its ability: Kept, a status; Ineffective, Yawn; MoveIneffective, a move named; Kindles, Flash
-// Fire's first.
+// Fire's first. Sleep that an uproar keeps off: Sleepless, its own; KeptUp, another's.
 enum class Outcome : std::uint8_t { Lands, Misses, Avoided, Fails, Protected, Safeguarded, Misted, Already, Absorbed, Full, Unaffected, Kept,
-                                     Ineffective, MoveIneffective, Kindles };
+                                     Ineffective, MoveIneffective, Kindles, Sleepless, KeptUp };
 
 // Whether a substitute took the hit, and faded by it.
 enum class Decoy : std::uint8_t { None, Hit, Gone };
@@ -495,7 +495,7 @@ struct Halt {
 	// Dazed, InLove: told whether it then moves or not. Thaws: by the draw; Melts: by its own move. Eats: a held berry
 	// that cures it, after the action before. Soothed: its ability ends what it keeps off, then too.
 	enum class Kind : std::uint8_t {
-		Frozen, Thaws, Melts, Loafs, Recharges, Flinches, Sleeps, Wakes, Disabled, Taunted, Dazed, ClearsUp, HurtsItself, Paralysed,
+		Frozen, Thaws, Melts, Loafs, Recharges, Flinches, Sleeps, Wakes, Roused, Disabled, Taunted, Dazed, ClearsUp, HurtsItself, Paralysed,
 		InLove, HeldByLove, Eats, Soothed,
 	};
 	Kind kind = Kind::Frozen;
@@ -678,10 +678,10 @@ struct Turn {
 		// steps before it, with a member left, and gives its experience here: `battler`, the fighter, has the HP it left.
 		// DryLoss and DryGain: Dry Skin in sun and in rain; LetGo: a hold ends; Perish: `count` is told, and at 0 it falls.
 		// Over: what `move` began is over, on battler `battler`'s side. Uproar: `count` turns left, 0 as it calms down.
-		// Dozes: Yawn puts it to sleep; StaysAwake: its ability does not let it. Foreseen: the turn's action `count` lands. Cured: the battler's ability ended its status, the bits `cured`.
+		// Dozes: Yawn puts it to sleep; StaysAwake: its ability does not let it, Sleepless: its own uproar, KeptUp: another's; Roused: an uproar woke it. Foreseen: the turn's action `count` lands. Cured: the battler's ability ended its status, the bits `cured`.
 		enum class Kind : std::uint8_t {
 			WeatherOn, WeatherOff, Gains, Wish, Sand, Hail, DryLoss, DryGain, Ring, Roots, Berry, Seed, Poison, Burn, Curse,
-			Hold, LetGo, Perish, Over, Uproar, Foreseen, Cured, Dozes, StaysAwake,
+			Hold, LetGo, Perish, Over, Uproar, Foreseen, Cured, Dozes, StaysAwake, Sleepless, KeptUp, Roused,
 		};
 		Kind kind = Kind::WeatherOn;
 		std::uint8_t battler = 0;

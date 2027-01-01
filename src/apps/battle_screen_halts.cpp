@@ -37,6 +37,7 @@ constexpr std::array kTold{
 	Told{Kind::Flinches, 181, 53},
 	Told{Kind::Sleeps, 299, 189, 2013, 1, 0, 48},
 	Told{Kind::Wakes, 302, 44},
+	Told{Kind::Roused, 305, 44},
 	Told{.kind = Kind::Disabled, .line = 609, .after = 0, .moveNamed = true, .waits = true},
 	Told{.kind = Kind::Taunted, .line = 613, .after = 0, .moveNamed = true, .waits = true},
 	Told{Kind::Dazed, 150, 156, 2001, 4, 10, 36},

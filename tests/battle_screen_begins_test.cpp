@@ -58,6 +58,27 @@ Told told(Effect effect, std::uint8_t by, Action action = {}, std::uint16_t move
 
 using Lines = std::vector<std::uint16_t>;
 
+// Who falls first when one hit takes both (battle-moves.md, Recoil): the user by its recoil, the target before a user that spent itself.
+void fallsInOrder() {
+	const auto state = battle(sim::battle::Kind::Wild);
+	const auto words = text();
+	const apps::Pacing pacing;
+	for (const bool recoils : {true, false}) {
+		apps::BattleScreen s = apps::openBattle(state, data(), text(), {});
+		s.beats.clear();
+		std::array<std::uint16_t, 2> hp{0, 0};
+		const Action action{.battler = 0, .target = 1, .hit = true, .recoiled = static_cast<std::uint16_t>(recoils ? 1 : 0), .spent = !recoils};
+		apps::battle_parts::tellFalls(apps::battle_parts::tellerOf(s, words, pacing), action, hp, true, false);
+		std::vector<std::uint8_t> fell;
+		for (const Beat &b : s.beats) {
+			if (b.kind == Beat::Kind::Line) {
+				fell.push_back(b.side);
+			}
+		}
+		PT_CHECK((fell == (recoils ? std::vector<std::uint8_t>{0, 1} : std::vector<std::uint8_t>{1, 0})));
+	}
+}
+
 void begins() {
 	struct Row {
 		Effect effect;
@@ -211,6 +232,7 @@ void touches() {
 }  // namespace
 
 void begun() {
+	fallsInOrder();
 	begins();
 	holds();
 	costs();

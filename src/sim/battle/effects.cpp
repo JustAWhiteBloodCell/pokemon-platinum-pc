@@ -337,8 +337,8 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	const bool rolling = (m.effect == Effect::Rollout && (self.condition & kRollLock) != 0) ||
 	                     (m.effect == Effect::Uproar && (self.condition & kUproarTurns) != 0) ||
 	                     (m.effect == Effect::Rampage && (self.condition & kRampageTurns) != 0);
-	// Kept from moving, Petal Dance's lock ends at the turn's end (`rampageStep`).
-	if (!*moves && rolling && m.effect != Effect::Rampage) {
+	// Kept from moving, Petal Dance's lock and an uproar end at the turn's end (`rampageStep`, `uproarStep`).
+	if (!*moves && rolling && m.effect == Effect::Rollout) {
 		return fail(std::format("battle: battler {} kept from moving in Rollout's chain is not measured", who));
 	}
 	// Full paralysis or a hit on itself in confusion brings a hidden battler back, with one more pass, its lock gone with

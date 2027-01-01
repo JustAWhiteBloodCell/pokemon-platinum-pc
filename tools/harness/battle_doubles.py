@@ -2085,6 +2085,12 @@ CASES.update({
 	   for k, name in enumerate(WORD) for a in (0, 1)},
 })
 
+# Uproar (253) by battler 0 and sleep at others: the foes' Spore (147) at both player battlers, and a partner asleep without and with Soundproof.
+CASES.update({f"loud-{name}-{k}": Case((0x76F00000 + 0x2E6F7B1 * k + 0x51F2B3 * i) & 0xFFFFFFFF, 4, {
+	**moves(0, 253), **moves(2, 150, 150), **moves(1, 33, 33), **moves(3, 33, 33), **LONG, (0, SPEED): u16(200), **extra})
+	for i, (name, extra) in enumerate({"spore": {**moves(1, 147, 147), **moves(3, 147, 147)}, "partner": {(2, STATUS): bytes([5, 0, 0, 0])},
+		"proof": {(2, STATUS): bytes([5, 0, 0, 0]), (2, ABILITY): bytes([43])}}.items()) for k in range(3)})
+
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	from battle_turns import BAG_BUTTON, BALL_AT, BALL_POCKET, HEAL_AT, HEAL_POCKET, USE_BUTTON   # it imports this module

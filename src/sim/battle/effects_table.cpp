@@ -587,6 +587,10 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 		return false;
 	}
 	// Snore is used through sleep (battle-moves.md, Snore).
+	if ((self.status & kSleepTurns) != 0 && keptAwake(s, self)) {
+		self.status &= ~kSleepTurns;  // battle-moves-3.md, Uproar
+		told(Halt::Kind::Roused);
+	}
 	if (const bool slept = (self.status & kSleepTurns) != 0, still = sleeps(self); slept) {
 		told(still ? Halt::Kind::Sleeps : Halt::Kind::Wakes);
 		if (still && m.effect != raw(Effect::Snore)) {

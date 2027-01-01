@@ -949,7 +949,7 @@ the lines and their order are `confirmed` and the frames `likely`; in a double b
 |---|---|
 | Magnitude | its own line, 126 frames, 448 with the number, 90 to the animation |
 | Bide | on its later turns 332 in place of the move's line, with the same animation, then 335 with the second one |
-| Uproar | 308 after its first hit; at each turn's end 311, and at the last 314 |
+| Uproar | 308 after its first hit; at each turn's end 311, and at the last 314; 305 as it wakes one; 323 or 326 as it keeps one awake (battle-moves-3.md, Uproar) |
 | Spite | 398 with the move and the PP it lost |
 | Future Sight | 472; as it lands, at the turn's end, 475 with its name, then sounds 1948 and 1903 before the hit. Doom Desire's 478 is `likely` |
 

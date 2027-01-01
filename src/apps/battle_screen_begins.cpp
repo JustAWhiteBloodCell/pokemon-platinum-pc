@@ -345,4 +345,21 @@ void tellSpent(const StageTeller &teller, const sim::battle::Action &action, std
 	tellFall(teller, self);
 }
 
+void tellFalls(const StageTeller &teller, const sim::battle::Action &action, std::span<std::uint16_t> hp, bool down, bool cost) {
+	const std::uint8_t self = action.battler;
+	const bool first = action.recoiled != 0 && !action.oozed && self < hp.size() && hp[self] == 0;
+	if (first) {
+		tellSpent(teller, action, hp);
+	}
+	if (down) {
+		tellFall(teller, action.target);
+	}
+	if (cost) {
+		tellFall(teller, self);
+	}
+	if (!first) {
+		tellSpent(teller, action, hp);
+	}
+}
+
 }  // namespace pt::apps::battle_parts

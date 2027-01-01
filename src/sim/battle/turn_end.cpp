@@ -142,32 +142,28 @@ Result<void> weatherStep(BattleState &state, const Data &data, Turn &turn, std::
 	return {};
 }
 
-// Uproar's step at the turn's end (battle-moves.md, Uproar): its turns fall by 1, and at 0 it ends. A battler
-// asleep while one runs, and an uproar whose user did not hit this turn, are refused: the waking and the
-// early end are not measured.
-Result<void> uproarStep(BattleState &state, const Data &data, Turn &turn) {
+// Uproar's step at the turn's end (battle-moves-3.md, Uproar): it wakes who sleeps, and its turns fall by 1. At 0, or if its
+// user was kept from moving but by sleep, it ends.
+void uproarStep(BattleState &state, Turn &turn) {
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		Battler &x = state.battlers[b];
 		if ((x.condition & kUproarTurns) == 0) {
 			continue;
 		}
-		const auto asleep = [](const Battler &y) { return y.hp > 0 && (y.status & kSleepTurns) != 0; };
-		if (std::ranges::any_of(std::span(state.battlers).first(state.count), asleep)) {
-			if (auto r = unmeasured(data, "battle: a battler asleep during an uproar is not measured"); !r) {
-				return r;
-			}
-		}
-		if (!std::ranges::any_of(turn.actions, [b](const Action &a) { return a.battler == b && a.hit; })) {
-			if (auto r = unmeasured(data,
-			    std::format("battle: battler {}'s uproar without a hit this turn is not measured", b)); !r) {
-				return r;
+		for (std::uint8_t i = 0; i < state.count; ++i) {
+			Battler &y = state.battlers[i];
+			if (y.hp != 0 && (y.status & kSleepTurns) != 0 && keptAwake(state, y)) {
+				y.status &= ~kSleepTurns;
+				tell(turn, state, EndKind::Roused, i);
 			}
 		}
 		x.condition -= kUproarTurn;
+		if (!turn.slept[b] && std::ranges::none_of(turn.actions, [b](const Action &a) { return a.battler == b; })) {
+			x.condition &= ~kUproarTurns;
+		}
 		turn.ends.push_back({.kind = EndKind::Uproar, .battler = b, .hp = x.hp,
 							 .count = static_cast<std::uint8_t>((x.condition & kUproarTurns) >> kUproarShift)});
 	}
-	return {};
 }
 
 // Petal Dance's step at the turn's end (battle-moves.md, Petal Dance): its turns fall by 1. Kept from
@@ -224,11 +220,12 @@ Result<void> drowsyStep(BattleState &state, const Data &data, Turn &turn) {
 			tell(turn, state, EndKind::StaysAwake, b);
 			continue;
 		}
-		if (++asleep > 1 ||
-		    std::ranges::any_of(state.battlers, [](const Battler &y) { return (y.condition & kUproarTurns) != 0; })) {
-			if (auto r = unmeasured(data,
-			    std::format("battle: battler {} falling asleep from Yawn beside another or in an uproar is not measured",
-			    b)); !r) {
+		if (keptAwake(state, x)) {
+			tell(turn, state, (x.condition & kUproarTurns) != 0 ? EndKind::Sleepless : EndKind::KeptUp, b);
+			continue;
+		}
+		if (++asleep > 1) {
+			if (auto r = unmeasured(data, std::format("battle: battler {} falling asleep from Yawn beside another is not measured", b)); !r) {
 				return r;
 			}
 		}
@@ -554,9 +551,7 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 	if (state.gravity != 0 && --state.gravity == 0) {  // battle-moves.md, Gravity
 		turn.ends.push_back({.kind = EndKind::Over, .move = raw(MoveId::Gravity)});
 	}
-	if (auto r = uproarStep(state, data, turn); !r) {
-		return r;
-	}
+	uproarStep(state, turn);
 	for (std::size_t b = 0; b < std::min<std::size_t>(state.count, std::size(state.locked)); ++b) {
 		if (state.locked[b] != 0 && --state.locked[b] == 0) {
 			state.lockedBy[b] = kNoBattler;

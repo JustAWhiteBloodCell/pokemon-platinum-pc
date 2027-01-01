@@ -254,21 +254,20 @@ Result<void> playMagicCoat(Context &c) {
 
 // Yawn (battle-moves.md, Yawn): no draw; it fails at a target with a status or already drowsy, else the target
 // is drowsy, with a pass, and falls asleep at the end of the next turn. A pass at the end. Insomnia and Vital
-// Spirit keep it off, and Leaf Guard in sun. Safeguard and an uproar are refused.
+// Spirit keep it off, Leaf Guard in sun, and an uproar makes it fail. Safeguard is refused.
 Result<void> playYawn(Context &c) {
 	BattleState &s = c.state;
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
 	Battler &foe = s.battlers[target];
-	if (s.safeguard[target % kSides] != 0 ||
-	    std::ranges::any_of(s.battlers, [](const Battler &x) { return (x.condition & kUproarTurns) != 0; })) {
-		return fail("battle: Yawn at Safeguard or in an uproar is not measured");
+	if (s.safeguard[target % kSides] != 0) {
+		return fail("battle: Yawn at Safeguard is not measured");
 	}
 	Action a = actionOf(c, target);
 	a.outcome = keptOff(s.battlers[c.who], foe, c.move, c.data.types, weatherAt(s));
 	if (a.outcome != Outcome::Lands) {
 		showAbility(s, target);
 	}
-	a.hit = a.outcome == Outcome::Lands && foe.status == 0 && (foe.moveEffects & kDrowsy) == 0;
+	a.hit = a.outcome == Outcome::Lands && foe.status == 0 && (foe.moveEffects & kDrowsy) == 0 && !keptAwake(s, foe);
 	if (a.hit) {
 		foe.moveEffects |= kDrowsyStart;
 		pass(s);
@@ -401,7 +400,6 @@ Result<void> playUproar(Context &c) {
 		return fail("battle: Uproar beside Follow Me is not measured");
 	}
 	const std::uint8_t foe = s.count == kDoubleCount ? c.choice.target : pickFoe(s, c.who);  // drawn in `act`
-	const bool started = (s.battlers[c.who].condition & kUproarTurns) != 0;
 	Move aimedMove = c.move;
 	aimedMove.target = raw(Target::Chosen);
 	Context aimed{.state = s, .who = c.who, .choice = {c.choice.slot, foe}, .move = aimedMove, .data = c.data,
@@ -409,9 +407,6 @@ Result<void> playUproar(Context &c) {
 	              .previous = c.previous};
 	if (auto done = playDamage(aimed); !done) {
 		return done;
-	}
-	if (started && !c.turn.actions.back().hit) {
-		return fail("battle: Uproar missing during the uproar is not measured");
 	}
 	return {};
 }

@@ -559,16 +559,15 @@ Result<void> playRest(Context &c) {
 	if ((self.status & kSleepTurns) != 0) {
 		return fail("battle: Rest by a battler asleep is not measured");
 	}
-	const auto active = std::span(c.state.battlers).first(c.state.count);
-	if (std::ranges::any_of(active, [](const Battler &b) { return (b.condition & kUproarTurns) != 0; })) {
-		return fail("battle: Rest during an uproar is not measured");
-	}
 	Action a = actionOf(c, c.who);
-	a.hit = self.hp < self.maxHp;
+	const bool awake = keptAwake(c.state, self);  // battle-moves-3.md, Uproar
+	a.hit = self.hp < self.maxHp && !awake;
 	if (a.hit) {
 		self.status = kRestSleep;
 		self.hp = self.maxHp;
 		pass(c.state);
+	} else if (awake) {
+		a.outcome = (self.condition & kUproarTurns) != 0 ? Outcome::Sleepless : Outcome::KeptUp;
 	}
 	c.turn.actions.push_back(a);
 	pass(c.state);

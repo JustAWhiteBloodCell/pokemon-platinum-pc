@@ -3691,7 +3691,7 @@ Limber, Insomnia or Immunity, already poisoned, and with Gust (no touch): 31 cas
 | Insomnia not read | 174 of 177 |
 | Immunity not read | 178 of 180 |
 
-Refused, as not measured: the touch as the holder faints, the sleep in an uproar and the
+Refused, as not measured: the touch as the holder faints and the
 paths Static refuses. In a double battle it plays (`abilityActsInDoubles` in data.cpp refuses no ability): The touch
 abilities in a double battle.
 

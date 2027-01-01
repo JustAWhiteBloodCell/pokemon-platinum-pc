@@ -584,6 +584,8 @@ Result<void> playStatus(Context &c) {
 			if ((foe.condition & kConfusionTurns) == 0) {
 				a.inflicted = a.confusedTarget = confuseTarget(s.rng, s.battlers[c.who], foe);
 			}
+		} else if (c.move.effect == Effect::PutToSleep && foe.status == 0 && keptAwake(s, foe)) {
+			a.outcome = (foe.condition & kUproarTurns) != 0 ? Outcome::Sleepless : Outcome::KeptUp;  // battle-moves-3.md, Uproar
 		} else {
 			auto landed = inflict(s.rng, s.battlers[c.who], foe, c.move, c.data.types, weatherAt(s));
 			if (!landed) {
