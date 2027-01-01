@@ -25,7 +25,7 @@ through. `src/apps/story_walk*`, `src/apps/story_goals*`, the list in `tools/sto
 
 ## Result
 
-2026-12-26, seeds 1 to 5, from a new game to Canalave City's badge: 43 of the 124 places. It was played in four parts,
+2027-01-01, seeds 1 to 5, from a new game to Lake Valor's cavern: 47 of the 124 places. It was played in five parts,
 because a walk goes on from what is won, not from a new game each time. A battle lost is tried again, up to 15 times a
 goal, with two levels of training between; how often each seed lost is below.
 
@@ -41,6 +41,9 @@ goal, with two levels of training between; how often each seed lost is below.
   run. **Seeds 2 and 3 stopped once**, at one place in the gym, and went on from their game save before it on 5a51e385
   (put into main as 3f96075a). There the walk's search and its choice of a move are changed, and the engine's sight is
   mended (74ee12e0).
+- Stretch 24: each seed from its own state at the end of stretch 23, on 6298288e. All five played it in one run. That
+  engine has newer battle rules, and a warp into a building takes the player off the Bicycle (8d51be98); a trial of seed
+  1 without that rode out of a Pokémon Center and could not enter Route 210's tall grass.
 
 | Stretches | Reached | Places entered | Played | Clean |
 |---|---|---|---|---|
@@ -61,6 +64,7 @@ goal, with two levels of training between; how often each seed lost is below.
 | 21 | Pastoria City's gym | 39 of 124 | 5 of 5 seeds | 5 of 5 seeds |
 | 22 | Route 212, Route 210's north part, Celestic Town and its ruins | 41 of 124 | 5 of 5 seeds, two after a repair | 4 of 5 seeds |
 | 23 | Route 218, Canalave City and its gym | 43 of 124 | 5 of 5 seeds, two after a repair | 2 of 5 seeds |
+| 24 | Iron Island, Canalave Library, Lake Valor and its cavern | 47 of 124 | 5 of 5 seeds | 5 of 5 seeds |
 
 To Veilstone City's badge:
 
@@ -102,6 +106,16 @@ On to Canalave City's badge, counted from the new game; the last three columns a
 | 3 | 82 of 82 | 416 | 10 | 40 | 333 (335.4) | 1 | 57 | 61 s to its stop, 32 s after |
 | 4 | 82 of 82 | 1463 | 9 | 83 | 1361 (1362.0) | 14 | 89 | 317 s |
 | 5 | 82 of 82 | 1726 | 8 | 88 | 1616 (1535.3) | 12 | 92 | 300 s |
+
+On to Lake Valor's cavern, counted from the new game; no battle was lost here:
+
+| Seed | Goals | Battles | Double | Trips to the nurse | Wild Pokémon met (the gate's average) | Leader's level at the end | Time |
+|---|---|---|---|---|---|---|---|
+| 1 | 88 of 88 | 2064 | 8 | 97 | 1951 (1940.2) | 91 | 112 s |
+| 2 | 88 of 88 | 1333 | 9 | 64 | 1238 (1215.4) | 72 | 117 s |
+| 3 | 88 of 88 | 441 | 10 | 42 | 354 (355.9) | 58 | 122 s |
+| 4 | 88 of 88 | 1488 | 9 | 85 | 1384 (1381.6) | 89 | 114 s |
+| 5 | 88 of 88 | 1749 | 8 | 90 | 1638 (1556.3) | 92 | 93 s |
 
 **Seeds 2's and 4's stop.** The last trainer on Route 210's way west turns about. While he looked away the walk slipped
 past him, and as long as he is unbeaten his tiles shut the way for its search. Its way to talk to him then led along the
@@ -161,8 +175,11 @@ one Pokémon far above the rest of its party.
 map or a sign: that a town has a Pokémon Center, which route joins two towns, that the Cycling Road's guards let no one
 through on foot, and that the guards' house at its south end joins the road's two parts. For Route 213 it adds that the
 hotel's front building joins its two parts, that a house leads from it to Pastoria City, and where its grass is. For
-Route 210 it adds the way round by Route 212, and names the steps past the plank and up to the last trainer. For
-Route 218 it names where to Surf from, and for Canalave City's gym the order of the lifts.
+Route 210 it adds the way round by Route 212, and names the steps past the plank and up to the last trainer. For Route
+218 it names where to Surf from, and for Canalave City's gym the order of the lifts. It names the long way from Canalave
+City back east, by Eterna City, Hearthome City, Solaceon Town and Veilstone City: Route 207's slope takes the Bicycle at
+full speed, which the walk does not do. Route 212 was not tried again after one trial that did not get through; it was
+on the Bicycle, before 8d51be98.
 
 **What these runs lack against the game.** A wild battle beside a companion, as in Eterna Forest, was a single battle in
 stretch 10; the game has two wild Pokémon there and the companion beside the player. The engine has it since d6fb6d08.
@@ -173,15 +190,15 @@ from such a pair.
 Pictures of the new places, one spot each, from kept states, were looked at: Hearthome City's gym, Routes 209, 210, 213,
 214 and 215, Solaceon Town, Veilstone City and its gym, Valor Lakefront, Pastoria City and its gym, the menu of a battle
 with two wild Pokémon beside the companion, Pastoria City's mart, Route 212, Route 210's north part, and Celestic Town
-with its ruins, Route 218, and Canalave City with its Pokémon Center and gym. Nothing was missing or out of place. They
-were not compared with the game's.
+with its ruins, Route 218, Canalave City with its Pokémon Center and gym, Iron Island's shore, Canalave Library's third
+floor, and Lake Valor with its cavern. Nothing was missing or out of place. They were not compared with the game's.
 
 Places are those of [the story's order](../re/story-order.md), 124 in all. One counts when every seed's walk entered one
 of its zones and met every goal of the list up to there; the report prints their ids. It does not mean that all of the
 place was seen: the list goes only where the story leads. Passed by so far: Poketch Co., Jubilife TV, the Global
 Terminal, the Mining Museum, the Flower Shop, the Old Chateau, Wayward Cave, Amity Square, the Poffin House, the Foreign
 Building, the Day Care, Solaceon Ruins, the Cafe, the Veilstone Store, the Game Corner, Ruin Maniac Cave, the
-Restaurant, Footstep House and the Great Marsh.
+Restaurant, Footstep House, the Great Marsh, Fuego Ironworks, and the caves of Iron Island behind its shore.
 
 ## The match with the game
 
