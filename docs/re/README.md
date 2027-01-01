@@ -96,6 +96,7 @@ databases and notes stay in `~/pt-explainer/`, outside every checkout; it commit
 | [sound.md](sound.md) | Sound |
 | [moves.md](moves.md) | Moves and the type table |
 | [move-animations.md](move-animations.md) | Move animations |
+| [particles.md](particles.md) | Particle files |
 | [items.md](items.md) | Items |
 | [trainers.md](trainers.md) | Trainers and parties |
 | [battle-scripts.md](battle-scripts.md) | Battle scripts |

@@ -1,0 +1,156 @@
+# Particle files
+
+The effects drawn in 3D over a battle and some other screens: the files tagged ` APS` ([files.md](files.md)).
+
+| Claim | Confidence | Evidence |
+|---|---|---|
+| The layout: sizes, blocks, where each part starts, texture numbers in range | `confirmed` | `tools/re/check_particles.py`: all 626 files of the ROM, each walked to its last byte |
+| What a field does | `likely` | the explainer's reading; nothing run yet |
+
+| Archive | Files | Emitters | Textures |
+|---|---|---|---|
+| `wazaeffect/effectdata/waza_particle.narc`, the moves' | 485 | 1,468 | 1,437 |
+| `wazaeffect/effectdata/ball_particle.narc`, the balls' and the seals' | 117 | 242 | 259 |
+| Eight others: eggs, evolution, field encounters, `particledata/`, Wi-Fi | 24 | 162 | 74 |
+
+Little endian. `fx` is a number of which 4096 is 1. An angle of 65536 is a full turn. Colours are 15-bit.
+
+## The file
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | ` APS` |
+| 4 | 4 | `12_1` |
+| 8 | u16 | Emitters |
+| 10 | u16 | Textures |
+| 12 | u32 | 0 |
+| 16 | u32 | Bytes of all emitters |
+| 20 | u32 | Bytes of all textures |
+| 24 | u32 | Where the textures start: 32 + the word at 16 |
+| 28 | u32 | 0 |
+
+The emitters follow, then the textures. Neither has a table of offsets.
+
+## An emitter
+
+88 bytes, then the blocks its bits name, in the order of their table.
+
+| Offset | Type | Field |
+|---|---|---|
+| 0 | u32 | Bits, below |
+| 4, 8, 12 | s32 fx | Its offset from the place it is given |
+| 16 | s32 fx | Particles a burst |
+| 20, 24 | fx | Radius; length, of the tubes |
+| 28 | 3 x s16 fx | Its axis, for axis 3 |
+| 34 | u16 | Colour |
+| 36, 40 | fx | First speed away from the middle; along the axis |
+| 44 | fx | Size |
+| 48 | s16 fx | Width over height |
+| 50 | u16 | Steps before it starts |
+| 52, 54 | s16 | Least and most turning speed a step |
+| 56 | u16 | First angle |
+| 60, 62 | u16 | Steps it emits, 0 for ever; steps a particle lives |
+| 64, 65, 66 | u8 | Spread of the size, the life, both speeds |
+| 68 | u8 | Steps between bursts |
+| 69 | u8 | Alpha, 0 to 31 |
+| 70 | u8 | Air: the speed is multiplied by (384 + air) / 512 each step |
+| 71 | u8 | Texture |
+| 72 | u8 | Steps of one round of a looping block |
+| 73 | u16 fx, not aligned | How much a particle drawn along its way is stretched |
+| 75 | u8 | Bits 0-1, 2-3: the picture repeated 1, 2, 4 or 8 times across, down. 4-6: the size block acts on both (0), the width (1), the height (2). 7: a flat piece looks towards the middle |
+| 76 | u8 | Bit 0 mirrored across, bit 1 down |
+| 80, 82 | s16 fx | The middle moved, in half widths and half heights |
+
+| Bits of the first word | Meaning |
+|---|---|
+| 0-3 | Shape, below |
+| 4-5 | Drawn 0 facing the viewer, 1 along its way, 2 as a flat piece in space, 3 both |
+| 6-7 | Axis: 0 z, 1 y, 2 x, 3 the vector at 28 |
+| 8-11, 16, 24-29 | The blocks it has |
+| 12, 13 | Turning speed on; a random first angle |
+| 14 | Ends by itself |
+| 15 | Particles stay with the emitter when it moves |
+| 17-18, 19 | A flat piece turns about 0 y, 1 the diagonal; lies in x/z |
+| 20 | Looping blocks start at a random phase |
+| 21, 22 | Children drawn before the parents; parents not drawn |
+| 23 | Drawn from the emitter's own offset (`guess`) |
+
+| Shape | Emitters in the moves' files | Born |
+|---|---|---|
+| 0 | 689 | at a point |
+| 1 | 244 | on a ball |
+| 2, 3 | 270, 80 | on a ring, at random; evenly |
+| 4 | 17 | in a ball |
+| 5 | 32 | on a disc |
+| 6, 7 | 120, 9 | on a tube; in it |
+| 8, 9 | 6, 1 | on half a ball; in it |
+
+### Blocks
+
+| Bit | Block | Bytes | Fields |
+|---|---|---|---|
+| 8 | Size | 12 | s16 fx start, middle, end; u8 in, out; u16, bit 0 loops; 2 unused |
+| 9 | Colour | 12 | u16 start, end; u8 A, B, C; 1 unused; u16, bit 0 one of the three picked at birth, 1 loops, 2 blends; 2 unused |
+| 10 | Alpha | 8 | u16 of three 5-bit values, start, middle, end; u8 spread; u8, bit 0 loops; u8 in, out; 2 unused |
+| 11 | Picture | 12 | 8 x u8 texture; u8 how many; u8 length of each; u8, bit 0 one picked at birth, 1 loops; 1 unused |
+| 16 | Child | 20 | below |
+| 24 | Pull | 8 | 3 x s16 added to the speed each step; 2 unused |
+| 25 | Random push | 8 | 3 x s16, the most each way; u16 every so many steps |
+| 26 | Magnet | 16 | 3 x s32 a point; s16 fx strength; 2 unused |
+| 27 | Orbit | 4 | u16 angle a step; u16 axis, 0 x, 1 y, 2 z |
+| 28 | Floor | 8 | s32 y; s16 fx bounce; u16 0 dies there, 1 bounces |
+| 29 | Draw together | 16 | 3 x s32 a point; s16 fx share of the way each step; 2 unused |
+
+| Child offset | Type | Field |
+|---|---|---|
+| 0 | u16 | Bits: 0 the pushes act on it, 1 its size changes, 2 it fades out, 3-4 it takes from the parent nothing, the angle, or the angle and its speed, 5 it stays with the emitter, 6 own colour, 7-8 how drawn |
+| 2, 4 | s16 fx | Random speed; end size |
+| 6 | u16 | Life |
+| 8, 9 | u8 | Share of the parent's speed, of 256; size, (value + 1) / 64 of the parent's now |
+| 10 | u16 | Colour |
+| 12, 13, 14 | u8 | How many a time; the share of the parent's life, of 256, before the first; steps between |
+| 15, 16 | u8 | Texture; bits 0-1, 2-3 repeats, 4, 5 mirrors |
+
+## A texture
+
+| Offset | Type | Field |
+|---|---|---|
+| 0 | 4 | ` TPS` |
+| 4 | u32 | Bits 0-3 the kind, 4-7 and 8-11 the width and height as 8 shifted left, 12-13 repeats across, down, 14-15 mirrors every second repeat, 16 colour 0 is clear, 17 uses another's picture (never set) |
+| 8 | u32 | Bytes of the picture, which starts at 32 |
+| 12, 16 | u32 | Where its colours start; their bytes |
+| 28 | u32 | Bytes of the whole texture |
+
+Kind 1 is 3 bits of alpha over 5 of colour number, and kind 6 is 5 bits of alpha over 3 of colour number, both a byte a
+dot. They are all but one: a file of `frontier_particle.narc` has kind 2, 2 bits a dot. Sizes reach 128.
+
+## A particle's step
+
+All `likely`.
+
+| Order | What |
+|---|---|
+| 1 | Its age as 0 to 255 of its life, or for a looping block of the round at 72 |
+| 2 | Size: start to middle until `in`, held until `out`, then to the end, in straight lines. Alpha: the same, times 1 - spread x a new random number each step. Colour: start until A, to the emitter's own by B, to the end by C; without the blend bit it jumps. Picture: the first whose number x length is over the age |
+| 3 | The pushes, in the blocks' order, onto a sum; orbit, floor and draw together change the place itself |
+| 4 | The angle turns; speed x (384 + air) / 512, then + the sum; place + speed |
+| 5 | Its children, if it is old enough |
+| 6 | Age + 1; over its life it is gone |
+
+| Birth | |
+|---|---|
+| When | On each step of the emitter's count the burst step divides, while the count is under its emitting steps |
+| How many | The whole part of the burst; the rest is kept for the next |
+| Room | 200 particles and 20 emitters a slot |
+| Speed | Direction from the middle x (36) + axis x (40); from the middle itself a random direction |
+| Spread S | Size and speeds x (1 + S/256 - 2S/256 x r), life x (1 - S/256 x r) + 1 step, r new each time |
+
+| Drawing | |
+|---|---|
+| Size | A square of twice the size; 172 units are a dot |
+| Along its way | Its height lies along its speed on the screen, and its angle is not used |
+| Colour | The particle's x the emitter's tint x the picture's; no light; blended by the picture's alpha x its own |
+| Order | The newest first within an emitter, the last emitter started first |
+
+The random numbers are the effects' own, at 0x021C3A38: x 0x5EEDF715 + 0x1B0CB173. They are apart from the battle's
+([rng.md](rng.md)), so a picture may differ from the game's with no effect on play.
