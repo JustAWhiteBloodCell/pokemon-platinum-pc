@@ -73,7 +73,7 @@ void paralysis() {
 	fast.speed = 41;
 	fast.status = kParalysed;
 	PT_CHECK(orderSpeed(fast) == 10);
-	// Refused: another status, and paralysis through Limber. A run with a status plays.
+	// Refused: another status. A run with a status plays.
 	BattleState unplayed = wild(5);
 	constexpr std::uint32_t kUnplayedStatus = 0x1000;  // past the bits the engine plays
 	unplayed.battlers[1].status = kUnplayedStatus;
@@ -81,16 +81,15 @@ void paralysis() {
 	BattleState running = wild(5);
 	running.battlers[0].status = kParalysed;
 	PT_CHECK(step(running, {.run = true}, d).has_value());
-	int limberRefused = 0;
+	// A chance to paralyse gives nothing at Limber.
 	for (std::uint32_t seed = 0; seed < 300; ++seed) {
 		BattleState l = wild(seed);
 		l.battlers[0].moves = {84, 0, 0, 0};
 		l.battlers[0].pp = {30, 0, 0, 0};
 		l.battlers[1].hp = l.battlers[1].maxHp = 999;
 		l.battlers[1].ability = 7;
-		limberRefused += !step(l, {}, d);
+		PT_CHECK(step(l, {}, d) && l.battlers[1].status == 0);
 	}
-	PT_CHECK(limberRefused > 10);
 	// The status word is kept by save and load.
 	BattleState kept = wild(5);
 	kept.battlers[0].status = kParalysed;
@@ -256,9 +255,9 @@ void burnAndPoison() {
 		Battler user, target;
 		target.hp = target.maxHp = 40;
 		Lcg r{seed};
-		auto got = chanceToBurnOrPoison(r, user, target, ember);
+		const bool got = chanceToBurnOrPoison(r, user, target, ember);
 		const bool expected = Lcg{seed}.next() % 100 < 10;
-		PT_CHECK(got && *got == expected && r.state == after(seed, 1) && target.status == (expected ? kBurned : 0u));
+		PT_CHECK(got == expected && r.state == after(seed, 1) && target.status == (expected ? kBurned : 0u));
 		burns += expected;
 		Battler fire = target, steel = target, sleeping = target, down = target;
 		fire.status = steel.status = sleeping.status = down.status = 0;
@@ -269,8 +268,8 @@ void burnAndPoison() {
 		for (auto [b, m] : {std::pair{&fire, &ember}, {&steel, &sting}, {&sleeping, &sting}, {&down, &sting}}) {
 			const std::uint32_t was = b->status;
 			Lcg q{seed};
-			auto none = chanceToBurnOrPoison(q, user, *b, *m);
-			PT_CHECK(none && !*none && q.state == after(seed, 1) && b->status == was);
+			const bool none = chanceToBurnOrPoison(q, user, *b, *m);
+			PT_CHECK(!none && q.state == after(seed, 1) && b->status == was);
 		}
 	}
 	PT_CHECK(burns > 5 && burns < 40);

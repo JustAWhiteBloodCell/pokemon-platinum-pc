@@ -461,7 +461,7 @@ Result<void> playAttract(Context &c) {
 		return std::unexpected(hit.error());
 	}
 	a.hit = *hit && (foe.condition & kInfatuation) == 0 && attracted(s.battlers[c.who], foe, c.data);
-	if (a.hit && keptOff(s.battlers[c.who], foe, c.move, c.data.types) == Outcome::Kept) {
+	if (a.hit && keptOff(s.battlers[c.who], foe, c.move, c.data.types, weatherAt(s)) == Outcome::Kept) {
 		a.hit = false;
 		a.outcome = Outcome::Kept;
 		showAbility(s, target);

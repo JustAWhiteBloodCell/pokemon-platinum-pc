@@ -17,7 +17,8 @@ namespace pt::sim::battle {
 
 // A paralysis-chance move's draw after it hits (battle.md, Paralysis): true when it kParalysed the target, and
 // Synchronize paralyses `user` too. A target with a status, or knocked out, still takes the draw.
-[[nodiscard]] Result<bool> chanceToParalyse(Lcg &rng, Battler &user, Battler &target, const formats::move::Move &move);
+[[nodiscard]] bool chanceToParalyse(Lcg &rng, Battler &user, Battler &target, const formats::move::Move &move,
+                                    Weather weather = Weather::None);
 
 // Whether `battler` sleeps through its move: the counter falls by 1, or by up to 2 with Early Bird, with no draw, and at
 // 0 it wakes and moves (battle.md, Sleep).
@@ -35,7 +36,7 @@ enum class Frost : std::uint8_t { None, Stays, Thaws, Melts };  // Melts: by suc
 // A status move's effect on `target` once it lands (battle.md, Sleep; Paralysis): false when it fails on a target
 // with a status. Sleep draws its length. Refused: the abilities and types that block it, until measured.
 [[nodiscard]] Result<bool> inflict(Lcg &rng, const Battler &user, Battler &target, const formats::move::Move &move,
-                                   const formats::move::TypeTable &types);
+                                   const formats::move::TypeTable &types, Weather weather = Weather::None);
 
 // What a drain move's user regains for `dealt` HP of damage (battle.md, Drain).
 [[nodiscard]] std::uint16_t drained(const Battler &user, std::uint16_t dealt);
@@ -66,8 +67,8 @@ enum class Frost : std::uint8_t { None, Stays, Thaws, Melts };  // Melts: by suc
 // battler down, above half, or holding none.
 [[nodiscard]] std::uint16_t heldHeal(BattleState &state, std::uint8_t b, const Data &data);
 
-[[nodiscard]] Result<bool> chanceToBurnOrPoison(Lcg &rng, Battler &user, Battler &target,
-                                               const formats::move::Move &move);
+[[nodiscard]] bool chanceToBurnOrPoison(Lcg &rng, Battler &user, Battler &target,
+                                       const formats::move::Move &move, Weather weather = Weather::None);
 
 // The HP poison or a burn takes at the turn's end: an eighth of the maximum, at least 1; 0 without them.
 [[nodiscard]] std::uint16_t residual(Battler &b);

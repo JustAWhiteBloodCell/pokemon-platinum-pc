@@ -323,15 +323,24 @@ Result<void> lowerOwnSpeed(Context &c, std::uint8_t, Action &a) {
 	return {};
 }
 
-// Rapid Spin: after the hit, the user's bind and Leech Seed end. Its side's Stealth Rock and Toxic Spikes are
-// refused: whether it clears them is a `guess` (battle-moves.md, Rapid Spin).
-Result<void> spinAfter(Context &c, std::uint8_t, Action &) {
+// Rapid Spin: after the hit, the user's bind and Leech Seed end, and its side's Toxic Spikes and Stealth Rock
+// (battle-moves.md, Rapid Spin).
+Result<void> spinAfter(Context &c, std::uint8_t, Action &a) {
 	BattleState &s = c.state;
 	const std::size_t side = c.who % kSides;
-	if (s.rocks[side] || s.toxicSpikes[side] != 0) {
-		return fail("battle: Rapid Spin with hazards on the user's side is not measured");
-	}
 	Battler &self = s.battlers[c.who];
+	if ((self.condition & kTrapTurns) != 0) {
+		a.blown.push_back({s.trapMove[c.who], s.trapper[c.who]});
+	}
+	if ((self.moveEffects & kSeeded) != 0) {
+		a.blown.push_back({raw(MoveId::LeechSeed)});
+	}
+	if (std::exchange(s.toxicSpikes[side], std::uint8_t{0}) != 0) {
+		a.blown.push_back({raw(MoveId::ToxicSpikes)});
+	}
+	if (std::exchange(s.rocks[side], false)) {
+		a.blown.push_back({raw(MoveId::StealthRock)});
+	}
 	self.condition &= ~kTrapTurns;
 	s.trapper[c.who] = kNoBattler;
 	self.moveEffects &= ~(kSeeded | kSeeder);
@@ -410,7 +419,7 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 		// the chance's draw is made; Safeguard or the substitute stops what it would give (battle-moves.md, Safeguard)
 		s.rng.next();
 	} else if (e == Effect::ParalysisChance || e == Effect::ThunderFang) {
-		r = take(chanceToParalyse(s.rng, self, foe, m), a.paralysedTarget);
+		r = take(chanceToParalyse(s.rng, self, foe, m, weatherAt(s)), a.paralysedTarget);
 	} else if (e == Effect::ConfusionChance) {
 		r = take(chanceToConfuse(s.rng, self, foe, m), a.confusedTarget);
 	} else if (e == Effect::PoisonChance || e == Effect::BurnChance || e == Effect::BurnAndThaw ||
@@ -420,7 +429,7 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 			return fail("battle: a burn chance passed on a frozen target is not measured: which comes first, the burn "
 			            "or the thaw");
 		}
-		r = take(chanceToBurnOrPoison(s.rng, self, foe, m), a.statusTarget);
+		r = take(chanceToBurnOrPoison(s.rng, self, foe, m, weatherAt(s)), a.statusTarget);
 	} else if (lowersByChance(m)) {
 		r = take(chanceToLower(s.rng, self, foe, m, walled || s.mist[target % kSides] != 0), a.lowered);
 		if (a.lowered) {
@@ -435,8 +444,8 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 				a.holds = true;
 			}
 		}
-	} else if ((e == Effect::IceFang || e == Effect::FreezeChance) && s.weather == Weather::Sun) {
-		return fail("battle: a freeze chance in sun is not measured");  // battle-moves.md, Sunny Day
+	} else if ((e == Effect::IceFang || e == Effect::FreezeChance) && weatherAt(s) == Weather::Sun) {
+		s.rng.next();  // the chance's draw, and no freeze in sun (battle-moves.md, Sunny Day)
 	} else if (e == Effect::IceFang || e == Effect::FreezeChance) {
 		r = take(chanceToFreeze(s.rng, self, foe, m), a.statusTarget);
 	} else if (e == Effect::Chatter && self.species == kChatot && foe.hp > 0) {

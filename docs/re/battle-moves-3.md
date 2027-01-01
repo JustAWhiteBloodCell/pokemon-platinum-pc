@@ -302,7 +302,7 @@ Solar Beam (halved in sand) and Weather Ball (a power 100 Rock move in sand), wh
 | Heat Rock | adds turns; the engine refuses every held item |
 | Countdown | at each turn's end, in sand's place among the field's steps, the count falls by 1; at 0 the sun stops |
 | Loss | sun hurts no battler but those with Dry Skin or Solar Power, which lose an eighth of the maximum HP (`likely`) |
-| Engine | refuses Leaf Guard, Dry Skin, Solar Power and Flower Gift on any battler while sun is up: what each does in it is not measured |
+| Engine | refuses Dry Skin, Solar Power and Flower Gift on any battler while sun is up: what each does in it is not measured |
 
 While sun is up and no standing battler has Cloud Nine or Air Lock:
 
@@ -311,7 +311,7 @@ While sun is up and no standing battler has Cloud Nine or Air Lock:
 | a Fire move's damage | x 15 / 10, rounded down, after the screens and the spread 3/4 and before the 2 added (so before the random factor, STAB and the chart) |
 | a Water move's damage | / 2, at the same step |
 | Morning Sun, Synthesis and Moonlight | heal 20/30 of the maximum HP, at least 1; Recover's moves still heal half |
-| freezing | no battler is frozen: the engine refuses a freeze chance in sun |
+| freezing | a hit's chance to freeze makes its draw and freezes nobody (`confirmed`: the barred-ice cases, Blizzard by a user with Serene Grace: 5 cases, 25 of 25 turns the same; freezing as without sun, 4 differ; without the draw, 7 of these and the barred-sun cases) |
 
 ### Chlorophyll
 
@@ -356,7 +356,7 @@ follow a level gained, which resets the harness's 999 HP, as in the known differ
 | without flag 0's -8 | 233 |
 
 **Not measured:** Dry Skin, Solar Power and Leaf Guard; Cloud Nine and Air Lock; Heat Rock;
-Drought's permanent sun; a freeze chance in sun; Hydration; flags 2 and 7; Solar Beam (no charge turn in sun),
+Drought's permanent sun; Hydration; flags 2 and 7; Solar Beam (no charge turn in sun),
 Thunder (accuracy 50 in sun) and Weather Ball, which the engine does not play.
 
 ## Rain Dance and Hail
@@ -642,7 +642,7 @@ What lies on the side meets the one that comes in ([Onto what lies on a side](#o
 |---|---|
 | Effect | sets bit 0x80 of the foes' side word |
 | Fails | while the bit is set |
-| Count | none: nothing in the engine clears it (Rapid Spin and Defog are not played) |
+| Count | none: Rapid Spin clears them from its user's side ([battle-moves.md](battle-moves.md#rapid-spin)); Defog is not played |
 | Draw in a double battle | one as the move starts, whether it takes or not: the foe picker every move at the foes' side goes through (Spikes and Toxic Spikes too) |
 | Draw in a single battle | none |
 | Passes | one when it takes and one at the end, as Safeguard |
@@ -696,7 +696,7 @@ beside Tackle under flag 0 alone, at the player alone (rocks-alone) and with two
 
 The other shares, Magic Guard and a single battle's ways in: [Onto what lies on a side](#onto-what-lies-on-a-side).
 
-**Not measured:** a score of 0, which no pair of types has; Rapid Spin and Defog.
+**Not measured:** a score of 0, which no pair of types has; Defog.
 
 ## Beat Up
 
@@ -740,7 +740,7 @@ and 0x03: 24 cases, 138 of 138 turns the same.
 | Fails | at two layers |
 | Its target down after a confused self-hit | it goes on: it lays its layer with the draw above, or fails at two with none |
 | How long | the layers stay to the battle's end |
-| Rapid Spin | clears them (`likely`, not played) |
+| Rapid Spin | clears them ([battle-moves.md](battle-moves.md#rapid-spin)) |
 
 A Pokémon that comes in onto the layers:
 

@@ -40,6 +40,9 @@ bool has(const Battler &b, Ailment ailment) {
 Outcome outcomeOf(const Context &c, Action &a) {
 	if (std::ranges::contains(std::array{Outcome::Absorbed, Outcome::Unaffected, Outcome::Kept, Outcome::Ineffective,
 	                                     Outcome::MoveIneffective, Outcome::Kindles}, a.outcome)) {
+		if (const auto *kept = std::ranges::find(kGivers, static_cast<Effect>(c.move.effect), &Giver::effect); kept != kGivers.end()) {
+			a.has = kept->ailment;
+		}
 		return a.outcome;
 	}
 	if (!a.hit && std::ranges::contains(kHealers, static_cast<Effect>(c.move.effect)) &&

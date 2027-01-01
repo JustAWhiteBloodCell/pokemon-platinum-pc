@@ -523,11 +523,10 @@ in the doubles cases.
 
 - other status bits (sleep, poison, burn, freeze);
 - Quick Feet (95);
-- Limber (7) against the chance, and Synchronize onto a user with Limber;
 - effect 6 on a target its type cannot touch.
 
-Shield Dust and Serene Grace: Abilities at an added chance (Abilities). The explainer also reads Leaf Guard in sun, a
-substitute and Safeguard as blocking it; none of those is played.
+Shield Dust and Serene Grace: Abilities at an added chance (Abilities). Limber and Leaf Guard, and Synchronize at a
+user with one of them: What keeps a status off.
 
 ## Infatuation
 
@@ -708,7 +707,6 @@ same: 61 statuses landed, 91 turns asleep, 33 stops by full paralysis.
 **Not measured, refused by the engine:**
 
 - the abilities above against the move;
-- Synchronize's paralysis for a user with Limber;
 - a Ground target of Thunder Wave;
 - a battler both asleep and confused;
 - both moves in a double battle.
@@ -804,9 +802,7 @@ The minimum of 1 and the halving's rounding are `likely` (synthetic tests only).
 
 **Not measured, refused by the engine:**
 
-- Water Veil (41), Immunity (17) and Leaf Guard (102) on the target;
 - Guts and Quick Feet with a status;
-- Synchronize's status on a user it cannot reach;
 - a frozen Flame Wheel user (freeze is not played).
 
 ### The turn's end
@@ -3531,7 +3527,30 @@ ability, for a Poison and a Ground type, and in eight cases with Mold Breaker.
 | the status let through not ended | 14 of the 22 with Mold Breaker |
 | a pass after Swagger's rise at Own Tempo | the 3 of Swagger there |
 
-Not run: Leaf Guard in sun, a double battle, an ability gained with the status already there (the engine ends it then too, `likely`), and Oblivious at Captivate by a user of the same gender.
+**Leaf Guard** (102) in sun keeps off paralysis, poison, a burn, sleep and Yawn's drowsiness, as the ability of each does and with
+its line: 644, 650, 686, 329 and 734. Without sun it keeps off nothing. Who is drowsy already
+stays awake at the turn's end if sun is up then, with no draw.
+
+**By a chance.** A hit's chance to paralyse, burn or poison makes its draw and then gives nothing, with no line, to a target whose
+ability in the table keeps that status off, or Leaf Guard in sun. Mold Breaker reads past them, and the ability then ends the
+status as above.
+
+**Synchronize** (28) gives the status back only to a user it can reach: not to one whose type or ability keeps it off. Nothing is
+said then. Poison Fang's bad poison comes back as plain poison, as Toxic's does.
+
+`confirmed`: the barred-chance, barred-sun and barred-sync cases, the player's moves at a wild Starly given the ability: 85 cases, 312 of 312 turns
+the same. The recorded state cannot tell a chance kept off from one whose status the ability ends at once, so that part rests on the
+game's message box: eight Body Slams and Sludge Bombs by a user with Serene Grace, a 60% chance each, at Limber and Immunity had
+no line; with Mold Breaker Sacred Fire had the burn's line and then 740.
+
+| Engine changed | Cases that differ |
+|---|---|
+| Leaf Guard not read at the chance | 1 |
+| Leaf Guard not read at a status move | 6 |
+| Synchronize's status given to any user | 15 |
+| Poison Fang's given back as bad poison | 4 |
+
+Not run: a double battle, an ability gained with the status already there (the engine ends it then too, `likely`), and Oblivious at Captivate by a user of the same gender.
 
 ### Liquid Ooze
 

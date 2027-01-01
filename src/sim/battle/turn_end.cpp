@@ -219,7 +219,8 @@ Result<void> drowsyStep(BattleState &state, const Data &data, Turn &turn) {
 		if ((x.moveEffects & kDrowsy) != 0 || x.status != 0) {
 			continue;
 		}
-		if (x.ability == Ability::Insomnia || x.ability == Ability::VitalSpirit) {
+		if (x.ability == Ability::Insomnia || x.ability == Ability::VitalSpirit ||
+		    (x.ability == Ability::LeafGuard && weatherAt(state) == Weather::Sun)) {
 			tell(turn, state, EndKind::StaysAwake, b);
 			continue;
 		}

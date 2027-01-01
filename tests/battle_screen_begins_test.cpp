@@ -15,7 +15,7 @@ namespace {
 using sim::battle::Action;
 using sim::battle::Effect;
 
-constexpr std::uint16_t kMove = 45, kWrap = 35, kFireSpin = 83;
+constexpr std::uint16_t kMove = 45, kWrap = 35, kFireSpin = 83, kSeed = 73, kRocks = 446;
 
 struct Told {
 	std::vector<std::uint16_t> lines, drains;
@@ -145,6 +145,9 @@ void costs() {
 	const Told drain = told(Effect::Drain, 0, {.damage = 4, .drained = 2});
 	PT_CHECK(drain.lines == Lines{83} && drain.drains == less(2));
 	PT_CHECK(told(Effect::Drain, 0, {.damage = 4, .recoiled = 2, .oozed = true}).lines == Lines{720});
+	// Rapid Spin's user gets free, and blows away its seed and what lies on its side.
+	PT_CHECK((told(Effect::RapidSpin, 0, {.blown = {{kWrap, 1}, {kSeed}}}).lines == Lines{460, 466}));
+	PT_CHECK(told(Effect::RapidSpin, 1, {.blown = {{kRocks}}}).lines == Lines{467});
 	const Told heal = told(Effect::Recover, 0, {.drained = 2});
 	PT_CHECK(heal.lines == Lines{184} && heal.drains == less(2));
 	// A Ghost's Curse has its line, another's none.

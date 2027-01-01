@@ -38,10 +38,13 @@ constexpr std::uint16_t kNotAffected = 27, kIneffective = 734, kMoveIneffective 
 struct KeptOff {
 	Ability ability;
 	std::uint16_t line;
+	std::optional<Ailment> ailment{};  // what Leaf Guard keeps off with the same line
 };
-constexpr std::array kKeptOff{KeptOff{Ability::Insomnia, 329}, KeptOff{Ability::VitalSpirit, 329}, KeptOff{Ability::Limber, 644},
-							  KeptOff{Ability::Oblivious, 647}, KeptOff{Ability::Immunity, 650}, KeptOff{Ability::OwnTempo, 653},
-							  KeptOff{Ability::WaterVeil, 686}, KeptOff{Ability::Sturdy, 625}};
+constexpr std::array kKeptOff{KeptOff{Ability::Insomnia, 329, Ailment::Sleep}, KeptOff{Ability::VitalSpirit, 329},
+							  KeptOff{Ability::Limber, 644, Ailment::Paralysis}, KeptOff{Ability::Oblivious, 647},
+							  KeptOff{Ability::Immunity, 650, Ailment::Poison}, KeptOff{Ability::Immunity, 650, Ailment::BadPoison},
+							  KeptOff{Ability::OwnTempo, 653}, KeptOff{Ability::WaterVeil, 686, Ailment::Burn},
+							  KeptOff{Ability::Sturdy, 625}};
 constexpr std::uint32_t kRestToLine = 158;  // from Rest's own sleep's sound to its line
 
 std::uint16_t formed(const StageTeller &teller, std::uint16_t first, std::uint8_t b) {
@@ -60,8 +63,11 @@ std::uint16_t alreadyLine(const StageTeller &teller, const sim::battle::Action &
 }
 
 // The line of a status that `b`'s ability keeps off.
-std::uint16_t keptLine(const StageTeller &teller, std::uint8_t b) {
-	const auto row = std::ranges::find(kKeptOff, static_cast<Ability>(teller.who(b).ability), &KeptOff::ability);
+std::uint16_t keptLine(const StageTeller &teller, std::uint8_t b, std::optional<Ailment> ailment = {}) {
+	const auto ability = static_cast<Ability>(teller.who(b).ability);
+	const auto row = std::ranges::find_if(kKeptOff, [&](const KeptOff &k) {
+		return k.ability == ability || (ability == Ability::LeafGuard && ailment && k.ailment == ailment);
+	});
 	return row != kKeptOff.end() ? row->line : kIneffective;
 }
 
@@ -99,7 +105,7 @@ void tellFailure(const StageTeller &teller, const sim::battle::Action &action, s
 	case Outcome::Full: say(teller, {.entry = formed(teller, kFullHp, self), .side = self}); break;
 	case Outcome::Absorbed: absorbed(teller, action, hp); break;
 	case Outcome::Unaffected: say(teller, {.entry = formed(teller, kNotAffected, target), .side = target}); break;
-	case Outcome::Kept: byAbility(keptLine(teller, target)); break;
+	case Outcome::Kept: byAbility(keptLine(teller, target, action.has)); break;
 	case Outcome::Ineffective: byAbility(kIneffective); break;
 	case Outcome::MoveIneffective: byAbility(kMoveIneffective); break;
 	case Outcome::Kindles: byAbility(kKindled); break;

@@ -879,7 +879,7 @@ the same, 12 of them critical hits.
 | without flag 2's block | 16 cases differ |
 
 **Not measured:** Poison Tail itself (`likely` the same); the AI's term for a user that knows move 244 (`guess` from
-the explainer); Synchronize at a target, refused as for the other chances.
+the explainer).
 
 ## Super Fang
 

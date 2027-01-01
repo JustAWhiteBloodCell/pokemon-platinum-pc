@@ -1019,7 +1019,7 @@ type Poison or Steel. `confirmed`: `battle_turns.py`'s pfang cases, the player's
 and the trainer's beside Tackle, both sides at 999 HP: 15 cases, 112 of 112 turns the same, 11 bad poisonings, 7 of
 them to a faint at the turn's end.
 
-**Not measured, refused by the engine:** Synchronize on the target. A double battle plays it as the poison chance.
+Synchronize on the target: [battle.md](battle.md#what-keeps-a-status-off). A double battle plays it as the poison chance, `likely`.
 
 ## Struggle
 
@@ -1932,8 +1932,12 @@ Leech Seed on it (`~/pt-explainer/out/story-batch6-tail.txt`). `confirmed` by `b
 player's Rapid Spin every turn against the wild Starly using Tackle, Wrap, or Leech Seed at a Normal player, six turns:
 12 cases, 72 of 72 turns the same; with nothing cleared, 36 of 44.
 
-**Not measured, refused by the engine:** Rapid Spin with Stealth Rock or Toxic Spikes on the user's side (`guess`: it
-clears them too). The trainer's AI scores it as plain damage; no case has a trainer use it.
+It also clears Toxic Spikes, every layer, and Stealth Rock from its user's side. `confirmed`: the barred-spin cases, a faster wild
+Starly laying them each turn: 4 cases, 12 of 12 turns the same; with the side not cleared all 4 differ; the game's message box says each. The lines: 459 for a hold, with who held it and by
+which move; 466 for Leech Seed, Toxic Spikes and Stealth Rock, each by its name. The order of several at once is a `guess`: hold,
+seed, Toxic Spikes, rocks.
+
+The trainer's AI scores it as plain damage; no case has a trainer use it.
 
 ## Mist
 

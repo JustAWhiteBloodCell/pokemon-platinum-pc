@@ -10,6 +10,7 @@
 #include <array>
 #include <optional>
 #include <utility>
+#include <vector>
 
 using namespace pt;
 using namespace pt::test::battle;
@@ -189,11 +190,75 @@ void oozes() {
 	PT_CHECK(spared && spared->state.battlers[1].hp == 175 && spared->state.battlers[0].hp == 200);
 }
 
+// Yawn puts its target to sleep at the end of the next turn, but not one with Leaf Guard if sun is up then.
+void drowsyInSun() {
+	Data d = data();
+	d.moves[kTried] = mv(Effect::Yawn, 2, 0, raw(Type::Normal), 100);
+	for (const bool sunny : {false, true}) {
+		BattleState s = wild(3);
+		s.battlers[0].moves = {kTried, 0, 0, 0};
+		s.battlers[1].moves = {45, 0, 0, 0};
+		s.battlers[1].ability = raw(Ability::LeafGuard);
+		PT_CHECK(step(s, {.enemySlot = 0}, d).has_value());
+		s.weather = sunny ? Weather::Sun : Weather::None;
+		s.weatherLeft = sunny ? 5 : 0;
+		const auto t = step(s, {.enemySlot = 0}, d);
+		const auto kind = sunny ? Turn::EndStep::Kind::StaysAwake : Turn::EndStep::Kind::Dozes;
+		PT_CHECK(t && std::ranges::contains(t->ends, kind, &Turn::EndStep::kind) && (s.battlers[1].status != 0) == !sunny);
+	}
+}
+
+// What keeps off a status given by a chance, and Synchronize's: an ability, a type, and Leaf Guard in sun, after the draw.
+void chancesKeptOff() {
+	Move slam = mv(Effect::ParalysisChance, 0, 40, raw(Type::Normal), 100), fang = mv(Effect::PoisonFang, 0, 40, raw(Type::Normal), 100);
+	slam.effectChance = fang.effectChance = 100;
+	const auto given = [](const Move &move, Ability theirs, Ability mine, Weather weather = Weather::None, std::uint8_t type = 0) {
+		Battler user = measured(), target = measured();
+		user.ability = raw(mine);
+		user.types = {type, type};
+		target.ability = raw(theirs);
+		Lcg r{5};
+		const bool got = move.effect == Effect::ParalysisChance ? chanceToParalyse(r, user, target, move, weather)
+		                                                       : chanceToBurnOrPoison(r, user, target, move, weather);
+		PT_CHECK(got == (target.status != 0) && r.state == after(5, 1));
+		return std::pair{target.status, user.status};
+	};
+	constexpr Ability kNone{};
+	PT_CHECK((given(slam, Ability::Limber, kNone) == std::pair{0u, 0u}));
+	PT_CHECK((given(slam, Ability::Limber, Ability::MoldBreaker) == std::pair{kParalysed, 0u}));
+	PT_CHECK((given(slam, Ability::LeafGuard, kNone, Weather::Sun) == std::pair{0u, 0u}));
+	PT_CHECK((given(slam, Ability::LeafGuard, kNone) == std::pair{kParalysed, 0u}));
+	PT_CHECK((given(slam, Ability::Synchronize, kNone) == std::pair{kParalysed, kParalysed}));
+	PT_CHECK((given(slam, Ability::Synchronize, Ability::Limber) == std::pair{kParalysed, 0u}));
+	PT_CHECK((given(fang, Ability::Synchronize, kNone) == std::pair{kBadlyPoisoned, kPoisoned}));
+	PT_CHECK((given(fang, Ability::Synchronize, kNone, Weather::None, raw(Type::Poison)) == std::pair{kBadlyPoisoned, 0u}));
+}
+
+// Rapid Spin ends what holds its user and clears its own side, in one order; not the other side.
+void spins() {
+	Data d = data();
+	d.moves[kTried] = mv(Effect::RapidSpin, 0, 20, raw(Type::Normal), 100);
+	BattleState s = wild(3);
+	s.battlers[0].moves = {kTried, 0, 0, 0};
+	s.battlers[1].moves = {45, 0, 0, 0};
+	s.battlers[1].hp = s.battlers[1].maxHp = 200;
+	s.rocks = {true, true};
+	s.toxicSpikes = {2, 1};
+	s.battlers[0].moveEffects = kSeeded | 1u;
+	const auto t = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(t && !s.rocks[0] && s.rocks[1] && s.toxicSpikes[0] == 0 && s.toxicSpikes[1] == 1);
+	const std::vector<Action::Blown> all{{raw(MoveId::LeechSeed)}, {raw(MoveId::ToxicSpikes)}, {raw(MoveId::StealthRock)}};
+	PT_CHECK(t && t->actions.front().blown == all && (s.battlers[0].moveEffects & kSeeded) == 0);
+}
+
 }  // namespace
 
 void keptOffAndKindled() {
 	criticals();
 	oozes();
+	drowsyInSun();
+	chancesKeptOff();
+	spins();
 	statusesKeptOff();
 	knockOuts();
 	kindled();

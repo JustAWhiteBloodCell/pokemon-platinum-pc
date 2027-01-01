@@ -995,6 +995,7 @@ in the running game but where the last column says so. "Known" is what the engin
 | How often a move of several strikes hit | 46 | yes | yes |
 | Recoil; a drain; a crash | 279; 82; 268 | yes | yes |
 | Liquid Ooze; with Magic Guard at Leech Seed | 720; 727 | yes | yes |
+| Rapid Spin: free of a hold; what it blew away | 459; 466 | yes | yes |
 | Asleep, paralysed, frozen, in love, in confusion, flinching, loafing as its move comes; a turn of recharging | 299, 130, 111, 165 and 172, 150 and 797, 181, 832, 360 | yes | yes |
 | Falls asleep, is poisoned (badly), burned, paralysed, frozen, confused | 47, 63 (79), 85, 120, 101, 156 | yes | yes |
 | Is so already; is not affected | 57, 76, 98, 133, 159; 60 | yes; no | yes; no |

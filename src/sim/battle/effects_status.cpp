@@ -41,21 +41,47 @@ bool chancePasses(Lcg &rng, const Battler &user, const Move &move) {
 	return rng.next() % kPercent < move.effectChance * (user.ability == Ability::SereneGrace ? kSereneGraceTimes : 1u);
 }
 
-Result<bool> chanceToParalyse(Lcg &rng, Battler &user, Battler &target, const Move &move) {
-	// Drawn before the target's HP and status are checked (battle.md, Paralysis).
-	if (!chancePasses(rng, user, move) || target.status != 0 || target.hp == 0 || target.ability == Ability::ShieldDust) {
+// The types and the abilities that keep a status off a battler, its chance's and Synchronize's (battle.md, What keeps a
+// status off). Leaf Guard keeps each off in sun.
+struct StatusKeeper {
+	std::uint32_t status;
+	std::array<Type, 2> types;  // Typeless for none
+	Ability ability;
+};
+constexpr std::array kStatusKeepers{
+	StatusKeeper{kParalysed, {Type::Typeless, Type::Typeless}, Ability::Limber},
+	StatusKeeper{kPoisoned | kBadlyPoisoned, {Type::Poison, Type::Steel}, Ability::Immunity},
+	StatusKeeper{kBurned, {Type::Fire, Type::Fire}, Ability::WaterVeil},
+};
+
+bool reaches(std::uint32_t status, const Battler &b, Weather weather, bool pastAbility) {
+	const auto *row = std::ranges::find_if(kStatusKeepers, [&](const StatusKeeper &k) { return (k.status & status) != 0; });
+	if (row == kStatusKeepers.end()) {
+		return true;
+	}
+	if (!pastAbility && (b.ability == row->ability || (b.ability == Ability::LeafGuard && weather == Weather::Sun))) {
 		return false;
 	}
-	if (target.ability == Ability::Limber) {
-		return fail(std::format("battle: paralysis of a battler with ability {} is not measured", target.ability));
+	return std::ranges::none_of(b.types, [&](std::uint8_t t) {
+		return t != raw(Type::Typeless) && std::ranges::contains(row->types, static_cast<Type>(t));
+	});
+}
+
+// Synchronize on `target` gives `user` the status it was given, where that can reach it (battle.md, What keeps a status off).
+void passBack(std::uint32_t status, Battler &user, const Battler &target, Weather weather) {
+	if (target.ability == Ability::Synchronize && user.status == 0 && reaches(status, user, weather, false)) {
+		user.status |= status;
+	}
+}
+
+bool chanceToParalyse(Lcg &rng, Battler &user, Battler &target, const Move &move, Weather weather) {
+	// Drawn before the target's HP and status are checked (battle.md, Paralysis).
+	if (!chancePasses(rng, user, move) || target.status != 0 || target.hp == 0 || target.ability == Ability::ShieldDust ||
+	    !reaches(kParalysed, target, weather, user.ability == Ability::MoldBreaker)) {
+		return false;
 	}
 	target.status |= kParalysed;
-	if (target.ability == Ability::Synchronize && user.status == 0) {  // passed back to the user (battle.md, Paralysis)
-		if (user.ability == Ability::Limber) {
-			return fail("battle: Synchronize's paralysis on a battler with Limber is not measured");
-		}
-		user.status |= kParalysed;
-	}
+	passBack(kParalysed, user, target, weather);
 	return true;
 }
 
@@ -196,37 +222,18 @@ Result<bool> chanceToRaise(Lcg &rng, Battler &user, const Battler &target, const
 	return true;
 }
 
-Result<bool> chanceToBurnOrPoison(Lcg &rng, Battler &user, Battler &target, const Move &move) {
+bool chanceToBurnOrPoison(Lcg &rng, Battler &user, Battler &target, const Move &move, Weather weather) {
 	const bool badly = move.effect == Effect::PoisonFang;
 	const bool burn = move.effect != Effect::PoisonChance && move.effect != Effect::CrossPoison && !badly;
-	if (badly && target.ability == Ability::Synchronize) {
-		return fail("battle: Synchronize on a target of Poison Fang is not measured");
-	}
-	// The draw of a paralysis chance, before the target's HP is checked (battle.md, Burn and poison).
-	if (!chancePasses(rng, user, move) || target.hp == 0 || target.ability == Ability::ShieldDust) {
-		return false;
-	}
-	const Ability keeps = burn ? Ability::WaterVeil : Ability::Immunity;
-	if (target.ability == keeps || target.ability == Ability::LeafGuard) {
-		return fail(std::format("battle: a burn or poison chance on a battler with ability {} is not measured",
-		                        target.ability));
-	}
-	const auto kept = [&](const Battler &b) {
-		const auto is = [&](Type type) { return b.types[0] == type || b.types[1] == type; };
-		return burn ? is(Type::Fire) : is(Type::Poison) || is(Type::Steel);
-	};
-	if (target.status != 0 || kept(target)) {
-		return false;
-	}
 	// Poison Fang's is a bad poison (battle-moves.md, Poison Fang).
-	const std::uint32_t bit = burn ? kBurned : badly ? kBadlyPoisoned : kPoisoned;
-	target.status |= bit;
-	if (target.ability == Ability::Synchronize && user.status == 0) {  // passed back to the user, as paralysis (battle.md)
-		if (kept(user) || user.ability == keeps || user.ability == Ability::LeafGuard) {
-			return fail("battle: Synchronize's burn or poison on a battler it cannot reach is not measured");
-		}
-		user.status |= bit;
+	const std::uint32_t status = burn ? kBurned : badly ? kBadlyPoisoned : kPoisoned;
+	// The draw of a paralysis chance, before the target's HP is checked (battle.md, Burn and poison).
+	if (!chancePasses(rng, user, move) || target.hp == 0 || target.ability == Ability::ShieldDust || target.status != 0 ||
+	    !reaches(status, target, weather, user.ability == Ability::MoldBreaker)) {
+		return false;
 	}
+	target.status |= status;
+	passBack(badly ? kPoisoned : status, user, target, weather);  // a bad poison comes back plain
 	return true;
 }
 
@@ -282,37 +289,17 @@ Result<bool> chanceToConfuse(Lcg &rng, const Battler &user, Battler &target, con
 	return confuseTarget(rng, user, target);
 }
 
-// What Synchronize passes back for a status move, and the types and abilities that keep it off (battle.md, Sleep and
-// Thunder Wave, Burn and poison; battle-moves.md, Toxic, whose user gets plain poison; Will-O-Wisp).
-struct Passed {
-	Effect effect;
-	std::uint32_t status;
-	std::array<Type, 2> types;  // Typeless for none
-	std::array<Ability, 2> abilities;
-};
-constexpr std::array<Passed, 4> kPassedBack{{
-	{Effect::Paralyse, kParalysed, {Type::Typeless, Type::Typeless}, {Ability::Limber, Ability::Limber}},
-	{Effect::Poison, kPoisoned, {Type::Poison, Type::Steel}, {Ability::Immunity, Ability::LeafGuard}},
-	{Effect::Toxic, kPoisoned, {Type::Poison, Type::Steel}, {Ability::Immunity, Ability::LeafGuard}},
-	{Effect::WillOWisp, kBurned, {Type::Fire, Type::Fire}, {Ability::WaterVeil, Ability::LeafGuard}},
-}};
+// What Synchronize passes back for a status move (battle.md, Sleep and Thunder Wave, Burn and poison; battle-moves.md,
+// Toxic, whose user gets plain poison; Will-O-Wisp).
+constexpr std::array<std::pair<Effect, std::uint32_t>, 4> kPassedBack{{
+	{Effect::Paralyse, kParalysed}, {Effect::Poison, kPoisoned}, {Effect::Toxic, kPoisoned}, {Effect::WillOWisp, kBurned}}};
 
-
-Result<void> synchronized(Battler &user, const Battler &target, const Move &move) {
-	const auto *p = std::ranges::find_if(kPassedBack, [&](const Passed &x) { return move.effect == x.effect; });
-	if (p == kPassedBack.end() || target.ability != Ability::Synchronize || user.status != 0) {
-		return {};
+void synchronized(Battler &user, const Battler &target, const Move &move, Weather weather) {
+	const auto *p = std::ranges::find(kPassedBack, static_cast<Effect>(move.effect), &std::pair<Effect, std::uint32_t>::first);
+	if (p != kPassedBack.end()) {
+		passBack(p->second, user, target, weather);
 	}
-	const bool kept = std::ranges::any_of(user.types, [&](std::uint8_t t) {
-		return std::ranges::find(p->types, static_cast<Type>(t)) != p->types.end();
-	});
-	if (kept || std::ranges::find(p->abilities, static_cast<Ability>(user.ability)) != p->abilities.end()) {
-		return fail("battle: Synchronize's status on a battler it cannot reach is not measured");
-	}
-	user.status |= p->status;
-	return {};
 }
-
 
 // The status each status move but sleep gives (battle.md, Paralysis; Burn and poison; battle-moves.md, Toxic;
 // Will-O-Wisp).
@@ -328,6 +315,7 @@ struct Keeper {
 	std::array<Type, 2> types;  // Typeless for none
 	std::array<Ability, 2> abilities;
 	Outcome told = Outcome::Kept;  // by the ability
+	bool status = true;            // of the status word, or the drowsiness before one: Leaf Guard keeps it off in sun
 };
 constexpr std::array kKeepers{
 	Keeper{Effect::PutToSleep, {Type::Typeless, Type::Typeless}, {Ability::Insomnia, Ability::VitalSpirit}},
@@ -336,17 +324,18 @@ constexpr std::array kKeepers{
 	Keeper{Effect::Poison, {Type::Poison, Type::Steel}, {Ability::Immunity, Ability::Immunity}},
 	Keeper{Effect::Toxic, {Type::Poison, Type::Steel}, {Ability::Immunity, Ability::Immunity}},
 	Keeper{Effect::WillOWisp, {Type::Fire, Type::Fire}, {Ability::WaterVeil, Ability::WaterVeil}},
-	Keeper{Effect::Confuse, {Type::Typeless, Type::Typeless}, {Ability::OwnTempo, Ability::OwnTempo}},
-	Keeper{Effect::Attract, {Type::Typeless, Type::Typeless}, {Ability::Oblivious, Ability::Oblivious}},
-	Keeper{Effect::Captivate, {Type::Typeless, Type::Typeless}, {Ability::Oblivious, Ability::Oblivious}, Outcome::MoveIneffective},
+	Keeper{Effect::Confuse, {Type::Typeless, Type::Typeless}, {Ability::OwnTempo, Ability::OwnTempo}, Outcome::Kept, false},
+	Keeper{Effect::Attract, {Type::Typeless, Type::Typeless}, {Ability::Oblivious, Ability::Oblivious}, Outcome::Kept, false},
+	Keeper{Effect::Captivate, {Type::Typeless, Type::Typeless}, {Ability::Oblivious, Ability::Oblivious}, Outcome::MoveIneffective, false},
 };
 
-Outcome keptOff(const Battler &user, const Battler &target, const Move &move, const formats::move::TypeTable &types) {
+Outcome keptOff(const Battler &user, const Battler &target, const Move &move, const formats::move::TypeTable &types, Weather weather) {
 	const auto *row = std::ranges::find(kKeepers, static_cast<Effect>(move.effect), &Keeper::effect);
 	if (row == kKeepers.end()) {
 		return Outcome::Lands;
 	}
-	if (user.ability != Ability::MoldBreaker && std::ranges::contains(row->abilities, static_cast<Ability>(target.ability))) {
+	const bool sunny = target.ability == Ability::LeafGuard && weather == Weather::Sun && row->status;
+	if (user.ability != Ability::MoldBreaker && (sunny || std::ranges::contains(row->abilities, static_cast<Ability>(target.ability)))) {
 		return row->told;
 	}
 	const bool typed = std::ranges::any_of(target.types, [&](std::uint8_t t) {
@@ -357,8 +346,8 @@ Outcome keptOff(const Battler &user, const Battler &target, const Move &move, co
 	return typed || charted ? Outcome::Unaffected : Outcome::Lands;
 }
 
-Result<bool> inflict(Lcg &rng, const Battler &user, Battler &target, const Move &move, const formats::move::TypeTable &types) {
-	if (keptOff(user, target, move, types) != Outcome::Lands) {
+Result<bool> inflict(Lcg &rng, const Battler &user, Battler &target, const Move &move, const formats::move::TypeTable &types, Weather weather) {
+	if (keptOff(user, target, move, types, weather) != Outcome::Lands) {
 		return false;
 	}
 	if (target.status != 0) {

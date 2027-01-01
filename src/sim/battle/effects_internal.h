@@ -65,8 +65,9 @@ struct RaiseChance {
 Result<bool> chanceToRaise(Lcg &rng, Battler &user, const Battler &target, const Move &move,
                            const RaiseChance &raise);
 // Why a status move does nothing to its target by its type or ability, or Lands.
-Outcome keptOff(const Battler &user, const Battler &target, const Move &move, const formats::move::TypeTable &types);
-Result<void> synchronized(Battler &user, const Battler &target, const Move &move);
+Outcome keptOff(const Battler &user, const Battler &target, const Move &move, const formats::move::TypeTable &types,
+                Weather weather);
+void synchronized(Battler &user, const Battler &target, const Move &move, Weather weather);
 bool traceable(const BattleState &state, std::uint8_t battler);
 std::uint16_t taken(const Context &c, std::uint8_t target, std::uint32_t amount);
 std::array<std::uint8_t, 2> foesOf(std::uint8_t b);

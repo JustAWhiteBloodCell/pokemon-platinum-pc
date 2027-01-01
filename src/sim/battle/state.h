@@ -465,9 +465,16 @@ struct Action {
 	std::uint16_t absorbed = 0;    // HP the target regained by Water Absorb or Volt Absorb (battle.md)
 	std::vector<StageNote> stages{};  // in order
 	Outcome outcome = Outcome::Lands;
-	std::optional<Ailment> has{};  // Already: what
+	std::optional<Ailment> has{};  // Already: what; Kept: what was kept off
 	std::vector<Given> given{};  // in order
 	bool calm = false;           // its ability kept the confusion off, though the move landed (Swagger)
+	// What Rapid Spin ended of its user's: a hold `by` a battler, its Leech Seed, or what lay on its side.
+	struct Blown {
+		std::uint16_t move = 0;
+		std::uint8_t by = kNoBattler;
+		bool operator==(const Blown &) const = default;
+	};
+	std::vector<Blown> blown{};  // in order
 	bool holds = false;          // the target's hold began with it (battle-moves.md, Wrap and Bind)
 	bool spent = false;          // the user's HP went into it whole (Self-Destruct, Memento), and this is its last action
 	std::vector<Blow> blows{};   // a multi-hit move's strikes, in order

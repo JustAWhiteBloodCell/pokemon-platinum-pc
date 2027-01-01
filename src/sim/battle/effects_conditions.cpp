@@ -21,7 +21,7 @@ std::unexpected<Error> fail(std::string message) {
 // the user's other gender.
 Result<bool> captivates(const Context &c, const Battler &foe) {
 	const Battler &self = c.state.battlers[c.who];
-	return keptOff(self, foe, c.move, c.data.types) == Outcome::Lands && attracted(self, foe, c.data);
+	return keptOff(self, foe, c.move, c.data.types, weatherAt(c.state)) == Outcome::Lands && attracted(self, foe, c.data);
 }
 
 // The stat moves with a test at each foe they hit; false: the move fails there.
@@ -125,7 +125,7 @@ Result<void> changeStats(Context &c, const StatChange change) {
 			}
 			pass(s);
 		} else if (gated) {
-			const Outcome kept = keptOff(s.battlers[c.who], whose, c.move, c.data.types);
+			const Outcome kept = keptOff(s.battlers[c.who], whose, c.move, c.data.types, weatherAt(s));
 			a.outcome = kept != Outcome::Lands ? kept : Outcome::Fails;
 		} else if (a.hit) {
 			a.stages.push_back({StageNote::Kind::BothLimit, targets[i], change.stage, change.amount});
@@ -254,17 +254,17 @@ Result<void> playMagicCoat(Context &c) {
 
 // Yawn (battle-moves.md, Yawn): no draw; it fails at a target with a status or already drowsy, else the target
 // is drowsy, with a pass, and falls asleep at the end of the next turn. A pass at the end. Insomnia and Vital
-// Spirit keep it off. Leaf Guard, Safeguard and an uproar are refused.
+// Spirit keep it off, and Leaf Guard in sun. Safeguard and an uproar are refused.
 Result<void> playYawn(Context &c) {
 	BattleState &s = c.state;
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
 	Battler &foe = s.battlers[target];
-	if (foe.ability == Ability::LeafGuard || s.safeguard[target % kSides] != 0 ||
+	if (s.safeguard[target % kSides] != 0 ||
 	    std::ranges::any_of(s.battlers, [](const Battler &x) { return (x.condition & kUproarTurns) != 0; })) {
-		return fail("battle: Yawn at Leaf Guard, Safeguard or in an uproar is not measured");
+		return fail("battle: Yawn at Safeguard or in an uproar is not measured");
 	}
 	Action a = actionOf(c, target);
-	a.outcome = keptOff(s.battlers[c.who], foe, c.move, c.data.types);
+	a.outcome = keptOff(s.battlers[c.who], foe, c.move, c.data.types, weatherAt(s));
 	if (a.outcome != Outcome::Lands) {
 		showAbility(s, target);
 	}

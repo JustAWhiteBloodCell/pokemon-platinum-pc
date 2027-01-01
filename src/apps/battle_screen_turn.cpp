@@ -259,6 +259,8 @@ void laterBuffers(MessageBuffers &buffers, const Beat &line, const BattleText &t
 		buffers[next] = statName(line, text);
 	} else if (line.move != 0 && line.ability != 0) {
 		buffers[next] = secondBuffer({.move = line.move}, text);
+	} else if (line.move != 0 && line.other != sim::battle::kNoBattler) {
+		buffers[next] = secondBuffer({.move = line.move}, text);
 	} else if (line.move != 0 && line.number != 0) {
 		buffers[next] = numberCodes(line.number);  // the PP a move lost
 	}

@@ -585,16 +585,14 @@ Result<void> playStatus(Context &c) {
 				a.inflicted = a.confusedTarget = confuseTarget(s.rng, s.battlers[c.who], foe);
 			}
 		} else {
-			auto landed = inflict(s.rng, s.battlers[c.who], foe, c.move, c.data.types);
+			auto landed = inflict(s.rng, s.battlers[c.who], foe, c.move, c.data.types, weatherAt(s));
 			if (!landed) {
 				return std::unexpected(landed.error());
 			}
 			a.inflicted = a.statusTarget = *landed;
 			if (*landed) {
 				const std::uint32_t ownStatus = s.battlers[c.who].status;
-				if (auto r = synchronized(s.battlers[c.who], foe, c.move); !r) {
-					return std::unexpected(r.error());
-				}
+				synchronized(s.battlers[c.who], foe, c.move, weatherAt(s));
 				if (s.battlers[c.who].status != ownStatus) {
 					showAbility(s, target);
 				}
@@ -602,7 +600,7 @@ Result<void> playStatus(Context &c) {
 		}
 		if (a.inflicted) {
 			pass(s);
-		} else if (const Outcome kept = keptOff(s.battlers[c.who], foe, c.move, c.data.types); kept != Outcome::Lands) {
+		} else if (const Outcome kept = keptOff(s.battlers[c.who], foe, c.move, c.data.types, weatherAt(s)); kept != Outcome::Lands) {
 			a.outcome = kept;
 			if (kept != Outcome::Unaffected) {
 				showAbility(s, target);
