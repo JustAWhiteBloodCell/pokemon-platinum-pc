@@ -137,9 +137,55 @@ void cutShort() {
 
 }  // namespace
 
+// The Day Care's slots (saves.md, The Day Care): an empty one is written as the game has it, plain zeros are read as
+// empty with and without the game's mark, and data that fails its checksum is refused.
+void dayCareSlots() {
+	constexpr std::size_t kMarkAt = 4, kDataAt = 8;
+	const auto slotAt = [](std::size_t n) { return saveHalfSize + formats::dayCareAt + n * formats::dayCareSlotSize; };
+	const auto sealed = [](Blob c) {
+		seal(c, 1, 0, 1);
+		return c;
+	};
+	Blob marked = chip();
+	for (std::size_t n = 0; n < formats::dayCareSlots; ++n) {
+		marked[slotAt(n) + kMarkAt] = 4;
+	}
+	const auto empty = formats::writeBoxMember(formats::PartyMember{});
+	for (const Blob &c : {chip(), sealed(marked)}) {
+		const auto s = formats::readSave(c);
+		PT_CHECK(s && !s->dayCare[0].pokemon && !s->dayCare[1].pokemon);
+		const auto out = s ? formats::writeSave(c, *s) : std::unexpected(s.error());
+		const auto r = out ? formats::readSave(*out) : std::unexpected(out.error());
+		PT_CHECK(r && !r->dayCare[0].pokemon && !r->dayCare[1].pokemon);
+		for (std::size_t n = 0; r && n < formats::dayCareSlots; ++n) {
+			const std::size_t at = formats::dayCareAt + n * formats::dayCareSlotSize;
+			PT_CHECK(std::ranges::equal(std::span(*out).subspan(at, formats::boxEntrySize), empty));
+		}
+	}
+	for (std::size_t n = 0; n < formats::dayCareSlots; ++n) {
+		Blob c = chip();
+		const Blob e = test::save::entry(0x01020304, 12);
+		std::copy_n(e.begin(), formats::boxEntrySize, c.begin() + static_cast<std::ptrdiff_t>(slotAt(n)));
+		c = sealed(c);
+		const auto s = formats::readSave(c);
+		const auto out = s ? formats::writeSave(c, *s) : std::unexpected(s.error());
+		const auto r = out ? formats::readSave(*out) : std::unexpected(out.error());
+		PT_CHECK(r && r->dayCare[n].pokemon && r->dayCare[n].pokemon->personality == 0x01020304 &&
+				 !r->dayCare[1 - n].pokemon);
+		Blob bad = c;
+		bad[slotAt(n) + kDataAt] ^= 1;
+		PT_CHECK(!formats::readSave(sealed(bad)));
+		// One byte of data, with no personality and no checksum, is no empty slot.
+		Blob data = chip();
+		data[slotAt(n) + kDataAt] = 1;
+		PT_CHECK(!formats::readSave(sealed(data)));
+	}
+}
+
 int main() {
 	everyByteStays();
 	fields();
 	cutShort();
+	dayCareSlots();
 	return test::finish("save_sections_test");
 }

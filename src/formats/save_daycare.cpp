@@ -15,7 +15,7 @@ Result<void> readDayCare(Bytes block0, Save &s) {
 		DayCareSlot &d = s.dayCare[n];
 		d = {};
 		const Bytes entry = slot.first(boxEntrySize);
-		if (std::ranges::any_of(entry, [](std::uint8_t v) { return v != 0; })) {
+		if (!neverWritten(entry)) {
 			auto m = readBoxMember(entry);
 			if (!m) {
 				return std::unexpected(rom::Error{std::format("the Day Care's slot {}: {}", n, m.error().message)});
@@ -40,12 +40,8 @@ void writeDayCare(std::uint8_t *block0, const Save &s) {
 	for (std::size_t n = 0; n < dayCareSlots; ++n) {
 		std::uint8_t *slot = block0 + dayCareAt + dayCareSlotSize * n;
 		const DayCareSlot &d = s.dayCare[n];
-		if (d.pokemon) {
-			const auto e = writeBoxMember(*d.pokemon);
-			std::ranges::copy(e, slot);
-		} else {
-			std::fill_n(slot, boxEntrySize, std::uint8_t{0});
-		}
+		// An empty slot holds an empty entry, encrypted as any other: the game takes plain zeros for a Pokémon.
+		std::ranges::copy(writeBoxMember(d.pokemon.value_or(PartyMember{})), slot);
 		std::ranges::copy(d.mail, slot + boxEntrySize);
 		put32(slot + dayCareGainedAt, d.gained);
 	}

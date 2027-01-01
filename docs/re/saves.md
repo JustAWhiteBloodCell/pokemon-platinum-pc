@@ -319,8 +319,18 @@ Section 8.
 
 | Offset | Size | Field | Confidence and evidence | Play |
 |---|---|---|---|---|
+| 0x1654 | 2 × 0xEC | Section 8: the two slots ([script-commands/400-499.md](script-commands/400-499.md#the-day-care), The Day Care) | `confirmed` in RAM by `tools/harness/script_day_care.py` | reads and writes it |
 | 0x182C | 4 | Section 8 + 0x1D8: the Day Care's waiting egg, not 0 while one waits, which 447 tests ([script-commands/400-499.md](script-commands/400-499.md), Command 447) | `confirmed` in RAM by `tools/harness/script_egg_waiting.py` (0x0227F9DC) | reads it and keeps it |
 | 0x1830 | 1 | The egg cycle's step count, 0-254 (section 8 + 0x1DC; field-movement.md, Egg cycles) | `confirmed` in RAM by `tools/harness/field_eggs.py` (block 0's copy at 0x0227E1B0: 250 written there made the cycle on the fifth step); the byte has not been changed in a save file and loaded | |
+
+What the game takes a slot's entry for (`confirmed` by `tools/harness/day_care_empty.py`, command 366 asked):
+
+| The entry | The game | Play |
+|---|---|---|
+| empty, encrypted as any entry: personality and checksum 0, data the keystream of seed 0; the game's own before use and after a Pokémon is taken back | empty | the same; writes it |
+| plain zeros, as play wrote until this was found | a Pokémon; sets the u16 at + 4 to 4 | empty |
+| zeros with 4 at + 4, as the game then saves it | a Pokémon | empty, whatever + 4 to + 7 hold |
+| other data that fails its checksum | not run | an error |
 
 ### Section 10
 

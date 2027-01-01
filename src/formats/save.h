@@ -226,6 +226,9 @@ using BoxName = std::array<std::uint16_t, boxNameLength>;
 // (script-commands/500-599.md, Command 596; the Pal Park transfer, by the explainer's guess).
 inline constexpr std::size_t transferAt = 0xC7F0, transferEntries = 6;
 
+// Whether an entry was never written: personality and data all 0. The game's empty entries are encrypted and read as
+// species 0; plain zeros fail their checksum there, and the game marks them at + 4 (docs/re/saves.md, The Day Care).
+[[nodiscard]] bool neverWritten(Bytes entry);
 // One 136-byte box entry, as readPartyMember with its battle values all 0. Refuses as readPartyMember does.
 Result<PartyMember> readBoxMember(Bytes entry);
 // The entry's 136 bytes, encrypted, as writePartyMember's first 136.

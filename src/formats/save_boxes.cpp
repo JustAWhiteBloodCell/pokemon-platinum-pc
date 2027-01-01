@@ -27,6 +27,12 @@ void put32(std::uint8_t *at, std::uint32_t v) {
 
 }  // namespace
 
+bool neverWritten(Bytes entry) {
+	constexpr std::size_t kDataAt = 8;
+	return fits(entry, 0, boxEntrySize) && le32(entry, 0) == 0 &&
+		   std::ranges::all_of(entry.subspan(kDataAt, boxEntrySize - kDataAt), [](std::uint8_t v) { return v == 0; });
+}
+
 Result<PartyMember> readBoxMember(Bytes entry) {
 	if (entry.size() != boxEntrySize)
 		return fail(std::format("save: a box entry of {} bytes, not {}", entry.size(), boxEntrySize));
@@ -66,7 +72,7 @@ Result<void> readBoxBlock(Bytes storage, Save &s) {
 		if (!fits(storage, at, boxEntrySize))
 			return fail("save: the boxes run past block 1");
 		const Bytes e = storage.subspan(at, boxEntrySize);
-		if (std::all_of(e.begin(), e.end(), [](std::uint8_t v) { return v == 0; }))
+		if (neverWritten(e))
 			continue;
 		auto m = readBoxMember(e);
 		if (!m)
@@ -82,7 +88,7 @@ Result<bool> readTransferFull(Bytes block0) {
 		return fail("save: block 0 ends before section 32");
 	for (std::size_t i = 0; i < transferEntries; ++i) {
 		const Bytes e = block0.subspan(transferAt + i * partyEntrySize, partyEntrySize);
-		if (std::ranges::all_of(e, [](std::uint8_t v) { return v == 0; }))
+		if (neverWritten(e))
 			return false;
 		auto m = readPartyMember(e);
 		if (!m)
