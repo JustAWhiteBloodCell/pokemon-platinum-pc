@@ -27,6 +27,7 @@ struct Told {
 constexpr std::uint32_t kHeardAt = 50;
 constexpr std::uint16_t kHurtItself = 797;  // one form
 constexpr std::uint16_t kSoothed = 740;
+constexpr std::uint16_t kHealBlockBars = 1057, kHealBlock = 377;
 constexpr std::uint32_t kHurtToHit = 35;
 constexpr std::array kTold{
 	Told{Kind::Frozen, 111, 179, 2052, 2, 18, 48},
@@ -119,6 +120,16 @@ void tell(const StageTeller &teller, const Halt &halt) {
 	teller.beats.push_back(wait(told->after - kHeardAt - (told->count - 1) * told->apart));
 }
 
+// The line names Heal Block before the move it bars.
+void healBlocked(const StageTeller &teller, const Halt &halt) {
+	const std::size_t before = teller.beats.size();
+	say(teller, {.entry = static_cast<std::uint16_t>(kHealBlockBars + teller.form(halt.battler)), .side = halt.battler,
+				 .move = kHealBlock, .otherMove = halt.move});
+	if (teller.beats.size() > before) {
+		teller.beats.back().frames = teller.beats.back().out + teller.pacing.waited;
+	}
+}
+
 }  // namespace
 
 void tellHalts(const StageTeller &teller, const sim::battle::Turn &turn, std::size_t at, std::span<std::uint16_t> hp) {
@@ -128,6 +139,8 @@ void tellHalts(const StageTeller &teller, const sim::battle::Turn &turn, std::si
 		}
 		if (halt.kind == Kind::HurtsItself) {
 			hurtsItself(teller, halt, hp);
+		} else if (halt.kind == Kind::HealBlocked) {
+			healBlocked(teller, halt);
 		} else if (halt.kind == Kind::Eats) {
 			eats(teller, halt);
 		} else if (halt.kind == Kind::Soothed) {

@@ -136,6 +136,7 @@ enum class Effect : std::uint16_t {
 	Taunt = 175,      // the target cannot use moves of power 0 for 3 to 5 turns
 	Torment = 165,    // the target cannot use the move it used last twice in a row
 	Splash = 85,      // nothing happens
+	HealBlock = 236,  // the target cannot heal for five turns
 	Embargo = 232,    // the target's held and bag items do nothing for five turns
 	HealBell = 102,   // Heal Bell and Aromatherapy: the user's side loses its statuses, the bench too
 	Substitute = 79,  // a quarter of the user's maximum HP makes a substitute that takes the hits
@@ -456,6 +457,9 @@ inline constexpr std::uint32_t kImprisoning = 0x2000, kImprisonSeen = 0x40000000
 inline constexpr std::uint32_t kMagnetRisen = 0x08000000, kRooted = 0x0400;
 // Embargo's bit in the move-effect word, and its turns in the counter word, bits 19-21 (battle-moves.md, Embargo).
 inline constexpr std::uint32_t kEmbargoed = 0x04000000;
+// Heal Block's bit in the move-effect word, and the moves it bars (battle-moves-2.md, Heal Block).
+inline constexpr std::uint32_t kHealBlocked = 0x02000000;
+inline constexpr std::array<std::uint16_t, 14> kHealBarred{105, 135, 156, 208, 234, 235, 236, 256, 273, 303, 355, 361, 456, 461};
 // Camouflage's bit in the move-effect word, set with the user's new types; read by nothing known (battle-moves.md).
 inline constexpr std::uint32_t kTypeChanged = 0x10000000;
 // Miracle Eye's mark in the move-effect word (battle-moves-2.md, Miracle Eye).
@@ -551,6 +555,9 @@ inline constexpr std::uint8_t kChargeTurns = 2, kChargeFactor = 2;
 inline constexpr std::uint32_t kRiseTurn = 0x2000, kRiseTurns = 0xE000, kRiseStart = 5 * kRiseTurn;
 inline constexpr std::uint32_t kEmbargoTurn = 0x80000, kEmbargoTurns = 0x380000,
                                kEmbargoStart = 5 * kEmbargoTurn;
+// Heal Block's turns in bits 16-18 (battle-moves-2.md, Heal Block).
+inline constexpr std::uint32_t kHealBlockTurn = 0x10000, kHealBlockTurns = 0x70000,
+                               kHealBlockStart = 5 * kHealBlockTurn;
 
 // Stat stages (battle.md, Stages): 0-12, 6 neutral.
 inline constexpr std::uint8_t kMinStage = 0, kNeutralStage = 6, kMaxStage = 12;

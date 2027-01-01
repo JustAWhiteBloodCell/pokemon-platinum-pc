@@ -709,6 +709,7 @@ line being out; the foe's lines are the entry + 1 (wild) or + 2 (a trainer's):
 | roots (Ingrain) | 539, after the animation: 1908 at 37, 73 and 213, 1999 at 91, the line at 274 | | 41 |
 | a hold | 262, the move's name in buffer 1, after the move's animation (below) | | 41 |
 | a hold lets go | 265, the move's name in buffer 1 | | |
+| Heal Block wears off | 1060, its name in buffer 1 (`likely`: read, its time not recorded) | | |
 | Perish Song | 439, the count before it falls in buffer 1: 3 at the first end, and at 0 the bar and the fall | | 40 |
 | a curse | 424, after the animation: 1830 at 43, 69 and 95, the line at 168 | | 41 |
 | Leech Seed | 296, after both bars; the animation: 2003 at 43, 1956 at 185 | | the loser's at 297 from the start, then the other's |
@@ -846,6 +847,7 @@ its move comes. The first entry of each, + 1 for a wild one's, + 2 for a trainer
 | Recharges | 360 | none | 48 | the same |
 | Loafs with Truant | 832 | none | 50 (`guess`) | the same |
 | Taunted; its move is disabled | 613; 609, both with the move | none | the wait for the player | the same |
+| Heal Block bars its move | 1057, Heal Block's name in buffer 1 and the move's in 2; 1054 after a drain that it keeps from healing, its name in buffer 1 (`likely`) | none | the wait for the player | the same |
 
 The first sound of an animation comes 50 frames after the letters are out. A hit that thaws or wakes says so after its
 effectiveness line. Evidence: `tools/harness/view_battle_halts.py`, a single battle, four seeds where a draw decides; one run
@@ -893,7 +895,7 @@ and Effect Spore's sleep and paralysis. In a double battle the same lines and ti
 | The user's side, + 1 for the foes' | Light Screen 190 and Reflect 194 (in a double battle 192 and 196), with the move; Safeguard 198, Mist 271, Tailwind 1230, Lucky Chant 1241 |
 | The other side, the player's first | Toxic Spikes 1063, Stealth Rock 1077 |
 | The user, three forms | Protect and Detect 282, Endure 442, Magic Coat 571, Focus Energy 276, Substitute 348, Belly Drum 449, Destiny Bond 388, Ingrain 536, Aqua Ring 1027, Magnet Rise 1033, Charge 487, Stockpile 317 with its count, Power Swap 1015, Guard Swap 1018, Mimic 836 and Sketch 385 with the move, a heal 184 |
-| The target, three forms | Leech Seed 290, Disable 366 with the move, Encore 372, Torment 494, Taunt 500, Embargo 1135, Mean Look 408, Worry Seed 1021 with the ability |
+| The target, three forms | Leech Seed 290, Disable 366 with the move, Encore 372, Torment 494, Taunt 500, Embargo 1135, Heal Block 1051 (`likely`), Mean Look 408, Worry Seed 1021 with the ability |
 | The user, then the target, seven forms | A Ghost's Curse 417, Yawn 545, Foresight and Miracle Eye 432, Lock-On 378, Psych Up 452 |
 | The target of a hold | Bind 235, Wrap 248 and Clamp 255, then the user, seven forms; Fire Spin and Whirlpool 242, Sand Tomb 245, Magma Storm 1247, three |
 

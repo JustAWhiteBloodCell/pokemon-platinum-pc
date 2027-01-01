@@ -1096,3 +1096,39 @@ it, not even at a target already confused.
 `confirmed`: `battle_turns.py`'s `teeter-` cases (at a plain foe, Own Tempo, one confused, Safeguard and a substitute; the
 trainer's beside Tackle under flags 0x01 and 0x07): 39 cases, 156 of 156 turns the same; `battle_doubles.py`'s `teeter-`
 cases (by battler 0, by foe 1, a partner with Own Tempo, a foe down): 12 cases, 48 of 48. With the partner spared, 16.
+
+## Heal Block
+
+**Effect 236** (Heal Block 377, Psychic, status, accuracy 100), at both foes.
+
+| Point | Rule |
+|---|---|
+| Accuracy | one draw for each foe |
+| Fails | at a foe already under it, or behind a substitute |
+| Takes | sets the move-effect word's bit 0x02000000 and a count of 5 in the counter word's bits 16-18 (battler +0x8C), with no draw of its own |
+| Countdown | each turn's end takes 1 off; at 0 the bit goes, so it lasts the turn it is used and four more |
+| Moves barred | 105, 135, 156, 208, 234, 235, 236, 256, 273, 303, 355, 361, 456 and 461 (the list is `likely`; 105 is recorded) |
+| A barred move already chosen | does not happen and costs no PP |
+| A later choice | leaves the barred moves out; with nothing else it struggles |
+| Drains, Leech Seed's gain, Aqua Ring and Ingrain | heal nothing; a drain and Leech Seed still hurt. Present's heal too (`likely`, not run) |
+| AI flag 0 | -10 at a target already under it |
+| AI flag 2 | At a target seen using a move of effect 3, 8, 32, 37, 84, 132, 157, 162, 181, 214, 220, 251 or 270, or with Aqua Ring or Ingrain, or with the AI seeded (`likely`): a draw for +1 at 25. At another: a draw first, which ends it at 96 or more |
+
+`confirmed`: `battle_turns.py`'s `healblock-` and `blockseed-` cases, until the count runs out and it is used again (at a wild
+one with Recover, Absorb, Ingrain, Aqua Ring, Leech Seed, Substitute or Splash; the trainer's beside Tackle under flags 0x01
+and 0x07 at a player with Splash, Recover alone or Aqua Ring): 40 cases, 255 of 255 turns the same. `battle_doubles.py`'s
+`healblock-` cases (at both foes, at both of the player's, and with one foe behind a substitute): 9 cases, 54 of 54 turns the same.
+
+| Engine changed | Turns the same, of 227 (`healblock-`) |
+|---|---|
+| nothing barred | 189 |
+| a drain heals | 219 |
+| Aqua Ring and Ingrain heal | 152 |
+| no -10 under flag 0 | 159 |
+| no draw under flag 2 | 176 |
+| flag 2's first draw left out | 176 |
+
+With Leech Seed's gain kept, 4 of the 28 `blockseed-` turns differ and 23 more are not reached.
+
+**Not measured:** where its bar stands among Disable's and Taunt's (`guess`: after them); Baton Pass; a bag item on a
+battler under it.

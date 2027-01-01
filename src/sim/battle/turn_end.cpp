@@ -314,8 +314,9 @@ Result<void> sapped(BattleState &state, std::uint8_t b, const Data &data, Turn &
 	}
 	x.hp = static_cast<std::uint16_t>(x.hp - loss);
 	turn.sapped[b] = loss;
+	const bool blocked = (gainer.moveEffects & kHealBlocked) != 0;  // battle-moves-2.md, Heal Block
 	if (!oozes) {
-		gainer.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(gainer.hp + loss, gainer.maxHp));
+		gainer.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(gainer.hp + (blocked ? 0u : loss), gainer.maxHp));
 	} else if (gainer.ability != Ability::MagicGuard) {  // battle.md, Liquid Ooze
 		gainer.hp = static_cast<std::uint16_t>(gainer.hp - std::min(gainer.hp, loss));
 	}
@@ -382,7 +383,8 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 	for (const std::uint8_t b : bySpeed) {
 		Battler &x = state.battlers[b];
 		// Aqua Ring heals before the losses (battle-moves.md, Aqua Ring).
-		if ((x.moveEffects & kAquaRing) != 0 && x.hp > 0) {
+		const bool blocked = (x.moveEffects & kHealBlocked) != 0;  // battle-moves-2.md, Heal Block
+		if ((x.moveEffects & kAquaRing) != 0 && x.hp > 0 && !blocked) {
 			turn.ringed[b] = std::min<std::uint16_t>(std::max<std::uint16_t>(x.maxHp / kAquaRingShare, 1), x.maxHp - x.hp);
 			x.hp = static_cast<std::uint16_t>(x.hp + turn.ringed[b]);
 			if (turn.ringed[b] > 0) {
@@ -390,7 +392,7 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 			}
 		}
 		// Ingrain's roots heal next, with no draw (battle-moves.md, Ingrain).
-		if ((x.moveEffects & kRooted) != 0 && x.hp > 0) {
+		if ((x.moveEffects & kRooted) != 0 && x.hp > 0 && !blocked) {
 			const auto rooted =
 				std::min<std::uint16_t>(std::max<std::uint16_t>(x.maxHp / kIngrainShare, 1), x.maxHp - x.hp);
 			turn.ringed[b] = static_cast<std::uint16_t>(turn.ringed[b] + rooted);
@@ -563,6 +565,14 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 		Battler &x = state.battlers[b];
 		if ((x.counters & kRiseTurns) != 0 && ((x.counters -= kRiseTurn) & kRiseTurns) == 0) {
 			x.moveEffects &= ~kMagnetRisen;
+		}
+	}
+	// Heal Block's turns (battle-moves-2.md, Heal Block): at 0 its bit goes.
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		Battler &x = state.battlers[b];
+		if (x.hp > 0 && (x.counters & kHealBlockTurns) != 0 && ((x.counters -= kHealBlockTurn) & kHealBlockTurns) == 0) {
+			x.moveEffects &= ~kHealBlocked;
+			tell(turn, state, EndKind::HealBlockOver, b);
 		}
 	}
 	// Embargo's turns (battle-moves.md, Embargo): at 0 its bit goes.

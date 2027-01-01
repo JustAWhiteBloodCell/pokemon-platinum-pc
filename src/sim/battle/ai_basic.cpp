@@ -25,7 +25,7 @@ bool swapGains(const Scoring &c, std::array<Stage, 2> stages) {
 }
 
 constexpr std::uint32_t kSubstituteLowHp = 25;
-const std::array<Useless, 83> kUselessWhen{{
+const std::array<Useless, 84> kUselessWhen{{
 	// Substitute with one up, or too little HP for it (battle-moves-3.md, Substitute).
 	{Effect::Substitute, [](const Scoring &c, const Move &) { return (c.self.condition & kSubstitute) != 0; }, score::kEncored},
 	{Effect::Substitute, [](const Scoring &c, const Move &) { return hpPercent(c.self) <= kSubstituteLowHp; }},
@@ -229,6 +229,7 @@ const std::array<Useless, 83> kUselessWhen{{
 	 [](const Scoring &c, const Move &) {
 		 return c.targetSpikes == kToxicSpikesMost || c.targetReserves == 0;
 	 }},
+	{Effect::HealBlock, [](const Scoring &c, const Move &) { return (c.target.moveEffects & kHealBlocked) != 0; }},
 	// battle-moves.md, Leech Seed
 	{Effect::LeechSeed, [](const Scoring &c, const Move &) { return seedless(c.target); }},
 	// Roar and Whirlwind with no member on the target's side to come in, or at Suction Cups (battle-moves.md,

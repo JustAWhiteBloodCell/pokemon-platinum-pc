@@ -253,7 +253,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 		if (!m) {
 			return std::unexpected(m.error());
 		}
-		if (lasting.taunted && (*m)->power == 0) {
+		if ((lasting.taunted && (*m)->power == 0) || healBarred(self, self.moves[s])) {
 			c.score[s] = score::kBarred;
 			continue;
 		}

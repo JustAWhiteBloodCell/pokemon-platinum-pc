@@ -2169,6 +2169,15 @@ CASES.update({f"teeter-{name}-{k}": Case((0x76C80000 + 0x2E6F7B1 * k + 0x51F2B3 
               for i, (name, edits) in enumerate(DANCES.items()) for k in range(3)})
 CASES.update({f"late-hits-{k}": Case((0x76C90000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 4, {
 	**LONG, **LOW, **moves(0, 263, 263), **moves(2, 276, 276), **CALM_FOES, (0, STATUS): bytes([0x10, 0, 0, 0])}) for k in range(3)})
+# Heal Block (377; battle-moves-2.md, Heal Block) at both foes: by battler 0 at foes with Recover or Aqua Ring, by foe 1 at the player's two, and
+# at a foe behind a substitute.
+HURT_ALL = {(b, HP): u16(90) for b in range(4)}
+BLOCKS = {
+	"mine": {**moves(0, 377, 377), **moves(2, 150, 150), **moves(1, 105, 33), **moves(3, 392, 392), **HURT_ALL},
+	"theirs": {**moves(0, 392, 392), **moves(2, 33, 33), **moves(1, 377, 33), **moves(3, 377, 377), **HURT_ALL},
+	"decoy": {**moves(0, 377, 377), **moves(2, 150, 150), **moves(1, 164, 164), **moves(3, 33, 33), (1, 0x06): u16(300)}}
+CASES.update({f"healblock-{name}-{k}": Case((0x76CA0000 + 0x2E6F7B1 * k + 0x51F2B3 * i) & 0xFFFFFFFF, 6, {**LONG, **LOW, **edits})
+              for i, (name, edits) in enumerate(BLOCKS.items()) for k in range(3)})
 
 
 def run_case(rom: str, name: str, out: Path) -> None:

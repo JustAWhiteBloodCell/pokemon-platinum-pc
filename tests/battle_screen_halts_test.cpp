@@ -129,9 +129,15 @@ void eaten() {
 	PT_CHECK(line(kFreezeBit, false, 1) == 885 && told({{.kind = Kind::Eats, .item = 1, .calmed = true}}, false).sounds.empty());
 }
 
+// Heal Block's bar names the move after Heal Block itself.
+void healBlocked() {
+	PT_CHECK((told({{.kind = Kind::HealBlocked, .battler = 1, .move = kTackle}}).lines == std::vector<std::uint16_t>{1058}));
+}
+
 }  // namespace
 
 void halts() {
+	healBlocked();
 	eaten();
 	causes();
 	itself();

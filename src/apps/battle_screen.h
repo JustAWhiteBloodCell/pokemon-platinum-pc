@@ -140,6 +140,7 @@ struct Beat {
 	std::uint8_t stat = 0;                   // Line: when not 0, the stat this Stage is, in the buffer after those before
 	std::uint8_t other = sim::battle::kNoBattler;  // Line: whose name buffer 2 holds, if a battler's
 	std::uint8_t otherAbility = 0;           // Line: when not 0, buffer 3 holds this ability's name
+	std::uint16_t otherMove = 0;             // Line: when not 0, buffer 2 holds this move's name
 	std::uint32_t cured = 0;                 // Line: when not 0, the word for these status bits, or kCuredConfusion or
 	                                         // kCuredLove, in the buffer after those before
 	std::array<std::uint16_t, 6> stats{};    // Stats: as sim::battle::Gain has them

@@ -78,6 +78,7 @@ constexpr std::array kBegun{
 	Begun{Effect::Torment, 494, About::Target},
 	Begun{Effect::Taunt, 500, About::Target},
 	Begun{Effect::Embargo, 1135, About::Target},
+	Begun{Effect::HealBlock, 1051, About::Target},
 	Begun{Effect::MeanLook, 408, About::Target},
 	Begun{Effect::WorrySeed, 1021, About::Target, Names::Ability},
 	Begun{Effect::MiracleEye, 432, About::UserAndTarget},
@@ -103,7 +104,7 @@ constexpr std::array kHolds{
 	Hold{463, 1247},                       // Magma Storm
 };
 
-constexpr std::uint16_t kRecoils = 279, kDrained = 82, kOozed = 720, kGotFree = 459, kBlewAway = 466, kOneHit = 775, kChimes = 821, kAroma = 592, kHealBell = 215;
+constexpr std::uint16_t kRecoils = 279, kDrained = 82, kKeptFromHealing = 1054, kHealBlock = 377, kOozed = 720, kGotFree = 459, kBlewAway = 466, kOneHit = 775, kChimes = 821, kAroma = 592, kHealBell = 215;
 constexpr std::uint16_t kUproars = 308, kDestined = 478, kStoring = 332, kUnleashed = 335, kMagnitude = 448;
 // Future Sight's landing: its line, then from the letters being out its two sounds and the hit.
 constexpr std::uint16_t kTookForeseen = 475, kForeseenFirst = 1948, kForeseenSecond = 1903;
@@ -259,6 +260,11 @@ void tellBegun(const StageTeller &teller, const sim::battle::Action &action, con
 	}
 	if (action.damage != 0 && action.drained != 0) {
 		tellAbout(teller, action, kDrained, About::Target);
+	}
+	const std::uint16_t drains = data.moves[action.move].effect;
+	if (action.damage != 0 && action.drained == 0 && action.recoiled == 0 && (drains == Effect::Drain || drains == Effect::DreamEater) &&
+		(teller.who(self).moveEffects & sim::battle::kHealBlocked) != 0) {
+		say(teller, {.entry = static_cast<std::uint16_t>(kKeptFromHealing + teller.form(self)), .side = self, .move = kHealBlock});
 	}
 	if (action.damage != 0 && action.recoiled != 0) {
 		tellAbout(teller, action, action.oozed ? kOozed : kRecoils, action.oozed ? About::Nobody : About::User);

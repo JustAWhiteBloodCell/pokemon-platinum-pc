@@ -751,7 +751,7 @@ for Metronome, Copycat, Assist and Mirror Move alike: the game goes on with the 
 slots (in sg-metronome-player-1, Thrash went on without PP, where the engine chose Metronome again).
 
 **Not measured:** a called move that locks the user's later turns (refused); the extra refusals the explainer reads
-under Heal Block (105 and thirteen others), which the engine does not play; the 0xFFFE gap mark's place in the list, read but not seen to matter.
+under Heal Block (105 and thirteen others), which the engine does not bar for a called move; the 0xFFFE gap mark's place in the list, read but not seen to matter.
 
 ## Magnet Rise
 

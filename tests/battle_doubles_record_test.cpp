@@ -85,7 +85,7 @@ bool readBattler(std::istringstream &in, Battler &b) {
 		b.moveEffects = effects;
 	// The counter word, in records made since Magnet Rise: its bits 10-12 hold a counter the engine does not play.
 	if (unsigned counters = 0; in >> counters)
-		b.counters = counters & (kRiseTurns | kMimicked);
+		b.counters = counters & (kRiseTurns | kMimicked | kEmbargoTurns | kHealBlockTurns);
 	if (unsigned item = 0; in >> item)  // the held item, in records made since the berries
 		b.item = std::uint16_t(item);
 	if (unsigned friendship = 0; in >> friendship)  // in records made since Frustration

@@ -385,9 +385,35 @@ void superpower() {
 	         s.battlers[0].stages[SpDefence] == kNeutralStage);
 }
 
+// Heal Block (battle-moves-2.md, Heal Block): it marks its target for five turns, which then may not use a healing move and
+// gains nothing by a drain; a second one fails.
+void healBlock() {
+	Data d = data();
+	d.moves[kTried] = mv(Effect::HealBlock, 2, 0, raw(Type::Normal), 100);
+	d.moves[kTried].target = raw(Target::BothFoes);
+	BattleState s = wild(3);
+	s.battlers[0].moves = {kTried, 0, 0, 0};
+	constexpr std::uint16_t kRecover = 105;
+	PT_CHECK(!healBarred(s.battlers[1], kRecover));
+	Turn turn;
+	PT_CHECK(act(s, 0, Choice{0, 1}, d, {0, 1, 2, 3}, turn).has_value());
+	PT_CHECK(!turn.actions.empty() && turn.actions.back().hit);
+	PT_CHECK((s.battlers[1].moveEffects & kHealBlocked) != 0 && (s.battlers[1].counters & kHealBlockTurns) == kHealBlockStart);
+	PT_CHECK(healBarred(s.battlers[1], kRecover) && !healBarred(s.battlers[1], 45));
+	s.battlers[1].moves = {kRecover, 0, 0, 0};
+	s.battlers[1].pp = {5, 0, 0, 0};
+	PT_CHECK(struggles(s.battlers[1]));  // nothing left but what it bars
+	s.battlers[1].hp = 1;
+	PT_CHECK(drained(s.battlers[1], 40) == 0);
+	Turn again;
+	PT_CHECK(act(s, 0, Choice{0, 1}, d, {0, 1, 2, 3}, again).has_value());
+	PT_CHECK(!again.actions.empty() && !again.actions.back().hit);
+}
+
 }  // namespace
 
 void keptOffAndKindled() {
+	healBlock();
 	facades();
 	superpower();
 	captivateGuessed();

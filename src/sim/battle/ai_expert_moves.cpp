@@ -242,11 +242,29 @@ void scoreFacade(Scoring &c, std::size_t s) {
 	c.score[s] += (c.target.status & kFacadeStatuses) != 0 ? kFacadeFavour : 0;
 }
 
+// Flag 2's Heal Block (battle-moves-2.md, Heal Block): at a target seen using a move that heals, or with Aqua Ring or roots,
+// or with the AI seeded, a draw at 25 for +1; else a draw at 96 first, which ends the block if it is not below.
+constexpr std::uint8_t kBlockFirstOdds = 96, kBlockOdds = 25;
+constexpr std::array<std::uint16_t, 13> kHealingEffects{3, 8, 32, 37, 84, 132, 157, 162, 181, 214, 220, 251, 270};
+void scoreHealBlock(Scoring &c, std::size_t s) {
+	const bool seen = std::ranges::any_of(c.targetSeen, [&](std::uint16_t id) {
+		return id != 0 && id < c.data.moves.size() && std::ranges::contains(kHealingEffects, c.data.moves[id].effect);
+	});
+	const bool heals = seen || (c.target.moveEffects & (kAquaRing | kRooted)) != 0 || (c.self.moveEffects & kSeeded) != 0;
+	if (!heals && (c.rng.next() & 0xFF) >= kBlockFirstOdds) {
+		return;
+	}
+	c.chance(s, kBlockOdds, 1);
+}
+
 }  // namespace
 
 Result<void> scoreMoveBlocks(Scoring &c, std::size_t s, const Move &m) {
 	if (m.effect == Effect::DreamEater) {
 		scoreDreamEater(c, s, m);
+	}
+	if (m.effect == Effect::HealBlock) {
+		scoreHealBlock(c, s);
 	}
 	if (m.effect == Effect::Superpower) {
 		scoreSuperpower(c, s, m);

@@ -10,10 +10,10 @@ holds up.
 
 | Count | Of | Measure | Source |
 |---|---|---|---|
-| 889 | the 927 trainers | uses only played moves | `battle_turn_test` |
-| 859 | single battles | nothing refused up front (moves, held items, abilities) | `battle_turn_test` |
-| 870 | the 927 trainers | nothing refused up front, with the trainer's items and its AI under its flags too | `pt_story`'s last lines |
-| 510 | the 530 trainers the story meets | the same | `pt_story` |
+| 896 | the 927 trainers | uses only played moves | `battle_turn_test` |
+| 865 | single battles | nothing refused up front (moves, held items, abilities) | `battle_turn_test` |
+| 876 | the 927 trainers | nothing refused up front, with the trainer's items and its AI under its flags too | `pt_story`'s last lines |
+| 514 | the 530 trainers the story meets | the same | `pt_story` |
 | 110 | the story's 124 places | no trainer, wild Pokémon or script command its zones reach that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md); last counted 2027-01-01 (108 on 2026-12-23); the 14 left come after the League | `pt_story` |
 | 105 | the story's 124 places | as for 110, without the refusals met only in the zones' scripts; last moved 2026-12-14 (66af9df5), when the first measure was 99, so it is older than the 110 | `pt_story` |
 

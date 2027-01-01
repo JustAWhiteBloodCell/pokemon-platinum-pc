@@ -283,6 +283,9 @@ void laterBuffers(MessageBuffers &buffers, const Beat &line, const BattleText &t
 	if (line.otherAbility != 0) {
 		buffers[next++] = secondBuffer({.ability = line.otherAbility}, text);
 	}
+	if (line.otherMove != 0) {
+		buffers[2] = secondBuffer({.move = line.otherMove}, text);
+	}
 	if (line.cured != 0) {
 		buffers[next] = ailmentName(line.cured, text);
 	}

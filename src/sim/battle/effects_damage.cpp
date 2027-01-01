@@ -151,7 +151,9 @@ Result<void> playPresent(Context &c) {
 	a.hit = *hit;
 	if (a.hit && foe.hp < foe.maxHp) {
 		const std::uint32_t heal = std::max<std::uint32_t>(foe.maxHp / kPresentHealShare, 1);
-		foe.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(foe.hp + heal, foe.maxHp));
+		if ((foe.moveEffects & kHealBlocked) == 0) {  // battle-moves-2.md, Heal Block
+			foe.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(foe.hp + heal, foe.maxHp));
+		}
 		pass(c.state);
 	}
 	c.turn.actions.push_back(a);

@@ -124,7 +124,37 @@ bool keptAwake(const BattleState &state, const Battler &b) {
 	       std::ranges::any_of(std::span(state.battlers).first(state.count), [](const Battler &x) { return (x.condition & kUproarTurns) != 0; });
 }
 
+// Heal Block (battle-moves-2.md, Heal Block): at each foe the accuracy draw; it fails behind a substitute or at one under
+// it already, else five turns with no draw of its own.
+Result<void> playHealBlock(Context &c) {
+	BattleState &s = c.state;
+	for (const std::uint8_t target : c.speedOrder) {
+		if (!reaches(s, c.who, target, c.move)) {
+			continue;
+		}
+		Battler &foe = s.battlers[target];
+		Action a = actionOf(c, target);
+		auto hit = aimHits(c, target, c.move);
+		if (!hit) {
+			return std::unexpected(hit.error());
+		}
+		a.hit = *hit && (foe.moveEffects & kHealBlocked) == 0 && !behindSubstitute(s, c.who, target);
+		if (a.hit) {
+			foe.moveEffects |= kHealBlocked;
+			foe.counters |= kHealBlockStart;
+			a.inflicted = true;
+			pass(s);
+		}
+		c.turn.actions.push_back(a);
+	}
+	pass(s);
+	return {};
+}
+
 std::uint16_t drained(const Battler &user, std::uint16_t dealt) {
+	if ((user.moveEffects & kHealBlocked) != 0) {
+		return 0;  // battle-moves-2.md, Heal Block
+	}
 	const std::uint16_t half = std::max<std::uint16_t>(1, dealt / kDrainShare);
 	return std::min<std::uint16_t>(half, user.maxHp - user.hp);
 }

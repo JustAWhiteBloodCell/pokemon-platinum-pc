@@ -50,6 +50,7 @@ const Family kScreenFamily{.handler = playScreen, .userSide = true};
 const Family kMorningSunFamily{.handler = playMorningSun, .user = true};
 const Family kRefreshFamily{.handler = playRefresh, .user = true};
 const Family kHealBellFamily{.handler = playHealBell, .userSide = true};
+const Family kHealBlockFamily{.handler = playHealBlock, .bothFoes = true, .aimed = true};
 const Family kEmbargoFamily{.handler = playEmbargo, .chosen = true, .aimed = true};
 const Family kSubstituteFamily{.handler = playSubstitute, .user = true};
 const Family kSketchFamily{.handler = playSketch, .chosen = true, .aimed = true};
@@ -123,7 +124,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 218> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 219> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::Thief, &kThiefFamily},  // battle-moves-2.md, Thief and Covet
 	{Effect::PriorityDamage, &kDamageFamily},
@@ -288,6 +289,7 @@ const std::array<std::pair<Effect, const Family *>, 218> kFamilies{{
 	{Effect::Refresh, &kRefreshFamily},
 	{Effect::HealBell, &kHealBellFamily},
 	{Effect::Embargo, &kEmbargoFamily},
+	{Effect::HealBlock, &kHealBlockFamily},
 	{Effect::Substitute, &kSubstituteFamily},
 	{Effect::PainSplit, &kPainSplitFamily},
 	{Effect::Snore, &kSnoreFamily},
@@ -607,6 +609,11 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 	if (s.taunted[who] != 0 && m.power == 0) {
 		turn.barred[who] = true;
 		told(Halt::Kind::Taunted);
+		return false;
+	}
+	if (healBarred(self, id)) {  // battle-moves-2.md, Heal Block: its place among the bars is a guess
+		turn.barred[who] = true;
+		told(Halt::Kind::HealBlocked);
 		return false;
 	}
 	auto hurt = hurtsItself(s.rng, self, data.types);

@@ -14,7 +14,7 @@ using Kind = Turn::EndStep::Kind;
 // The first of the line's forms, the player's.
 constexpr std::uint16_t kPoisonLine = 73, kBurnLine = 95, kCurseLine = 424, kSeedLine = 296, kWeatherHurts = 285,
 						kRingLine = 1030, kWishLine = 533, kHealedLine = 184, kFullLine = 187, kRootsLine = 539,
-						kHeldLine = 262, kLetGoLine = 265, kPerishLine = 439, kUproarLine = 311, kRousedLine = 305, kSleeplessLine = 323, kKeptUpLine = 326, kCalmLine = 314, kDryGainLine = 635, kDryLossLine = 1090, kAbilityCured = 717, kDozes = 47, kStaysAwake = 329, kOozed = 720, kSuppressed = 727;
+						kHeldLine = 262, kLetGoLine = 265, kHealBlockOverLine = 1060, kHealBlock = 377, kPerishLine = 439, kUproarLine = 311, kRousedLine = 305, kSleeplessLine = 323, kKeptUpLine = 326, kCalmLine = 314, kDryGainLine = 635, kDryLossLine = 1090, kAbilityCured = 717, kDozes = 47, kStaysAwake = 329, kOozed = 720, kSuppressed = 727;
 constexpr std::uint8_t kDrySkin = std::to_underlying(sim::battle::Ability::DrySkin);
 constexpr std::uint16_t kSandstorm = 201, kHail = 258, kAquaRing = 392;  // the moves whose names the lines say
 
@@ -146,6 +146,8 @@ public:
 			hold(step);
 		} else if (step.kind == Kind::LetGo && step.move != 0) {
 			s_.beats.push_back(said(kLetGoLine, b, kStays, {.move = step.move}));
+		} else if (step.kind == Kind::HealBlockOver) {
+			s_.beats.push_back(said(kHealBlockOverLine, b, kStays, {.move = kHealBlock}));
 		} else if (step.kind == Kind::Seed) {
 			seed(step);
 		} else if (step.kind == Kind::DryGain) {

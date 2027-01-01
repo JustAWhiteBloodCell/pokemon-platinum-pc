@@ -147,9 +147,11 @@ void comeBack(Battler &battler);
 
 // The move in `data` with id `id`. Refused: 0 or an id past the data's.
 [[nodiscard]] Result<const formats::move::Move *> moveOf(const Data &data, std::uint16_t id);
-// Whether `battler` has a move in `slot` with PP left.
+// Whether Heal Block keeps the battler from using `move` (battle-moves-2.md, Heal Block).
+[[nodiscard]] bool healBarred(const Battler &battler, std::uint16_t move);
+// Whether `battler` has a move in `slot` with PP left that Heal Block does not bar.
 [[nodiscard]] bool usable(const Battler &battler, std::size_t slot);
-// Whether `battler` has no move with PP left, so that it struggles (battle-moves.md, Struggle).
+// Whether `battler` has no usable move, so that it struggles (battle-moves.md, Struggle).
 [[nodiscard]] bool struggles(const Battler &battler);
 // The move of a choice's slot: Struggle for `kStruggleSlot`.
 [[nodiscard]] std::uint16_t moveIn(const Battler &battler, std::uint8_t slot);

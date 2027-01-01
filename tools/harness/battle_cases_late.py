@@ -1,4 +1,4 @@
-"""battle_turns.py's cases of moves first met after the League: Facade, Superpower and Teeter Dance (battle-moves-2.md)."""
+"""battle_turns.py's cases of moves first met after the League: Facade, Superpower, Teeter Dance and Heal Block (battle-moves-2.md)."""
 import sys
 from pathlib import Path
 
@@ -7,7 +7,7 @@ from battle_case import ABILITY, Case, CONDITION, HP, LONG, player_move, SPEED, 
 from battle_cases_immune import foe, seed  # noqa: E402
 
 CASES: dict[str, Case] = {}
-FACADE, SUPERPOWER, TEETER, TACKLE, SPLASH, SAFEGUARD, SUBSTITUTE = 263, 276, 298, 33, 150, 219, 164
+FACADE, SUPERPOWER, TEETER, TACKLE, SPLASH, SAFEGUARD, SUBSTITUTE, HEAL_BLOCK = 263, 276, 298, 33, 150, 219, 164, 377
 OWN_TEMPO, GUTS, GHOST, FLYING = 20, 62, 7, 2
 ATTACK_STAGE, DEFENCE_STAGE = 0x18 + 1, 0x18 + 2   # 6 when unchanged
 ILL = {"well": 0, "asleep": 4, "poison": 0x08, "burn": 0x10, "paralysed": 0x40, "toxic": 0x80}
@@ -66,3 +66,27 @@ AT = {"plain": {}, "confused": {(0, CONDITION): u32(4)}, "tempo": {(0, ABILITY):
 CASES.update({f"teeter-ai-{name}-{flags}-{k}": Case(TRAINER, seed(0x62100000, i, k, flags), None, 4, {
 	**LONG, **player_move(SPLASH), **theirs(TEETER), **edits}, flags=flags)
 	for i, (name, edits) in enumerate(AT.items()) for flags in (1, 7) for k in range(3)})
+
+# Heal Block by the player, then Splash, at a wild one that heals or drains beside Tackle or alone, until the block is over and it is used
+# again: (its moves, edits). The mark and the count are in the battler's words.
+RECOVER, INGRAIN, AQUA_RING, ABSORB, LEECH_SEED = 105, 275, 392, 71, 73
+HURT = {(1, HP): u16(60)}
+BLOCKED = {"recover": ((RECOVER, TACKLE), HURT), "drain": ((ABSORB,), HURT), "roots": ((INGRAIN,), HURT), "ring": ((AQUA_RING,), HURT),
+           "seed": ((LEECH_SEED,), HURT), "decoy": ((SUBSTITUTE,), {(1, SPEED): u16(300)}), "plain": ((SPLASH,), {})}
+
+
+def four(who: int, moves: tuple[int, ...], pp: int = 20) -> dict:
+	ids = (*moves, 0, 0, 0, 0)[:4]
+	return {(who, 0x0C): b"".join(u16(m) for m in ids), (who, 0x2C): bytes([pp if m else 0 for m in ids])}
+
+
+CASES.update({f"healblock-{name}-{k}": Case(WILD, seed(0x63000000, i, k), None, 8, {
+	**LONG, **foe(), **four(0, (HEAL_BLOCK,)), **four(1, moves), **edits, (0, SPEED): u16(200)})
+	for i, (name, (moves, edits)) in enumerate(BLOCKED.items()) for k in range(2)})
+# The trainer's beside Tackle: at a plain player, one that has used Recover, one with Aqua Ring and one blocked already.
+CASES.update({f"healblock-ai-{name}-{flags}-{k}": Case(TRAINER, seed(0x63100000, i, k, flags), None, 6, {
+	**LONG, **theirs(HEAL_BLOCK), **four(0, (move,)), (0, HP): u16(90)}, flags=flags)
+	for i, (name, move) in enumerate({"plain": SPLASH, "recover": RECOVER, "ring": AQUA_RING}.items()) for flags in (1, 7) for k in range(4)})
+# A blocked one's Leech Seed on a player that is no Grass type: it saps and feeds nothing.
+CASES.update({f"blockseed-{k}": Case(WILD, seed(0x63200000, 0, k), None, 7, {
+	**LONG, **foe(), **four(0, (HEAL_BLOCK,)), **four(1, (LEECH_SEED,)), **HURT, (0, SPEED): u16(200), (0, TYPES): bytes([0, 0])}) for k in range(4)})

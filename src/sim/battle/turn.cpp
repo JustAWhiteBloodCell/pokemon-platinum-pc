@@ -178,10 +178,10 @@ Result<void> playable(const Battler &b, const Data &data, bool doubles) {
 	}
 	if ((b.moveEffects & ~(kImprisoning | kImprisonSeen | kMagnetRisen | kMudSport | kWaterSport | kAquaRing |
 	                       kRooted | kMinimized | kCharged | kSeeded | kSeeder | kInAir | kUnderground | kUnderwater |
-	                       kVanished | kDrowsy | kEmbargoed | kTypeChanged | kPerishing | kMiracleEyed)) != 0) {
+	                       kVanished | kDrowsy | kEmbargoed | kHealBlocked | kTypeChanged | kPerishing | kMiracleEyed)) != 0) {
 		return fail(std::format("battle: move effects {:#x} of species {} are not played", b.moveEffects, b.species));
 	}
-	if ((b.counters & ~(kRiseTurns | kMimicked | kEmbargoTurns)) != 0) {
+	if ((b.counters & ~(kRiseTurns | kMimicked | kEmbargoTurns | kHealBlockTurns)) != 0) {
 		return fail(std::format("battle: counters {:#x} of species {} are not played", b.counters, b.species));
 	}
 	return {};
@@ -226,6 +226,9 @@ Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice 
 	}
 	if (s.taunted[b] != 0 && move.power == 0) {
 		return fail(std::format("battle: battler {}'s move in slot {} is barred by Taunt", b, c.slot));
+	}
+	if (healBarred(self, self.moves[c.slot])) {
+		return fail(std::format("battle: battler {}'s move in slot {} is barred by Heal Block", b, c.slot));
 	}
 	if ((self.condition & kTormented) != 0 && s.used[b] != 0 && self.moves[c.slot] == s.used[b]) {
 		return fail(std::format("battle: battler {}'s move in slot {} is barred by Torment", b, c.slot));

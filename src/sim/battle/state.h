@@ -495,7 +495,7 @@ struct Halt {
 	// Dazed, InLove: told whether it then moves or not. Thaws: by the draw; Melts: by its own move. Eats: a held berry
 	// that cures it, after the action before. Soothed: its ability ends what it keeps off, then too.
 	enum class Kind : std::uint8_t {
-		Frozen, Thaws, Melts, Loafs, Recharges, Flinches, Sleeps, Wakes, Roused, Disabled, Taunted, Dazed, ClearsUp, HurtsItself, Paralysed,
+		Frozen, Thaws, Melts, Loafs, Recharges, Flinches, Sleeps, Wakes, Roused, Disabled, Taunted, HealBlocked, Dazed, ClearsUp, HurtsItself, Paralysed,
 		InLove, HeldByLove, Eats, Soothed,
 	};
 	Kind kind = Kind::Frozen;
@@ -681,7 +681,7 @@ struct Turn {
 		// Dozes: Yawn puts it to sleep; StaysAwake: its ability does not let it, Sleepless: its own uproar, KeptUp: another's; Roused: an uproar woke it. Foreseen: the turn's action `count` lands. Cured: the battler's ability ended its status, the bits `cured`.
 		enum class Kind : std::uint8_t {
 			WeatherOn, WeatherOff, Gains, Wish, Sand, Hail, DryLoss, DryGain, Ring, Roots, Berry, Seed, Poison, Burn, Curse,
-			Hold, LetGo, Perish, Over, Uproar, Foreseen, Cured, Dozes, StaysAwake, Sleepless, KeptUp, Roused,
+			Hold, LetGo, HealBlockOver, Perish, Over, Uproar, Foreseen, Cured, Dozes, StaysAwake, Sleepless, KeptUp, Roused,
 		};
 		Kind kind = Kind::WeatherOn;
 		std::uint8_t battler = 0;

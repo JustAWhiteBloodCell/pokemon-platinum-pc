@@ -19,8 +19,12 @@ using formats::move::TypeTable;
 
 }  // namespace
 
+bool healBarred(const Battler &battler, std::uint16_t move) {
+	return (battler.moveEffects & kHealBlocked) != 0 && std::ranges::contains(kHealBarred, move);
+}
+
 bool usable(const Battler &b, std::size_t slot) {
-	return b.moves[slot] != 0 && b.pp[slot] > 0;
+	return b.moves[slot] != 0 && b.pp[slot] > 0 && !healBarred(b, b.moves[slot]);
 }
 
 bool struggles(const Battler &b) {
