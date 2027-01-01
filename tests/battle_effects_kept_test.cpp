@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <optional>
+#include <utility>
 
 using namespace pt;
 using namespace pt::test::battle;
@@ -137,9 +138,62 @@ void weakBeam() {
 	}
 }
 
+// A critical hit at Battle Armor is none, its draw made; Mold Breaker reads past it; Sniper's is three times the damage.
+void criticals() {
+	const Data d = data();
+	const Move slash = mv(Effect::HighCritical, 0, 40, raw(Type::Normal), 100);
+	const Battler plain = measured();
+	Battler sniper = plain;
+	sniper.ability = raw(Ability::Sniper);
+	const auto once = damage(plain, plain, slash, d.types, false, 100), twice = damage(plain, plain, slash, d.types, true, 100);
+	PT_CHECK(once && twice && *twice == *once * 2);
+	PT_CHECK(damage(sniper, plain, slash, d.types, true, 100).value_or(0) == *once * 3);
+	PT_CHECK(damage(sniper, plain, slash, d.types, false, 100).value_or(0) == *once);
+	const auto struck = [&](Ability theirs, Ability mine, std::uint32_t seed) {
+		BattleState s = wild(seed);
+		s.battlers[0].condition = kFocused;
+		s.battlers[0].moves = {kTried, 0, 0, 0};
+		s.battlers[0].ability = raw(mine);
+		s.battlers[1].ability = raw(theirs);
+		s.battlers[1].moves = {45, 0, 0, 0};
+		s.battlers[1].hp = s.battlers[1].maxHp = 900;
+		Data with = d;
+		with.moves[kTried] = slash;
+		auto t = step(s, {.enemySlot = 0}, with);
+		PT_CHECK(t.has_value() && !t->actions.empty());
+		return std::pair{t && !t->actions.empty() && t->actions.front().critical, s.rng.state};
+	};
+	int seen = 0, lucky = 0;
+	for (std::uint32_t seed = 0; seed < 60; ++seed) {
+		const auto bare = struck({}, {}, seed), held = struck(Ability::ShellArmor, {}, seed);
+		PT_CHECK(!held.first && held.second == bare.second);
+		PT_CHECK(struck(Ability::BattleArmor, Ability::MoldBreaker, seed) == bare);
+		seen += bare.first;
+		lucky += struck({}, Ability::SuperLuck, seed).first;
+	}
+	PT_CHECK(seen > 10 && lucky > seen);  // 1 in 3, and 1 in 2
+}
+
+// Liquid Ooze hurts who drains it by what it would have fed them, Leech Seed's too, and not one with Magic Guard.
+void oozes() {
+	const Move absorb = mv(Effect::Drain, 1, 60, raw(Type::Normal), 100);
+	const auto hurt = tried(absorb, raw(Type::Normal), Ability::LiquidOoze);
+	PT_CHECK(hurt && hurt->action().oozed && hurt->action().damage > 1 && hurt->action().drained == 0);
+	PT_CHECK(hurt && hurt->action().recoiled == hurt->action().damage / 2 && hurt->state.battlers[0].hp == 200 - hurt->action().recoiled);
+	const auto guarded = tried(absorb, raw(Type::Normal), Ability::LiquidOoze, Ability::MagicGuard);
+	PT_CHECK(guarded && !guarded->action().oozed && guarded->state.battlers[0].hp == 200);
+	const Move seed = mv(Effect::LeechSeed, 2, 0, raw(Type::Grass), 100);
+	const auto fed = tried(seed, raw(Type::Normal), Ability::LiquidOoze);
+	PT_CHECK(fed && fed->state.battlers[1].hp == 175 && fed->state.battlers[0].hp == 175 && fed->turn.ends.back().oozed);
+	const auto spared = tried(seed, raw(Type::Normal), Ability::LiquidOoze, Ability::MagicGuard);
+	PT_CHECK(spared && spared->state.battlers[1].hp == 175 && spared->state.battlers[0].hp == 200);
+}
+
 }  // namespace
 
 void keptOffAndKindled() {
+	criticals();
+	oozes();
 	statusesKeptOff();
 	knockOuts();
 	kindled();

@@ -14,7 +14,7 @@ using Kind = Turn::EndStep::Kind;
 // The first of the line's forms, the player's.
 constexpr std::uint16_t kPoisonLine = 73, kBurnLine = 95, kCurseLine = 424, kSeedLine = 296, kWeatherHurts = 285,
 						kRingLine = 1030, kWishLine = 533, kHealedLine = 184, kFullLine = 187, kRootsLine = 539,
-						kHeldLine = 262, kLetGoLine = 265, kPerishLine = 439, kUproarLine = 311, kCalmLine = 314, kDryGainLine = 635, kDryLossLine = 1090, kAbilityCured = 717, kDozes = 47, kStaysAwake = 329;
+						kHeldLine = 262, kLetGoLine = 265, kPerishLine = 439, kUproarLine = 311, kCalmLine = 314, kDryGainLine = 635, kDryLossLine = 1090, kAbilityCured = 717, kDozes = 47, kStaysAwake = 329, kOozed = 720, kSuppressed = 727;
 constexpr std::uint8_t kDrySkin = std::to_underlying(sim::battle::Ability::DrySkin);
 constexpr std::uint16_t kSandstorm = 201, kHail = 258, kAquaRing = 392;  // the moves whose names the lines say
 
@@ -167,6 +167,9 @@ public:
 				{.entry = static_cast<std::uint16_t>((awake ? kStaysAwake : kDozes) + s_.form(b)), .side = b,
 				 .ability = awake ? s_.who(b).ability : std::uint8_t{0}});
 		}
+		if (step.kind == Kind::Seed && step.oozed && step.gainerHp == 0) {
+			fall(step.gainer);
+		}
 		if (step.hp == 0) {
 			fall(b);
 		}
@@ -279,7 +282,16 @@ private:
 			drain(step.gainer, step.gainerHp);
 		}
 		s_.beats.push_back(wait(kSeedLineAfter));
-		s_.beats.push_back(said(kSeedLine, step.battler, pacing_.hold));
+		if (!step.oozed || step.gainer >= s_.hp.size()) {
+			s_.beats.push_back(said(kSeedLine, step.battler, pacing_.hold));
+			return;
+		}
+		const StageTeller teller{.beats = s_.beats, .text = text_, .pacing = pacing_, .who = s_.who, .form = s_.form, .trainer = {}};
+		say(teller, {.entry = kOozed, .side = step.gainer});
+		if (const std::uint8_t ability = s_.who(step.gainer).ability; ability == std::to_underlying(sim::battle::Ability::MagicGuard)) {
+			say(teller, {.entry = static_cast<std::uint16_t>(kSuppressed + pairForm(s_.form(step.gainer), s_.form(step.battler))),
+						 .side = step.gainer, .ability = ability, .other = step.battler, .otherAbility = s_.who(step.battler).ability});
+		}
 	}
 	void fall(std::uint8_t b) {
 		s_.beats.push_back(wait(kFallAfterBar));

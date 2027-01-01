@@ -144,6 +144,7 @@ void costs() {
 	PT_CHECK(recoil.lines == Lines{279} && recoil.drains == less(-3));
 	const Told drain = told(Effect::Drain, 0, {.damage = 4, .drained = 2});
 	PT_CHECK(drain.lines == Lines{83} && drain.drains == less(2));
+	PT_CHECK(told(Effect::Drain, 0, {.damage = 4, .recoiled = 2, .oozed = true}).lines == Lines{720});
 	const Told heal = told(Effect::Recover, 0, {.drained = 2});
 	PT_CHECK(heal.lines == Lines{184} && heal.drains == less(2));
 	// A Ghost's Curse has its line, another's none.

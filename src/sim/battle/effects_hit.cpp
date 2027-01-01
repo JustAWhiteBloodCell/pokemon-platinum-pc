@@ -123,20 +123,18 @@ Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m) {
 
 // The damage hook's critical hit: the draw at the stage of Focus Energy and the move, which Lucky Chant on
 // the target's side ignores (battle.md, Critical hits; battle-moves-2.md, Focus Energy; Slash; Lucky Chant). A
-// move of effect 43 adds its stage again at each target after the first (`reached`). Super Luck, Sniper,
-// Battle Armor and Shell Armor are refused.
+// move of effect 43 adds its stage again at each target after the first (`reached`). Super Luck adds
+// one; Battle Armor and Shell Armor on the target stop the hit after its draw, and Mold Breaker reads past them.
 Result<bool> criticalHit(BattleState &s, std::uint8_t who, std::uint8_t target, const Move &move,
                          std::uint8_t reached) {
 	const auto by = static_cast<Ability>(s.battlers[who].ability), at = static_cast<Ability>(s.battlers[target].ability);
-	if (by == Ability::SuperLuck || by == Ability::Sniper || at == Ability::BattleArmor || at == Ability::ShellArmor) {
-		return fail("battle: a critical hit with Super Luck or Sniper, or at Battle Armor or Shell Armor, is not measured");
-	}
+	const bool armoured = (at == Ability::BattleArmor || at == Ability::ShellArmor) && by != Ability::MoldBreaker;
 	const bool focused = (s.battlers[who].condition & kFocused) != 0;
-	const std::size_t stage = (focused ? kFocusedCriticalStages : 0u) +
+	const std::size_t stage = (focused ? kFocusedCriticalStages : 0u) + (by == Ability::SuperLuck ? kLuckyCriticalStages : 0u) +
 	                          (move.effect == Effect::HighCritical ? kHighCriticalStages * (reached + 1u) : 0u) +
 	                          (move.effect == Effect::CrossPoison ? kHighCriticalStages : 0u);
 	const std::uint32_t odds = kCriticalOdds[std::min(stage, kCriticalOdds.size() - 1)];
-	return s.rng.next() % odds == 0 && s.chant[target % 2] == 0;
+	return s.rng.next() % odds == 0 && s.chant[target % 2] == 0 && !armoured;
 }
 
 std::uint8_t randomFactor(BattleState &s) {
@@ -261,7 +259,11 @@ Result<void> drainAfter(Context &c, std::uint8_t target, Action &a) {
 		return {};
 	}
 	if (c.state.battlers[target].ability == Ability::LiquidOoze) {
-		return fail("battle: a drain move on a battler with Liquid Ooze is not measured");
+		// It hurts the user by as much as it would have fed it (battle.md, Liquid Ooze).
+		a.oozed = self.ability != Ability::MagicGuard;
+		a.recoiled = !a.oozed ? std::uint16_t{0} : std::min(std::max<std::uint16_t>(1, a.damage / kDrainShare), self.hp);
+		self.hp = static_cast<std::uint16_t>(self.hp - a.recoiled);
+		return {};
 	}
 	a.drained = drained(self, a.damage);
 	self.hp = static_cast<std::uint16_t>(self.hp + a.drained);

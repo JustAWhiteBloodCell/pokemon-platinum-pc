@@ -558,7 +558,7 @@ inline constexpr std::uint32_t kPercent = 100;       // a chance or an accuracy:
 // A critical hit's odds by its stage, 1 in each (battle.md, Critical hits): stage 0 for a plain move, +2 under Focus
 // Energy, +1 for a move of effect 43; past the last row, the last.
 inline constexpr std::array<std::uint32_t, 5> kCriticalOdds{16, 8, 4, 3, 2};
-inline constexpr std::uint8_t kFocusedCriticalStages = 2, kHighCriticalStages = 1;
+inline constexpr std::uint8_t kFocusedCriticalStages = 2, kHighCriticalStages = 1, kLuckyCriticalStages = 1;
 inline constexpr std::uint32_t kRandomSpan = 16;     // the random factor: 100 - draw % 16, so 85-100
 inline constexpr std::uint8_t kRandomTop = 100, kRandomBottom = kRandomTop - kRandomSpan + 1;
 inline constexpr std::uint32_t kFullParalysisOdds = 4;  // 1 in 4 (battle.md, Paralysis)
@@ -580,7 +580,7 @@ inline constexpr std::uint32_t kLevelScale = 2, kLevelShare = 5, kLevelBase = 2,
 inline constexpr std::uint32_t kBeatUpPower = 10, kBeatUpShare = kFormulaDivisor, kBeatUpLeast = kFormulaBase;
 inline constexpr std::size_t kBaseAttack = 1, kBaseDefence = 2;  // species.md, Personal records: base stats
 inline constexpr std::uint64_t kBoostTenths = 15, kRecklessTenths = 12, kAdaptabilityFactor = 2;  // battle.md, Abilities
-inline constexpr std::uint64_t kBurnShare = 2, kSpreadTop = 3, kSpreadShare = 4, kCriticalFactor = 2;
+inline constexpr std::uint64_t kBurnShare = 2, kSpreadTop = 3, kSpreadShare = 4, kCriticalFactor = 2, kSniperFactor = 3;
 inline constexpr std::uint32_t kParalysedSpeedShare = 4, kPinchShare = 3;
 
 // Shares of HP, as divisors: a hold's loss and poison's or a burn's of the maximum, a drain's and recoil's of the

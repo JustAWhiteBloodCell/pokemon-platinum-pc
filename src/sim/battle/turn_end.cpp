@@ -306,11 +306,7 @@ Result<void> sapped(BattleState &state, std::uint8_t b, const Data &data, Turn &
 		return {};
 	}
 	Battler &gainer = state.battlers[seeder];
-	if (x.ability == Ability::LiquidOoze) {
-		if (auto r = unmeasured(data, "battle: Leech Seed at Liquid Ooze is not measured"); !r) {
-			return r;
-		}
-	}
+	const bool oozes = x.ability == Ability::LiquidOoze;
 	const auto loss = static_cast<std::uint16_t>(std::min<int>(std::max(x.maxHp / kSeedShare, 1), x.hp));
 	if (loss == x.hp && state.count != kSides) {
 		if (auto r = unmeasured(data,
@@ -320,9 +316,16 @@ Result<void> sapped(BattleState &state, std::uint8_t b, const Data &data, Turn &
 	}
 	x.hp = static_cast<std::uint16_t>(x.hp - loss);
 	turn.sapped[b] = loss;
-	gainer.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(gainer.hp + loss, gainer.maxHp));
-	turn.ends.push_back({.kind = EndKind::Seed, .battler = b, .hp = x.hp, .gainer = seeder, .gainerHp = gainer.hp});
-	return knockedOut(state, b, data, turn);
+	if (!oozes) {
+		gainer.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(gainer.hp + loss, gainer.maxHp));
+	} else if (gainer.ability != Ability::MagicGuard) {  // battle.md, Liquid Ooze
+		gainer.hp = static_cast<std::uint16_t>(gainer.hp - std::min(gainer.hp, loss));
+	}
+	turn.ends.push_back({.kind = EndKind::Seed, .battler = b, .hp = x.hp, .gainer = seeder, .gainerHp = gainer.hp, .oozed = oozes});
+	if (auto r = knockedOut(state, b, data, turn); !r) {
+		return r;
+	}
+	return knockedOut(state, seeder, data, turn);
 }
 
 // A single battle's fallen foe gives its experience at once, before the steps still to come (battle.md, The order at the

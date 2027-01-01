@@ -489,7 +489,7 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 	}
 	x += kFormulaBase;
 	if (critical) {
-		x *= kCriticalFactor;
+		x *= attacker.ability == Ability::Sniper ? kSniperFactor : kCriticalFactor;  // battle.md, Sniper
 	}
 	return x;
 }

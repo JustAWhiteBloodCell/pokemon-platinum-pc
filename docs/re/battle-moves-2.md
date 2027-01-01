@@ -406,7 +406,7 @@ The explainer read the test as the AI's own status with -1 on a failed draw
 | with no drain | 130 of 146 | 54 of 72 |
 | hitting a target that is awake | 160 of 165 | 54 of 72 |
 
-**Not measured, refused by the engine:** Liquid Ooze, as for Absorb; the AI at a type it cannot touch,
+**Not measured, refused by the engine:** the AI at a type it cannot touch,
 and under flags past 0, 1, 2 and 7.
 
 ## Perish Song: both faint
@@ -824,14 +824,14 @@ The stage (command 38, 0x0225AEE4):
 
 | Part | Value |
 |---|---|
-| Sum | a move field (ctx+0x214C), plus Focus Energy's 2, plus (refused by the engine) Super Luck, Scope Lens or Razor Claw, and the Stick and Lucky Punch |
+| Sum | a move field (ctx+0x214C), plus Focus Energy's 2, plus Super Luck's 1, plus (refused by the engine) Scope Lens or Razor Claw, and the Stick and Lucky Punch |
 | Limit | at most 4 |
 | Odds | from the table at 0x0226EBA0: 1 in 16, 8, 4, 3, 2 |
 | Effect 43 | adds 1 to the move field each time its script runs |
 | The field's clear | only at the end of the action |
 
 So a move that reaches two foes has stage 1 at the first and stage 2 at the second (Razor Leaf: 1 in 8, then 1 in 4).
-Battle Armor and Shell Armor on the target, and Sniper on the user, are refused.
+Battle Armor, Shell Armor, Sniper and Super Luck: [battle.md](battle.md#critical-hits-and-abilities).
 
 `confirmed`: `battle_doubles.py`'s keen cases, Razor Leaf and Slash for the player battlers against Tackle and Growl or
 Leer, Karate Chop and Slash for Magnemite and Ralts, eight turns at 300 HP: 12 cases, 96 of 96 turns the same, 36
@@ -851,8 +851,7 @@ draws there were 12 mod 16.
 Barry's Heracross, flags 0x07, with Night Slash against Glameow takes its two draws before flag 7's, and the turns
 replay with them; without the term, the partner's choice and the foes' targets differ.
 
-**Not measured:** a third target (the explainer reads stage 3); Super Luck, Sniper, Battle Armor, Shell Armor and the
-items, refused.
+**Not measured:** a third target (the explainer reads stage 3); the items, refused.
 
 ## Cross Poison
 

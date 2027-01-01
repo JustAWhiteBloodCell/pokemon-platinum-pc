@@ -103,7 +103,7 @@ constexpr std::array kHolds{
 	Hold{463, 1247},                       // Magma Storm
 };
 
-constexpr std::uint16_t kRecoils = 279, kDrained = 82, kOneHit = 775, kChimes = 821, kAroma = 592, kHealBell = 215;
+constexpr std::uint16_t kRecoils = 279, kDrained = 82, kOozed = 720, kOneHit = 775, kChimes = 821, kAroma = 592, kHealBell = 215;
 constexpr std::uint16_t kUproars = 308, kDestined = 478, kStoring = 332, kUnleashed = 335, kMagnitude = 448;
 // Future Sight's landing: its line, then from the letters being out its two sounds and the hit.
 constexpr std::uint16_t kTookForeseen = 475, kForeseenFirst = 1948, kForeseenSecond = 1903;
@@ -261,7 +261,7 @@ void tellBegun(const StageTeller &teller, const sim::battle::Action &action, con
 		tellAbout(teller, action, kDrained, About::Target);
 	}
 	if (action.damage != 0 && action.recoiled != 0) {
-		tellAbout(teller, action, kRecoils, About::User);
+		tellAbout(teller, action, action.oozed ? kOozed : kRecoils, action.oozed ? About::Nobody : About::User);
 	}
 	if (action.holds) {
 		if (const auto *hold = std::ranges::find(kHolds, action.move, &Hold::move); hold != kHolds.end()) {

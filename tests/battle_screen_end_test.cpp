@@ -62,6 +62,10 @@ void losses() {
 	turn.ends = {{.kind = Step::Kind::Cured, .battler = 1, .hp = 15, .cured = sim::battle::kPoisoned}};
 	const auto cured = ended(state, turn, state).beats;
 	PT_CHECK(shownOf(cured) == (Shown{{K::Line, 718}}) && cured.front().cured == sim::battle::kPoisoned);
+	// Leech Seed at Liquid Ooze hurts who it would feed.
+	turn.ends = {{.kind = Step::Kind::Seed, .battler = 1, .hp = 13, .gainer = 0, .gainerHp = 20, .oozed = true}};
+	const auto oozed = shownOf(ended(state, turn, state).beats);
+	PT_CHECK(std::ranges::contains(oozed, std::pair{K::Line, std::uint32_t{720}}) && !std::ranges::contains(oozed, std::pair{K::Line, std::uint32_t{297}}));
 	// Yawn's sleep as it comes, or what keeps it off.
 	turn.ends = {{.kind = Step::Kind::Dozes, .battler = 0, .hp = 23}, {.kind = Step::Kind::StaysAwake, .battler = 1, .hp = 15}};
 	PT_CHECK(shownOf(ended(state, turn, state).beats) == (Shown{{K::Line, 47}, {K::Line, 330}}));

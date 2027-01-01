@@ -3090,7 +3090,7 @@ turns at 999 HP: 72 of 72 turns the same.
 | a seeded target seeded again | 50 |
 | without flag 0's tests | 68 |
 
-**Not measured:** a seeded battler that faints from the loss, and Liquid Ooze (both refused); Magic Guard on either
+**Not measured:** a seeded battler that faints from the loss in a double battle (refused); Liquid Ooze there; Magic Guard on either
 side (refused for the AI); Big Root and Heal Block; the seeder switched out
 (`guess`: whoever stands in its slot gains); Baton Pass; flag 2's block (refused).
 

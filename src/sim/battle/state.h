@@ -460,7 +460,8 @@ struct Action {
 	bool raisedSelf = false;       // the move's chance raised the user's five stats
 	bool inflicted = false;        // a status move put the target to sleep, kParalysed or confused it
 	std::uint8_t strikes = 0;      // the strikes that landed, for a multi-hit move
-	std::uint16_t recoiled = 0;    // HP the user lost to recoil, or paid for Curse, Substitute or Belly Drum
+	std::uint16_t recoiled = 0;    // HP the user lost to recoil or Liquid Ooze, or paid for Curse, Substitute or Belly Drum
+	bool oozed = false;            // it drained a battler with Liquid Ooze
 	std::uint16_t absorbed = 0;    // HP the target regained by Water Absorb or Volt Absorb (battle.md)
 	std::vector<StageNote> stages{};  // in order
 	Outcome outcome = Outcome::Lands;
@@ -679,12 +680,13 @@ struct Turn {
 		std::uint8_t battler = 0;
 		std::uint16_t hp = 0;                 // the battler's after it
 		std::uint16_t maxHp = 0;              // Gains: the battler's
-		std::uint8_t gainer = kNoBattler;     // Seed: who it feeds
+		std::uint8_t gainer = kNoBattler;     // Seed: who it feeds, or hurts if `oozed`
 		std::uint16_t gainerHp = 0;           // and their HP after it
 		std::uint8_t weather = 0;             // WeatherOn, WeatherOff: a Weather
 		std::uint16_t move = 0;               // Hold, LetGo: the move that holds; Over
 		std::uint8_t count = 0;               // Perish: before it falls; Uproar; Foreseen
 		std::uint32_t cured = 0;
+		bool oozed = false;                   // Seed: at Liquid Ooze
 		bool operator==(const EndStep &) const = default;
 	};
 	std::vector<EndStep> ends{};

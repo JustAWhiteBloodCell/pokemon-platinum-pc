@@ -642,7 +642,7 @@ the same draws, and no draw of its own.
 | A miss | nothing | `confirmed` in the cases' misses |
 
 The explainer reads the same (drain answer), and Liquid Ooze (64) on the target as hurting the user by the same
-amount, Big Root as raising the heal and Heal Block as stopping it (`likely`).
+amount, Big Root as raising the heal and Heal Block as stopping it (`likely`). Liquid Ooze: below, under Abilities.
 
 **Pinch abilities.** Overgrow (65) raises a Grass move's power by half when its user has a third of its maximum HP or
 less (power x 15 / 10, before the formula). `confirmed`: the player's Turtwig at 60 of 200 HP; without the boost all
@@ -664,7 +664,7 @@ played the same way, `guess` (no case uses them).
 | `battle_turns.py` drain | the player's Absorb at 60 of 200 HP against a Starly of special defence 5; the same against a Starly of 1 HP, knocked out; the Starly's Absorb beside Tackle; and the trainer's | 24 | 150, 71 drains |
 | `battle_doubles.py` drain | Absorb for both player battlers at 60 HP, and for both foes beside Tackle | 12 | 96 of 96 |
 
-**Not measured, refused by the engine:** Liquid Ooze on the target. Held items (Big Root) are refused everywhere; Heal
+**Not measured:** Held items (Big Root) are refused everywhere; Heal
 Block and substitutes are not played.
 
 ## Sleep and Thunder Wave
@@ -3532,6 +3532,34 @@ ability, for a Poison and a Ground type, and in eight cases with Mold Breaker.
 | a pass after Swagger's rise at Own Tempo | the 3 of Swagger there |
 
 Not run: Leaf Guard in sun, a double battle, an ability gained with the status already there (the engine ends it then too, `likely`), and Oblivious at Captivate by a user of the same gender.
+
+### Liquid Ooze
+
+**Liquid Ooze** (64): who drains its holder loses the HP it would have gained.
+
+| Case | Result | Line |
+|---|---|---|
+| Absorb and the like | the user loses half the HP the target lost, at least 1, and can fall by it | 720 |
+| Leech Seed at the turn's end | the seeder loses what the holder lost, and can fall by it | 720 in place of 296 |
+| The one who drains has Magic Guard | it loses nothing and gains nothing | none for a move; 720, then 727 with both abilities, for Leech Seed |
+| The one who drains has Mold Breaker | the same as without it | 720 |
+
+`confirmed`: the barred-ooze cases, the player's Absorb and Leech Seed at a wild Starly with it: 19 cases, 49 of 49 turns the same. Healing the user instead,
+11 differ; Leech Seed healing instead, 8; Magic Guard not read, 6.
+
+Not run: Dream Eater (`likely` the same), and a double battle.
+
+### Critical hits and abilities
+
+| Ability | What it does |
+|---|---|
+| Super Luck (105) | the user's critical stage is one higher |
+| Sniper (97) | the user's critical hit is three times the damage in place of twice |
+| Battle Armor (4), Shell Armor (75) | no critical hit at their holder, the draw made; Mold Breaker reads past them |
+
+`confirmed`: the barred-critical cases, Slash for the player, under Focus Energy but in the plain Super Luck ones, and for a wild
+Starly with Sniper: 24 cases, 144 of 144 turns the same. Without the stage 4 differ; with twice, 5; with the armour not read, 6; with
+Mold Breaker not reading past it, 2.
 
 ### Magic Guard
 
