@@ -254,6 +254,11 @@ void animationSounds() {
 	auto call = anim::soundsOf(words({10, 2, 4, 65, 9, -117, 100, 66, 0, 11}), true);
 	PT_CHECK((call && call->size() == 2 && (*call)[0] == anim::Sound{0, Kind::Cry, 0, 9, 117, 100, {}} &&
 			  (*call)[1].kind == Kind::CryWait));
+	// The same walk as steps, each with its word: a loop played out, and a block as a step of its own.
+	auto steps = anim::stepsOf(words({2, 2, 0, 1, 3, 46, 0, 1, 17, 55, 2, 7, -8, 4}));
+	PT_CHECK((steps && *steps == std::vector<anim::Step>{{2, {2}, 0}, {0, {1}, 2}, {3, {}, 4}, {0, {1}, 2}, {3, {}, 4},
+														 {46, {0, 1, 17}, 5}, {55, {2, 7, -8}, 9}, {4, {}, 13}}));
+	PT_CHECK(!anim::stepsOf(words({46, 0, 1, 17, 55, 9, 7, 4})) && !anim::stepsOf(words({46, 0, 1})));
 	// 25 again and again, 26 later, 24 with its pan moving, and 44 (tools/harness/audio_move_sounds.py).
 	auto again = anim::soundsOf(words({25, 1979, 117, 8, 3, 26, 1905, 117, 3, 44, 2120, 4}), false);
 	PT_CHECK((again && *again == std::vector<anim::Sound>{{0, Kind::Stop, 2120, 0, 0, 0, {}},

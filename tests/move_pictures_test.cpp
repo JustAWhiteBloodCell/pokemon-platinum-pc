@@ -1,0 +1,225 @@
+// The pictures of the move animations (docs/design/move-pictures.md) on scripts and an effect made here: a slide, a shake,
+// a tint, the background, particles and the waits between them. With PT_ROM, every move's script is read and those drawn
+// whole are played to their end; into PT_MOVE_PICTURES, the frames of the moves of PT_MOVES as PPMs.
+#include <algorithm>
+#include <array>
+#include <cstdio>
+#include <cstdlib>
+#include <format>
+#include <fstream>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "apps/move_pictures.h"
+#include "formats/move_animation.h"
+#include "fs/tree.h"
+#include "rom/rom.h"
+#include "rom_fixture.h"
+
+using namespace pt;
+using apps::MovePictures;
+using formats::move_animation::Step;
+namespace particles = formats::particles;
+
+namespace {
+
+constexpr int kTick = 2;  // frames
+constexpr std::size_t kMoves = 468;
+// Frames from the script's start to its end in the game: each command's word timed by tools/harness/move_pictures.py.
+constexpr std::array<std::pair<std::size_t, int>, 5> kInGame{{{33, 52}, {43, 76}, {52, 52}, {84, 118}, {123, 100}}};
+constexpr int kLongest = 1200;	// frames: no script of a move drawn whole takes more
+
+void frames(MovePictures &p, int count) {
+	for (int k = 0; k < count; ++k) {
+		p.frame();
+	}
+}
+
+void slides() {
+	// As Tackle: 4 passes by (14, -8), a wait, and back.
+	const std::vector<Step> script{{45, {57, 4, 4, 14, -8, 258}}, {1, {}}, {45, {57, 4, 4, -14, 8, 258}}, {1, {}}, {4, {}}};
+	PT_CHECK(MovePictures::whole(script));
+	MovePictures p(script, {}, {});
+	frames(p, 2 * kTick);
+	PT_CHECK(p.moved(0) == (std::array{0, 0}));	 // its first pass moves nothing
+	frames(p, 2 * kTick);
+	PT_CHECK(p.moved(0) == (std::array{7, -4}) && p.moved(1) == (std::array{0, 0}));
+	frames(p, 2 * kTick);
+	PT_CHECK(p.moved(0) == (std::array{14, -8}) && !p.ended());
+	frames(p, 7 * kTick);
+	PT_CHECK(p.moved(0) == (std::array{0, 0}) && p.ended());
+
+	MovePictures foe(script, {}, {.attacker = 1, .target = 0});
+	frames(foe, 6 * kTick);
+	PT_CHECK(foe.moved(1) == (std::array{-14, -8}));
+}
+
+void shakesAndTints() {
+	const std::vector<Step> shake{{45, {36, 5, 1, 0, 1, 2, 264}}, {1, {}}, {4, {}}};
+	MovePictures p(shake, {}, {});
+	frames(p, 4 * kTick);  // three passes before it shows
+	std::vector<std::int32_t> places;
+	for (int k = 0; k < 8; ++k) {
+		frames(p, kTick);
+		places.push_back(p.moved(1)[0]);
+	}
+	PT_CHECK(places == (std::vector<std::int32_t>{1, 0, -1, 0, 1, 0, -1, 0}));
+
+	const std::vector<Step> tint{{45, {34, 6, 8, 0, 1, 31, 10, 0}}, {1, {}}, {4, {}}};
+	MovePictures t(tint, {}, {});
+	frames(t, 4 * kTick);
+	PT_CHECK(t.tint(1).strength == 0);
+	frames(t, 10 * kTick);
+	PT_CHECK(t.tint(1) == (apps::MoveTint{31, 10}) && t.tint(0).strength == 0);
+	frames(t, 2 * kTick);
+	PT_CHECK(t.tint(1).strength == 10);	 // its peak stays two passes more
+	frames(t, 11 * kTick);
+	PT_CHECK(t.tint(1).strength == 0 && t.ended());
+
+	const std::vector<Step> dark{{45, {33, 5, 0, 1, 0, 12, 0}}, {1, {}}, {45, {33, 5, 0, 1, 12, 0, 0}}, {1, {}}, {4, {}}};
+	MovePictures d(dark, {}, {});
+	frames(d, 13 * kTick);
+	PT_CHECK(d.backdrop().strength == 12);
+	frames(d, 14 * kTick);
+	PT_CHECK(d.backdrop().strength == 0 && d.ended());
+}
+
+// An effect of one white dot, born on each of three steps and living for four, that goes up.
+particles::Effect dot() {
+	particles::Emitter e;
+	e.burst = particles::kOne;
+	e.emits = 3;
+	e.life = 4;
+	e.axis = particles::Axis::Y;
+	e.axisSpeed = 172;
+	e.size = 2 * 172;
+	e.widthRatio = particles::kOne;
+	e.colour = 0x7FFF;
+	e.alpha = 31;
+	e.air = 128;
+	e.endsItself = true;
+	return {{e}, {{{1, 1, {255, 255, 255, 255}}, {}}}};
+}
+
+void emitters() {
+	const MovePictures::Files files{{63, std::make_shared<particles::Effect>(dot())}};
+	const std::vector<Step> script{{51, {0, 63}}, {46, {0, 0, 4}}, {50, {}}, {53, {0}}, {4, {}}};
+	PT_CHECK(MovePictures::whole(script) && MovePictures::filesOf(script) == std::vector<std::uint32_t>{63});
+	MovePictures p(script, files, {});
+	frames(p, 4 * kTick);
+	formats::Image out{256, 192, std::vector<std::uint8_t>(256 * 192 * 4)};
+	p.draw(out);
+	const auto at = [&](std::size_t x, std::size_t y) { return out.rgba[(y * 256 + x) * 4]; };
+	PT_CHECK(at(187, 77) == 255 && at(10, 10) == 0);  // the foe's place
+	frames(p, 10 * kTick);
+	PT_CHECK(p.ended());
+
+	MovePictures without(script, {}, {});  // a file that did not load: the script still ends
+	frames(without, 2 * kTick);
+	PT_CHECK(without.ended());
+	MovePictures wrong({{51, {0, 63}}, {46, {0, 9, 4}}, {50, {}}, {4, {}}}, files, {});	 // no emitter 9
+	frames(wrong, 2 * kTick);
+	PT_CHECK(wrong.ended());
+}
+
+void notWhole() {
+	PT_CHECK(!MovePictures::whole(std::vector<Step>{{47, {0, 0, 0, 4}}, {4, {}}}));
+	PT_CHECK(!MovePictures::whole(std::vector<Step>{{45, {52, 3, 0, 0, 0}}, {4, {}}}));
+	PT_CHECK(!MovePictures::whole(std::vector<Step>{{45, {57, 1, 4}}, {4, {}}}));
+	PT_CHECK(!MovePictures::whole(std::vector<Step>{{46, {0, 0, 17}}, {4, {}}}));					  // no block
+	PT_CHECK(!MovePictures::whole(std::vector<Step>{{46, {0, 0, 17}}, {55, {6, 0, 2, 2, 1, 0, 0}}}));  // a direction
+}
+
+void keep(const std::string &folder, std::size_t move, int frame, const MovePictures &p) {
+	formats::Image out{256, 192, std::vector<std::uint8_t>(256 * 192 * 4, 96)};
+	p.draw(out);
+	std::ofstream file(std::format("{}/o{}-{:04}.ppm", folder, move, frame), std::ios::binary);
+	file << "P6 256 192 255\n";
+	for (std::size_t k = 0; k < out.rgba.size(); k += 4) {
+		file.write(reinterpret_cast<const char *>(&out.rgba[k]), 3);
+	}
+}
+
+void playersRom() {
+	const char *path = std::getenv("PT_ROM");
+	if (path == nullptr) {
+		return;
+	}
+	const auto image = rom::Image::load(path);
+	PT_CHECK(image.has_value());
+	if (!image) {
+		return;
+	}
+	const fs::Tree tree(*image);
+	auto scripts = tree.archive(formats::move_animation::kArchive);
+	auto effects = tree.archive(particles::kMoveArchive);
+	PT_CHECK(scripts && effects);
+	if (!scripts || !effects) {
+		return;
+	}
+	std::vector<std::size_t> kept;
+	const char *folder = std::getenv("PT_MOVE_PICTURES"), *moves = std::getenv("PT_MOVES");
+	std::istringstream named(moves != nullptr ? moves : "");
+	for (std::size_t move = 0; named >> move;) {
+		kept.push_back(move);
+	}
+	std::size_t whole = 0;
+	for (std::size_t move = 1; move < kMoves; ++move) {
+		const auto script = scripts->member(move);
+		const auto steps = script ? formats::move_animation::stepsOf(*script) : std::unexpected(script.error());
+		PT_CHECK(steps.has_value());
+		if (!steps || !MovePictures::whole(*steps)) {
+			continue;
+		}
+		++whole;
+		MovePictures::Files files;
+		for (const std::uint32_t n : MovePictures::filesOf(*steps)) {
+			const auto bytes = effects->member(n);
+			auto effect = bytes ? particles::read(*bytes) : std::unexpected(bytes.error());
+			PT_CHECK(effect.has_value());
+			if (effect) {
+				files[n] = std::make_shared<particles::Effect>(std::move(*effect));
+			}
+		}
+		// The six measured one by one before their pictures were drawn (move-animations.md, The waits).
+		for (const auto &held : formats::move_animation::pictureWaitsOf(move)) {
+			const auto waits = MovePictures::waitsOf(*steps, files);
+			const auto at = std::ranges::find(waits, held.word, &formats::move_animation::PictureWait::word);
+			PT_CHECK(at != waits.end() && std::abs(at->frames - held.frames) <= 2);
+			std::printf("move_pictures_test: move %zu holds its sounds %d frames, %d in the game\n", move,
+						at != waits.end() ? int{at->frames} : -1, int{held.frames});
+		}
+		MovePictures p(*steps, files, {});
+		int frame = 0;
+		for (; frame < kLongest && !p.ended(); ++frame) {
+			p.frame();
+			if (folder != nullptr && std::ranges::contains(kept, move) && frame % 2 == 0) {
+				keep(folder, move, frame, p);
+			}
+		}
+		if (!p.ended()) {
+			std::printf("move_pictures_test: move %zu does not end\n", move);
+		}
+		PT_CHECK(p.ended());
+		if (const auto *row = std::ranges::find(kInGame, move, &std::pair<std::size_t, int>::first); row != kInGame.end()) {
+			PT_CHECK(frame - 1 == row->second);
+			std::printf("move_pictures_test: move %zu: %d frames, %d in the game\n", move, frame - 1, row->second);
+		}
+	}
+	std::printf("move_pictures_test: %zu of %zu moves drawn whole\n", whole, kMoves - 1);
+	PT_CHECK(whole > 0);
+}
+
+}  // namespace
+
+int main() {
+	slides();
+	shakesAndTints();
+	emitters();
+	notWhole();
+	playersRom();
+	return test::finish("move_pictures_test");
+}

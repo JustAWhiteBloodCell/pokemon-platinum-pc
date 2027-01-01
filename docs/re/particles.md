@@ -5,7 +5,8 @@ The effects drawn in 3D over a battle and some other screens: the files tagged `
 | Claim | Confidence | Evidence |
 |---|---|---|
 | The layout: sizes, blocks, where each part starts, texture numbers in range | `confirmed` | `tools/re/check_particles.py`: all 626 files of the ROM, each walked to its last byte |
-| What a field does | `likely` | the explainer's reading; nothing run yet |
+| What a field does, but for the next row | `likely` | the explainer's reading |
+| The place at 4, the burst, the first speed at 36, the life, the steps it emits, the pull | `confirmed` | Ember's particles followed in memory step by step, and Tackle's file changed in memory: one still dot where it is put (`tools/harness/move_pictures.py`) |
 
 | Archive | Files | Emitters | Textures |
 |---|---|---|---|
@@ -124,9 +125,18 @@ The emitters follow, then the textures. Neither has a table of offsets.
 Kind 1 is 3 bits of alpha over 5 of colour number, and kind 6 is 5 bits of alpha over 3 of colour number, both a byte a
 dot. They are all but one: a file of `frontier_particle.narc` has kind 2, 2 bits a dot. Sizes reach 128.
 
+## Where it is on the screen
+
+| What | Confidence | Evidence |
+|---|---|---|
+| x / 172 dots right of the screen's middle (128, 96), y / 172 up | `confirmed` | `move_pictures.py`: one dot at two places |
+| z changes neither the place nor the size | `confirmed` | the same, 10,496 units apart |
+| The place of a battler: the table at 0x0223A260, 8 battlers by 12 kinds by 2 columns of x, y, z. A move's emitters use kind 0 of the second column: (-10240, -6400, 64) for the player's and (10240, 3072, -5248) for the foe's in a single battle | `confirmed` | the emitters' places in memory, in Tackle, Scratch, Ember, Growl and Leer |
+| In a double battle (-15360, -6272), (13568, 2944), (-7552, -6912) and (6912, 4096) for battlers 0 to 3 | `likely` | the table's rows; not run |
+
 ## A particle's step
 
-All `likely`.
+One every 2 frames (`confirmed`: Ember's particles in memory). The rest is `likely`.
 
 | Order | What |
 |---|---|
@@ -142,8 +152,8 @@ All `likely`.
 | When | On each step of the emitter's count the burst step divides, while the count is under its emitting steps |
 | How many | The whole part of the burst; the rest is kept for the next |
 | Room | 200 particles and 20 emitters a slot |
-| Speed | Direction from the middle x (36) + axis x (40); from the middle itself a random direction |
-| Spread S | Size and speeds x (1 + S/256 - 2S/256 x r), life x (1 - S/256 x r) + 1 step, r new each time |
+| Speed | Direction from the middle x (36) + axis x (40); from the middle itself a random direction, which on a tube is across its axis (`confirmed`, Ember) |
+| Spread S | Size and speeds x (1 + S/256 - 2S/256 x r), life x (1 - S/256 x r), r new each time. A particle with no spread lives the steps at 62 (`confirmed`, Ember) |
 
 | Drawing | |
 |---|---|

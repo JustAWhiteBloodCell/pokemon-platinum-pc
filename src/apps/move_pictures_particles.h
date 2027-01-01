@@ -1,0 +1,81 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <deque>
+#include <vector>
+
+#include "formats/particles.h"
+
+// An effect of a particle file as it plays over a battle (docs/re/particles.md, A particle's step; docs/design/
+// move-pictures.md). Drawing only: nothing of it is in a saved state, and its random numbers are its own.
+namespace pt::apps {
+
+// The effects' random numbers, by the game's rule; a picture need not be the game's to the dot.
+struct ParticleDice {
+	std::uint32_t word = 1;
+	std::uint32_t next();                       // 32 bits
+	std::int32_t upTo(std::int32_t most);       // 0 to under `most`
+	std::int32_t either(std::int32_t most);     // -most to most
+};
+
+class ParticlePlay {
+public:
+	using Fx = formats::particles::Fx;
+	using Vector = formats::particles::Vector;
+
+	struct Child {
+		Vector at{}, speed{}, home{};
+		Fx size = 0;
+		std::uint16_t angle = 0, age = 0, life = 0;
+		std::int16_t turn = 0;
+		std::uint8_t alpha = 0;
+		std::uint16_t colour = 0;
+	};
+	struct Particle {
+		Vector at{}, speed{}, home{};  // from the emitter's place `home`
+		Fx size = 0, scale = 0;        // `scale` the size block's now
+		std::uint16_t angle = 0, age = 0, life = 0, colour = 0;
+		std::int16_t turn = 0;
+		std::uint8_t alpha = 0, blockAlpha = 0, picture = 0, picked = 0, phase = 0;
+	};
+	struct Emitter {
+		const formats::particles::Emitter *is = nullptr;
+		Vector place{};  // where the script puts it; its own offset is added
+		std::uint32_t count = 0, waits = 0;
+		Fx rest = 0;     // of a particle, kept for the next burst
+		std::deque<Particle> particles;  // the newest first
+		std::deque<Child> children;
+	};
+
+	// The effect's file, which must outlive the play.
+	explicit ParticlePlay(const formats::particles::Effect &effect, std::uint32_t dice = 1) : effect_(&effect), dice_{dice} {}
+
+	// Starts emitter `n` at `place`; a number the file does not have starts none.
+	void start(std::size_t n, Vector place);
+	void step();
+	// Steps the game's particles are ahead of what its screen shows, and so of these.
+	static constexpr int kShownLate = 3;
+	// Whether an emitter still plays in the game: a script's command 50 waits for none. What is to be seen of it lasts
+	// kShownLate steps more.
+	[[nodiscard]] bool plays() const;
+	[[nodiscard]] const std::deque<Emitter> &emitters() const { return emitters_; }  // the last started first
+	[[nodiscard]] const formats::particles::Effect &effect() const { return *effect_; }
+
+	static constexpr std::size_t kMostParticles = 200, kMostEmitters = 20;  // the game's room
+
+private:
+	void bear(Emitter &e);
+	void stepParticle(Emitter &e, Particle &p);
+	void bearChildren(Emitter &e, const Particle &p);
+	[[nodiscard]] std::size_t alive() const;
+
+	const formats::particles::Effect *effect_;
+	ParticleDice dice_;
+	std::deque<Emitter> emitters_;
+};
+
+// Draws what plays now over `out`, 256 x 192, the middle of which is the effects' origin.
+void drawParticles(formats::Image &out, const ParticlePlay &play);
+
+}  // namespace pt::apps

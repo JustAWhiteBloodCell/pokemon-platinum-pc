@@ -1,0 +1,358 @@
+#include "apps/move_pictures.h"
+
+#include <algorithm>
+#include <utility>
+
+namespace pt::apps {
+
+namespace {
+
+using formats::move_animation::Step;
+using Vector = ParticlePlay::Vector;
+
+// The commands played here (move-animations.md, Commands; move-pictures.md, What a script draws).
+enum Command : std::uint32_t {
+	kWait = 0, kTaskWait = 1, kEnd = 4, kTask = 45, kEmitter = 46, kParticleWait = 50, kLoad = 51, kFree = 53, kBlock = 55,
+	kCryWait = 66,
+};
+// Played by the sounds' reader, or with nothing to see: the opening's copies of the Pokémon among them.
+constexpr std::array<std::uint32_t, 19> kPassed{2, 3, 5, 10, 11, 13, 15, 22, 24, 25, 26, 44, 56, 57, 58, 59, 60, 65, 71};
+constexpr std::array<std::uint32_t, 9> kPlayed{kWait, kTaskWait, kEnd, kTask, kEmitter, kParticleWait, kLoad, kFree, kCryWait};
+
+enum TaskKind : std::int32_t { kBackground = 33, kTint = 34, kShake = 36, kSlide = 57, kOpening = 78 };
+constexpr std::array<std::pair<std::int32_t, std::size_t>, 5> kTasks{
+	{{kBackground, 7}, {kTint, 8}, {kShake, 7}, {kSlide, 6}, {kOpening, 2}}};	 // and how many words each has at least
+
+// Where an emitter stands (46's place).
+enum Place : std::int32_t { kOfFile = 0, kAttacker = 3, kTarget = 4, kByBlock = 17 };
+constexpr std::size_t kPlaceBlock = 7, kOffsetBlock = 5;  // with their counts
+
+constexpr int kCryWaitTicks = 14;  // battle-view.md: a cry as long as most
+constexpr std::uint8_t kWholeTint = 16;
+constexpr std::int32_t kTickFrames = 2;	 // of the script
+constexpr std::int32_t kPeakPasses = 2;	 // a tint keeps its strongest this long past its hold
+
+// A battler's place in the effects' units, by battler: a single battle's two, a double battle's four.
+constexpr std::array<Vector, 2> kSinglePlaces{{{-10240, -6400, 64}, {10240, 3072, -5248}}};
+constexpr std::array<Vector, 4> kDoublePlaces{
+	{{-15360, -6272, 64}, {13568, 2944, -5248}, {-7552, -6912, -1024}, {6912, 4096, -7344}}};
+
+bool foes(std::uint8_t battler) { return battler % 2 == 1; }
+
+bool knownTask(const Step &step) {
+	if (step.operands.size() < 2) {
+		return false;
+	}
+	return std::ranges::any_of(kTasks, [&](const auto &t) { return t.first == step.operands[0] && step.operands.size() >= t.second; });
+}
+
+// A block after step `at`, or none; `past` blocks further on.
+const std::vector<std::int32_t> *blockAfter(std::span<const Step> script, std::size_t at, std::size_t past, std::size_t size) {
+	const std::size_t n = at + 1 + past;
+	return n < script.size() && script[n].command == kBlock && script[n].operands.size() >= size ? &script[n].operands : nullptr;
+}
+
+// START of a place's block: which Pokémon the emitter stands at.
+enum Start : std::int32_t { kStartOfFile = 0, kAtFrom = 1, kAtTo = 2, kAtOffset = 3, kFromPlus = 4, kToPlus = 5 };
+
+bool knownEmitter(std::span<const Step> script, std::size_t at) {
+	const Step &step = script[at];
+	if (step.operands.size() < 3) {
+		return false;
+	}
+	const std::int32_t place = step.operands[2];
+	if (place != kByBlock) {
+		return place == kOfFile || place == kAttacker || place == kTarget;
+	}
+	const auto *block = blockAfter(script, at, 0, kPlaceBlock);
+	if (block == nullptr || (*block)[3] < kStartOfFile || (*block)[3] > kToPlus || (*block)[4] != 0 || (*block)[5] != 0) {
+		return false;
+	}
+	return (*block)[3] < kAtOffset || blockAfter(script, at, 1, kOffsetBlock) != nullptr;
+}
+
+}  // namespace
+
+std::vector<std::uint32_t> MovePictures::filesOf(std::span<const Step> script) {
+	std::vector<std::uint32_t> out;
+	for (const Step &step : script) {
+		if (step.command == kLoad && step.operands.size() == 2) {
+			out.push_back(static_cast<std::uint32_t>(step.operands[1]));
+		}
+	}
+	return out;
+}
+
+bool MovePictures::whole(std::span<const Step> script) {
+	for (std::size_t n = 0; n < script.size(); ++n) {
+		const Step &step = script[n];
+		if (step.command == kBlock || std::ranges::contains(kPassed, step.command)) {
+			continue;
+		}
+		if (!std::ranges::contains(kPlayed, step.command) || (step.command == kTask && !knownTask(step)) ||
+			(step.command == kEmitter && !knownEmitter(script, n))) {
+			return false;
+		}
+	}
+	return true;
+}
+
+MovePictures::MovePictures(std::vector<Step> script, Files files, MoveUse use)
+	: script_(std::move(script)), files_(std::move(files)), use_(use) {}
+
+std::vector<formats::move_animation::PictureWait> MovePictures::waitsOf(const std::vector<Step> &script, const Files &files) {
+	MovePictures play(script, files, {});
+	std::map<std::size_t, std::uint16_t> held;	// by the step it stands at: a loop comes to a word more than once
+	for (std::uint32_t frame = 0; !play.ended_; ++frame) {
+		if (frame >= kLongest) {
+			return {};
+		}
+		play.frame();
+		const bool waits = play.at_ < script.size() && play.waits_ == 0 &&
+						   (script[play.at_].command == kTaskWait || script[play.at_].command == kParticleWait);
+		if (waits && !play.ended_) {
+			++held[play.at_];
+		}
+	}
+	std::map<std::uint16_t, std::uint16_t> byWord;
+	for (const auto &[step, frames] : held) {
+		auto &most = byWord[script[step].word];
+		most = std::max(most, frames);
+	}
+	std::vector<formats::move_animation::PictureWait> out;
+	for (const auto &[word, frames] : byWord) {
+		out.push_back({word, frames});
+	}
+	return out;
+}
+
+void MovePictures::frame() {
+	sinceEnd_ += ended_ ? 1 : 0;
+	if (!odd_) {
+		tick();
+	}
+	odd_ = !odd_;
+}
+
+void MovePictures::tick() {
+	for (auto &[slot, play] : slots_) {
+		play.step();
+	}
+	for (Freed &f : freed_) {
+		f.play.step();
+		--f.steps;
+	}
+	std::erase_if(freed_, [](const Freed &f) { return f.steps <= 0; });
+	if (ended_) {
+		return;
+	}
+	std::erase_if(tasks_, [&](Task &task) { return std::visit([&](auto &t) { return pass(t); }, task); });
+	if (waits_ > 0) {
+		--waits_;
+	}
+	if (waits_ == 0) {
+		run();
+	}
+}
+
+void MovePictures::run() {
+	while (at_ < script_.size()) {
+		const Step &step = script_[at_];
+		if (held(step)) {
+			return;
+		}
+		switch (step.command) {
+		case kLoad:
+			if (const auto file = files_.find(static_cast<std::uint32_t>(step.operands[1])); file != files_.end() && file->second) {
+				slots_.insert_or_assign(step.operands[0], ParticlePlay(*file->second));
+			}
+			break;
+		case kFree:
+			if (auto freed = slots_.extract(step.operands[0]); !freed.empty()) {
+				freed_.push_back({std::move(freed.mapped())});
+			}
+			break;
+		case kEmitter: startEmitter(at_); break;
+		case kTask: startTask(step.operands); break;
+		case kWait: waits_ = std::max(step.operands[0], 0) + 2; break;
+		case kCryWait: waits_ = kCryWaitTicks; break;
+		default: break;
+		}
+		++at_;
+		if (waits_ > 0) {
+			return;
+		}
+	}
+	ended_ = true;
+}
+
+bool MovePictures::held(const Step &step) {
+	if (step.command == kTaskWait) {
+		return !tasks_.empty();
+	}
+	if (step.command == kParticleWait || step.command == kEnd) {
+		return std::ranges::any_of(slots_, [](const auto &s) { return s.second.plays(); }) || (step.command == kEnd && !tasks_.empty());
+	}
+	return false;
+}
+
+std::uint32_t MovePictures::whoOf(std::uint32_t word) const {
+	const auto bit = [](std::uint8_t b) { return 1u << b; };
+	const std::uint32_t there = use_.doubles ? 0xF : 0x3;
+	const std::uint32_t attacker = bit(use_.attacker), target = bit(use_.target);
+	std::uint32_t out = 0;
+	out |= (word & 2) != 0 ? attacker : 0;
+	out |= (word & 4) != 0 ? bit(use_.attacker ^ 2) : 0;
+	out |= (word & 8) != 0 ? target : 0;
+	out |= (word & 16) != 0 ? bit(use_.target ^ 2) : 0;
+	out |= (word & 32) != 0 ? ~attacker : 0;
+	out |= (word & 64) != 0 ? ~0u : 0;
+	return out & there;
+}
+
+void MovePictures::startTask(std::span<const std::int32_t> o) {
+	const auto who = [&](std::size_t n) { return whoOf(static_cast<std::uint32_t>(o[n])); };
+	switch (o[0]) {
+	case kShake: tasks_.push_back(Shake{.x = o[2], .y = o[3], .gap = o[4], .times = o[5], .who = who(6)}); break;
+	case kSlide: {
+		const std::int32_t way = foes(use_.attacker) ? -1 : 1;
+		tasks_.push_back(Slide{.passes = std::max(o[2], 1), .who = who(5), .x = o[3] * way, .y = o[4], .from = slid_});
+		break;
+	}
+	case kTint:
+		tasks_.push_back(Fade{.who = who(2), .gap = o[3], .to = o[6], .hold = o[7], .times = o[4],
+							  .colour = static_cast<std::uint16_t>(o[5]), .returns = true, .waits = kSlowLead});
+		break;
+	case kBackground:
+		tasks_.push_back(Fade{.gap = o[3], .from = o[4], .to = o[5], .colour = static_cast<std::uint16_t>(o[6]), .at = o[4]});
+		break;
+	default: break;	 // the opening: nothing to see
+	}
+}
+
+bool MovePictures::pass(Shake &t) {
+	if (t.waits > 0) {
+		--t.waits;
+		return false;
+	}
+	// Out, back, out the other way, back.
+	constexpr std::array<std::int32_t, 4> kWays{1, 0, -1, 0};
+	const std::int32_t way = kWays[static_cast<std::size_t>(t.part % 4)];
+	const bool over = t.part >= 4 * t.times;
+	for (std::size_t b = 0; b < kBattlers; ++b) {
+		if ((t.who >> b & 1) != 0) {
+			shaken_[b] = over ? std::array{0, 0} : std::array{t.x * way, t.y * way};
+		}
+	}
+	++t.part;
+	t.waits = std::max(t.gap - 1, 0);
+	return over;
+}
+
+bool MovePictures::pass(Slide &t) {
+	if (++t.done > t.passes) {
+		return true;
+	}
+	for (std::size_t b = 0; b < kBattlers; ++b) {
+		if ((t.who >> b & 1) != 0) {
+			slid_[b] = {t.from[b][0] + t.x * t.done / t.passes, t.from[b][1] + t.y * t.done / t.passes};
+		}
+	}
+	return false;
+}
+
+bool MovePictures::pass(Fade &t) {
+	if (t.waits > 0) {
+		--t.waits;
+		return false;
+	}
+	const auto show = [&] {
+		const MoveTint now{t.colour, static_cast<std::uint8_t>(std::clamp<std::int32_t>(t.at, 0, kWholeTint))};
+		if (t.who == 0 && !t.returns) {
+			backdrop_ = now;
+		}
+		for (std::size_t b = 0; b < kBattlers; ++b) {
+			if ((t.who >> b & 1) != 0) {
+				tints_[b] = now;
+			}
+		}
+	};
+	if (t.over) {
+		return true;  // one pass after the last change
+	}
+	const std::int32_t goal = t.back ? t.from : t.to;
+	std::int32_t change = 1;
+	if (t.who == 0) {
+		// The background's goes by frames: one step every gap + 1, or larger ones for a gap under 0.
+		const std::int32_t every = std::max(t.gap, 0) + 1;
+		t.frames += kTickFrames;
+		change = t.frames / every * (t.gap < 0 ? 1 - t.gap : 1);
+		t.frames %= every;
+	} else {
+		t.waits = t.gap;
+	}
+	t.at += std::clamp(goal - t.at, -change, change);
+	show();
+	if (t.at != goal) {
+		return false;
+	}
+	if (t.returns && !t.back) {
+		t.back = true;
+		t.waits += t.hold + kPeakPasses;
+		return false;
+	}
+	t.back = false;
+	t.over = --t.times <= 0;
+	return false;
+}
+
+Vector MovePictures::placeOf(std::uint8_t battler) const {
+	return use_.doubles ? kDoublePlaces[battler % kDoublePlaces.size()] : kSinglePlaces[battler % kSinglePlaces.size()];
+}
+
+void MovePictures::startEmitter(std::size_t at) {
+	const std::vector<std::int32_t> &o = script_[at].operands;
+	const auto slot = slots_.find(o[0]);
+	if (slot == slots_.end() || o[1] < 0) {
+		return;
+	}
+	Vector place{};
+	if (o[2] == kAttacker) {
+		place = placeOf(use_.attacker);
+	} else if (o[2] == kTarget) {
+		place = placeOf(use_.target);
+	} else if (o[2] == kByBlock) {
+		const std::vector<std::int32_t> &block = *blockAfter(script_, at, 0, kPlaceBlock);	// whole() saw it
+		const bool turned = (block[2] & 1) != 0;  // from the target to the attacker
+		const std::uint8_t from = turned ? use_.target : use_.attacker, to = turned ? use_.attacker : use_.target;
+		const std::int32_t start = block[3];
+		if (start == kAtFrom || start == kFromPlus) {
+			place = placeOf(from);
+		} else if (start == kAtTo || start == kToPlus) {
+			place = placeOf(to);
+		}
+		if (start >= kAtOffset) {
+			const std::vector<std::int32_t> &offset = *blockAfter(script_, at, 1, kOffsetBlock);
+			const std::int32_t way = foes(from) && offset[1] != 1 ? -1 : 1;
+			for (std::size_t k = 0; k < place.size(); ++k) {
+				place[k] += way * offset[2 + k];
+			}
+		}
+	}
+	slot->second.start(static_cast<std::size_t>(o[1]), place);
+}
+
+std::array<std::int32_t, 2> MovePictures::moved(std::size_t battler) const {
+	return {slid_[battler][0] + shaken_[battler][0], slid_[battler][1] + shaken_[battler][1]};
+}
+
+void MovePictures::draw(formats::Image &out) const {
+	for (const Freed &f : freed_) {
+		drawParticles(out, f.play);
+	}
+	for (const auto &[slot, play] : slots_) {
+		drawParticles(out, play);
+	}
+}
+
+}  // namespace pt::apps

@@ -45,11 +45,12 @@ struct Sound {
 // Which of a two-turn move's two forms its script plays (13): the user going away or charging, or its strike.
 enum class Form : std::uint8_t { First, Second };
 
-// A wait for the pictures (1, 20 or 53) that a sound follows: where in the script it is, and how long it holds it.
+// A wait for the pictures (1, 20, 50 or 53) that a sound follows: where in the script it is, and how long it holds it.
 struct PictureWait {
 	std::uint16_t word = 0, frames = 0;
 };
-// The measured ones of a move (move-animations.md, The waits); none for the others, whose sounds may come early (O267).
+// The measured ones of a move (move-animations.md, The waits); none for the others, whose sounds may come early (O267)
+// unless the pictures give their own (apps::MovePictures::waitsOf).
 [[nodiscard]] std::span<const PictureWait> pictureWaitsOf(std::size_t move);
 
 // The sounds of a script played for an attacker on the foe's side (`foe`) or the player's, in the order they
@@ -57,5 +58,16 @@ struct PictureWait {
 // a command outside the table, operands or a jump outside the script, or a script that runs 65,536 commands.
 [[nodiscard]] Result<std::vector<Sound>> soundsOf(Bytes script, bool foe, Form form = Form::First,
 												  std::span<const PictureWait> waits = {});
+
+// A command as the script comes to it, for the pictures: loops played out, and the first way taken at a branch on the
+// battle. An argument block (55) is a step of its own after the command that reads it, its count the first operand.
+struct Step {
+	std::uint32_t command = 0;
+	std::vector<std::int32_t> operands;
+	std::uint16_t word = 0;  // where in the script it is
+	bool operator==(const Step &) const = default;
+};
+// The commands of a script in the order they come. An error as soundsOf's.
+[[nodiscard]] Result<std::vector<Step>> stepsOf(Bytes script, Form form = Form::First);
 
 }  // namespace pt::formats::move_animation

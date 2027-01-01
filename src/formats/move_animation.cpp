@@ -4,6 +4,7 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <utility>
 
 namespace pt::formats::move_animation {
 
@@ -192,12 +193,13 @@ std::span<const PictureWait> pictureWaitsOf(std::size_t move) {
 	return held == kHeld.end() ? std::span<const PictureWait>{} : std::span(&held->wait, 1);
 }
 
-Result<std::vector<Sound>> soundsOf(Bytes script, bool foe, Form form, std::span<const PictureWait> waits) {
-	if (script.size() % kWord != 0) {
-		return std::unexpected(Error{"move animation: " + std::to_string(script.size()) + " bytes, not whole words"});
+namespace {
+
+// Goes through a script from its first word to its end, `each` taking the command at w.at and its operand count.
+Result<void> follow(Walk &w, Form form, auto &&each) {
+	if (w.script.size() % kWord != 0) {
+		return std::unexpected(Error{"move animation: " + std::to_string(w.script.size()) + " bytes, not whole words"});
 	}
-	Walk w{script, script.size() / kWord, waits};
-	std::vector<Sound> out;
 	for (std::uint32_t n = 0; n < kMaxCommands; ++n) {
 		const auto command = w.word(w.at);
 		if (!command) {
@@ -205,9 +207,10 @@ Result<std::vector<Sound>> soundsOf(Bytes script, bool foe, Form form, std::span
 		}
 		if (*command == kBlock) {
 			const auto count = w.word(w.at + 1);
-			if (!count || *count >= w.words) {
+			if (!count || *count >= w.words - w.at - 1) {
 				return std::unexpected(at(w, "an argument block past the end"));
 			}
+			each(*command, 1 + *count);
 			w.at += 2 + *count;
 			continue;
 		}
@@ -218,17 +221,45 @@ Result<std::vector<Sound>> soundsOf(Bytes script, bool foe, Form form, std::span
 		if (w.at + *operands >= w.words) {
 			return std::unexpected(at(w, "operands past the script's end"));
 		}
-		hear(w, *command, foe, out);
+		each(*command, *operands);
 		auto more = advance(w, *command, *operands, form);
 		if (!more) {
 			return std::unexpected(more.error());
 		}
 		if (!*more) {
-			std::ranges::stable_sort(out, {}, &Sound::frame);
-			return out;
+			return {};
 		}
 	}
 	return std::unexpected(Error{"move animation: no end after 65536 commands"});
+}
+
+}  // namespace
+
+Result<std::vector<Sound>> soundsOf(Bytes script, bool foe, Form form, std::span<const PictureWait> waits) {
+	Walk w{script, script.size() / kWord, waits};
+	std::vector<Sound> out;
+	const auto whole = follow(w, form, [&](std::uint32_t command, std::size_t) { hear(w, command, foe, out); });
+	if (!whole) {
+		return std::unexpected(whole.error());
+	}
+	std::ranges::stable_sort(out, {}, &Sound::frame);
+	return out;
+}
+
+Result<std::vector<Step>> stepsOf(Bytes script, Form form) {
+	Walk w{script, script.size() / kWord};
+	std::vector<Step> out;
+	const auto whole = follow(w, form, [&](std::uint32_t command, std::size_t operands) {
+		Step step{command, {}, static_cast<std::uint16_t>(w.at)};
+		for (std::size_t k = 1; k <= operands; ++k) {
+			step.operands.push_back(w.signedWord(w.at + k));
+		}
+		out.push_back(std::move(step));
+	});
+	if (!whole) {
+		return std::unexpected(whole.error());
+	}
+	return out;
 }
 
 }  // namespace pt::formats::move_animation
