@@ -1,0 +1,40 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <vector>
+
+// The motions of a move's script that are a rule of the pass alone (docs/design/move-pictures.md): the path of an
+// emitter, a Pokémon's tilt and the earthquake. A pass is one of the script's, two frames.
+namespace pt::apps {
+
+// Where an emitter is at each pass, across and up in the effects' units; it stays at the last.
+using EmitterPath = std::vector<std::array<std::int32_t, 2>>;
+
+struct PathShape {
+	std::array<std::int32_t, 2> from{}, to{};  // dots from the screen's middle, right and up
+	std::int32_t passes = 1;				   // from one end to the other, at least 1
+	std::int32_t height = 0;				   // of the arc over the line, dots; below it under 0
+	std::int32_t first = 0, last = 0;		   // the passes of it that are gone
+};
+[[nodiscard]] EmitterPath emitterPath(const PathShape &shape);
+
+// How a Pokémon is turned at a pass after the start: `steps` of kTiltStep, clockwise above 0.
+inline constexpr std::int32_t kTiltStep = 910;	// of a turn's 65536: 5 degrees
+inline constexpr std::int32_t kTiltPasses = 33;
+struct Tilt {
+	std::int32_t steps = 0, down = 0;  // dots
+};
+[[nodiscard]] Tilt tiltAt(std::int32_t pass);
+
+// The earthquake at a pass after the start: dots right of their places, and the background's colour.
+struct Quake {
+	std::int32_t pokemon = 0, ground = 0;
+	std::uint8_t strength = 0;	// of 16
+	bool white = false;			// or black
+	bool operator==(const Quake &) const = default;
+};
+inline constexpr std::int32_t kQuakePasses = 160;
+[[nodiscard]] Quake quakeAt(std::int32_t pass);
+
+}  // namespace pt::apps

@@ -33,6 +33,8 @@ struct PokemonShown {
 	Tint tint{};
 	bool aboutMiddle = false;  // or its picture's middle, as it goes into a ball
 	std::int32_t right = 0, down = 0;  // dots it is off its place, its shadow with it to the side alone
+	// Clockwise, of a turn's 65536, about a point under it that is `turnAbout` right of its middle; its shadow stays.
+	std::int32_t turn = 0, turnAbout = 0;
 };
 // A picture over the Pokémon and under the HP boxes: a trainer, a ball.
 struct StagePicture {
@@ -44,6 +46,7 @@ struct StagePicture {
 struct BattleStage {
 	std::int32_t slide = 0;  // dots the platforms and the foe have to go: the foe's side to the right, the player's left
 	std::int32_t drift = 0;  // dots the background is right of its place
+	std::int32_t ground = 0;  // and, besides, the background and the platforms, as an earthquake shakes them
 	std::uint8_t white = 0;  // how white the background and the platforms are
 	std::uint8_t box = kMixParts;  // the message box's brightness, up from black
 	// By battler, two in a single battle and four in a double one.

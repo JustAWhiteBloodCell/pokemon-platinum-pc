@@ -12,7 +12,7 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 
 | | |
 |---|---|
-| Drawn whole | 250 of the game's 467 moves; 209 of the 378 the story's trainers know, 2,636 of their 4,592 uses |
+| Drawn whole | 279 of the game's 467 moves; 232 of the 378 the story's trainers know, 2,955 of their 4,592 uses |
 | State | None in a save or in the battle's state: the screen makes the player as the move starts and drops it after its end |
 | Random numbers | The player's own, from a fixed start; never the battle's |
 | Battle scene OFF | No pictures, as no sounds |
@@ -23,6 +23,7 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 
 | Command | Drawn |
 |---|---|
+| 47 | 46 with a number a task calls the emitter by; a plain 46's is 0 (`likely`) |
 | 51, 46, 50, 53 | Loads a file into a slot, starts an emitter of it, waits for all, frees the slot |
 | 46's places | 0, 3, 4, 19 and 20; 17 with its START 0 to 27 but 12 and 13, and 34, its DIRECTION 0 to 2, 5 to 21 and 26, and BITS 16 and 4096 ([particles.md](../re/particles.md#places-and-ways)). DIRECTION 6 at the user's own partner has no known record and goes along the file's axis |
 | 45 33 | The background and the platforms toward a colour |
@@ -31,9 +32,12 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 45 36 | A Pokémon shakes |
 | 45 57 | A Pokémon slides |
 | 45 52 | A Pokémon goes sideways: dots and steps, the other way for one of the foe's side whoever attacks (`confirmed`: Rage 24 in 3 steps, Screech 8 in 8, by both sides) |
+| 45 65, 45 66 | An emitter goes from one Pokémon to another, straight or in an arc ([below](#how-an-emitter-travels)); 149's longer 65 is not drawn |
+| 45 25 | A Pokémon tilts: the user, or with a 1 the target ([below](#how-a-pokémon-tilts)) |
+| 45 24 | The earthquake ([below](#the-earthquake)) |
 | 45 78, 56 to 60 | The opening's copies of the Pokémon: nothing to see |
 
-A branch on the battle (71) takes its first way, which is the player's Leer's; the foe's is not measured.
+A branch on the battle (71) takes its first way, which is the player's Leer's; the foe's is not measured. So does 13: Present always shows its harm, also where it heals.
 
 **The target.** For a move at its user, at the user's side or at the field the script's target is the user itself (`confirmed` by
 the player and by a foe in a single battle, in Howl, 273, 312, 300 and 356: an emitter put at the target's place stood at the user's).
@@ -79,6 +83,59 @@ after the start is read from 336's pictures (`likely`).
 
 Where a stretch starts on the pass another ends, as in 254, the game shows 256 for that pass and the engine the new one's first
 step.
+
+## How an emitter travels
+
+The words of tasks 65 and 66: the emitter's number, dots right and up added to the end, 0, the passes N, the arc's height
+in dots. Each may have more:
+
+| Task | More words | They say |
+|---|---|---|
+| 66 | 1 | The way goes from the target to the user; else from the user to the target |
+| 65 | 0, then a last pass and a first, the first in the high half | The part of the way it does; a last of 0 is N |
+
+| What | Rule |
+|---|---|
+| The ends | The two Pokémon's places ([particles.md](../re/particles.md#places-and-ways)) in whole dots, toward 0. For a foe's move what is added goes the other way, on both axes |
+| The line | A pass's share of the way is rounded to the nearest 4096th of a dot; the place is whole dots, down |
+| The arc, 66 only | Added up the screen: height x sin(pass x (12868 / N, whole) / 4096 radians), whole dots, down; the sine has 4096 steps a turn. A height under 0 goes under the line, and a foe's is not turned round |
+| The times | The start's tick puts it at the first place, each pass at the next, and it stays at the last. Its depth stays. A particle born at a pass is first shown a step after it |
+| Its end | The emitter and all its particles go at once, when its first particle's life is over: also one that the file leaves without an end |
+
+`confirmed` by the emitter's place in main memory, each frame, for N of 8, 10, 12, 13, 15, 18 and 19, by the
+player, by a foe, and by each of the four of a double battle (51): every place recorded is the rule's. What was born
+before stays where it was. The end is from pictures of three moves (`confirmed`): in 51, 48 and 319, with lives of 23, 37
+and 23 and N of 8, 14 and 20, the whole trail is gone at frames 51, 79 and 51.
+
+## How a Pokémon tilts
+
+Task 25, by pass after the start, in steps of 910 of a turn's 65,536 (5 degrees):
+
+| Passes | 3 | 4 | 5, 6 | 7 | 8 | 9, 10 | 11 to 18 | 19 to 34 |
+|---|---|---|---|---|---|---|---|---|
+| Steps | 1 | 2 | 3 | 2 | 1 | 0 | The same to the other side | All again |
+| Dots down | 0 | 1 | 2 | 1 | 0 | 0 | The same | |
+
+It leans right first for the player's move and left for a foe's, whichever Pokémon it is. It turns about a point 51 dots
+under its frame's middle and 16 to the side it leans away from, and is drawn one dot further right and half a dot higher
+than that turn gives. Its shadow stays.
+
+`confirmed`: the angle, the dots and the 16 by the Pokémon's record in main memory, each frame, in 204 and 321 by the
+player and by a foe; the point by pictures of a Turtwig and a Starly turned by 10 and 15 degrees.
+
+## The earthquake
+
+Task 24 (Earthquake only), by pass after the start:
+
+| Passes | What |
+|---|---|
+| 4 to 12 | The background and the platforms go to black, 2 of 16 every second pass, up to 10 |
+| 13 + 21 k, k from 0 to 6 | Every Pokémon goes D right, back, D left and back, a pass each, five times, then a pass of rest; D is 12, 10, 8, 6, 4, 2, 1 |
+| One pass earlier | The background and the platforms do the same the other way |
+| The first two of each k | The background and the platforms are 10 of 16 black, or white for an odd k; then their own colours |
+
+`confirmed` by a foe's Earthquake: the Pokémon's record each frame, and pictures of the ground. That the player's goes the
+same way, and that all four shake in a double battle, is `likely`: the wild Starly flies, so the player's never hit.
 
 ## Cries
 
@@ -127,6 +184,11 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | Hypnosis, Tri Attack, Hyper Voice | The ways, sizes and colours | In Tri Attack and Hyper Voice only some frames were set side by side, and not at the same step |
 | Dragon Pulse | The ball with its white middle, the ring, the beam's way and width | Which way the sparks fly: random |
 | Swallow, Sand Tomb, Astonish | The ways, sizes, colours and the stretch | Which place each starts at: random |
+| Slash, Take Down, Wing Attack, Rock Throw, Stone Edge | The ways, sizes, colours and steps | Which way the sparks, feathers and stones fly: random |
+| Acid, Leech Seed, Seed Bomb | The arc and its steps, the trail's shape, the burst | Which place the burst's parts start at: random |
+| Supersonic, Metal Sound, Bullet Seed | The way, the rings and their growth, and the end of the whole trail at once | Which way the seeds bounce: random |
+| Charm | The tilt and the sway | Where the hearts rise: random; the first looks larger |
+| A foe's Earthquake | The dark, the flashes, both shakes, all on one frame | Where the dust is: random; the foe is of another species |
 | A foe's Howl, Mud Sport, Gravity and Aromatherapy | All of it on the foe's side: the stretch, the bolts, the mud's way up, the whirl, the petals | Which place each starts at: random |
 | A wild Pokémon's Poison Sting | The needle's start and way | The bubbles |
 | A wild Starly's Tackle | The lunge, down and to the left, and the burst | The sparks |

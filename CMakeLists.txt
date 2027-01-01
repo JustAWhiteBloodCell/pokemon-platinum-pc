@@ -201,11 +201,15 @@ add_executable(particles_test tests/particles_test.cpp)
 target_link_libraries(particles_test PRIVATE pt_formats pt_fs)
 add_test(NAME particles COMMAND particles_test)
 # The pictures of the move animations (docs/design/move-pictures.md).
-add_library(pt_move_pictures STATIC src/apps/move_pictures.cpp src/apps/move_pictures_particles.cpp)
+add_library(pt_move_pictures STATIC src/apps/move_pictures.cpp src/apps/move_pictures_motion.cpp
+	src/apps/move_pictures_particles.cpp)
 target_link_libraries(pt_move_pictures PUBLIC pt_battledata pt_formats)
 add_executable(move_pictures_test tests/move_pictures_test.cpp)
 target_link_libraries(move_pictures_test PRIVATE pt_move_pictures pt_fs)
 add_test(NAME move_pictures COMMAND move_pictures_test)
+add_executable(move_pictures_motion_test tests/move_pictures_motion_test.cpp)
+target_link_libraries(move_pictures_motion_test PRIVATE pt_move_pictures pt_fs)
+add_test(NAME move_pictures_motion COMMAND move_pictures_motion_test)
 # The in-game trades' records and swap (docs/re/trade.md).
 # The PC's boxes and the box app's rules (docs/re/boxes.md).
 add_library(pt_boxes STATIC src/sim/boxes.cpp src/sim/boxes_items.cpp)

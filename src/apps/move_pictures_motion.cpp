@@ -1,0 +1,78 @@
+#include "apps/move_pictures_motion.h"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+namespace pt::apps {
+
+namespace {
+
+constexpr std::int32_t kParts = 4096, kUnitsADot = 172;
+
+std::int32_t floorParts(std::int64_t parts) { return static_cast<std::int32_t>(parts >> 12); }
+
+// The arc's height in dots `pass` passes on. Half a turn is shared out in whole 4096ths of a radian, and the sine is read
+// from 4096 steps of a turn.
+std::int32_t arcAt(const PathShape &shape, std::int32_t pass) {
+	constexpr std::int32_t kHalfTurn = 12868, kSines = 4096;
+	const double radians = static_cast<double>(std::int64_t{kHalfTurn / shape.passes} * pass) / kParts;
+	const double step = std::floor(radians / (2 * std::numbers::pi) * kSines);
+	const auto sine = std::lround(std::sin(step * 2 * std::numbers::pi / kSines) * kParts);
+	return floorParts(std::int64_t{shape.height} * sine);
+}
+
+}  // namespace
+
+EmitterPath emitterPath(const PathShape &shape) {
+	// A pass's share of the way, to the nearest 4096th of a dot.
+	const auto share = [&](std::size_t axis) {
+		const std::int64_t way = std::int64_t{shape.to[axis] - shape.from[axis]} * kParts, half = shape.passes;
+		return (2 * way + (way < 0 ? -half : half)) / (2 * half);
+	};
+	const std::array<std::int64_t, 2> step{share(0), share(1)};
+	EmitterPath out;
+	for (std::int32_t pass = shape.first; pass <= shape.last; ++pass) {
+		const auto at = [&](std::size_t axis) { return floorParts(std::int64_t{shape.from[axis]} * kParts + step[axis] * pass); };
+		out.push_back({at(0) * kUnitsADot, (at(1) + arcAt(shape, pass)) * kUnitsADot});
+	}
+	return out;
+}
+
+Tilt tiltAt(std::int32_t pass) {
+	constexpr std::int32_t kFirst = 3, kHalf = 8, kTimes = 2;  // passes to one side and back
+	constexpr std::array<std::int32_t, kHalf> kSteps{1, 2, 3, 3, 2, 1, 0, 0};
+	const std::int32_t at = pass - kFirst;
+	if (at < 0 || at >= 2 * kHalf * kTimes) {
+		return {};
+	}
+	const std::int32_t steps = kSteps[static_cast<std::size_t>(at % kHalf)];
+	return {at / kHalf % 2 == 0 ? steps : -steps, std::max(steps - 1, 0)};
+}
+
+Quake quakeAt(std::int32_t pass) {
+	constexpr std::array<std::int32_t, 7> kDots{12, 10, 8, 6, 4, 2, 1};
+	constexpr std::array<std::int32_t, 4> kWays{1, 0, -1, 0};  // a pass each
+	constexpr std::int32_t kFirst = 13, kTimes = 5, kShakes = 4 * kTimes, kStage = kShakes + 1, kFlash = 2;
+	constexpr std::int32_t kDarkens = 4, kEvery = 2;  // the first pass of the darkening, and the passes to its next step
+	constexpr std::uint8_t kStrength = 10, kStep = 2;
+	const auto shaken = [&](std::int32_t at) {
+		if (at < 0 || at / kStage >= std::int32_t{kDots.size()} || at % kStage >= kShakes) {
+			return 0;
+		}
+		return kDots[static_cast<std::size_t>(at / kStage)] * kWays[static_cast<std::size_t>(at % kStage % 4)];
+	};
+	const std::int32_t at = pass - kFirst;
+	// The screen shows the ground's move a pass before the Pokémon's.
+	Quake out{.pokemon = shaken(at), .ground = -shaken(at + 1)};
+	if (at < 0) {
+		out.strength = pass < kDarkens ? std::uint8_t{0}
+									   : static_cast<std::uint8_t>(std::min<std::int32_t>(((pass - kDarkens) / kEvery + 1) * kStep, kStrength));
+	} else if (at / kStage < std::int32_t{kDots.size()} && at % kStage < kFlash) {
+		out.strength = kStrength;
+		out.white = at / kStage % 2 == 1;
+	}
+	return out;
+}
+
+}  // namespace pt::apps

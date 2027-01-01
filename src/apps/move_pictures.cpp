@@ -15,15 +15,18 @@ using Vector = ParticlePlay::Vector;
 
 // The commands played here (move-animations.md, Commands; move-pictures.md, What a script draws).
 enum Command : std::uint32_t {
-	kWait = 0, kTaskWait = 1, kEnd = 4, kTask = 45, kEmitter = 46, kParticleWait = 50, kLoad = 51, kFree = 53, kBlock = 55,
+	kWait = 0, kTaskWait = 1, kEnd = 4, kTask = 45, kEmitter = 46, kKeptEmitter = 47, kParticleWait = 50, kLoad = 51, kFree = 53, kBlock = 55,
 	kPlay = 5, kPlayPanned = 22, kPlaySwept = 24, kPlayAgain = 25, kPlayLater = 26, kCry = 65, kCryWait = 66,
 };
 // Played by the sounds' reader, or with nothing to see: the opening's copies of the Pokémon among them.
 constexpr std::array<std::uint32_t, 18> kPassed{2, 3, 5, 10, 11, 13, 15, 22, 24, 25, 26, 44, 56, 57, 58, 59, 60, 71};
-constexpr std::array<std::uint32_t, 10> kPlayed{kWait, kTaskWait, kEnd,	kTask,	kEmitter,
+constexpr std::array<std::uint32_t, 11> kPlayed{kWait, kTaskWait, kEnd, kTask, kEmitter, kKeptEmitter,
 													 kParticleWait, kLoad, kFree, kCry, kCryWait};
 
-enum TaskKind : std::int32_t { kBackground = 33, kTint = 34, kShake = 36, kStretch = 42, kPush = 52, kSlide = 57, kOpening = 78 };
+enum TaskKind : std::int32_t {
+	kQuake = 24, kTilt = 25, kBackground = 33, kTint = 34, kShake = 36, kStretch = 42, kPush = 52, kSlide = 57,
+	kLine = 65, kArc = 66, kOpening = 78,
+};
 // How many words each has at least, and which of them are calculated with.
 struct KnownTask {
 	std::int32_t kind;
@@ -33,9 +36,13 @@ struct KnownTask {
 constexpr std::array<std::size_t, 3> kBackgroundNumbers{3, 4, 5}, kSlideNumbers{2, 3, 4};
 constexpr std::array<std::size_t, 2> kPushNumbers{2, 3};
 constexpr std::array<std::size_t, 3> kShortTintNumbers{3, 4, 6};	 // without a hold
-constexpr std::array<std::size_t, 4> kTintNumbers{3, 4, 6, 7}, kShakeNumbers{2, 3, 4, 5};
+constexpr std::array<std::size_t, 4> kTintNumbers{3, 4, 6, 7}, kShakeNumbers{2, 3, 4, 5}, kPathNumbers{3, 4, 6, 7};
 // The first of a kind that is no longer than the command is taken.
-constexpr std::array<KnownTask, 8> kTasks{{{kBackground, 7, kBackgroundNumbers},
+constexpr std::array<KnownTask, 12> kTasks{{{kQuake, 2, {}},
+										   {kTilt, 2, {}},
+										   {kLine, 8, kPathNumbers},
+										   {kArc, 8, kPathNumbers},
+										   {kBackground, 7, kBackgroundNumbers},
 										   {kTint, 8, kTintNumbers},
 										   {kTint, 7, kShortTintNumbers},
 										   {kStretch, 10, {}},
@@ -93,13 +100,48 @@ bool knownStretch(std::span<const std::int32_t> o) {
 		   (o[8] & kLowHalf) == 1 && share(o[8] >> kHalfBits) && passes(o[9] & kLowHalf) && passes(o[9] >> kHalfBits);
 }
 
+// 65's and 66's words: the kept emitter, dots right and up added to the end, 0, the passes, the arc's height (65 has one
+// too and goes straight). Then 66 may have a 1, from the target to the user; and 65 a 0 and the passes of the way it does,
+// the last | the first << 16, a last of 0 for all.
+constexpr std::size_t kPathWords = 8, kPathWay = 8, kPathPart = 9;
+PathShape pathPart(std::span<const std::int32_t> o) {
+	PathShape out{.passes = o[6], .height = o[0] == kArc ? o[7] : 0, .last = o[6]};
+	if (o[0] == kLine && o.size() > kPathPart) {
+		out.first = o[kPathPart] >> kHalfBits;
+		out.last = (o[kPathPart] & kLowHalf) != 0 ? o[kPathPart] & kLowHalf : o[6];
+	}
+	return out;
+}
+bool knownPath(std::span<const std::int32_t> o) {
+	const std::size_t longest = o[0] == kArc ? kPathWay + 1 : kPathPart + 1;
+	if ((o.size() != kPathWords && o.size() != longest) || o[5] != 0 || o[6] < 1) {
+		return false;
+	}
+	if (o.size() == longest && (o[kPathWay] < 0 || o[kPathWay] > (o[0] == kArc ? 1 : 0))) {
+		return false;
+	}
+	const PathShape part = pathPart(o);
+	return part.first >= 0 && part.first <= part.last && part.last <= part.passes;
+}
+
+// Whether a task's words are ones its kind was seen with, past their count and their size.
+bool knownWords(std::span<const std::int32_t> o) {
+	switch (o[0]) {
+	case kStretch: return knownStretch(o);
+	case kTilt: return o.size() == 2 || (o.size() == 3 && o[2] == 1);
+	case kLine:
+	case kArc: return knownPath(o);
+	default: return true;
+	}
+}
+
 bool knownTask(const Step &step) {
 	if (step.operands.size() < 2) {
 		return false;
 	}
 	const auto task = std::ranges::find_if(
 		kTasks, [&](const KnownTask &t) { return t.kind == step.operands[0] && step.operands.size() >= t.words; });
-	return task != kTasks.end() && (task->kind != kStretch || knownStretch(step.operands)) &&
+	return task != kTasks.end() && knownWords(step.operands) &&
 		   std::ranges::all_of(task->numbers, [&](std::size_t n) { return within(step.operands[n], kMostNumber); });
 }
 
@@ -177,15 +219,27 @@ constexpr std::array<std::int32_t, 2> kPointBits{kSetsMagnet, kSetsGather};
 constexpr std::size_t kPointBlock = 6;	// with its count: what, 0, and of what the share, over what; 0
 enum Point : std::int32_t { kFirst = 1, kFrom = 2, kTo = 3, kShareOfTo = 4 };
 
+// 46 and 47: the file's slot, the number a task calls the emitter by (a plain one's is 0), the emitter and its place.
+struct EmitterWords {
+	std::int32_t slot = 0, kept = 0, number = 0, place = 0;
+};
+std::optional<EmitterWords> emitterWords(const Step &step) {
+	const std::vector<std::int32_t> &o = step.operands;
+	if (o.size() < (step.command == kKeptEmitter ? 4u : 3u)) {
+		return std::nullopt;
+	}
+	return step.command == kKeptEmitter ? EmitterWords{o[0], o[1], o[2], o[3]} : EmitterWords{o[0], 0, o[1], o[2]};
+}
+
 // The blocks between a place's block and its points'.
 std::size_t pointsAfter(const std::vector<std::int32_t> &block) { return block[3] >= kAtOffset && block[3] <= kToPlus ? 2 : 1; }
 
 bool knownEmitter(std::span<const Step> script, std::size_t at) {
-	const Step &step = script[at];
-	if (step.operands.size() < 3) {
+	const auto words = emitterWords(script[at]);
+	if (!words) {
 		return false;
 	}
-	const std::int32_t place = step.operands[2];
+	const std::int32_t place = words->place;
 	if (place != kByBlock) {
 		return place == kOfFile || place == kAttacker || place == kTarget || place == kAttackersSide || place == kTargetsSide;
 	}
@@ -303,7 +357,7 @@ bool MovePictures::whole(std::span<const Step> script) {
 			return false;
 		}
 		if (!std::ranges::contains(kPlayed, step.command) || (step.command == kTask && !knownTask(step)) ||
-			(step.command == kEmitter && !knownEmitter(script, n))) {
+			((step.command == kEmitter || step.command == kKeptEmitter) && !knownEmitter(script, n))) {
 			return false;
 		}
 	}
@@ -393,7 +447,8 @@ void MovePictures::run() {
 				freed_.push_back({std::move(freed.mapped())});
 			}
 			break;
-		case kEmitter: startEmitter(at_); break;
+		case kEmitter:
+		case kKeptEmitter: startEmitter(at_); break;
 		case kTask: startTask(step.operands); break;
 		case kWait: waits_ = std::max(step.operands[0], 0) + 2; break;
 		case kCry: cryTicks_ = cryHold(use_.cryFrames, static_cast<std::uint8_t>(step.operands[0])) / kTickFrames; break;
@@ -480,8 +535,53 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 	case kBackground:
 		tasks_.push_back(Fade{.gap = o[3], .from = o[4], .to = o[5], .colour = static_cast<std::uint16_t>(o[6]), .at = o[4]});
 		break;
+	case kTilt: {
+		const bool other = o.size() > 2;  // the target
+		tasks_.push_back(Tilting{.battler = (other ? use_.target : use_.attacker) % kBattlers, .side = foes(use_.attacker) ? -1 : 1});
+		break;
+	}
+	case kQuake: tasks_.push_back(Quaking{}); break;
+	case kLine:
+	case kArc: startPath(o); break;
 	default: break;	 // the opening: nothing to see
 	}
+}
+
+// From the user's place to the target's in whole dots; a foe's user has what is added to the end the other way.
+void MovePictures::startPath(std::span<const std::int32_t> o) {
+	const bool back = o[0] == kArc && o.size() > kPathWay && o[kPathWay] == 1;
+	const Vector from = placeOf(back ? use_.target : use_.attacker), to = placeOf(back ? use_.attacker : use_.target);
+	const std::int32_t side = foes(use_.attacker) ? -1 : 1;
+	constexpr std::int32_t kUnitsADot = 172;
+	PathShape shape = pathPart(o);
+	for (std::size_t k = 0; k < shape.from.size(); ++k) {
+		shape.from[k] = from[k] / kUnitsADot;
+		shape.to[k] = to[k] / kUnitsADot + side * o[3 + k];
+	}
+	tasks_.push_back(Travel{.passes = shape.last - shape.first});
+	if (const auto kept = kept_.find(o[2]); kept != kept_.end()) {
+		if (const auto slot = slots_.find(kept->second.slot); slot != slots_.end()) {
+			slot->second.follow(kept->second.id, emitterPath(shape));
+		}
+	}
+}
+
+bool MovePictures::pass(Tilting &t) {
+	constexpr std::int32_t kAbout = 16;	 // dots from its middle, away from the side it leans to
+	const Tilt now = tiltAt(++t.done);
+	const std::int32_t steps = now.steps * t.side;
+	turned_[t.battler] = {steps * kTiltStep, steps == 0 ? 0 : steps > 0 ? -kAbout : kAbout};
+	tilted_[t.battler] = now.down;
+	return t.done > kTiltPasses;
+}
+
+bool MovePictures::pass(Quaking &t) {
+	const Quake now = quakeAt(++t.done);
+	constexpr std::uint16_t kWhite = 0x7FFF, kBlack = 0;
+	shaken_.fill({now.pokemon, 0});
+	ground_ = now.ground;
+	backdrop_ = {now.white ? kWhite : kBlack, now.strength};
+	return t.done >= kQuakePasses;
 }
 
 bool MovePictures::pass(Shake &t) {
@@ -605,20 +705,20 @@ std::size_t MovePictures::rowOf(std::uint8_t battler) const {
 }
 
 void MovePictures::startEmitter(std::size_t at) {
-	const std::vector<std::int32_t> &o = script_[at].operands;
-	const auto slot = slots_.find(o[0]);
-	if (slot == slots_.end() || o[1] < 0) {
+	const EmitterWords words = *emitterWords(script_[at]);	// whole() saw it
+	const auto slot = slots_.find(words.slot);
+	if (slot == slots_.end() || words.number < 0) {
 		return;
 	}
 	Vector place{};
 	ParticleAim aim;
-	if (o[2] == kAttacker) {
+	if (words.place == kAttacker) {
 		place = placeOf(use_.attacker);
-	} else if (o[2] == kTarget) {
+	} else if (words.place == kTarget) {
 		place = placeOf(use_.target);
-	} else if (o[2] == kAttackersSide || o[2] == kTargetsSide) {
-		place = kSinglePlaces[foes(o[2] == kAttackersSide ? use_.attacker : use_.target) ? 1 : 0];
-	} else if (o[2] == kByBlock) {
+	} else if (words.place == kAttackersSide || words.place == kTargetsSide) {
+		place = kSinglePlaces[foes(words.place == kAttackersSide ? use_.attacker : use_.target) ? 1 : 0];
+	} else if (words.place == kByBlock) {
 		const std::vector<std::int32_t> &block = *blockAfter(script_, at, 0, kPlaceBlock);	// whole() saw it
 		const bool turned = (block[2] & 1) != 0;  // from the target to the attacker
 		const std::uint8_t from = turned ? use_.target : use_.attacker, to = turned ? use_.attacker : use_.target;
@@ -660,11 +760,11 @@ void MovePictures::startEmitter(std::size_t at) {
 			(bit == kSetsMagnet ? aim.magnet : aim.gather) = there;
 		}
 	}
-	slot->second.start(static_cast<std::size_t>(o[1]), place, aim);
+	kept_[words.kept] = {words.slot, slot->second.start(static_cast<std::size_t>(words.number), place, aim)};
 }
 
 std::array<std::int32_t, 2> MovePictures::moved(std::size_t battler) const {
-	return {slid_[battler][0] + shaken_[battler][0], slid_[battler][1] + shaken_[battler][1]};
+	return {slid_[battler][0] + shaken_[battler][0], slid_[battler][1] + shaken_[battler][1] + tilted_[battler]};
 }
 
 void MovePictures::draw(formats::Image &out) const {

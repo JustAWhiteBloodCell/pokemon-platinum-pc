@@ -485,7 +485,7 @@ void childFades() {
 }
 
 void notWhole() {
-	PT_CHECK(!MovePictures::whole(std::vector<Step>{{47, {0, 0, 0, 4}}, {4, {}}}));
+	PT_CHECK(!MovePictures::whole(std::vector<Step>{{47, {0, 0, 0}}, {4, {}}}));	 // no place
 	PT_CHECK(!MovePictures::whole(std::vector<Step>{{45, {58, 3, 0, 0, 0}}, {4, {}}}));
 	PT_CHECK(!MovePictures::whole(std::vector<Step>{{45, {57, 1, 4}}, {4, {}}}));
 	PT_CHECK(!MovePictures::whole(std::vector<Step>{{46, {0, 0, 17}}, {4, {}}}));					  // no block

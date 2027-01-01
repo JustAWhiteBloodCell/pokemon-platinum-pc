@@ -11,6 +11,7 @@
 #include <variant>
 #include <vector>
 
+#include "apps/move_pictures_motion.h"
 #include "apps/move_pictures_particles.h"
 #include "formats/move_animation.h"
 #include "rom/rom.h"
@@ -24,6 +25,12 @@ struct MoveTint {
 	std::uint16_t colour = 0;
 	std::uint8_t strength = 0;
 	bool operator==(const MoveTint &) const = default;
+};
+
+// How far a battler is turned, clockwise, of a turn's 65536, and the point it turns about, dots right of its middle.
+struct MoveTurn {
+	std::int32_t angle = 0, about = 0;
+	bool operator==(const MoveTurn &) const = default;
 };
 
 // Frames a script waits at a 66 from its cry's start, by the frames its wave lasts and its mode (move-pictures.md,
@@ -85,6 +92,8 @@ public:
 	// How wide and how high it is drawn, of 256, its feet staying where they are.
 	[[nodiscard]] std::pair<std::uint32_t, std::uint32_t> stretched(std::size_t battler) const { return stretched_[battler]; }
 	[[nodiscard]] MoveTint tint(std::size_t battler) const { return tints_[battler]; }
+	[[nodiscard]] MoveTurn turned(std::size_t battler) const { return turned_[battler]; }
+	[[nodiscard]] std::int32_t ground() const { return ground_; }  // dots the background and the platforms are right of their places
 	[[nodiscard]] MoveTint backdrop() const { return backdrop_; }
 	void draw(formats::Image &out) const;  // the particles, on a layer with the Pokémon solid (BattleStage::over)
 
@@ -118,7 +127,18 @@ private:
 		std::int32_t at = 0, waits = 0, frames = 0;
 		bool back = false, over = false;
 	};
-	using Task = std::variant<Shake, Slide, Stretch, Fade>;
+	struct Tilting {
+		std::size_t battler = 0;
+		std::int32_t side = 1;  // -1 to the left first
+		std::int32_t done = 0;
+	};
+	struct Quaking {
+		std::int32_t done = 0;
+	};
+	struct Travel {  // of an emitter, which has its path (ParticlePlay::follow)
+		std::int32_t passes = 0;
+	};
+	using Task = std::variant<Shake, Slide, Stretch, Fade, Tilting, Quaking, Travel>;
 
 	void tick();
 	void run();  // the script's commands up to the next wait
@@ -130,6 +150,10 @@ private:
 	bool pass(Slide &task);
 	bool pass(Stretch &task);
 	bool pass(Fade &task);
+	bool pass(Tilting &task);
+	bool pass(Quaking &task);
+	static bool pass(Travel &task) { return --task.passes < 0; }
+	void startPath(std::span<const std::int32_t> operands);
 	[[nodiscard]] std::uint32_t whoOf(std::uint32_t word) const;  // a bit for each battler
 	[[nodiscard]] ParticlePlay::Vector placeOf(std::uint8_t battler) const;
 	[[nodiscard]] std::size_t rowOf(std::uint8_t battler) const;  // of MoveTables
@@ -152,6 +176,14 @@ private:
 	};
 	std::vector<Freed> freed_;
 	std::array<std::array<std::int32_t, 2>, kBattlers> slid_{}, shaken_{};
+	std::array<MoveTurn, kBattlers> turned_{};
+	std::array<std::int32_t, kBattlers> tilted_{};  // dots down
+	std::int32_t ground_ = 0;
+	struct Kept {
+		std::int32_t slot = 0;
+		std::uint32_t id = 0;
+	};
+	std::map<std::int32_t, Kept> kept_;  // emitters, by the number a task calls them by
 	std::array<std::pair<std::uint32_t, std::uint32_t>, kBattlers> stretched_ = [] {
 		std::array<std::pair<std::uint32_t, std::uint32_t>, kBattlers> own;
 		own.fill({kFullStretch, kFullStretch});

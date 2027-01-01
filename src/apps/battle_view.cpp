@@ -1,6 +1,8 @@
 #include "apps/battle_view.h"
 
 #include <algorithm>
+#include <cmath>
+#include <numbers>
 #include <span>
 #include <utility>
 #include <vector>
@@ -169,6 +171,8 @@ struct Placed {
 	std::uint8_t opacity = kMixParts;
 	std::array<std::uint32_t, 2> size{kFullPokemonSize, kFullPokemonSize};	// across and down
 	std::int64_t foot = 0;  // the picture's row that stays where it is at another size; its middle column stays too
+	std::int32_t turn = 0;	// PokemonShown's, about `about` from the top left
+	std::array<std::int64_t, 2> about{};
 	bool inLayer = false;	 // on the layer of BattleStage::over, not under it
 };
 
@@ -200,24 +204,49 @@ void paste(render::Picture &out, const Placed &p) {
 	const std::int64_t full = kFullPokemonSize, wide = p.size[0], high = p.size[1];
 	const std::int64_t left = p.left + width / 2 - width / 2 * wide / full, top = p.top + p.foot - p.foot * high / full;
 	const Color tint = colorOf(p.tint.color);
-	for (std::int64_t y = 0; y < height * high / full; ++y) {
-		for (std::int64_t x = 0; x < width * wide / full; ++x) {
-			const std::int64_t fromX = x * full / wide, fromY = y * full / high;
-			const std::uint8_t *from = &picture.rgba[static_cast<std::size_t>(fromY * width + fromX) * render::kRgbaBytes];
-			const std::int64_t sx = left + x, sy = top + y;
-			if (from[render::kAlpha] == 0 || sx < 0 || sy < 0 || sx >= assets::kBattleWidth || sy >= assets::kBattleHeight) {
-				continue;
+	const std::int64_t shownWide = width * wide / full, shownHigh = height * high / full;
+	// The scaled picture's dot (x, y) at the screen's (sx, sy).
+	const auto show = [&](std::int64_t x, std::int64_t y, std::int64_t sx, std::int64_t sy) {
+		const std::int64_t fromX = x * full / wide, fromY = y * full / high;
+		const std::uint8_t *from = &picture.rgba[static_cast<std::size_t>(fromY * width + fromX) * render::kRgbaBytes];
+		if (from[render::kAlpha] == 0 || sx < 0 || sy < 0 || sx >= assets::kBattleWidth || sy >= assets::kBattleHeight) {
+			return;
+		}
+		std::uint8_t *to = &out.rgba[static_cast<std::size_t>(sy * assets::kBattleWidth + sx) * render::kRgbaBytes];
+		Color color{from[0], from[1], from[2]};
+		if (p.tint.amount != 0) {
+			color = mixed(color, tint, p.tint.amount);
+		}
+		if (p.opacity < kMixParts) {
+			color = mixed({to[0], to[1], to[2]}, color, p.opacity);
+		}
+		std::ranges::copy(color, to);
+		to[render::kAlpha] = render::kOpaque;
+	};
+	if (p.turn == 0) {
+		for (std::int64_t y = 0; y < shownHigh; ++y) {
+			for (std::int64_t x = 0; x < shownWide; ++x) {
+				show(x, y, left + x, top + y);
 			}
-			std::uint8_t *to = &out.rgba[static_cast<std::size_t>(sy * assets::kBattleWidth + sx) * render::kRgbaBytes];
-			Color color{from[0], from[1], from[2]};
-			if (p.tint.amount != 0) {
-				color = mixed(color, tint, p.tint.amount);
+		}
+		return;
+	}
+	// A turned one is seen a dot further right and half a dot higher, as the DS draws it.
+	constexpr double kTurnedRight = 1, kTurnedDown = -0.5, kTurn = 65536;
+	const double angle = p.turn * 2 * std::numbers::pi / kTurn, c = std::cos(angle), s = std::sin(angle);
+	const double aboutX = static_cast<double>(p.left + p.about[0]), aboutY = static_cast<double>(p.top + p.about[1]);
+	// No dot of it is further from the point than this.
+	const auto reach = static_cast<std::int64_t>(std::abs(p.about[0]) + std::abs(p.about[1]) + width + height + shownWide + shownHigh);
+	const auto first = [&](double about) { return std::max<std::int64_t>(static_cast<std::int64_t>(about) - reach, 0); };
+	const auto last = [&](double about, std::int64_t size) { return std::min(static_cast<std::int64_t>(about) + reach, size); };
+	for (std::int64_t sy = first(aboutY); sy < last(aboutY, assets::kBattleHeight); ++sy) {
+		for (std::int64_t sx = first(aboutX); sx < last(aboutX, assets::kBattleWidth); ++sx) {
+			const double dx = static_cast<double>(sx) + 0.5 - kTurnedRight - aboutX, dy = static_cast<double>(sy) + 0.5 - kTurnedDown - aboutY;
+			const auto x = static_cast<std::int64_t>(std::floor(aboutX + dx * c + dy * s)) - left;
+			const auto y = static_cast<std::int64_t>(std::floor(aboutY - dx * s + dy * c)) - top;
+			if (x >= 0 && y >= 0 && x < shownWide && y < shownHigh) {
+				show(x, y, sx, sy);
 			}
-			if (p.opacity < kMixParts) {
-				color = mixed({to[0], to[1], to[2]}, color, p.opacity);
-			}
-			std::ranges::copy(color, to);
-			to[render::kAlpha] = render::kOpaque;
 		}
 	}
 }
@@ -233,7 +262,7 @@ render::Picture compose(const formats::Image &background, std::span<const Placed
 		for (std::size_t y = 0; y < assets::kBattleHeight; ++y) {
 			for (std::size_t x = 0; x < assets::kBattleWidth; ++x) {
 				// The screen goes round at its width.
-				const std::int64_t from = (static_cast<std::int64_t>(x) - stage.drift) % std::int64_t{background.width};
+				const std::int64_t from = (static_cast<std::int64_t>(x) - stage.drift - stage.ground) % std::int64_t{background.width};
 				const auto column = static_cast<std::size_t>(from < 0 ? from + background.width : from);
 				const std::uint8_t *p = &background.rgba[(y * background.width + column) * render::kRgbaBytes];
 				std::uint8_t *to = &out.rgba[(y * assets::kBattleWidth + x) * render::kRgbaBytes];
@@ -287,15 +316,19 @@ render::Picture compose(const formats::Image &background, std::span<const Placed
 
 Placed platform(const formats::Image &p, std::size_t side, const BattleStage &stage = {}) {
 	const std::int64_t slide = side == 0 ? stage.slide : -stage.slide;
-	return {&p, kPlatformAt[side][0] - std::int64_t{p.width / 2} + slide, kPlatformAt[side][1] - std::int64_t{p.height / 2},
+	return {&p, kPlatformAt[side][0] - std::int64_t{p.width / 2} + slide + stage.ground, kPlatformAt[side][1] - std::int64_t{p.height / 2},
 			stage.backdrop.amount != 0 ? stage.backdrop : Tint{kWhite, stage.white}};
 }
+
+// A turned Pokémon turns about a point this far under its frame's middle (move-pictures.md, How a Pokémon tilts).
+constexpr std::int64_t kTurnsAboutLower = 51;
 
 Placed sprite(const assets::PokemonSprite &s, std::array<std::int32_t, 2> at, const PokemonShown &shown = {}, std::int64_t slide = 0) {
 	// Its feet are the last row with a dot, so its height above the frame's bottom.
 	const std::int64_t foot = shown.aboutMiddle ? std::int64_t{s.picture.height / 2} : std::int64_t{s.picture.height} - s.height;
 	return {&s.picture, at[0] + slide + shown.right, at[1] + shown.down + std::int64_t{s.height} - s.rise, shown.tint, kMixParts,
-			{shown.size * shown.wide / kFullPokemonSize, shown.size * shown.high / kFullPokemonSize}, foot, true};
+			{shown.size * shown.wide / kFullPokemonSize, shown.size * shown.high / kFullPokemonSize}, foot, shown.turn,
+			{std::int64_t{s.picture.width / 2} + shown.turnAbout, std::int64_t{s.picture.height / 2} + kTurnsAboutLower}, true};
 }
 
 // Its shadow, from the sprite's place without its height and rise.
@@ -303,7 +336,7 @@ constexpr std::int64_t kShadowLeft = (assets::kSpriteSize - assets::kShadowWidth
 constexpr std::int32_t kDoubleShadowLower = 1;  // in a double battle
 Placed shadow(const assets::PokemonSprite &s, std::array<std::int32_t, 2> at, const PokemonShown &shown = {}, std::int64_t slide = 0) {
 	return {&s.shadow, at[0] + slide + shown.right + kShadowLeft + s.shadowShift, at[1] + kShadowTop, shown.tint, kMixParts,
-			{shown.size, shown.size}, assets::kShadowHeight / 2, true};
+			{shown.size, shown.size}, assets::kShadowHeight / 2, 0, {}, true};
 }
 
 void placePictures(std::vector<Placed> &placed, const BattleStage &stage) {

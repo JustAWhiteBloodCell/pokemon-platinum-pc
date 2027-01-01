@@ -139,6 +139,8 @@ void stageMove(BattleStage &stage, const std::optional<MovePictures> &moving) {
 		stage.pokemon[b].right = right;
 		stage.pokemon[b].down = down;
 		std::tie(stage.pokemon[b].wide, stage.pokemon[b].high) = moving->stretched(b);
+		stage.pokemon[b].turn = moving->turned(b).angle;
+		stage.pokemon[b].turnAbout = moving->turned(b).about;
 		if (moving->tint(b).strength != 0) {
 			stage.pokemon[b].tint = tintOf(moving->tint(b));
 		}
@@ -146,6 +148,7 @@ void stageMove(BattleStage &stage, const std::optional<MovePictures> &moving) {
 	if (moving->hidesHpBoxes()) {
 		stage.hpBoxes.fill(std::nullopt);
 	}
+	stage.ground = moving->ground();
 	stage.backdrop = tintOf(moving->backdrop());
 	stage.over = [&moving](formats::Image &out) { moving->draw(out); };
 }

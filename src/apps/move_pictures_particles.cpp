@@ -103,19 +103,33 @@ std::int32_t ParticleDice::upTo(std::int32_t most) {
 }
 std::int32_t ParticleDice::either(std::int32_t most) { return upTo(2 * most + 1) - most; }
 
-void ParticlePlay::start(std::size_t n, Vector place, const ParticleAim &aim) {
+std::uint32_t ParticlePlay::start(std::size_t n, Vector place, const ParticleAim &aim) {
+	const std::uint32_t id = ids_++;
 	if (n >= effect_->emitters.size() || emitters_.size() >= kMostEmitters) {
-		return;
+		return id;
 	}
 	const particles::Emitter &e = effect_->emitters[n];
 	Emitter started;
 	started.is = &e;
+	started.id = id;
 	started.place = place;
 	started.way = aim.way;
 	started.magnet = aim.magnet;
 	started.gather = aim.gather;
 	started.waits = static_cast<std::uint16_t>(e.wait + kShownAfter);
 	emitters_.push_front(std::move(started));
+	return id;
+}
+
+void ParticlePlay::follow(std::uint32_t id, EmitterPath path) {
+	if (const auto e = std::ranges::find(emitters_, id, &Emitter::id); e != emitters_.end()) {
+		if (path.empty()) {
+			return;
+		}
+		e->place = {path.front()[0], path.front()[1], e->place[2]};
+		e->path = std::move(path);
+		e->walked = -kShownAfter - 1;  // its first step is made at the first place
+	}
 }
 
 std::size_t ParticlePlay::alive() const {
@@ -299,6 +313,11 @@ bool ParticlePlay::plays() const {
 
 void ParticlePlay::step() {
 	for (Emitter &e : emitters_) {
+		if (e.walked >= 0 && std::cmp_less(e.walked, e.path.size())) {
+			const auto &[x, y] = e.path[static_cast<std::size_t>(e.walked)];
+			e.place = {x, y, e.place[2]};
+		}
+		e.walked += std::cmp_less(e.walked, e.path.size()) ? 1 : 0;
 		if (e.waits > 0) {
 			--e.waits;
 			continue;
@@ -321,6 +340,8 @@ void ParticlePlay::step() {
 		std::erase_if(e.particles, [](const Particle &p) { return p.age > p.life; });
 		++e.count;
 	}
+	// One on a path goes with all its particles as its first one does (move-pictures.md, How an emitter travels).
+	std::erase_if(emitters_, [](const Emitter &e) { return !e.path.empty() && e.count > e.is->life; });
 	std::erase_if(emitters_, [](const Emitter &e) {
 		return e.waits == 0 && e.is->endsItself && e.is->emits != 0 && e.count >= e.is->emits && e.particles.empty() &&
 			   e.children.empty();

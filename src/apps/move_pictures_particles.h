@@ -5,6 +5,7 @@
 #include <deque>
 #include <vector>
 
+#include "apps/move_pictures_motion.h"
 #include "formats/particles.h"
 
 // An effect of a particle file as it plays over a battle (docs/re/particles.md, A particle's step; docs/design/
@@ -48,7 +49,10 @@ public:
 	};
 	struct Emitter {
 		const formats::particles::Emitter *is = nullptr;
+		std::uint32_t id = 0;
 		Vector place{};  // where the script puts it; its own offset is added
+		EmitterPath path{};  // its place from now on, a step each
+		std::int32_t walked = 0;  // steps along it; under 0 until the first is shown
 		std::optional<Vector> way{}, magnet{}, gather{};  // ParticleAim's
 		std::uint32_t count = 0, waits = 0;
 		Fx rest = 0;     // of a particle, kept for the next burst
@@ -59,8 +63,10 @@ public:
 	// The effect's file, which must outlive the play.
 	explicit ParticlePlay(const formats::particles::Effect &effect, std::uint32_t dice = 1) : effect_(&effect), dice_{dice} {}
 
-	// Starts emitter `n` at `place`; a number the file does not have starts none.
-	void start(std::size_t n, Vector place, const ParticleAim &aim = {});
+	// Starts emitter `n` at `place`; a number the file does not have starts none. Gives its id, for `follow`.
+	std::uint32_t start(std::size_t n, Vector place, const ParticleAim &aim = {});
+	// Sends the emitter along a path, if it still plays.
+	void follow(std::uint32_t id, EmitterPath path);
 	void step();
 	// Steps the game's particles are ahead of what its screen shows, and so of these.
 	static constexpr int kShownLate = 3;
@@ -81,6 +87,7 @@ private:
 	const formats::particles::Effect *effect_;
 	ParticleDice dice_;
 	std::deque<Emitter> emitters_;
+	std::uint32_t ids_ = 0;
 };
 
 // Draws what plays now over `out`, 256 x 192, the middle of which is the effects' origin.
