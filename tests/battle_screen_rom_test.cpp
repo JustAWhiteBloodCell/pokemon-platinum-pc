@@ -52,15 +52,6 @@ std::optional<bool> emptyBoxDrawn(apps::BattlePlay &play, const Screen &screen, 
 	return drawnAsPicture(play, device) && play.drawn().rgba[kPaper] > 0;
 }
 
-// Walks right into the grass until its battle shows. The people nearby draw from the field's generator too, so it is
-// pinned at every update.
-void walkToBattle(apps::Game &g, const apps::BattlePlay &play) {
-	for (int frames = 0; frames < 60 && !play.active(g); ++frames) {
-		g.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
-		PT_CHECK(g.step({.dx = 1}));
-	}
-}
-
 // The grass step of play_test's grassToBattle, with the same pins: the battle is played by pressing Confirm (Fight,
 // then the first move) until the screen lets the field go on. The beats come in the game's order, and Game is left
 // with the battle won.
@@ -748,6 +739,8 @@ void playersGame() {
 	if (image && device) {
 		const fs::Tree tree(*image);
 		// The drain is drawing only: Game and Fast leave the same game.
+		withoutPp(*image, tree, 40);
+		withoutPp(*image, tree, 0);
 		const auto game = playFromGrass(*image, tree, **device, apps::HpDrain::Game);
 		const auto fast = playFromGrass(*image, tree, **device, apps::HpDrain::Fast);
 		PT_CHECK(!game.empty() && game == fast);

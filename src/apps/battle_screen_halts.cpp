@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <utility>
 
 namespace pt::apps::battle_parts {
 
@@ -131,6 +132,58 @@ void healBlocked(const StageTeller &teller, const Halt &halt) {
 }
 
 }  // namespace
+
+namespace {
+
+template <typename Screen>
+bool refusedOn(Screen &screen, std::uint8_t side, std::uint16_t move, std::uint8_t slot, const Pacing &pacing) {
+	using sim::battle::MoveBar;
+	const auto bar = screen.bars.of[slot & 3];
+	if (!bar || move == 0) {
+		return false;
+	}
+	// By MoveBar: the line in the player's form.
+	constexpr std::array<std::uint16_t, 6> kLines{609, 612, 613, 616, kHealBlockBars, 823};
+	const bool blocked = *bar == MoveBar::HealBlocked;
+	screen.beats.push_back({.entry = kLines[std::to_underlying(*bar)], .side = side, .frames = pacing.hold * 2,
+							.move = blocked ? kHealBlock : move, .otherMove = blocked ? move : std::uint16_t{0}});
+	screen.beats.back().bank = kBattleBank;
+	screen.menu = BattleMenu::None;
+	return screen.reopens = true;
+}
+
+template <typename Screen>
+bool reopenedOn(Screen &screen) {
+	const bool again = std::exchange(screen.reopens, false);
+	screen.menu = again ? BattleMenu::Moves : screen.menu;
+	return again;
+}
+
+template <typename Screen>
+std::optional<std::uint8_t> atOnceOn(Screen &screen, std::uint8_t side, const Pacing &pacing) {
+	constexpr std::uint16_t kNoneLeft = 608;
+	if (!screen.bars.none) {
+		return screen.bars.held;
+	}
+	screen.beats.push_back({.bank = kBattleBank, .entry = kNoneLeft, .side = side, .frames = pacing.hold * 2});
+	return std::uint8_t{0};  // the turn makes it Struggle
+}
+
+}  // namespace
+
+bool refused(BattleScreen &screen, const Battler &self, std::uint8_t slot, const Pacing &pacing) {
+	return refusedOn(screen, 0, self.moves[slot & 3], slot, pacing);
+}
+
+bool refused(DoubleScreen &screen, const Battler &self, std::uint8_t slot, const Pacing &pacing) {
+	return refusedOn(screen, screen.asking, self.moves[slot & 3], slot, pacing);
+}
+
+bool reopened(BattleScreen &screen) { return reopenedOn(screen); }
+bool reopened(DoubleScreen &screen) { return reopenedOn(screen); }
+
+std::optional<std::uint8_t> playedAtOnce(BattleScreen &screen, const Pacing &pacing) { return atOnceOn(screen, 0, pacing); }
+std::optional<std::uint8_t> playedAtOnce(DoubleScreen &screen, const Pacing &pacing) { return atOnceOn(screen, screen.asking, pacing); }
 
 void tellHalts(const StageTeller &teller, const sim::battle::Turn &turn, std::size_t at, std::span<std::uint16_t> hp) {
 	for (const Halt &halt : turn.halts) {

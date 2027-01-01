@@ -573,6 +573,16 @@ void playMarshThrow(BattleScreen &screen, const sim::battle::Turn::Marsh &marsh,
 // The menu for the first standing battler of the player's from `from` on, or the end of asking. In a multi battle
 // the partner's battler 2 chooses for itself (battle-doubles.md, Multi battles): only battler 0 is asked.
 bool ask(DoubleScreen &screen, std::uint8_t from);
+// Whether the move in `slot` of `self`, the battler at `side`, is barred: its line is shown, and then the moves' menu opens again
+// (battle-view.md, A barred move).
+bool refused(BattleScreen &screen, const Battler &self, std::uint8_t slot, const Pacing &pacing);
+bool refused(DoubleScreen &screen, const Battler &self, std::uint8_t slot, const Pacing &pacing);
+// The moves' menu, after such a line; false after any other.
+bool reopened(BattleScreen &screen);
+bool reopened(DoubleScreen &screen);
+// The slot Fight plays with no menu of moves: a held one, or any with no move left, whose line is shown then.
+std::optional<std::uint8_t> playedAtOnce(BattleScreen &screen, const Pacing &pacing);
+std::optional<std::uint8_t> playedAtOnce(DoubleScreen &screen, const Pacing &pacing);
 // The line for a run that is barred from wild Pokémon (battle.md, Kept in), or none; no turn is taken.
 std::optional<Beat> barredFromRunning(const BattleState &state, const Pacing &pacing);
 // The asked battler's choice is `made`: the next battler is asked, or both choices are the turn's.

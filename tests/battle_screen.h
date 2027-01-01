@@ -93,6 +93,8 @@ void begun();
 void arrivals();
 void aids();
 void heldLetters();
+void walkToBattle(apps::Game &g, const apps::BattlePlay &play);
+void withoutPp(const rom::Image &image, const fs::Tree &tree, std::uint8_t growls);
 void newcomerInPlay(const rom::Image &image, const fs::Tree &tree, const render::Device &device);
 void drawnMoves(const rom::Image &image, const fs::Tree &tree, const render::Device &device);
 // Where the menu asks for a command: whether each side is shown as the game's battle has it.

@@ -1,6 +1,8 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
+#include <optional>
 
 #include "sim/battle/ai.h"
 #include "sim/battle/party.h"
@@ -35,6 +37,16 @@ struct Barred {
 	std::optional<std::uint8_t> by;
 };
 [[nodiscard]] std::optional<Barred> runBarred(const BattleState &state);
+
+// Why the move menu does not take a move, the first that holds (battle-view.md, A barred move); Spent: no PP.
+enum class MoveBar : std::uint8_t { Disabled, Tormented, Taunted, Imprisoned, HealBlocked, Spent };
+struct MoveBars {
+	std::array<std::optional<MoveBar>, 4> of{};  // by slot; none for an empty one
+	bool none = false;                           // no slot is left, so that Fight is Struggle
+	std::optional<std::uint8_t> held;            // the slot Fight plays at once: Encore's, or of a move under way
+	std::uint8_t heldTarget = 0;                 // whom its last use was aimed at
+};
+[[nodiscard]] MoveBars moveBars(const BattleState &state, std::uint8_t battler, const Data &data);
 
 // One turn; a refused turn changes nothing. In a single battle: the enemy's choice, the turn's opening draws, both moves in order, the closing draws. A run escapes or
 // fails as battle.md, Running, says; a failed run gives the enemy its move, as a switch does (Switching). A ball

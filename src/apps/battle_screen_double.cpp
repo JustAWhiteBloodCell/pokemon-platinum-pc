@@ -397,7 +397,7 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 		// As stepBattleScreen: a move key picks the move, the mouse points and clicks (controls.md, The PC interface).
 		const std::optional<std::uint8_t> slot = moveKey(pressed);
 		const bool asked = !screen.itemUse && (screen.menu == BattleMenu::Commands || screen.menu == BattleMenu::Moves);
-		if (asked && slot && self.moves[*slot] != 0 && self.pp[*slot] > 0) {
+		if (asked && slot && !screen.bars.held && !screen.bars.none && self.moves[*slot] != 0 && (self.pp[*slot] > 0 || screen.bars.of[*slot])) {
 			screen.menu = BattleMenu::Moves;
 			screen.move = *slot;
 			pressed = confirmOnly();
@@ -444,11 +444,16 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 		if (screen.menu == BattleMenu::Commands) {
 			// The second battler's fourth command is Cancel in place of Run, as B: back to the first's commands.
 			const bool back = screen.asking == 2 && screen.shown.battlers[0].hp > 0;
+			const auto atOnce = confirm && screen.command == 0 ? playedAtOnce(screen, pacing) : std::nullopt;
+			if (atOnce) {
+				return choose(screen, {*atOnce, screen.bars.none ? static_cast<std::uint8_t>(screen.asking ^ 1) : screen.bars.heldTarget});
+			}
 			if (confirm && screen.command == 0) {
 				screen.menu = BattleMenu::Moves;
 			} else if (back && (cancel || (confirm && screen.command == 3))) {
 				screen.asking = 0;
 				screen.command = 0;
+				screen.beats.clear();  // what the first's choice said
 			} else if (confirm && screen.command == 2) {
 				screen.menu = BattleMenu::Members;
 				screen.member = screen.out[screen.asking / 2u & 1u];
@@ -472,7 +477,7 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 		}
 		if (confirm) {
 			const std::uint16_t move = self.moves[screen.move & 3];
-			if (move == 0 || self.pp[screen.move & 3] == 0 || !sim::battle::played(move, data)) {
+			if (refused(screen, self, screen.move, pacing) || move == 0 || self.pp[screen.move & 3] == 0 || !sim::battle::played(move, data)) {
 				return std::nullopt;
 			}
 			if (move < data.moves.size() && data.moves[move].target == kBothFoes) {
@@ -544,7 +549,7 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 				screen.menu = BattleMenu::Members;
 				screen.member = screen.out[screen.shown.replacing / 2u & 1u];
 			}
-		} else if (!ask(screen, 0)) {
+		} else if (!reopened(screen) && !ask(screen, 0)) {
 			screen.done = true;
 		}
 		return std::nullopt;

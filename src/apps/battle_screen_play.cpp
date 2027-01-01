@@ -321,6 +321,7 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 		return std::unexpected(asked.error());
 	}
 	bag_ = game.wild().bag;
+	doubleScreen_->bars = game.doubles() ? sim::battle::moveBars(*game.doubles(), doubleScreen_->asking, data_) : sim::battle::MoveBars{};
 	const auto choices = *asked ? std::nullopt
 						 : doubleScreen_->menu == BattleMenu::Pockets
 							 ? stepDoublePockets(game, pressed)
@@ -496,6 +497,7 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 	if (!asked) {
 		return std::unexpected(asked.error());
 	}
+	screen_->bars = game.battle() ? sim::battle::moveBars(*game.battle(), 0, data_) : sim::battle::MoveBars{};
 	std::optional<sim::wild::Choice> choice = *asked ? std::nullopt
 											  : screen_->menu == BattleMenu::Pockets
 												  ? stepPockets(game, pressed)

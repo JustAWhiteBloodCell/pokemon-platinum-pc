@@ -215,6 +215,8 @@ struct BattleScreen {
 	std::array<std::uint8_t, 4> moveTypes{};
 	std::array<std::uint8_t, 4> maxPp{};
 	std::array<bool, 4> sendsBack{};
+	sim::battle::MoveBars bars{};  // of the moves the menu offers; the caller keeps them current
+	bool reopens = false;          // the moves' menu opens again once the line is shown
 	std::array<std::optional<bool>, 2> female{};
 	// The player's: the experience drawn, and the totals of its growth rate by level (none: no EXP bar).
 	std::uint32_t exp = 0;
@@ -344,6 +346,8 @@ struct DoubleScreen {
 	std::uint8_t asking = 0;                  // the battler the menu is for: 0 or 2
 	std::uint8_t command = 0, move = 0;
 	std::uint8_t target = 0;                  // the cursor in kDoubleTargets
+	sim::battle::MoveBars bars{};             // as BattleScreen's, of the asked battler, and the next
+	bool reopens = false;
 	std::array<sim::battle::Choice, 2> chosen{};
 	std::array<std::optional<bool>, 4> female{};
 	std::array<FighterLooks, 2> looks{};      // battlers 0 and 2: their moves' types and full PP

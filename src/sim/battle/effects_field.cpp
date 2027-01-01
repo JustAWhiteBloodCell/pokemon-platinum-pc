@@ -2,6 +2,7 @@
 // (battle.md; battle-moves.md).
 
 #include "sim/battle/effects_internal.h"
+#include "sim/battle/turn.h"
 
 #include <algorithm>
 #include <array>
@@ -190,6 +191,43 @@ bool imprisoned(const BattleState &state, std::uint8_t battler, std::uint16_t mo
 	return false;
 }
 
+MoveBars moveBars(const BattleState &state, std::uint8_t battler, const Data &data) {
+	const Battler &self = state.battlers[battler];
+	const auto barOf = [&](std::size_t slot) -> std::optional<MoveBar> {
+		const std::uint16_t move = self.moves[slot];
+		if (state.disabled[battler] == move) {
+			return MoveBar::Disabled;
+		}
+		if ((self.condition & kTormented) != 0 && state.used[battler] == move) {
+			return MoveBar::Tormented;
+		}
+		if (state.taunted[battler] != 0 && move < data.moves.size() && data.moves[move].power == 0) {
+			return MoveBar::Taunted;
+		}
+		if (imprisoned(state, battler, move)) {
+			return MoveBar::Imprisoned;
+		}
+		if (healBarred(self, move)) {
+			return MoveBar::HealBlocked;
+		}
+		return self.pp[slot] == 0 ? std::optional(MoveBar::Spent) : std::nullopt;
+	};
+	MoveBars out;
+	out.none = true;
+	out.heldTarget = state.aimedAt[battler];
+	out.held = state.encored[battler] != 0 ? std::optional(state.encoreSlot[battler]) : std::nullopt;
+	for (std::size_t slot = 0; slot < self.moves.size(); ++slot) {
+		if (self.moves[slot] != 0) {
+			out.of[slot] = barOf(slot);
+			out.none = out.none && out.of[slot].has_value();
+		}
+	}
+	if (const auto locked = lockedSlot(self, data)) {
+		out.held = locked;  // it is not asked
+		out.none = false;
+	}
+	return out;
+}
 
 // Abilities Trace never copies: a foe with one is no pick, so it takes no draw.
 constexpr std::array kUntraceable{Ability::Trace, Ability::Forecast, Ability::Multitype};

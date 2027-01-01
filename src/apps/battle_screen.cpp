@@ -250,6 +250,21 @@ sim::wild::Choice usedOn(BattleScreen &screen, std::uint8_t slot) {
 			.item = std::exchange(screen.itemUse, std::nullopt)->item};
 }
 
+// The move under the cursor is chosen. Baton Pass or U-turn with a member able to come in: the members open to pick it first
+// (battle-moves.md, U-turn: the game asks after the hit; the pick makes no draw).
+std::optional<sim::wild::Choice> moveTaken(BattleScreen &screen) {
+	const auto benched = [&](std::size_t k) { return k != screen.fighting && screen.party[k].hp > 0; };
+	const std::size_t count = std::min<std::size_t>(screen.party.size(), 6);
+	if (!screen.bars.none && screen.sendsBack[screen.move & 3] && std::ranges::any_of(std::views::iota(std::size_t{0}, count), benched)) {
+		screen.menu = BattleMenu::Members;
+		screen.member = screen.fighting;
+		screen.passing = screen.move;
+		return std::nullopt;
+	}
+	screen.menu = BattleMenu::None;
+	return sim::wild::Choice{.kind = sim::wild::Choice::Kind::Move, .slot = screen.move};
+}
+
 // The members open for an item: any of them can be picked, the fighter and a fallen one too.
 std::optional<sim::wild::Choice> stepItemMember(BattleScreen &screen, const input::Actions &pressed, std::size_t count) {
 	if (input::has(pressed, Action::Confirm) && screen.member < count) {
@@ -366,7 +381,11 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 		// (controls.md, The PC interface). The Great Marsh's menu has no moves.
 		const Battler &fighter = screen.shown.battlers[0];
 		const std::optional<std::uint8_t> slot = screen.shown.marsh ? std::nullopt : moveKey(pressed);
-		if (slot && fighter.moves[*slot] != 0 && fighter.pp[*slot] > 0) {
+		if (slot && (screen.bars.held || screen.bars.none)) {
+			screen.menu = BattleMenu::Commands;  // any move key is Fight
+			screen.command = 0;
+			pressed = confirmOnly();
+		} else if (slot && fighter.moves[*slot] != 0 && (fighter.pp[*slot] > 0 || screen.bars.of[*slot])) {
 			screen.menu = BattleMenu::Moves;
 			screen.move = *slot;
 			pressed = confirmOnly();
@@ -394,6 +413,10 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 			}
 			if (screen.menu == BattleMenu::Commands) {
 				if (screen.command == 0) {
+					if (const auto atOnce = playedAtOnce(screen, pacing)) {
+						screen.move = *atOnce;
+						return moveTaken(screen);
+					}
 					screen.menu = BattleMenu::Moves;
 				} else if (screen.command == 1 && screen.facility) {
 					screen.menu = BattleMenu::None;
@@ -423,20 +446,11 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 				}
 			} else {
 				const Battler &self = screen.shown.battlers[0];
+				if (refused(screen, self, screen.move, pacing)) {
+					return std::nullopt;
+				}
 				if (self.moves[screen.move] != 0 && self.pp[screen.move] > 0) {
-					// Baton Pass or U-turn with a member able to come in: the members open to pick it first
-					// (battle-moves.md, U-turn: the game asks after the hit; the pick makes no draw).
-					const auto benched = [&](std::size_t k) { return k != screen.fighting && screen.party[k].hp > 0; };
-					const std::size_t count = std::min<std::size_t>(screen.party.size(), 6);
-					if (screen.sendsBack[screen.move & 3] &&
-						std::ranges::any_of(std::views::iota(std::size_t{0}, count), benched)) {
-						screen.menu = BattleMenu::Members;
-						screen.member = screen.fighting;
-						screen.passing = screen.move;
-						return std::nullopt;
-					}
-					screen.menu = BattleMenu::None;
-					return sim::wild::Choice{.kind = sim::wild::Choice::Kind::Move, .slot = screen.move};
+					return moveTaken(screen);
 				}
 			}
 		} else if (input::has(pressed, Action::Cancel) && screen.menu == BattleMenu::Moves) {
@@ -499,7 +513,7 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 			screen.answerCursor = 0;
 		} else if (screen.shown.over || screen.ending) {
 			screen.done = true;
-		} else {
+		} else if (!reopened(screen)) {
 			screen.menu = BattleMenu::Commands;
 		}
 		return std::nullopt;

@@ -358,7 +358,7 @@ The command menu is drawn on the one screen, as pc.md R2 and R3 ask: the four co
 rows over the message box's right part; the first opens the four moves over the whole box, with the cursor's PP
 (938 and 937) and its type's name (bank 624); Cancel goes back. The panels use the message box's frame tiles; the
 DS's lower-screen art is not used. The second command opens the bag (Catching, below). Running from a trainer shows the line
-that refuses it (793). A move with no PP cannot be chosen. The menu takes Up, Down, Left, Right,
+that refuses it (793). A move that may not be used is refused with a line (A barred move, below). The menu takes Up, Down, Left, Right,
 Confirm and Cancel from the player's bindings, keyboard or pad; the mouse points and clicks on the commands, the moves
 and the double battle's targets, and the keys 1 to 4 pick a move ([controls.md](controls.md), The PC interface).
 
@@ -782,6 +782,29 @@ are `likely`. A line the menu makes stays, once its letters are out, 150 frames 
 for the player and 50 if not, as our other lines do (`timeMenuLine`). In the game the next menu's line comes 192 frames after
 the letters of 40 and of 794 with no press (`run-` cases, one run each); how much of that is the menu opening is not measured.
 
+**A barred move** (`sim::battle::moveBars`, `refused`). A pick the battle does not allow takes no turn and makes no draw: a
+line stands over the closed menu, and then the moves open again (`reopens`), with the cursor where it was. The first bar that holds speaks:
+
+| Order | Bar | Bank 368 |
+|---|---|---|
+| 1 | Disable | 609, the move |
+| 2 | Torment | 612 |
+| 3 | Taunt | 613, the move |
+| 4 | Imprison | 616, the move |
+| 5 | Heal Block | 1057, Heal Block's name and then the move's |
+| 6 | a Choice item | 911, the item's name and the move; the engine does not play this lock, so the pick is taken |
+| 7 | no PP | 823 |
+
+With every move barred, FIGHT says 608 and the battler struggles. Under Encore FIGHT plays the held move at once, with no
+menu and no line (`playedAtOnce`).
+
+`confirmed`: `view_battle_barred.py`, which picks such a move in a wild single battle: each bar alone and each two at once (28
+cases), every move with no PP or barred by Taunt or Heal Block (3), and Encore. The order holds in every pair that can
+show it. A Choice item beside Torment, Taunt or Heal Block leaves nothing, so the battler struggles there; the item's place after those three is `likely`.
+The second of two bars, and Imprison, are written in memory, not landed by a move. The line begins 4 or 5 frames after the touch. The time until the
+menu is back is as Kept in's, not measured further. In a double battle the lines and the rest are `likely`, the
+target of an encored move (its last one) a `guess`, and our 608 for the first battler comes once both have chosen.
+
 **The bag in a double battle** (`stepDoubleItem`). Bag opens the pocket screen for the asked battler, then the members and
 the moves as in Catching below; the item is that battler's action. The game plays it at once and then asks the next
 battler, with RUN in place of CANCEL, as it cannot be taken back ([battle-doubles.md](../re/battle-doubles.md#items-from-the-bag)).
@@ -1012,7 +1035,7 @@ in the running game but where the last column says so. "Known" is what the engin
 | Reflect and Light Screen, Safeguard, Mist, Tailwind, Lucky Chant, Gravity begin; end | 190-196, 198, 271, 1230, 1241, 997; 288, 203, 288, 1232, 1085, 1004 | yes | yes |
 | Protected by Protect, Mist, Safeguard | 15, 273, 200 | yes | yes |
 | A move fails; nothing happens (Splash); has no target | 796; 795; 1234 | yes; yes; no | yes; yes; no |
-| Disable, Taunt, Torment, Encore land, and bar a move | 366, 500, 494, 372; 609, 613, 612 | yes; yes but 612 | yes; yes but 612 |
+| Disable, Taunt, Torment, Encore land; bar a move already chosen, or one picked (A barred move) | 366, 500, 494, 372; 609, 613; 609-616, 823, 1057 | yes | yes |
 | Spikes, Toxic Spikes, Stealth Rock laid; they hurt | 427, 1063, 1077; 63 or 79, 1079 | yes but Spikes, which the engine refuses | yes |
 | A substitute made, hit, gone | 348, 354, 357 | yes | yes |
 | Magnitude's number, Bide, Uproar, Spite's PP, Future Sight, one dragged out by Roar | 448; 332, 335; 308, 311, 314; 398; 472, 475; 603 | yes | yes |

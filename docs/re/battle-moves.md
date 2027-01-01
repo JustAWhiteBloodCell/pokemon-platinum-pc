@@ -2566,7 +2566,9 @@ A taunted battler:
 | the AI scoring barred slots as usable | 8 (and 5 refused) |
 | no bar as the move comes | 1 |
 
-**Not measured:** a taunted battler with every move barred (Struggle, not played; refused); a taunted wild Pokémon's
+With every move of the player's barred it struggles ([battle-view.md](../design/battle-view.md), A barred move).
+
+**Not measured:** an AI's taunted battler with every move barred; a taunted wild Pokémon's
 choice (refused); the count after a switch; the AI under flags past 0, 1, 2 and 7 (refused).
 
 ## Torment

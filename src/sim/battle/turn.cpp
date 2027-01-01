@@ -207,7 +207,7 @@ std::uint8_t lockedTarget(const BattleState &s, std::uint8_t who) {
 // at a foe when the move takes one.
 Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice &c, const Data &data) {
 	const Battler &self = s.battlers[b];
-	if (c.slot == kStruggleSlot && (struggles(self) || data.playOn)) {
+	if (c.slot == kStruggleSlot && (moveBars(s, b, data).none || data.playOn)) {
 		return moveOf(data, raw(MoveId::Struggle));
 	}
 	const bool biding = lockedSlot(self, data) == c.slot;  // Bide's later turns or a recharge: PP not needed
@@ -217,21 +217,10 @@ Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice 
 	if (auto p = played(self.moves[c.slot], data); !p && !past(data, p.error())) {
 		return std::unexpected(p.error());
 	}
-	if (imprisoned(s, b, self.moves[c.slot])) {
-		return fail(std::format("battle: battler {}'s move in slot {} is blocked by Imprison", b, c.slot));
-	}
 	const Move &move = data.moves[self.moves[c.slot]];
-	if (s.disabled[b] != 0 && self.moves[c.slot] == s.disabled[b]) {
-		return fail(std::format("battle: battler {}'s move in slot {} is barred by Disable", b, c.slot));
-	}
-	if (s.taunted[b] != 0 && move.power == 0) {
-		return fail(std::format("battle: battler {}'s move in slot {} is barred by Taunt", b, c.slot));
-	}
-	if (healBarred(self, self.moves[c.slot])) {
-		return fail(std::format("battle: battler {}'s move in slot {} is barred by Heal Block", b, c.slot));
-	}
-	if ((self.condition & kTormented) != 0 && s.used[b] != 0 && self.moves[c.slot] == s.used[b]) {
-		return fail(std::format("battle: battler {}'s move in slot {} is barred by Torment", b, c.slot));
+	if (const auto bar = moveBars(s, b, data).of[c.slot]; bar && *bar != MoveBar::Spent) {
+		constexpr std::array kBars{"Disable", "Torment", "Taunt", "Imprison", "Heal Block"};
+		return fail(std::format("battle: battler {}'s move in slot {} is barred by {}", b, c.slot, kBars[std::to_underlying(*bar)]));
 	}
 	if (s.encored[b] != 0 && c.slot != s.encoreSlot[b]) {
 		return fail(std::format("battle: battler {} is held by Encore to slot {}, not {}", b, s.encoreSlot[b], c.slot));
@@ -255,10 +244,10 @@ bool anyAllowed(const BattleState &s, std::uint8_t b, const Data &data) {
 	return false;
 }
 
-// A player's battler's slot: Struggle with no move that has PP, whatever was chosen (battle-moves.md, Struggle), or
+// A player's battler's slot: Struggle with no move left, whatever was chosen (battle-moves.md, Struggle), or
 // with playing on when each slot is barred.
 std::uint8_t playerSlot(const BattleState &s, std::uint8_t b, std::uint8_t slot, const Data &data) {
-	return struggles(s.battlers[b]) || (data.playOn && !anyAllowed(s, b, data)) ? kStruggleSlot : slot;
+	return moveBars(s, b, data).none || (data.playOn && !anyAllowed(s, b, data)) ? kStruggleSlot : slot;
 }
 
 // The slot of an AI battler, or of one held to a move: with playing on, one that is barred gives way to the first that
