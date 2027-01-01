@@ -33,6 +33,15 @@ constexpr std::size_t kMoves = 468;
 constexpr std::array<std::pair<std::size_t, int>, 5> kInGame{{{33, 52}, {43, 76}, {52, 52}, {84, 118}, {123, 100}}};
 constexpr int kLongest = 1200;	// frames: no script of a move drawn whole takes more
 
+// A layer that is solid black all over, so that what is drawn on it adds up.
+formats::Image solidBlack() {
+	formats::Image out{256, 192, std::vector<std::uint8_t>(256 * 192 * 4)};
+	for (std::size_t k = 3; k < out.rgba.size(); k += 4) {
+		out.rgba[k] = 255;
+	}
+	return out;
+}
+
 void frames(MovePictures &p, int count) {
 	for (int k = 0; k < count; ++k) {
 		p.frame();
@@ -353,6 +362,34 @@ void points() {
 }
 
 // A child that lives one step is drawn at its parent, never where the parent was.
+// A looping colour goes on from its round's end, and not from its start again: Swallow's, as in the game's memory.
+void colourLoops() {
+	constexpr std::array<std::uint16_t, 14> kColours{0x7FFF, 0x7FF8, 0x7FF1, 0x7F8D, 0x7EAD, 0x7DAD, 0x7FF8,
+													 0x7FF1, 0x7F8D, 0x7EAD, 0x7DAD, 0x7FF8, 0x7FF1, 0x7F8D};
+	particles::Effect effect = dot();
+	particles::Emitter &e = effect.emitters[0];
+	e.emits = 1;
+	e.axisSpeed = 0;
+	e.life = 14;
+	e.round = 5;
+	e.colour = 0x7FED;
+	e.colours = particles::ColourBlock{.start = 0x7FFF, .end = 0x7DAD, .a = 0, .b = 128, .c = 255, .loops = true, .blends = true};
+	apps::ParticlePlay play(effect);
+	play.start(0, {});
+	std::vector<std::uint16_t> seen;
+	for (int k = 0; k < 20; ++k) {
+		play.step();
+		formats::Image out = solidBlack();
+		apps::drawParticles(out, play);
+		const std::uint8_t *dot = &out.rgba[(96 * 256 + 128) * 4];
+		const auto colour = static_cast<std::uint16_t>(dot[0] >> 3 | dot[1] >> 3 << 5 | dot[2] >> 3 << 10);
+		if (colour != 0) {
+			seen.push_back(colour);
+		}
+	}
+	PT_CHECK(std::ranges::equal(seen, kColours));
+}
+
 void childOfOneStep(bool fades) {
 	particles::Effect effect = dot();
 	particles::Emitter &e = effect.emitters[0];
@@ -560,6 +597,7 @@ int main() {
 	childOfOneStep(false);
 	childOfOneStep(true);
 	childFades();
+	colourLoops();
 	notWhole();
 	cries();
 	soundsHold();

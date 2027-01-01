@@ -210,7 +210,7 @@ One every 2 frames (`confirmed`: Ember's particles in memory). The rest is `like
 
 | Order | What |
 |---|---|
-| 1 | Its age as 0 to 255 of its life: (65535 / life) x age / 256, whole numbers, at most 255 (`confirmed`, every age of the lives 19 and 28 in Absorb and Giga Drain); or for a looping block of the round at 72 |
+| 1 | Its age as 0 to 255 of its life: (65535 / life) x age / 256, whole numbers, at most 255 (`confirmed`, every age of the lives 19 and 28 in Absorb and Giga Drain); or for a looping block (65535 / round) x age / 256, its low 8 bits, with the round at 72: at a round's end it is 255, and not 0 again (`confirmed`, the colours at every age with the rounds 5 and 6, Swallow and Swift) |
 | 2 | Size: start to middle until `in`, held until `out`, then to the end, in straight lines; the last is end + (middle - end) x (255 - age) / (255 - `out`) (`confirmed`, the same two moves). Alpha: the same, times (255 - spread x a new random number each step) / 256 (`confirmed`, Jump Kick: 8, 25 and 16). Colour: start until A, to the emitter's own by B, to the end by C; without the blend bit it jumps. Picture: the first whose number x length is over the age |
 | 3 | The pushes, in the blocks' order, onto a sum; orbit, floor and draw together change the place itself |
 | 4 | The angle turns; speed x (384 + air) / 512, then + the sum; place + speed |

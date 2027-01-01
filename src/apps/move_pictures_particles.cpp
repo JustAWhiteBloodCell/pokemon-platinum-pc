@@ -198,7 +198,8 @@ void ParticlePlay::bear(Emitter &e) {
 void ParticlePlay::stepParticle(Emitter &e, Particle &p) {
 	const particles::Emitter &is = *e.is;
 	const int lived = p.life > 0 ? std::min(kOldest, kOldestShare / p.life * p.age / 256) : kOldest;
-	const int round = is.round > 0 ? (kOldest * (p.age % is.round) / is.round + p.phase) & kOldest : lived;
+	// It is at 255 at a round's end and not at 0 again: the next round goes on from there.
+	const int round = is.round > 0 ? (kOldestShare / is.round * p.age / 256 + p.phase) & kOldest : lived;
 	const auto ageOf = [&](bool loops) { return loops ? round : lived; };
 	if (const auto &s = is.sizes) {
 		p.scale = between(s->start, s->middle, s->end, s->in, s->out, ageOf(s->loops));
