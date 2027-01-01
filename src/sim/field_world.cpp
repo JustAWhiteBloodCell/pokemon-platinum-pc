@@ -9,6 +9,7 @@
 #include "formats/encounters.h"
 #include "fs/tree.h"
 #include "script/movement.h"
+#include "sim/field_holes.h"
 #include "sim/field_parts.h"
 
 namespace pt::sim {
@@ -597,6 +598,15 @@ void carryPeople(FieldState &state, const FieldState &left) {
 }  // namespace
 
 Result<void> FieldWorld::enter(FieldState &state, const script::ScriptState &scripts, const FieldState *left) {
+	// Into the Distortion World from outside it, the progress word starts again (boulder-holes.md, In the engine).
+	const auto inside = [](std::uint16_t zone) { return zone >= distortion::kFirstZone && zone <= distortion::kLastZone; };
+	if (state.arrived == Arrival::Warped && inside(state.zone) && !inside(state.previousZone)) {
+		const auto filled = script::flag(scripts, kAllFilledFlag);
+		if (!filled) {
+			return fail(filled.error().message);
+		}
+		state.distortion = *filled ? kFilledDistortionBits : kDistortionBits;
+	}
 	auto p = people(state.zone, scripts, state.distortion);
 	if (!p) {
 		return std::unexpected(p.error());

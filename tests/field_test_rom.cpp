@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "field_test_parts.h"
+#include "sim/field_holes.h"
 #include "sim/honey.h"
 
 namespace {
@@ -145,6 +146,23 @@ void playersRom() {
 		// Its record's (75, 68) of the shared space, less 579's origin (57, 34) (distortion-world.md, tw_arc).
 		PT_CHECK(first.x == 75 - 57 && first.z == 68 - 34 && first.facing == Facing::Up);
 	}
+	// The progress word starts again on the way in from Spear Pillar, by flag 0x9AD; not between the world's own zones
+	// (tools/harness/distortion_second_entry.py).
+	constexpr std::uint16_t kSpearPillar = 221, kFirst = 573, kSecond = 574;
+	constexpr std::uint32_t kSunkWord = 0xFC38;
+	const auto wordOn = [&](std::uint16_t from, bool filled) {
+		script::ScriptState scripts;
+		PT_CHECK(script::setFlag(scripts, sim::kAllFilledFlag, filled).has_value());
+		FieldState s{kFirst, 33, 30, 0, Facing::Down, Motion::Stand, 0, 0, 1};
+		s.previousZone = from;
+		s.arrived = sim::Arrival::Warped;
+		s.distortion = kSunkWord;
+		PT_CHECK(world.enter(s, scripts).has_value());
+		return s.distortion;
+	};
+	PT_CHECK(wordOn(kSpearPillar, false) == sim::kDistortionBits);
+	PT_CHECK(wordOn(kSpearPillar, true) == sim::kFilledDistortionBits);
+	PT_CHECK(wordOn(kSecond, true) == kSunkWord);
 	// Overlay 9's holes: three pits in zone 579 and eleven holes in zone 580, the first a fill hole of bit 6.
 	// The table's tiles are the shared space's; holeAt takes the zone grid's (origins (57, 34) and (56, 38)).
 	auto pit = world.holeAt(579, 76 - 57, 68 - 34), fill = world.holeAt(580, 68 - 56, 67 - 38),

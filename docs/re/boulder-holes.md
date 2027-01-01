@@ -126,6 +126,21 @@ On the last (105 frames after the boulder reached the tile):
 | Hole | stays |
 | Player, zone | do not change |
 
+## The word on entering
+
+Zone 573's level script runs 754, which clears the special slot, and overlay 9's first setup then writes the word anew.
+Run: `tools/harness/distortion_second_entry.py`, 2027-01-01: 221's own tail into 573, with the slot as a first visit
+leaves it (the word 0xFC38, the three boulders sunk; lift bits 0x7D7) planted as 754 starts.
+
+| Flag 0x9AD | The word in 573 | Confidence |
+|---|---|---|
+| clear | 0x7: the boulders are back in 579 | `confirmed` |
+| set | 0x1DC0: bits 6, 7 and 8 (the holes filled) and 10, 11 and 12 (579's scenes) | `confirmed` |
+
+The lift bits are 0x88 in both. So a player who filled the three holes, then lost to Cyrus or Giratina, need not do it
+again. 582's own level script runs 754 too; what the word is in 581 after that is the explainer's reading (`likely`) and
+not made.
+
 ## In the engine
 
 | Part | What it does |
@@ -135,7 +150,7 @@ On the last (105 frames after the boulder reached the tile):
 | `FieldState::fall` | starts when a push ends on a hole and plays the fall of the hole's kind, one handler a kind, as above |
 | `FieldState::holeScript` | asks a filled hole's script, which play starts, setting flag 0x9AD with it when bits 6-8 are all set (`sim::allFilled`) |
 | People's heights | the zone's own, so the pit's floor is 0x730000 less zone 579's origin of 128 tiles ([distortion-world.md](distortion-world.md)) |
-| `FieldState::distortion` | the progress word: kept and saved, starts at bits 0-2 (as after a first warp), decides which listed people are up |
+| `FieldState::distortion` | the progress word: kept and saved, decides which listed people are up; a warp into the Distortion World from outside it writes it as above (`FieldWorld::enter`) |
 | `apps::AudioCues` | play sounds 0x627 and 0x623 |
 
 The drawing slides and shakes a filled hole's boulder (`apps::fallShift`). Not copied (O96): game record 0x37.

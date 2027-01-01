@@ -77,6 +77,9 @@ inline constexpr std::array<std::uint16_t, 3> kFillScripts{5, 7, 6};
 // With progress bits kFirstFillValue to kLastFillValue all set, the last fill also sets kAllFilledFlag (the
 // explainer's reading, `likely`).
 inline constexpr std::uint16_t kAllFilledFlag = 0x9AD;
+// The progress word on entering the Distortion World with that flag set: the three holes filled and 579's scenes played
+// (boulder-holes.md, The word on entering). Without the flag it is kDistortionBits.
+inline constexpr std::uint32_t kFilledDistortionBits = 0x1DC0;
 [[nodiscard]] bool allFilled(std::uint32_t progress);
 // The updates of `stages`, and the drop of update `update` of them (0 past their end).
 [[nodiscard]] std::uint16_t updatesOf(std::span<const FallStage> stages);
