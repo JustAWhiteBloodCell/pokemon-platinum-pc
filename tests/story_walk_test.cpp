@@ -76,7 +76,7 @@ void wakesAtHome(const rom::Image &image) {
 // Far above a wild foe the move with the most PP that it does not resist, else the strongest; never one that cannot touch it.
 void picksMoves(const apps::StoryWalk &walk) {
 	constexpr std::uint16_t kCut = 15, kRockSmash = 249, kEarthquake = 89, kLeafStorm = 437;
-	constexpr std::size_t kCutSlot = 0, kRockSmashSlot = 1, kLeafStormSlot = 3;
+	constexpr std::size_t kCutSlot = 0, kRockSmashSlot = 1, kEarthquakeSlot = 2, kLeafStormSlot = 3;
 	constexpr std::uint8_t kHigh = 60, kNear = 45, kLow = 25;
 	const auto &species = walk.game().battleData().species;
 	constexpr std::uint16_t kTorterra = 389, kDrifblim = 426, kLickitung = 108, kSteelix = 208;
@@ -88,6 +88,7 @@ void picksMoves(const apps::StoryWalk &walk) {
 	user.moves = {kCut, kRockSmash, kEarthquake, kLeafStorm};
 	user.pp = {30, 15, 10, 5};
 	const auto best = [&](std::uint16_t against, std::uint8_t level, bool trainers = false) {
+		foe.species = against;
 		foe.types = species.at(against).types;
 		foe.level = level;
 		std::size_t slot = 0;
@@ -97,12 +98,23 @@ void picksMoves(const apps::StoryWalk &walk) {
 		return slot;
 	};
 	PT_CHECK(best(kLickitung, kLow) == kCutSlot && best(kLickitung, kNear) == kLeafStormSlot);
-	PT_CHECK(best(kLickitung, kLow, true) == kLeafStormSlot);  // a trainer's: the strongest all the same
+	foe.hp = foe.maxHp = 90;
+	PT_CHECK(best(kLickitung, kLow, true) == kEarthquakeSlot);  // a trainer's: one turn, as Leaf Storm, with more PP
+	foe.hp = 20;
+	PT_CHECK(best(kLickitung, kLow, true) == kCutSlot);  // one turn with any: the strong moves are kept
+	foe.hp = 0;
 	PT_CHECK(best(kSteelix, kLow) == kRockSmashSlot);  // it resists Cut
 	PT_CHECK(best(kDrifblim, kLow) == kLeafStormSlot && best(kDrifblim, kNear) == kLeafStormSlot);
 	PT_CHECK(walk.score(user, foe, kCutSlot, false) == 0);
 	PT_CHECK(walk.touches(user, foe));
 	user.pp[kLeafStormSlot] = 0;
+	constexpr std::uint16_t kHaunter = 93;  // a Ghost that floats: Earthquake would hit its Poison type
+	foe.types = species.at(kHaunter).types;
+	PT_CHECK(walk.touches(user, foe));
+	foe.ability = std::to_underlying(sim::battle::Ability::Levitate);
+	PT_CHECK(!walk.touches(user, foe));
+	foe.ability = 0;
+	foe.types = species.at(kDrifblim).types;
 	PT_CHECK(walk.score(user, foe, kLeafStormSlot, false) < 0 && !walk.touches(user, foe));
 }
 
@@ -221,6 +233,29 @@ void buysAndCatches(const rom::Image &image) {
 	if (!caught) {
 		std::fprintf(stderr, "story_walk_test: %s\n", caught.error().message.c_str());
 	}
+}
+
+// Medicine goes to the leader until it is whole, and no further.
+void mends(const rom::Image &image) {
+	constexpr std::uint16_t kPotion = 17, kHeld = 5, kHp = 30, kMaxHp = 65;  // 20 HP each
+	constexpr std::uint16_t kUsed = 2;
+	apps::PlayOptions options;
+	options.rules = PT_SOURCE_DIR "/scripts/field";
+	options.zone = 342;  // Route 201
+	options.at = std::array<std::int32_t, 2>{116, 854};
+	options.party = {{.species = 387, .level = 20, .hp = kHp, .maxHp = kMaxHp, .moves = {33, 0, 0, 0}, .pp = {35, 0, 0, 0}}};
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value() && sim::bag::add(options.bag, (*game)->itemPockets(), kPotion, kHeld).has_value());
+	game = apps::Game::create(image, options);
+	const auto walk = game ? walkFrom(image, **game) : nullptr;
+	if (!walk) {
+		return;
+	}
+	const auto held = [&] { return sim::bag::count(walk->game().wild().bag, walk->game().itemPockets(), kPotion).value_or(0); };
+	PT_CHECK(walk->mend().has_value() && held() == kHeld);  // told of no medicine yet
+	walk->setMedicine(kPotion);
+	PT_CHECK(walk->mend().has_value() && held() == kHeld - kUsed && walk->game().wild().party.front().hp == kMaxHp);
+	PT_CHECK(walk->mend().has_value() && held() == kHeld - kUsed);
 }
 
 // Between a tree to the north and the way round to the south, both on the way to Hearthome City's gate, the walk cuts the
@@ -520,6 +555,7 @@ void playsFirstStretch(const char *rom) {
 	goes(*image);
 	trainsToTheTop(*image);
 	buysAndCatches(*image);
+	mends(*image);
 	waitsForTheBag(*image);
 	apps::StoryWalkOptions options;
 	options.rules = PT_SOURCE_DIR "/scripts/field";

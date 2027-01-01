@@ -100,8 +100,15 @@ public:
 	void setWish(std::uint16_t item, std::uint16_t count) { wish_ = {item, count}; }
 	// To the nurse and healed; an error if the party is not whole after it.
 	[[nodiscard]] Ended heal();
+	// Whether the zone is one of the League's rooms, whose doors shut behind the player.
+	[[nodiscard]] static bool inLeague(std::uint16_t zone);
+	// The medicine the walk uses from now on: on its leader by mend(), until whole or none is left, and when the
+	// leader is weak in a trainer's battle.
+	void setMedicine(std::uint16_t item) { medicine_ = item; }
+	[[nodiscard]] Ended mend();
 	void setNurse(const WalkSpot &nurse) { nurse_ = nurse; }
 	void setGrass(const WalkSpot &grass) { grass_ = grass; }
+	void forgetGrass() { grass_.reset(); }  // no training from now on
 	bool hasNurse() const { return nurse_.has_value(); }
 	bool hasGrass() const { return grass_.has_value(); }
 	// USE on a TM or HM. Refused, as ride() is, without the item in the bag: the menu would not offer it.
@@ -212,6 +219,7 @@ private:
 	std::map<std::pair<std::uint16_t, std::uint16_t>, WalkSpot> exits_;  // setWay()'s, by the zones from and to
 	std::map<std::pair<std::uint16_t, std::uint16_t>, std::vector<WalkSpot>> pushes_;  // setPush()'s, the same
 	std::optional<std::array<std::uint16_t, 2>> wish_;  // an item and how many the bag is to have
+	std::uint16_t medicine_ = 0;            // none until setMedicine
 	std::uint16_t ball_ = 0;                // thrown at a wild one of prey_
 	std::vector<std::uint16_t> prey_;
 	std::string lastScriptError_;

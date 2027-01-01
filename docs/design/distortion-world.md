@@ -162,9 +162,10 @@ and without a route: from each place play stands still in it tries the four dire
 changes and then A held and tapped until play stands still again (scenes, sequences, rides). A place where the story
 moves on (0x4055, then the progress bits, then a zone further down the chain) is a milestone the search starts again
 from; a milestone it cannot leave is banned and the search goes back to the one before. `--from ZONE,X,Z,V` starts
-elsewhere with 0x4055 at V. `--route` prints the directions it pressed on its way, a line a milestone, for the story
-walk's list. 579's three scenes and boulders come before 580, whose holes want all three. A step play refuses is told,
-each refusal once. It takes some minutes, so it is not a ctest.
+elsewhere with 0x4055 at V. `--state FILE` starts from a kept state of play and is done in 582 with 0x4055 at 13.
+`--route` prints the directions it pressed on its way, a line a milestone, for the story walk's list. 579's three scenes
+and boulders come before 580, whose holes want all three. A step play refuses is told, each refusal once. It takes some
+minutes, so it is not a ctest.
 
 The party is one member that knows Strength, so A on a boulder turns it on, with stats of 999 so that Strength wins
 581's battle with Cyrus, which the walk fights; a place includes where the zone's boulders stand, and the progress

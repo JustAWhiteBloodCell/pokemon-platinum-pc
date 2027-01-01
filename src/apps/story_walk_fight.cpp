@@ -1,5 +1,6 @@
 // The walk's battles (docs/design/story-walk.md, Battles): one rule picks every move, from what the player sees.
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <limits>
 
@@ -20,6 +21,10 @@ constexpr std::uint32_t kPlainScore = 10;  // sim::battle::typeScore's start: te
 // Cut, Fly, Surf, Strength, Waterfall, Rock Smash, Rock Climb and Defog, by move number: the way on needs them.
 constexpr std::array<std::uint16_t, 8> kFieldMoves{15, 19, 57, 70, 127, 249, 431, 432};
 constexpr double kFieldMoveWorth = 1000;
+constexpr int kHurtPart = 2;  // the leader takes medicine with less than 1 of this many parts of its HP
+constexpr double kTurnWorth = 10000;  // shared among the turns a move takes: one turn fewer is more than any PP
+constexpr double kLeastRoll = 0.85;  // of the damage's draw (battle.md, Damage)
+constexpr std::size_t kBaseDefence = 2, kBaseSpDefence = 5;  // in SpeciesRecord::baseStats
 constexpr int kFarAbove = 20;  // levels over the foe at which any move the foe does not resist will do
 constexpr double kNotResisted = 100;  // more than any move's PP
 
@@ -40,7 +45,7 @@ double StoryWalk::worth(const sim::battle::Battler &user, std::uint16_t move) co
 	return powerOf(m) * sureOf(m) * (std::ranges::contains(user.types, m.type) ? kSameType : 1.0);
 }
 
-// By what a player sees: the foe's level, and its types by its species; its stats are not looked at.
+// By what a player sees: the foe's level, its HP bar, its types by its species and that it floats, not its stats.
 double StoryWalk::score(const sim::battle::Battler &user, const sim::battle::Battler &foe, std::size_t slot,
 						bool trainers) const {
 	const auto &data = game_->battleData();
@@ -49,14 +54,24 @@ double StoryWalk::score(const sim::battle::Battler &user, const sim::battle::Bat
 		return -1;
 	}
 	const auto &m = data.moves[move];
+	if (m.type == sim::battle::Type::Ground && foe.ability == sim::battle::Ability::Levitate) {
+		return 0;
+	}
 	const double hit = m.kind == 1 ? user.spAttack : user.attack;
 	const std::uint32_t against = sim::battle::typeScore(m.type, foe.types, data.types, kPlainScore);
 	const double strength =
 		powerOf(m) * sureOf(m) * (std::ranges::contains(user.types, m.type) ? kSameType : 1.0) * hit * against / kPlainScore;
-	if (strength <= 0 || user.level < foe.level + kFarAbove || trainers) {
+	if (strength > 0 && trainers) {
+		// They come in a row: the fewest turns by the species' own defence, then the most PP.
+		const auto &base = data.species.at(foe.species).baseStats;
+		const double defence = 2.0 * base.at(m.kind == 1 ? kBaseSpDefence : kBaseDefence) * foe.level / 100 + 5;
+		const double aTurn = ((2.0 * user.level / 5 + 2) * strength / defence / 50 + 2) * kLeastRoll;
+		return kTurnWorth / std::max(1.0, std::ceil(foe.hp / aTurn)) + user.pp.at(slot);
+	}
+	if (strength <= 0 || user.level < foe.level + kFarAbove) {
 		return strength;
 	}
-	// The strong move, with its few PP, is kept for a foe that needs it: a trainer's do, as they come in a row.
+	// The strong move, with its few PP, is kept for a foe that needs it.
 	return user.pp.at(slot) + (against >= kPlainScore ? kNotResisted : 0);
 }
 
@@ -103,6 +118,7 @@ Result<void> StoryWalk::evolve() {
 std::string StoryWalk::toldTurn(const sim::wild::Choice &choice) const {
 	const auto &me = game_->wild().battle->battlers.at(0), &foe = game_->wild().battle->battlers.at(1);
 	const std::string what = choice.kind == sim::wild::Choice::Kind::Switch ? std::format("member {} in", choice.member)
+							 : choice.kind == sim::wild::Choice::Kind::Item ? std::format("item {}", choice.item)
 																			: std::format("move {}", me.moves.at(choice.slot));
 	return std::format("    turn: species {}, HP {}/{}, against {}, level {}, HP {}/{}: {}", me.species, me.hp, me.maxHp, foe.species,
 					   foe.level, foe.hp, foe.maxHp, what);
@@ -128,6 +144,9 @@ Result<void> StoryWalk::fight() {
 		const bool run = wild.trainer == 0 && weak();
 		if (run) {
 			choices.push_back({.kind = sim::wild::Choice::Kind::Run});
+		}
+		if (wild.trainer != 0 && wild.fighting == 0 && me.hp * kHurtPart < me.maxHp && holds(medicine_)) {
+			choices.push_back({.kind = sim::wild::Choice::Kind::Item, .member = 0, .item = medicine_});
 		}
 		if (wild.trainer == 0 && std::ranges::contains(prey_, foe.species) && holds(ball_)) {
 			choices.insert(choices.begin(), {.kind = sim::wild::Choice::Kind::Item, .item = ball_});

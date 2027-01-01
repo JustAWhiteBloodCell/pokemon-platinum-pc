@@ -81,10 +81,13 @@ constexpr std::array kOrders{
 	Order{"train", 1, 1, [](StoryWalk &w, const Numbers &n) { return w.train(byte(n[0])); }},
 	Order{"teach", 3, 3, teach},
 	Order{"buy", 2, 2, [](StoryWalk &w, const Numbers &n) { w.setWish(word(n[0]), word(n[1])); return StoryWalk::Ended(WalkEnd::Done); }},
+	Order{"medicine", 1, 1, [](StoryWalk &w, const Numbers &n) { w.setMedicine(word(n[0])); return StoryWalk::Ended(WalkEnd::Done); }, true},
+	Order{"mend", 0, 0, [](StoryWalk &w, const Numbers &) { return w.mend(); }},
 	Order{"catch", 2, 5, caught},
 	Order{"ride", 0, 0, [](StoryWalk &w, const Numbers &) { return w.ride(); }},
 	Order{"nurse", 4, 4, [](StoryWalk &w, const Numbers &n) { w.setNurse(spot(n)); return StoryWalk::Ended(WalkEnd::Done); }, true},
 	Order{"grass", 4, 4, [](StoryWalk &w, const Numbers &n) { w.setGrass(spot(n)); return StoryWalk::Ended(WalkEnd::Done); }, true},
+	Order{"untrained", 0, 0, [](StoryWalk &w, const Numbers &) { w.forgetGrass(); return StoryWalk::Ended(WalkEnd::Done); }, true},
 	Order{"way", 2, 5, way, true},
 	Order{"push", 5, 5, push, true},
 	Order{"gate", 1, 1, [](StoryWalk &w, const Numbers &n) { w.setGate(word(n[0])); return StoryWalk::Ended(WalkEnd::Done); }, true},
@@ -211,7 +214,8 @@ Result<void> play(StoryWalk &walk, const StoryGoal &goal) {
 		}
 		++tries;
 		lost = lost || end == WalkEnd::Lost;
-		back = end == WalkEnd::Lost ? std::optional(zone) : std::nullopt;
+		// The League is taken from its first room again.
+		back = end == WalkEnd::Lost && !StoryWalk::inLeague(zone) ? std::optional(zone) : std::nullopt;
 		if (end == WalkEnd::Lost && walk.hasGrass() && !walk.game().wild().party.empty()) {
 			const auto level = byte(walk.game().wild().party.front().level + kLevelsAfterLoss);
 			if (const auto trained = walk.train(level); !trained) {

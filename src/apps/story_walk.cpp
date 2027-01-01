@@ -33,6 +33,8 @@ constexpr std::uint32_t kChanceSeed = 1;
 constexpr int kChanceDraws = 100000;
 constexpr std::uint16_t kBicycle = 450;       // the item
 constexpr std::uint16_t kSendoffSpring = 267;  // the zone
+// The League's zones behind its hall: the lift to the Elite Four's first room, and the Hall of Fame.
+constexpr std::uint16_t kFirstLeagueRoom = 176, kHallOfFame = 187;
 constexpr std::string_view kRunFile = ".run";  // beside a kept state
 
 struct Beside {
@@ -282,19 +284,26 @@ Result<void> StoryWalk::frame(const sim::FieldInput &input, bool confirm, bool h
 	return {};
 }
 
+bool StoryWalk::inLeague(std::uint16_t zone) { return zone >= kFirstLeagueRoom && zone <= kHallOfFame; }
+
 StoryWalk::Ended StoryWalk::settle() {
 	int still = 0;
 	for (int k = 0; k < kSettleFrames; ++k) {
+		// The Hall of Fame's entry, the credits and the title never go back to the script: the story is over.
+		if (game_->scripts().screen == script::Screen::GameClear) {
+			say("  the game is cleared");
+			return WalkEnd::Done;
+		}
 		if (!busy() && ++still >= kStill) {
 			if (std::exchange(lost_, false)) {
 				say(std::format("  lost; awake in zone {}", game_->state().zone));
 				return WalkEnd::Lost;
 			}
 			// No way leads to a nurse from the Distortion World but the story's own, nor from Sendoff Spring behind it
-			// but over its lake.
+			// but over its lake. In the League the doors shut behind the player.
 			const std::uint16_t zone = game_->state().zone;
 			const bool inside = zone >= sim::distortion::kFirstZone && zone <= sim::distortion::kLastZone;
-			const bool cutOff = inside || zone == kSendoffSpring;
+			const bool cutOff = inside || inLeague(zone) || zone == kSendoffSpring;
 			return weak() && !healing_ && nurse_ && !cutOff ? WalkEnd::Weak : WalkEnd::Done;
 		}
 		const bool running = busy();
@@ -544,6 +553,16 @@ Result<void> StoryWalk::teach(std::uint16_t item, std::uint8_t member, std::uint
 		return held;
 	}
 	return game_->teachMachine(member, item, slot);
+}
+
+StoryWalk::Ended StoryWalk::mend() {
+	const auto &party = game_->wild().party;
+	while (!party.empty() && party.front().hp != 0 && party.front().hp < party.front().maxHp && holds(medicine_)) {
+		if (auto used = game_->useMedicine(0, medicine_); !used) {
+			return std::unexpected(used.error());
+		}
+	}
+	return WalkEnd::Done;
 }
 
 StoryWalk::Ended StoryWalk::ride() {

@@ -1127,3 +1127,108 @@ goal badge 7  # Sunyshore's gym: the buttons that turn its walkways, each step o
 	at 16 12
 	at 16 13
 	talk 0
+stretch  # Route 223, Victory Road
+goal flag 0x9A  # Waterfall, on Sunyshore's beach
+	to 150
+	at 854 743
+goal
+	teach 426 2 1
+	heal
+goal zone 173  # Route 223 by Surf, and up the waterfall at its end
+	to 150
+	at 855 737 u
+	press
+	to 468
+	at 841 657 d  # over two sandbanks
+	press
+	at 841 648 u
+	press
+	to 172
+	at 852 605 u
+	press
+	to 173
+goal
+	at 8 6 u
+	press
+goal  # Victory Road, by its two lower floors
+	nurse 173 8 6 u
+	grass 244 14 76 l
+	to 172
+	to 244
+	at 18 62  # over and under its bridges: the whole floor is more than one search sees
+	at 33 60
+	at 35 48
+	at 25 55
+	at 13 43
+	at 5 37
+	to 245
+	at 17 27  # the first lower floor: boulders to push, rocks to break
+	go d 2 l 2 d 2  # a push moves the boulder, the next step the player
+	at 5 31
+	go d 2
+	at 5 34
+	go u 2
+	at 22 37
+	go r 2
+	at 22 26
+	to 244
+	at 22 48 d  # down a cliff
+	press
+	at 17 53
+	at 41 41
+	to 246
+	at 15 35 u  # the second: over its lake, up a waterfall and back down the other side
+	press
+	at 18 29 u
+	press
+	at 24 11 u
+	press
+	at 10 5 l
+	press
+	at 4 22
+	to 244
+	at 38 37 u  # up a cliff to the way out
+	press
+	at 35 5
+	to 172
+stretch  # the Pokémon League: the rival, the Elite Four, the Champion, the Hall of Fame
+goal
+	at 847 572 u  # over the pool and up its waterfall
+	press
+	at 847 570 u
+	press
+	to 175
+goal
+	nurse 175 4 3 u
+	untrained  # the way back to it is over the pool and its waterfall
+	heal
+	buy 25 30  # Hyper Potions: nothing heals the party between the League's rooms
+	at 16 3 u
+	press
+	medicine 25
+goal var 0x40EF 1  # the rival, in the League's hall
+	at 11 4
+goal flag 0x982  # the Elite Four and the Champion, one after the other without a nurse, and the Hall of Fame
+	heal
+	buy 25 30
+	at 16 3 u
+	press
+	talk 0
+	to 176
+	to 177
+	talk 0
+	mend
+	to 178
+	to 179
+	talk 0
+	mend
+	to 180
+	to 181
+	talk 0
+	mend
+	to 182
+	to 183
+	talk 0
+	mend
+	to 184
+	at 4 3 u  # the Champion speaks first, and the rest follows by itself
