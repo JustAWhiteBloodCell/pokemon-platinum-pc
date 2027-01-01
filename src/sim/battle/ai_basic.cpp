@@ -25,7 +25,7 @@ bool swapGains(const Scoring &c, std::array<Stage, 2> stages) {
 }
 
 constexpr std::uint32_t kSubstituteLowHp = 25;
-const std::array<Useless, 84> kUselessWhen{{
+const std::array<Useless, 85> kUselessWhen{{
 	// Substitute with one up, or too little HP for it (battle-moves-3.md, Substitute).
 	{Effect::Substitute, [](const Scoring &c, const Move &) { return (c.self.condition & kSubstitute) != 0; }, score::kEncored},
 	{Effect::Substitute, [](const Scoring &c, const Move &) { return hpPercent(c.self) <= kSubstituteLowHp; }},
@@ -219,6 +219,7 @@ const std::array<Useless, 84> kUselessWhen{{
 	{Effect::KnockOff, [](const Scoring &c, const Move &) {
 		 return c.target.item == 0;
 	 }},
+	{Effect::Trick, [](const Scoring &c, const Move &) { return c.target.item == 0; }},
 	// Stealth Rock with rocks already on the target's side, or no member there to come in (battle-moves.md,
 	// Stealth Rock).
 	{Effect::StealthRock,

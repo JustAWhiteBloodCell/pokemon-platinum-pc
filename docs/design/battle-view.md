@@ -1039,6 +1039,7 @@ in the running game but where the last column says so. "Known" is what the engin
 | Spikes, Toxic Spikes, Stealth Rock laid; they hurt | 427, 1063, 1077; 63 or 79, 1079 | yes but Spikes, which the engine refuses | yes |
 | A substitute made, hit, gone | 348, 354, 357 | yes | yes |
 | Magnitude's number, Bide, Uproar, Spite's PP, Future Sight, one dragged out by Roar | 448; 332, 335; 308, 311, 314; 398; 472, 475; 603 | yes | yes |
+| Trick: the items change places; who obtained what | 510; 513 | yes | yes |
 | Water Absorb and Volt Absorb heal | 635 | yes | yes |
 | An ability shown as its battler comes in: Pressure, Mold Breaker, Frisk, Anticipation, Forewarn, Trace; Slow Start, Download | 1238, 1087, 1118, 1106, 1109, 679; 1112, 622 | yes; no | yes; no |
 | Static and its like at a touch; Rough Skin and Aftermath | 123, 66, 88, 707, 50; 672, 1099 | yes | yes |

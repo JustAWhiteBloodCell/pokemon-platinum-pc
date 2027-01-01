@@ -105,6 +105,7 @@ constexpr std::array kHolds{
 };
 
 constexpr std::uint16_t kRecoils = 279, kDrained = 82, kKeptFromHealing = 1054, kHealBlock = 377, kOozed = 720, kGotFree = 459, kBlewAway = 466, kOneHit = 775, kChimes = 821, kAroma = 592, kHealBell = 215;
+constexpr std::uint16_t kSwapped = 510, kObtained = 513;  // Trick's: that the items changed places, and who holds what now
 constexpr std::uint16_t kUproars = 308, kDestined = 478, kStoring = 332, kUnleashed = 335, kMagnitude = 448;
 // Future Sight's landing: its line, then from the letters being out its two sounds and the hit.
 constexpr std::uint16_t kTookForeseen = 475, kForeseenFirst = 1948, kForeseenSecond = 1903;
@@ -291,6 +292,16 @@ void tellBegun(const StageTeller &teller, const sim::battle::Action &action, con
 	}
 	if (static_cast<sim::battle::MoveId>(action.move) == sim::battle::MoveId::DoomDesire) {
 		say(teller, {.entry = static_cast<std::uint16_t>(kDestined + teller.form(self)), .side = self, .move = action.move});
+		return;
+	}
+	if (action.swapped) {
+		tellAbout(teller, action, kSwapped, About::User);
+		const std::array holders{self, action.target};
+		for (std::size_t k = 0; k < holders.size(); ++k) {
+			if (const std::uint16_t item = (*action.swapped)[k]; item != 0) {
+				say(teller, {.entry = static_cast<std::uint16_t>(kObtained + teller.form(holders[k])), .side = holders[k], .item = item});
+			}
+		}
 		return;
 	}
 	const auto *begun = std::ranges::find(kBegun, effect, &Begun::effect);

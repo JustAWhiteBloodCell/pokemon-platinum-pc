@@ -1133,3 +1133,38 @@ With Leech Seed's gain kept, 4 of the 28 `blockseed-` turns differ and 23 more a
 
 **Not measured:** where its bar of a move already chosen stands among Disable's and Taunt's (`guess`: after them, as in the menu); Baton Pass; a bag item on a
 battler under it.
+
+## Trick and Switcheroo
+
+**Effect 177** (Trick 271, Psychic; Switcheroo 415, Dark; status, accuracy 100), at a chosen battler: the two held items change places.
+
+| Point | Rule |
+|---|---|
+| Accuracy | one draw; no draw of its own |
+| Fails | for a user on the foes' side in a story battle; at a substitute; with no item on either side; with mail (137 to 148) or the Griseous Orb on either; with Multitype on either (the user's `likely`) |
+| A target with Sticky Hold | nothing moves, and its line says so (714), even when it holds nothing; the pass of a move that lands |
+| Else | the items change places, 510, and 513 for each battler that holds one now, the user first |
+| After the battle | the player's Pokémon keeps what it holds then |
+| AI flag 0 | -10 at a target that holds nothing, or with Sticky Hold by the AI's ability guess |
+| AI flag 2 | by the AI's own item, a term for some hold effects that the engine does not play (`likely`); else -3 |
+
+`confirmed`: `battle_turns.py`'s `trick-` cases, the player's at a wild one that uses Splash, where a Sitrus Berry heals whoever
+holds it at half its HP or less, and the trainer's beside Splash or Tackle under flags 0x01, 0x05 and 0x07: 96 cases, 354 of
+356 turns the same. The other 2 are the Griseous Orb's first turns, which the engine refuses; in the game the berry stays there too.
+`view_battle_trick.py` shows the lines and both items in a wild and a trainer's battle (8 cases, one run each), and the Soothe Bell
+taken from a wild one in the save's party after the battle.
+
+| Engine changed | Turns the same, of the turns reached |
+|---|---|
+| mail and Multitype do not stop it | 336 of 344 |
+| a trainer's swaps too | 314 of 328 |
+| swaps with no item on either side | 336 of 346 |
+| swaps behind a substitute | 348 of 352 |
+| Sticky Hold does not stop it | 342 of 348 |
+| lands but swaps nothing | 330 of 340 |
+| no -10 at a target with no item | 320 of 334 |
+| no ability load for Sticky Hold | 306 of 320 |
+| no -3 under flag 2 | 279 of 304 |
+
+**Not measured:** after Knock Off took an item (the explainer reads that it fails); Gluttony or Unburden on either side (refused); in a
+double battle; an item got by it that the engine does not play, which refuses the next turn.

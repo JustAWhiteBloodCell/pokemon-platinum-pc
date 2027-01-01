@@ -94,6 +94,7 @@ const Family kMimicFamily{.handler = playMimic, .chosen = true};
 const Family kFocusFamily{.handler = playFocus, .user = true};
 const Family kTeleportFamily{.handler = playTeleport, .user = true};
 const Family kRoarFamily{.handler = playRoar, .chosen = true, .aimed = true};
+const Family kTrickFamily{.handler = playTrick, .chosen = true, .aimed = true};
 const Family kThiefFamily{.handler = playThief, .chosen = true, .aimed = true};
 const Family kBatonFamily{.handler = playBatonPass, .user = true};
 const Family kForesightFamily{.handler = playForesight, .chosen = true};
@@ -124,8 +125,9 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 219> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 220> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
+	{Effect::Trick, &kTrickFamily},  // battle-moves-2.md, Trick and Switcheroo
 	{Effect::Thief, &kThiefFamily},  // battle-moves-2.md, Thief and Covet
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},

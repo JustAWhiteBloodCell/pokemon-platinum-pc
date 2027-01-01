@@ -211,6 +211,7 @@ Result<void> playAcupressure(Context &c);
 Result<void> playRefresh(Context &c);
 Result<void> playHealBell(Context &c);
 Result<void> playEmbargo(Context &c);
+Result<void> playTrick(Context &c);
 Result<void> playHealBlock(Context &c);
 Result<void> playSubstitute(Context &c);
 Result<void> playPainSplit(Context &c);

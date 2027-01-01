@@ -480,6 +480,7 @@ struct Action {
 	std::vector<Blow> blows{};   // a multi-hit move's strikes, in order
 	using Decoy = battle::Decoy;
 	Decoy decoy = Decoy::None;   // of a multi-hit move, each of its blows' instead
+	std::optional<std::array<std::uint16_t, 2>> swapped{};  // Trick's: what the user holds now, and its target
 	std::uint16_t told = 0;      // what its line names: Disable's, Mimic's, Sketch's or Spite's move, Stockpile's count, Worry Seed's ability, Magnitude's number
 	std::uint8_t cut = 0;        // the PP Spite took
 	// Which of Bide's later turns it is, and that an uproar began with it.

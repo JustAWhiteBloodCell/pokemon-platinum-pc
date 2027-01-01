@@ -51,7 +51,7 @@ constexpr AbilityLoad kKeenEyeLoad{{Ability::KeenEye, Ability::NoGuard}, 2};
 constexpr AbilityLoad kOwnTempoLoad{{Ability::OwnTempo}, 1};  // the confusing moves' (battle-moves.md, Swagger)
 constexpr AbilityLoad kLoveLoad{{Ability::Oblivious}, 1};  // Attract's
 constexpr AbilityLoad kCharmLoad{{Ability::Oblivious, Ability::ClearBody, Ability::WhiteSmoke}, 3};  // Captivate's
-constexpr AbilityLoad kStickyLoad{{Ability::StickyHold}, 1};    // Knock Off's
+constexpr AbilityLoad kStickyLoad{{Ability::StickyHold}, 1};    // Knock Off's and Trick's
 constexpr AbilityLoad kCupsLoad{{Ability::SuctionCups}, 1};     // Roar's
 constexpr std::uint16_t kThunderWave = 86;  // the one paralysis move with a second load
 // The stat drops whose guess is Clear Body's load past the stage test, and the stat each lowers.
@@ -225,7 +225,7 @@ std::vector<const AbilityLoad *> partLoads(const Scoring &c, std::size_t s, cons
 		if (!untouched(m, target, c.data.types)) {
 			loads.push_back(&kWonderGuardLoad);
 		}
-	} else if (m.effect == Effect::KnockOff) {
+	} else if (m.effect == Effect::KnockOff || m.effect == Effect::Trick) {
 		loads.push_back(&kStickyLoad);
 	} else if (m.effect == Effect::Roar) {
 		if (c.targetReserves != 0 && !breaker) {

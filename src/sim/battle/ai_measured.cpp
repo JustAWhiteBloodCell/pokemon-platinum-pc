@@ -69,7 +69,7 @@ constexpr std::uint32_t kKnockOutFlags = aiFlag::kChantFlags | aiFlag::mask(aiFl
                                          aiFlag::mask(aiFlag::Bit::Flag4);
 constexpr std::uint16_t kGuillotine = 12;
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 110> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 111> kMeasuredFlags{{
 	{Effect::Substitute, kMagnitudeFlags},  // battle-moves-3.md, Substitute
 	{Effect::DreamEater, kMagnitudeFlags},  // battle-moves-2.md, Dream Eater
 	{Effect::HealBell, kMagnitudeFlags},  // battle-doubles.md, Heal Bell: no block under flags 0, 1, 2 and 7
@@ -121,6 +121,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 110> kMeasuredFlags{{
 	{Effect::Toxic, kMagnitudeFlags},      // battle-moves.md, Toxic
 	{Effect::LeechSeed, kMagnitudeFlags},  // battle-moves.md, Leech Seed
 	{Effect::Splash, kMagnitudeFlags},     // battle-moves-2.md, Superpower: no line in flag 2
+	{Effect::Trick, kMagnitudeFlags},      // battle-moves-2.md, Trick and Switcheroo
 	{Effect::HealBlock, kMagnitudeFlags},  // battle-moves-2.md, Heal Block
 	{Effect::Superpower, kMagnitudeFlags},  // battle-moves-2.md, Superpower
 	{Effect::Facade, kMagnitudeFlags},      // battle-moves-2.md, Facade
@@ -197,7 +198,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 110> kMeasuredFlags{{
 constexpr std::array kGuardUnmeasured{Effect::PutToSleep, Effect::Paralyse, Effect::Poison, Effect::Toxic,
                                       Effect::Yawn};
 // The status moves the AI is measured with (battle.md, The enemy's choice).
-constexpr std::array kStatusMeasured{Effect::HealBlock, Effect::TeeterDance, Effect::Substitute, Effect::HealBell, Effect::Attract, Effect::DestinyBond, Effect::Confuse, Effect::Swagger, Effect::PutToSleep, Effect::Paralyse,
+constexpr std::array kStatusMeasured{Effect::HealBlock, Effect::Trick, Effect::TeeterDance, Effect::Substitute, Effect::HealBell, Effect::Attract, Effect::DestinyBond, Effect::Confuse, Effect::Swagger, Effect::PutToSleep, Effect::Paralyse,
                                      Effect::Bide, Effect::SuperFang, Effect::Wish, Effect::LuckyChant, Effect::LockOn, Effect::Teleport,
                                      Effect::Embargo, Effect::Foresight, Effect::MeanLook, Effect::Haze,
                                      Effect::Imprison, Effect::MiracleEye, Effect::Conversion2,

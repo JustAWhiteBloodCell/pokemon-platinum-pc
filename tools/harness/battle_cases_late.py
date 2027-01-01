@@ -1,9 +1,10 @@
-"""battle_turns.py's cases of moves first met after the League: Facade, Superpower, Teeter Dance and Heal Block (battle-moves-2.md)."""
+"""battle_turns.py's cases of moves first met after the League: Facade, Superpower, Teeter Dance, Heal Block and Trick
+(battle-moves-2.md)."""
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from battle_case import ABILITY, Case, CONDITION, HP, LONG, player_move, SPEED, STATUS, TRAINER, TYPES, u16, u32, WILD  # noqa: E402
+from battle_case import ABILITY, Case, CONDITION, HELD_ITEM, HP, LONG, player_move, SPEED, STATUS, TRAINER, TYPES, u16, u32, WILD  # noqa: E402
 from battle_cases_immune import foe, seed  # noqa: E402
 
 CASES: dict[str, Case] = {}
@@ -90,3 +91,26 @@ CASES.update({f"healblock-ai-{name}-{flags}-{k}": Case(TRAINER, seed(0x63100000,
 # A blocked one's Leech Seed on a player that is no Grass type: it saps and feeds nothing.
 CASES.update({f"blockseed-{k}": Case(WILD, seed(0x63200000, 0, k), None, 7, {
 	**LONG, **foe(), **four(0, (HEAL_BLOCK,)), **four(1, (LEECH_SEED,)), **HURT, (0, SPEED): u16(200), (0, TYPES): bytes([0, 0])}) for k in range(4)})
+
+# Trick by the player at a wild one that uses Splash: who holds what shows by the Sitrus Berry, which heals its holder at or under half HP
+# at the turn's end, here the one it goes to; then Trick again brings back what is left. What bars it: (the player's item, the foe's, edits).
+TRICK, SITRUS, POTION, MAIL, GRISEOUS, STICKY, MULTITYPE = 271, 158, 17, 137, 112, 60, 121
+LOW_FOE, LOW_MINE = {(1, HP): u16(60)}, {(0, HP): u16(60)}
+SWAPPED = {"give": (SITRUS, 0, LOW_FOE), "take": (0, SITRUS, LOW_MINE), "both": (SITRUS, POTION, LOW_FOE), "none": (0, 0, LOW_FOE),
+           "mail-mine": (MAIL, SITRUS, LOW_MINE), "mail-theirs": (SITRUS, MAIL, LOW_FOE), "orb": (GRISEOUS, SITRUS, LOW_MINE),
+           "sticky": (SITRUS, POTION, {**LOW_FOE, (1, ABILITY): bytes([STICKY])}), "sticky-mine": (SITRUS, 0, {**LOW_FOE, (0, ABILITY): bytes([STICKY])}),
+           "sticky-empty": (SITRUS, 0, {**LOW_FOE, (1, ABILITY): bytes([STICKY])}),
+           "multitype": (SITRUS, 0, {**LOW_FOE, (1, ABILITY): bytes([MULTITYPE])}),
+           "decoy": (SITRUS, 0, {**LOW_FOE, **foe(SUBSTITUTE), (0, SPEED): u16(5)})}
+CASES.update({f"trick-{name}-{k}": Case(WILD, seed(0x64000000, i, k), None, 3, {
+	**LONG, **foe(SPLASH), **player_move(TRICK), (0, HELD_ITEM): u16(mine), (1, HELD_ITEM): u16(theirs), **edits})
+	for i, (name, (mine, theirs, edits)) in enumerate(SWAPPED.items()) for k in range(2)})
+# The trainer's, which never takes: beside Splash, which ties with it where nothing is taken off, or beside Tackle; its own item and the
+# player's; its player of a species with one ability, or with two of which one is Sticky Hold (Shellos).
+SHELLOS = 422
+HELD = {"bare": (0, 0, {}), "mine": (0, POTION, {}), "both": (SITRUS, POTION, {}), "theirs": (SITRUS, 0, {}),
+        "shellos": (0, POTION, {(0, 0): u16(SHELLOS)}), "low": (0, SITRUS, LOW_MINE)}
+CASES.update({f"trick-ai-{name}-{beside}-{flags}-{k}": Case(TRAINER, seed(0x64100000, i, k, flags + beside), None, 4, {
+	**LONG, **player_move(SPLASH), (1, 0x0C): u16(TRICK) + u16(beside), (1, 0x2C): bytes([10, 35]),
+	(1, HELD_ITEM): u16(theirs), (0, HELD_ITEM): u16(mine), **edits}, flags=flags)
+	for i, (name, (theirs, mine, edits)) in enumerate(HELD.items()) for beside in (SPLASH, TACKLE) for flags in (1, 5, 7) for k in range(2)})

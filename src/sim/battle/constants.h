@@ -206,6 +206,7 @@ enum class Effect : std::uint16_t {
 	LastResort = 246,  // fails until the user has used each of its other moves
 	RolePlay = 178,   // the user takes the target's ability
 	Chatter = 267,    // plain damage; a Chatot's confusion chance by its recorded cry
+	Trick = 177,      // Trick and Switcheroo: the two battlers' held items change places
 	KnockOff = 188,   // the target's item knocked off; plain damage where no item is held
 	GyroBall = 219,  // power from the target's speed over the user's
 	LuckyChant = 240,

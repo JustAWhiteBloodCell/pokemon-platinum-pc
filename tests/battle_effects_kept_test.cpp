@@ -410,9 +410,44 @@ void healBlock() {
 	PT_CHECK(!again.actions.empty() && !again.actions.back().hit);
 }
 
+// Trick (battle-moves-2.md, Trick and Switcheroo): the held items change places; what keeps them where they are; the foes' side's fails.
+void tricks() {
+	Data d = data();
+	d.moves[kTried] = mv(Effect::Trick, 2, 0, raw(Type::Psychic), 100);
+	constexpr std::uint16_t kBell = 218, kBerry = 158, kMail = 140;
+	struct Row {
+		std::uint16_t mine, theirs;
+		Ability ability;
+		std::uint32_t condition;
+		bool swaps;
+		std::uint8_t who = 0;
+	};
+	constexpr Ability kNone{};
+	const std::array rows{Row{kBell, kBerry, kNone, 0, true}, Row{0, kBerry, kNone, 0, true}, Row{kBell, 0, kNone, 0, true}, Row{0, 0, kNone, 0, false},
+	                      Row{kMail, kBerry, kNone, 0, false}, Row{kBell, kMail, kNone, 0, false}, Row{kBell, kGriseousOrb, kNone, 0, false},
+	                      Row{kBell, kBerry, Ability::StickyHold, 0, false}, Row{kBell, kBerry, Ability::Multitype, 0, false},
+	                      Row{kBell, kBerry, kNone, kSubstitute, false}, Row{kBell, kBerry, kNone, 0, false, 1}};
+	for (const Row &row : rows) {
+		BattleState s = wild(3);
+		Battler &self = s.battlers[row.who], &foe = s.battlers[row.who ^ 1];
+		self.moves = {kTried, 0, 0, 0};
+		self.item = row.mine;
+		foe.item = row.theirs;
+		foe.ability = raw(row.ability);
+		foe.condition = row.condition;
+		s.substitute[1] = row.condition != 0 ? 20 : 0;
+		Turn turn;
+		PT_CHECK(act(s, row.who, Choice{0, static_cast<std::uint8_t>(row.who ^ 1)}, d, {0, 1, 2, 3}, turn).has_value());
+		PT_CHECK(!turn.actions.empty() && turn.actions.back().hit == row.swaps && turn.actions.back().swapped.has_value() == row.swaps);
+		PT_CHECK(self.item == (row.swaps ? row.theirs : row.mine) && foe.item == (row.swaps ? row.mine : row.theirs));
+		PT_CHECK((turn.actions.back().outcome == Outcome::MoveIneffective) == (row.ability == Ability::StickyHold));
+	}
+}
+
 }  // namespace
 
 void keptOffAndKindled() {
+	tricks();
 	healBlock();
 	facades();
 	superpower();

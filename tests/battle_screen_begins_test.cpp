@@ -58,6 +58,15 @@ Told told(Effect effect, std::uint8_t by, Action action = {}, std::uint16_t move
 
 using Lines = std::vector<std::uint16_t>;
 
+// Trick: the items changed places, and then who holds which, the user first; nothing of one that holds none.
+void tricks() {
+	constexpr std::uint16_t kBell = 218, kBerry = 158;
+	const Told both = told(Effect::Trick, 0, {.swapped = {{kBell, kBerry}}});
+	PT_CHECK((both.lines == Lines{510, 513, 514}) && both.beats[1].item == kBell && both.beats[2].item == kBerry && both.beats[2].side == 1);
+	PT_CHECK((told(Effect::Trick, 0, {.swapped = {{0, kBerry}}}).lines == Lines{510, 514}));
+	PT_CHECK((told(Effect::Trick, 0, {.swapped = {{kBell, 0}}}).lines == Lines{510, 513}));
+}
+
 // Who falls first when one hit takes both (battle-moves.md, Recoil): the user by its recoil, the target before a user that spent itself.
 void fallsInOrder() {
 	const auto state = battle(sim::battle::Kind::Wild);
@@ -232,6 +241,7 @@ void touches() {
 }  // namespace
 
 void begun() {
+	tricks();
 	fallsInOrder();
 	begins();
 	holds();

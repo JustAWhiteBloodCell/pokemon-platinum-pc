@@ -257,6 +257,8 @@ void scoreHealBlock(Scoring &c, std::size_t s) {
 	c.chance(s, kBlockOdds, 1);
 }
 
+constexpr int kTrickIdle = 3;
+
 }  // namespace
 
 Result<void> scoreMoveBlocks(Scoring &c, std::size_t s, const Move &m) {
@@ -265,6 +267,10 @@ Result<void> scoreMoveBlocks(Scoring &c, std::size_t s, const Move &m) {
 	}
 	if (m.effect == Effect::HealBlock) {
 		scoreHealBlock(c, s);
+	}
+	if (m.effect == Effect::Trick) {
+		// battle-moves-2.md, Trick and Switcheroo: the items worth handing over are none that the engine plays.
+		c.score[s] -= kTrickIdle;
 	}
 	if (m.effect == Effect::Superpower) {
 		scoreSuperpower(c, s, m);

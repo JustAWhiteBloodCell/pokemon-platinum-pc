@@ -3,6 +3,7 @@
 
 #include "sim/battle/effects_internal.h"
 #include "sim/battle/turn_internal.h"
+#include "sim/mailbox.h"
 
 #include <algorithm>
 #include <array>
@@ -203,6 +204,42 @@ Result<void> playThief(Context &c) {
 	            .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
 	            .previous = c.previous};
 	return playDamage(hit);
+}
+
+// Trick and Switcheroo (battle-moves-2.md, Trick and Switcheroo): the accuracy draw alone. The foes' side never swaps in a story battle.
+Result<void> playTrick(Context &c) {
+	BattleState &s = c.state;
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	Battler &self = s.battlers[c.who], &foe = s.battlers[target];
+	Action a = actionOf(c, target);
+	const auto hit = aimHits(c, target, c.move);
+	if (!hit) {
+		return std::unexpected(hit.error());
+	}
+	const std::array both{&self, &foe};
+	const bool fixed = std::ranges::any_of(both, [](const Battler *b) {
+		return b->ability == Ability::Multitype || b->item == kGriseousOrb || mailbox::kindOf(b->item).has_value();
+	});
+	a.hit = *hit && !behindSubstitute(s, c.who, target) && !fixed && c.who % kSides == 0 && (self.item != 0 || foe.item != 0);
+	// Refused now, as the battle would be at the next turn.
+	const auto acts = [](const Battler &b) { return b.ability == Ability::Gluttony || b.ability == Ability::Unburden; };
+	if (a.hit && (acts(self) || acts(foe))) {
+		return fail("battle: Trick with an ability that acts by the held item is not measured");
+	}
+	if (a.hit && foe.ability == Ability::StickyHold && self.ability != Ability::MoldBreaker) {
+		a.hit = false;
+		a.outcome = Outcome::MoveIneffective;
+		pass(s);  // it lands, though nothing moves
+	}
+	if (a.hit) {
+		std::swap(self.item, foe.item);
+		a.swapped = {self.item, foe.item};
+		a.inflicted = true;
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
 }
 
 // U-turn (battle-moves.md, U-turn): a hit with no chance draw; then, with the user standing and a member of its side
