@@ -208,6 +208,18 @@ All three come a frame later on the same parity. The engine's starts agree on it
 | Flag 0x979 set | Y does nothing |
 | In the house, or in Twinleaf with bit 12 of its zone header's u16 +0x16 cleared | the check refuses: the refusal (0x020692E4) runs and the player stays on foot. The player is held through three presses of B 60 frames apart and walks after the fourth (the message takes several boxes) |
 
+### Warps on the bike
+
+`confirmed` by `tools/harness/field_bike_zone.py`, on the bike in Twinleaf in gear 1, then into another zone:
+
+| The new zone | After the warp |
+|---|---|
+| Without bit 12 of its header's u16 +0x16 (a house, by 190 and by its door; a Pokémon Center, by 190) | on foot, level 0, no music override; the gear stays; out again by the door still on foot |
+| With the bit (Mt. Coronet 207 and the gate house 80, by 190) | still on the bike, but the override is 0 and the zone's own music plays |
+
+In the engine: `FieldWorld::enter` takes the rider off, `FieldWorld::entered` ends the music. Not measured: a walk over
+a border into a zone without the bit, and when the bike's music comes back for who rides on.
+
 ### Tiles the bike does not enter
 
 `confirmed` by `tools/harness/field_bike_tiles.py`, from two open tiles before the tile, right held:
@@ -292,7 +304,7 @@ Play:
 
 Not made (O112): other registered items; the walking step's sounds on 3 and 0xA4; the explainer's other bike-blocked
 tiles; the bridge state the game keeps (the engine goes by the tile); the Explorer Kit; the sounds; the forced moves
-of 0xD7, 0xD8 and 0x20 and the ramps; getting off on entering a zone where the bike is not allowed.
+of 0xD7, 0xD8 and 0x20 and the ramps.
 
 A save made on the bike or on the water continues so ([saves.md](saves.md#the-location)). Flag 0x996 is set only in the
 Cycling Road's two gate houses (zones 80 and 351, files 88 and 436), on the road's side of the guard. The guard

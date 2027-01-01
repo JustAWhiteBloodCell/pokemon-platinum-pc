@@ -26,6 +26,7 @@ void surfing();
 void bike();
 void ledges();
 void bikeBlocked();
+void bikeThroughWarps();
 void narrowBridge();
 void bridgeOverWater();
 void romBridges();

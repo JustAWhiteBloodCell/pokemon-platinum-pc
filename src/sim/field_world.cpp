@@ -624,6 +624,17 @@ Result<void> FieldWorld::enter(FieldState &state, const script::ScriptState &scr
 			state.weather = 0;
 		}
 	}
+	// A warp into a zone without the Bicycle takes the rider off (field-movement.md, The bicycle).
+	if (state.ride == Ride::Bike && state.arrived == Arrival::Warped) {
+		auto kind = source_->zoneFlags(state.zone);
+		if (!kind) {
+			return std::unexpected(kind.error());
+		}
+		if ((*kind & kBikesBit) == 0) {
+			state.ride = Ride::Walk;
+			state.speed = 0;
+		}
+	}
 	// A warp drops 107's shifts (tools/harness/script_player_shift.py); a walk over a border leaves the player as they are.
 	if (left == nullptr) {
 		state.drawShift = {};

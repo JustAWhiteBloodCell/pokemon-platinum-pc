@@ -385,6 +385,10 @@ Result<void> FieldWorld::entered(std::uint16_t zone, script::ScriptState &script
 			}
 		}
 	}
+	// The Bicycle's music ends at a warp, also where the player rides on (field-movement.md, The bicycle).
+	if (arrival == Arrival::Warped && scripts.music == script::kBikeMusic) {
+		scripts.music.reset();
+	}
 	// 717's effect gives way to the new zone's weather.
 	scripts.drawnWeather.reset();
 	auto towns = source_->towns();

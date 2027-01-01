@@ -227,6 +227,25 @@ void ledges() {
 	PT_CHECK(r.hold(down) == 32 && r.state.z == 17 && r.state.speed == sim::kBikeTopSpeed);
 }
 
+// A warp into a zone that does not allow the bike takes the rider off, the gear kept; into one that does, not. The
+// bike's music ends at both (field-movement.md, The bicycle; tools/harness/field_bike_zone.py).
+void bikeThroughWarps() {
+	constexpr std::uint16_t kAllowed = 0, kNotAllowed = 1;
+	for (const std::uint16_t zone : {kAllowed, kNotAllowed}) {
+		Run r;
+		r.state = {0, 0, 14, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+		r.state.ride = sim::Ride::Bike;
+		r.state.fastGear = true;
+		r.state.speed = sim::kBikeTopSpeed;
+		r.scripts.music = script::kBikeMusic;
+		r.scripts.warpTo = script::WarpTo{zone, 2, 7, 0};
+		PT_CHECK(r.world.place(r.state, r.scripts).has_value() && r.state.zone == zone && r.state.fastGear);
+		const bool on = zone == kAllowed;
+		PT_CHECK(r.state.ride == (on ? sim::Ride::Bike : sim::Ride::Walk));
+		PT_CHECK(!r.scripts.music && (on || r.state.speed == 0));
+	}
+}
+
 // Deep grass (6, 20) on the bike (field-movement.md, The bicycle): a bump of 34 frames that stops it; walking, a step.
 void bikeBlocked() {
 	Run r;

@@ -545,6 +545,7 @@ int main() {
 	bicycle();
 	ledges();
 	bikeBlocked();
+	bikeThroughWarps();
 	narrowBridge();
 	bridgeOverWater();
 	cyclingRoad();

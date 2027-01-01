@@ -266,7 +266,7 @@ inline constexpr std::uint8_t kFirstCalendarWeather = 0x20;
 											 std::uint16_t day);
 // Set while Flash lights the dark and Defog holds the fog off, through every zone of the caves' map type.
 inline constexpr std::uint16_t kFlashFlag = 0x97A, kDefogFlag = 0x97B;
-inline constexpr std::uint16_t kMapTypeBits = 0x7F, kCaveMapType = 3;  // of the zone header's flags
+inline constexpr std::uint16_t kMapTypeBits = 0x7F, kCaveMapType = 3, kBikesBit = 0x1000;  // zone header flags
 // The Bicycle's check (field-movement.md, The bicycle), as the game numbers its results: allowed, getting off refused,
 // someone with the player, or not here (the game's -1).
 enum class BikeCheck : std::uint8_t { Allowed = 0, CantGetOff = 1, Companion = 2, NotHere = 3 };
