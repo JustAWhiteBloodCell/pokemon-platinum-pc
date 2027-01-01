@@ -170,7 +170,7 @@ The party is one member that knows Strength, so A on a boulder turns it on, with
 581's battle with Cyrus, which the walk fights; a place includes where the zone's boulders stand, and the progress
 bits count by how far on they are (a boulder sunk in 579 or a hole filled in 580 adds one).
 
-On the US ROM (2027-01-01), from the story's way in (`--from 573,33,30,1`) in one run of 29,909 places and 26
+On the US ROM (2027-01-01), from the story's way in (`--from 573,33,30,1`) in one run of 25,352 places and 26
 milestones, it reaches Giratina (0x4055 13 in 582) in play: 573's scene (2), the lift into 574 and its scenes (3, 4),
 575's platforms and lift, 576's scene after the hop (6), 579 through 576's lift at (49, 22); there the three boulders,
 the loop the first lift bits open (579's lift up to 577, 577's up to 576's lower-right part, its lift down to 577's

@@ -104,7 +104,7 @@ void say(const char *what, const Place &p) {
 }
 
 bool still(const apps::Game &g) {
-	return g.state().motion == sim::Motion::Stand && g.scripts().contexts.empty() &&
+	return g.state().motion == sim::Motion::Stand && !g.state().push && !g.state().fall && g.scripts().contexts.empty() &&
 		   !sim::distortion::busy(g.state().distortionField) && !g.wild().battle;
 }
 
@@ -296,12 +296,9 @@ int main(int argc, char **argv) {
 				milestones.push_back({p, {g.save(), here.ways + name}});
 				queue = {{g.save(), ""}};
 				seen = {p};
-			} else {
-				queue.push_back({g.save(), here.ways + name});
+				break;  // the other directions lead on from the place before, whose way is behind this milestone
 			}
-			if (p.progress >= kGoal) {
-				break;
-			}
+			queue.push_back({g.save(), here.ways + name});
 		}
 	}
 	const Place &last = milestones.back().place;
