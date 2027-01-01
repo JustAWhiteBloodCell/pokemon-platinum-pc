@@ -319,6 +319,25 @@ void pushesBothWays(const rom::Image &image) {
 	}
 }
 
+// The Spear Pillar scene reads the keys every second frame: its pages are turned whichever frame the presses fall on.
+void turnsTheScenesPages(const rom::Image &image) {
+	constexpr std::uint16_t kSpearPillar = 220;
+	for (const std::uint32_t late : {0u, 1u}) {
+		apps::PlayOptions options;
+		options.rules = PT_SOURCE_DIR "/scripts/field";
+		options.zone = kSpearPillar;
+		options.scripts.screen = script::Screen::Legend;
+		const auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		const auto walk = game ? walkFrom(image, **game) : nullptr;
+		if (!walk) {
+			return;
+		}
+		const auto over = walk->wait(late);
+		PT_CHECK(over.has_value() && *over == apps::WalkEnd::Done && !walk->game().scripts().screen);
+	}
+}
+
 // Beside a companion the grass gives two wild Pokémon, and a weak party runs from them, faster than both.
 void runsFromTwo(const rom::Image &image) {
 	constexpr std::uint16_t kRoute201 = 342, kPartnerVariable = 0x403F, kPartner = 7;
@@ -437,6 +456,7 @@ void playsFirstStretch(const char *rom) {
 	cutsBeforeItGoesRound(*image);
 	ridesBackDown(*image);
 	pushesBothWays(*image);
+	turnsTheScenesPages(*image);
 	buysAndCatches(*image);
 	waitsForTheBag(*image);
 	apps::StoryWalkOptions options;

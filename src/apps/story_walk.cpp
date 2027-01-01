@@ -20,7 +20,8 @@ using rom::Result;
 using sim::Facing;
 
 constexpr std::uint16_t kCapitalA = 0x12B;    // the player's name (text.md, Characters)
-constexpr int kTap = 8;                       // A goes down once in these frames, and is held between, for the text
+constexpr int kTap = 8;                       // A goes down once in these frames, and is held for the text
+constexpr int kUp = 2;                        // but up for the last of them: some scenes read the keys every second frame
 constexpr int kSettleFrames = 60000;          // a scene's most
 constexpr int kStill = 4;                     // frames with nothing going on that end a scene
 constexpr int kTalkTries = 40;                // the person may walk off
@@ -120,7 +121,7 @@ void StoryWalk::note(const std::string &what) {
 bool StoryWalk::busy() const {
 	const Game &g = *game_;
 	const sim::FieldState &s = g.state();
-	return !g.scripts().contexts.empty() || g.box().shown || g.battle() || g.doubles() || g.wild().evolving ||
+	return !g.scripts().contexts.empty() || g.scripts().screen || g.box().shown || g.battle() || g.doubles() || g.wild().evolving ||
 		   g.moveWaiting() || s.motion != sim::Motion::Stand || s.doorExit || s.passage || s.bagSlide || s.liftRide ||
 		   !s.scripted.empty();
 }
@@ -291,7 +292,7 @@ StoryWalk::Ended StoryWalk::settle() {
 		}
 		const bool running = busy();
 		still = running ? 0 : still;
-		if (auto done = frame({}, running && k % kTap == 0, running && k % kTap != 0); !done) {
+		if (auto done = frame({}, running && k % kTap == 0, running && k % kTap < kTap - kUp); !done) {
 			return std::unexpected(done.error());
 		}
 	}
