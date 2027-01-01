@@ -898,3 +898,40 @@ goal var 0x4098 3  # in one: no way back to a nurse, and a lost battle starts fr
 	to 220
 	at 31 48
 	at 31 32
+
+stretch  # through the Distortion World
+goal var 0x4055 6  # its scenes down to 576
+	go l 8 d 2 l 4 d 4  # to zone 573 at 19 42
+	go d 2  # to zone 574 at 40 19
+	go l 4 d 1 l 7 d 1 l 2  # to zone 574 at 15 23
+	go l 4 r 9 d 1 r 3 u 2 r 10 u 2 r 2  # to zone 575 at 18 45
+	go u 9 l 3 u 7 r 7 d 1 r 8 d 2 r 2 d 2 l 2 u 7 l 2 u 2 r 4  # to zone 576 at 18 10
+	go d 6  # to zone 576 at 18 20
+goal var 0x4055 7  # the boulders of 579 into the holes of 580
+	go d 8 r 7 u 14 r 8 d 7 r 3 d 2 r 4 d 1 r 3 u 2  # to zone 579 at 39 9
+	go d 2 l 2 u 4 l 4 d 5 r 2 d 3  # to zone 579 at 29 19
+	go d 2  # to zone 579 at 29 21
+	go d 1 r 3 d 5 l 2 d 3 l 2 d 1 l 2  # to zone 579 at 23 33
+	go d 3 l 2 d 3 l 1 d 1 l 2 d 1 l 2 u 2 l 2 u 6 r 1 u 2 r 2 d 1 r 3  # to zone 579 at 17 34
+	go l 2 u 1 l 2 d 3 l 1 d 5 r 2 d 3 r 2 d 1 r 3 u 2 d 2 l 3 u 2 l 6 u 4 r 1 u 3 r 2 u 5 l 1 u 1 l 2
+	go u 4 l 2 u 16 r 8 u 1 r 10 d 5 l 1 d 9 l 1 d 2 l 2 d 1 u 1 l 2 d 1 l 4 d 6 r 10 u 4 r 6 d 1 r 2
+	go d 1 u 2 l 5 u 6 r 2 u 6 r 16 u 2 r 3 u 3 r 3 u 9 l 4 u 10 r 3 u 9 l 2  # to zone 579 at 43 33
+	go l 2  # to zone 579 at 42 33
+	go l 1 u 2 l 5 d 3 l 3 u 1  # to zone 580 at 31 29
+	go u 10 l 1 d 8 r 1 d 1 l 1  # to zone 580 at 31 22
+	go d 2 r 2 d 2 r 8 d 1 l 3 u 1 l 2 d 1  # to zone 580 at 40 28
+	go l 2 d 3 l 9 u 1 l 16 d 1 l 2 u 1  # to zone 580 at 12 31
+	go r 13 d 1 r 1 d 1 r 1 d 6  # to zone 580 at 29 41
+goal var 0x4055 10  # Cyrus
+	go d 5  # to zone 581 at 11 54
+	go u 8  # to zone 581 at 11 44
+	go u 1  # to zone 581 at 15 36
+goal var 0x4055 14  # Giratina, won, caught or run from
+	go u 9  # to zone 582 at 15 25
+	go u 1  # to zone 582 at 15 24
+	go u 3  # to zone 582 at 15 17
+	go u 1  # to zone 582 at 15 14
+	press
+goal zone 267  # the way out stands in its place
+	at 15 14 u
+	press

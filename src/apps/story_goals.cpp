@@ -20,6 +20,7 @@ using sim::Facing;
 using Numbers = std::vector<std::int32_t>;
 
 // Tries of one goal: a battle lost sends the party to the grass for kLevelsAfterLoss levels first.
+constexpr std::size_t kMostGo = 64;  // numbers of one line
 constexpr int kGoalTries = 15, kNurseTrips = 60;
 constexpr std::uint8_t kLevelsAfterLoss = 2;
 constexpr std::string_view kWays = "udlr";  // sim::Facing's order
@@ -58,11 +59,21 @@ StoryWalk::Ended push(StoryWalk &walk, const Numbers &n) {
 	walk.setPush({word(n[0]), n[2], n[3], static_cast<Facing>(n[4])}, word(n[1]));
 	return WalkEnd::Done;
 }
+// A way and how many steps, as often as it takes.
+StoryWalk::Ended go(StoryWalk &walk, const Numbers &n) {
+	for (std::size_t k = 0; k + 1 < n.size(); k += 2) {
+		if (const auto went = walk.go(static_cast<Facing>(n[k]), n[k + 1]); !went || *went != WalkEnd::Done) {
+			return went;
+		}
+	}
+	return WalkEnd::Done;
+}
 WalkSpot spot(const Numbers &n) { return {word(n[0]), n[1], n[2], static_cast<Facing>(n[3])}; }
 
 constexpr std::array kOrders{
 	Order{"to", 1, 1, [](StoryWalk &w, const Numbers &n) { return w.toZone(word(n[0])); }},
 	Order{"at", 2, 3, at},
+	Order{"go", 2, kMostGo, go},
 	Order{"press", 0, 0, [](StoryWalk &w, const Numbers &) { return w.press(); }},
 	Order{"talk", 1, 1, [](StoryWalk &w, const Numbers &n) { return w.talk(word(n[0])); }},
 	Order{"wait", 1, 1, [](StoryWalk &w, const Numbers &n) { return w.wait(static_cast<std::uint32_t>(n[0])); }},
@@ -128,6 +139,13 @@ std::optional<std::int32_t> numberOf(std::string_view text) {
 bool wayRight(std::string_view name, const Numbers &n) {
 	if (name == "way" && n.size() != 2 && n.size() != 5) {
 		return false;
+	}
+	if (name == "go") {
+		bool right = n.size() % 2 == 0;
+		for (std::size_t k = 0; right && k < n.size(); k += 2) {
+			right = std::cmp_less(n[k], kWays.size()) && n[k + 1] > 0;
+		}
+		return right;
 	}
 	const std::size_t place = name == "at" ? 2 : name == "nurse" || name == "grass" ? 3 : name == "way" || name == "push" ? 4 : n.size();
 	return n.size() <= place || std::cmp_less(n[place], kWays.size());

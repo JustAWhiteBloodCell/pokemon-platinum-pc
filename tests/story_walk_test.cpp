@@ -68,7 +68,7 @@ void wakesAtHome(const rom::Image &image) {
 	PT_CHECK(g.scripts().contexts.empty() && g.state().zone == kHome && g.scriptError().empty());
 }
 
-// Far above the foe the move with the most PP that it does not resist, else the strongest; never one that cannot touch it.
+// Far above a wild foe the move with the most PP that it does not resist, else the strongest; never one that cannot touch it.
 void picksMoves(const apps::StoryWalk &walk) {
 	constexpr std::uint16_t kCut = 15, kRockSmash = 249, kEarthquake = 89, kLeafStorm = 437;
 	constexpr std::size_t kCutSlot = 0, kRockSmashSlot = 1, kLeafStormSlot = 3;
@@ -82,22 +82,23 @@ void picksMoves(const apps::StoryWalk &walk) {
 	user.attack = user.spAttack = 100;
 	user.moves = {kCut, kRockSmash, kEarthquake, kLeafStorm};
 	user.pp = {30, 15, 10, 5};
-	const auto best = [&](std::uint16_t against, std::uint8_t level) {
+	const auto best = [&](std::uint16_t against, std::uint8_t level, bool trainers = false) {
 		foe.types = species.at(against).types;
 		foe.level = level;
 		std::size_t slot = 0;
 		for (std::size_t k = 1; k < user.moves.size(); ++k) {
-			slot = walk.score(user, foe, k) > walk.score(user, foe, slot) ? k : slot;
+			slot = walk.score(user, foe, k, trainers) > walk.score(user, foe, slot, trainers) ? k : slot;
 		}
 		return slot;
 	};
 	PT_CHECK(best(kLickitung, kLow) == kCutSlot && best(kLickitung, kNear) == kLeafStormSlot);
+	PT_CHECK(best(kLickitung, kLow, true) == kLeafStormSlot);  // a trainer's: the strongest all the same
 	PT_CHECK(best(kSteelix, kLow) == kRockSmashSlot);  // it resists Cut
 	PT_CHECK(best(kDrifblim, kLow) == kLeafStormSlot && best(kDrifblim, kNear) == kLeafStormSlot);
-	PT_CHECK(walk.score(user, foe, kCutSlot) == 0);
+	PT_CHECK(walk.score(user, foe, kCutSlot, false) == 0);
 	PT_CHECK(walk.touches(user, foe));
 	user.pp[kLeafStormSlot] = 0;
-	PT_CHECK(walk.score(user, foe, kLeafStormSlot) < 0 && !walk.touches(user, foe));
+	PT_CHECK(walk.score(user, foe, kLeafStormSlot, false) < 0 && !walk.touches(user, foe));
 }
 
 void refuses() {
@@ -105,7 +106,7 @@ void refuses() {
 		 {"", "stretch\n", "goal\n", "to 4\n", "stretch\nto 4\n", "stretch 1\ngoal\n", "stretch\ngoal\n\tto\n",
 		  "stretch\ngoal\n\tto 4 5\n", "stretch\ngoal\n\tto -1\n", "stretch\ngoal\n\tto 65536\n",
 		  "stretch\ngoal\n\tto 4x\n", "stretch\ngoal\n\tto 99999999999999999999\n", "stretch\ngoal\n\tat 1 2 4\n",
-		  "stretch\ngoal\n\tnurse 1 2 3\n", "stretch\ngoal\n\tgate\n", "stretch\ngoal\n\tway 3\n", "stretch\ngoal\n\tway 3 4 5\n", "stretch\ngoal\n\tway 3 4 5 6 7\n", "stretch\ngoal\n\tpush 3 4 5 6\n", "stretch\ngoal\n\tpush 3 4 5 6 7\n", "stretch\ngoal\n\tbuy 4\n", "stretch\ngoal\n\tcatch 4\n", "stretch\ngoal\n\tfly 3\n", "stretch\ngoal flag\n", "stretch\ngoal luck 3\n"}) {
+		  "stretch\ngoal\n\tnurse 1 2 3\n", "stretch\ngoal\n\tgate\n", "stretch\ngoal\n\tgo u\n", "stretch\ngoal\n\tgo u 2 l\n", "stretch\ngoal\n\tgo 4 2\n", "stretch\ngoal\n\tgo u 0\n", "stretch\ngoal\n\tway 3\n", "stretch\ngoal\n\tway 3 4 5\n", "stretch\ngoal\n\tway 3 4 5 6 7\n", "stretch\ngoal\n\tpush 3 4 5 6\n", "stretch\ngoal\n\tpush 3 4 5 6 7\n", "stretch\ngoal\n\tbuy 4\n", "stretch\ngoal\n\tcatch 4\n", "stretch\ngoal\n\tfly 3\n", "stretch\ngoal flag\n", "stretch\ngoal luck 3\n"}) {
 		const auto goals = apps::readStoryGoals(text);
 		PT_CHECK(!goals.has_value());
 		if (goals) {
@@ -338,6 +339,33 @@ void turnsTheScenesPages(const rom::Image &image) {
 	}
 }
 
+// Steps by their way and number: each a tile on, whichever way the player looked.
+void goes(const rom::Image &image) {
+	constexpr std::uint16_t kRoute201 = 342, kCut = 15;
+	constexpr std::int32_t kX = 116, kZ = 854;
+	sim::battle::Battler lead;
+	lead.species = 389;
+	lead.level = sim::battle::kTopLevel;
+	lead.hp = lead.maxHp = 300;
+	lead.attack = lead.defence = lead.spAttack = lead.spDefence = lead.speed = 200;
+	lead.moves = {kCut, 0, 0, 0};
+	lead.pp = {30, 0, 0, 0};
+	apps::PlayOptions options;
+	options.rules = PT_SOURCE_DIR "/scripts/field";
+	options.zone = kRoute201;
+	options.at = std::array<std::int32_t, 2>{kX, kZ};
+	options.party = {lead};
+	const auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	const auto walk = game ? walkFrom(image, **game) : nullptr;
+	if (walk) {
+		const auto right = walk->go(sim::Facing::Right, 1);
+		PT_CHECK(right && *right == apps::WalkEnd::Done && walk->game().state().x == kX + 1);
+		const auto left = walk->go(sim::Facing::Left, 1);
+		PT_CHECK(left && *left == apps::WalkEnd::Done && walk->game().state().x == kX && walk->game().state().z == kZ);
+	}
+}
+
 // A leader at the top level has nothing to train for, as after a loss two levels below it or less.
 void trainsToTheTop(const rom::Image &image) {
 	constexpr std::uint16_t kRoute201 = 342, kCut = 15;
@@ -484,6 +512,7 @@ void playsFirstStretch(const char *rom) {
 	ridesBackDown(*image);
 	pushesBothWays(*image);
 	turnsTheScenesPages(*image);
+	goes(*image);
 	trainsToTheTop(*image);
 	buysAndCatches(*image);
 	waitsForTheBag(*image);

@@ -85,6 +85,9 @@ public:
 	[[nodiscard]] Ended toZone(std::uint16_t zone);  // by the ways known, or found by a search of the zone
 	[[nodiscard]] Ended toTile(std::int32_t x, std::int32_t z);
 	[[nodiscard]] Ended step(sim::Facing way);
+	// `steps` of them, with A after each that ends before someone: a boulder or a person to talk to. For the Distortion World, whose
+	// walls, lifts and boulders the searches do not know: a step there may change the height alone.
+	[[nodiscard]] Ended go(sim::Facing way, int steps);
 	[[nodiscard]] Ended press();  // A, then whatever it starts, to its end
 	[[nodiscard]] Ended talk(std::uint16_t person);
 	[[nodiscard]] Ended wait(std::uint32_t frames);
@@ -118,7 +121,8 @@ public:
 	// then put back, tally, ways and all.
 	[[nodiscard]] rom::Result<void> canTrain(std::optional<std::uint16_t> next = std::nullopt);
 	// How good the move in a slot is against this foe, the most the best; 0 for one that does nothing, less for none.
-	double score(const sim::battle::Battler &user, const sim::battle::Battler &foe, std::size_t slot) const;
+	// `trainers`: the foe is a trainer's.
+	double score(const sim::battle::Battler &user, const sim::battle::Battler &foe, std::size_t slot, bool trainers) const;
 	bool touches(const sim::battle::Battler &user, const sim::battle::Battler &foe) const;  // with a move, by its type
 	// Under a third of the party's HP is left.
 	bool weak() const;

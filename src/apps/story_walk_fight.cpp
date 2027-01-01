@@ -41,7 +41,8 @@ double StoryWalk::worth(const sim::battle::Battler &user, std::uint16_t move) co
 }
 
 // By what a player sees: the foe's level, and its types by its species; its stats are not looked at.
-double StoryWalk::score(const sim::battle::Battler &user, const sim::battle::Battler &foe, std::size_t slot) const {
+double StoryWalk::score(const sim::battle::Battler &user, const sim::battle::Battler &foe, std::size_t slot,
+						bool trainers) const {
 	const auto &data = game_->battleData();
 	const std::uint16_t move = user.moves.at(slot);
 	if (move == 0 || move >= data.moves.size() || user.pp.at(slot) == 0) {
@@ -52,15 +53,15 @@ double StoryWalk::score(const sim::battle::Battler &user, const sim::battle::Bat
 	const std::uint32_t against = sim::battle::typeScore(m.type, foe.types, data.types, kPlainScore);
 	const double strength =
 		powerOf(m) * sureOf(m) * (std::ranges::contains(user.types, m.type) ? kSameType : 1.0) * hit * against / kPlainScore;
-	if (strength <= 0 || user.level < foe.level + kFarAbove) {
+	if (strength <= 0 || user.level < foe.level + kFarAbove || trainers) {
 		return strength;
 	}
-	// The strong move, with its few PP, is kept for a foe that needs it.
+	// The strong move, with its few PP, is kept for a foe that needs it: a trainer's do, as they come in a row.
 	return user.pp.at(slot) + (against >= kPlainScore ? kNotResisted : 0);
 }
 
 bool StoryWalk::touches(const sim::battle::Battler &user, const sim::battle::Battler &foe) const {
-	return std::ranges::any_of(std::array<std::size_t, 4>{0, 1, 2, 3}, [&](std::size_t slot) { return score(user, foe, slot) > 0; });
+	return std::ranges::any_of(std::array<std::size_t, 4>{0, 1, 2, 3}, [&](std::size_t slot) { return score(user, foe, slot, false) > 0; });
 }
 
 std::optional<std::uint8_t> StoryWalk::slotFor(const sim::battle::Battler &member, std::uint16_t move) const {
@@ -132,8 +133,8 @@ Result<void> StoryWalk::fight() {
 			choices.insert(choices.begin(), {.kind = sim::wild::Choice::Kind::Item, .item = ball_});
 		}
 		std::array<std::uint8_t, 4> slots{0, 1, 2, 3};
-		std::ranges::stable_sort(slots, std::greater{}, [&](std::uint8_t slot) { return score(me, foe, slot); });
-		if (score(me, foe, slots[0]) <= 0) {
+		std::ranges::stable_sort(slots, std::greater{}, [&](std::uint8_t slot) { return score(me, foe, slot, wild.trainer != 0); });
+		if (score(me, foe, slots[0], wild.trainer != 0) <= 0) {
 			switches(&foe);
 		}
 		for (const std::uint8_t slot : slots) {
@@ -186,7 +187,7 @@ Result<void> StoryWalk::fightDouble() {
 				sim::battle::Choice choice{};
 				choice.slot = slot;
 				choice.target = foe;
-				out.push_back({score(state.battlers.at(mine), state.battlers.at(foe), slot), choice});
+				out.push_back({score(state.battlers.at(mine), state.battlers.at(foe), slot, game_->wild().trainer != 0), choice});
 			}
 		}
 		std::ranges::stable_sort(out, std::greater{}, &Pick::score);

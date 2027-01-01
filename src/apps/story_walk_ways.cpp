@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <deque>
 #include <format>
+#include <vector>
 
 #include "apps/story_walk.h"
 
@@ -22,6 +23,8 @@ struct Cleared {
 };
 constexpr std::array kCleared{Cleared{85, 249}, Cleared{86, 15}};
 constexpr int kClearTries = 2;
+constexpr int kStepHold = 40;  // frames the pad is held for it at most
+constexpr int kHolds = 3;  // of a direction for one step: the first may only turn the player or ask for Strength
 constexpr std::uint16_t kBoulder = 84;  // a person's look
 constexpr int kZoneScriptTries = 3, kCommonScriptTries = 20;
 
@@ -54,7 +57,8 @@ rom::Result<void> StoryWalk::hold(Facing way) {
 		if (!held && !busy()) {
 			break;
 		}
-		if (!game_->scripts().contexts.empty() || game_->battle() || game_->doubles()) {
+		if (!game_->scripts().contexts.empty() || game_->battle() || game_->doubles() ||
+			sim::distortion::busy(game_->state().distortionField)) {
 			break;  // settle() plays it
 		}
 	}
@@ -410,6 +414,55 @@ StoryWalk::Ended StoryWalk::step(Facing way) {
 		return std::unexpected(held.error());
 	}
 	return settle();
+}
+
+StoryWalk::Ended StoryWalk::go(Facing way, int steps) {
+	// What a step may change: the player's place, a boulder's, the word a sunk one marks, or the story's counter as a
+	// person is talked to.
+	const auto place = [&] {
+		const sim::FieldState &s = game_->state();
+		std::vector<std::int32_t> out{s.zone, s.x, s.y, s.z, static_cast<std::int32_t>(s.distortion),
+									  script::variable(game_->scripts(), sim::kProgressVariable).value_or(0)};
+		for (const sim::Person &p : s.people) {
+			if (p.look == kBoulder) {
+				out.insert(out.end(), {p.x, p.z});
+			}
+		}
+		return out;
+	};
+	for (int k = 0; k < steps; ++k) {
+		const auto from = place();
+		for (int hold = 0; hold < kHolds && place() == from; ++hold) {
+			// Let go at the first change: held on, the pad would begin the next step.
+			for (int held = 0; held < kStepHold && place() == from && game_->scripts().contexts.empty() &&
+							   !sim::distortion::busy(game_->state().distortionField); ++held) {
+				if (const auto done = frame(pad(way), false, false); !done) {
+					return std::unexpected(done.error());
+				}
+			}
+			if (const auto ended = settle(); !ended || *ended != WalkEnd::Done) {
+				return ended;
+			}
+			const sim::FieldState &s = game_->state();
+			const sim::FieldInput ahead = pad(way);
+			if (std::ranges::none_of(s.people, [&](const sim::Person &p) {
+					return !p.hidden && p.x == s.x + ahead.dx && p.z == s.z + ahead.dz;
+				})) {
+				continue;  // A at an empty tile may start more than the way needs: Surf, on 577's void
+			}
+			if (const auto started = tap(); !started) {
+				return std::unexpected(started.error());
+			}
+			if (const auto ended = settle(); !ended || *ended != WalkEnd::Done) {
+				return ended;
+			}
+		}
+		if (place() == from) {
+			return std::unexpected(rom::Error{std::format("nothing changes that way from {},{} of zone {}, step {} of {}", from[1],
+														  from[3], from[0], k + 1, steps)});
+		}
+	}
+	return WalkEnd::Done;
 }
 
 }  // namespace pt::apps

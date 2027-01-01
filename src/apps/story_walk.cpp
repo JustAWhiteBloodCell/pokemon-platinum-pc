@@ -124,7 +124,7 @@ bool StoryWalk::busy() const {
 	const sim::FieldState &s = g.state();
 	return !g.scripts().contexts.empty() || g.scripts().screen || g.box().shown || g.battle() || g.doubles() || g.wild().evolving ||
 		   g.moveWaiting() || s.motion != sim::Motion::Stand || s.doorExit || s.passage || s.bagSlide || s.liftRide ||
-		   !s.scripted.empty();
+		   !s.scripted.empty() || s.push || s.fall || sim::distortion::busy(s.distortionField);
 }
 
 bool StoryWalk::weak() const {
@@ -289,7 +289,10 @@ StoryWalk::Ended StoryWalk::settle() {
 				say(std::format("  lost; awake in zone {}", game_->state().zone));
 				return WalkEnd::Lost;
 			}
-			return weak() && !healing_ && nurse_ ? WalkEnd::Weak : WalkEnd::Done;
+			// No way leads from the Distortion World to a nurse but the story's own way out.
+			const std::uint16_t zone = game_->state().zone;
+			const bool inside = zone >= sim::distortion::kFirstZone && zone <= sim::distortion::kLastZone;
+			return weak() && !healing_ && nurse_ && !inside ? WalkEnd::Weak : WalkEnd::Done;
 		}
 		const bool running = busy();
 		still = running ? 0 : still;
