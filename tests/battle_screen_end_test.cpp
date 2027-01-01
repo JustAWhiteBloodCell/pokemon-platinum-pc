@@ -62,6 +62,9 @@ void losses() {
 	turn.ends = {{.kind = Step::Kind::Cured, .battler = 1, .hp = 15, .cured = sim::battle::kPoisoned}};
 	const auto cured = ended(state, turn, state).beats;
 	PT_CHECK(shownOf(cured) == (Shown{{K::Line, 718}}) && cured.front().cured == sim::battle::kPoisoned);
+	// Yawn's sleep as it comes, or what keeps it off.
+	turn.ends = {{.kind = Step::Kind::Dozes, .battler = 0, .hp = 23}, {.kind = Step::Kind::StaysAwake, .battler = 1, .hp = 15}};
+	PT_CHECK(shownOf(ended(state, turn, state).beats) == (Shown{{K::Line, 47}, {K::Line, 330}}));
 	turn.ends = {{.kind = Step::Kind::Poison, .battler = 1, .hp = 13}, {.kind = Step::Kind::Burn, .battler = 0, .hp = 18}};
 
 	// With the battle scene OFF the animations and their sounds are left out.

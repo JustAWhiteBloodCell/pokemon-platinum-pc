@@ -106,7 +106,7 @@ void confusion() {
 	for (std::uint32_t seed = 0; seed < 64; ++seed) {
 		Battler b;
 		Lcg r{seed};
-		PT_CHECK(confuseTarget(r, b).has_value() && r.state == after(seed, 1));
+		PT_CHECK(confuseTarget(r, {}, b) && r.state == after(seed, 1));
 		PT_CHECK(b.condition >= 2 && b.condition <= 5);
 		lengths[std::min<std::size_t>(b.condition, 5)] += 1;
 	}
@@ -114,7 +114,8 @@ void confusion() {
 	Battler own;
 	own.ability = 20;
 	Lcg r0{1};
-	PT_CHECK(!confuseTarget(r0, own));
+	PT_CHECK(!confuseTarget(r0, {}, own) && own.condition == 0 && r0.state == 1);
+	PT_CHECK(confuseTarget(r0, {.ability = raw(Ability::MoldBreaker)}, own) && own.condition != 0);
 	int hurt = 0, acted = 0;
 	for (std::uint32_t seed = 0; seed < 64; ++seed) {
 		Battler b;
@@ -210,7 +211,7 @@ void sleepAndWave() {
 	for (std::uint32_t seed = 0; seed < 32; ++seed) {
 		Battler b;
 		Lcg r{seed};
-		auto put = inflict(r, b, hypnosis, d.types);
+		auto put = inflict(r, {}, b, hypnosis, d.types);
 		PT_CHECK(put && *put && r.state == after(seed, 1));
 		const std::uint32_t length = b.status;
 		PT_CHECK(length >= 2 && length <= 5);
@@ -220,10 +221,10 @@ void sleepAndWave() {
 		Lcg again{seed};
 		Battler para;
 		para.status = kParalysed;
-		auto failed = inflict(again, para, hypnosis, d.types);
+		auto failed = inflict(again, {}, para, hypnosis, d.types);
 		PT_CHECK(failed && !*failed && again.state == seed && para.status == kParalysed);
 		Battler fresh;
-		auto shocked = inflict(again, fresh, wave, d.types);
+		auto shocked = inflict(again, {}, fresh, wave, d.types);
 		PT_CHECK(shocked && *shocked && fresh.status == kParalysed && again.state == seed);
 	}
 	// Early Bird's counter falls by 2: from 2, 3, 4 and 5 it sleeps through 0, 1, 1 and 2 moves (battle.md, Asleep).
@@ -238,7 +239,7 @@ void sleepAndWave() {
 	Battler insomniac;
 	insomniac.ability = 15;
 	Lcg r{1};
-	PT_CHECK(!inflict(r, insomniac, hypnosis, d.types));
+	PT_CHECK(!inflict(r, {}, insomniac, hypnosis, d.types).value_or(true) && insomniac.status == 0 && r.state == 1);
 }
 
 // Burn and poison (battle.md, Burn and poison): one draw for the chance, made for a fainted target too; no status on

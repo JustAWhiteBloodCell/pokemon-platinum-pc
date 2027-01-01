@@ -1,5 +1,5 @@
-// A status that ends by a held berry, by Shed Skin or by Hydration (battle-moves.md, Held items; battle.md, Shed Skin and
-// Hydration).
+// A status that ends by a held berry or by an ability (battle-moves.md, Held items; battle.md, Shed Skin and Hydration; What
+// keeps a status off).
 
 #include "sim/battle/cures.h"
 
@@ -29,11 +29,35 @@ constexpr std::array kCures{
 	Cure{HoldEffect::CureAll, kSleepBits | kAnyPoison | kBurned | kFreezeBit | kParalysed, true},
 };
 
+// The abilities that end, on their holder, what they keep off.
+struct Soothing {
+	Ability ability;
+	std::uint32_t status, condition;
+};
+constexpr std::array kSoothing{
+	Soothing{Ability::Limber, kParalysed, 0},      Soothing{Ability::Insomnia, kSleepBits, 0},
+	Soothing{Ability::VitalSpirit, kSleepBits, 0}, Soothing{Ability::Immunity, kAnyPoison, 0},
+	Soothing{Ability::WaterVeil, kBurned, 0},      Soothing{Ability::OwnTempo, 0, kConfusionTurns},
+	Soothing{Ability::Oblivious, 0, kInfatuation},
+};
+
+void soothe(Battler &x, std::uint8_t b, Turn &turn) {
+	const auto row = std::ranges::find(kSoothing, static_cast<Ability>(x.ability), &Soothing::ability);
+	if (row == kSoothing.end() || x.hp == 0 || ((x.status & row->status) == 0 && (x.condition & row->condition) == 0)) {
+		return;
+	}
+	turn.halts.push_back({.kind = Halt::Kind::Soothed, .battler = b, .before = turn.actions.size(), .cured = x.status & row->status,
+	                      .calmed = (x.condition & kConfusionTurns & row->condition) != 0});
+	x.status &= ~row->status;
+	x.condition &= ~row->condition;
+}
+
 }  // namespace
 
 void eatCures(BattleState &state, const Data &data, Turn &turn) {
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		Battler &x = state.battlers[b];
+		soothe(x, b, turn);
 		const auto cure = std::ranges::find(kCures, holdOf(x.item, data), &Cure::effect);
 		if (cure == kCures.end() || x.hp == 0 || (x.counters & kEmbargoTurns) != 0) {
 			continue;

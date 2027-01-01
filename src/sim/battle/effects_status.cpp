@@ -120,12 +120,13 @@ Result<bool> hurtsItself(Lcg &rng, Battler &b, const formats::move::TypeTable &t
 	return true;
 }
 
-Result<void> confuseTarget(Lcg &rng, Battler &target) {
-	if (target.ability == Ability::OwnTempo) {
-		return fail("battle: confusing a battler with Own Tempo is not measured");
+// Own Tempo keeps it off, with no draw, unless the user has Mold Breaker (battle.md, What keeps a status off).
+bool confuseTarget(Lcg &rng, const Battler &user, Battler &target) {
+	if (target.ability == Ability::OwnTempo && user.ability != Ability::MoldBreaker) {
+		return false;
 	}
 	target.condition |= rng.next() % kLengthSpan + kConfusionShortest;
-	return {};
+	return true;
 }
 
 bool chanceToFlinch(Lcg &rng, const Battler &user, const Battler &target, const Move &move) {
@@ -278,11 +279,7 @@ Result<bool> chanceToConfuse(Lcg &rng, const Battler &user, Battler &target, con
 	    target.ability == Ability::ShieldDust) {
 		return false;
 	}
-	auto r = confuseTarget(rng, target);
-	if (!r) {
-		return std::unexpected(r.error());
-	}
-	return true;
+	return confuseTarget(rng, user, target);
 }
 
 // What Synchronize passes back for a status move, and the types and abilities that keep it off (battle.md, Sleep and
@@ -325,29 +322,44 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 4> kInflicted{{{Effect::P
                                                                      {Effect::WillOWisp, kBurned}}};
 
 
-Result<bool> inflict(Lcg &rng, Battler &target, const Move &move, const formats::move::TypeTable &types) {
-	if (move.effect == Effect::PutToSleep && (target.ability == Ability::Insomnia || target.ability == Ability::VitalSpirit)) {
-		return fail(std::format("battle: sleep on a battler with ability {} is not measured", target.ability));
+// The types and the abilities that keep a status move's status off (battle.md, What keeps a status off).
+struct Keeper {
+	Effect effect;
+	std::array<Type, 2> types;  // Typeless for none
+	std::array<Ability, 2> abilities;
+	Outcome told = Outcome::Kept;  // by the ability
+};
+constexpr std::array kKeepers{
+	Keeper{Effect::PutToSleep, {Type::Typeless, Type::Typeless}, {Ability::Insomnia, Ability::VitalSpirit}},
+	Keeper{Effect::Yawn, {Type::Typeless, Type::Typeless}, {Ability::Insomnia, Ability::VitalSpirit}, Outcome::Ineffective},
+	Keeper{Effect::Paralyse, {Type::Typeless, Type::Typeless}, {Ability::Limber, Ability::Limber}},
+	Keeper{Effect::Poison, {Type::Poison, Type::Steel}, {Ability::Immunity, Ability::Immunity}},
+	Keeper{Effect::Toxic, {Type::Poison, Type::Steel}, {Ability::Immunity, Ability::Immunity}},
+	Keeper{Effect::WillOWisp, {Type::Fire, Type::Fire}, {Ability::WaterVeil, Ability::WaterVeil}},
+	Keeper{Effect::Confuse, {Type::Typeless, Type::Typeless}, {Ability::OwnTempo, Ability::OwnTempo}},
+	Keeper{Effect::Attract, {Type::Typeless, Type::Typeless}, {Ability::Oblivious, Ability::Oblivious}},
+	Keeper{Effect::Captivate, {Type::Typeless, Type::Typeless}, {Ability::Oblivious, Ability::Oblivious}, Outcome::MoveIneffective},
+};
+
+Outcome keptOff(const Battler &user, const Battler &target, const Move &move, const formats::move::TypeTable &types) {
+	const auto *row = std::ranges::find(kKeepers, static_cast<Effect>(move.effect), &Keeper::effect);
+	if (row == kKeepers.end()) {
+		return Outcome::Lands;
 	}
-	if (move.effect == Effect::Paralyse) {
-		if (target.ability == Ability::Limber || target.ability == Ability::MotorDrive) {
-			return fail(std::format("battle: Thunder Wave on a battler with ability {} is not measured", target.ability));
-		}
-		if (untouched(move, target, types)) {
-			return fail("battle: Thunder Wave on a battler its type cannot touch is not measured");
-		}
+	if (user.ability != Ability::MoldBreaker && std::ranges::contains(row->abilities, static_cast<Ability>(target.ability))) {
+		return row->told;
 	}
-	const bool poison = move.effect == Effect::Poison || move.effect == Effect::Toxic;
-	if (poison &&
-	    (target.ability == Ability::Immunity || std::ranges::any_of(target.types, [](std::uint8_t t) {
-		     return t == raw(Type::Poison) || t == raw(Type::Steel);
-	     }))) {
-		return fail("battle: a poison move at a Poison or Steel type or at Immunity is not measured");
-	}
-	if (move.effect == Effect::WillOWisp &&
-	    (target.ability == Ability::WaterVeil || target.ability == Ability::FlashFire ||
-	     std::ranges::any_of(target.types, [](std::uint8_t t) { return t == raw(Type::Fire); }))) {
-		return fail("battle: Will-O-Wisp at a Fire type, Water Veil or Flash Fire is not measured");
+	const bool typed = std::ranges::any_of(target.types, [&](std::uint8_t t) {
+		return t != raw(Type::Typeless) && std::ranges::contains(row->types, static_cast<Type>(t));
+	});
+	// Of the moves that paralyse the chart is asked: Thunder Wave at a Ground type.
+	const bool charted = move.effect == Effect::Paralyse && untouched(move, target, types);
+	return typed || charted ? Outcome::Unaffected : Outcome::Lands;
+}
+
+Result<bool> inflict(Lcg &rng, const Battler &user, Battler &target, const Move &move, const formats::move::TypeTable &types) {
+	if (keptOff(user, target, move, types) != Outcome::Lands) {
+		return false;
 	}
 	if (target.status != 0) {
 		return false;

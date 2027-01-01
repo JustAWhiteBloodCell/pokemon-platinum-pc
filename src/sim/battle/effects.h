@@ -34,7 +34,7 @@ enum class Frost : std::uint8_t { None, Stays, Thaws, Melts };  // Melts: by suc
 
 // A status move's effect on `target` once it lands (battle.md, Sleep; Paralysis): false when it fails on a target
 // with a status. Sleep draws its length. Refused: the abilities and types that block it, until measured.
-[[nodiscard]] Result<bool> inflict(Lcg &rng, Battler &target, const formats::move::Move &move,
+[[nodiscard]] Result<bool> inflict(Lcg &rng, const Battler &user, Battler &target, const formats::move::Move &move,
                                    const formats::move::TypeTable &types);
 
 // What a drain move's user regains for `dealt` HP of damage (battle.md, Drain).
@@ -45,7 +45,7 @@ enum class Frost : std::uint8_t { None, Stays, Thaws, Melts };  // Melts: by suc
 [[nodiscard]] Result<bool> hurtsItself(Lcg &rng, Battler &battler, const formats::move::TypeTable &types);
 
 // Confuses `target` for 2-5 turns, drawing the length (battle.md, Confusion). Refused: Own Tempo.
-[[nodiscard]] Result<void> confuseTarget(Lcg &rng, Battler &target);
+[[nodiscard]] bool confuseTarget(Lcg &rng, const Battler &user, Battler &target);
 
 // A flinch-chance move's draw after it hits (battle.md, Flinching): true when the target loses its move this turn,
 // if it has not moved. The draw is made for a target knocked out too.

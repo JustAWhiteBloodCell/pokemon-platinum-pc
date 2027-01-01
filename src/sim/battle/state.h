@@ -36,6 +36,7 @@ struct Battler {
 	std::uint32_t ivs = 0;          // battler +0x14: HP, attack, defence, speed, special attack, special defence, 5 bits each
 	std::uint16_t item = 0;         // held; a turn with one is refused
 	std::uint8_t ability = 0;       // battler +0x27
+	bool kindled = false;           // Flash Fire has taken a Fire move (battle.md, Flash Fire). Not kept after a switch
 	std::uint32_t status = 0;       // battler +0x6C: the status bits (constants.h); others are refused
 	std::uint32_t condition = 0;    // battler +0x70: the confusion counter and `kCurled`; other bits are refused. Not kept after
 	                                // the battle or a switch
@@ -62,6 +63,14 @@ struct Battler {
 	std::uint16_t eggPlace = 0;
 	bool operator==(const Battler &) const = default;
 };
+
+// What it loses as it leaves the field, falls or comes in, its stages and its status aside.
+inline void forgetEffects(Battler &b) {
+	b.condition = 0;
+	b.moveEffects = 0;
+	b.counters = 0;
+	b.kindled = false;
+}
 
 inline constexpr std::uint8_t kPpUpsMost = 3;
 // The most PP of a move: its base, and a fifth of it for each PP Up (items.md, PP Up and PP Max).
@@ -420,8 +429,11 @@ struct Given {
 	std::uint8_t by = kNoBattler;   // whose ability brought it, if one did
 	bool operator==(const Given &) const = default;
 };
-// Why a move did nothing to its target, for the screen (Avoided: a miss of a move at both foes); Lands where it did, or where the action has no word on it.
-enum class Outcome : std::uint8_t { Lands, Misses, Avoided, Fails, Protected, Safeguarded, Misted, Already, Absorbed, Full };
+// Why a move did nothing to its target, for the screen (Avoided: a miss of a move at both foes); Lands where it did, or where
+// the action has no word on it. By its ability: Kept, a status; Ineffective, Yawn; MoveIneffective, a move named; Kindles, Flash
+// Fire's first.
+enum class Outcome : std::uint8_t { Lands, Misses, Avoided, Fails, Protected, Safeguarded, Misted, Already, Absorbed, Full, Unaffected, Kept,
+                                     Ineffective, MoveIneffective, Kindles };
 
 // Whether a substitute took the hit, and faded by it.
 enum class Decoy : std::uint8_t { None, Hit, Gone };
@@ -454,6 +466,7 @@ struct Action {
 	Outcome outcome = Outcome::Lands;
 	std::optional<Ailment> has{};  // Already: what
 	std::vector<Given> given{};  // in order
+	bool calm = false;           // its ability kept the confusion off, though the move landed (Swagger)
 	bool holds = false;          // the target's hold began with it (battle-moves.md, Wrap and Bind)
 	bool spent = false;          // the user's HP went into it whole (Self-Destruct, Memento), and this is its last action
 	std::vector<Blow> blows{};   // a multi-hit move's strikes, in order
@@ -472,10 +485,10 @@ struct Action {
 // What a battler's status did as its move came, for the screen (battle-view.md, Halts), in the order it came.
 struct Halt {
 	// Dazed, InLove: told whether it then moves or not. Thaws: by the draw; Melts: by its own move. Eats: a held berry
-	// that cures it, after the action before.
+	// that cures it, after the action before. Soothed: its ability ends what it keeps off, then too.
 	enum class Kind : std::uint8_t {
 		Frozen, Thaws, Melts, Loafs, Recharges, Flinches, Sleeps, Wakes, Disabled, Taunted, Dazed, ClearsUp, HurtsItself, Paralysed,
-		InLove, HeldByLove, Eats,
+		InLove, HeldByLove, Eats, Soothed,
 	};
 	Kind kind = Kind::Frozen;
 	std::uint8_t battler = 0;
@@ -484,7 +497,7 @@ struct Halt {
 	std::uint16_t hp = 0;               // HurtsItself: what it has left
 	std::uint8_t other = kNoBattler;    // InLove: with whom
 	std::uint16_t item = 0;             // Eats, with the status bits that went and whether its confusion did
-	std::uint32_t cured = 0;
+	std::uint32_t cured = 0;            // Soothed has these two as well; neither for love
 	bool calmed = false;
 	bool operator==(const Halt &) const = default;
 };
@@ -657,10 +670,10 @@ struct Turn {
 		// steps before it, with a member left, and gives its experience here: `battler`, the fighter, has the HP it left.
 		// DryLoss and DryGain: Dry Skin in sun and in rain; LetGo: a hold ends; Perish: `count` is told, and at 0 it falls.
 		// Over: what `move` began is over, on battler `battler`'s side. Uproar: `count` turns left, 0 as it calms down.
-		// Foreseen: the turn's action `count` lands. Cured: the battler's ability ended its status, the bits `cured`.
+		// Dozes: Yawn puts it to sleep; StaysAwake: its ability does not let it. Foreseen: the turn's action `count` lands. Cured: the battler's ability ended its status, the bits `cured`.
 		enum class Kind : std::uint8_t {
 			WeatherOn, WeatherOff, Gains, Wish, Sand, Hail, DryLoss, DryGain, Ring, Roots, Berry, Seed, Poison, Burn, Curse,
-			Hold, LetGo, Perish, Over, Uproar, Foreseen, Cured,
+			Hold, LetGo, Perish, Over, Uproar, Foreseen, Cured, Dozes, StaysAwake,
 		};
 		Kind kind = Kind::WeatherOn;
 		std::uint8_t battler = 0;
@@ -690,7 +703,7 @@ struct Turn {
 // One battler as bytes, as the battle state keeps it, for a party kept beside a battle; no version or checksum of its
 // own. loadBattler reads at `at` and moves it past.
 inline constexpr std::size_t kBattlerBytes =
-	2 + 2 + 1 + 10 + 4 + 8 + 4 + 4 + 8 + 4 + 4 + 2 + 1 + 4 + 4 + 4 + 4 + 4 + 6 + 4 + 22 + 1 + 1 + 1 + 1 + 2;
+	2 + 2 + 1 + 10 + 4 + 8 + 4 + 4 + 8 + 4 + 4 + 2 + 1 + 1 + 4 + 4 + 4 + 4 + 4 + 6 + 4 + 22 + 1 + 1 + 1 + 1 + 2;
 
 void saveBattler(std::vector<std::uint8_t> &out, const Battler &battler);
 

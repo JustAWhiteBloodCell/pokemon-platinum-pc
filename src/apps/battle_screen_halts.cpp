@@ -26,6 +26,7 @@ struct Told {
 };
 constexpr std::uint32_t kHeardAt = 50;
 constexpr std::uint16_t kHurtItself = 797;  // one form
+constexpr std::uint16_t kSoothed = 740;
 constexpr std::uint32_t kHurtToHit = 35;
 constexpr std::array kTold{
 	Told{Kind::Frozen, 111, 179, 2052, 2, 18, 48},
@@ -128,6 +129,10 @@ void tellHalts(const StageTeller &teller, const sim::battle::Turn &turn, std::si
 			hurtsItself(teller, halt, hp);
 		} else if (halt.kind == Kind::Eats) {
 			eats(teller, halt);
+		} else if (halt.kind == Kind::Soothed) {
+			say(teller, {.entry = static_cast<std::uint16_t>(kSoothed + teller.form(halt.battler)), .side = halt.battler,
+						 .ability = teller.who(halt.battler).ability,
+						 .cured = halt.cured != 0 ? halt.cured : halt.calmed ? kCuredConfusion : kCuredLove});
 		} else {
 			tell(teller, halt);
 		}

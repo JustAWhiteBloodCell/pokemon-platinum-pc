@@ -201,7 +201,7 @@ void focusEnergy() {
 }
 
 // Poison Gas (battle-moves-2.md, Poison Gas): poisons a target with no status, and not one with a status
-// already. At a Poison or Steel type, or at Immunity, it is refused.
+// already, nor at a Poison or Steel type or at Immunity (battle.md, What keeps a status off).
 void poisonGas() {
 	Data d = data();
 	d.moves[131] = mv(Effect::Poison, 2, 0, raw(Type::Poison), 100);  // not the ROM's number
@@ -217,14 +217,13 @@ void poisonGas() {
 		return t ? s.battlers[1].status : std::uint8_t{0xFF};
 	};
 	PT_CHECK(after(raw(Type::Normal), 0, 0) == kPoisoned);
-	PT_CHECK(after(raw(Type::Poison), 0, 0) == 0xFF);
-	PT_CHECK(after(raw(Type::Steel), 0, 0) == 0xFF);
-	PT_CHECK(after(raw(Type::Normal), raw(Ability::Immunity), 0) == 0xFF);
+	PT_CHECK(after(raw(Type::Poison), 0, 0) == 0);
+	PT_CHECK(after(raw(Type::Steel), 0, 0) == 0);
+	PT_CHECK(after(raw(Type::Normal), raw(Ability::Immunity), 0) == 0);
 	PT_CHECK(after(raw(Type::Normal), 0, kBurned) == kBurned);
 }
 
-// Fake Out (battle-moves-2.md, Fake Out): it hits on its user's first turn; later its failure is refused, not
-// played.
+// Fake Out (battle-moves-2.md, Fake Out): it hits on its user's first turn, and fails later.
 void fakeOut() {
 	Data d = data();
 	d.moves[132] = mv(Effect::FakeOut, 0, 40, 0, 100, 1);  // not the ROM's number
@@ -236,7 +235,9 @@ void fakeOut() {
 	s.battlers[1].moves = {45, 0, 0, 0};
 	auto t = step(s, {.enemySlot = 0}, d);
 	PT_CHECK(t && s.battlers[1].hp < 300);
-	PT_CHECK(!step(s, {.enemySlot = 0}, d));
+	const std::uint16_t left = s.battlers[1].hp;
+	t = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(t && s.battlers[1].hp == left && t->actions.front().outcome == Outcome::Fails);
 }
 
 // Mud Sport (battle-moves.md, Mud Sport): no draw; it marks its user and fails while the mark is there. With

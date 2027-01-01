@@ -38,10 +38,9 @@ Result<void> playSnore(Context &c) {
 }
 
 Result<void> playDamage(Context &c) {
-	// Fake Out works only on the turn its user came in (battle-moves-2.md, Fake Out); a failure's draws are not
-	// measured.
+	// Fake Out works only on the turn its user came in (battle-moves-2.md, Fake Out).
 	if (c.move.effect == Effect::FakeOut && c.state.arrived[c.who] != c.state.turns) {
-		return fail("battle: Fake Out after its user's first turn is not measured");
+		return playFailed(c);
 	}
 	if (c.move.target == Target::Chosen) {
 		if (auto r = hitOne(c, aimAt(c.state, c.who, c.choice.target)); !r) {
@@ -468,18 +467,26 @@ Result<void> playFixed(Context &c) {
 // Horn Drill and the one-hit knock-outs (battle-moves.md, Horn Drill): one draw, a hit when it is below the move's
 // accuracy plus the user's level less the target's and the user is at least the target's level; a hit takes all
 // the target's HP. No critical hit or random factor. In a double battle the same at the chosen target
-// (battle-doubles.md, Horn Drill). A pass after a hit and one at the end. Sturdy, No Guard and Lock-On are refused.
+// (battle-doubles.md, Horn Drill). A pass after a hit and one at the end. Sturdy stops it and No Guard makes it sure,
+// both with no draw. Lock-On is refused.
 Result<void> playOneHit(Context &c) {
 	BattleState &s = c.state;
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
 	const Battler &self = s.battlers[c.who];
 	Battler &foe = s.battlers[target];
-	if (foe.ability == Ability::Sturdy || self.ability == Ability::NoGuard || foe.ability == Ability::NoGuard ||
-	    (s.locked[target] != 0 && s.lockedBy[target] == c.who)) {
-		return fail("battle: a one-hit knock-out at Sturdy, or with No Guard or Lock-On, is not measured");
+	if (s.locked[target] != 0 && s.lockedBy[target] == c.who) {
+		return fail("battle: a one-hit knock-out with Lock-On is not measured");
 	}
 	Action a = actionOf(c, target);
-	const std::uint32_t draw = s.rng.next() % kPercent;
+	if (foe.ability == Ability::Sturdy && self.ability != Ability::MoldBreaker) {
+		a.outcome = Outcome::Kept;  // with no draw
+		showAbility(s, target);
+		c.turn.actions.push_back(a);
+		pass(s);
+		return {};
+	}
+	const bool sure = self.ability == Ability::NoGuard || foe.ability == Ability::NoGuard;  // no draw either
+	const std::uint32_t draw = sure ? 0 : s.rng.next() % kPercent;
 	const bool higher = self.level >= foe.level;
 	a.hit = higher && draw < std::uint32_t{c.move.accuracy} + self.level - foe.level && !shielded(c, target, c.move);
 	c.turn.missed[target] = higher && !a.hit;
@@ -575,13 +582,10 @@ Result<void> playStatus(Context &c) {
 	} else if (a.hit) {
 		if (c.move.effect == Effect::Confuse) {
 			if ((foe.condition & kConfusionTurns) == 0) {
-				if (auto r = confuseTarget(s.rng, foe); !r) {
-					return std::unexpected(r.error());
-				}
-				a.inflicted = a.confusedTarget = true;
+				a.inflicted = a.confusedTarget = confuseTarget(s.rng, s.battlers[c.who], foe);
 			}
 		} else {
-			auto landed = inflict(s.rng, foe, c.move, c.data.types);
+			auto landed = inflict(s.rng, s.battlers[c.who], foe, c.move, c.data.types);
 			if (!landed) {
 				return std::unexpected(landed.error());
 			}
@@ -598,6 +602,11 @@ Result<void> playStatus(Context &c) {
 		}
 		if (a.inflicted) {
 			pass(s);
+		} else if (const Outcome kept = keptOff(s.battlers[c.who], foe, c.move, c.data.types); kept != Outcome::Lands) {
+			a.outcome = kept;
+			if (kept != Outcome::Unaffected) {
+				showAbility(s, target);
+			}
 		}
 	}
 	c.turn.actions.push_back(a);

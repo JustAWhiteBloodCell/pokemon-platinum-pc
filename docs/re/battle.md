@@ -2347,8 +2347,7 @@ picks the next one with `battle::nextMember` from the reserves, with the player'
 
 **After the player's own switch** the last move is 0 at the next test: the trainer's Pokémon acts after it, and the end of its
 action clears it. `confirmed` for a switch on the first turn, before any move; that an earlier move is forgotten too is `likely`
-(the explainer's reading). In the 27 `acts-after-` cases 103 of the 106 turns played are the same; the other three are refused, as a
-Fire move has lit Flash Fire (not played).
+(the explainer's reading). In the 27 `acts-after-` cases every turn played is the same.
 
 **Recorded cases.** `tools/harness/battle_turns.py` counts the chain's draws with the choice they come before. In all
 twelve cases with a reserve with Peck, the game switched out at some turn, and the turns after the switch were
@@ -2788,7 +2787,7 @@ Huge Power dealt the game's damage, not the engine's).
 | Played or refused where they act, by the code that reads them | the rest, among them the pinch abilities, Levitate, Synchronize and the weather abilities |
 | Act once the battle is won | Pickup and Honey Gather (Items found after a battle) |
 | Do nothing the battle reads (`guess`) | Stench, Illuminate and Anticipation |
-| Acts only on the one-hit moves, which are refused | Sturdy |
+| Acts only on the one-hit moves (battle-moves.md, Horn Drill) | Sturdy |
 
 Single-battle trainers with nothing refused up front: 722 before the table, 490 with it; then, as each was played:
 
@@ -3249,7 +3248,7 @@ and from a Mold Breaker player at a Starly with it, five turns each: 15 cases, 7
 the rule off, 36 of 47.
 
 - Refused, as not measured: a holder at a battler in the air or underground (the explainer reads a hit, `guess`).
-- The one-hit moves, which No Guard also reaches, are refused on their own.
+- It makes a one-hit move sure, with no draw (battle-moves.md, Horn Drill).
 - The trainer AI's No Guard rules are in The AI's ability guess.
 
 ### Rivalry
@@ -3471,15 +3470,68 @@ Not run: Normalize, a type changed by Weather Ball or Hidden Power. Dry Skin (87
 
 ### Flash Fire
 
-**Flash Fire** (18) takes a Fire move with power by the same rule, with no heal: 3 turns of the guess5 cases, HP and
-draws the same as the game's. That the holder's own Fire moves are stronger from then on is not measured, so the
-engine refuses the move there.
+**Flash Fire** (18) takes a Fire move with power, or Will-O-Wisp, by the same rule, with no heal and no draw.
+
+- From then on the holder's own Fire moves deal more: the damage x 15 / 10, truncated, after the weather's factor and before
+  the 2 is added. Its other moves are as before. A second Fire move adds nothing.
+- The engine keeps that it was lit (`Battler::kindled`, saved). It goes as the holder leaves the field or falls (`guess`).
+
+`confirmed`: `battle_turns.py`'s lit cases, Ember or Will-O-Wisp at a wild Starly with Flash Fire that uses Ember or
+Tackle, the Starly's Ember at a player with it that uses Ember, and both with it: 15 cases, 60 of 60 turns the same.
+With the x 15 / 10 after the 2, 9 differ; with none, the same 9; with Will-O-Wisp not lighting it, its 3.
+
+### Motor Drive
+
+**Motor Drive** (78) takes an Electric move by Volt Absorb's rule (Water Absorb and Volt Absorb), Thunder Wave included,
+and raises the holder's Speed one stage in place of the heal, with no draw. `confirmed` for Thunder Wave by the
+untouched-wave-motor cases (What keeps a status off); with no rise, all 3 cases differ. A damaging Electric move is `likely`.
 
 ### Guts
 
 **Guts** (62) with any status: the holder's Attack x 150 / 100, truncated, before its stage, and a burn does not halve its
 damage. `confirmed`: `battle_turns.py`'s guts cases, a player with it burned, poisoned, badly poisoned or paralysed
 using Tackle: 12 cases, 36 of 36 turns the same. Without the rise, all 12 cases differ; with the burn's half, the 3 burned ones differ. Asleep or frozen was not run.
+
+### What keeps a status off
+
+A status move at a battler whose type or ability keeps the status off does nothing: its accuracy draw is made, and no other
+draw but the pass at its end.
+
+| The move | Kept off by type | By ability | The line (bank 368, the first entry) |
+|---|---|---|---|
+| PoisonPowder, Toxic | Poison, Steel | Immunity (17) | 27; 650 |
+| Will-O-Wisp | Fire | Water Veil (41) | 27; 686 |
+| Thunder Wave, Stun Spore | a type the move cannot touch: Ground at Thunder Wave. Electric and Grass types are paralysed | Limber (7) | 27; 644 |
+| Sleep Powder | | Insomnia (15), Vital Spirit (72) | 329 |
+| Yawn, which makes no accuracy draw | | Insomnia, Vital Spirit | 734 |
+| Confuse Ray | | Own Tempo (20) | 653 |
+| Swagger | | Own Tempo: its Attack still rises, and the move then ends as a failed one, with no pass but the last | 653, after the rise's |
+| DynamicPunch's chance to confuse | | Own Tempo, with no draw for the length | none seen |
+| Attract | | Oblivious (12) | 647 |
+| Captivate | | Oblivious | 714, which names the move |
+| Horn Drill, before its draw | | Sturdy (5) | 625 |
+| Will-O-Wisp, lit by it | | Flash Fire (18): 656 the first time, then 714 | 656, 714 |
+| Thunder Wave, taken by it | | Motor Drive (78) | 622 |
+
+Mold Breaker (104) in the user reads past the ability, not the type. The status then lands with its line and its draws, and as
+the move is over, before the next action, the holder's ability ends it, with no draw: Limber paralysis, Insomnia and Vital
+Spirit sleep, Immunity poison, Water Veil a burn, Own Tempo confusion, Oblivious love. The line is 740, with the status and the
+ability. A Yawn let through makes its target drowsy, and at the turn's end where it would fall asleep Insomnia or Vital Spirit
+keeps it awake (329), with no draw.
+
+`confirmed`: `battle_turns.py`'s untouched cases, each pair of the table at a wild Starly given that type or ability, and its
+breaker cases, a player with Mold Breaker: 110 cases, 316 of 316 turns the same. The lines were read from the game's message box in one case for each
+ability, for a Poison and a Ground type, and in eight cases with Mold Breaker.
+
+| Engine changed | Cases that differ |
+|---|---|
+| the abilities not read | 43 of 110 |
+| the types not read | 17 |
+| Mold Breaker not read | 18 |
+| the status let through not ended | 14 of the 22 with Mold Breaker |
+| a pass after Swagger's rise at Own Tempo | the 3 of Swagger there |
+
+Not run: Leaf Guard in sun, a double battle, an ability gained with the status already there (the engine ends it then too, `likely`), and Oblivious at Captivate by a user of the same gender.
 
 ### Magic Guard
 

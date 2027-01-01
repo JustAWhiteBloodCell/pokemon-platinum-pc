@@ -20,10 +20,8 @@ std::unexpected<Error> fail(std::string message) {
 // Captivate's test at a foe it hit, before the stage changes (battle-moves.md, Captivate): the foe must be of
 // the user's other gender.
 Result<bool> captivates(const Context &c, const Battler &foe) {
-	if (foe.ability == Ability::Oblivious) {
-		return fail("battle: Captivate at Oblivious is not measured");
-	}
-	return attracted(c.state.battlers[c.who], foe, c.data);
+	const Battler &self = c.state.battlers[c.who];
+	return keptOff(self, foe, c.move, c.data.types) == Outcome::Lands && attracted(self, foe, c.data);
 }
 
 // The stat moves with a test at each foe they hit; false: the move fails there.
@@ -127,7 +125,8 @@ Result<void> changeStats(Context &c, const StatChange change) {
 			}
 			pass(s);
 		} else if (gated) {
-			a.outcome = Outcome::Fails;
+			const Outcome kept = keptOff(s.battlers[c.who], whose, c.move, c.data.types);
+			a.outcome = kept != Outcome::Lands ? kept : Outcome::Fails;
 		} else if (a.hit) {
 			a.stages.push_back({StageNote::Kind::BothLimit, targets[i], change.stage, change.amount});
 		}
@@ -254,19 +253,22 @@ Result<void> playMagicCoat(Context &c) {
 }
 
 // Yawn (battle-moves.md, Yawn): no draw; it fails at a target with a status or already drowsy, else the target
-// is drowsy, with a pass, and falls asleep at the end of the next turn. A pass at the end. Insomnia, Vital Spirit,
-// Leaf Guard, Safeguard and an uproar are refused.
+// is drowsy, with a pass, and falls asleep at the end of the next turn. A pass at the end. Insomnia and Vital
+// Spirit keep it off. Leaf Guard, Safeguard and an uproar are refused.
 Result<void> playYawn(Context &c) {
 	BattleState &s = c.state;
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
 	Battler &foe = s.battlers[target];
-	constexpr std::array kWakeful{Ability::Insomnia, Ability::VitalSpirit, Ability::LeafGuard};
-	if (std::ranges::contains(kWakeful, static_cast<Ability>(foe.ability)) || s.safeguard[target % kSides] != 0 ||
+	if (foe.ability == Ability::LeafGuard || s.safeguard[target % kSides] != 0 ||
 	    std::ranges::any_of(s.battlers, [](const Battler &x) { return (x.condition & kUproarTurns) != 0; })) {
-		return fail("battle: Yawn at Insomnia, Vital Spirit, Leaf Guard, Safeguard or in an uproar is not measured");
+		return fail("battle: Yawn at Leaf Guard, Safeguard or in an uproar is not measured");
 	}
 	Action a = actionOf(c, target);
-	a.hit = foe.status == 0 && (foe.moveEffects & kDrowsy) == 0;
+	a.outcome = keptOff(s.battlers[c.who], foe, c.move, c.data.types);
+	if (a.outcome != Outcome::Lands) {
+		showAbility(s, target);
+	}
+	a.hit = a.outcome == Outcome::Lands && foe.status == 0 && (foe.moveEffects & kDrowsy) == 0;
 	if (a.hit) {
 		foe.moveEffects |= kDrowsyStart;
 		pass(s);

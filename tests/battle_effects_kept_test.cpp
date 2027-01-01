@@ -1,13 +1,127 @@
-// SolarBeam's damage in the weathers that weaken it (docs/re/battle-moves-3.md, SolarBeam).
+// What a type or an ability keeps off (docs/re/battle.md, What keeps a status off; Flash Fire; Guts), and the moves that
+// fail by it.
 
 #include "battle_effects_test.h"
 #include "battle_fixture.h"
 #include "rom_fixture.h"
+#include "sim/battle/turn.h"
+
+#include <algorithm>
+#include <array>
+#include <optional>
 
 using namespace pt;
 using namespace pt::test::battle;
 
 namespace {
+
+constexpr std::uint16_t kTried = 130;  // the move under test, not the ROM's number
+
+struct Tried {
+	BattleState state;
+	Turn turn;
+	const Action &action() const { return turn.actions.front(); }
+};
+
+// The player's `move` at a wild one of `type` and `ability`, which answers with Growl.
+std::optional<Tried> tried(Move move, std::uint8_t type, Ability theirs, Ability mine = {}) {
+	Data d = data();
+	d.moves[kTried] = move;
+	BattleState s = wild(3);
+	s.battlers[0].moves = {kTried, 0, 0, 0};
+	s.battlers[0].ability = raw(mine);
+	for (Battler &b : s.battlers) {
+		b.hp = b.maxHp = 200;
+	}
+	s.battlers[1].types = {type, type};
+	s.battlers[1].ability = raw(theirs);
+	s.battlers[1].moves = {45, 0, 0, 0};
+	auto t = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(t.has_value() && !t->actions.empty());
+	if (!t || t->actions.empty()) {
+		return std::nullopt;
+	}
+	return Tried{s, *t};
+}
+
+void statusesKeptOff() {
+	constexpr Ability kNone{};
+	struct Row {
+		Effect effect;
+		std::uint8_t type;
+		Ability ability;
+		Outcome outcome;
+	};
+	const std::uint8_t normal = raw(Type::Normal);
+	const std::array rows{
+		Row{Effect::Poison, raw(Type::Poison), kNone, Outcome::Unaffected},
+		Row{Effect::Toxic, raw(Type::Steel), kNone, Outcome::Unaffected},
+		Row{Effect::WillOWisp, raw(Type::Fire), kNone, Outcome::Unaffected},
+		Row{Effect::Poison, normal, Ability::Immunity, Outcome::Kept},
+		Row{Effect::WillOWisp, normal, Ability::WaterVeil, Outcome::Kept},
+		Row{Effect::Paralyse, normal, Ability::Limber, Outcome::Kept},
+		Row{Effect::PutToSleep, normal, Ability::VitalSpirit, Outcome::Kept},
+		Row{Effect::Yawn, normal, Ability::Insomnia, Outcome::Ineffective},
+		Row{Effect::Confuse, normal, Ability::OwnTempo, Outcome::Kept},
+	};
+	for (const Row &row : rows) {
+		const Move move = mv(row.effect, 2, 0, normal, 100);
+		const auto kept = tried(move, row.type, row.ability);
+		PT_CHECK(kept && kept->action().outcome == row.outcome && !kept->action().inflicted);
+		const auto isFree = [](const Battler &b) { return b.status == 0 && b.condition == 0 && b.moveEffects == 0; };
+		PT_CHECK(kept && isFree(kept->state.battlers[1]));
+		// The same move lands where nothing keeps it off, and through an ability with Mold Breaker; there the ability ends
+		// the status as the move is over.
+		const auto lands = tried(move, normal, kNone);
+		PT_CHECK(lands && lands->action().outcome == Outcome::Lands && !isFree(lands->state.battlers[1]));
+		if (row.ability != kNone && row.effect != Effect::Yawn) {
+			const auto broken = tried(move, normal, row.ability, Ability::MoldBreaker);
+			PT_CHECK(broken && broken->action().inflicted && isFree(broken->state.battlers[1]));
+			PT_CHECK(broken && std::ranges::contains(broken->turn.halts, Halt::Kind::Soothed, &Halt::kind));
+		}
+	}
+	// Swagger at Own Tempo still raises its Attack, and confuses nobody.
+	const auto proud = tried(mv(Effect::Swagger, 2, 0, normal, 100), normal, Ability::OwnTempo);
+	PT_CHECK(proud && proud->state.battlers[1].stages[Attack] == 8 && proud->state.battlers[1].condition == 0 && proud->action().calm);
+}
+
+// A one-hit knock-out does nothing at Sturdy and is sure with No Guard, neither with a draw: the state of the generator is
+// the same whatever its accuracy.
+void knockOuts() {
+	const Move drill = mv(Effect::OneHitKnockOut, 0, 1, raw(Type::Normal), 1);
+	const auto held = tried(drill, raw(Type::Normal), Ability::Sturdy);
+	PT_CHECK(held && held->action().outcome == Outcome::Kept && held->state.battlers[1].hp == 200);
+	const auto sure = tried(drill, raw(Type::Normal), Ability::NoGuard);
+	PT_CHECK(sure && sure->state.battlers[1].hp == 0);
+	const auto mine = tried(drill, raw(Type::Normal), {}, Ability::NoGuard);
+	PT_CHECK(mine && mine->state.battlers[1].hp == 0);
+}
+
+// Flash Fire takes a Fire move, Will-O-Wisp too, and its holder's own Fire moves are half again as strong from then on;
+// Motor Drive turns an Electric move into a stage of Speed.
+void kindled() {
+	const Move ember = mv(Effect::PlainDamage, 1, 40, raw(Type::Fire), 100);
+	for (const Move &move : {ember, mv(Effect::WillOWisp, 2, 0, raw(Type::Fire), 100)}) {
+		const auto lit = tried(move, raw(Type::Normal), Ability::FlashFire);
+		PT_CHECK(lit && lit->action().outcome == Outcome::Kindles && lit->state.battlers[1].kindled);
+		PT_CHECK(lit && lit->state.battlers[1].hp == 200 && lit->state.battlers[1].status == 0);
+		const auto saved = lit ? load(save(lit->state)) : load({});
+		PT_CHECK(saved && saved->battlers[1].kindled && !saved->battlers[0].kindled);
+	}
+	const Data d = data();
+	Battler holder = measured();
+	const auto cold = damage(holder, measured(), ember, d.types, false, 100);
+	holder.kindled = true;
+	const auto hot = damage(holder, measured(), ember, d.types, false, 100);
+	PT_CHECK(cold && hot && *hot - 2 == (*cold - 2) * 3 / 2);
+	const Move tackle = mv(Effect::PlainDamage, 0, 40, raw(Type::Normal), 100);
+	const auto other = damage(holder, measured(), tackle, d.types, false, 100);
+	PT_CHECK(other && *other == damage(measured(), measured(), tackle, d.types, false, 100));
+	forgetEffects(holder);
+	PT_CHECK(!holder.kindled);
+	const auto driven = tried(mv(Effect::PlainDamage, 1, 40, raw(Type::Electric), 100), raw(Type::Normal), Ability::MotorDrive);
+	PT_CHECK(driven && driven->state.battlers[1].hp == 200 && driven->state.battlers[1].stages[Speed] == 7);
+}
 
 // SolarBeam's damage before the 2 is halved in rain, sand and hail, and not in sun.
 void weakBeam() {
@@ -26,5 +140,8 @@ void weakBeam() {
 }  // namespace
 
 void keptOffAndKindled() {
+	statusesKeptOff();
+	knockOuts();
+	kindled();
 	weakBeam();
 }

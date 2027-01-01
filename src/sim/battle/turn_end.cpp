@@ -207,8 +207,8 @@ Result<void> rampageStep(BattleState &state, const Data &data, const Turn &turn)
 }
 
 // Yawn's drowsy count at the turn's end (battle-moves.md, Yawn): 1 off; at 0 a battler with no status falls
-// asleep, one draw for its turns, 2 to 5. Two falling asleep at one end, or one in Bounce or Dig, are refused.
-Result<void> drowsyStep(BattleState &state, const Data &data) {
+// asleep, one draw for its turns, 2 to 5, but for one Insomnia or Vital Spirit keeps awake. Two falling asleep at one end, or one in Bounce or Dig, are refused.
+Result<void> drowsyStep(BattleState &state, const Data &data, Turn &turn) {
 	int asleep = 0;
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		Battler &x = state.battlers[b];
@@ -217,6 +217,10 @@ Result<void> drowsyStep(BattleState &state, const Data &data) {
 		}
 		x.moveEffects -= kDrowsyTurn;
 		if ((x.moveEffects & kDrowsy) != 0 || x.status != 0) {
+			continue;
+		}
+		if (x.ability == Ability::Insomnia || x.ability == Ability::VitalSpirit) {
+			tell(turn, state, EndKind::StaysAwake, b);
 			continue;
 		}
 		if (++asleep > 1 ||
@@ -231,6 +235,7 @@ Result<void> drowsyStep(BattleState &state, const Data &data) {
 			comeBack(x);  // sleep ends its hiding at once (battle-moves-2.md, Fly)
 		}
 		x.status = state.rng.next() % kLengthSpan + kSleepShortest;
+		tell(turn, state, EndKind::Dozes, b);
 	}
 	return {};
 }
@@ -475,7 +480,7 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 		return r;
 	}
 	// Yawn's sleep comes after the losses and before Future Sight's landing (battle-moves.md, Yawn).
-	if (auto r = drowsyStep(state, data); !r) {
+	if (auto r = drowsyStep(state, data, turn); !r) {
 		return r;
 	}
 	// Perish Song's count: its place among the steps is not measured, as nothing draws or faints there.

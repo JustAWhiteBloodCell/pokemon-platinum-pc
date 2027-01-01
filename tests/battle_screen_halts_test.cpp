@@ -79,6 +79,8 @@ void causes() {
 	// In love: by whose line it is and with whom.
 	PT_CHECK(told({{.kind = Kind::InLove, .battler = 0, .other = 1}}).lines == std::vector<std::uint16_t>{166});
 	PT_CHECK(told({{.kind = Kind::InLove, .battler = 1, .other = 0}}).lines == std::vector<std::uint16_t>{168});
+	// Its ability ends what Mold Breaker let land.
+	PT_CHECK(told({{.kind = Kind::Soothed, .battler = 1, .cured = sim::battle::kParalysed}}).lines == std::vector<std::uint16_t>{741});
 	// Frozen: 179 frames from its letters being out to the next step, as the game's.
 	const Shown frozen = told({{.kind = Kind::Frozen}}), thawed = told({{.kind = Kind::Thaws}});
 	PT_CHECK(frozen.frames - thawed.frames == 179 - 45);

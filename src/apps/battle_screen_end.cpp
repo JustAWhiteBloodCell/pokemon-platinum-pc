@@ -14,7 +14,7 @@ using Kind = Turn::EndStep::Kind;
 // The first of the line's forms, the player's.
 constexpr std::uint16_t kPoisonLine = 73, kBurnLine = 95, kCurseLine = 424, kSeedLine = 296, kWeatherHurts = 285,
 						kRingLine = 1030, kWishLine = 533, kHealedLine = 184, kFullLine = 187, kRootsLine = 539,
-						kHeldLine = 262, kLetGoLine = 265, kPerishLine = 439, kUproarLine = 311, kCalmLine = 314, kDryGainLine = 635, kDryLossLine = 1090, kAbilityCured = 717;
+						kHeldLine = 262, kLetGoLine = 265, kPerishLine = 439, kUproarLine = 311, kCalmLine = 314, kDryGainLine = 635, kDryLossLine = 1090, kAbilityCured = 717, kDozes = 47, kStaysAwake = 329;
 constexpr std::uint8_t kDrySkin = std::to_underlying(sim::battle::Ability::DrySkin);
 constexpr std::uint16_t kSandstorm = 201, kHail = 258, kAquaRing = 392;  // the moves whose names the lines say
 
@@ -160,6 +160,12 @@ public:
 		if (step.kind == Kind::Cured) {
 			say({.beats = s_.beats, .text = text_, .pacing = pacing_, .who = s_.who, .form = s_.form, .trainer = {}},
 				{.entry = static_cast<std::uint16_t>(kAbilityCured + s_.form(b)), .side = b, .ability = s_.who(b).ability, .cured = step.cured});
+		}
+		if (step.kind == Kind::Dozes || step.kind == Kind::StaysAwake) {
+			const bool awake = step.kind == Kind::StaysAwake;
+			say({.beats = s_.beats, .text = text_, .pacing = pacing_, .who = s_.who, .form = s_.form, .trainer = {}},
+				{.entry = static_cast<std::uint16_t>((awake ? kStaysAwake : kDozes) + s_.form(b)), .side = b,
+				 .ability = awake ? s_.who(b).ability : std::uint8_t{0}});
 		}
 		if (step.hp == 0) {
 			fall(b);

@@ -160,9 +160,7 @@ Result<void> knockedOut(BattleState &s, std::uint8_t target, const Data &data, T
 		turn.faintFriendship[target] = befriended(foe.friendship, far ? kFaintAboveFriendship : kFaintFriendship);
 	}
 	foe.stages.fill(kNeutralStage);
-	foe.condition = 0;
-	foe.moveEffects = 0;
-	foe.counters = 0;
+	forgetEffects(foe);
 	let(s, target);
 	s.trapper[target] = kNoBattler;
 	// A single battle's experience is given as the battle ends.
@@ -580,8 +578,9 @@ void breakScreens(Context &c, std::uint8_t target, const Action &a) {
 	s.screens[target % kSides] = {};
 }
 
-// The ability that takes a move's type: a Water move with power (Water Absorb, Dry Skin), or any Electric move from
-// another battler.
+// The ability that takes a move's type: a Water move with power (Water Absorb, Dry Skin), any Electric move from
+// another battler, which Motor Drive turns into Speed, or a Fire move with power or Will-O-Wisp,
+// which kindles it (Flash Fire).
 // Mold Breaker and Normalize in the user leave the move as it is.
 struct Absorber {
 	Ability ability;
@@ -592,6 +591,7 @@ struct Absorber {
 constexpr std::array kAbsorbers{Absorber{Ability::WaterAbsorb, Type::Water, true},
                                 Absorber{Ability::DrySkin, Type::Water, true},
                                 Absorber{Ability::VoltAbsorb, Type::Electric, false},
+                                Absorber{Ability::MotorDrive, Type::Electric, false, false},
                                 Absorber{Ability::FlashFire, Type::Fire, true, false}};
 
 bool absorb(Context &c, std::uint8_t target, Action &a) {
@@ -602,16 +602,23 @@ bool absorb(Context &c, std::uint8_t target, Action &a) {
 		return false;
 	}
 	const auto *row = std::ranges::find_if(kAbsorbers, [&](const Absorber &r) {
-		return foe.ability == r.ability && c.move.type == raw(r.type) && (!r.needsPower || c.move.power != 0);
+		return foe.ability == r.ability && c.move.type == raw(r.type) && (!r.needsPower || c.move.power != 0 || c.move.effect == Effect::WillOWisp);
 	});
 	if (row == kAbsorbers.end()) {
 		return false;
+	}
+	if (row->ability == Ability::MotorDrive) {
+		moveStage(s, a, target, Speed, 1);
 	}
 	const int heal = row->heals ? std::max(foe.maxHp / kAbsorbShare, 1) : 0;
 	a.absorbed = static_cast<std::uint16_t>(std::min<int>(heal, foe.maxHp - foe.hp));
 	foe.hp = static_cast<std::uint16_t>(foe.hp + a.absorbed);
 	a.hit = false;
 	a.outcome = Outcome::Absorbed;
+	if (row->ability == Ability::FlashFire) {
+		a.outcome = foe.kindled ? Outcome::MoveIneffective : Outcome::Kindles;
+		foe.kindled = true;
+	}
 	showAbility(s, target);
 	return true;
 }
@@ -640,15 +647,6 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who], &foe = s.battlers[target];
 	const Move &m = c.move;
-	if (m.type == Type::Electric && foe.ability == Ability::MotorDrive) {
-		return fail(std::format("battle: an Electric move at ability {} is not measured", foe.ability));
-	}
-	if (m.type == Type::Fire && m.power != 0 && foe.ability == Ability::FlashFire) {
-		// It takes the move (battle.md, Abilities); that its own Fire moves are stronger from then on is not played.
-		if (auto r = unmeasured(c.data, "battle: Flash Fire lit by a Fire move is not played"); !r) {
-			return r;
-		}
-	}
 	Action a = actionOf(c, target);
 	if (s.criticals) {
 		auto critical = criticalHit(s, c.who, target, m, c.reached++);

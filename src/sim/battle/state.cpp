@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 69;
+constexpr std::uint32_t kVersion = 70;
 // The byte for who fights beside whom: BattleState::multi, BattleState::twoTrainers, else 0.
 constexpr std::uint8_t kMultiKind = 1, kTwoTrainersKind = 2;
 
@@ -75,8 +75,7 @@ constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 
 
 void saveBattler(std::vector<std::uint8_t> &out, const Battler &b) {
 	put(out, b.species, 2);
-	put(out, b.types[0], 1);
-	put(out, b.types[1], 1);
+	out.insert(out.end(), b.types.begin(), b.types.end());
 	put(out, b.level, 1);
 	for (std::uint16_t v : {b.attack, b.defence, b.speed, b.spAttack, b.spDefence}) {
 		put(out, v, 2);
@@ -93,6 +92,7 @@ void saveBattler(std::vector<std::uint8_t> &out, const Battler &b) {
 	put(out, b.ivs, 4);
 	put(out, b.item, 2);
 	put(out, b.ability, 1);
+	put(out, b.kindled ? 1 : 0, 1);
 	put(out, b.status, 4);
 	put(out, b.condition, 4);
 	put(out, b.moveEffects, 4);
@@ -115,9 +115,9 @@ Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at
 		return fail("a battler is cut off");
 	}
 	Battler b;
+	const auto byte = [&] { return static_cast<std::uint8_t>(get(bytes, at, 1)); };
 	b.species = static_cast<std::uint16_t>(get(bytes, at, 2));
-	b.types[0] = static_cast<std::uint8_t>(get(bytes, at, 1));
-	b.types[1] = static_cast<std::uint8_t>(get(bytes, at, 1));
+	std::ranges::generate(b.types, byte);
 	b.level = static_cast<std::uint8_t>(get(bytes, at, 1));
 	for (std::uint16_t *v : {&b.attack, &b.defence, &b.speed, &b.spAttack, &b.spDefence}) {
 		*v = static_cast<std::uint16_t>(get(bytes, at, 2));
@@ -127,9 +127,7 @@ Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at
 	for (std::uint16_t &m : b.moves) {
 		m = static_cast<std::uint16_t>(get(bytes, at, 2));
 	}
-	for (std::uint8_t &p : b.pp) {
-		p = static_cast<std::uint8_t>(get(bytes, at, 1));
-	}
+	std::ranges::generate(b.pp, byte);
 	for (std::uint8_t &ups : b.ppUps) {
 		ups = static_cast<std::uint8_t>(get(bytes, at, 1));
 		if (ups > kPpUpsMost) {
@@ -145,23 +143,23 @@ Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at
 	b.personality = static_cast<std::uint32_t>(get(bytes, at, 4));
 	b.ivs = static_cast<std::uint32_t>(get(bytes, at, 4));
 	b.item = static_cast<std::uint16_t>(get(bytes, at, 2));
-	b.ability = static_cast<std::uint8_t>(get(bytes, at, 1));
+	b.ability = byte();
+	const std::uint8_t kindled = byte();
+	b.kindled = kindled == 1;
 	b.status = static_cast<std::uint32_t>(get(bytes, at, 4));
 	b.condition = static_cast<std::uint32_t>(get(bytes, at, 4));
 	b.moveEffects = static_cast<std::uint32_t>(get(bytes, at, 4));
 	b.counters = static_cast<std::uint32_t>(get(bytes, at, 4));
 	b.experience = static_cast<std::uint32_t>(get(bytes, at, 4));
-	for (std::uint8_t &e : b.effort) {
-		e = static_cast<std::uint8_t>(get(bytes, at, 1));
-	}
+	std::ranges::generate(b.effort, byte);
 	b.trainerId = static_cast<std::uint32_t>(get(bytes, at, 4));
 	for (std::uint16_t &ch : b.nickname) {
 		ch = static_cast<std::uint16_t>(get(bytes, at, 2));
 	}
 	b.friendship = static_cast<std::uint8_t>(get(bytes, at, 1));
 	const auto egg = get(bytes, at, 1);
-	if (egg > 1) {
-		return fail("a battler's egg byte is not 0 or 1");
+	if (egg > 1 || kindled > 1) {
+		return fail("a battler's egg or Flash Fire byte is not 0 or 1");
 	}
 	b.egg = egg == 1;
 	b.form = static_cast<std::uint8_t>(get(bytes, at, 1));

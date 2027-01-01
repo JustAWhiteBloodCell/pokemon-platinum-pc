@@ -519,7 +519,7 @@ void willOWisp() {
 	BattleState f = four(20, 10, 19, 9, 0x3157);
 	f.battlers[0].moves = {kWispMove, 0, 0, 0};
 	f.battlers[1].types = {raw(Type::Fire), raw(Type::Fire)};
-	PT_CHECK(!step(f, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+	PT_CHECK(step(f, {.player = {Choice{0, 1}, Choice{0, 1}}}, d) && f.battlers[1].status == 0);  // a Fire type is not burned
 }
 
 // Safeguard (battle-moves.md, Safeguard): five turns on the side, failing while up; a status move and a

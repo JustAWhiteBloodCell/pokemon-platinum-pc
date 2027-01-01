@@ -220,7 +220,7 @@ static std::vector<std::uint16_t> statName(const Beat &line, const BattleText &t
 // The word a line has for the status `bits`.
 static std::vector<std::uint16_t> ailmentName(std::uint32_t bits, const BattleText &text) {
 	using namespace sim::battle;
-	constexpr std::array<std::uint32_t, 5> kWords{kSleepBits, kPoisoned | kBadlyPoisoned, kBurned, kParalysed, kFreezeBit};  // bank 219's order
+	constexpr std::array<std::uint32_t, 7> kWords{kSleepBits, kPoisoned | kBadlyPoisoned, kBurned, kParalysed, kFreezeBit, kCuredConfusion, kCuredLove};  // bank 219's order
 	const auto word = static_cast<std::size_t>(std::ranges::find_if(kWords, [&](std::uint32_t w) { return (bits & w) != 0; }) - kWords.begin());
 	return word < std::min(kWords.size(), text.ailments.size()) ? characters(text.ailments[word]) : std::vector<std::uint16_t>{};
 }

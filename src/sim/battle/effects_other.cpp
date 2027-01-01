@@ -455,15 +455,17 @@ Result<void> playAttract(Context &c) {
 	BattleState &s = c.state;
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
 	Battler &foe = s.battlers[target];
-	if (foe.ability == raw(Ability::Oblivious)) {
-		return fail("battle: Attract at Oblivious is not measured");
-	}
 	Action a = actionOf(c, target);
 	auto hit = aimHits(c, target, c.move);
 	if (!hit) {
 		return std::unexpected(hit.error());
 	}
 	a.hit = *hit && (foe.condition & kInfatuation) == 0 && attracted(s.battlers[c.who], foe, c.data);
+	if (a.hit && keptOff(s.battlers[c.who], foe, c.move, c.data.types) == Outcome::Kept) {
+		a.hit = false;
+		a.outcome = Outcome::Kept;
+		showAbility(s, target);
+	}
 	if (a.hit) {
 		foe.condition |= kInfatuatedBy << c.who;
 		a.inflicted = true;
@@ -535,12 +537,12 @@ Result<void> playSwagger(Context &c) {
 			moveStage(s, a, target, Attack, kSwaggerStages);
 		}
 		if (!confused && !guarded(s, target)) {
-			if (auto r = confuseTarget(s.rng, foe); !r) {
-				return std::unexpected(r.error());
-			}
-			a.inflicted = a.confusedTarget = true;
+			a.inflicted = a.confusedTarget = confuseTarget(s.rng, s.battlers[c.who], foe);
+			a.calm = !a.inflicted;
 		}
-		pass(s);
+		if (!a.calm) {  // as a move that fails (battle.md, What keeps a status off)
+			pass(s);
+		}
 	}
 	c.turn.actions.push_back(a);
 	pass(s);

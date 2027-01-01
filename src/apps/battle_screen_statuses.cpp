@@ -9,6 +9,7 @@ namespace pt::apps::battle_parts {
 
 namespace {
 
+using sim::battle::Ability;
 using sim::battle::Ailment;
 using sim::battle::Given;
 using sim::battle::Outcome;
@@ -33,6 +34,14 @@ constexpr std::array kTold{
 };
 constexpr std::uint16_t kFailed = 796, kAvoided = 24, kProtected = 15, kSafeguarded = 200, kMisted = 273;  // kFailed: one form
 constexpr std::uint16_t kHealedBy = 635, kUseless = 638, kRested = 205, kFullHp = 187, kCrashed = 268, kHealthBack = 184;
+constexpr std::uint16_t kNotAffected = 27, kIneffective = 734, kMoveIneffective = 714, kKindled = 656, kAbilityRaised = 622;
+struct KeptOff {
+	Ability ability;
+	std::uint16_t line;
+};
+constexpr std::array kKeptOff{KeptOff{Ability::Insomnia, 329}, KeptOff{Ability::VitalSpirit, 329}, KeptOff{Ability::Limber, 644},
+							  KeptOff{Ability::Oblivious, 647}, KeptOff{Ability::Immunity, 650}, KeptOff{Ability::OwnTempo, 653},
+							  KeptOff{Ability::WaterVeil, 686}, KeptOff{Ability::Sturdy, 625}};
 constexpr std::uint32_t kRestToLine = 158;  // from Rest's own sleep's sound to its line
 
 std::uint16_t formed(const StageTeller &teller, std::uint16_t first, std::uint8_t b) {
@@ -50,8 +59,18 @@ std::uint16_t alreadyLine(const StageTeller &teller, const sim::battle::Action &
 	return row != nullptr && row->already != 0 ? formed(teller, row->already, action.target) : kFailed;
 }
 
+// The line of a status that `b`'s ability keeps off.
+std::uint16_t keptLine(const StageTeller &teller, std::uint8_t b) {
+	const auto row = std::ranges::find(kKeptOff, static_cast<Ability>(teller.who(b).ability), &KeptOff::ability);
+	return row != kKeptOff.end() ? row->line : kIneffective;
+}
+
 void absorbed(const StageTeller &teller, const sim::battle::Action &action, std::span<std::uint16_t> hp) {
 	const std::uint8_t b = action.target, ability = teller.who(b).ability;
+	if (!action.stages.empty() && action.stages.front().kind == sim::battle::StageNote::Kind::Moved) {  // Motor Drive
+		say(teller, {.entry = formed(teller, kAbilityRaised, b), .side = b, .ability = ability, .stat = action.stages.front().stage});
+		return;
+	}
 	if (action.absorbed == 0 || b >= hp.size()) {
 		say(teller, {.entry = formed(teller, kUseless, b), .side = b, .move = action.move, .ability = ability});
 		return;
@@ -65,6 +84,9 @@ void absorbed(const StageTeller &teller, const sim::battle::Action &action, std:
 
 void tellFailure(const StageTeller &teller, const sim::battle::Action &action, std::span<std::uint16_t> hp) {
 	const std::uint8_t self = action.battler, target = action.target;
+	const auto byAbility = [&](std::uint16_t entry) {
+		say(teller, {.entry = formed(teller, entry, target), .side = target, .move = action.move, .ability = teller.who(target).ability});
+	};
 	switch (action.outcome) {
 	case Outcome::Lands:
 	case Outcome::Misses: say(teller, {.entry = formed(teller, kMissed, self), .side = self}); break;
@@ -76,6 +98,11 @@ void tellFailure(const StageTeller &teller, const sim::battle::Action &action, s
 	case Outcome::Already: say(teller, {.entry = alreadyLine(teller, action), .side = target}); break;
 	case Outcome::Full: say(teller, {.entry = formed(teller, kFullHp, self), .side = self}); break;
 	case Outcome::Absorbed: absorbed(teller, action, hp); break;
+	case Outcome::Unaffected: say(teller, {.entry = formed(teller, kNotAffected, target), .side = target}); break;
+	case Outcome::Kept: byAbility(keptLine(teller, target)); break;
+	case Outcome::Ineffective: byAbility(kIneffective); break;
+	case Outcome::MoveIneffective: byAbility(kMoveIneffective); break;
+	case Outcome::Kindles: byAbility(kKindled); break;
 	}
 	if (action.recoiled != 0 && self < hp.size()) {
 		say(teller, {.entry = formed(teller, kCrashed, self), .side = self});
@@ -111,6 +138,10 @@ void tellGiven(const StageTeller &teller, const sim::battle::Action &action, std
 		} else {
 			say(teller, {.entry = formed(teller, row->line, b), .side = b});
 		}
+	}
+	if (action.calm) {
+		say(teller, {.entry = formed(teller, keptLine(teller, action.target), action.target), .side = action.target,
+					 .ability = teller.who(action.target).ability});
 	}
 }
 

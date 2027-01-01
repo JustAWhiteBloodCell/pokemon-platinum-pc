@@ -293,9 +293,7 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 	next.battlers[0] = newcomer;
 	next.battlers[0].stages.fill(kNeutralStage);
 	unlock(next, 0);
-	next.battlers[0].condition = 0;
-	next.battlers[0].moveEffects = 0;
-	next.battlers[0].counters = 0;
+	forgetEffects(next.battlers[0]);
 	let(next, 0);
 	next.cameInTurn[0] = true;
 	arrive(next, 0, data);
@@ -348,9 +346,7 @@ void enter(BattleState &state, const Battler &newcomer, std::uint8_t side, const
 	state.battlers[side] = newcomer;
 	state.battlers[side].stages.fill(kNeutralStage);
 	unlock(state, side);
-	state.battlers[side].condition = 0;
-	state.battlers[side].moveEffects = 0;
-	state.battlers[side].counters = 0;
+	forgetEffects(state.battlers[side]);
 	let(state, side);
 	arrive(state, side, data);
 	state.trapper[side] = kNoBattler;

@@ -484,6 +484,9 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 	if (move.effect == Effect::SolarBeam && weather != Weather::None && weather != Weather::Sun) {
 		x /= kWeatherCutShare;  // battle-moves.md, SolarBeam
 	}
+	if (attacker.kindled && move.type == Type::Fire) {
+		x = x * kWeatherBoostTenths / kTenths;  // battle.md, Flash Fire
+	}
 	x += kFormulaBase;
 	if (critical) {
 		x *= kCriticalFactor;

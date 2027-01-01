@@ -140,6 +140,7 @@ void rise(battle::Battler &fighter, const battle::Battler &entry, const battle::
 	raised.counters = fighter.counters;
 	raised.types = fighter.types;
 	raised.ability = fighter.ability;
+	raised.kindled = fighter.kindled;
 	fighter = raised;
 }
 

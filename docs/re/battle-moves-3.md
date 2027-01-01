@@ -117,7 +117,7 @@ a case's first difference).
 |---|---|
 | Self-Destruct and Memento by the player's last (7, 168) | the record ends at the user's faint, before the hit |
 | Return and Frustration once the substitute is gone (121, 123) | the record does not hold the friendship |
-| Sketch, Fake Out again, Fling, a taunted, disabled or tormented wild Pokémon's next choice | refused with no substitute too |
+| Sketch, Fling, a taunted, disabled or tormented wild Pokémon's next choice | refused with no substitute too |
 
 A case stops at its first difference:
 

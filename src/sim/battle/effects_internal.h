@@ -64,6 +64,8 @@ struct RaiseChance {
 // The parts the effect files share (each is described where it is defined).
 Result<bool> chanceToRaise(Lcg &rng, Battler &user, const Battler &target, const Move &move,
                            const RaiseChance &raise);
+// Why a status move does nothing to its target by its type or ability, or Lands.
+Outcome keptOff(const Battler &user, const Battler &target, const Move &move, const formats::move::TypeTable &types);
 Result<void> synchronized(Battler &user, const Battler &target, const Move &move);
 bool traceable(const BattleState &state, std::uint8_t battler);
 std::uint16_t taken(const Context &c, std::uint8_t target, std::uint32_t amount);

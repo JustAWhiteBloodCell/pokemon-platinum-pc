@@ -483,10 +483,8 @@ void swapIn(BattleState &state, std::uint8_t battler, std::size_t index, const D
 		going.ability = state.ownAbility[battler];
 	}
 	going.stages.fill(kNeutralStage);
-	going.condition = 0;
+	forgetEffects(going);
 	going.status = statusKept(going);  // battle-moves.md, Toxic; battle.md, Abilities
-	going.moveEffects = 0;
-	going.counters = 0;
 	b.place[index] = b.out;
 	for (std::size_t i = index; i + 1 < b.count && b.place[i] > b.place[i + 1]; ++i) {
 		std::swap(b.member[i], b.member[i + 1]);
@@ -500,9 +498,7 @@ void swapIn(BattleState &state, std::uint8_t battler, std::size_t index, const D
 	in = newcomer;
 	in.stages.fill(kNeutralStage);
 	unlock(state, battler);
-	in.condition = 0;
-	in.moveEffects = 0;
-	in.counters = 0;
+	forgetEffects(in);
 	let(state, battler);
 	arrive(state, battler, data);
 	// It came in during the turn: it counts from the next, as one sent in after a faint (battle-moves.md,

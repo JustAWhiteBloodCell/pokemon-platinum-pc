@@ -613,7 +613,9 @@ and Safeguard; the cases do not meet those, and the engine refuses them.
 
 The game compares a turn number stored when the battler came in with the battle's turn count (battler +0x94 and the
 context's +0x150, `guess` for which number each is). The engine keeps the turn each battler came in on
-(`BattleState::arrived`, saved) and refuses a Fake Out after that turn, since its failure's draws are not measured.
+(`BattleState::arrived`, saved). After that turn the move fails: its accuracy draw is made and no other, and the game says
+"But it failed!" (796). `confirmed`: `battle_turns.py`'s untouched-fakeout cases, three turns of it at the wild Starly,
+9 of 9 turns the same; with no draw all 3 cases differ.
 
 ### The AI
 

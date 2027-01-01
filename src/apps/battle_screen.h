@@ -96,6 +96,9 @@ struct LateCry {
 };
 
 // One thing the screen shows for a while.
+// What Beat::cured names beside a status: no bits of the status word.
+inline constexpr std::uint32_t kCuredConfusion = 1u << 30, kCuredLove = 1u << 31;
+
 struct Beat {
 	// Sound: asks for sequence `number`; Foe: hides the foe's sprite (number 0) or shows it (1); Cry: asks for species
 	// `number`'s cry in mode `entry`, panned to `side`'s place; Stop: ends sequence `number`; Victory: its music starts.
@@ -130,7 +133,8 @@ struct Beat {
 	std::uint8_t stat = 0;                   // Line: when not 0, the stat this Stage is, in the buffer after those before
 	std::uint8_t other = sim::battle::kNoBattler;  // Line: whose name buffer 2 holds, if a battler's
 	std::uint8_t otherAbility = 0;           // Line: when not 0, buffer 3 holds this ability's name
-	std::uint32_t cured = 0;                 // Line: when not 0, the word for these status bits, in the buffer after those before
+	std::uint32_t cured = 0;                 // Line: when not 0, the word for these status bits, or kCuredConfusion or
+	                                         // kCuredLove, in the buffer after those before
 	std::array<std::uint16_t, 6> stats{};    // Stats: as sim::battle::Gain has them
 	bool moveFirst = false;                  // Line: `move`'s name, or `number`, is in buffer 0 and `side`'s name in buffer 1
 	std::uint32_t least = 0;                 // Line: the frames it stays however soon its letters are out (battle_screen_letters.h)

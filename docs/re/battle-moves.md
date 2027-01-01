@@ -873,8 +873,9 @@ faint, and the AI under flag 2 (it draws, 0x130A).
 | The draw is made at a higher target too, and then the move always misses | `confirmed` |
 | A hit takes all the target's HP | `confirmed` |
 | At a type the move cannot touch (a Ghost for Horn Drill) the draw is made and the move has no effect | `confirmed` |
-| Sturdy ends the move with no draw | the explainer's reading |
-| Lock-On, Mind Reader and No Guard skip the draw, leaving the level test | the explainer's reading |
+| Sturdy ends the move with no draw, unless the user has Mold Breaker | `confirmed` |
+| No Guard in either skips the draw, leaving the level test | `confirmed` |
+| Lock-On and Mind Reader skip it too | the explainer's reading |
 
 The explainer: `~/pt-explainer/out/effects-177-46-38-101-260-253.txt` 3, `ohko-draws.txt`.
 
@@ -916,7 +917,10 @@ cases, 151 of 151 turns the same.
 | with the general -10 added at the Ghost | 110 of 121 |
 | with the move estimated | 98 of 115 |
 
-**Not measured:** Sturdy, No Guard, Lock-On and Mind Reader; double battles; the trainer AI with Guillotine at a type
+Sturdy and No Guard: `battle_turns.py`'s untouched-drill and breaker-drill cases, 11 cases, 19 of 19 turns the same. With a draw at Sturdy, the 3 Sturdy cases differ;
+with one at No Guard, the 6 with it.
+
+**Not measured:** Lock-On and Mind Reader; the level test with No Guard; double battles; the trainer AI with Guillotine at a type
 it cannot touch (flag 0 skips the immunity test for it, the explainer reads). The engine refuses them.
 
 ## Psywave
@@ -949,7 +953,8 @@ The trainer AI's estimate of it draws: [battle-moves-2.md](battle-moves-2.md), P
 | One accuracy draw; no draw of its own | `confirmed` |
 | A target of the user's other gender (Captivate) that is not already infatuated is infatuated with the user (battle.md, Infatuation), with a pass; the move ends with a pass | `confirmed` |
 | Fails at a target of the user's own gender, when either is genderless, and at an infatuated target | `confirmed` |
-| Oblivious fails it first; a Destiny Knot passes it back (both refused) | `likely`, the explainer's reading |
+| Oblivious fails it after the accuracy draw (battle.md, What keeps a status off) | `confirmed` |
+| A Destiny Knot passes it back (refused) | `likely`, the explainer's reading |
 | AI flag 0: -10 at a target already infatuated, with Oblivious, or of the user's gender or none | `confirmed` |
 | AI flag 2 | not measured, refused |
 
@@ -966,8 +971,6 @@ The trainer AI's estimate of it draws: [battle-moves-2.md](battle-moves-2.md), P
 Stat-stage moves (Clear Body, White Smoke, special attack at -6) follow. Only the first -10 counts: each ends flag 0 for
 the move. This is the explainer's reading (`likely`), and the AI's choices in the cases agree with it.
 
-**Not measured, refused by the engine:** Oblivious on the target (the explainer: it fails with a message, unless the
-user has Mold Breaker).
 
 ## Swift
 
@@ -1373,7 +1376,7 @@ meet at one end: 12 cases, 120 of 120 turns the same; with the sleep after the l
 | Switching out clears the count | the explainer's reading, `likely` |
 
 **Not measured, refused by the engine:**
-- Yawn at Insomnia, Vital Spirit or Leaf Guard, under Safeguard or in an uproar;
+- Yawn at Leaf Guard, under Safeguard or in an uproar (Insomnia and Vital Spirit: battle.md, What keeps a status off);
 - the AI's flags past 0, 1, 2 and 7;
 - two battlers falling asleep at one turn's end;
 - a drowsy battler in Bounce or Dig.
@@ -1977,7 +1980,7 @@ battle's ally; Defog.
 | Effect | sets status bit 0x80, with the counter in bits 8-11 at 0 |
 | Draws | accuracy only |
 | Fails | at a battler with a status |
-| A Poison or Steel type, or Immunity | the engine refuses it, as it does Poison Powder |
+| A Poison or Steel type, or Immunity | does nothing (battle.md, What keeps a status off) |
 | Safeguard | blocks it (see Safeguard) |
 | Leaf Guard in sun | not played |
 | At each turn's end | the counter rises by 1 (at most 15) before the loss |
@@ -2137,7 +2140,8 @@ battlers against Tackle and Growl or Leer, and for Magnemite and Ralts, six turn
 the same. With a pass for each part, 13 of them differ.
 
 **Not measured:**
-- Own Tempo, Safeguard and a substitute, which block the confusion or the whole move (`likely`, from the explainer);
+- Safeguard and a substitute, which block the confusion or the whole move (`likely`, from the explainer; Own Tempo: battle.md, What
+  keeps a status off);
 - flag 2 when the AI also knows Psych Up (refused);
 - flags 3, 4, 6, 8 and from 9.
 
@@ -2150,7 +2154,7 @@ the same. With a pass for each part, 13 of them differ.
 |---|---|
 | Draws | accuracy only |
 | A battler already with a status | after a hit it fails with no change |
-| A Fire type, Water Veil (41), Flash Fire (18, which absorbs it) | the engine refuses it |
+| A Fire type, Water Veil (41), Flash Fire (18, which absorbs it) | does nothing (battle.md, What keeps a status off; Flash Fire) |
 | Safeguard | blocks it (see Safeguard) |
 | Leaf Guard in sun, a substitute | cannot come up |
 | Synchronize (28) | passes the burn back to a user with no status, as it does poison |
@@ -2167,7 +2171,7 @@ The AI:
 battlers against Tackle and Growl or Leer (Ralts has Synchronize), and for Magnemite and Ralts, six turns at 300 HP: 12
 cases, 72 of 72 turns the same, 11 burns given and 91 losses at the turn's end, with burns passed back by Ralts.
 
-**Not measured:** Flash Fire, Water Veil, Magic Guard and Leaf Guard; flag 1 at a 4 times weakness; flag 7 at an ally.
+**Not measured:** Magic Guard and Leaf Guard; flag 1 at a 4 times weakness; flag 7 at an ally.
 
 ## Punishment
 

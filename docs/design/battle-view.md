@@ -997,6 +997,9 @@ in the running game but where the last column says so. "Known" is what the engin
 | Asleep, paralysed, frozen, in love, in confusion, flinching, loafing as its move comes; a turn of recharging | 299, 130, 111, 165 and 172, 150 and 797, 181, 832, 360 | yes | yes |
 | Falls asleep, is poisoned (badly), burned, paralysed, frozen, confused | 47, 63 (79), 85, 120, 101, 156 | yes | yes |
 | Is so already; is not affected | 57, 76, 98, 133, 159; 60 | yes; no | yes; no |
+| A status kept off by type; by an ability; a move an ability made ineffective | 27; 329, 644, 647, 650, 653, 686 and 625; 714, 734 | yes | yes |
+| Flash Fire lit; Motor Drive's Speed | 656; 622 | yes | yes |
+| What Mold Breaker let land, ended by the ability; Yawn's sleep, and one kept awake | 740; 47, 329 | yes | yes |
 | Wakes, thaws, leaves confusion | 302, 114, 153 | yes | yes |
 | Cured by an ability, by a held item | 717; 875-890 and 896 | yes | yes |
 | Weather begins, by a move; by an ability | 799, 804, 807, 810; 619, 695, 698, 701 | yes | yes |

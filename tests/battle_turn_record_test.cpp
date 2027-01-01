@@ -485,6 +485,7 @@ void gamesTurns() {
 			for (std::size_t b = 0; b < got.size(); ++b) {
 				got[b].item = want.battlers[b].item;
 				want.battlers[b].friendship = got[b].friendship;  // nor a friendship, which a level gained raises
+				want.battlers[b].kindled = got[b].kindled;        // nor Flash Fire's mark, which shows in the damage after it
 			}
 			// Perish Song's two faints end a wild battle; the record after them reads freed memory, but for the
 			// player's HP of 0 (battle-moves.md, Perish Song).
