@@ -54,6 +54,10 @@ StoryWalk::Ended way(StoryWalk &walk, const Numbers &n) {
 	walk.setWay(from, word(n[1]), n.size() == 5 ? std::optional(WalkSpot{from, n[2], n[3], static_cast<Facing>(n[4])}) : std::nullopt);
 	return WalkEnd::Done;
 }
+StoryWalk::Ended push(StoryWalk &walk, const Numbers &n) {
+	walk.setPush({word(n[0]), n[2], n[3], static_cast<Facing>(n[4])}, word(n[1]));
+	return WalkEnd::Done;
+}
 WalkSpot spot(const Numbers &n) { return {word(n[0]), n[1], n[2], static_cast<Facing>(n[3])}; }
 
 constexpr std::array kOrders{
@@ -71,6 +75,7 @@ constexpr std::array kOrders{
 	Order{"nurse", 4, 4, [](StoryWalk &w, const Numbers &n) { w.setNurse(spot(n)); return StoryWalk::Ended(WalkEnd::Done); }, true},
 	Order{"grass", 4, 4, [](StoryWalk &w, const Numbers &n) { w.setGrass(spot(n)); return StoryWalk::Ended(WalkEnd::Done); }, true},
 	Order{"way", 2, 5, way, true},
+	Order{"push", 5, 5, push, true},
 	Order{"gate", 1, 1, [](StoryWalk &w, const Numbers &n) { w.setGate(word(n[0])); return StoryWalk::Ended(WalkEnd::Done); }, true},
 };
 
@@ -124,7 +129,7 @@ bool wayRight(std::string_view name, const Numbers &n) {
 	if (name == "way" && n.size() != 2 && n.size() != 5) {
 		return false;
 	}
-	const std::size_t place = name == "at" ? 2 : name == "nurse" || name == "grass" ? 3 : name == "way" ? 4 : n.size();
+	const std::size_t place = name == "at" ? 2 : name == "nurse" || name == "grass" ? 3 : name == "way" || name == "push" ? 4 : n.size();
 	return n.size() <= place || std::cmp_less(n[place], kWays.size());
 }
 

@@ -22,6 +22,7 @@ struct Cleared {
 };
 constexpr std::array kCleared{Cleared{85, 249}, Cleared{86, 15}};
 constexpr int kClearTries = 2;
+constexpr std::uint16_t kBoulder = 84;  // a person's look
 constexpr int kZoneScriptTries = 3, kCommonScriptTries = 20;
 
 sim::FieldInput pad(Facing way) {
@@ -282,10 +283,46 @@ void StoryWalk::setWay(std::uint16_t from, std::uint16_t to, std::optional<WalkS
 	}
 }
 
+void StoryWalk::setPush(const WalkSpot &spot, std::uint16_t to) {
+	ways_[spot.zone].insert(to);
+	if (auto &spots = pushes_[{spot.zone, to}]; !std::ranges::contains(spots, spot)) {
+		spots.push_back(spot);
+	}
+}
+
+StoryWalk::Ended StoryWalk::pushOn(std::uint16_t to) {
+	const std::vector<WalkSpot> spots = pushes_.at({game_->state().zone, to});
+	for (const WalkSpot &spot : spots) {
+		const auto there = toTile(spot.x, spot.z);
+		if (!there) {
+			break;  // from past the boulders: the search goes on from here, and tells what it cannot reach
+		}
+		if (*there != WalkEnd::Done) {
+			return there;
+		}
+		auto went = step(spot.facing);
+		const sim::FieldState &s = game_->state();
+		const sim::FieldInput ahead = pad(spot.facing);
+		if (went && *went == WalkEnd::Done && s.x == spot.x && s.z == spot.z &&
+			!script::flag(game_->scripts(), sim::strengthFlag).value_or(false) &&
+			std::ranges::any_of(s.people, [&](const sim::Person &p) {
+				return p.look == kBoulder && p.x == s.x + ahead.dx && p.z == s.z + ahead.dz;
+			})) {
+			went = press();  // the boulder asks whether to use Strength
+			went = went && *went == WalkEnd::Done ? step(spot.facing) : went;
+		}
+		if (!went || *went != WalkEnd::Done) {
+			return went;
+		}
+	}
+	return WalkEnd::Done;
+}
+
 StoryWalk::Ended StoryWalk::toZone(std::uint16_t zone) {
 	tried_.clear();
 	hit_.clear();
 	entered_.clear();
+	std::optional<std::uint16_t> pushed;  // the zone whose boulders are out of the way
 	for (int k = 0; k < options_.searches; ++k) {
 		if (game_->state().zone == zone) {
 			return WalkEnd::Done;
@@ -297,6 +334,13 @@ StoryWalk::Ended StoryWalk::toZone(std::uint16_t zone) {
 			if (const auto on = ride(); !on || *on != WalkEnd::Done) {
 				return on;
 			}
+		}
+		if (const std::uint16_t here = game_->state().zone; pushes_.contains({here, hop}) && pushed != here) {
+			pushed = here;
+			if (const auto on = pushOn(hop); !on || *on != WalkEnd::Done) {
+				return on;
+			}
+			continue;
 		}
 		if (const auto exit = exits_.find({game_->state().zone, hop}); exit != exits_.end()) {
 			const WalkSpot by = exit->second;

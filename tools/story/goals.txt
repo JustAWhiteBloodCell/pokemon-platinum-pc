@@ -611,26 +611,34 @@ goal  # to Eterna City
 	to 69
 	at 8 6 u
 	press
-goal  # Strength, for Mt. Coronet's boulders
+goal  # Strength, for Mt. Coronet's boulders, which are back in place each time
 	nurse 69 8 6 u
 	grass 365 356 529 u
+	push 218 219 17 39 r  # the lower hall's
+	push 218 219 18 39 r
+	push 218 219 29 31 u  # the passage's
+	push 218 219 29 30 u
+	push 218 219 29 29 u
+	push 218 365 29 29 d
+	push 218 365 19 39 l
+	push 218 365 18 39 l
+	push 218 365 17 39 l
+	push 218 365 16 39 l
+	push 218 365 15 39 l
 	teach 423 0 3
-goal  # one goal to the next nurse: a lost battle starts again in Eterna City, and the boulders are back in place
+goal  # the lodge on Route 216, whose owner lets the party rest
 	to 365
 	to 218
-	at 17 39 r  # the boulder of the lower hall
-	press
-	at 17 39 r
-	at 18 39 r
-	at 29 31 u  # the one in the passage
-	at 29 30 u
-	at 29 29 u
 	to 219
 	to 217
 	to 383
-	to 384  # the lodge's owner lets the party rest
+	to 384
 	at 3 6 u
 	press
+goal
+	nurse 384 3 6 u
+	grass 383 297 394 u
+	heal
 	to 383
 	to 385
 	to 340

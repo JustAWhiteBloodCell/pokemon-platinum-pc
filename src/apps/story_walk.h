@@ -60,6 +60,7 @@ struct WalkSpot {
 	std::uint16_t zone = 0;
 	std::int32_t x = 0, z = 0;
 	sim::Facing facing = sim::Facing::Up;
+	bool operator==(const WalkSpot &) const = default;
 };
 
 class StoryWalk {
@@ -109,6 +110,9 @@ public:
 	// A way from one zone to the next, as the town map shows it, before the walk has seen it; with `exit`, by that tile
 	// and the step past it, whatever zone that enters: a house that joins two parts of one road leads on to `to`.
 	void setWay(std::uint16_t from, std::uint16_t to, std::optional<WalkSpot> exit = std::nullopt);
+	// From zone `spot.zone` to `to`, a boulder to push with Strength from that tile; more are pushed in the order given.
+	// A search finds no such way itself: a push moves the boulder and not the player.
+	void setPush(const WalkSpot &spot, std::uint16_t to);
 	// Whether a lost battle could be made good from here: from where it would wake the player to the grass where the walk
 	// trains, to the nurse, and back to this zone or to `next`, where the way goes on. Tried on the game itself, which is
 	// then put back, tally, ways and all.
@@ -184,6 +188,8 @@ private:
 	// With no way: clears a rock or tree beside the tiles reached if a member can, else goes into the nearest script
 	// not yet tried too often; none left is an error with `why`.
 	[[nodiscard]] Ended tryAnother(const Found &found, const std::string &why);
+	// setPush()'s boulders on the way from this zone to `to`, as far as their tiles are reached.
+	[[nodiscard]] Ended pushOn(std::uint16_t to);
 	// The next zone on the shortest known way to `to`, not through `closed` from here; `to` itself with none known.
 	std::uint16_t nextZone(std::uint16_t to, const std::set<std::uint16_t> &closed) const;
 
@@ -200,6 +206,7 @@ private:
 	std::optional<WalkSpot> nurse_, grass_;
 	std::set<std::uint16_t> gates_;
 	std::map<std::pair<std::uint16_t, std::uint16_t>, WalkSpot> exits_;  // setWay()'s, by the zones from and to
+	std::map<std::pair<std::uint16_t, std::uint16_t>, std::vector<WalkSpot>> pushes_;  // setPush()'s, the same
 	std::optional<std::array<std::uint16_t, 2>> wish_;  // an item and how many the bag is to have
 	std::uint16_t ball_ = 0;                // thrown at a wild one of prey_
 	std::vector<std::uint16_t> prey_;

@@ -105,7 +105,7 @@ void refuses() {
 		 {"", "stretch\n", "goal\n", "to 4\n", "stretch\nto 4\n", "stretch 1\ngoal\n", "stretch\ngoal\n\tto\n",
 		  "stretch\ngoal\n\tto 4 5\n", "stretch\ngoal\n\tto -1\n", "stretch\ngoal\n\tto 65536\n",
 		  "stretch\ngoal\n\tto 4x\n", "stretch\ngoal\n\tto 99999999999999999999\n", "stretch\ngoal\n\tat 1 2 4\n",
-		  "stretch\ngoal\n\tnurse 1 2 3\n", "stretch\ngoal\n\tgate\n", "stretch\ngoal\n\tway 3\n", "stretch\ngoal\n\tway 3 4 5\n", "stretch\ngoal\n\tway 3 4 5 6 7\n", "stretch\ngoal\n\tbuy 4\n", "stretch\ngoal\n\tcatch 4\n", "stretch\ngoal\n\tfly 3\n", "stretch\ngoal flag\n", "stretch\ngoal luck 3\n"}) {
+		  "stretch\ngoal\n\tnurse 1 2 3\n", "stretch\ngoal\n\tgate\n", "stretch\ngoal\n\tway 3\n", "stretch\ngoal\n\tway 3 4 5\n", "stretch\ngoal\n\tway 3 4 5 6 7\n", "stretch\ngoal\n\tpush 3 4 5 6\n", "stretch\ngoal\n\tpush 3 4 5 6 7\n", "stretch\ngoal\n\tbuy 4\n", "stretch\ngoal\n\tcatch 4\n", "stretch\ngoal\n\tfly 3\n", "stretch\ngoal flag\n", "stretch\ngoal luck 3\n"}) {
 		const auto goals = apps::readStoryGoals(text);
 		PT_CHECK(!goals.has_value());
 		if (goals) {
@@ -277,6 +277,48 @@ void ridesBackDown(const rom::Image &image) {
 	}
 }
 
+// Through the hall of Mt. Coronet whose boulders close both ways, and back when they stand in their places again.
+void pushesBothWays(const rom::Image &image) {
+	constexpr std::uint16_t kHall = 218, kNorth = 219, kSouth = 365, kStrength = 70, kRockSmash = 249, kGruntsGone = 666;
+	apps::PlayOptions options;
+	options.rules = PT_SOURCE_DIR "/scripts/field";
+	options.zone = kHall;
+	options.at = std::array<std::int32_t, 2>{3, 41};
+	options.badges = 0xFF;
+	sim::battle::Battler lead;
+	lead.species = 389;
+	lead.level = 90;
+	lead.attack = lead.defence = lead.spAttack = lead.spDefence = lead.speed = 200;
+	lead.hp = lead.maxHp = 300;
+	lead.moves = {kStrength, kRockSmash, 0, 0};
+	lead.pp = {15, 15, 0, 0};
+	options.party = {lead};
+	PT_CHECK(script::setFlag(options.scripts, kGruntsGone, true).has_value());
+	const auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	const auto walk = game ? walkFrom(image, **game) : nullptr;
+	if (!walk) {
+		return;
+	}
+	PT_CHECK(!walk->toZone(kNorth).has_value());  // a search alone finds no push
+	using enum sim::Facing;
+	for (const apps::WalkSpot &spot : {apps::WalkSpot{kHall, 17, 39, Right}, {kHall, 18, 39, Right}, {kHall, 29, 31, Up},
+									   {kHall, 29, 30, Up}, {kHall, 29, 29, Up}}) {
+		walk->setPush(spot, kNorth);
+	}
+	for (const apps::WalkSpot &spot : {apps::WalkSpot{kHall, 29, 29, Down}, {kHall, 19, 39, Left}, {kHall, 18, 39, Left},
+									   {kHall, 17, 39, Left}, {kHall, 16, 39, Left}, {kHall, 15, 39, Left}}) {
+		walk->setPush(spot, kSouth);
+	}
+	for (const std::uint16_t zone : {kNorth, kSouth, kNorth}) {
+		const auto there = walk->toZone(zone);
+		PT_CHECK(there.has_value() && *there == apps::WalkEnd::Done && walk->game().state().zone == zone);
+		if (!there) {
+			std::fprintf(stderr, "story_walk_test: to zone %u: %s\n", zone, there.error().message.c_str());
+		}
+	}
+}
+
 // Beside a companion the grass gives two wild Pokémon, and a weak party runs from them, faster than both.
 void runsFromTwo(const rom::Image &image) {
 	constexpr std::uint16_t kRoute201 = 342, kPartnerVariable = 0x403F, kPartner = 7;
@@ -394,6 +436,7 @@ void playsFirstStretch(const char *rom) {
 	runsFromTwo(*image);
 	cutsBeforeItGoesRound(*image);
 	ridesBackDown(*image);
+	pushesBothWays(*image);
 	buysAndCatches(*image);
 	waitsForTheBag(*image);
 	apps::StoryWalkOptions options;

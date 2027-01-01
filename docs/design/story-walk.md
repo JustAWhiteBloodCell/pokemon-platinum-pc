@@ -263,6 +263,8 @@ before a way round through other zones, it clears a rock or a tree away, if a me
 way round it also goes past a trainer who looks across the way. Each zone it sees behind an edge or a warp is
 remembered, so that it finds its way back from where a lost battle wakes it.
 
+A push moves the boulder and not the player, so the search does not find it: the list names each one.
+
 On the Bicycle the walk goes from tile to tile without letting the pad go. Cycling Road pulls a rider who does.
 
 ## Battles
@@ -300,6 +302,7 @@ goal's first one. Then the game and the ways known are put back. What it cannot 
 | `ride` | gets on the Bicycle |
 | `gate ZONE` | from now on gets on the Bicycle before it enters this zone |
 | `way FROM TO [X Z WAY]` | a way between two zones, as the town map shows it, known from now on; with a tile, by that tile and the step past it |
+| `push FROM TO X Z WAY` | on the way from one zone to the next, a boulder to push with Strength from this tile; the pushes are made in the list's order each time the walk crosses, as the boulders are back by then |
 
 Numbers only, no text of the game.
 
