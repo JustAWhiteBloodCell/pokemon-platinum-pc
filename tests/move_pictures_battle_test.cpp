@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <format>
 #include <fstream>
+#include <functional>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -105,7 +106,8 @@ sim::battle::Battler turtwig(std::uint16_t move, std::uint16_t speed) {
 // into the folder.
 std::optional<std::array<std::int32_t, 2>> farthest(const rom::Image &image, const fs::Tree &tree, render::Renderer &renderer,
 									 const script::BattleRequest &battle, std::vector<sim::battle::Battler> party,
-									 std::uint32_t seed, std::uint8_t battler, const std::string &name) {
+									 std::uint32_t seed, std::uint8_t battler, const std::string &name,
+									 const std::function<void(sim::battle::BattleState &)> &arrange = {}) {
 	apps::PlayOptions options;
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
 	options.zone = 342;
@@ -122,7 +124,11 @@ std::optional<std::array<std::int32_t, 2>> farthest(const rom::Image &image, con
 	}
 	apps::Game &g = **made;
 	g.pin({.battleSeed = seed});
-	PT_CHECK(g.step({}).has_value());
+	PT_CHECK(g.step({}).has_value() && (!arrange || g.battle()));
+	if (arrange && g.battle()) {
+		// The game is this function's own, and gives its battle out to be read alone.
+		arrange(const_cast<sim::battle::BattleState &>(*g.battle()));
+	}
 	play->setDrain(apps::HpDrain::Game, 0);
 	const char *folder = std::getenv("PT_MOVE_PICTURES");
 	std::optional<int> began;
@@ -175,6 +181,33 @@ void foesMove(const rom::Image &image, const fs::Tree &tree, render::Renderer &r
 			 (std::array{24, 0}));
 }
 
+// The moves of an environment variable, by one side's Pokémon, in a battle where those that need something work: both
+// have a Stockpile, an item used up and HP gone, and the foe is no type that a move of these does nothing to.
+void arranged(const rom::Image &image, const fs::Tree &tree, render::Renderer &renderer, const char *variable, std::uint8_t user,
+			  char prefix) {
+	constexpr std::uint16_t kSplash = 150, kWeedle = 13, kBerry = 155, kFast = 400;
+	constexpr std::uint32_t kSeeds = 6;	 // one that hits
+	const char *moves = std::getenv(variable);
+	std::istringstream in(moves != nullptr ? moves : "");
+	for (std::uint16_t move = 0; in >> move;) {
+		const auto set = [&](sim::battle::BattleState &s) {
+			s.stockpile.fill(1);
+			s.usedItem.fill(kBerry);
+			for (const std::size_t b : {0u, 1u}) {
+				s.battlers[b].hp = static_cast<std::uint16_t>(s.battlers[b].maxHp / 2);
+			}
+			s.battlers[1].moves = {user == 1 ? move : kSplash, 0, 0, 0};
+			s.battlers[1].pp = {5, 0, 0, 0};
+		};
+		bool seen = false;
+		for (std::uint32_t seed = 1; seed <= kSeeds && !seen; ++seed) {
+			seen = farthest(image, tree, renderer, {.wildSpecies = kWeedle, .wildLevel = 10}, {turtwig(user == 0 ? move : kSplash, kFast)},
+							seed, user, std::format("{}{}", prefix, move), set).has_value();
+		}
+		std::printf("battle_screen_test: move %u by %u, arranged: %s\n", move, user, seen ? "drawn" : "not drawn");
+	}
+}
+
 // Fast enough to go before the trainer's, which are of level 44.
 void doublesMove(const rom::Image &image, const fs::Tree &tree, render::Renderer &renderer) {
 	constexpr std::uint16_t kEmber = 52, kTackle = 33, kPoisonSting = 40, kTrainer = 687, kFast = 400;
@@ -207,6 +240,8 @@ void drawnMoves(const rom::Image &image, const fs::Tree &tree, const render::Dev
 		}
 	}
 	if (renderer) {
+		arranged(image, tree, *renderer, "PT_ARRANGED", 0, 'a');
+		arranged(image, tree, *renderer, "PT_FOES", 1, 'e');
 		foesMove(image, tree, *renderer);
 		doublesMove(image, tree, *renderer);
 	}

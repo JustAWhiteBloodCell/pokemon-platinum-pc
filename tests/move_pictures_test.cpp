@@ -239,7 +239,7 @@ void emitters() {
 	PT_CHECK(MovePictures::whole(script) && MovePictures::filesOf(script) == std::vector<std::uint32_t>{63});
 	MovePictures p(script, files, {});
 	frames(p, 4 * kTick);
-	formats::Image out{256, 192, std::vector<std::uint8_t>(256 * 192 * 4)};
+	formats::Image out = solidBlack();
 	p.draw(out);
 	const auto at = [&](std::size_t x, std::size_t y) { return out.rgba[(y * 256 + x) * 4]; };
 	PT_CHECK(at(187, 77) == 255 && at(10, 10) == 0);  // the foe's place
@@ -299,7 +299,7 @@ void waysAndKinds() {
 		use.tables = made;
 		MovePictures p(script, files, use);
 		frames(p, 5 * kTick);
-		formats::Image out{256, 192, std::vector<std::uint8_t>(256 * 192 * 4)};
+		formats::Image out = solidBlack();
 		p.draw(out);
 		int left = 256;
 		for (int y = 0; y < 192; ++y) {
@@ -340,7 +340,7 @@ void points() {
 		PT_CHECK(MovePictures::whole(script));
 		MovePictures p(script, files, {});
 		frames(p, 5 * kTick);
-		formats::Image out{256, 192, std::vector<std::uint8_t>(256 * 192 * 4)};
+		formats::Image out = solidBlack();
 		p.draw(out);
 		int right = -1;
 		for (int k = 0; k < 256 * 192; ++k) {
@@ -390,6 +390,32 @@ void colourLoops() {
 	PT_CHECK(std::ranges::equal(seen, kColours));
 }
 
+// Particles over each other: on an empty dot of the layer the alpha is the most of them, on a solid one they add up.
+void overEachOther() {
+	particles::Effect effect = dot();
+	particles::Emitter &e = effect.emitters[0];
+	e.emits = 1;
+	e.alpha = 15;
+	e.axisSpeed = 0;  // in one place
+	const auto middle = [&](particles::Fx burst, formats::Image layer) {
+		e.burst = burst;
+		apps::ParticlePlay play(effect);
+		play.start(0, {});
+		for (int k = 0; k < 3; ++k) {  // it is seen from the third
+			play.step();
+		}
+		apps::drawParticles(layer, play);
+		const std::size_t at = (96 * 256 + 128) * 4;
+		return std::array<int, 2>{layer.rgba[at], layer.rgba[at + 3]};
+	};
+	const formats::Image empty{256, 192, std::vector<std::uint8_t>(256 * 192 * 4)};
+	constexpr particles::Fx kOne = 4096;
+	const auto one = middle(kOne, empty), three = middle(3 * kOne, empty);
+	PT_CHECK(one[0] == 255 && one[1] == 255 * 15 / 31 && three == one);
+	const auto oneOver = middle(kOne, solidBlack()), threeOver = middle(3 * kOne, solidBlack());
+	PT_CHECK(oneOver[0] == 255 * 15 / 31 && threeOver[0] > 3 * oneOver[0] / 2 && threeOver[1] == 255);
+}
+
 void childOfOneStep(bool fades) {
 	particles::Effect effect = dot();
 	particles::Emitter &e = effect.emitters[0];
@@ -408,7 +434,7 @@ void childOfOneStep(bool fades) {
 	bool seen = false;
 	for (int k = 0; k < 10; ++k) {
 		play.step();
-		formats::Image out{256, 192, std::vector<std::uint8_t>(256 * 192 * 4)};
+		formats::Image out = solidBlack();
 		apps::drawParticles(out, play);
 		int left = 256, right = -1;
 		for (int n = 0; n < 256 * 192; ++n) {
@@ -442,7 +468,7 @@ void childFades() {
 	std::vector<int> seen;
 	for (int k = 0; k < 16; ++k) {
 		play.step();
-		formats::Image out{256, 192, std::vector<std::uint8_t>(256 * 192 * 4)};
+		formats::Image out = solidBlack();
 		apps::drawParticles(out, play);
 		int most = 0;
 		for (std::size_t n = 0; n < out.rgba.size(); n += 4) {
@@ -597,6 +623,7 @@ int main() {
 	childOfOneStep(false);
 	childOfOneStep(true);
 	childFades();
+	overEachOther();
 	colourLoops();
 	notWhole();
 	cries();

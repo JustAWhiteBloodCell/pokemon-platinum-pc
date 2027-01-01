@@ -147,6 +147,15 @@ void doubleLayout() {
 	const render::Picture shadows = apps::doubleBattlePicture(shaded);
 	const auto middle = static_cast<std::uint32_t>(136 + assets::kSpriteSize / 2);
 	PT_CHECK(at(shadows, middle, 3 + 67)[0] == 9 && at(shadows, middle, 3 + 68)[0] == 255);
+	// What a move draws goes on a layer where the Pokémon and their shadows are solid and the rest is empty.
+	shaded.stage.over = [&](formats::Image &layer) {
+		const auto dot = [&](std::uint32_t x, std::uint32_t y) { return &layer.rgba[(std::size_t{y} * layer.width + x) * 4]; };
+		PT_CHECK(dot(0, 81)[0] == 10 && dot(0, 81)[3] == 255 && dot(middle, 3 + 68)[3] == 255 && dot(100, 20)[3] == 0);
+		dot(100, 20)[0] = 209;
+		dot(100, 20)[3] = 51;
+	};
+	const render::Picture lit = apps::doubleBattlePicture(shaded);
+	PT_CHECK(at(lit, 100, 20)[0] == 49 && at(lit, 101, 20)[0] == 9 && at(lit, 0, 81)[0] == 10);
 	const render::Picture boxes = apps::doubleBattlePicture(art);
 	for (std::size_t b = 0; b < 4; ++b) {
 		const auto x = static_cast<std::uint32_t>(apps::kDoubleHpBoxAt[b][0] + 20), y = static_cast<std::uint32_t>(apps::kDoubleHpBoxAt[b][1] + 20);

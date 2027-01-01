@@ -86,7 +86,7 @@ public:
 	[[nodiscard]] std::pair<std::uint32_t, std::uint32_t> stretched(std::size_t battler) const { return stretched_[battler]; }
 	[[nodiscard]] MoveTint tint(std::size_t battler) const { return tints_[battler]; }
 	[[nodiscard]] MoveTint backdrop() const { return backdrop_; }
-	void draw(formats::Image &out) const;  // the particles, over the Pokémon
+	void draw(formats::Image &out) const;  // the particles, on a layer with the Pokémon solid (BattleStage::over)
 
 private:
 	// Passes before a shake or a battler's tint shows (move-pictures.md, When each shows).

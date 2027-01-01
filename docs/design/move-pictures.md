@@ -17,7 +17,7 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | Random numbers | The player's own, from a fixed start; never the battle's |
 | Battle scene OFF | No pictures, as no sounds |
 | A file that does not read | The move keeps its sounds |
-| Cost | Made as the battle screen is, 25 ms for the waits of all sounds. A frame that draws: 0.21 ms on average and 7 ms at most (move 435, large turned squares), an effect held only while its move plays (one core, -O2) |
+| Cost | Made as the battle screen is, 25 ms for the waits of all sounds. A frame that draws: 0.23 ms on average and 7 ms at most (move 435, large turned squares), and 0.24 to 0.37 ms for the layer, an effect held only while its move plays (one core, -O2) |
 
 ## Commands
 
@@ -103,6 +103,12 @@ run of Growl with the player's species rewritten, ten species:
 A script is the ROM's, so its numbers are not trusted: a number of a task or a wait past 1,024 either way, or an offset
 past 0x8000, makes the move not whole. The game's own reach 160, 96 and 27,520.
 
+## The layer
+
+The particles are drawn on a layer of their own, where the Pokémon and their shadows are solid and the rest is empty;
+the layer then goes over the picture and under the HP boxes (`BattleStage::over`). It is made for each frame of a move's
+pictures, two buffers of 192 KB. Why: [particles.md](../re/particles.md), Drawing.
+
 ## Against the game
 
 Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second frame side by side (one run each):
@@ -119,7 +125,9 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | Stomp, Bind | The stretch, the foot and the bands, their colours and frames | The sparks; in Bind one band more, low down, for a few frames |
 | Howl | The stretch, and bolts that stand upright | Which place each bolt starts at: random |
 | Hypnosis, Tri Attack, Hyper Voice | The ways, sizes and colours | In Tri Attack and Hyper Voice only some frames were set side by side, and not at the same step |
-| Dragon Pulse | The ball with its white middle, the ring, the beam's way and width | The beam: in the game one sees each bubble's edge, ours is smooth. Why is not known |
+| Dragon Pulse | The ball with its white middle, the ring, the beam's way and width | Which way the sparks fly: random |
+| Swallow, Sand Tomb, Astonish | The ways, sizes, colours and the stretch | Which place each starts at: random |
+| A foe's Howl, Mud Sport, Gravity and Aromatherapy | All of it on the foe's side: the stretch, the bolts, the mud's way up, the whirl, the petals | Which place each starts at: random |
 | A wild Pokémon's Poison Sting | The needle's start and way | The bubbles |
 | A wild Starly's Tackle | The lunge, down and to the left, and the burst | The sparks |
 | In a double battle, Tackle by battler 2 and Ember by battler 0, both on battler 3 | The lunge, the burst, the flame and the red | The sparks; the foes are of other species |

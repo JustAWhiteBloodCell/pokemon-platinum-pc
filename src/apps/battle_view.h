@@ -51,7 +51,8 @@ struct BattleStage {
 	std::array<std::optional<std::int32_t>, 4> hpBoxes{0, 0, 0, 0};  // dots each is outside its place; none: not there
 	std::vector<StagePicture> pictures;
 	Tint backdrop{};  // over the background and the platforms, as a move's animation has it
-	std::function<void(formats::Image &)> over;  // draws on the picture, over the Pokémon and under the HP boxes; may be none
+	// Draws on a layer over the picture and under the HP boxes, where the Pokémon and their shadows are solid and all else is empty; may be none.
+	std::function<void(formats::Image &)> over;
 };
 
 struct BattleArt {

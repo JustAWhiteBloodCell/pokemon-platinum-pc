@@ -232,6 +232,12 @@ One every 2 frames (`confirmed`: Ember's particles in memory). The rest is `like
 | Along its way | Its height lies along its speed on the screen, and its angle is not used |
 | Colour | The particle's x the emitter's tint x the picture's; no light; blended by the picture's alpha x its own |
 | Order | The newest first within an emitter, the last emitter started first |
+| Layer | The particles, the Pokémon and their shadows are on the 3D layer, the background and the platforms are not. On an empty dot of the layer a particle's colour is taken unmixed and its alpha kept; the next is mixed by its own alpha, and the dot's alpha is the larger of the two. Then the layer is mixed over the background by that alpha. So particles over each other add up over a Pokémon only (`confirmed`, Dragon Pulse) |
+
+Evidence for the layer, in Dragon Pulse: each particle has a polygon ID of its own, the last one's + 1, and no bit to
+write its depth, so neither keeps one from another. With the 3D layer's clear colour (0x04000350) written solid, alpha
+31, before each frame, the bubbles of the beam add up to a smooth cone; with it as the game has it, alpha 0, each
+one's edge is seen.
 
 Evidence for the vector at 28 (`confirmed`), in Swallow's two rising emitters, each changed in memory before it starts:
 

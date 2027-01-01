@@ -381,10 +381,14 @@ void drawSquare(formats::Image &out, const Square &s) {
 			return;
 		}
 		std::uint8_t *to = &out.rgba[(std::size_t{y} * out.width + x) * 4];
+		// On an empty dot of the layer a particle is not mixed, and the layer's alpha is the most of what was drawn there:
+		// those over each other do not add up (particles.md, Drawing).
+		const int mixed = to[3] == 0 ? 255 : alpha;
 		for (std::size_t k = 0; k < 3; ++k) {
 			const int colour = from[k] * tint[k] / 255;
-			to[k] = static_cast<std::uint8_t>((colour * alpha + to[k] * (255 - alpha)) / 255);
+			to[k] = static_cast<std::uint8_t>((colour * mixed + to[k] * (255 - mixed)) / 255);
 		}
+		to[3] = static_cast<std::uint8_t>(std::max<int>(to[3], alpha));
 	};
 	if (s.angle == 0) {
 		// Most of the large ones: each column of the screen is one of the picture's.
