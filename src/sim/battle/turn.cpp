@@ -276,17 +276,17 @@ std::uint8_t allowed(const BattleState &s, std::uint8_t b, const Choice &c, cons
 // from 0, 1, ..., every pair i < j in turn; the later goes first when it stands and the earlier has fainted,
 // or else at a higher priority, or else when it is faster, and an exact tie between two standing or two
 // fainted battlers draws, the later first on an odd draw. `priority` empty: by speed alone. Battlers past the
-// battle's count keep their places. Those of `usesItem` come before the others, and a pair of one of them and another
-// is not compared (battle-doubles.md, The foes' bag items).
+// battle's count keep their places. Items and switches come before moves, and a pair with two different acts is not
+// compared (battle-doubles.md, The foes' bag items).
 std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int, 4> &priority,
-                                        const std::array<bool, 4> &usesItem) {
+                                        const std::array<Act, 4> &acts) {
 	noteSpeeds(state);
 	std::array<std::uint8_t, 4> order = kInOrder;
-	std::ranges::stable_partition(order, [&](std::uint8_t b) { return usesItem[b]; });
+	std::ranges::stable_partition(order, [&](std::uint8_t b) { return acts[b] != Act::Move; });
 	for (std::size_t i = 0; i < state.count; ++i) {
 		for (std::size_t j = i + 1; j < state.count; ++j) {
 			const std::uint8_t a = order[i], c = order[j];
-			if (usesItem[a] != usesItem[c]) {
+			if (acts[a] != acts[c]) {
 				continue;
 			}
 			const bool aUp = standing(state, a), cUp = standing(state, c);
@@ -314,8 +314,11 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 	}
 	std::array<int, 4> priority{};
 	std::array<bool, 4> beforeMoves{};
+	std::array<Act, 4> kinds{};
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		beforeMoves[b] = turn.trainerItem[b] != 0 || trainerSwaps[b] || actsForMove(instead, b);
+		const bool leaves = trainerSwaps[b] || swapOf(instead.swaps, b) != nullptr;
+		kinds[b] = leaves ? Act::Switch : beforeMoves[b] ? Act::Item : Act::Move;
 		if (standing(state, b) && !beforeMoves[b]) {
 			auto m = checked(state, b, choice[b], data);
 			if (!m) {
@@ -333,7 +336,7 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			x.condition &= kRaging;
 		}
 	}
-	const auto order = sortForTurn(state, priority, beforeMoves);
+	const auto order = sortForTurn(state, priority, kinds);
 	opening(state);
 	// The battlers with an action as the turn's moves start, and those still to act (battle-moves.md, Protect
 	// and Detect).
@@ -544,19 +547,8 @@ Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &
 	if (!chosen) {
 		return std::unexpected(chosen.error());
 	}
-	const bool action = input.run || input.switchTo || input.ball || input.heal;
-	if (action && (enemySwitch || enemyItem)) {
-		// With playing on the trainer makes a move instead.
-		if (auto r = unmeasured(data, "battle: the trainer's switch out or item with the player's run, switch, ball or "
-		                              "item is not measured"); !r) {
-			return std::unexpected(r.error());
-		}
-		enemySwitch.reset();
-		enemyItem.reset();
-		chosen = trainerMove(state, data);
-		if (!chosen) {
-			return std::unexpected(chosen.error());
-		}
+	if ((input.switchTo || input.heal) && (enemySwitch || enemyItem) && !input.enemySlot) {
+		return bothAct(state, input, enemySwitch, enemyItem, data, std::move(turn));
 	}
 	if (enemySwitch) {
 		if (input.enemySlot) {

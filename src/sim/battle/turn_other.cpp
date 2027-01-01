@@ -150,24 +150,34 @@ Result<Turn> thrown(BattleState &state, std::uint16_t ball, std::uint32_t value,
 	return enemyAlone(state, std::move(next), enemySlot, data, std::move(turn));
 }
 
-// The player's item (battle.md, Healing items): done as it is chosen, then the turn's opening draws and the
-// enemy's move alone.
-Result<Turn> healed(BattleState &state, const TurnInput &input, std::uint8_t enemySlot, const Data &data, Turn turn) {
+// What the player's item does to battler 0, before any draw (battle.md, Healing items).
+Result<void> heals(BattleState &state, const TurnInput &input, const Data &data, Turn &turn) {
 	if ((state.battlers[0].moveEffects & kEmbargoed) != 0) {
 		return fail("battle: a bag item on a battler under Embargo is not measured");
 	}
-	BattleState next = state;
-	Battler &self = next.battlers[0];
+	const Battler before = state.battlers[0];
+	const std::uint8_t mist = state.mist[0];
+	Battler &self = state.battlers[0];
 	if (input.treated) {
 		self = input.treated->battler;
-		next.mist[0] = input.treated->mist;
+		state.mist[0] = input.treated->mist;
 	}
 	const std::uint16_t given = std::min<std::uint16_t>(*input.heal, static_cast<std::uint16_t>(self.maxHp - self.hp));
 	self.hp = static_cast<std::uint16_t>(self.hp + given);
 	turn.healed = given;
 	if (input.treated && input.treated->item != 0) {
-		turn.aids.push_back(aidOf(0, state.battlers[0], self, input.treated->item, data));
-		turn.aids.back().guards = next.mist[0] > state.mist[0];
+		turn.aids.push_back(aidOf(0, before, self, input.treated->item, data));
+		turn.aids.back().guards = state.mist[0] > mist;
+	}
+	return {};
+}
+
+// The player's item (battle.md, Healing items): done as it is chosen, then the turn's opening draws and the
+// enemy's move alone.
+Result<Turn> healed(BattleState &state, const TurnInput &input, std::uint8_t enemySlot, const Data &data, Turn turn) {
+	BattleState next = state;
+	if (auto r = heals(next, input, data, turn); !r) {
+		return std::unexpected(r.error());
 	}
 	openAction(next);
 	return enemyAlone(state, std::move(next), enemySlot, data, std::move(turn));
@@ -198,9 +208,38 @@ Result<Turn> trainerUsed(BattleState &state, std::uint16_t item, std::uint8_t pl
 	return turn;
 }
 
+// A turn in which neither side uses a move (battle.md, Both sides' actions): the player's switch or item, and the
+// trainer's switch or bag item, in a double battle's order.
+Result<Turn> bothAct(BattleState &state, const TurnInput &input, std::optional<std::size_t> enemySwitch,
+                     std::optional<std::uint16_t> enemyItem, const Data &data, Turn turn) {
+	BattleState next = state;
+	PlayerActs instead;
+	if (input.switchTo) {
+		instead.swaps[0] = input.switchTo;
+	} else if (auto r = heals(next, input, data, turn); r) {
+		instead.uses[0] = true;
+	} else {
+		return std::unexpected(r.error());
+	}
+	TrainerSwaps trainerSwaps{};
+	trainerSwaps[1] = enemySwitch;
+	if (enemySwitch) {
+		turn.enemySwitched = next.reserveMember[*enemySwitch];
+	}
+	turn.trainerItem[1] = enemyItem.value_or(0);
+	if (auto r = fight(next, {}, data, turn, instead, trainerSwaps); !r) {
+		return std::unexpected(r.error());
+	}
+	next.lastMove = 0;
+	next.lastMoveUnknown = false;
+	state = std::move(next);
+	return turn;
+}
+
 // The player's switch, after the enemy's choice (battle.md, Switching): the newcomer in, one pair, the enemy's move.
 Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t enemySlot, const Data &data, Turn turn) {
-	state.lastMoveUnknown = true;
+	state.lastMove = 0;  // the foe's own action comes after it, and ends what its switch-out test would read
+	state.lastMoveUnknown = false;
 	BattleState next = state;
 	openAction(next);
 	bool pursued = !flees(next, 1) && enemySlot < next.battlers[1].moves.size() &&

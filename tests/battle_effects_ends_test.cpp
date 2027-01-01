@@ -334,6 +334,48 @@ void substituteChoice() {
 	PT_CHECK(chosen(Bit::Expert, 200, 0) > chosen(Bit::Expert, 90, 0));
 }
 
+// A turn in which neither side uses a move (battle.md, Both sides' actions), and test c, which brings the trainer's second in:
+// two Normal moves that do nothing to a Ghost, and a Fire move behind them.
+void bothSidesAct() {
+	Data d = data();
+	constexpr std::uint16_t kXAttack = 57;
+	d.partyUse.resize(468);
+	d.partyUse[kXAttack][1] = 0x10;
+	d.partyUse[kXAttack][15] = d.partyUse[kXAttack][16] = 1;
+	const auto start = [](std::uint32_t seed) {
+		BattleState s = wild(seed * 0x10001);
+		s.kind = Kind::Trainer;
+		s.battlers[0].types = {raw(Type::Ghost), raw(Type::Ghost)};
+		s.battlers[1].moves = {10, 33, 0, 0};
+		s.battlers[1].pp = {30, 30, 0, 0};
+		s.reserve[0] = s.battlers[1];
+		s.reserve[0].moves = {84, 0, 0, 0};
+		s.reserve[0].hp = 50;
+		s.reserveMember[0] = 1;
+		s.enemyParty = 2;
+		return s;
+	};
+	int out = 0;
+	constexpr int kSeeds = 64;
+	for (std::uint32_t seed = 0; seed < kSeeds; ++seed) {
+		BattleState s = start(seed);
+		s.reserves = 1;
+		Battler in = s.battlers[0];
+		in.hp = 60;
+		const auto turn = step(s, {.switchTo = in}, d);
+		PT_CHECK(turn && s.battlers[0].hp <= 60 && (!turn->enemySwitched || turn->actions.empty()));
+		out += turn && turn->enemySwitched && s.battlers[1].hp == 50;
+	}
+	PT_CHECK(out > kSeeds / 2 && out < kSeeds);  // two draws of 1 in 2
+	BattleState s = start(0);
+	s.trainerItems = {kXAttack, 0, 0, 0};
+	s.battlers[0].hp = 10;
+	s.battlers[0].maxHp = 50;
+	const auto turn = step(s, {.heal = std::uint16_t{20}}, d);
+	PT_CHECK(turn && turn->healed == 20 && turn->trainerItem[1] == kXAttack && turn->actions.empty());
+	PT_CHECK(s.battlers[0].hp == 30 && s.battlers[1].stages[Attack] == kNeutralStage + 1);
+}
+
 // What runs out at a turn's end goes first, before the weather, a kind for both sides at a time, and Gravity last
 // (battle-moves.md, Reflect and Light Screen); each is told once, as its count gets to 0.
 void runsOut() {

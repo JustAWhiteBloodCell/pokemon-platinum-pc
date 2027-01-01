@@ -24,6 +24,7 @@ std::unexpected<Error> fail(std::string message) {
 // in, and test h's 1 in 2 for an immune reserve and 1 in 3 for a resisting one.
 constexpr int kUselessMoves = 2;
 constexpr const char *kTouchesNone = "battle: the trainer's switch as no move of its own touches an opponent is not played";
+constexpr std::uint32_t kStrongOdds = 3, kEvenOdds = 2;  // test c: 2 in 3 for a strong move, 1 in 2 for a neutral one
 constexpr std::uint32_t kAbsorbOdds = 3, kStayOdds = 10, kImmuneOdds = 2, kResistOdds = 3;
 constexpr int kRaisedStages = 4;
 
@@ -84,6 +85,35 @@ Result<bool> touchesNone(const Battler &self, std::span<const Battler *const> op
 		++useless;
 	}
 	return useless >= kUselessMoves;
+}
+
+// Test c: a reserve with a super-effective move, then one with a neutral move, each such move drawing once for each
+// opponent read. A single battle reads its one opponent twice.
+Result<Decision> usefulReserve(BattleState &state, const Battler &target, std::span<const Battler> reserves, const Data &data) {
+	constexpr int kReads = 2;
+	for (const bool strong : {true, false}) {
+		for (std::size_t r = 0; r < reserves.size(); ++r) {
+			for (const std::uint16_t id : reserves[r].moves) {
+				if (id == 0) {
+					continue;
+				}
+				auto m = moveOf(data, id);
+				if (!m) {
+					return std::unexpected(m.error());
+				}
+				const std::uint8_t flags = testFlags(**m, reserves[r], target, state.gravity != 0, data);
+				if ((*m)->power == 0 || (strong ? (flags & superFlag) == 0 : flags != 0)) {
+					continue;
+				}
+				for (int read = 0; read < kReads; ++read) {
+					if (strong ? state.rng.next() % kStrongOdds != kStrongOdds - 1 : state.rng.next() % kEvenOdds == 0) {
+						return Decision{r};
+					}
+				}
+			}
+		}
+	}
+	return Decision{};
 }
 
 // Which moves are super effective against the opponent.
@@ -224,8 +254,14 @@ Result<Decision> switchTest(BattleState &state, const Data &data) {
 		return fail("battle: the trainer AI's switch with Perish Song about to end is not measured");
 	}
 	const std::array<const Battler *, 1> only{&target};
-	if (auto none = touchesNone(self, only, state.gravity != 0, data); !none || *none) {
-		return none ? fail(kTouchesNone) : std::unexpected(none.error());
+	const auto none = touchesNone(self, only, state.gravity != 0, data);
+	if (!none) {
+		return std::unexpected(none.error());
+	}
+	if (*none) {
+		if (auto chosen = usefulReserve(state, target, reserves, data); !chosen || *chosen) {
+			return chosen;
+		}
 	}
 	auto effective = effectiveMoves(self, target, state.gravity != 0, data);
 	if (!effective) {

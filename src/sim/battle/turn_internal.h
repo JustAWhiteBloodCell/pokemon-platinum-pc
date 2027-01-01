@@ -35,8 +35,10 @@ Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, cons
 Result<void> playable(const Battler &b, const Data &data, bool doubles);
 std::uint8_t lockedTarget(const BattleState &s, std::uint8_t who);
 Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice &c, const Data &data);
+// What a battler does in a turn. Only two that do the same are compared by speed (battle.md, Both sides' actions).
+enum class Act : std::uint8_t { Move, Item, Switch };
 std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int, 4> &priority,
-                                        const std::array<bool, 4> &usesItem = {});
+                                        const std::array<Act, 4> &acts = {});
 // A ball's throw: the item, and the foe's catch value for it.
 struct BallThrown {
 	std::uint16_t item = 0;
@@ -57,9 +59,13 @@ Result<void> pursueLeaver(BattleState &state, std::uint8_t leaver, const std::ar
 // What lies on `battler`'s side meets it as it comes in: Stealth Rock, then Toxic Spikes.
 Result<void> landOn(BattleState &state, std::uint8_t battler, const Data &data);
 [[nodiscard]] Result<bool> playInstead(BattleState &state, std::uint8_t who, const PlayerActs &instead, const Data &data, Turn &turn);
-// An item's foe pick, or a ball's: a draw with one foe standing too, and nothing reads the foe (battle-doubles.md, Items
-// from the bag).
-inline void itemPick(BattleState &state) { state.rng.next(); }
+// An item's foe pick in a double battle, or a ball's: a draw with one foe standing too, and nothing reads the foe
+// (battle-doubles.md, Items from the bag).
+inline void itemPick(BattleState &state) {
+	if (state.count != kSides) {
+		state.rng.next();
+	}
+}
 [[nodiscard]] bool actsForMove(const PlayerActs &instead, std::uint8_t battler);
 Turn::Throw shaken(BattleState &state, const BallThrown &ball);
 Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, const Data &data, Turn &turn,
@@ -100,6 +106,8 @@ Result<Turn> healed(BattleState &state, const TurnInput &input, std::uint8_t ene
                     Turn turn);
 Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t enemySlot, const Data &data,
                       Turn turn);
+Result<Turn> bothAct(BattleState &state, const TurnInput &input, std::optional<std::size_t> enemySwitch,
+                     std::optional<std::uint16_t> enemyItem, const Data &data, Turn turn);
 Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t playerSlot, const Data &data,
                            Turn turn);
 void enter(BattleState &state, const Battler &newcomer, std::uint8_t side, const Data &data);

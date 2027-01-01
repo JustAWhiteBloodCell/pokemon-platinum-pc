@@ -518,15 +518,10 @@ void switchOut() {
 		lifted += goes;
 	}
 	PT_CHECK(lifted > 0);
-	// Refused: the last move unknown after a switch, two moves with no effect (test c), the player's Shadow Tag.
+	// Refused: the last move unknown after a switch, the player's Shadow Tag.
 	BattleState unknown = base;
 	unknown.lastMoveUnknown = true;
 	PT_CHECK(!chooseEnemy(unknown, h));
-	BattleState useless = base;
-	useless.battlers[0].types = {7, 7};
-	useless.battlers[1].moves = {10, 33, 0, 0};
-	useless.battlers[1].pp = {30, 30, 0, 0};
-	PT_CHECK(!chooseEnemy(useless, h));
 	BattleState trapped = none;
 	trapped.battlers[0].ability = 23;
 	PT_CHECK(!chooseEnemy(trapped, d));

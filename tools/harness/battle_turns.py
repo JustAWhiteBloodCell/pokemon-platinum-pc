@@ -8,7 +8,7 @@
 
 	battle_turns.py ball ROM                  a ball at a foe away with a two-turn move is refused (through run.sh)
 
-The cases are in battle_cases_moves.py, battle_cases_abilities.py, battle_cases_ai.py, battle_cases_hazards.py, battle_cases_turns.py and
+The cases are in battle_cases_acts.py, battle_cases_moves.py, battle_cases_abilities.py, battle_cases_ai.py, battle_cases_hazards.py, battle_cases_turns.py and
 battle_cases_walls.py, and what those share is in battle_case.py. A new case goes in the table of its theme.
 
 Run record and compare with the host's Python: each case runs in its own process through tools/harness/run.sh.
@@ -35,17 +35,18 @@ from battle_force import BATTLE_RNG, BATTLER_SIZE, BATTLERS, force_enemy, STATES
 from nds import jobs, lcg_draws, Nds, ROOT  # noqa: E402
 from battle_doubles import COUNTERS, growth, IVS, MOVE_EFFECTS, MOVES, party_match, PERSONALITY, PP  # noqa: E402
 from battle_case import (ABILITY, BALLS, Case, CONDITION, DESTINY_BOUND, FLY, HEALS, HELD_ITEM, HP, led_state, LEVEL,  # noqa: E402
-                         LONG, MAX_HP, PAIR, PLAYER_FASTER, player_move, SHADOW_FORCE, STATUS, SUBSTITUTE_HP, TRAINER, TWO, TYPES,
+                         LONG, MAX_HP, PAIR, PAIR_HEALS, PAIRS, PLAYER_FASTER, player_move, SHADOW_FORCE, STATUS, SUBSTITUTE_HP, TRAINER, TWO, TYPES,
                          u16, WILD)
 import battle_cases_moves  # noqa: E402
 import battle_cases_abilities  # noqa: E402
 import battle_cases_ai  # noqa: E402
+import battle_cases_acts  # noqa: E402
 import battle_cases_hazards  # noqa: E402
 import battle_cases_walls  # noqa: E402
 import battle_cases_turns  # noqa: E402
 
 CASES: dict[str, Case] = {}
-for table in (battle_cases_moves, battle_cases_abilities, battle_cases_ai, battle_cases_hazards, battle_cases_turns, battle_cases_walls):
+for table in (battle_cases_acts, battle_cases_moves, battle_cases_abilities, battle_cases_ai, battle_cases_hazards, battle_cases_turns, battle_cases_walls):
 	if twice := CASES.keys() & table.CASES.keys():
 		sys.exit(f"battle_turns: a case name in two tables: {sorted(twice)}")
 	CASES.update(table.CASES)
@@ -54,7 +55,7 @@ WORK = ROOT / ".harness" / "work"
 HERE = Path(__file__).resolve().parent
 
 # The draws that open a choice: a wild one's, a trainer's, and the trainer's switch-out test before it (battle.md).
-CHOICE_LRS = {0x02260E1B, 0x0221FC97, 0x0221FE13, 0x02223CA7, 0x02223BC1, 0x02223DD3, 0x02224023}
+CHOICE_LRS = {0x02260E1B, 0x0221FC97, 0x0221FE13, 0x0222384D, 0x022238DB, 0x02223A55, 0x02223AE5, 0x02223CA7, 0x02223BC1, 0x02223DD3, 0x02224023}
 CRIT_LR = 0x0225AF91
 OPENING_LR = 0x0224C6D5               # the turn's four opening draws return here (battle.md, A whole turn)
 
@@ -159,10 +160,10 @@ def set_hp(n: Nds, hp: int, max_hp: int) -> None:
 		n.write(at + 0x88, struct.pack("<50H", *crypt(values, pid)))
 
 
-def set_trainer_hp(n: Nds) -> None:
+def set_trainer_hp(n: Nds, parties: tuple | list = TRAINER_PARTIES) -> None:
 	"""The trainer's first entry takes its battler's HP and maximum HP: an item's heal reads the entry."""
 	hp, max_hp = n.u16(BATTLERS + BATTLER_SIZE + HP), n.u16(BATTLERS + BATTLER_SIZE + MAX_HP)
-	for at in TRAINER_PARTIES:
+	for at in parties:
 		pid = n.u32(at)
 		values = crypt(list(struct.unpack_from("<50H", n.read(at + 0x88, 100))), pid)
 		values[3], values[4] = hp, max_hp
@@ -204,7 +205,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	# What the trainer's reserves are copies of, where `member` is the player's.
 	other = fighter(n, 1) if case.reserves and case.switch != "enemy" else ""
 	if case.switch == "enemy" or case.reserves:
-		parties = trainer_parties(n) if case.state == PAIR else TRAINER_PARTIES
+		parties = trainer_parties(n) if case.state in PAIRS else TRAINER_PARTIES
 		first = n.read(parties[0], ENTRY)
 		extra = [edited(first, *r) for r in case.reserves] or [first]
 		for a in parties:
@@ -226,7 +227,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	if any(who == 0 and offset in (MOVES, PP) for who, offset in case.edits):
 		party_match(n, 0)
 	if case.items:
-		set_trainer_hp(n)
+		set_trainer_hp(n, trainer_parties(n) if case.state in PAIRS else TRAINER_PARTIES)
 		bag = n.u32(AI_FLAGS_AT[0]) + TRAINER_ITEMS
 		for k, item in enumerate((*case.items, 0, 0, 0, 0)[:4]):
 			n.w16(bag + 2 * k, item)
@@ -338,6 +339,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	lead = n.u16(BATTLERS)
 	baton_pp = n.read(BATTLERS + 0x2C, 1)[0]
 	# No party screen comes after a U-turn that ends a wild battle (battle-moves.md, U-turn).
+	asked_now = lambda: state["in_choice"] or (case.unasked and not turns and state["first"] is None and not state.get("began"))
 	passed = lambda: case.switch == "baton" and n.read(BATTLERS + 0x2C, 1)[0] != baton_pp \
 		and (hp(1) > 0 or bool(case.reserves))   # noqa: E731
 
@@ -376,7 +378,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			frames(1)
 			continue
 		if case.heal:
-			if not (state["in_choice"] and n.frame - state["drawn"] >= 240):
+			if not (asked_now() and n.frame - state["drawn"] >= 240):
 				frames(1)   # the choice first, and the menu up
 				continue
 			# Touches, not A: the menu keeps the last command, which is the Bag after an item.
@@ -398,8 +400,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				turns.append(f"turn {n.u32(BATTLE_RNG):08x} {state['first']} {fighter(n, 0)} {fighter(n, 1)}")
 				break
 			continue
-		menu = 240 if case.state == PAIR else 60   # frames from the choice's draw until the menu takes a touch
-		if case.switch == "turn1" and not switched and state["in_choice"] and n.frame - state["drawn"] >= menu:
+		menu = 240 if case.state in PAIRS else 60   # frames from the choice's draw until the menu takes a touch
+		if case.switch == "turn1" and not switched and asked_now() and n.frame - state["drawn"] >= menu:
 			before = (pp(0), pp(1))
 			touches(POKEMON_BUTTON, SECOND_MEMBER, SHIFT_BUTTON)
 			switched = True
@@ -493,7 +495,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			break
 	n.hold()
 	n.touch(None)
-	kind = "trainer" if case.state in (TRAINER, PAIR) or case.state.startswith("led-") else "wild"
+	kind = "trainer" if case.state in (TRAINER, *PAIRS) or case.state.startswith("led-") else "wild"
 	head = (f"case {name} {kind} {flags[0] if flags else 0:x} {1 if crits[0] else 0} {case.seed:08x} "
 	        f"{'-' if case.forced is None else case.forced} "
 	        f"{'run' if case.run else f'ball{case.ball}' if case.ball else f'heal{case.heal}' if case.heal else case.switch or 'move'}")
@@ -548,8 +550,8 @@ def lead_entry(rom: str) -> bytes:
 	return n.read(PARTY, ENTRY)
 
 
-def make_pair(rom: str, held: dict | None = None) -> None:
-	"""pair-trainer-interp.dst, or with `held` (abilities by battler) led_state(held): grass-jit.dst's party entry 0,
+def make_pair(rom: str, held: dict | None = None, heals: bool = False) -> None:
+	"""pair-trainer-interp.dst, with `heals` pair-heals-interp.dst, or with `held` (abilities by battler) led_state(held): grass-jit.dst's party entry 0,
 	twice, in script_commands.py's house state, then PAIR_TRAINER's battle, 5 frames before its first choice."""
 	from script_commands import patched, words  # noqa: E402
 	# In a process of its own: the house state does not load after another save's in one process.
@@ -560,6 +562,8 @@ def make_pair(rom: str, held: dict | None = None) -> None:
 	def party(m: Nds) -> None:
 		m.write(PARTY, entry * 2)
 		m.write(PARTY - 4, bytes([2]))
+		if heals:   # the battle copies the bag as it begins
+			m.write(BAG_MEDICINE, b"".join(u16(item) + u16(30) for item in HEAL_AT))
 
 	def start() -> None:
 		patched(n, words(229, PAIR_TRAINER, 0, 2), before=party)
@@ -580,7 +584,7 @@ def make_pair(rom: str, held: dict | None = None) -> None:
 	taken = seen[0] - first
 	start()
 	n.run(taken - 5)
-	name = led_state(held) if held else PAIR
+	name = led_state(held) if held else PAIR_HEALS if heals else PAIR
 	n.save(STATES / name)
 	print(f"wrote {STATES / name}", [battler_line(n, b) for b in (0, 1)] if held else "")
 	n.close()
@@ -669,9 +673,17 @@ def refused_ball(rom: str) -> int:
 	return failed != 0
 
 
+def in_a_process(rom: str, held: dict | None, heals: bool = False) -> int:
+	"""make_pair in a process of its own: a second state in one ends in a crash."""
+	child = multiprocessing.get_context("fork").Process(target=make_pair, args=(rom, held, heals))
+	child.start()
+	child.join()
+	return child.exitcode or 0
+
+
 def main() -> int:
 	ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-	ap.add_argument("command", choices=["record", "compare", "case", "state", "led", "ball"])
+	ap.add_argument("command", choices=["record", "compare", "case", "state", "led", "bag", "ball"])
 	ap.add_argument("rom")
 	ap.add_argument("name", nargs="?", choices=list(CASES))
 	# In build/, which the build's sandbox sees (.harness may be a link it does not follow).
@@ -686,13 +698,12 @@ def main() -> int:
 		make_two(a.rom, BALLS, balls=True)
 		make_two(a.rom, HEALS, balls=True, heals=True)
 		make_pair(a.rom)
-		return 0
+		return in_a_process(a.rom, None, True)
+	if a.command == "bag":
+		return in_a_process(a.rom, None, True)
 	if a.command == "led":
 		for held in battle_cases_abilities.LED:   # a process each: a second state in one ends in a crash
-			child = multiprocessing.get_context("fork").Process(target=make_pair, args=(a.rom, held))
-			child.start()
-			child.join()
-			if child.exitcode != 0 or not (STATES / led_state(held)).exists():
+			if in_a_process(a.rom, held) or not (STATES / led_state(held)).exists():
 				return 1
 		return 0
 	if a.command == "ball":

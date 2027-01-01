@@ -784,6 +784,7 @@ int main() {
 	behindASubstitute();
 	paralysisExpert();
 	substituteChoice();
+	bothSidesAct();
 	spikesAtNewcomers();
 	keptInBattle();
 	haltsKept();

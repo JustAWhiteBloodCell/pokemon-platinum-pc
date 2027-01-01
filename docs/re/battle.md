@@ -1968,7 +1968,30 @@ engine. The explainer had read the rules (`~/pt-explainer/out/o44-refusals.txt`,
 
 - any of these while a move holds the player's battler (Bide, a recharge, a rampage), where the game does not ask;
 - a switch by a Pokémon that is kept in (below), as in the game;
-- any of them in a turn in which the trainer switches or uses an item.
+- a run or a ball with the trainer's switch or item: neither can be chosen in a trainer battle.
+
+### Both sides' actions
+
+A trainer that switches out or uses a bag item does so in a turn in which the player switches or uses one too. Neither uses a move.
+
+| The player | The trainer | Order |
+|---|---|---|
+| a switch or an item | a bag item | the player's first |
+| an item | a switch | the player's first |
+| a switch | a switch | the faster of the two that leave first; a draw at equal speeds |
+
+The draws are the opening, one pair for each action, and the closing pair. At equal speeds the order draws once when both do the same
+(two items, two switches) and not for an item and a switch, which are not compared; the sort before each action draws as ever.
+An item makes no draw for a foe's pick here; in a double battle it makes one. A newcomer meets what lies on its side and its ability is played, as in a switch alone.
+
+`confirmed`: the `acts-both`, `acts-healout`, `acts-item-` and `acts-items-` cases of `battle_turns.py`, 54 cases with each order of speed and
+equal speeds, 162 of 162 turns the same. Cases that differ with one rule changed, of these and the 75 below:
+
+| Engine changed | Cases of the 129 that differ |
+|---|---|
+| a draw for an item's foe pick | 36 |
+| an item and a switch at equal speeds draw too | 7 |
+| two switches, or two items, at equal speeds do not draw | 10 |
 
 **Kept in.** What stops the player's switch by choice and its run from a wild Pokémon, each tested as it is chosen:
 
@@ -2259,7 +2282,11 @@ by the tieswitch cases below: kept over the action, the choices part).
 2. Perish Song about to end: switch, no draw.
 3. Against Wonder Guard (25), when no move is super effective: switch to a reserve with one, no draw.
 4. Test c: when every damaging move has no effect on the opponent and there are two or more, a reserve's move that is
-   super effective draws % 3 (0 or 1 switches to it), and then one that is neutral draws % 2 (0 switches).
+   super effective draws % 3 (0 or 1 switches to it), and then one that is neutral draws % 2 (0 switches). A single
+   battle reads its one opponent twice, so each such move has two draws before the next is tried. Moves without power
+   are passed over. `confirmed` by the 48 `acts-c-` cases, 144 of 144
+   turns the same. With one read in place of two, 26 of the 129 cases differ; with no test for a neutral move 15; with the odds of % 3
+   turned round 54.
 5. The absorbing-ability test (0x02223C8C): when a move is super effective, a draw % 3 (LR 0x02223CA7); not 0 ends the
    test. On 0, or with no such move: when the last move used on the Pokémon is Fire, Water or Electric with power,
    each reserve with Flash Fire (18), Water Absorb (11) or Volt Absorb (10) to match draws bit 0 (LR 0x02223DD3), and
@@ -2312,11 +2339,16 @@ battles are not played, and a switch from Perish Song about to end is refused. A
 picks the next one with `battle::nextMember` from the reserves, with the player's Pokémon as the experience left it
 (The trainer's next Pokémon). It refuses what is not measured:
 
-- test c's draws;
+- test c in a multi battle;
 - a switch with a forced enemy move;
 - the opponent's Shadow Tag, Arena Trap, Wonder Guard, Normalize or Magnet Pull against Steel;
 - a reserve holding an item or with Wonder Guard or Normalize;
-- the last move after the player's own switch, when a test would read it.
+- the last move after the player's U-turn or Baton Pass, or a Roar at the player, when a test would read it.
+
+**After the player's own switch** the last move is 0 at the next test: the trainer's Pokémon acts after it, and the end of its
+action clears it. `confirmed` for a switch on the first turn, before any move; that an earlier move is forgotten too is `likely`
+(the explainer's reading). In the 27 `acts-after-` cases 103 of the 106 turns played are the same; the other three are refused, as a
+Fire move has lit Flash Fire (not played).
 
 **Recorded cases.** `tools/harness/battle_turns.py` counts the chain's draws with the choice they come before. In all
 twelve cases with a reserve with Peck, the game switched out at some turn, and the turns after the switch were

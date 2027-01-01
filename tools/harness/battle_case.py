@@ -16,6 +16,8 @@ def led_state(held: dict) -> str:
 
 
 PAIR = "pair-trainer-interp.dst"   # made by it too: a trainer's battle with two party members and the whole menu
+PAIR_HEALS = "pair-heals-interp.dst"   # PAIR's start with 30 each of five healing items in the bag
+PAIRS = (PAIR, PAIR_HEALS)
 BALLS = "balls-wild-interp.dst"   # the same with 30 each of Poké, Great, Ultra and Master Balls in the bag
 HEALS = "heals-wild-interp.dst"   # balls-wild-interp.dst's start with 30 each of five healing items as well
 
@@ -47,6 +49,7 @@ class Case(NamedTuple):
 	send_after: int = 450  # with "faint": frames from the last draw to the touches that send the member in
 	closing: bool = False  # a wild foe's faint is recorded as the battle's memory is freed (CLOSING_WAIT)
 	hazards: tuple = ()    # (side, Stealth Rock there, Toxic Spikes' layers there), as the battle begins
+	unasked: bool = False   # the trainer acts in the first turn with no move choice, whose draw shows else that the menu comes
 	hidden: bool = False   # the record begins at the menu after the wild foe has gone away with its two-turn move
 
 
