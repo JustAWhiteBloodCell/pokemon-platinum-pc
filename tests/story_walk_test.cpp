@@ -43,6 +43,11 @@ void reads() {
 	PT_CHECK(first.until[0].numbers == std::vector<std::int32_t>{16});
 	PT_CHECK((first.orders[0].numbers == std::vector<std::int32_t>{4, 5, 0}));
 	PT_CHECK(goals->back().until.empty() && goals->back().orders.size() == 1);
+	PT_CHECK(!goals->back().orders[0].again);
+	const auto back = apps::readStoryGoals("stretch\ngoal\n\tagain to 7\n\tto 8");
+	PT_CHECK(back && back->front().orders[0].again && !back->front().orders[1].again);
+	PT_CHECK(!apps::readStoryGoals("stretch\ngoal\n\tagain"));
+	PT_CHECK(!apps::readStoryGoals("stretch\ngoal\n\tagain again to 7"));
 }
 
 // A battle lost before any Pokémon Center wakes the player at home, wherever it was, with no script left to hang.

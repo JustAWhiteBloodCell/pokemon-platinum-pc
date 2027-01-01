@@ -166,6 +166,7 @@ bool met(const StoryGoal &goal, const Game &game) {
 // zone it was in, as a player does: the orders may name a place whose way is known only from there.
 Result<void> play(StoryWalk &walk, const StoryGoal &goal) {
 	int tries = 0, trips = 0;
+	bool lost = false;
 	const std::uint16_t begun = walk.game().state().zone;
 	std::optional<std::uint16_t> back;
 	while (tries < kGoalTries && trips < kNurseTrips) {
@@ -181,6 +182,9 @@ Result<void> play(StoryWalk &walk, const StoryGoal &goal) {
 		for (const StoryWord &order : goal.orders) {
 			if (end != WalkEnd::Done) {
 				break;
+			}
+			if (order.again && !lost) {
+				continue;
 			}
 			zone = walk.game().state().zone;
 			const auto ran = kOrders.at(order.kind).run(walk, order.numbers);
@@ -206,6 +210,7 @@ Result<void> play(StoryWalk &walk, const StoryGoal &goal) {
 			continue;
 		}
 		++tries;
+		lost = lost || end == WalkEnd::Lost;
 		back = end == WalkEnd::Lost ? std::optional(zone) : std::nullopt;
 		if (end == WalkEnd::Lost && walk.hasGrass() && !walk.game().wild().party.empty()) {
 			const auto level = byte(walk.game().wild().party.front().level + kLevelsAfterLoss);
@@ -227,7 +232,7 @@ Result<std::vector<StoryGoal>> readStoryGoals(std::string_view text) {
 	std::uint16_t stretch = 0;
 	for (std::size_t line = 1; !text.empty(); ++line) {
 		const std::size_t end = std::min(text.find('\n'), text.size());
-		const auto words = wordsOf(text.substr(0, end));
+		auto words = wordsOf(text.substr(0, end));
 		text.remove_prefix(std::min(end + 1, text.size()));
 		const auto refuse = [line](std::string_view why) {
 			return std::unexpected(Error{std::format("goal list, line {}: {}", line, why)});
@@ -268,11 +273,18 @@ Result<std::vector<StoryGoal>> readStoryGoals(std::string_view text) {
 				if (!numbers) {
 					return refuse(std::format("{} takes {} numbers", words[k], kConditions.at(*kind).numbers));
 				}
-				goal.until.push_back({*kind, std::move(*numbers)});
+				goal.until.push_back({*kind, std::move(*numbers), false});
 				k = last;
 			}
 			goals.push_back(std::move(goal));
 			continue;
+		}
+		const bool again = words[0] == "again";
+		if (again) {
+			words.erase(words.begin());
+			if (words.empty()) {
+				return refuse("again wants an order");
+			}
 		}
 		const auto kind = kindOf(kOrders, words[0]);
 		if (!kind) {
@@ -287,7 +299,7 @@ Result<std::vector<StoryGoal>> readStoryGoals(std::string_view text) {
 		if (!numbers || !wayRight(order.name, *numbers)) {
 			return refuse(std::format("{} takes {} to {} numbers, a way as u, d, l or r", order.name, order.least, order.most));
 		}
-		goals.back().orders.push_back({*kind, std::move(*numbers)});
+		goals.back().orders.push_back({*kind, std::move(*numbers), again});
 	}
 	if (goals.empty()) {
 		return std::unexpected(Error{"goal list: no goal"});

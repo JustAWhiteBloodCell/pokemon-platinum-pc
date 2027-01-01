@@ -32,6 +32,7 @@ constexpr std::uint32_t kWeakPart = 3;        // weak() with less than 1 of this
 constexpr std::uint32_t kChanceSeed = 1;
 constexpr int kChanceDraws = 100000;
 constexpr std::uint16_t kBicycle = 450;       // the item
+constexpr std::uint16_t kSendoffSpring = 267;  // the zone
 constexpr std::string_view kRunFile = ".run";  // beside a kept state
 
 struct Beside {
@@ -289,10 +290,12 @@ StoryWalk::Ended StoryWalk::settle() {
 				say(std::format("  lost; awake in zone {}", game_->state().zone));
 				return WalkEnd::Lost;
 			}
-			// No way leads from the Distortion World to a nurse but the story's own way out.
+			// No way leads to a nurse from the Distortion World but the story's own, nor from Sendoff Spring behind it
+			// but over its lake.
 			const std::uint16_t zone = game_->state().zone;
 			const bool inside = zone >= sim::distortion::kFirstZone && zone <= sim::distortion::kLastZone;
-			return weak() && !healing_ && nurse_ && !inside ? WalkEnd::Weak : WalkEnd::Done;
+			const bool cutOff = inside || zone == kSendoffSpring;
+			return weak() && !healing_ && nurse_ && !cutOff ? WalkEnd::Weak : WalkEnd::Done;
 		}
 		const bool running = busy();
 		still = running ? 0 : still;

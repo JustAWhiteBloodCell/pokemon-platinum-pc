@@ -923,10 +923,104 @@ goal var 0x4055 7  # the boulders of 579 into the holes of 580
 	go l 2 d 3 l 9 u 1 l 16 d 1 l 2 u 1  # to zone 580 at 12 31
 	go r 13 d 1 r 1 d 1 r 1 d 6  # to zone 580 at 29 41
 goal var 0x4055 10  # Cyrus
+	again heal
+	again to 354
+	again to 207
+	again at 6 5 r  # Surf over the pool
+	again press
+	again at 27 10 u  # up the cliff behind it
+	again press
+	again to 208
+	again at 14 44 d  # the boulder in the hall's narrow passage, past its side way
+	again press
+	again at 14 44 d
+	again at 14 45 d
+	again at 14 46 d
+	again at 14 47 d
+	again at 14 48 d
+	again at 11 25
+	again at 7 24 u
+	again to 209
+	again to 211
+	again at 31 23 u  # up the cliff
+	again press
+	again way 211 212 11 18 u  # the west door: the other one's hall goes only to its water
+	again to 212
+	again at 7 17 u  # up the cliff
+	again press
+	again to 210
+	again at 45 18 d  # down one cliff and along the next
+	again press
+	again at 45 22 l
+	again press
+	again to 213
+	again to 214
+	again to 215
+	again to 221
+	again talk 0  # back into the Distortion World, whose holes stay filled
+	again go l 9 d 2 l 4 d 6  # to zone 574 at 40 19
+	again go l 4 d 1 l 7 d 1 l 6 r 9 d 1 r 3 u 2 r 10 u 2 r 2  # to zone 575 at 18 45
+	again go u 9 l 3 u 7 r 7 d 1 r 8 d 2 r 2 d 2 l 2 u 7 l 2 u 2 r 4  # to zone 576 at 18 10
+	again go d 14 r 7 u 14 r 8 d 7 r 3 d 2 r 4 d 1 r 3 u 2  # to zone 579 at 39 9
+	again go d 2 l 2 u 4 l 4 d 5 r 2 d 5 r 3 d 5 l 2 d 4  # to zone 580 at 31 29
+	again go d 4 l 2 d 11  # to zone 581 at 11 54
 	go d 5  # to zone 581 at 11 54
 	go u 8  # to zone 581 at 11 44
 	go u 1  # to zone 581 at 15 36
 goal var 0x4055 14  # Giratina, won, caught or run from
+	again heal
+	again to 354
+	again to 207
+	again at 6 5 r  # Surf over the pool
+	again press
+	again at 27 10 u  # up the cliff behind it
+	again press
+	again to 208
+	again at 14 44 d  # the boulder in the hall's narrow passage, past its side way
+	again press
+	again at 14 44 d
+	again at 14 45 d
+	again at 14 46 d
+	again at 14 47 d
+	again at 14 48 d
+	again at 11 25
+	again at 7 24 u
+	again to 209
+	again to 211
+	again at 31 23 u  # up the cliff
+	again press
+	again way 211 212 11 18 u  # the west door: the other one's hall goes only to its water
+	again to 212
+	again at 7 17 u  # up the cliff
+	again press
+	again to 210
+	again at 45 18 d  # down one cliff and along the next
+	again press
+	again at 45 22 l
+	again press
+	again to 213
+	again to 214
+	again to 215
+	again to 221
+	again talk 0  # back into the Distortion World, whose holes stay filled
+	again go l 9 d 2 l 4 d 6  # to zone 574 at 40 19
+	again go l 4 d 1 l 7 d 1 l 6 r 9 d 1 r 3 u 2 r 10 u 2 r 2  # to zone 575 at 18 45
+	again go u 9 l 3 u 7 r 7 d 1 r 8 d 2 r 2 d 2 l 2 u 7 l 2 u 2 r 4  # to zone 576 at 18 10
+	again go d 14 r 7 u 14 r 8 d 7 r 3 d 2 r 4 d 1 r 3 u 2  # to zone 579 at 39 9
+	again go d 2 l 2 u 4 l 4 d 5 r 2 d 5 r 3 d 5 l 2 d 4  # to zone 580 at 31 29
+	again go d 4 l 2 d 11  # to zone 581 at 11 54
+	again go u 16 r 4 u 9  # to zone 582 at 15 25
+	again go u 1  # one by one, as he may be met on any of them
+	again go u 1
+	again go u 1
+	again go u 1
+	again go u 1
+	again go u 1
+	again go u 1
+	again go u 1
+	again go u 1
+	again go u 1
+	again go u 1
 	go u 9  # to zone 582 at 15 25
 	go u 1  # to zone 582 at 15 24
 	go u 3  # to zone 582 at 15 17
@@ -935,3 +1029,101 @@ goal var 0x4055 14  # Giratina, won, caught or run from
 goal zone 267  # the way out stands in its place
 	at 15 14 u
 	press
+
+stretch  # Route 222, Sunyshore City and its gym
+goal zone 341  # out of Sendoff Spring, over its lake
+	way 341 380 736 707 l  # its path comes out on Route 214
+	at 32 18 d
+	press
+	go d 12 l 2 d 6
+	at 32 40 d  # down the cliff
+	press
+	to 341
+goal
+	nurse 134 8 6 u
+	heal
+goal var 0x4112 1  # the professor in Sandgem Town: the road to Sunyshore opens
+	to 418
+	to 422
+goal  # back by Eterna City, as Route 207's slope wants the Bicycle from above
+	to 418
+	to 343
+	to 3
+	to 346
+	to 347
+	to 349
+	to 65
+	to 69
+	at 8 6 u
+	press
+goal
+	nurse 69 8 6 u
+	to 65
+	ride
+	to 353
+	to 207
+	to 354
+	to 86
+	to 101
+	at 8 6 u
+	press
+goal
+	nurse 101 8 6 u
+	to 86
+	to 356
+	to 433
+	to 362
+	to 382
+	to 149
+	to 132
+	to 134
+	at 8 6 u
+	press
+goal zone 150
+	nurse 134 8 6 u
+	heal
+	to 380
+	to 336
+	to 395
+	to 398
+	to 150
+goal
+	to 151
+	at 8 6 u
+	press
+goal flag 0x162  # the gym's leader, up the lighthouse
+	nurse 151 8 6 u
+	grass 395 745 777 l
+	to 150
+	talk 18
+	at 886 791 u  # the lift goes up at once
+	talk 2
+goal zone 154
+	heal
+	to 150
+	talk 18  # before the gym's door again, to let the player in
+	to 154
+goal badge 7  # Sunyshore's gym: the buttons that turn its walkways, each step off one to press it again
+	to 154
+	at 13 8
+	at 3 8
+	at 8 5
+	at 8 3
+	to 155
+	at 6 13
+	at 5 13
+	at 6 13
+	at 6 12
+	at 6 13
+	at 3 3
+	at 6 3
+	to 156
+	at 16 18
+	at 16 19
+	at 16 18
+	at 16 13
+	at 16 14
+	at 16 13
+	at 16 12
+	at 16 13
+	talk 0

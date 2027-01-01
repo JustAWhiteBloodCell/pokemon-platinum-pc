@@ -17,6 +17,7 @@ namespace pt::apps {
 struct StoryWord {
 	std::size_t kind = 0;
 	std::vector<std::int32_t> numbers;
+	bool again = false;  // an order only for the way back after a lost battle
 };
 
 struct StoryGoal {
