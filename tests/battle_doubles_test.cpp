@@ -703,7 +703,7 @@ void multis() {
 int main() {
 	sorting();
 	battleKinds();
-	perishDoubles(), bondDoubles(), assuranceDoubles(), wildFieldChoice(), keptOffRetargets(), brickBreakDoubles();
+	perishDoubles(), bondDoubles(), assuranceDoubles(), wildFieldChoice(), keptOffRetargets(), brickBreakDoubles(), teeterDance();
 	passes();
 	leaving();
 	openings();

@@ -55,6 +55,7 @@ void metronome();
 void metronomeUnderGravity();
 void aiFourTimesStatus();
 void perishDoubles();
+void teeterDance();
 void brickBreakDoubles();
 void keptOffRetargets();
 void bondDoubles();

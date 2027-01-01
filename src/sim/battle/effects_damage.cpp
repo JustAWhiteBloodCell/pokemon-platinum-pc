@@ -564,9 +564,8 @@ Result<void> playCounter(Context &c) {
 
 // Sleep, Thunder Wave and confusion (battle.md, Sleep; Paralysis; Confusion): one accuracy draw, the status if it
 // takes, a pass when it took.
-Result<void> playStatus(Context &c) {
+Result<void> statusAt(Context &c, std::uint8_t target) {
 	BattleState &s = c.state;
-	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
 	Battler &foe = s.battlers[target];
 	Action a = actionOf(c, target);
 	auto hit = aimHits(c, target, c.move);
@@ -610,7 +609,32 @@ Result<void> playStatus(Context &c) {
 		}
 	}
 	c.turn.actions.push_back(a);
-	pass(s);
+	return {};
+}
+
+Result<void> playStatus(Context &c) {
+	if (auto r = statusAt(c, aimAt(c.state, c.who, c.choice.target)); !r) {
+		return r;
+	}
+	pass(c.state);
+	return {};
+}
+
+// Teeter Dance (battle-moves-2.md, Teeter Dance): Confuse Ray at every other battler, the partner too, in the turn's order.
+Result<void> playTeeterDance(Context &c) {
+	Move each = c.move;
+	each.effect = raw(Effect::Confuse);
+	Context one{.state = c.state, .who = c.who, .choice = c.choice, .move = each, .data = c.data,
+	            .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
+	            .previous = c.previous};
+	for (const std::uint8_t target : c.speedOrder) {
+		if (reaches(c.state, c.who, target, c.move)) {
+			if (auto r = statusAt(one, target); !r) {
+				return r;
+			}
+		}
+	}
+	pass(c.state);
 	return {};
 }
 

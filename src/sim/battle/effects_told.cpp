@@ -16,9 +16,10 @@ struct Giver {
 	Effect effect;
 	Ailment ailment;
 };
-constexpr std::array<Giver, 6> kGivers{{{Effect::PutToSleep, Ailment::Sleep}, {Effect::Paralyse, Ailment::Paralysis},
+constexpr std::array<Giver, 7> kGivers{{{Effect::PutToSleep, Ailment::Sleep}, {Effect::Paralyse, Ailment::Paralysis},
                                         {Effect::Poison, Ailment::Poison}, {Effect::Toxic, Ailment::BadPoison},
-                                        {Effect::WillOWisp, Ailment::Burn}, {Effect::Confuse, Ailment::Confusion}}};
+                                        {Effect::WillOWisp, Ailment::Burn}, {Effect::Confuse, Ailment::Confusion},
+                                        {Effect::TeeterDance, Ailment::Confusion}}};
 
 // The moves whose user must lack HP, or they say so (battle-view.md, Statuses and failures).
 constexpr std::array kHealers{Effect::Recover, Effect::MorningSun, Effect::Roost, Effect::Rest};

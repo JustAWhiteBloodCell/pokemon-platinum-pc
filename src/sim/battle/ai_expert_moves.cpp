@@ -1,4 +1,5 @@
 // Trainer AI: flag 2's blocks for single moves (battle-moves.md: Lucky Chant; Flail and Reversal; Heal Bell;
+// Superpower; Facade;
 // battle-moves-2.md: Miracle Eye; Foresight; Worry Seed; Mirror Move).
 
 #include "sim/battle/ai_internal.h"
@@ -214,11 +215,44 @@ Result<void> scoreHealBell(Scoring &c, std::size_t s) {
 	return {};
 }
 
+// Flag 2's Superpower (battle-moves-2.md, Superpower): -1 at a target that resists it, with the AI's attack lowered, at 60%
+// or more of its own HP when the target moves first, or above 40% when it does not. At equal speeds the order test draws
+// once and reads the AI first.
+constexpr std::uint32_t kPowerFirstHp = 60, kPowerSecondHp = 40;
+constexpr int kPowerChange = -1;
+void scoreSuperpower(Scoring &c, std::size_t s, const Move &m) {
+	if (boostedScore(c, m) <= kHalfScore || c.self.stages[Attack] < kNeutralStage) {
+		c.score[s] += kPowerChange;
+		return;
+	}
+	const auto targetSpeed = aiSpeed(c.target, c.winds[1]), selfSpeed = aiSpeed(c.self, c.winds[0]);
+	if (targetSpeed == selfSpeed) {
+		c.rng.next();
+	}
+	const std::uint32_t own = hpPercent(c.self);
+	if (targetSpeed > selfSpeed ? own >= kPowerFirstHp : own > kPowerSecondHp) {
+		c.score[s] += kPowerChange;
+	}
+}
+
+// Flag 2's Facade (battle-moves-2.md, Facade): +1 at a target that is poisoned, burned or paralysed; the AI's own status is
+// not read.
+constexpr int kFacadeFavour = 1;
+void scoreFacade(Scoring &c, std::size_t s) {
+	c.score[s] += (c.target.status & kFacadeStatuses) != 0 ? kFacadeFavour : 0;
+}
+
 }  // namespace
 
 Result<void> scoreMoveBlocks(Scoring &c, std::size_t s, const Move &m) {
 	if (m.effect == Effect::DreamEater) {
 		scoreDreamEater(c, s, m);
+	}
+	if (m.effect == Effect::Superpower) {
+		scoreSuperpower(c, s, m);
+	}
+	if (m.effect == Effect::Facade) {
+		scoreFacade(c, s);
 	}
 	if (m.effect == Effect::Paralyse) {
 		scoreParalyse(c, s);

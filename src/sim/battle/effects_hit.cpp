@@ -304,14 +304,15 @@ Result<void> halfRecoil(Context &c, std::uint8_t, Action &a) {
 	return recoil(c, a, kRecoilHalfShare);
 }
 
-// Close Combat: the user's defence, then its special defence, one stage down with no draw, also when the target
-// faints; a stage at its floor stays (battle-moves.md, Close Combat).
-Result<void> lowerOwnDefences(Context &c, std::uint8_t, Action &a) {
+// Close Combat's defence, then special defence, and Superpower's attack, then defence, of the user's own: one stage down
+// with no draw, also when the target faints; a stage at its floor stays (battle-moves.md, Close Combat; battle-moves-2.md, Superpower).
+Result<void> lowerOwnTwo(Context &c, std::uint8_t, Action &a) {
 	Battler &self = c.state.battlers[c.who];
 	if (self.ability == Ability::Simple) {
-		return fail("battle: Close Combat with Simple is not measured");
+		return fail(std::format("battle: move {} with Simple is not measured", c.id));
 	}
-	for (const Stage stage : {Defence, SpDefence}) {
+	const bool power = c.move.effect == Effect::Superpower;
+	for (const Stage stage : {power ? Attack : Defence, power ? Defence : SpDefence}) {
 		moveStage(c.state, a, c.who, stage, -1);
 	}
 	return {};
@@ -371,7 +372,7 @@ Result<void> struggleCost(Context &c, std::uint8_t, Action &a) {
 	return {};
 }
 
-const std::array<std::pair<Effect, AfterHit>, 11> kAfterHits{{
+const std::array<std::pair<Effect, AfterHit>, 12> kAfterHits{{
 	{Effect::Struggle, struggleCost},
 	{Effect::RapidSpin, spinAfter},
 	{Effect::WakeUpSlap, wakeAfter},
@@ -381,7 +382,8 @@ const std::array<std::pair<Effect, AfterHit>, 11> kAfterHits{{
 	{Effect::RecoilThird, thirdRecoil},
 	{Effect::FlareBlitz, thirdRecoil},  // battle-moves-2.md, Flare Blitz and Head Smash
 	{Effect::HeadSmash, halfRecoil},
-	{Effect::LowerOwnDefences, lowerOwnDefences},
+	{Effect::LowerOwnDefences, lowerOwnTwo},
+	{Effect::Superpower, lowerOwnTwo},
 	{Effect::HammerArm, lowerOwnSpeed},
 }};
 

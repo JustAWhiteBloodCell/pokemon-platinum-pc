@@ -40,7 +40,7 @@ constexpr std::array kChantFlagsOnly{Effect::LockOn,
 // flag 3 draws for them (battle.md: Minimize; Wake-Up Slap; Feint; battle-moves.md, Rest; Attract; Destiny Bond).
 constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond,
                                      Effect::Roost, Effect::Acupressure,
-                                     Effect::Splash, Effect::Charge, Effect::Encore,
+                                     Effect::Charge, Effect::Encore,
                                      Effect::Thief,
                                      Effect::Assist,
                                      Effect::Return,
@@ -69,7 +69,7 @@ constexpr std::uint32_t kKnockOutFlags = aiFlag::kChantFlags | aiFlag::mask(aiFl
                                          aiFlag::mask(aiFlag::Bit::Flag4);
 constexpr std::uint16_t kGuillotine = 12;
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 105> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 109> kMeasuredFlags{{
 	{Effect::Substitute, kMagnitudeFlags},  // battle-moves-3.md, Substitute
 	{Effect::DreamEater, kMagnitudeFlags},  // battle-moves-2.md, Dream Eater
 	{Effect::HealBell, kMagnitudeFlags},  // battle-doubles.md, Heal Bell: no block under flags 0, 1, 2 and 7
@@ -120,6 +120,10 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 105> kMeasuredFlags{{
 	{Effect::Dive, aiFlag::kChantFlags},  // battle-moves-2.md, Dive: flag 2's block not read
 	{Effect::Toxic, kMagnitudeFlags},      // battle-moves.md, Toxic
 	{Effect::LeechSeed, kMagnitudeFlags},  // battle-moves.md, Leech Seed
+	{Effect::Splash, kMagnitudeFlags},     // battle-moves-2.md, Superpower: no line in flag 2
+	{Effect::Superpower, kMagnitudeFlags},  // battle-moves-2.md, Superpower
+	{Effect::Facade, kMagnitudeFlags},      // battle-moves-2.md, Facade
+	{Effect::TeeterDance, kMagnitudeFlags},  // battle-moves-2.md, Teeter Dance: no block
 	{Effect::LowerOwnDefences, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // Close Combat
 	{Effect::HammerArm, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Hammer Arm
 	{Effect::PowerSwap, kMagnitudeFlags},  // battle-moves.md, Power Swap and Guard Swap
@@ -192,7 +196,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 105> kMeasuredFlags{{
 constexpr std::array kGuardUnmeasured{Effect::PutToSleep, Effect::Paralyse, Effect::Poison, Effect::Toxic,
                                       Effect::Yawn};
 // The status moves the AI is measured with (battle.md, The enemy's choice).
-constexpr std::array kStatusMeasured{Effect::Substitute, Effect::HealBell, Effect::Attract, Effect::DestinyBond, Effect::Confuse, Effect::Swagger, Effect::PutToSleep, Effect::Paralyse,
+constexpr std::array kStatusMeasured{Effect::TeeterDance, Effect::Substitute, Effect::HealBell, Effect::Attract, Effect::DestinyBond, Effect::Confuse, Effect::Swagger, Effect::PutToSleep, Effect::Paralyse,
                                      Effect::Bide, Effect::SuperFang, Effect::Wish, Effect::LuckyChant, Effect::LockOn, Effect::Teleport,
                                      Effect::Embargo, Effect::Foresight, Effect::MeanLook, Effect::Haze,
                                      Effect::Imprison, Effect::MiracleEye, Effect::Conversion2,

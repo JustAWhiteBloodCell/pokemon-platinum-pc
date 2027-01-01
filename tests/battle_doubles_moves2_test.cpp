@@ -717,3 +717,18 @@ void brickBreakDoubles() {
 	}
 	PT_CHECK(left[0] == left[1] && left[0] < 999);
 }
+
+// Teeter Dance (battle-moves-2.md, Teeter Dance): every other battler is confused, the partner too, but the one with Own Tempo.
+void teeterDance() {
+	Data d = data();
+	constexpr std::uint16_t kTeeter = 92;
+	d.moves[kTeeter] = mv(raw(Effect::TeeterDance), raw(MoveKind::Status), 0, raw(Target::AllOthers));
+	BattleState s = four(40, 30, 20, 10, 0x51F2);
+	s.battlers[0].moves[0] = kTeeter;
+	s.battlers[3].ability = raw(Ability::OwnTempo);
+	Turn turn;
+	PT_CHECK(act(s, 0, Choice{0, 1}, d, {0, 1, 2, 3}, turn));
+	const auto confused = [&](std::size_t b) { return (s.battlers[b].condition & kConfusionTurns) != 0; };
+	PT_CHECK(!confused(0) && confused(1) && confused(2) && !confused(3));
+	PT_CHECK(turn.actions.size() == 3 && turn.actions.back().has == Ailment::Confusion);
+}

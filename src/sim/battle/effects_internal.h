@@ -150,6 +150,7 @@ Result<void> playBeatUp(Context &c);
 Result<void> playFixed(Context &c);
 Result<void> playCounter(Context &c);
 Result<void> playStatus(Context &c);
+Result<void> playTeeterDance(Context &c);
 Result<bool> captivates(const Context &c, const Battler &foe);
 Result<bool> passesGate(const Context &c, const Battler &foe);
 Result<void> changeStats(Context &c, const StatChange change);

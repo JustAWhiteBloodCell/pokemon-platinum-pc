@@ -2158,6 +2158,17 @@ SPEAR_BRICKS = {"theirs": {**moves(0, REFLECT, REFLECT), **moves(1, BRICK, 33), 
 CASES.update({f"spear-brick-{name}-{k}": Case((0x77800000 + 0x2E6F7B1 * k + 0x51F2B3 * i) & 0xFFFFFFFF, 4, {**edits, **{
 	(b, f): u16(900) for b in range(4) for f in (HP, MAX_HP)}}, multi=True, fight=(619, 528, 407), whole_hp=True, full_level=True)
 	for i, (name, edits) in enumerate(SPEAR_BRICKS.items()) for k in range(4)})
+# Teeter Dance (298; battle-moves-2.md, Teeter Dance) at every other battler: by battler 0, by foe 1, with a partner that has Own Tempo, and a
+# foe down. Facade (263) and Superpower (276) by both of the player's, battler 0 burned.
+TEETER, OWN_TEMPO, CALM_FOES = 298, 20, {**moves(1, 150, 150), **moves(3, 150, 150)}
+DANCES = {
+	"mine": {**moves(0, TEETER, TEETER), **moves(2, 33, 33), **PLAIN_FOES}, "theirs": {**PLAYER, **moves(1, TEETER, 33), **moves(3, 33, 33)},
+	"tempo": {**moves(0, TEETER, TEETER), **moves(2, 33, 33), **PLAIN_FOES, (2, ABILITY): bytes([OWN_TEMPO])},
+	"down": {**moves(0, TEETER, TEETER), **moves(2, 98, 98), **CALM_FOES, (3, HP): u16(1)}}
+CASES.update({f"teeter-{name}-{k}": Case((0x76C80000 + 0x2E6F7B1 * k + 0x51F2B3 * i) & 0xFFFFFFFF, 4, {**LONG, **LOW, **edits})
+              for i, (name, edits) in enumerate(DANCES.items()) for k in range(3)})
+CASES.update({f"late-hits-{k}": Case((0x76C90000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 4, {
+	**LONG, **LOW, **moves(0, 263, 263), **moves(2, 276, 276), **CALM_FOES, (0, STATUS): bytes([0x10, 0, 0, 0])}) for k in range(3)})
 
 
 def run_case(rom: str, name: str, out: Path) -> None:

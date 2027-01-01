@@ -78,6 +78,12 @@ Result<std::uint16_t> brinePower(const Context &c, const Move &m, std::uint8_t t
 	return static_cast<std::uint16_t>(low ? m.power * kBrineTenths / kTenths : m.power);
 }
 
+// Facade's power: doubled with its user poisoned, burned or paralysed (battle-moves-2.md, Facade).
+Result<std::uint16_t> facadePower(const Context &c, const Move &m, std::uint8_t) {
+	const bool ill = (c.state.battlers[c.who].status & kFacadeStatuses) != 0;
+	return static_cast<std::uint16_t>(ill ? 2 * m.power : m.power);
+}
+
 // Surf's and Whirlpool's power: doubled at a battler under water (battle-moves-2.md, Dive).
 Result<std::uint16_t> surfPower(const Context &c, const Move &m, std::uint8_t target) {
 	const bool down = underwater(c.state.battlers[target], c.data);
@@ -146,7 +152,7 @@ Result<std::uint16_t> punishmentPower(const Context &c, const Move &, std::uint8
 
 // The moves whose power is worked out at their use.
 using PowerHook = Result<std::uint16_t> (*)(const Context &, const Move &, std::uint8_t target);
-constexpr std::array<std::pair<Effect, PowerHook>, 19> kPowerHooks{{
+constexpr std::array<std::pair<Effect, PowerHook>, 20> kPowerHooks{{
 	{Effect::Surf, surfPower},
 	{Effect::Spout, spoutPower},
 	{Effect::Punishment, punishmentPower},
@@ -158,6 +164,7 @@ constexpr std::array<std::pair<Effect, PowerHook>, 19> kPowerHooks{{
 	{Effect::Payback, paybackPower},
 	{Effect::Assurance, assurancePower},
 	{Effect::Brine, brinePower},
+	{Effect::Facade, facadePower},
 	{Effect::WringOut, wringPower},
 	{Effect::Return, friendshipPower},
 	{Effect::Frustration, friendshipPower},

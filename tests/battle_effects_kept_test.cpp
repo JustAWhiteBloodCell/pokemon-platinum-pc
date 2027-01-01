@@ -341,9 +341,55 @@ void captivateGuessed() {
 	PT_CHECK(draws({}) == draws(Ability::MoldBreaker) + 1);
 }
 
+// Facade (battle-moves-2.md, Facade): about twice the damage with its user poisoned, badly or not;
+// under flag 2 the AI adds 1 at a target with such a status, not for its own.
+void facades() {
+	Data d = data();
+	d.moves[kTried] = mv(Effect::Facade, 0, 70, raw(Type::Normal), 100);
+	const auto lost = [&](std::uint32_t status) {
+		BattleState s = wild(3);
+		s.battlers[0].moves = {kTried, 0, 0, 0};
+		s.battlers[0].status = status;
+		s.battlers[1].moves = {45, 0, 0, 0};
+		s.battlers[1].hp = s.battlers[1].maxHp = 900;
+		Turn turn;
+		PT_CHECK(act(s, 0, Choice{0, 1}, d, {0, 1, 2, 3}, turn).has_value());
+		return 900 - s.battlers[1].hp;
+	};
+	const int plain = lost(0);
+	PT_CHECK(plain > 0 && lost(kPoisoned) > plain + plain / 2 && lost(kBadlyPoisoned) > plain + plain / 2);
+	const auto score = [&](std::uint32_t own, std::uint32_t theirs) {
+		BattleState s = wild(3);
+		s.battlers[1].moves = {kTried, 0, 0, 0};
+		s.battlers[1].status = own;
+		s.battlers[0].status = theirs;
+		sim::Lcg rng{7};
+		const auto r = scoreMoves(rng, s.battlers[1], s.battlers[0], aiFlag::mask(aiFlag::Bit::Expert), 1, d, nullptr, nullptr, {});
+		PT_CHECK(r.has_value());
+		return r ? (*r)[0] : 0;
+	};
+	PT_CHECK(score(0, kBurned) == score(0, 0) + 1 && score(kPoisoned, 0) == score(0, 0));
+}
+
+// Superpower (battle-moves-2.md, Superpower): the user's attack and defence one stage down after the hit.
+void superpower() {
+	Data d = data();
+	d.moves[kTried] = mv(Effect::Superpower, 0, 120, raw(Type::Normal), 100);
+	BattleState s = wild(3);
+	s.battlers[0].moves = {kTried, 0, 0, 0};
+	s.battlers[0].stages[Defence] = 0;
+	Turn turn;
+	PT_CHECK(act(s, 0, Choice{0, 1}, d, {0, 1, 2, 3}, turn).has_value());
+	PT_CHECK(!turn.actions.empty() && turn.actions.back().hit);
+	PT_CHECK(s.battlers[0].stages[Attack] == kNeutralStage - 1 && s.battlers[0].stages[Defence] == 0 &&
+	         s.battlers[0].stages[SpDefence] == kNeutralStage);
+}
+
 }  // namespace
 
 void keptOffAndKindled() {
+	facades();
+	superpower();
 	captivateGuessed();
 	uproars();
 	criticals();

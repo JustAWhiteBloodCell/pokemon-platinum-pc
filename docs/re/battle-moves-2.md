@@ -1037,3 +1037,62 @@ equal speeds the order test draws once and takes the second branch (battle-moves
 
 **Not measured:** the other raises under flag 2 (Attack or Special Attack two stages and more, Special Defence one
 stage, accuracy, evasion, and moves that raise more than one stat), which the engine refuses.
+
+## Facade
+
+**Effect 169** (Facade 263, Normal, physical, power 70, accuracy 100) is plain damage with the usual draws. Source for this
+and the next three: `~/pt-explainer/out/ai-effects-after-league.txt`.
+
+| Rule | Value |
+|---|---|
+| Its user poisoned, badly poisoned, burned or paralysed | power 140 |
+| Its user burned | the burn still halves the damage, unless it has Guts |
+| The AI's flag 2 | +1 at a target that is poisoned, badly poisoned, burned or paralysed; the AI's own status is not read |
+
+`confirmed`: `battle_turns.py`'s `facade-` cases (the player's with each status, and burned with Guts; the trainer's beside
+Tackle under flags 0x01 and 0x07) and `facadeidle-` cases (the trainer's beside Splash, which ties with it, under 0x07):
+75 cases, 243 of 243 turns the same; `battle_doubles.py`'s `late-hits-` cases, by a burned battler 0: 3 cases, 12 of 12.
+At 70 always, 440 of the 492 turns of this section's first cases, Superpower's and Teeter Dance's are the same; without
+flag 2's +1, 11 of the 72 `facadeidle-` turns differ and 20 more are not reached.
+
+## Superpower
+
+**Effect 182** (Superpower 276, Fighting, physical, power 120, accuracy 100) is plain damage with the usual draws. After the
+hit its user's Attack and then its Defence go one stage down, with no draw; one at its floor stays.
+
+The AI rates no damage for it, as for Sucker Punch, so it is never the strongest move. Its flag 2, the first line that holds:
+
+| State | Score |
+|---|---|
+| The target resists it or is immune | -1 |
+| The AI's Attack is below its neutral stage | -1 |
+| The target moves first | -1 with the AI's HP at 60% or more |
+| The AI moves first | -1 with the AI's HP above 40% |
+
+At equal speeds the order test draws once and reads the AI first.
+
+`confirmed`: `battle_turns.py`'s `superpower-` cases (the player's, also from a floor of either stage; the trainer's beside
+Tackle) and `superidle-` cases (beside Splash, at 200, 120, 118, 82 and 80 of 200 HP, slower, as fast and faster than the
+player; its Attack lowered or raised; at a Ghost and at a Flying type): 93 cases, 317 of 317 turns the same.
+
+| Engine changed | `superidle-` turns the same, of 152 |
+|---|---|
+| no stage lowered | 120 |
+| no -1 at a target that resists it | 144 |
+| no -1 with its Attack lowered | 129 |
+| the 40% line whoever moves first | 142 |
+
+With its damage rated, 31 of the turns beside Tackle differ.
+
+Splash has no line in flag 2 (the same cases).
+
+## Teeter Dance
+
+**Effect 199** (Teeter Dance 298, Normal, status, accuracy 100) is Confuse Ray at every other battler, the partner too, in the
+turn's order: for each its accuracy draw and, when it takes, the draw of the confusion's length. Own Tempo, Safeguard, a
+substitute and a confusion already there keep it off one target, not the others. The AI's flags 0, 1 and 2 have no line for
+it, not even at a target already confused.
+
+`confirmed`: `battle_turns.py`'s `teeter-` cases (at a plain foe, Own Tempo, one confused, Safeguard and a substitute; the
+trainer's beside Tackle under flags 0x01 and 0x07): 39 cases, 156 of 156 turns the same; `battle_doubles.py`'s `teeter-`
+cases (by battler 0, by foe 1, a partner with Own Tempo, a foe down): 12 cases, 48 of 48. With the partner spared, 16.

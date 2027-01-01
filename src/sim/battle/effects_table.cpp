@@ -30,6 +30,7 @@ const Family kFixedFamily{.handler = playFixed, .chosen = true, .aimed = true};
 const Family kOneHitFamily{.handler = playOneHit, .chosen = true, .aimed = true};
 // Counter and Mirror Coat pick their own target (battle-moves.md, Counter and Mirror Coat).
 const Family kCounterFamily{.handler = playCounter, .varies = true, .aimed = true};
+const Family kTeeterFamily{.handler = playTeeterDance, .allOthers = true, .aimed = true};
 const Family kStatusFamily{.handler = playStatus, .chosen = true, .aimed = true};
 const Family kStatFamily{.handler = playStat, .chosen = true, .bothFoes = true, .user = true, .aimed = true};
 const Family kBideFamily{.handler = playBide, .user = true};
@@ -122,7 +123,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 215> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 218> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::Thief, &kThiefFamily},  // battle-moves-2.md, Thief and Covet
 	{Effect::PriorityDamage, &kDamageFamily},
@@ -136,6 +137,8 @@ const std::array<std::pair<Effect, const Family *>, 215> kFamilies{{
 	{Effect::HeadSmash, &kDamageFamily},
 	{Effect::Surf, &kDamageFamily},  // battle-moves.md, Surf
 	{Effect::LowerOwnDefences, &kDamageFamily},
+	{Effect::Superpower, &kDamageFamily},
+	{Effect::Facade, &kDamageFamily},
 	{Effect::HammerArm, &kDamageFamily},  // battle-moves.md, Hammer Arm
 	{Effect::CrashOnMiss, &kDamageFamily},
 	{Effect::Pursuit, &kDamageFamily},
@@ -187,6 +190,7 @@ const std::array<std::pair<Effect, const Family *>, 215> kFamilies{{
 	{Effect::PutToSleep, &kStatusFamily},
 	{Effect::Paralyse, &kStatusFamily},
 	{Effect::Confuse, &kStatusFamily},
+	{Effect::TeeterDance, &kTeeterFamily},
 	{Effect::RaiseAttack, &kStatFamily},
 	{Effect::RaiseDefence, &kStatFamily},
 	{Effect::RaiseSpAttack, &kStatFamily},

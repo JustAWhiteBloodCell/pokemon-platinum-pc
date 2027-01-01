@@ -220,6 +220,9 @@ enum class Effect : std::uint16_t {
 	Surf = 257,        // every other battler, the partner too; double power at a diver
 	RecoilThird = 198,       // Brave Bird: a third of the HP lost back
 	MetalBurst = 227,  // 15/10 of the last hit the user took this turn, at its dealer
+	Superpower = 182,        // the user's attack, then defence, one stage down
+	Facade = 169,            // double power with the user poisoned, burned or paralysed
+	TeeterDance = 199,       // every other battler confused
 	LowerOwnDefences = 229,  // Close Combat: the user's defence, then special defence, one stage down
 	Struggle = 254,
 	FireFang = 273,
@@ -403,6 +406,7 @@ inline constexpr std::uint32_t kRestSleep = 3;  // Rest's sleep counter: asleep 
 // Badly poisoned (battle-moves.md, Toxic): the bit, and the counter in bits 8-11 that rises by 1 to 15 at
 // each turn's end. A switch-out or the battle's end keeps the bit and clears the counter.
 inline constexpr std::uint32_t kBadlyPoisoned = 0x80, kToxicCounter = 0x0F00, kToxicStep = 0x100, kToxicMost = 15;
+inline constexpr std::uint32_t kFacadeStatuses = kPoisoned | kBurned | kParalysed | kBadlyPoisoned;  // battle-moves-2.md, Facade
 inline constexpr std::uint32_t kToxicShift = 8;
 // The condition word, battler +0x70 (battle.md, Battlers): confusion, Bide's turns and lock, a hold, Defense Curl.
 inline constexpr std::uint32_t kConfusionTurns = 0x7, kBideTurn = 0x100, kBideTurns = 0x300, kBideLock = 0x1000;
