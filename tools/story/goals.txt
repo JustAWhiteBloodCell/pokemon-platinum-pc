@@ -851,3 +851,50 @@ goal  # out by the other side: the pad there comes out beside the street's door
 	way 305 132 42 22 d
 	to 132
 	heal
+
+stretch  # up Mt. Coronet to Spear Pillar
+goal
+	to 101
+	at 8 6 u
+	press
+goal var 0x4098 3  # in one: no way back to a nurse, and a lost battle starts from there
+	nurse 101 8 6 u
+	grass 354 435 725 u
+	push 210 213 36 17 l  # the boulder in the gap
+	push 210 213 35 17 l
+	heal
+	to 354
+	to 207
+	at 6 5 r  # Surf over the pool
+	press
+	at 27 10 u  # up the cliff behind it
+	press
+	to 208
+	at 14 44 d  # the boulder in the hall's narrow passage, past its side way
+	press
+	at 14 44 d
+	at 14 45 d
+	at 14 46 d
+	at 14 47 d
+	at 14 48 d
+	at 11 25
+	at 7 24 u
+	to 209
+	to 211
+	at 31 23 u  # up the cliff
+	press
+	way 211 212 11 18 u  # the west door: the other one's hall goes only to its water
+	to 212
+	at 7 17 u  # up the cliff
+	press
+	to 210
+	at 45 18 d  # down one cliff and along the next
+	press
+	at 45 22 l
+	press
+	to 213
+	to 214
+	to 215
+	to 220
+	at 31 48
+	at 31 32
