@@ -109,6 +109,14 @@ def board(repo):
     return lines or ["nothing is held"]
 
 
+def brief(repo):
+    """One line for the hook, which runs at every prompt: who holds what, by branch, without goals or shared files."""
+    held = {}
+    for name, claim in repo.held().items():
+        held.setdefault(claim["owner"], []).append(name)
+    return "; ".join(f"{'you' if owner == repo.me else owner}: {' '.join(sorted(names))}" for owner, names in sorted(held.items())) or "nothing"
+
+
 def take(repo, name, goal):
     capabilities = repo.capabilities()
     if not repo.me:
@@ -229,8 +237,9 @@ def hook(kind):
             return 0  # a branch from before there were any
         if kind == "board":
             if not repo.alone():
-                print(f"Capabilities held now (you are {repo.me or 'no branch'}; docs/capabilities.md). Before researching, planning or building, "
-                      "take yours with tools/claim.py. If it is held, do not build it under another name: ask the holder.\n" + "\n".join(board(repo)))
+                print(f"Capabilities held now (you are {repo.me or 'no branch'}): {brief(repo)}.\n"
+                      "Before researching, planning or building, take yours with tools/claim.py; if it is held, ask the holder. "
+                      "Goals and shared files: tools/claim.py board. How: docs/capabilities.md.")
             return 0
         problems = guard(repo)
         # Once for each set of problems, not after every command.

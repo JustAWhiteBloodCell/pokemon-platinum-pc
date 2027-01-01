@@ -55,6 +55,11 @@ class ShareTest(unittest.TestCase):
 		self.assertEqual([line.split(":")[0] for line in claim.guard(self.guest_repo)], ["src/field.cpp"])
 		self.assertIn("shared with guest: tools/field_probe.py", claim.board(self.holder_repo)[0])
 
+	def test_the_hook_list_names_holders_and_no_files(self):
+		claim.share(self.holder_repo, "field", "guest", ["tools/field_probe.py"])
+		self.assertEqual(claim.brief(self.guest_repo), "holder: field")
+		self.assertEqual(claim.brief(self.holder_repo), "you: field")
+
 	def test_unshare_takes_it_back(self):
 		claim.share(self.holder_repo, "field", "guest", ["tools/field_*"])
 		claim.unshare(self.holder_repo, "field", "guest")
