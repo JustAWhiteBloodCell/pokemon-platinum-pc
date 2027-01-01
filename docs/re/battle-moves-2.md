@@ -703,11 +703,18 @@ The explainer's reading had a miss break them and a Ghost keep them (`guess`); t
 `confirmed`: the brick-strength cases, the trainer's Brick Break beside Strength under flags 0x07 against the player's
 Reflect: 6 cases, 36 of 36 turns the same; without the term, 10 of 16. Flags 0x01 and 0x07 have no other term for it.
 
-In a double battle with no screen up at the target's side it is plain damage: `confirmed` by Barry's Heracross and
-Floatzel in the barry cases (battle-doubles.md, Multi battles): the turns with it replay the same but for battler 0's
-friendship, which the engine does not raise at a level-up.
+In a double battle it ends both screens of its target's side by the same rules, and a partner's move after it meets none.
+`confirmed`: `battle_doubles.py`'s `brick-` cases (the player's at Reflect or Light Screen, at a Ghost, and missing; the
+foes' at both screens of the player's side) and its `spear-brick-` cases, the Spear Pillar battle with partner 619 against
+trainers 528 and 407 under their own AI: 27 cases, 108 of 108 turns the same.
 
-Not measured, refused: Brick Break at a screen in a double battle.
+| Engine changed, double battles | Turns the same |
+|---|---|
+| the screens left up | 20 |
+| a target it cannot touch keeps them | 102 |
+| a miss ends them too | 102 |
+
+The AI's +1 under flag 2 is `likely` in a double battle: no case shows it.
 
 ## Stat drops by chance
 

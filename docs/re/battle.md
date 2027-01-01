@@ -5,17 +5,17 @@ move effect measured here. ROM, emulator, clock and the two start states: [State
 
 ## Coverage
 
-Counted 2026-12-14 with `PT_RANK_MOVES=1 battle_turn_test`, which also lists each refused move by the trainers it
+Counted 2027-01-01 with `PT_RANK_MOVES=1 battle_turn_test`, which also lists each refused move by the trainers it
 holds up.
 
 | Count | Of | Measure | Source |
 |---|---|---|---|
-| 834 | the 927 trainers | uses only played moves | `battle_turn_test` |
-| 805 | single battles | nothing refused up front (moves, held items, abilities) | `battle_turn_test` |
-| 866 | the 927 trainers | nothing refused up front, with the trainer's items and its AI under its flags too | `pt_story`'s last lines |
-| 508 | the 530 trainers the story meets | the same | `pt_story` |
-| 108 | the story's 124 places | no trainer, wild Pokémon or script command its zones reach that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md); last moved 2026-12-23 (43c81f2e) | `pt_story` |
-| 105 | the story's 124 places | as for 108, without the refusals met only in the zones' scripts; last moved 2026-12-14 (66af9df5), when the first measure was 99, so it is older than the 108 | `pt_story` |
+| 889 | the 927 trainers | uses only played moves | `battle_turn_test` |
+| 859 | single battles | nothing refused up front (moves, held items, abilities) | `battle_turn_test` |
+| 870 | the 927 trainers | nothing refused up front, with the trainer's items and its AI under its flags too | `pt_story`'s last lines |
+| 510 | the 530 trainers the story meets | the same | `pt_story` |
+| 110 | the story's 124 places | no trainer, wild Pokémon or script command its zones reach that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md); last counted 2027-01-01 (108 on 2026-12-23); the 14 left come after the League | `pt_story` |
+| 105 | the story's 124 places | as for 110, without the refusals met only in the zones' scripts; last moved 2026-12-14 (66af9df5), when the first measure was 99, so it is older than the 110 | `pt_story` |
 
 The AI is counted against a plain target (story-order.md), and a partner's or companion's ability guess, whose targets
 are foes with two abilities, for each of its moves.

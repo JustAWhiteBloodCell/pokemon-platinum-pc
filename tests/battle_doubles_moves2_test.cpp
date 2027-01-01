@@ -695,3 +695,25 @@ void keptOffRetargets() {
 	}
 	PT_CHECK(draws[1] == draws[0] + 1);
 }
+
+// Brick Break in a double battle (battle-moves-2.md, Brick Break): it ends both screens of its target's side before the
+// damage, so it hits as with none up, and leaves the user's own side's.
+void brickBreakDoubles() {
+	Data d = data();
+	constexpr std::uint16_t kBrick = 93;
+	constexpr std::uint8_t kTurnsLeft = 3;
+	d.moves[kBrick] = mv(raw(Effect::BrickBreak), raw(MoveKind::Physical), 75, raw(Target::Chosen));
+	std::array<std::uint16_t, 2> left{};
+	for (const bool up : {false, true}) {
+		BattleState s = four(40, 30, 20, 10, 0x51F2);
+		s.battlers[3].hp = s.battlers[3].maxHp = 999;
+		s.battlers[0].moves[0] = kBrick;
+		s.screens[1] = up ? decltype(s.screens)::value_type{kTurnsLeft, kTurnsLeft} : decltype(s.screens)::value_type{};
+		s.screens[0] = {kTurnsLeft, 0};
+		Turn turn;
+		PT_CHECK(act(s, 0, Choice{0, 3}, d, {0, 1, 2, 3}, turn));
+		PT_CHECK(s.screens[1] == decltype(s.screens)::value_type{} && s.screens[0][kReflect] == kTurnsLeft);
+		left[up] = s.battlers[3].hp;
+	}
+	PT_CHECK(left[0] == left[1] && left[0] < 999);
+}

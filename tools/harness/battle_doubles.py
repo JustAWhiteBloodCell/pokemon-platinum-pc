@@ -2140,6 +2140,24 @@ DEAF = {"all": (), "foes": (0, 2), "mine": (1, 3), "one-foe": (0, 2, 3), "one-mi
 CASES.update({f"perish-end-{name}-{k}": Case((0x76A00000 + 0x2E6F7B1 * k + 0x51F2B3 * i) & 0xFFFFFFFF, 5, {
 	**CALM, **moves(2, 195, 45), **{(b, ABILITY): bytes([43]) for b in deaf}, **LOW}, whole_hp=True, idle=9000)
 	for i, (name, deaf) in enumerate(DEAF.items()) for k in range(3)})
+# Brick Break (280) at screens (battle-moves-2.md, Brick Break): the player's battler 0 at what foe 1 puts up, with battler 2's Tackle
+# after it; the foes' at what battlers 0 and 2 put up; at a Ghost; and missing. In the Spear Pillar battle (partner 619, foes 528 and
+# 407) the foes' beside their own AI flags, and the player's beside the partner.
+BRICK, REFLECT, LIGHT, FASTER = 280, 115, 113, lambda b: {(b, SPEED): u16(250)}
+MINE = {**moves(0, BRICK, BRICK), **moves(2, 33, 33), **moves(3, 45, 45), **FASTER(1), (0, SPEED): u16(100)}
+THEIRS = {**moves(0, REFLECT, REFLECT), **moves(2, LIGHT, LIGHT), **moves(1, BRICK, 33), **moves(3, BRICK, 33), **FASTER(0), **FASTER(2)}
+BRICKS = {
+	"mine": {**MINE, **moves(1, REFLECT, REFLECT)}, "both": {**MINE, **moves(1, REFLECT, LIGHT)},
+	"miss": {**MINE, **moves(1, REFLECT, REFLECT), (1, EVASION): bytes([12]), (3, EVASION): bytes([12])},
+	"ghost": {**MINE, **moves(1, REFLECT, REFLECT), **GHOSTLY(1), **GHOSTLY(3)}, "theirs": THEIRS}
+CASES.update({f"brick-{name}-{k}": Case((0x77000000 + 0x2E6F7B1 * k + 0x51F2B3 * i) & 0xFFFFFFFF, 4, {**LONG, **LOW, **edits})
+              for i, (name, edits) in enumerate(BRICKS.items()) for k in range(3)})
+SPEAR_BRICKS = {"theirs": {**moves(0, REFLECT, REFLECT), **moves(1, BRICK, 33), **moves(3, BRICK, 33), **FASTER(0)},
+                "mine": {**moves(0, BRICK, BRICK), **moves(1, REFLECT, 33), **moves(3, LIGHT, 33), **FASTER(1), **FASTER(3)},
+                "partner": {**moves(0, REFLECT, LIGHT), **moves(2, BRICK, 33), **moves(1, REFLECT, 33), **FASTER(1)}}
+CASES.update({f"spear-brick-{name}-{k}": Case((0x77800000 + 0x2E6F7B1 * k + 0x51F2B3 * i) & 0xFFFFFFFF, 4, {**edits, **{
+	(b, f): u16(900) for b in range(4) for f in (HP, MAX_HP)}}, multi=True, fight=(619, 528, 407), whole_hp=True, full_level=True)
+	for i, (name, edits) in enumerate(SPEAR_BRICKS.items()) for k in range(4)})
 
 
 def run_case(rom: str, name: str, out: Path) -> None:
