@@ -2,9 +2,6 @@
 // on a bridge, and after a save without the zone's map block or with values that do not fit.
 #include <array>
 #include <cstdio>
-#include <cstdlib>
-#include <format>
-#include <fstream>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -86,14 +83,6 @@ bool rides(apps::Game &g) {
 	const bool off = stands(g, 23, 12, kUpstairs);
 	stepAlong(g, -1, 110);
 	return off && stands(g, 7, 12, kUpstairs);
-}
-
-// Written to PT_PLACE_SAVES/name.sav, where that folder is given, for tools/harness/map_block_save.py.
-void keepFile(const char *name, const std::vector<std::uint8_t> &file) {
-	if (const char *folder = std::getenv("PT_PLACE_SAVES")) {
-		std::ofstream(std::format("{}/{}.sav", folder, name), std::ios::binary)
-			.write(reinterpret_cast<const char *>(file.data()), static_cast<std::streamsize>(file.size()));
-	}
 }
 
 void gym(const rom::Image &image, const apps::PlayOptions &base) {

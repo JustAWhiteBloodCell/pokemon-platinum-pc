@@ -7,6 +7,7 @@ the move animations ([O307](../open-items.md)).
 | Evidence | What it runs |
 |---|---|
 | `tools/harness/ball_capsules.py` | Made seals, capsules and members in RAM; the save's bytes, the members' and the sounds after keys and touches |
+| `tools/harness/ball_capsules_save.py` | A save play wrote, with a capsule and its member: the game loads both, and its own save has them unchanged |
 | Scratch runs, not kept (their pictures are the game's) | The rows marked "scratch" |
 
 | Part | Files |

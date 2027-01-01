@@ -150,6 +150,8 @@ void capsulesEdited(const rom::Image &image, const apps::PlayOptions &base) {
 	(void)p.step(Action::Confirm);
 
 	const auto kept = p.game.saveBytes();
+	if (kept)
+		keepFile("capsules", *kept);	// for tools/harness/ball_capsules_save.py
 	const auto read = kept ? formats::readSave(*kept) : std::unexpected(rom::Error{"no save"});
 	PT_CHECK(read && sim::capsules::designOf(read->capsules, 1) == sorted && read->sealCounts[4] == 98);
 	PT_CHECK(read && read->party.size() == 2 && read->party[1].battle[formats::kHeldCapsuleAt] == 2);

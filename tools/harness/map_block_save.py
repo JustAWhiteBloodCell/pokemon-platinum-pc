@@ -48,13 +48,32 @@ def loaded_half(data: bytes) -> int:
     return max((h for h in (0, 1) if valid(data, h, 0)), key=lambda h: footer(data, h, 0)[:2])
 
 
+def continued(rom: str, battery: Path, data: bytes) -> tuple[Nds, Path]:
+    """The game after Continue on the chip `data`, in a fresh folder `battery`, and the file its own save writes."""
+    shutil.rmtree(battery, ignore_errors=True)
+    file = battery / "desmume" / f"{Path(rom).stem}.dsv"
+    file.parent.mkdir(parents=True)
+    file.write_bytes(bytes(data) + next(FOOTED.glob("*.dsv")).read_bytes()[CHIP:])
+    nds = Nds(rom, battery=str(battery))
+    for keys, frames in sb.STEPS:
+        nds.hold(*keys)
+        nds.run(frames)
+        nds.hold()
+    nds.run(SETTLE)
+    return nds, file
+
+
+def save_from_menu(nds: Nds) -> None:
+    for key, wait in TO_SAVE:
+        nds.press(key)
+        nds.run(wait)
+
+
 def saved_by_the_game(nds: Nds, name: str, file: Path, before: bytes) -> bool:
     """Saves from the game's menu where the player stands, and compares the half it wrote with the RAM."""
     at, high, block = gym.tile(nds), gym.height(nds), gym.block(nds)
     held = nds.u32(block), nds.u32(block + 4)
-    for key, wait in TO_SAVE:
-        nds.press(key)
-        nds.run(wait)
+    save_from_menu(nds)
     data = file.read_bytes()[:CHIP]
     base = loaded_half(data) * HALF
     kept = (struct.unpack_from("<HxxH", data, base + TILE), struct.unpack_from("<i", data, base + HEIGHT)[0] / gym.ONE,
@@ -77,18 +96,7 @@ def case(rom: str, folder: Path, name: str) -> bool:
     for at, n in cleared:
         data[base + at:base + at + n] = bytes(n)
     struct.pack_into("<H", data, base + size - 2, crc16(data[base:base + size - FOOTER]))
-    battery = FOLDER / name
-    shutil.rmtree(battery, ignore_errors=True)
-    (battery / "desmume").mkdir(parents=True)
-    tail = next(FOOTED.glob("*.dsv")).read_bytes()[CHIP:]
-    (battery / "desmume" / f"{Path(rom).stem}.dsv").write_bytes(bytes(data) + tail)
-
-    nds = Nds(rom, battery=str(battery))
-    for keys, frames in sb.STEPS:
-        nds.hold(*keys)
-        nds.run(frames)
-        nds.hold()
-    nds.run(SETTLE)
+    nds, written = continued(rom, FOLDER / name, data)
     at, high = gym.tile(nds), gym.height(nds)
     block = gym.block(nds)
     got = nds.u32(block), nds.u32(block + 4)
@@ -111,7 +119,7 @@ def case(rom: str, folder: Path, name: str) -> bool:
         nds.run(wait)
     end, after = gym.tile(nds), nds.u32(block + 4)
     if name.endswith("saved"):
-        return saved_by_the_game(nds, name, battery / "desmume" / f"{Path(rom).stem}.dsv", data)
+        return saved_by_the_game(nds, name, written, data)
     has_block, has_height = name != "gym-no-block", name != "gym-no-height"
     rides = has_block and has_height and name != "gym-warp-0"
     ok = (high == (want if has_height else 0) and got == ((kind, bits) if has_block else (0, 0))

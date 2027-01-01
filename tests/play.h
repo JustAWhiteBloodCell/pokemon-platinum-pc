@@ -6,6 +6,9 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <format>
+#include <fstream>
 #include <string_view>
 #include <system_error>
 #include <utility>
@@ -25,6 +28,14 @@ inline sim::FieldState at(sim::Facing facing, sim::Motion motion, std::uint8_t c
 	s.motion = motion;
 	s.cycle = cycle;
 	return s;
+}
+
+// Written to PT_PLACE_SAVES/name.sav, where that folder is given, for the harness scripts that load them in the game.
+inline void keepFile(const char *name, const std::vector<std::uint8_t> &file) {
+	if (const char *folder = std::getenv("PT_PLACE_SAVES")) {
+		std::ofstream(std::format("{}/{}.sav", folder, name), std::ios::binary)
+			.write(reinterpret_cast<const char *>(file.data()), static_cast<std::streamsize>(file.size()));
+	}
 }
 
 // A chip whose upper half holds both blocks, zero but for their footers (saves.md, Halves and blocks).
