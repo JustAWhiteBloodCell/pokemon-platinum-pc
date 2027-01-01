@@ -482,3 +482,70 @@ goal badge 5
 	at 24 9 r
 	at 17 9 l
 	talk 4
+
+stretch  # Iron Island, Canalave Library, Lake Valor
+goal flag 532  # Strength, which the rival at the library's door asks for
+	nurse 36 8 6 u
+	heal
+	to 33
+	talk 16
+	wait 60
+	talk 1
+goal flag 168  # the scene on the library's third floor
+	talk 0
+	wait 60
+	to 33
+	talk 18
+	to 38
+	to 39
+	to 40
+	wait 60
+goal  # back over Route 218's water
+	to 33
+	to 390
+	to 388
+	at 79 745 r
+	press
+	to 389
+	to 3
+	to 6
+	at 8 6 u
+	press
+goal
+	nurse 6 8 6 u
+	grass 346 182 689 u
+	to 346  # round by Eterna City and the Cycling Road: Route 207's slope is for the Bicycle at full speed
+	to 347
+	to 349
+	to 65
+	ride
+	to 353
+	to 207
+	to 354
+	to 86
+	to 101
+	at 8 6 u
+	press
+goal
+	nurse 101 8 6 u
+	way 86 101
+	grass 354 435 725 u
+	to 86
+	to 356
+	to 433
+	to 362
+	to 382
+	to 149
+	to 132
+	to 134
+	at 8 6 u
+	press
+goal flag 318  # the commander in the lake's cavern
+	nurse 134 8 6 u
+	way 132 134
+	grass 380 729 667 u
+	heal
+	to 336
+	to 314
+	to 316
+	talk 1
