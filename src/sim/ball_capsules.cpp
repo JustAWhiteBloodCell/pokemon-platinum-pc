@@ -27,9 +27,15 @@ void keepParty(std::vector<HeldCapsule> &held, Party party) {
 
 std::uint8_t &sealAt(CapsuleDesign &design, std::size_t place) { return design[place * kSealBytes]; }
 
+// The places before `place` go back by one. All eight are in the list once.
 void toFront(Edit &edit, std::size_t place) {
-	const auto at = std::ranges::find(edit.front, static_cast<std::uint8_t>(place));
-	std::rotate(edit.front.begin(), at, at + 1);
+	std::uint8_t moved = static_cast<std::uint8_t>(place);
+	for (std::uint8_t &here : edit.front) {
+		std::swap(here, moved);
+		if (moved == place) {
+			return;
+		}
+	}
 }
 
 }  // namespace
