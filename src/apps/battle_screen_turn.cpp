@@ -43,10 +43,18 @@ Beat beatOf(const formats::move_animation::Sound &s, std::uint16_t cries, std::u
 }  // namespace
 
 void playUsed(std::deque<Beat> &beats, Beat used, const std::vector<formats::move_animation::Sound> &sounds,
-			  std::uint16_t cries, std::uint8_t side) {
+			  std::uint16_t cries, std::uint8_t side, const std::optional<Beat> &pictures) {
 	using Kind = formats::move_animation::SoundKind;
 	std::uint32_t now = 0, waited = 0;
 	bool first = true;
+	if (pictures) {
+		now = used.out + kAnimationLead;
+		Beat shown = used;
+		shown.frames = shown.out = now;
+		beats.push_back(shown);
+		beats.push_back(*pictures);
+		first = false;
+	}
 	for (const formats::move_animation::Sound &s : sounds) {
 		if (s.kind == Kind::CryWait) {
 			waited += kCryWaitFrames;
@@ -69,6 +77,9 @@ void playUsed(std::deque<Beat> &beats, Beat used, const std::vector<formats::mov
 		beats.push_back(used);
 	} else {
 		beats.push_back(wait(std::max(used.frames, now + kAfterLastSound) - now));
+	}
+	if (pictures) {
+		beats.push_back({.kind = Beat::Kind::PicturesEnd, .frames = kLongestPictures});
 	}
 }
 
@@ -113,14 +124,32 @@ bool leaves(const sim::battle::Data &data, const sim::battle::Action &action) {
 	return shown != nullptr && shown->line != 0 && action.target == action.battler;
 }
 
+// Whether the action plays its animation's second form.
+static bool strikes(const sim::battle::Data &data, const sim::battle::Action &action) {
+	return (twoTurnShown(data, action.move) != nullptr && !leaves(data, action)) ||
+		   action.bides == sim::battle::Action::Bides::Frees;
+}
+
+static bool animated(const MoveSounds *sounds, const Pacing &pacing, const sim::battle::Action &action) {
+	return sounds != nullptr && pacing.move != pacing.moveNoScene && action.move < sounds->front().size();
+}
+
 const MoveSoundList &soundsFor(const MoveSounds *sounds, const Pacing &pacing, const sim::battle::Data &data,
 							   const sim::battle::Action &action) {
 	static const MoveSoundList none;
-	const bool strikes = (twoTurnShown(data, action.move) != nullptr && !leaves(data, action)) ||
-						 action.bides == sim::battle::Action::Bides::Frees;
-	const std::size_t row = (action.battler & 1u) + (strikes ? kSecondForm : 0);
-	const bool animated = sounds != nullptr && pacing.move != pacing.moveNoScene && action.move < (*sounds)[row].size();
-	return animated ? (*sounds)[row][action.move] : none;
+	const std::size_t row = (action.battler & 1u) + (strikes(data, action) ? kSecondForm : 0);
+	return animated(sounds, pacing, action) && action.move < (*sounds)[row].size() ? (*sounds)[row][action.move] : none;
+}
+
+std::optional<Beat> picturesFor(const MoveSounds *sounds, const Pacing &pacing, const sim::battle::Data &data,
+								const sim::battle::Action &action) {
+	if (!animated(sounds, pacing, action)) {
+		return std::nullopt;
+	}
+	Beat beat{.kind = Beat::Kind::Pictures, .side = action.battler, .number = action.move};
+	beat.entry = strikes(data, action) ? 1 : 0;
+	beat.other = action.target;
+	return beat;
 }
 
 void playLeaving(std::deque<Beat> &beats, const TwoTurnShown &shown, const Beat &said, const MoveSoundList &sounds,
@@ -145,7 +174,8 @@ void playLeaving(std::deque<Beat> &beats, const TwoTurnShown &shown, const Beat 
 }
 
 void playBack(std::deque<Beat> &beats, bool sounded, std::uint8_t battler) {
-	beats.insert(beats.end() - (sounded ? 1 : 0), awayBeat(battler, false));  // before the wait after the last sound
+	const bool drawn = !beats.empty() && beats.back().kind == Beat::Kind::PicturesEnd;
+	beats.insert(beats.end() - (sounded ? drawn ? 2 : 1 : 0), awayBeat(battler, false));  // before the wait after the last sound
 }
 
 void settleAway(std::deque<Beat> &beats, std::span<const bool> away, const BattleState &after,
@@ -602,6 +632,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		const std::uint8_t self = action.battler & 1, other = self ^ 1;
 		const std::uint16_t form = formOf(self, screen.shown);
 		const MoveSoundList &heard = soundsFor(sounds, pacing, data, action);
+		const std::optional<Beat> pictures = picturesFor(sounds, pacing, data, action);
 		const TwoTurnShown *twoTurn = twoTurnShown(data, action.move);
 		if (leaves(data, action)) {
 			playLeaving(screen.beats, *twoTurn,
@@ -620,12 +651,13 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		const Beat says = usedLine(action, form);
 		const Beat used = line(screen, text, pacing, says.bank, says.entry, self,
 							   lands && !waits ? usedHold(pacing, data, action.move) : pacing.statusNoScene);
-		playUsed(screen.beats, used, lands && !waits ? heard : MoveSoundList{}, cryOf(screen.shown.battlers[self]), self);
+		playUsed(screen.beats, used, lands && !waits ? heard : MoveSoundList{}, cryOf(screen.shown.battlers[self]), self,
+				 lands && !waits ? pictures : std::nullopt);
 		if (twoTurn != nullptr) {
 			playBack(screen.beats, lands && !heard.empty(), self);
 		}
 		const auto animate = [&] {
-			playUsed(screen.beats, wait(usedHold(pacing, data, action.move)), heard, cryOf(screen.shown.battlers[self]), self);
+			playUsed(screen.beats, wait(usedHold(pacing, data, action.move)), heard, cryOf(screen.shown.battlers[self]), self, pictures);
 		};
 		if (numbered(action, data)) {
 			tellNumber(teller, action);

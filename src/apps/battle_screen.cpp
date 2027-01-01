@@ -653,14 +653,27 @@ Result<MoveSounds> readMoveSounds(const fs::Tree &tree) {
 	if (!scripts) {
 		return std::unexpected(Error{"the move animations: " + scripts.error().message});
 	}
+	auto effects = tree.archive(formats::particles::kMoveArchive);
+	if (!effects) {
+		return std::unexpected(Error{"the moves' effects: " + effects.error().message});
+	}
+	// How long a move drawn whole holds its sounds back, by form; any other's as measured, or not at all (O267).
+	using Waits = std::vector<formats::move_animation::PictureWait>;
+	std::array<std::vector<Waits>, kSecondForm> waits;
 	MoveSounds out;
 	for (std::size_t side = 0; side < out.size(); ++side) {
 		using formats::move_animation::Form;
 		const Form form = side < kSecondForm ? Form::First : Form::Second;
 		for (std::size_t move = 0; move < scripts->size(); ++move) {
 			auto script = scripts->member(move);
+			if (side % kSecondForm == 0) {
+				const auto whole = script ? battle_parts::readWhole(*script, form, *effects) : std::nullopt;
+				const auto measured = formats::move_animation::pictureWaitsOf(move);
+				waits[side / kSecondForm].push_back(whole ? MovePictures::waitsOf(whole->script, whole->files)
+														  : Waits(measured.begin(), measured.end()));
+			}
 			auto sounds = script ? formats::move_animation::soundsOf(*script, side % kSecondForm == 1, form,
-																	 formats::move_animation::pictureWaitsOf(move))
+																	 waits[side / kSecondForm][move])
 								 : std::unexpected(script.error());
 			out[side].push_back(sounds ? std::move(*sounds) : std::vector<formats::move_animation::Sound>{});
 		}

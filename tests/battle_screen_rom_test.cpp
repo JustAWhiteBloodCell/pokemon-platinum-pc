@@ -663,6 +663,7 @@ void sceneFromOptions(const rom::Image &image, const fs::Tree &tree) {
 		// The move's line with the waits its animation's sounds split it into.
 		std::optional<std::uint32_t> used;
 		std::size_t sounds = 0;
+		bool pictures = false;
 		for (int frames = 0; frames < 5000 && !used && play->active(g); ++frames) {
 			const auto &screen = play->screen();
 			const bool menu = screen && screen->menu != apps::BattleMenu::None;
@@ -677,8 +678,12 @@ void sceneFromOptions(const rom::Image &image, const fs::Tree &tree) {
 				}
 				used = b->frames;
 				for (++b; b != beats.end() && (b->kind == Beat::Kind::Wait || b->kind == Beat::Kind::Sound ||
-											   b->kind == Beat::Kind::Cry);
+											   b->kind == Beat::Kind::Cry || b->kind == Beat::Kind::Pictures);
 					 ++b) {
+					if (b->kind == Beat::Kind::Pictures) {
+						pictures = true;
+						continue;
+					}
 					*used += b->frames;
 					sounds += b->kind != Beat::Kind::Wait;
 				}
@@ -688,6 +693,7 @@ void sceneFromOptions(const rom::Image &image, const fs::Tree &tree) {
 		PT_CHECK(used.has_value());
 		// The scene's animation asks for its sounds (Tackle's 1833); with the scene OFF none.
 		PT_CHECK(off ? sounds == 0 : sounds > 0);
+		PT_CHECK(pictures != off);
 		moveFrames[off ? 1 : 0] = used.value_or(0);
 	}
 	const apps::Pacing pacing;
@@ -757,6 +763,7 @@ void playersGame() {
 		switchesInTrainerBattle(*image, tree);
 		newcomerInPlay(*image, tree, **device);
 		sceneFromOptions(*image, tree);
+		drawnMoves(*image, tree, **device);
 	}
 }
 

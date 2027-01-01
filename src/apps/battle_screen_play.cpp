@@ -322,6 +322,7 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 	timeMenuLine(tellerOf(*doubleScreen_, text_, pacing_));
 	printLine(*doubleScreen_, text_, pacing_, turnsPage(held), turnsPage(pressed));
 	sounds_.insert(sounds_.end(), doubleScreen_->sounds.begin(), doubleScreen_->sounds.end());
+	stepPictures(doubleScreen_->asksPictures, doubleScreen_->moving, true, *tree_);
 	if (doubleScreen_->menu != BattleMenu::None) {
 		const auto &use = doubleScreen_->chosen[0].use;
 		const bool used = doubleScreen_->asking == 2 && doubleScreen_->shown.battlers[0].hp > 0 && use;
@@ -496,6 +497,7 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 	timeMenuLine(tellerOf(*screen_, text_, pacing_));
 	printLine(*screen_, text_, pacing_, turnsPage(held), turnsPage(pressed));
 	sounds_.insert(sounds_.end(), screen_->sounds.begin(), screen_->sounds.end());
+	stepPictures(screen_->asksPictures, screen_->moving, false, *tree_);
 	cries_ = screen_->cries;
 	panned_ = screen_->panned;
 	stopped_ = screen_->stopped;

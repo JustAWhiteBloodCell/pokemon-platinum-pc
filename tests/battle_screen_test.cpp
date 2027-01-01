@@ -169,7 +169,8 @@ void twoTurnMoves() {
 }  // namespace
 
 // A move's line split where its animation's sounds come, from its letters being out and 10 frames on; a cry is the
-// attacker's, and a cry wait stands for 28 frames; with the scene OFF the line is whole and silent.
+// attacker's, and a cry wait stands for 28 frames. Its pictures start first, and the hit waits for their end.
+// With the scene OFF the line is whole and silent.
 void moveSounds() {
 	using Sound = formats::move_animation::Sound;
 	using SK = formats::move_animation::SoundKind;
@@ -185,22 +186,24 @@ void moveSounds() {
 	s.beats.clear();
 	apps::playTurn(s, turn, battle(sim::battle::Kind::Wild), std::nullopt, data(), text(), pacing, &sounds);
 	const std::vector<apps::Beat> b(s.beats.begin(), s.beats.end());
-	PT_CHECK(b.size() >= 8);
-	if (b.size() < 8) {
+	PT_CHECK(b.size() >= 10);
+	if (b.size() < 10) {
 		return;
 	}
-	const std::uint32_t lead = b[0].frames, total = lead + b[2].frames + b[4].frames + b[6].frames;
-	PT_CHECK(b[0].kind == Kind::Line && b[0].out == lead && b[1].kind == Kind::Sound && b[1].number == 1833 && b[1].pan == 117);
-	PT_CHECK(b[2].kind == Kind::Wait && b[2].frames == 6 && b[3].kind == Kind::Cry && b[3].number == 387 && b[3].entry == 9);
-	PT_CHECK(b[4].kind == Kind::Wait && b[4].frames == 28 && b[5].kind == Kind::Sound && b[5].number == 1790);
-	PT_CHECK(b[6].kind == Kind::Wait && total == lead - 10 + pacing.move && b[7].kind == Kind::Sound);  // then the hit
+	const std::uint32_t lead = b[0].frames, total = lead + b[3].frames + b[5].frames + b[7].frames;
+	PT_CHECK(b[0].kind == Kind::Line && b[0].out == lead && b[1].kind == Kind::Pictures && b[1].number == 33 && b[1].side == 0);
+	PT_CHECK(b[2].kind == Kind::Sound && b[2].number == 1833 && b[2].pan == 117);
+	PT_CHECK(b[3].kind == Kind::Wait && b[3].frames == 6 && b[4].kind == Kind::Cry && b[4].number == 387 && b[4].entry == 9);
+	PT_CHECK(b[5].kind == Kind::Wait && b[5].frames == 28 && b[6].kind == Kind::Sound && b[6].number == 1790);
+	PT_CHECK(b[7].kind == Kind::Wait && total == lead - 10 + pacing.move && b[8].kind == Kind::PicturesEnd);
+	PT_CHECK(b[9].kind == Kind::Sound);  // the hit
 	// Two at one time have no wait between them, a stop is asked for, and a sweep goes with its sound.
 	const formats::move_animation::Sweep sweep{117, 4, 6};
 	sounds[0][33] = {Sound{0, SK::Sequence, 1911, 0, -117, 0, sweep}, Sound{0, SK::Sequence, 1833}, Sound{8, SK::Stop, 1911}};
 	s.beats.clear();
 	apps::playTurn(s, turn, battle(sim::battle::Kind::Wild), std::nullopt, data(), text(), pacing, &sounds);
-	PT_CHECK(s.beats.size() > 5 && s.beats[1].kind == Kind::Sound && s.beats[1].sweep == sweep && s.beats[2].kind == Kind::Sound &&
-			 s.beats[3].frames == 8 && s.beats[4].kind == Kind::Stop && s.beats[4].number == 1911);
+	PT_CHECK(s.beats.size() > 6 && s.beats[2].kind == Kind::Sound && s.beats[2].sweep == sweep && s.beats[3].kind == Kind::Sound &&
+			 s.beats[4].frames == 8 && s.beats[5].kind == Kind::Stop && s.beats[5].number == 1911);
 	std::vector<std::uint16_t> stopped;
 	for (int frame = 0; frame < 600 && stopped.empty() && !s.beats.empty(); ++frame) {
 		(void)apps::stepBattleScreen(s, {}, pacing);

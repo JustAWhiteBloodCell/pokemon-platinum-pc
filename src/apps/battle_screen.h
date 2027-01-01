@@ -16,6 +16,7 @@
 #include "apps/battle_view.h"
 #include "apps/game_audio.h"
 #include "apps/menu_window.h"
+#include "apps/move_pictures.h"
 #include "formats/move_animation.h"
 #include "apps/play.h"
 #include "apps/pocket_screen.h"
@@ -110,10 +111,12 @@ struct Beat {
 	// Stats: a level's window (battle-view.md, A level) with `stats`, what they gained with `number` 1; Confirm or Cancel
 	// ends it. NextFoe, no frame: the foe's place is empty for BattleScreen::nextFoe (number 0), or its clock starts (1);
 	// in a double battle also a switch's clock, DoubleScreen::switchedFoes' (kSwitchBegins), and its end (kSwitchEnds).
+	// Pictures, no frame: move `number`'s animation by battler `side` on `other` starts, its second form with `entry` 1;
+	// PicturesEnd: lasts until it is over.
 	// OwnSwitch, no frame: BattleScreen::own's part `number` starts. Of a double battle's two of each, battler `side`'s.
 	enum class Kind : std::uint8_t {
 		Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry, Stop, Victory, Opening, Throw, Trainer, Away, Learn, Enter,
-		Stats, NextFoe, OwnSwitch
+		Stats, NextFoe, OwnSwitch, Pictures, PicturesEnd
 	};
 	Kind kind = Kind::Line;
 	std::uint16_t bank = 0, entry = 0;  // Line: the message
@@ -215,6 +218,8 @@ struct BattleScreen {
 	std::vector<std::uint16_t> playerName;  // character codes, for lines that name the player
 	bool foeHidden = false;                 // in the ball
 	std::array<bool, 2> away{};             // by battler: between a two-turn move's turns, its sprite gone
+	std::optional<Beat> asksPictures;       // the last step's Pictures beat, for BattlePlay to start
+	std::optional<MovePictures> moving;     // the move's animation while it plays
 	std::optional<BattleOpening> opening;   // while the battle opens, until its first menu
 	std::optional<NextFoe> nextFoe;         // a trainer's next Pokémon, from the fall of the one before until it is out
 	OwnSwitch own;                          // the player's switch while it plays
@@ -321,6 +326,8 @@ struct DoubleScreen {
 	sim::battle::BattleState shown;  // what is drawn: HP as drained so far
 	std::array<std::uint32_t, 4> drainHp{};   // in 1/256
 	std::array<bool, 4> away{};               // as BattleScreen's
+	std::optional<Beat> asksPictures;         // and these two
+	std::optional<MovePictures> moving;
 	std::deque<Beat> beats;
 	std::uint32_t beatFrame = 0;
 	std::optional<std::uint64_t> drainStart;

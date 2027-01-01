@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -29,6 +30,7 @@ struct PokemonShown {
 	std::uint32_t size = kFullPokemonSize;  // of kFullPokemonSize, its feet staying where they are
 	Tint tint{};
 	bool aboutMiddle = false;  // or its picture's middle, as it goes into a ball
+	std::int32_t right = 0, down = 0;  // dots it is off its place, its shadow with it to the side alone
 };
 // A picture over the Pokémon and under the HP boxes: a trainer, a ball.
 struct StagePicture {
@@ -46,6 +48,8 @@ struct BattleStage {
 	std::array<PokemonShown, 4> pokemon{};
 	std::array<std::optional<std::int32_t>, 4> hpBoxes{0, 0, 0, 0};  // dots each is outside its place; none: not there
 	std::vector<StagePicture> pictures;
+	Tint backdrop{};  // over the background and the platforms, as a move's animation has it
+	std::function<void(formats::Image &)> over;  // draws on the picture, over the Pokémon and under the HP boxes; may be none
 };
 
 struct BattleArt {

@@ -124,6 +124,8 @@ constexpr std::uint32_t kAnimationLead = 10, kCryWaitFrames = 28;
 // The frames a move's line stays after its last sound, at least: between the game's last sound and the hit there are 25
 // to 85 (a guess for the moves not run).
 constexpr std::uint32_t kAfterLastSound = 25;
+// The frames after which a move's pictures are given up: no script drawn whole takes more.
+constexpr std::uint32_t kLongestPictures = MovePictures::kLongest;
 
 // Frames between a double battle's two foes' balls as it opens, and so their cries (battle-view.md, The delay before a
 // cry).
@@ -269,6 +271,15 @@ bool heard(Screen &screen, const Beat &beat) {
 		return true;
 	case Beat::Kind::Victory:
 		screen.won = true;
+		return true;
+	case Beat::Kind::Pictures:
+		screen.asksPictures = beat;
+		return true;
+	case Beat::Kind::PicturesEnd:
+		if (screen.moving) {
+			return false;
+		}
+		screen.beatFrame = 0;
 		return true;
 	case Beat::Kind::Away:
 		screen.away[beat.side % screen.away.size()] = beat.number != 0;
@@ -454,9 +465,10 @@ bool drainFrame(std::uint32_t &hp, std::optional<std::uint64_t> &start, std::uin
 				const Beat &beat, std::uint32_t max, const Pacing &pacing, const DrainClock &clock);
 
 // The move's line `used`, split where its animation's sounds come: the line until the first, then waits between them;
-// the line stays shown through the waits. The animation starts as the line's letters are out. Its cry is `cries`'s (cryOf).
+// the line stays shown through the waits. The animation starts as the line's letters are out, and with it its pictures
+// (picturesFor), if any; what follows waits for their end. Its cry is `cries`'s (cryOf).
 void playUsed(std::deque<Beat> &beats, Beat used, const std::vector<formats::move_animation::Sound> &sounds,
-			  std::uint16_t cries, std::uint8_t side);
+			  std::uint16_t cries, std::uint8_t side, const std::optional<Beat> &pictures = std::nullopt);
 
 using MoveSoundList = std::vector<formats::move_animation::Sound>;
 
@@ -475,6 +487,20 @@ bool leaves(const sim::battle::Data &data, const sim::battle::Action &action);
 // The sounds of the action's animation; none with the battle scene OFF.
 const MoveSoundList &soundsFor(const MoveSounds *sounds, const Pacing &pacing, const sim::battle::Data &data,
 							   const sim::battle::Action &action);
+
+// The Pictures beat of the action's animation; none with the battle scene OFF.
+std::optional<Beat> picturesFor(const MoveSounds *sounds, const Pacing &pacing, const sim::battle::Data &data,
+								const sim::battle::Action &action);
+// A script the pictures are drawn whole of, with its effects' files; none for any other.
+struct WholeScript {
+	std::vector<formats::move_animation::Step> script;
+	MovePictures::Files files;
+};
+std::optional<WholeScript> readWhole(rom::Bytes script, formats::move_animation::Form form, const fs::Archive &effects);
+// Starts the pictures the step asked for and steps those that play by one frame.
+void stepPictures(std::optional<Beat> &asked, std::optional<MovePictures> &moving, bool doubles, const fs::Tree &tree);
+// Puts what they do now on the stage, which must not outlive them.
+void stageMove(BattleStage &stage, const std::optional<MovePictures> &moving);
 
 // A two-turn move's first turn: its animation with no line, the user gone from the screen, then the line `said`.
 void playLeaving(std::deque<Beat> &beats, const TwoTurnShown &shown, const Beat &said, const MoveSoundList &sounds,

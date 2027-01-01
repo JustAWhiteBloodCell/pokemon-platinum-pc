@@ -1,6 +1,7 @@
 # Move animations
 
-What a move's animation asks to be heard, and when. The pictures the scripts draw are not read yet.
+What a move's animation asks to be heard, and when. Its pictures are in
+[move-pictures.md](../design/move-pictures.md).
 
 ## The scripts
 
@@ -141,7 +142,7 @@ Whether other Pokémon change a length is not measured. Not compared: 57, 81 and
 |---|---|
 | Output | Its sounds by time: each sequence started (25's and 26's at their own times) or stopped, cry and cry wait |
 | Frame and pan | The frame counted from the 0 waits before it, and the pan, with its moves, turned for the side |
-| A wait for a task (1, 20, 53) | Counts the frames `pictureWaitsOf` has for the move, for the six above, and none in any other move, so what comes after one in the script is early there (O267) |
+| A wait for the pictures (1, 20, 50, 53) | In a move drawn whole, the frames its pictures take (move-pictures.md, Sounds). Else the frames `pictureWaitsOf` has, for the six above, and none in any other move, so what comes after one in the script is early there (O267) |
 | A branch on the battle | Takes the first way, but 13 by the form |
 | Refused | A command outside the table, operands, a block or a jump outside the script, nesting over three, and a script that runs 65,536 commands |
 

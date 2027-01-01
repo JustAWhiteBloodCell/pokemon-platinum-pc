@@ -372,6 +372,7 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 	if (screen.thrown && opening != nullptr) {
 		drawn.stage = throwStage(*screen.thrown, opening->thrown, opening->colors);
 	}
+	stageMove(drawn.stage, screen.moving);
 	render::Picture out = battlePicture(drawn);
 	if (screen.trainerOff) {
 		drawTrainer(out, trainer, *screen.trainerOff);
@@ -453,6 +454,7 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 	if (screen.thrown && opening != nullptr) {
 		drawn.stage = throwStage(*screen.thrown, opening->thrown, opening->colors, screen.thrownAt);
 	}
+	stageMove(drawn.stage, screen.moving);
 	render::Picture out = doubleBattlePicture(drawn);
 	if (screen.trainerOff) {
 		drawTrainer(out, trainers[screen.trainerShown & 1], *screen.trainerOff);

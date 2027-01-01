@@ -351,7 +351,8 @@ player's.
 
 Confirm or Cancel ends a line once its letters are out, but not a move's line. `likely`: one battle, a few lines each;
 the drop, the hold of the waiting lines and the effect of a press are not measured apart, and other moves' animations
-are not run (`apps::Pacing` holds these numbers).
+are not run (`apps::Pacing` holds these numbers). A move drawn whole shows its pictures, and what follows waits for
+their end ([move-pictures.md](move-pictures.md)).
 
 The command menu is drawn on the one screen, as pc.md R2 and R3 ask: the four commands (bank 368, 924-927) in two
 rows over the message box's right part; the first opens the four moves over the whole box, with the cursor's PP
@@ -546,7 +547,7 @@ the strike's last sound, before the hit; the engine shows it at that sound.
 
 In the engine an action of these moves that aims at its own user is the first turn. An Away beat hides or shows a
 battler's sprite, and each turn's beats end with the sprites as the battle's state has them, so a user brought back
-without its strike is shown again. The animations' pictures are not drawn (O41). `battle_screen_test` checks Fly on
+without its strike is shown again. The pictures of a first turn are not drawn (O41). `battle_screen_test` checks Fly on
 both sides and in a double battle (`twoTurnMoves`).
 
 **A move that does nothing.** A move that misses, or that the target's type is immune to, plays no animation and no
@@ -728,7 +729,7 @@ hurt both. The next step's line comes as the bar stops. `confirmed` by
 trace of the same runs. Not run: a Pokémon with a badly low bar's alarm beside these sounds,
 and all of it with the battle scene OFF, where the engine leaves the animations' sounds out (a guess). Wish, the
 weathers' ends and all holds but Wrap are from one trace each of the same runs. Future Sight's landing is shown as before.
-Animations are not drawn. `battle_screen_end_test.cpp` checks the beats on synthetic turns, in single and double battles.
+Their animations are not drawn. `battle_screen_end_test.cpp` checks the beats on synthetic turns, in single and double battles.
 
 **A level** (`playLevel`, `drawStats`). The line 3 of bank 368, then its jingle, sequence 1155, 2 frames after its letters
 are out. 180 frames after them a window of 14 by 12 tiles opens at tile (17, 7), its frame a tile round it, over the
