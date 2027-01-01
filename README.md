@@ -11,8 +11,8 @@ Last updated 2027-01-01.
 
 **Overall: 110 of 124 places in story order (89%) have no trainer, wild Pokémon or script command that play refuses**
 (`pt_story`; [story](docs/re/battle.md#coverage)). This does not mean that 89% can be played through: an automatic
-[story walk](docs/design/story-walk.md) has played through 55 of the 124 without help, from a new game to the Distortion
-World, on 5 of 5 seeds; a lost battle is tried again after training. Four of the five stopped two or three times on the
+[story walk](docs/design/story-walk.md) has played through 60 of the 124 without help, from a new game to the eighth
+badge, on 5 of 5 seeds; a lost battle is tried again after training. Four of the five stopped two to four times on the
 way: the walk or its list was repaired, and they went on from there. On all five a battle rule was replaced by a simpler
 one, most often for a move at a Pokémon behind a substitute; play has all of these rules now.
 

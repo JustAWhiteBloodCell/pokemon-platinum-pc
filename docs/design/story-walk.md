@@ -25,9 +25,9 @@ through. `src/apps/story_walk*`, `src/apps/story_goals*`, the list in `tools/sto
 
 ## Result
 
-2027-01-01, seeds 1 to 5, from a new game to the Distortion World: 55 of the 124 places. It was played in nine parts,
-because a walk goes on from what is won, not from a new game each time. A battle lost is tried again, up to 15 times a
-goal, with two levels of training between; how often each seed lost is below.
+2027-01-01, seeds 1 to 5, from a new game to Sunyshore City's badge, the last of the eight: 60 of the 124 places. It was
+played in eleven parts, because a walk goes on from what is won, not from a new game each time. A battle lost is tried
+again, up to 15 times a goal, with two levels of training between; how often each seed lost is below.
 
 - Stretches 1 to 18, to Veilstone City's badge: from a new game, on 1314141e with its list (put into main as 70df98bb).
   Seeds 2 to 5 played it in one run. **Seed 1 stopped once** and went on after a repair of the walk.
@@ -55,6 +55,13 @@ goal, with two levels of training between; how often each seed lost is below.
 - Stretch 29: each seed from its own game save at the end of stretch 28, on a9bd9113. Seeds 2 to 5 played it in one run.
   **Seed 1 stopped once**, after a lost battle, and went on from its game save before the climb, in Hearthome City, on
   cc7c61eb: the walk had tried to train past level 100.
+- Stretch 30: each seed from its own save at the end of stretch 29, on 956bed7d. Seeds 2 to 5 played it in one run.
+  That walk uses its strongest move against a trainer's Pokémon whatever its level (Battles, below); the stretches before
+  keep their results. **Seed 1 stopped once**, after a battle lost to Giratina, as its list had no way back to him. It
+  played the stretch again from the same save on ffe8a994, which has the way back, and where the holes that were filled
+  stay filled for it (cedacc68).
+- Stretch 31: each seed from its own game save at the end of stretch 30, on ffe8a994, seed 1 in one run with stretch 30.
+  All five played it in one run.
 
 | Stretches | Reached | Places entered | Played | Clean |
 |---|---|---|---|---|
@@ -81,6 +88,8 @@ goal, with two levels of training between; how often each seed lost is below.
 | 27 | Snowpoint City's gym, Lake Acuity | 52 of 124 | 5 of 5 seeds | 0 of 5 seeds |
 | 28 | back over Mt. Coronet, Team Galactic's headquarters in Veilstone City | 53 of 124 | 5 of 5 seeds | 5 of 5 seeds |
 | 29 | up Mt. Coronet, Spear Pillar, into the Distortion World | 55 of 124 | 5 of 5 seeds, one after a repair | 5 of 5 seeds |
+| 30 | through the Distortion World to Sendoff Spring | 56 of 124 | 5 of 5 seeds, one after a repair | 5 of 5 seeds |
+| 31 | the professor in Sandgem Town, Route 222, Sunyshore City with its lighthouse and gym | 60 of 124 | 5 of 5 seeds | 5 of 5 seeds |
 
 To Veilstone City's badge:
 
@@ -211,13 +220,13 @@ both. Neither is in that engine; play has them since 4bf52bfe and 8bec5a16. All 
 **Lost and trained before each gym.** After a loss the walk trains two levels. Lost in each stretch that ends in a gym's
 badge, and the leader's level at the badge:
 
-| Seed | Oreburgh | Eterna | Hearthome | Veilstone | Pastoria | Canalave | Snowpoint |
-|---|---|---|---|---|---|---|---|
-| 1 | 0, 17 | 1, 28 | 14, 60 | 0, 61 | 5, 72 | 8, 91 | 2, 97 |
-| 2 | 0, 17 | 0, 28 | 11, 55 | 0, 58 | 4, 67 | 0, 71 | 7, 90 |
-| 3 | 0, 17 | 1, 28 | 0, 32 | 0, 37 | 1, 42 | 1, 57 | 4, 76 |
-| 4 | 0, 17 | 2, 30 | 8, 49 | 0, 51 | 0, 52 | 14, 89 | 1, 93 |
-| 5 | 0, 17 | 3, 32 | 0, 34 | 0, 39 | 12, 64 | 12, 92 | 0, 94 |
+| Seed | Oreburgh | Eterna | Hearthome | Veilstone | Pastoria | Canalave | Snowpoint | Sunyshore |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 0, 17 | 1, 28 | 14, 60 | 0, 61 | 5, 72 | 8, 91 | 2, 97 | 3, 100 |
+| 2 | 0, 17 | 0, 28 | 11, 55 | 0, 58 | 4, 67 | 0, 71 | 7, 90 | 0, 94 |
+| 3 | 0, 17 | 1, 28 | 0, 32 | 0, 37 | 1, 42 | 1, 57 | 4, 76 | 0, 85 |
+| 4 | 0, 17 | 2, 30 | 8, 49 | 0, 51 | 0, 52 | 14, 89 | 1, 93 | 0, 96 |
+| 5 | 0, 17 | 3, 32 | 0, 34 | 0, 39 | 12, 64 | 12, 92 | 0, 94 | 0, 99 |
 
 At Pastoria one of seed 2's, two of seed 5's and seed 3's only loss are the rival's battle at the gym's door.
 That is the walk's plain play, not the engine's difficulty: it buys nothing, uses no item in a battle, and fights with
@@ -228,6 +237,10 @@ one Pokémon far above the rest of its party.
 **Lost in stretch 29.** The battle beside Barry at Spear Pillar, once each: seed 3, and seed 1 in the part that was
 taken back. No way leads from there to a nurse but all the way down, so the climb is one goal, and a lost battle begins
 it again in Hearthome City.
+
+**Lost in stretches 30 and 31.** Seed 1 lost to Giratina three times, at levels 99 and 100, each time all the way from
+Hearthome City, and got past him at the fourth. The other four lost nothing. Giratina need not be won: the story goes on
+after the player runs, and the walk runs when it is weak.
 
 **What the list tells the walk.** It finds its way through a zone itself. The list adds what a player reads off the town
 map or a sign: that a town has a Pokémon Center, which route joins two towns, that the Cycling Road's guards let no one
@@ -241,7 +254,10 @@ on the Bicycle, before 8d51be98. For Mt. Coronet it names each push of a boulder
 it names the presses that were measured in the game ([ice and snow](../re/ice-and-snow.md#gym-walk)), since the search
 does not count which snowballs are broken. In Team Galactic's headquarters it names the stairs, the pads and where the
 key lies: some floors have parts that no way on that floor joins, and the search knows a floor as one place. For the
-climb of Mt. Coronet it names the cliffs, the pool to Surf over, the doors and two boulders.
+climb of Mt. Coronet it names the cliffs, the pool to Surf over, the doors and two boulders. Through the Distortion
+World it names every step, as `pt_walk_distortion` finds them: the walls, lifts and boulders there are no ways the
+search knows. It names Sendoff Spring's lake and cliff, the visit to the professor that opens the road to Sunyshore
+City, and, for the gym there, the buttons that turn its walkways.
 
 **What these runs lack against the game.** A wild battle beside a companion, as in Eterna Forest, was a single battle in
 stretch 10; the game has two wild Pokémon there and the companion beside the player. The engine has it since d6fb6d08.
@@ -255,7 +271,8 @@ with two wild Pokémon beside the companion, Pastoria City's mart, Route 212, Ro
 with its ruins, Route 218, Canalave City with its Pokémon Center and gym, Iron Island's shore, Canalave Library's third
 floor, Lake Valor with its cavern, Lake Verity, Routes 216 and 217, Acuity Lakefront, Snowpoint City and its gym, Lake
 Acuity, six spots in Team Galactic's headquarters, Mt. Coronet's first hall with the way up open, Spear Pillar, and the
-Distortion World's first floor. Nothing was missing or out of place. They were not compared with the game's.
+Distortion World, Sendoff Spring, Spring Path, Sunyshore City, its lighthouse and two rooms of its gym. Nothing was
+missing or out of place. They were not compared with the game's.
 
 Places are those of [the story's order](../re/story-order.md), 124 in all. One counts when every seed's walk entered one
 of its zones and met every goal of the list up to there; the report prints their ids. It does not mean that all of the
