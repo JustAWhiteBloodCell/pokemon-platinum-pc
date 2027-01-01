@@ -6,10 +6,12 @@
 // no route: play's own rules find the way each run. It ends at 0 once 0x4055 reaches the value 582's last trigger
 // sets, else at 1 with where it stopped. Long: tens of minutes; not a ctest.
 //
-// usage: pt_walk_distortion ROM [--rules DIR] [--from ZONE,X,Z,PROGRESS] [--most PLACES] [--seen]
+// usage: pt_walk_distortion ROM [--rules DIR] [--from ZONE,X,Z,PROGRESS] [--most PLACES] [--seen] [--route]
 //   --from   start there with 0x4055 at PROGRESS (default 221's way in: 573, (19, 43), 1)
 //   --most   places tried before it gives up (default 60000)
 //   --seen   list the places of each milestone's search as it is left, and of the last at the end
+//   --route  the directions pressed from the start to the last place, a line a milestone: u, d, l and r, each with how
+//            many times in a row; A is pressed after each
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -48,6 +50,10 @@ constexpr std::uint8_t kAllBadges = 0xFF;
 // a filled hole clears again); a boulder sunk in 579 moves from bit k to 3 + k; a filled hole sets 6-8 and clears
 // 3 + k. Weighted so each of those adds one, and a boulder lost through a hole (back to bit k) takes one away.
 constexpr std::uint32_t kSceneBits = 0x1C00, kSunkBits = 0x38, kFilledBits = 0x1C0;
+// The three scenes and the three boulders sunk. Before that, neither 580 nor a hole filled there is further on than
+// 579, as its holes want all three.
+constexpr int kAllSunk = 6;
+constexpr std::uint16_t kHolesZone = 580;
 // The zones in the order the story goes down them (distortion-world.md, Lifts).
 constexpr std::array<std::uint16_t, 9> kChain{573, 574, 575, 576, 577, 579, 580, 581, 582};
 
@@ -86,9 +92,10 @@ Place placeOf(const apps::Game &g) {
 // How far on the story is: the counter, then the progress bits set, then the zone's place in the chain.
 std::tuple<int, int, int> scoreOf(const Place &p) {
 	const auto at = std::ranges::find(kChain, p.zone);
-	const int puzzle = std::popcount(p.bits & kSceneBits) + std::popcount(p.bits & kSunkBits) +
-					   2 * std::popcount(p.bits & kFilledBits);
-	return {p.progress, puzzle, static_cast<int>(at - kChain.begin())};
+	const int filled = std::popcount(p.bits & kFilledBits);
+	const int sunk = std::popcount(p.bits & kSceneBits) + std::popcount(p.bits & kSunkBits) + filled;
+	const bool all = sunk >= kAllSunk;
+	return {p.progress, sunk + (all ? filled : 0), static_cast<int>(at - kChain.begin()) - (p.zone == kHolesZone && !all ? 1 : 0)};
 }
 
 void say(const char *what, const Place &p) {
@@ -101,12 +108,24 @@ bool still(const apps::Game &g) {
 		   !sim::distortion::busy(g.state().distortionField) && !g.wild().battle;
 }
 
+// What play answered a step it refused, each answer once: a refusal is a fault, a wall is not.
+void refused(const rom::Error &error, const Place &at) {
+	static std::set<std::string> told;
+	if (told.insert(error.message).second) {
+		say(("refused (" + error.message + ") in").c_str(), at);
+	}
+}
+
 // Steps with no direction, A held and tapped, until play stands still; a battle is fought with Strength. False on an
 // error or no end.
 bool settle(apps::Game &g) {
 	for (int k = 0; k < kSettle; ++k) {
+		if (g.wild().battle && progressOf(g) >= kGoal) {
+			return true;  // Giratina's, where the walk ends
+		}
 		if (g.wild().battle) {
-			if (!g.choose(sim::wild::Choice{.slot = kStrengthSlot})) {
+			if (const auto chosen = g.choose(sim::wild::Choice{.slot = kStrengthSlot}); !chosen) {
+				refused(chosen.error(), placeOf(g));
 				return false;
 			}
 			continue;
@@ -114,10 +133,12 @@ bool settle(apps::Game &g) {
 		if (k > 1 && still(g)) {
 			return true;
 		}
-		if (!g.step(sim::FieldInput{}, k % kTap == 0, true)) {
+		if (const auto stepped = g.step(sim::FieldInput{}, k % kTap == 0, true); !stepped) {
+			refused(stepped.error(), placeOf(g));
 			return false;
 		}
 	}
+	say("no end of what began in", placeOf(g));
 	return false;
 }
 
@@ -125,7 +146,8 @@ bool settle(apps::Game &g) {
 bool go(apps::Game &g, std::int8_t dx, std::int8_t dz) {
 	const Place from = placeOf(g);
 	for (int k = 0; k < kHold; ++k) {
-		if (!g.step(sim::FieldInput{.dx = dx, .dz = dz})) {
+		if (const auto stepped = g.step(sim::FieldInput{.dx = dx, .dz = dz}); !stepped) {
+			refused(stepped.error(), from);
 			return false;
 		}
 		if (placeOf(g) != from || !g.scripts().contexts.empty() || sim::distortion::busy(g.state().distortionField)) {
@@ -133,6 +155,27 @@ bool go(apps::Game &g, std::int8_t dx, std::int8_t dz) {
 		}
 	}
 	return settle(g);
+}
+
+// A place the search goes on from, and the ways it took there since the milestone before it.
+struct Reached {
+	std::vector<std::uint8_t> save;
+	std::string ways;
+};
+struct Milestone {
+	Place place;
+	Reached reached;
+};
+
+// "uuul" as "u3 l".
+std::string shortened(const std::string &ways) {
+	std::string out;
+	for (std::size_t i = 0; i < ways.size();) {
+		const std::size_t end = std::min(ways.find_first_not_of(ways[i], i), ways.size());
+		out += (out.empty() ? "" : " ") + std::string(1, ways[i]) + (end - i > 1 ? std::to_string(end - i) : "");
+		i = end;
+	}
+	return out;
 }
 
 int fail(const std::string &message) {
@@ -145,7 +188,8 @@ int fail(const std::string &message) {
 int main(int argc, char **argv) {
 	std::setvbuf(stdout, nullptr, _IOLBF, 0);
 	if (argc < 2) {
-		return fail("usage: pt_walk_distortion ROM [--rules DIR] [--from ZONE,X,Z,PROGRESS] [--most PLACES] [--seen]");
+		return fail("usage: pt_walk_distortion ROM [--rules DIR] [--from ZONE,X,Z,PROGRESS] "
+					"[--most PLACES] [--seen] [--route]");
 	}
 	auto image = rom::Image::load(argv[1]);
 	if (!image) {
@@ -167,7 +211,7 @@ int main(int argc, char **argv) {
 	options.party = {member};
 	std::uint16_t progress = kStart;
 	std::size_t most = kMostPlaces;
-	bool listSeen = false;
+	bool listSeen = false, tellRoute = false;
 	for (int i = 2; i < argc; ++i) {
 		const std::string_view arg = argv[i];
 		const char *value = i + 1 < argc ? argv[i + 1] : "";
@@ -188,6 +232,8 @@ int main(int argc, char **argv) {
 			++i;
 		} else if (arg == "--seen") {
 			listSeen = true;
+		} else if (arg == "--route") {
+			tellRoute = true;
 		} else {
 			return fail("unknown option " + std::string(arg));
 		}
@@ -203,11 +249,16 @@ int main(int argc, char **argv) {
 	if (!settle(g)) {
 		return fail("play does not stand still at the start");
 	}
-	constexpr std::array<std::array<std::int8_t, 2>, 4> kWays{{{0, -1}, {0, 1}, {-1, 0}, {1, 0}}};
-	std::vector<std::pair<Place, std::vector<std::uint8_t>>> milestones{{placeOf(g), g.save()}};
+	struct Way {
+		std::int8_t dx, dz;
+		char name;
+	};
+	constexpr std::array<Way, 4> kWays{{{0, -1, 'u'}, {0, 1, 'd'}, {-1, 0, 'l'}, {1, 0, 'r'}}};
+	say("starts in", placeOf(g));
+	std::vector<Milestone> milestones{{placeOf(g), {g.save(), ""}}};
 	std::set<Place> banned;
-	std::deque<std::vector<std::uint8_t>> queue{milestones.back().second};
-	std::set<Place> seen{milestones.back().first};
+	std::deque<Reached> queue{{milestones.back().reached.save, ""}};
+	std::set<Place> seen{milestones.back().place};
 	std::size_t tried = 0;
 	while (progressOf(g) < kGoal && tried < most) {
 		if (queue.empty()) {
@@ -219,16 +270,16 @@ int main(int argc, char **argv) {
 					say("seen", p);
 				}
 			}
-			banned.insert(milestones.back().first);
+			banned.insert(milestones.back().place);
 			milestones.pop_back();
-			say("back to", milestones.back().first);
-			queue = {milestones.back().second};
-			seen = {milestones.back().first};
+			say("back to", milestones.back().place);
+			queue = {{milestones.back().reached.save, ""}};
+			seen = {milestones.back().place};
 		}
-		const std::vector<std::uint8_t> here = std::move(queue.front());
+		const Reached here = std::move(queue.front());
 		queue.pop_front();
-		for (const auto &[dx, dz] : kWays) {
-			if (auto loaded = g.load(here); !loaded) {
+		for (const auto &[dx, dz, name] : kWays) {
+			if (auto loaded = g.load(here.save); !loaded) {
 				return fail(loaded.error().message);
 			}
 			++tried;
@@ -239,25 +290,33 @@ int main(int argc, char **argv) {
 			if (banned.contains(p) || !seen.insert(p).second) {
 				continue;
 			}
-			if (scoreOf(p) > scoreOf(milestones.back().first)) {
+			if (scoreOf(p) > scoreOf(milestones.back().place)) {
 				std::printf("pt_walk_distortion: after %zu places:\n", tried);
 				say("on to", p);
-				milestones.emplace_back(p, g.save());
-				queue.clear();
+				milestones.push_back({p, {g.save(), here.ways + name}});
+				queue = {{g.save(), ""}};
 				seen = {p};
+			} else {
+				queue.push_back({g.save(), here.ways + name});
 			}
-			queue.push_back(g.save());
 			if (p.progress >= kGoal) {
 				break;
 			}
 		}
 	}
-	const Place &last = milestones.back().first;
+	const Place &last = milestones.back().place;
 	say(last.progress >= kGoal ? "reached Giratina in" : "stopped in", last);
 	std::printf("pt_walk_distortion: %zu places tried, %zu milestones\n", tried, milestones.size());
 	if (listSeen) {
 		for (const Place &p : seen) {
 			say("seen", p);
+		}
+	}
+	if (tellRoute) {
+		for (std::size_t i = 1; i < milestones.size(); ++i) {
+			const auto &[place, reached] = milestones[i];
+			std::printf("route to zone %d (%d, %d), 0x4055 = %d: %s\n", place.zone, place.x, place.z, place.progress,
+						shortened(reached.ways).c_str());
 		}
 	}
 	return last.progress >= kGoal ? 0 : 1;
