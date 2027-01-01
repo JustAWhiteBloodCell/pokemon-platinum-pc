@@ -25,9 +25,9 @@ through. `src/apps/story_walk*`, `src/apps/story_goals*`, the list in `tools/sto
 
 ## Result
 
-2027-01-01, seeds 1 to 5, from a new game to Team Galactic's headquarters: 53 of the 124 places. It was played in eight
-parts, because a walk goes on from what is won, not from a new game each time. A battle lost is tried again, up to 15
-times a goal, with two levels of training between; how often each seed lost is below.
+2027-01-01, seeds 1 to 5, from a new game to the Distortion World: 55 of the 124 places. It was played in nine parts,
+because a walk goes on from what is won, not from a new game each time. A battle lost is tried again, up to 15 times a
+goal, with two levels of training between; how often each seed lost is below.
 
 - Stretches 1 to 18, to Veilstone City's badge: from a new game, on 1314141e with its list (put into main as 70df98bb).
   Seeds 2 to 5 played it in one run. **Seed 1 stopped once** and went on after a repair of the walk.
@@ -52,6 +52,9 @@ times a goal, with two levels of training between; how often each seed lost is b
   played it in one run.
 - Stretch 28: each seed from its own game save at the end of stretch 27, on 6d60ad01 with the list of 6cd9076d. All five
   played it in one run. That engine has the four rules that stretches 25 and 27 passed over.
+- Stretch 29: each seed from its own game save at the end of stretch 28, on a9bd9113. Seeds 2 to 5 played it in one run.
+  **Seed 1 stopped once**, after a lost battle, and went on from its game save before the climb, in Hearthome City, on
+  cc7c61eb: the walk had tried to train past level 100.
 
 | Stretches | Reached | Places entered | Played | Clean |
 |---|---|---|---|---|
@@ -77,6 +80,7 @@ times a goal, with two levels of training between; how often each seed lost is b
 | 26 | Mt. Coronet's north side, Routes 216 and 217, Acuity Lakefront, Snowpoint City | 51 of 124 | 5 of 5 seeds, three after a repair | 5 of 5 seeds |
 | 27 | Snowpoint City's gym, Lake Acuity | 52 of 124 | 5 of 5 seeds | 0 of 5 seeds |
 | 28 | back over Mt. Coronet, Team Galactic's headquarters in Veilstone City | 53 of 124 | 5 of 5 seeds | 5 of 5 seeds |
+| 29 | up Mt. Coronet, Spear Pillar, into the Distortion World | 55 of 124 | 5 of 5 seeds, one after a repair | 5 of 5 seeds |
 
 To Veilstone City's badge:
 
@@ -221,6 +225,10 @@ one Pokémon far above the rest of its party.
 
 **Lost in stretch 28.** One battle: seed 3's first try at the boss of Team Galactic's headquarters.
 
+**Lost in stretch 29.** The battle beside Barry at Spear Pillar, once each: seed 3, and seed 1 in the part that was
+taken back. No way leads from there to a nurse but all the way down, so the climb is one goal, and a lost battle begins
+it again in Hearthome City.
+
 **What the list tells the walk.** It finds its way through a zone itself. The list adds what a player reads off the town
 map or a sign: that a town has a Pokémon Center, which route joins two towns, that the Cycling Road's guards let no one
 through on foot, and that the guards' house at its south end joins the road's two parts. For Route 213 it adds that the
@@ -232,7 +240,8 @@ full speed, which the walk does not do. Route 212 was not tried again after one 
 on the Bicycle, before 8d51be98. For Mt. Coronet it names each push of a boulder. Over the ice of Snowpoint City's gym
 it names the presses that were measured in the game ([ice and snow](../re/ice-and-snow.md#gym-walk)), since the search
 does not count which snowballs are broken. In Team Galactic's headquarters it names the stairs, the pads and where the
-key lies: some floors have parts that no way on that floor joins, and the search knows a floor as one place.
+key lies: some floors have parts that no way on that floor joins, and the search knows a floor as one place. For the
+climb of Mt. Coronet it names the cliffs, the pool to Surf over, the doors and two boulders.
 
 **What these runs lack against the game.** A wild battle beside a companion, as in Eterna Forest, was a single battle in
 stretch 10; the game has two wild Pokémon there and the companion beside the player. The engine has it since d6fb6d08.
@@ -245,8 +254,8 @@ Pictures of the new places, one spot each, from kept states, were looked at: Hea
 with two wild Pokémon beside the companion, Pastoria City's mart, Route 212, Route 210's north part, and Celestic Town
 with its ruins, Route 218, Canalave City with its Pokémon Center and gym, Iron Island's shore, Canalave Library's third
 floor, Lake Valor with its cavern, Lake Verity, Routes 216 and 217, Acuity Lakefront, Snowpoint City and its gym, Lake
-Acuity, and six spots in Team Galactic's headquarters. Nothing was missing or out of place. They were not compared with
-the game's.
+Acuity, six spots in Team Galactic's headquarters, Mt. Coronet's first hall with the way up open, Spear Pillar, and the
+Distortion World's first floor. Nothing was missing or out of place. They were not compared with the game's.
 
 Places are those of [the story's order](../re/story-order.md), 124 in all. One counts when every seed's walk entered one
 of its zones and met every goal of the list up to there; the report prints their ids. It does not mean that all of the
