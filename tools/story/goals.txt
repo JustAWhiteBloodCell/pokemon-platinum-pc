@@ -713,3 +713,116 @@ goal flag 0x98F  # Team Galactic's commander leaves the lake
 	press
 	to 318
 	wait 60
+
+stretch  # Team Galactic's headquarters in Veilstone City
+goal  # back south over Mt. Coronet to Hearthome City
+	nurse 384 3 6 u
+	to 340
+	at 310 237 d  # down the cliff
+	press
+	heal
+	to 383
+	to 217
+	to 219
+	to 218
+	to 365
+	to 65
+	to 69
+	at 8 6 u
+	press
+goal
+	nurse 69 8 6 u
+	to 65
+	ride
+	to 353
+	to 207
+	to 354
+	to 86
+	to 101
+	at 8 6 u
+	press
+goal
+	nurse 101 8 6 u
+	way 86 101
+	grass 354 435 725 u
+	to 86
+	to 356
+	to 433
+	to 362
+	to 382
+	to 149
+	to 132
+	to 134
+	at 8 6 u
+	press
+goal var 0x411F 3
+	nurse 134 8 6 u
+	way 132 134
+	grass 380 729 667 u
+	to 132
+	talk 23
+goal var 0x411F 4
+	to 143
+	at 8 8 u
+goal flag 1251  # the key that opens the building's doors
+	way 310 309  # the floors' own stairs, not the street
+	way 309 305
+	way 305 306
+	to 310
+	to 309
+	to 305
+	to 306
+	at 24 3 r
+	at 11 3 l
+	talk 5
+goal var 0x408E 1  # the warehouse, by the door in the hall
+	talk 6
+	to 143
+	to 132
+	at 717 590 u
+	talk 5
+	at 19 14 l
+	at 30 13 l
+	at 20 12
+goal  # out of the warehouse to the nurse: a lost battle starts from there too
+	at 24 7 u
+	at 10 11 r
+	to 132
+	heal
+goal var 0x40D6 1  # the boss's floor
+	heal
+	to 132
+	at 717 590 u
+	at 19 14 l
+	at 30 13 l
+	at 2 12 l
+	at 50 3 l
+	at 16 13 l
+	at 10 11 r
+	talk 1
+	at 8 11
+goal
+	at 3 15 l
+	at 7 14 l
+	at 47 3 r
+	at 51 6 r
+	at 24 7 u
+	at 10 11 r
+	to 132
+	heal
+goal flag 0xAD
+	heal
+	to 132
+	at 717 590 u
+	at 19 14 l
+	at 30 13 l
+	at 2 12 l
+	at 50 3 l
+	at 16 13 l
+	at 10 11 r
+	to 497
+	to 494
+	talk 0
+goal flag 0x97D  # the machine
+	at 8 6 u
+	press
