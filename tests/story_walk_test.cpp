@@ -338,6 +338,33 @@ void turnsTheScenesPages(const rom::Image &image) {
 	}
 }
 
+// A leader at the top level has nothing to train for, as after a loss two levels below it or less.
+void trainsToTheTop(const rom::Image &image) {
+	constexpr std::uint16_t kRoute201 = 342, kCut = 15;
+	sim::battle::Battler lead;
+	lead.species = 389;
+	lead.level = sim::battle::kTopLevel;
+	lead.hp = lead.maxHp = 300;
+	lead.attack = lead.defence = lead.spAttack = lead.spDefence = lead.speed = 200;
+	lead.moves = {kCut, 0, 0, 0};
+	lead.pp = {30, 0, 0, 0};
+	apps::PlayOptions options;
+	options.rules = PT_SOURCE_DIR "/scripts/field";
+	options.zone = kRoute201;
+	options.at = std::array<std::int32_t, 2>{116, 854};
+	options.party = {lead};
+	const auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		std::fprintf(stderr, "story_walk_test: %s\n", game.error().message.c_str());
+	}
+	const auto walk = game ? walkFrom(image, **game) : nullptr;
+	if (walk) {
+		const auto trained = walk->train(sim::battle::kTopLevel + 1);
+		PT_CHECK(trained.has_value() && *trained == apps::WalkEnd::Done && walk->tally().battles == 0);
+	}
+}
+
 // Beside a companion the grass gives two wild Pokémon, and a weak party runs from them, faster than both.
 void runsFromTwo(const rom::Image &image) {
 	constexpr std::uint16_t kRoute201 = 342, kPartnerVariable = 0x403F, kPartner = 7;
@@ -457,6 +484,7 @@ void playsFirstStretch(const char *rom) {
 	ridesBackDown(*image);
 	pushesBothWays(*image);
 	turnsTheScenesPages(*image);
+	trainsToTheTop(*image);
 	buysAndCatches(*image);
 	waitsForTheBag(*image);
 	apps::StoryWalkOptions options;

@@ -8,6 +8,7 @@
 #include <sstream>
 
 #include "fs/tree.h"
+#include "sim/battle/party.h"
 #include "sim/encounter.h"
 #include "sim/new_game.h"
 #include "sim/wild.h"
@@ -441,6 +442,7 @@ StoryWalk::Ended StoryWalk::inGrass(const Done &done, const std::string &what) {
 }
 
 StoryWalk::Ended StoryWalk::train(std::uint8_t level) {
+	level = std::min(level, sim::battle::kTopLevel);
 	return inGrass([&] { return !game_->wild().party.empty() && game_->wild().party.front().level >= level; },
 				   std::format("level {} is not reached", level));
 }
