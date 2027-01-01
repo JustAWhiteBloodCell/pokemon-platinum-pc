@@ -578,7 +578,17 @@ void walls() {
 	};
 	step();
 	PT_CHECK(s.sequence.has_value());  // not yet played
+	// While the field plays the list, the walk it has under way is its own to end: the sequence moves no tile.
+	f.scripted.push_back(Scripted{script::kPlayerObject, std::move(scripts.moves.front().steps), 0});
 	scripts.moves.clear();
+	f.motion = Motion::Walk;
+	f.facing = Facing::Left;
+	f.frame = 0;
+	f.length = 1;
+	step();
+	PT_CHECK(s.sequence && f.motion == Motion::Walk && tileOf(t.zones.at(579), f) == (Tile{0x68, 0x80, 0x4D}));
+	f.scripted.clear();
+	f.motion = Motion::Stand;
 	step();
 	PT_CHECK(!s.sequence);
 	// Op 4's walk up to 577's ceiling ends with three slides toward -x, facing right, at its steps 0, 2 and 6, the

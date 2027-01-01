@@ -544,8 +544,11 @@ Result<Asked> frame(const Tables &tables, const Zone &zone, FieldState &field, S
 	if (!state.sequence) {
 		return asked;
 	}
-	// The player's hop goes on in every frame, the sequence's steps in every kSequenceStep-th.
-	move(zone, field, state);
+	// The player's hop goes on in every frame, the sequence's steps in every kSequenceStep-th. A movement list of the
+	// player's is the field's to play: moved here too, each of its walks would take two tiles.
+	if (!std::ranges::contains(field.scripted, script::kPlayerObject, &Scripted::object)) {
+		move(zone, field, state);
+	}
 	Running &r = *state.sequence;
 	if (r.rest != 0) {
 		--r.rest;
