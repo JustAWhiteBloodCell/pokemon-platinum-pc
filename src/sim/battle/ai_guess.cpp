@@ -49,6 +49,8 @@ constexpr AbilityLoad kLimberLoad{{Ability::Limber, Ability::MagicGuard}, 2};
 constexpr AbilityLoad kVoltLoad{{Ability::MotorDrive, Ability::VoltAbsorb}, 2};
 constexpr AbilityLoad kKeenEyeLoad{{Ability::KeenEye, Ability::NoGuard}, 2};
 constexpr AbilityLoad kOwnTempoLoad{{Ability::OwnTempo}, 1};  // the confusing moves' (battle-moves.md, Swagger)
+constexpr AbilityLoad kLoveLoad{{Ability::Oblivious}, 1};  // Attract's
+constexpr AbilityLoad kCharmLoad{{Ability::Oblivious, Ability::ClearBody, Ability::WhiteSmoke}, 3};  // Captivate's
 constexpr AbilityLoad kStickyLoad{{Ability::StickyHold}, 1};    // Knock Off's
 constexpr AbilityLoad kCupsLoad{{Ability::SuctionCups}, 1};     // Roar's
 constexpr std::uint16_t kThunderWave = 86;  // the one paralysis move with a second load
@@ -58,8 +60,7 @@ constexpr std::array<std::pair<Effect, std::size_t>, 4> kClearBodyDrops{{{Effect
                                                                          {Effect::HarshlyLowerSpeed, Speed},
                                                                          {Effect::HarshlyLowerSpDefence, SpDefence}}};
 // The effects whose own part loads an ability at a place that is not measured.
-constexpr std::array kGuessRefused{Effect::OneHitKnockOut, Effect::LockOn, Effect::Attract, Effect::Captivate,
-                                   Effect::Fling};
+constexpr std::array kGuessRefused{Effect::OneHitKnockOut, Effect::LockOn, Effect::Fling};
 // Those whose own part is Wonder Guard's test, past the immune one.
 constexpr std::array kWonderGuardPart{Effect::Bide, Effect::SuperFang, Effect::Punishment, Effect::Psywave,
                                       Effect::WeightPower, Effect::Return, Effect::Frustration, Effect::LevelDamage,
@@ -190,6 +191,14 @@ std::vector<const AbilityLoad *> partLoads(const Scoring &c, std::size_t s, cons
 	} else if ((m.effect == Effect::Poison || m.effect == Effect::Toxic) && !poisonProof) {
 		loads.push_back(&kPoisonLoad);
 		loads.push_back(&kRainLoad);
+	} else if (m.effect == Effect::Attract) {
+		if ((target.condition & kInfatuation) == 0) {
+			loads.push_back(&kLoveLoad);
+		}
+	} else if (m.effect == Effect::Captivate) {
+		if (!breaker) {
+			loads.push_back(&kCharmLoad);
+		}
 	} else if (m.effect == Effect::WillOWisp) {
 		loads.push_back(&kWispLoad);
 	} else if (m.effect == Effect::SunnyDay || (m.effect == Effect::RainDance && !rainAbility(c.self))) {

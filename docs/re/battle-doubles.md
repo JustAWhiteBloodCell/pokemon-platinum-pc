@@ -261,7 +261,8 @@ move -30 at the ally.
 - Flag 7 draws only for the strongest damaging move, as with Growl: the status move gets no chance draw (`confirmed`,
   9 picks of Metal Sound and every other choice of the metal cases).
 - Flag 0 takes 10 from it once the target's special defence is at 0, as in a single battle (seen once).
-- Flag 7 with no damaging move beside a stat move is refused (O90).
+- Flag 7 with no damaging move has no rule of its own: each move goes through the list as ever. `confirmed` by the quiet cases, raises and drops
+  alone for both foes or for one beside a partner with Tackle: 16 cases, 96 of 96 turns the same.
 
 **Flag 7 and Quick Attack.** The explainer reads flag 7's strongest-move step (AI command 105, 0x02222648; its answer
 in `~/pt-explainer/out/ai-flag7-effect103.txt`) as: a move whose estimate is at least that of each of the attacker's

@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from battle_case import (ABILITY, BATTLER_SPEED, BONDING, Case, DARK_TYPE, FEINT_SETUPS, FEMALE_FOE,  # noqa: E402
+from battle_case import (ABILITY, BATTLER_SPEED, BONDING, Case, DARK_TYPE, FEINT_SETUPS, FEMALE_FOE, MALE, MALE_FOE,  # noqa: E402
                          GEODUDE, GHOST_TYPES, GROUND_TYPE, guard_case, GUARD_USED, HEALER, HELD_ITEM, HP,
                          HYPER_VOICE, LEVEL, LONG, MALE, MALE_FOE, MAX_HP, MEMENTO, MIRROR_MOVE, MOLD_BREAKER, ORDER,
                          OWN_TEMPO, PETAL_DANCE, player_move, PSYWAVE, REVENGE_SETUPS, ROCK, ROCK_HEAD, ROLE_PLAY,
@@ -567,6 +567,15 @@ CASES.update({
 	                                  flags=0x07)
 	   for i, (name, extra) in enumerate((("fire", {}), ("normal", {(1, TYPES): bytes([0, 0])}))) for k in range(5)},
 })
+
+# The guess with Captivate (445) and Attract (213) by a female foe under flags 0x01, at the player made a species of two abilities (battle.md,
+# The AI's ability guess): Swinub (Oblivious), Tentacool (Clear Body), Glameow (neither); with Mold Breaker; and by a male foe.
+LOVED = {"swinub": 220, "tentacool": 72, "glameow": 431}
+CASES.update({f"loveguess-{name}-{who}-{how}-{k}": Case(
+	TRAINER, (0x61000000 + 0x1D2E3F5 * k + 0x51F2B3 * i + 0x3D4C5 * j + n * 0x1357) & 0xFFFFFFFF, None, 4,
+	{**LONG, **MALE, **FEMALE_FOE, (0, 0): u16(species), (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([15, 35]), **extra}, flags=0x01)
+	for i, (name, move) in enumerate({"captivate": 445, "attract": 213}.items()) for j, (who, species) in enumerate(LOVED.items())
+	for n, (how, extra) in enumerate({"plain": {}, "breaker": {(1, ABILITY): bytes([104])}, "male": MALE_FOE}.items()) for k in range(2)})
 
 # Flag 2's Cosmic Power (battle-moves.md, Cosmic Power): Cosmic Power (322) beside Tackle under flags 0x07, at full HP,
 # at 60% and at 30%, with its Sp. Def at +0 or +2.

@@ -2085,11 +2085,28 @@ CASES.update({
 	   for k, name in enumerate(WORD) for a in (0, 1)},
 })
 
+# The AI's ability guess with Captivate and Attract (213), for battler 1, whose trainer has flag 0, made a female Ralts, at player battlers of two abilities (battle.md, The AI's
+# ability guess): Swinub's Oblivious or Snow Cloak, Tentacool's Clear Body or Liquid Ooze, Glameow's Limber or Own Tempo; male,
+# and female; and with Mold Breaker.
+MALE, FEMALE = (bytes([0]), bytes([0xF0])), (bytes([1]), bytes([0x10]))
+TWO_ABILITIES = {"swinub": 220, "tentacool": 72, "glameow": 431}
+GUESSES = [(name, move, species, MALE, {}) for name, move in (("captivate", CAPTIVATE), ("attract", 213)) for species in TWO_ABILITIES] + [
+	(f"{name}-female", move, "swinub", FEMALE, {}) for name, move in (("captivate", CAPTIVATE), ("attract", 213))] + [
+	(f"{name}-breaker", move, "swinub", MALE, {(1, ABILITY): bytes([104])}) for name, move in (("captivate", CAPTIVATE), ("attract", 213))]
+CASES.update({f"guess-{name}-{species}-{k}": Case((0x76D00000 + 0x2E6F7B1 * k + 0x51F2B3 * i) & 0xFFFFFFFF, 4, {
+	**PLAYER, **moves(1, move, 33), **moves(3, 33, 45), **LONG, (1, 0): u16(280), **{(1, at): value for (_, at), value in FEMALE_RALTS.items()}, **extra,
+	**{(b, 0): u16(TWO_ABILITIES[species]) for b in (0, 2)}, **{(b, GENDER): gender[0] for b in (0, 2)}, **{(b, PERSONALITY): gender[1] for b in (0, 2)}})
+	for i, (name, move, species, gender, extra) in enumerate(GUESSES) for k in range(2)})
 # Uproar (253) by battler 0 and sleep at others: the foes' Spore (147) at both player battlers, and a partner asleep without and with Soundproof.
 CASES.update({f"loud-{name}-{k}": Case((0x76F00000 + 0x2E6F7B1 * k + 0x51F2B3 * i) & 0xFFFFFFFF, 4, {
 	**moves(0, 253), **moves(2, 150, 150), **moves(1, 33, 33), **moves(3, 33, 33), **LONG, (0, SPEED): u16(200), **extra})
 	for i, (name, extra) in enumerate({"spore": {**moves(1, 147, 147), **moves(3, 147, 147)}, "partner": {(2, STATUS): bytes([5, 0, 0, 0])},
 		"proof": {(2, STATUS): bytes([5, 0, 0, 0]), (2, ABILITY): bytes([43])}}.items()) for k in range(3)})
+# Flag 7 with no move that deals damage: a raise beside other status moves, with a partner that has a damaging move and with none.
+QUIET = {"raise": (347, 45), "two": (14, 106), "four": (347, 45, 14, 104), "drop": (106, 43)}
+CASES.update({f"quiet-{name}-{who}-{k}": Case((0x76E00000 + 0x2E6F7B1 * k + 0x51F2B3 * i + 0x3D4C5 * j) & 0xFFFFFFFF, 6, {
+	**PLAYER, **moves(1, *(ids if who == "both" else (33, 45))), **moves(3, *ids), **LONG})
+	for i, (name, ids) in enumerate(QUIET.items()) for j, who in enumerate(("both", "one")) for k in range(2)})
 
 
 def run_case(rom: str, name: str, out: Path) -> None:

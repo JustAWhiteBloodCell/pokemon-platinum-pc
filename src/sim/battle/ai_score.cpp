@@ -154,7 +154,7 @@ std::uint16_t plainEstimate(const Scoring &c, Battler user, const Move &m) {
 
 // The damage estimates of the moves, the best of them, and flag 7's strongest, which beats the partner's moves too
 // (battle.md, Flag 7 and Quick Attack).
-Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags) {
+Result<void> estimateAll(Scoring &c, const Battler *partner) {
 	for (std::size_t s = 0; s < c.moves.size(); ++s) {
 		if (c.moves[s] != nullptr && c.moves[s]->effect == Effect::Psywave && c.targetPartner != nullptr) {
 			if (auto r = unmeasured(c.data,
@@ -203,16 +203,6 @@ Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags
 				return std::unexpected(d.error());
 			}
 			c.strongest = std::max(c.strongest, d.value_or(plainEstimate(c, *partner, used)));
-		}
-	}
-	if (aiFlag::has(flags, aiFlag::Bit::Strongest) && c.best == 0) {
-		for (const Move *m : c.moves) {
-			if (m != nullptr && statChange(*m) && !statLowering(*m)) {
-				if (auto r = unmeasured(c.data,
-				                         "battle: trainer AI flag 7 with only status moves is not measured"); !r) {
-					return r;
-				}  // O90
-			}
 		}
 	}
 	return {};
@@ -275,7 +265,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 		c.moves[s] = &c.own[s];
 		c.score[s] = score::kUsable;
 	}
-	if (auto r = estimateAll(c, partner != nullptr ? partner : lasting.fallenPartner, flags); !r) {
+	if (auto r = estimateAll(c, partner != nullptr ? partner : lasting.fallenPartner); !r) {
 		return std::unexpected(r.error());
 	}
 	for (unsigned flag = 0; flag < aiFlag::kCount; ++flag) {

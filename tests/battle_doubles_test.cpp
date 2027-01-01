@@ -329,12 +329,12 @@ void statMoves() {
 	top.battlers[0].stages[Defence] = 12;  // at the limit: no change, the PP still spent
 	auto u = step(top, {.player = {Choice{0, 0}, Choice{0, 1}}}, d);
 	PT_CHECK(u && top.battlers[0].stages[Defence] == 12 && top.battlers[0].pp[0] == 34);
-	BattleState scored = four(30, 20, 10, 5, 0x1234);  // flag 7 beside a damaging move; alone, refused (O90)
+	BattleState scored = four(30, 20, 10, 5, 0x1234);  // flag 7 beside a damaging move, and alone
 	scored.battlers[1].moves = {33, 62, 0, 0};
 	scored.battlers[1].pp = {35, 35, 0, 0};
 	PT_CHECK(chooseEnemy(scored, 1, d));
 	scored.battlers[1].moves = {62, 0, 0, 0};
-	PT_CHECK(!chooseEnemy(scored, 1, d));
+	PT_CHECK(chooseEnemy(scored, 1, d));
 	BattleState fall = four(30, 20, 10, 5, 0x1234);
 	fall.battlers[1].hp = 1;
 	fall.battlers[1].stages[Attack] = 4;

@@ -317,9 +317,34 @@ void uproars() {
 	PT_CHECK((frozen.state.battlers[0].condition & kUproarTurns) == 0);
 }
 
+// The trainer AI's guess of an ability it has not seen (battle.md, The AI's ability guess): Captivate at a target of two abilities draws
+// one more than Growl's sound test, and its score is down by as much as the guess's share of Oblivious.
+void captivateGuessed() {
+	Data d = data();
+	d.moves[kTried] = mv(Effect::Captivate, 2, 0, raw(Type::Normal), 100);
+	BattleState s = wild(3);
+	s.battlers[1].moves = {kTried, 0, 0, 0};
+	d.species[s.battlers[0].species].abilities = {raw(Ability::Oblivious), raw(Ability::SnowCloak)};
+	s.battlers[0].ability = raw(Ability::SnowCloak);
+	const auto draws = [&](Ability mine) {
+		s.battlers[1].ability = raw(mine);
+		sim::Lcg rng{7};
+		const std::uint32_t from = rng.state;
+		PT_CHECK(scoreMoves(rng, s.battlers[1], s.battlers[0], aiFlag::mask(aiFlag::Bit::Basic), 1, d, nullptr, nullptr, {}).has_value());
+		sim::Lcg counted{from};
+		int n = 0;
+		for (; counted.state != rng.state && n < 20; ++n) {
+			(void)counted.next();
+		}
+		return n;
+	};
+	PT_CHECK(draws({}) == draws(Ability::MoldBreaker) + 1);
+}
+
 }  // namespace
 
 void keptOffAndKindled() {
+	captivateGuessed();
 	uproars();
 	criticals();
 	oozes();

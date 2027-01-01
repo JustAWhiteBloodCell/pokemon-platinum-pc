@@ -1257,8 +1257,7 @@ The chi-square test is a second check on the generator's spread; the seed-by-see
 
 `confirmed` by the `stat-trainer` cases: the trainer's Pokémon, flags 0x23 (0, 1, 5), with Tackle, Swords Dance, Sand
 Attack and Withdraw, 60 turns the same as the game's choices and draws; and in play, the rival's Turtwig with Withdraw
-(tests/play_test.cpp, opening). Refused (O90): flags 2, 3 and 10 with a stat move other than Growl and Leer; flag 7
-with no damaging move beside one (Double battles: stat-stage moves in the AI); No Guard.
+(tests/play_test.cpp, opening). Refused (O90): flags 2, 3 and 10 with a stat move other than Growl and Leer; No Guard.
 
 **Multi-hit and level damage in the trainer's scoring.** The explainer reads:
 
@@ -3786,8 +3785,13 @@ Trick Room's test before Speed down's load is not played (the engine has no Tric
 - Bide's row and Charm's are the explainer's forest read-ahead (`~/pt-explainer/out/forest-multi-ai.txt`). `confirmed`
   by `battle_doubles.py`'s forest-own cases, where 204's Pachirisu uses all four (Quick Attack, Spark, Bide, Charm)
   against Chansey: 48 of 48 turns the same; without Bide's load, 5 of 48.
-- Every other effect the engine plays has no part that loads, but the one-hit knock-outs, Lock-On, Attract, Captivate
+- Every other effect the engine plays has no part that loads, but the one-hit knock-outs, Lock-On
   and Fling, which it refuses here.
+- Captivate loads once more, unless the AI has Mold Breaker: Oblivious, Clear Body and White Smoke give -10. Attract loads once more at a
+  target not yet in love: Oblivious gives -10. `confirmed` by `battle_turns.py`'s loveguess
+  cases and `battle_doubles.py`'s guess cases, a female foe with each beside Tackle under flag 0 at Swinub, Tentacool and Glameow, and with
+  Mold Breaker: 56 cases, 224 of 224 turns the same; without the load for Captivate 20 of them differ, for Attract 27, with Mold Breaker not read 8,
+  and with Oblivious alone for Captivate 3.
 
 All of them come before the chance draws. `confirmed` by count: in the multi battle, the partner (flags 0x7) draws 2 per
 target for Tackle and 3 for Growl against Stunky and Glameow, which have two abilities each, and the 30 turns replay
