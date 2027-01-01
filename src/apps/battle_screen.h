@@ -76,6 +76,7 @@ struct Pacing {
 	// For a move's animation, which waits for them: the frames of each sound, and of each cry by its number
 	// (formats::sound::cryNumber); may be none.
 	SoundFrames soundFrames{}, cryFrames{};
+	std::shared_ptr<const MoveTables> moveTables{};	 // where its effects stand; may be none
 	std::vector<assets::CryDelay> cryDelays{};  // by species; one that is not there cries at once and moves as most do
 };
 

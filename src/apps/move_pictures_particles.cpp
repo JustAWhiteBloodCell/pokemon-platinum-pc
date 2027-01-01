@@ -103,7 +103,7 @@ std::int32_t ParticleDice::upTo(std::int32_t most) {
 }
 std::int32_t ParticleDice::either(std::int32_t most) { return upTo(2 * most + 1) - most; }
 
-void ParticlePlay::start(std::size_t n, Vector place) {
+void ParticlePlay::start(std::size_t n, Vector place, std::optional<Vector> way) {
 	if (n >= effect_->emitters.size() || emitters_.size() >= kMostEmitters) {
 		return;
 	}
@@ -111,6 +111,7 @@ void ParticlePlay::start(std::size_t n, Vector place) {
 	Emitter started;
 	started.is = &e;
 	started.place = place;
+	started.way = way;
 	started.waits = static_cast<std::uint16_t>(e.wait + kShownAfter);
 	emitters_.push_front(std::move(started));
 }
@@ -126,7 +127,7 @@ std::size_t ParticlePlay::alive() const {
 void ParticlePlay::bear(Emitter &e) {
 	using particles::Shape;
 	const particles::Emitter &is = *e.is;
-	const Vector axis = axisOf(is);
+	const Vector way = e.way.value_or(axisOf(is)), axis = e.way ? unit(way) : way;
 	const Vector across = unit(cross(axis, std::abs(axis[1]) < kOne ? Vector{0, kOne, 0} : Vector{kOne, 0, 0}));
 	const Vector up = cross(axis, across);
 	const auto random = [&] { return unit({dice_.either(kOne), dice_.either(kOne), dice_.either(kOne)}); };
@@ -169,7 +170,7 @@ void ParticlePlay::bear(Emitter &e) {
 		Particle p;
 		p.at = at;
 		p.home = sum(e.place, is.offset);
-		p.speed = sum(scaled(out, spread(is.outSpeed, is.speedSpread)), scaled(axis, spread(is.axisSpeed, is.speedSpread)));
+		p.speed = sum(scaled(out, spread(is.outSpeed, is.speedSpread)), scaled(way, spread(is.axisSpeed, is.speedSpread)));
 		p.size = spread(is.size, is.sizeSpread);
 		p.scale = kOne;
 		p.colour = is.colour;

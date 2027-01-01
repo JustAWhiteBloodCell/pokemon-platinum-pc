@@ -12,6 +12,7 @@
 
 #include "apps/move_pictures_particles.h"
 #include "formats/move_animation.h"
+#include "rom/rom.h"
 
 // The pictures of a move's animation (docs/design/move-pictures.md): what its script does to the battlers, the
 // background and the particles, frame by frame. Drawing only: nothing of it is in a saved state.
@@ -24,7 +25,6 @@ struct MoveTint {
 	bool operator==(const MoveTint &) const = default;
 };
 
-// Who uses the move on whom, by battler: 0 and 2 the player's side, 1 and 3 the foe's.
 // Frames a script waits at a 66 from its cry's start, by the frames its wave lasts and its mode (move-pictures.md,
 // Cries); `frames` 0 for a length not known: as most do.
 [[nodiscard]] std::uint32_t cryHold(double frames, std::uint8_t mode);
@@ -32,11 +32,25 @@ struct MoveTint {
 // Frames each of the archive's sequences lasts, 0 for one not known, and infinity for one that does not end; may be none.
 using SoundFrames = std::function<double(std::uint16_t)>;
 
+// Where a move's emitters stand by battler and kind of place, and which way one battler lies from another, in the
+// effects' units (docs/re/particles.md, Places and ways). Rows 0 and 1 are a single battle's battlers, 2-5 a double's.
+struct MoveTables {
+	static constexpr std::size_t kRows = 6, kKinds = 12;
+	using Vector = ParticlePlay::Vector;
+	std::array<std::array<Vector, kKinds>, kRows> places{};
+	std::array<std::array<Vector, kRows>, kRows> ways{};
+};
+// From the overlay's bytes, as the ROM stores them, and from the ROM.
+[[nodiscard]] rom::Result<MoveTables> readMoveTables(rom::Bytes overlay);
+[[nodiscard]] rom::Result<MoveTables> readMoveTables(const rom::Image &image);
+
+// Who uses the move on whom, by battler: 0 and 2 the player's side, 1 and 3 the foe's.
 struct MoveUse {
 	std::uint8_t attacker = 0, target = 1;
 	bool doubles = false;
 	std::uint32_t lead = 0;    // frames the game's opening commands wait before the script's first picture
 	double cryFrames = 0;      // the attacker's cry's length, or 0 (cryHold)
+	std::shared_ptr<const MoveTables> tables{};  // none: every place is the battler's own, and no emitter turns
 	SoundFrames sounds{};      // the script ends once its own are over
 	bool keepsHpBoxes = true;  // or they are gone while it plays (the move's flags, formats::move)
 };
@@ -104,6 +118,7 @@ private:
 	bool pass(Fade &task);
 	[[nodiscard]] std::uint32_t whoOf(std::uint32_t word) const;  // a bit for each battler
 	[[nodiscard]] ParticlePlay::Vector placeOf(std::uint8_t battler) const;
+	[[nodiscard]] std::size_t rowOf(std::uint8_t battler) const;  // of MoveTables
 
 	std::vector<formats::move_animation::Step> script_;
 	Files files_;

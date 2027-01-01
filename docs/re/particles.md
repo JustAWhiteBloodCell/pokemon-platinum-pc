@@ -132,7 +132,48 @@ dot. They are all but one: a file of `frontier_particle.narc` has kind 2, 2 bits
 | x / 172 dots right of the screen's middle (128, 96), y / 172 up | `confirmed` | `move_pictures.py`: one dot at two places |
 | z changes neither the place nor the size | `confirmed` | the same, 10,496 units apart |
 | The place of a battler: the table at 0x0223A260, 8 battlers by 12 kinds by 2 columns of x, y, z. A move's emitters use kind 0 of the second column: (-10240, -6400, 64) for the player's and (10240, 3072, -5248) for the foe's in a single battle | `confirmed` | the emitters' places in memory, in Tackle, Scratch, Ember, Growl and Leer |
-| In a double battle (-15360, -6272), (13568, 2944), (-7552, -6912) and (6912, 4096) for battlers 0 to 3 | `confirmed` for 3, `likely` for the rest | pictures of Tackle and Ember on battler 3; the table's rows |
+| In a double battle (-15360, -6272, 64), (13568, 2944, -5248), (-7552, -6912, -1024) and (6912, 4096, -7344) for battlers 0 to 3 | `confirmed` | the emitters' places in memory for 0, 1 and 2, pictures of Tackle and Ember on 3 |
+
+### Places and ways
+
+Two tables of overlay 12, read at run time by `apps::readMoveTables`. Rows 0 and 1 are a single battle's player and
+foe, 2 to 5 a double battle's battlers 0 to 3, 6 and 7 a contest's.
+
+| Table | In memory | In the overlay | Layout |
+|---|---|---|---|
+| Places | 0x0223A260 | 0x1A640 | 8 rows by 12 kinds by 2 columns of x, y, z, each an s32; a battle uses the second column |
+| Ways | 0x022396AC | 0x19A8C | 6 rows (from) by 6 (to) of x, y, z, each an s32, 4096 for 1; z is halved as it is read |
+
+Command 46's third word says where its emitter stands; with 17 the block after it does: `55 6`, then depth, WHO,
+START, DIRECTION, BITS and camera. WHO 0 or 2 has the attacker first and the target second, 1 the other way.
+
+| Place | Where | Confidence |
+|---|---|---|
+| 0, 3, 4 | The file's own place, the attacker, the target | `confirmed` |
+| 19, 20 | The attacker's and the target's side: in a double battle too, the place of a single battle's Pokémon there | `confirmed` |
+
+| START | Kind of place, by the first and by the second Pokémon |
+|---|---|
+| 0 | None: (0, 0, 0) |
+| 1, 2; 6, 7; 8, 9; 10, 11 | 0; 1; 11; 2 |
+| 14, 15; 16, 17; 18, 19; 20, 21 | 3; 4; 5; 6 |
+| 22, 23; 24, 25; 26, 27 | 7; 8; 9 |
+| 3, 4, 5 | None, 0 and 0, with the offset of a second block |
+| 28; 33 | (11488, 0, 0); (-5000, -6000, 0), whoever attacks |
+| 30, 31, 32 | In a single battle, by the first: (-11020, -3488) or (10880, 7656); (-5760, -4352) or (9488, -1984); (-4608, -4480) or (7624, 2248) |
+| 34 | As 1 |
+
+`confirmed` by one harness run each of Ember with the words of its script changed in memory, in a single battle for
+every START, and for 1, 6, 28, 31, 32, 33 and 34 in a double one; 12, 13, 29, 35 and 36 put no emitter to read.
+
+| DIRECTION | The axis an emitter's speed goes along | Confidence |
+|---|---|---|
+| 0 | The file's | `confirmed` |
+| 1 | The way from the first Pokémon to the second, not made one long: in Poison Sting a speed of 3807 along x becomes (3510, 1963, 1423) | `confirmed` for the player's Pokémon and a wild foe, `likely` for the rest of the table |
+| 2, 4 | As 1 in the one case run | `likely` |
+| 3, 16, 17, 4096, 4112 | Each another way, not understood | `guess` |
+
+An effect with no speed along its axis is the same with every DIRECTION (Ember). What BITS do is not known.
 
 ## A particle's step
 

@@ -183,12 +183,69 @@ void emitters() {
 	PT_CHECK(wrong.ended());
 }
 
+// The tables' layout, on an overlay made here: each word says where it was written.
+void tables() {
+	constexpr std::size_t kPlaces = 0x1A640, kWays = 0x19A8C;
+	std::vector<std::uint8_t> overlay(kPlaces + 6 * 12 * 2 * 12);
+	const auto put = [&](std::size_t at, std::uint32_t v) {
+		for (std::size_t k = 0; k < 4; ++k) {
+			overlay[at + k] = static_cast<std::uint8_t>(v >> 8 * k);
+		}
+	};
+	constexpr std::size_t kVector = 12;
+	put(kPlaces + ((1 * 12 + 11) * 2 + 1) * kVector + 4, 5432);	 // the foe's kind 11, second column, y
+	put(kPlaces + ((1 * 12 + 11) * 2) * kVector + 4, 1);		 // the other camera's
+	put(kWays + (0 * 6 + 1) * kVector, 3776);
+	put(kWays + (0 * 6 + 1) * kVector + 8, 3064);
+	const auto read = apps::readMoveTables(overlay);
+	PT_CHECK(read && read->places[1][11] == (apps::MoveTables::Vector{0, 5432, 0}));
+	PT_CHECK(read && read->ways[0][1] == (apps::MoveTables::Vector{3776, 0, 1532}));
+	overlay.pop_back();
+	PT_CHECK(!apps::readMoveTables(overlay) && !apps::readMoveTables(rom::Bytes{}));
+}
+
+// An emitter at another kind of place, whose particle goes the way from the attacker to the target, or back.
+void waysAndKinds() {
+	auto made = std::make_shared<apps::MoveTables>();
+	made->places[0][1] = {-172 * 64, 0, 0};	 // 64 dots left of the middle
+	made->places[1][1] = {172 * 64, 0, 0};
+	made->ways[0][1] = {8 * particles::kOne, 0, 0};
+	made->ways[1][0] = {-8 * particles::kOne, 0, 0};
+	const MovePictures::Files files{{63, std::make_shared<particles::Effect>(dot())}};
+	const auto leftAfter = [&](std::int32_t who, std::int32_t direction, apps::MoveUse use) {
+		const std::vector<Step> script{{51, {0, 63}}, {46, {0, 0, 17}}, {55, {6, 0, who, 6, direction, 0, 0}}, {50, {}}, {4, {}}};
+		PT_CHECK(MovePictures::whole(script));
+		use.tables = made;
+		MovePictures p(script, files, use);
+		frames(p, 5 * kTick);
+		formats::Image out{256, 192, std::vector<std::uint8_t>(256 * 192 * 4)};
+		p.draw(out);
+		int left = 256;
+		for (int y = 0; y < 192; ++y) {
+			for (int x = 0; x < left; ++x) {
+				left = out.rgba[static_cast<std::size_t>(y * 256 + x) * 4] != 0 ? x : left;
+			}
+		}
+		return left;
+	};
+	const int still = leftAfter(2, 0, {}), foes = leftAfter(2, 0, {.attacker = 1, .target = 0});
+	PT_CHECK(std::abs(still - 64) <= 2 && std::abs(foes - 192) <= 2);	// the first Pokémon's
+	// The player's go to the right of the place, the foe's to its left, 8 dots a step.
+	const int right = leftAfter(2, 1, {}), left = leftAfter(2, 1, {.attacker = 1, .target = 0});
+	PT_CHECK(right > still - 2 && right < still + 20 && left < foes - 4);
+	if (left >= foes - 4 || right <= still - 2) {
+		std::printf("move_pictures_test: from %d to %d, from %d to %d\n", still, right, foes, left);
+	}
+	PT_CHECK(std::abs(leftAfter(1, 0, {}) - foes) <= 1);  // WHO 1: the two turned round
+}
+
 void notWhole() {
 	PT_CHECK(!MovePictures::whole(std::vector<Step>{{47, {0, 0, 0, 4}}, {4, {}}}));
 	PT_CHECK(!MovePictures::whole(std::vector<Step>{{45, {52, 3, 0, 0, 0}}, {4, {}}}));
 	PT_CHECK(!MovePictures::whole(std::vector<Step>{{45, {57, 1, 4}}, {4, {}}}));
 	PT_CHECK(!MovePictures::whole(std::vector<Step>{{46, {0, 0, 17}}, {4, {}}}));					  // no block
-	PT_CHECK(!MovePictures::whole(std::vector<Step>{{46, {0, 0, 17}}, {55, {6, 0, 2, 2, 1, 0, 0}}}));  // a direction
+	PT_CHECK(!MovePictures::whole(std::vector<Step>{{46, {0, 0, 17}}, {55, {6, 0, 2, 2, 16, 0, 0}}}));  // a direction
+	PT_CHECK(!MovePictures::whole(std::vector<Step>{{46, {0, 0, 17}}, {55, {6, 0, 2, 12, 0, 0, 0}}}));	// a kind
 }
 
 // The scripts are the ROM's: numbers at the ends of a word must not be calculated with.
@@ -311,6 +368,8 @@ int main() {
 	slides();
 	shakesAndTints();
 	emitters();
+	tables();
+	waysAndKinds();
 	notWhole();
 	cries();
 	soundsHold();

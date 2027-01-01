@@ -42,7 +42,7 @@ constexpr std::int32_t kMostNumber = 1024, kMostOffset = 0x8000;
 bool within(std::int32_t number, std::int32_t most) { return number >= -most && number <= most; }
 
 // Where an emitter stands (46's place).
-enum Place : std::int32_t { kOfFile = 0, kAttacker = 3, kTarget = 4, kByBlock = 17 };
+enum Place : std::int32_t { kOfFile = 0, kAttacker = 3, kTarget = 4, kByBlock = 17, kAttackersSide = 19, kTargetsSide = 20 };
 constexpr std::size_t kPlaceBlock = 7, kOffsetBlock = 5;  // with their counts
 
 // The HP boxes go this many frames after the first command, the lead's among them, and are back this many after the end.
@@ -56,6 +56,9 @@ constexpr std::uint8_t kFirstCryMode = 9;
 constexpr std::uint8_t kWholeTint = 16;
 constexpr std::int32_t kTickFrames = 2;	 // of the script
 constexpr std::int32_t kPeakPasses = 2;	 // a tint keeps its strongest this long past its hold
+
+// The tables of readMoveTables (docs/re/particles.md, Places and ways).
+constexpr rom::CodeTable kPlaces{12, 0x1A640}, kWays{12, 0x19A8C};
 
 // A battler's place in the effects' units, by battler: a single battle's two, a double battle's four.
 constexpr std::array<Vector, 2> kSinglePlaces{{{-10240, -6400, 64}, {10240, 3072, -5248}}};
@@ -81,6 +84,18 @@ const std::vector<std::int32_t> *blockAfter(std::span<const Step> script, std::s
 
 // START of a place's block: which Pokémon the emitter stands at.
 enum Start : std::int32_t { kStartOfFile = 0, kAtFrom = 1, kAtTo = 2, kAtOffset = 3, kFromPlus = 4, kToPlus = 5 };
+// From 6 on, one value at the first Pokémon and the next at the second, each pair of another kind of MoveTables::places.
+struct KindStart {
+	std::int32_t start;
+	std::size_t kind;
+};
+constexpr std::array<KindStart, 10> kKindStarts{
+	{{6, 1}, {8, 11}, {10, 2}, {14, 3}, {16, 4}, {18, 5}, {20, 6}, {22, 7}, {24, 8}, {26, 9}}};
+const KindStart *kindStart(std::int32_t start) {
+	const auto found = std::ranges::find_if(kKindStarts, [&](const KindStart &k) { return start - k.start == 0 || start - k.start == 1; });
+	return found != kKindStarts.end() ? &*found : nullptr;
+}
+enum Direction : std::int32_t { kFilesOwn = 0, kFromTo = 1 };
 
 bool knownEmitter(std::span<const Step> script, std::size_t at) {
 	const Step &step = script[at];
@@ -89,13 +104,17 @@ bool knownEmitter(std::span<const Step> script, std::size_t at) {
 	}
 	const std::int32_t place = step.operands[2];
 	if (place != kByBlock) {
-		return place == kOfFile || place == kAttacker || place == kTarget;
+		return place == kOfFile || place == kAttacker || place == kTarget || place == kAttackersSide || place == kTargetsSide;
 	}
 	const auto *block = blockAfter(script, at, 0, kPlaceBlock);
-	if (block == nullptr || (*block)[3] < kStartOfFile || (*block)[3] > kToPlus || (*block)[4] != 0 || (*block)[5] != 0) {
+	if (block == nullptr || ((*block)[4] != kFilesOwn && (*block)[4] != kFromTo) || (*block)[5] != 0) {
 		return false;
 	}
-	if ((*block)[3] < kAtOffset) {
+	const std::int32_t start = (*block)[3];
+	if (start > kToPlus || start < kStartOfFile) {
+		return kindStart(start) != nullptr;
+	}
+	if (start < kAtOffset) {
 		return true;
 	}
 	const auto *offset = blockAfter(script, at, 1, kOffsetBlock);
@@ -104,6 +123,44 @@ bool knownEmitter(std::span<const Step> script, std::size_t at) {
 }
 
 }  // namespace
+
+rom::Result<MoveTables> readMoveTables(rom::Bytes overlay) {
+	constexpr std::size_t kVector = 12, kColumns = 2;
+	const auto vectorAt = [&](std::size_t at) {
+		Vector out{};
+		for (std::size_t k = 0; k < out.size(); ++k) {
+			out[k] = static_cast<std::int32_t>(rom::le32(overlay, at + 4 * k));
+		}
+		return out;
+	};
+	constexpr std::size_t kPlacesSize = MoveTables::kRows * MoveTables::kKinds * kColumns * kVector;
+	if (!rom::fits(overlay, kPlaces.offset, kPlacesSize) ||
+		!rom::fits(overlay, kWays.offset, MoveTables::kRows * MoveTables::kRows * kVector)) {
+		return std::unexpected(rom::Error{"the move animations' tables lie outside overlay 12"});
+	}
+	MoveTables out;
+	for (std::size_t row = 0; row < MoveTables::kRows; ++row) {
+		for (std::size_t kind = 0; kind < MoveTables::kKinds; ++kind) {
+			// Two columns, by the camera; a battle's is the second.
+			out.places[row][kind] = vectorAt(kPlaces.offset + ((row * MoveTables::kKinds + kind) * kColumns + 1) * kVector);
+		}
+		for (std::size_t to = 0; to < MoveTables::kRows; ++to) {
+			Vector way = vectorAt(kWays.offset + (row * MoveTables::kRows + to) * kVector);
+			way[2] /= 2;  // as the game does with it
+			out.ways[row][to] = way;
+		}
+	}
+	return out;
+}
+
+rom::Result<MoveTables> readMoveTables(const rom::Image &image) {
+	const auto overlay = std::ranges::find(image.overlays(), kPlaces.overlay, &rom::Overlay::id);
+	if (overlay == image.overlays().end() || overlay->compressed) {
+		return std::unexpected(rom::Error{"overlay 12 with the move animations' tables is not there or compressed"});
+	}
+	const auto bytes = image.file(overlay->fileId);
+	return bytes ? readMoveTables(*bytes) : std::unexpected(bytes.error());
+}
 
 std::uint32_t cryHold(double frames, std::uint8_t mode) {
 	if (frames <= 0) {
@@ -395,6 +452,10 @@ Vector MovePictures::placeOf(std::uint8_t battler) const {
 	return use_.doubles ? kDoublePlaces[battler % kDoublePlaces.size()] : kSinglePlaces[battler % kSinglePlaces.size()];
 }
 
+std::size_t MovePictures::rowOf(std::uint8_t battler) const {
+	return use_.doubles ? kSinglePlaces.size() + battler % kDoublePlaces.size() : battler % kSinglePlaces.size();
+}
+
 void MovePictures::startEmitter(std::size_t at) {
 	const std::vector<std::int32_t> &o = script_[at].operands;
 	const auto slot = slots_.find(o[0]);
@@ -402,10 +463,13 @@ void MovePictures::startEmitter(std::size_t at) {
 		return;
 	}
 	Vector place{};
+	std::optional<Vector> way;
 	if (o[2] == kAttacker) {
 		place = placeOf(use_.attacker);
 	} else if (o[2] == kTarget) {
 		place = placeOf(use_.target);
+	} else if (o[2] == kAttackersSide || o[2] == kTargetsSide) {
+		place = kSinglePlaces[foes(o[2] == kAttackersSide ? use_.attacker : use_.target) ? 1 : 0];
 	} else if (o[2] == kByBlock) {
 		const std::vector<std::int32_t> &block = *blockAfter(script_, at, 0, kPlaceBlock);	// whole() saw it
 		const bool turned = (block[2] & 1) != 0;  // from the target to the attacker
@@ -416,15 +480,23 @@ void MovePictures::startEmitter(std::size_t at) {
 		} else if (start == kAtTo || start == kToPlus) {
 			place = placeOf(to);
 		}
-		if (start >= kAtOffset) {
+		if (const KindStart *kind = kindStart(start)) {
+			const std::uint8_t there = start == kind->start ? from : to;
+			place = use_.tables ? use_.tables->places[rowOf(there)][kind->kind] : placeOf(there);
+		}
+		if (block[4] == kFromTo && use_.tables) {
+			const Vector lies = use_.tables->ways[rowOf(from)][rowOf(to)];
+			way = lies == Vector{} ? way : std::optional(lies);	// none to itself
+		}
+		if (start >= kAtOffset && start <= kToPlus) {
 			const std::vector<std::int32_t> &offset = *blockAfter(script_, at, 1, kOffsetBlock);
-			const std::int32_t way = foes(from) && offset[1] != 1 ? -1 : 1;
+			const std::int32_t side = foes(from) && offset[1] != 1 ? -1 : 1;
 			for (std::size_t k = 0; k < place.size(); ++k) {
-				place[k] += way * offset[2 + k];
+				place[k] += side * offset[2 + k];
 			}
 		}
 	}
-	slot->second.start(static_cast<std::size_t>(o[1]), place);
+	slot->second.start(static_cast<std::size_t>(o[1]), place, way);
 }
 
 std::array<std::int32_t, 2> MovePictures::moved(std::size_t battler) const {

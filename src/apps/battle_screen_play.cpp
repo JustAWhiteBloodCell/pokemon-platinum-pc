@@ -59,6 +59,11 @@ Result<BattlePlay> BattlePlay::create(const rom::Image &image, const fs::Tree &t
 				   std::move(*sounds));
 	out.pacing_.cryDelays = std::move(*delays);
 	readSoundFrames(out.pacing_, tree);
+	auto places = readMoveTables(image);
+	if (!places) {
+		return std::unexpected(Error{"the battle screen: " + places.error().message});
+	}
+	out.pacing_.moveTables = std::make_shared<const MoveTables>(*places);
 	return out;
 }
 

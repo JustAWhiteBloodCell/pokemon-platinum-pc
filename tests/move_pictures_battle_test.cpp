@@ -91,8 +91,8 @@ void drawnMove(const rom::Image &image, const fs::Tree &tree, render::Renderer &
 	std::printf("battle_screen_test: move %u: pictures at %d, sound at %d, over after %d frames; %s%s%s\n", move, began.value_or(-1),
 				sounded.value_or(-1), ended.value_or(-1) - began.value_or(-1), moved ? "moves " : "", tinted ? "tints " : "",
 				dark ? "darkens" : "");
-	constexpr std::uint16_t kEmber = 52, kLeer = 43;
-	PT_CHECK(moved && tinted == (move == kEmber) && dark == (move == kLeer));
+	constexpr std::uint16_t kEmber = 52, kLeer = 43, kPoisonSting = 40;
+	PT_CHECK(moved && tinted == (move == kEmber || move == kPoisonSting) && dark == (move == kLeer));
 }
 
 sim::battle::Battler turtwig(std::uint16_t move, std::uint16_t speed) {
@@ -179,7 +179,7 @@ void doublesMove(const rom::Image &image, const fs::Tree &tree, render::Renderer
 void drawnMoves(const rom::Image &image, const fs::Tree &tree, const render::Device &device) {
 	auto renderer = render::Renderer::create(device, render::Settings::accurate());
 	PT_CHECK(renderer.has_value());
-	constexpr std::array<std::uint16_t, 5> kFirst{33, 10, 45, 52, 43};
+	constexpr std::array<std::uint16_t, 6> kFirst{33, 10, 45, 52, 43, 40};
 	for (const std::uint16_t move : kFirst) {
 		if (renderer) {
 			drawnMove(image, tree, *renderer, move);

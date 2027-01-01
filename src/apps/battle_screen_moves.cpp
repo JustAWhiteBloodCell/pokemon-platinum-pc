@@ -42,7 +42,7 @@ constexpr std::uint32_t kAfterPictures = 12;
 
 // None for a move that is not drawn whole, or whose script can't be read: it keeps its sounds.
 std::optional<MovePictures> readPictures(const Beat &asked, bool doubles, const fs::Tree &tree, const sim::battle::Data &data,
-										 const Crier &crier, const SoundFrames &sounds) {
+										 const Crier &crier, const Pacing &pacing) {
 	using formats::move_animation::Form;
 	auto scripts = tree.archive(formats::move_animation::kArchive);
 	auto effects = tree.archive(formats::particles::kMoveArchive);
@@ -59,7 +59,8 @@ std::optional<MovePictures> readPictures(const Beat &asked, bool doubles, const 
 	return std::optional<MovePictures>(std::in_place, std::move(read->script), std::move(read->files),
 									   MoveUse{.attacker = battler(asked.side), .target = battler(asked.other),
 											   .doubles = doubles, .lead = kAnimationLead,
-											   .cryFrames = crier.frames, .sounds = sounds, .keepsHpBoxes = keeps});
+											   .cryFrames = crier.frames, .tables = pacing.moveTables,
+											   .sounds = pacing.soundFrames, .keepsHpBoxes = keeps});
 }
 
 Tint tintOf(MoveTint tint) { return {tint.colour, tint.strength}; }
@@ -111,7 +112,7 @@ void stepPictures(std::optional<Beat> &asked, std::optional<MovePictures> &movin
 	if (asked) {
 		const Beat now = *std::exchange(asked, std::nullopt);
 		moving = readPictures(now, doubles, tree, data, now.side < battlers.size() ? crierOf(battlers[now.side], pacing) : Crier{},
-							  pacing.soundFrames);
+							  pacing);
 	}
 	if (moving) {
 		moving->frame();
