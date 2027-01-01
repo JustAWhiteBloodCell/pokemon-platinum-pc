@@ -307,6 +307,7 @@ void gamesTurns() {
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			auto want = r.turns[k];
 			ownFriendship(want.battlers[1]);
+			const std::size_t sentBefore = sentIn;
 			std::optional<Battler> switchTo;
 			if (r.action == "turn1" && k == 0)
 				switchTo = r.mine.empty() ? r.member : s.playerBench[0];
@@ -372,6 +373,10 @@ void gamesTurns() {
 				enemySent = true;
 				PT_CHECK(sendInNext(s, *d).has_value());
 				++sentIn;
+				while (s.battlers[1].hp == 0 && s.reserves > 0) {  // it fell to the rocks
+					PT_CHECK(gain(s.battlers[0], s.battlers[1], s.kind, *d).has_value() && sendInNext(s, *d).has_value());
+					++sentIn;
+				}
 				if (r.action == "free") {
 					PT_CHECK(shiftIn(s, incoming, *d).has_value());
 				}
@@ -385,6 +390,12 @@ void gamesTurns() {
 			}
 			if (faller && s.battlers[1].hp > 0) {
 				PT_CHECK(sendIn(s, r.mine.empty() ? *r.member : incoming, *d).has_value());
+				++sentIn;
+			}
+			// The player's that came in fell to the rocks, and the one after it is sent in.
+			const bool came = r.action == "turn1" || r.action == "faint";
+			if (t && came && r.mine.size() == 2 && s.over && s.battlers[0].hp == 0 && want.battlers[0].hp > 0) {
+				PT_CHECK(sendIn(s, r.action == "turn1" ? *r.member : s.playerBench[1], *d).has_value());  // the one that left again
 				++sentIn;
 			}
 			++played;
@@ -424,6 +435,10 @@ void gamesTurns() {
 			int first = s.ran ? 2 : s.caught ? 3 : t->actions.empty() ? -1 : t->actions.front().battler;
 			// After a ball or an item the recorder names the foe the first mover, even one that sleeps through it.
 			if (first == -1 && (t->thrown || t->healed)) {
+				first = 1;
+			}
+			// And after a switch of the trainer's whose newcomer fell, as the PP it reads are another's.
+			if (t->enemySwitched && sentIn > sentBefore) {
 				first = 1;
 			}
 			// The recorder takes the first mover as the first side whose PP falls (battle_turns.py): in
@@ -498,6 +513,10 @@ void gamesTurns() {
 					            b, got[b].pp[0], got[b].pp[1], want.battlers[b].pp[0], want.battlers[b].pp[1],
 					            got[b].status, want.battlers[b].status, got[b].condition, want.battlers[b].condition,
 					            got[b].stages == want.battlers[b].stages);
+					const Battler &g = got[b], &w = want.battlers[b];
+					std::printf("  species %u vs %u, level %u vs %u, speed %u vs %u, experience %u vs %u, move effects %x vs %x, "
+					            "counters %x vs %x\n", g.species, w.species, g.level, w.level, g.speed, w.speed, g.experience,
+					            w.experience, g.moveEffects, w.moveEffects, g.counters, w.counters);
 				}
 				break;
 			}

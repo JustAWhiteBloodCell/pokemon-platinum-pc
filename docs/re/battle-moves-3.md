@@ -696,7 +696,7 @@ beside Tackle under flag 0 alone, at the player alone (rocks-alone) and with two
 
 The other shares, Magic Guard and a single battle's ways in: [Onto what lies on a side](#onto-what-lies-on-a-side).
 
-**Not measured:** a score of 0, which no pair of types has; what follows a faint from the rocks (refused); Rapid Spin and Defog.
+**Not measured:** a score of 0, which no pair of types has; Rapid Spin and Defog.
 
 ## Beat Up
 
@@ -779,11 +779,9 @@ Who comes in onto Stealth Rock or Toxic Spikes in a single battle meets them bef
 | U-turn, on each side | `uturn` | 16 of 16 |
 | Roar, on each side | `roar` | 16 of 16 |
 
-`confirmed`: `battle_turns.py`'s 86 `hazard-` cases, with rocks, one layer, two layers, or rocks and two layers written on the side
+`confirmed`: `battle_turns.py`'s 84 `hazard-` cases, with rocks, one layer, two layers, or rocks and two layers written on the side
 before the first turn; two seeds a case. The newcomers of `switch` cover the five shares, Magic Guard, and at the layers a Steel, Flying and Poison
-type, Levitate, Immunity and Magic Guard. The two `switch-fatal` cases, a member that falls to the rocks, are
-refused: the record ends there.
-
+type, Levitate, Immunity and Magic Guard.
 That the layers go as a Poison type comes in is `likely`: two runs of the screen show its line (1065), and no case sends another in after it.
 
 | Engine changed | Cases of the 84 that differ |
@@ -806,6 +804,34 @@ The trainer's AI scores it as Stealth Rock:
 `confirmed` for flags 0x01 and 0x03: the tspikes-ai cases, the trainer's beside Tackle with the player's Chimchar
 behind and with none: 15 cases, 90 of 90 turns the same. With a bench it laid one or two layers and never a third, and
 with none it never used it. With the AI blind to the layers, 86 of 89.
+
+#### One that falls to the rocks
+
+It loses what HP it has left, and its line and its faint are told as it comes in. Then, in a single battle:
+
+| It came in | What follows |
+|---|---|
+| by a switch, the player's or the trainer's | one draw; the other side's move; one draw and the turn's end, as after any faint; its side sends in another |
+| after a faint | no draw; its side sends in another |
+
+- The other side's move finds no target: its PP is spent and nothing else is drawn. One on the user itself is used as ever (Splash, with
+  its own draw); that the same goes for one on the user's side or the field is a `guess`.
+- A trainer's that falls gives its experience at once, before the player's move, and each that falls gives its own.
+- The pair of the ability pass is drawn once another stands.
+
+`confirmed`: `battle_turns.py`'s 23 `fallen-` cases, 29 of 29 turns the same: the player's switch at a foe with Splash, Tackle (slower and
+faster) and Toxic, its member after a faint, the trainer's next, and its switch. The order of the experience is seen in pictures of
+`fallen-out-0` alone (`likely`).
+
+| Engine changed | Cases of the 23 that differ |
+|---|---|
+| no draw at the fall of one that came in by a switch | 16 |
+| the other side does not move | 16 |
+| a draw at the fall of one sent in after a faint | 11 |
+| Splash finds no target too | 3 |
+
+Not measured: a fall by Baton Pass, U-turn, Roar, the free switch before the trainer's next, or in a turn in which both sides switch (refused), and
+in a double battle.
 
 ## Bug Bite and Pluck
 

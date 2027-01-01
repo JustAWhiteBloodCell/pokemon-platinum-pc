@@ -57,7 +57,8 @@ struct PlayerActs {
 Result<void> pursueLeaver(BattleState &state, std::uint8_t leaver, const std::array<Choice, 4> &choice, const Data &data, Turn &turn,
                           std::array<bool, 4> &pursued);
 // What lies on `battler`'s side meets it as it comes in: Stealth Rock, then Toxic Spikes.
-Result<void> landOn(BattleState &state, std::uint8_t battler, const Data &data);
+// `mayFall`: what follows a fall to the rocks at this way in is measured (battle-moves-3.md, Onto what lies on a side).
+Result<void> landOn(BattleState &state, std::uint8_t battler, const Data &data, bool mayFall = false);
 [[nodiscard]] Result<bool> playInstead(BattleState &state, std::uint8_t who, const PlayerActs &instead, const Data &data, Turn &turn);
 // An item's foe pick in a double battle, or a ball's: a draw with one foe standing too, and nothing reads the foe
 // (battle-doubles.md, Items from the bag).
@@ -88,6 +89,7 @@ Result<void> sapped(BattleState &state, std::uint8_t b, const Data &data, Turn &
 Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const std::array<std::uint8_t, 4> &order);
 Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn);
 Result<void> closeFallen(BattleState &state, const Data &data, Turn &turn);
+Result<void> giveGains(BattleState &state, Turn &turn);
 // What each step ends with, in a battle over or not: the input's function goes, and Roost's Flying type comes back
 // (battle-moves.md, Roost).
 void stepEnds(BattleState &state, Turn &turn);

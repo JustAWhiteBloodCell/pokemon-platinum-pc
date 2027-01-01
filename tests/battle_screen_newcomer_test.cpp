@@ -155,6 +155,40 @@ void nextInTheBattle() {
 	PT_CHECK(shows(s, 1, kSecondFoe, 9, 29));
 }
 
+// The trainer's next falls to the rocks: sent out, hurt, gone and its experience told, then the one after it comes in
+// (battle-moves-3.md, One that falls to the rocks).
+void nextFallsToTheRocks() {
+	const auto d = data();
+	const apps::Pacing pacing;
+	apps::BattleScreen s = opened(trainers());
+	s.trainerNames = {std::vector<std::uint16_t>{1, 2}, std::vector<std::uint16_t>{3}};
+	sim::battle::Battler fallen = second();
+	fallen.hp = 4;
+	sim::battle::Turn turn;
+	turn.actions = {{.battler = 0, .move = kTackle, .hit = true, .damage = 15}};
+	turn.gains.resize(2);
+	turn.gains[0].gain.experience = 5;
+	turn.gains[1].gain.experience = 7;
+	turn.fallen = {{.member = 1, .as = fallen, .gains = 1}};
+	auto after = with(trainers(), 1, second(), 2);
+	after.enemyParty = 3;
+	apps::playTurn(s, turn, after, std::nullopt, d, text(), pacing);
+	apps::playNextFoe(s, text(), pacing);
+	constexpr std::uint16_t kSentOut = 972;
+	std::vector<std::uint32_t> told;  // the experience, and the sent-out line as 0, in order
+	const apps::Beat *last = nullptr;
+	for (std::uint32_t f = 0; s.menu == apps::BattleMenu::None && f < 9000; ++f) {
+		(void)apps::stepBattleScreen(s, {}, pacing);
+		const apps::Beat *now = s.beats.empty() ? nullptr : &s.beats.front();
+		if (now != nullptr && now != last && now->kind == apps::Beat::Kind::Line && (now->number != 0 || now->entry == kSentOut)) {
+			told.push_back(now->entry == kSentOut ? 0 : now->number);
+		}
+		last = now;
+	}
+	PT_CHECK((told == std::vector<std::uint32_t>{5, 0, 7, 0}));
+	PT_CHECK(s.menu == apps::BattleMenu::Commands && s.shown.battlers[1].hp == second().hp);
+}
+
 // The player's switch: the fighter is washed with its ball's colour, shrinks away, its HP box leaves; the next one's ball
 // opens and it grows, cries and has its box (battle-view.md, The player's switch).
 void playersSwitch() {
@@ -429,6 +463,7 @@ void newcomers() {
 	afterAFaint();
 	nextComesOut();
 	nextInTheBattle();
+	nextFallsToTheRocks();
 	playersSwitch();
 	theTrainerSwitches();
 	roared();

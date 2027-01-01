@@ -50,6 +50,9 @@ class Case(NamedTuple):
 	closing: bool = False  # a wild foe's faint is recorded as the battle's memory is freed (CLOSING_WAIT)
 	hazards: tuple = ()    # (side, Stealth Rock there, Toxic Spikes' layers there), as the battle begins
 	unasked: bool = False   # the trainer acts in the first turn with no move choice, whose draw shows else that the menu comes
+	then: tuple | None = None   # who comes in falls to the rocks: where the party screen has the member sent in after it; for the
+	                            # trainer, whose next comes by itself, ()
+	foe_hp: tuple = ()     # the trainer's first member's HP and maximum HP, and with it its copies' (`reserves`)
 	hidden: bool = False   # the record begins at the menu after the wild foe has gone away with its two-turn move
 
 

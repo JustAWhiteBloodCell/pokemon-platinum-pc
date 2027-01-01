@@ -360,7 +360,8 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 				return std::unexpected(r.error());
 			}
 		}
-		if (next.trainer != 0 && b.reserves > 0) {
+		bool stands = false;
+		while (next.trainer != 0 && b.reserves > 0 && !stands) {
 			// The fighter as its gains left it, the battle's stages kept (battle.md, Fainting).
 			auto fighter = fighterOf(next.party[next.fighting], world);
 			if (!fighter) {
@@ -376,6 +377,16 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			next.enemyMember = *member;
 			seen(next, b.battlers[1].species);
 			next.participants = static_cast<std::uint8_t>(1u << next.fighting);
+			stands = b.battlers[1].hp > 0;
+			if (!stands) {  // it fell to the rocks, and the next comes (battle-moves-3.md, Onto what lies on a side)
+				battle::Battler as = b.battlers[1];
+				as.hp = b.arrivals[1].rocks;
+				turn->fallen.push_back({.member = *member, .as = as, .gains = turn->gains.size()});
+				if (auto r = shareFoe(next, b, *turn, world); !r) {
+					return std::unexpected(r.error());
+				}
+				continue;
+			}
 			bool another = false;
 			for (std::size_t m = 0; m < next.party.size(); ++m) {
 				another = another || (m != next.fighting && battle::able(next.party[m]));

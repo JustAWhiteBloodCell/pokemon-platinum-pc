@@ -122,11 +122,7 @@ Result<std::uint16_t> rocksIn(const BattleState &state, std::uint8_t battler, co
 	if (share == kRockShares.end()) {
 		return fail(std::format("battle: Stealth Rock at a chart score of {}", factor));
 	}
-	const auto loss = static_cast<std::uint16_t>(std::max(x.maxHp / share->second, 1));
-	if (loss >= x.hp) {
-		return fail(std::format("battle: battler {} fainting to Stealth Rock is not measured", battler));
-	}
-	return loss;
+	return static_cast<std::uint16_t>(std::clamp(x.maxHp / share->second, 1, int{x.hp}));
 }
 
 Result<void> spikesIn(BattleState &state, std::uint8_t battler) {

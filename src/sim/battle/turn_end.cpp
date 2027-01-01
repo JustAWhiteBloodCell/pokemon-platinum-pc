@@ -679,7 +679,8 @@ Result<void> closeFallen(BattleState &state, const Data &data, Turn &turn) {
 	passFallen(state);
 	const std::array<std::uint8_t, 4> order{0, 1, 2, 3};  // one stands, so none comes before another
 	const auto ends = [&](const Data &by) -> Result<void> {
-		if (!standing(state, 1)) {
+		const bool given = std::ranges::any_of(turn.ends, [](const auto &e) { return e.kind == EndKind::Gains; });
+		if (!standing(state, 1) && !given) {  // one that fell to the rocks gave them as it came in
 			if (auto r = giveGains(state, turn); !r) {
 				return r;
 			}

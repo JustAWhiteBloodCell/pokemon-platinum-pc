@@ -675,6 +675,16 @@ struct Turn {
 		bool operator==(const EndStep &) const = default;
 	};
 	std::vector<EndStep> ends{};
+
+	// The trainer's members sent in after the turn's faint that fell to the rocks at once, in order (battle-moves-3.md,
+	// Onto what lies on a side).
+	struct Fallen {
+		std::uint8_t member = 0;    // by party place
+		Battler as{};               // as it came in, with the HP it then lost
+		std::size_t gains = 0;      // where its experience begins in `gains`
+		bool operator==(const Fallen &) const = default;
+	};
+	std::vector<Fallen> fallen{};
 };
 
 // One battler as bytes, as the battle state keeps it, for a party kept beside a battle; no version or checksum of its

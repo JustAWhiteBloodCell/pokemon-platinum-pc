@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from battle_case import (Case, HP, LEVEL, LEVITATE, LONG, MUD_SLAP, PAIR, player_move, SPEED,  # noqa: E402
-                         TRAINER, u16)
+                         TRAINER, TYPES, u16)
 
 CASES: dict[str, Case] = {}
 
@@ -41,10 +41,6 @@ CASES.update({f"hazard-switch-{name}-{k}": Case(
 	PAIR, seed(0xCA000000, i, k), None, 3, {**LONG, (1, 0x0C): u16(TACKLE) + u16(0) * 3}, switch="turn1", flags=1,
 	player_hp=(200, 200), mine=comer(name)[1], hazards=laid(0, comer(name)[0]))
 	for i, name in enumerate(COMERS) for k in range(2)})
-# The member that comes in falls to the rocks.
-CASES.update({f"hazard-switch-fatal-{k}": Case(
-	PAIR, seed(0xCA800000, 0, k), None, 3, {**LONG, (1, 0x0C): u16(TACKLE) + u16(0) * 3}, switch="turn1", flags=1,
-	player_hp=(20, 200), mine=((390, (TACKLE,)), (387, (TACKLE,))), hazards=laid(0, ROCKS)) for k in range(2)})
 # After a faint: the player's, and the trainer's next.
 CASES.update({f"hazard-faint-{name}-{k}": Case(
 	TRAINER, seed(0xCB000000, i, k), None, 3, {**LONG, (0, HP): u16(1), (0, SPEED): u16(1)}, switch="faint", flags=1,
@@ -85,3 +81,27 @@ CASES.update({f"hazard-roar-mine-{name}-{k}": Case(
 	TRAINER, seed(0xCE000000, j, k), 0, 3, {**LONG, (1, 0x0C): u16(ROARS), (1, 0x2C): bytes([20])}, flags=0, player_hp=(200, 200),
 	mine=(*comer(name)[1], (387, (TACKLE,))), hazards=laid(0, comer(name)[0]))
 	for j, name in enumerate(SHORT) for k in range(2)})
+
+# Who comes in falls to the rocks, and for the player's switch the one that left is sent in again: at 26 of 200 HP a Fire type falls to them and the Grass type sent in after it stays, but not at 25.
+SECOND, THIRD = (190, 40), (64, 88)   # where the party screen has the two behind the one that is out
+BURNT = (390, (TACKLE,))
+WHOLE = (387, (TACKLE,))
+CASES.update({f"fallen-switch-{name}-{k}": Case(
+	PAIR, seed(0xCF000000, i, k), None, 3, {**LONG, (0, HP): u16(26), (1, 0x0C): u16(move) + u16(0) * 3, (0, SPEED): u16(speed), (1, SPEED): u16(80)},
+	switch="turn1", flags=1, player_hp=(26, 200), mine=(BURNT, WHOLE), hazards=laid(0, ROCKS), send_after=1600, then=SECOND)
+	for i, (name, move, speed) in enumerate((("splash", 150, 50), ("tackle", TACKLE, 50), ("quick", TACKLE, 200), ("toxic", 92, 50)))
+	for k in range(3)})
+CASES.update({f"fallen-faint-{k}": Case(
+	TRAINER, seed(0xCF800000, 0, k), 0, 1, {**LONG, (0, HP): u16(1), (0, SPEED): u16(1)}, switch="faint", flags=1,
+	player_hp=(26, 200), mine=(BURNT, WHOLE), hazards=laid(0, ROCKS), send_after=2400, then=THIRD) for k in range(1, 4)})
+# The trainer's: its next after a faint, and the one it switches to, a Ghost untouched by its two Normal moves (battle.md, test c).
+BITE, SCRATCH = 44, 10
+CASES.update({f"fallen-next-{k}": Case(
+	TRAINER, seed(0xD0800000, 0, k), None, 1, {**LONG, (1, HP): u16(1), (1, LEVEL): bytes([2]), (0, SPEED): u16(200)},
+	switch="enemy", flags=1, player_hp=(200, 200), foe_hp=(26, 200), reserves=(BURNT, WHOLE), hazards=laid(1, ROCKS), then=())
+	for k in range(4)})
+CASES.update({f"fallen-out-{k}": Case(
+	TRAINER, seed(0xD1800000, 0, k), None, 1,
+	{**LONG, (1, HP): u16(26), (0, TYPES): bytes([7, 7]), (1, 0x0C): u16(TACKLE) + u16(SCRATCH) + u16(0) * 2, (1, 0x2C): bytes([30, 30, 0, 0])},
+	switch="enemy", flags=1, player_hp=(200, 200), foe_hp=(26, 200), reserves=((390, (BITE,)), WHOLE), hazards=laid(1, ROCKS), then=())
+	for k in range(4)})

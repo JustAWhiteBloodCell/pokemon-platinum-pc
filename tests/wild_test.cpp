@@ -594,6 +594,54 @@ void fallPlayedAgain() {
 	}
 }
 
+// Members that fall to Stealth Rock as they come in (battle-moves-3.md, Onto what lies on a side).
+void fallsToTheRocks() {
+	wild::World w = world();
+	w.battle.trainers.resize(2);
+	w.battle.parties.resize(2);
+	w.battle.classGenders = {0, 0, 1};
+	w.battle.prizeRates = {0, 0, 25};
+	w.battle.trainers[1].trainerClass = 2;
+	formats::trainer::Member m;
+	m.level = 3;
+	m.species = 2;
+	w.battle.parties[1] = {m, m, m};
+	const auto begun = [&] {
+		wild::State s = walker(1);
+		s.party.push_back(s.party[0]);
+		PT_CHECK(wild::beginTrainer(s, w, {.enemy1 = 1}) && s.battle && s.battle->reserves == 2);
+		s.battle->rocks = {true, true};
+		s.battle->battlers[0].speed = 200;
+		return s;
+	};
+	// The trainer's second, sent in after a faint, falls and gives its experience, and its third comes in; or none is left.
+	for (const bool last : {false, true}) {
+		wild::State s = begun();
+		s.battle->battlers[1].hp = 1;
+		s.battle->reserve[0].hp = 1;
+		s.battle->reserve[1].hp = last ? 1 : s.battle->reserve[1].hp;
+		for (int i = 0; i < 20 && s.battle && s.battle->reserves == 2; ++i) {
+			const auto turn = wild::choose(s, w, {});
+			PT_CHECK(turn.has_value());
+			if (!turn || turn->gains.empty()) {
+				continue;
+			}
+			PT_CHECK(turn->fallen.size() == (last ? 2u : 1u) && turn->gains.size() == turn->fallen.size() + 1);
+			PT_CHECK(turn->fallen.at(0).as.hp == 1 && turn->fallen.at(0).gains == 1);
+			PT_CHECK(last ? !s.battle && s.last == wild::Outcome::Won : s.battle && s.battle->battlers[1].hp > 0 && !s.battle->over);
+		}
+		PT_CHECK(!s.battle || s.battle->reserves == 0);
+	}
+	// The player's falls on a switch: the foe's move finds nobody, and another must be sent in.
+	wild::State s = begun();
+	s.party[1].hp = 1;
+	const auto pp = s.battle->battlers[1].pp;
+	const auto turn = wild::choose(s, w, {.kind = wild::Choice::Kind::Switch, .member = 1});
+	PT_CHECK(turn && wild::waiting(s) && s.fighting == 1 && s.party[1].hp == 0 && s.battle->battlers[1].pp != pp);
+	PT_CHECK(turn && turn->actions.size() == 1 && !turn->actions[0].hit);
+	PT_CHECK(wild::choose(s, w, {.kind = wild::Choice::Kind::Switch, .member = 0}) && !wild::waiting(s) && s.fighting == 0);
+}
+
 // U-turn that knocks a trainer's Pokémon out with more to come: the member that comes in has no part in its experience
 // (battle-moves.md, U-turn), and the turn's end comes for that member (battle.md, Fainting).
 void leavesAsItKnocksOut() {
@@ -701,6 +749,7 @@ int main() {
 	learnsFifth();
 	trainers();
 	fallPlayedAgain();
+	fallsToTheRocks();
 	roared();
 	fishes();
 	respawns();

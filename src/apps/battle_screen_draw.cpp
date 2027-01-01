@@ -284,11 +284,13 @@ std::size_t lettersAfter(const formats::Message &message, std::uint16_t page, co
 Leaving leavingOf(const std::deque<Beat> &beats, std::uint32_t beatFrame, std::uint8_t battler) {
 	constexpr std::uint32_t kSinks = 18, kStepFrames = 2, kStepRows = 8;  // the last frames before the line
 	constexpr std::array<std::uint32_t, 2> kBoxLeaves{14, 8};             // after the line began: the player's, a foe's
-	const auto line = std::ranges::find_if(beats, [&](const Beat &b) {
+	// A later one in the same place has a line of its own: past its coming in none is this one's.
+	const auto in = std::ranges::find_if(beats, [&](const Beat &b) { return b.kind == Beat::Kind::Enter && b.side == battler; });
+	const auto line = std::find_if(beats.begin(), in, [&](const Beat &b) {
 		return b.kind == Beat::Kind::Line && b.bank == kBattleBank && b.entry >= kFainted && b.entry < kFainted + 3 &&
 			   b.side == battler;
 	});
-	if (line == beats.end()) {
+	if (line == in) {
 		return {};
 	}
 	if (line == beats.begin()) {

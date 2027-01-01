@@ -361,8 +361,14 @@ namespace {
 
 // Party member `member`'s experience (battle-view.md, Playing): its line, then each level reached and the moves it
 // brings. The fighter's bar fills on the way; one on the bench has the lines alone.
+// `risen`: what the member already gained this turn.
+struct Risen {
+	std::uint32_t experience = 0;
+	std::uint8_t levels = 0;
+};
+
 void playGain(BattleScreen &screen, const sim::battle::Gain &gain, std::uint8_t member, const BattleText &text,
-			  const Pacing &pacing) {
+			  const Pacing &pacing, Risen &risen) {
 	const bool fighter = member == screen.fighting && !screen.coming;
 	if (gain.experience == 0 || (!fighter && member >= screen.party.size())) {
 		return;
@@ -371,7 +377,11 @@ void playGain(BattleScreen &screen, const sim::battle::Gain &gain, std::uint8_t 
 	const auto side = static_cast<std::uint8_t>(fighter ? 0 : kFirstMember + member);
 	const std::size_t nameLength = battlerName(gainer, text).size();
 	const bool traded = fighter ? screen.traded : gainer.trainerId != screen.trainerId;
-	std::uint8_t level = gainer.level;
+	const auto first = static_cast<std::uint8_t>(gainer.level + risen.levels);
+	std::uint8_t level = first;
+	const std::uint32_t from = screen.exp + risen.experience;
+	risen.experience += gain.experience;
+	risen.levels = static_cast<std::uint8_t>(risen.levels + gain.levels);
 	Beat gained = line(text, pacing, kBattleBank, traded ? kBoosted : kGained, side, pacing.hold, nameLength);
 	gained.number = gain.experience;
 	screen.beats.push_back(gained);
@@ -382,7 +392,7 @@ void playGain(BattleScreen &screen, const sim::battle::Gain &gain, std::uint8_t 
 		}
 		Beat grew = line(text, pacing, kBattleBank, kGrew, side, pacing.hold, nameLength);
 		grew.number = level;
-		playLevel(screen.beats, grew, gain, static_cast<std::size_t>(level - gainer.level) - 1, pacing);
+		playLevel(screen.beats, grew, gain, static_cast<std::size_t>(level - first) - 1, pacing);
 		playLearnt(screen.beats, gain, level, side, nameLength, member, text, pacing);
 	};
 	if (!fighter) {
@@ -391,7 +401,7 @@ void playGain(BattleScreen &screen, const sim::battle::Gain &gain, std::uint8_t 
 		}
 		return;
 	}
-	const std::uint32_t to = screen.exp + gain.experience;
+	const std::uint32_t to = from + gain.experience;
 	while (screen.growth && level < 100) {
 		const std::uint32_t next = (*screen.growth)[level + 1];
 		screen.beats.push_back({Beat::Kind::Exp, 0, 0, 0, 0, 0, 0, std::min(to, next)});
@@ -430,6 +440,25 @@ public:
 				bring(side, false);
 			}
 		}
+	}
+	// The trainer's member that falls to the rocks as it is sent in after a faint; the next has the row of balls and the
+	// question.
+	void fell(const sim::battle::Turn::Fallen &fallen) {
+		push(1, fallen.as);
+		screen_.shown.battlers[1] = fallen.as;
+		screen_.shown.arrivals[1] = {.species = fallen.as.species, .rocks = fallen.as.hp};
+		in_[1] = fallen.member;
+		const auto &names = screen_.trainerNames;
+		if (!names[1].empty()) {  // a Frontier's trainer has no name in the bank
+			Beat said{.bank = kBattleBank, .entry = kSentOut, .side = kFoeTrainer};
+			said.out = teller_.pacing.letter * lettersOf(teller_.text, kBattleBank, kSentOut,
+														 {names[0].size(), names[1].size(), battlerName(fallen.as, teller_.text).size(), 0});
+			said.frames = said.out + teller_.pacing.hold;
+			screen_.beats.push_back(said);
+		}
+		tellComing(teller_, 1, std::array<std::uint8_t, 1>{0}, screen_.shown, fallen.as.hp);
+		tellFall(teller_, 1);
+		hp_[1] = 0;
 	}
 	// At the turn's end: the trainer's next Pokémon, and whoever's HP the beats did not bring to the battle's.
 	void finish(bool switched) {
@@ -522,11 +551,41 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		}
 	};
 	const StageTeller teller = tellerOf(screen, text, pacing);
+	// A wild foe's end starts the victory's music at once, a trainer's after the experience (play-audio.md, The
+	// battles' music).
+	const bool won = outcome == sim::wild::Outcome::Won, wild = screen.shown.kind == sim::battle::Kind::Wild;
+	bool gained = false, grown = false;
+	std::array<Risen, 6> already{};  // by party place
+	const auto gainsFrom = [&](std::size_t from, std::size_t to) {
+		for (std::size_t k = from; k < std::min(to, turn.gains.size()); ++k) {
+			playGain(screen, turn.gains[k].gain, turn.gains[k].member, text, pacing, already.at(turn.gains[k].member));
+		}
+	};
+	const auto gain = [&] {
+		if (std::exchange(gained, true)) {
+			return;
+		}
+		if (won && wild) {
+			screen.beats.push_back({Beat::Kind::Victory});
+		}
+		if (!turn.gains.empty()) {
+			gainsFrom(0, turn.fallen.empty() ? turn.gains.size() : turn.fallen.front().gains);
+		} else if (turn.gain) {
+			playGain(screen, *turn.gain, screen.fighting, text, pacing, already.at(screen.fighting));
+		}
+	};
 	tellAids(teller, turn, true, hp);
+	if (screen.coming && hp[0] == 0) {  // the newcomer fell to the rocks
+		tellFall(teller, 0);
+	}
 	Newcomers newcomers(screen, turn, after, hp, teller);
 	if (turn.enemySwitched) {
 		tellComing(teller, 1, std::array<std::uint8_t, 1>{0}, screen.shown, hp[1]);
 		hp[1] = static_cast<std::uint16_t>(hp[1] - lostToRocks(screen.shown, 1, screen.shown.battlers[1]));
+		if (hp[1] == 0) {
+			tellFall(teller, 1);
+			gain();
+		}
 	}
 	tellAids(teller, turn, false, hp);
 	const sim::battle::Action *last = nullptr;
@@ -604,25 +663,6 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 			eat(b);
 		}
 	}
-	// A wild foe's end starts the victory's music at once, a trainer's after the experience (play-audio.md, The
-	// battles' music).
-	const bool won = outcome == sim::wild::Outcome::Won, wild = screen.shown.kind == sim::battle::Kind::Wild;
-	bool gained = false, grown = false;
-	const auto gain = [&] {
-		if (std::exchange(gained, true)) {
-			return;
-		}
-		if (won && wild) {
-			screen.beats.push_back({Beat::Kind::Victory});
-		}
-		if (!turn.gains.empty()) {
-			for (const sim::battle::Turn::MemberGain &g : turn.gains) {
-				playGain(screen, g.gain, g.member, text, pacing);
-			}
-		} else if (turn.gain) {
-			playGain(screen, *turn.gain, screen.fighting, text, pacing);
-		}
-	};
 	const bool told = std::ranges::any_of(turn.ends, [](const auto &e) {
 		return e.kind == sim::battle::Turn::EndStep::Kind::Gains;
 	});
@@ -648,6 +688,10 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 			  .foreseen = [&](const sim::battle::Turn::EndStep &step) { tellForeseen(teller, turn.actions.at(step.count), hp); }},
 			 turn.ends, text, pacing);
 	gain();
+	for (std::size_t k = 0; k < turn.fallen.size(); ++k) {
+		newcomers.fell(turn.fallen[k]);
+		gainsFrom(turn.fallen[k].gains, k + 1 < turn.fallen.size() ? turn.fallen[k + 1].gains : turn.gains.size());
+	}
 	if (won && !wild) {
 		screen.beats.push_back({Beat::Kind::Victory});
 	}

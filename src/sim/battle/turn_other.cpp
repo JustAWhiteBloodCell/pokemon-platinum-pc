@@ -236,6 +236,39 @@ Result<Turn> bothAct(BattleState &state, const TurnInput &input, std::optional<s
 	return turn;
 }
 
+// The targets of a move that plays with nobody on the other side.
+constexpr std::array kUntargeted{Target::User, Target::UserSide, Target::Field};
+
+// The rest of a turn whose newcomer on `side` fell to the rocks (battle-moves-3.md, Onto what lies on a side): a foe's
+// gives its experience at once, the other side's move in `slot` finds no target, and the turn closes as at any faint. No
+// slot: the other side has acted.
+Result<void> fellComingIn(BattleState &state, std::uint8_t side, std::optional<std::uint8_t> slot, const Data &data, Turn &turn) {
+	state.over = true;
+	if (auto r = knockedOut(state, side, data, turn); !r) {
+		return r;
+	}
+	passFallen(state);
+	if (side == 1) {
+		if (auto r = giveGains(state, turn); !r) {
+			return r;
+		}
+	}
+	if (slot) {
+		const auto other = static_cast<std::uint8_t>(1 - side);
+		const Choice choice{.slot = *slot, .target = side};
+		const std::uint16_t move = moveIn(state.battlers[other], *slot);
+		if (move < data.moves.size() && std::ranges::contains(kUntargeted, data.moves[move].target, raw<Target>)) {
+			if (auto r = acts(state, other, choice, data, {0, 1, 2, 3}, turn); !r) {
+				return r;
+			}
+			passFallen(state);  // the move's own pass, which draws for the one that stands
+		} else {
+			moveAtNothing(state, other, choice, turn);
+		}
+	}
+	return closeFallen(state, data, turn);
+}
+
 // The player's switch, after the enemy's choice (battle.md, Switching): the newcomer in, one pair, the enemy's move.
 Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t enemySlot, const Data &data, Turn turn) {
 	state.lastMove = 0;  // the foe's own action comes after it, and ends what its switch-out test would read
@@ -267,8 +300,15 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 	next.cameInTurn[0] = true;
 	arrive(next, 0, data);
 	next.trapper[0] = kNoBattler;
-	if (auto r = landOn(next, 0, data); !r) {
+	if (auto r = landOn(next, 0, data, true); !r) {
 		return std::unexpected(r.error());
+	}
+	if (!standing(next, 0)) {
+		if (auto r = fellComingIn(next, 0, pursued ? std::nullopt : std::optional{enemySlot}, data, turn); !r) {
+			return std::unexpected(r.error());
+		}
+		state = std::move(next);
+		return turn;
 	}
 	arrivalPass(next, data);
 	if (pursued) {
@@ -289,14 +329,16 @@ Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t p
 	openAction(next);
 	const std::uint8_t member = next.reserveMember[index];
 	swapIn(next, 1, index, data);
-	if (auto r = landOn(next, 1, data); !r) {
-		return std::unexpected(r.error());
-	}
-	arrivalPass(next, data);
-	if (auto r = alone(next, 0, playerSlot, data, turn); !r) {
-		return std::unexpected(r.error());
-	}
 	turn.enemySwitched = member;
+	if (auto r = landOn(next, 1, data, true); !r) {
+		return std::unexpected(r.error());
+	}
+	if (standing(next, 1)) {
+		arrivalPass(next, data);
+	}
+	if (auto r = standing(next, 1) ? alone(next, 0, playerSlot, data, turn) : fellComingIn(next, 1, playerSlot, data, turn); !r) {
+		return std::unexpected(r.error());
+	}
 	state = std::move(next);
 	return turn;
 }
@@ -338,8 +380,11 @@ bool actsForMove(const PlayerActs &instead, std::uint8_t battler) {
 	return battler % 2 == 0 && (instead.swaps[place] || instead.uses[place] || (battler == 0 && (instead.run || instead.ball)));
 }
 
-Result<void> landOn(BattleState &state, std::uint8_t battler, const Data &data) {
-	const auto rocked = rocksIn(state, battler, data);  // battle-moves.md, Stealth Rock
+Result<void> landOn(BattleState &state, std::uint8_t battler, const Data &data, bool mayFall) {
+	auto rocked = rocksIn(state, battler, data);  // battle-moves.md, Stealth Rock
+	if (rocked && *rocked != 0 && *rocked == state.battlers[battler].hp && !mayFall) {
+		rocked = fail(std::format("battle: battler {} fainting to Stealth Rock is not measured", battler));
+	}
 	if (!rocked && !past(data, rocked.error())) {
 		return std::unexpected(rocked.error());
 	}
@@ -542,10 +587,11 @@ Result<void> sendIn(BattleState &state, const Battler &newcomer, const Data &dat
 		return fail("battle: a Pokémon is sent in only after its side's fainted, to one able to fight");
 	}
 	enter(state, newcomer, side, data);
-	if (auto r = landOn(state, side, data); !r) {
+	if (auto r = landOn(state, side, data, true); !r) {
 		return r;
 	}
-	state.over = state.battlers[1 - side].hp == 0;  // both down: the player's comes in next
+	// Both down: the player's comes in next. One that falls to the rocks draws nothing, and its side sends in again.
+	state.over = !standing(state, 0) || !standing(state, 1);
 	if (!state.over) {  // the ability pass, one for both newcomers (battle.md, The turn's end after a knock-out)
 		arrivalPass(state, data);
 	}

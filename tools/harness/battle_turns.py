@@ -57,6 +57,7 @@ HERE = Path(__file__).resolve().parent
 # The draws that open a choice: a wild one's, a trainer's, and the trainer's switch-out test before it (battle.md).
 CHOICE_LRS = {0x02260E1B, 0x0221FC97, 0x0221FE13, 0x0222384D, 0x022238DB, 0x02223A55, 0x02223AE5, 0x02223CA7, 0x02223BC1, 0x02223DD3, 0x02224023}
 CRIT_LR = 0x0225AF91
+FALL_TO_PARTY = 1200   # frames from the HP of who came in going to 0 until the party screen takes a touch
 OPENING_LR = 0x0224C6D5               # the turn's four opening draws return here (battle.md, A whole turn)
 
 # The speeds the last compare stored, a word per battler (battle-moves.md, Gyro Ball).
@@ -201,6 +202,10 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]
 	n = Nds(rom, jit=False)
 	n.load(STATES / case.state)
+	if case.foe_hp:
+		n.write(BATTLERS + BATTLER_SIZE + HP, u16(case.foe_hp[0]))
+		n.write(BATTLERS + BATTLER_SIZE + MAX_HP, u16(case.foe_hp[1]))
+		set_trainer_hp(n, trainer_parties(n) if case.state in PAIRS else TRAINER_PARTIES)
 	member = fighter(n, 1 if case.switch == "enemy" else 0)   # member 1 is a copy of member 0 as the battle began
 	# What the trainer's reserves are copies of, where `member` is the player's.
 	other = fighter(n, 1) if case.reserves and case.switch != "enemy" else ""
@@ -333,7 +338,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	state["hp_open"] = (hp(0), hp(1))   # the first turn opens with the case's HP
 	ended, bonded = None, False
 	last = ""   # a `closing` case's record of the frame before
-	switched = False
+	switched = sent = stood = False   # stood: who came in was seen standing, before its own fall
+	fell = 0   # the frame of that fall, which draws nothing after a faint
 	coming = [False]
 	both_down = False   # the trainer's next one comes in with the player's: the turn goes on until both stand
 	lead = n.u16(BATTLERS)
@@ -408,6 +414,12 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			if case.hidden:
 				state["first"] = 1   # only the foe moves, and the members' PP differ after the turn before
 		waited = n.frame - state["drawn"] >= case.send_after
+		stood = stood or (switched and hp(0) > 0)
+		fell = n.frame if stood and hp(0) > 0 else fell
+		if case.then and stood and not sent and hp(0) == 0 and waited and n.frame - fell >= FALL_TO_PARTY and not state["in_choice"]:
+			touches(NEXT_BUTTON, case.then, SHIFT_BUTTON)
+			sent = True
+			continue
 		if case.switch == "faint" and not switched and ended is not None and hp(0) == 0 and waited:
 			touches(NEXT_BUTTON, SECOND_MEMBER, SHIFT_BUTTON)
 			switched, ended, both_down = True, None, hp(1) == 0 and bool(case.reserves)
@@ -438,6 +450,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				# The next one's battler is loaded before the question.
 				state["felled"] = hp(1) == 0 or state.get("felled", False) and not state["in_choice"]
 				asked = case.switch == "baton" and case.reserves and state["felled"]
+				waits = waits or bool(case.then and switched and not sent and hp(0) == 0)   # A would pick the fallen one
 				waits = waits or (case.switch == "free" and state["felled"] and not switched)
 				n.hold(*(("a",) if k < 6 and not waits and not asked else ()))
 				n.touch(*KEEP_BUTTON) if asked and k < 6 and not waits else n.touch(None)
@@ -460,14 +473,14 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			if case.switch in ("baton", "free") and case.reserves and hp(0) > 0:
 				continue   # the trainer's next comes in by itself
 			both_down = both_down and (hp(0) == 0 or hp(1) == 0)
-			if ended is None and not both_down and (hp(0) == 0 or hp(1) == 0):
+			if ended is None and (case.then is None or (case.switch == "faint" and not switched)) and not both_down and (hp(0) == 0 or hp(1) == 0):
 				ended = n.frame
 				bonded = any(hp(i) == 0 and n.u32(BATTLERS + BATTLER_SIZE * i + CONDITION) & DESTINY_BOUND
 				             for i in (0, 1))
 			if case.switch == "turn1" and not switched and state["in_choice"]:
 				break
 		quiet = 1800 if case.switch != "enemy" and case.send_after <= 1000 and not case.reserves else 4000
-		if (not case.run and state["first"] is not None and hp(0) > 0 and hp(1) > 0
+		if (not case.run and case.then is None and state["first"] is not None and hp(0) > 0 and hp(1) > 0
 		        and n.frame - state["drawn"] >= quiet):
 			# A move ended the battle with no faint (Roar at a wild Pokemon): nothing draws again; it is
 			# recorded as a run's end (battle-moves.md, Roar and Whirlwind).
