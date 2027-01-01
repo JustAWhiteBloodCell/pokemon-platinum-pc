@@ -212,7 +212,7 @@ cases (below), except the row marked `likely`.
 | without flag 0's -10 | 122 of 131 |
 | without flag 2's -2 | 121 of 127 |
 
-**Not measured, refused by the engine:** Magic Guard on the user, and Belly Drum in a double battle.
+**Not measured, refused by the engine:** Magic Guard on the user. [A double battle](battle-doubles.md#moves-that-play-as-in-a-single-battle) plays it the same.
 
 ## Power Swap and Guard Swap
 
@@ -863,7 +863,9 @@ as `battle_cases_moves.py` names what each case plays; the others stay `likely`.
 - The trainer's AI turned from Destiny Bond while its bond held, by a rule not read; the engine refuses that choice
   (5 turns).
 
-**Refused, as not measured:** a double battle, a holder knocked out by a move that does not go through the hit's
+In a double battle: [battle-doubles.md](battle-doubles.md#moves-that-play-as-in-a-single-battle).
+
+**Refused, as not measured:** a holder knocked out by a move that does not go through the hit's
 faint, and the AI under flag 2 (it draws, 0x130A).
 
 ## Horn Drill
@@ -1342,7 +1344,7 @@ on the game's faint and experience steps (the explainer's `~/pt-explainer/out/pe
 - the trainer AI's switch from Perish Song about to end (battle.md, The enemy's switch; refused);
 - as these come up in nearly every trainer battle with the move, pt_story counts a trainer's Perish Song as refused up
   front until they play;
-- Perish Song in a double battle (refused);
+- a trainer's member left as it ends in a double battle ([the rest](battle-doubles.md#moves-that-play-as-in-a-single-battle) plays);
 - the user's Mold Breaker beside Soundproof (refused);
 - where among the turn's end steps the count falls (nothing draws or faints there).
 
@@ -1546,8 +1548,8 @@ used on 19; with the two orders' bands swapped, 67 of 84. The Snatch draw is `li
 
 **Effect 231** (Assurance) is plain damage at power 50, doubled to 100 at a target that has lost HP this turn, from any
 source; every other factor applies to the doubled power. In a single battle the target can lose HP before Assurance
-only by its own action (recoil, a crash, Struggle, hurting itself), and cannot lose and regain HP in one action, so the
-engine compares the target's HP with its HP as the turn's moves began. `confirmed`: `battle_turns.py`'s assure cases,
+only by its own action (recoil, a crash, Struggle, hurting itself). In a double battle a hit counts though the target has
+healed since. The engine looks for a hit in the turn so far, or HP below what it was as the turn's moves began. `confirmed`: `battle_turns.py`'s assure cases,
 the player's Assurance slower and faster than the wild Starly's Take Down and Tackle, and the trainer's beside Tackle
 under flags 0x01 and 0x03: 24 cases, 144 of 144 turns the same.
 
@@ -1573,7 +1575,6 @@ speeds, at a plain player or a Fighting one, and with Rough Skin, three turns: 3
 | no block | 60 of 76 |
 
 **Not measured, refused:**
-- Assurance in a double battle, where a partner's hit and a heal after it make the HP compare wrong;
 - flag 2 with a held item;
 - the AI's flag 0x04 rules (`likely` from the explainer: lower at a resisting target, then a draw).
 
@@ -2720,7 +2721,7 @@ at 100% or 70%, the trainer's Pokémon at 100%, 50% or 35%, and the wild Starly'
 | the order lines swapped | 111 of 117 |
 | the target's HP kept | 78 of 92 |
 
-**Not measured, refused by the engine:** Pain Split in a double battle; flag 3.
+**Not measured, refused by the engine:** flag 3. [A double battle](battle-doubles.md#moves-that-play-as-in-a-single-battle) plays it the same.
 
 ## Eruption and Water Spout
 

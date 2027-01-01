@@ -147,10 +147,8 @@ Tackle, which it does not bounce: 8 cases, 48 of 48 turns the same. Without the 
 The failure as the last to act: `confirmed` by the lastact cases (battle-moves.md, Protect and Detect), after an action
 that is not a move; no turn of moves in a single battle reaches it at +4.
 
-**Not measured, refused by the engine:**
-- the bounce of a move whose flags byte has 0x04 (the explainer reads that it goes back at its user as a new use,
-  `likely`);
-- a double battle.
+**Not measured, refused by the engine:** the bounce of a move whose flags byte has 0x04 (the explainer reads that it
+goes back at its user as a new use, `likely`). [A double battle](battle-doubles.md#moves-that-play-as-in-a-single-battle) plays the rest the same.
 
 Flag 2's block is read (`likely`): at a target at 30% or less a draw at 100, then −1; on the first turn +1. Its AI
 under flag 2 is refused with the other status moves not measured.
@@ -218,7 +216,7 @@ HP: 14 cases, 70 of 70 turns the same.
 | with no heal band | 32 of 43 |
 | with the 40 and 80 bands swapped | 7 of 21 |
 
-**Not measured, refused by the engine:** a double battle; the trainer AI with it; a target under Heal Block (Heal
+**Not measured, refused by the engine:** the trainer AI with it; a target under Heal Block (Heal
 Block is not played).
 
 ## Conversion 2
@@ -255,7 +253,7 @@ cases, 115 of 115 turns the same.
 | with a write on a miss | 93 of 99 |
 | with no write by a status move | 55 of 65 |
 
-**Not measured, refused by the engine:** a double battle; a record of a two-turn move (the game fails while that
+**Not measured, refused by the engine:** a record of a two-turn move (the game fails while that
 move's user still charges), and of Struggle, Weather Ball, Judgment or Natural Gift, whose recorded type the engine
 does not keep. The 1000-draw limit and the scan after it, `likely`: no record reaches them.
 
@@ -425,7 +423,7 @@ so the replay compares that HP and the battle's end. With the double faint refus
 fails.
 
 **Not measured, refused by the engine:** both at 0 together in a trainer battle or with the player's last member
-(O238); and Perish Song in a double battle.
+(O238).
 
 ## Flower Gift
 

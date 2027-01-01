@@ -238,6 +238,14 @@ Result<Decision> resistTest(BattleState &state, const Battler &target, std::span
 	return Decision{};
 }
 
+// Test 2, the switch from Perish Song about to end (battle.md, The enemy's switch), is not measured.
+Result<void> notPerishing(const BattleState &state, std::uint8_t battler) {
+	if ((state.battlers[battler].moveEffects & kPerishing) != 0 && state.perish[battler] == 0) {
+		return fail("battle: the trainer AI's switch with Perish Song about to end is not measured");
+	}
+	return {};
+}
+
 // The trainer AI's test whether to switch out, before its move choice (battle.md, The trainer's switch-out test): its
 // tests in the game's order, with their draws. The reserve it switches to, if it does.
 Result<Decision> switchTest(BattleState &state, const Data &data) {
@@ -249,9 +257,8 @@ Result<Decision> switchTest(BattleState &state, const Data &data) {
 	if (auto r = switchMeasured(self, target, reserves, data); !r) {
 		return std::unexpected(r.error());
 	}
-	// Test 2, the switch from Perish Song about to end (battle.md, The enemy's switch), is not measured.
-	if ((self.moveEffects & kPerishing) != 0 && state.perish[1] == 0) {
-		return fail("battle: the trainer AI's switch with Perish Song about to end is not measured");
+	if (auto r = notPerishing(state, 1); !r) {
+		return std::unexpected(r.error());
 	}
 	const std::array<const Battler *, 1> only{&target};
 	const auto none = touchesNone(self, only, state.gravity != 0, data);
@@ -294,6 +301,9 @@ Result<std::optional<std::size_t>> multiSwitchCheck(BattleState &state, std::uin
 		               : std::span<const Battler>(state.secondReserve.data(), state.secondReserves);
 	if (reserves.empty() || (self.condition & kTrapTurns) != 0) {
 		return Decision{};  // no member to switch to, or held: no draw
+	}
+	if (auto r = notPerishing(state, battler); !r) {
+		return std::unexpected(r.error());
 	}
 	// The opponent across, then its partner, each only while standing (guess: across is battler - 1).
 	const auto across = static_cast<std::uint8_t>(battler - 1);

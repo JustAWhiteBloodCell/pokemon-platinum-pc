@@ -21,6 +21,7 @@
 #include "sim/battle.h"
 #include "sim/battle/ai_constants.h"
 #include "sim/battle/constants.h"
+#include "sim/battle/effects.h"
 
 using namespace pt;
 using namespace pt::sim::battle;
@@ -711,4 +712,87 @@ void roar() {
 		PT_CHECK(at.playerBench[0].species == before[in / 2] && at.playerBenchMember[0] == in / 2);
 	}
 	PT_CHECK(switched > 0);
+}
+
+// Perish Song in a double battle (battle-doubles.md, Moves played as in a single battle): every battler but those with
+// Soundproof falls at the fourth turn's end, and the battle ends there with a side out.
+void perishDoubles() {
+	Data d = data();
+	constexpr std::uint16_t kSong = 92;
+	constexpr int kTurnsToFall = 4;
+	d.moves[kSong] = mv(raw(Effect::PerishSong), raw(MoveKind::Status), 0, raw(Target::Field));
+	d.moves[kSong].accuracy = 0;
+	for (const bool foesDeaf : {false, true}) {
+		BattleState s = four(40, 30, 20, 10, 0x51F2);
+		for (std::uint8_t b = 0; b < s.count; ++b) {
+			s.battlers[b].hp = s.battlers[b].maxHp = 999;
+			s.battlers[b].ability = (b % kSides == 1) == foesDeaf ? raw(Ability::Soundproof) : s.battlers[b].ability;
+		}
+		s.battlers[0].moves = {kSong, 45, 0, 0};
+		s.battlers[0].pp = {5, 40, 0, 0};
+		for (int k = 0; k < kTurnsToFall; ++k) {
+			PT_CHECK(!s.over);
+			const auto slot = static_cast<std::uint8_t>(k == 0 ? 0 : 1);
+			PT_CHECK(step(s, {.player = {Choice{slot, 1}, Choice{0, 1}}}, d));
+		}
+		const std::uint8_t out = foesDeaf ? 0 : 1, in = foesDeaf ? 1 : 0;
+		PT_CHECK(s.over && !standing(s, out) && !standing(s, out + 2) && standing(s, in) && standing(s, in + 2));
+	}
+}
+
+// Destiny Bond in a double battle (battle-moves.md, Destiny Bond): the one that knocks its holder out falls too, its own
+// side's other battler stands, and the pass after the hit still draws as if it stood, the move's last pass not.
+void bondDoubles() {
+	const Data d = data();
+	std::array<int, 2> draws{};
+	for (const bool bond : {false, true}) {
+		BattleState s = four(40, 30, 20, 10, 0x51F2);
+		s.battlers[1].hp = 1;
+		s.battlers[1].condition = bond ? kDestinyBond : 0;
+		Turn turn;
+		const sim::Lcg before = s.rng;
+		PT_CHECK(act(s, 0, Choice{0, 1}, d, {0, 1, 2, 3}, turn));
+		PT_CHECK(!standing(s, 1) && standing(s, 0) == !bond && standing(s, 2) && standing(s, 3));
+		draws[bond] = drawsBetween(before, s.rng);
+	}
+	constexpr int kLastPass = 2;  // one each for the two whose foes both stand
+	PT_CHECK(draws[0] == draws[1] + kLastPass);
+}
+
+// Assurance in a double battle (battle-moves.md, Assurance): doubled at a target the user's partner has hit this turn,
+// healed since or not.
+void assuranceDoubles() {
+	Data d = data();
+	constexpr std::uint16_t kAssurance = 91;
+	d.moves[kAssurance] = mv(raw(Effect::Assurance), raw(MoveKind::Physical), 50, raw(Target::Chosen));
+	std::vector<int> damage;
+	for (const bool struck : {false, true}) {
+		BattleState s = four(40, 30, 20, 10, 0x51F2);
+		s.battlers[1].hp = s.battlers[1].maxHp = 999;
+		s.battlers[0].moves[0] = kAssurance;
+		Turn turn;
+		turn.opened[1] = 999;
+		if (struck) {
+			turn.actions.push_back({.battler = 2, .target = 1, .hit = true, .damage = 1});
+		}
+		PT_CHECK(act(s, 0, Choice{0, 1}, d, {0, 1, 2, 3}, turn));
+		damage.push_back(999 - s.battlers[1].hp);
+	}
+	PT_CHECK(damage[1] > damage[0] + damage[0] / 2);
+}
+
+// A wild battler's move at the field, or at a target that varies, records itself (battle-doubles.md, Two wild Pokémon
+// beside a companion).
+void wildFieldChoice() {
+	Data d = data();
+	constexpr std::uint16_t kSong = 92;
+	for (const Target aim : {Target::Field, Target::Varies}) {
+		d.moves[kSong] = mv(raw(Effect::PerishSong), raw(MoveKind::Status), 0, raw(aim));
+		BattleState s = four(40, 30, 20, 10, 0x51F2);
+		s.kind = Kind::Wild;
+		s.multi = true;
+		s.battlers[3].moves = {kSong, 0, 0, 0};
+		const auto chosen = chooseEnemy(s, 3, d);
+		PT_CHECK(chosen && chosen->target == 3);
+	}
 }

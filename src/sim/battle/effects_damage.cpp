@@ -64,7 +64,7 @@ Result<void> playDamage(Context &c) {
 			}
 		}
 	}
-	pass(c.state);
+	passAfterHit(c);
 	return {};
 }
 

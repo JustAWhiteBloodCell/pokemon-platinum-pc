@@ -80,6 +80,7 @@ std::uint8_t randomFactor(BattleState &s);
 Result<void> giveExperience(BattleState &s, const Battler &foe, const Data &data, Turn &turn);
 void strike(Context &c, std::uint8_t target, std::uint16_t dealt);
 Result<void> fainted(Context &c, std::uint8_t target);
+void passAfterHit(Context &c);
 Action actionOf(const Context &c, std::uint8_t target);
 // Notes in the `actions` of the move just played what became of it and the statuses it brought, from the battlers `before` it.
 void noteOutcomes(const Context &c, const std::array<Battler, 4> &before, std::span<Action> actions);

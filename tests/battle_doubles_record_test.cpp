@@ -307,6 +307,9 @@ void gamesTurns() {
 			s.encoreLeft = carried.encoreLeft;
 			s.aimedAt = carried.aimedAt;
 			s.rolls = carried.rolls;
+			s.perish = carried.perish;
+			s.aimedBy = carried.aimedBy;
+			s.aimedType = carried.aimedType;
 			s.battleLast = carried.battleLast;
 			s.mirrored = carried.mirrored;
 			s.stockpile = carried.stockpile;

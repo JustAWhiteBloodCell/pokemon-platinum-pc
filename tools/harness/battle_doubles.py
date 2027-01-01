@@ -2107,6 +2107,39 @@ QUIET = {"raise": (347, 45), "two": (14, 106), "four": (347, 45, 14, 104), "drop
 CASES.update({f"quiet-{name}-{who}-{k}": Case((0x76E00000 + 0x2E6F7B1 * k + 0x51F2B3 * i + 0x3D4C5 * j) & 0xFFFFFFFF, 6, {
 	**PLAYER, **moves(1, *(ids if who == "both" else (33, 45))), **moves(3, *ids), **LONG})
 	for i, (name, ids) in enumerate(QUIET.items()) for j, who in enumerate(("both", "one")) for k in range(2)})
+# The moves the story's battles still refuse in a double battle, each for both player battlers, for the second alone, and in a
+# wild pair's choice beside Tackle (battle-doubles.md, Moves played as in a single battle).
+ALONE = {"solar": 76, "present": 217, "conversion2": 176, "painsplit": 220, "bond": 194, "roleplay": 272, "coat": 277, "belly": 187, "assurance": 372}
+CASES.update({f"{'wild-' if who == 'wild' else ''}alone-{name}-{who}-{k}": Case((0x76000000 + 0x2E6F7B1 * k + 0x51F2B3 * i + 0x3D4C5 * j) & 0xFFFFFFFF, 5, edits, wild=who == "wild", multi=who == "wild",
+                                                     reserve_down=who == "wild", whole_hp=who == "wild", idle=1200 if who == "wild" else IDLE)
+              for i, (name, move) in enumerate(ALONE.items())
+              for j, (who, edits) in enumerate({"both": {**moves(0, move, move), **moves(2, move, move), **PLAIN_FOES, **LONG},
+                                                "second": {**moves(0, 33, 33), **moves(2, move, move), **PLAIN_FOES, **LONG},
+                                                "wild": {**TWO_WILD, **moves(1, move, 33), **moves(3, 33, 45), **LONG}}.items())
+              for k in range(2)})
+# Assurance by the slower of the player's two at foe 1, which the other hit and which then healed to above where the turn began (Recover), or did not.
+CASES.update({f"alone-assurance-{name}-{k}": Case((0x76D00000 + 0x2E6F7B1 * k + 0x51F2B3 * i) & 0xFFFFFFFF, 3, {
+	**moves(0, 372, 372), **moves(2, 33, 33), **moves(1, move, move), **moves(3, 45, 45), **LONG, (2, SPEED): u16(200), (1, SPEED): u16(100),
+	(1, HP): u16(120)}, aim_first=True) for i, (name, move) in enumerate({"healed": 105, "struck": 45}.items()) for k in range(3)})
+# SolarBeam by battler 0 at foe 3, which battler 2's Swift knocks out between its two turns.
+CASES.update({f"alone-solar-down-{k}": Case((0x76B00000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 3, {
+	**moves(0, 76, 76), **moves(2, 129, 129), **moves(1, 45, 45), **moves(3, 45, 45), **LONG, (0, SPEED): u16(200), (3, HP): u16(1), **LOW})
+	for k in range(3)})
+# Destiny Bond by battlers at 1 HP, faster than the foes that knock them out (the foes at level 1, so no level is gained).
+CASES.update({f"alone-bond-down-{k}": Case((0x76C00000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 3, {**moves(0, 194, 194), **moves(2, 33, 33), **moves(1, 33, 33), **moves(3, 33, 33), **LONG,
+                                                                                    (0, HP): u16(1), (0, SPEED): u16(200), **LOW}, three=True) for k in range(4)})
+# Perish Song (195) in one: three turns, as at the fourth's end everybody falls; at Soundproof (43); and by a wild one.
+CASES.update({f"{'wild-' if who == 'wild' else ''}alone-perish-{who}-{k}": Case((0x76800000 + 0x2E6F7B1 * k + 0x3D4C5 * j) & 0xFFFFFFFF, 3, edits, wild=who == "wild", multi=who == "wild",
+                                                     reserve_down=who == "wild", whole_hp=who == "wild", idle=1200 if who == "wild" else IDLE)
+              for j, (who, edits) in enumerate({"second": {**moves(0, 33, 33), **moves(2, 195, 195), **PLAIN_FOES, **LONG},
+                                                "proof": {**moves(0, 33, 33), **moves(2, 195, 195), **PLAIN_FOES, **LONG, (3, ABILITY): bytes([43])},
+                                                "wild": {**TWO_WILD, **moves(1, 195, 33), **moves(3, 33, 45), **LONG}}.items())
+              for k in range(2)})
+# Its end at the fourth turn's: all four fall, or one side alone, the other or all but one with Soundproof, the foes' trainer with nobody left.
+DEAF = {"all": (), "foes": (0, 2), "mine": (1, 3), "one-foe": (0, 2, 3), "one-mine": (1, 2, 3)}
+CASES.update({f"perish-end-{name}-{k}": Case((0x76A00000 + 0x2E6F7B1 * k + 0x51F2B3 * i) & 0xFFFFFFFF, 5, {
+	**CALM, **moves(2, 195, 45), **{(b, ABILITY): bytes([43]) for b in deaf}, **LOW}, whole_hp=True, idle=9000)
+	for i, (name, deaf) in enumerate(DEAF.items()) for k in range(3)})
 
 
 def run_case(rom: str, name: str, out: Path) -> None:

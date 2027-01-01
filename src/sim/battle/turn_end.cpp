@@ -647,7 +647,7 @@ bool sideOut(const BattleState &state) {
 // Whether each battler that stood in `stood` and is down now fell to a loss measured to end a double battle
 // (battle-doubles.md, A side out at the turn's end).
 bool fellMeasured(const BattleState &state, const Turn &turn, const std::array<bool, 4> &stood) {
-	constexpr std::array kMeasured{EndKind::Poison, EndKind::Burn, EndKind::Sand, EndKind::Hail};
+	constexpr std::array kMeasured{EndKind::Poison, EndKind::Burn, EndKind::Sand, EndKind::Hail, EndKind::Perish};
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		if (stood[b] && !standing(state, b) && std::ranges::none_of(turn.ends, [&](const Turn::EndStep &step) {
 			    return step.battler == b && step.hp == 0 && std::ranges::contains(kMeasured, step.kind);

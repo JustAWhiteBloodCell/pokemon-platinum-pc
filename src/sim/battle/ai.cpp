@@ -165,6 +165,8 @@ Result<Choice> chooseWild(BattleState &state, std::uint8_t battler, const Data &
 	case Target::User:
 	case Target::UserSide:
 	case Target::UserOrAlly:
+	case Target::Field:
+	case Target::Varies:
 		return Choice{.slot = *slot, .target = battler};
 	default:
 		return Choice{.slot = *slot, .target = standing(state, 2) ? std::uint8_t{2} : std::uint8_t{0}};

@@ -38,8 +38,8 @@ const Family kChantFamily{.handler = playChant, .userSide = true};
 const Family kSafeguardFamily{.handler = playSafeguard, .userSide = true};
 const Family kWishFamily{.handler = playWish, .user = true};
 const Family kCamouflageFamily{.handler = playCamouflage, .user = true};
-const Family kPresentFamily{.handler = playPresent, .chosen = true, .aimed = true, .battles = Battles::Singles};
-const Family kConversion2Family{.handler = playConversion2, .user = true, .battles = Battles::Singles};
+const Family kPresentFamily{.handler = playPresent, .chosen = true, .aimed = true};
+const Family kConversion2Family{.handler = playConversion2, .user = true};
 const Family kMistFamily{.handler = playMist, .userSide = true};
 const Family kTailwindFamily{.handler = playTailwind, .userSide = true};
 const Family kWeatherFamily{.handler = playWeather, .field = true};
@@ -53,26 +53,26 @@ const Family kEmbargoFamily{.handler = playEmbargo, .chosen = true, .aimed = tru
 const Family kSubstituteFamily{.handler = playSubstitute, .user = true};
 const Family kSketchFamily{.handler = playSketch, .chosen = true, .aimed = true};
 const Family kSnoreFamily{.handler = playSnore, .chosen = true, .aimed = true};
-const Family kPainSplitFamily{.handler = playPainSplit, .chosen = true, .aimed = true, .battles = Battles::Singles};
+const Family kPainSplitFamily{.handler = playPainSplit, .chosen = true, .aimed = true};
 const Family kAcupressureFamily{.handler = playAcupressure, .userOrAlly = true};
 const Family kFeintFamily{.handler = playFeint, .chosen = true, .aimed = true};
 const Family kProtectFamily{.handler = playProtect, .user = true};
 const Family kRoostFamily{.handler = playRoost, .user = true};
 const Family kRestFamily{.handler = playRest, .user = true};
 const Family kBounceFamily{.handler = playBounce, .chosen = true, .aimed = true};
-const Family kSolarBeamFamily{.handler = playSolarBeam, .chosen = true, .aimed = true, .battles = Battles::Singles};
+const Family kSolarBeamFamily{.handler = playSolarBeam, .chosen = true, .aimed = true};
 const Family kLastResortFamily{.handler = playLastResort, .chosen = true, .aimed = true};
 const Family kUTurnFamily{.handler = playUTurn, .chosen = true, .aimed = true};
 const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
 const Family kTormentFamily{.handler = playTorment, .chosen = true, .aimed = true};
 const Family kAttractFamily{.handler = playAttract, .chosen = true, .aimed = true};
-const Family kDestinyBondFamily{.handler = playDestinyBond, .user = true, .battles = Battles::Singles};
+const Family kDestinyBondFamily{.handler = playDestinyBond, .user = true};
 const Family kCurseFamily{.handler = playCurse, .chosen = true};
 const Family kSplashFamily{.handler = playSplash, .user = true};
 const Family kRageFamily{.handler = playRage, .chosen = true, .aimed = true};
 const Family kLeechSeedFamily{.handler = playLeechSeed, .chosen = true, .aimed = true};
 const Family kWorrySeedFamily{.handler = playWorrySeed, .chosen = true, .aimed = true};
-const Family kRolePlayFamily{.handler = playRolePlay, .chosen = true, .aimed = true, .battles = Battles::Singles};
+const Family kRolePlayFamily{.handler = playRolePlay, .chosen = true, .aimed = true};
 const Family kHelpingHandFamily{.handler = playHelpingHand, .ally = true};
 const Family kEndureFamily{.handler = playProtect, .user = true};
 const Family kRolloutFamily{.handler = playRollout, .chosen = true, .aimed = true};
@@ -95,15 +95,15 @@ const Family kRoarFamily{.handler = playRoar, .chosen = true, .aimed = true};
 const Family kThiefFamily{.handler = playThief, .chosen = true, .aimed = true};
 const Family kBatonFamily{.handler = playBatonPass, .user = true};
 const Family kForesightFamily{.handler = playForesight, .chosen = true};
-const Family kMagicCoatFamily{.handler = playMagicCoat, .varies = true, .battles = Battles::Singles};
+const Family kMagicCoatFamily{.handler = playMagicCoat, .varies = true};
 const Family kMiracleEyeFamily{.handler = playMiracleEye, .chosen = true};
 const Family kMeanLookFamily{.handler = playMeanLook, .chosen = true};
 const Family kYawnFamily{.handler = playYawn, .chosen = true};
-const Family kPerishFamily{.handler = playPerishSong, .field = true, .battles = Battles::Singles};
+const Family kPerishFamily{.handler = playPerishSong, .field = true};
 const Family kPsychUpFamily{.handler = playPsychUp, .chosen = true};
 const Family kSwapFamily{.handler = playSwap, .chosen = true};
 const Family kNaturalGiftFamily{.handler = playNaturalGift, .chosen = true, .aimed = true};
-const Family kBellyDrumFamily{.handler = playBellyDrum, .user = true, .battles = Battles::Singles};
+const Family kBellyDrumFamily{.handler = playBellyDrum, .user = true};
 const Family kFlingFamily{.handler = playFling, .chosen = true};
 const Family kRecycleFamily{.handler = playRecycle, .user = true};
 const Family kHazeFamily{.handler = playHaze, .field = true};
@@ -340,20 +340,9 @@ const std::array<std::pair<Effect, const Family *>, 215> kFamilies{{
 	{Effect::BatonPass, &kBatonFamily},
 }};
 
-// Damage-family effects played in a single battle only (battle-moves.md, Assurance).
-constexpr std::array kSinglesDamage{Effect::Assurance};
-
-Battles battlesOf(const Move &m) {
-	const Family *f = familyOf(m);
-	if (f == &kDamageFamily && std::ranges::contains(kSinglesDamage, static_cast<Effect>(m.effect))) {
-		return Battles::Singles;
-	}
-	return f == nullptr ? Battles::Any : f->battles;
-}
-
 bool playedIn(const Move &m, bool doubles) {
-	const Battles b = battlesOf(m);
-	return b == Battles::Any || !doubles;
+	const Family *f = familyOf(m);
+	return !doubles || f == nullptr || f->battles == Battles::Any;
 }
 
 const Family *familyOf(const Move &m) {
@@ -434,8 +423,12 @@ Result<void> play(Context &c, const Move &m) {
 		return playMissed(c);
 	}
 	// Magic Coat's bounce is not measured (battle-moves-2.md, Magic Coat).
+	// Where the move goes is not asked of aimAt, which may draw: a move that may leave its chosen target counts at each.
+	const bool sure = m.target == raw(Target::Chosen) && standing(c.state, c.choice.target) &&
+	                  c.state.followed[(c.who + 1u) % kSides] == kNoBattler;
 	for (std::uint8_t b = 0; b < c.state.count; ++b) {
-		if (b != c.who && c.turn.coated[b] && (m.flags & kBounceable) != 0) {
+		const bool meant = !sure || b == c.choice.target;
+		if (b % kSides != c.who % kSides && meant && c.turn.coated[b] && (m.flags & kBounceable) != 0) {
 			return fail("battle: a move Magic Coat bounces is not measured");
 		}
 	}

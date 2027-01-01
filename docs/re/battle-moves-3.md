@@ -1358,7 +1358,7 @@ In rain, sand and hail it charges as outside sun, and its damage is halved, trun
 `confirmed`: `battle_turns.py`'s weak-beam cases, in each weather: 9 cases, 36 of 36 turns the same; not halved, all 9 cases differ;
 halved after the 2, all 9 too.
 
-The engine refuses a double battle, and flag 2 at a target that knows
+[A double battle](battle-doubles.md#moves-that-play-as-in-a-single-battle) plays it the same. The engine refuses flag 2 at a target that knows
 Protect (the game reads the moves it has seen the target use, which the engine does not keep). Cloud Nine and the
 Power Herb's use are not measured (`likely`, from the explainer).
 
@@ -1411,7 +1411,7 @@ same. Flag 2's +1 does not change a choice in these cases (`likely`).
 | Fails | for a user with Multitype or holding the Griseous Orb (112), or at a target with Wonder Guard, Multitype or no ability |
 | Does not fail | when the abilities are already the same |
 | Else | the user takes the target's ability, with a pass, and a pass at the end |
-| The engine refuses | taking Truant, Slow Start, Trace or Forecast (each has state the game sets as it is taken), and a double battle |
+| The engine refuses | taking Truant, Slow Start, Trace or Forecast (each has state the game sets as it is taken). [A double battle](battle-doubles.md#moves-that-play-as-in-a-single-battle) plays it the same |
 
 Flag 2:
 1. -1 when the AI's own ability is one it seeks.

@@ -84,11 +84,12 @@ Result<std::uint16_t> surfPower(const Context &c, const Move &m, std::uint8_t ta
 	return static_cast<std::uint16_t>(down ? m.power * kAloftTenths / kTenths : m.power);
 }
 
-// Assurance's power: doubled at a target that has lost HP this turn. In a single battle the target's HP can
-// only fall before it, by its own action, so HP below the turn's opening is that loss (battle-moves.md,
-// Assurance).
+// Assurance's power: doubled at a target that has lost HP this turn, healed since or not (battle-moves.md, Assurance).
 Result<std::uint16_t> assurancePower(const Context &c, const Move &m, std::uint8_t target) {
-	const bool hurt = c.state.battlers[target].hp < c.turn.opened[target];
+	const bool struck = std::ranges::any_of(c.turn.actions, [&](const Action &a) {
+		return a.target == target && a.battler != target && a.damage > 0 && a.decoy == Decoy::None;
+	});
+	const bool hurt = struck || c.state.battlers[target].hp < c.turn.opened[target];
 	return static_cast<std::uint16_t>(hurt ? m.power * kAssuranceTenths / kTenths : m.power);
 }
 

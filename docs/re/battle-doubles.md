@@ -353,7 +353,7 @@ two single trainers. The record keeps the money and the HP left in the party: 76
 
 - Not measured: the foes out against two single trainers.
 - The engine plays a burn and sand as poison and hail (`likely`: the same steps).
-- The engine refuses this end by Perish Song or Future Sight; Leech Seed, a curse or a hold is refused for any faint
+- Perish Song ends a battle the same way ([below](#moves-that-play-as-in-a-single-battle)). The engine refuses this end by Future Sight; Leech Seed, a curse or a hold is refused for any faint
   in a double battle.
 
 After a hit that ends the battle in the middle of a turn the game goes on drawing for a moment (seen in one `out-mixed`
@@ -746,6 +746,40 @@ A single battle never showed the hit's pass, as the knock-out ended it.
 
 A knock-out by the player gives a level, and the battler's HP then comes from its stats, not the case's 300: those
 turns cannot be compared, so the player's cases are at higher foes.
+
+### Moves that play as in a single battle
+
+SolarBeam, Present, Conversion 2, Pain Split, Destiny Bond, Role Play, Belly Drum, Assurance, Perish Song, and Magic
+Coat where it bounces nothing, act in a double battle as their own sections say, at the one chosen target. What a double
+battle adds:
+
+| Move | Rule | Confidence |
+|---|---|---|
+| Perish Song | Every battler counts down, and those at 0 fall one at a time at that turn's end, where the side that is out first loses (A side out at the turn's end, above). With one of a side still standing the battle goes on | `confirmed` |
+| Destiny Bond | The one that knocks the holder out falls, not its partner. The pass after the hit still counts that one as standing; the move's last pass does not | `confirmed` |
+| Assurance | Doubled at a target the user's partner has hit this turn | `confirmed` |
+| Assurance at a target hit this turn and then healed to above what it began the turn with | Still doubled | `confirmed` |
+| SolarBeam, its target down by its second turn | One draw and the other foe, as for any move at one foe | `confirmed` |
+| Conversion 2 | Reads the last move aimed at the user, whichever foe's | `likely` (the foes' moves were all Normal) |
+| A wild one's choice of a move at the field, or of Magic Coat | records the user itself | `confirmed` |
+
+The `alone-` and `perish-end-` cases of `battle_doubles.py` (interpreter, 2027-01-01): each move for both of the
+player's, for battler 2 alone, and for a wild one beside a companion; Destiny Bond by a holder at 1 HP; Perish Song to its
+end with all four, one side or one battler falling.
+SolarBeam's target knocked out between its turns, and Assurance after a partner's hit and a heal: 88 cases, 378 of 387 turns
+the same. The other 9 are refused: Magic Coat bounces Growl or Leer in them.
+
+| Engine changed to | Turns the same |
+|---|---|
+| Destiny Bond's fallen not counted as standing in the hit's pass | 376 |
+| Assurance never doubled | 351 |
+| Assurance reading only the HP below the turn's start | 371 |
+| the turn's end going on past a side Perish Song put out | 372 |
+| a wild one's move at the field recording battler 2 | 368 |
+| no record of the last move aimed at a battler | 359 |
+
+**Not measured, refused by the engine:** a move that Magic Coat bounces; the trainer's switch as Perish Song is about to
+end. Perish Song's end with a member left to come in plays as a poison faint's (`likely`).
 
 ## Multi battles
 

@@ -230,6 +230,16 @@ Result<void> fainted(Context &c, std::uint8_t target) {
 	return knockedOut(c.state, c.who, c.data, c.turn);
 }
 
+// The pass after a hit. In a double battle the one a Destiny Bond takes down still counts as standing in it
+// (battle-moves.md, Destiny Bond); a single battle's is faintEnds.
+void passAfterHit(Context &c) {
+	Battler &self = c.state.battlers[c.who];
+	const bool taken = c.turn.bonded[c.who] && c.state.count == kDoubleCount;
+	self.hp = taken ? 1 : self.hp;
+	pass(c.state);
+	self.hp = taken ? 0 : self.hp;
+}
+
 Action actionOf(const Context &c, std::uint8_t target) {
 	return Action{.battler = c.who, .slot = c.choice.slot, .target = target, .move = c.id};
 }
