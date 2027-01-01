@@ -380,8 +380,8 @@ goal  # Route 210 lies up a slope from Route 215: round by Route 212, Hearthome 
 	at 3 7 u
 	press
 	to 120
-goal party 3  # one that can learn Surf, from Route 213's grass
-	catch 4 418 422
+goal party 3  # one that can learn Surf and Waterfall, from Route 213's grass
+	catch 4 418
 	to 120
 goal
 	way 367 111  # Route 212 leads up to Hearthome City, as the town map shows
@@ -1183,7 +1183,7 @@ goal  # Victory Road, by its two lower floors
 	press
 	at 24 11 u
 	press
-	at 10 5 l
+	at 10 3 l
 	press
 	at 4 22
 	to 244
