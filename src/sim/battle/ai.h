@@ -66,6 +66,7 @@ struct Lasting {
 	bool targetTaunted = false;   // Taunt's count on the target is not 0 (battle-moves.md, Counter)
 	std::uint16_t targetLast = 0;  // the move the target last used, 0 for none (battle-moves.md, Counter)
 	std::uint16_t selfUsed = 0;     // the move self last used, 0 for none (battle-moves.md, Mimic; Spite)
+	std::uint16_t chosen = 0;       // the move its Choice item holds self to (BattleState::chosen)
 	std::uint8_t selfProtects = 0;  // self's Protect uses in a row (battle-moves.md, Protect and Detect)
 	std::uint8_t targetProtects = 0;  // the target's Protect uses in a row (the same)
 	std::array<std::uint16_t, 4> targetSeen{};  // the moves the AI has seen the target use (battle.md, The AI's seen moves)

@@ -84,7 +84,7 @@ bool isIdentified(const Battler &b) {
 }  // namespace
 
 Result<bool> hits(const Battler &attacker, const Battler &defender, const Move &move, std::uint16_t draw,
-                  bool gravity, bool veiled) {
+                  bool gravity, bool veiled, const Holds &holds) {
 	if (move.accuracy == 0) {
 		return fail("battle: a move without an accuracy (never misses?) is not measured");
 	}
@@ -132,6 +132,13 @@ Result<bool> hits(const Battler &attacker, const Battler &defender, const Move &
 			return fail("battle: Tangled Feet under Gravity is not measured");
 		}
 		chance = chance * kTangledFeetPercent / kPercent;
+	}
+	// BrightPowder in the target's hands, then the user's Wide Lens (battle-moves.md, Held items).
+	if (holds.target.effect == HoldEffect::BrightPowder) {
+		chance = chance * (kPercent - holds.target.parameter) / kPercent;
+	}
+	if (holds.user.effect == HoldEffect::WideLens || holds.user.effect == HoldEffect::ZoomLens) {
+		chance = chance * (kPercent + holds.user.parameter) / kPercent;
 	}
 	return draw % kPercent < std::min<std::uint32_t>(chance, kPercent);
 }
@@ -263,11 +270,12 @@ namespace {
 
 // The move's power after Technician (battle.md, Abilities): at most 60, it rises by half, truncated, before
 // Thick Fat and the pinch abilities. Struggle, the one typeless hit (playStruggle), is left as it is.
-std::uint64_t techniquePower(const Battler &attacker, const Move &move) {
-	if (attacker.ability == Ability::Technician && move.power <= kTechnicianTop && move.type != Type::Typeless) {
-		return move.power * kTechnicianPercent / kPercent;
+std::uint64_t techniquePower(const Battler &attacker, const Move &move, Hold hold) {
+	std::uint64_t power = move.power;
+	if (attacker.ability == Ability::Technician && power <= kTechnicianTop && move.type != Type::Typeless) {
+		power = power * kTechnicianPercent / kPercent;
 	}
-	return move.power;
+	return boostedPower(hold, move.type, move.kind, power);
 }
 
 // `power` after a pinch ability's boost.
@@ -289,8 +297,8 @@ std::uint64_t pinched(const Battler &attacker, const Move &move, std::uint64_t p
 }
 
 // The move's power after Technician, then a pinch ability's boost.
-std::uint64_t pinchPower(const Battler &attacker, const Move &move) {
-	return pinched(attacker, move, techniquePower(attacker, move));
+std::uint64_t pinchPower(const Battler &attacker, const Move &move, Hold hold) {
+	return pinched(attacker, move, techniquePower(attacker, move, hold));
 }
 
 // Whether the defender's ability halves the move's power (battle.md, Abilities): Thick Fat a Fire or Ice move's,
@@ -305,17 +313,17 @@ bool powerHalved(const Battler &attacker, const Battler &defender, const Move &m
 
 // The move's power after the defender's Thick Fat or Heatproof, then a pinch ability (battle.md, Abilities): the
 // power is halved, truncated, before the boost. A Normalize attacker's move is not measured.
-Result<std::uint64_t> thickFatPower(const Battler &attacker, const Battler &defender, const Move &move) {
+Result<std::uint64_t> thickFatPower(const Battler &attacker, const Battler &defender, const Move &move, Hold hold) {
 	if (!powerHalved(attacker, defender, move)) {
-		return pinchPower(attacker, move);
+		return pinchPower(attacker, move, hold);
 	}
 	if (attacker.ability == Ability::Normalize) {
 		return fail("battle: a Normalize move at Thick Fat or Heatproof is not measured");
 	}
 	// Heatproof halves after the boost, Thick Fat before it.
 	return defender.ability == Ability::Heatproof
-	           ? pinchPower(attacker, move) / kHalvedPowerShare
-	           : pinched(attacker, move, techniquePower(attacker, move) / kHalvedPowerShare);
+	           ? pinchPower(attacker, move, hold) / kHalvedPowerShare
+	           : pinched(attacker, move, techniquePower(attacker, move, hold) / kHalvedPowerShare);
 }
 
 // Dry Skin: a Fire move's power × 125 / 100 at its holder, truncated to 16 bits, after the Sports' halving and
@@ -323,8 +331,8 @@ Result<std::uint64_t> thickFatPower(const Battler &attacker, const Battler &defe
 // Technician, whose order with it is not measured, it is refused, and so is a Water move's damage: Dry Skin takes the
 // hit as Water Absorb does (effects_hit.cpp), so only an estimate asks for it, which is not measured.
 constexpr std::uint64_t kDrySkinFirePercent = 125;
-Result<std::uint64_t> drySkinPower(const Battler &attacker, const Battler &defender, const Move &move) {
-	auto power = thickFatPower(attacker, defender, move);
+Result<std::uint64_t> drySkinPower(const Battler &attacker, const Battler &defender, const Move &move, Hold hold) {
+	auto power = thickFatPower(attacker, defender, move, hold);
 	if (!power || defender.ability != Ability::DrySkin || attacker.ability == Ability::MoldBreaker) {
 		return power;
 	}
@@ -337,7 +345,7 @@ Result<std::uint64_t> drySkinPower(const Battler &attacker, const Battler &defen
 	if (move.type != Type::Fire) {
 		return power;
 	}
-	if (pinchPower(attacker, move) != move.power) {
+	if (pinchPower(attacker, move, hold) != move.power) {
 		return fail("battle: a pinch boost or Technician at Dry Skin is not measured");
 	}
 	return (*power * kDrySkinFirePercent / kPercent) & UINT16_MAX;
@@ -347,15 +355,15 @@ Result<std::uint64_t> drySkinPower(const Battler &attacker, const Battler &defen
 // its own gender, 75/100 at the other, truncated; nothing when either is genderless. Without the genders, or
 // beside a pinch boost, it is refused.
 Result<std::uint64_t> rivalryPower(const Battler &attacker, const Battler &defender, const Move &move,
-                                   const std::optional<Genders> &genders) {
-	auto power = drySkinPower(attacker, defender, move);
+                                   const std::optional<Genders> &genders, Hold hold) {
+	auto power = drySkinPower(attacker, defender, move, hold);
 	if (!power || attacker.ability != Ability::Rivalry) {
 		return power;
 	}
 	if (!genders) {
 		return fail("battle: Rivalry's damage without the genders is not measured");
 	}
-	if (pinchPower(attacker, move) != move.power) {
+	if (pinchPower(attacker, move, hold) != move.power) {
 		return fail("battle: a pinch boost beside Rivalry is not measured");
 	}
 	const auto [mine, theirs] = *genders;
@@ -419,7 +427,7 @@ namespace {
 // added and a critical hit.
 Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defender, const Move &move, bool critical,
                                  std::uint8_t random, bool spread, Screened screened, Weather weather,
-                                 const std::optional<Genders> &genders) {
+                                 const std::optional<Genders> &genders, const Holds &holds) {
 	if (move.kind == MoveKind::Status || move.power == 0) {
 		return fail("battle: damage of a status move");
 	}
@@ -437,7 +445,7 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 		a = std::max(a, kNeutralStage);
 		d = std::min(d, kNeutralStage);
 	}
-	const std::uint64_t attack = staged(physical ? boostedAttack(attacker) : attacker.spAttack, a);
+	const std::uint64_t attack = staged(choiceStat(holds.user, physical, physical ? boostedAttack(attacker) : attacker.spAttack), a);
 	// Marvel Scale: a holder with a status takes physical hits on its Defence x 1.5, before the stage; Mold Breaker
 	// ignores it (battle.md, Abilities).
 	const bool marvel = physical && defender.ability == Ability::MarvelScale && defender.status != 0 &&
@@ -453,7 +461,7 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 	if (defence == 0) {
 		return fail("battle: a defence of 0");
 	}
-	auto power = rivalryPower(attacker, defender, move, genders);
+	auto power = rivalryPower(attacker, defender, move, genders, holds.user);
 	if (!power) {
 		return std::unexpected(power.error());
 	}
@@ -491,15 +499,17 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 	if (critical) {
 		x *= attacker.ability == Ability::Sniper ? kSniperFactor : kCriticalFactor;  // battle.md, Sniper
 	}
-	return x;
+	// Life Orb, after a critical hit and before the random factor (battle-moves.md, Held items)
+	return holds.user.effect == HoldEffect::LifeOrb ? x * (kPercent + holds.user.parameter) / kPercent : x;
 }
 
 }  // namespace
 
 Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, const Move &move,
                              const TypeTable &types, bool critical, std::uint8_t random, bool spread,
-                             Screened screened, Weather weather, std::optional<Genders> genders) {
-	auto base = baseDamage(attacker, defender, move, critical, random, spread, screened, weather, genders);
+                             Screened screened, Weather weather, std::optional<Genders> genders,
+                             const Holds &holds) {
+	auto base = baseDamage(attacker, defender, move, critical, random, spread, screened, weather, genders, holds);
 	if (!base) {
 		return std::unexpected(base.error());
 	}
@@ -510,13 +520,16 @@ Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, c
 	}
 	x = typeFactored(x, move.type, defender, types);
 	x = filtered(x, attacker, defender, move, types);
+	if (holds.user.effect == HoldEffect::ExpertBelt && superEffective(move, defender, types)) {
+		x = x * (kPercent + holds.user.parameter) / kPercent;  // after Filter (battle-moves.md, Held items)
+	}
 	return static_cast<std::uint16_t>(std::min<std::uint64_t>(x, std::numeric_limits<std::uint16_t>::max()));
 }
 
 Result<std::uint16_t> foreseenDamage(const Battler &attacker, const Battler &defender, const Move &move,
                                      std::uint8_t random) {
 	const auto none = Screened::None;
-	auto base = baseDamage(attacker, defender, move, false, random, false, none, Weather::None, std::nullopt);
+	auto base = baseDamage(attacker, defender, move, false, random, false, none, Weather::None, std::nullopt, {});
 	if (!base) {
 		return std::unexpected(base.error());
 	}

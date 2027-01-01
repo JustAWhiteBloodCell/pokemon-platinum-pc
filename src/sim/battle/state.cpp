@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 70;
+constexpr std::uint32_t kVersion = 71;
 // The byte for who fights beside whom: BattleState::multi, BattleState::twoTrainers, else 0.
 constexpr std::uint8_t kMultiKind = 1, kTwoTrainersKind = 2;
 
@@ -69,7 +69,7 @@ constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 
                               1 + 2 + 1 + 1 + 1 + 1 + 4 * 2 + 1 + 5 * (kBattlerBytes + 1) + 1 + 1 + 1 + 2 +
                               4 * 2 + 4 * 4 * 2 + 4 * 2 + 1 + 1 + 5 * (kBattlerBytes + 1) + 4 * 2 + 4 * 4 * 2 + 2 + 4 * 2 + 4 + 1 + 1 + 5 * (kBattlerBytes + 1) + 1 + 4 +
                               4 * 3 + 4 * 2 + 1 + 4 * 2 + 2 + 4 + 1 + 4 + 4 + 4 + 4 +
-                              4 * (3 * 2 + 4);  // the arrivals
+                              4 * 2 * 2 + 4 * (3 * 2 + 4);  // the last the arrivals
 
 }  // namespace
 
@@ -242,11 +242,11 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	for (bool side : s.foreseeing) {
 		put(out, side ? 1 : 0, 1);
 	}
-	for (std::uint32_t turn : s.arrived) {
-		put(out, turn, 4);
+	for (const auto *const words : {&s.arrived, &s.compared}) {
+		std::ranges::for_each(*words, [&](std::uint32_t word) { put(out, word, 4); });
 	}
-	for (std::uint32_t speed : s.compared) {
-		put(out, speed, 4);
+	for (std::size_t i = 0; i < 2 * kDoubleCount; ++i) {
+		put(out, i < kDoubleCount ? s.claw[i] : s.chosen[i - kDoubleCount], 2);
 	}
 	for (std::uint8_t user : s.followed) {
 		put(out, user, 1);
@@ -481,11 +481,13 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 		}
 		side = v == 1;
 	}
-	for (std::uint32_t &turn : s.arrived) {
-		turn = static_cast<std::uint32_t>(get(bytes, at, 4));
+	for (auto *const words : {&s.arrived, &s.compared}) {
+		for (std::uint32_t &word : *words) {
+			word = static_cast<std::uint32_t>(get(bytes, at, 4));
+		}
 	}
-	for (std::uint32_t &speed : s.compared) {
-		speed = static_cast<std::uint32_t>(get(bytes, at, 4));
+	for (std::size_t i = 0; i < 2 * kDoubleCount; ++i) {
+		(i < kDoubleCount ? s.claw[i] : s.chosen[i - kDoubleCount]) = static_cast<std::uint16_t>(get(bytes, at, 2));
 	}
 	for (std::uint8_t &user : s.followed) {
 		user = static_cast<std::uint8_t>(get(bytes, at, 1));

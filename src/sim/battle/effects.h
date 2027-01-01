@@ -102,6 +102,8 @@ using Copied = std::array<bool, 4>;   // the battlers whose Trace copied
 // The pass after a move, with the weather or Intimidate a holder of Trace copied.
 void pass(BattleState &state);
 void passFallen(BattleState &state);
+// Takes back the draws of a pass just made in which no Trace copied.
+void unpass(BattleState &state);
 // The pass as a battler comes in: all that a copied ability does then.
 void arrivalPass(BattleState &state, const Data &data);
 // The foe a move with no chosen target strikes, one draw while both stand (effects_conditions.cpp).
@@ -184,11 +186,11 @@ void swapIn(BattleState &state, std::uint8_t battler, std::size_t index, const D
 
 // `battler`'s speed in the turn-order compare: orderSpeed, doubled while Tailwind blows on its side (battle.md,
 // Tailwind).
-[[nodiscard]] std::uint32_t turnSpeed(const BattleState &state, std::uint8_t battler);
+[[nodiscard]] std::uint32_t turnSpeed(const BattleState &state, std::uint8_t battler, HoldTable holds);
 
 // A turn-order compare's record of each standing battler's speed, which Gyro Ball reads (battle-moves.md,
 // Gyro Ball).
-void noteSpeeds(BattleState &state);
+void noteSpeeds(BattleState &state, HoldTable holds = {});
 
 // Whether move `move` is blocked for `battler`: a battler on the other side has Imprison's mark and knows it, standing or
 // not (battle-moves.md, Imprison).

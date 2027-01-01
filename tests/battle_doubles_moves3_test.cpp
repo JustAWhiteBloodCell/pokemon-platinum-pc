@@ -433,11 +433,11 @@ void toxic() {
 
 // Held berries (battle-moves.md, Held items): a share of the maximum HP, or a flat heal, once, at half or
 // less: after a move that brings the holder there, and at the turn's end. An item of hold effect 0 does
-// nothing, with Klutz too; another hold effect, or a berry with Klutz, is refused.
+// nothing, and with Klutz no berry does; a hold effect the engine does not play is refused.
 void heldItems() {
 	Data d = data();
 	constexpr std::uint16_t kShare = 1, kFlat = 2, kOther = 3, kInert = 4;  // not the ROM's numbers
-	constexpr std::uint8_t kSitrusShare = 25, kOranHeal = 10, kUnplayed = 0x0A;
+	constexpr std::uint8_t kSitrusShare = 25, kOranHeal = 10, kUnplayed = 0x69;  // Metronome's
 	d.holds = {{0, 0}, {raw(HoldEffect::HealShare), kSitrusShare}, {raw(HoldEffect::HealFlat), kOranHeal},
 	           {kUnplayed, 0}, {raw(HoldEffect::None), 0}};
 	BattleState s = four(20, 10, 19, 9, 0xBE11);
@@ -462,7 +462,8 @@ void heldItems() {
 	BattleState klutz = four(20, 10, 19, 9, 0xBE11);
 	klutz.battlers[0].item = kShare;
 	klutz.battlers[0].ability = kKlutz;
-	PT_CHECK(!step(klutz, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+	klutz.battlers[0].hp = 50;
+	PT_CHECK(step(klutz, {.player = {Choice{0, 1}, Choice{0, 1}}}, d) && klutz.battlers[0].item == kShare);
 }
 
 // Earthquake (battle-moves.md, Earthquake): every other battler, the user's partner too.

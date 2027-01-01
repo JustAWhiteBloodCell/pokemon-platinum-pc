@@ -184,7 +184,7 @@ Result<Choice> chooseEnemy(BattleState &state, std::uint8_t battler, const Data 
 	if (state.kind == Kind::Wild && !partner) {
 		return chooseWild(state, battler, data);
 	}
-	if (struggles(state.battlers[battler])) {
+	if (struggles(state.battlers[battler]) || heldToSpent(state.battlers[battler], state.chosen[battler], data.holds)) {
 		return Choice{.slot = kStruggleSlot, .target = 0};  // no draw; its foe is drawn as it moves (battle-moves.md, Struggle)
 	}
 	state.rng.next();  // the foe pick; the choice does not read it

@@ -29,12 +29,12 @@ Result<BattleText> readBattleText(const fs::Tree &tree) {
 	if (!font || !box || !banks) {
 		return std::unexpected(!font ? font.error() : !box ? box.error() : banks.error());
 	}
-	BattleText out{std::move(*font), std::move(*box), {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}};
-	const std::array<std::pair<std::uint16_t, std::vector<formats::Message> *>, 13> wanted{{
+	BattleText out{std::move(*font), std::move(*box), {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}};
+	const std::array<std::pair<std::uint16_t, std::vector<formats::Message> *>, 14> wanted{{
 		{kBattleBank, &out.battle}, {kMoveUseMessages, &out.moveUse}, {kSpeciesNames, &out.species},
 		{kMoveNames, &out.moves}, {kMoveNamesInLines, &out.movesInLines}, {kTypeNames, &out.types}, {kItemNameBank, &out.items}, {kAbilityNames, &out.abilities},
 		{kTrainerNames, &out.trainerNames}, {kTrainerClasses, &out.trainerClasses}, {kTrainerLines, &out.trainerLines},
-		{kMemberMessages, &out.members}, {kAilmentNames, &out.ailments}}};
+		{kMemberMessages, &out.members}, {kAilmentNames, &out.ailments}, {kFlavourNames, &out.flavours}}};
 	for (const auto &[n, into] : wanted) {
 		auto file = banks->member(n);
 		auto bank = file ? formats::readBank(*file, out.font.glyphs.size()) : std::unexpected(file.error());

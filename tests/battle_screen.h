@@ -88,6 +88,7 @@ void newcomers();
 void turnsEnd();
 void stages();
 void halts();
+void heldLines();
 void statuses();
 void begun();
 void arrivals();

@@ -7,6 +7,8 @@
 #include <array>
 #include <utility>
 
+#include "sim/battle/held_items.h"
+
 namespace pt::sim::battle {
 
 namespace {
@@ -58,8 +60,8 @@ void eatCures(BattleState &state, const Data &data, Turn &turn) {
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		Battler &x = state.battlers[b];
 		soothe(x, b, turn);
-		const auto cure = std::ranges::find(kCures, holdOf(x.item, data), &Cure::effect);
-		if (cure == kCures.end() || x.hp == 0 || (x.counters & kEmbargoTurns) != 0) {
+		const auto cure = std::ranges::find(kCures, heldBy(x, data.holds).effect, &Cure::effect);
+		if (cure == kCures.end() || x.hp == 0) {
 			continue;
 		}
 		const std::uint32_t ended = x.status & cure->status;

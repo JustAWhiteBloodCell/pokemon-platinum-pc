@@ -1,6 +1,7 @@
 // Why a battler does not move, and what its status does as its move comes.
 
 #include "apps/battle_screen_halts.h"
+#include "apps/battle_screen_held.h"
 
 #include <algorithm>
 #include <array>
@@ -136,17 +137,19 @@ void healBlocked(const StageTeller &teller, const Halt &halt) {
 namespace {
 
 template <typename Screen>
-bool refusedOn(Screen &screen, std::uint8_t side, std::uint16_t move, std::uint8_t slot, const Pacing &pacing) {
+bool refusedOn(Screen &screen, std::uint8_t side, const Battler &self, std::uint8_t slot, const Pacing &pacing) {
 	using sim::battle::MoveBar;
+	const std::uint16_t move = self.moves[slot & 3];
 	const auto bar = screen.bars.of[slot & 3];
 	if (!bar || move == 0) {
 		return false;
 	}
 	// By MoveBar: the line in the player's form.
-	constexpr std::array<std::uint16_t, 6> kLines{609, 612, 613, 616, kHealBlockBars, 823};
-	const bool blocked = *bar == MoveBar::HealBlocked;
+	constexpr std::array<std::uint16_t, 7> kLines{609, 612, 613, 616, kHealBlockBars, 911, 823};
+	const bool blocked = *bar == MoveBar::HealBlocked, chosen = *bar == MoveBar::Choice;
 	screen.beats.push_back({.entry = kLines[std::to_underlying(*bar)], .side = side, .frames = pacing.hold * 2,
-							.move = blocked ? kHealBlock : move, .otherMove = blocked ? move : std::uint16_t{0}});
+							.move = blocked ? kHealBlock : chosen ? screen.bars.only : move, .otherMove = blocked ? move : std::uint16_t{0}, .moveFirst = chosen});
+	screen.beats.back().item = chosen ? self.item : std::uint16_t{0};
 	screen.beats.back().bank = kBattleBank;
 	screen.menu = BattleMenu::None;
 	return screen.reopens = true;
@@ -172,11 +175,11 @@ std::optional<std::uint8_t> atOnceOn(Screen &screen, std::uint8_t side, const Pa
 }  // namespace
 
 bool refused(BattleScreen &screen, const Battler &self, std::uint8_t slot, const Pacing &pacing) {
-	return refusedOn(screen, 0, self.moves[slot & 3], slot, pacing);
+	return refusedOn(screen, 0, self, slot, pacing);
 }
 
 bool refused(DoubleScreen &screen, const Battler &self, std::uint8_t slot, const Pacing &pacing) {
-	return refusedOn(screen, screen.asking, self.moves[slot & 3], slot, pacing);
+	return refusedOn(screen, screen.asking, self, slot, pacing);
 }
 
 bool reopened(BattleScreen &screen) { return reopenedOn(screen); }
@@ -194,6 +197,10 @@ void tellHalts(const StageTeller &teller, const sim::battle::Turn &turn, std::si
 			hurtsItself(teller, halt, hp);
 		} else if (halt.kind == Kind::HealBlocked) {
 			healBlocked(teller, halt);
+		} else if (halt.kind == Kind::Item) {
+			if (!asItStrikes(halt.held.kind)) {
+				tellHeld(teller, halt.held, hp);
+			}
 		} else if (halt.kind == Kind::Eats) {
 			eats(teller, halt);
 		} else if (halt.kind == Kind::Soothed) {

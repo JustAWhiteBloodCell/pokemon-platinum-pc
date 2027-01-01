@@ -9,7 +9,7 @@
 	battle_turns.py ball ROM                  a ball at a foe away with a two-turn move is refused (through run.sh)
 
 The cases are in battle_cases_acts.py, battle_cases_moves.py, battle_cases_abilities.py, battle_cases_ai.py, battle_cases_hazards.py,
-battle_cases_barred.py, battle_cases_immune.py, battle_cases_late.py, battle_cases_loud.py, battle_cases_turns.py and battle_cases_walls.py, and what those share is in battle_case.py. A new case goes in the table of its theme.
+battle_cases_barred.py, battle_cases_held.py, battle_cases_immune.py, battle_cases_late.py, battle_cases_loud.py, battle_cases_turns.py and battle_cases_walls.py, and what those share is in battle_case.py. A new case goes in the table of its theme.
 
 Run record and compare with the host's Python: each case runs in its own process through tools/harness/run.sh.
 
@@ -42,6 +42,7 @@ import battle_cases_abilities  # noqa: E402
 import battle_cases_ai  # noqa: E402
 import battle_cases_acts  # noqa: E402
 import battle_cases_hazards  # noqa: E402
+import battle_cases_held  # noqa: E402
 import battle_cases_barred  # noqa: E402
 import battle_cases_late  # noqa: E402
 import battle_cases_loud  # noqa: E402
@@ -50,7 +51,7 @@ import battle_cases_walls  # noqa: E402
 import battle_cases_turns  # noqa: E402
 
 CASES: dict[str, Case] = {}
-for table in (battle_cases_acts, battle_cases_moves, battle_cases_abilities, battle_cases_ai, battle_cases_barred, battle_cases_hazards, battle_cases_immune, battle_cases_late, battle_cases_loud, battle_cases_turns,
+for table in (battle_cases_acts, battle_cases_moves, battle_cases_abilities, battle_cases_ai, battle_cases_barred, battle_cases_hazards, battle_cases_held, battle_cases_immune, battle_cases_late, battle_cases_loud, battle_cases_turns,
               battle_cases_walls):
 	if twice := CASES.keys() & table.CASES.keys():
 		sys.exit(f"battle_turns: a case name in two tables: {sorted(twice)}")
@@ -185,6 +186,8 @@ def battler_line(n: Nds, i: int) -> str:
 
 
 CLOSING_WAIT = 3000   # frames a `closing` case waits at most for the battle's memory to be freed
+CLAW_DRAWS = BATTLERS + 0x3CC   # a draw a battler from the last turn's opening (battle-moves.md, Held items)
+QUICK_CLAW = u16(217)
 HELD = 0x04000000  # in the condition word: held by Mean Look (battle-moves.md, Mean Look)
 
 
@@ -269,6 +272,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		lines.append("substitute " + " ".join(str(n.u16(BATTLERS + BATTLER_SIZE * i + SUBSTITUTE_HP)) for i in (0, 1)))
 	if any(offset == HELD_ITEM for _, offset in case.edits):
 		lines.append("held " + " ".join(str(n.u16(BATTLERS + BATTLER_SIZE * i + HELD_ITEM)) for i in (0, 1)))
+	if any(value == QUICK_CLAW for (_, offset), value in case.edits.items() if offset == HELD_ITEM):
+		lines.append("claw " + " ".join(str(n.u16(CLAW_DRAWS + 2 * i)) for i in (0, 1)))
 	if case.items:
 		lines.append("items " + " ".join(str(n.u16(bag + 2 * k)) for k in range(4)) + f" {n.read(size_at, 1)[0]}")
 	if case.switch:

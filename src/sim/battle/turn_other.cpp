@@ -40,7 +40,7 @@ Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, T
 		return turn;
 	}
 	BattleState next = state;
-	openAction(next);
+	openAction(next, data.holds);
 	if (getsAway(next)) {
 		next.over = next.ran = true;
 		state = std::move(next);
@@ -139,7 +139,7 @@ Turn::Throw shaken(BattleState &state, const BallThrown &ball) {
 Result<Turn> thrown(BattleState &state, std::uint16_t ball, std::uint32_t value, std::uint8_t enemySlot,
                     const Data &data, Turn turn) {
 	BattleState next = state;
-	openAction(next);
+	openAction(next, data.holds);
 	turn.thrown = shaken(next, {.item = ball, .value = value});
 	if (turn.thrown->caught) {
 		next.over = next.caught = true;
@@ -179,7 +179,7 @@ Result<Turn> healed(BattleState &state, const TurnInput &input, std::uint8_t ene
 	if (auto r = heals(next, input, data, turn); !r) {
 		return std::unexpected(r.error());
 	}
-	openAction(next);
+	openAction(next, data.holds);
 	return enemyAlone(state, std::move(next), enemySlot, data, std::move(turn));
 }
 
@@ -198,7 +198,7 @@ Result<Turn> trainerUsed(BattleState &state, std::uint16_t item, std::uint8_t pl
 	}
 	turn.trainerItem[1] = item;
 	turn.aids.push_back(aidOf(1, state.battlers[1], next.battlers[1], item, data));
-	openAction(next);
+	openAction(next, data.holds);
 	next.rng.next();
 	next.rng.next();
 	if (auto r = alone(next, 0, playerSlot, data, turn); !r) {
@@ -274,7 +274,7 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 	state.lastMove = 0;  // the foe's own action comes after it, and ends what its switch-out test would read
 	state.lastMoveUnknown = false;
 	BattleState next = state;
-	openAction(next);
+	openAction(next, data.holds);
 	bool pursued = !flees(next, 1) && enemySlot < next.battlers[1].moves.size() &&
 				   next.battlers[1].moves[enemySlot] < data.moves.size() &&
 				   data.moves[next.battlers[1].moves[enemySlot]].effect == Effect::Pursuit;
@@ -324,7 +324,7 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 // The trainer's switch out): the turn's opening draws, the newcomer's ability pass, the player's move, the closing pair.
 Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t playerSlot, const Data &data, Turn turn) {
 	BattleState next = state;
-	openAction(next);
+	openAction(next, data.holds);
 	const std::uint8_t member = next.reserveMember[index];
 	swapIn(next, 1, index, data);
 	turn.enemySwitched = member;
@@ -571,9 +571,9 @@ Result<void> replace(BattleState &state, std::uint8_t battler, const Battler &me
 		state.replacing = other;
 		return {};
 	}
-	(void)sortBySpeed(state);  // the turn's second closing sort, with the newcomer
+	(void)sortBySpeed(state, data.holds);  // the turn's second closing sort, with the newcomer
 	arrivalPass(state, data);  // the turn's closing pass
-	(void)sortBySpeed(state);
+	(void)sortBySpeed(state, data.holds);
 	return {};
 }
 
@@ -686,7 +686,7 @@ Result<Turn> stepMarsh(BattleState &state, const TurnInput &input, const Data &d
 	opening(next);
 	// At equal speeds the game sorts after the opening, after the action and around the closing pair; a sort
 	// draws only then (battle.md, The Great Marsh's battle).
-	(void)sortBySpeed(next);
+	(void)sortBySpeed(next, data.holds);
 	if (*input.marsh == MarshAction::Run) {
 		next.over = next.ran = true;
 		m.balls = next.balls;
@@ -727,16 +727,16 @@ Result<Turn> stepMarsh(BattleState &state, const TurnInput &input, const Data &d
 			moveByte(next, thrown->chance, thrown->chanceStep);
 		}
 	}
-	(void)sortBySpeed(next);
+	(void)sortBySpeed(next, data.holds);
 	if (!next.over && next.fleeing) {
 		m.fled = next.over = true;
 	}
 	if (!next.over) {
-		(void)sortBySpeed(next);
-		(void)sortBySpeed(next);
+		(void)sortBySpeed(next, data.holds);
+		(void)sortBySpeed(next, data.holds);
 		next.rng.next();  // the closing pair, as a battle's start makes (battle.md, The Great Marsh's battle)
 		next.rng.next();
-		(void)sortBySpeed(next);
+		(void)sortBySpeed(next, data.holds);
 		if (auto r = marshFleeTest(next, data); !r) {
 			return std::unexpected(r.error());
 		}
@@ -747,24 +747,20 @@ Result<Turn> stepMarsh(BattleState &state, const TurnInput &input, const Data &d
 	return turn;
 }
 
-Lcg seeded(std::uint32_t seed) {
-	constexpr int kSetupDraws = 4;
-	Lcg rng{seed};
-	for (int i = 0; i < kSetupDraws; ++i) {
-		rng.next();
-	}
-	return rng;
+void seed(BattleState &state, std::uint32_t from) {
+	state.rng = Lcg{from};
+	opening(state);
 }
 
 void openBattle(BattleState &state, const Data &data) {
-	(void)sortBySpeed(state);
+	(void)sortBySpeed(state, data.holds);
 	(void)tracePass(state);
 	for (const std::uint8_t b : state.speedOrder) {
 		if (b < state.count) {
 			arrive(state, b, data);
 		}
 	}
-	(void)sortBySpeed(state);
+	(void)sortBySpeed(state, data.holds);
 }
 
 }  // namespace pt::sim::battle

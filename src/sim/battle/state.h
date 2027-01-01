@@ -203,6 +203,12 @@ struct BattleState {
 	// Each slot's speed as the last turn-order compare stored it; Gyro Ball reads these (battle-moves.md,
 	// Gyro Ball). 0 until the first compare.
 	std::array<std::uint32_t, 4> compared{};
+	// By battler: the draw of the last turn's opening, or of the battle's, that the next order reads for its Quick Claw
+	// (battle-moves.md, Held items).
+	std::array<std::uint16_t, 4> claw{};
+	// By battler: the move its Choice item holds it to, the last it used that it ended with the item, or 0
+	// (battle-moves.md, Held items).
+	std::array<std::uint16_t, 4> chosen{};
 	// By battler: the turn it came in on, which Fake Out's test compares with `turns` (battle-moves.md, Fake
 	// Out).
 	std::array<std::uint32_t, 4> arrived{};
@@ -492,12 +498,28 @@ struct Action {
 };
 
 // What a battler's status did as its move came, for the screen (battle-view.md, Halts), in the order it came.
+// What a battler's item did, for the screen (battle-moves.md, Held items). GoesFirst: Quick Claw; HangsOn: a Focus item;
+// Weakens: a berry, the move `what`; Heals: a little; Feeds: a berry, whose taste `what`, if not 0, it dislikes, confused if `amount`; Costs: Life Orb; Raises: the
+// Stage `what` by `amount`; Restores: White Herb; Pumps: it is out for critical hits; Refills: the move `what`'s PP.
+struct HeldNote {
+	enum class Kind : std::uint8_t {
+		GoesFirst, HangsOn, Weakens, Heals, Feeds, Hurts, Costs, Poisons, Burns, Raises, Restores, Pumps, Refills,
+	};
+	Kind kind = Kind::GoesFirst;
+	std::uint8_t battler = 0;
+	std::uint16_t item = 0;
+	std::uint16_t hp = 0;  // what it has after it, where it changed
+	std::uint16_t what = 0;
+	std::uint8_t amount = 0;
+	bool operator==(const HeldNote &) const = default;
+};
+
 struct Halt {
 	// Dazed, InLove: told whether it then moves or not. Thaws: by the draw; Melts: by its own move. Eats: a held berry
 	// that cures it, after the action before. Soothed: its ability ends what it keeps off, then too.
 	enum class Kind : std::uint8_t {
 		Frozen, Thaws, Melts, Loafs, Recharges, Flinches, Sleeps, Wakes, Roused, Disabled, Taunted, HealBlocked, Dazed, ClearsUp, HurtsItself, Paralysed,
-		InLove, HeldByLove, Eats, Soothed,
+		InLove, HeldByLove, Eats, Soothed, Item,
 	};
 	Kind kind = Kind::Frozen;
 	std::uint8_t battler = 0;
@@ -508,6 +530,7 @@ struct Halt {
 	std::uint16_t item = 0;             // Eats, with the status bits that went and whether its confusion did
 	std::uint32_t cured = 0;            // Soothed has these two as well; neither for love
 	bool calmed = false;
+	HeldNote held{};                    // Item
 	bool operator==(const Halt &) const = default;
 };
 
@@ -558,6 +581,7 @@ struct Turn {
 	std::array<bool, 4> slept{};           // by battler: asleep as its move came (battle.md, Sleep)
 	std::array<bool, 4> frozen{};          // by battler: frozen as its move came (battle.md, Freeze)
 	std::array<bool, 4> infatuated{};      // by battler: its move stopped by infatuation (battle.md)
+	std::array<bool, 4> orbed{};           // by battler: taken down by its own Life Orb (battle-moves.md, Items that act in a turn)
 	std::array<bool, 4> bonded{};          // by battler: taken down by a foe's Destiny Bond (battle-moves.md)
 	// By player battler: the friendship its party entry takes for fainting this turn; the battler's own copy keeps
 	// its value (battle.md, Friendship).
@@ -682,7 +706,7 @@ struct Turn {
 		// Dozes: Yawn puts it to sleep; StaysAwake: its ability does not let it, Sleepless: its own uproar, KeptUp: another's; Roused: an uproar woke it. Foreseen: the turn's action `count` lands. Cured: the battler's ability ended its status, the bits `cured`.
 		enum class Kind : std::uint8_t {
 			WeatherOn, WeatherOff, Gains, Wish, Sand, Hail, DryLoss, DryGain, Ring, Roots, Berry, Seed, Poison, Burn, Curse,
-			Hold, LetGo, HealBlockOver, Perish, Over, Uproar, Foreseen, Cured, Dozes, StaysAwake, Sleepless, KeptUp, Roused,
+			Hold, LetGo, HealBlockOver, Perish, Over, Uproar, Foreseen, Cured, Dozes, StaysAwake, Sleepless, KeptUp, Roused, Item,
 		};
 		Kind kind = Kind::WeatherOn;
 		std::uint8_t battler = 0;
@@ -695,7 +719,8 @@ struct Turn {
 		std::uint8_t count = 0;               // Perish: before it falls; Uproar; Foreseen
 		std::uint32_t cured = 0;
 		bool oozed = false;                   // Seed: at Liquid Ooze
-		bool operator==(const EndStep &) const = default;
+		HeldNote held{};                      // Item
+	bool operator==(const EndStep &) const = default;
 	};
 	std::vector<EndStep> ends{};
 

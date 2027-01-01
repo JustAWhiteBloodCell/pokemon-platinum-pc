@@ -107,9 +107,6 @@ SaidLine saidLine(const BattleScreen &screen, const BattleText &text) {
 																				 : battlerName(screen.shown.battlers[side & 1], text);
 			buffers[1] = secondBuffer(*screen.line, text);
 			laterBuffers(buffers, *screen.line, text, [&](std::uint8_t b) { return battlerName(screen.shown.battlers[b & 1u], text); });
-			if (screen.line->moveFirst) {
-				std::swap(buffers[0], buffers[1]);
-			}
 		}
 	} else if (screen.menu == BattleMenu::Forfeit) {
 		message = messageOf(text, kBattleBank, kForfeitQuestion);
@@ -147,9 +144,6 @@ SaidLine saidLine(const DoubleScreen &screen, const BattleText &text) {
 							 : battlerName(screen.shown.battlers[side & 3], text);
 			buffers[1] = secondBuffer(*screen.line, text);
 			laterBuffers(buffers, *screen.line, text, [&](std::uint8_t b) { return battlerName(screen.shown.battlers[b & 3u], text); });
-			if (screen.line->moveFirst) {
-				std::swap(buffers[0], buffers[1]);
-			}
 		}
 	} else if (screen.menu != BattleMenu::None) {
 		message = messageOf(text, kBattleBank, kWhatWill);

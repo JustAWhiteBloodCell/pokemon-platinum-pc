@@ -65,7 +65,7 @@ Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std
 	Action a = actionOf(c, target);
 	a.hit = true;
 	if (state.criticals) {
-		auto critical = criticalHit(state, who, target, m);
+		auto critical = criticalHit(state, who, target, m, data);
 		if (!critical) {
 			return std::unexpected(critical.error());
 		}
@@ -74,7 +74,7 @@ Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std
 	const std::uint8_t random = randomFactor(state);
 	const Battler struck = braced(state, who, target);
 	auto d = damage(striking(state, who), struck, m, data.types, a.critical, random, false, screenedAt(state, target, m),
-	                weatherAt(state), gendersOf(self, struck, data));
+	                weatherAt(state), gendersOf(self, struck, data), holdsOf(self, struck, data.holds));
 	if (!d) {
 		return std::unexpected(d.error());
 	}
@@ -96,12 +96,12 @@ Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std
 
 std::uint16_t heldHeal(BattleState &state, std::uint8_t who, const Data &data) {
 	Battler &b = state.battlers[who];
-	if (b.hp == 0 || b.item == 0 || b.item >= data.holds.size() || b.hp > b.maxHp / kBerryShare || (b.counters & kEmbargoTurns) != 0) {
+	if (b.hp == 0 || b.hp > b.maxHp / kBerryShare) {
 		return 0;
 	}
-	const auto [effect, parameter] = data.holds[b.item];
+	const auto [effect, parameter] = heldBy(b, data.holds);
 	std::uint32_t heal = 0;
-	switch (static_cast<HoldEffect>(effect)) {
+	switch (effect) {
 	case HoldEffect::HealFlat:
 		heal = parameter;
 		break;
@@ -410,6 +410,9 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	noteOutcomes(c, unmoved, std::span(turn.actions).subspan(std::min(before, turn.actions.size())));
 	noteMirrored(state, turn, before, data);
 	noteAimed(state, who, used, id, std::span(turn.actions).subspan(std::min(before, turn.actions.size())), data);
+	if (!struggling) {
+		state.chosen[who] = choiceItem(heldBy(self, data.holds).effect) ? id : std::uint16_t{0};
+	}
 	state.battleLast = id;  // after the move: Copycat reads the one before it (battle-moves.md, Copycat)
 	// Fury Cutter's count: one more after a hit, 0 after a miss, its own or another damaging move's; another move's
 	// hit leaves it (battle-moves-2.md, Fury Cutter).
@@ -457,7 +460,7 @@ Result<void> foreseenLanding(BattleState &s, const Data &data, Turn &turn) {
 		Action a{.battler = by, .slot = 0, .target = b, .move = s.foreseenMove[b]};
 		a.foreseen = true;
 		auto hit = hits(s.battlers[by], foe, **m, static_cast<std::uint16_t>(s.rng.next()), s.gravity != 0,
-		                veiled(s, by, b));
+		                veiled(s, by, b), holdsOf(s.battlers[by], foe, data.holds));
 		if (!hit) {
 			return std::unexpected(hit.error());
 		}

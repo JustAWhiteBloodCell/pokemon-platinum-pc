@@ -19,6 +19,7 @@
 #include "apps/battle_screen_aids.h"
 #include "apps/battle_screen_begins.h"
 #include "apps/battle_screen_halts.h"
+#include "apps/battle_screen_held.h"
 #include "apps/battle_screen_statuses.h"
 
 namespace pt::apps {
@@ -685,7 +686,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 			eat(self);
 			continue;
 		}
-		tellHit(teller, action, factor, hp, animate);
+		tellHit(teller, action, factor, hp, animate, struckItems(teller, turn, i, hp));
 		tellRoused(teller, action, other);
 		tellBegun(teller, action, data, hp);
 		tellStages(teller, action, waits, animate);

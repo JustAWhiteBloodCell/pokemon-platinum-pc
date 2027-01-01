@@ -452,14 +452,14 @@ add_library(pt_battle STATIC src/sim/battle/state.cpp src/sim/battle/data.cpp sr
     src/sim/battle/ai_expert.cpp src/sim/battle/ai_expert_turns.cpp
 	src/sim/battle/ai_expert_moves.cpp
 	src/sim/battle/ai_doubles.cpp src/sim/battle/ai_score.cpp src/sim/battle/turn.cpp
-	src/sim/battle/turn_end.cpp src/sim/battle/cures.cpp src/sim/battle/turn_other.cpp src/sim/battle/balls.cpp)
+	src/sim/battle/turn_end.cpp src/sim/battle/cures.cpp src/sim/battle/held_items.cpp src/sim/battle/held_acts.cpp src/sim/battle/turn_other.cpp src/sim/battle/balls.cpp)
 target_link_libraries(pt_battle PUBLIC pt_battledata pt_species pt_dex pt_fs)
 foreach(module state damage party effects ai turn)
 	add_executable(battle_${module}_test tests/battle_${module}_test.cpp)
 	target_link_libraries(battle_${module}_test PRIVATE pt_battle pt_fs)
 	add_test(NAME battle_${module} COMMAND battle_${module}_test)
 endforeach()
-target_sources(battle_effects_test PRIVATE tests/battle_effects_moves_test.cpp tests/battle_effects_ends_test.cpp tests/battle_effects_cures_test.cpp tests/battle_effects_halts_test.cpp tests/battle_effects_kept_test.cpp
+target_sources(battle_effects_test PRIVATE tests/battle_effects_moves_test.cpp tests/battle_effects_ends_test.cpp tests/battle_effects_cures_test.cpp tests/battle_effects_halts_test.cpp tests/battle_effects_kept_test.cpp tests/battle_effects_held_test.cpp
 	tests/battle_effects_chances_test.cpp)
 target_sources(battle_turn_test PRIVATE tests/battle_turn_actions_test.cpp tests/battle_turn_record_test.cpp)
 # A double battle against a trainer (docs/re/battle-doubles.md, Double battles).
@@ -601,7 +601,7 @@ target_link_libraries(pt_battle_view_core PUBLIC pt_assets pt_render pt_text)
 add_library(pt_battle_screen STATIC src/apps/battle_ball.cpp src/apps/battle_opening.cpp src/apps/battle_way_in.cpp src/apps/battle_learn.cpp src/apps/battle_screen.cpp src/apps/battle_screen_next.cpp src/apps/battle_screen_double.cpp
 	src/apps/battle_screen_bag.cpp src/apps/battle_screen_draw.cpp src/apps/battle_screen_play.cpp src/apps/battle_screen_trainer.cpp
 	src/apps/battle_screen_turn.cpp src/apps/battle_screen_end.cpp src/apps/battle_screen_stages.cpp
-	src/apps/battle_screen_halts.cpp src/apps/battle_screen_statuses.cpp src/apps/battle_screen_begins.cpp src/apps/battle_screen_aids.cpp
+	src/apps/battle_screen_halts.cpp src/apps/battle_screen_held.cpp src/apps/battle_screen_statuses.cpp src/apps/battle_screen_begins.cpp src/apps/battle_screen_aids.cpp
 	src/apps/battle_screen_arrivals.cpp src/apps/battle_screen_letters.cpp src/apps/battle_screen_moves.cpp)
 target_link_libraries(pt_battle_screen PUBLIC pt_battle_view_core pt_move_pictures pt_play_core pt_pocket_screen pt_input)
 target_link_libraries(pt_battle_screen PRIVATE pt_field_menu)  # trainerFront; the two libraries use each other
@@ -609,7 +609,7 @@ target_link_libraries(pt_battle_screen PRIVATE pt_game_audio)  # wildBattleMusic
 add_executable(battle_screen_test tests/battle_screen_test.cpp tests/battle_screen_doubles_test.cpp tests/battle_screen_rom_test.cpp
 	tests/battle_screen_turn_test.cpp tests/battle_screen_forms_test.cpp tests/battle_screen_newcomer_test.cpp
 	tests/battle_screen_end_test.cpp tests/battle_screen_opening_test.cpp tests/battle_screen_stages_test.cpp
-	tests/battle_screen_halts_test.cpp tests/battle_screen_statuses_test.cpp tests/battle_screen_begins_test.cpp tests/battle_screen_aids_test.cpp
+	tests/battle_screen_halts_test.cpp tests/battle_screen_held_test.cpp tests/battle_screen_statuses_test.cpp tests/battle_screen_begins_test.cpp tests/battle_screen_aids_test.cpp
 	tests/battle_screen_arrivals_test.cpp tests/battle_screen_letters_test.cpp tests/move_pictures_battle_test.cpp)
 target_link_libraries(battle_screen_test PRIVATE pt_battle_screen)
 target_compile_definitions(battle_screen_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

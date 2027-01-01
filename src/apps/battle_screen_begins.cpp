@@ -158,8 +158,12 @@ void bar(const StageTeller &teller, std::span<std::uint16_t> hp, std::uint8_t b,
 	teller.beats.push_back({.kind = Beat::Kind::Drain, .side = b, .hp = to});
 }
 
-void blow(const StageTeller &teller, std::uint8_t b, const sim::battle::Blow &blow, std::uint32_t factor, std::span<std::uint16_t> hp) {
+void blow(const StageTeller &teller, std::uint8_t b, const sim::battle::Blow &blow, std::uint32_t factor, std::span<std::uint16_t> hp,
+		  const std::function<void(bool over)> &items) {
 	teller.beats.push_back(hitSound(factor, b));
+	if (items) {
+		items(false);
+	}
 	bar(teller, hp, b, static_cast<std::uint16_t>(hp[b] - std::min(hp[b], blow.damage)));
 	teller.beats.push_back(wait(teller.pacing.afterDrain));
 	if (blow.critical) {
@@ -216,7 +220,7 @@ bool tellTouchLosses(const StageTeller &teller, const sim::battle::Turn &turn, s
 }
 
 void tellHit(const StageTeller &teller, const sim::battle::Action &action, std::uint32_t factor, std::span<std::uint16_t> hp,
-			 const std::function<void()> &animate) {
+			 const std::function<void()> &animate, const std::function<void(bool over)> &items) {
 	const std::uint8_t b = action.target;
 	if (b >= hp.size()) {
 		return;
@@ -225,7 +229,7 @@ void tellHit(const StageTeller &teller, const sim::battle::Action &action, std::
 		tellDecoy(teller, b, action.decoy, factor);
 	}
 	if (action.damage > 0 && action.blows.empty()) {
-		blow(teller, b, {.damage = action.damage, .critical = action.critical}, factor, hp);
+		blow(teller, b, {.damage = action.damage, .critical = action.critical}, factor, hp, items);
 	}
 	for (std::size_t i = 0; i < action.blows.size(); ++i) {
 		if (i > 0) {
@@ -234,8 +238,11 @@ void tellHit(const StageTeller &teller, const sim::battle::Action &action, std::
 		if (action.blows[i].decoy != sim::battle::Decoy::None) {
 			tellDecoy(teller, b, action.blows[i].decoy, factor);
 		} else {
-			blow(teller, b, action.blows[i], factor, hp);
+			blow(teller, b, action.blows[i], factor, hp, i == 0 ? items : std::function<void(bool over)>{});
 		}
+	}
+	if (items) {
+		items(true);
 	}
 	if (factor == 0) {
 		say(teller, {.entry = static_cast<std::uint16_t>(kNoEffect + teller.form(b)), .side = b});

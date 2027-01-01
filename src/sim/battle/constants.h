@@ -709,7 +709,18 @@ inline constexpr std::uint16_t kLightClay = 269;
 // less, once.
 enum class HoldEffect : std::uint8_t {
 	None = 0, HealFlat = 0x01, CureParalysis = 0x05, CureSleep = 0x06, CurePoison = 0x07, CureBurn = 0x08, CureFreeze = 0x09,
-	CureConfusion = 0x0B, CureAll = 0x0C, HealShare = 0x0D, ExpShare = 0x33, LuckyEgg = 0x42
+	CureConfusion = 0x0B, RestorePp = 10, CureAll = 0x0C, HealShare = 0x0D, HealSpicy = 14, HealDry, HealSweet, HealBitter, HealSour,
+	ResistFire = 19, ResistNormal = 35, RaiseAttack = 36, RaiseDefence, RaiseSpeed, RaiseSpAttack, RaiseSpDefence, RaiseCritical,
+	RaiseAny = 42, MachoBrace = 50, ExpShare = 0x33, QuickClaw = 52, SootheBell = 53,
+	ChoiceBand = 55, KingsRock = 56, BoostBug = 57, Everstone = 64, FocusBand = 65, LuckyEgg = 0x42, ScopeLens = 67, BoostSteel = 68,
+	Leftovers = 69, BoostGround = 72, BoostRock, BoostGrass, BoostDark, BoostFighting, BoostElectric, BoostWater, BoostFlying,
+	BoostPoison, BoostIce, BoostGhost, BoostPsychic, BoostFire, BoostDragon, BoostNormal, ShellBell = 88, WideLens = 93,
+	MuscleBand = 94, WiseGlasses = 95, ExpertBelt = 96, LifeOrb = 98, ToxicOrb = 100, FlameOrb = 101, FocusSash = 103, ZoomLens = 104,
+	IronBall = 106, LaggingTail = 107, BlackSludge = 109, ChoiceScarf = 115, StickyBarb = 116, PowerBracer = 117, PowerBelt, PowerLens,
+	PowerBand, PowerAnklet, PowerWeight, ChoiceSpecs = 125, PlateFire, PlateWater, PlateElectric, PlateGrass, PlateIce, PlateFighting,
+	PlatePoison, PlateGround, PlateFlying, PlatePsychic, PlateBug, PlateRock, PlateGhost, PlateDragon, PlateDark, PlateSteel = 141,
+	BrightPowder = 48, WhiteHerb = 49,
+	CleanseTag = 59, DragonScale = 70, UpGrade = 87, Protector = 142, Electirizer, Magmarizer, DubiousDisc, ReaperCloth,
 };
 inline constexpr std::uint32_t kHealPercent = 100, kBerryShare = 2;
 inline constexpr std::uint8_t kKlutz = 103;  // its holder's item does nothing (battle-moves.md, Held items)

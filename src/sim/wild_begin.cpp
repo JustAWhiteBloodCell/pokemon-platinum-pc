@@ -90,7 +90,7 @@ Result<void> engagePair(State &next, const World &world, std::size_t fighter, co
 	}
 	d.partnerFlags = world.battle.trainers[partner].aiFlags;
 	d.criticals = true;
-	d.rng = battle::seeded(next.battleSeed.value_or(next.field.state));
+	battle::seed(d, next.battleSeed.value_or(next.field.state));
 	next.battleSeed.reset();
 	d.playerId = next.trainerId;
 	next.battlePlace = zone < world.zonePlaces.size() ? world.zonePlaces[zone] : 0;
@@ -375,7 +375,7 @@ Result<void> beginDouble(State &state, const World &world, std::uint16_t number,
 		d.battlers[2 * k + 1] = (*party)[k];
 	}
 	State next = state;
-	d.rng = battle::seeded(next.battleSeed.value_or(next.field.state));
+	battle::seed(d, next.battleSeed.value_or(next.field.state));
 	next.battleSeed.reset();
 	d.aiFlags = trainer.aiFlags;
 	// trainer 368's double battle draws for critical hits (battle-doubles.md, Double battles)
@@ -468,7 +468,7 @@ Result<void> beginTwoFoes(State &state, const World &world, const TrainerStart &
 	d.secondFlags = world.battle.trainers[start.enemy2].aiFlags;
 	d.criticals = true;  // as in trainer 368's double battle (battle-doubles.md, Double battles)
 	State next = state;
-	d.rng = battle::seeded(next.battleSeed.value_or(next.field.state));
+	battle::seed(d, next.battleSeed.value_or(next.field.state));
 	next.battleSeed.reset();
 	battle::openBattle(d, world.battle);
 	d.playerId = next.trainerId;

@@ -1,5 +1,6 @@
 // Move effects: the damaging moves' handlers (battle-moves.md).
 
+#include "sim/battle/held_acts.h"
 #include "sim/battle/effects_internal.h"
 
 #include <algorithm>
@@ -253,7 +254,7 @@ Result<void> playMultiHit(Context &c) {
 	const bool untouchedFoe = unhurt(c.move, foe, c.data.types);
 	const std::uint32_t count = strikes(c);
 	for (std::uint32_t i = 0; i < count && foe.hp > 0; ++i) {
-		auto drawn = s.criticals ? criticalHit(s, c.who, target, c.move) : Result<bool>(false);
+		auto drawn = s.criticals ? criticalHit(s, c.who, target, c.move, c.data) : Result<bool>(false);
 		if (!drawn) {
 			return std::unexpected(drawn.error());
 		}
@@ -273,7 +274,8 @@ Result<void> playMultiHit(Context &c) {
 		}
 		const Battler hit = braced(s, c.who, target);
 		auto d = damage(striking(s, c.who), hit, c.move, c.data.types, critical, random, false,
-		                screenedAt(c.state, target, c.move), weatherAt(c.state), gendersOf(self, hit, c.data));
+		                screenedAt(c.state, target, c.move), weatherAt(c.state), gendersOf(self, hit, c.data),
+		                holdsOf(self, hit, c.data.holds));
 		if (!d) {
 			return std::unexpected(d.error());
 		}
@@ -284,7 +286,7 @@ Result<void> playMultiHit(Context &c) {
 			pass(s);
 			continue;
 		}
-		const std::uint16_t dealt = taken(c, target, *d);
+		const std::uint16_t dealt = taken(c, target, resisted(c, target, c.move, *d));
 		strike(c, target, dealt);
 		a.damage = static_cast<std::uint16_t>(a.damage + dealt);
 		a.blows.push_back({.damage = dealt, .critical = critical});
@@ -295,6 +297,7 @@ Result<void> playMultiHit(Context &c) {
 		if (auto r = touched(c, target, one); !r) {
 			return r;
 		}
+		kingsRock(c, target, one);
 		if (i + 1 < count && foe.hp > 0 && (self.status & kSleepTurns) != 0) {
 			return fail("battle: a user put to sleep between its strikes is not measured");
 		}
@@ -361,7 +364,7 @@ Result<void> playBeatUp(Context &c) {
 		if (by.species >= c.data.species.size()) {
 			return fail("battle: a Beat Up striker of an unknown species");
 		}
-		auto drawn = s.criticals ? criticalHit(s, c.who, target, c.move) : Result<bool>(false);
+		auto drawn = s.criticals ? criticalHit(s, c.who, target, c.move, c.data) : Result<bool>(false);
 		if (!drawn) {
 			return std::unexpected(drawn.error());
 		}

@@ -1,3 +1,4 @@
+#include "sim/battle/held_acts.h"
 #include "sim/battle/turn_internal.h"
 #include "sim/battle/cures.h"
 
@@ -16,37 +17,19 @@ std::unexpected<Error> fail(std::string message) {
 }  // namespace
 
 constexpr std::array<std::uint8_t, 4> kInOrder{0, 1, 2, 3};
-// The draws as a turn opens, after the choices (battle.md, Turn order).
-constexpr int kOpeningDraws = 4;
+// The four draws as a turn opens, after the choices (battle.md, Turn order), which the next turn's order reads.
 
 void opening(BattleState &state) {
-	for (int i = 0; i < kOpeningDraws; ++i) {
-		state.rng.next();
+	for (std::uint16_t &draw : state.claw) {
+		draw = static_cast<std::uint16_t>(state.rng.next());
 	}
 }
 
 // The opening of a turn whose first action is not a move: the opening draws and the sort before that action, which
 // draws at a speed tie (battle.md, An action that is not a move). The sort after the choices compares no such pair.
-void openAction(BattleState &state) {
+void openAction(BattleState &state, HoldTable holds) {
 	opening(state);
-	(void)sortBySpeed(state);
-}
-
-// The held items' check after a move (battle-moves.md, Held items): the user's, then each battler the move
-// reached, in the order it reached them.
-void afterMove(BattleState &state, std::uint8_t who, std::size_t from, const Data &data, Turn &turn) {
-	std::array<bool, 4> checked{};
-	const auto check = [&](std::uint8_t b) {
-		if (b < state.count && !checked[b]) {
-			checked[b] = true;
-			turn.berried[b] = static_cast<std::uint16_t>(turn.berried[b] + heldHeal(state, b, data));
-		}
-	};
-	check(who);
-	for (std::size_t i = from; i < turn.actions.size(); ++i) {
-		check(turn.actions[i].target);
-	}
-	eatCures(state, data, turn);
+	(void)sortBySpeed(state, holds);
 }
 
 // A single battle ends when a battler faints: its move's pass is one draw for the one left standing (battle.md,
@@ -57,7 +40,7 @@ bool faintEnds(BattleState &state, const Turn &turn) {
 	}
 	if (turn.bonded[0] || turn.bonded[1]) {
 		state.rng.next();
-	} else {
+	} else if (!turn.orbed[0] && !turn.orbed[1]) {
 		passFallen(state);
 	}
 	state.over = true;
@@ -142,12 +125,14 @@ Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, cons
 		self.condition = 0;  // as in a turn of moves: the choice keeps only the rage bit, and the action drops it
 	}
 	turn.left[who] = 1;  // the other side's action is done, so its own is the turn's last
-	const auto order = sortBySpeed(state);
+	const auto order = sortBySpeed(state, data.holds);
 	const Choice aimed{.slot = slot, .target = static_cast<std::uint8_t>(1 - who)};
 	if (auto r = acts(state, who, aimed, data, order, turn); !r) {
 		return r;
 	}
-	afterMove(state, who, from, data, turn);
+	if (auto r = afterMove(state, who, from, data, turn); !r) {
+		return r;
+	}
 	noteAimed(state, who, from, turn);
 	if (!faintEnds(state, turn)) {
 		return closeTurn(state, data, turn);
@@ -155,13 +140,12 @@ Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, cons
 	return closeFallen(state, data, turn);
 }
 
-// Battler `b`'s state the engine plays: an ability it plays (battle.md, Abilities), a held item it plays,
-// with Klutz only one that does nothing anyway, and only the statuses and conditions measured.
+// Battler `b`'s state the engine plays: an ability it plays (battle.md, Abilities), a held item it plays, and only the statuses and conditions measured.
 Result<void> playable(const Battler &b, const Data &data, bool doubles) {
 	if (!abilityPlayed(b, doubles)) {
 		return fail(std::format("battle: ability {} is not played (species {})", b.ability, b.species));
 	}
-	if (!holdPlayed(b.item, data) || (!holdInert(b.item, data) && b.ability == kKlutz)) {
+	if (!holdPlayed(b.item, data)) {
 		return fail(std::format("battle: held items are not played (species {} holds item {})", b.species, b.item));
 	}
 	if ((b.status & ~(kParalysed | kSleepTurns | kPoisoned | kBurned | kFreezeBit | kBadlyPoisoned | kToxicCounter)) != 0 ||
@@ -219,7 +203,7 @@ Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice 
 	}
 	const Move &move = data.moves[self.moves[c.slot]];
 	if (const auto bar = moveBars(s, b, data).of[c.slot]; bar && *bar != MoveBar::Spent) {
-		constexpr std::array kBars{"Disable", "Torment", "Taunt", "Imprison", "Heal Block"};
+		constexpr std::array kBars{"Disable", "Torment", "Taunt", "Imprison", "Heal Block", "a Choice item"};
 		return fail(std::format("battle: battler {}'s move in slot {} is barred by {}", b, c.slot, kBars[std::to_underlying(*bar)]));
 	}
 	if (s.encored[b] != 0 && c.slot != s.encoreSlot[b]) {
@@ -269,12 +253,14 @@ std::uint8_t allowed(const BattleState &s, std::uint8_t b, const Choice &c, cons
 // or else at a higher priority, or else when it is faster, and an exact tie between two standing or two
 // fainted battlers draws, the later first on an odd draw. `priority` empty: by speed alone. Battlers past the
 // battle's count keep their places. Items and switches come before moves, and a pair with two different acts is not
-// compared (battle-doubles.md, The foes' bag items).
+// compared (battle-doubles.md, The foes' bag items). Of two at one priority, one whose Quick Claw acts goes first,
+// in every sort until the next opening draws (battle-moves.md, Held items).
 std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int, 4> &priority,
-                                        const std::array<Act, 4> &acts) {
-	noteSpeeds(state);
+                                        const std::array<Act, 4> &acts, HoldTable holds) {
+	noteSpeeds(state, holds);
 	std::array<std::uint8_t, 4> order = kInOrder;
 	std::ranges::stable_partition(order, [&](std::uint8_t b) { return acts[b] != Act::Move; });
+	const auto clawed = [&](std::uint8_t b) { return goesFirst(heldBy(state.battlers[b], holds), state.claw[b]); };
 	for (std::size_t i = 0; i < state.count; ++i) {
 		for (std::size_t j = i + 1; j < state.count; ++j) {
 			const std::uint8_t a = order[i], c = order[j];
@@ -282,7 +268,7 @@ std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int
 				continue;
 			}
 			const bool aUp = standing(state, a), cUp = standing(state, c);
-			const std::uint32_t sa = turnSpeed(state, a), sc = turnSpeed(state, c);
+			const std::uint32_t sa = turnSpeed(state, a, holds), sc = turnSpeed(state, c, holds);
 			if (aUp != cUp) {
 				if (cUp) {
 					std::swap(order[i], order[j]);
@@ -290,6 +276,10 @@ std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int
 			} else if (priority[c] != priority[a]) {
 				if (priority[c] > priority[a]) {
 					std::swap(order[i], order[j]);
+				}
+			} else if (clawed(c) != clawed(a)) {
+				if (clawed(c)) {
+					std::swap(order[i], order[j]);  // with no draw at a tie
 				}
 			} else if (sc > sa || (sc == sa && (state.rng.next() & 1) != 0)) {
 				std::swap(order[i], order[j]);
@@ -328,7 +318,11 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			x.condition &= kRaging;
 		}
 	}
-	const auto order = sortForTurn(state, priority, kinds);
+	const auto order = sortForTurn(state, priority, kinds, data.holds);
+	std::array<bool, 4> clawed{};
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		clawed[b] = kinds[b] == Act::Move && goesFirst(heldBy(state.battlers[b], data.holds), state.claw[b]);
+	}
 	opening(state);
 	// The battlers with an action as the turn's moves start, and those still to act (battle-moves.md, Protect
 	// and Detect).
@@ -347,7 +341,7 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 		turn.pending[who] = 0;
 		turn.left[who] = left;
 		left = static_cast<std::uint8_t>(left - (acting[who] ? 1 : 0));
-		const auto speedOrder = sortBySpeed(state);
+		const auto speedOrder = sortBySpeed(state, data.holds);
 		if (!standing(state, who)) {
 			// a battler down still reaches the move's end (battle-doubles.md, Double battles: a whole turn)
 			pass(state);
@@ -407,11 +401,16 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 		if (!usesRage(state.battlers[who], choice[who].slot, data)) {
 			state.battlers[who].condition &= ~kRaging;
 		}
+		if (clawed[who]) {
+			tellHeld(turn, {.kind = HeldNote::Kind::GoesFirst, .battler = who, .item = state.battlers[who].item});
+		}
 		const std::size_t from = turn.actions.size();
 		if (auto r = acts(state, who, choice[who], data, speedOrder, turn); !r) {
 			return r;
 		}
-		afterMove(state, who, from, data, turn);
+		if (auto r = afterMove(state, who, from, data, turn); !r) {
+			return r;
+		}
 		noteAimed(state, who, from, turn);
 		if (state.ran) {
 			state.turns += 1;  // a move ended the battle: no more draws (battle-moves.md, Roar and Whirlwind)
@@ -433,6 +432,14 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 				}
 			} else if (i == 0 && turn.hurtItself[who]) {
 				moveAtNothing(state, other, choice[other], turn);
+			} else if (i == 0 && !ends && turn.orbed[who] && choice[other].slot < mover.moves.size() &&
+			           data.moves[mover.moves[choice[other].slot]].target == Target::User) {
+				// A Life Orb's holder is down and the other's move needs no target: it is played, and passes after it.
+				if (auto r = acts(state, other, choice[other], data, speedOrder, turn); !r) {
+					return r;
+				}
+				passFallen(state);
+				passFallen(state);
 			} else if (i == 0) {
 				if (!ends) {
 					passFallen(state);  // the fainted side's action, not made
@@ -446,7 +453,7 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 				const bool touched = !turn.touchLosses.empty() && turn.touchLosses.back().battler == who;
 				if (!standing(state, who) && chosen < data.moves.size() &&
 				    (std::ranges::contains(kSpending, data.moves[chosen].effect) ||
-				     (!ends && (touched || std::ranges::contains(kRecoiling, data.moves[chosen].effect))))) {
+				     (!ends && (touched || turn.orbed[who] || std::ranges::contains(kRecoiling, data.moves[chosen].effect))))) {
 					moveAtNothing(state, other, choice[other], turn);
 				}
 			}
@@ -724,8 +731,8 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 	return turn;
 }
 
-std::array<std::uint8_t, 4> sortBySpeed(BattleState &state) {
-	return state.speedOrder = sortForTurn(state, {});
+std::array<std::uint8_t, 4> sortBySpeed(BattleState &state, HoldTable holds) {
+	return state.speedOrder = sortForTurn(state, {}, {}, holds);
 }
 
 Result<Turn> step(BattleState &live, const TurnInput &input, const Data &data) {
@@ -765,7 +772,8 @@ Result<void> aimed(const BattleState &state, std::uint8_t battler, const Choice 
 
 BattleState begin(Kind kind, const Battler &player, const Battler &enemy, std::uint32_t seed, bool criticals,
                   const Data &data) {
-	BattleState s{.kind = kind, .battlers = {player, enemy}, .rng = seeded(seed), .criticals = criticals};
+	BattleState s{.kind = kind, .battlers = {player, enemy}, .criticals = criticals};
+	battle::seed(s, seed);
 	openBattle(s, data);
 	return s;
 }

@@ -29,23 +29,23 @@ using formats::move::Move;
 
 void sorting() {
 	BattleState s = four(10, 40, 20, 30, 7);
-	auto order = sortBySpeed(s);
+	auto order = sortBySpeed(s, {});
 	PT_CHECK((order == std::array<std::uint8_t, 4>{1, 3, 2, 0}) && s.rng.state == 7);
 	s.battlers[1].hp = 0;  // down: last, whatever its speed
-	order = sortBySpeed(s);
+	order = sortBySpeed(s, {});
 	PT_CHECK((order == std::array<std::uint8_t, 4>{3, 2, 0, 1}) && s.rng.state == 7);
 	for (std::uint32_t seed = 0; seed < 8; ++seed) {  // one tie: the later first on an odd draw
 		BattleState t = four(40, 30, 10, 10, seed);
 		sim::Lcg probe = t.rng;
 		const bool odd = (probe.next() & 1) != 0;
-		order = sortBySpeed(t);
+		order = sortBySpeed(t, {});
 		PT_CHECK(order[0] == 0 && order[1] == 1 && order[2] == (odd ? 3 : 2) && t.rng.state == probe.state);
 	}
 	BattleState three = four(9, 10, 9, 9, 1);  // the recorded battle's speeds: three ties, three draws
 	sim::Lcg probe = three.rng;
 	for (int i = 0; i < 3; ++i)
 		probe.next();
-	order = sortBySpeed(three);
+	order = sortBySpeed(three, {});
 	PT_CHECK(order[0] == 1 && three.rng.state == probe.state);
 }
 
@@ -564,13 +564,13 @@ void tailwind() {
 	s.battlers[0].pp = {5, 35, 0, 0};
 	s.battlers[2].moves = {45, 0, 0, 0};
 	auto t = step(s, {.player = {Choice{0, 0}, Choice{0, 1}}}, d);
-	PT_CHECK(t && s.tailwind[0] == kTailwindTurns - 1 && turnSpeed(s, 2) == 60 &&
-	         (sortBySpeed(s) == std::array<std::uint8_t, 4>{2, 1, 3, 0}));
+	PT_CHECK(t && s.tailwind[0] == kTailwindTurns - 1 && turnSpeed(s, 2, {}) == 60 &&
+	         (sortBySpeed(s, {}) == std::array<std::uint8_t, 4>{2, 1, 3, 0}));
 	t = step(s, {.player = {Choice{0, 0}, Choice{0, 1}}}, d);  // again while up: it fails
 	const auto again = actionBy(t, 0);
 	PT_CHECK(again && !again->hit && s.tailwind[0] == kTailwindTurns - 2);
 	t = step(s, {.player = {Choice{1, 1}, Choice{0, 1}}}, d);
-	PT_CHECK(t && s.tailwind[0] == 0 && (sortBySpeed(s) == std::array<std::uint8_t, 4>{1, 3, 2, 0}));
+	PT_CHECK(t && s.tailwind[0] == 0 && (sortBySpeed(s, {}) == std::array<std::uint8_t, 4>{1, 3, 2, 0}));
 }
 
 // Sandstorm (battle-moves.md, Sandstorm): five turn ends, failing while up; a sixteenth lost at each but by

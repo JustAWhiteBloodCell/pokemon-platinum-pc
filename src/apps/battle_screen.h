@@ -52,8 +52,9 @@ struct BattleText {
 	std::vector<std::vector<std::uint16_t>> stats;  // its rows' names
 	std::vector<std::vector<std::uint16_t>> stages;  // the names a line has for a Stage, by it (bank 551)
 	std::vector<formats::Message> ailments;  // bank 219: the words for a status in a line, sleep, poison, burn, paralysis, freeze and two more
+	std::vector<formats::Message> flavours;  // bank 606: the words for a berry's taste, spicy, dry, sweet, bitter, sour
 };
-inline constexpr std::uint16_t kTrainerNames = 618, kTrainerClasses = 619, kAbilityNames = 610, kMemberMessages = 3, kAilmentNames = 219;
+inline constexpr std::uint16_t kTrainerNames = 618, kTrainerClasses = 619, kAbilityNames = 610, kMemberMessages = 3, kAilmentNames = 219, kFlavourNames = 606;
 inline constexpr std::uint16_t kCantBeSwitched = 78;  // of kMemberMessages, buffer 0 the battler's name
 inline constexpr std::uint16_t kMoveUseMessages = 0, kMoveNames = 648, kMoveNamesInLines = 647,
 							   kTypeNames = 624;
@@ -141,10 +142,12 @@ struct Beat {
 	std::uint8_t other = sim::battle::kNoBattler;  // Line: whose name buffer 2 holds, if a battler's
 	std::uint8_t otherAbility = 0;           // Line: when not 0, buffer 3 holds this ability's name
 	std::uint16_t otherMove = 0;             // Line: when not 0, buffer 2 holds this move's name
+	std::uint8_t flavour = 0;                // Line: when not 0, buffer 2 holds the word for this berry's taste, from 1
 	std::uint32_t cured = 0;                 // Line: when not 0, the word for these status bits, or kCuredConfusion or
 	                                         // kCuredLove, in the buffer after those before
 	std::array<std::uint16_t, 6> stats{};    // Stats: as sim::battle::Gain has them
-	bool moveFirst = false;                  // Line: `move`'s name, or `number`, is in buffer 0 and `side`'s name in buffer 1
+	bool moveFirst = false;                  // Line: `move`'s name, or `number`, is in buffer 0 and `side`'s name in
+	                                         // buffer 1; with `item` and `move`, they are in 0 and 1
 	std::uint32_t least = 0;                 // Line: the frames it stays however soon its letters are out (battle_screen_letters.h)
 	bool operator==(const Beat &) const = default;
 

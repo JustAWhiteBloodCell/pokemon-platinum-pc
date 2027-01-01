@@ -164,19 +164,19 @@ Result<void> spikesIn(BattleState &state, std::uint8_t battler) {
 // Dance and Hail).
 constexpr std::uint32_t kChlorophyllFactor = 2;
 
-std::uint32_t turnSpeed(const BattleState &state, std::uint8_t battler) {
+std::uint32_t turnSpeed(const BattleState &state, std::uint8_t battler, HoldTable holds) {
 	const Battler &b = state.battlers[battler];
 	const Weather w = weatherAt(state);
 	const bool sped = (b.ability == Ability::Chlorophyll && w == Weather::Sun) ||
 	                  (b.ability == Ability::SwiftSwim && w == Weather::Rain);
-	const std::uint32_t speed = sped ? orderSpeed(b) * kChlorophyllFactor : orderSpeed(b);
+	const std::uint32_t speed = heldSpeed(heldBy(b, holds), sped ? orderSpeed(b) * kChlorophyllFactor : orderSpeed(b));
 	return state.tailwind[battler % kSides] != 0 ? speed * kTailwindFactor : speed;
 }
 
-void noteSpeeds(BattleState &state) {
+void noteSpeeds(BattleState &state, HoldTable holds) {
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		if (standing(state, b)) {
-			state.compared[b] = turnSpeed(state, b);
+			state.compared[b] = turnSpeed(state, b, holds);
 		}
 	}
 }
@@ -193,6 +193,7 @@ bool imprisoned(const BattleState &state, std::uint8_t battler, std::uint16_t mo
 
 MoveBars moveBars(const BattleState &state, std::uint8_t battler, const Data &data) {
 	const Battler &self = state.battlers[battler];
+	const std::uint16_t only = heldTo(self, state.chosen[battler], data.holds);
 	const auto barOf = [&](std::size_t slot) -> std::optional<MoveBar> {
 		const std::uint16_t move = self.moves[slot];
 		if (state.disabled[battler] == move) {
@@ -210,10 +211,14 @@ MoveBars moveBars(const BattleState &state, std::uint8_t battler, const Data &da
 		if (healBarred(self, move)) {
 			return MoveBar::HealBlocked;
 		}
+		if (only != 0 && move != only) {
+			return MoveBar::Choice;
+		}
 		return self.pp[slot] == 0 ? std::optional(MoveBar::Spent) : std::nullopt;
 	};
 	MoveBars out;
 	out.none = true;
+	out.only = only;
 	out.heldTarget = state.aimedAt[battler];
 	out.held = state.encored[battler] != 0 ? std::optional(state.encoreSlot[battler]) : std::nullopt;
 	for (std::size_t slot = 0; slot < self.moves.size(); ++slot) {
@@ -332,6 +337,20 @@ void arrivalPass(BattleState &state, const Data &data) {
 
 // A pass once a battler of a single battle is down (battle.md, Fainting): one draw for the one left standing, none when
 // both are down.
+void unpass(BattleState &state) {
+	constexpr std::uint32_t kBackBy = 0xEEB9EB65u, kAdded = 0x6073u;  // Lcg::next, undone
+	static_assert(kBackBy * 0x41C64E6Du == 1);
+	const std::uint32_t now = state.rng.state;
+	(void)tracePass(state);
+	std::uint32_t draws = 0;
+	for (Lcg from{now}; from != state.rng; from.next()) {
+		++draws;
+	}
+	for (state.rng.state = now; draws > 0; --draws) {
+		state.rng.state = (state.rng.state - kAdded) * kBackBy;
+	}
+}
+
 void passFallen(BattleState &state) {
 	if (traceable(state, 0) || traceable(state, 1)) {
 		state.rng.next();
@@ -342,7 +361,7 @@ void let(BattleState &state, std::uint8_t battler) {
 	state.arrived[battler] = state.turns;
 	state.arrivals[battler] = {};
 	// `guess`: the slot's last move is cleared as a battler comes in (battle-moves.md, Mimic)
-	state.used[battler] = 0;
+	state.used[battler] = state.chosen[battler] = 0;
 	state.mirrored[battler] = 0;  // and the move Mirror Move would play (battle-moves.md, Mirror Move)
 	state.protects[battler] = 0;  // `guess`: so is Protect's counter (battle-moves.md, Protect and Detect)
 	state.seen[battler] = {};     // and the moves the AI has seen it use (battle.md, The AI's seen moves)

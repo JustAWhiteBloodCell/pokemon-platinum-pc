@@ -137,7 +137,7 @@ void healBlocked() {
 	PT_CHECK((told({{.kind = Kind::HealBlocked, .battler = 1, .move = kTackle}}).lines == std::vector<std::uint16_t>{1058}));
 }
 
-constexpr std::uint16_t kGrowl = 45, kRecover = 105, kHealBlock = 377;
+constexpr std::uint16_t kGrowl = 45, kRecover = 105, kHealBlock = 377, kBand = 2;
 
 // The game's state after `bar` landed on battler 0, who knows Tackle and Recover, and has used Recover.
 sim::battle::BattleState barredState(sim::battle::MoveBar bar, sim::battle::BattleState s) {
@@ -151,6 +151,7 @@ sim::battle::BattleState barredState(sim::battle::MoveBar bar, sim::battle::Batt
 	case MoveBar::Taunted: s.taunted[0] = 2; break;
 	case MoveBar::Imprisoned: s.battlers[1].moves[0] = kRecover; s.battlers[1].moveEffects = sim::battle::kImprisoning; break;
 	case MoveBar::HealBlocked: s.battlers[0].moveEffects = sim::battle::kHealBlocked; break;
+	case MoveBar::Choice: s.battlers[0].item = kBand; s.chosen[0] = kTackle; break;
 	case MoveBar::Spent: s.battlers[0].pp[0] = 0; break;
 	}
 	return s;
@@ -164,7 +165,9 @@ void barredPicks() {
 	const apps::Pacing pacing;
 	auto d = data();
 	d.moves[kRecover] = {.kind = 2, .power = 0, .type = 0, .accuracy = 0, .pp = 10};
-	constexpr std::array<std::uint16_t, 6> kLines{609, 612, 613, 616, 1057, 823};
+	d.holds.resize(kBand + 1u);
+	d.holds[kBand] = {static_cast<std::uint8_t>(sim::battle::HoldEffect::ChoiceBand), 0};
+	constexpr std::array<std::uint16_t, 7> kLines{609, 612, 613, 616, 1057, 911, 823};
 	for (std::size_t k = 0; k < kLines.size(); ++k) {
 		const auto state = barredState(static_cast<MoveBar>(k), battle(sim::battle::Kind::Wild));
 		for (const bool byKey : {false, true}) {
@@ -175,7 +178,9 @@ void barredPicks() {
 			PT_CHECK(byKey || (!step(Action::Confirm) && s.menu == BattleMenu::Moves));
 			PT_CHECK(!step(byKey ? Action::Move1 : Action::Confirm) && s.menu == BattleMenu::None);
 			PT_CHECK(s.beats.size() == 1 && s.beats[0].entry == kLines[k]);
-			PT_CHECK(s.beats[0].move == (k == 4 ? kHealBlock : kRecover) && s.beats[0].otherMove == (k == 4 ? kRecover : 0));
+			const bool chosen = kLines[k] == 911;  // it names the move it allows
+			PT_CHECK(s.beats[0].moveFirst == chosen && s.beats[0].item == (chosen ? kBand : 0));
+			PT_CHECK(s.beats[0].move == (k == 4 ? kHealBlock : chosen ? kTackle : kRecover) && s.beats[0].otherMove == (k == 4 ? kRecover : 0));
 			(void)runBeats(s, pacing);
 			PT_CHECK(s.menu == BattleMenu::Moves && s.move == 0);
 			const auto taken = step(Action::Move2);

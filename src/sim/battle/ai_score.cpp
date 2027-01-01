@@ -290,11 +290,12 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			}
 		}
 	}
-	// A disabled move, or the last move of a tormented battler, is scored as any, and left out after
+	// A disabled move, the last move of a tormented battler, or one a Choice item bars, is scored as any, and left out after
 	// (battle-moves.md, Disable; Torment).
 	const bool tormented = (self.condition & kTormented) != 0 && lasting.selfUsed != 0;
+	const std::uint16_t only = heldTo(self, lasting.chosen, data.holds);
 	for (std::size_t s = 0; s < c.moves.size(); ++s) {
-		if ((lasting.disabled != 0 && self.moves[s] == lasting.disabled) ||
+		if ((lasting.disabled != 0 && self.moves[s] == lasting.disabled) || (only != 0 && self.moves[s] != only) ||
 		    (tormented && self.moves[s] == lasting.selfUsed)) {
 			c.score[s] = score::kBarred;
 		}

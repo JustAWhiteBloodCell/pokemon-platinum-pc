@@ -403,7 +403,7 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .taunted = state.taunted[self] != 0, .disabled = state.disabled[self],
 	        .targetEncored = state.encoreLeft[target] != 0, .targetDisabled = state.disableLeft[target] != 0,
 	        .targetTaunted = state.taunted[target] != 0, .targetLast = state.used[target],
-	        .selfUsed = state.used[self], .selfProtects = state.protects[self],
+	        .selfUsed = state.used[self], .chosen = state.chosen[self], .selfProtects = state.protects[self],
 	        .targetProtects = state.protects[target], .targetSeen = state.seen[target],
 	        .targetShown = state.shownAbility[target],
 	        .targetPartnerShown = state.count == 4 ? state.shownAbility[target ^ 2u] : std::uint8_t{0},
@@ -456,7 +456,7 @@ Result<std::uint8_t> chooseTrainer(BattleState &state, const Data &data, std::op
 }
 
 Result<std::uint8_t> trainerMove(BattleState &state, const Data &data) {
-	if (struggles(state.battlers[1])) {
+	if (struggles(state.battlers[1]) || heldToSpent(state.battlers[1], state.chosen[1], data.holds)) {
 		return kStruggleSlot;  // no move to score: no draw (battle-moves.md, Struggle)
 	}
 	for (int i = 0; i < 4; ++i) {
@@ -604,8 +604,9 @@ Result<std::uint8_t> wildSlot(BattleState &state, std::uint8_t battler, const Da
 	}
 	std::array<std::uint8_t, 4> slots{};
 	std::uint8_t count = 0;
+	const std::uint16_t only = heldTo(self, state.chosen[battler], data.holds);
 	for (std::uint8_t s = 0; s < 4; ++s) {
-		if (usable(self, s)) {
+		if (usable(self, s) && (only == 0 || self.moves[s] == only)) {
 			slots[count++] = s;
 		}
 	}

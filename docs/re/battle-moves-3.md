@@ -39,7 +39,7 @@ Soundproof member (`guess`: cured).
 | Countdown | each turn's end takes 1 off the count; at 0 the bit goes, so it lasts the turn it is used and four more |
 | While it lasts | the target's held items and the bag's items used on it do nothing |
 | Engine | refuses an item used on a battler under it, by the player or the trainer |
-| AI flag 0 | -10 at a target already under it (a known held item in a facility's battle gives -10 too; the engine refuses held items) |
+| AI flag 0 | -10 at a target already under it (a known held item in a facility's battle gives -10 too, which the engine leaves out) |
 | AI flag 2 | a draw for +1 at 128 |
 
 `confirmed`: `battle_turns.py`'s embargo cases in format 4, a trainer's Pokémon with Embargo and Tackle under flags
@@ -232,7 +232,7 @@ cases, 96 of 96 turns the same. The count at each turn's end is the engine's (th
 | Takes | sets the weather word (+0x180) to temporary sand and its count to 5 |
 | Fails | while sand is up, with the count unchanged |
 | Draws and passes | no draw: a pass when it takes and one at the end, as Safeguard |
-| Smooth Rock | adds turns; the engine refuses every held item |
+| Smooth Rock | adds turns; the engine refuses a turn with one |
 
 At each turn's end, in the field's steps after Reflect, Light Screen, Safeguard, Tailwind and Lucky Chant and before
 every battler's own steps (Aqua Ring, the held items, Leech Seed, poison, Wrap):
@@ -299,7 +299,7 @@ Solar Beam (halved in sand) and Weather Ball (a power 100 Rock move in sand), wh
 | Takes | sets the weather word to temporary sun in place of any other weather, with a count of 5 |
 | Fails | while sun is up, with the count unchanged |
 | Draws and passes | no draw: a pass when it takes and one at the end, as Sandstorm |
-| Heat Rock | adds turns; the engine refuses every held item |
+| Heat Rock | adds turns; the engine refuses a turn with one |
 | Countdown | at each turn's end, in sand's place among the field's steps, the count falls by 1; at 0 the sun stops |
 | Loss | sun hurts no battler but those with Dry Skin or Solar Power, which lose an eighth of the maximum HP (`likely`) |
 | Engine | refuses Dry Skin, Solar Power and Flower Gift on any battler while sun is up: what each does in it is not measured |
@@ -369,7 +369,7 @@ target 0x40). Source: `~/pt-explainer/out/effects-136-164.txt`.
 | Takes | sets the weather word to temporary rain (0x01) or hail (0x40) in place of any other weather, with a count of 5 |
 | Fails | each while its own weather is up, with the count unchanged |
 | Draws and passes | no draw: a pass when it takes and one at the end, as Sandstorm |
-| Damp Rock and Icy Rock | add turns (`guess`); the engine refuses every held item |
+| Damp Rock and Icy Rock | add turns (`guess`); the engine refuses a turn with one |
 | Countdown | at each turn's end, in the field's steps with sand and sun, the count falls by 1; at 0 the weather stops, with nothing else that turn |
 | Rain's loss | none: rain hurts nobody |
 | Hail's loss | a sixteenth of the maximum HP, at least 1, from each standing battler as sand does, sparing Ice types, Snow Cloak and Magic Guard. A faint from it is refused |
@@ -843,7 +843,7 @@ in a double battle.
 | The hit | plain |
 | After the damage, at a target holding a berry | the user eats it and takes its effect |
 | Sticky Hold | keeps the berry |
-| The engine | refuses every turn with a held item, so it plays the hit alone |
+| The engine | refuses the move at a target with a berry it would take |
 | The AI, flags 0, 1 and 7 | score it as any damaging move |
 | The AI, flags 2 and 3 | refused (flag 2: -1 when resisted, else one or two draws) |
 
@@ -869,7 +869,7 @@ four turns: with the Rollout cases, 72 of 72 turns the same; without the block, 
 | The hit | plain, with no power change |
 | After the damage | the target's item is knocked off |
 | Not knocked off | the target has Sticky Hold or Multitype, holds the Griseous Orb, or the hit struck a substitute |
-| With no item held, as the engine plays every turn | the hit alone |
+| With no item held | the hit alone; the engine refuses the move at an item it would knock off |
 | The AI, flag 0 | -10 at a target with no item or with Sticky Hold |
 | The AI, flags 1 and 7 | score it as any damaging move |
 | The AI, flags 2 and 3 | refused (flag 2: a draw at 180 for +1 unless the target is below 30% HP) |
@@ -1195,7 +1195,7 @@ Flag 2 (`~/pt-explainer/out/effect-116.txt`, block 0x146C) reads only the AI's o
 `confirmed` by `battle_turns.py`'s endure2 cases, Endure beside Tackle under flags 0x07 at 100%, 50%, 30%, 10% and 2%
 of its HP: 24 cases, 62 of 62 turns the same, Endure used on 29; with no band for the draw, 32 of 42.
 
-**Not measured:** Focus Band and Focus Sash (refused, as held items the engine does not play); Endure against
+**Not measured:** Endure beside a Focus Band or a Focus Sash; Endure against
 Self-Destruct, a multi-hit move, Bide or a fixed amount (`likely`: every hit takes the same step).
 
 ## Rollout

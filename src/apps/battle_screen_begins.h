@@ -14,8 +14,9 @@ namespace pt::apps::battle_parts {
 
 // The damage of a landed `action` with its lines: a bar for each strike, each after the first with the move's animation
 // again (`animate`), then how the target's types take it, `factor` in percent, and how often it struck.
+// `items` tells what the target's item does, before the bar moves (false) and once every strike is over (true).
 void tellHit(const StageTeller &teller, const sim::battle::Action &action, std::uint32_t factor, std::span<std::uint16_t> hp,
-			 const std::function<void()> &animate);
+			 const std::function<void()> &animate, const std::function<void(bool over)> &items = {});
 
 // The HP a landed `action` cost or gave its user, in `hp` too, and the line of what it began, by its move's effect.
 void tellBegun(const StageTeller &teller, const sim::battle::Action &action, const sim::battle::Data &data,

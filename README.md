@@ -20,9 +20,9 @@ one, most often for a move at a Pokémon behind a substitute; play has all of th
 
 - Where a battle rule is not measured yet, the battle goes on by a simpler one than the game's: a move may do only
   its damage, and a trainer may choose otherwise.
-- Most held items do nothing in a battle yet, among them Leftovers, Quick Claw, the type boosters and the Choice items. The Oran and
-  Sitrus Berries, the berries that cure a status or confusion, the Exp. Share and the Lucky Egg work. Knock Off, Bug Bite and Pluck
-  only hit, and leave the item.
+- 114 of the 146 kinds of held item do in a battle what they do in the game ([battle](docs/re/battle.md)). Those that do nothing yet are mostly
+  one Pokémon's own items, the weather rocks, and a few such as the Amulet Coin and Smoke Ball. Knock Off, Bug Bite and Pluck only
+  hit, and leave the item.
 - A battle leaves a few lines unsaid, and only 279 of the 467 moves show their animation
   ([move pictures](docs/design/move-pictures.md)); the others only sound.
 - A Ball Capsule's seals show in its editor, but do not burst when the ball opens.

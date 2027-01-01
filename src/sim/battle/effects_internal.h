@@ -24,6 +24,7 @@ struct Context {
 	Turn &turn;
 	bool biding;       // a later turn of Bide
 	std::uint16_t id;  // the move's number: the chosen one's, or the move Metronome called
+	std::uint8_t hung = kNoBattler;  // the target whose Focus item left it 1 HP in this move (battle-moves.md, Held items)
 	std::uint8_t reached = 0;  // the targets the move has struck before this one (battle-moves-2.md, Slash)
 	// the move the user last used before this one (battle-moves.md, Protect and Detect)
 	std::uint16_t previous = 0;
@@ -67,14 +68,16 @@ Result<bool> chanceToRaise(Lcg &rng, Battler &user, const Battler &target, const
 // Why a status move does nothing to its target by its type or ability, or Lands.
 Outcome keptOff(const Battler &user, const Battler &target, const Move &move, const formats::move::TypeTable &types,
                 Weather weather);
+// Whether a status can take hold of `b`: not by its type, its ability (unless `pastAbility`) or Leaf Guard in sun.
+bool reaches(std::uint32_t status, const Battler &b, Weather weather, bool pastAbility);
 void synchronized(Battler &user, const Battler &target, const Move &move, Weather weather);
 bool traceable(const BattleState &state, std::uint8_t battler);
-std::uint16_t taken(const Context &c, std::uint8_t target, std::uint32_t amount);
+std::uint16_t taken(Context &c, std::uint8_t target, std::uint32_t amount);
 std::array<std::uint8_t, 2> foesOf(std::uint8_t b);
 std::uint8_t aimAt(BattleState &s, std::uint8_t who, std::uint8_t chosen);
 bool shielded(const Context &c, std::uint8_t target, const Move &m);
 Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m);
-Result<bool> criticalHit(BattleState &s, std::uint8_t who, std::uint8_t target, const Move &move,
+Result<bool> criticalHit(BattleState &s, std::uint8_t who, std::uint8_t target, const Move &move, const Data &data,
                          std::uint8_t reached = 0);
 std::uint8_t randomFactor(BattleState &s);
 Result<void> giveExperience(BattleState &s, const Battler &foe, const Data &data, Turn &turn);
@@ -252,6 +255,7 @@ Result<std::size_t> passedTo(Context &c, const Bench &bench);
 Result<void> playBatonPass(Context &c);
 Result<void> playUTurn(Context &c);
 Result<void> playThief(Context &c);
+Result<void> playKnockOff(Context &c);
 Result<void> playTeleport(Context &c);
 Result<void> play(Context &c, const Move &m);
 // A move another move called (Metronome, Copycat, Assist, Mirror Move), played as `play` does; one that starts a lock

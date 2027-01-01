@@ -272,6 +272,15 @@ std::uint32_t experienceFor(const Battler &winner, const Battler &foe, Kind kind
 	return out;
 }
 
+// What a fallen foe's yield of `i` (the IVs' stat order) gives the holder of `item`: twice as much with a Macho Brace, and with a
+// Power item its parameter more in its stat (battle-moves.md, Held items).
+unsigned effortFrom(unsigned yield, std::size_t i, std::uint16_t item, const Data &data) {
+	using enum HoldEffect;
+	constexpr std::array kPowerItems{PowerWeight, PowerBracer, PowerBelt, PowerAnklet, PowerLens, PowerBand};
+	const HoldEffect held = holdOf(item, data);
+	return held == MachoBrace ? 2 * yield : held == kPowerItems[i] ? yield + data.holds[item][1] : yield;
+}
+
 }  // namespace
 
 bool gains(const Battler &member, bool wasOut, const Data &data) {
@@ -297,7 +306,7 @@ Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &da
 		total += e;
 	}
 	for (std::size_t i = 0; i < 6 && total < 510; ++i) {
-		const unsigned add = std::min({unsigned(foes.effortYield >> (2 * i) & 3u), 510u - total, 255u - next.effort[i]});
+		const unsigned add = std::min({effortFrom(foes.effortYield >> (2 * i) & 3u, i, winner.item, data), 510u - total, 255u - next.effort[i]});
 		next.effort[i] = static_cast<std::uint8_t>(next.effort[i] + add);
 		total += add;
 	}

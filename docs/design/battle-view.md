@@ -691,6 +691,25 @@ the line before printed at 256 and ending at 418 as it does without a berry, the
 explainer's reading (out/berry-heal.txt, `likely`); the scene off is not run. `battle_screen_test` checks the beats
 in singles; doubles use the same beats, not run against the game.
 
+**Items that act in a turn** (`HeldNote`, `tellHeld`; [battle-moves.md](../re/battle-moves.md), Items that act in a turn). After the
+line before it: the sounds of a berry eaten (above), then by what the item did:
+
+| What | Line of bank 368 | From the animation's start |
+|---|---|---|
+| Quick Claw | none | the move's own line at 190 |
+| a Focus item holds | 912, the item in buffer 1, after every strike | 184 |
+| a berry weakens the hit | 1131, the item and the move in buffers 0 and 1, before the bar moves | 184 |
+| Leftovers, Black Sludge, Shell Bell heal | 908 | the bar at 186, the line 6 after it |
+| Black Sludge, Sticky Barb hurt | 1132 | the same |
+| Life Orb | none, and no animation | the bar at once |
+| a taste berry | 899; 594 if the holder dislikes it, the taste (bank 606) in buffer 2, then the confusion | the bar at 186, the line 6 after it |
+| Toxic Orb, Flame Orb | 1168 after 1979 three times, 1171 after 2010 | the sound at 215, the line 91 and 61 after it |
+| a stat rises | 756, or 759 by two; the stat in buffer 2 | 2059 at 189, the line 86 after it |
+| White Herb; Lansat; Leppa | 905; 597; 902, the move in buffer 2 | 184 |
+
+A foe's line is the entry + 1 (wild) or + 2 (a trainer's), but for 1131. A target that falls says so before Shell Bell and Life Orb
+act. `likely`: `tools/harness/view_battle_held.py`, one run a case; the steps between two items differ from the game's by up to 8 frames.
+
 **The turn's end** ([battle.md](../re/battle.md), The order at the turn's end). `Turn::ends` tells the HP lost and
 gained there step by step, in the game's order, and `playEnds` shows them. Frames are from the letters of the step's
 line being out; the foe's lines are the entry + 1 (wild) or + 2 (a trainer's):
@@ -792,7 +811,7 @@ line stands over the closed menu, and then the moves open again (`reopens`), wit
 | 3 | Taunt | 613, the move |
 | 4 | Imprison | 616, the move |
 | 5 | Heal Block | 1057, Heal Block's name and then the move's |
-| 6 | a Choice item | 911, the item's name and the move; the engine does not play this lock, so the pick is taken |
+| 6 | a Choice item | 911, the item's name and the move it allows |
 | 7 | no PP | 823 |
 
 With every move barred, FIGHT says 608 and the battler struggles. Under Encore FIGHT plays the held move at once, with no

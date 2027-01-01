@@ -1,0 +1,302 @@
+// What held items do in a battle (docs/re/battle-moves.md, Held items).
+
+#include "battle_effects_test.h"
+#include "battle_fixture.h"
+#include "rom_fixture.h"
+#include "sim/battle/damage.h"
+#include "sim/battle/held_acts.h"
+#include "sim/battle/turn.h"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <initializer_list>
+#include <utility>
+
+using namespace pt;
+using namespace pt::test::battle;
+
+namespace {
+
+using enum HoldEffect;
+constexpr std::uint16_t kItem = 1, kTheirs = 2;  // the items under test, not the ROM's numbers
+constexpr std::uint16_t kSplash = 150, kHit = 33;
+
+// The fixture's data with an item that does `mine` and one that does `theirs`.
+Data held(Hold mine, Hold theirs = {}) {
+	Data d = data();
+	d.holds.assign(3, {0, 0});
+	d.holds[kItem] = {raw(mine.effect), mine.parameter};
+	d.holds[kTheirs] = {raw(theirs.effect), theirs.parameter};
+	d.moves[kSplash] = mv(Effect::Splash, 2, 0, raw(Type::Normal), 0);
+	d.moves[kSplash].target = raw(Target::User);
+	return d;
+}
+
+// Two with 200 HP that do nothing, the player's holding kItem and the wild one kTheirs.
+BattleState still(std::uint32_t seed = 3) {
+	BattleState s = wild(seed);
+	for (Battler &b : s.battlers) {
+		b.hp = b.maxHp = 200;
+		b.moves = {kSplash, 0, 0, 0};
+		b.pp = {20, 0, 0, 0};
+		b.ability = 0;
+		b.types = {raw(Type::Normal), raw(Type::Normal)};
+	}
+	s.battlers[0].item = kItem;
+	s.battlers[1].item = kTheirs;
+	return s;
+}
+
+void powers() {
+	const Hold charcoal{BoostFire, 20};
+	PT_CHECK(boostedPower(charcoal, raw(Type::Fire), raw(MoveKind::Special), 41) == 49);
+	PT_CHECK(boostedPower(charcoal, raw(Type::Water), raw(MoveKind::Special), 41) == 41);
+	PT_CHECK(boostedPower({MuscleBand, 10}, raw(Type::Fire), raw(MoveKind::Physical), 41) == 45);
+	PT_CHECK(boostedPower({MuscleBand, 10}, raw(Type::Fire), raw(MoveKind::Special), 41) == 41);
+	PT_CHECK(boostedPower({WiseGlasses, 10}, raw(Type::Fire), raw(MoveKind::Special), 41) == 45);
+	PT_CHECK(choiceStat({ChoiceBand, 0}, true, 33) == 49 && choiceStat({ChoiceBand, 0}, false, 33) == 33);
+	PT_CHECK(choiceStat({ChoiceSpecs, 0}, false, 33) == 49);
+	PT_CHECK(heldSpeed({ChoiceScarf, 0}, 15) == 22 && heldSpeed({MachoBrace, 0}, 15) == 7 && heldSpeed(charcoal, 15) == 15);
+	PT_CHECK(goesFirst({QuickClaw, 20}, 65530) && !goesFirst({QuickClaw, 20}, 65531) && !goesFirst(charcoal, 0));
+	// Klutz and Embargo leave the item without effect.
+	const Data d = held(charcoal);
+	BattleState s = still();
+	PT_CHECK(heldBy(s.battlers[0], d.holds).effect == BoostFire);
+	s.battlers[0].ability = kKlutz;
+	PT_CHECK(heldBy(s.battlers[0], d.holds).effect == None);
+	s.battlers[0].ability = 0;
+	s.battlers[0].counters = kEmbargoTurns;
+	PT_CHECK(heldBy(s.battlers[0], d.holds).effect == None);
+	s.battlers[0].item = 999;  // past the table
+	PT_CHECK(heldBy(s.battlers[0], d.holds).effect == None);
+}
+
+// The HP, status and item the player's battler has after a turn in which neither does anything.
+void turnsEnd() {
+	struct Row {
+		Hold hold;
+		std::uint16_t hp, after;
+		std::uint32_t status = 0;
+		std::uint8_t type = raw(Type::Normal), ability = 0;
+	};
+	for (const Row &row : {Row{{Leftovers, 10}, 100, 112}, Row{{Leftovers, 10}, 195, 200}, Row{{Leftovers, 10}, 100, 100, 0, raw(Type::Normal), kKlutz},
+	                       Row{{BlackSludge, 16}, 100, 75}, Row{{BlackSludge, 16}, 100, 112, 0, raw(Type::Poison)},
+	                       Row{{BlackSludge, 16}, 100, 100, 0, raw(Type::Normal), raw(Ability::MagicGuard)}, Row{{StickyBarb, 8}, 100, 75},
+	                       Row{{ToxicOrb, 0}, 200, 200, kBadlyPoisoned}, Row{{ToxicOrb, 0}, 200, 200, 0, raw(Type::Steel)},
+	                       Row{{FlameOrb, 0}, 200, 200, kBurned}, Row{{FlameOrb, 0}, 200, 200, 0, raw(Type::Normal), raw(Ability::WaterVeil)}}) {
+		const Data d = held(row.hold);
+		BattleState s = still();
+		Battler &b = s.battlers[0];
+		b.hp = row.hp;
+		b.types = {row.type, row.type};
+		b.ability = row.ability;
+		const auto t = step(s, {}, d);
+		if (!t) {
+			std::printf("battle_effects_held_test: %s\n", t.error().message.c_str());
+		}
+		PT_CHECK(t && b.hp == row.after && b.status == row.status && b.item == kItem);
+	}
+	const Data d = held({FlameOrb, 0});
+	BattleState s = still();
+	s.safeguard[0] = 3;
+	PT_CHECK(step(s, {}, d) && s.battlers[0].status == 0);
+}
+
+void berries() {
+	struct Row {
+		Hold hold;
+		std::uint16_t hp, after;
+		Stage stage;
+		std::uint8_t now;
+		bool eaten;
+	};
+	for (const Row &row : {Row{{RaiseAttack, 4}, 50, 50, Attack, 7, true}, Row{{RaiseAttack, 4}, 51, 51, Attack, 6, false},
+	                       Row{{RaiseSpeed, 4}, 50, 50, Speed, 7, true}, Row{{HealDry, 8}, 100, 125, Attack, 6, true},
+	                       Row{{HealDry, 8}, 101, 101, Attack, 6, false}}) {
+		const Data d = held(row.hold);
+		BattleState s = still();
+		s.battlers[0].hp = row.hp;
+		const auto t = step(s, {}, d);
+		PT_CHECK(t && s.battlers[0].hp == row.after && s.battlers[0].stages[row.stage] == row.now);
+		PT_CHECK((s.battlers[0].item == 0) == row.eaten && s.usedItem[0] == (row.eaten ? kItem : 0));
+	}
+	// A nature that lowers Speed dislikes the sweet berry: it heals and confuses.
+	BattleState s = still();
+	s.battlers[0].hp = 100;
+	s.battlers[0].personality = 2;
+	PT_CHECK(step(s, {}, held({HealSweet, 8})) && s.battlers[0].hp == 125 && (s.battlers[0].condition & kConfusionTurns) != 0);
+	// White Herb lifts what is lowered and leaves what is raised; the PP berry fills an empty move.
+	s = still();
+	s.battlers[0].stages[Attack] = 4;
+	s.battlers[0].stages[Defence] = 8;
+	PT_CHECK(step(s, {}, held({WhiteHerb, 0})) && s.battlers[0].stages[Attack] == 6 && s.battlers[0].stages[Defence] == 8 && s.battlers[0].item == 0);
+	s = still();
+	s.battlers[0].pp[0] = 1;
+	Data d = held({RestorePp, 10});
+	d.moves[kSplash].pp = 40;
+	PT_CHECK(step(s, {}, d) && s.battlers[0].pp[0] == 10 && s.battlers[0].item == 0);
+	// The berry that raises any stat leaves out one that is at its highest.
+	d = held({RaiseAny, 4});
+	for (std::uint32_t seed = 0; seed < 20; ++seed) {
+		s = still(seed);
+		s.battlers[0].hp = 50;
+		s.battlers[0].stages = {6, 12, 12, 12, 11, 12, 6, 6};
+		PT_CHECK(step(s, {}, d) && s.battlers[0].stages[SpAttack] == 12);
+	}
+}
+
+// A hit by the player's Tackle with each side's item: the action and both battlers after it.
+struct Struck {
+	BattleState state;
+	Turn turn;
+};
+Struck struck(const Data &d, BattleState s) {
+	s.battlers[0].moves[0] = kHit;
+	s.battlers[0].attack = 60;
+	Turn turn;
+	PT_CHECK(act(s, 0, Choice{0, 1}, d, {0, 1, 2, 3}, turn).has_value());
+	PT_CHECK(afterMove(s, 0, 0, d, turn).has_value());
+	return {s, turn};
+}
+
+void hitsWith() {
+	const auto plain = struck(held({}), still());
+	const std::uint16_t dealt = plain.turn.actions.front().damage;
+	PT_CHECK(dealt > 8);
+	// Life Orb costs a tenth, Shell Bell gives an eighth of the damage.
+	const auto orb = struck(held({LifeOrb, 30}), still());
+	PT_CHECK(orb.turn.actions.front().damage > dealt && orb.state.battlers[0].hp == 180);
+	BattleState hurt = still();
+	hurt.battlers[0].hp = 100;
+	const auto bell = struck(held({ShellBell, 8}), hurt);
+	PT_CHECK(bell.state.battlers[0].hp == 100 + dealt / 8);
+	// The berry against Normal moves halves one hit.
+	const auto berry = struck(held({}, {ResistNormal, 0}), still());
+	PT_CHECK(berry.turn.actions.front().damage == dealt / 2 && berry.state.battlers[1].item == 0);
+	// One against another type is kept.
+	PT_CHECK(struck(held({}, {ResistFire, 0}), still()).state.battlers[1].item == kTheirs);
+	// Focus Sash holds from full HP, once; a holder that is hurt falls.
+	BattleState frail = still();
+	frail.battlers[1].hp = frail.battlers[1].maxHp = 3;
+	const auto sash = struck(held({}, {FocusSash, 0}), frail);
+	PT_CHECK(sash.state.battlers[1].hp == 1 && sash.state.battlers[1].item == 0);
+	frail.battlers[1].maxHp = 9;
+	PT_CHECK(struck(held({}, {FocusSash, 0}), frail).state.battlers[1].hp == 0);
+	// Focus Band holds by its draw, and stays.
+	const auto band = struck(held({}, {FocusBand, 100}), frail);
+	PT_CHECK(band.state.battlers[1].hp == 1 && band.state.battlers[1].item == kTheirs);
+	// King's Rock: only a move with the flag can make its target flinch.
+	Data d = held({KingsRock, 100});
+	PT_CHECK(!struck(d, still()).turn.flinched[1]);
+	d.moves[kHit].flags |= 0x20;
+	PT_CHECK(struck(d, still()).turn.flinched[1]);
+}
+
+void firstByClaw() {
+	const Data d = held({QuickClaw, 20});
+	for (const std::uint16_t draw : {std::uint16_t{5}, std::uint16_t{6}}) {
+		BattleState s = still();
+		s.battlers[0].moves[0] = s.battlers[1].moves[0] = kHit;
+		s.battlers[0].speed = 5;
+		s.battlers[1].speed = 50;
+		s.claw = {draw, 0, 0, 0};
+		const auto t = step(s, {}, d);
+		const bool first = draw == 5;
+		PT_CHECK(t && !t->actions.empty() && t->actions.front().battler == (first ? 0 : 1));
+		PT_CHECK(t && std::ranges::any_of(t->halts, [](const Halt &h) { return h.held.kind == HeldNote::Kind::GoesFirst && h.held.item == kItem; }) == first);
+		PT_CHECK(s.claw != (std::array<std::uint16_t, 4>{draw, 0, 0, 0}));  // the next turn reads this turn's draws
+	}
+}
+
+// A Choice item holds its holder to a move it ended with the item, and bars the others with their own reason.
+void choiceLock() {
+	constexpr std::uint16_t kTrick = 130;
+	Data d = held({ChoiceBand, 0}, {Leftovers, 10});
+	d.moves[kTrick] = mv(Effect::Trick, 2, 0, raw(Type::Psychic), 100);
+	struct Row {
+		std::uint16_t mine, theirs, move;
+		std::uint8_t ability;
+		bool held;
+	};
+	for (const Row &row : {Row{kItem, 0, kHit, 0, true}, Row{kTheirs, 0, kHit, 0, false}, Row{kItem, 0, kHit, kKlutz, false},
+	                       Row{kTheirs, kItem, kTrick, 0, true}, Row{kItem, kTheirs, kTrick, 0, false}}) {
+		BattleState s = still();
+		s.battlers[0].moves = {row.move, kSplash, 0, 0};
+		s.battlers[0].pp = {20, 20, 0, 0};
+		s.battlers[0].ability = row.ability;
+		s.battlers[0].item = row.mine;
+		s.battlers[1].item = row.theirs;
+		PT_CHECK(!moveBars(s, 0, d).of[1]);
+		PT_CHECK(step(s, {}, d).has_value());
+		const MoveBars bars = moveBars(s, 0, d);
+		PT_CHECK(!bars.of[0] && (bars.of[1] == MoveBar::Choice) == row.held && bars.only == (row.held ? row.move : 0));
+		PT_CHECK(step(s, {.player = {Choice{1, 1}}}, d).has_value() == !row.held);
+		const auto back = load(save(s));
+		PT_CHECK(back && back->chosen == s.chosen && back->claw == s.claw);
+		// With no PP left for it, no move is left.
+		if (row.held) {
+			s.battlers[0].pp[0] = 0;
+			PT_CHECK(moveBars(s, 0, d).none);
+		}
+	}
+	// Given the item after its move, it is free.
+	BattleState s = still();
+	s.battlers[0].moves = {kHit, kSplash, 0, 0};
+	s.battlers[0].pp = {20, 20, 0, 0};
+	s.battlers[0].item = 0;
+	PT_CHECK(step(s, {}, d).has_value());
+	s.battlers[0].item = kItem;
+	PT_CHECK(!moveBars(s, 0, d).of[1]);
+}
+
+// Knock Off at an item the target would lose is refused; Sticky Hold keeps it, so the hit is played.
+void takenItems() {
+	Data d = held({Leftovers, 0});
+	d.moves[kHit] = mv(Effect::KnockOff, 0, 20, raw(Type::Dark), 100);
+	BattleState s = still();
+	s.battlers[0].moves[0] = kHit;
+	PT_CHECK(!step(s, {}, d).has_value());
+	s.battlers[1].ability = raw(Ability::StickyHold);
+	PT_CHECK(step(s, {}, d).has_value());
+	s.battlers[1].ability = 0;
+	s.battlers[1].item = 0;
+	PT_CHECK(step(s, {}, d).has_value());
+}
+
+// The draws of a turn in which the player's Life Orb fells it, from `s`.
+std::uint32_t drawsOf(BattleState s, const Data &d) {
+	Lcg from = s.rng;
+	PT_CHECK(step(s, {}, d).has_value() && s.battlers[0].hp == 0);
+	std::uint32_t n = 0;
+	for (; from != s.rng && n < 99; ++n) {
+		from.next();
+	}
+	return n;
+}
+
+// The holder moves first and falls to its Life Orb: with no other member the battle ends with nothing more drawn (10 draws, as
+// recorded).
+void orbFells() {
+	const Data d = held({LifeOrb, 30});
+	BattleState s = still();
+	s.battlers[0].moves[0] = kHit;
+	s.battlers[0].hp = 15;
+	s.battlers[0].speed = 200;
+	s.battlers[1].speed = 8;
+	PT_CHECK(drawsOf(s, d) == 10);
+}
+
+}  // namespace
+
+void heldItems() {
+	choiceLock();
+	powers();
+	turnsEnd();
+	berries();
+	hitsWith();
+	firstByClaw();
+	takenItems();
+	orbFells();
+}

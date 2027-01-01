@@ -1800,7 +1800,7 @@ A berry heals at half the maximum HP or less (HP <= max / 2) and is used up; the
 
 | Rule | Value |
 |---|---|
-| Klutz and Embargo | stop it (`likely`): the engine refuses an item with a hold effect held with Klutz |
+| Klutz and Embargo | stop every hold effect but the experience ones: Klutz `confirmed` (a berry, Leftovers, a type booster, a resisting berry and a Choice item's lock do nothing), Embargo `likely` |
 | The trainer AI | flags 0, 1 and 7 do not read these items, and its damage estimate has no term for them; flag 2's Thief block does (not played) |
 | After the battle | a berry used up by the player's Pokémon stays gone |
 | The battle screen | shows the heal ([battle-view.md](../design/battle-view.md), Held items) |
@@ -1810,7 +1810,7 @@ Source: `~/pt-explainer/out/item-158.txt`.
 `confirmed`: `battle_doubles.py`'s berry cases, Magnemite and Ralts holding items 158 and 155 at 150 or 160 of 300 HP,
 and a player battler holding 158 at 152, against or with Tackle and Growl or Leer, six turns: 12 cases, 72 of 72 turns
 the same, 16 berries used up, after a hit and at the turn's end. The record holds the battler's item at +0x78
-(`confirmed` by these heals). Every other hold effect is refused.
+(`confirmed` by these heals).
 
 `confirmed`: `battle_doubles.py`'s berry-won cases, the battle won in a turn against foes at 1 HP, the player's battler
 0 holding 158 at 152 or 300 HP. After the battle the harness reads the item in the field party's entry (`held` lines):
@@ -1835,6 +1835,85 @@ of 145 turns the same in the engine. The two `cure-swap-` cases stop at the play
 | no such berry | 35 |
 | the check after the turn's last action alone | 21 |
 | a draw for each berry eaten | 29 |
+
+### Items that act in a turn
+
+p is the item's parameter. A division drops its remainder.
+
+| Hold effect | Items | What it does |
+|---|---|---|
+| 57, 68, 72-86, 126-141 | the type boosters and the plates | the power of a move of its type x (100 + p) / 100 |
+| 94, 95 | Muscle Band, Wise Glasses | the same for a physical, a special move |
+| 55, 125, 115 | Choice Band, Specs, Scarf | Attack, Sp. Atk, Speed x 150 / 100, and the lock (below) |
+| 96 | Expert Belt | a super-effective hit x (100 + p) / 100 |
+| 98 | Life Orb | the damage x (100 + p) / 100; its holder loses a tenth of its maximum HP after a move that dealt damage, at a target that fell too; not at a substitute, and not with Magic Guard |
+| 88 | Shell Bell | after such a move its holder gains the damage / p, at least 1 |
+| 67 | Scope Lens, Razor Claw | one critical stage more |
+| 93, 104 | Wide Lens, Zoom Lens | accuracy x (100 + p) / 100; the Zoom Lens only once the target has moved |
+| 48 | BrightPowder, Lax Incense | accuracy of a move at the holder x (100 - p) / 100 |
+| 52 | Quick Claw | the holder goes first among moves of one priority (below) |
+| 50, 106, 117-122 | Macho Brace, Iron Ball, the Power items | Speed / 2; of a fallen foe's effort values, the brace gives twice as many, a Power item p more in its stat |
+| 56 | King's Rock, Razor Fang | after each strike that deals damage a draw: below p of 100 the target flinches, if the move has flag 0x20 |
+| 65 | Focus Band | a draw at each strike that deals damage: below p of 100 a hit that would fell the holder leaves it 1 HP |
+| 103 | Focus Sash | the same with no draw, from full HP, through every strike of the move; then it is gone |
+| 69 | Leftovers | at the turn's end a sixteenth of the maximum HP, under Heal Block too |
+| 109 | Black Sludge | the same for a Poison type; another loses an eighth, but not with Magic Guard |
+| 116 | Sticky Barb | its holder loses an eighth at the turn's end, but not with Magic Guard |
+| 100, 101 | Toxic Orb, Flame Orb | at the turn's end, after the losses, bad poison or a burn, if the holder can have it; Safeguard keeps it off |
+| 19-35 | the berries against a type | halve a super-effective hit of the type, and the Normal one any Normal hit, once; then gone |
+| 36-40 | Liechi to Apicot | one stage more at max / p HP or less |
+| 41 | Lansat | the critical stages of Focus Energy, at the same HP |
+| 42 | Starf | two stages in a stat not yet at its highest, by one draw |
+| 14-18 | Figy to Iapapa | max / p HP at half HP or less; a holder whose nature lowers the berry's stat is confused, its length by one draw |
+| 10 | Leppa | 10 PP for the first move with none |
+| 49 | White Herb | every lowered stage is 0 again |
+| 53, 59, 64, 70, 87, 142-146 | Soothe Bell, Cleanse Tag, Everstone, the evolution items | nothing in a battle (`likely`) |
+
+- **Felled by its Life Orb.** In a single battle the holder's fall leaves out the move's last pass and the faint's own draw. If it
+  moved first and the battle goes on, the other's move spends its PP at nobody; one that needs no target (Splash) is played,
+  with one draw more. In a double battle the draws after it are a `guess`: as for any faint.
+- The berries and White Herb are checked where the healing berries are (above). Their draw comes before the move's last pass.
+- **Quick Claw.** Each turn's opening draws one value a battler (ctx + 0x3CC + 4 x battler; the engine's `BattleState::claw`).
+  The holder goes first when the value % (100 / p) is 0. The order of the moves reads the values of the turn before, as the new ones
+  come after it; every later sort of the turn reads the new ones. Where one of two goes first by its claw, a tie makes no draw.
+- **The Choice lock.** A holder that ends its move with the item has that move only, until it leaves or loses the item
+  (`BattleState::chosen`): a miss counts, Metronome is the move and not what it called, and a turn it sleeps through does not
+  count. Given the item after its move, it is free for the next. With no PP left for the move it struggles. The AI and a
+  wild Pokémon choose under the lock too.
+
+`confirmed` by `battle_cases_held.py`, each item by either side in a wild battle and some in a trainer's: 545 cases, 1,479 of 1,479 turns played the
+same; 9 more hold an item not played. The
+lock in the menu: `view_battle_held.py`'s `lock-` cases.
+
+| Engine changed to | Turns no longer the same |
+|---|---|
+| no type booster, plate, Muscle Band or Wise Glasses | 119 of 1360 |
+| no Choice Band or Specs | 37 of 1360 |
+| no change of Speed | 80 of 1360 |
+| no Quick Claw | 46 of 1360 |
+| no Choice lock | 30 of 1360 |
+| no Shell Bell or Life Orb loss | 75 of 1360 |
+| no stat, flavour, PP berry or White Herb | 101 of 1360 |
+| no Leftovers or Black Sludge | 35 of 1360 |
+| no Toxic or Flame Orb, or Sticky Barb | 20 of 1360 |
+| no berry against a type | 52 of 1360 |
+| no Focus Band | 56 of 1360 |
+| neither Focus item holds | 17 of 1360 |
+| no King's Rock | 175 of 1360 |
+| the draws of any faint after a Life Orb fells its holder | 21 of 1360 |
+| a berry's draw after the move's last pass | 12 of 1360 |
+| no change of accuracy | 15 of 1360 |
+| the Zoom Lens before the target has moved, not after | 3 of 1360 |
+| no change of the effort values | 8 of 1360 |
+| no Scope Lens | 13 of 119 (`holds-sharp`) |
+
+A case stops at its first turn that differs, so the later ones of it count too.
+
+Not played, and their holder's turns refused: Griseous, Adamant and Lustrous Orb (2, 3, 4), Enigma, Micle, Custap, Jaboca and Rowap
+Berry (43-47), Mental Herb (54), Amulet Coin (58), Soul Dew (60), DeepSeaTooth and DeepSeaScale (61, 62), Smoke Ball (63),
+Light Ball (71), Lucky Punch, Metal Powder, Thick Club and Stick (89-92), Light Clay (97), Power Herb (99), Quick Powder (102),
+Metronome (105), Lagging Tail (107), Destiny Knot (108), the weather rocks (110-113), Grip Claw (114), Shed Shell (123), Big
+Root (124). An Iron Ball does not ground its holder yet.
 
 ## Revenge and Avalanche
 

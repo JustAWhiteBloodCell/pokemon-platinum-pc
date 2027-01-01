@@ -27,9 +27,13 @@ Result<std::uint16_t> estimate(const Battler &attacker, const Battler &defender,
 	const Screened screened = m.kind == MoveKind::Physical ? screens[kReflect]
 	                          : m.kind == MoveKind::Special ? screens[kLightScreen]
 	                                                        : Screened::None;
+	Holds holds = holdsOf(attacker, defender, data.holds);
+	if (holds.user.effect == HoldEffect::LifeOrb) {
+		holds.user = {};  // the estimate leaves it out (battle-moves.md, Held items)
+	}
 	return damage(strikingIn(weather, attacker), bracedIn(weather, attacker, defender), m, data.types, false, kRandomTop,
 	              spread, screened, weather,
-	              gendersOf(attacker, defender, data));
+	              gendersOf(attacker, defender, data), holds);
 }
 
 // Future Sight, a damaging move the AI estimates as one landing now (battle-moves.md, Future Sight).

@@ -775,6 +775,7 @@ int main() {
 	turnsEnd();
 	stages();
 	halts();
+	heldLines();
 	statuses();
 	begun();
 	arrivals();

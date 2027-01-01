@@ -18,6 +18,7 @@
 #include "apps/battle_screen_aids.h"
 #include "apps/battle_screen_begins.h"
 #include "apps/battle_screen_halts.h"
+#include "apps/battle_screen_held.h"
 #include "apps/battle_screen_statuses.h"
 
 namespace pt::apps {
@@ -299,6 +300,14 @@ void laterBuffers(MessageBuffers &buffers, const Beat &line, const BattleText &t
 		buffers[next] = secondBuffer({.move = line.move}, text);
 	} else if (line.move != 0 && line.number != 0) {
 		buffers[next] = numberCodes(line.number);  // the PP a move lost
+	}
+	if (line.flavour != 0 && line.flavour <= text.flavours.size()) {
+		buffers[2] = characters(text.flavours[line.flavour - 1u]);
+	}
+	if (line.moveFirst && line.move != 0 && line.item != 0) {  // an item and the move, with no battler
+		buffers[0] = itemName(text, line.item);
+	} else if (line.moveFirst) {
+		std::swap(buffers[0], buffers[1]);
 	}
 }
 
@@ -677,7 +686,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 			eat(self);
 			continue;
 		}
-		tellHit(teller, action, factor, hp, animate);
+		tellHit(teller, action, factor, hp, animate, struckItems(teller, turn, static_cast<std::size_t>(&action - turn.actions.data()), hp));
 		tellRoused(teller, action, other);
 		tellBegun(teller, action, data, hp);
 		tellStages(teller, action, stays, animate);

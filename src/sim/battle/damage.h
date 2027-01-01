@@ -6,6 +6,7 @@
 #include <span>
 
 #include "sim/battle/data.h"
+#include "sim/battle/held_items.h"
 
 // Stat stages, type effectiveness, accuracy and the damage formula (battle.md, Damage; Stages).
 namespace pt::sim::battle {
@@ -40,7 +41,7 @@ namespace pt::sim::battle {
 // an accuracy, a combined stage whose ratio is not measured. `gravity`: the chance x 10 / 6 (battle.md,
 // Gravity); `veiled`: then x 80 / 100, Sand Veil's in sand (battle-moves.md, Sandstorm).
 [[nodiscard]] Result<bool> hits(const Battler &attacker, const Battler &defender, const formats::move::Move &move,
-                                std::uint16_t draw, bool gravity = false, bool veiled = false);
+                                std::uint16_t draw, bool gravity = false, bool veiled = false, const Holds &holds = {});
 
 // A screen on the defender's side for the move's kind (battle-moves.md, Reflect and Light Screen): none, the
 // single battle's or a lone battler's half, or a double battle's 2/3 with both battlers of that side
@@ -59,7 +60,7 @@ using Screens = std::array<Screened, 2>;  // by kReflect and kLightScreen
                                            bool critical, std::uint8_t random, bool spread = false,
                                            Screened screened = Screened::None,
                                            Weather weather = Weather::None,
-                                           std::optional<Genders> genders = std::nullopt);
+                                           std::optional<Genders> genders = std::nullopt, const Holds &holds = {});
 
 // Gyro Ball's power from the user's and the target's compared speeds (battle-moves.md, Gyro Ball): 25 times
 // the target's over the user's, plus 1, at most 150. A user of speed 0 is refused.

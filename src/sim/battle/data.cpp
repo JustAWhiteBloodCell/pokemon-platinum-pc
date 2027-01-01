@@ -1,4 +1,5 @@
 #include "sim/battle/data.h"
+#include "sim/battle/held_items.h"
 
 #include <algorithm>
 #include <array>
@@ -489,8 +490,11 @@ bool holdPlayed(std::uint16_t item, const Data &data) {
 		return false;
 	}
 	using enum HoldEffect;
+	// Those that act outside a battle alone: on friendship, encounters and evolution.
+	constexpr std::array kElsewhere{SootheBell, CleanseTag, Everstone, DragonScale, UpGrade, Protector, Electirizer, Magmarizer, DubiousDisc, ReaperCloth};
 	return std::ranges::contains(std::array{None, HealFlat, HealShare, ExpShare, LuckyEgg, CureParalysis, CureSleep, CurePoison,
-	                                        CureBurn, CureFreeze, CureConfusion, CureAll}, holdOf(item, data));
+	                                        CureBurn, CureFreeze, CureConfusion, CureAll},
+	                             holdOf(item, data)) || std::ranges::contains(kElsewhere, holdOf(item, data)) || heldActs(holdOf(item, data));
 }
 
 bool ghostly(const Battler &b) {

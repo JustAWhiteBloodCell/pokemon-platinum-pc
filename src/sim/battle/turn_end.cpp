@@ -1,6 +1,7 @@
 // Turns: the turn's end: weather, Uproar, rampages, Yawn, drains and the closing steps (battle.md, A whole
 // turn).
 
+#include "sim/battle/held_acts.h"
 #include "sim/battle/turn_internal.h"
 #include "sim/battle/ai.h"
 #include "sim/battle/cures.h"
@@ -416,6 +417,12 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 			turn.berried[b] = static_cast<std::uint16_t>(turn.berried[b] + healed);
 			tell(turn, state, EndKind::Berry, b);
 		}
+		if (const auto note = heldCheck(state, b, data)) {
+			tellEnd(turn, state, *note);
+		}
+		if (auto r = leftovers(state, b, data, turn); !r) {
+			return r;
+		}
 		if (auto r = sapped(state, b, data, turn); !r) {
 			return r;
 		}
@@ -470,6 +477,9 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 		}
 		if ((x.condition & kTrapTurns) == 0) {
 			state.trapper[b] = kNoBattler;
+		}
+		if (auto r = orbs(state, b, data, turn); !r) {
+			return r;
 		}
 		if (ended()) {
 			return {};  // the battle is over: the slower one's steps do not come
@@ -712,7 +722,7 @@ Result<void> closeFallen(BattleState &state, const Data &data, Turn &turn) {
 Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
 	eatCures(state, data, turn);
 	const std::array<bool, 4> stood{standing(state, 0), standing(state, 1), standing(state, 2), standing(state, 3)};
-	const auto order = sortBySpeed(state);
+	const auto order = sortBySpeed(state, data.holds);
 	// The end-of-turn effects come after the first sort: Future Sight's accuracy draw falls between the two
 	// (battle-moves.md, Future Sight).
 	const auto ends = [&](const Data &by) { return endOfTurn(state, by, turn, order); };
@@ -743,7 +753,7 @@ Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
 	const bool waits = state.count == kDoubleCount && state.playerReserves > 0 &&
 	                   (!standing(state, 0) || (!state.multi && !standing(state, 2)));
 	if (!waits) {
-		(void)sortBySpeed(state);
+		(void)sortBySpeed(state, data.holds);
 	}
 	// A single battle's faint here ends it, or its side sends a member in, with no closing pair (battle.md, A faint at
 	// the turn's end).
@@ -762,7 +772,7 @@ Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
 		}
 	}
 	arrivalPass(state, data);
-	(void)sortBySpeed(state);
+	(void)sortBySpeed(state, data.holds);
 	state.turns += 1;
 	return {};
 }

@@ -120,7 +120,7 @@ constexpr std::string_view kFormat = "format battle_turns 4", kFormatThree = "fo
                            kFormatTwo = "format battle_turns 2";
 std::map<std::string, std::size_t> lineWords(std::size_t battlerWords) {
 	return {{"battler", 2 + battlerWords}, {"member", 1 + battlerWords}, {"turn", 3 + 2 * battlerWords}, {"items", 6},
-	        {"compared", 3}, {"held", 3}, {"hazards", 4}};
+	        {"compared", 3}, {"held", 3}, {"claw", 3}, {"hazards", 4}};
 }
 
 std::vector<Recorded> readTurns(const char *path) {
@@ -216,6 +216,9 @@ std::vector<Recorded> readTurns(const char *path) {
 				in >> item;
 				b.item = std::uint16_t(item);
 			}
+		} else if (word == "claw" && !out.empty()) {
+			// the last opening's draws, which the first order reads for a Quick Claw (battle-moves.md, Held items)
+			in >> out.back().start.claw[0] >> out.back().start.claw[1];
 		} else if (word == "items" && !out.empty()) {
 			// the trainer's four bag items and how many it had at the start (battle.md, The trainer's items)
 			unsigned item = 0, size = 0;
@@ -498,7 +501,7 @@ void gamesTurns() {
 			// A foe that recharges makes no choice, and the record ends the turn before it at the next one's four opening
 			// draws, past the sort's draw at equal speeds (battle-moves.md, Recharge).
 			Lcg reached = s.rng;
-			if (!s.over && (s.battlers[1].condition & kRecharging) != 0 && turnSpeed(s, 0) == turnSpeed(s, 1)) {
+			if (!s.over && (s.battlers[1].condition & kRecharging) != 0 && turnSpeed(s, 0, {}) == turnSpeed(s, 1, {})) {
 				reached.next();
 			}
 			const bool ok = got[0] == want.battlers[0] && got[1] == want.battlers[1] &&
@@ -571,6 +574,15 @@ void rankRefusedMoves() {
 		playable += refused.empty();
 	}
 	std::printf("battle_turn_test: %d trainers, %d with no refused move\n", counted, playable);
+	// battle.md, Coverage: the hold effects the ROM's items have.
+	std::map<std::uint8_t, bool> effects;
+	for (std::uint16_t item = 1; item < d->holds.size(); ++item) {
+		if (d->holds[item][0] != 0) {
+			effects[d->holds[item][0]] = holdPlayed(item, *d);
+		}
+	}
+	std::printf("battle_turn_test: %zu hold effects, %td played\n", effects.size(),
+	            std::ranges::count_if(effects, [](const auto &e) { return e.second; }));
 	// Every kind of refusal a party holds up front: its moves, its held items and abilities the engine does
 	// not play (battle.md, Abilities), and in a party of more than one the abilities the switch-out test and
 	// the estimate after a faint refuse (ai_switch.cpp).

@@ -39,11 +39,12 @@ struct Barred {
 [[nodiscard]] std::optional<Barred> runBarred(const BattleState &state);
 
 // Why the move menu does not take a move, the first that holds (battle-view.md, A barred move); Spent: no PP.
-enum class MoveBar : std::uint8_t { Disabled, Tormented, Taunted, Imprisoned, HealBlocked, Spent };
+enum class MoveBar : std::uint8_t { Disabled, Tormented, Taunted, Imprisoned, HealBlocked, Choice, Spent };
 struct MoveBars {
 	std::array<std::optional<MoveBar>, 4> of{};  // by slot; none for an empty one
 	bool none = false;                           // no slot is left, so that Fight is Struggle
 	std::optional<std::uint8_t> held;            // the slot Fight plays at once: Encore's, or of a move under way
+	std::uint16_t only = 0;                      // the move its Choice item holds it to, or 0
 	std::uint8_t heldTarget = 0;                 // whom its last use was aimed at
 };
 [[nodiscard]] MoveBars moveBars(const BattleState &state, std::uint8_t battler, const Data &data);
@@ -85,15 +86,16 @@ struct MoveBars {
 // 1, ..., every pair i < j in turn; the later goes first when it stands and the earlier has fainted, or else
 // when it is faster, and an exact tie between two standing or two fainted battlers draws, the later first on
 // an odd draw.
-[[nodiscard]] std::array<std::uint8_t, 4> sortBySpeed(BattleState &state);
+[[nodiscard]] std::array<std::uint8_t, 4> sortBySpeed(BattleState &state, HoldTable holds);
 
 // A battle's start (battle.md, "The battle's start"): the generator from `seed`, then the four draws as the battle is set
 // up and its opening, so the first turn's choice is the next draw.
 [[nodiscard]] BattleState begin(Kind kind, const Battler &player, const Battler &enemy, std::uint32_t seed,
                                 bool criticals, const Data &data);
 
-// A battle's generator from its seed, past the four draws as the battle is set up.
-[[nodiscard]] Lcg seeded(std::uint32_t seed);
+// Sets a battle's generator from its seed, past the four draws as the battle is set up, which the first turn's order
+// reads (BattleState::claw).
+void seed(BattleState &state, std::uint32_t from);
 
 // A battle's opening (battle-doubles.md, Double battles: the opening), with its battlers and generator set: a sort by
 // speed, the ability pass, what each lead's ability does as it comes in, from the fastest, and a sort.

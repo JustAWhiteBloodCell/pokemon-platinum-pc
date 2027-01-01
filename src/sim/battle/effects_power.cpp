@@ -23,7 +23,7 @@ Result<std::uint16_t> gyroBallPower(const Context &c, const Move &, std::uint8_t
 	const BattleState &s = c.state;
 	const std::uint8_t who = c.who;
 	for (std::uint8_t b : {who, target}) {
-		if (s.compared[b] != turnSpeed(s, b)) {
+		if (s.compared[b] != turnSpeed(s, b, c.data.holds)) {
 			return fail(std::format("battle: Gyro Ball with battler {}'s speed changed since the last compare is not "
 			                        "measured", b));
 		}

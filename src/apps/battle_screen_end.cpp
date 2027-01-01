@@ -2,6 +2,7 @@
 // (battle-view.md, The turn's end).
 
 #include "apps/battle_screen_parts.h"
+#include "apps/battle_screen_held.h"
 #include "apps/battle_screen_stages.h"
 
 namespace pt::apps::battle_parts {
@@ -119,6 +120,10 @@ public:
 			return;
 		}
 		if (b >= s_.hp.size()) {
+			return;
+		}
+		if (step.kind == Kind::Item) {
+			tellHeld({.beats = s_.beats, .text = text_, .pacing = pacing_, .who = s_.who, .form = s_.form, .trainer = {}}, step.held, s_.hp);
 			return;
 		}
 		if (step.kind == Kind::Foreseen) {

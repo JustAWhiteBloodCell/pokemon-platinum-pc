@@ -1,6 +1,7 @@
 // Move effects: a hit: aiming, accuracy, critical hits, a faint, experience, drain and recoil, chances
 // after a hit, and one target of a damaging move (battle.md, A move's draws).
 
+#include "sim/battle/held_acts.h"
 #include "sim/battle/effects_internal.h"
 #include "sim/battle/play_on.h"
 
@@ -20,14 +21,15 @@ std::unexpected<Error> fail(std::string message) {
 }  // namespace
 
 // The HP a hit of `amount` takes from `target`: at most what it has, and one short of that after Endure took this turn
-// or from False Swipe (battle-moves.md, Endure; False Swipe).
-std::uint16_t taken(const Context &c, std::uint8_t target, std::uint32_t amount) {
+// from False Swipe or by a Focus item (battle-moves.md, Endure; False Swipe; Held items).
+std::uint16_t taken(Context &c, std::uint8_t target, std::uint32_t amount) {
 	const std::uint16_t hp = c.state.battlers[target].hp;
+	const bool banded = hp > 0 && amount > 0 && bandHolds(c, target);
 	if (amount < hp) {
 		return static_cast<std::uint16_t>(amount);
 	}
 	const bool spared = c.turn.endured[target] || c.move.effect == Effect::FalseSwipe;
-	return spared && hp > 0 ? static_cast<std::uint16_t>(hp - 1) : hp;
+	return hp > 0 && (spared || hangsOn(c, target, banded)) ? static_cast<std::uint16_t>(hp - 1) : hp;
 }
 
 // The foes of `b` in battler order.
@@ -101,7 +103,11 @@ Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m) {
 	}
 	Result<bool> hit = true;
 	if (!unguarded(c, target)) {
-		hit = hits(s.battlers[who], s.battlers[target], aimed, draw, s.gravity != 0, veiled(s, who, target));
+		Holds holds = holdsOf(s.battlers[who], s.battlers[target], c.data.holds);
+		if (holds.user.effect == HoldEffect::ZoomLens && c.turn.pending[target] != 0) {
+			holds.user = {};  // it helps only once the target has moved
+		}
+		hit = hits(s.battlers[who], s.battlers[target], aimed, draw, s.gravity != 0, veiled(s, who, target), holds);
 	}
 	if (hit && sureInWeather(s, m)) {
 		hit = true;
@@ -125,14 +131,15 @@ Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m) {
 // the target's side ignores (battle.md, Critical hits; battle-moves-2.md, Focus Energy; Slash; Lucky Chant). A
 // move of effect 43 adds its stage again at each target after the first (`reached`). Super Luck adds
 // one; Battle Armor and Shell Armor on the target stop the hit after its draw, and Mold Breaker reads past them.
-Result<bool> criticalHit(BattleState &s, std::uint8_t who, std::uint8_t target, const Move &move,
+Result<bool> criticalHit(BattleState &s, std::uint8_t who, std::uint8_t target, const Move &move, const Data &data,
                          std::uint8_t reached) {
 	const auto by = static_cast<Ability>(s.battlers[who].ability), at = static_cast<Ability>(s.battlers[target].ability);
 	const bool armoured = (at == Ability::BattleArmor || at == Ability::ShellArmor) && by != Ability::MoldBreaker;
 	const bool focused = (s.battlers[who].condition & kFocused) != 0;
 	const std::size_t stage = (focused ? kFocusedCriticalStages : 0u) + (by == Ability::SuperLuck ? kLuckyCriticalStages : 0u) +
 	                          (move.effect == Effect::HighCritical ? kHighCriticalStages * (reached + 1u) : 0u) +
-	                          (move.effect == Effect::CrossPoison ? kHighCriticalStages : 0u);
+	                          (move.effect == Effect::CrossPoison ? kHighCriticalStages : 0u) +
+	                          heldCriticalStages(heldBy(s.battlers[who], data.holds));
 	const std::uint32_t odds = kCriticalOdds[std::min(stage, kCriticalOdds.size() - 1)];
 	return s.rng.next() % odds == 0 && s.chant[target % 2] == 0 && !armoured;
 }
@@ -544,7 +551,7 @@ Result<void> crashed(Context &c, std::uint8_t target, Action &a, std::uint8_t ra
 		a.recoiled = most;
 	} else {
 		auto d = damage(self, foe, c.move, c.data.types, a.critical, random, false, Screened::None,
-		                Weather::None, gendersOf(self, foe, c.data));
+		                Weather::None, gendersOf(self, foe, c.data), holdsOf(self, foe, c.data.holds));
 		if (!d) {
 			return std::unexpected(d.error());
 		}
@@ -667,7 +674,7 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 	const Move &m = c.move;
 	Action a = actionOf(c, target);
 	if (s.criticals) {
-		auto critical = criticalHit(s, c.who, target, m, c.reached++);
+		auto critical = criticalHit(s, c.who, target, m, c.data, c.reached++);
 		if (!critical) {
 			return std::unexpected(critical.error());
 		}
@@ -721,7 +728,8 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		}
 		const Battler hit = grounded(braced(s, c.who, target), m, s.gravity != 0);
 		auto d = damage(striking(s, c.who), hit, *struck, c.data.types, a.critical, random, spread,
-		                screenedAt(s, target, *struck), weatherAt(s), gendersOf(self, hit, c.data));
+		                screenedAt(s, target, *struck), weatherAt(s), gendersOf(self, hit, c.data),
+		                holdsOf(self, hit, c.data.holds));
 		if (!d) {
 			return std::unexpected(d.error());
 		}
@@ -744,7 +752,7 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 			c.turn.actions.push_back(a);
 			return {};
 		}
-		a.damage = taken(c, target, *d);
+		a.damage = taken(c, target, resisted(c, target, *struck, *d));
 		strike(c, target, a.damage);
 		// Anger Point: a critical hit its holder survives sets its attack to +6, with no draw (battle.md,
 		// Abilities).
@@ -763,6 +771,7 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 			return r;
 		}
 		spent = spent || (stood && self.hp == 0);
+		kingsRock(c, target, a);
 		if (auto r = fainted(c, target); !r) {
 			return r;
 		}

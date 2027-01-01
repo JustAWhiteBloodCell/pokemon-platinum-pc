@@ -20,8 +20,7 @@ using TrainerSwaps = std::array<std::optional<std::size_t>, 4>;
 
 // The parts the files share (each is described where it is defined).
 void opening(BattleState &state);
-void openAction(BattleState &state);
-void afterMove(BattleState &state, std::uint8_t who, std::size_t from, const Data &data, Turn &turn);
+void openAction(BattleState &state, HoldTable holds);
 bool faintEnds(BattleState &state);
 Result<void> acts(BattleState &state, std::uint8_t who, const Choice &choice, const Data &data,
                   const std::array<std::uint8_t, 4> &order, Turn &turn);
@@ -38,7 +37,7 @@ Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice 
 // What a battler does in a turn. Only two that do the same are compared by speed (battle.md, Both sides' actions).
 enum class Act : std::uint8_t { Move, Item, Switch };
 std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int, 4> &priority,
-                                        const std::array<Act, 4> &acts = {});
+                                        const std::array<Act, 4> &acts, HoldTable holds);
 // A ball's throw: the item, and the foe's catch value for it.
 struct BallThrown {
 	std::uint16_t item = 0;

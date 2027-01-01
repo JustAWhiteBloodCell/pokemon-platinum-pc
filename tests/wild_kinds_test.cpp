@@ -88,7 +88,7 @@ void doubles() {
 	PT_CHECK((s.doublesMembers == std::array<std::uint8_t, 2>{1, 2}));
 	// Past the draws of its start (battle-doubles.md, Double battles: the opening): four as it is set up, and the opening's.
 	battle::BattleState opened = *s.doubles;
-	opened.rng = battle::seeded(0x2468ACE0);
+	battle::seed(opened, 0x2468ACE0);
 	battle::openBattle(opened, w.battle);
 	PT_CHECK(s.doubles->rng.state == opened.rng.state);
 	PT_CHECK(s.doubles->criticals && s.doubles->aiFlags == 1 && s.doubles->battlers[1].species == 2);

@@ -12,6 +12,7 @@ holds up.
 |---|---|---|---|
 | 906 | the 927 trainers | uses only played moves | `battle_turn_test` |
 | 875 | single battles | nothing refused up front (moves, held items, abilities) | `battle_turn_test` |
+| 114 | the 146 hold effects the ROM's items have | the engine plays what the item does in a battle, or it does nothing there (battle-moves.md, Items that act in a turn) | `battle_turn_test` |
 | 884 | the 927 trainers | nothing refused up front, with the trainer's items and its AI under its flags too | `pt_story`'s last lines |
 | 514 | the 530 trainers the story meets | the same | `pt_story` |
 | 110 | the story's 124 places | no trainer, wild Pokémon or script command its zones reach that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md); last counted 2027-01-01 (108 on 2026-12-23); the 14 left come after the League | `pt_story` |

@@ -83,9 +83,6 @@ void say(const StageTeller &teller, Beat said) {
 	buffers[0] = battlerName(teller.who(said.side), teller.text);
 	buffers[1] = secondBuffer(said, teller.text);
 	laterBuffers(buffers, said, teller.text, [&](std::uint8_t b) { return battlerName(teller.who(b), teller.text); });
-	if (said.moveFirst) {
-		std::swap(buffers[0], buffers[1]);
-	}
 	const std::uint16_t pages = pagesOf(*message);
 	for (std::uint16_t page = 0; page < pages; ++page) {
 		said.page = page;
