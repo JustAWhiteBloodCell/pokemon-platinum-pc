@@ -177,11 +177,14 @@ void foesMove(const rom::Image &image, const fs::Tree &tree, render::Renderer &r
 
 // Fast enough to go before the trainer's, which are of level 44.
 void doublesMove(const rom::Image &image, const fs::Tree &tree, render::Renderer &renderer) {
-	constexpr std::uint16_t kEmber = 52, kTackle = 33, kTrainer = 687, kFast = 400;
+	constexpr std::uint16_t kEmber = 52, kTackle = 33, kPoisonSting = 40, kTrainer = 687, kFast = 400;
 	PT_CHECK(farthest(image, tree, renderer, {.enemy1 = kTrainer}, {turtwig(kEmber, kFast), turtwig(kTackle, kFast - 1)}, 1, 0,
 					  "d52").has_value());
 	PT_CHECK(farthest(image, tree, renderer, {.enemy1 = kTrainer}, {turtwig(kTackle, kFast), turtwig(kTackle, kFast - 1)}, 1, 2,
 					  "d33") == (std::array{14, -8}));
+	// An effect aimed from battler 2 at battler 3.
+	PT_CHECK(farthest(image, tree, renderer, {.enemy1 = kTrainer}, {turtwig(kTackle, kFast), turtwig(kPoisonSting, kFast - 1)}, 1, 2,
+					  "d40").has_value());
 }
 
 }  // namespace

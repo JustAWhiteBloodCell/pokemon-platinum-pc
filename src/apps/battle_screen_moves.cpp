@@ -1,5 +1,8 @@
+#include <algorithm>
+#include <array>
 #include <limits>
 #include <memory>
+#include <tuple>
 #include <utility>
 
 #include "apps/battle_screen_parts.h"
@@ -55,9 +58,14 @@ std::optional<MovePictures> readPictures(const Beat &asked, bool doubles, const 
 	if (!read) {
 		return std::nullopt;
 	}
+	// The script's target is the user itself for a move at the user, its side or the field (move-pictures.md, Commands).
+	using sim::battle::Target;
+	const std::uint16_t at = asked.number < data.moves.size() ? data.moves[asked.number].target : std::uint16_t{0};
+	const bool own = std::ranges::any_of(std::array{Target::User, Target::UserSide, Target::Field},
+										 [&](Target t) { return at == static_cast<std::uint16_t>(t); });
 	const bool keeps = asked.number >= data.moves.size() || (data.moves[asked.number].flags & formats::move::kKeepsHpBoxes) != 0;
 	return std::optional<MovePictures>(std::in_place, std::move(read->script), std::move(read->files),
-									   MoveUse{.attacker = battler(asked.side), .target = battler(asked.other),
+									   MoveUse{.attacker = battler(asked.side), .target = battler(own ? asked.side : asked.other),
 											   .doubles = doubles, .lead = kAnimationLead,
 											   .cryFrames = crier.frames, .tables = pacing.moveTables,
 											   .sounds = pacing.soundFrames, .keepsHpBoxes = keeps});
@@ -130,6 +138,7 @@ void stageMove(BattleStage &stage, const std::optional<MovePictures> &moving) {
 		const auto [right, down] = moving->moved(b);
 		stage.pokemon[b].right = right;
 		stage.pokemon[b].down = down;
+		std::tie(stage.pokemon[b].wide, stage.pokemon[b].high) = moving->stretched(b);
 		if (moving->tint(b).strength != 0) {
 			stage.pokemon[b].tint = tintOf(moving->tint(b));
 		}

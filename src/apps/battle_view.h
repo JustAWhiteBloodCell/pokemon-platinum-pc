@@ -28,6 +28,8 @@ struct Tint {
 struct PokemonShown {
 	bool hidden = false;
 	std::uint32_t size = kFullPokemonSize;  // of kFullPokemonSize, its feet staying where they are
+	// Of that again, across and down, as a move's animation stretches it.
+	std::uint32_t wide = kFullPokemonSize, high = kFullPokemonSize;
 	Tint tint{};
 	bool aboutMiddle = false;  // or its picture's middle, as it goes into a ball
 	std::int32_t right = 0, down = 0;  // dots it is off its place, its shadow with it to the side alone

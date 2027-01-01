@@ -167,7 +167,7 @@ struct Placed {
 	std::int64_t left, top;
 	Tint tint{};
 	std::uint8_t opacity = kMixParts;
-	std::uint32_t size = kFullPokemonSize;
+	std::array<std::uint32_t, 2> size{kFullPokemonSize, kFullPokemonSize};	// across and down
 	std::int64_t foot = 0;  // the picture's row that stays where it is at another size; its middle column stays too
 };
 
@@ -191,17 +191,17 @@ constexpr std::uint16_t kWhite = 0x7FFF, kBlack = 0;
 
 void paste(render::Picture &out, const Placed &p) {
 	const formats::Image &picture = *p.picture;
-	if (picture.rgba.size() != std::size_t{picture.width} * picture.height * render::kRgbaBytes || p.size == 0) {
+	if (picture.rgba.size() != std::size_t{picture.width} * picture.height * render::kRgbaBytes || p.size[0] == 0 || p.size[1] == 0) {
 		return;
 	}
 	const std::int64_t width = picture.width, height = picture.height;
 	// Each dot of the scaled picture shows the picture's dot under it, seen from the foot's middle.
-	const auto scaled = [&](std::int64_t v) { return v * std::int64_t{p.size} / std::int64_t{kFullPokemonSize}; };
-	const std::int64_t left = p.left + width / 2 - scaled(width / 2), top = p.top + p.foot - scaled(p.foot);
+	const std::int64_t full = kFullPokemonSize, wide = p.size[0], high = p.size[1];
+	const std::int64_t left = p.left + width / 2 - width / 2 * wide / full, top = p.top + p.foot - p.foot * high / full;
 	const Color tint = colorOf(p.tint.color);
-	for (std::int64_t y = 0; y < scaled(height); ++y) {
-		for (std::int64_t x = 0; x < scaled(width); ++x) {
-			const std::int64_t fromX = x * std::int64_t{kFullPokemonSize} / std::int64_t{p.size}, fromY = y * std::int64_t{kFullPokemonSize} / std::int64_t{p.size};
+	for (std::int64_t y = 0; y < height * high / full; ++y) {
+		for (std::int64_t x = 0; x < width * wide / full; ++x) {
+			const std::int64_t fromX = x * full / wide, fromY = y * full / high;
 			const std::uint8_t *from = &picture.rgba[static_cast<std::size_t>(fromY * width + fromX) * render::kRgbaBytes];
 			const std::int64_t sx = left + x, sy = top + y;
 			if (from[render::kAlpha] == 0 || sx < 0 || sy < 0 || sx >= assets::kBattleWidth || sy >= assets::kBattleHeight) {
@@ -282,15 +282,15 @@ Placed sprite(const assets::PokemonSprite &s, std::array<std::int32_t, 2> at, co
 	// Its feet are the last row with a dot, so its height above the frame's bottom.
 	const std::int64_t foot = shown.aboutMiddle ? std::int64_t{s.picture.height / 2} : std::int64_t{s.picture.height} - s.height;
 	return {&s.picture, at[0] + slide + shown.right, at[1] + shown.down + std::int64_t{s.height} - s.rise, shown.tint, kMixParts,
-			shown.size, foot};
+			{shown.size * shown.wide / kFullPokemonSize, shown.size * shown.high / kFullPokemonSize}, foot};
 }
 
 // Its shadow, from the sprite's place without its height and rise.
 constexpr std::int64_t kShadowLeft = (assets::kSpriteSize - assets::kShadowWidth) / 2, kShadowTop = 67;
 constexpr std::int32_t kDoubleShadowLower = 1;  // in a double battle
 Placed shadow(const assets::PokemonSprite &s, std::array<std::int32_t, 2> at, const PokemonShown &shown = {}, std::int64_t slide = 0) {
-	return {&s.shadow, at[0] + slide + shown.right + kShadowLeft + s.shadowShift, at[1] + kShadowTop, shown.tint, kMixParts, shown.size,
-			assets::kShadowHeight / 2};
+	return {&s.shadow, at[0] + slide + shown.right + kShadowLeft + s.shadowShift, at[1] + kShadowTop, shown.tint, kMixParts,
+			{shown.size, shown.size}, assets::kShadowHeight / 2};
 }
 
 void placePictures(std::vector<Placed> &placed, const BattleStage &stage) {

@@ -142,7 +142,8 @@ foe, 2 to 5 a double battle's battlers 0 to 3, 6 and 7 a contest's.
 | Table | In memory | In the overlay | Layout |
 |---|---|---|---|
 | Places | 0x0223A260 | 0x1A640 | 8 rows by 12 kinds by 2 columns of x, y, z, each an s32; a battle uses the second column |
-| Ways | 0x022396AC | 0x19A8C | 6 rows (from) by 6 (to) of x, y, z, each an s32, 4096 for 1; z is halved as it is read |
+| Ways | 0x02238FEC | 0x193CC | 8 tables of 0x1B0 bytes, each 6 rows (from) by 6 (to) of x, y, z, each an s32, 4096 for 1; z is halved as it is read |
+| Ways of DIRECTION 6 | 0x02238F7C | 0x1935C | 7 records of x, y, z and 0, each an s32: 0 a single battle's player to foe, 3 a double battle's battler 0 to 3, 5 is 2 to 1, 6 is 2 to 3 (`confirmed`); 2 is 0 to 1 (`likely`, by its place and size); 1 and 4 not seen used. The way back is the opposite; z is not halved |
 
 Command 46's third word says where its emitter stands; with 17 the block after it does: `55 6`, then depth, WHO,
 START, DIRECTION, BITS and camera. WHO 0 or 2 has the attacker first and the target second, 1 the other way.
@@ -170,8 +171,19 @@ every START, and for 1, 6, 28, 31, 32, 33 and 34 in a double one; 12, 13, 29, 35
 |---|---|---|
 | 0 | The file's | `confirmed` |
 | 1 | The way from the first Pokémon to the second, not made one long: in Poison Sting a speed of 3807 along x becomes (3510, 1963, 1423) | `confirmed` for the player's Pokémon and a wild foe, `likely` for the rest of the table |
-| 2, 4 | As 1 in the one case run | `likely` |
-| 3, 16, 17, 4096, 4112 | Each another way, not understood | `guess` |
+| 2 | As 1 | `confirmed` in a single battle |
+| 4, 5 | As 1, from the first Pokémon's side to the other in a single battle's rows, in a double battle too | 5 `confirmed`; 4 in a single battle only |
+| 6, 7 | The records of DIRECTION 6 | `confirmed` but for the records named above |
+| 8, 10, 12, 14, 16, 18, 20, each with the next | Tables 0, 1, 3, 5, 2, 6 and 7 of the ways; 1 is table 4. But 10 and 11 have only x from table 1, and y from table 0 | `confirmed` |
+| 26 | By the first Pokémon's side: (3776, 2112, 0) from the player's, (-6000, -2200, 0) from the foe's, each within 4 | `confirmed` |
+| 3, 22, 24, 25 | Each another way, not understood; 22 and 24 are used with a contest's camera | `guess` |
+| 23, 27 to 30 | None of its own: toward the viewer | `confirmed` in a single battle |
+
+Each was written into move 40's script in memory, by the player and the foe in a single battle (1 to 30), and by battlers 0 to 3
+of a double one (0, 1, 5 to 8, 10, 12, 14, 16, 18, 20 and 26), and its first particle's speed read.
+
+From a Pokémon to itself the way is zero, so its particles have only their speed away from the middle: Howl's bolts stand upright
+beside its user (`likely`, by its pictures).
 
 An effect with no speed along its axis is the same with every DIRECTION (Ember). The shape its particles are born on
 keeps to the file's axis: Absorb's ring stands across x, and move 131's first particle is born at depth 0 (`confirmed`).

@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -35,10 +36,12 @@ using SoundFrames = std::function<double(std::uint16_t)>;
 // Where a move's emitters stand by battler and kind of place, and which way one battler lies from another, in the
 // effects' units (docs/re/particles.md, Places and ways). Rows 0 and 1 are a single battle's battlers, 2-5 a double's.
 struct MoveTables {
-	static constexpr std::size_t kRows = 6, kKinds = 12;
+	static constexpr std::size_t kRows = 6, kKinds = 12, kWays = 8;
 	using Vector = ParticlePlay::Vector;
 	std::array<std::array<Vector, kKinds>, kRows> places{};
-	std::array<std::array<Vector, kRows>, kRows> ways{};
+	using FromTo = std::array<std::array<Vector, kRows>, kRows>;
+	std::array<FromTo, kWays> ways{};  // in the ROM's order
+	FromTo across{};				   // DIRECTION 6's, which has lists of its own
 };
 // From the overlay's bytes, as the ROM stores them, and from the ROM.
 [[nodiscard]] rom::Result<MoveTables> readMoveTables(rom::Bytes overlay);
@@ -79,6 +82,8 @@ public:
 	[[nodiscard]] bool hidesHpBoxes() const;
 	[[nodiscard]] const MoveUse &use() const { return use_; }
 	[[nodiscard]] std::array<std::int32_t, 2> moved(std::size_t battler) const;  // dots right and down of its place
+	// How wide and how high it is drawn, of 256, its feet staying where they are.
+	[[nodiscard]] std::pair<std::uint32_t, std::uint32_t> stretched(std::size_t battler) const { return stretched_[battler]; }
 	[[nodiscard]] MoveTint tint(std::size_t battler) const { return tints_[battler]; }
 	[[nodiscard]] MoveTint backdrop() const { return backdrop_; }
 	void draw(formats::Image &out) const;  // the particles, over the Pokémon
@@ -86,6 +91,7 @@ public:
 private:
 	// Passes before a shake or a battler's tint shows (move-pictures.md, When each shows).
 	static constexpr std::int32_t kSlowLead = 3;
+	static constexpr std::int32_t kFullStretch = 256;  // a battler's own width or height
 	struct Shake {
 		std::int32_t x = 0, y = 0, gap = 0, times = 0;
 		std::uint32_t who = 0;
@@ -98,6 +104,12 @@ private:
 		std::array<std::array<std::int32_t, 2>, kBattlers> from{};
 		bool bySide = false;  // a foe's Pokémon goes the other way, whoever attacks
 	};
+	struct Stretch {
+		std::uint32_t who = 0;
+		std::array<std::int32_t, 2> to{};  // across and down, of kFullStretch
+		std::int32_t out = 1, hold = 0, back = 1;  // passes
+		std::int32_t done = 0;
+	};
 	struct Fade {
 		std::uint32_t who = 0;  // 0 the background
 		std::int32_t gap = 0, from = 0, to = 0, hold = 0, times = 1;
@@ -106,7 +118,7 @@ private:
 		std::int32_t at = 0, waits = 0, frames = 0;
 		bool back = false, over = false;
 	};
-	using Task = std::variant<Shake, Slide, Fade>;
+	using Task = std::variant<Shake, Slide, Stretch, Fade>;
 
 	void tick();
 	void run();  // the script's commands up to the next wait
@@ -116,6 +128,7 @@ private:
 	void startEmitter(std::size_t at);
 	bool pass(Shake &task);
 	bool pass(Slide &task);
+	bool pass(Stretch &task);
 	bool pass(Fade &task);
 	[[nodiscard]] std::uint32_t whoOf(std::uint32_t word) const;  // a bit for each battler
 	[[nodiscard]] ParticlePlay::Vector placeOf(std::uint8_t battler) const;
@@ -139,6 +152,11 @@ private:
 	};
 	std::vector<Freed> freed_;
 	std::array<std::array<std::int32_t, 2>, kBattlers> slid_{}, shaken_{};
+	std::array<std::pair<std::uint32_t, std::uint32_t>, kBattlers> stretched_ = [] {
+		std::array<std::pair<std::uint32_t, std::uint32_t>, kBattlers> own;
+		own.fill({kFullStretch, kFullStretch});
+		return own;
+	}();
 	std::array<MoveTint, kBattlers> tints_{};
 	MoveTint backdrop_{};
 };

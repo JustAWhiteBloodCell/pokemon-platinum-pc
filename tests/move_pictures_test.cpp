@@ -177,6 +177,53 @@ particles::Effect dot() {
 	return {{e}, {{{1, 1, {255, 255, 255, 255}}, {}}}};
 }
 
+// 42: a battler's width and height go out and back (move-pictures.md, How a Pokémon stretches).
+void stretches() {
+	// The sizes the game had in move 254's first stretch and in 336's, by pass from the one after the start.
+	using Size = std::pair<std::uint32_t, std::uint32_t>;
+	const std::vector<Step> script{{45, {42, 8, 258, 100, 80, 100, 160, 100, 1, 5 | 5 << 16}}, {1, {}}, {4, {}}};
+	const std::vector<Size> sizes{{245, 245}, {235, 276}, {224, 306}, {214, 337}, {204, 368}, {204, 368}, {214, 378},
+								  {224, 347}, {235, 317}, {245, 286}, {255, 255}, {255, 255}, {256, 256}};
+	PT_CHECK(MovePictures::whole(script));
+	MovePictures p(script, {}, {});
+	frames(p, 1);
+	PT_CHECK(p.stretched(0) == Size(256, 256));
+	for (const Size &size : sizes) {
+		frames(p, 2);
+		PT_CHECK(p.stretched(0) == size && p.stretched(1) == Size(256, 256));
+	}
+	PT_CHECK(p.ended());
+
+	MovePictures held({{45, {42, 8, 264, 100, 80, 100, 150, 100, 1 | 20 << 16, 6 | 6 << 16}}, {1, {}}, {4, {}}}, {}, {});
+	frames(held, 13);
+	PT_CHECK(held.stretched(1) == Size(203, 353));
+	frames(held, 2 * 21);
+	PT_CHECK(held.stretched(1).second == 353);
+	frames(held, 2);
+	PT_CHECK(held.stretched(1) == Size(212, 362));
+	frames(held, 2 * 7);
+	PT_CHECK(held.stretched(1) == Size(256, 256) && held.ended());
+
+	// Numbers that would divide by nothing, or that no move has, leave the move to its sounds.
+	for (const auto &[word, value] : {std::pair<std::size_t, std::int32_t>{9, 5}, {9, 5 << 16}, {8, 2}, {8, -65535}, {4, -1}, {6, 5000}, {3, 0}}) {
+		auto bad = script;
+		bad[0].operands[word] = value;
+		PT_CHECK(!MovePictures::whole(bad));
+	}
+}
+
+// 34 without its last word has no hold.
+void shortTint() {
+	MovePictures s({{45, {34, 5, 8, 0, 2, 31, 10}}, {1, {}}, {4, {}}}, {}, {});
+	MovePictures l({{45, {34, 6, 8, 0, 2, 31, 10, 0}}, {1, {}}, {4, {}}}, {}, {});
+	for (int k = 0; k < 200; ++k) {
+		frames(s, 1);
+		frames(l, 1);
+		PT_CHECK(s.tint(1) == l.tint(1) && s.ended() == l.ended());
+	}
+	PT_CHECK(s.ended());
+}
+
 void emitters() {
 	const MovePictures::Files files{{63, std::make_shared<particles::Effect>(dot())}};
 	const std::vector<Step> script{{51, {0, 63}}, {46, {0, 0, 4}}, {50, {}}, {53, {0}}, {4, {}}};
@@ -200,7 +247,7 @@ void emitters() {
 
 // The tables' layout, on an overlay made here: each word says where it was written.
 void tables() {
-	constexpr std::size_t kPlaces = 0x1A640, kWays = 0x19A8C;
+	constexpr std::size_t kPlaces = 0x1A640, kWays = 0x19A8C, kLast = 0x19F9C, kAcross = 0x1935C;
 	std::vector<std::uint8_t> overlay(kPlaces + 6 * 12 * 2 * 12);
 	const auto put = [&](std::size_t at, std::uint32_t v) {
 		for (std::size_t k = 0; k < 4; ++k) {
@@ -212,9 +259,15 @@ void tables() {
 	put(kPlaces + ((1 * 12 + 11) * 2) * kVector + 4, 1);		 // the other camera's
 	put(kWays + (0 * 6 + 1) * kVector, 3776);
 	put(kWays + (0 * 6 + 1) * kVector + 8, 3064);
+	put(kLast + (5 * 6 + 2) * kVector + 4, 1936);			 // DIRECTION 20's, from battler 3 to 0
+	put(kAcross + 3 * 16, 2688);							 // DIRECTION 6's, from battler 0 to 3
+	put(kAcross + 3 * 16 + 8, 1536);
 	const auto read = apps::readMoveTables(overlay);
 	PT_CHECK(read && read->places[1][11] == (apps::MoveTables::Vector{0, 5432, 0}));
-	PT_CHECK(read && read->ways[0][1] == (apps::MoveTables::Vector{3776, 0, 1532}));
+	PT_CHECK(read && read->ways[4][0][1] == (apps::MoveTables::Vector{3776, 0, 1532}));
+	PT_CHECK(read && read->ways[7][5][2] == (apps::MoveTables::Vector{0, 1936, 0}));
+	PT_CHECK(read && read->across[2][5] == (apps::MoveTables::Vector{2688, 0, 1536}));	 // its depth whole
+	PT_CHECK(read && read->across[5][2] == (apps::MoveTables::Vector{-2688, 0, -1536}));
 	overlay.pop_back();
 	PT_CHECK(!apps::readMoveTables(overlay) && !apps::readMoveTables(rom::Bytes{}));
 }
@@ -224,8 +277,12 @@ void waysAndKinds() {
 	auto made = std::make_shared<apps::MoveTables>();
 	made->places[0][1] = {-172 * 64, 0, 0};	 // 64 dots left of the middle
 	made->places[1][1] = {172 * 64, 0, 0};
-	made->ways[0][1] = {8 * particles::kOne, 0, 0};
-	made->ways[1][0] = {-8 * particles::kOne, 0, 0};
+	for (auto &table : made->ways) {
+		table[0][1] = {8 * particles::kOne, 0, 0};
+		table[1][0] = {-8 * particles::kOne, 0, 0};
+	}
+	made->across = made->ways[0];
+	made->ways[1][0][1][1] = made->ways[1][1][0][1] = 400 * particles::kOne;	// DIRECTION 10 leaves its own table's y
 	const MovePictures::Files files{{63, std::make_shared<particles::Effect>(dot())}};
 	const auto leftAfter = [&](std::int32_t who, std::int32_t direction, apps::MoveUse use) {
 		const std::vector<Step> script{{51, {0, 63}}, {46, {0, 0, 17}}, {55, {6, 0, who, 6, direction, 0, 0}}, {50, {}}, {4, {}}};
@@ -251,6 +308,15 @@ void waysAndKinds() {
 	if (left >= foes - 4 || right <= still - 2) {
 		std::printf("move_pictures_test: from %d to %d, from %d to %d\n", still, right, foes, left);
 	}
+	// Each other direction has a way of its own; that of 26 is not in the tables and is shorter.
+	for (const std::int32_t direction : {2, 5, 6, 7, 8, 10, 12, 14, 16, 18, 20, 21}) {
+		PT_CHECK(leftAfter(2, direction, {}) == right && leftAfter(2, direction, {.attacker = 1, .target = 0}) == left);
+	}
+	PT_CHECK(leftAfter(2, 26, {.attacker = 1, .target = 0}) < foes);
+	for (const std::int32_t direction : {3, 4, 22, 24, 25, 27, -1, 4096}) {
+		PT_CHECK(!MovePictures::whole(std::vector<Step>{{46, {0, 0, 17}}, {55, {6, 0, 2, 6, direction, 0, 0}}, {4, {}}}));
+	}
+	PT_CHECK(leftAfter(2, 1, {.attacker = 0, .target = 0}) == still);  // a move at its own user: no way at all
 	PT_CHECK(std::abs(leftAfter(1, 0, {}) - foes) <= 1);  // WHO 1: the two turned round
 }
 
@@ -360,7 +426,7 @@ void notWhole() {
 	PT_CHECK(!MovePictures::whole(std::vector<Step>{{45, {58, 3, 0, 0, 0}}, {4, {}}}));
 	PT_CHECK(!MovePictures::whole(std::vector<Step>{{45, {57, 1, 4}}, {4, {}}}));
 	PT_CHECK(!MovePictures::whole(std::vector<Step>{{46, {0, 0, 17}}, {4, {}}}));					  // no block
-	PT_CHECK(!MovePictures::whole(std::vector<Step>{{46, {0, 0, 17}}, {55, {6, 0, 2, 2, 16, 0, 0}}}));  // a direction
+	PT_CHECK(!MovePictures::whole(std::vector<Step>{{46, {0, 0, 17}}, {55, {6, 0, 2, 2, 22, 0, 0}}}));  // a direction
 	PT_CHECK(!MovePictures::whole(std::vector<Step>{{46, {0, 0, 17}}, {55, {6, 0, 2, 12, 0, 0, 0}}}));	// a kind
 }
 
@@ -484,6 +550,8 @@ void playersRom() {
 int main() {
 	slides();
 	pushes();
+	stretches();
+	shortTint();
 	shakesAndTints();
 	emitters();
 	tables();

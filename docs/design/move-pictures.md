@@ -12,7 +12,7 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 
 | | |
 |---|---|
-| Drawn whole | 215 of the game's 467 moves; 178 of the 378 the story's trainers know, 2,308 of their 4,592 uses |
+| Drawn whole | 250 of the game's 467 moves; 209 of the 378 the story's trainers know, 2,636 of their 4,592 uses |
 | State | None in a save or in the battle's state: the screen makes the player as the move starts and drops it after its end |
 | Random numbers | The player's own, from a fixed start; never the battle's |
 | Battle scene OFF | No pictures, as no sounds |
@@ -24,15 +24,20 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | Command | Drawn |
 |---|---|
 | 51, 46, 50, 53 | Loads a file into a slot, starts an emitter of it, waits for all, frees the slot |
-| 46's places | 0, 3, 4, 19 and 20; 17 with its START 0 to 27 but 12 and 13, DIRECTION 0 or 1 and BITS 16 and 4096 ([particles.md](../re/particles.md#places-and-ways)) |
+| 46's places | 0, 3, 4, 19 and 20; 17 with its START 0 to 27 but 12 and 13, and 34, its DIRECTION 0 to 2, 5 to 21 and 26, and BITS 16 and 4096 ([particles.md](../re/particles.md#places-and-ways)). DIRECTION 6 at the user's own partner has no known record and goes along the file's axis |
 | 45 33 | The background and the platforms toward a colour |
-| 45 34, its long form | A Pokémon toward a colour and back |
+| 45 34, with a hold or without | A Pokémon toward a colour and back |
+| 45 42 | A Pokémon's width and height out and back ([below](#how-a-pokémon-stretches)) |
 | 45 36 | A Pokémon shakes |
 | 45 57 | A Pokémon slides |
 | 45 52 | A Pokémon goes sideways: dots and steps, the other way for one of the foe's side whoever attacks (`confirmed`: Rage 24 in 3 steps, Screech 8 in 8, by both sides) |
 | 45 78, 56 to 60 | The opening's copies of the Pokémon: nothing to see |
 
 A branch on the battle (71) takes its first way, which is the player's Leer's; the foe's is not measured.
+
+**The target.** For a move at its user, at the user's side or at the field the script's target is the user itself (`confirmed` by
+the player and by a foe in a single battle, in Howl, 273, 312, 300 and 356: an emitter put at the target's place stood at the user's).
+For one at the foes' side it is not read; the engine takes the battle's target for it, as for every other.
 
 ## When each shows
 
@@ -53,6 +58,27 @@ engine hides them for the moves drawn whole.
 
 `tools/harness/move_pictures.py` times the scripts of Tackle, Leer, Ember, 84 and 123 by the words the game fetches,
 and `move_pictures_test` ends each on the same frame. The first frames were read from pictures of every second frame.
+
+## How a Pokémon stretches
+
+Task 42's words: who, 100, the width's share, 100, the height's share, 100, then the times and the hold, and the passes
+out and back, each pair in one word, the first low. A share is of 100. Every stretch of the 467 moves has one time and the
+three 100s; the engine draws no other.
+
+| Passes after the start | Width and height, of 256 |
+|---|---|
+| 1 to `out` | In equal steps to 256 x share / 100, whole. The first pass gives the height the width's step; its own steps go on from there, so it ends one step short of its share |
+| 1, and `hold` more | The same |
+| `back` | In equal steps from the share back to 256 |
+| 1 | The same: 255 or 256 |
+| 1 | 256, and the script goes on |
+
+A step is rounded to the nearest 4096th. The feet stay where they are. `confirmed` by the two words of the Pokémon's
+record in main memory, each frame, in 254 by the player and by the foe and in 336, 23 and 311. That the first pass is the one
+after the start is read from 336's pictures (`likely`).
+
+Where a stretch starts on the pass another ends, as in 254, the game shows 256 for that pass and the engine the new one's first
+step.
 
 ## Cries
 
@@ -90,14 +116,19 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | Leer | The dark, the light's place, the HP boxes, the sound at 60 and the end | |
 | Poison Sting | The needle's start, way and frames; the purple on the target | Where the bubbles rise: random |
 | Absorb, BubbleBeam, Jump Kick, Spike Cannon, Drain Punch | The ways, sizes, colours and fading; Jump Kick's prints to the dot | Which way each starts: random |
+| Stomp, Bind | The stretch, the foot and the bands, their colours and frames | The sparks; in Bind one band more, low down, for a few frames |
+| Howl | The stretch, and bolts that stand upright | Which place each bolt starts at: random |
+| Hypnosis, Tri Attack, Hyper Voice | The ways, sizes and colours | In Tri Attack and Hyper Voice only some frames were set side by side, and not at the same step |
+| Dragon Pulse | The ball with its white middle, the ring, the beam's way and width | The beam: in the game one sees each bubble's edge, ours is smooth. Why is not known |
 | A wild Pokémon's Poison Sting | The needle's start and way | The bubbles |
 | A wild Starly's Tackle | The lunge, down and to the left, and the burst | The sparks |
 | In a double battle, Tackle by battler 2 and Ember by battler 0, both on battler 3 | The lunge, the burst, the flame and the red | The sparks; the foes are of other species |
+| In a double battle, Poison Sting by battler 2 on battler 3 | The needle's way over the target, the burst and the purple | Where the bubbles rise: random |
 
 A slide by a foe goes the other way on both axes: Tackle's is (-14, 8), by battler 1 in a single battle and by 3 in a
 double one (`confirmed`, `move_pictures_battle_test` checks it).
 
-Not compared: any other move, an aimed effect in a double battle, and the other battlers of a double battle as targets.
+Not compared: any other move, and the other battlers of a double battle as targets.
 
 ## Sounds
 

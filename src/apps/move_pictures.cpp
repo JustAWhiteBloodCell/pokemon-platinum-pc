@@ -23,7 +23,7 @@ constexpr std::array<std::uint32_t, 18> kPassed{2, 3, 5, 10, 11, 13, 15, 22, 24,
 constexpr std::array<std::uint32_t, 10> kPlayed{kWait, kTaskWait, kEnd,	kTask,	kEmitter,
 													 kParticleWait, kLoad, kFree, kCry, kCryWait};
 
-enum TaskKind : std::int32_t { kBackground = 33, kTint = 34, kShake = 36, kPush = 52, kSlide = 57, kOpening = 78 };
+enum TaskKind : std::int32_t { kBackground = 33, kTint = 34, kShake = 36, kStretch = 42, kPush = 52, kSlide = 57, kOpening = 78 };
 // How many words each has at least, and which of them are calculated with.
 struct KnownTask {
 	std::int32_t kind;
@@ -32,10 +32,17 @@ struct KnownTask {
 };
 constexpr std::array<std::size_t, 3> kBackgroundNumbers{3, 4, 5}, kSlideNumbers{2, 3, 4};
 constexpr std::array<std::size_t, 2> kPushNumbers{2, 3};
+constexpr std::array<std::size_t, 3> kShortTintNumbers{3, 4, 6};	 // without a hold
 constexpr std::array<std::size_t, 4> kTintNumbers{3, 4, 6, 7}, kShakeNumbers{2, 3, 4, 5};
-constexpr std::array<KnownTask, 6> kTasks{{{kBackground, 7, kBackgroundNumbers}, {kTint, 8, kTintNumbers},
-										   {kShake, 7, kShakeNumbers}, {kPush, 5, kPushNumbers},
-										   {kSlide, 6, kSlideNumbers}, {kOpening, 2, {}}}};
+// The first of a kind that is no longer than the command is taken.
+constexpr std::array<KnownTask, 8> kTasks{{{kBackground, 7, kBackgroundNumbers},
+										   {kTint, 8, kTintNumbers},
+										   {kTint, 7, kShortTintNumbers},
+										   {kStretch, 10, {}},
+										   {kShake, 7, kShakeNumbers},
+										   {kPush, 5, kPushNumbers},
+										   {kSlide, 6, kSlideNumbers},
+										   {kOpening, 2, {}}}};
 
 // The scripts are the ROM's: a number further from 0 than these makes its move not whole, so none can overflow. The
 // game's own reach 160 in a task, 96 in a wait and 27520 in an offset.
@@ -60,7 +67,13 @@ constexpr std::int32_t kTickFrames = 2;	 // of the script
 constexpr std::int32_t kPeakPasses = 2;	 // a tint keeps its strongest this long past its hold
 
 // The tables of readMoveTables (docs/re/particles.md, Places and ways).
-constexpr rom::CodeTable kPlaces{12, 0x1A640}, kWays{12, 0x19A8C};
+constexpr rom::CodeTable kPlaces{12, 0x1A640}, kWays{12, 0x193CC}, kAcross{12, 0x1935C};
+// The records of kAcross that were seen used, each for the way from one row to another; the way back is the opposite.
+struct AcrossRecord {
+	std::size_t record, from, to;
+};
+constexpr std::array<AcrossRecord, 5> kAcrossRecords{{{0, 0, 1}, {2, 2, 3}, {3, 2, 5}, {5, 4, 3}, {6, 4, 5}}};
+constexpr std::size_t kAcrossCount = 7, kAcrossSize = 16;
 
 // A battler's place in the effects' units, by battler: a single battle's two, a double battle's four.
 constexpr std::array<Vector, 2> kSinglePlaces{{{-10240, -6400, 64}, {10240, 3072, -5248}}};
@@ -69,12 +82,24 @@ constexpr std::array<Vector, 4> kDoublePlaces{
 
 bool foes(std::uint8_t battler) { return battler % 2 == 1; }
 
+// 42's words: who, 100, the width's share, 100, the height's share, 100, times | hold << 16, passes out | back << 16.
+constexpr std::int32_t kWholeShare = 100, kLowHalf = 0xFFFF, kHalfBits = 16;
+constexpr std::size_t kTintHold = 7;  // the tint's word that its short form is without
+
+bool knownStretch(std::span<const std::int32_t> o) {
+	const auto passes = [](std::int32_t n) { return n >= 1 && n <= kMostNumber; };
+	const auto share = [](std::int32_t n) { return n >= 0 && n <= kMostNumber; };
+	return o[3] == kWholeShare && o[5] == kWholeShare && o[7] == kWholeShare && share(o[4]) && share(o[6]) &&
+		   (o[8] & kLowHalf) == 1 && share(o[8] >> kHalfBits) && passes(o[9] & kLowHalf) && passes(o[9] >> kHalfBits);
+}
+
 bool knownTask(const Step &step) {
 	if (step.operands.size() < 2) {
 		return false;
 	}
-	const auto task = std::ranges::find(kTasks, step.operands[0], &KnownTask::kind);
-	return task != kTasks.end() && step.operands.size() >= task->words &&
+	const auto task = std::ranges::find_if(
+		kTasks, [&](const KnownTask &t) { return t.kind == step.operands[0] && step.operands.size() >= t.words; });
+	return task != kTasks.end() && (task->kind != kStretch || knownStretch(step.operands)) &&
 		   std::ranges::all_of(task->numbers, [&](std::size_t n) { return within(step.operands[n], kMostNumber); });
 }
 
@@ -85,7 +110,9 @@ const std::vector<std::int32_t> *blockAfter(std::span<const Step> script, std::s
 }
 
 // START of a place's block: which Pokémon the emitter stands at.
-enum Start : std::int32_t { kStartOfFile = 0, kAtFrom = 1, kAtTo = 2, kAtOffset = 3, kFromPlus = 4, kToPlus = 5 };
+enum Start : std::int32_t {
+	kStartOfFile = 0, kAtFrom = 1, kAtTo = 2, kAtOffset = 3, kFromPlus = 4, kToPlus = 5, kAtFromToo = 34
+};
 // From 6 on, one value at the first Pokémon and the next at the second, each pair of another kind of MoveTables::places.
 struct KindStart {
 	std::int32_t start;
@@ -97,7 +124,53 @@ const KindStart *kindStart(std::int32_t start) {
 	const auto found = std::ranges::find_if(kKindStarts, [&](const KindStart &k) { return start - k.start == 0 || start - k.start == 1; });
 	return found != kKindStarts.end() ? &*found : nullptr;
 }
-enum Direction : std::int32_t { kFilesOwn = 0, kFromTo = 1 };
+// DIRECTION, the axis its speed goes along: two values each for a table of MoveTables::ways, and some of their own.
+enum Direction : std::int32_t { kFilesOwn = 0, kBetweenSides = 5, kAcrossTo = 6, kLowBetweenSides = 26 };
+struct WayOf {
+	std::int32_t direction;
+	std::size_t table;
+};
+constexpr std::size_t kFromTo = 4;	// the table of DIRECTION 1
+constexpr std::int32_t kSplit = 10;	 // it has its table's x, and the y and z of kSplitHeight
+constexpr std::size_t kSplitHeight = 0;
+constexpr std::array<WayOf, 8> kWayOf{{{1, kFromTo}, {8, 0}, {kSplit, 1}, {12, 3}, {14, 5}, {16, 2}, {18, 6}, {20, 7}}};
+const WayOf *wayOf(std::int32_t direction) {
+	const auto found = std::ranges::find_if(
+		kWayOf, [&](const WayOf &w) { return direction == w.direction || direction == w.direction + 1; });
+	return found != kWayOf.end() ? &*found : nullptr;
+}
+bool isAcross(std::int32_t direction) { return direction == kAcrossTo || direction == kAcrossTo + 1; }
+bool knownDirection(std::int32_t d) {
+	return d == kFilesOwn || d == kBetweenSides || isAcross(d) || d == kLowBetweenSides || wayOf(d) != nullptr;
+}
+// DIRECTION 26's, from the player's side and from the foe's.
+constexpr std::array<Vector, 2> kLowWays{{{3776, 2112, 0}, {-6000, -2200, 0}}};
+
+// The way of a direction from one battler to another; zeros for none.
+Vector wayFrom(const MoveTables &tables, std::int32_t direction, std::uint8_t from, std::size_t fromRow,
+			   std::size_t toRow) {
+	const std::size_t side = foes(from) ? 1 : 0;
+	if (direction == kBetweenSides) {
+		return tables.ways[kFromTo][side][1 - side];
+	}
+	if (direction == kLowBetweenSides) {
+		return kLowWays[side];
+	}
+	if (isAcross(direction)) {
+		return tables.across[fromRow][toRow];
+	}
+	const WayOf *way = wayOf(direction);
+	if (way == nullptr) {
+		return {};
+	}
+	Vector out = tables.ways[way->table][fromRow][toRow];
+	if (way->direction == kSplit) {
+		const Vector &height = tables.ways[kSplitHeight][fromRow][toRow];
+		out = {out[0], height[1], height[2]};
+	}
+	return out;
+}
+
 // BITS of a place's block: each has a block of its own after the others, lowest first, with the point it sets.
 constexpr std::int32_t kSetsMagnet = 16, kSetsGather = 4096;
 constexpr std::array<std::int32_t, 2> kPointBits{kSetsMagnet, kSetsGather};
@@ -117,7 +190,7 @@ bool knownEmitter(std::span<const Step> script, std::size_t at) {
 		return place == kOfFile || place == kAttacker || place == kTarget || place == kAttackersSide || place == kTargetsSide;
 	}
 	const auto *block = blockAfter(script, at, 0, kPlaceBlock);
-	if (block == nullptr || ((*block)[4] != kFilesOwn && (*block)[4] != kFromTo) ||
+	if (block == nullptr || !knownDirection((*block)[4]) ||
 		((*block)[5] & ~(kSetsMagnet | kSetsGather)) != 0) {
 		return false;
 	}
@@ -134,7 +207,7 @@ bool knownEmitter(std::span<const Step> script, std::size_t at) {
 	}
 	const std::int32_t start = (*block)[3];
 	if (start > kToPlus || start < kStartOfFile) {
-		return kindStart(start) != nullptr;
+		return start == kAtFromToo || kindStart(start) != nullptr;
 	}
 	if (start < kAtOffset) {
 		return true;
@@ -155,9 +228,11 @@ rom::Result<MoveTables> readMoveTables(rom::Bytes overlay) {
 		}
 		return out;
 	};
+	constexpr std::size_t kTableSize = MoveTables::kRows * MoveTables::kRows * kVector;
 	constexpr std::size_t kPlacesSize = MoveTables::kRows * MoveTables::kKinds * kColumns * kVector;
 	if (!rom::fits(overlay, kPlaces.offset, kPlacesSize) ||
-		!rom::fits(overlay, kWays.offset, MoveTables::kRows * MoveTables::kRows * kVector)) {
+		!rom::fits(overlay, kWays.offset, MoveTables::kWays * kTableSize) ||
+		!rom::fits(overlay, kAcross.offset, kAcrossCount * kAcrossSize)) {
 		return std::unexpected(rom::Error{"the move animations' tables lie outside overlay 12"});
 	}
 	MoveTables out;
@@ -167,10 +242,17 @@ rom::Result<MoveTables> readMoveTables(rom::Bytes overlay) {
 			out.places[row][kind] = vectorAt(kPlaces.offset + ((row * MoveTables::kKinds + kind) * kColumns + 1) * kVector);
 		}
 		for (std::size_t to = 0; to < MoveTables::kRows; ++to) {
-			Vector way = vectorAt(kWays.offset + (row * MoveTables::kRows + to) * kVector);
-			way[2] /= 2;  // as the game does with it
-			out.ways[row][to] = way;
+			for (std::size_t table = 0; table < MoveTables::kWays; ++table) {
+				Vector way = vectorAt(kWays.offset + table * kTableSize + (row * MoveTables::kRows + to) * kVector);
+				way[2] /= 2;  // as the game does with it
+				out.ways[table][row][to] = way;
+			}
 		}
+	}
+	for (const AcrossRecord &a : kAcrossRecords) {
+		const Vector way = vectorAt(kAcross.offset + a.record * kAcrossSize);
+		out.across[a.from][a.to] = way;
+		out.across[a.to][a.from] = {-way[0], -way[1], -way[2]};
 	}
 	return out;
 }
@@ -386,8 +468,13 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 	case kPush:
 		tasks_.push_back(Slide{.passes = std::max(o[2], 1), .who = who(4), .x = o[3], .from = slid_, .bySide = true});
 		break;
+	case kStretch:
+		tasks_.push_back(Stretch{.who = who(2),
+								 .to = {kFullStretch * o[4] / kWholeShare, kFullStretch * o[6] / kWholeShare},
+								 .out = o[9] & kLowHalf, .hold = o[8] >> kHalfBits, .back = o[9] >> kHalfBits});
+		break;
 	case kTint:
-		tasks_.push_back(Fade{.who = who(2), .gap = o[3], .to = o[6], .hold = o[7], .times = o[4],
+		tasks_.push_back(Fade{.who = who(2), .gap = o[3], .to = o[6], .hold = o.size() > kTintHold ? o[kTintHold] : 0, .times = o[4],
 							  .colour = static_cast<std::uint16_t>(o[5]), .returns = true, .waits = kSlowLead});
 		break;
 	case kBackground:
@@ -427,6 +514,41 @@ bool MovePictures::pass(Slide &t) {
 		}
 	}
 	return false;
+}
+
+bool MovePictures::pass(Stretch &t) {
+	++t.done;
+	// Out, a pass and the hold, back, a pass, then its own size again.
+	const std::int32_t turned = t.done - t.out - 1 - t.hold;
+	const bool over = turned >= t.back + 2;
+	if (!over && ((t.done > t.out && turned < 1) || turned > t.back)) {
+		return false;
+	}
+	constexpr std::int32_t kParts = 4096;  // a pass's change is rounded to the nearest of them
+	const auto partsOf = [](std::int32_t change, std::int32_t passes) {
+		return (change * kParts * 2 + (change < 0 ? -passes : passes)) / (2 * passes);
+	};
+	const auto at = [&](std::size_t axis) {
+		const std::int32_t change = t.to[axis] - kFullStretch;
+		const std::int32_t parts = turned < 1 ? kFullStretch * kParts + partsOf(change, t.out) * t.done
+											  : t.to[axis] * kParts + partsOf(-change, t.back) * turned;
+		return parts;
+	};
+	std::int32_t wide = at(0), high = at(1);
+	if (turned < 1) {
+		// The first pass gives the height the width's change; the height's own starts from there.
+		high += partsOf(t.to[0] - kFullStretch, t.out) - partsOf(t.to[1] - kFullStretch, t.out);
+	}
+	if (over) {
+		wide = high = kFullStretch * kParts;
+	}
+	const auto shown = [](std::int32_t parts) { return static_cast<std::uint32_t>(std::max(parts, 0) / kParts); };
+	for (std::size_t b = 0; b < kBattlers; ++b) {
+		if ((t.who >> b & 1) != 0) {
+			stretched_[b] = {shown(wide), shown(high)};
+		}
+	}
+	return over;
 }
 
 bool MovePictures::pass(Fade &t) {
@@ -501,7 +623,7 @@ void MovePictures::startEmitter(std::size_t at) {
 		const bool turned = (block[2] & 1) != 0;  // from the target to the attacker
 		const std::uint8_t from = turned ? use_.target : use_.attacker, to = turned ? use_.attacker : use_.target;
 		const std::int32_t start = block[3];
-		if (start == kAtFrom || start == kFromPlus) {
+		if (start == kAtFrom || start == kAtFromToo || start == kFromPlus) {
 			place = placeOf(from);
 		} else if (start == kAtTo || start == kToPlus) {
 			place = placeOf(to);
@@ -510,9 +632,11 @@ void MovePictures::startEmitter(std::size_t at) {
 			const std::uint8_t there = start == kind->start ? from : to;
 			place = use_.tables ? use_.tables->places[rowOf(there)][kind->kind] : placeOf(there);
 		}
-		if (block[4] == kFromTo && use_.tables) {
-			const Vector lies = use_.tables->ways[rowOf(from)][rowOf(to)];
-			aim.way = lies == Vector{} ? std::nullopt : std::optional(lies);  // none to itself
+		if (use_.tables && block[4] != kFilesOwn) {
+			const Vector lies = wayFrom(*use_.tables, block[4], from, rowOf(from), rowOf(to));
+			// To itself it is zero, and the particles keep only their speed from the middle (Howl). One that is not known is
+			// left to the file.
+			aim.way = lies == Vector{} && from != to ? std::nullopt : std::optional(lies);
 		}
 		if (start >= kAtOffset && start <= kToPlus) {
 			const std::vector<std::int32_t> &offset = *blockAfter(script_, at, 1, kOffsetBlock);
