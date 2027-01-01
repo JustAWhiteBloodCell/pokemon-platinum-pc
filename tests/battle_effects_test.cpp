@@ -303,7 +303,8 @@ void burnAndPoison() {
 	PT_CHECK(plain && halved && *plain == base + 2 && *halved == base / 2 + 2);
 	PT_CHECK(unburnedSpecial && burnedSpecial && *unburnedSpecial == *burnedSpecial);
 	attacker.ability = 62;  // Guts
-	PT_CHECK(!damage(attacker, defender, tackle, d.types, false, 100));
+	auto guts = damage(attacker, defender, tackle, d.types, false, 100);
+	PT_CHECK(guts && *guts == (50 * 2u / 5 + 2) * 35 * (137 * 3 / 2) / 91 / 50 + 2);
 	// A double battle's spread move: 3/4 of the base, after the burn's half, before the 2 (battle-doubles.md,
 	// Double battles).
 	auto spread = damage(measured(), defender, tackle, d.types, false, 100, true);

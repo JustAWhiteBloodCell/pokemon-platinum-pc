@@ -8,8 +8,8 @@
 
 	battle_turns.py ball ROM                  a ball at a foe away with a two-turn move is refused (through run.sh)
 
-The cases are in battle_cases_acts.py, battle_cases_moves.py, battle_cases_abilities.py, battle_cases_ai.py, battle_cases_hazards.py, battle_cases_turns.py and
-battle_cases_walls.py, and what those share is in battle_case.py. A new case goes in the table of its theme.
+The cases are in battle_cases_acts.py, battle_cases_moves.py, battle_cases_abilities.py, battle_cases_ai.py, battle_cases_hazards.py,
+battle_cases_immune.py, battle_cases_turns.py and battle_cases_walls.py, and what those share is in battle_case.py. A new case goes in the table of its theme.
 
 Run record and compare with the host's Python: each case runs in its own process through tools/harness/run.sh.
 
@@ -42,11 +42,13 @@ import battle_cases_abilities  # noqa: E402
 import battle_cases_ai  # noqa: E402
 import battle_cases_acts  # noqa: E402
 import battle_cases_hazards  # noqa: E402
+import battle_cases_immune  # noqa: E402
 import battle_cases_walls  # noqa: E402
 import battle_cases_turns  # noqa: E402
 
 CASES: dict[str, Case] = {}
-for table in (battle_cases_acts, battle_cases_moves, battle_cases_abilities, battle_cases_ai, battle_cases_hazards, battle_cases_turns, battle_cases_walls):
+for table in (battle_cases_acts, battle_cases_moves, battle_cases_abilities, battle_cases_ai, battle_cases_hazards, battle_cases_immune, battle_cases_turns,
+              battle_cases_walls):
 	if twice := CASES.keys() & table.CASES.keys():
 		sys.exit(f"battle_turns: a case name in two tables: {sorted(twice)}")
 	CASES.update(table.CASES)

@@ -93,13 +93,10 @@ Result<void> playBounce(Context &c) {
 
 // SolarBeam (battle-moves.md, SolarBeam): in sun it strikes at once; else on the first turn it charges, with
 // two passes and no draw, and the move is locked; on the second it strikes as a plain hit, with a pass at the
-// end. Rain, sand or hail, where its damage is halved, and a double battle are refused.
+// end. Rain, sand and hail halve its damage (damage.cpp). A double battle is refused.
 Result<void> playSolarBeam(Context &c) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who];
-	if (s.weather != Weather::None && s.weather != Weather::Sun) {
-		return fail("battle: SolarBeam in rain, sand or hail is not measured");
-	}
 	const bool charged = (self.condition & kChargeLock) != 0;
 	if (!charged && s.weather != Weather::Sun) {
 		self.condition |= kChargeLock;
@@ -109,12 +106,7 @@ Result<void> playSolarBeam(Context &c) {
 		return {};
 	}
 	self.condition &= ~kChargeLock;
-	Move strike = c.move;
-	strike.effect = raw(Effect::PlainDamage);
-	Context beam{.state = s, .who = c.who, .choice = c.choice, .move = strike, .data = c.data,
-	             .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
-	             .previous = c.previous};
-	if (auto r = hitOne(beam, aimAt(s, c.who, c.choice.target)); !r) {
+	if (auto r = hitOne(c, aimAt(s, c.who, c.choice.target)); !r) {
 		return r;
 	}
 	pass(s);

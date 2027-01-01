@@ -1328,7 +1328,11 @@ The trainer's AI estimates it at 0, as Magnitude. Flag 2, with no draw:
 2. Else +2 in sun or holding a Power Herb (271).
 3. Else -1 at 38% of its own HP or less.
 
-The engine refuses rain, sand and hail (the damage is halved), a double battle, and flag 2 at a target that knows
+In rain, sand and hail it charges as outside sun, and its damage is halved, truncated, before the 2 is added.
+`confirmed`: `battle_turns.py`'s weak-beam cases, in each weather: 9 cases, 36 of 36 turns the same; not halved, all 9 cases differ;
+halved after the 2, all 9 too.
+
+The engine refuses a double battle, and flag 2 at a target that knows
 Protect (the game reads the moves it has seen the target use, which the engine does not keep). Cloud Nine and the
 Power Herb's use are not measured (`likely`, from the explainer).
 

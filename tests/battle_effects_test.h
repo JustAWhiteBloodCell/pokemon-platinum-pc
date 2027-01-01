@@ -71,4 +71,5 @@ void bothSidesAct();
 void spikesAtNewcomers();
 void keptInBattle();
 void haltsKept();
+void keptOffAndKindled();
 void outcomesKept();

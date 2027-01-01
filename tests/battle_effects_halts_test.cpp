@@ -177,4 +177,5 @@ void outcomesKept() {
 	}
 	PT_CHECK(touched > 0 && missed > 0);
 	beginningsKept();
+	keptOffAndKindled();
 }

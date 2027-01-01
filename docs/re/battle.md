@@ -3475,6 +3475,12 @@ Not run: Normalize, a type changed by Weather Ball or Hidden Power. Dry Skin (87
 draws the same as the game's. That the holder's own Fire moves are stronger from then on is not measured, so the
 engine refuses the move there.
 
+### Guts
+
+**Guts** (62) with any status: the holder's Attack x 150 / 100, truncated, before its stage, and a burn does not halve its
+damage. `confirmed`: `battle_turns.py`'s guts cases, a player with it burned, poisoned, badly poisoned or paralysed
+using Tackle: 12 cases, 36 of 36 turns the same. Without the rise, all 12 cases differ; with the burn's half, the 3 burned ones differ. Asleep or frozen was not run.
+
 ### Magic Guard
 
 **Magic Guard** (98):

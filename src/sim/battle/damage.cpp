@@ -374,6 +374,9 @@ std::uint32_t boostedAttack(const Battler &attacker) {
 	if (attacker.ability == Ability::Hustle) {
 		return (attacker.attack * kHustleAttackPercent / kPercent) & UINT16_MAX;
 	}
+	if (attacker.ability == Ability::Guts && attacker.status != 0) {
+		return (attacker.attack * kGutsPercent / kPercent) & UINT16_MAX;
+	}
 	return attacker.attack;
 }
 
@@ -456,10 +459,7 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 	}
 	const std::uint64_t levelTerm = attacker.level * kLevelScale / kLevelShare + kLevelBase;
 	std::uint64_t x = levelTerm * *power * attack / defence / kFormulaDivisor;
-	if (attacker.ability == Ability::Guts && attacker.status != 0) {
-		return fail("battle: Guts with a status is not measured");
-	}
-	if (physical && (attacker.status & kBurned) != 0) {
+	if (physical && (attacker.status & kBurned) != 0 && attacker.ability != Ability::Guts) {
 		x /= kBurnShare;  // battle.md, Burn and poison
 	}
 	if (!critical && screened == Screened::Half) {  // battle-moves.md, Reflect and Light Screen
@@ -480,6 +480,9 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 		} else if (weather == w && move.type == raw(cut)) {
 			x /= kWeatherCutShare;
 		}
+	}
+	if (move.effect == Effect::SolarBeam && weather != Weather::None && weather != Weather::Sun) {
+		x /= kWeatherCutShare;  // battle-moves.md, SolarBeam
 	}
 	x += kFormulaBase;
 	if (critical) {
