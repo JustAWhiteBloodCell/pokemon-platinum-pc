@@ -25,7 +25,7 @@ through. `src/apps/story_walk*`, `src/apps/story_goals*`, the list in `tools/sto
 
 ## Result
 
-2027-01-01, seeds 1 to 5, from a new game to Snowpoint City: 51 of the 124 places. It was played in six parts,
+2027-01-01, seeds 1 to 5, from a new game to Lake Acuity: 52 of the 124 places. It was played in seven parts,
 because a walk goes on from what is won, not from a new game each time. A battle lost is tried again, up to 15 times a
 goal, with two levels of training between; how often each seed lost is below.
 
@@ -48,6 +48,8 @@ goal, with two levels of training between; how often each seed lost is below.
   All five played stretch 25 in one run, and seeds 2 and 5 stretch 26. **Seeds 1, 3 and 4 stopped once**, at one place
   in Mt. Coronet, and went on from their game save before it, in Eterna City, on 4bb61002 with the walk and the list of
   4cb13134.
+- Stretch 27: each seed from its own game save at the end of stretch 26, on 6c25e79b with the list of cceec4c7. All five
+  played it in one run.
 
 | Stretches | Reached | Places entered | Played | Clean |
 |---|---|---|---|---|
@@ -71,6 +73,7 @@ goal, with two levels of training between; how often each seed lost is below.
 | 24 | Iron Island, Canalave Library, Lake Valor and its cavern | 47 of 124 | 5 of 5 seeds | 5 of 5 seeds |
 | 25 | Lake Verity with Team Galactic, by Veilstone City, Hearthome City and Oreburgh City | 47 of 124 | 5 of 5 seeds | 1 of 5 seeds |
 | 26 | Mt. Coronet's north side, Routes 216 and 217, Acuity Lakefront, Snowpoint City | 51 of 124 | 5 of 5 seeds, three after a repair | 5 of 5 seeds |
+| 27 | Snowpoint City's gym, Lake Acuity | 52 of 124 | 5 of 5 seeds | 0 of 5 seeds |
 
 To Veilstone City's badge:
 
@@ -135,6 +138,16 @@ On to Snowpoint City, counted from the new game:
 
 The repaired list has one goal more.
 
+On to Lake Acuity, counted from the new game:
+
+| Seed | Goals | Battles | Double | Trips to the nurse | Wild Pokémon met (the gate's average) | Leader's level at the end | Time |
+|---|---|---|---|---|---|---|---|
+| 1 | 100 of 100 | 2344 | 10 | 108 | 2210 (2189.2) | 97 | 242 s |
+| 2 | 100 of 100 | 2044 | 11 | 89 | 1919 (1912.3) | 90 | 704 s |
+| 3 | 100 of 100 | 1732 | 13 | 75 | 1617 (1594.1) | 77 | 345 s |
+| 4 | 100 of 100 | 1632 | 11 | 92 | 1505 (1486.3) | 93 | 101 s |
+| 5 | 100 of 100 | 1869 | 10 | 95 | 1740 (1660.8) | 95 | 38 s |
+
 **Seeds 1's, 3's and 4's stop.** Weak on Routes 216 and 217, they went back to the nurse in Eterna City. Mt. Coronet's
 boulders stood in their places again, and the list named the pushes only for the way north. Now the walk pushes the
 boulders that the list names each time it crosses, both ways, and the lodge on Route 216 is its nurse there.
@@ -182,16 +195,20 @@ player switches.
 with AI flag 7 and only status moves (seeds 1, 2 and 4), and the trainer AI's guess of an ability with a move of effect
 265 (seed 5). Neither is measured.
 
+**Passed over in stretch 27, on all five.** In the battles with Snowpoint City's gym leader: a trainer with AI flag 1
+and a typed status move at a target four times weak to its type. In one that seed 3 lost, also recoil that knocks out
+both. Neither is in that engine.
+
 **Lost and trained before each gym.** After a loss the walk trains two levels. Lost in each stretch that ends in a gym's
 badge, and the leader's level at the badge:
 
-| Seed | Oreburgh | Eterna | Hearthome | Veilstone | Pastoria | Canalave |
-|---|---|---|---|---|---|---|
-| 1 | 0, 17 | 1, 28 | 14, 60 | 0, 61 | 5, 72 | 8, 91 |
-| 2 | 0, 17 | 0, 28 | 11, 55 | 0, 58 | 4, 67 | 0, 71 |
-| 3 | 0, 17 | 1, 28 | 0, 32 | 0, 37 | 1, 42 | 1, 57 |
-| 4 | 0, 17 | 2, 30 | 8, 49 | 0, 51 | 0, 52 | 14, 89 |
-| 5 | 0, 17 | 3, 32 | 0, 34 | 0, 39 | 12, 64 | 12, 92 |
+| Seed | Oreburgh | Eterna | Hearthome | Veilstone | Pastoria | Canalave | Snowpoint |
+|---|---|---|---|---|---|---|---|
+| 1 | 0, 17 | 1, 28 | 14, 60 | 0, 61 | 5, 72 | 8, 91 | 2, 97 |
+| 2 | 0, 17 | 0, 28 | 11, 55 | 0, 58 | 4, 67 | 0, 71 | 7, 90 |
+| 3 | 0, 17 | 1, 28 | 0, 32 | 0, 37 | 1, 42 | 1, 57 | 4, 76 |
+| 4 | 0, 17 | 2, 30 | 8, 49 | 0, 51 | 0, 52 | 14, 89 | 1, 93 |
+| 5 | 0, 17 | 3, 32 | 0, 34 | 0, 39 | 12, 64 | 12, 92 | 0, 94 |
 
 At Pastoria one of seed 2's, two of seed 5's and seed 3's only loss are the rival's battle at the gym's door.
 That is the walk's plain play, not the engine's difficulty: it buys nothing, uses no item in a battle, and fights with
@@ -205,7 +222,9 @@ Route 210 it adds the way round by Route 212, and names the steps past the plank
 218 it names where to Surf from, and for Canalave City's gym the order of the lifts. It names the long way from Canalave
 City back east, by Eterna City, Hearthome City, Solaceon Town and Veilstone City: Route 207's slope takes the Bicycle at
 full speed, which the walk does not do. Route 212 was not tried again after one trial that did not get through; it was
-on the Bicycle, before 8d51be98. For Mt. Coronet it names each push of a boulder.
+on the Bicycle, before 8d51be98. For Mt. Coronet it names each push of a boulder. Over the ice of Snowpoint City's gym
+it names the presses that were measured in the game ([ice and snow](../re/ice-and-snow.md#gym-walk)), since the search
+does not count which snowballs are broken.
 
 **What these runs lack against the game.** A wild battle beside a companion, as in Eterna Forest, was a single battle in
 stretch 10; the game has two wild Pokémon there and the companion beside the player. The engine has it since d6fb6d08.
@@ -217,8 +236,8 @@ Pictures of the new places, one spot each, from kept states, were looked at: Hea
 214 and 215, Solaceon Town, Veilstone City and its gym, Valor Lakefront, Pastoria City and its gym, the menu of a battle
 with two wild Pokémon beside the companion, Pastoria City's mart, Route 212, Route 210's north part, and Celestic Town
 with its ruins, Route 218, Canalave City with its Pokémon Center and gym, Iron Island's shore, Canalave Library's third
-floor, Lake Valor with its cavern, Lake Verity, Routes 216 and 217, Acuity Lakefront, and Snowpoint City. Nothing was
-missing or out of place. They were not compared with the game's.
+floor, Lake Valor with its cavern, Lake Verity, Routes 216 and 217, Acuity Lakefront, Snowpoint City and its gym, and
+Lake Acuity. Nothing was missing or out of place. They were not compared with the game's.
 
 Places are those of [the story's order](../re/story-order.md), 124 in all. One counts when every seed's walk entered one
 of its zones and met every goal of the list up to there; the report prints their ids. It does not mean that all of the
