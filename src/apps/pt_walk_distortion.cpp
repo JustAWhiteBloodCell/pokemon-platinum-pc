@@ -6,8 +6,9 @@
 // no route: play's own rules find the way each run. It ends at 0 once 0x4055 reaches the value 582's last trigger
 // sets, else at 1 with where it stopped. Long: tens of minutes; not a ctest.
 //
-// usage: pt_walk_distortion ROM [--rules DIR] [--from ZONE,X,Z,PROGRESS] [--most PLACES] [--seen] [--route]
+// usage: pt_walk_distortion ROM [--rules DIR] [--from ZONE,X,Z,PROGRESS] [--state FILE] [--most PLACES] [--seen] [--route]
 //   --from   start there with 0x4055 at PROGRESS (default 221's way in: 573, (19, 43), 1)
+//   --state  start from a state pt_walk_story kept (story-walk.md), in place of --from
 //   --most   places tried before it gives up (default 60000)
 //   --seen   list the places of each milestone's search as it is left, and of the last at the end
 //   --route  the directions pressed from the start to the last place, a line a milestone: u, d, l and r, each with how
@@ -18,6 +19,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <deque>
+#include <fstream>
+#include <iterator>
 #include <set>
 #include <string>
 #include <string_view>
@@ -188,7 +191,7 @@ int fail(const std::string &message) {
 int main(int argc, char **argv) {
 	std::setvbuf(stdout, nullptr, _IOLBF, 0);
 	if (argc < 2) {
-		return fail("usage: pt_walk_distortion ROM [--rules DIR] [--from ZONE,X,Z,PROGRESS] "
+		return fail("usage: pt_walk_distortion ROM [--rules DIR] [--from ZONE,X,Z,PROGRESS] [--state FILE] "
 					"[--most PLACES] [--seen] [--route]");
 	}
 	auto image = rom::Image::load(argv[1]);
@@ -212,6 +215,7 @@ int main(int argc, char **argv) {
 	std::uint16_t progress = kStart;
 	std::size_t most = kMostPlaces;
 	bool listSeen = false, tellRoute = false;
+	std::string kept;
 	for (int i = 2; i < argc; ++i) {
 		const std::string_view arg = argv[i];
 		const char *value = i + 1 < argc ? argv[i + 1] : "";
@@ -226,6 +230,9 @@ int main(int argc, char **argv) {
 			options.zone = static_cast<std::uint16_t>(zone);
 			options.at = std::array<std::int32_t, 2>{x, z};
 			progress = static_cast<std::uint16_t>(v);
+			++i;
+		} else if (arg == "--state") {
+			kept = value;
 			++i;
 		} else if (arg == "--most") {
 			most = std::strtoul(value, nullptr, 10);
@@ -246,6 +253,13 @@ int main(int argc, char **argv) {
 		return fail(game.error().message);
 	}
 	apps::Game &g = **game;
+	if (!kept.empty()) {
+		std::ifstream file(kept, std::ios::binary);
+		const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(file), {}};
+		if (const auto loaded = g.load(bytes); !file || !loaded) {
+			return fail(kept + ": " + (loaded ? "cannot be read" : loaded.error().message));
+		}
+	}
 	if (!settle(g)) {
 		return fail("play does not stand still at the start");
 	}
@@ -260,7 +274,9 @@ int main(int argc, char **argv) {
 	std::deque<Reached> queue{{milestones.back().reached.save, ""}};
 	std::set<Place> seen{milestones.back().place};
 	std::size_t tried = 0;
-	while (progressOf(g) < kGoal && tried < most) {
+	// A state kept after a battle lost to Giratina starts at the goal's value: there the way down is the search.
+	const auto done = [](const Place &p) { return p.progress >= kGoal && p.zone == kChain.back(); };
+	while (!done(milestones.back().place) && tried < most) {
 		if (queue.empty()) {
 			if (milestones.size() < 2) {
 				break;
@@ -302,7 +318,7 @@ int main(int argc, char **argv) {
 		}
 	}
 	const Place &last = milestones.back().place;
-	say(last.progress >= kGoal ? "reached Giratina in" : "stopped in", last);
+	say(done(last) ? "reached Giratina in" : "stopped in", last);
 	std::printf("pt_walk_distortion: %zu places tried, %zu milestones\n", tried, milestones.size());
 	if (listSeen) {
 		for (const Place &p : seen) {
@@ -316,5 +332,5 @@ int main(int argc, char **argv) {
 						shortened(reached.ways).c_str());
 		}
 	}
-	return last.progress >= kGoal ? 0 : 1;
+	return done(last) ? 0 : 1;
 }
