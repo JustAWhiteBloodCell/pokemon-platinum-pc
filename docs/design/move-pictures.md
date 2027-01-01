@@ -189,6 +189,8 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | Supersonic, Metal Sound, Bullet Seed | The way, the rings and their growth, and the end of the whole trail at once | Which way the seeds bounce: random |
 | Charm | The tilt and the sway | Where the hearts rise: random; the first looks larger |
 | A foe's Earthquake | The dark, the flashes, both shakes, all on one frame | Where the dust is: random; the foe is of another species |
+| Confuse Ray, Poison Gas, Spider Web | The bent way up to the target, its colours and steps, the web | Which way the gas and the drops spread: random |
+| Night Slash | The streaks across the whole screen, the flash, the red | At which heights the streaks are: random |
 | A foe's Howl, Mud Sport, Gravity and Aromatherapy | All of it on the foe's side: the stretch, the bolts, the mud's way up, the whirl, the petals | Which place each starts at: random |
 | A wild Pokémon's Poison Sting | The needle's start and way | The bubbles |
 | A wild Starly's Tackle | The lunge, down and to the left, and the burst | The sparks |

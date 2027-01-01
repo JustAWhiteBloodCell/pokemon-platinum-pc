@@ -60,7 +60,7 @@ The emitters follow, then the textures. Neither has a table of offsets.
 | 73 | u16 fx, not aligned | How much a particle drawn along its way is stretched |
 | 75 | u8 | Bits 0-1, 2-3: the picture repeated 1, 2, 4 or 8 times across, down. 4-6: the size block acts on both (0), the width (1), the height (2). 7: a flat piece looks towards the middle |
 | 76 | u8 | Bit 0 mirrored across, bit 1 down |
-| 80, 82 | s16 fx | The middle moved, in half widths and half heights |
+| 80, 82 | s16 fx | The middle moved, in half widths and half heights, along the sides as they are turned (`confirmed`, Night Slash: its streaks grow to the left from beyond the right edge) |
 
 | Bits of the first word | Meaning |
 |---|---|
@@ -147,6 +147,12 @@ foe, 2 to 5 a double battle's battlers 0 to 3, 6 and 7 a contest's.
 
 Command 46's third word says where its emitter stands; with 17 the block after it does: `55 6`, then depth, WHO,
 START, DIRECTION, BITS and camera. WHO 0 or 2 has the attacker first and the target second, 1 the other way.
+
+| Camera | How the emitter's particles are seen | Confidence |
+|---|---|---|
+| 0 | From the front: x right, y up | `confirmed` |
+| 1 | From 45 degrees to the side and 45 above, without perspective: (x - z) x 0.707 right and y x 0.707 + (x + z) / 2 up, from a point 5.3 dots right of the screen's middle and 5.7 under it. Only 109, 139 and 169 | `confirmed`: a still dot of 109 at ten places, x, y and z each alone and together, each within a dot |
+| 4, 8 | Used by a contest's part of four scripts, and by move 16: not measured | `guess` |
 
 | Place | Where | Confidence |
 |---|---|---|

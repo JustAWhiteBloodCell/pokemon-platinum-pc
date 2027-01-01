@@ -213,6 +213,10 @@ Vector wayFrom(const MoveTables &tables, std::int32_t direction, std::uint8_t fr
 	return out;
 }
 
+// The last word of a place's block: how its slot's particles are seen. The others are a contest's, and seen as from the front.
+constexpr std::size_t kView = 6;
+constexpr std::int32_t kAslant = 1;
+
 // BITS of a place's block: each has a block of its own after the others, lowest first, with the point it sets.
 constexpr std::int32_t kSetsMagnet = 16, kSetsGather = 4096;
 constexpr std::array<std::int32_t, 2> kPointBits{kSetsMagnet, kSetsGather};
@@ -723,6 +727,7 @@ void MovePictures::startEmitter(std::size_t at) {
 		const bool turned = (block[2] & 1) != 0;  // from the target to the attacker
 		const std::uint8_t from = turned ? use_.target : use_.attacker, to = turned ? use_.attacker : use_.target;
 		const std::int32_t start = block[3];
+		aim.aslant = block[kView] == kAslant;
 		if (start == kAtFrom || start == kAtFromToo || start == kFromPlus) {
 			place = placeOf(from);
 		} else if (start == kAtTo || start == kToPlus) {

@@ -116,6 +116,7 @@ std::uint32_t ParticlePlay::start(std::size_t n, Vector place, const ParticleAim
 	started.way = aim.way;
 	started.magnet = aim.magnet;
 	started.gather = aim.gather;
+	started.aslant = aim.aslant;
 	started.waits = static_cast<std::uint16_t>(e.wait + kShownAfter);
 	emitters_.push_front(std::move(started));
 	return id;
@@ -444,22 +445,37 @@ void drawSquare(formats::Image &out, const Square &s) {
 
 double dots(Fx units) { return units / kUnitsADot; }
 
+// A place or a way as the screen shows it: right, up and towards the viewer. Aslant is from 45 degrees to the side and
+// 45 above, without perspective (particles.md, Places and ways).
+Vector seen(const Vector &v, bool aslant) {
+	if (!aslant) {
+		return v;
+	}
+	constexpr Fx kSlant = 2896;	 // the sine of 45 degrees
+	const Fx along = times(v[0] + v[2], kSlant);
+	return {times(v[0] - v[2], kSlant), times(v[1] + along, kSlant), times(along - v[1], kSlant)};
+}
+
 struct Body {
 	Vector at, home, speed;
 	Fx size, scale;
 	std::uint16_t angle, colour;
 	std::uint8_t alpha, picture;
+	bool aslant;
 };
 
 void drawBody(formats::Image &out, const particles::Effect &effect, const particles::Emitter &e, const Body &b,
 			  particles::Facing facing, const particles::Repeats &repeats, std::uint8_t sizeActsOn) {
 	const Fx full = times(b.size, b.scale);
-	Square s{.x = out.width / 2.0 + dots(b.at[0] + b.home[0]), .y = out.height / 2.0 - dots(b.at[1] + b.home[1]),
+	const Vector place = seen(sum(b.at, b.home), b.aslant);
+	constexpr double kAslantRight = 5.3, kAslantDown = 5.7;	 // dots the slant view is off the screen's middle
+	Square s{.x = out.width / 2.0 + dots(place[0]) + (b.aslant ? kAslantRight : 0),
+			 .y = out.height / 2.0 - dots(place[1]) + (b.aslant ? kAslantDown : 0),
 			 .halfWidth = dots(times(sizeActsOn == 2 ? b.size : full, e.widthRatio)),
 			 .halfHeight = dots(sizeActsOn == 1 ? b.size : full), .angle = 0, .picture = &effect.pictures[b.picture],
 			 .repeats = repeats, .colour = b.colour, .alpha = b.alpha};
 	if (facing == particles::Facing::AlongWay) {
-		const Vector way = unit(b.speed);
+		const Vector way = unit(seen(b.speed, b.aslant));
 		if (way[0] == 0 && way[1] == 0) {
 			return;	 // it flies at the viewer
 		}
@@ -468,8 +484,10 @@ void drawBody(formats::Image &out, const particles::Effect &effect, const partic
 	} else {
 		s.angle = -b.angle * 2 * std::numbers::pi / kTurn;
 	}
-	s.x += s.halfWidth * e.middle[0] / kOne;
-	s.y -= s.halfHeight * e.middle[1] / kOne;
+	// The middle is moved along the square's own sides, as they are turned.
+	const double right = s.halfWidth * e.middle[0] / kOne, up = s.halfHeight * e.middle[1] / kOne;
+	s.x += right * std::cos(s.angle) + up * std::sin(s.angle);
+	s.y += right * std::sin(s.angle) - up * std::cos(s.angle);
 	drawSquare(out, s);
 }
 
@@ -478,7 +496,7 @@ void drawEmitter(formats::Image &out, const particles::Effect &effect, const Par
 	const auto parents = [&] {
 		for (const ParticlePlay::Particle &p : e.particles) {
 			drawBody(out, effect, is, {p.at, p.home, p.speed, p.size, p.scale, p.angle, p.colour,
-									   static_cast<std::uint8_t>(p.alpha * (p.blockAlpha + 1) / 32), p.picture},
+									   static_cast<std::uint8_t>(p.alpha * (p.blockAlpha + 1) / 32), p.picture, e.aslant},
 					 is.facing, is.repeats, is.sizeActsOn);
 		}
 	};
@@ -490,7 +508,7 @@ void drawEmitter(formats::Image &out, const particles::Effect &effect, const Par
 			const int left = kOldest - std::min(kOldest, 256 * std::max(c.age - 1, 0) / life);
 			const Fx scale = child.resized ? child.endSize + (kOne - child.endSize) * left / kOldest : kOne;
 			const int alpha = child.fades ? c.alpha * (kAlphaMost * left / kOldest + 1) / (kAlphaMost + 1) : c.alpha;
-			drawBody(out, effect, is, {c.at, c.home, c.speed, c.size, scale, c.angle, c.colour, static_cast<std::uint8_t>(alpha), child.texture},
+			drawBody(out, effect, is, {c.at, c.home, c.speed, c.size, scale, c.angle, c.colour, static_cast<std::uint8_t>(alpha), child.texture, e.aslant},
 					 child.facing, child.repeats, 0);
 		}
 	};

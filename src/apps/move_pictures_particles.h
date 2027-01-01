@@ -25,6 +25,7 @@ struct ParticleAim {
 	using Vector = formats::particles::Vector;
 	std::optional<Vector> way{};			   // of the speed along the axis, as long as it is
 	std::optional<Vector> magnet{}, gather{};  // of those blocks' points, from the emitter's place; nothing without them
+	bool aslant = false;					   // seen from the side and from above, not from the front
 };
 
 class ParticlePlay {
@@ -54,6 +55,7 @@ public:
 		EmitterPath path{};  // its place from now on, a step each
 		std::int32_t walked = 0;  // steps along it; under 0 until the first is shown
 		std::optional<Vector> way{}, magnet{}, gather{};  // ParticleAim's
+		bool aslant = false;
 		std::uint32_t count = 0, waits = 0;
 		Fx rest = 0;     // of a particle, kept for the next burst
 		std::deque<Particle> particles;  // the newest first

@@ -2,6 +2,7 @@
 // read from the game's memory.
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <string_view>
@@ -167,6 +168,65 @@ void travels() {
 	PT_CHECK(!path({25, 1, 2}));
 }
 
+// Where the one dot of a still effect is drawn: its middle, in dots.
+std::array<double, 2> drawnAt(const formats::particles::Emitter &e, const apps::ParticleAim &aim, apps::ParticlePlay::Vector place) {
+	const formats::particles::Effect effect{{e}, {{{1, 1, {255, 255, 255, 255}}, {}}}};
+	apps::ParticlePlay play(effect);
+	play.start(0, place, aim);
+	for (int k = 0; k < 4; ++k) {
+		play.step();
+	}
+	formats::Image out{256, 192, std::vector<std::uint8_t>(std::size_t{256} * 192 * 4)};
+	apps::drawParticles(out, play);
+	double x = 0, y = 0, n = 0;
+	for (std::size_t k = 0; k < out.rgba.size() / 4; ++k) {
+		if (out.rgba[4 * k + 3] != 0) {
+			x += static_cast<double>(k % 256) + 0.5;
+			y += static_cast<double>(k / 256) + 0.5;
+			++n;
+		}
+	}
+	return {x / n, y / n};
+}
+
+formats::particles::Emitter stillDot() {
+	formats::particles::Emitter e;
+	e.burst = formats::particles::kOne;
+	e.emits = 1;
+	e.life = 20;
+	e.size = 4 * 172;
+	e.widthRatio = formats::particles::kOne;
+	e.colour = 0x7FFF;
+	e.alpha = 31;
+	return e;
+}
+
+// The slant view of 109: a dot at these distances from its emitter, and where the game showed the dot's middle.
+void slant() {
+	struct Seen {
+		apps::ParticlePlay::Vector off;
+		double x, y;
+	};
+	constexpr std::array<Seen, 7> kSeen{{{{0, 0, 0}, 106, 137}, {{8000, 0, 0}, 139, 114}, {{16000, 0, 0}, 172, 90},
+										 {{0, 8000, 0}, 106, 104}, {{0, 0, 8000}, 72.5, 114}, {{0, 0, 16000}, 40, 90},
+										 {{8000, 4000, 6000}, 114, 80}}};
+	for (const Seen &seen : kSeen) {
+		const auto at = drawnAt(stillDot(), {.aslant = true}, {-6568 + seen.off[0], -4000 + seen.off[1], 64 + seen.off[2]});
+		PT_CHECK(std::abs(at[0] - seen.x) <= 1 && std::abs(at[1] - seen.y) <= 1);
+	}
+}
+
+// A square whose middle is moved down its own height, turned by a quarter: it goes to the side.
+void movedMiddle() {
+	formats::particles::Emitter e = stillDot();
+	e.middle = {0, -formats::particles::kOne};
+	const auto upright = drawnAt(e, {}, {0, 0, 0});
+	PT_CHECK(std::abs(upright[0] - 128) < 0.1 && std::abs(upright[1] - 100) < 0.1);
+	e.firstAngle = 0xC000;
+	const auto turned = drawnAt(e, {}, {0, 0, 0});
+	PT_CHECK(std::abs(turned[0] - 124) < 0.6 && std::abs(turned[1] - 96) < 0.6);
+}
+
 }  // namespace
 
 int main() {
@@ -174,5 +234,7 @@ int main() {
 	tilts();
 	quakes();
 	travels();
+	slant();
+	movedMiddle();
 	return test::finish("move_pictures_motion_test");
 }
