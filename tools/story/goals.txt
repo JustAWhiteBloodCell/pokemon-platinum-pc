@@ -549,3 +549,92 @@ goal flag 318  # the commander in the lake's cavern
 	to 314
 	to 316
 	talk 1
+
+stretch  # Lake Verity and its cavern
+goal  # out of Lake Valor to Veilstone City
+	to 314
+	to 336
+	to 132
+	to 134
+	at 8 6 u
+	press
+goal
+	to 132
+	to 149
+	to 382
+	to 362
+	to 433
+	to 356
+	to 86
+	to 101
+	at 8 6 u
+	press
+goal
+	nurse 101 8 6 u
+	way 86 101
+	grass 354 435 725 u
+	to 86
+	to 354
+	to 207
+	to 353
+	to 45  # down Route 207's slope
+	to 258
+	to 344
+	to 3
+	to 6
+	at 8 6 u
+	press
+goal flag 666  # the commander at Lake Verity
+	nurse 6 8 6 u
+	grass 346 182 689 u
+	to 3
+	to 343
+	to 418
+	to 342
+	to 334
+	to 312
+	talk 7
+
+stretch  # Mt. Coronet's north side, Routes 216 and 217, Snowpoint City
+goal  # to Eterna City
+	nurse 420 8 6 u
+	heal
+	to 334
+	to 342
+	to 418
+	to 343
+	to 3
+	to 346
+	to 347
+	to 349
+	to 65
+	to 69
+	at 8 6 u
+	press
+goal  # Strength, for Mt. Coronet's boulders
+	nurse 69 8 6 u
+	grass 365 356 529 u
+	teach 423 0 3
+goal  # one goal to the next nurse: a lost battle starts again in Eterna City, and the boulders are back in place
+	to 365
+	to 218
+	at 17 39 r  # the boulder of the lower hall
+	press
+	at 17 39 r
+	at 18 39 r
+	at 29 31 u  # the one in the passage
+	at 29 30 u
+	at 29 29 u
+	to 219
+	to 217
+	to 383
+	to 384  # the lodge's owner lets the party rest
+	at 3 6 u
+	press
+	to 383
+	to 385
+	to 340
+	to 165
+	to 168
+	at 8 6 u
+	press
