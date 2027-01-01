@@ -1526,6 +1526,8 @@ In the engine (`sim::parseListed`, `FieldWorld::listed`):
   them only where a floor near that was found. 581's Cyrus at (85, 70) found none near and stood far below the player,
   so after his walk down to (85, 74) he could not be talked to; the game starts his battle there
   (`tools/harness/distortion_581.py`).
+- A listed person stands at the record's height, whatever floor is there. Until 2027-01-01 the engine put them on the
+  nearest floor: in 579 the zone below's people stood on 579's own, and A on them ended in an error.
 
 ## Hidden people
 

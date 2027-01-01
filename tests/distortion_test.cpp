@@ -665,6 +665,23 @@ void playersRom() {
 		if (people) {
 			const auto p = std::ranges::find(*people, std::uint16_t{0x80}, &Person::id);
 			PT_CHECK(p != people->end() && p->x == 75 - 57 && p->z == 68 - 34);
+			// Each stands at its record's height; zone 580's, put up here too, are far below 579's floor, where the
+			// player cannot talk to them.
+			const auto records = world.listed(579);
+			const auto origin = tables->zones.at(579).origin;
+			int below = 0;
+			for (const Person &q : *people) {
+				if (!records || q.index < kFirstListedIndex) {
+					continue;
+				}
+				const ListedRecord &r = records->at(q.index - std::size_t{kFirstListedIndex});
+				PT_CHECK(q.y == (r.person.height - origin.y) * FieldWorld::kTileUnits);
+				if (r.zone == 580) {
+					++below;
+					PT_CHECK(q.y < 0);
+				}
+			}
+			PT_CHECK(below > 0);
 		}
 		// 581's Cyrus (0x81 while 0x4055 is at most 8) at (85, 70), height 65 of the shared space: a tile over the
 		// zone's 64, as the player's ground (tools/harness/distortion_581.py talks to him there).
