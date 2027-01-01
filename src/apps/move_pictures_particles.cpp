@@ -129,8 +129,8 @@ std::size_t ParticlePlay::alive() const {
 void ParticlePlay::bear(Emitter &e) {
 	using particles::Shape;
 	const particles::Emitter &is = *e.is;
-	// A script's way turns the speed only: the shape keeps to the file's axis.
-	const Vector axis = axisOf(is), way = e.way.value_or(axis);
+	// The speed goes along the script's way or the file's own vector, whatever axis the shape stands on.
+	const Vector axis = axisOf(is), way = e.way ? *e.way : unit(is.ownAxis);
 	const Vector across = unit(cross(axis, std::abs(axis[1]) < kOne ? Vector{0, kOne, 0} : Vector{kOne, 0, 0}));
 	const Vector up = cross(axis, across);
 	const auto random = [&] { return unit({dice_.either(kOne), dice_.either(kOne), dice_.either(kOne)}); };

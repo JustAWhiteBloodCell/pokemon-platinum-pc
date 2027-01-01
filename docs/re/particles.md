@@ -42,9 +42,9 @@ The emitters follow, then the textures. Neither has a table of offsets.
 | 4, 8, 12 | s32 fx | Its offset from the place it is given |
 | 16 | s32 fx | Particles a burst |
 | 20, 24 | fx | Radius; length, of the tubes |
-| 28 | 3 x s16 fx | Its axis, for axis 3 |
+| 28 | 3 x s16 fx | The way its second speed goes, and the shape's axis for axis 3 |
 | 34 | u16 | Colour |
-| 36, 40 | fx | First speed away from the middle; along the axis |
+| 36, 40 | fx | First speed away from the middle; along the vector at 28 |
 | 44 | fx | Size |
 | 48 | s16 fx | Width over height |
 | 50 | u16 | Steps before it starts |
@@ -66,7 +66,7 @@ The emitters follow, then the textures. Neither has a table of offsets.
 |---|---|
 | 0-3 | Shape, below |
 | 4-5 | Drawn 0 facing the viewer, 1 along its way, 2 as a flat piece in space, 3 both |
-| 6-7 | Axis: 0 z, 1 y, 2 x, 3 the vector at 28 |
+| 6-7 | The shape's axis: 0 z, 1 y, 2 x, 3 the vector at 28 |
 | 8-11, 16, 24-29 | The blocks it has |
 | 12, 13 | Turning speed on; a random first angle |
 | 14 | Ends by itself |
@@ -222,7 +222,7 @@ One every 2 frames (`confirmed`: Ember's particles in memory). The rest is `like
 | When | On each step of the emitter's count the burst step divides, while the count is under its emitting steps |
 | How many | The whole part of the burst; the rest is kept for the next |
 | Room | 200 particles and 20 emitters a slot |
-| Speed | Direction from the middle x (36) + axis x (40); from the middle itself a random direction, which on a tube is across its axis (`confirmed`, Ember) |
+| Speed | Direction from the middle x (36) + the vector at 28 x (40), or DIRECTION's in its place; from the middle itself a random direction, which on a tube is across its axis (`confirmed`, Ember) |
 | Child | It takes its first step in the step it is born in: one of a single step is seen at its parent only (`confirmed`, Absorb), though the emitter lasts a step longer (moves 33 and 84). F = 256 x its age before the step / life: its size is end + (4096 - end) x (255 - F) / 255, its alpha 31 x (255 - F) / 255, whole numbers, where its bits ask for them (`confirmed`, the ten ages of 117's). So one of a single step is seen whole |
 | Spread S | Size and speeds x (255 + S - 2S x r) / 256 (`confirmed` for a size with no spread: 4080 for 4096), life x (1 - S/256 x r), r new each time. A particle with no spread lives the steps at 62 (`confirmed`, Ember) |
 
@@ -232,6 +232,16 @@ One every 2 frames (`confirmed`: Ember's particles in memory). The rest is `like
 | Along its way | Its height lies along its speed on the screen, and its angle is not used |
 | Colour | The particle's x the emitter's tint x the picture's; no light; blended by the picture's alpha x its own |
 | Order | The newest first within an emitter, the last emitter started first |
+
+Evidence for the vector at 28 (`confirmed`), in Swallow's two rising emitters, each changed in memory before it starts:
+
+| Changed | The bubbles |
+|---|---|
+| Nothing: axis bits 0, the vector up | rise, from places side by side |
+| The vector, to the right | go to the right |
+| The axis bits, to 2 | rise as before, all from one column: the ring they are born on is seen from its edge |
+
+Of the moves' 1,468 emitters 692 have a speed along the vector, and in 568 of them it is not the shape's axis.
 
 The random numbers are the effects' own, at 0x021C3A38: x 0x5EEDF715 + 0x1B0CB173. They are apart from the battle's
 ([rng.md](rng.md)), so a picture may differ from the game's with no effect on play.

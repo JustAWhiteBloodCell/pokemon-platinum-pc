@@ -166,7 +166,7 @@ particles::Effect dot() {
 	e.burst = particles::kOne;
 	e.emits = 3;
 	e.life = 4;
-	e.axis = particles::Axis::Y;
+	e.ownAxis = {0, particles::kOne, 0};	// its shape's axis is z, which its speed does not go along
 	e.axisSpeed = 172;
 	e.size = 2 * 172;
 	e.widthRatio = particles::kOne;
@@ -357,7 +357,7 @@ void childOfOneStep(bool fades) {
 	particles::Effect effect = dot();
 	particles::Emitter &e = effect.emitters[0];
 	e.emits = 1;
-	e.axis = particles::Axis::X;
+	e.ownAxis = {particles::kOne, 0, 0};
 	e.axisSpeed = 20 * 172;
 	e.air = 128;
 	e.parentsHidden = true;
