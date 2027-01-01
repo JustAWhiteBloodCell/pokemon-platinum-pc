@@ -29,7 +29,7 @@ target_include_directories(pt_rom PUBLIC src)
 target_link_libraries(pt_rom PUBLIC pt_options)
 # Game formats parsed into plain values: models, texture sets, joint animation, 2D files (docs/re/models.md and beside it).
 add_library(pt_formats STATIC src/formats/model_container.cpp src/formats/model_texture.cpp src/formats/moving_texture.cpp src/formats/model.cpp
-	src/formats/model_animation.cpp src/formats/picture_keys.cpp src/formats/g2d.cpp)
+	src/formats/model_animation.cpp src/formats/picture_keys.cpp src/formats/g2d.cpp src/formats/particles.cpp)
 target_link_libraries(pt_formats PUBLIC pt_rom)
 foreach(name model texture moving_texture g2d)
 	add_executable(${name}_test tests/${name}_test.cpp)
@@ -196,6 +196,10 @@ target_link_libraries(pt_battledata PUBLIC pt_rom)
 add_executable(battledata_test tests/battledata_test.cpp)
 target_link_libraries(battledata_test PRIVATE pt_battledata pt_fs)
 add_test(NAME battledata COMMAND battledata_test)
+# The particle files' reader (docs/re/particles.md).
+add_executable(particles_test tests/particles_test.cpp)
+target_link_libraries(particles_test PRIVATE pt_formats pt_fs)
+add_test(NAME particles COMMAND particles_test)
 # The in-game trades' records and swap (docs/re/trade.md).
 # The PC's boxes and the box app's rules (docs/re/boxes.md).
 add_library(pt_boxes STATIC src/sim/boxes.cpp src/sim/boxes_items.cpp)
