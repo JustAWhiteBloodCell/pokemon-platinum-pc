@@ -198,8 +198,8 @@ One every 2 frames (`confirmed`: Ember's particles in memory). The rest is `like
 
 | Order | What |
 |---|---|
-| 1 | Its age as 0 to 255 of its life, or for a looping block of the round at 72 |
-| 2 | Size: start to middle until `in`, held until `out`, then to the end, in straight lines. Alpha: the same, times (255 - spread x a new random number each step) / 256 (`confirmed`, Jump Kick: 8, 25 and 16). Colour: start until A, to the emitter's own by B, to the end by C; without the blend bit it jumps. Picture: the first whose number x length is over the age |
+| 1 | Its age as 0 to 255 of its life: (65535 / life) x age / 256, whole numbers, at most 255 (`confirmed`, every age of the lives 19 and 28 in Absorb and Giga Drain); or for a looping block of the round at 72 |
+| 2 | Size: start to middle until `in`, held until `out`, then to the end, in straight lines; the last is end + (middle - end) x (255 - age) / (255 - `out`) (`confirmed`, the same two moves). Alpha: the same, times (255 - spread x a new random number each step) / 256 (`confirmed`, Jump Kick: 8, 25 and 16). Colour: start until A, to the emitter's own by B, to the end by C; without the blend bit it jumps. Picture: the first whose number x length is over the age |
 | 3 | The pushes, in the blocks' order, onto a sum; orbit, floor and draw together change the place itself |
 | 4 | The angle turns; speed x (384 + air) / 512, then + the sum; place + speed |
 | 5 | Its children, if it is old enough |
@@ -211,8 +211,8 @@ One every 2 frames (`confirmed`: Ember's particles in memory). The rest is `like
 | How many | The whole part of the burst; the rest is kept for the next |
 | Room | 200 particles and 20 emitters a slot |
 | Speed | Direction from the middle x (36) + axis x (40); from the middle itself a random direction, which on a tube is across its axis (`confirmed`, Ember) |
-| Child | It takes its first step in the step it is born in: one of a single step is seen at its parent only (`confirmed`, Absorb), though the emitter lasts a step longer (moves 33 and 84) |
-| Spread S | Size and speeds x (1 + S/256 - 2S/256 x r), life x (1 - S/256 x r), r new each time. A particle with no spread lives the steps at 62 (`confirmed`, Ember) |
+| Child | It takes its first step in the step it is born in: one of a single step is seen at its parent only (`confirmed`, Absorb), though the emitter lasts a step longer (moves 33 and 84). F = 256 x its age before the step / life: its size is end + (4096 - end) x (255 - F) / 255, its alpha 31 x (255 - F) / 255, whole numbers, where its bits ask for them (`confirmed`, the ten ages of 117's). So one of a single step is seen whole |
+| Spread S | Size and speeds x (255 + S - 2S x r) / 256 (`confirmed` for a size with no spread: 4080 for 4096), life x (1 - S/256 x r), r new each time. A particle with no spread lives the steps at 62 (`confirmed`, Ember) |
 
 | Drawing | |
 |---|---|

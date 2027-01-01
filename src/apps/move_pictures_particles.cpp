@@ -17,7 +17,7 @@ using Vector = particles::Vector;
 using particles::kOne;
 
 constexpr std::uint32_t kDiceTimes = 0x5EEDF715, kDicePlus = 0x1B0CB173;  // particles.md, A particle's step
-constexpr int kOldest = 255;
+constexpr int kOldest = 255, kOldestShare = 0xFFFF;	 // an age of 255, and in 256ths
 // Steps from a script's command until the game's screen shows an emitter's first particles, less the first one's.
 constexpr int kShownAfter = 2;
 constexpr std::int32_t kAirless = 384, kAirOne = 512;  // the speed x (384 + air) / 512
@@ -61,7 +61,7 @@ Fx between(Fx start, Fx middle, Fx end, int in, int out, int age) {
 	if (age < in) {
 		return start + (middle - start) * age / in;
 	}
-	return age < out || out >= kOldest ? middle : middle + (end - middle) * (age - out) / (kOldest - out);
+	return age < out || out >= kOldest ? middle : end + (middle - end) * (kOldest - age) / (kOldest - out);
 }
 
 std::uint16_t blended(std::uint16_t from, std::uint16_t to, int at, int whole) {
@@ -169,7 +169,7 @@ void ParticlePlay::bear(Emitter &e) {
 		out = out == Vector{} ? unit(at) : out;
 		out = out == Vector{} ? is.shape == Shape::OnTube ? ring(dice_.next() >> 16) : random() : out;
 		// A value times 1 + S/256 down to 1 - S/256.
-		const auto spread = [&](Fx value, int by) { return share(value, 256 + by - dice_.upTo(2 * by + 1), 256); };
+		const auto spread = [&](Fx value, int by) { return share(value, kOldest + by - dice_.upTo(2 * by + 1), 256); };
 		Particle p;
 		p.at = at;
 		p.home = sum(e.place, is.offset);
@@ -197,7 +197,7 @@ void ParticlePlay::bear(Emitter &e) {
 
 void ParticlePlay::stepParticle(Emitter &e, Particle &p) {
 	const particles::Emitter &is = *e.is;
-	const int lived = p.life > 0 ? std::min(kOldest, kOldest * p.age / p.life) : kOldest;
+	const int lived = p.life > 0 ? std::min(kOldest, kOldestShare / p.life * p.age / 256) : kOldest;
 	const int round = is.round > 0 ? (kOldest * (p.age % is.round) / is.round + p.phase) & kOldest : lived;
 	const auto ageOf = [&](bool loops) { return loops ? round : lived; };
 	if (const auto &s = is.sizes) {
@@ -460,9 +460,11 @@ void drawEmitter(formats::Image &out, const particles::Effect &effect, const Par
 		for (const ParticlePlay::Child &c : e.children) {
 			const particles::ChildBlock &child = *is.child;
 			const int life = std::max<int>(c.life, 1);
-			const Fx scale = child.resized ? kOne + (child.endSize - kOne) * std::min<int>(c.age, life) / life : kOne;
-			const int left = child.fades ? c.alpha * std::max(0, life - c.age) / life : c.alpha;
-			drawBody(out, effect, is, {c.at, c.home, c.speed, c.size, scale, c.angle, c.colour, static_cast<std::uint8_t>(left), child.texture},
+			// By its age before its last step, so one of a single step is seen whole.
+			const int left = kOldest - std::min(kOldest, 256 * std::max(c.age - 1, 0) / life);
+			const Fx scale = child.resized ? child.endSize + (kOne - child.endSize) * left / kOldest : kOne;
+			const int alpha = child.fades ? c.alpha * (kAlphaMost * left / kOldest + 1) / (kAlphaMost + 1) : c.alpha;
+			drawBody(out, effect, is, {c.at, c.home, c.speed, c.size, scale, c.angle, c.colour, static_cast<std::uint8_t>(alpha), child.texture},
 					 child.facing, child.repeats, 0);
 		}
 	};

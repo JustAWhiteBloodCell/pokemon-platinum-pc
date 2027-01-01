@@ -287,7 +287,7 @@ void points() {
 }
 
 // A child that lives one step is drawn at its parent, never where the parent was.
-void childOfOneStep() {
+void childOfOneStep(bool fades) {
 	particles::Effect effect = dot();
 	particles::Emitter &e = effect.emitters[0];
 	e.emits = 1;
@@ -298,6 +298,7 @@ void childOfOneStep() {
 	particles::ChildBlock child;
 	child.life = child.count = child.every = 1;
 	child.size = 63;
+	child.fades = fades;  // whole in its one step all the same
 	e.child = child;
 	apps::ParticlePlay play(effect);
 	play.start(0, {});
@@ -317,6 +318,41 @@ void childOfOneStep() {
 		PT_CHECK(right - left < 10);  // one, as its parent goes 20 dots a step
 	}
 	PT_CHECK(seen);
+}
+
+// A child of ten steps fades as the game's did in move 117.
+void childFades() {
+	constexpr std::array<int, 10> kAlphas{31, 27, 24, 21, 18, 15, 12, 9, 6, 3};	 // in the game's memory, by step, of 31
+	particles::Effect effect = dot();
+	particles::Emitter &e = effect.emitters[0];
+	e.emits = e.life = 1;
+	e.parentsHidden = e.endsItself = true;
+	particles::ChildBlock child;
+	child.life = 10;
+	child.count = 1;
+	child.every = 200;	// one child alone
+	child.size = 63;
+	child.fades = true;
+	e.child = child;
+	apps::ParticlePlay play(effect);
+	play.start(0, {});
+	std::vector<int> seen;
+	for (int k = 0; k < 16; ++k) {
+		play.step();
+		formats::Image out{256, 192, std::vector<std::uint8_t>(256 * 192 * 4)};
+		apps::drawParticles(out, play);
+		int most = 0;
+		for (std::size_t n = 0; n < out.rgba.size(); n += 4) {
+			most = std::max<int>(most, out.rgba[n]);
+		}
+		if (most > 0) {
+			seen.push_back(most);
+		}
+	}
+	PT_CHECK(seen.size() == kAlphas.size());
+	for (std::size_t k = 0; k < std::min(seen.size(), kAlphas.size()); ++k) {
+		PT_CHECK(std::abs(32 * seen[k] / seen[0] - (kAlphas[k] + 1)) <= 1);
+	}
 }
 
 void notWhole() {
@@ -453,7 +489,9 @@ int main() {
 	tables();
 	waysAndKinds();
 	points();
-	childOfOneStep();
+	childOfOneStep(false);
+	childOfOneStep(true);
+	childFades();
 	notWhole();
 	cries();
 	soundsHold();
