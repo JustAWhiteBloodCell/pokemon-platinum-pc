@@ -568,6 +568,14 @@ CASES.update({
 	   for i, (name, extra) in enumerate((("fire", {}), ("normal", {(1, TYPES): bytes([0, 0])}))) for k in range(5)},
 })
 
+# A status move of a type the player is four times weak to (battle.md, Flag 1's type reading), beside Tackle: Hail, Sandstorm, Stealth Rock,
+# Sunny Day, Rain Dance and Aqua Ring.
+FOUR_TIMES = {"hail": (258, (12, 4)), "sand": (201, (10, 2)), "rocks": (446, (10, 2)), "sun": (241, (12, 6)), "rain": (240, (4, 5)), "ring": (392, (4, 5))}
+CASES.update({f"weakto-{name}-{flags}-{k}": Case(
+	TRAINER, (0x60000000 + 0x1D2E3F5 * k + 0x51F2B3 * i + flags * 0x10000) & 0xFFFFFFFF, None, 4,
+	{**LONG, (0, TYPES): bytes(types), (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([20, 35])}, flags=flags)
+	for i, (name, (move, types)) in enumerate(FOUR_TIMES.items()) for flags in (0x03, 0x07) for k in range(4)})
+
 # The guess with Captivate (445) and Attract (213) by a female foe under flags 0x01, at the player made a species of two abilities (battle.md,
 # The AI's ability guess): Swinub (Oblivious), Tentacool (Clear Body), Glameow (neither); with Mold Breaker; and by a male foe.
 LOVED = {"swinub": 220, "tentacool": 72, "glameow": 431}

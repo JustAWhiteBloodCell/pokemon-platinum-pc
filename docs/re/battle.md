@@ -1306,7 +1306,10 @@ the reading, 90 of 99.
 The case names and their flags are in `battle_cases_ai.py` (read) and `battle_cases_abilities.py` (adapt).
 
 A status move that reads four times takes the same draw. The draw is `confirmed` by the `veilstone` cases of
-`battle_doubles.py`: without it 21 turns fewer replay the same. Its +2 is `likely`: with 0 there, the same turns replay.
+`battle_doubles.py`: without it 21 turns fewer replay the same. Hail, Sandstorm,
+Stealth Rock, Sunny Day, Rain Dance and Aqua Ring take it too: `confirmed` by `battle_turns.py`'s weakto cases, each beside Tackle under flags
+0x03 and 0x07 at a player four times weak to its type: 47 cases, 188 of 188
+turns the same; without the draw all 47 cases differ, and with 0 in place of its +2, 29.
 
 Flag 2's high-critical block reads the chart alone: with the boosted reading, the same-type neutral Slash differs
 (the game drew as for 40).

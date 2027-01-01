@@ -224,14 +224,6 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	if (self.ability == Ability::Scrappy && ghostly(target)) {
 		return fail("battle: the trainer AI with Scrappy at a Ghost is not measured");
 	}
-	// Flag 1 at a target four times weak to the move's type (battle.md: Sandstorm; Sunny Day).
-	const bool typedStatus = weatherSetBy(m.effect) != Weather::None || m.effect == Effect::StealthRock ||
-	                         m.effect == Effect::AquaRing;
-	if (typedStatus && aiFlag::has(flags, aiFlag::Bit::Attack) &&
-	    typeScore(m.type, target.types, data.types, kNeutralScore) == kFourTimesScore) {
-		return fail("battle: trainer AI flag 1 with a typed status move at a target four times weak to its "
-		            "type is not measured");
-	}
 	// The weather moves' flags have terms for the AI's own abilities that work in the weather; flag 0 skips
 	// its tests for some (battle-moves.md, Sunny Day; Rain Dance and Hail).
 	// Flag 0 alone with Rain Dance by a Swift Swim holder is measured (battle-moves.md, Rain Dance and Hail).

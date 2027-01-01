@@ -236,6 +236,11 @@ void aiFourTimesStatus() {
 	const auto [four4, fourDraws] = chosen({raw(Type::Grass), raw(Type::Bug)});
 	PT_CHECK(twice > 60 && twice < 140 && four4 > twice + 30 && four4 < 200);
 	PT_CHECK(fourDraws == twiceDraws + 1);
+	// A weather move too.
+	d.moves[kStatusMove] = mv(raw(Effect::SunnyDay), raw(MoveKind::Status), 0, raw(Target::Field));
+	d.moves[kStatusMove].type = raw(Type::Fire);
+	const int sunTwice = chosen({raw(Type::Grass), raw(Type::Grass)}).second, sunFour = chosen({raw(Type::Grass), raw(Type::Bug)}).second;
+	PT_CHECK(sunFour == sunTwice + 1);
 }
 
 // Flag 2 at an infatuated target: scored as at any other but for the effects that read it (battle.md, Infatuation).

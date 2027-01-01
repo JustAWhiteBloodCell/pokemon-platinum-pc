@@ -257,7 +257,7 @@ The AI:
 | Flag or step | Term |
 |---|---|
 | flag 0 | -8 with sand already up, Cloud Nine or not |
-| flag 1 | no change; at a target four times weak to Rock it is refused (a draw there is a `guess`) |
+| flag 1 | no change, but at a target four times weak to Rock the draw of [Flag 1's type reading](battle.md#flag-1s-type-reading) |
 | flags 2 and 3 | no change |
 | flag 7 | +2 when the AI is a Rock type or has Sand Veil, and +2 more when its partner is; Ground, Steel and Sand Stream count for nothing. A partner that has fallen counts by its type still (`confirmed`) and by Sand Veil (`likely`) |
 | a special move's estimate at a Rock target in sand | reads the rise (`likely`; battle-moves-2.md, Flower Gift) |
@@ -333,7 +333,7 @@ The AI:
 | Flag or step | Term |
 |---|---|
 | flag 0 | -8 with sun already up, Cloud Nine or not; before it, -10 at a target with Hydration and a status (`likely`: no record has Hydration). With the AI's own ability Flower Gift, Leaf Guard or Solar Power the game skips to the sun test, which the engine refuses. Its ability loads are Hydration's |
-| flag 1 | no change; at a target four times weak to Fire it is refused (a draw there is a `guess`) |
+| flag 1 | no change, but at a target four times weak to Fire the draw of [Flag 1's type reading](battle.md#flag-1s-type-reading) |
 | flag 2 | -1 below 40% HP, else +1 with hail, rain or sand up, else terms for Flower Gift and Leaf Guard, which are refused; no draw (`likely`: no record turns on it) |
 | flag 3 | no change |
 | flag 7 | terms only for an AI or partner with Leaf Guard, Flower Gift, Dry Skin or Solar Power, which are refused. A fallen partner with none gives nothing |
@@ -397,7 +397,7 @@ The AI (`likely` where marked):
 | flag 0, Rain Dance | -8 at a target with Hydration and a status (`likely`: no record has Hydration), else -8 with rain up. With the AI's own Swift Swim or Hydration, it skips to the rain test: no Hydration test and no load of the target's ability (`~/pt-explainer/out/flag2-batch-247.txt`). Otherwise it loads Hydration |
 | flag 0, Hail | -8 with hail up, else -8 at a target with Ice Body (0 when the AI has it too; `likely`). It loads Ice Body when hail is not up |
 | flag 0, other own abilities | with another of the AI's own abilities that work in the weather the move is refused, as is Swift Swim's under other flags |
-| flag 1 | no change; at a target four times weak to Water or Ice it is refused (a draw there is a `guess`) |
+| flag 1 | no change, but at a target four times weak to Water or Ice the draw of [Flag 1's type reading](battle.md#flag-1s-type-reading) |
 | flag 2 | -1 below 40% HP, else +1 with another weather up, Hail +2 more when the AI knows Blizzard; else 0. No draw (`likely`) |
 | flag 3 | no change |
 | flag 7 | Rain Dance has terms only for Hydration and Dry Skin, which are refused; Hail gives +2 for the AI and +2 for its partner that knows Blizzard (`likely`). A fallen partner's Blizzard gives nothing (`confirmed`) |
@@ -672,7 +672,7 @@ The AI:
 | Flag | Score |
 |---|---|
 | 0 | -10 with rocks already on the target's side, or with no member there left to come in |
-| 1 | no change; at a target four times weak to Rock it is refused (a draw there is a `guess`) |
+| 1 | no change, but at a target four times weak to Rock the draw of [Flag 1's type reading](battle.md#flag-1s-type-reading) |
 | 2 | a draw at 128 for +1, and after a pass, when the AI knows Roar or Whirlwind, a draw at 64 for +1 (`likely`: no record reaches it) |
 | 3 and 7 | no change |
 

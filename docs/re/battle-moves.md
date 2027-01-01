@@ -624,7 +624,7 @@ same.
 | Flags | Rule | Confidence | Evidence |
 |---|---|---|---|
 | 0 | loads the target's ability once (as Mud Sport); -10 while its own battler carries the bit (its own ring is on) | | aqua cases |
-| 1 | draws only at a target four times weak to Water, which the engine refuses | | |
+| 1 | draws only at a target four times weak to Water (battle.md, Flag 1's type reading) | | |
 | 2 | at its own HP 30% or more, a draw for +1 at 128 (on a draw of 128 or more); below, nothing | `likely` (`~/pt-explainer/out/effect-251.txt`, `~/pt-explainer/out/route221-251-45-179-wish.txt`); `confirmed` for flag 2 | r221-aquaring cases |
 | 3 and 7 | nothing | | |
 
