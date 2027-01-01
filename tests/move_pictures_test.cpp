@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <format>
 #include <fstream>
+#include <limits>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -54,7 +55,64 @@ void slides() {
 
 	MovePictures foe(script, {}, {.attacker = 1, .target = 0});
 	frames(foe, 6 * kTick);
-	PT_CHECK(foe.moved(1) == (std::array{-14, -8}));
+	PT_CHECK(foe.moved(1) == (std::array{-14, 8}));
+}
+
+// A cry's waits by its length: most species' first is cut off, a short one's is not, the second plays out (the ten species
+// measured are in move-pictures.md, Cries).
+void cries() {
+	constexpr double kShort = 14.6, kLong = 63.2;
+	PT_CHECK(apps::cryHold(kShort, 9) == 18 && apps::cryHold(kShort, 10) == 20);
+	PT_CHECK(apps::cryHold(kLong, 9) == 28 && apps::cryHold(kLong, 10) == 70 && apps::cryHold(0, 10) == 28);
+	const std::vector<Step> script{{65, {9, 0, 100}}, {66, {0}}, {65, {10, 0, 100}}, {0, {5}}, {66, {0}}, {4, {}}};
+	PT_CHECK(MovePictures::whole(script));
+	MovePictures p(script, {}, {.cryFrames = kLong});
+	int count = 0;
+	for (; !p.ended() && count < kLongest; ++count) {
+		p.frame();
+	}
+	PT_CHECK(count > 28 + 70 - kTick && count <= 28 + 70 + kTick);  // the wait of 14 frames is within the cry
+}
+
+// The script's end waits for its last sound, but not for ever.
+void soundsHold() {
+	const auto endOf = [](std::vector<Step> script, double frames) {
+		script.push_back({4, {}});
+		MovePictures p(std::move(script), {}, {.sounds = [frames](std::uint16_t) { return frames; }});
+		int count = 0;
+		for (; !p.ended() && count < kLongest; ++count) {
+			p.frame();
+		}
+		return count;
+	};
+	const int silent = endOf({}, 60);
+	PT_CHECK(silent <= kTick);
+	PT_CHECK(endOf({{22, {1930, -117}}}, 60) - silent == 60 && endOf({{5, {1930}}}, 0) == silent);
+	PT_CHECK(endOf({{26, {1930, 0, 9}}}, 60) - silent == 60 + 10 * kTick);
+	PT_CHECK(endOf({{25, {1930, 0, 4, 3}}}, 60) - silent == 60 + 11 * kTick);
+	PT_CHECK(endOf({{5, {1930}}}, std::numeric_limits<double>::infinity()) - silent == 90);
+}
+
+// The boxes go 2 frames into the lead and are back 8 after the end; a move that keeps them never loses them.
+void hpBoxes() {
+	const std::vector<Step> script{{0, {1}}, {4, {}}};
+	MovePictures p(script, {}, {.lead = 10, .keepsHpBoxes = false});
+	p.frame();
+	PT_CHECK(!p.hidesHpBoxes());
+	p.frame();
+	PT_CHECK(p.hidesHpBoxes());
+	int count = 2;
+	for (; !p.ended() && count < kLongest; ++count) {
+		p.frame();
+	}
+	PT_CHECK(count > 10 && p.hidesHpBoxes());
+	frames(p, 7);
+	PT_CHECK(p.hidesHpBoxes());
+	p.frame();
+	PT_CHECK(!p.hidesHpBoxes());
+	MovePictures kept(script, {}, {});
+	frames(kept, 4);
+	PT_CHECK(!kept.hidesHpBoxes());
 }
 
 void shakesAndTints() {
@@ -131,6 +189,40 @@ void notWhole() {
 	PT_CHECK(!MovePictures::whole(std::vector<Step>{{45, {57, 1, 4}}, {4, {}}}));
 	PT_CHECK(!MovePictures::whole(std::vector<Step>{{46, {0, 0, 17}}, {4, {}}}));					  // no block
 	PT_CHECK(!MovePictures::whole(std::vector<Step>{{46, {0, 0, 17}}, {55, {6, 0, 2, 2, 1, 0, 0}}}));  // a direction
+}
+
+// The scripts are the ROM's: numbers at the ends of a word must not be calculated with.
+void extremes() {
+	constexpr std::array<std::int32_t, 4> kExtremes{std::numeric_limits<std::int32_t>::min(), std::numeric_limits<std::int32_t>::max(),
+													-1025, 1025};
+	const std::vector<std::pair<Step, std::vector<std::size_t>>> numbers{
+		{{0, {5}}, {0}},
+		{{45, {36, 5, 1, 0, 1, 2, 264}}, {2, 3, 4, 5}},
+		{{45, {57, 4, 4, 14, -8, 258}}, {2, 3, 4}},
+		{{45, {34, 6, 8, 0, 1, 31, 10, 0}}, {3, 4, 6, 7}},
+		{{45, {33, 5, 0, 1, 0, 12, 0}}, {3, 4, 5}},
+	};
+	for (const auto &[step, places] : numbers) {
+		PT_CHECK(MovePictures::whole(std::vector<Step>{step, {4, {}}}));
+		for (const std::size_t n : places) {
+			for (const std::int32_t extreme : kExtremes) {
+				Step changed = step;
+				changed.operands[n] = extreme;
+				PT_CHECK(!MovePictures::whole(std::vector<Step>{changed, {4, {}}}));
+			}
+			for (const std::int32_t most : {-1024, 1024}) {	 // the last that are taken play without an overflow
+				Step changed = step;
+				changed.operands[n] = most;
+				MovePictures p({changed, {1, {}}, {4, {}}}, {}, {});
+				frames(p, kLongest);
+			}
+		}
+	}
+	const auto at = [](std::int32_t x) { return std::vector<Step>{{46, {0, 0, 17}}, {55, {6, 0, 2, 5, 0, 0, 0}}, {55, {4, 0, x, 0, 0}}}; };
+	PT_CHECK(MovePictures::whole(at(27520)) && MovePictures::whole(at(-0x8000)));
+	PT_CHECK(!MovePictures::whole(at(0x8001)) && !MovePictures::whole(at(kExtremes[0])) && !MovePictures::whole(at(kExtremes[1])));
+	// A colour or the Pokémon's bits are never calculated with.
+	PT_CHECK(MovePictures::whole(std::vector<Step>{{45, {34, 6, -1, 0, 1, -1, 10, 0}}, {4, {}}}));
 }
 
 void keep(const std::string &folder, std::size_t move, int frame, const MovePictures &p) {
@@ -220,6 +312,10 @@ int main() {
 	shakesAndTints();
 	emitters();
 	notWhole();
+	cries();
+	soundsHold();
+	hpBoxes();
+	extremes();
 	playersRom();
 	return test::finish("move_pictures_test");
 }

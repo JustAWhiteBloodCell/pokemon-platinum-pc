@@ -132,7 +132,7 @@ dot. They are all but one: a file of `frontier_particle.narc` has kind 2, 2 bits
 | x / 172 dots right of the screen's middle (128, 96), y / 172 up | `confirmed` | `move_pictures.py`: one dot at two places |
 | z changes neither the place nor the size | `confirmed` | the same, 10,496 units apart |
 | The place of a battler: the table at 0x0223A260, 8 battlers by 12 kinds by 2 columns of x, y, z. A move's emitters use kind 0 of the second column: (-10240, -6400, 64) for the player's and (10240, 3072, -5248) for the foe's in a single battle | `confirmed` | the emitters' places in memory, in Tackle, Scratch, Ember, Growl and Leer |
-| In a double battle (-15360, -6272), (13568, 2944), (-7552, -6912) and (6912, 4096) for battlers 0 to 3 | `likely` | the table's rows; not run |
+| In a double battle (-15360, -6272), (13568, 2944), (-7552, -6912) and (6912, 4096) for battlers 0 to 3 | `confirmed` for 3, `likely` for the rest | pictures of Tackle and Ember on battler 3; the table's rows |
 
 ## A particle's step
 

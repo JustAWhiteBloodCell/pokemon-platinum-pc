@@ -73,6 +73,9 @@ struct Pacing {
 	std::uint32_t trainerSlide = 26;  // a trainer's way in or out, 5 pixels every second frame
 	std::uint32_t sendOut = 173; // the player's Pokémon coming out, after its line
 	std::uint32_t expStep = 1;   // the EXP bar moves one pixel
+	// For a move's animation, which waits for them: the frames of each sound, and of each cry by its number
+	// (formats::sound::cryNumber); may be none.
+	SoundFrames soundFrames{}, cryFrames{};
 	std::vector<assets::CryDelay> cryDelays{};  // by species; one that is not there cries at once and moves as most do
 };
 

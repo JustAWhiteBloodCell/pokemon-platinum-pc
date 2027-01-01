@@ -44,10 +44,37 @@ Frames from the script's tick that starts it. `confirmed` on the moves named, a 
 | A Pokémon's colour to S and back, with no hold | 8, S for 6 frames | 4 S + 12 | Ember, 123 |
 | The background's colour, N steps | not measured; drawn from 2 | 2 N + 2 | Leer, 84 |
 | Emitter | 6 | when its last particle is gone, 6 frames before the screen shows it so | Tackle, Ember, 84 |
-| The script's end | | the hit 13 frames later after Tackle, 11 after Ember; the engine waits 12 | |
+| The script's end | | once its last sound is over, at most 90 frames (`likely`); the hit 13 frames later after Tackle, 11 after Ember; the engine waits 12 | Leer: its sound starts at 60 and lasts 60, its end is at 122 |
+| The HP boxes | gone 2 after the script's first command, 10 before its first picture | back 8 after its end | Leer, 84, 97, 123; Tackle with the bit turned |
+
+**The HP boxes** go only for a move without bit 0x40 in its flags: 348 of the 467 ([moves.md](../re/moves.md)). The
+engine hides them for the moves drawn whole.
 
 `tools/harness/move_pictures.py` times the scripts of Tackle, Leer, Ember, 84 and 123 by the words the game fetches,
 and `move_pictures_test` ends each on the same frame. The first frames were read from pictures of every second frame.
+
+## Cries
+
+A script that plays its user's cry (65) and waits for it (66: Growl) waits by the species. `confirmed` by one harness
+run of Growl with the player's species rewritten, ten species:
+
+| Cry | Waits, from its start |
+|---|---|
+| The first, mode 9 | The cry's wave, and about 3 frames more, in steps of 2; at most 28 |
+| The second, mode 10 | The wave at that mode's lower pitch, and about 3 frames more, in steps of 2 |
+
+| Species | 387 | 396 | 25 | 74 | 129 | 143 | 265 | 403 | 54 | 399 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Wave, frames | 31.5 | 63.2 | 46.9 | 66.8 | 53.6 | 14.6 | 24.7 | 42.6 | 37.0 | 46.9 |
+| First wait | 28 | 28 | 28 | 28 | 28 | 18 | 28 | 28 | 28 | 28 |
+| Second wait | 36 | 70 | 52 | 74 | 60 | 20 | 30 | 48 | 44 | 52 |
+
+`apps::cryHold` gives these from the ROM's waves, but 42 for 54's second.
+
+## Limits
+
+A script is the ROM's, so its numbers are not trusted: a number of a task or a wait past 1,024 either way, or an offset
+past 0x8000, makes the move not whole. The game's own reach 160, 96 and 27,520.
 
 ## Against the game
 
@@ -58,11 +85,15 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | Tackle | The lunge within a dot and the shake, each on its frame; the burst's place, colours and frames | Which way the sparks fly: random |
 | Scratch | The shake, on its frame | |
 | Ember | The flame, the red on the target on its frame | The last small flames are a little brighter |
-| Growl | The shake's shape | It comes 6 frames late: the cry's second wait is 22 frames in the game and 28 here |
-| Leer | The script's end | Its pictures are not compared |
+| Growl | The shake's shape | |
+| Leer | The dark, the light's place, the HP boxes, the sound at 60 and the end | |
+| A wild Starly's Tackle | The lunge, down and to the left, and the burst | The sparks |
+| In a double battle, Tackle by battler 2 and Ember by battler 0, both on battler 3 | The lunge, the burst, the flame and the red | The sparks; the foes are of other species |
 
-Not compared: any other move, a move by the foe, double battles (the battlers' places there are the same table's,
-`likely`).
+A slide by a foe goes the other way on both axes: Tackle's is (-14, 8), by battler 1 in a single battle and by 3 in a
+double one (`confirmed`, `move_pictures_battle_test` checks it).
+
+Not compared: any other move, and the other battlers of a double battle as targets.
 
 ## Sounds
 

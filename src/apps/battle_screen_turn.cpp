@@ -43,12 +43,12 @@ Beat beatOf(const formats::move_animation::Sound &s, std::uint16_t cries, std::u
 }  // namespace
 
 void playUsed(std::deque<Beat> &beats, Beat used, const std::vector<formats::move_animation::Sound> &sounds,
-			  std::uint16_t cries, std::uint8_t side, const std::optional<Beat> &pictures) {
+			  const Crier &cries, std::uint8_t side, const std::optional<Beat> &pictures) {
 	using Kind = formats::move_animation::SoundKind;
-	std::uint32_t now = 0, waited = 0;
+	std::uint32_t now = 0, waited = 0, cryOver = 0;
 	bool first = true;
 	if (pictures) {
-		now = used.out + kAnimationLead;
+		now = used.out;	 // the lead is the pictures' own
 		Beat shown = used;
 		shown.frames = shown.out = now;
 		beats.push_back(shown);
@@ -57,7 +57,7 @@ void playUsed(std::deque<Beat> &beats, Beat used, const std::vector<formats::mov
 	}
 	for (const formats::move_animation::Sound &s : sounds) {
 		if (s.kind == Kind::CryWait) {
-			waited += kCryWaitFrames;
+			waited += std::max(cryOver, s.frame + waited) - (s.frame + waited);
 			continue;
 		}
 		const std::uint32_t at = used.out + kAnimationLead + s.frame + waited;
@@ -70,7 +70,10 @@ void playUsed(std::deque<Beat> &beats, Beat used, const std::vector<formats::mov
 			beats.push_back(wait(at - now));
 		}
 		now = std::max(now, at);
-		beats.push_back(beatOf(s, cries, side));
+		if (s.kind == Kind::Cry) {
+			cryOver = s.frame + waited + cryHold(cries.frames, s.mode);
+		}
+		beats.push_back(beatOf(s, cries.number, side));
 	}
 	if (first) {
 		used.out = used.frames;  // the move's animation is not cut short
@@ -651,13 +654,13 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		const Beat says = usedLine(action, form);
 		const Beat used = line(screen, text, pacing, says.bank, says.entry, self,
 							   lands && !waits ? usedHold(pacing, data, action.move) : pacing.statusNoScene);
-		playUsed(screen.beats, used, lands && !waits ? heard : MoveSoundList{}, cryOf(screen.shown.battlers[self]), self,
+		playUsed(screen.beats, used, lands && !waits ? heard : MoveSoundList{}, crierOf(screen.shown.battlers[self], pacing), self,
 				 lands && !waits ? pictures : std::nullopt);
 		if (twoTurn != nullptr) {
 			playBack(screen.beats, lands && !heard.empty(), self);
 		}
 		const auto animate = [&] {
-			playUsed(screen.beats, wait(usedHold(pacing, data, action.move)), heard, cryOf(screen.shown.battlers[self]), self, pictures);
+			playUsed(screen.beats, wait(usedHold(pacing, data, action.move)), heard, crierOf(screen.shown.battlers[self], pacing), self, pictures);
 		};
 		if (numbered(action, data)) {
 			tellNumber(teller, action);

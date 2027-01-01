@@ -1,7 +1,10 @@
 #include "apps/move_pictures.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
+
+#include "apps/game_audio.h"
 
 namespace pt::apps {
 
@@ -13,21 +16,43 @@ using Vector = ParticlePlay::Vector;
 // The commands played here (move-animations.md, Commands; move-pictures.md, What a script draws).
 enum Command : std::uint32_t {
 	kWait = 0, kTaskWait = 1, kEnd = 4, kTask = 45, kEmitter = 46, kParticleWait = 50, kLoad = 51, kFree = 53, kBlock = 55,
-	kCryWait = 66,
+	kPlay = 5, kPlayPanned = 22, kPlaySwept = 24, kPlayAgain = 25, kPlayLater = 26, kCry = 65, kCryWait = 66,
 };
 // Played by the sounds' reader, or with nothing to see: the opening's copies of the Pokémon among them.
-constexpr std::array<std::uint32_t, 19> kPassed{2, 3, 5, 10, 11, 13, 15, 22, 24, 25, 26, 44, 56, 57, 58, 59, 60, 65, 71};
-constexpr std::array<std::uint32_t, 9> kPlayed{kWait, kTaskWait, kEnd, kTask, kEmitter, kParticleWait, kLoad, kFree, kCryWait};
+constexpr std::array<std::uint32_t, 18> kPassed{2, 3, 5, 10, 11, 13, 15, 22, 24, 25, 26, 44, 56, 57, 58, 59, 60, 71};
+constexpr std::array<std::uint32_t, 10> kPlayed{kWait, kTaskWait, kEnd,	kTask,	kEmitter,
+													 kParticleWait, kLoad, kFree, kCry, kCryWait};
 
 enum TaskKind : std::int32_t { kBackground = 33, kTint = 34, kShake = 36, kSlide = 57, kOpening = 78 };
-constexpr std::array<std::pair<std::int32_t, std::size_t>, 5> kTasks{
-	{{kBackground, 7}, {kTint, 8}, {kShake, 7}, {kSlide, 6}, {kOpening, 2}}};	 // and how many words each has at least
+// How many words each has at least, and which of them are calculated with.
+struct KnownTask {
+	std::int32_t kind;
+	std::size_t words;
+	std::span<const std::size_t> numbers;
+};
+constexpr std::array<std::size_t, 3> kBackgroundNumbers{3, 4, 5}, kSlideNumbers{2, 3, 4};
+constexpr std::array<std::size_t, 4> kTintNumbers{3, 4, 6, 7}, kShakeNumbers{2, 3, 4, 5};
+constexpr std::array<KnownTask, 5> kTasks{{{kBackground, 7, kBackgroundNumbers}, {kTint, 8, kTintNumbers},
+										   {kShake, 7, kShakeNumbers}, {kSlide, 6, kSlideNumbers}, {kOpening, 2, {}}}};
+
+// The scripts are the ROM's: a number further from 0 than these makes its move not whole, so none can overflow. The
+// game's own reach 160 in a task, 96 in a wait and 27520 in an offset.
+constexpr std::int32_t kMostNumber = 1024, kMostOffset = 0x8000;
+
+bool within(std::int32_t number, std::int32_t most) { return number >= -most && number <= most; }
 
 // Where an emitter stands (46's place).
 enum Place : std::int32_t { kOfFile = 0, kAttacker = 3, kTarget = 4, kByBlock = 17 };
 constexpr std::size_t kPlaceBlock = 7, kOffsetBlock = 5;  // with their counts
 
-constexpr int kCryWaitTicks = 14;  // battle-view.md: a cry as long as most
+// The HP boxes go this many frames after the first command, the lead's among them, and are back this many after the end.
+constexpr std::uint32_t kBoxesGoAfter = 2, kBoxesBackAfter = 8;
+
+// A cry's wait (move-pictures.md, Cries): past the wave's end by this much, the first mode's cut off.
+constexpr std::uint32_t kCryHold = 28;	// of most species, for a length not known
+constexpr double kCryOver = 3.0;
+constexpr std::uint32_t kLongestEnd = 90;  // frames the last command waits for a sound (move-animations.md, Flow)
+constexpr std::uint8_t kFirstCryMode = 9;
 constexpr std::uint8_t kWholeTint = 16;
 constexpr std::int32_t kTickFrames = 2;	 // of the script
 constexpr std::int32_t kPeakPasses = 2;	 // a tint keeps its strongest this long past its hold
@@ -43,7 +68,9 @@ bool knownTask(const Step &step) {
 	if (step.operands.size() < 2) {
 		return false;
 	}
-	return std::ranges::any_of(kTasks, [&](const auto &t) { return t.first == step.operands[0] && step.operands.size() >= t.second; });
+	const auto task = std::ranges::find(kTasks, step.operands[0], &KnownTask::kind);
+	return task != kTasks.end() && step.operands.size() >= task->words &&
+		   std::ranges::all_of(task->numbers, [&](std::size_t n) { return within(step.operands[n], kMostNumber); });
 }
 
 // A block after step `at`, or none; `past` blocks further on.
@@ -68,10 +95,29 @@ bool knownEmitter(std::span<const Step> script, std::size_t at) {
 	if (block == nullptr || (*block)[3] < kStartOfFile || (*block)[3] > kToPlus || (*block)[4] != 0 || (*block)[5] != 0) {
 		return false;
 	}
-	return (*block)[3] < kAtOffset || blockAfter(script, at, 1, kOffsetBlock) != nullptr;
+	if ((*block)[3] < kAtOffset) {
+		return true;
+	}
+	const auto *offset = blockAfter(script, at, 1, kOffsetBlock);
+	return offset != nullptr &&
+		   std::ranges::all_of(std::span(*offset).subspan(2, 3), [](std::int32_t n) { return within(n, kMostOffset); });
 }
 
 }  // namespace
+
+std::uint32_t cryHold(double frames, std::uint8_t mode) {
+	if (frames <= 0) {
+		return kCryHold;
+	}
+	const CryMode plays = mode < kCryModes.size() ? kCryModes[mode] : CryMode{};
+	constexpr double kOctave = 768;	 // of a mode's pitch
+	frames *= std::exp2(-plays.pitch / kOctave);
+	if (plays.cutOff != 0) {
+		frames = std::min(frames, static_cast<double>(plays.cutOff));
+	}
+	const auto hold = kTickFrames * static_cast<std::uint32_t>(std::ceil((frames + kCryOver) / kTickFrames));
+	return mode == kFirstCryMode ? std::min(hold, kCryHold) : hold;
+}
 
 std::vector<std::uint32_t> MovePictures::filesOf(std::span<const Step> script) {
 	std::vector<std::uint32_t> out;
@@ -88,6 +134,12 @@ bool MovePictures::whole(std::span<const Step> script) {
 		const Step &step = script[n];
 		if (step.command == kBlock || std::ranges::contains(kPassed, step.command)) {
 			continue;
+		}
+		if (step.command == kCry && step.operands.empty()) {
+			return false;
+		}
+		if (step.command == kWait && (step.operands.empty() || !within(step.operands[0], kMostNumber))) {
+			return false;
 		}
 		if (!std::ranges::contains(kPlayed, step.command) || (step.command == kTask && !knownTask(step)) ||
 			(step.command == kEmitter && !knownEmitter(script, n))) {
@@ -126,7 +178,14 @@ std::vector<formats::move_animation::PictureWait> MovePictures::waitsOf(const st
 	return out;
 }
 
+bool MovePictures::hidesHpBoxes() const {
+	return !use_.keepsHpBoxes && frames_ >= kBoxesGoAfter && (!ended_ || sinceEnd_ < kBoxesBackAfter);
+}
+
 void MovePictures::frame() {
+	if (frames_++ < use_.lead) {
+		return;
+	}
 	sinceEnd_ += ended_ ? 1 : 0;
 	if (!odd_) {
 		tick();
@@ -150,6 +209,7 @@ void MovePictures::tick() {
 	if (waits_ > 0) {
 		--waits_;
 	}
+	cryTicks_ -= cryTicks_ > 0 ? 1 : 0;
 	if (waits_ == 0) {
 		run();
 	}
@@ -175,8 +235,8 @@ void MovePictures::run() {
 		case kEmitter: startEmitter(at_); break;
 		case kTask: startTask(step.operands); break;
 		case kWait: waits_ = std::max(step.operands[0], 0) + 2; break;
-		case kCryWait: waits_ = kCryWaitTicks; break;
-		default: break;
+		case kCry: cryTicks_ = cryHold(use_.cryFrames, static_cast<std::uint8_t>(step.operands[0])) / kTickFrames; break;
+		default: startSound(step); break;
 		}
 		++at_;
 		if (waits_ > 0) {
@@ -186,9 +246,34 @@ void MovePictures::run() {
 	ended_ = true;
 }
 
+// The pans and the numbers are the sounds' reader's (soundsOf); here only when the last one is over.
+void MovePictures::startSound(const Step &step) {
+	const std::vector<std::int32_t> &o = step.operands;
+	double later = 0;
+	if (step.command == kPlayAgain && o.size() >= 4) {
+		later = (1 + (std::max(o[3], 1) - 1.0) * (o[2] + 1.0)) * kTickFrames;
+	} else if (step.command == kPlayLater && o.size() >= 3) {
+		later = (o[2] + 1.0) * kTickFrames;
+	} else if (step.command != kPlay && step.command != kPlayPanned && step.command != kPlaySwept) {
+		return;
+	}
+	if (use_.sounds && !o.empty()) {
+		soundsOver_ = std::max(soundsOver_, frames_ + later + use_.sounds(static_cast<std::uint16_t>(o[0])));
+	}
+}
+
 bool MovePictures::held(const Step &step) {
 	if (step.command == kTaskWait) {
 		return !tasks_.empty();
+	}
+	if (step.command == kCryWait) {
+		return cryTicks_ > 0;
+	}
+	if (step.command == kEnd) {
+		atEnd_ = atEnd_.value_or(frames_);
+		if (soundsOver_ > frames_ && frames_ - *atEnd_ < kLongestEnd) {
+			return true;
+		}
 	}
 	if (step.command == kParticleWait || step.command == kEnd) {
 		return std::ranges::any_of(slots_, [](const auto &s) { return s.second.plays(); }) || (step.command == kEnd && !tasks_.empty());
@@ -215,8 +300,8 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 	switch (o[0]) {
 	case kShake: tasks_.push_back(Shake{.x = o[2], .y = o[3], .gap = o[4], .times = o[5], .who = who(6)}); break;
 	case kSlide: {
-		const std::int32_t way = foes(use_.attacker) ? -1 : 1;
-		tasks_.push_back(Slide{.passes = std::max(o[2], 1), .who = who(5), .x = o[3] * way, .y = o[4], .from = slid_});
+		const std::int32_t way = foes(use_.attacker) ? -1 : 1;	// a foe goes the other way on both axes
+		tasks_.push_back(Slide{.passes = std::max(o[2], 1), .who = who(5), .x = o[3] * way, .y = o[4] * way, .from = slid_});
 		break;
 	}
 	case kTint:

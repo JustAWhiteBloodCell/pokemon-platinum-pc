@@ -118,9 +118,8 @@ constexpr std::array<std::pair<std::uint32_t, std::uint16_t>, 5> kDropSounds{
 constexpr std::uint32_t kThrowAfterLine = 8, kCaughtLineAfter = 54, kBreakToLine = 21, kBreakLeast = 72;
 
 // A move's animation (play-audio.md, Move sounds): frames from its line's letters being out to its script's time 0,
-// as Tackle's and Growl's opening commands wait; and the frames a cry wait (command 66) stands for, Starly's cry in
-// mode 9.
-constexpr std::uint32_t kAnimationLead = 10, kCryWaitFrames = 28;
+// as Tackle's and Growl's opening commands wait.
+constexpr std::uint32_t kAnimationLead = 10;
 // The frames a move's line stays after its last sound, at least: between the game's last sound and the hit there are 25
 // to 85 (a guess for the moves not run).
 constexpr std::uint32_t kAfterLastSound = 25;
@@ -236,6 +235,15 @@ inline std::int8_t panOf(std::uint8_t side) {
 
 // The number `battler` cries as (play-audio.md, Cries).
 inline std::uint16_t cryOf(const Battler &battler) { return formats::sound::cryNumber(battler.species, battler.form); }
+
+// A move's user as its animation has it cry: the number, and the frames its wave lasts, 0 for not known.
+struct Crier {
+	std::uint16_t number = 0;
+	double frames = 0;
+};
+Crier crierOf(const Battler &battler, const Pacing &pacing);
+// Sets the pacing's lengths; without them a cry holds its move as long as most do, and a sound does not.
+void readSoundFrames(Pacing &pacing, const fs::Tree &tree);
 
 // The cry of `number` (cryOf), in `mode`, from `side`'s place.
 inline Beat cry(std::uint16_t number, std::uint8_t mode, std::uint8_t side) {
@@ -466,9 +474,9 @@ bool drainFrame(std::uint32_t &hp, std::optional<std::uint64_t> &start, std::uin
 
 // The move's line `used`, split where its animation's sounds come: the line until the first, then waits between them;
 // the line stays shown through the waits. The animation starts as the line's letters are out, and with it its pictures
-// (picturesFor), if any; what follows waits for their end. Its cry is `cries`'s (cryOf).
+// (picturesFor), if any; what follows waits for their end. Its cry is `cries`'s (crierOf).
 void playUsed(std::deque<Beat> &beats, Beat used, const std::vector<formats::move_animation::Sound> &sounds,
-			  std::uint16_t cries, std::uint8_t side, const std::optional<Beat> &pictures = std::nullopt);
+			  const Crier &cries, std::uint8_t side, const std::optional<Beat> &pictures = std::nullopt);
 
 using MoveSoundList = std::vector<formats::move_animation::Sound>;
 
@@ -498,7 +506,8 @@ struct WholeScript {
 };
 std::optional<WholeScript> readWhole(rom::Bytes script, formats::move_animation::Form form, const fs::Archive &effects);
 // Starts the pictures the step asked for and steps those that play by one frame.
-void stepPictures(std::optional<Beat> &asked, std::optional<MovePictures> &moving, bool doubles, const fs::Tree &tree);
+void stepPictures(std::optional<Beat> &asked, std::optional<MovePictures> &moving, bool doubles, const fs::Tree &tree,
+				  const sim::battle::Data &data, std::span<const Battler> battlers, const Pacing &pacing);
 // Puts what they do now on the stage, which must not outlive them.
 void stageMove(BattleStage &stage, const std::optional<MovePictures> &moving);
 

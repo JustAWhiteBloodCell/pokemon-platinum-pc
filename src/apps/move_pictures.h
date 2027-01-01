@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -24,9 +25,20 @@ struct MoveTint {
 };
 
 // Who uses the move on whom, by battler: 0 and 2 the player's side, 1 and 3 the foe's.
+// Frames a script waits at a 66 from its cry's start, by the frames its wave lasts and its mode (move-pictures.md,
+// Cries); `frames` 0 for a length not known: as most do.
+[[nodiscard]] std::uint32_t cryHold(double frames, std::uint8_t mode);
+
+// Frames each of the archive's sequences lasts, 0 for one not known, and infinity for one that does not end; may be none.
+using SoundFrames = std::function<double(std::uint16_t)>;
+
 struct MoveUse {
 	std::uint8_t attacker = 0, target = 1;
 	bool doubles = false;
+	std::uint32_t lead = 0;    // frames the game's opening commands wait before the script's first picture
+	double cryFrames = 0;      // the attacker's cry's length, or 0 (cryHold)
+	SoundFrames sounds{};      // the script ends once its own are over
+	bool keepsHpBoxes = true;  // or they are gone while it plays (the move's flags, formats::move)
 };
 
 class MovePictures {
@@ -50,6 +62,8 @@ public:
 	void frame();  // one of the DS's
 	[[nodiscard]] bool ended() const { return ended_; }
 	[[nodiscard]] std::uint32_t sinceEnd() const { return sinceEnd_; }  // frames
+	[[nodiscard]] bool hidesHpBoxes() const;
+	[[nodiscard]] const MoveUse &use() const { return use_; }
 	[[nodiscard]] std::array<std::int32_t, 2> moved(std::size_t battler) const;  // dots right and down of its place
 	[[nodiscard]] MoveTint tint(std::size_t battler) const { return tints_[battler]; }
 	[[nodiscard]] MoveTint backdrop() const { return backdrop_; }
@@ -82,6 +96,7 @@ private:
 	void tick();
 	void run();  // the script's commands up to the next wait
 	bool held(const formats::move_animation::Step &step);  // whether the script waits at it
+	void startSound(const formats::move_animation::Step &step);
 	void startTask(std::span<const std::int32_t> operands);
 	void startEmitter(std::size_t at);
 	bool pass(Shake &task);
@@ -96,7 +111,10 @@ private:
 	std::size_t at_ = 0;
 	std::int32_t waits_ = 0;
 	bool odd_ = false, ended_ = false;
-	std::uint32_t sinceEnd_ = 0;
+	std::uint32_t sinceEnd_ = 0, frames_ = 0;
+	std::uint32_t cryTicks_ = 0;  // left of the cry the script waits for
+	double soundsOver_ = 0;       // the frame its last sound ends at
+	std::optional<std::uint32_t> atEnd_;  // the frame its last command was reached at
 	std::vector<Task> tasks_;
 	std::map<std::int32_t, ParticlePlay> slots_;
 	struct Freed {

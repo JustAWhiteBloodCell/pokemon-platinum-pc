@@ -1,6 +1,8 @@
 // The pictures of moves in a battle of the player's ROM (docs/design/move-pictures.md, In a battle): Turtwig uses each
-// of the first moves drawn whole on a wild Starly. They start with the move's sounds, and the hit waits for their end.
+// of the first moves drawn whole on a wild Starly, the Starly its Tackle on Turtwig, and one of two Turtwig Ember in a
+// double battle. They start with the move's sounds, and the hit waits for their end.
 // Into PT_MOVE_PICTURES, every second frame as a PPM, by frames from the move's first sound.
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -8,6 +10,8 @@
 #include <fstream>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "battle_screen.h"
 #include "rom_fixture.h"
@@ -22,8 +26,8 @@ namespace {
 constexpr std::uint16_t kTurtwig = 387, kStarly = 396;
 constexpr int kLongest = 3000;  // frames until the move is over
 
-void keep(const std::string &folder, std::uint16_t move, int frame, const render::Picture &picture) {
-	std::ofstream file(std::format("{}/b{}-{:04}.ppm", folder, move, frame), std::ios::binary);
+void keep(const std::string &folder, const std::string &name, int frame, const render::Picture &picture) {
+	std::ofstream file(std::format("{}/{}-{:04}.ppm", folder, name, frame), std::ios::binary);
 	file << "P6 256 192 255\n";
 	for (std::size_t k = 0; k < picture.rgba.size(); k += 4) {
 		file.write(reinterpret_cast<const char *>(&picture.rgba[k]), 3);
@@ -78,7 +82,7 @@ void drawnMove(const rom::Image &image, const fs::Tree &tree, render::Renderer &
 		if (began && (folder != nullptr || frame == *began + 20)) {
 			PT_CHECK(play->scene(renderer).has_value());
 			if (folder != nullptr && (frame - *began) % 2 == 0) {
-				keep(folder, move, frame - *began, play->drawn());
+				keep(folder, std::format("b{}", move), frame - *began, play->drawn());
 			}
 		}
 	}
@@ -91,6 +95,85 @@ void drawnMove(const rom::Image &image, const fs::Tree &tree, render::Renderer &
 	PT_CHECK(moved && tinted == (move == kEmber) && dark == (move == kLeer));
 }
 
+sim::battle::Battler turtwig(std::uint16_t move, std::uint16_t speed) {
+	return {.species = kTurtwig, .level = 6, .attack = 14, .defence = 13, .speed = speed, .spAttack = 11, .spDefence = 13,
+			.hp = 23, .maxHp = 23, .moves = {move, 0, 0, 0}, .pp = {35, 0, 0, 0}};
+}
+
+// The moves one battler uses in a battle's first turn, by the way it goes at the most; the pictures into the folder.
+std::array<std::int32_t, 2> farthest(const rom::Image &image, const fs::Tree &tree, render::Renderer &renderer,
+									 const script::BattleRequest &battle, std::vector<sim::battle::Battler> party,
+									 std::uint32_t seed, std::uint8_t battler, const std::string &name) {
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.party = std::move(party);
+	options.scripts.battle = battle;
+	options.playOn = true;	// past a rule that is not measured, as play goes
+	auto made = apps::Game::create(image, options);
+	auto play = apps::BattlePlay::create(image, tree);
+	std::array<std::int32_t, 2> out{};
+	PT_CHECK(made.has_value() && play.has_value());
+	if (!made || !play) {
+		return out;
+	}
+	apps::Game &g = **made;
+	g.pin({.battleSeed = seed});
+	PT_CHECK(g.step({}).has_value());
+	play->setDrain(apps::HpDrain::Game, 0);
+	const char *folder = std::getenv("PT_MOVE_PICTURES");
+	std::optional<int> began;
+	bool seen = false;	// its pictures, over or not
+	for (int frame = 0; frame < 2 * kLongest && play->active(g); ++frame) {
+		const auto menuOf = [](const auto &s) { return s && s->menu != apps::BattleMenu::None; };
+		const bool menu = !seen && (menuOf(play->screen()) || menuOf(play->doubleScreen()));
+		const auto stepped = play->step(g, menu ? press({input::Action::Confirm}) : input::Actions{});
+		if (!stepped) {
+			std::printf("battle_screen_test: %s refused: %s\n", name.c_str(), stepped.error().message.c_str());
+			break;
+		}
+		const auto *moving = play->screen() && play->screen()->moving				? &*play->screen()->moving
+							 : play->doubleScreen() && play->doubleScreen()->moving ? &*play->doubleScreen()->moving
+																					: nullptr;
+		if (moving != nullptr && moving->use().attacker == battler) {
+			began = began ? began : frame;
+			seen = true;
+			const auto at = moving->moved(battler);
+			out = std::abs(at[0]) > std::abs(out[0]) ? at : out;
+			if (folder != nullptr && (frame - *began) % 2 == 0) {
+				PT_CHECK(play->scene(renderer).has_value());
+				keep(folder, name, frame - *began, play->drawn());
+			}
+		} else if (seen) {
+			break;
+		}
+	}
+	PT_CHECK(seen);
+	play->forget();
+	return out;
+}
+
+// A foe's lunge goes down and to the left, the other way on both axes (move-pictures.md, Against the game).
+void foesMove(const rom::Image &image, const fs::Tree &tree, render::Renderer &renderer) {
+	constexpr std::uint16_t kSplash = 150, kFast = 30;
+	constexpr std::uint32_t kSeeds = 8;	 // the Starly has Growl too
+	std::array<std::int32_t, 2> went{};
+	for (std::uint32_t seed = 1; seed <= kSeeds && went[0] == 0; ++seed) {
+		went = farthest(image, tree, renderer, {.wildSpecies = kStarly, .wildLevel = 3}, {turtwig(kSplash, kFast)}, seed, 1,
+						std::format("foe{}", seed));
+	}
+	PT_CHECK(went == (std::array{-14, 8}));
+}
+
+// Fast enough to go before the trainer's, which are of level 44.
+void doublesMove(const rom::Image &image, const fs::Tree &tree, render::Renderer &renderer) {
+	constexpr std::uint16_t kEmber = 52, kTackle = 33, kTrainer = 687, kFast = 400;
+	(void)farthest(image, tree, renderer, {.enemy1 = kTrainer}, {turtwig(kEmber, kFast), turtwig(kTackle, kFast - 1)}, 1, 0, "d52");
+	PT_CHECK(farthest(image, tree, renderer, {.enemy1 = kTrainer}, {turtwig(kTackle, kFast), turtwig(kTackle, kFast - 1)}, 1, 2,
+					  "d33") == (std::array{14, -8}));
+}
+
 }  // namespace
 
 void drawnMoves(const rom::Image &image, const fs::Tree &tree, const render::Device &device) {
@@ -101,6 +184,10 @@ void drawnMoves(const rom::Image &image, const fs::Tree &tree, const render::Dev
 		if (renderer) {
 			drawnMove(image, tree, *renderer, move);
 		}
+	}
+	if (renderer) {
+		foesMove(image, tree, *renderer);
+		doublesMove(image, tree, *renderer);
 	}
 }
 

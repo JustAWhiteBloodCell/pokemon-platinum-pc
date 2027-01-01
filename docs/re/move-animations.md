@@ -66,7 +66,7 @@ command).
 | 15 | Jumps |
 | 13 A B | Goes by A or B on the form of the move: a two-turn move takes A in the turn its user goes away or charges and B in the turn it strikes, on either side |
 | 14, 64, 70, 71 and 72 | Branch on the battle (the move's kind, the battlers' sides and types) |
-| 4 | Ends the script once its objects and its sound are done, or after 90 frames |
+| 4 | Ends the script once its objects and its sound are done, or after 90 frames (`likely`; Leer ends as its sound does) |
 
 `confirmed` for 13 by `tools/harness/audio_two_turns.py`: Fly, SolarBeam, Dig, Sky Attack, Dive, Bounce and Shadow
 Force, used by the player's Pokémon and by the wild one, start the sequences of A in the first turn and those of B in

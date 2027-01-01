@@ -641,7 +641,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 			continue;
 		}
 		const auto animate = [&] {
-			playUsed(screen.beats, wait(usedHold(pacing, data, action.move)), heard, cryOf(screen.shown.battlers[self]), self,
+			playUsed(screen.beats, wait(usedHold(pacing, data, action.move)), heard, crierOf(screen.shown.battlers[self], pacing), self,
 					 picturesFor(sounds, pacing, data, action));
 		};
 		const auto factorOf = [&](const sim::battle::Action &a) {
@@ -661,7 +661,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 			const Beat says = usedLine(action, form(self));
 			const Beat used = doubleLine(screen, text, pacing, says.bank, says.entry, self,
 										 lands && !waits && !number ? usedHold(pacing, data, action.move) : pacing.statusNoScene);
-			playUsed(screen.beats, used, lands && !waits && !number ? heard : MoveSoundList{}, cryOf(screen.shown.battlers[self]), self,
+			playUsed(screen.beats, used, lands && !waits && !number ? heard : MoveSoundList{}, crierOf(screen.shown.battlers[self], pacing), self,
 					 lands && !waits && !number ? picturesFor(sounds, pacing, data, action) : std::nullopt);
 			if (twoTurn != nullptr) {
 				playBack(screen.beats, lands && !heard.empty(), self);

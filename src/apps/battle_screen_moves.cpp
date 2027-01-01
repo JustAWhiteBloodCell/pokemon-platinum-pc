@@ -1,14 +1,22 @@
+#include <limits>
 #include <memory>
 #include <utility>
 
 #include "apps/battle_screen_parts.h"
 #include "formats/move_animation.h"
 #include "formats/particles.h"
+#include "formats/sound.h"
 #include "fs/tree.h"
 
 // A move's animation in the battle screen (docs/design/move-pictures.md): read from the ROM as it starts, dropped as
 // it ends.
 namespace pt::apps::battle_parts {
+
+namespace {
+
+constexpr const char *kSoundArchive = "data/sound/pl_sound_data.sdat";
+
+}  // namespace
 
 std::optional<WholeScript> readWhole(rom::Bytes script, formats::move_animation::Form form, const fs::Archive &effects) {
 	auto steps = formats::move_animation::stepsOf(script, form);
@@ -33,7 +41,8 @@ namespace {
 constexpr std::uint32_t kAfterPictures = 12;
 
 // None for a move that is not drawn whole, or whose script can't be read: it keeps its sounds.
-std::optional<MovePictures> readPictures(const Beat &asked, bool doubles, const fs::Tree &tree) {
+std::optional<MovePictures> readPictures(const Beat &asked, bool doubles, const fs::Tree &tree, const sim::battle::Data &data,
+										 const Crier &crier, const SoundFrames &sounds) {
 	using formats::move_animation::Form;
 	auto scripts = tree.archive(formats::move_animation::kArchive);
 	auto effects = tree.archive(formats::particles::kMoveArchive);
@@ -43,18 +52,66 @@ std::optional<MovePictures> readPictures(const Beat &asked, bool doubles, const 
 	}
 	auto read = readWhole(*script, asked.entry != 0 ? Form::Second : Form::First, *effects);
 	const auto battler = [](std::uint8_t b) { return static_cast<std::uint8_t>(b % MovePictures::kBattlers); };
-	return read ? std::optional<MovePictures>(std::in_place, std::move(read->script), std::move(read->files),
-											  MoveUse{battler(asked.side), battler(asked.other), doubles})
-				: std::nullopt;
+	if (!read) {
+		return std::nullopt;
+	}
+	const bool keeps = asked.number >= data.moves.size() || (data.moves[asked.number].flags & formats::move::kKeepsHpBoxes) != 0;
+	return std::optional<MovePictures>(std::in_place, std::move(read->script), std::move(read->files),
+									   MoveUse{.attacker = battler(asked.side), .target = battler(asked.other),
+											   .doubles = doubles, .lead = kAnimationLead,
+											   .cryFrames = crier.frames, .sounds = sounds, .keepsHpBoxes = keeps});
 }
 
 Tint tintOf(MoveTint tint) { return {tint.colour, tint.strength}; }
 
 }  // namespace
 
-void stepPictures(std::optional<Beat> &asked, std::optional<MovePictures> &moving, bool doubles, const fs::Tree &tree) {
+Crier crierOf(const Battler &battler, const Pacing &pacing) {
+	Crier out{cryOf(battler), 0};
+	out.frames = pacing.cryFrames ? pacing.cryFrames(out.number) : 0;
+	return out;
+}
+
+void readSoundFrames(Pacing &pacing, const fs::Tree &tree) {
+	namespace sound = formats::sound;
+	if (auto lengths = soundLengths(tree)) {
+		pacing.soundFrames = [of = std::move(lengths->sounds)](std::uint16_t number) -> double {
+			const auto length = of(number);
+			if (!length || !*length) {
+				return 0;
+			}
+			const auto updates = (*length)->updates;
+			return updates ? *updates * double{sound::updateCycles} / sound::frameCycles : std::numeric_limits<double>::infinity();
+		};
+	}
+	const auto data = tree.file(kSoundArchive);
+	auto archive = data ? sound::Archive::read(*data) : std::unexpected(data.error());
+	if (!archive) {
+		return;
+	}
+	// The cry's wave itself: its sequence's length is rounded up to the sequencer's ticks.
+	pacing.cryFrames = [archive = std::move(*archive)](std::uint16_t number) -> double {
+		const std::size_t bank = sound::cryBank(number);
+		if (bank >= archive.banks().size() || !archive.banks()[bank]) {
+			return 0;
+		}
+		const std::uint16_t waves = archive.banks()[bank]->waveArchives[0];
+		if (waves >= archive.waveArchives().size() || !archive.waveArchives()[waves]) {
+			return 0;
+		}
+		const auto file = archive.file(*archive.waveArchives()[waves]);
+		const auto read = file ? sound::readWaveArchive(*file) : std::unexpected(file.error());
+		// A sample lasts `timer` ticks of the half-speed clock.
+		return read && !read->empty() ? 2.0 * read->front().timer * static_cast<double>(read->front().samples.size()) / sound::frameCycles : 0;
+	};
+}
+
+void stepPictures(std::optional<Beat> &asked, std::optional<MovePictures> &moving, bool doubles, const fs::Tree &tree,
+				  const sim::battle::Data &data, std::span<const Battler> battlers, const Pacing &pacing) {
 	if (asked) {
-		moving = readPictures(*std::exchange(asked, std::nullopt), doubles, tree);
+		const Beat now = *std::exchange(asked, std::nullopt);
+		moving = readPictures(now, doubles, tree, data, now.side < battlers.size() ? crierOf(battlers[now.side], pacing) : Crier{},
+							  pacing.soundFrames);
 	}
 	if (moving) {
 		moving->frame();
@@ -75,6 +132,9 @@ void stageMove(BattleStage &stage, const std::optional<MovePictures> &moving) {
 		if (moving->tint(b).strength != 0) {
 			stage.pokemon[b].tint = tintOf(moving->tint(b));
 		}
+	}
+	if (moving->hidesHpBoxes()) {
+		stage.hpBoxes.fill(std::nullopt);
 	}
 	stage.backdrop = tintOf(moving->backdrop());
 	stage.over = [&moving](formats::Image &out) { moving->draw(out); };
