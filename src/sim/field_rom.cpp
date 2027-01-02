@@ -98,7 +98,7 @@ public:
 		if (!e) {
 			return std::unexpected(e.error());
 		}
-		return e->warps;
+		return (*e)->warps;
 	}
 
 	Result<std::vector<formats::Person>> people(std::uint16_t zone) override {
@@ -106,7 +106,7 @@ public:
 		if (!e) {
 			return std::unexpected(e.error());
 		}
-		return e->people;
+		return (*e)->people;
 	}
 
 	Result<std::vector<formats::Sign>> signs(std::uint16_t zone) override {
@@ -114,7 +114,7 @@ public:
 		if (!e) {
 			return std::unexpected(e.error());
 		}
-		return e->signs;
+		return (*e)->signs;
 	}
 
 	Result<std::vector<formats::Trigger>> triggers(std::uint16_t zone) override {
@@ -122,7 +122,7 @@ public:
 		if (!e) {
 			return std::unexpected(e.error());
 		}
-		return e->triggers;
+		return (*e)->triggers;
 	}
 
 	Result<formats::ScriptRef> zoneScripts(std::uint16_t zone) override {
@@ -161,7 +161,11 @@ public:
 	}
 
 private:
-	Result<formats::Events> events(std::uint16_t zone) const {
+	// Read once a zone: the field asks for them on every step.
+	Result<const formats::Events *> events(std::uint16_t zone) {
+		if (const auto known = events_.find(zone); known != events_.end()) {
+			return &known->second;
+		}
 		if (zone >= zones_.size()) {
 			return fail("no zone " + std::to_string(zone));
 		}
@@ -169,7 +173,11 @@ private:
 		if (!bytes) {
 			return std::unexpected(bytes.error());
 		}
-		return formats::readEvents(*bytes);
+		auto read = formats::readEvents(*bytes);
+		if (!read) {
+			return std::unexpected(read.error());
+		}
+		return &events_.emplace(zone, std::move(*read)).first->second;
 	}
 
 	static constexpr const char *kBlocks = "fielddata/land_data/land_data.narc";
@@ -188,6 +196,7 @@ private:
 	WalkwayRooms walkways_;
 	ListedRecords listed_;
 	std::vector<Hole> holes_;
+	std::map<std::uint16_t, formats::Events> events_;  // by zone, as the ROM has them
 	std::vector<HiddenItem> hidden_;
 	std::vector<formats::tornworld::ZoneRow> torn_;
 	std::map<std::uint16_t, std::uint16_t> below_;

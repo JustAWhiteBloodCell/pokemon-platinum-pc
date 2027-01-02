@@ -360,9 +360,12 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	static_assert(script::kSealKinds == sim::mart::kSealKinds);
 	// The seal case for 148: the shops' holdings, as the save gave them and the shops changed them.
 	told.sealCase.emplace();
-	for (std::uint16_t seal = 1; seal <= script::kSealKinds; ++seal) {
-		told.sealCase->stored[seal - 1u] = goodsHeld_.seals[seal - 1u];
-		told.sealCase->held[seal - 1u] = static_cast<std::uint16_t>(sim::mart::sealsHeld(goodsHeld_, seal));
+	std::ranges::copy(goodsHeld_.seals, told.sealCase->stored.begin());
+	std::ranges::copy(goodsHeld_.seals, told.sealCase->held.begin());
+	for (std::size_t at = 0; at < goodsHeld_.capsules.size(); at += sim::mart::kPlacementBytes) {
+		if (const std::uint8_t seal = goodsHeld_.capsules[at]; seal != 0 && seal <= script::kSealKinds) {
+			++told.sealCase->held[seal - 1u];
+		}
 	}
 	// 791's height: the player's record keeps twice the tiles (+ 0x68; script-commands/800-899.md, Command 824), and a
 	// tile is 1 << 16 of the 20.12 height.

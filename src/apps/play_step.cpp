@@ -429,11 +429,15 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 			return std::unexpected(talked.error());
 		}
 	}
-	script::Input told = scriptInput(
-		state, scripts, box.out(), press,
-		static_cast<std::uint16_t>(padPressed(input, before, false) | (press ? script::pad::a : 0)));
+	// Costly to gather, and asked only by a script, a Battle Frontier scene or a screen that is open.
+	const bool reads = !scripts.contexts.empty() || scripts.frontier || scripts.screen;
+	script::Input told;
+	if (reads) {
+		told = scriptInput(state, scripts, box.out(), press,
+						   static_cast<std::uint16_t>(padPressed(input, before, false) | (press ? script::pad::a : 0)));
+		giveTv(told);
+	}
 	told.held = static_cast<std::uint16_t>(padHeld(input) | (press ? script::pad::a : 0));
-	giveTv(told);
 	keepStart(state, scripts);
 	std::optional<Dropped> dropped;
 	const auto refuse = [&](std::string why) {
