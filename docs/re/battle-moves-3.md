@@ -99,10 +99,11 @@ a case's first difference).
 | What the hit changes of the user: Close Combat's stages, Hyper Beam's rest, Rapid Spin | as at a battler |
 | A drain, or recoil | the user heals or loses its share of what the substitute lost |
 | Several blows | each goes to the substitute while it stands; those after it breaks go to the battler |
-| A fixed damage, a one-hit knock-out, Counter's and Metal Burst's answer | the substitute takes it |
+| A fixed damage, a one-hit knock-out, Counter's and Metal Burst's answer, Bide's release, Spit Up, Last Resort | the substitute takes it |
 | Future Sight as it lands | the substitute takes it |
 | Dream Eater at one asleep | fails, with no accuracy draw |
 | A status, a confusion, Swagger, Yawn, Leech Seed, Mimic, Pain Split, Mean Look, Embargo, Worry Seed | fails after its accuracy draw, if it has one |
+| A Ghost's Curse | fails; the user loses nothing |
 | A lower stage | fails after its accuracy draw; but one the target's ability keeps (Keen Eye) is told and drawn as without a substitute |
 | Attract, Taunt, Torment, Encore, Disable, Spite, Foresight, Miracle Eye, Psych Up, Role Play, Power Swap, Guard Swap | goes through |
 
@@ -111,6 +112,7 @@ a case's first difference).
 | Cases | Turns the same |
 |---|---|
 | 433 `wall-` and `wall2-`, 134 effects and 11 that need something first | 1,263 of the 1,271 played; the 8 others are the first two rows below |
+| 28 `walllast-`: a Ghost's Curse, Bide let go, Spit Up and Last Resort, at 60 HP and at 1 HP | 144 of 144 |
 | 6 `wallpass`, Baton Pass by either side; a substitute of 4 HP breaks at the next member's second Tackle | 20 of 20 |
 
 | Cases that do not count | Why |
@@ -129,12 +131,16 @@ A case stops at its first difference:
 | no drain or recoil | 1,207 |
 | the substitute read before Keen Eye | 1,254 |
 
+| Engine changed | Turns the same, of the 144 `walllast-` |
+|---|---|
+| the curse lands | 128 |
+| Bide goes past the substitute | 128 |
+
 **The trainer's choice** at one behind a substitute, or behind its own, is what it is without: no flag from 0 to 2 reads it, but flag 0 for [Substitute itself](#substitute).
 `confirmed`: the `wallai` and `wallown` cases, Tackle beside a move of each of 55 effects at a substitute, and beside Swords Dance,
 Recover, Light Screen, Growl and Protect behind its own, under flags 0x07: 338 of 338 turns played are the same.
 
-**Not measured, refused by the engine:** Spit Up, Last Resort and a Ghost's Curse at a substitute, Bide let go at one, and Pursuit at a
-switch from behind one. **Not measured:** a double battle's; Trick, Magic Coat and Snatch beside one; flags past 2.
+**Not measured, refused by the engine:** Pursuit at a switch from behind one. **Not measured:** a double battle's; Trick, Magic Coat and Snatch beside one; flags past 2.
 
 ## Refresh
 
@@ -1656,7 +1662,9 @@ The failure with no damage, the retarget and the end by full paralysis are `like
 goes on. `confirmed`: `battle_doubles.py`'s bide-fells cases, by the player's side and by a foe, 12 cases, 36 of 36 turns the
 same; with one pass after the faint, each of the four releases of a first run that felled a foe differs.
 
-**Not measured, refused by the engine:** Bide's release at a Ghost type, Bide's
+**Its release strikes a Ghost type** as any other: `confirmed`, `battle_turns.py`'s 4 `walllast-bide-ghost` cases, 16 of 16 turns the same; with no damage at a Ghost, 8.
+
+**Not measured, refused by the engine:** Bide's
 turns while confused or asleep, and the trainer's AI with Bide under flags past 0, 1, 2 and 7, at a Ghost type or
 Wonder Guard.
 

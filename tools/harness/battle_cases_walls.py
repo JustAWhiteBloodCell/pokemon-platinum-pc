@@ -103,3 +103,18 @@ CASES.update({f"subai-{order}-{move}-{k}": Case(
 	{**CHOOSER, **player_move(move), (0, SPEED): u16(speed), (1, SPEED): u16(80)}, flags=0x04)
 	for i, (order, speed) in enumerate({"faster": 20, "slower": 200}.items()) for move in (95, 92, 86, 261, 109, 73, 45)
 	for k in range(3)})
+
+# What was left of it: a Ghost's Curse, Bide let go, Last Resort, and Spit Up after Stockpile, by the wild Pokémon at the player's.
+CURSE, BIDE, STOCKPILE, SPIT_UP, LAST_RESORT, GHOST = 174, 117, 254, 255, 387, 7
+def last(name: str, base: int, i: int, edits: dict, state: str = WILD, seeds: int = 4, turns: int = 4, **more) -> dict:
+	return {f"walllast-{name}-{k}": Case(state, (base + 0x3D4C5B7 * k + 0x51F2B3 * i) & 0xFFFFFFFF, None, turns, {**LONG, **edits}, **more) for k in range(seeds)}
+def behind(battler: int, hp: int) -> dict:
+	return {(battler, CONDITION): u32(STANDS), (battler, SUBSTITUTE_HP): u16(hp)}
+def wild(*moves: int) -> dict:
+	return {(1, 0x0C): b"".join(u16(m) for m in (moves + (0,) * 4)[:4]), (1, 0x2C): bytes([20 if m else 0 for m in (moves + (0,) * 4)[:4]])}
+for i, (wall, hp) in enumerate(WALLS.items()):
+	CASES.update(last(f"curse-{wall}", 0xD7000000, i, {**player_move(CURSE, 10), (0, TYPES): bytes([GHOST, GHOST]), **wild(SPLASH), **behind(1, hp)}, seeds=2))
+	CASES.update(last(f"bide-{wall}", 0xD7100000, i, {**player_move(BIDE, 10), **wild(TACKLE), **behind(1, hp)}))
+	CASES.update(last(f"spit-{wall}", 0xD7200000, i, {**player_move(SPLASH), **wild(STOCKPILE, SPIT_UP), **behind(0, hp)}, turns=6))
+	CASES.update(last(f"resort-{wall}", 0xD7300000, i, {**player_move(SPLASH), **wild(TACKLE, LAST_RESORT), **behind(0, hp)}, turns=6))
+CASES.update(last("bide-ghost", 0xD7180000, 0, {**player_move(BIDE, 10), **wild(TACKLE), (1, TYPES): bytes([GHOST, GHOST])}))

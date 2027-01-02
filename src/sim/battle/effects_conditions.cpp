@@ -173,18 +173,17 @@ Result<void> playBide(Context &c) {
 			a.hit = false;
 		} else {
 			const std::uint8_t target = aimAt(s, c.who, s.struckBy[c.who]);
-			Battler &foe = s.battlers[target];
-			if (foe.types[0] == Type::Ghost || foe.types[1] == Type::Ghost || !standing(s, target)) {
-				return fail("battle: Bide's release at a Ghost type or with both foes down is not measured");
+			if (!standing(s, target)) {
+				return fail("battle: Bide's release with both foes down is not measured");
 			}
 			a.target = target;
-			if (behindSubstitute(s, c.who, target)) {
-				return fail("battle: Bide's release at a substitute is not measured");
-			}
-			a.damage = taken(c, target, 2u * s.stored[c.who]);
-			strike(c, target, a.damage);
-			if (auto r = answered(c, target, a); !r) {
-				return r;
+			const std::uint32_t freed = 2u * s.stored[c.who];
+			if (!struckSubstitute(c, target, a, static_cast<std::uint16_t>(std::min<std::uint32_t>(freed, UINT16_MAX)))) {
+				a.damage = taken(c, target, freed);
+				strike(c, target, a.damage);
+				if (auto r = answered(c, target, a); !r) {
+					return r;
+				}
 			}
 		}
 	}

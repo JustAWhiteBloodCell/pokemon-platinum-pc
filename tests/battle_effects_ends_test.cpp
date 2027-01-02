@@ -239,6 +239,58 @@ void ownDamageTouches() {
 	}
 }
 
+namespace {
+
+// A Ghost's Curse fails at a substitute and costs nothing; Bide and Spit Up go to it as any hit, and Bide
+// strikes a Ghost (battle-moves-3.md, What a substitute keeps off; Bide).
+void lastAtASubstitute() {
+	Data d = data();
+	constexpr std::uint16_t kMove = 90;
+	constexpr std::uint16_t kHp = 200, kStored = 10;
+	struct Told {
+		BattleState after;
+		Action action;
+	};
+	const auto played = [&](Effect effect, std::uint8_t power, std::uint16_t wall, const auto &edit) {
+		d.moves[kMove] = mv(effect, raw(power == 0 ? MoveKind::Status : MoveKind::Physical), power, 0, effect == Effect::SpitUp ? 100 : 0);
+		d.moves[kMove].target = raw(effect == Effect::Bide ? Target::User : Target::Chosen);
+		BattleState s = against(kMove, kHp);
+		if (wall != 0) {
+			s.battlers[1].condition |= kSubstitute;
+			s.substitute[1] = wall;
+		}
+		edit(s);
+		const auto turn = step(s, {.enemySlot = 0}, d);
+		PT_CHECK(turn && !turn->actions.empty());
+		return Told{s, turn && !turn->actions.empty() ? turn->actions[0] : Action{}};
+	};
+	const auto ghost = [](std::uint8_t who) {
+		return [who](BattleState &s) { s.battlers[who].types = {raw(Type::Ghost), raw(Type::Ghost)}; };
+	};
+	const Told kept = played(Effect::Curse, 0, kWall, ghost(0)), cursed = played(Effect::Curse, 0, 0, ghost(0));
+	PT_CHECK(kept.action.outcome == Outcome::Fails && kept.after.battlers[0].hp == kHp && (kept.after.battlers[1].condition & kCursed) == 0);
+	PT_CHECK(cursed.after.battlers[0].hp == kHp / 2 && (cursed.after.battlers[1].condition & kCursed) != 0);
+
+	const auto release = [&](BattleState &s) {
+		s.battlers[0].condition |= kBideLock | kBideTurn;
+		s.stored[0] = kStored;
+		s.struckBy[0] = 1;
+	};
+	const Told freed = played(Effect::Bide, 1, kWall, release), broke = played(Effect::Bide, 1, 1, release);
+	PT_CHECK(freed.after.substitute[1] == kWall - 2 * kStored && freed.after.battlers[1].hp == kHp && freed.action.decoy == Decoy::Hit);
+	PT_CHECK(broke.action.decoy == Decoy::Gone && broke.after.battlers[1].hp == kHp && (broke.after.battlers[1].condition & kSubstitute) == 0);
+	const Told haunted = played(Effect::Bide, 1, 0, [&](BattleState &s) {
+		release(s);
+		ghost(1)(s);
+	});
+	PT_CHECK(haunted.after.battlers[1].hp == kHp - 2 * kStored);
+
+	const Told spat = played(Effect::SpitUp, 1, kWall, [](BattleState &s) { s.stockpile[0] = 1; });
+	PT_CHECK(spat.after.substitute[1] < kWall && spat.after.battlers[1].hp == kHp && spat.after.stockpile[0] == 0);
+}
+
+}  // namespace
+
 // Moves at a battler behind a substitute (battle-moves-3.md, What a substitute keeps off): it takes the damage, keeps off
 // what the hit would give and most status moves, and lets some through; what the hit costs or gives its user stays.
 void behindASubstitute() {
@@ -280,6 +332,7 @@ void behindASubstitute() {
 		PT_CHECK(end.foe.stages[Attack] == kNeutralStage && (end.foe.moveEffects & kSeeded) == 0);
 	}
 	PT_CHECK((played(Effect::Torment, 0).foe.condition & kTormented) != 0);
+	lastAtASubstitute();
 }
 
 // Flag 2's paralysing move (battle.md, Sleep and Thunder Wave) beside Tackle: nearly always the choice at a faster target,

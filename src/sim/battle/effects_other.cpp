@@ -273,7 +273,7 @@ Result<void> playCurse(Context &c) {
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
 	Battler &foe = s.battlers[target];
 	Action a = actionOf(c, target);
-	a.hit = !c.turn.shielded[target] && (foe.condition & kCursed) == 0;
+	a.hit = !c.turn.shielded[target] && !behindSubstitute(s, c.who, target) && (foe.condition & kCursed) == 0;
 	if (a.hit) {
 		const auto cost = static_cast<std::uint16_t>(std::clamp<int>(self.maxHp / kCurseCostShare, 1, self.hp));
 		foe.condition |= kCursed;

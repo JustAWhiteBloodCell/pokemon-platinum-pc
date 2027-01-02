@@ -386,7 +386,6 @@ const Family *familyOf(const Move &m) {
 // themselves, and a hit goes to the substitute.
 constexpr std::array kKeptOff{Effect::LeechSeed, Effect::Mimic,    Effect::PainSplit, Effect::MeanLook, Effect::Swagger,
                               Effect::Yawn,      Effect::Embargo,  Effect::WorrySeed};
-constexpr std::array kUnmeasuredAtSubstitute{Effect::SpitUp, Effect::LastResort};
 
 // A move a substitute keeps off: its accuracy draw, if it has one, and the pass at the end.
 Result<void> playKeptOff(Context &c) {
@@ -486,14 +485,6 @@ Result<void> play(Context &c, const Move &m) {
 		if (behindSubstitute(c.state, c.who, c.choice.target)) {
 			return playKeptOff(c);
 		}
-	}
-	bool walled = false;
-	for (std::uint8_t b = 0; b < c.state.count; ++b) {
-		walled = walled || behindSubstitute(c.state, c.who, b);
-	}
-	const bool cursing = m.effect == Effect::Curse && ghostly(c.state.battlers[c.who]);
-	if (walled && (cursing || std::ranges::contains(kUnmeasuredAtSubstitute, static_cast<Effect>(m.effect)))) {
-		return fail(std::format("battle: move of effect {} beside a substitute is not measured", m.effect));
 	}
 	if (auto r = family->handler(c); !r) {
 		return r;
