@@ -381,6 +381,12 @@ void gamesTurns() {
 			}
 			s.playerId = r.start[0].trainerId;
 			s.playerReserves = reserves;
+			if (r.name.starts_with("forest-beatup-own")) {  // the party's second, a copy of the first, strikes too
+				s.playerBench[0] = r.start[0];
+				s.playerBenchMember[0] = 1;
+				s.playerReserves = 1;
+				s.playerParty = 2;
+			}
 			if (third && k == 0) {
 				s.playerBench[0] = *third;
 				s.playerBenchMember[0] = 2;

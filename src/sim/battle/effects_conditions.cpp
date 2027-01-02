@@ -182,9 +182,6 @@ Result<void> playBide(Context &c) {
 				return fail("battle: Bide's release at a substitute is not measured");
 			}
 			a.damage = taken(c, target, 2u * s.stored[c.who]);
-			if (a.damage == foe.hp && s.count == 4) {
-				return fail("battle: a faint from Bide in a double battle is not measured");
-			}
 			strike(c, target, a.damage);
 			if (auto r = answered(c, target, a); !r) {
 				return r;
@@ -376,7 +373,6 @@ Result<void> playImprison(Context &c) {
 	return {};
 }
 
-
 // The foe a move without a chosen target strikes (battle-moves.md, Metronome): the other side's Follow Me
 // user while it stands; else with both foes standing one draw, whose low bit picks the foe; else the standing
 // one.
@@ -460,7 +456,6 @@ Result<void> playMetronome(Context &c) {
 	                      .id = called};
 	return playCalled(calledContext, m);
 }
-
 
 // Stockpile (battle-moves.md, Stockpile, Spit Up and Swallow): at a count of 3 it fails; else the count rises
 // with a pass, and Defense and Sp. Def each rise a stage where not at the limit, with no pass, the stages it

@@ -468,7 +468,7 @@ target_sources(battle_effects_test PRIVATE tests/battle_effects_moves_test.cpp t
 target_sources(battle_turn_test PRIVATE tests/battle_turn_actions_test.cpp tests/battle_turn_record_test.cpp)
 # A double battle against a trainer (docs/re/battle-doubles.md, Double battles).
 add_executable(battle_doubles_test tests/battle_doubles_test.cpp tests/battle_doubles_moves1_test.cpp
-	tests/battle_doubles_moves2_test.cpp tests/battle_doubles_moves3_test.cpp tests/battle_doubles_record_test.cpp)
+	tests/battle_doubles_moves2_test.cpp tests/battle_doubles_moves3_test.cpp tests/battle_doubles_walks_test.cpp tests/battle_doubles_record_test.cpp)
 target_link_libraries(battle_doubles_test PRIVATE pt_battle)
 add_test(NAME battle_doubles COMMAND battle_doubles_test)
 # The grass encounter rule over the field's generator (docs/re/encounters.md).

@@ -51,6 +51,8 @@ void digDoubles();
 void uTurnDoubles();
 void rampageDoubles();
 void pressureDoubles();
+void bideFells();
+void beatUpDoubles();
 void metronome();
 void metronomeUnderGravity();
 void aiFourTimesStatus();

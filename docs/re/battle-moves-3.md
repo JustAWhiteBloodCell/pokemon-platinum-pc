@@ -461,7 +461,11 @@ A failure has the pass at the end only.
 |---|---|
 | Plays | the failure; in a single battle the switch at either side and the wild battle's end, whoever uses it; in a double battle the switch at the player's side |
 | The player's members able to fight | come in from the battle's copy of the party, which the wild layer makes before each turn |
-| Refuses the switch | in a double battle at the trainer's side or with no party seated, a wild double battle, a multi battle's split parties, at a target with Soundproof, and for a Roar before its target moved in the turn (`playRoar` and `roarOut` in effects_switching.cpp) |
+| Refuses the switch | in a double battle at the trainer's side or with no party seated, a wild double battle, a multi battle's split parties, and at a target with Soundproof (`playRoar` and `roarOut` in effects_switching.cpp) |
+
+**Before its target has moved** (both use Roar, so the faster's comes first): the newcomer does not act in the turn, and nothing
+is drawn for it. `confirmed`: `battle_turns.py`'s roar-first cases, one turn each, 12 of 12 the same; with the newcomer
+acting, the 6 that send in a trainer's differ.
 
 That the player's last move is unknown to the foe after the switch is a `guess`, as after the player's own switch (no
 record changes with it).
@@ -1644,7 +1648,11 @@ The trainer's AI (the explainer's reading, `likely`):
 
 The failure with no damage, the retarget and the end by full paralysis are `likely` (synthetic tests only).
 
-**Not measured, refused by the engine:** Bide's release at a Ghost type, a faint from it in a double battle, Bide's
+**A faint from its release in a double battle** gives its experience at once and has the two passes of any release, and the battle
+goes on. `confirmed`: `battle_doubles.py`'s bide-fells cases, by the player's side and by a foe, 12 cases, 36 of 36 turns the
+same; with one pass after the faint, each of the four releases of a first run that felled a foe differs.
+
+**Not measured, refused by the engine:** Bide's release at a Ghost type, Bide's
 turns while confused or asleep, and the trainer's AI with Bide under flags past 0, 1, 2 and 7, at a Ghost type or
 Wonder Guard.
 

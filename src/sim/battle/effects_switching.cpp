@@ -23,8 +23,8 @@ std::unexpected<Error> fail(std::string message) {
 // Roar's switch in a single battle, at either side (battle-moves.md, Roar and Whirlwind): with the user below
 // the target's level, a draw whose low byte times the two levels' sum, over 256, plus 1, must pass a quarter
 // of the target's level, or the move fails. Then draws pick a place in the target's party, % its size, again
-// until a reserve's; that reserve comes in, with its ability pass. A target that has not yet moved this turn,
-// and Stealth Rock on its side, are refused.
+// until a reserve's; that reserve comes in, with its ability pass. One that comes in before
+// the target's own move does not act.
 constexpr std::uint32_t kLevelByte = 0xFF, kLevelShift = 8, kLevelQuarter = 4;
 
 // Roar's level test: a user at the target's level or above passes with no draw.
@@ -39,9 +39,6 @@ bool levelPasses(BattleState &s, const Battler &user, const Battler &foe) {
 Result<void> roarOut(Context &c, Action &a, std::uint8_t target) {
 	BattleState &s = c.state;
 	const Battler &user = s.battlers[c.who], &foe = s.battlers[target];
-	if (std::ranges::none_of(c.turn.actions, [target](const Action &x) { return x.battler == target; })) {
-		return fail("battle: Roar before its target moved is not measured");
-	}
 	Bench bench = benchOf(s, target);
 	if (bench.party <= bench.count || bench.party > bench.member.size() + 1) {
 		return fail("battle: Roar's switch with no party size is not measured");
@@ -60,6 +57,8 @@ Result<void> roarOut(Context &c, Action &a, std::uint8_t target) {
 	}
 	a.hit = true;
 	c.turn.actions.push_back(a);
+	c.turn.driven[target] = c.turn.pending[target] != 0;  // it does not act
+	c.turn.pending[target] = 0;
 	swapIn(s, target, static_cast<std::size_t>(found - reserved.begin()), c.data);
 	if (auto r = landOn(s, target, c.data); !r) {
 		return r;

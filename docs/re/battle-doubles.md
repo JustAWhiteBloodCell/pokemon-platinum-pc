@@ -612,11 +612,14 @@ and foe 3 (trainer 204, one), each with Beat Up beside Tackle: 10 cases, 60 of 6
 | Foe 1 strikes alone | 46 of 60 |
 | Foe 3 strikes with foe 1's party | 57 of 60 |
 
-Refused:
+By the player it is the same: its own second member strikes, and the partner's Pokémon do not (`confirmed`, the forest-beatup-own
+and forest-beatup-partner cases, 6 cases, 30 of 30 turns the same). Flag 2 has no term for it, as those cases of the partner show.
 
-- Beat Up by the player's side;
-- Beat Up in a double battle that is not a multi battle (a side's shared party, `likely`);
-- Beat Up by a foe sent in after a faint, whose place in its party is not kept.
+**Beat Up in the double battle of one trainer a side** reads the side's one party: both battlers out strike, each at its own place,
+a partner that is down or has a status does not, and the user does whatever its status. `confirmed`: the beatup cases, by
+each of the four, beside a burned partner and a fallen one: 18 cases, 71 of 72 turns the same; with the user alone, 23.
+The one that differs is a case's first turn: the burn was written to the battler, and the game reads the party, which a battler's
+own changes reach.
 
 **Toxic Spikes** (390, effect 249) in a double battle:
 

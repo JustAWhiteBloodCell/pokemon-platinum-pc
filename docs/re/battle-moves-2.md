@@ -952,13 +952,17 @@ the Frontier and link battles, where the foes' side steals.
 
 The AI has no term for it under any flag.
 
-The engine keeps a double battle's party only as the battlers out, so it reads the partner's moves. This is the game's
-list only where the party is the two out and the partner's moves are its party entry's. A side with a member in
-reserve, a single battle, a multi battle and Gravity are refused.
+The engine reads the partner, where one trainer has both battlers, and the members in reserve, by their places in the party. It
+does not keep a member that fell and was replaced, so a party with one is refused, and so is Gravity.
 
 `confirmed`: `battle_doubles.py`'s assist cases in trainer 368's double, where each side's party is the two out: Assist
 beside Tackle for player battler 0 beside the second Turtwig's own moves, for Magnemite beside Ralts's own, and for
 Ralts beside Magnemite's own, six turns at 999 HP. 108 of 108 turns the same, with 72 picks.
+
+In a single battle, `battle_turns.py`'s assist cases: 24 cases, 70 of 70 turns the same. The player has two members in reserve,
+whose five moves it draws from, one whose moves cannot be called, or none, and then it fails; a wild Pokémon's fails; the
+trainer has two in reserve. With the user's own moves listed too, all 16 cases
+of the player's that have another move differ.
 
 The counts are of turns: the replay's summary (`battle_turn_test`, read by `tools/harness/battle_replay.py`) counts
 turns played and the same, not picks.

@@ -376,7 +376,7 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			}
 			continue;
 		}
-		if (pursued[who]) {
+		if (pursued[who] || turn.driven[who]) {
 			pass(state);
 			continue;
 		}

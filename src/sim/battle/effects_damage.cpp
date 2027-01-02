@@ -317,25 +317,20 @@ Result<void> playMultiHit(Context &c) {
 
 // Beat Up's strikers in party order (battle-moves.md, Beat Up): the user at its own place, status or not, and
 // each other member standing with no status.
-constexpr std::uint8_t kSecondFoe = 3;  // the second trainer's battler
-
-std::vector<Striker> beatUpStrikers(const BattleState &s, std::uint8_t who) {
+std::vector<Striker> beatUpStrikers(BattleState &s, std::uint8_t who) {
 	const Battler &self = s.battlers[who];
-	const bool mine = who % kSides == 0;
-	// Of two trainers a foe strikes with its own trainer's party, its lead at place 0 (battle-doubles.md, Beat Up).
-	const bool second = twoFoes(s) && who == kSecondFoe;
-	const bool leadFirst = s.multi || (twoFoes(s) && !mine);
-	std::vector<Striker> out{{.place = leadFirst ? std::uint8_t{0} : mine ? s.playerMember : s.enemyMember,
-	                          .species = self.species, .level = self.level}};
-	const std::size_t count = mine     ? s.playerReserves
-	                          : second ? s.secondReserves
-	                                   : (s.kind == Kind::Trainer ? s.reserves : 0);
-	for (std::size_t i = 0; i < count; ++i) {
-		const Battler &b = mine ? s.playerBench[i] : second ? s.secondReserve[i] : s.reserve[i];
+	// The party is the user's own trainer's; in a double battle its other battler strikes too where one trainer has both
+	// (battle-doubles.md, Beat Up).
+	const Bench bench = benchOf(s, who);
+	std::vector<Striker> out{{.place = bench.out, .species = self.species, .level = self.level}};
+	const std::uint8_t partner = who ^ kSides;
+	if (s.count == kDoubleCount && sharesParty(s, who) && standing(s, partner) && s.battlers[partner].status == 0) {
+		out.push_back({.place = placeBeside(s, who), .species = s.battlers[partner].species, .level = s.battlers[partner].level});
+	}
+	for (std::size_t i = 0; i < (s.kind == Kind::Trainer || who % kSides == 0 ? bench.count : 0u); ++i) {
+		const Battler &b = bench.member[i];
 		if (b.hp > 0 && b.status == 0) {
-			const std::uint8_t place =
-				mine ? s.playerBenchMember[i] : second ? s.secondReserveMember[i] : s.reserveMember[i];
-			out.push_back({.place = place, .species = b.species, .level = b.level});
+			out.push_back({.place = bench.place[i], .species = b.species, .level = b.level});
 		}
 	}
 	std::ranges::sort(out, {}, &Striker::place);
@@ -348,9 +343,6 @@ std::vector<Striker> beatUpStrikers(const BattleState &s, std::uint8_t who) {
 // chart, STAB, items or abilities. A pass after each strike while the target stands, and one at the end.
 Result<void> playBeatUp(Context &c) {
 	BattleState &s = c.state;
-	if (s.count == kDoubleCount && (!twoFoes(s) || c.who % kSides == 0 || s.arrived[c.who] != 0)) {
-		return fail("battle: Beat Up in a double battle but by a multi battle's foe lead is not measured");
-	}
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
 	Battler &foe = s.battlers[target];
 	if (foe.species >= c.data.species.size() || c.data.species[foe.species].baseStats[kBaseDefence] == 0) {

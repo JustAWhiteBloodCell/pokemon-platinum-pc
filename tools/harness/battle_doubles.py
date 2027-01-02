@@ -1623,6 +1623,20 @@ CASES.update({
 	**{f"forest-beatup3-{k}": Case((0x77900000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
 	                             {**FOREST_BASE, **moves(3, BEAT_UP, 33)}, multi=True, forest=True) for k in range(4)},
 })
+# Beat Up in the double battle of one trainer, whose two strike together, in a pair's order by place, and by the player's two; the partner down or with a
+# status; and in a multi battle by the player, by the partner, and by the foe sent in after the lead.
+CASES.update({f"beatup-{name}{k}": Case((0x77A00000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 4, {**PLAIN, **SOLID, **edits}) for i, (name, edits) in enumerate((
+	("own", moves(0, BEAT_UP)), ("own2", moves(2, BEAT_UP)), ("foe", moves(1, BEAT_UP)), ("foe3", moves(3, BEAT_UP)),
+	("burnt", {**moves(0, BEAT_UP), (2, STATUS): u16(0x10) + u16(0)}), ("down", {**moves(0, BEAT_UP), (2, HP): u16(1)}))) for k in range(3)})
+CASES.update({f"forest-beatup-{name}{k}": Case((0x77B00000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 5, {**FOREST_BASE, **edits}, multi=True, forest=True)
+	for i, (name, edits) in enumerate((("own", moves(0, BEAT_UP)), ("partner", moves(2, BEAT_UP)))) for k in range(3)})
+# A faint from Bide's release in a double battle: of a foe by the player's, whose HP is its own as a level gained counts it again, and
+# of a player's by a foe's.
+for i, (name, aim, edits) in enumerate((
+		("own", False, {**moves(0, BIDE), **moves(2, 45), **moves(1, 33), **moves(3, 33), (1, HP): u16(3), (3, HP): u16(3)}),
+		("foe", True, {**SOLID, **moves(1, BIDE), **moves(3, 45), (0, HP): u16(5), (2, HP): u16(5)}))):
+	CASES.update({f"bide-fells-{name}{k}": Case((0x77C00000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 3, {**PLAIN, **edits}, aim_first=aim)
+	              for k in range(6)})
 # Baton Pass (226) in a double battle (battle-moves.md, Baton Pass): Eterna Forest's foe 1 (trainer 201, three
 # Pokemon) with Baton Pass alone, plain and with its Attack at +2 (stage byte 0x19), against the player's Tackle.
 CASES.update({f"forest-baton{k}": Case((0xB3000000 + 0x2F4051F * k) & 0xFFFFFFFF, 4,

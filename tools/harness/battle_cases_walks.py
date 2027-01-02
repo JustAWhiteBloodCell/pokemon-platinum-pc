@@ -1,10 +1,10 @@
-"""battle_turns.py's cases of the rules the story walks met that the engine did not play: two-turn moves that hide nobody,
-a flinch asleep or confused, moves at one that hides (battle-moves.md)."""
+"""battle_turns.py's cases of the rules the story walks met that the engine did not play: two-turn moves that hide nobody, Assist, Roar before its
+target, a flinch asleep or confused, moves at one that hides (battle-moves.md)."""
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from battle_case import (CONDITION, Case, HELD_ITEM, LONG, player_move, SPEED, STATUS, TRAINER, u16, u32, WILD)  # noqa: E402
+from battle_case import (CONDITION, Case, HELD_ITEM, HP, LONG, MAX_HP, player_move, SPEED, STATUS, TRAINER, u16, u32, WILD)  # noqa: E402
 from battle_cases_immune import foe, seed  # noqa: E402
 
 SPLASH, TACKLE, GROWL = 150, 33, 45
@@ -29,7 +29,23 @@ CASES.update({f"winds-{move}-ai{flags:x}-{k}": Case(TRAINER, seed(0x77100000, i 
 	**LONG, (1, 0x0C): u16(move) + u16(TACKLE), (1, 0x2C): bytes([10, 35])}, flags=flags)
 	for i, move in enumerate(CHARGED) for j, flags in enumerate((0x01, 0x07)) for k in range(6)})
 
-METRONOME = 118
+# Assist (274) in a single battle, by each side, with two more members, and with none; and with no move to take from them.
+ASSIST, METRONOME = 274, 118
+BENCH = ((387, (TACKLE, GROWL)), (390, (10, 52, 43)))
+add("assist-one", 0x77200000, {"mine": (ASSIST, SPLASH, {}), "slow": (ASSIST, TACKLE, SLOW)}, seeds=6, turns=3, state=TRAINER, player_hp=(200, 200), mine=BENCH, flags=0)
+add("assist-one-bare", 0x77210000, {"mine": (ASSIST, TACKLE, {})}, state=TRAINER, player_hp=(200, 200), mine=((387, (METRONOME, ASSIST)),))
+add("assist-alone", 0x77220000, {"mine": (ASSIST, TACKLE, {}), "wild": (SPLASH, ASSIST, {})}, turns=3)
+CASES.update({f"assist-one-foe-{k}": Case(TRAINER, seed(0x77230000, 0, k), 0, 3, {**LONG, **foe(ASSIST), **player_move(TACKLE)}, switch="enemy",
+	reserves=((16, (TACKLE, GROWL)), (19, (10, 52, 43))), flags=0) for k in range(6)})
+
+# Roar by both, so that the faster one's comes before its target has moved.
+ROAR = 46
+PHAZED = ((16, (TACKLE,)), (19, (TACKLE,)))
+# One turn: who comes back later has its party entry's numbers.
+CASES.update({f"roar-first-mine-{k}": Case(TRAINER, seed(0x77300000, 0, k), 0, 1, {(0, HP): u16(200), (0, MAX_HP): u16(200), **foe(ROAR), **player_move(ROAR, 20), **FAST},
+	player_hp=(200, 200), switch="enemy", reserves=PHAZED, flags=0) for k in range(6)})
+CASES.update({f"roar-first-foe-{k}": Case(TRAINER, seed(0x77300000, 1, k), 0, 1, {**LONG, **foe(ROAR), **player_move(ROAR, 20), (1, SPEED): u16(20)},
+	player_hp=(200, 200), mine=((387, (TACKLE,)), (390, (TACKLE,))), flags=0) for k in range(6)})
 
 # A flinch of one asleep or confused: Fake Out, then Headbutt, from the faster one.
 FAKE_OUT, HEADBUTT = 252, 29

@@ -243,7 +243,6 @@ bool traceable(const BattleState &state, std::uint8_t battler) {
 		std::ranges::find(kUntraceable, static_cast<Ability>(state.battlers[battler].ability)) == kUntraceable.end();
 }
 
-
 Screens screensAt(const BattleState &state, std::uint8_t target) {
 	const bool pair = state.count == kDoubleCount && standing(state, target) &&
 	                  standing(state, static_cast<std::uint8_t>(target ^ 2u));
@@ -400,7 +399,6 @@ void unlock(BattleState &state, std::uint8_t battler) {
 	}
 }
 
-
 Bench benchOf(BattleState &s, std::uint8_t battler) {
 	if (battler == 2 && s.multi) {
 		return Bench{s.partnerReserves, s.partnerReserve, s.partnerReserveMember, s.partnerMember, s.playerParty};
@@ -415,6 +413,15 @@ Bench benchOf(BattleState &s, std::uint8_t battler) {
 	return Bench{s.playerReserves, s.playerBench, s.playerBenchMember, out, s.playerParty};
 }
 
+bool sharesParty(const BattleState &s, std::uint8_t battler) {
+	return s.count == kDoubleCount && !(battler % kSides == 0 ? s.multi : twoFoes(s));
+}
+
+std::uint8_t placeBeside(BattleState &s, std::uint8_t battler) {
+	const std::uint8_t own = benchOf(s, battler).out, other = benchOf(s, battler ^ kSides).out;
+	// The second battler's place is not kept where it is the one it began at.
+	return other != own ? other : static_cast<std::uint8_t>(battler < kSides ? own + 1 : own - (own > 0 ? 1 : 0));
+}
 
 // Forewarn's score of a move (battle.md, Abilities): its power, or for a move of power 1, by its effect.
 std::uint32_t forewarnScore(const Move &m) {

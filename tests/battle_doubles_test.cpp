@@ -726,6 +726,7 @@ int main() {
 	uTurnDoubles();
 	rampageDoubles();
 	pressureDoubles();
+	bideFells(), beatUpDoubles();
 	metronome(), metronomeUnderGravity();
 	sideAndSelf();
 	gravityAndMimic();

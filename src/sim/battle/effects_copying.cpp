@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <iterator>
 #include <optional>
 #include <span>
 #include <utility>
@@ -54,23 +55,32 @@ Result<void> playCopycat(Context &c) {
 	return playCalled(calledContext, m);
 }
 
-// Assist (battle-moves-2.md, Assist): the moves of the user's party but itself, a fainted member's too, one
-// entry a move slot, without 0 and Metronome's list; with none it fails, else one draw picks one, % the
-// count, and it is played as if chosen, a foe drawn as Metronome's is. The engine keeps a double battle's
-// party only when its members are the two out, so a side with a member in reserve, a single battle and a
-// multi battle are refused.
+// Assist (battle-moves-2.md, Assist): the moves of the user's party but itself, a fainted member's too, in the party's
+// order, one entry a move slot, without 0 and Metronome's list; with none it fails, else one draw picks one, % the
+// count, and it is played as if chosen, a foe drawn as Metronome's is. The battle does not keep a member that fell and was
+// replaced, so a party with one is refused.
 Result<void> playAssist(Context &c) {
 	BattleState &s = c.state;
-	const std::uint8_t reserves = c.who % kSides == 0 ? s.playerReserves : s.reserves;
-	if (s.count != kDoubleCount || twoFoes(s) || reserves != 0 || s.gravity != 0) {
-		return fail("battle: Assist with a party member not out, under Gravity, or in a single or multi battle is "
-		            "not measured");
+	const Bench bench = benchOf(s, c.who);
+	const bool beside = sharesParty(s, c.who);
+	if (s.gravity != 0) {
+		return fail("battle: Assist under Gravity is not measured");
 	}
+	if (bench.party > bench.count + (beside ? kSides : 1)) {
+		return fail("battle: Assist with a fallen party member is not measured");
+	}
+	std::vector<std::pair<std::uint8_t, std::array<std::uint16_t, 4>>> others;
+	if (beside) {
+		others.emplace_back(placeBeside(s, c.who), s.battlers[c.who ^ kSides].moves);
+	}
+	for (std::size_t i = 0; i < bench.count; ++i) {
+		others.emplace_back(bench.place[i], bench.member[i].moves);
+	}
+	std::ranges::sort(others, {}, [](const auto &member) { return member.first; });
 	std::vector<std::uint16_t> candidates;
-	for (std::uint16_t move : s.battlers[c.who ^ kSides].moves) {
-		if (move != 0 && !std::ranges::contains(c.data.uncallable, move)) {
-			candidates.push_back(move);
-		}
+	for (const auto &[place, moves] : others) {
+		std::ranges::copy_if(moves, std::back_inserter(candidates),
+		                     [&](std::uint16_t move) { return move != 0 && !std::ranges::contains(c.data.uncallable, move); });
 	}
 	if (candidates.empty()) {
 		Action a = actionOf(c, c.who);

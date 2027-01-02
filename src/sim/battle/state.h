@@ -596,6 +596,7 @@ struct Turn {
 	std::array<bool, 4> frozen{};          // by battler: frozen as its move came (battle.md, Freeze)
 	std::array<bool, 4> infatuated{};      // by battler: its move stopped by infatuation (battle.md)
 	std::array<bool, 4> orbed{};           // by battler: taken down by its own Life Orb (battle-moves.md, Items that act in a turn)
+	std::array<bool, 4> driven{};          // by battler: came in by Roar before the one it took the place of moved, so it does not act
 	std::array<bool, 4> bonded{};          // by battler: taken down by a foe's Destiny Bond (battle-moves.md)
 	// By player battler: the friendship its party entry takes for fainting this turn; the battler's own copy keeps
 	// its value (battle.md, Friendship).

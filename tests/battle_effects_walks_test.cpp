@@ -1,11 +1,12 @@
-// The rules the story walks met: two-turn moves that hide nobody, a called move that holds its user,
-// a flinch asleep or confused (docs/re/battle-moves.md).
+// The rules the story walks met: two-turn moves that hide nobody, a called move that holds its user, Assist from a bench, Roar before its
+// target, a flinch asleep or confused (docs/re/battle-moves.md).
 
 #include "battle_effects_test.h"
 #include "battle_fixture.h"
 #include "rom_fixture.h"
 #include "sim/battle/turn.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>
@@ -78,6 +79,43 @@ void calledHolds() {
 	PT_CHECK(!heldByCalled(s.battlers[0]));
 }
 
+// Assist takes the one move a member on the bench knows; with a member that fell and was replaced it is refused.
+void assistsFromBench() {
+	Data d = plain();
+	d.moves[kCaller] = mv(Effect::Assist, 2, 0, raw(Type::Normal), 100);
+	d.moves[kCaller].target = raw(Target::Varies);
+	BattleState s = two(kCaller);
+	s.playerBench[0] = s.battlers[1];
+	s.playerBench[0].moves = {kHit, 0, 0, 0};
+	s.playerBenchMember[0] = 1;
+	s.playerReserves = 1;
+	s.playerParty = 2;
+	BattleState fallen = s, alone = two(kCaller);
+	const auto turn = go(s, d);
+	PT_CHECK(turn && !turn->actions.empty() && turn->actions[0].move == kHit);
+	fallen.playerParty = 3;
+	PT_CHECK(!step(fallen, {}, d));
+	const auto fails = go(alone, d);
+	PT_CHECK(fails && !fails->actions.empty() && !fails->actions[0].hit);
+}
+
+// Roar by the faster one: the newcomer does not act in the turn.
+void roarsFirst() {
+	Data d = plain();
+	d.moves[kCharge] = mv(Effect::Roar, 2, 0, raw(Type::Normal), 100, -6);
+	BattleState s = two(kCharge);
+	s.kind = Kind::Trainer;
+	s.battlers[1].moves[0] = kCharge;
+	s.reserve[0] = s.battlers[1];
+	s.reserve[0].species = 16;
+	s.reserveMember[0] = 1;
+	s.reserves = 1;
+	s.enemyParty = 2;
+	const auto turn = go(s, d, 0);
+	PT_CHECK(turn && turn->forcedIn == 1 && turn->driven[1] && s.battlers[1].species == 16);
+	PT_CHECK(turn && std::ranges::none_of(turn->actions, [](const Action &a) { return a.battler == 1; }));
+}
+
 // A flinch comes before the confusion, whose turns stay, and after the sleep, whose turns go.
 void flinchesDazed() {
 	constexpr std::uint32_t kDazedTurns = 3;
@@ -99,5 +137,7 @@ void flinchesDazed() {
 void walkRules() {
 	charges();
 	calledHolds();
+	assistsFromBench();
+	roarsFirst();
 	flinchesDazed();
 }
