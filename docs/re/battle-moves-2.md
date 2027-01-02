@@ -186,7 +186,10 @@ slower, slower at 50 and 20 of 200 HP, and slower at a sleeping player: 24 cases
 | without flag 0's −10 | 82 of 86 |
 
 **Not measured, refused by the engine:** the battler that hit it down; a type it cannot touch or Wonder Guard; a
-double battle. For the AI: equal speeds (flag 0's compare draws there) and hold effect 107 on either battler.
+double battle. For the AI: hold effect 107 on either battler.
+
+At equal speeds flag 0's compare draws once, and an odd draw reads the AI as the one not first, so no -10: `even-368` of
+`battle_cases_late.py` ([The order test at equal speeds](battle-moves.md#the-order-test-at-equal-speeds)).
 
 At a Taunted target flag 2 draws once at 100 for +1, and once more when the target's last move had power.
 `confirmed`: `battle_turns.py`'s bursttaunt cases, Metal Burst beside Taunt and Tackle under flags 0x07: 12 cases, 72

@@ -240,41 +240,31 @@ Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 }
 
 // Flag 2's Wring Out (battle-moves.md, Wring Out): -1 at a target it does not hurt fully, or below half HP;
-// at full HP +1 with the target faster, else +2, then a draw for +1; above 85% a draw for +1. Equal speeds
-// at full HP are refused: the game's turn-order test draws on a tie.
-Result<void> scoreWringOut(Scoring &c, std::size_t s, const Move &m) {
+// at full HP +1 with the target faster, else +2, then a draw for +1; above 85% a draw for +1.
+void scoreWringOut(Scoring &c, std::size_t s, const Move &m) {
 	const std::uint32_t theirs = hpPercent(c.target);
 	if (boostedScore(c, m) <= kHalfScore || theirs < kWringLow) {
 		c.score[s] -= kWringChange;
 	} else if (c.target.hp == c.target.maxHp) {
-		const auto targetSpeed = aiSpeed(c.target, c.winds[1]), selfSpeed = aiSpeed(c.self, c.winds[0]);
-		if (targetSpeed == selfSpeed) {
-			return fail("battle: trainer AI flag 2 with Wring Out at equal speeds is not measured");
-		}
-		c.score[s] += targetSpeed > selfSpeed ? kWringChange : kWringFullSlower;
+		c.score[s] += targetFirst(c, 1) ? kWringChange : kWringFullSlower;
 		c.chance(s, kWringOdds, kWringChange);
 	} else if (theirs > kWringHigh) {
 		c.chance(s, kWringOdds, kWringChange);
 	}
-	return {};
 }
 
 // Flag 2's Memento (battle-moves.md, Memento): -1 at a target's evasion past +0, a draw for another -1 past
 // +3; then by the AI's own HP: at 80% or more, unless the target moves first (`guess`), a draw for -3; above
-// half, a draw for -1; else a draw for +1, and at 30% or less another. Equal speeds are refused.
-Result<void> scoreMemento(Scoring &c, std::size_t s) {
+// half, a draw for -1; else a draw for +1, and at 30% or less another.
+void scoreMemento(Scoring &c, std::size_t s) {
 	const std::uint32_t own = hpPercent(c.self);
-	const auto targetSpeed = aiSpeed(c.target, c.winds[1]), selfSpeed = aiSpeed(c.self, c.winds[0]);
-	if (own >= kMementoHealthy && targetSpeed == selfSpeed) {
-		return fail("battle: trainer AI flag 2 with Memento at equal speeds is not measured");
-	}
 	if (c.target.stages[Evasion] >= kMementoEvasive) {
 		c.score[s] += -kMementoChange;
 		if (c.target.stages[Evasion] >= kMementoVeryEvasive) {
 			c.chance(s, kHalfOdds, -kMementoChange);
 		}
 	}
-	if (own >= kMementoHealthy && targetSpeed < selfSpeed) {
+	if (own >= kMementoHealthy && !targetFirst(c, 1)) {
 		c.chance(s, kFlag2Odds, kMementoHealthyFall);
 	} else if (own > kMementoHalf) {
 		c.chance(s, kFlag2Odds, -kMementoChange);
@@ -284,7 +274,6 @@ Result<void> scoreMemento(Scoring &c, std::size_t s) {
 			c.chance(s, kFlag2Odds, kMementoChange);
 		}
 	}
-	return {};
 }
 
 // Flag 2's Counter and Mirror Coat (battle-moves.md, Counter and Mirror Coat), the test ending at its first
@@ -427,12 +416,9 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	// Leaf Storm (battle-moves.md, Leaf Storm): -1 at a target it does not hurt fully; else -1 unless its own
 	// HP is above 80% with the target moving first, or above 60% with it not. No draw.
 	if (m.effect == Effect::SpAttackFall) {
-		const auto targetSpeed = aiSpeed(target, c.winds[1]), selfSpeed = aiSpeed(self, c.winds[0]);
 		if (boostedScore(c, m) <= kHalfScore) {
 			c.score[s] += kFallChange;
-		} else if (targetSpeed == selfSpeed) {
-			return fail("battle: trainer AI flag 2 with Leaf Storm at equal speeds is not measured");
-		} else if (own <= (targetSpeed > selfSpeed ? kFallHealthyFirst : kFallHealthy)) {
+		} else if (own <= (targetFirst(c, 1) ? kFallHealthyFirst : kFallHealthy)) {
 			c.score[s] += kFallChange;
 		}
 	}
@@ -446,16 +432,15 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 		c.score[s] += kDisfavour;
 	}
 	if (m.effect == Effect::Recover || m.effect == Effect::MorningSun || m.effect == Effect::Swallow) {
-		const auto targetSpeed = aiSpeed(target, c.winds[1]), selfSpeed = aiSpeed(self, c.winds[0]);
 		const bool snatcher = std::ranges::any_of(c.targetSeen, [&](std::uint16_t id) {
 			return id != 0 && id < c.data.moves.size() && c.data.moves[id].effect == kHealSeenEffect;
 		});
 		if (own == kFullPercent) {
 			c.score[s] += kHealFull;
-		} else if (targetSpeed == selfSpeed || snatcher) {
-			return fail("battle: trainer AI flag 2 with Recover at equal speeds or at a target seen using an "
-			            "effect-195 move is not measured");
-		} else if (targetSpeed < selfSpeed) {
+		} else if (snatcher) {
+			return fail("battle: trainer AI flag 2 with Recover at a target seen using an effect-195 "
+			            "move is not measured");
+		} else if (!targetFirst(c, 1)) {
 			c.score[s] += kHealSlower;
 		} else if (own < kHealLowHp || !c.chance(s, kHealOnOdds, kHealFull)) {
 			c.chance(s, kHealWorthOdds, kHealWorth);
@@ -633,14 +618,10 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 		}
 	}
 	if (m.effect == Effect::WringOut) {
-		if (auto r = scoreWringOut(c, s, m); !r) {
-			return r;
-		}
+		scoreWringOut(c, s, m);
 	}
 	if (m.effect == Effect::Memento) {
-		if (auto r = scoreMemento(c, s); !r) {
-			return r;
-		}
+		scoreMemento(c, s);
 	}
 	if (m.effect == Effect::Fling) {
 		c.score[s] += boostedScore(c, m) <= kHalfScore ? kFlingResisted : kDisfavour;
@@ -726,7 +707,7 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 		c.score[s] += hurtTarget;
 		break;
 	case Speed:
-		if (aiSpeed(c.target, c.winds[1]) > aiSpeed(c.self, c.winds[0])) {
+		if (targetFirst(c, 1)) {
 			c.chance(s, kSpeedOdds, kFavour);
 		} else {
 			c.score[s] += kSlowerDrop;

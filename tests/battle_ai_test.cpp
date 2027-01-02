@@ -188,14 +188,14 @@ void choices() {
 		}
 		PT_CHECK(settled[0] == 0 && settled[1] > 0);
 	}
-	// Flag 2's Recover (battle-moves.md, Recover): never chosen faster than the target or at full HP; slower and at
+	// Flag 2's Recover (battle-moves.md, Recover): never chosen faster than the target, as fast or at full HP; slower and at
 	// half its HP, a draw for +2 picks it at times.
 	{
 		Data healing = data();
 		constexpr std::uint16_t kSoftBoiled = 135;
 		healing.moves[kSoftBoiled] = mv(Effect::Recover, 2, 0, 0, 0);
 		healing.moves[kSoftBoiled].target = raw(Target::User);
-		std::array<int, 3> healed{};  // faster at half HP, slower at full HP, slower at half HP
+		std::array<int, 4> healed{};  // faster at half HP, slower at full HP, slower at half HP, as fast at half HP
 		for (std::size_t k = 0; k < healed.size(); ++k) {
 			for (std::uint32_t seed = 0; seed < 32; ++seed) {
 				BattleState s = wild(seed * 0x9E3779B9u);
@@ -205,7 +205,7 @@ void choices() {
 				s.battlers[1].pp = {10, 35, 0, 0};
 				s.battlers[1].maxHp = 100;
 				s.battlers[1].hp = k == 1 ? 100 : 50;
-				s.battlers[1].speed = k == 0 ? 200 : 1;
+				s.battlers[1].speed = k == 0 ? 200 : k == 3 ? 100 : 1;
 				s.battlers[0].speed = 100;
 				auto got = chooseEnemy(s, healing);
 				PT_CHECK(got.has_value());
@@ -213,7 +213,7 @@ void choices() {
 					healed[k] += 1;
 			}
 		}
-		PT_CHECK(healed[0] == 0 && healed[1] == 0 && healed[2] > 0);
+		PT_CHECK(healed[0] == 0 && healed[1] == 0 && healed[2] > 0 && healed[3] == 0);
 	}
 	// Flag 0 against a species of two abilities: two guesses for Tackle, three for Growl, one for Growl at the lowest
 	// Attack stage, then the tie-break (battle.md, The AI's ability guess).
@@ -365,6 +365,10 @@ void choices() {
 	PT_CHECK(chooseEnemy(s, recoil).has_value());
 	s.battlers[1].speed = s.battlers[0].speed;
 	PT_CHECK(chooseEnemy(s, recoil).has_value());
+	for (const Effect e : {Effect::WringOut, Effect::Memento, Effect::SpAttackFall, Effect::Dig, Effect::Bounce, Effect::MetalBurst, Effect::HarshlyLowerSpeed}) {
+		recoil.moves[kPayback].effect = raw(e);  // the order test at equal speeds
+		PT_CHECK(chooseEnemy(s, recoil).has_value());
+	}
 	s.battlers[1].speed = speed;
 	// Revenge under flag 2 (battle-moves.md, Revenge and Avalanche).
 	constexpr std::uint16_t kRevenge = 279;

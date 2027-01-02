@@ -357,12 +357,11 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		return fail("battle: the trainer AI with Counter or Mirror Coat at a type it cannot touch, or at "
 		            "Wonder Guard, is not measured");
 	}
-	// Metal Burst: flag 0's speed compare draws at a tie, and it reads hold effect 107 (battle-moves-2.md, Metal
-	// Burst).
+	// Metal Burst: flag 0 reads hold effect 107 (battle-moves-2.md, Metal Burst).
 	constexpr std::uint8_t kSlowHold = 107;
 	const auto slow = [&](const Battler &b) { return b.item < data.holds.size() && data.holds[b.item][0] == kSlowHold; };
-	if (e == Effect::MetalBurst && (orderSpeed(self) == orderSpeed(target) || slow(self) || slow(target))) {
-		return fail("battle: the trainer AI with Metal Burst at equal speeds or beside hold effect 107 is not measured");
+	if (e == Effect::MetalBurst && (slow(self) || slow(target))) {
+		return fail("battle: the trainer AI with Metal Burst beside hold effect 107 is not measured");
 	}
 	// Super Fang has Bide's flag 0 block and a flag 2 block; its other flags are not read (battle-moves-2.md, Super
 	// Fang).
@@ -389,12 +388,11 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	    (aiFlag::has(flags, aiFlag::Bit::Flag8) || aiFlag::has(flags, aiFlag::Bit::SetupList))) {
 		return fail("battle: the trainer AI with a confusing move under flag 8 or 10 is not measured");
 	}
-	return measuredStatMove(self, target, m, flags, lasting.winds);
+	return measuredStatMove(self, target, m, flags);
 }
 
 // The stat-move refusals of measured(): what the AI's scoring of a stat change does not yet cover.
-Result<void> measuredStatMove(const Battler &self, const Battler &target, const Move &m, std::uint32_t flags,
-                              std::array<bool, 2> winds) {
+Result<void> measuredStatMove(const Battler &self, const Battler &target, const Move &m, std::uint32_t flags) {
 	const std::uint16_t e = m.effect;
 	const bool expert = aiFlag::has(flags, aiFlag::Bit::Expert);
 	const auto change = statChange(m);
@@ -410,9 +408,6 @@ Result<void> measuredStatMove(const Battler &self, const Battler &target, const 
 	                                   Effect::CosmicPower};
 	if (change->self && expert && !std::ranges::any_of(kExpertRaises, [&](Effect x) { return e == x; })) {
 		return fail(std::format("battle: trainer AI flag 2 with a move of effect {} is not measured", e));  // O90
-	}
-	if (!change->self && expert && change->stage == Speed && aiSpeed(self, winds[0]) == aiSpeed(target, winds[1])) {
-		return fail("battle: trainer AI flag 2 with a speed drop at equal speeds is not measured");
 	}
 	const bool aim = change->stage == Accuracy || change->stage == Evasion;
 	if (!statLowering(m) && aim && (self.ability == Ability::NoGuard || target.ability == Ability::NoGuard)) {

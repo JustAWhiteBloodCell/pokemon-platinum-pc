@@ -3789,8 +3789,10 @@ Trick Room's test before Speed down's load is not played (the engine has no Tric
 - Bide's row and Charm's are the explainer's forest read-ahead (`~/pt-explainer/out/forest-multi-ai.txt`). `confirmed`
   by `battle_doubles.py`'s forest-own cases, where 204's Pachirisu uses all four (Quick Attack, Spark, Bide, Charm)
   against Chansey: 48 of 48 turns the same; without Bide's load, 5 of 48.
-- Every other effect the engine plays has no part that loads, but the one-hit knock-outs, Lock-On
-  and Fling, which it refuses here.
+- Every other effect the engine plays has no part that loads, but the one-hit knock-outs and
+  Lock-On, which it refuses here.
+- Fling with nothing held adds no load of its own: `battle_cases_late.py`'s `flingguess-` cases, Fling beside Tackle under flags 0x01 and 0x07 at
+  Geodude and Muk: 48 of 48 turns the same.
 - Captivate loads once more, unless the AI has Mold Breaker: Oblivious, Clear Body and White Smoke give -10. Attract loads once more at a
   target not yet in love: Oblivious gives -10. `confirmed` by `battle_turns.py`'s loveguess
   cases and `battle_doubles.py`'s guess cases, a female foe with each beside Tackle under flag 0 at Swinub, Tentacool and Glameow, and with

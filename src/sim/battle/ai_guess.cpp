@@ -60,7 +60,7 @@ constexpr std::array<std::pair<Effect, std::size_t>, 4> kClearBodyDrops{{{Effect
                                                                          {Effect::HarshlyLowerSpeed, Speed},
                                                                          {Effect::HarshlyLowerSpDefence, SpDefence}}};
 // The effects whose own part loads an ability at a place that is not measured.
-constexpr std::array kGuessRefused{Effect::OneHitKnockOut, Effect::LockOn, Effect::Fling};
+constexpr std::array kGuessRefused{Effect::OneHitKnockOut, Effect::LockOn};
 // Those whose own part is Wonder Guard's test, past the immune one.
 constexpr std::array kWonderGuardPart{Effect::Bide, Effect::SuperFang, Effect::Punishment, Effect::Psywave,
                                       Effect::WeightPower, Effect::Return, Effect::Frustration, Effect::LevelDamage, Effect::Superpower,

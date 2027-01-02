@@ -145,8 +145,7 @@ inline bool rainAbility(const Battler &b) {
 std::uint32_t aiSpeed(const Battler &b, bool wind);
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m,
                       std::uint32_t flags, const Data &data, const Lasting &lasting);
-Result<void> measuredStatMove(const Battler &self, const Battler &target, const Move &m, std::uint32_t flags,
-                              std::array<bool, 2> winds);
+Result<void> measuredStatMove(const Battler &self, const Battler &target, const Move &m, std::uint32_t flags);
 bool hazeChangesNothing(const Scoring &c);
 // Whether a penalty of the guess ended flag 0 for the move; and whether the target's species has two abilities.
 Result<bool> guessAbilities(Scoring &c, std::size_t s, const Move &m);
@@ -155,8 +154,8 @@ Ability undrawnAbility(const Scoring &c);
 void drawEstimates(Scoring &c, const Move &m);
 Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m);
 Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m);
-Result<void> scoreWringOut(Scoring &c, std::size_t s, const Move &m);
-Result<void> scoreMemento(Scoring &c, std::size_t s);
+void scoreWringOut(Scoring &c, std::size_t s, const Move &m);
+void scoreMemento(Scoring &c, std::size_t s);
 Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m);
 Result<void> scoreSetup(Scoring &c, std::size_t s, const Move &m);
 bool setupListed(std::uint16_t effect);  // in flag 3's list (battle.md, Flag 3)

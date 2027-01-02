@@ -24,7 +24,7 @@ bool swapGains(const Scoring &c, std::array<Stage, 2> stages) {
 }
 
 constexpr std::uint32_t kSubstituteLowHp = 25;
-const std::array<Useless, 85> kUselessWhen{{
+const auto kUselessWhen = std::to_array<Useless>({
 	// Substitute with one up, or too little HP for it (battle-moves-3.md, Substitute).
 	{Effect::Substitute, [](const Scoring &c, const Move &) { return (c.self.condition & kSubstitute) != 0; }, score::kEncored},
 	{Effect::Substitute, [](const Scoring &c, const Move &) { return hpPercent(c.self) <= kSubstituteLowHp; }},
@@ -57,9 +57,6 @@ const std::array<Useless, 85> kUselessWhen{{
 	// Copycat before any move, when the AI moves first (battle-moves.md, Copycat).
 	// Dream Eater at a target awake (battle-moves-2.md, Dream Eater).
 	{Effect::DreamEater, [](const Scoring &c, const Move &) { return (c.target.status & kSleepBits) == 0; }},
-	// Metal Burst when the AI moves first (battle-moves-2.md, Metal Burst).
-	{Effect::MetalBurst,
-	 [](const Scoring &c, const Move &) { return aiSpeed(c.self, c.winds[0]) > aiSpeed(c.target, c.winds[1]); }},
 	{Effect::Copycat,
 	 [](const Scoring &c, const Move &) {
 		 return c.nothingUsed && aiSpeed(c.self, c.winds[0]) > aiSpeed(c.target, c.winds[1]);
@@ -258,7 +255,7 @@ const std::array<Useless, 85> kUselessWhen{{
 		 return (c.self.moveEffects & kMagnetRisen) != 0 || c.self.ability == Ability::Levitate ||
 		        std::ranges::find(c.self.types, raw(Type::Flying)) != c.self.types.end();
 	 }},
-}};
+});
 
 // Flag 0: a move that cannot work loses (battle.md, The enemy's choice; Confusion; Sleep; Teleport;
 // battle-moves.md, Lucky Chant; Lock-On; Calm Mind).
@@ -281,6 +278,11 @@ Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 	if ((m.effect == Effect::PutToSleep || m.effect == Effect::Paralyse || m.effect == Effect::Yawn) &&
 	    target.status != 0) {
 		c.score[s] += score::kUseless;
+	}
+	// Metal Burst when the AI moves first, by a draw at equal speeds (battle-moves-2.md, Metal Burst).
+	if (m.effect == Effect::MetalBurst && !targetFirst(c, 0)) {
+		c.score[s] += score::kUseless;
+		return {};
 	}
 	for (const Useless &u : kUselessWhen) {
 		if (m.effect == u.effect && u.test(c, m)) {

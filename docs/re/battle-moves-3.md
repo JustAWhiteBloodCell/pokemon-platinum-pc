@@ -973,7 +973,7 @@ The trainer's AI under flag 2, with no draw:
 | a target the move does not hurt fully | -1 |
 | else, its own HP above 80% with the target moving first, or above 60% with it not | no -1 |
 | else | -1 |
-| equal speeds | refused (the game's turn-order test draws on a tie) |
+| equal speeds | the order test draws once and reads the AI first, whatever the draw |
 
 `confirmed` by the order cases, the trainer's at 140 of 200 HP against a Normal player faster and slower: 16 cases, 64
 of 64 turns, and with the turn order not read, 37 of 45.
@@ -1003,7 +1003,7 @@ Flag 2:
 | the target at full HP, faster | +1, then a draw at 25 for +1 |
 | the target at full HP, not faster | +2, then a draw at 25 for +1 |
 | the target above 85% | a draw at 25 for +1 |
-| equal speeds at full HP | refused (the game's turn-order test draws on a tie) |
+| equal speeds at full HP | the order test draws once and reads the AI first: +2 |
 
 Whether the faster target's +1 is +1 and the slower's +2 is the explainer's reading (`likely`): with +1 for both, the
 cases match.
@@ -1053,7 +1053,8 @@ Flag 2:
    - else a draw at 128 for +1, and at 30% or less a draw at 50 for another.
 
 The turn-order test is true when the target is strictly faster (Leaf Storm's order cases confirm it). With the player
-faster, the fast-memento cases match, 8 cases, but do not tell the two ways apart. Equal speeds at 80% are refused.
+faster, the fast-memento cases match, 8 cases, but do not tell the two ways apart. At equal speeds the test draws once and
+reads the AI first ([battle-moves.md](battle-moves.md#the-order-test-at-equal-speeds)).
 
 Not used as evidence: the wild Starly's Memento ends the battle before the record's line catches the Special Attack
 fall, and the player's Memento stops the recorder before its next member comes in.

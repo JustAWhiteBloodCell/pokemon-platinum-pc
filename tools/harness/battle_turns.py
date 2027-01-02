@@ -65,6 +65,7 @@ HERE = Path(__file__).resolve().parent
 CHOICE_LRS = {0x02260E1B, 0x0221FC97, 0x0221FE13, 0x0222384D, 0x022238DB, 0x02223A55, 0x02223AE5, 0x02223CA7, 0x02223BC1, 0x02223DD3, 0x02224023}
 CRIT_LR = 0x0225AF91
 FALL_TO_PARTY = 1200   # frames from the HP of who came in going to 0 until the party screen takes a touch
+TIE_LR = 0x022535C7                   # the turn order's draw between two as fast returns here (battle-moves.md, The order test at equal speeds)
 OPENING_LR = 0x0224C6D5               # the turn's four opening draws return here (battle.md, A whole turn)
 
 # The speeds the last compare stored, a word per battler (battle-moves.md, Gyro Ball).
@@ -297,7 +298,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	flags: list[int] = []
 	crits = [0]
 	# A hidden foe is not asked: no draw opens its next choice, so the case starts inside it.
-	state = {"rng": case.seed, "in_choice": case.hidden, "first": None, "drawn": n.frame, "lines": ""}
+	state = {"rng": case.seed, "in_choice": case.hidden, "first": None, "drawn": n.frame, "lines": "", "before": case.seed, "last": 0}
 
 	def on_draw(a, s):
 		lr = n.register("r14")
@@ -313,8 +314,10 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				state["opened"] = True   # a slower side's lock in the turn before is not this turn's first move
 			state["hp_open"] = (hp(0), hp(1))
 		elif lr == OPENING_LR and state["first"] is not None and state.get("moved"):
-			# A turn with no choice draw before it (a wild Pokémon in Bide's turns): it starts at its opening draws.
-			turns.append(f"turn {state['rng']:08x} {state['first']} {fighter(n, 0)} {fighter(n, 1)}")
+			# A turn with no choice draw before it (a foe between two turns of a move): it starts at its opening draws, or
+			# at the order's draw just before them where both are as fast.
+			start = state["before"] if state["last"] == TIE_LR else state["rng"]
+			turns.append(f"turn {start:08x} {state['first']} {fighter(n, 0)} {fighter(n, 1)}")
 			state["first"] = None
 			state["moved"] = False
 			state["in_choice"] = False
@@ -325,6 +328,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			state["began"] = state.get("began") or lr == OPENING_LR
 		if lr == CRIT_LR:
 			crits[0] += 1
+		state["before"], state["last"] = state["rng"], lr
 		state["rng"] = n.u32(BATTLE_RNG)
 		state["drawn"] = n.frame
 		state["lines"] = f"{fighter(n, 0)} {fighter(n, 1)}"

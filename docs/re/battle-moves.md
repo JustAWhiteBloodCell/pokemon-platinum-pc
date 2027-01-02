@@ -1213,7 +1213,7 @@ stat-lowering move misses a battler up, and full paralysis brings it down.
 - what battle-moves-2.md (What misses a hidden battler) leaves out;
 - a battler up kept from coming down by a flinch or infatuation;
 - Gravity beside a battler up;
-- the AI's flag 2 rules holding a Power Herb, in sand or hail, and at equal speeds (Dig, The trainer's AI).
+- the AI's flag 2 rules holding a Power Herb, and in sand or hail (Dig, The trainer's AI).
 
 ## Dig
 
@@ -1257,8 +1257,9 @@ Flag 2 scores Dig and Bounce with one block (`~/pt-explainer/out/dig-256.txt`, 4
 trainer's Pokémon slower or faster, the player using Protect, of a type that resists the move, or badly poisoned: 156
 of 156 turns played the same (47 cases); without the block, 49 of 89.
 
-At equal speeds the game's turns differ from every reading of the order test (Payback), from the first turn, so the
-engine refuses flag 2's Dig and Bounce there.
+At equal speeds the order test draws once and reads the AI first ([below](#the-order-test-at-equal-speeds)). The record once
+showed one draw more there: the next turn's order draws before its opening when no choice comes before it, and the recorder
+counted that draw to the turn before. It now puts it where it belongs.
 
 ## Brine
 
@@ -3017,7 +3018,7 @@ The AI estimates Spit Up at 0, as for Sucker Punch, so it is never the strongest
 | without flag 0's -10 at a count of 3 | 7 of the 64 |
 
 **Not measured:** Swallow's heal at a count above 1 (`likely`: no record heals past it); Spit Up or Swallow at a Ghost;
-Stockpile at +6; Baton Pass; Swallow under flag 2 at equal speeds (refused, as Recover).
+Stockpile at +6; Baton Pass; Swallow under flag 2 at equal speeds (played as Recover, `likely`).
 
 ## Frustration and Return
 
@@ -3200,13 +3201,19 @@ Flag 2 (`~/pt-explainer/out/effect-230.txt`):
 2. Otherwise nothing when the AI's battler moves first, or below 30% of its own HP.
 3. Else a draw, +1 at 64 or more.
 
+### The order test at equal speeds
+
 The order test (command 36) at equal speeds draws once (`~/pt-explainer/out/ai-cmd36-tie-2.txt`):
 
 | Asked | Draw | Answer |
 |---|---|---|
 | whether the AI moves first (operand 0, as here) | odd | no |
 | whether the AI moves first (operand 0, as here) | even | yes |
-| whether the target moves first (operand 1: Recharge, Agility, Dig) | any | no |
+| whether the target moves first (operand 1: Recharge, Agility, Dig, Recover, Wring Out, Memento, Leaf Storm) | any | no |
+
+`confirmed` by `battle_cases_late.py`'s `even-` and `evenly-` cases and the older `charge-dig-tie` and `charge-bounce-tie`: Soft-Boiled, Wring Out,
+Memento, Leaf Storm, Dig, Bounce, Metal Burst and Scary Face beside Tackle under flags 0x07 at four places of the trainer's HP, and Dig and Bounce
+alone: 120 cases, 384 of 384 turns the same. With no draw, 69 cases differ; with the target read as first, 46.
 
 `confirmed`:
 
@@ -3365,7 +3372,8 @@ first draw.
 | `battle_doubles.py`'s softboiled | Soft-Boiled beside Tackle and Tackle beside Soft-Boiled for the player battlers against Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle, six turns from 500 of 999 HP | 72 of 72 turns the same; with a third healed, 60 of them are the same |
 | `battle_turns.py`'s heal-ai (flag 2) | a trainer's Pokémon with Soft-Boiled and Tackle under flags 0x07, at full HP, at 85% and 50% faster than the player, and at 50%, 65%, 75% and 95% slower | 38 cases, 152 of 152 turns the same; as the explainer read it (-8 when slower, the HP test the other way, the draw out of 100), 6 of 44 |
 
-Refused, as not measured: equal speeds, and a target that knows an effect-195 move.
+At equal speeds the order test draws once and reads the AI first ([below](#the-order-test-at-equal-speeds)). Refused, as not
+measured: a target seen using an effect-195 move.
 
 **Not measured:** Heal Block.
 

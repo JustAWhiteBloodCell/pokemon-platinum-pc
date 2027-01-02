@@ -114,3 +114,18 @@ CASES.update({f"trick-ai-{name}-{beside}-{flags}-{k}": Case(TRAINER, seed(0x6410
 	**LONG, **player_move(SPLASH), (1, 0x0C): u16(TRICK) + u16(beside), (1, 0x2C): bytes([10, 35]),
 	(1, HELD_ITEM): u16(theirs), (0, HELD_ITEM): u16(mine), **edits}, flags=flags)
 	for i, (name, (theirs, mine, edits)) in enumerate(HELD.items()) for beside in (SPLASH, TACKLE) for flags in (1, 5, 7) for k in range(2)})
+
+# Flag 2's test of who moves first, where both have the same speed (battle.md, The AI's order test): Soft-Boiled, Wring Out, Memento, Leaf Storm,
+# Dig, Bounce, Metal Burst and Scary Face beside Tackle, the trainer's Pokemon at four places of its 200 HP.
+EVEN = {(b, SPEED): u16(50) for b in (0, 1)}
+CASES.update({f"even-{move}-{hp}-{k}": Case(TRAINER, seed(0x74000000, move, k, hp), None, 3, {
+	**LONG, **EVEN, **player_move(SPLASH), **theirs(move), (1, HP): u16(hp)}, flags=0x07)
+	for move in (135, 378, 262, 437, 91, 340, 368, 184) for hp in (90, 130, 170, 200) for k in range(3)})
+# Flag 0's ability guess with Fling (374), nothing held: at a Geodude (74: Rock Head or Sturdy) and a Muk (89: Stench or Sticky Hold).
+CASES.update({f"flingguess-{species}-{flags}-{k}": Case(TRAINER, seed(0x74800000, species, k, flags), None, 3, {
+	**LONG, **player_move(SPLASH), **theirs(374), (0, 0x00): u16(species), (0, TYPES): bytes(types), (0, ABILITY): bytes([ability])}, flags=flags)
+	for species, types, ability in ((74, (5, 4), 69), (89, (3, 3), 1)) for flags in (0x01, 0x07) for k in range(4)})
+# Dig and Bounce at equal speeds with nothing but them to choose: by a trainer's under flag sets, and by a wild one.
+CASES.update({f"evenly-{move}-{name}-{k}": Case(start, seed(0x74400000, move, k, flags), None, 4, {
+	**LONG, **EVEN, **player_move(SPLASH), (1, 0x0C): u16(move) * 2, (1, 0x2C): bytes([10, 10])}, flags=flags)
+	for move in (91, 340) for name, start, flags in (("none", TRAINER, 0), ("one", TRAINER, 1), ("two", TRAINER, 7), ("wild", WILD, 0)) for k in range(2)})

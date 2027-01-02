@@ -148,9 +148,6 @@ Result<void> scoreCharge(Scoring &c, std::size_t s, const Move &m) {
 	if (c.self.item == kPowerHerb) {
 		return fail("battle: trainer AI flag 2 with Dig or Bounce holding a Power Herb is not measured");
 	}
-	if (aiSpeed(c.target, c.winds[1]) == aiSpeed(c.self, c.winds[0])) {
-		return fail("battle: trainer AI flag 2 with Dig or Bounce at equal speeds is not measured");
-	}
 	const auto seen = [&](std::uint16_t effect) {
 		return std::ranges::any_of(c.targetSeen, [&](std::uint16_t id) {
 			return id != 0 && id < c.data.moves.size() && c.data.moves[id].effect == effect;
