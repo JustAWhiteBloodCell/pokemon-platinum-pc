@@ -51,12 +51,12 @@ std::uint32_t get32(std::span<const std::uint8_t> b, std::size_t at) {
 		   static_cast<std::uint32_t>(b[at + 2]) << 16 | static_cast<std::uint32_t>(b[at + 3]) << 24;
 }
 
-// shown, bank, index, page, pages, letters, wait, first and above it the last press's frames + 1 (0 none), sped (0xFF none), a byte of marks: held, fresh, scroll (3
+// shown, bank, index, page, pages, letters, wait, first and above it the last press's frames + 1 (0 none) and a late press, sped (0xFF none), a byte of marks: held, fresh, scroll (3
 // bits), then the pass's second frame next, its key held and its key new; then the wild state's length and bytes
 constexpr std::size_t kBoxBytes = 16;
 constexpr std::uint8_t kHeldMark = 1, kFreshMark = 2, kScrollShift = 2, kScrollMask = 7, kSecondMark = 0x20,
 					   kPassHeldMark = 0x40, kPassNewMark = 0x80;
-constexpr std::uint8_t kFirstMark = 1, kLastShift = 1;
+constexpr std::uint8_t kFirstMark = 1, kLastShift = 1, kLastMask = 0x3F, kLateMark = 0x80;
 
 // SavedPhrase at the state's end: four u16s, then two u32s; then 299's signature's mark (0 for none) and its bytes,
 // zeros for none; then the egg cycle's steps.
@@ -92,7 +92,8 @@ std::vector<std::uint8_t> Game::save() const {
 		out.push_back(static_cast<std::uint8_t>(v >> 8));
 	}
 	out.push_back(box_.wait);
-	out.push_back(static_cast<std::uint8_t>((box_.first ? kFirstMark : 0) | (box_.last ? *box_.last + 1 : 0) << kLastShift));
+	out.push_back(static_cast<std::uint8_t>((box_.first ? kFirstMark : 0) | (box_.last ? *box_.last + 1 : 0) << kLastShift |
+											(box_.late ? kLateMark : 0)));
 	out.push_back(box_.sped.value_or(0xFF));
 	out.push_back(static_cast<std::uint8_t>((box_.held ? kHeldMark : 0) | (box_.fresh ? kFreshMark : 0) |
 											box_.scroll << kScrollShift | (passSecond_ ? kSecondMark : 0) |
@@ -236,7 +237,8 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	box.letters = u16(9);
 	box.wait = b[11];
 	box.first = (b[12] & kFirstMark) != 0;
-	if (const int last = b[12] >> kLastShift; last > 0) {
+	box.late = (b[12] & kLateMark) != 0;
+	if (const int last = b[12] >> kLastShift & kLastMask; last > 0) {
 		box.last = static_cast<std::uint8_t>(last - 1);
 	}
 	if (b[13] != 0xFF) {

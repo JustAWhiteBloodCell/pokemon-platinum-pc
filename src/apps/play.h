@@ -339,10 +339,10 @@ public:
 	struct Pins {
 		std::optional<std::uint32_t> field{}, battleSeed{};
 		std::optional<std::uint8_t> steps{};
+		std::optional<bool> keysRead{};  // whether the next frame reads the keys, as every second one does
 	};
 	void pin(const Pins &pins);
-	// The generators' states and the step counter, which a battery save does not hold: for a walk that goes on from one
-	// (story-walk.md) to draw on as if it had not stopped.
+	// The draws' state that a battery save does not hold, for a walk that goes on from one (story-walk.md).
 	struct Generators {
 		std::uint32_t field = 0;
 		std::uint8_t steps = 0;

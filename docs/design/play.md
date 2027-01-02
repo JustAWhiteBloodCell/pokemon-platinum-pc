@@ -200,15 +200,18 @@ shown by the game (looks.md, `likely`); flags are not read yet, so every person 
 3. What the scripts asked of the field (`FieldWorld::follow`: command 104's turn, and forgetting the talk at the end).
 4. The field's step, which reads no pad while a script runs.
 
-The box (`apps::MessageBox`) is simulation state: the message the scripts show (command 44 sets it, 52 clears it),
-its page and how many it has, the letters printed and the timing of the next. Letters print at the text speed,
-and A or B speeds them (re/options.md, Text speed in the field). The message is out when its last page is printed, or, if its text ends at a wait, 5 or 7
-frames after the press that wait takes (re/talking.md, The message's keys). A message command 43 shows (`Message::atOnce`) opens on its
-last page with every letter printed, as the game draws it whole (script-commands/000-099.md, Command 43). A page ends at the text's waits for a new box (0x25BC), two lines a
-page (`confirmed`, `tools/harness/message_pages.py`: the rival's mother's message 0, bank 555, is 4 pages of 2, 1,
-2 and 2 lines in the game, the box closing on the press after the last, as `pagesOf` splits it; the lines start 10
-rows into the box, 16 apart). A page after a wait to scroll (0x25BD)
-moves up under the line before it (re/options.md, Text speed in the field).
+The box (`apps::MessageBox`) is simulation state: the message the scripts show (command 44 sets it, 52 clears it), its
+page and how many it has, the letters printed and the timing of the next. Letters print at the text speed, and A or B
+speeds them (re/options.md, Text speed in the field). The message is out when its last page is printed, or, if its text
+ends at a wait, 4 or 6 frames after the keys are read with the press that wait takes (re/talking.md, The message's
+keys). The keys are read every second frame, and a page turns on such a frame. A press gone before the next read, which
+the game misses, still counts at that read: a PC's key can be that quick. A message command 43 shows
+(`Message::atOnce`) opens on its last page with every letter printed, as the game draws it whole
+(script-commands/000-099.md, Command 43). A page ends at the text's waits for a new box (0x25BC), two lines a page
+(`confirmed`, `tools/harness/message_pages.py`: the rival's mother's message 0, bank 555, is 4 pages of 2, 1, 2 and 2
+lines in the game, the box closing on the press after the last, as `pagesOf` splits it; the lines start 10 rows into
+the box, 16 apart). A page after a wait to scroll (0x25BD) moves up under the line before it (re/options.md, Text speed
+in the field).
 
 `messagePicture` draws the page as the game does, from the ROM (`readMessageArt`): the frame's tiles and palette from
 `graphic/pl_winframe.narc` (members style+2 and style+25; the archive holds 20 styles), the window's colours from

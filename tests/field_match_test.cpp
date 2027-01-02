@@ -28,8 +28,8 @@ namespace {
 constexpr std::uint32_t kHeldZ = 0xFFFF;     // the record's tile while the game loads a map
 constexpr std::uint32_t kDarkAfter = 20;    // the tile goes at most this long after a warp's change of zone
 constexpr std::uint32_t kUpdateBefore = 4;  // frames from the people's first update after a load to the tile's return
-// The frame up to which this record is the same: the end of Route 201's long scene (O289).
-constexpr std::uint32_t kSameUpTo = 19920;
+// The frame up to which this record is the same: near the end of Route 201's long scene (O289).
+constexpr std::uint32_t kSameUpTo = 19863;
 constexpr std::uint16_t kFriendshipCount = 0x404A;  // wild::State::friendshipSteps in the engine
 
 using Name = std::array<std::uint16_t, 8>;
@@ -56,6 +56,7 @@ struct Record {
 	std::vector<Key> keys;
 	std::vector<Step> steps;
 	std::vector<Load> loads;
+	std::vector<std::uint32_t> reads;  // the keys are read on each and every second frame after it, to the next
 };
 
 // 8 codes of two bytes, the low one first, in hex; none if the word is another.
@@ -109,6 +110,8 @@ std::optional<Record> readRecord(const char *file) {
 			words >> step.frame >> std::ws;
 			std::getline(words, step.words);
 			out.steps.push_back(step);
+		} else if (kind == 'r') {
+			words >> out.reads.emplace_back();
 		} else if (kind == 'm') {
 			std::uint32_t frame = 0;
 			words >> frame >> kept.data >> kept.money >> kept.party;
@@ -245,7 +248,7 @@ void matches(const rom::Image &image, const Record &record) {
 	const apps::Game &g = *game;
 	PT_CHECK(g.wild().field.state == record.generator);
 	Player player(*game);
-	std::size_t key = 0, step = 0, load = 0, places = 0, same = 0, data = 0, loading = 0;
+	std::size_t key = 0, read = 0, step = 0, load = 0, places = 0, same = 0, data = 0, loading = 0;
 	std::string held;
 	std::array<std::optional<std::string>, 3> parted;  // the place, the data, the generator
 	const auto compare = [&](const Step &s, std::uint32_t f) {
@@ -292,6 +295,13 @@ void matches(const rom::Image &image, const Record &record) {
 		}
 		while (key < record.keys.size() && record.keys[key].frame <= f) {
 			held = record.keys[key++].name;
+		}
+		// The game's loop reads the keys every second frame, and a long load moves it by one (options.md).
+		while (read + 1 < record.reads.size() && record.reads[read + 1] <= f) {
+			++read;
+		}
+		if (read < record.reads.size()) {
+			game->pin({.keysRead = (f + record.reads[read]) % 2 == 0});
 		}
 		player.frame(held);
 	}

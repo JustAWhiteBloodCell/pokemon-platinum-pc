@@ -343,7 +343,8 @@ and what they did (24,256 frames, about 4 min); `tests/field_match_test.cpp` giv
     PT_ROM=ROM PT_FIELD_MATCH=OUT field_match_test
 
 - **One seed.** The engine's field generator starts so that it is the game's at first control. Nothing writes it after.
-  The names are the game's too: the length of a page decides which press turns it.
+  The names are the game's too: the length of a page decides which press turns it. So are the frames it reads the keys
+  on, every second one, which a long load moves by one (re/options.md, Held keys are seen every second frame).
 - **Compared:** the zone and tile, all flags and variables, the money, the party's size and the generator.
 - **Cut out:** the frames the game takes to load a map at a warp, about 50, dark, in which the engine has nothing to
   do. In all six the generator draws only at the load's two ends, as the people are placed and at their first update,
@@ -354,10 +355,11 @@ and what they did (24,256 frames, about 4 min); `tests/field_match_test.cpp` giv
 
 | Compared | The same to | Then |
 |---|---|---|
-| Generator, place, flags, variables, money, party | frame 19,920, at the end of Route 201's long scene | Our scene ends about 190 frames sooner: at five places ours takes an A press that the game does not take yet, each worth a round of the walk's 36-frame taps (O289) |
+| Generator, place, flags, variables, money, party | frame 19,863, near the end of Route 201's long scene | Our scene ends about 90 frames sooner: at three places ours takes an A press that the game does not take yet, each worth a round of the walk's 36-frame taps (O289). The 27 pages turned before the first of them turn on the game's frame |
 
 To there it is a match, the people's draws on both sides of a border too. No wild Pokémon is met and no battle is fought
 before the end. Found by it and corrected: a message's last wait, B at a page's end (re/talking.md, The message's keys),
+the frame a page turns on and the first letter after it (re/options.md, The press that turns the page),
 a wandering person's first wait, the walked steps' variable, the step out of a door and the step over a border
 (re/field-movement.md).
 

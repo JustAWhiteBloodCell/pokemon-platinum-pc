@@ -8,6 +8,7 @@ Lines, frames counted from the state:
     o FRAME WORDS                a step of the walk begins
     s FRAME ZONE X Z GENERATOR   after that frame, when one changed; 0 65535 while a map loads
     d FRAME                      a draw of the field generator
+    r FRAME                      the keys are read on this frame and every second one after it, until the next such line
     m FRAME DATA MONEY COUNT     at the end of a step, on a change: the variables then the flags (hex), the party's size
 Interpreter; about 4 min to the battle. Prints numbers only; OUT holds a state of the player's game and stays local."""
 import argparse
@@ -23,6 +24,7 @@ BLOCK0, ZONE, DRAW = 0x0227E1B0, 0x0227F430, 0x0201D2E8
 VARS, SIZE = 0xDAC, 0x240 + 0x16C       # the variables, then the flags
 NAMES, NAME = (0x68, 0x27E8), 16
 MONEY, PARTY_COUNT = 0x7C, 0x98 + 4
+KEYS = 0x021BF67C + 0x44                 # the held keys, written as a pass reads them (docs/re/options.md)
 
 
 class Enough(Exception):
@@ -103,6 +105,13 @@ def main() -> int:
 			draws[0] += 1
 			n.say("d", n.now())
 		n.hook("exec", DRAW, drew, 2)
+		phase = [None]
+
+		def read(_a: int, _s: int) -> None:
+			if phase[0] != n.now() % 2:
+				phase[0] = n.now() % 2
+				n.say("r", n.now())
+		n.hook("write", KEYS, read, 2)
 		steps = Steps(n)
 		steps.end()
 		try:
@@ -110,6 +119,7 @@ def main() -> int:
 		except Enough:
 			pass
 		n.hook("exec", DRAW, None)
+		n.hook("write", KEYS, None)
 		n.out = None
 	print(f"{n.frame - n.start} frames, {draws[0]} draws, zone {n.u32(ZONE)} at {steps.tile()}")
 	return 0

@@ -128,8 +128,11 @@ a tap at 30 gives letters at 33 and 37; a key held 30-59 gives a letter each fra
 
 ### The press that turns the page
 
-The new page's first letter comes 3 frames after the press (2 at FAST). After it, the letters come as after a fresh
-press. The speeds of these cases are those of `tests/play_scripts_test.cpp`, which replays the runs.
+The press counts on the frame that reads the keys (below). The new page's first letter comes 3 frames after it (2 at
+FAST), or 2 after a page that a key had sped: `confirmed` at MID by `tools/harness/field_turn_page.py`, 14 runs that
+turn the page with A held 1 to 6 frames, from both frames of a pass. That sped case at SLOW and FAST was not run; the
+engine takes 2 there too. After the first letter, the letters come as after a fresh press. The speeds of these cases
+are those of `tests/play_scripts_test.cpp`, which replays the runs.
 
 | Speed | Key | Letters at frames |
 |---|---|---|
@@ -156,6 +159,11 @@ The main loop sets the parity. By the explainer's reading (`likely`):
 3. It steps the text printers on both frames of a pass, so both frames see the same keys.
 4. No counter keeps the phase: it is the loop's rhythm, and it shifts only when a pass runs long (a load).
 5. The script runner, the menus and the field's process step once a pass.
+
+The reads are `confirmed` by `field_match.py`, which writes down each frame on which the held keys are stored: every
+second one. In its 24,256 frames the rhythm moves by a frame 28 times, among them 3 frames after each of the two YES/NO
+choices (62) of Route 201's scene. Of that scene's 187 script words 161 are read on such a frame; the other 26 stand in
+two bursts, at 12,038 and 17,108, and the rhythm moves at 17,110.
 
 Engine: play's printer takes A and B held from a pass's first frame (`apps::Game`, `passHeld_`). The five holds
 above are in `tests/play_scripts_test.cpp` (O101).

@@ -265,8 +265,11 @@ rom::Result<bool> Game::stepMessage(MessageBox &box, script::ScriptState &script
 		// page's end (tools/harness/menu_legend_draws.py).
 		press = box.fresh && box.wait == 0;
 	}
-	// B turns a page as A does (talking.md, The message).
-	const bool turns = scripts.legend ? press : fresh;
+	// B turns a page as A does, on the frame a pass reads the keys (talking.md, The message's keys). A press gone before
+	// the next read, which the game does not see, counts here at that read.
+	const bool reads = passSecond_;
+	const bool turns = scripts.legend ? press : reads && (fresh || box.late);
+	box.late = !reads && fresh;
 	const bool printing = box.shown && (!box.printed() || (scripts.legend && box.wait > 0));
 	const bool waited = !printing;
 	const auto turnSound = [&]() -> rom::Result<void> {
@@ -304,9 +307,9 @@ rom::Result<bool> Game::stepMessage(MessageBox &box, script::ScriptState &script
 		box.breaks = std::move(page->breaks);
 		box.scroll = page->scrolls ? kScrollFrames : 0;
 		box.letters = 0;
-		box.wait = static_cast<std::uint8_t>(each == 1 ? kTurnWait - 1 : kTurnWait);
+		box.wait = each == 1 || box.sped ? kTurnWaitSped : kTurnWait;
 		if (!box.shown->unhurried) {
-			box.sped = page->scrolls ? 0 : kSpedAfter;
+			box.sped = page->scrolls ? std::uint8_t{0} : box.wait;  // up as the first letter prints
 		}
 		if (scripts.legend) {
 			// Its first letter prints on the next frame: the press it turned with was read a frame before.
@@ -322,6 +325,9 @@ rom::Result<bool> Game::stepMessage(MessageBox &box, script::ScriptState &script
 	} else {
 		box.held = keyHeld;
 		box.fresh = passNew_;
+		if (box.shown && !box.out() && !scripts.legend) {
+			press = false;  // the next read's
+		}
 	}
 	stepArrow(box, waited);
 	if (noted) {

@@ -478,7 +478,8 @@ struct Keys {
 constexpr std::uint32_t kHarnessBox = 7;
 
 std::vector<std::uint32_t> letterFramesOf(const rom::Image &image, apps::PlayOptions options, std::uint8_t speed,
-										  std::uint16_t page, Keys keys, std::uint32_t frames) {
+										  std::uint16_t page, Keys keys, std::uint32_t frames,
+										  std::uint32_t tappedAt = 0) {
 	options.zone = 412;
 	options.at = std::array<std::int32_t, 2>{4, 7};
 	options.facing = sim::Facing::Up;
@@ -500,7 +501,8 @@ std::vector<std::uint32_t> letterFramesOf(const rom::Image &image, apps::PlayOpt
 	for (std::uint32_t f = 2; f + shift.value_or(0) <= frames; ++f) {
 		const std::uint32_t h = f + shift.value_or(0);
 		const bool held = shift && h >= keys.from && h <= keys.to;
-		PT_CHECK(g.step({}, held && h == keys.from, held).has_value());
+		const bool tapped = shift && h == tappedAt;
+		PT_CHECK(g.step({}, tapped || (held && h == keys.from), tapped || held).has_value());
 		if (g.box().shown && !shift) {
 			shift = kHarnessBox - f;
 		}
@@ -545,6 +547,10 @@ void textSpeed(const rom::Image &image, const apps::PlayOptions &options) {
 	}
 	PT_CHECK(first(letterFramesOf(image, options, 1, 1, {150, 157}, 170), 7) == (F{153, 154, 155, 156, 157, 158, 162}));
 	PT_CHECK(first(letterFramesOf(image, options, 0, 1, {300, 300}, 320), 2) == (F{303, 311}));
+	// After a page a key has sped, the first letter a frame sooner (O289).
+	constexpr std::uint32_t kSpedAt = 30;
+	PT_CHECK(first(letterFramesOf(image, options, 1, 1, {150, 150}, 170, kSpedAt), 3) == (F{152, 156, 160}));
+	PT_CHECK(first(letterFramesOf(image, options, 1, 1, {150, 155}, 170, kSpedAt), 6) == (F{152, 153, 154, 155, 156, 160}));
 	std::printf("play_test: text speed: letters at slow, mid and fast, a press's speed-up and a page turn\n");
 }
 

@@ -305,6 +305,9 @@ void Game::pin(const Pins &pins) {
 	if (pins.steps) {
 		wild_.steps = *pins.steps;
 	}
+	if (pins.keysRead) {
+		passSecond_ = !*pins.keysRead;
+	}
 	if (pins.battleSeed) {
 		wild_.battleSeed = *pins.battleSeed;
 	}

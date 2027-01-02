@@ -42,9 +42,9 @@ control, `make_states.py`'s keys go through the friend's visit, the mother's two
 alone, and the story goes on; an engine whose pages turned with A alone stood at the first page's end.
 
 **A message whose text ends at a wait** (0x25BC, [text.md](text.md); 5,046 of `pl_msg`'s 46,053, in 302 banks).
-`confirmed` at MID by `tools/harness/field_last_wait.py` on the friend's first message at their door in Twinleaf
-Town, 49 runs, and by pictures. Frames count from the press, on a pass's first frame. The `confirmed` covers the
-first two rows too (commit 67a3df0d names the same tool for them).
+`confirmed` at MID by `tools/harness/field_last_wait.py` on the friend's first message at their door in Twinleaf Town,
+49 runs, and by pictures. Frames count from the press, on the frame before the keys are read. The `confirmed` covers
+the first two rows too (commit 67a3df0d names the same tool for them).
 
 | Case | What happens |
 |---|---|
@@ -52,8 +52,8 @@ first two rows too (commit 67a3df0d names the same tool for them).
 | the press | plays the page sound and takes the arrow away; the text stays, and the script goes on |
 | A, B | do the same |
 | X, the pad | do nothing |
-| the next command, a key pressed while the page printed | 5 frames after the press |
-| the next command, no key pressed while the page printed | 7 frames after the press |
+| the next command, a key pressed while the page printed | 5 frames after the press, 4 after the frame that reads it |
+| the next command, no key pressed while the page printed | 7 frames after the press, 6 after the frame that reads it |
 | a key held since before the wait | does nothing until it is let go and pressed again |
 | a press while the text prints | does nothing for the wait; it speeds the text at most |
 | a press on the second frame of a pass, gone at the next | not seen |

@@ -47,6 +47,7 @@ struct MessageBox {
 	std::optional<std::uint8_t> sped;
 	bool held = false;          // Confirm or Cancel held the frame before
 	bool fresh = false;         // and pressed anew then
+	bool late = false;          // pressed anew on a pass's second frame: the next one's read takes it
 	std::uint8_t scroll = 0;    // frames left of the text's move up to a page that scrolls in (kScrollFrames)
 	std::uint8_t arrow = 0;     // frame 1 to kArrowRound of the arrow beside a printed page; 0: not up
 	std::vector<bool> breaks;   // the page's letters, true at a line break; not saved: load() takes them again
@@ -84,9 +85,12 @@ void stepArrow(MessageBox &box, bool waited);
 
 // The sound a press that turns the box's page plays (tools/harness/message_frame.py).
 inline constexpr std::uint16_t kPageSound = 1500;
-// A message that ends at a wait: its script goes on this many frames after the press, or after one on a page no key
+// A turned page's first letter comes this many frames after the press, one fewer than kTurnWait, at the fastest speed or
+// after a page that a key had sped (options.md, The press that turns the page).
+inline constexpr std::uint8_t kTurnWaitSped = 2;
+// A message that ends at a wait: its script goes on this many frames after the press is read, or after one on a page no key
 // has sped (talking.md, The message's keys).
-inline constexpr std::uint8_t kLastPressFrames = 5, kLastPressUnsped = 7;
+inline constexpr std::uint8_t kLastPressFrames = 4, kLastPressUnsped = 6;
 
 // How many pages a message has: one more than its waits for a new box or a scroll that have text after them.
 std::uint16_t pagesOf(const formats::Message &message);
