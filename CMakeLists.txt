@@ -613,7 +613,7 @@ add_library(pt_battle_screen STATIC src/apps/battle_ball.cpp src/apps/battle_ope
 	src/apps/battle_screen_bag.cpp src/apps/battle_screen_draw.cpp src/apps/battle_screen_play.cpp src/apps/battle_screen_trainer.cpp
 	src/apps/battle_screen_turn.cpp src/apps/battle_screen_end.cpp src/apps/battle_screen_stages.cpp
 	src/apps/battle_screen_halts.cpp src/apps/battle_screen_held.cpp src/apps/battle_screen_statuses.cpp src/apps/battle_screen_begins.cpp src/apps/battle_screen_aids.cpp
-	src/apps/battle_screen_arrivals.cpp src/apps/battle_screen_letters.cpp src/apps/battle_screen_moves.cpp)
+	src/apps/battle_screen_arrivals.cpp src/apps/battle_screen_letters.cpp src/apps/battle_screen_moves.cpp src/apps/battle_screen_doll.cpp)
 target_link_libraries(pt_battle_screen PUBLIC pt_battle_view_core pt_move_pictures pt_play_core pt_pocket_screen pt_input)
 target_link_libraries(pt_battle_screen PRIVATE pt_field_menu)  # trainerFront; the two libraries use each other
 target_link_libraries(pt_battle_screen PRIVATE pt_game_audio)  # wildBattleMusic, by which a legend's way in is known

@@ -117,11 +117,14 @@ struct Beat {
 	// ends it. NextFoe, no frame: the foe's place is empty for BattleScreen::nextFoe (number 0), or its clock starts (1);
 	// in a double battle also a switch's clock, DoubleScreen::switchedFoes' (kSwitchBegins), and its end (kSwitchEnds).
 	// Pictures, no frame: move `number`'s animation by battler `side` on `other` starts, its second form with `entry` 1;
-	// `stat` is Magnitude's number. PicturesEnd: lasts until it is over.
+	// `stat` is Magnitude's number. PicturesEnd: lasts until it is over,
+	// or for `entry` frames after its last command.
+	// Scene, no frame: the battle's own script `number` (formats::move_animation::kBattleArchive) starts for battler `side`.
+	// Doll, no frame: battler `side`'s is as the Doll `number` says.
 	// OwnSwitch, no frame: BattleScreen::own's part `number` starts. Of a double battle's two of each, battler `side`'s.
 	enum class Kind : std::uint8_t {
 		Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry, Stop, Victory, Opening, Throw, Trainer, Away, Learn, Enter,
-		Stats, NextFoe, OwnSwitch, Pictures, PicturesEnd
+		Stats, NextFoe, OwnSwitch, Pictures, PicturesEnd, Scene, Doll
 	};
 	Kind kind = Kind::Line;
 	std::uint16_t bank = 0, entry = 0;  // Line: the message
@@ -154,6 +157,9 @@ struct Beat {
 
 	static constexpr std::uint32_t kSwitchBegins = 2, kSwitchEnds = 3;  // NextFoe's `number`
 };
+
+// A battler's substitute on the screen: none, its doll in the battler's place, or aside for its owner's move.
+enum class Doll : std::uint8_t { None, Stands, Aside };
 
 inline constexpr std::uint8_t kPlayerSide = 4, kFoeTrainer = 5;  // past a double battle's battlers
 inline constexpr std::uint8_t kFirstMember = 6;                  // and party member m is kFirstMember + m
@@ -229,6 +235,7 @@ struct BattleScreen {
 	std::vector<std::uint16_t> playerName;  // character codes, for lines that name the player
 	bool foeHidden = false;                 // in the ball
 	std::array<bool, 2> away{};             // by battler: between a two-turn move's turns, its sprite gone
+	std::array<Doll, 2> dolls{};            // by battler
 	std::optional<Beat> asksPictures;       // the last step's Pictures beat, for BattlePlay to start
 	std::optional<MovePictures> moving;     // the move's animation while it plays
 	std::optional<BattleOpening> opening;   // while the battle opens, until its first menu
@@ -337,6 +344,7 @@ struct DoubleScreen {
 	sim::battle::BattleState shown;  // what is drawn: HP as drained so far
 	std::array<std::uint32_t, 4> drainHp{};   // in 1/256
 	std::array<bool, 4> away{};               // as BattleScreen's
+	std::array<Doll, 4> dolls{};
 	std::optional<Beat> asksPictures;         // and these two
 	std::optional<MovePictures> moving;
 	std::deque<Beat> beats;

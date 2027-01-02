@@ -792,9 +792,9 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 			screen.shown.battlers[0] = before.battlers[0];
 		}
 		settleAway(screen.beats, screen.away, *after, data);
-	} else {
-		screen.ending = true;
 	}
+	screen.ending = screen.ending || !after;
+	playDolls(screen.beats, screen.dolls, after);
 }
 
 }  // namespace pt::apps

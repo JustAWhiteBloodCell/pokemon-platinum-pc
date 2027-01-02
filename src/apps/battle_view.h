@@ -123,6 +123,7 @@ struct BattleArt {
 	std::uint16_t messageFill = 0;  // a 15-bit colour
 	std::array<formats::Image, 2> hpBoxes;  // hpBoxPicture's, or empty for none
 	BattleStage stage{};
+	std::array<assets::PokemonSprite, 2> dolls{};  // a substitute's, from behind and from the front
 };
 
 // What an HP box shows of its Pokémon (battle-view.md, HP boxes). `female` is none for a genderless one; the EXP
@@ -182,6 +183,7 @@ struct DoubleArt {
 	std::uint16_t messageFill = 0;
 	std::array<formats::Image, 4> hpBoxes;
 	BattleStage stage{};
+	std::array<assets::PokemonSprite, 2> dolls{};
 };
 // As battlePicture: the sprites and then the boxes in battler order 3, 1, 0, 2, so 1 over 3 and 2 over 0.
 render::Picture doubleBattlePicture(const DoubleArt &art);

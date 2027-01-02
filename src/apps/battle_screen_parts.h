@@ -282,10 +282,17 @@ bool heard(Screen &screen, const Beat &beat) {
 		screen.won = true;
 		return true;
 	case Beat::Kind::Pictures:
+	case Beat::Kind::Scene:
 		screen.asksPictures = beat;
 		return true;
+	case Beat::Kind::Doll:
+		screen.dolls[beat.side % screen.dolls.size()] = static_cast<Doll>(beat.number);
+		return true;
 	case Beat::Kind::PicturesEnd:
-		if (screen.moving) {
+		if (beat.entry != 0 && screen.asksPictures) {
+			return false;  // they start this frame
+		}
+		if (screen.moving && !(beat.entry != 0 && screen.moving->ended() && screen.moving->sinceEnd() >= beat.entry)) {
 			return false;
 		}
 		screen.beatFrame = 0;
@@ -528,6 +535,15 @@ void playDrivenOff(std::deque<Beat> &beats, const sim::battle::Data &data, const
 
 // Ends a turn's beats with every battler shown or gone as `after` has it; `away` is as the beats begin.
 void settleAway(std::deque<Beat> &beats, std::span<const bool> away, const BattleState &after, const sim::battle::Data &data);
+
+// The dolls of substitutes (battle_screen_doll.cpp). Ends a turn: its beats get the doll's coming, its stepping aside for
+// each move of its owner and its return, and end with each battler's as `after` has it; `dolls` is as the beats begin.
+void playDolls(std::deque<Beat> &beats, std::span<const Doll> dolls, const std::optional<BattleState> &after);
+// Battler `b`'s doll fades and the battler slides in, `after` frames before what follows.
+void fadeDoll(std::deque<Beat> &beats, std::uint8_t b, std::uint32_t after);
+// The dolls in the places of the battlers they stand for, and the one that a move's pictures have just brought.
+void standDolls(std::span<assets::PokemonSprite> sprites, std::span<const Doll> dolls, const std::optional<MovePictures> &moving,
+				const std::array<assets::PokemonSprite, 2> &pictures);
 
 // The HP battler `b` (drawn as `shown`, at `hp` so far this turn) ends at if it eats its berry now: it holds an item
 // the turn used up (or the battle ended), it got HP back from it, and it stands at half its maximum or less.

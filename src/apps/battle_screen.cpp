@@ -581,6 +581,7 @@ void battle_parts::enter(BattleScreen &screen, const Beat &beat) {
 	}
 	const Battler &in = screen.entering[side][beat.number];
 	screen.shown.battlers[side] = in;
+	screen.dolls[beat.side % screen.dolls.size()] = Doll::None;
 	screen.away[beat.side % screen.away.size()] = false;  // whoever a Roar drove off is out of sight
 	screen.drainHp[side] = std::uint32_t{in.hp} * 256;
 	if (side == 0 && screen.enteringLooks) {

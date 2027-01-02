@@ -179,8 +179,8 @@ void blow(const StageTeller &teller, std::uint8_t b, const sim::battle::Blow &bl
 
 // The substitute of battler `b` took the hit: its line, and as it fades its animation and another, both of which wait for
 // the player.
-constexpr std::uint16_t kDecoyHit = 354, kDecoyGone = 357, kFades = 1984, kReturns = 1983;
-constexpr std::uint32_t kFadesToReturns = 72, kReturnsToLine = 36;
+constexpr std::uint16_t kDecoyHit = 354, kDecoyGone = 357;
+constexpr std::uint32_t kReturnsToLine = 36;
 void tellDecoy(const StageTeller &teller, std::uint8_t b, sim::battle::Action::Decoy decoy, std::uint32_t factor) {
 	const auto waiting = [&](std::uint16_t entry) {
 		say(teller, {.entry = static_cast<std::uint16_t>(entry + teller.form(b)), .side = b});
@@ -193,10 +193,7 @@ void tellDecoy(const StageTeller &teller, std::uint8_t b, sim::battle::Action::D
 		return;
 	}
 	if (teller.scene()) {
-		teller.beats.push_back(sound(kFades, panOf(b)));
-		teller.beats.push_back(wait(kFadesToReturns));
-		teller.beats.push_back(sound(kReturns, panOf(b)));
-		teller.beats.push_back(wait(kReturnsToLine));
+		fadeDoll(teller.beats, b, kReturnsToLine);
 	}
 	waiting(kDecoyGone);
 }

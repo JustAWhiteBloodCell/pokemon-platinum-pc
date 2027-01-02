@@ -22,7 +22,7 @@ all of those rules now.
 
 - Where a battle rule is not measured yet, the battle goes on by a simpler one than the game's: a move may do only
   its damage, and a trainer may choose otherwise.
-- A battle leaves a few lines unsaid, and only 448 of the 467 moves show their animation
+- A battle leaves a few lines unsaid, and only 449 of the 467 moves show their animation
   ([move pictures](docs/design/move-pictures.md)); the others only sound.
 - A Ball Capsule's seals show in its editor, but do not burst when the ball opens.
 - After the League, the Battle Factory ends when its first battle starts.
@@ -46,7 +46,7 @@ Most of the others were found by reading the code and wait for a test.
 | 🟡 | Overworld | 23 of 23 [movement kinds](docs/re/movement-kinds.md) | Walking, running, the Bicycle, the rods, watering berries, ice with its snowballs, deep snow, push tiles, side walls, warps, doors with their walk out, lifts, step triggers and egg cycles with the game's timings; each place's own camera and weather, light by the time of day, moving water, lamps and screens, footprints, dust and splashes, the heal at a Pokémon Center, swarms, roaming Pokémon, the Poké Radar, the sign with its name, reflections and outlines ([view](docs/design/overworld-view.md), [play](docs/design/play.md), [bike](docs/re/field-movement.md), [ice](docs/re/ice-and-snow.md), [reflection](docs/design/field-moves.md)) |
 | 🟡 | People and scripts | 688 of 720 commands; 3,493 of 4,079 scripts run to their end | Scripts and level scripts run as the game runs them; text waits for A or B; people walk and look round by themselves; trainers see the player, show the "!" and walk up, hidden ones pop out ([game-scripts](docs/re/game-scripts.md)) |
 | 🟡 | Battles | 909 of 927 trainers | The trainers' side matches the game turn by turn, singles and multi; the player's choices have gaps; the way in, the opening, a next Pokémon and a thrown ball are drawn ([battle](docs/re/battle.md#coverage)) |
-| 🟡 | Move animations | 448 of 467 moves | Tackle, Ember, Earthquake and others show their particles, paths, shakes, colours and backgrounds; five timed against the game; the rest only sound ([move pictures](docs/design/move-pictures.md)) |
+| 🟡 | Move animations | 449 of 467 moves | Tackle, Ember, Earthquake and others show their particles, paths, shakes, colours and backgrounds; five timed against the game; the rest only sound ([move pictures](docs/design/move-pictures.md)) |
 | ✅ | Trades | 4 of 4 trades | In-game trades: pick, swap, save and the demo, its backdrops as the game draws them, with a lit ball ([trade](docs/design/trade.md)) |
 | 🟡 | Menus | 23 of 23 screens scripts open | Field, list and choice menus; party with SWITCH and ITEM, bag, mart, save, naming and Town Map screens; berries, vitamins and PP items; scratch cards, the Spear Pillar scene, hatching, tutors, letters, Hall of Fame, Ball Capsules, credits ([field menus](docs/design/field-menus.md)) |
 | 🟡 | Title and new game | 6 of 7 screens | Title, main menu, Rowan's talk, naming screens and a new game's save; talk text, figure fades and the ball's Pokémon and closing shrink timed ([intro](docs/design/intro.md)) |

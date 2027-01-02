@@ -17,7 +17,7 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 
 | | |
 |---|---|
-| Drawn whole | 448 of the game's 467 moves; 377 of the 378 the story's trainers know, 4,591 of their 4,592 uses |
+| Drawn whole | 449 of the game's 467 moves; all 378 the story's trainers know, 4,592 uses |
 | State | None in a save or in the battle's state: the screen makes the player as the move starts and drops it after its end |
 | Random numbers | The player's own, from a fixed start; never the battle's |
 | Battle scene OFF | No pictures, as no sounds |
@@ -75,6 +75,8 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 82 1 1 0, 83 1 | Spite's, for its copy (45 20) |
 | 82 WHO 0 4, 83 0, 81 4 0 | Make a double of the user (WHO 2) or the target (3), free it, hide it (`likely`); the task draws it, so nothing by themselves. Other operands are not drawn |
 | 73 to 77, 78, 80 | Flat pictures: loaded, shown, freed ([below](#flat-pictures)); twenty-one of 78's kinds. 79 loads one for a task, and only 45 49's is drawn. Not drawn: 78's other kinds and 72 |
+| 68 2 | The user's picture is its substitute's doll from here on ([battle-view.md](battle-view.md#a-substitutes-doll)) |
+| 45 77 | In the battle's own scripts: a battler slides out to its side, or in ([the same](battle-view.md#a-substitutes-doll)) |
 | 45 78, 56 to 60 | The opening's copies of the Pokémon: nothing to see |
 
 A branch on the battle (71) takes its first way, which is the player's Leer's; the foe's is not measured. 13 takes its second way for a two-turn move's strike, for Bide's and for Present's heal, and 64 goes by the side ([move-animations.md](../re/move-animations.md)).

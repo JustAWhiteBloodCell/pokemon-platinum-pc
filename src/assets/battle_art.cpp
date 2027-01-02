@@ -555,4 +555,30 @@ PokemonSprite spriteOrClear(const fs::Tree &tree, const SpriteChoice &choice) {
 	return {{kSpriteSize, kSpriteSize, std::vector<std::uint8_t>(std::size_t{kSpriteSize} * kSpriteSize * 4)}, 0, 0};
 }
 
+std::array<PokemonSprite, 2> dollSprites(const fs::Tree &tree) {
+	constexpr std::uint32_t kBack = 248, kColors = 250;			  // the front's picture is after the back's
+	constexpr std::array<std::int32_t, 2> kLower{15, 23};		  // rows its frame is drawn lower than a Pokémon's place
+	std::array<PokemonSprite, 2> out;
+	const auto colors = read2d<formats::g2d::Palettes>(tree, kFormSprites, kColors, formats::g2d::readPalettes);
+	for (std::uint32_t side = 0; side < out.size(); ++side) {
+		auto tiles = read2d<formats::g2d::Tiles>(tree, kFormSprites, kBack + side, formats::g2d::readTiles);
+		auto plain = tiles ? formats::g2d::unscramble(std::move(*tiles), false) : std::unexpected(tiles.error());
+		if (!plain || !colors || !plain->size || plain->size->width * 8u < kSpriteSize || plain->size->height * 8u < kSpriteSize || colors->colors.size() < 16) {
+			std::fprintf(stderr, "a substitute's doll is left out: %s\n", !plain ? plain.error().message.c_str() : !colors ? colors.error().message.c_str() : "a small sheet");
+			return {};
+		}
+		formats::Image picture{kSpriteSize, kSpriteSize, std::vector<std::uint8_t>(std::size_t{kSpriteSize} * kSpriteSize * 4)};
+		std::uint32_t last = 0;
+		for (std::uint32_t at = 0; at < kSpriteSize * kSpriteSize; ++at) {
+			if (const std::uint8_t v = plain->imagePixel(at % kSpriteSize, at / kSpriteSize); v != 0 && v < colors->colors.size()) {
+				putColor(&picture.rgba[std::size_t{at} * 4], colors->colors[v]);
+				last = at / kSpriteSize;
+			}
+		}
+		const auto height = static_cast<std::uint8_t>(kSpriteSize - 1 - last);
+		out[side] = {std::move(picture), height, static_cast<std::int8_t>(height - kLower[side])};
+	}
+	return out;
+}
+
 }  // namespace pt::assets

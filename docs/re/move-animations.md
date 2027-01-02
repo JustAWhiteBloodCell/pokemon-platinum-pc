@@ -10,7 +10,7 @@ The explainer named both archives and read the command table below from the game
 | Archive | Members | Holds |
 |---|---|---|
 | `wazaeffect/we.arc` | 501 | One script a move, by move number |
-| `wazaeffect/we_sub.narc` | 50, 9 of them empty | Scripts the battle picks for effects that are not a move (the explainer's reading, `likely`; which paths pick them is not traced) |
+| `wazaeffect/we_sub.narc` | 50, 9 of them empty | Scripts the battle picks for effects that are not a move (the explainer's reading, `likely`). 15, 16 and 26 are a substitute's: [battle-view.md](../design/battle-view.md#a-substitutes-doll) (`confirmed`); the rest are not traced |
 
 A script is a run of 32-bit little-endian words: a command word, then its operand words.
 
@@ -67,6 +67,7 @@ command).
 | 13 A B | Goes by A or B on the form of the move: a two-turn move takes A in the turn its user goes away or charges and B in the turn it strikes, on either side. Present (217) takes B when it heals and A for its harm (`confirmed`: the player's with six seeds of the battle's RNG, two of them heals) |
 | 48 SLOT, six emitters, PLACE; 49 SLOT, four, PLACE | Starts one of them by who uses the move: the first and second for battlers 0 and 2, the fourth and fifth for 1 and 3 (`confirmed` for 48, by the emitter that starts: [move-pictures.md](../design/move-pictures.md#an-emitter-for-each-user)). 49 is behind 72 and was not reached |
 | 64 WHO A B | Goes by A if the Pokémon is on the player's side and by B if on the foe's; WHO 0 is the attacker, another the target (only 317 has one). `confirmed` for WHO 0: Substitute's two ways move the doll by 40 and by 20 dots a step, and the player's had the first, a wild Starly's the second. WHO 1 is `likely` (the explainer) |
+| 68 2 | In Substitute alone: the user's picture becomes the doll's (`confirmed`: it is the first thing seen when the user is shown again) |
 | 72 A | Goes by A for a move at the user's own partner (`likely`: no run by either side at a foe took it) |
 | 14, 70 and 71 | Branch on the battle (the move's kind, the battlers' sides and types) |
 | 71 | Nine of the moves drawn whole have it. A battle goes on past it: Spider Web's first emitter stands where the first way puts it, used by battlers 0, 1 and 2 of a double battle (`confirmed`, one run each). The other way is for contests (`guess`) |

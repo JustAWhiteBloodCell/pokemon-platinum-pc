@@ -67,7 +67,7 @@ void enter(DoubleScreen &screen, const Beat &beat, const sim::battle::Data &data
 	}
 	const Battler &in = screen.entering[beat.number];
 	screen.shown.battlers[beat.side & 3] = in;
-	screen.away[beat.side & 3] = false;
+	screen.away[beat.side & 3] = false, screen.dolls[beat.side & 3] = Doll::None;
 	screen.drainHp[beat.side & 3] = std::uint32_t{in.hp} * 256;
 	lookAt(screen, data);
 }
@@ -792,9 +792,9 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		if (after->replacing >= sim::battle::kDoubleCount) {
 			playComers(screen, *after, text, pacing);
 		}
-	} else {
-		screen.ending = true;
 	}
+	screen.ending = screen.ending || !after;
+	playDolls(screen.beats, screen.dolls, after);
 }
 
 }  // namespace pt::apps

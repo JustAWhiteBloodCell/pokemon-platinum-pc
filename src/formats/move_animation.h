@@ -16,6 +16,8 @@ using rom::Result;
 
 // The archive of the scripts, one member a move.
 inline constexpr const char *kArchive = "wazaeffect/we.arc";
+// The battle's own, for what is no move: a substitute's doll steps aside.
+inline constexpr const char *kBattleArchive = "wazaeffect/we_sub.narc";
 
 enum class SoundKind : std::uint8_t {
 	Sequence,  // a sequence starts (commands 5, 22 and 24; 25, again and again; 26, later)

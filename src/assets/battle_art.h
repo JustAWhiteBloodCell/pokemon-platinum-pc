@@ -106,6 +106,10 @@ struct CryDelay {
 // still plays to its end.
 [[nodiscard]] PokemonSprite spriteOrClear(const fs::Tree &tree, const SpriteChoice &choice);
 
+// A substitute's doll from behind and from the front (battle-view.md, A substitute's doll), each without a shadow; empty,
+// with the reason on stderr, if it can't be read.
+[[nodiscard]] std::array<PokemonSprite, 2> dollSprites(const fs::Tree &tree);
+
 // The HP boxes' art (battle-view.md, HP boxes): each side's box, 128 tiles laid out as two 64 x 64 sprites side by
 // side, from battle/graphic/pl_batt_obj.narc member 191 (side 0) or 188 (side 1), in colours member 71; the small
 // digits of graphic/pl_font.narc member 4 (tiles 0-9, then '/'); and the strip of tiles in overlay 16 that the bars

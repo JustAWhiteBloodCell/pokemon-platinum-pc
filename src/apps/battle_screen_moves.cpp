@@ -104,7 +104,8 @@ BackgroundPlay::Picture readShine(const fs::Tree &tree) {
 std::optional<MovePictures> readPictures(const Beat &asked, bool doubles, const fs::Tree &tree, const sim::battle::Data &data,
 										 const Crier &crier, const Pacing &pacing) {
 	using formats::move_animation::Form;
-	auto scripts = tree.archive(formats::move_animation::kArchive);
+	const bool scene = asked.kind == Beat::Kind::Scene;	 // the battle's own, which is no move
+	auto scripts = tree.archive(scene ? formats::move_animation::kBattleArchive : formats::move_animation::kArchive);
 	auto effects = tree.archive(formats::particles::kMoveArchive);
 	const auto script = scripts ? scripts->member(asked.number) : std::unexpected(scripts.error());
 	if (!script || !effects) {
@@ -117,6 +118,10 @@ std::optional<MovePictures> readPictures(const Beat &asked, bool doubles, const 
 	auto flats = read ? readFlats(read->script, tree) : std::nullopt;
 	if (!read || !backgrounds || !flats) {
 		return std::nullopt;
+	}
+	if (scene) {
+		return std::optional<MovePictures>(std::in_place, std::move(read->script), std::move(read->files),
+										   MoveUse{.attacker = battler(asked.side), .target = battler(asked.side), .doubles = doubles});
 	}
 	auto shine = MovePictures::shines(read->script) ? readShine(tree) : nullptr;
 	if (shine == nullptr && MovePictures::shines(read->script)) {

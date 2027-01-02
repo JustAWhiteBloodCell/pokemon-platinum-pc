@@ -980,7 +980,7 @@ the two seen each, and the lines that only a double battle has (192, 196), a `gu
 | Rough Skin | after the hit's bar the mover's falls, then 672, the holder first: seven forms |
 | Aftermath | the same with 1099, before the holder falls; a mover that it takes falls after the holder |
 | A hit a substitute takes | its sound, no bar, and 354, which waits for the player; then how the type takes it (780) |
-| The substitute's last | after 354 its animation (sounds 1984 and, 72 frames later, 1983), and 36 on, 357, which waits too |
+| The substitute's last | after 354 the doll breaks ([below](#a-substitutes-doll)), and 36 after the slide in begins, 357, which waits too |
 | What runs out at the turn's end | first of all, before the weather: Reflect, Light Screen, Mist, Safeguard, Tailwind, Lucky Chant, each for the player's side, then the foes'; 40 frames after the letters the next step |
 
 Read or guessed, not seen: Light Screen after Reflect, Tailwind's place and Safeguard's before Lucky Chant's (the order of the counts,
@@ -1093,3 +1093,23 @@ in the running game but where the last column says so. "Known" is what the engin
 **Not drawn yet** (O41): the particles; after a catch, the ball's fading, the jingle (sequence 0x467 in the game), the
 Pokédex line (871) and page and the nickname question; the stats and moves a level brings, the fainted Pokémon's drop (it stays until the end), the
 party's DS list in battle, a multi battle's opening and the bob.
+
+## A substitute's doll
+
+Measured by the player's Turtwig and a wild Starly, Substitute and then Tackle by both for some turns (a scratch harness script,
+2027-01-02: the sprites' words in memory each frame, the script commands, a picture every sixth frame). `src/apps/battle_screen_doll.cpp`
+puts it into a turn's beats; nothing of it is in the battle's state but the condition bit that the rules have.
+
+| What | In the game | |
+|---|---|---|
+| Pictures | `pl_otherpoke.narc` (archive 117): 248 from behind, 249 from the front, colours 250 | `confirmed` |
+| Place | Its middle at row 128 for the player's, 74 for a foe's; no shadow but the battler's own | `confirmed` |
+| It comes | Within Substitute's script; it stands until it breaks or its owner leaves | `confirmed` |
+| A slide | Scripts 16 (out) and 15 (in) of `we_sub.narc`, sound 1983: 144 dots to its own side in ten passes of two frames | `confirmed` |
+| A move of its owner | The doll out at 0; the owner in at 33; the move at 65; 4 after the move's last command the owner out, and the doll in 33 later | `confirmed`, both sides |
+| A hit on it | The move plays at it and it blinks; no HP bar | `confirmed` |
+| It breaks | Script 26, sound 1984: it fades over 20 frames; the owner slides in at 72 | `confirmed` for a foe's |
+
+Guesses: the player's doll breaks the same way; in a double battle all is as in a single one; with the battle scene OFF the doll is there
+or gone at the turn's end, with no slides; the doll does not come back after the first turn of Fly and its like; of a move that
+hits more than once, each strike that plays its animation has its own slides.

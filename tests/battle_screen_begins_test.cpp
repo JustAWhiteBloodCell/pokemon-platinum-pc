@@ -234,6 +234,58 @@ void costs() {
 }
 
 // A hit a substitute takes says so and drains no HP; one that ends it then says that too.
+// A substitute's doll through a turn's beats: it stands from Substitute's end, steps aside for its owner's next move, and the
+// battle after the turn has the last word.
+void dolls() {
+	using Kind = Beat::Kind;
+	using apps::Doll;
+	const auto pictures = [](std::uint8_t by, std::uint32_t move) { return Beat{.kind = Kind::Pictures, .side = by, .number = move}; };
+	const Beat end{.kind = Kind::PicturesEnd};
+	const auto told = [](const std::deque<Beat> &beats) {
+		std::vector<std::pair<Kind, std::uint32_t>> out;
+		for (const Beat &b : beats) {
+			if (b.kind != Kind::Wait && b.kind != Kind::Sound) {
+				out.emplace_back(b.kind, b.number);
+			}
+		}
+		return out;
+	};
+	using Seen = std::vector<std::pair<Kind, std::uint32_t>>;
+	const auto stands = std::to_underlying(Doll::Stands), aside = std::to_underlying(Doll::Aside), none = std::to_underlying(Doll::None);
+	auto after = std::optional(battle(sim::battle::Kind::Wild));
+	after->battlers[1].condition |= sim::battle::kSubstitute;
+	std::array<Doll, 2> before{};
+	const Beat held{.kind = Kind::Wait, .frames = 100};	 // after the last sound
+	std::deque<Beat> beats{pictures(1, 164), held, end, pictures(1, 33), held, end, pictures(0, 33), held, end};
+	apps::battle_parts::playDolls(beats, before, after);
+	PT_CHECK(told(beats) == (Seen{{Kind::Pictures, 164}, {Kind::PicturesEnd, 0}, {Kind::Doll, stands}, {Kind::Scene, 16}, {Kind::Doll, aside}, {Kind::Scene, 15},
+								  {Kind::Pictures, 33}, {Kind::PicturesEnd, 0}, {Kind::Scene, 16}, {Kind::Doll, stands}, {Kind::Scene, 15},
+								  {Kind::Pictures, 33}, {Kind::PicturesEnd, 0}}));
+	// Its owner's move alone goes on soon after its last command, with no hold.
+	PT_CHECK(std::ranges::count_if(beats, [](const Beat &b) { return b.kind == Kind::Wait && b.frames == 100; }) == 2);
+	PT_CHECK(std::ranges::count_if(beats, [](const Beat &b) { return b.kind == Kind::PicturesEnd && b.entry == 4; }) == 1);
+	// Without the scene it stands at the turn's end; and the one that leaves the field by its move has none come back.
+	beats.clear();
+	apps::battle_parts::playDolls(beats, before, after);
+	PT_CHECK(told(beats) == (Seen{{Kind::Doll, stands}}));
+	before[1] = Doll::Stands;
+	beats = {pictures(1, 19), end, {.kind = Kind::Away, .side = 1, .number = 1}};
+	apps::battle_parts::playDolls(beats, before, after);
+	PT_CHECK(told(beats) == (Seen{{Kind::Scene, 16}, {Kind::Doll, aside}, {Kind::Scene, 15}, {Kind::Pictures, 19}, {Kind::PicturesEnd, 0}, {Kind::Away, 1}}));
+	// It breaks: the battler is out of sight from the fade's end until it slides in. A newcomer has none.
+	after->battlers[1].condition = 0;
+	beats.clear();
+	apps::battle_parts::fadeDoll(beats, 1, 36);
+	apps::battle_parts::playDolls(beats, before, after);
+	PT_CHECK(told(beats) == (Seen{{Kind::Scene, 26}, {Kind::Away, 1}, {Kind::Doll, none}, {Kind::Away, 0}, {Kind::Scene, 15}}));
+	beats = {{.kind = Kind::Enter, .side = 1}};
+	apps::battle_parts::playDolls(beats, before, after);
+	PT_CHECK(beats.size() == 1);
+	beats.clear();
+	apps::battle_parts::playDolls(beats, before, std::nullopt);
+	PT_CHECK(beats.empty());
+}
+
 void decoys() {
 	auto d = data();
 	const auto state = battle(sim::battle::Kind::Wild);
@@ -295,6 +347,7 @@ void begun() {
 	presents();
 	costs();
 	decoys();
+	dolls();
 	touches();
 	inTurns();
 }

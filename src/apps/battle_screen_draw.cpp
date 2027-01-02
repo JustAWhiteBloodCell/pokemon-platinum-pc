@@ -331,6 +331,7 @@ void drawStats(render::Picture &out, const std::deque<Beat> &beats, const Battle
 render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt &art, const assets::HpBoxArt &boxes,
 									const BattleText &text, const formats::Image &trainer, const OpeningArt *opening) {
 	BattleArt drawn{art.background, art.platforms, art.sprites, {}, text.box.frameColors[kMessageFrameFill], {}};
+	standDolls(drawn.sprites, screen.dolls, screen.moving, art.dolls);
 	if (screen.foeHidden) {
 		drawn.sprites[1] = {};
 	}
@@ -418,6 +419,7 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt &art, const assets::HpBoxArt &boxes,
 									const BattleText &text, const std::array<formats::Image, 2> &trainers, const OpeningArt *opening) {
 	DoubleArt drawn{art.background, art.platforms, art.sprites, {}, text.box.frameColors[kMessageFrameFill], {}, {}};
+	standDolls(drawn.sprites, screen.dolls, screen.moving, art.dolls);
 	for (std::size_t b = 0; b < 4; ++b) {
 		const Battler &battler = screen.shown.battlers[b];
 		if (battler.hp == 0 && screen.drainHp[b] == 0) {

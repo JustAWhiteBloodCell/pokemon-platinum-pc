@@ -280,6 +280,7 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 		for (std::uint8_t b = 0; b < 4; ++b) {
 			art.sprites[b] = assets::spriteOrClear(*tree_, spriteOf(state, b, opened.female[b], game.wild().trainerId));
 		}
+		art.dolls = assets::dollSprites(*tree_);
 		opened.playerName = playerName_;
 		const std::array<std::uint16_t, 2> foes{game.wild().trainer, game.wild().secondTrainer};
 		for (std::size_t k = 0; k < foes.size(); ++k) {
@@ -451,6 +452,7 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 			art.platforms[side] = std::move(*platform);
 			art.sprites[side] = assets::spriteOrClear(*tree_, spriteOf(state, side, opened.female[side], game.wild().trainerId));
 		}
+		art.dolls = assets::dollSprites(*tree_);
 		const std::uint16_t foe = game.wild().trainer;
 		opened.trainerNames = trainerNames(foe, data_, text_);
 		if (auto loaded = loadTrainers({foe, 0}); !loaded) {

@@ -538,6 +538,27 @@ void doubles() {
 	}
 }
 
+// 77: the battler's places to the side in the game's memory, by pass: out, and in again a dot short; a foe's the other way.
+void stepsAside() {
+	constexpr std::array<std::int32_t, 10> kOut{-15, -29, -44, -58, -72, -87, -101, -116, -130, -144}, kFoesOut{14, 28, 43, 57, 71, 86, 100, 115, 129, 143};
+	for (const std::uint8_t user : {std::uint8_t{0}, std::uint8_t{1}}) {
+		const std::vector<Step> out{{45, {77, 5, 1, 2, 10, 0, 0}}, {1, {}}, {4, {}}}, in{{45, {77, 5, 0, 2, 10, 0, 0}}, {1, {}}, {68, {2}}, {4, {}}};
+		PT_CHECK(MovePictures::whole(out) && MovePictures::whole(in) && !MovePictures::whole(std::vector<Step>{{45, {77, 5, 2, 2, 10, 0, 0}}, {4, {}}}));
+		MovePictures leaves(out, {}, {.attacker = user, .target = user}), comes(in, {}, {.attacker = user, .target = user});
+		PT_CHECK(leaves.moved(user)[0] == 0 && std::abs(comes.moved(user)[0]) == 144 && !comes.bringsDoll());
+		std::vector<std::int32_t> seen;
+		for (int frame = 0; frame < 30; ++frame) {
+			leaves.frame();
+			comes.frame();
+			const std::int32_t at = leaves.moved(user)[0];
+			if (at != 0 && (seen.empty() || seen.back() != at)) {
+				seen.push_back(at);
+			}
+		}
+		PT_CHECK(std::ranges::equal(seen, user == 0 ? kOut : kFoesOut) && comes.ended() && std::abs(comes.moved(user)[0]) <= 1 && comes.bringsDoll());
+	}
+}
+
 // The places of 37's user, seen in the game, either side's; 80's turn takes ten passes. And 68's shakes.
 void ringsAndShakes() {
 	constexpr std::array<std::array<std::int32_t, 2>, 12> kSeen{{{7, 4}, {13, 5}, {16, 7}, {13, 9}, {8, 11}, {0, 12}, {-8, 11},
@@ -708,6 +729,7 @@ int main() {
 	movedMiddle();
 	carried();
 	backgrounds();
+	stepsAside();
 	ringsAndShakes();
 	doubles();
 	spreads();

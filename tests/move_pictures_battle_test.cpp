@@ -222,6 +222,69 @@ void arranged(const rom::Image &image, const fs::Tree &tree, render::Renderer &r
 	}
 }
 
+// Substitute and then Tackle by both for some turns (battle-view.md, A substitute's doll): the doll stands from the move's
+// end, steps aside for its owner's Tackle and comes back, and is gone once it breaks.
+void dollStands(const rom::Image &image, const fs::Tree &tree, render::Renderer &renderer, std::uint8_t user) {
+	constexpr std::uint16_t kSubstitute = 164, kTackle = 33, kSplash = 150, kHp = 60;
+	constexpr int kFrames = 9000, kPicturesApart = 6, kAfterBreak = 60;
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{116, 854};
+	options.party = {turtwig(user == 0 ? kSubstitute : kSplash, 400)};
+	options.scripts.battle = script::BattleRequest{.wildSpecies = kStarly, .wildLevel = 3};
+	auto made = apps::Game::create(image, options);
+	auto play = apps::BattlePlay::create(image, tree);
+	PT_CHECK(made.has_value() && play.has_value());
+	if (!made || !play) {
+		return;
+	}
+	apps::Game &g = **made;
+	g.pin({.battleSeed = 1});
+	PT_CHECK(g.step({}).has_value() && g.battle());
+	// The game is this function's own, and gives its battle out to be read alone.
+	const auto teach = [&](std::uint16_t users, std::uint16_t others, bool heals) {
+		for (const std::uint8_t b : {std::uint8_t{0}, std::uint8_t{1}}) {
+			auto &battler = const_cast<sim::battle::BattleState &>(*g.battle()).battlers[b];
+			battler.moves = {b == user ? users : others, 0, 0, 0};
+			battler.pp = {35, 0, 0, 0};
+			if (heals) {
+				battler.hp = battler.maxHp = kHp;
+			}
+		}
+	};
+	teach(kSubstitute, kSplash, true);
+	play->setDrain(apps::HpDrain::Game, 0);
+	const char *folder = std::getenv("PT_MOVE_PICTURES");
+	std::vector<apps::Doll> states{apps::Doll::None};
+	std::optional<int> began;
+	int gone = 0;  // frames since it broke
+	for (int frame = 0; frame < kFrames && play->active(g) && gone < kAfterBreak; ++frame) {
+		gone += states.size() > 1 && states.back() == apps::Doll::None ? 1 : 0;
+		const auto &screen = play->screen();
+		const bool menu = screen && screen->menu != apps::BattleMenu::None;
+		if (menu && states.size() == 2 && g.battle()) {
+			teach(kTackle, kTackle, false);
+		}
+		PT_CHECK(play->step(g, menu ? press({input::Action::Confirm}) : input::Actions{}).has_value());
+		if (!play->screen()) {
+			continue;
+		}
+		if (const apps::Doll now = play->screen()->dolls[user]; now != states.back()) {
+			states.push_back(now);
+		}
+		began = began || !play->screen()->moving ? began : frame;
+		if (folder != nullptr && began && (frame - *began) % kPicturesApart == 0) {
+			PT_CHECK(play->scene(renderer).has_value());
+			keep(folder, std::format("D{}", user), frame - *began, play->drawn());
+		}
+	}
+	play->forget();
+	using enum apps::Doll;
+	PT_CHECK(states.size() > 5 && states[1] == Stands && states[2] == Aside && states[3] == Stands && states.back() == None);
+	std::printf("battle_screen_test: move 164's doll, by %u: %zu changes\n", user, states.size() - 1);
+}
+
 // Fast enough to go before the trainer's, which are of level 44.
 void doublesMove(const rom::Image &image, const fs::Tree &tree, render::Renderer &renderer) {
 	constexpr std::uint16_t kEmber = 52, kTackle = 33, kPoisonSting = 40, kTrainer = 687, kFast = 400;
@@ -259,6 +322,8 @@ void drawnMoves(const rom::Image &image, const fs::Tree &tree, const render::Dev
 		foesMove(image, tree, *renderer);
 		laidMoves(image, tree, *renderer);
 		doublesMove(image, tree, *renderer);
+		dollStands(image, tree, *renderer, 0);
+		dollStands(image, tree, *renderer, 1);
 	}
 }
 

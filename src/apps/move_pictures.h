@@ -105,6 +105,7 @@ public:
 	[[nodiscard]] bool hidesShadows() const;
 	[[nodiscard]] const MoveUse &use() const { return use_; }
 	[[nodiscard]] std::array<std::int32_t, 2> moved(std::size_t battler) const;  // dots right and down of its place
+	[[nodiscard]] bool bringsDoll() const { return doll_; }	 // the attacker's picture is its substitute's from here on
 	// How wide and how high it is drawn, of 256, its feet staying where they are.
 	[[nodiscard]] std::pair<std::uint32_t, std::uint32_t> stretched(std::size_t battler) const {
 		const auto [wide, high] = stretched_[battler];
@@ -291,6 +292,7 @@ private:
 	std::size_t at_ = 0;
 	std::int32_t waits_ = 0;
 	bool odd_ = false, ended_ = false;
+	bool doll_ = false;
 	std::uint32_t sinceEnd_ = 0, frames_ = 0;
 	std::uint32_t cryTicks_ = 0;  // left of the cry the script waits for
 	double soundsOver_ = 0;       // the frame its last sound ends at
