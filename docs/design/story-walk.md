@@ -71,6 +71,16 @@ below.
   lost to the Champion until the mart's price stopped the walk. It went on from its game save before the Elite Four on
   34c31321 (in main 052a1426), which has two changes of the walk for it (Battles, below).
 
+**All five from a new game on one program, with no repair: 0 of 5.** 2027-01-01, on 267819c8 with its list. Each seed
+met the first 64 goals, to the end of Team Galactic's visit at Valor Lakefront, and entered 39 places; each stopped at
+the next goal, on the way to Hearthome City. Seeds 1, 3 and 5 stopped in Pastoria City's mart: the clerk's script ended
+on the frame of the walk's next A, which began it again, without end. Seeds 2 and 4 came weak to Route 213's east side
+and knew no way to their nurse, who is behind the hotel. Both are faults of the walk and its list, not of the engine.
+Play passed over three rules, one each on seeds 2, 3 and 4: a faint from Bide in a double battle, Skull Bash called by
+Metronome, and Beat Up in a double battle.
+
+The parts, each seed's own:
+
 | Stretches | Reached | Places entered | Played | Clean |
 |---|---|---|---|---|
 | 1 to 7 | the first badge, then the double battle back in Jubilife City | 12 of 124 | 5 of 5 seeds | 5 of 5 seeds |
