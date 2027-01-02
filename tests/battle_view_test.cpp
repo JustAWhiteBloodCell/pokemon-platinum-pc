@@ -106,6 +106,25 @@ void layout() {
 		}
 	}
 	PT_CHECK(seen);
+	// The background in grey, and no Pokémon with it.
+	apps::BattleArt dull = art;
+	for (std::size_t k = 0; k < dull.background.rgba.size(); k += 4) {
+		dull.background.rgba[k] = 200;
+	}
+	const render::Picture bright = apps::battlePicture(dull);
+	dull.stage.grey = true;
+	const render::Picture dulled = apps::battlePicture(dull);
+	PT_CHECK(at(bright, 0, 0)[0] != at(bright, 0, 0)[1] && at(dulled, 0, 0)[0] == at(dulled, 0, 0)[1] && at(dulled, 0, 0)[0] == at(dulled, 0, 0)[2]);
+	PT_CHECK(at(dulled, 24, 80) == at(bright, 24, 80));
+	// A double whose rows go to the side: the dot of its first row is found there, and nowhere past the screen.
+	std::array<std::int8_t, assets::kSpriteSize> rows{};
+	rows[0] = 10;
+	rows[79] = 127;
+	apps::BattleArt slanted = art;
+	slanted.stage.pokemon[1].hidden = true;
+	slanted.stage.doubles = {{.battler = 1, .rows = rows}};
+	const render::Picture leaning = apps::battlePicture(slanted);
+	PT_CHECK(at(leaning, 162, 30)[0] == (25 << 3 | 25 >> 2) && at(leaning, 152, 30)[0] != 200 && at(leaning, 231, 109)[0] != 200);
 	// A cover is seen only where the Pokémon is, and its clear dots show the Pokémon as it is.
 	apps::BattleArt covered = art;
 	covered.stage.cover = apps::StageCover{.battler = 1, .picture = std::make_shared<const formats::Image>(formats::Image{2, 1, {248, 0, 0, 255, 0, 0, 0, 0}}),

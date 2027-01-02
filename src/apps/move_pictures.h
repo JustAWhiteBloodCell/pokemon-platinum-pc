@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "apps/move_pictures_background.h"
+#include "apps/move_pictures_copies.h"
 #include "apps/move_pictures_doubles.h"
 #include "apps/move_pictures_flat.h"
 #include "apps/move_pictures_motion.h"
@@ -104,13 +105,16 @@ public:
 	[[nodiscard]] bool stretchedAboutMiddle(std::size_t battler) const { return battler == use_.attacker && flat_.userHeight() != kFullStretch; }
 	[[nodiscard]] MoveTint tint(std::size_t battler) const { return tints_[battler]; }
 	// Whether the script has it hidden or shown; none: it has not touched that.
-	[[nodiscard]] std::optional<bool> hidden(std::size_t battler) const { return doubles_.hides(battler) ? true : hidden_[battler]; }
-	[[nodiscard]] const std::vector<PokemonDouble> &doubles() const { return doubles_.doubles(); }
+	[[nodiscard]] std::optional<bool> hidden(std::size_t battler) const {
+		return doubles_.hides(battler) || copies_.hides(battler) ? true : hidden_[battler];
+	}
+	[[nodiscard]] std::vector<PokemonDouble> doubles() const;  // the last one on top
 	[[nodiscard]] std::vector<FlatPlay::Picture> flats() const { return flat_.pictures(); }	 // over the particles
 	[[nodiscard]] std::uint8_t flash() const { return flat_.flash(); }  // white over all but those, of 16
 	[[nodiscard]] std::optional<Shine> shine() const { return shineAt(shinePass_); }	// over the user
 	[[nodiscard]] MoveTurn turned(std::size_t battler) const { return turned_[battler]; }
 	[[nodiscard]] std::int32_t ground() const { return ground_; }  // dots the background and the platforms are right of their places
+	[[nodiscard]] bool grey() const { return grey_; }			   // those two without their colours
 	[[nodiscard]] std::int32_t shut() const { return shut_; }	   // dots from each side closed over those
 	// A change's fade; else a 33's, which a background of the move's own does not take.
 	[[nodiscard]] MoveTint backdrop() const {
@@ -184,6 +188,18 @@ private:
 		std::int32_t turns = 1, passes = 1;  // of one turn
 		std::int32_t done = -1;
 	};
+	struct Circling {  // task 10
+		std::uint32_t who = 0;
+		std::int32_t turns = 1, passes = 1;	 // of one turn
+		std::int32_t done = 0;
+	};
+	struct Darkening {	// task 18
+		std::size_t battler = 0;
+		std::int32_t done = 0;
+	};
+	struct Throwing {  // task 30
+		std::int32_t done = 0;
+	};
 	struct Travel {  // of an emitter, which has its path (ParticlePlay::follow)
 		std::int32_t passes = 0;
 	};
@@ -191,12 +207,14 @@ private:
 	struct Wave {};			// its too
 	struct Shining {};		// shinePass_ counts it
 	using Task = std::variant<Shake, Slide, Stretch, Fade, Tilting, Flailing, Growing, Shutting, Startled, Blinking,
-							  Quaking, Ringing, Travel, GroundShake, Wave, Shining>;
+							  Quaking, Ringing, Circling, Darkening, Throwing, Travel, GroundShake, Wave, Shining>;
 
 	void tick();
 	void run();  // the script's commands up to the next wait
 	bool held(const formats::move_animation::Step &step);  // whether the script waits at it
 	void startSound(const formats::move_animation::Step &step);
+	[[nodiscard]] bool tasksBusy() const { return !tasks_.empty() || doubles_.busy() || copies_.busy() || flat_.busy(); }
+	[[nodiscard]] std::int32_t scrollsBack() const;	 // -1 for a foe's background that turns its way
 	void startTask(std::span<const std::int32_t> operands);
 	void showBackground(std::span<const std::int32_t> operands);
 	void startEmitter(std::size_t at);
@@ -212,6 +230,9 @@ private:
 	bool pass(Blinking &task);
 	bool pass(Quaking &task);
 	bool pass(Ringing &task);
+	bool pass(Circling &task);
+	bool pass(Darkening &task);
+	bool pass(Throwing &task);
 	static bool pass(Travel &task) { return --task.passes < 0; }
 	bool pass(GroundShake &) const { return !background_.shakes(); }
 	bool pass(Wave &) const { return !background_.waves(); }
@@ -250,6 +271,7 @@ private:
 	std::vector<Hide> hides_;  // asked for and not yet seen
 	std::array<std::optional<bool>, kBattlers> hidden_{};
 	std::int32_t ground_ = 0, shut_ = 0;
+	bool grey_ = false, greyNext_ = false;	// seen a pass later
 	struct Kept {
 		std::int32_t slot = 0;
 		std::uint32_t id = 0;
@@ -265,6 +287,7 @@ private:
 	std::array<std::int32_t, kWords> words_{};
 	BackgroundPlay background_;
 	DoublePlay doubles_;
+	CopyPlay copies_;
 	FlatPlay flat_;
 	std::int32_t shinePass_ = 0;
 };

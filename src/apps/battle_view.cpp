@@ -178,6 +178,7 @@ struct Placed {
 	const StageCover *cover = nullptr;
 	bool mirrored = false;
 	std::uint16_t grey = 0;	 // StageDouble's
+	std::span<const std::int8_t> rows{};  // and its
 };
 
 // `from` mixed toward `to`, `amount` of kMixParts, in the DS's five bits a channel.
@@ -217,6 +218,7 @@ Color colorOf(std::uint16_t c) {
 }
 
 constexpr std::uint16_t kWhite = 0x7FFF, kBlack = 0;
+constexpr std::uint16_t kWholeGrey = 256;  // a grey as bright as its colour
 
 // `below`: what `added` is added to, if not what is there already.
 void paste(render::Picture &out, const Placed &p, const render::Picture *below = nullptr) {
@@ -233,6 +235,7 @@ void paste(render::Picture &out, const Placed &p, const render::Picture *below =
 	const std::int64_t shownWide = width * wide / full, shownHigh = height * high / full;
 	// The scaled picture's dot (x, y) at the screen's (sx, sy).
 	const auto show = [&](std::int64_t x, std::int64_t y, std::int64_t sx, std::int64_t sy) {
+		sx += std::cmp_less(y, p.rows.size()) ? p.rows[static_cast<std::size_t>(y)] : 0;
 		const std::int64_t straight = x * full / wide, fromX = p.mirrored ? width - 1 - straight : straight, fromY = y * full / high;
 		const std::uint8_t *from = &picture.rgba[static_cast<std::size_t>(fromY * width + fromX) * render::kRgbaBytes];
 		if (from[render::kAlpha] == 0 || sx < 0 || sy < 0 || sx >= assets::kBattleWidth || sy >= assets::kBattleHeight) {
@@ -347,6 +350,9 @@ render::Picture compose(const formats::Image &background, std::span<const Placed
 											  : kNoDot.data();
 				std::uint8_t *to = &out.rgba[(y * assets::kBattleWidth + x) * render::kRgbaBytes];
 				std::copy(p, p + render::kRgbaBytes, to);
+				if (stage.grey) {
+					std::ranges::copy(greyed({p[0], p[1], p[2]}, kWholeGrey), to);
+				}
 				if (stage.white != 0) {
 					std::ranges::copy(mixed({p[0], p[1], p[2]}, white, stage.white), to);
 				}
@@ -413,8 +419,10 @@ render::Picture compose(const formats::Image &background, std::span<const Placed
 
 Placed platform(const formats::Image &p, std::size_t side, const BattleStage &stage = {}) {
 	const std::int64_t slide = side == 0 ? stage.slide : -stage.slide;
-	return {&p, kPlatformAt[side][0] - std::int64_t{p.width / 2} + slide + stage.ground, kPlatformAt[side][1] - std::int64_t{p.height / 2} + stage.groundDown,
+	Placed out{&p, kPlatformAt[side][0] - std::int64_t{p.width / 2} + slide + stage.ground, kPlatformAt[side][1] - std::int64_t{p.height / 2} + stage.groundDown,
 			stage.backdrop.amount != 0 ? stage.backdrop : Tint{kWhite, stage.white}, stage.instead ? std::uint8_t{0} : kMixParts};
+	out.grey = stage.grey ? kWholeGrey : std::uint16_t{0};
+	return out;
 }
 
 Placed sprite(const assets::PokemonSprite &s, std::array<std::int32_t, 2> at, const PokemonShown &shown = {}, std::int64_t slide = 0) {
@@ -430,9 +438,10 @@ std::vector<Placed> doublesOf(const BattleStage &stage, std::span<const assets::
 	std::vector<Placed> out;
 	for (const StageDouble &d : stage.doubles) {
 		if (d.battler < sprites.size()) {
-			out.push_back(sprite(sprites[d.battler], at[d.battler], {.wide = d.wide, .high = d.high, .aboutMiddle = true, .right = d.right, .down = d.down}));
+			out.push_back(sprite(sprites[d.battler], at[d.battler], {.wide = d.wide, .high = d.high, .tint = d.tint, .aboutMiddle = !d.fromFoot, .right = d.right, .down = d.down}));
 			out.back().added = {d.own, d.under};
 			out.back().grey = d.grey;
+			out.back().rows = d.rows;
 		}
 	}
 	for (const StageFlat &f : stage.flats) {

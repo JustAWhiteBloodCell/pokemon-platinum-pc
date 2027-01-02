@@ -113,6 +113,7 @@ scripts changed in memory (a player's Turtwig and a wild Starly, 2027-01-01), bu
 | 19 | Waits for the first eleven passes of it, until just before the swap |
 | 20 | Waits for the change: 20 passes of two frames |
 | 12 SLOT VALUE | Writes one of ten words. A 45 writes its own operands over them and zeroes the rest |
+| 17 N SPEED | Word N, 0 or 1, of a background that is there already: 69's slows, stops and turns back (`likely`, pictures of one run) |
 | 67 | Sets the ten words to 0. With it taken out, 126's change to its background and 56's back go through white, and 126's background scrolls by a word an earlier task left |
 
 | Word | For a background |
@@ -130,6 +131,17 @@ the projection). What that is: [particles.md](particles.md#the-eye).
 
 The words of 81 to 83 (`likely`, from what the moves give them): 82 WHO 0 4 makes a sprite of a Pokémon in place 4, 83 0
 frees it, 81 PLACE SHOWN hides or shows it. What is seen: [move-pictures.md](../design/move-pictures.md#doubles-of-a-pokémon).
+
+Copies of a Pokémon over the particles, by what was seen with each move (`likely`):
+
+| Words | What |
+|---|---|
+| 45 75 COPY, a word, 3, 0, WHO | Shows one |
+| 81 COPY 0; 60 COPY | Puts it away |
+| 31 1 0, 32 0 | Around task 37 in Extrasensory alone: nothing seen by themselves |
+| 82 2 1 1, 83 1 | Around task 17 in Night Shade alone: the same |
+
+What the tasks show: [move-pictures.md](../design/move-pictures.md#copies-in-front).
 
 ### Time and sound
 A script runs once every 2 frames.

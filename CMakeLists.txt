@@ -202,7 +202,8 @@ target_link_libraries(particles_test PRIVATE pt_formats pt_fs)
 add_test(NAME particles COMMAND particles_test)
 # The pictures of the move animations (docs/design/move-pictures.md).
 add_library(pt_move_pictures STATIC src/apps/move_pictures.cpp src/apps/move_pictures_background.cpp
-	src/apps/move_pictures_doubles.cpp src/apps/move_pictures_flat.cpp src/apps/move_pictures_tasks.cpp
+	src/apps/move_pictures_copies.cpp src/apps/move_pictures_doubles.cpp src/apps/move_pictures_emitters.cpp
+	src/apps/move_pictures_flat.cpp src/apps/move_pictures_tasks.cpp
 	src/apps/move_pictures_motion.cpp src/apps/move_pictures_particles.cpp src/apps/move_pictures_tables.cpp)
 target_link_libraries(pt_move_pictures PUBLIC pt_battledata pt_formats)
 add_executable(move_pictures_test tests/move_pictures_test.cpp)
@@ -214,6 +215,9 @@ add_test(NAME move_pictures_motion COMMAND move_pictures_motion_test)
 add_executable(move_pictures_flat_test tests/move_pictures_flat_test.cpp)
 target_link_libraries(move_pictures_flat_test PRIVATE pt_move_pictures pt_fs)
 add_test(NAME move_pictures_flat COMMAND move_pictures_flat_test)
+add_executable(move_pictures_copies_test tests/move_pictures_copies_test.cpp)
+target_link_libraries(move_pictures_copies_test PRIVATE pt_move_pictures pt_fs)
+add_test(NAME move_pictures_copies COMMAND move_pictures_copies_test)
 # The in-game trades' records and swap (docs/re/trade.md).
 # The PC's boxes and the box app's rules (docs/re/boxes.md).
 add_library(pt_boxes STATIC src/sim/boxes.cpp src/sim/boxes_items.cpp)

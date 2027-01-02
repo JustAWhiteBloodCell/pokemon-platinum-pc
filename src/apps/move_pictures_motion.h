@@ -36,7 +36,25 @@ struct Shutter {
 };
 inline constexpr std::int32_t kShutterPasses = 29;
 [[nodiscard]] Shutter shutterAt(std::int32_t pass);
-// And its target, of 256 with its feet where they are: tall and thin, and back.
+// Night Shade's target goes black and back, shaking as it goes: the black of 16 and the dots to the right.
+struct Darkened {
+	std::uint8_t strength = 0;
+	std::int32_t right = 0;
+	bool operator==(const Darkened &) const = default;
+};
+inline constexpr std::int32_t kDarkenedPasses = 36;
+[[nodiscard]] Darkened darkenedAt(std::int32_t pass);
+
+// Vital Throw's user goes round once, pushes forward and steps back; its target flies after it. A foe's the other way.
+struct Thrown {
+	std::int32_t ring = 0;	// the user's pass of kThrowRing, or 0
+	std::int32_t user = 0, target = 0;	// dots to the right
+	bool operator==(const Thrown &) const = default;
+};
+inline constexpr std::int32_t kThrowRing = 64, kThrownPasses = 90;
+[[nodiscard]] Thrown thrownAt(std::int32_t pass);
+
+// And Fake Out's target, of 256 with its feet where they are: tall and thin, and back.
 struct Startle {
 	std::uint32_t wide = 256, high = 256;
 	std::int32_t right = 0;

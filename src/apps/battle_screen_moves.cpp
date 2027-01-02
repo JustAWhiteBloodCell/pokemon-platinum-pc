@@ -205,7 +205,9 @@ void stageMove(BattleStage &stage, const std::optional<MovePictures> &moving) {
 	if (!moving) {
 		return;
 	}
+	std::array<bool, 4> gone{};
 	for (std::size_t b = 0; b < stage.pokemon.size(); ++b) {
+		gone[b % gone.size()] = stage.pokemon[b].hidden;
 		const auto [right, down] = moving->moved(b);
 		stage.pokemon[b].right = right;
 		stage.pokemon[b].down = down;
@@ -222,7 +224,11 @@ void stageMove(BattleStage &stage, const std::optional<MovePictures> &moving) {
 		}
 	}
 	for (const PokemonDouble &d : moving->doubles()) {
-		stage.doubles.push_back({d.battler, d.at[0], d.at[1], d.wide, d.high, d.own, d.under, d.grey});
+		if (d.battler < gone.size() && gone[d.battler]) {
+			continue;  // no Pokémon of its own there
+		}
+		stage.doubles.push_back({d.battler, d.at[0], d.at[1], d.wide, d.high, d.own, d.under, d.grey, d.fromFoot, tintOf(d.tint),
+								 d.rows != nullptr ? std::span<const std::int8_t>(*d.rows) : std::span<const std::int8_t>{}});
 	}
 	for (const FlatPlay::Picture &f : moving->flats()) {
 		stage.flats.push_back({f.cell, f.shown.at, f.shown.size, f.shown.turn, f.shown.mirrored, f.shown.light.own, f.shown.light.under});
@@ -240,6 +246,7 @@ void stageMove(BattleStage &stage, const std::optional<MovePictures> &moving) {
 	stage.groundDown = own ? 0 : -at[1];
 	stage.backdrop = tintOf(moving->backdrop());
 	stage.shut = moving->shut();
+	stage.grey = moving->grey();
 	stage.instead = moving->background().picture();
 	stage.insteadAt = at;
 	for (std::size_t row = 0; row < stage.insteadBent.size(); ++row) {

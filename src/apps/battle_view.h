@@ -5,6 +5,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <vector>
 
 #include "assets/battle_art.h"
@@ -52,6 +53,9 @@ struct StageDouble {
 	std::uint32_t wide = kFullPokemonSize, high = kFullPokemonSize;	 // about its picture's middle
 	std::uint8_t own = kMixParts, under = 0;  // of kMixParts: its own light and that under it, added
 	std::uint16_t grey = 0;  // not in its colours: how bright a grey of 256, or 0
+	bool fromFoot = false;	 // another size from its feet, not about its middle
+	Tint tint{};
+	std::span<const std::int8_t> rows{};  // dots to the right of each row of its frame, if any
 };
 
 // A move's flat picture, over its layer and under the HP boxes.
@@ -88,6 +92,7 @@ struct BattleStage {
 	std::uint8_t flash = 0;	 // of kMixParts: how white all under the doubles and the flat pictures is
 	std::optional<StageCover> cover{};	// with the doubles, over what the stage draws
 	Tint backdrop{};  // over the background and the platforms, as a move's animation has it
+	bool grey = false;	// those two without their colours
 	std::int32_t shut = 0;	// dots from each side that are black before the backdrop's tint, under the Pokémon
 	// A move's own background in the place of the battle's and its platforms, round at its edges; may be none.
 	std::shared_ptr<const formats::Image> instead{};

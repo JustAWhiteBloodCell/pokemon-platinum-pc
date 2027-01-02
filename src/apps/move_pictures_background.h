@@ -34,6 +34,7 @@ class BackgroundPlay {
 public:
 	using Picture = std::shared_ptr<const formats::Image>;
 	void show(Picture picture, std::array<std::int32_t, 2> speed, bool white);	// dots a pass, right and down
+	void speed(std::size_t way, std::int32_t dots) { speed_[way % speed_.size()] = dots; }	// from the next pass on
 	void leave(bool white);	 // back to the battle's own
 
 	// Right and down for two passes and as far the other way for two, `times` over.

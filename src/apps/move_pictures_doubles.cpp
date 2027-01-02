@@ -116,6 +116,36 @@ DoublesShown swellsAt(std::uint8_t battler, std::int32_t pass) {
 						 .under = kSwellUnder}}};
 }
 
+// A double half in the picture grows from its feet, stands a while and shrinks.
+constexpr std::int32_t kStretchLead = 3, kStretchPasses = 9, kStretchHeld = 2, kStretchedOver = 24;
+DoublesShown growsAt(std::uint8_t battler, std::int32_t pass, std::int32_t share) {
+	constexpr std::uint8_t kHalf = 8;
+	const std::int32_t step = pass - kStretchLead;
+	if (step < 0 || step > 2 * kStretchPasses + kStretchHeld + 1) {
+		return {};
+	}
+	const std::int32_t grown = std::min(step, kStretchPasses) - std::clamp(step - kStretchPasses - kStretchHeld, 0, kStretchPasses);
+	const auto size = static_cast<std::uint32_t>(kFullSize + kFullSize * grown / (share * kStretchPasses));
+	return {.moved = {}, .hidden = false, .doubles = {{.battler = battler, .wide = size, .high = size, .own = kHalf, .under = kHalf, .fromFoot = true}}};
+}
+
+// A larger light double comes up over the Pokémon, stands, and shrinks into it.
+constexpr std::int32_t kLoomLead = 1, kLoomHeld = 42, kLoomShrinks = 8, kLoomOver = 54;
+DoublesShown loomsAt(std::uint8_t battler, std::int32_t pass) {
+	constexpr std::int32_t kOwn = 4, kUnder = 27, kStep = 2, kFullOwn = 16, kLeastUnder = 15, kMostUnder = 16, kTwentieths = 20;
+	const std::int32_t step = pass - kLoomLead;
+	if (step < 0 || step >= kLoomHeld + kLoomShrinks) {
+		return {};
+	}
+	const std::int32_t larger = kLoomShrinks - std::max(step - kLoomHeld + 1, 0);	// twentieths of its own size
+	const auto size = static_cast<std::uint32_t>(kFullSize + kFullSize * larger / kTwentieths);
+	return {.moved = {}, .hidden = false, .doubles = {{.battler = battler,
+						 .wide = size,
+						 .high = size,
+						 .own = static_cast<std::uint8_t>(std::min(kOwn + kStep * step, kFullOwn)),
+						 .under = static_cast<std::uint8_t>(std::clamp(kUnder - kStep * step, kLeastUnder, kMostUnder))}}};
+}
+
 }  // namespace
 
 std::int32_t doublePasses(DoubleKind kind) {
@@ -124,6 +154,9 @@ std::int32_t doublePasses(DoubleKind kind) {
 	case DoubleKind::FadesAway: return kFadesOver;
 	case DoubleKind::Swells: return kSwellFirst + kSwells - 1;
 	case DoubleKind::Spreads: return kSpreadsOver;
+	case DoubleKind::GrowsByHalf:
+	case DoubleKind::GrowsByFifth: return kStretchedOver;
+	case DoubleKind::Looms: return kLoomOver;
 	}
 	return 0;
 }
@@ -137,6 +170,9 @@ DoublesShown doublesAt(DoubleKind kind, std::uint8_t battler, std::int32_t pass)
 	case DoubleKind::FadesAway: return fadesAwayAt(battler, pass);
 	case DoubleKind::Swells: return swellsAt(battler, pass);
 	case DoubleKind::Spreads: return spreadsAt(battler, pass);
+	case DoubleKind::GrowsByHalf: return growsAt(battler, pass, 2);
+	case DoubleKind::GrowsByFifth: return growsAt(battler, pass, 5);
+	case DoubleKind::Looms: return loomsAt(battler, pass);
 	}
 	return {};
 }
@@ -147,6 +183,15 @@ void DoublePlay::start(DoubleKind kind, std::uint8_t battler) {
 	pass_ = -1;
 	passes_ = doublePasses(kind);
 	now_ = {};
+	tint_ = {};
+}
+
+std::vector<PokemonDouble> DoublePlay::doubles() const {
+	std::vector<PokemonDouble> out = now_.doubles;
+	for (PokemonDouble &d : out) {
+		d.tint = tint_;
+	}
+	return out;
 }
 
 void DoublePlay::pass() {

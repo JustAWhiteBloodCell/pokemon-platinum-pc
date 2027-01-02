@@ -8,12 +8,14 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 |---|---|
 | The script, the shakes, slides and colours | `src/apps/move_pictures.*` (`MovePictures`) |
 | The particles and their drawing | `src/apps/move_pictures_particles.*` (`ParticlePlay`, `drawParticles`) |
+| Which emitters are drawn, and where they start | `src/apps/move_pictures_emitters.*` |
 | The flat pictures | `src/apps/move_pictures_flat.*` (`FlatPlay`) |
+| The Pokémon's doubles; its copies in front | `src/apps/move_pictures_doubles.*` (`DoublePlay`), `src/apps/move_pictures_copies.*` (`CopyPlay`) |
 | In a battle | `src/apps/battle_screen_moves.cpp`: the beats Pictures and PicturesEnd start them and wait for their end |
 
 | | |
 |---|---|
-| Drawn whole | 394 of the game's 467 moves; 326 of the 378 the story's trainers know, 4,202 of their 4,592 uses |
+| Drawn whole | 406 of the game's 467 moves; 337 of the 378 the story's trainers know, 4,367 of their 4,592 uses |
 | State | None in a save or in the battle's state: the screen makes the player as the move starts and drops it after its end |
 | Random numbers | The player's own, from a fixed start; never the battle's |
 | Battle scene OFF | No pictures, as no sounds |
@@ -47,6 +49,12 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 62 SLOT 0 | The slot's particles are seen in depth, the near ones larger ([particles.md](../re/particles.md#the-eye)) |
 | 45 40 WHO, 1 or 0 | Hides a Pokémon or shows it again, first seen 4 frames after the command as a slide is (Aqua Jet, beside the game), and the script goes on (`confirmed`: Toxic, Substitute, Dig and Fly, bit 0 of the sprite's word +0x54 in the game). Dive's and Bounce's strikes start with their user hidden. A copy of it (58) stays seen, as in Toxic, which is not drawn yet |
 | 45 7, 45 8, 45 11, 45 23 | Doubles of a Pokémon ([below](#doubles-of-a-pokémon)) |
+| 45 75 COPY, 63, 81 COPY 0, 60 COPY | A copy of a Pokémon over the particles, and its tint ([below](#copies-in-front)) |
+| 45 37, with 31 and 32 | The target slants by rows ([below](#the-slant)) |
+| 45 74 1 1, 45 74 1 0 | The background and the platforms go grey at once, and back. The grey is that of [Double Team's pairs](#double-teams-pairs), whole |
+| 45 17, 45 18, 45 35 | A double looms, the target darkens, a double grows ([below](#growing-and-looming-doubles)) |
+| 45 10, 45 30 | Both go round each other; the throw ([below](#submissions-and-vital-throws-ways)) |
+| 17 0 or 1, SPEED | The scroll of the move's background, right or down, is SPEED from the next pass on (`likely`: 69 beside the game) |
 | 82 WHO 0 4, 83 0, 81 4 0 | Make a double of the user (WHO 2) or the target (3), free it, hide it (`likely`); the task draws it, so nothing by themselves. Other operands are not drawn |
 | 73 to 77, 78, 80 | Flat pictures: loaded, shown, freed ([below](#flat-pictures)); eleven of 78's kinds. Not drawn: its other kinds, 72 and 79 |
 | 45 78, 56 to 60 | The opening's copies of the Pokémon: nothing to see |
@@ -282,6 +290,55 @@ Way 9 ends out, and there they fade: OWN one less and UNDER one more a pass.
 | Colour | A grey: (76 red + 151 green + 29 blue) / 256, then 128 of 256 of it for the dark pair and 196 for the light one, each rounded down |
 | Which is dark | The player's fast pair, a foe's slow one; the dark pair is on top |
 
+## Copies in front
+
+Task 75 (`COPY, a word, 3, 0, WHO`; WHO 0 the user, 1 the target, 2 and 3 their partners) shows a whole copy of a Pokémon over the
+particles, without a shadow. 81 or 60 with its number puts it away. 461's and 464's other forms are not drawn.
+
+Task 63 (`WHO 0 1 FROM TO COLOUR`) takes the copies' tint from FROM to TO sixteenths, one a pass. In 50 it gives the
+grown double one tint. By Toxic's pictures, both sides alike, frames after the command (`confirmed`):
+
+| Frames | 9 | 13 | 17 | 21 | 25 | 29 |
+|---|---|---|---|---|---|---|
+| Sixteenths | 1 | 3 | 5 | 7 | 9 | 10 |
+
+## The slant
+
+Task 37 (Extrasensory only). The target is hidden and its copy is drawn with each row moved to the side. Row r of its
+80; read from pictures, both sides, within two dots (`likely`).
+
+| Passes | Dots to the right |
+|---|---|
+| 1, 2 | 0 |
+| 3 to 20 | 25 sin(2 pi (58 - r) / 176) |
+| 21 to 38 | As much to the left |
+| 39 to 54 | 43 sin(2 pi (58 - r) / 188) |
+| 55, 56 | Nothing is seen; then the Pokémon again |
+
+Every other two rows are a dot further right than the others.
+
+## Growing and looming doubles
+
+Passes after the start, by the game's objects and blending registers (`confirmed` by the player).
+
+| Task | Move | Who | What |
+|---|---|---|---|
+| 35 | Extrasensory, Disable | 326 the user, 50 the target | A double, OWN 8, UNDER 8, its feet in place: grows from pass 3 to 12 to half as large again (326) or a fifth (50), stands for 2, and back |
+| 17 | Night Shade | The user | A double 1.4 as large about its middle from pass 1: OWN 4 and 2 more a pass to 16, UNDER 27 and 2 less a pass to 15, where more than 16 counts as 16; from pass 43 a twentieth smaller each pass, gone at 51. The script goes on after 54 |
+| 18 | Night Shade | The target | Black, a sixteenth more each pass from pass 2 to 16, from pass 19 a sixteenth less; it stands 4, 1, -4, -1 dots right over again |
+
+## Submission's and Vital Throw's ways
+
+By the Pokémon's record in main memory, each frame (`confirmed` by the player).
+
+| Task | Who | What |
+|---|---|---|
+| 10 `TURNS PASSES WHO` | Both | The ring of [the doubles](#doubles-of-a-pokémon), 32 wide and 8 high, TURNS times; the player's goes left first, the foe's right |
+| 30 | The user | The same ring once in 64 passes, from pass 4; at 68 and 69 16 dots toward the target's side each, and from 74 on 4 back a pass |
+| 30 | The target | The same push at passes 71 and 72, and back from 83 on |
+
+A foe's goes the other way (`guess`).
+
 ## The shine
 
 Task 83, in 106, 231, 232 and 334 (`confirmed` by the game's blending and window registers and the layer's place by
@@ -397,6 +454,12 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | Sing, Flash Cannon, Swords Dance | The rings, the notes' lean, the swords, the glow | Which note comes first and where the streaks start: random |
 | Agility | The background, its lines | The particles: random; its after-images are the same task's |
 | Foresight, Scary Face, Glare, Mean Look, Lock-On, Bonemerang, by both sides; Taunt and Ingrain by the player, a foe's Dragon Claw and Ingrain | The flat pictures, their places, sizes and light, each on its frame; the user's stretch; the flash | Bonemerang by the player was set side by side at another step; the particles: random. Metronome's hand is checked by its numbers alone (O340) |
+| Toxic by both sides | The copies over the bubbles, their purple, all on one frame | The bubbles: random |
+| Extrasensory by both sides | The ring, the slant, the growing double, the dark | The slant's rows within two dots |
+| Night Shade | The dark, the looming double and its shrinking, the black target | |
+| Seismic Toss | The background, its speeds and turn, the stones | The stones: random |
+| Submission, Vital Throw | Both Pokémon's ways, all on one frame | The stars and sparks: random |
+| Dark Pulse, Aqua Tail, Disable | The grey, the waves, the copies, the double, the tints | The particles: random |
 | Fake Out by both sides | The hands, the closing sides, the white, the startle, the spark, all on one frame | The spark's turn. The black line before the sides move |
 | Swagger by both sides | The swelling, the marks, the red | |
 | Flail by both sides | The swaying, its point and its steps, the target's shake | The bubbles and which way the sparks fly: random. |

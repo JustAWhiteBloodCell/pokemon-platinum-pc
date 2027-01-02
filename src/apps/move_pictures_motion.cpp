@@ -93,6 +93,30 @@ Startle startleAt(std::int32_t pass) {
 	return {static_cast<std::uint32_t>(kOwn - thinner), static_cast<std::uint32_t>(kOwn + of(kTall)), right};
 }
 
+Darkened darkenedAt(std::int32_t pass) {
+	constexpr std::int32_t kLead = 1, kWhole = 16, kFirstBack = 18, kShakes = 17, kOver = 35;
+	constexpr std::array<std::int32_t, 4> kSways{4, 1, -4, -1};
+	const std::int32_t step = pass - kLead;
+	if (step < 1 || step >= kOver) {
+		return {};
+	}
+	const std::int32_t strength = step < kFirstBack ? std::min(step, kWhole) : std::max(kWhole - 1 - (step - kFirstBack), 0);
+	// It stays where the last shake left it until the end.
+	const std::int32_t right = step < 2 ? 0 : kSways[static_cast<std::size_t>(std::min(step, kShakes) - 2) % kSways.size()];
+	return {static_cast<std::uint8_t>(strength), right};
+}
+
+Thrown thrownAt(std::int32_t pass) {
+	constexpr std::int32_t kRingLead = 3, kFar = 32, kPushes = 2, kBack = 4;
+	constexpr std::int32_t kUserGoes = 68, kUserBack = 74, kTargetGoes = 71, kTargetBack = 83;	// the first pass of each
+	const auto at = [&](std::int32_t goes, std::int32_t back) {
+		const std::int32_t out = std::clamp(pass - goes + 1, 0, kPushes) * (kFar / kPushes);
+		return out - std::clamp((pass - back + 1) * kBack, 0, kFar);
+	};
+	const std::int32_t ring = pass - kRingLead;
+	return {ring >= 1 && ring <= kThrowRing ? ring : 0, at(kUserGoes, kUserBack), at(kTargetGoes, kTargetBack)};
+}
+
 Tilt tiltAt(std::int32_t pass) {
 	constexpr std::int32_t kFirst = 3, kHalf = 8, kTimes = 2;  // passes to one side and back
 	constexpr std::array<std::int32_t, kHalf> kSteps{1, 2, 3, 3, 2, 1, 0, 0};

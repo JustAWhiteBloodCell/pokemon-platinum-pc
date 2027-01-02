@@ -9,8 +9,38 @@ namespace {
 
 constexpr std::uint8_t kWholeTint = 16;
 constexpr std::int32_t kPeakPasses = 2;	 // a tint keeps its strongest this long past its hold
+constexpr std::uint32_t kFixedBattlers = 0x800;	 // in a task's WHO
 
 }  // namespace
+
+std::uint32_t MovePictures::whoOf(std::uint32_t word) const {
+	const auto bit = [](std::uint8_t b) { return 1u << b; };
+	const std::uint32_t there = use_.doubles ? 0xF : 0x3, attacker = bit(use_.attacker), target = bit(use_.target);
+	if ((word & kFixedBattlers) != 0) {	 // the sides' first and second, whoever attacks
+		return ((word & 2) >> 1 | (word & 4) | (word & 8) >> 2 | (word & 16) >> 1) & there;
+	}
+	std::uint32_t out = 0;
+	out |= (word & 2) != 0 ? attacker : 0;
+	out |= (word & 4) != 0 ? bit(use_.attacker ^ 2) : 0;
+	out |= (word & 8) != 0 ? target : 0;
+	out |= (word & 16) != 0 ? bit(use_.target ^ 2) : 0;
+	out |= (word & 32) != 0 ? ~attacker : 0;
+	out |= (word & 64) != 0 ? ~0u : 0;
+	return out & there;
+}
+
+std::vector<PokemonDouble> MovePictures::doubles() const {
+	std::vector<PokemonDouble> out;
+	copies_.addTo(out);
+	const std::vector<PokemonDouble> own = doubles_.doubles();
+	out.insert(out.end(), own.begin(), own.end());
+	return out;
+}
+
+std::array<std::int32_t, 2> MovePictures::moved(std::size_t battler) const {
+	const auto of = [&](std::size_t axis) { return slid_[battler][axis] + shaken_[battler][axis] + ringed_[battler][axis] + doubles_.moved(battler)[axis]; };
+	return {of(0), of(1) + tilted_[battler]};
+}
 
 bool MovePictures::pass(Tilting &t) {
 	constexpr std::int32_t kAbout = 16, kLower = 51;  // dots from its middle, away from the side it leans to, and down
@@ -66,6 +96,36 @@ bool MovePictures::pass(Ringing &t) {
 		ringNext_[b] = (t.who >> b & 1) == 0 ? ringNext_[b] : over ? std::array{0, 0} : ringAt(t.done, {.passes = t.passes});
 	}
 	return over;
+}
+
+bool MovePictures::pass(Circling &t) {
+	constexpr std::int32_t kLead = 2, kWide = 32, kHigh = 8, kDown = 8;
+	const std::int32_t step = ++t.done - kLead;
+	const bool over = step > t.turns * t.passes;
+	for (std::size_t b = 0; b < kBattlers; ++b) {
+		if ((t.who >> b & 1) != 0) {  // the player's to the left first, a foe to the right
+			const Ring ring{.passes = t.passes, .wide = foes(static_cast<std::uint8_t>(b)) ? kWide : -kWide, .high = kHigh, .down = kDown};
+			shaken_[b] = over ? std::array{0, 0} : ringAt(step, ring);
+		}
+	}
+	return over;
+}
+
+bool MovePictures::pass(Darkening &t) {
+	const Darkened now = darkenedAt(++t.done);
+	tints_[t.battler] = {0, now.strength};
+	shaken_[t.battler] = {now.right, 0};
+	return t.done >= kDarkenedPasses;
+}
+
+bool MovePictures::pass(Throwing &t) {
+	const Thrown now = thrownAt(++t.done);
+	const std::int32_t way = foes(use_.attacker) ? -1 : 1;
+	const std::int32_t user = now.ring > 0 ? 0 : now.user * way;
+	const auto round = ringAt(now.ring, {.passes = kThrowRing, .wide = 32 * way, .high = 8, .down = 8});
+	shaken_[use_.attacker % kBattlers] = {user + round[0], round[1]};
+	shaken_[use_.target % kBattlers] = {now.target * way, 0};
+	return t.done >= kThrownPasses;
 }
 
 bool MovePictures::pass(Quaking &t) {
