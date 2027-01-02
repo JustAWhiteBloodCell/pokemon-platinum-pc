@@ -1,6 +1,7 @@
 // What a move begins, such as weather, a screen or a hold, and what it costs or gives its user.
 
 #include "apps/battle_screen_begins.h"
+#include "apps/battle_screen_held.h"
 #include "apps/battle_screen_halts.h"
 #include "apps/battle_screen_statuses.h"
 
@@ -282,6 +283,9 @@ void tellBegun(const StageTeller &teller, const sim::battle::Action &action, con
 		const std::uint16_t form = held ? pairForm(teller.form(self), teller.form(by)) : teller.form(self);
 		say(teller, {.entry = static_cast<std::uint16_t>((held ? kGotFree : kBlewAway) + form), .side = self,
 					 .move = move, .other = by});
+	}
+	if (action.taken) {
+		tellTaken(teller, action, drains == Effect::KnockOff);
 	}
 	if (action.holds) {
 		if (const auto *hold = std::ranges::find(kHolds, action.move, &Hold::move); hold != kHolds.end()) {

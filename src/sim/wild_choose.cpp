@@ -75,7 +75,7 @@ void follow(State &next, const battle::BattleState &b, const battle::Turn &turn,
 		// Roar or Baton Pass sent the player's member out: it keeps what it had, back on the bench.
 		for (std::size_t i = 0; i < b.playerReserves; ++i) {
 			if (b.playerBenchMember[i] == next.fighting) {
-				keep(next.party[next.fighting], b.playerBench[i]);
+				keep(next.party[next.fighting], b.playerBench[i], knocked(b, next.fighting));
 			}
 		}
 		next.fighting = *turn.playerForcedIn;
@@ -134,6 +134,7 @@ void rise(battle::Battler &fighter, const battle::Battler &entry, const battle::
 	raised.experience = entry.experience;
 	raised.effort = entry.effort;
 	raised.stages = fighter.stages;
+	raised.item = fighter.item;
 	raised.status = fighter.status;
 	raised.condition = fighter.condition;
 	raised.moveEffects = fighter.moveEffects;
@@ -247,7 +248,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		if (choice.member >= next.party.size() || choice.member == next.fighting || !battle::able(next.party[choice.member])) {
 			return fail(std::format("wild: party member {} cannot be sent in", choice.member));
 		}
-		auto in = fighterOf(next.party[choice.member], world);
+		auto in = joining(next, b, choice.member, world);
 		if (!in) {
 			return std::unexpected(in.error());
 		}
@@ -267,7 +268,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		return battle::Turn{};
 	}
 	if (newcomer) {
-		keep(next.party[next.fighting], b.battlers[0]);
+		keep(next.party[next.fighting], b.battlers[0], knocked(b, next.fighting));
 	}
 	if (auto r = seatBench(next, b, world); !r) {
 		return std::unexpected(r.error());
@@ -280,7 +281,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		// With no step of the turn's end yet the foe fell to a move, U-turn's among them: then who came in has no part.
 		follow(risen, now, soFar, switched, soFar.ends.empty());
 		battle::Battler &entry = risen.party[risen.fighting];
-		keep(entry, now.battlers[0]);
+		keep(entry, now.battlers[0], knocked(now, risen.fighting));
 		if (auto r = shareFoe(risen, now, soFar, world); !r) {
 			return r;
 		}
@@ -335,7 +336,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	entry.hp = out.hp;
 	entry.pp = out.pp;
 	entry.status = battle::statusKept(out);
-	entry.item = out.item;
+	entry.item = knocked(b, next.fighting) ? entry.item : out.item;
 	if (b.ran) {
 		next.last = Outcome::Ran;
 	} else if (b.caught) {
@@ -364,7 +365,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		bool stands = false;
 		while (next.trainer != 0 && b.reserves > 0 && !stands) {
 			// The fighter as its gains left it, the battle's stages kept (battle.md, Fainting).
-			auto fighter = fighterOf(next.party[next.fighting], world);
+			auto fighter = joining(next, b, next.fighting, world);
 			if (!fighter) {
 				return std::unexpected(fighter.error());
 			}
@@ -434,7 +435,7 @@ Result<void> answer(State &state, const World &world, std::optional<std::uint8_t
 		if (*member >= next.party.size() || *member == next.fighting || !battle::able(next.party[*member])) {
 			return fail(std::format("wild: party member {} cannot be sent in", *member));
 		}
-		auto in = fighterOf(next.party[*member], world);
+		auto in = joining(next, *next.battle, *member, world);
 		if (!in) {
 			return std::unexpected(in.error());
 		}
@@ -442,7 +443,7 @@ Result<void> answer(State &state, const World &world, std::optional<std::uint8_t
 		out.hp = next.battle->battlers[0].hp;
 		out.pp = next.battle->battlers[0].pp;
 		out.status = battle::statusKept(next.battle->battlers[0]);
-		out.item = next.battle->battlers[0].item;
+		out.item = knocked(*next.battle, next.fighting) ? out.item : next.battle->battlers[0].item;
 		if (auto r = battle::shiftIn(*next.battle, *in, world.battle); !r) {
 			return std::unexpected(r.error());
 		}
@@ -454,7 +455,7 @@ Result<void> answer(State &state, const World &world, std::optional<std::uint8_t
 }
 
 // A double battle's battler back into its party entry.
-void giveBack(battle::Battler &entry, const battle::Battler &out) {
+void giveBack(battle::Battler &entry, const battle::Battler &out, bool back) {
 	entry.level = out.level;
 	entry.attack = out.attack;
 	entry.defence = out.defence;
@@ -472,7 +473,7 @@ void giveBack(battle::Battler &entry, const battle::Battler &out) {
 		}
 	}
 	entry.status = battle::statusKept(out);
-	entry.item = out.item;
+	entry.item = back ? entry.item : out.item;
 	entry.experience = out.experience;
 	entry.effort = out.effort;
 	// A fallen member's entry already took its faint's friendship (battle.md, Friendship).
@@ -492,13 +493,13 @@ Result<void> replaceDouble(State &state, const World &world, std::uint8_t member
 	    member == state.doublesMembers[1]) {
 		return fail(std::format("wild: member {} cannot come in: out, fainted or not in the party", member));
 	}
-	auto fighter = fighterOf(state.party[member], world);
+	auto fighter = joining(state, *state.doubles, member, world);
 	if (!fighter) {
 		return std::unexpected(fighter.error());
 	}
 	State next = state;
 	const std::uint8_t b = next.doubles->replacing;
-	giveBack(next.party[next.doublesMembers[b / 2]], next.doubles->battlers[b]);
+	giveBack(next.party[next.doublesMembers[b / 2]], next.doubles->battlers[b], knocked(*next.doubles, next.doublesMembers[b / 2]));
 	if (auto in = battle::replace(*next.doubles, b, *fighter, world.battle); !in) {
 		return std::unexpected(in.error());
 	}
@@ -558,12 +559,12 @@ Result<void> swapMembers(State &next, battle::TurnInput &input, const World &wor
 		if (*member >= next.party.size() || !battle::able(next.party[*member]) || isOut(before) || isOut(next.doublesMembers)) {
 			return fail(std::format("wild: member {} cannot come in: out, fainted or not in the party", *member));
 		}
-		auto fighter = fighterOf(next.party[*member], world);
+		auto fighter = joining(next, *next.doubles, *member, world);
 		if (!fighter) {
 			return std::unexpected(fighter.error());
 		}
 		input.swaps[k] = std::move(*fighter);
-		giveBack(next.party[next.doublesMembers[k]], next.doubles->battlers[2 * k]);
+		giveBack(next.party[next.doublesMembers[k]], next.doubles->battlers[2 * k], knocked(*next.doubles, next.doublesMembers[k]));
 		next.doublesMembers[k] = *member;
 		next.participants = static_cast<std::uint8_t>(next.participants | 1u << *member);
 	}
@@ -680,7 +681,7 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 		return turn;
 	}
 	for (std::size_t k = 0; k < players; ++k) {
-		giveBack(next.party[next.doublesMembers[k]], d.battlers[2 * k]);
+		giveBack(next.party[next.doublesMembers[k]], d.battlers[2 * k], knocked(d, next.doublesMembers[k]));
 	}
 	if (d.ran) {
 		next.last = Outcome::Ran;

@@ -65,6 +65,18 @@ HeldNote raised(Battler &b, std::uint8_t who, Stage stage, int rise) {
 	return {.kind = NoteKind::Raises, .battler = who, .item = b.item, .what = stage, .amount = static_cast<std::uint8_t>(rise)};
 }
 
+// What a berry of a taste gives `who`, hungry or not.
+HeldNote feeds(BattleState &state, std::uint8_t who, const Snack &taste, std::uint8_t parameter) {
+	Battler &b = state.battlers[who];
+	healed(b, std::max<std::uint32_t>(static_cast<std::uint32_t>(b.maxHp) / parameter, 1u));
+	HeldNote note{.kind = NoteKind::Feeds, .battler = who, .item = b.item, .hp = b.hp};
+	if (dislikes(b, taste.stage)) {
+		note.what = static_cast<std::uint16_t>(std::ranges::find(kTasteBerries, taste.effect, &Snack::effect) - kTasteBerries.begin() + 1);
+		note.amount = (b.condition & kConfusionTurns) == 0 && confuseTarget(state.rng, b, b) ? 1 : 0;
+	}
+	return note;
+}
+
 // The berry a holder low on HP eats, if this is one.
 std::optional<HeldNote> lowBerry(BattleState &state, std::uint8_t who, Hold hold) {
 	Battler &b = state.battlers[who];
@@ -72,13 +84,7 @@ std::optional<HeldNote> lowBerry(BattleState &state, std::uint8_t who, Hold hold
 		if (b.hp > b.maxHp / kTasteShare || hold.parameter == 0) {
 			return std::nullopt;
 		}
-		healed(b, std::max<std::uint32_t>(static_cast<std::uint32_t>(b.maxHp) / hold.parameter, 1u));
-		HeldNote note{.kind = NoteKind::Feeds, .battler = who, .item = b.item, .hp = b.hp};
-		if (dislikes(b, taste->stage)) {
-			note.what = static_cast<std::uint16_t>(taste - kTasteBerries.begin() + 1);
-			note.amount = (b.condition & kConfusionTurns) == 0 && confuseTarget(state.rng, b, b) ? 1 : 0;
-		}
-		return note;
+		return feeds(state, who, *taste, hold.parameter);
 	}
 	if (hold.parameter == 0 || b.hp > b.maxHp / hold.parameter) {
 		return std::nullopt;
@@ -116,6 +122,38 @@ std::optional<HeldNote> restores(Battler &b, std::uint8_t who, Hold hold, const 
 		}
 	}
 	return std::nullopt;
+}
+
+// What another's berry gives `who`, at any HP (battle-moves-3.md, Bug Bite and Pluck).
+std::optional<HeldNote> savour(BattleState &state, std::uint8_t who, Hold hold, const Data &data) {
+	Battler &b = state.battlers[who];
+	const auto *taste = std::ranges::find(kTasteBerries, hold.effect, &Snack::effect);
+	const bool heals = taste != kTasteBerries.end() || hold.effect == HealFlat || hold.effect == HealShare;
+	if (heals && (b.hp >= b.maxHp || hold.parameter == 0)) {
+		return std::nullopt;
+	}
+	if (taste != kTasteBerries.end()) {
+		return feeds(state, who, *taste, hold.parameter);
+	}
+	if (heals) {
+		healed(b, hold.effect == HealFlat ? hold.parameter : static_cast<std::uint32_t>(b.maxHp) * hold.parameter / kPercent);
+		return HeldNote{.kind = NoteKind::Feeds, .battler = who, .hp = b.hp};
+	}
+	if (const auto *pinch = std::ranges::find(kPinchBerries, hold.effect, &Snack::effect); pinch != kPinchBerries.end()) {
+		return b.stages[pinch->stage] < kMaxStage ? std::optional(raised(b, who, pinch->stage, 1)) : std::nullopt;
+	}
+	if (hold.effect == RaiseAny && std::ranges::any_of(kNatureStats, [&](Stage s) { return b.stages[s] < kMaxStage; })) {
+		Stage drawn = Attack;
+		do {
+			drawn = kNatureStats[state.rng.next() % kNatureStats.size()];
+		} while (b.stages[drawn] >= kMaxStage);
+		return raised(b, who, drawn, kAnyStatRise);
+	}
+	if (hold.effect == RaiseCritical && (b.condition & kFocused) == 0) {
+		b.condition |= kFocused;
+		return HeldNote{.kind = NoteKind::Pumps, .battler = who};
+	}
+	return hold.effect == RestorePp ? restores(b, who, hold, data) : std::nullopt;
 }
 
 // A move's damage by `who`, over every target.
@@ -296,6 +334,42 @@ void kingsRock(Context &c, std::uint8_t target, const Action &a) {
 	if (passes && (c.move.flags & kFlinchFlag) != 0 && b.hp > 0 && b.ability != Ability::InnerFocus) {
 		c.turn.flinched[target] = true;
 	}
+}
+
+Result<void> takeItem(Context &c, std::uint8_t target, Action &a) {
+	BattleState &s = c.state;
+	Battler &self = s.battlers[c.who], &foe = s.battlers[target];
+	const std::uint16_t item = foe.item;
+	const bool knocks = c.move.effect == Effect::KnockOff;
+	const bool fixed = foe.ability == Ability::Multitype || item == kGriseousOrb;
+	if (item == 0 || item >= c.data.holds.size() || a.decoy != Decoy::None || (knocks ? fixed : item < kFirstBerry || item > kLastBerry)) {
+		return {};
+	}
+	a.taken = Action::Taken{.item = item, .kept = foe.ability == Ability::StickyHold && self.ability != Ability::MoldBreaker};
+	if (a.taken->kept) {
+		return {};
+	}
+	foe.item = 0;
+	if (knocks) {
+		s.knocked[target % kSides] = static_cast<std::uint8_t>(s.knocked[target % kSides] | 1u << benchOf(s, target).out);
+		return {};
+	}
+	if (self.hp == 0 || self.ability == Ability::Klutz || (self.counters & kEmbargoTurns) != 0) {
+		return {};
+	}
+	const Hold hold{static_cast<HoldEffect>(c.data.holds[item][0]), c.data.holds[item][1]};
+	if (auto halt = cured(self, hold.effect)) {
+		halt->battler = c.who;
+		halt->before = c.turn.actions.size();
+		halt->item = item;
+		halt->bitten = true;
+		c.turn.halts.push_back(*halt);
+	} else if (auto note = savour(s, c.who, hold, c.data)) {
+		note->item = item;
+		tellHeld(c.turn, *note);
+		c.turn.halts.back().bitten = true;
+	}
+	return {};
 }
 
 }  // namespace pt::sim::battle

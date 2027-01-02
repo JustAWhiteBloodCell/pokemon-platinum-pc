@@ -95,7 +95,6 @@ const Family kFocusFamily{.handler = playFocus, .user = true};
 const Family kTeleportFamily{.handler = playTeleport, .user = true};
 const Family kRoarFamily{.handler = playRoar, .chosen = true, .aimed = true};
 const Family kTrickFamily{.handler = playTrick, .chosen = true, .aimed = true};
-const Family kKnockOffFamily{.handler = playKnockOff, .chosen = true, .aimed = true};
 const Family kThiefFamily{.handler = playThief, .chosen = true, .aimed = true};
 const Family kBatonFamily{.handler = playBatonPass, .user = true};
 const Family kForesightFamily{.handler = playForesight, .chosen = true};
@@ -272,8 +271,8 @@ const std::array<std::pair<Effect, const Family *>, 220> kFamilies{{
 	{Effect::Brine, &kDamageFamily},  // battle-moves.md, Brine
 	{Effect::Spout, &kDamageFamily},  // battle-moves.md, Eruption and Water Spout
 	{Effect::Punishment, &kDamageFamily},  // battle-moves.md, Punishment
-	{Effect::BugBite, &kKnockOffFamily},  // battle-moves.md, Bug Bite and Pluck
-	{Effect::KnockOff, &kKnockOffFamily},  // battle-moves.md, Knock Off
+	{Effect::BugBite, &kDamageFamily},  // battle-moves.md, Bug Bite and Pluck
+	{Effect::KnockOff, &kDamageFamily},  // battle-moves.md, Knock Off
 	{Effect::Chatter, &kChatterFamily},
 	{Effect::Uproar, &kUproarFamily},  // battle-moves.md, Uproar
 	{Effect::Rampage, &kRampageFamily},  // battle-moves.md, Petal Dance

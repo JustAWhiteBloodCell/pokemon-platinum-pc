@@ -56,25 +56,33 @@ void soothe(Battler &x, std::uint8_t b, Turn &turn) {
 
 }  // namespace
 
+std::optional<Halt> cured(Battler &x, HoldEffect berry) {
+	const auto cure = std::ranges::find(kCures, berry, &Cure::effect);
+	if (cure == kCures.end() || x.hp == 0) {
+		return std::nullopt;
+	}
+	const std::uint32_t ended = x.status & cure->status;
+	const bool calmed = cure->calms && (x.condition & kConfusionTurns) != 0;
+	if (ended == 0 && !calmed) {
+		return std::nullopt;
+	}
+	x.status &= ~ended;
+	x.condition &= calmed ? ~kConfusionTurns : ~std::uint32_t{0};
+	return Halt{.kind = Halt::Kind::Eats, .cured = ended, .calmed = calmed};
+}
+
 void eatCures(BattleState &state, const Data &data, Turn &turn) {
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		Battler &x = state.battlers[b];
 		soothe(x, b, turn);
-		const auto cure = std::ranges::find(kCures, heldBy(x, data.holds).effect, &Cure::effect);
-		if (cure == kCures.end() || x.hp == 0) {
+		auto halt = cured(x, heldBy(x, data.holds).effect);
+		if (!halt) {
 			continue;
 		}
-		const std::uint32_t ended = x.status & cure->status;
-		const bool calmed = cure->calms && (x.condition & kConfusionTurns) != 0;
-		if (ended == 0 && !calmed) {
-			continue;
-		}
-		x.status &= ~ended;
-		if (calmed) {
-			x.condition &= ~kConfusionTurns;
-		}
-		turn.halts.push_back({.kind = Halt::Kind::Eats, .battler = b, .before = turn.actions.size(), .item = x.item, .cured = ended, .calmed = calmed});
-		state.usedItem[b] = std::exchange(x.item, std::uint16_t{0});
+		halt->battler = b;
+		halt->before = turn.actions.size();
+		halt->item = state.usedItem[b] = std::exchange(x.item, std::uint16_t{0});
+		turn.halts.push_back(*halt);
 	}
 }
 

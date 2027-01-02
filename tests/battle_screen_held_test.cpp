@@ -154,12 +154,32 @@ void inATurn() {
 	PT_CHECK((shown({hangs}, {pumps}) == Numbers{3 * kTackle, 1, 913, 598}));
 }
 
+// What Knock Off, Bug Bite and Pluck say of the target's item.
+void takenLines() {
+	const auto entryOf = [](sim::battle::Action action, bool knocked) {
+		const auto words = text();
+		const apps::Pacing pacing;
+		apps::BattleScreen s = apps::openBattle(battle(sim::battle::Kind::Wild), data(), words, pacing);
+		s.beats.clear();
+		apps::battle_parts::tellTaken(apps::battle_parts::tellerOf(s, words, pacing), action, knocked);
+		return shownOf(s.beats).lines;
+	};
+	using Action = sim::battle::Action;
+	const Action mine{.battler = 0, .target = 1, .taken = Action::Taken{.item = kItem}};
+	const Action theirs{.battler = 1, .target = 0, .taken = Action::Taken{.item = kItem}};
+	const Action kept{.battler = 0, .target = 1, .taken = Action::Taken{.item = kItem, .kept = true}};
+	PT_CHECK(entryOf(mine, true) == Numbers{553} && entryOf(theirs, true) == Numbers{555});
+	PT_CHECK(entryOf(mine, false) == Numbers{1141} && entryOf(theirs, false) == Numbers{1142});
+	PT_CHECK(entryOf(kept, true) == Numbers{715} && entryOf(kept, false) == Numbers{715});
+}
+
 }  // namespace
 
 void heldLines() {
 	kinds();
 	names();
 	inATurn();
+	takenLines();
 }
 
 }  // namespace pt::battle_screen_test

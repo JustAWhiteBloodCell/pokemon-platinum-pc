@@ -13,7 +13,6 @@ constexpr std::uint8_t kSimpleLimit = kNeutralStage + 3;
 // Haze changes nothing when none of the user's stages is below neutral and none of the target's above it (battle.md,
 // Haze).
 // The stages flag 0's Psych Up test reads, and those flag 2's reads (battle-moves.md, Psych Up).
-constexpr std::uint16_t kFirstBerry = 149, kLastBerry = 212;     // the items Natural Gift's AI counts
 constexpr std::uint32_t kDrumHealthy = 51;                       // Belly Drum's HP percent
 constexpr std::uint8_t kSimpleDrumTop = kNeutralStage + 3;         // its stage at -10 with Simple
 constexpr std::array kPsychStages{Attack, Defence, Speed, SpAttack, SpDefence, Accuracy, Evasion};

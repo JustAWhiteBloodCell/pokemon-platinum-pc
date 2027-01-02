@@ -43,7 +43,12 @@ CASES = {"claw": (TACKLE, SPLASH, (217, 0), {(0, CLAW): u16(0), (0, SPEED): u16(
          "bell-fell": (TACKLE, SPLASH, (253, 0), {**HALF, (1, HP): u16(9)}), "orb-fell": (TACKLE, SPLASH, (270, 0), {(1, HP): u16(5)}),
          "orb-both": (TACKLE, SPLASH, (270, 0), {(0, HP): u16(9), (1, HP): u16(5)}), "orb-falls": (TACKLE, SPLASH, (270, 0), {(0, HP): u16(9)}),
          "orb-strikes": (154, SPLASH, (270, 0), {}), "sash-strikes": (154, SPLASH, (0, 275), {(1, HP): u16(5), (1, MAX_HP): u16(5)}),
-         "sludge-falls": (SPLASH, SPLASH, (281, 0), {(0, HP): u16(9)}), "super-orb": (WATER_GUN, SPLASH, (270, 0), {(1, TYPES): bytes([10, 10])})}
+         "sludge-falls": (SPLASH, SPLASH, (281, 0), {(0, HP): u16(9)}), "super-orb": (WATER_GUN, SPLASH, (270, 0), {(1, TYPES): bytes([10, 10])}),
+         "taken-knock": (282, SPLASH, (0, 234), {}), "taken-knock-mine": (SPLASH, 282, (234, 0), {}), "taken-sticky": (282, SPLASH, (0, 234), {(1, ABILITY): bytes([60])}),
+         "taken-sitrus": (450, SPLASH, (0, 158), LOW), "taken-mine": (SPLASH, 365, (155, 0), {(1, HP): u16(50)}), "taken-full": (450, SPLASH, (0, 158), {}),
+         "taken-cheri": (450, SPLASH, (0, 149), {(0, STATUS): bytes([0x40, 0, 0, 0])}), "taken-rawst": (450, SPLASH, (0, 152), {(0, STATUS): bytes([0x10, 0, 0, 0])}), "taken-liechi": (450, SPLASH, (0, 201), {}), "taken-leppa": (450, SPLASH, (0, 154), {(0, PP): bytes([1])}),
+         "taken-lansat": (450, SPLASH, (0, 206), {}), "taken-mago": (450, SPLASH, (0, 161), LOW), "taken-fell": (450, SPLASH, (0, 158), {**LOW, (1, HP): u16(5)}),
+         "taken-knock-fell": (282, SPLASH, (0, 234), {(1, HP): u16(2)}), "taken-bite-sticky": (450, SPLASH, (0, 158), {(1, ABILITY): bytes([60])})}
 
 
 def tell(name: str, start: int) -> None:

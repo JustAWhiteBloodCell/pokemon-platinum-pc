@@ -706,9 +706,12 @@ line before it: the sounds of a berry eaten (above), then by what the item did:
 | Toxic Orb, Flame Orb | 1168 after 1979 three times, 1171 after 2010 | the sound at 215, the line 91 and 61 after it |
 | a stat rises | 756, or 759 by two; the stat in buffer 2 | 2059 at 189, the line 86 after it |
 | White Herb; Lansat; Leppa | 905; 597; 902, the move in buffer 2 | 184 |
+| Knock Off | 552, by the two sides (`pairForm`); the target in buffer 1, the item in 2 | no animation: 4 after the bar |
+| Bug Bite, Pluck | 1141, by the user's side, the item in buffer 1; then what the berry gives the user, as above | the same |
+| Sticky Hold keeps it | 714, by the target's side, the ability in buffer 1, the move in 2 | the same |
 
 A foe's line is the entry + 1 (wild) or + 2 (a trainer's), but for 1131. A target that falls says so before Shell Bell and Life Orb
-act. `likely`: `tools/harness/view_battle_held.py`, one run a case; the steps between two items differ from the game's by up to 8 frames.
+act, but after the three moves' lines and what the berry gives. `likely`: `tools/harness/view_battle_held.py`, one run a case; the steps between two items differ from the game's by up to 8 frames.
 
 **The turn's end** ([battle.md](../re/battle.md), The order at the turn's end). `Turn::ends` tells the HP lost and
 gained there step by step, in the game's order, and `playEnds` shows them. Frames are from the letters of the step's

@@ -61,6 +61,20 @@ std::function<void(bool over)> struckItems(const StageTeller &teller, const sim:
 	};
 }
 
+void tellTaken(const StageTeller &teller, const sim::battle::Action &action, bool knocked) {
+	constexpr std::uint16_t kKnockedOff = 552, kStoleAndAte = 1141, kMadeIneffective = 714;
+	const std::uint8_t self = action.battler, target = action.target;
+	const auto entry = [&](std::uint16_t first, std::uint8_t of) { return static_cast<std::uint16_t>(first + teller.form(of)); };
+	const std::uint16_t pair = pairForm(teller.form(self), teller.form(target));
+	if (action.taken->kept) {
+		say(teller, {.entry = entry(kMadeIneffective, target), .side = target, .move = action.move, .ability = teller.who(target).ability});
+	} else if (knocked) {
+		say(teller, {.entry = static_cast<std::uint16_t>(kKnockedOff + pair), .side = self, .item = action.taken->item, .other = target});
+	} else {
+		say(teller, {.entry = entry(kStoleAndAte, self), .side = self, .item = action.taken->item});
+	}
+}
+
 void tellHeld(const StageTeller &teller, const HeldNote &note, std::span<std::uint16_t> hp) {
 	const auto told = std::ranges::find(kTold, note.kind, &Told::kind);
 	const std::uint8_t b = note.battler;

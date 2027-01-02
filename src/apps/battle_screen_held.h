@@ -15,6 +15,9 @@ namespace pt::apps::battle_parts {
 // What an item did: its animation, its holder's bar and its line, and the holder's fall; `hp` as tellHalts has it.
 void tellHeld(const StageTeller &teller, const sim::battle::HeldNote &note, std::span<std::uint16_t> hp);
 
+// The target's item that Knock Off knocked off or Bug Bite or Pluck ate, or that its Sticky Hold kept.
+void tellTaken(const StageTeller &teller, const sim::battle::Action &action, bool knocked);
+
 // Whether an item of this kind acts within a hit, so that the hit tells of it and not what comes before the action.
 [[nodiscard]] bool asItStrikes(sim::battle::HeldNote::Kind kind);
 

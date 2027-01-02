@@ -88,8 +88,7 @@ public:
 			}
 		}
 	}
-	// The switches by choice, before any move, in the order the turn made them; a partner's as the player's own
-	// (battle-view.md, In a double battle).
+	// The switches by choice, before any move, in the turn's order (battle-view.md, In a double battle).
 	void switches(const sim::battle::Turn &turn, const BattleText &text, const Pacing &pacing) {
 		screen_.switchedFoes = {};
 		BattleState now = before_;
@@ -689,6 +688,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		tellHit(teller, action, factor, hp, animate, struckItems(teller, turn, i, hp));
 		tellRoused(teller, action, other);
 		tellBegun(teller, action, data, hp);
+		tellHalts(teller, turn, i, hp, true);
 		tellStages(teller, action, waits, animate);
 		tellGiven(teller, action, hp);
 		const bool costFall = tellTouchLosses(teller, turn, i, hp);

@@ -280,6 +280,9 @@ void laterBuffers(MessageBuffers &buffers, const Beat &line, const BattleText &t
 	std::size_t next = line.ability != 0 ? 2 : 1;
 	if (line.other != sim::battle::kNoBattler) {
 		buffers[next++] = name(line.other);
+		if (line.item != 0) {
+			buffers[next++] = itemName(text, line.item);
+		}
 	}
 	if (line.otherAbility != 0) {
 		buffers[next++] = secondBuffer({.ability = line.otherAbility}, text);
@@ -689,6 +692,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		tellHit(teller, action, factor, hp, animate, struckItems(teller, turn, static_cast<std::size_t>(&action - turn.actions.data()), hp));
 		tellRoused(teller, action, other);
 		tellBegun(teller, action, data, hp);
+		tellHalts(teller, turn, static_cast<std::size_t>(&action - turn.actions.data()), hp, true);
 		tellStages(teller, action, stays, animate);
 		tellGiven(teller, action, hp);
 		const bool costFall = tellTouchLosses(teller, turn, static_cast<std::size_t>(&action - turn.actions.data()), hp);

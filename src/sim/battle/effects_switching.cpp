@@ -191,17 +191,6 @@ Result<void> playBatonPass(Context &c) {
 	return {};
 }
 
-// Knock Off, Bug Bite and Pluck (battle-moves-3.md): a plain hit; what they do to an item the target can lose is refused.
-Result<void> playKnockOff(Context &c) {
-	constexpr std::uint16_t kFirstBerry = 149, kLastBerry = 212;  // the item numbers of the berries
-	const Battler &foe = c.state.battlers[aimAt(c.state, c.who, c.choice.target)];
-	const bool takes = c.move.effect == Effect::KnockOff || (foe.item >= kFirstBerry && foe.item <= kLastBerry);
-	if (foe.item != 0 && takes && foe.ability != Ability::StickyHold && foe.ability != Ability::Multitype) {
-		return fail("battle: Knock Off, Bug Bite or Pluck at a target with an item it takes is not measured");
-	}
-	return playDamage(c);
-}
-
 // Thief and Covet (battle-moves-2.md, Thief and Covet): a plain hit, no draw of its own. The foes' side never takes an
 // item in a story battle; the player's side, holding none, would take its target's, which is refused.
 Result<void> playThief(Context &c) {
@@ -231,7 +220,8 @@ Result<void> playTrick(Context &c) {
 	const bool fixed = std::ranges::any_of(both, [](const Battler *b) {
 		return b->ability == Ability::Multitype || b->item == kGriseousOrb || mailbox::kindOf(b->item).has_value();
 	});
-	a.hit = *hit && !behindSubstitute(s, c.who, target) && !fixed && c.who % kSides == 0 && (self.item != 0 || foe.item != 0);
+	const auto knocked = [&](std::uint8_t b) { return (s.knocked[b % kSides] >> benchOf(s, b).out & 1) != 0; };
+	a.hit = *hit && !behindSubstitute(s, c.who, target) && !fixed && !knocked(c.who) && c.who % kSides == 0 && (self.item != 0 || foe.item != 0);
 	// Refused now, as the battle would be at the next turn.
 	const auto acts = [](const Battler &b) { return b.ability == Ability::Gluttony || b.ability == Ability::Unburden; };
 	if (a.hit && (acts(self) || acts(foe))) {

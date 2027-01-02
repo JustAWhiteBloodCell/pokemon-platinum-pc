@@ -690,8 +690,14 @@ void keptAfterMimic() {
 	out.moves[0] = kGrowl;
 	out.pp = {4, 30, 0, 0};
 	out.counters = battle::kMimickedFirst;
-	wild::keep(entry, out);
+	wild::keep(entry, out, false);
 	PT_CHECK(entry.moves[0] == kMimic && entry.pp[0] == 10 && entry.pp[1] == 30);
+	// A berry eaten is gone from the party; an item knocked off is there still (battle-moves-3.md, Knock Off).
+	entry.item = kGrowl;
+	wild::keep(entry, out, true);
+	PT_CHECK(entry.item == kGrowl);
+	wild::keep(entry, out, false);
+	PT_CHECK(entry.item == 0);
 }
 
 // A double battle's bench: a standing holder of an Exp. Share takes its half of each foe, a fallen one nothing

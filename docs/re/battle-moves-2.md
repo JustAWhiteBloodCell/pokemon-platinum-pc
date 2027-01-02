@@ -1141,7 +1141,7 @@ battler under it.
 | Point | Rule |
 |---|---|
 | Accuracy | one draw; no draw of its own |
-| Fails | for a user on the foes' side in a story battle; at a substitute; with no item on either side; with mail (137 to 148) or the Griseous Orb on either; with Multitype on either (the user's `likely`) |
+| Fails | for a user on the foes' side in a story battle; for a user whose own item was knocked off in this battle (battle-moves-3.md, Knock Off); at a substitute; with no item on either side; with mail (137 to 148) or the Griseous Orb on either; with Multitype on either (the user's `likely`) |
 | A target with Sticky Hold | nothing moves, and its line says so (714), even when it holds nothing; the pass of a move that lands |
 | Else | the items change places, 510, and 513 for each battler that holds one now, the user first |
 | After the battle | the player's Pokémon keeps what it holds then |

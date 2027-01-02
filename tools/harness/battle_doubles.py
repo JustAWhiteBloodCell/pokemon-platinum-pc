@@ -1401,6 +1401,12 @@ CASES.update({
 	                            (1, SPECIES): u16(CHATOT)})
 	   for k in range(12)},
 })
+# What the player's battlers, strong, hold after a battle in which the foes, faster, knocked off Leftovers (234) or ate a Cheri Berry.
+CASES.update({f"taken-won-{name}{k}": Case((0x8D800000 + 0x2F4051F * k + 0x10000 * move) & 0xFFFFFFFF, 2, {
+	**PLAIN, **SOLID, **moves(1, move), **moves(3, move), **{(i, ITEM): u16(item) for i in (0, 2)},
+	**{(i, 0x06): u16(200) for i in (1, 3)}, **{(i, 0x02): u16(300) for i in (0, 2)},
+	(1, HP): u16(1), (3, HP): u16(1)})
+	for name, move, item in (("knock", 282, 234), ("bite", 450, 149)) for k in range(4)})
 # Bug Bite (450) and Pluck (365), effect 224, and Knock Off (282, effect 188), with no item held anywhere:
 # beside Tackle for the player battlers against Tackle and Growl or Leer, and for the foes, every battler at 999
 # HP.

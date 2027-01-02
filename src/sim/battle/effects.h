@@ -102,7 +102,8 @@ using Copied = std::array<bool, 4>;   // the battlers whose Trace copied
 // The pass after a move, with the weather or Intimidate a holder of Trace copied.
 void pass(BattleState &state);
 void passFallen(BattleState &state);
-// Takes back the draws of a pass just made in which no Trace copied.
+// Takes back the draws of a pass just made in which no Trace copied. Every handler of a move makes the pass that ends it, some 190
+// of them, so what acts between a move and that pass takes it back and makes it again (held_acts.cpp, afterMove).
 void unpass(BattleState &state);
 // The pass as a battler comes in: all that a copied ability does then.
 void arrivalPass(BattleState &state, const Data &data);

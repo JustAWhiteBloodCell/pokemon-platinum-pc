@@ -379,7 +379,7 @@ Result<void> struggleCost(Context &c, std::uint8_t, Action &a) {
 	return {};
 }
 
-const std::array<std::pair<Effect, AfterHit>, 12> kAfterHits{{
+const std::array<std::pair<Effect, AfterHit>, 14> kAfterHits{{
 	{Effect::Struggle, struggleCost},
 	{Effect::RapidSpin, spinAfter},
 	{Effect::WakeUpSlap, wakeAfter},
@@ -392,6 +392,8 @@ const std::array<std::pair<Effect, AfterHit>, 12> kAfterHits{{
 	{Effect::LowerOwnDefences, lowerOwnTwo},
 	{Effect::Superpower, lowerOwnTwo},
 	{Effect::HammerArm, lowerOwnSpeed},
+	{Effect::KnockOff, takeItem},  // battle-moves-3.md, Knock Off
+	{Effect::BugBite, takeItem},   // battle-moves-3.md, Bug Bite and Pluck
 }};
 
 Result<void> afterHit(Context &c, std::uint8_t target, Action &a) {

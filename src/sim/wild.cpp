@@ -50,6 +50,15 @@ Result<battle::Battler> fighterOf(const battle::Battler &member, const World &wo
 	return b;
 }
 
+bool knocked(const battle::BattleState &battle, std::size_t member) { return (battle.knocked[0] >> member & 1) != 0; }
+
+Result<battle::Battler> joining(const State &state, const battle::BattleState &battle, std::size_t member, const World &world) {
+	return fighterOf(state.party[member], world).transform([&](battle::Battler b) {
+		b.item = knocked(battle, member) ? std::uint16_t{0} : b.item;
+		return b;
+	});
+}
+
 // A single battle's view of the player's party before each turn: the members able to come in, as the battle
 // holds them, for Roar's switch (battle-moves.md, Roar and Whirlwind).
 Result<void> seatBench(const State &state, battle::BattleState &b, const World &world) {
@@ -60,7 +69,7 @@ Result<void> seatBench(const State &state, battle::BattleState &b, const World &
 		if (i == state.fighting || !battle::able(state.party[i])) {
 			continue;
 		}
-		auto member = fighterOf(state.party[i], world);
+		auto member = joining(state, b, i, world);
 		if (!member) {
 			return std::unexpected(member.error());
 		}
@@ -73,7 +82,7 @@ Result<void> seatBench(const State &state, battle::BattleState &b, const World &
 
 // What a member that left the battle keeps in the party: its HP, PP, status and held item. A slot Mimic filled keeps
 // the party's move and PP (battle-moves.md, Mimic).
-void keep(battle::Battler &entry, const battle::Battler &out) {
+void keep(battle::Battler &entry, const battle::Battler &out, bool back) {
 	entry.hp = out.hp;
 	for (std::size_t slot = 0; slot < entry.pp.size(); ++slot) {
 		if ((out.counters & battle::kMimickedFirst << slot) == 0) {
@@ -82,7 +91,7 @@ void keep(battle::Battler &entry, const battle::Battler &out) {
 	}
 	entry.status = battle::statusKept(out);  // battle-moves.md, Toxic; battle.md, Abilities
 	// a berry used up stays gone after the battle (battle-moves.md, Held items)
-	entry.item = out.item;
+	entry.item = back ? entry.item : out.item;
 }
 
 Result<World> readWorld(const rom::Image &image) {

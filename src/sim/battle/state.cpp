@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 71;
+constexpr std::uint32_t kVersion = 72;
 // The byte for who fights beside whom: BattleState::multi, BattleState::twoTrainers, else 0.
 constexpr std::uint8_t kMultiKind = 1, kTwoTrainersKind = 2;
 
@@ -69,7 +69,7 @@ constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 
                               1 + 2 + 1 + 1 + 1 + 1 + 4 * 2 + 1 + 5 * (kBattlerBytes + 1) + 1 + 1 + 1 + 2 +
                               4 * 2 + 4 * 4 * 2 + 4 * 2 + 1 + 1 + 5 * (kBattlerBytes + 1) + 4 * 2 + 4 * 4 * 2 + 2 + 4 * 2 + 4 + 1 + 1 + 5 * (kBattlerBytes + 1) + 1 + 4 +
                               4 * 3 + 4 * 2 + 1 + 4 * 2 + 2 + 4 + 1 + 4 + 4 + 4 + 4 +
-                              4 * 2 * 2 + 4 * (3 * 2 + 4);  // the last the arrivals
+                              4 * 2 * 2 + 2 + 4 * (3 * 2 + 4);  // the last the arrivals
 
 }  // namespace
 
@@ -248,9 +248,8 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	for (std::size_t i = 0; i < 2 * kDoubleCount; ++i) {
 		put(out, i < kDoubleCount ? s.claw[i] : s.chosen[i - kDoubleCount], 2);
 	}
-	for (std::uint8_t user : s.followed) {
-		put(out, user, 1);
-	}
+	std::ranges::for_each(s.followed, [&](std::uint8_t user) { put(out, user, 1); });
+	std::ranges::for_each(s.knocked, [&](std::uint8_t places) { put(out, places, 1); });
 	for (const auto &side : s.screens) {
 		for (std::uint8_t left : side) {
 			put(out, left, 1);
@@ -495,6 +494,7 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 			return fail(std::format("the battle state has a Follow Me user {}", user));
 		}
 	}
+	std::ranges::generate(s.knocked, [&] { return static_cast<std::uint8_t>(get(bytes, at, 1)); });
 	for (auto &side : s.screens) {
 		for (std::uint8_t &left : side) {
 			left = static_cast<std::uint8_t>(get(bytes, at, 1));

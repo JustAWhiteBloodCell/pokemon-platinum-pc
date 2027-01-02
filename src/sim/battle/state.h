@@ -273,6 +273,9 @@ struct BattleState {
 	std::array<std::uint8_t, 2> toxicSpikes{};
 	// by battler: the held item it used up, which Recycle gives back; 0 for none (battle-moves.md, Recycle)
 	std::array<std::uint16_t, 4> usedItem{};
+	// By side, a bit for each place of its party: its item was knocked off, so it takes none by Trick, and has its own again after the
+	// battle (battle-moves-3.md, Knock Off)
+	std::array<std::uint8_t, 2> knocked{};
 	// By battler: the moves it has used since it came in, in order, Last Resort not counted; 0 past the last
 	// (battle-moves.md, Last Resort)
 	std::array<std::array<std::uint16_t, 4>, 4> usedMoves{};
@@ -486,6 +489,13 @@ struct Action {
 	std::vector<Blow> blows{};   // a multi-hit move's strikes, in order
 	using Decoy = battle::Decoy;
 	Decoy decoy = Decoy::None;   // of a multi-hit move, each of its blows' instead
+	// Knock Off, Bug Bite, Pluck: the target's item, which it lost, or kept by its Sticky Hold.
+	struct Taken {
+		std::uint16_t item = 0;
+		bool kept = false;
+		bool operator==(const Taken &) const = default;
+	};
+	std::optional<Taken> taken{};
 	std::optional<std::array<std::uint16_t, 2>> swapped{};  // Trick's: what the user holds now, and its target
 	std::uint16_t told = 0;      // what its line names: Disable's, Mimic's, Sketch's or Spite's move, Stockpile's count, Worry Seed's ability, Magnitude's number
 	std::uint8_t cut = 0;        // the PP Spite took
@@ -531,6 +541,7 @@ struct Halt {
 	std::uint32_t cured = 0;            // Soothed has these two as well; neither for love
 	bool calmed = false;
 	HeldNote held{};                    // Item
+	bool bitten = false;                // what a berry eaten by the action `before` gave its user, told within it (battle-moves-3.md, Bug Bite and Pluck)
 	bool operator==(const Halt &) const = default;
 };
 

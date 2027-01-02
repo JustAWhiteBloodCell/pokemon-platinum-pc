@@ -251,18 +251,57 @@ void choiceLock() {
 	PT_CHECK(!moveBars(s, 0, d).of[1]);
 }
 
-// Knock Off at an item the target would lose is refused; Sticky Hold keeps it, so the hit is played.
-void takenItems() {
+// Knock Off takes the target's item, for the battle, but for one Sticky Hold keeps; then the loser takes none by Trick.
+void knockedOff() {
+	constexpr std::uint16_t kSwap = 151;
 	Data d = held({Leftovers, 0});
 	d.moves[kHit] = mv(Effect::KnockOff, 0, 20, raw(Type::Dark), 100);
+	d.moves[kSwap] = mv(Effect::Trick, 2, 0, raw(Type::Psychic), 100);
 	BattleState s = still();
-	s.battlers[0].moves[0] = kHit;
-	PT_CHECK(!step(s, {}, d).has_value());
-	s.battlers[1].ability = raw(Ability::StickyHold);
-	PT_CHECK(step(s, {}, d).has_value());
-	s.battlers[1].ability = 0;
-	s.battlers[1].item = 0;
-	PT_CHECK(step(s, {}, d).has_value());
+	s.battlers[1].moves[0] = kHit;
+	auto t = step(s, {}, d);
+	PT_CHECK(t && s.battlers[0].item == 0 && s.battlers[1].item == kTheirs && s.usedItem[0] == 0 && s.knocked[0] == 1);
+	const auto back = load(save(s));
+	PT_CHECK(back && *back == s);
+	s.battlers[0].moves[0] = kSwap;
+	PT_CHECK(step(s, {}, d).has_value() && s.battlers[0].item == 0 && s.battlers[1].item == kTheirs);
+	BattleState kept = still();
+	kept.battlers[1].moves[0] = kHit;
+	kept.battlers[0].ability = raw(Ability::StickyHold);
+	t = step(kept, {}, d);
+	PT_CHECK(t && kept.battlers[0].item == kItem && kept.knocked[0] == 0);
+	PT_CHECK(t && std::ranges::any_of(t->actions, [](const Action &a) { return a.taken && a.taken->kept; }));
+}
+
+// Bug Bite eats a berry, at any HP of the user's, and no other item.
+void bitten() {
+	struct Row {
+		std::uint16_t item;
+		Hold hold;
+		std::uint16_t hp;      // the user's, as it bites
+		std::uint32_t status;
+		std::uint16_t after;   // its HP
+		bool eaten;
+	};
+	constexpr std::uint16_t kSitrus = 158, kOran = 155, kCheri = 149, kOcca = 184, kOther = 2;
+	const std::array rows{
+		Row{kSitrus, {HealShare, 25}, 150, 0, 200, true}, Row{kSitrus, {HealShare, 25}, 120, 0, 170, true}, Row{kOran, {HealFlat, 10}, 120, 0, 130, true},
+		Row{kOran, {HealFlat, 10}, 200, 0, 200, true},    Row{kCheri, {CureParalysis, 0}, 120, kBurned, 95, true},
+		Row{kOcca, {ResistFire, 0}, 120, 0, 120, true},   Row{kOther, {Leftovers, 0}, 120, 0, 120, false},
+	};
+	for (const Row &row : rows) {
+		Data d = held({});
+		d.holds.resize(kLastBerry + 1u);
+		d.holds[row.item] = {raw(row.hold.effect), row.hold.parameter};
+		d.moves[kHit] = mv(Effect::BugBite, 0, 10, raw(Type::Bug), 100);
+		BattleState s = still();
+		s.battlers[0].moves[0] = kHit;
+		s.battlers[0].hp = row.hp;
+		s.battlers[0].status = row.status;
+		s.battlers[1].item = row.item;
+		const auto t = step(s, {}, d);
+		PT_CHECK(t && s.battlers[0].hp == row.after && (s.battlers[1].item == 0) == row.eaten && s.knocked[1] == 0);
+	}
 }
 
 // The draws of a turn in which the player's Life Orb fells it, from `s`.
@@ -297,6 +336,7 @@ void heldItems() {
 	berries();
 	hitsWith();
 	firstByClaw();
-	takenItems();
+	knockedOff();
+	bitten();
 	orbFells();
 }

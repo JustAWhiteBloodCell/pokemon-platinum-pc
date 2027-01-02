@@ -188,9 +188,9 @@ bool reopened(DoubleScreen &screen) { return reopenedOn(screen); }
 std::optional<std::uint8_t> playedAtOnce(BattleScreen &screen, const Pacing &pacing) { return atOnceOn(screen, 0, pacing); }
 std::optional<std::uint8_t> playedAtOnce(DoubleScreen &screen, const Pacing &pacing) { return atOnceOn(screen, screen.asking, pacing); }
 
-void tellHalts(const StageTeller &teller, const sim::battle::Turn &turn, std::size_t at, std::span<std::uint16_t> hp) {
+void tellHalts(const StageTeller &teller, const sim::battle::Turn &turn, std::size_t at, std::span<std::uint16_t> hp, bool bitten) {
 	for (const Halt &halt : turn.halts) {
-		if (halt.before != at || halt.battler >= hp.size()) {
+		if (halt.before != at || halt.bitten != bitten || halt.battler >= hp.size()) {
 			continue;
 		}
 		if (halt.kind == Kind::HurtsItself) {

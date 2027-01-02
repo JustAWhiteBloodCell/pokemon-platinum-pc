@@ -842,8 +842,14 @@ in a double battle.
 |---|---|
 | The hit | plain |
 | After the damage, at a target holding a berry | the user eats it and takes its effect |
-| Sticky Hold | keeps the berry |
-| The engine | refuses the move at a target with a berry it would take |
+| The HP of the user | does not count: any berry of the 64 (items 149-212) is eaten; its effect is left out where there is nothing to heal, cure or raise |
+| A berry with another effect, or none (against a type, or for cooking) | eaten, and nothing more |
+| A user with Klutz, or under Embargo | eats it for nothing |
+| Starf Berry | one draw, % 5, for the stat; drawn again at a stat already at its highest (`likely`) |
+| A target that falls to the hit | its berry is eaten too, before the line of its fall |
+| A substitute struck | keeps the berry |
+| Sticky Hold | keeps the berry, and says so; not from Mold Breaker (`likely`: Knock Off's rule) |
+| After the battle | the berry is gone (the `taken-won-bite` cases) |
 | The AI, flags 0, 1 and 7 | score it as any damaging move |
 | The AI, flags 2 and 3 | refused (flag 2: -1 when resisted, else one or two draws) |
 
@@ -857,7 +863,20 @@ Flag 2 (`~/pt-explainer/out/effects-266-224-188.txt`):
 `confirmed`: `battle_turns.py`'s r208 cases, Bug Bite beside Tackle under flags 0x07 at a plain player or a Fire one,
 four turns: with the Rollout cases, 72 of 72 turns the same; without the block, 48 of 54.
 
-**Not measured:** a berry eaten and its effects (Starf's draws among them); Sticky Hold; flag 3.
+`confirmed`: `battle_cases_taken.py`, 80 cases of these moves and Knock Off at an item, by either side: 224 of 224 turns the same.
+The berry gone after the battle: `battle_doubles.py`'s `taken-won-bite` cases, seven holders bitten and one not hit, which has it.
+
+| Engine changed to | Turns no longer the same |
+|---|---|
+| the berry is not eaten | 111 of 224 |
+| it gives its eater nothing | 103 of 224 |
+| Klutz does not count | 6 of 224 |
+| no draw for Starf Berry | 6 of 224 |
+| taken from behind a substitute (Knock Off too) | 6 of 224 |
+
+A case stops at its first turn that differs, so the later ones of it count too.
+
+**Not measured:** Starf's second draw; Micle, which the engine eats with no effect; flag 3.
 
 ## Knock Off
 
@@ -869,7 +888,11 @@ four turns: with the Rollout cases, 72 of 72 turns the same; without the block, 
 | The hit | plain, with no power change |
 | After the damage | the target's item is knocked off |
 | Not knocked off | the target has Sticky Hold or Multitype, holds the Griseous Orb, or the hit struck a substitute |
-| With no item held | the hit alone; the engine refuses the move at an item it would knock off |
+| With no item held | the hit alone |
+| Says | the item's line, or Sticky Hold's; not from Mold Breaker |
+| A target that falls to the hit | loses it too |
+| For the rest of the battle | the loser gets no item by Trick or Switcheroo; back from the bench it has none (`guess`) |
+| After the battle | the player's Pokémon has its item again |
 | The AI, flag 0 | -10 at a target with no item or with Sticky Hold |
 | The AI, flags 1 and 7 | score it as any damaging move |
 | The AI, flags 2 and 3 | refused (flag 2: a draw at 180 for +1 unless the target is below 30% HP) |
@@ -879,8 +902,17 @@ battlers against Tackle and Growl or Leer, and Bug Bite beside Knock Off and Kno
 battler at 999 HP, six turns: 12 cases, 72 of 72 turns the same. Without flag 0's -10 at a target with no item, 71 of
 them are the same.
 
-**Not measured:** an item knocked off, and what that bars later (Thief, Trick); whether it comes back after the battle;
-flag 2.
+`confirmed` with an item: the cases of Bug Bite above; the item back after the battle, by `taken-won-knock`, four battles.
+
+| Engine changed to | Turns no longer the same |
+|---|---|
+| the item is not knocked off | 40 of 224 |
+| Sticky Hold does not keep it (the berry of Bug Bite too) | 12 of 224 |
+| it keeps it from Mold Breaker | 6 of 224 |
+| the loser takes an item by Trick | 6 of 224 |
+
+
+**Not measured:** Thief after it; the loser back from the bench; flag 2.
 
 ## Chatter
 

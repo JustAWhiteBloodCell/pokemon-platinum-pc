@@ -29,6 +29,8 @@ Result<void> orbs(BattleState &state, std::uint8_t who, const Data &data, Turn &
 // `banded`: the band's draw, which every hit makes (bandHolds).
 [[nodiscard]] bool bandHolds(Context &c, std::uint8_t target);
 [[nodiscard]] bool hangsOn(Context &c, std::uint8_t target, bool banded);
+// After a hit of Knock Off, Bug Bite or Pluck: the target's item, lost, and what its berry gives the user.
+Result<void> takeItem(Context &c, std::uint8_t target, Action &a);
 // King's Rock's flinch after a hit, by its draw.
 void kingsRock(Context &c, std::uint8_t target, const Action &a);
 
