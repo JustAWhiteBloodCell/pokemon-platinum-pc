@@ -13,6 +13,8 @@ namespace {
 using sim::Facing;
 
 constexpr std::array kWays{Facing::Up, Facing::Down, Facing::Left, Facing::Right};
+constexpr int kMostLeaves = 3;  // of a zone by one door or edge, on the way to one zone
+constexpr int kOneEdge = 16;    // tiles: ways out this near each other, in one line, are one
 constexpr int kScoutHold = 16, kScoutFrames = 240;  // frames a direction is held, and a step may take with its warp
 constexpr std::uint32_t kScoutSeed = 0x5C007;
 // Scripts from here on are common ones (game-scripts.md); trainers on the way start one of them each time.
@@ -101,6 +103,15 @@ StoryWalk::ScoutEnd StoryWalk::scoutStep(Facing way) {
 	return ScoutEnd::Nowhere;
 }
 
+// A zone of two parts looks like one: without the count the walk goes out and in by the same door for ever.
+bool StoryWalk::leftOften(std::uint16_t zone, const Place &at, Facing way) const {
+	const bool alongX = way == Facing::Up || way == Facing::Down;
+	return std::ranges::count_if(left_, [&](const Left &l) {
+			   const std::int32_t along = alongX ? l.by.x - at.x : l.by.z - at.z, across = alongX ? l.by.z - at.z : l.by.x - at.x;
+			   return l.zone == zone && l.way == way && across == 0 && std::abs(along) <= kOneEdge;
+		   }) >= kMostLeaves;
+}
+
 rom::Result<StoryWalk::Found> StoryWalk::search(const Aim &aim) {
 	struct From {
 		Place before;
@@ -144,7 +155,7 @@ rom::Result<StoryWalk::Found> StoryWalk::search(const Aim &aim) {
 			const Place to = placeOf(*scout_);
 			if (now != zone) {
 				ways_[zone].insert(now);
-				if (aim.zone == now) {
+				if (aim.zone == now && !leftOften(zone, at, way)) {
 					found.goal = Way{movesTo(at), way, 0};
 					return found;
 				}
@@ -326,6 +337,7 @@ StoryWalk::Ended StoryWalk::toZone(std::uint16_t zone) {
 	tried_.clear();
 	hit_.clear();
 	entered_.clear();
+	left_.clear();
 	std::optional<std::uint16_t> pushed;  // the zone whose boulders are out of the way
 	for (int k = 0; k < options_.searches; ++k) {
 		if (game_->state().zone == zone) {
@@ -373,7 +385,12 @@ StoryWalk::Ended StoryWalk::toZone(std::uint16_t zone) {
 		if (!found) {
 			return std::unexpected(found.error());
 		}
+		const std::uint16_t was = game_->state().zone;
+		const Place by = found->goal && !found->goal->moves.empty() ? found->goal->moves.back().to : placeOf(*game_);
 		const auto end = found->goal ? follow(*found->goal) : tryAnother(*found, std::format("no way to zone {}", zone));
+		if (found->goal && found->goal->last && game_->state().zone != was) {
+			left_.push_back({was, by, *found->goal->last});
+		}
 		if (!end || *end != WalkEnd::Done) {
 			return end;
 		}

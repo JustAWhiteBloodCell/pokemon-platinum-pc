@@ -268,6 +268,55 @@ void mends(const rom::Image &image) {
 	PT_CHECK(walk->mend().has_value() && held() == kHeld - kUsed);
 }
 
+// Route 213 has two parts, and the hotel's hall opens on the south one only. From the north part the walk gives the hall
+// up, and does not go over the border to Valor Lakefront and back until its searches end.
+void givesAnEdgeUp(const rom::Image &image) {
+	constexpr std::uint16_t kRoute213 = 373, kLakefront = 336, kHall = 374;
+	constexpr int kSearches = 60;
+	apps::PlayOptions options;
+	options.rules = PT_SOURCE_DIR "/scripts/field";
+	options.zone = kRoute213;
+	options.at = std::array<std::int32_t, 2>{690, 801};
+	options.party = {{.species = 387, .level = 90, .hp = 300, .maxHp = 300, .moves = {33, 0, 0, 0}, .pp = {35, 0, 0, 0}}};
+	const auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	apps::StoryWalkOptions few;
+	few.searches = kSearches;
+	const auto walk = game ? walkFrom(image, **game, few) : nullptr;
+	if (!walk) {
+		return;
+	}
+	walk->setWay(kRoute213, kHall);
+	walk->setWay(kRoute213, kLakefront);
+	walk->setWay(kLakefront, kRoute213);
+	const auto went = walk->toZone(kHall);
+	PT_CHECK(!went && went.error().message.starts_with("no way to zone"));
+	if (!went) {
+		std::fprintf(stderr, "story_walk_test: %s\n", went.error().message.c_str());
+	}
+}
+
+// The fainted are revived while the bag has one to use, and no other.
+void revives(const rom::Image &image) {
+	constexpr std::uint16_t kRevive = 28, kHeld = 1, kMaxHp = 65;
+	apps::PlayOptions options;
+	options.rules = PT_SOURCE_DIR "/scripts/field";
+	options.zone = 342;  // Route 201
+	options.at = std::array<std::int32_t, 2>{116, 854};
+	const sim::battle::Battler fainted{.species = 387, .level = 20, .hp = 0, .maxHp = kMaxHp, .moves = {33, 0, 0, 0}, .pp = {35, 0, 0, 0}};
+	options.party = {fainted, fainted, fainted};
+	options.party[0].hp = 1;
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value() && sim::bag::add(options.bag, (*game)->itemPockets(), kRevive, kHeld).has_value());
+	game = apps::Game::create(image, options);
+	const auto walk = game ? walkFrom(image, **game) : nullptr;
+	PT_CHECK(walk && walk->revive(kRevive) == apps::WalkEnd::Done);
+	if (walk) {
+		const auto &party = walk->game().wild().party;
+		PT_CHECK(party[0].hp == 1 && party[1].hp == kMaxHp / 2 && party[2].hp == 0);
+	}
+}
+
 // Weak, the walk asks for the nurse, but not where the list says that no way leads to one.
 void goesOnWeak(const rom::Image &image) {
 	constexpr std::uint16_t kHp = 10, kMaxHp = 65;
@@ -589,6 +638,8 @@ void playsFirstStretch(const char *rom) {
 	buysAndCatches(*image);
 	mends(*image);
 	goesOnWeak(*image);
+	revives(*image);
+	givesAnEdgeUp(*image);
 	waitsForTheBag(*image);
 	apps::StoryWalkOptions options;
 	options.rules = PT_SOURCE_DIR "/scripts/field";

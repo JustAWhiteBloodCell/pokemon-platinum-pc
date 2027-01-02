@@ -83,6 +83,7 @@ constexpr std::array kOrders{
 	Order{"buy", 2, 2, [](StoryWalk &w, const Numbers &n) { w.setWish(word(n[0]), word(n[1])); return StoryWalk::Ended(WalkEnd::Done); }},
 	Order{"medicine", 1, 1, [](StoryWalk &w, const Numbers &n) { w.setMedicine(word(n[0])); return StoryWalk::Ended(WalkEnd::Done); }, true},
 	Order{"mend", 0, 0, [](StoryWalk &w, const Numbers &) { return w.mend(); }},
+	Order{"revive", 1, 1, [](StoryWalk &w, const Numbers &n) { return w.revive(word(n[0])); }},
 	Order{"catch", 2, 5, caught},
 	Order{"onward", 0, 0, [](StoryWalk &w, const Numbers &) { w.setOnward(true); return StoryWalk::Ended(WalkEnd::Done); }},
 	Order{"ride", 0, 0, [](StoryWalk &w, const Numbers &) { return w.ride(); }},
@@ -171,6 +172,7 @@ bool met(const StoryGoal &goal, const Game &game) {
 Result<void> play(StoryWalk &walk, const StoryGoal &goal) {
 	int tries = 0, trips = 0;
 	bool lost = false;
+	std::size_t out = 0;  // the orders before this one that are played only once are done
 	const std::uint16_t begun = walk.game().state().zone;
 	std::optional<std::uint16_t> back;
 	walk.setOnward(false);
@@ -184,11 +186,12 @@ Result<void> play(StoryWalk &walk, const StoryGoal &goal) {
 			returned = end == WalkEnd::Done;
 			zone = *back;
 		}
-		for (const StoryWord &order : goal.orders) {
+		for (std::size_t k = 0; k < goal.orders.size(); ++k) {
+			const StoryWord &order = goal.orders[k];
 			if (end != WalkEnd::Done) {
 				break;
 			}
-			if (order.when == (lost ? StoryWhen::First : StoryWhen::Again)) {
+			if (order.when == (lost ? StoryWhen::First : StoryWhen::Again) || (order.when == StoryWhen::First && k < out)) {
 				continue;
 			}
 			zone = walk.game().state().zone;
@@ -197,6 +200,7 @@ Result<void> play(StoryWalk &walk, const StoryGoal &goal) {
 				return std::unexpected(Error{std::format("{}: {}", kOrders.at(order.kind).name, ran.error().message)});
 			}
 			end = *ran;
+			out = end == WalkEnd::Done ? std::max(out, k + 1) : out;
 			// A goal met is met, however weak it left the party.
 			if (end != WalkEnd::Done || (!goal.until.empty() && met(goal, walk.game()))) {
 				break;
@@ -209,9 +213,11 @@ Result<void> play(StoryWalk &walk, const StoryGoal &goal) {
 			++trips;
 			// Weak on the way back: still to the same zone.
 			back = returned ? walk.game().state().zone : *back;
-			if (const auto healed = walk.heal(); !healed) {
+			const auto healed = walk.heal();
+			if (!healed) {
 				return std::unexpected(healed.error());
 			}
+			lost = lost || *healed == WalkEnd::Lost;
 			continue;
 		}
 		++tries;

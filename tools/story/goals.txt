@@ -699,6 +699,8 @@ goal  # Rock Climb, from Route 217's snow
 	buy 4 20
 	at 3 7 u
 	press
+	buy 28 6  # Revives, for Spear Pillar
+	press
 	to 165
 	to 340
 	to 385
@@ -901,6 +903,7 @@ goal var 0x4098 3  # in one: no way back to a nurse, and a lost battle starts fr
 	to 214
 	to 215
 	to 220
+	revive 28  # the two at the top let no one by who has only one Pokémon able to battle
 	at 31 48
 	at 31 32
 
@@ -1040,6 +1043,7 @@ goal zone 267  # the way out stands in its place
 stretch  # Route 222, Sunyshore City and its gym
 goal  # out of Sendoff Spring, over its lake; a battle lost there leads out of it too
 	way 341 380 736 707 l  # its path comes out on Route 214
+	nurse 134 8 6 u
 	first at 32 18 d
 	first press
 	first go d 12 l 2 d 6
@@ -1168,6 +1172,7 @@ goal  # Victory Road, by its two lower floors
 	at 25 55
 	at 13 43
 	at 5 37
+	onward  # the boulders below close the way back
 	to 245
 	at 17 27  # the first lower floor: boulders to push, rocks to break
 	go d 2 l 2 d 2  # a push moves the boulder, the next step the player
@@ -1183,7 +1188,6 @@ goal  # Victory Road, by its two lower floors
 	go r 2
 	at 22 26
 	to 244
-	onward
 	at 22 48 d  # down a cliff
 	press
 	at 17 53

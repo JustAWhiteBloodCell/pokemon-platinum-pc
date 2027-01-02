@@ -246,6 +246,9 @@ Result<void> StoryWalk::frame(const sim::FieldInput &input, bool confirm, bool h
 			return past;
 		}
 	}
+	if (at.zone != before[0]) {
+		say(std::format("  zone {} at {},{}", at.zone, at.x, at.z));
+	}
 	if (game_->box().shown != lastShown_) {
 		lastShown_ = game_->box().shown;
 		if (lastShown_) {
@@ -556,6 +559,19 @@ Result<void> StoryWalk::teach(std::uint16_t item, std::uint8_t member, std::uint
 		return held;
 	}
 	return game_->teachMachine(member, item, slot);
+}
+
+StoryWalk::Ended StoryWalk::revive(std::uint16_t item) {
+	for (std::size_t m = 0; m < game_->wild().party.size() && holds(item); ++m) {
+		const auto &member = game_->wild().party[m];
+		if (member.egg || member.hp != 0) {
+			continue;
+		}
+		if (auto used = game_->useMedicine(static_cast<std::uint8_t>(m), item); !used) {
+			return std::unexpected(used.error());
+		}
+	}
+	return WalkEnd::Done;
 }
 
 StoryWalk::Ended StoryWalk::mend() {

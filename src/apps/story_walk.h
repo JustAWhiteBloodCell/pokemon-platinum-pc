@@ -107,6 +107,7 @@ public:
 	void setMedicine(std::uint16_t item) { medicine_ = item; }
 	void setOnward(bool onward) { onward_ = onward; }  // true: no trip to the nurse, however weak the party
 	[[nodiscard]] Ended mend();
+	[[nodiscard]] Ended revive(std::uint16_t item);  // each member that has fainted, while the bag has the item
 	void setNurse(const WalkSpot &nurse) { nurse_ = nurse; }
 	void setGrass(const WalkSpot &grass) { grass_ = grass; }
 	void forgetGrass() { grass_.reset(); }  // no training from now on
@@ -195,6 +196,7 @@ private:
 	[[nodiscard]] rom::Result<bool> tap();  // A for a frame; whether it started anything
 	[[nodiscard]] rom::Result<void> hold(sim::Facing way);
 	ScoutEnd scoutStep(sim::Facing way);
+	bool leftOften(std::uint16_t zone, const Place &at, sim::Facing way) const;
 	[[nodiscard]] rom::Result<Found> search(const Aim &aim);
 	// Along a way; Done also where something moved the player off it, for the caller to search again.
 	[[nodiscard]] Ended follow(const Way &way);
@@ -216,6 +218,12 @@ private:
 	bool followed_ = false;  // the last way was walked to its end
 	// By zone, the tile a script was entered from, and the way: how often, in this order.
 	std::map<std::tuple<std::uint16_t, std::int32_t, std::int32_t, std::optional<sim::Facing>>, int> entered_;
+	struct Left {
+		std::uint16_t zone = 0;
+		Place by{};  // the tile before the door or the edge
+		sim::Facing way = sim::Facing::Up;
+	};
+	std::vector<Left> left_;  // toZone()'s: where it has left a zone
 	std::optional<WalkSpot> nurse_, grass_;
 	std::set<std::uint16_t> gates_;
 	std::map<std::pair<std::uint16_t, std::uint16_t>, WalkSpot> exits_;  // setWay()'s, by the zones from and to

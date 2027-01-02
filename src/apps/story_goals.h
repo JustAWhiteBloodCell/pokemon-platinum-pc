@@ -16,7 +16,7 @@ namespace pt::apps {
 // When an order is played.
 enum class StoryWhen : std::uint8_t {
 	Always,
-	First,  // only until a battle of the goal is lost: the way out of a place the loss takes the player from
+	First,  // once, and only until a battle of the goal is lost: the way out of a place the loss takes the player from
 	Again,  // only after one: the way back to where the goal began
 };
 // An order's or a condition's word, by its place in the table of its kind (story_goals.cpp), and its numbers.

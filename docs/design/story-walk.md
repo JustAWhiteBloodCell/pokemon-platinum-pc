@@ -82,13 +82,15 @@ the saves before their stops, all five went on to the Hall of Fame after more re
 Cyrus after a loss to him, the way out of Sendoff Spring after one there, two rocks in Victory Road, and `onward` where
 no way leads back to a nurse.
 
-**All five again, with no repair: 2 of 5.** 2027-01-02, on f8de4306 with its list. Seeds 4 and 5 played the whole story
-in one run, from the new game to the Hall of Fame, through 62 places: seed 4 lost 26 of its 2224 battles and seed 5 27
-of 3235. Seeds 1 and 2 stopped at Spear Pillar, at goal 115 of 141: the two at the top let no one by who has only one
-Pokémon able to battle, and the rest of the party had fainted. Seed 3 stopped at goal 91: after a loss at Lake Verity
-it did not find its way back from the grass to the nurse in Jubilife City. Nothing in the engine stopped a seed. Play
-passed over five rules: the three above, Assist in a single battle (seeds 1 and 5), and a move of effect 117 at a
-hidden Pokémon (seed 5).
+**All five again, with no repair: 2 of 5.** 2027-01-02, on f8de4306 with its list (in main 32e74d92, on newer battle
+rules). Seeds 4 and 5 played the whole story in one run, from the new game to the Hall of Fame, through 62 places: seed
+4 lost 26 of its 2224 battles and seed 5 27 of 3235. Seeds 1 and 2 stopped at Spear Pillar, at goal 115 of 141: the two
+at the top let no one by who has only one Pokémon able to battle, and the rest of the party had fainted. Seed 3 stopped
+at goal 91: after a loss at Lake Verity it did not find its way back from the grass to the nurse in Jubilife City.
+Nothing in the engine stopped a seed. Play passed over five rules: the three above, Assist in a single battle (seeds 1
+and 5), and a move of effect 117 at a hidden Pokémon (seed 5). Tried again from the saves before their stops, seeds 1,
+2 and 3 went on to the Hall of Fame after repairs: Revives from Snowpoint City's mart for Spear Pillar, `onward` from
+Victory Road's first lower floor on, and a count of how often the walk leaves a zone by one door or edge.
 
 The parts, each seed's own:
 
@@ -381,7 +383,9 @@ walks into a scene, and searches again: first one it has entered least often fro
 nearest alone went to and fro at Eterna Forest's entrance, where the companion joins and leaves. Before a script, and
 before a way round through other zones, it clears a rock or a tree away, if a member knows Rock Smash or Cut. Before a
 way round it also goes past a trainer who looks across the way. Each zone it sees behind an edge or a warp is
-remembered, so that it finds its way back from where a lost battle wakes it.
+remembered, so that it finds its way back from where a lost battle wakes it. A zone may have two parts that only a
+house or a cave joins, and the search knows it as one place. So on its way to a zone the walk leaves each zone at most
+3 times by one door or edge, and then looks for another way out.
 
 A push moves the boulder and not the player, so the search does not find it: the list names each one.
 
@@ -421,7 +425,7 @@ goal's first one. Then the game and the ways known are put back. What it cannot 
 | `at X Z [WAY]` | goes to the tile, then a step `u`, `d`, `l` or `r` |
 | `go WAY STEPS [WAY STEPS ...]` | that many steps each way, with A before a person or a boulder and no search: for the Distortion World's walls, lifts and boulders |
 | `again ORDER` | the order, but only once a battle of this goal was lost: the way back to where the goal began |
-| `first ORDER` | the order, but only until a battle of this goal is lost: the way out of a place the loss takes the player from |
+| `first ORDER` | the order, but only once, and not after a battle of this goal is lost: the way out of a place the loss takes the player from |
 | `press`, `talk PERSON`, `wait FRAMES` | A; to a person and A; stands |
 | `heal`, `train LEVEL` | to the nurse; in the grass until the leader has the level |
 | `nurse ZONE X Z WAY`, `grass ZONE X Z WAY` | where these are from now on |
@@ -430,6 +434,7 @@ goal's first one. Then the game and the ways known are put back. What it cannot 
 | `teach ITEM MEMBER SLOT` | a TM or HM from the bag |
 | `buy ITEM COUNT` | the next mart sells the walk the item, until the bag has so many or the money ends; `at` and `press` go to the clerk |
 | `medicine ITEM`, `mend` | from now on the walk uses this item on its leader when it has under half of its HP in a trainer's battle; uses it on its leader now, until it is whole or none is left |
+| `revive ITEM` | uses it on each member that has fainted, while the bag has one |
 | `catch BALL SPECIES...` | in the grass until the party has one of the species; the ball is thrown at the first met |
 | `ride` | gets on the Bicycle |
 | `gate ZONE` | from now on gets on the Bicycle before it enters this zone |
