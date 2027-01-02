@@ -39,7 +39,7 @@ struct Sound {
 	std::int32_t pan = 0;      // Sequence and Cry: -127 (left) to 127, as the attacker's side turns it
 	std::uint8_t volume = 0;   // Cry
 	Sweep sweep{};             // Sequence
-	std::uint32_t early = 0;   // frames the whole script starts sooner than most (apps::MovePictures::leadOf); soundsOf leaves it
+	std::int32_t early = 0;	   // frames the whole script starts sooner than most, or below 0 later (apps::MovePictures::leadOf); soundsOf leaves it
 	bool operator==(const Sound &) const = default;
 };
 

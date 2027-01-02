@@ -89,7 +89,7 @@ Frames from the script's tick that starts it. `confirmed` on the moves named, a 
 | The background's colour, N steps | not measured; drawn from 2 | 2 N + 2 | Leer, 84 |
 | Emitter | 6 | when its last particle is gone, 6 frames before the screen shows it so | Tackle, Ember, 84 |
 | The script's end | | once its last sound is over, at most 90 frames (`likely`); the hit 13 frames later after Tackle, 11 after Ember; the engine waits 12 | Leer: its sound starts at 60 and lasts 60, its end is at 122 |
-| The first command, after the move's line is out | 10 with an opening (45 78), 2 without, in 43 scripts: 0 to 3 in the game, by what they load (74, 101, 222, 262) | | |
+| The first command, after the move's line is out | 10 for each opening (45 78) a script begins with: 20 in the 25 moves that load two sets of pictures, and in others after a branch (19 to 22 in 91, 92, 245 and 307); 30 for the three of 463 (`guess`). 2 without, in 43 scripts: 0 to 3 in the game, by what they load (74, 101, 222, 262) | | |
 | The HP boxes | gone 2 after the script's first command, 10 before its first picture | back 8 after its end | Leer, 84, 97, 123; Tackle with the bit turned |
 
 **The shadows** go and come back with the HP boxes in the 53 moves with bit 0x80 ([moves.md](../re/moves.md)).

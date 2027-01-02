@@ -694,7 +694,7 @@ Result<MoveSounds> readMoveSounds(const fs::Tree &tree) {
 				const std::uint32_t lead = whole ? MovePictures::leadOf(whole->script) : steps ? MovePictures::leadOf(*steps) : MovePictures::kLead;
 				if (sounds) {
 					for (formats::move_animation::Sound &s : *sounds) {
-						s.early = MovePictures::kLead - lead;
+						s.early = static_cast<std::int32_t>(MovePictures::kLead) - static_cast<std::int32_t>(lead);
 					}
 				}
 				out[(form == Form::Second ? kSecondForm : 0) + (foe ? 1 : 0)].push_back(

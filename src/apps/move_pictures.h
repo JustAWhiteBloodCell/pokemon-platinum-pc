@@ -72,7 +72,7 @@ struct MoveUse {
 
 class MovePictures {
 public:
-	// Frames from a move's line being out to its script's time 0: the opening's, or where a script has no opening.
+	// Frames from a move's line being out to its script's time 0: for each opening it begins with, or where a script has none.
 	static constexpr std::uint32_t kLead = 10, kShortLead = 2;
 	[[nodiscard]] static std::uint32_t leadOf(std::span<const formats::move_animation::Step> script);
 	static constexpr std::size_t kBattlers = 4, kWords = 10;  // those a script keeps for its tasks

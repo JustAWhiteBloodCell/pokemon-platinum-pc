@@ -167,6 +167,10 @@ void soundsHold() {
 void hpBoxes() {
 	const std::vector<Step> script{{0, {1}}, {4, {}}};
 	PT_CHECK(MovePictures::leadOf(script) == MovePictures::kShortLead && MovePictures::leadOf(std::vector<Step>{{45, {78, 1, 0}}}) == MovePictures::kLead);
+	// Two sets of pictures are two openings, one after the other; one later on is not waited for before the script begins.
+	const Step opening{45, {78, 1, 0}}, load{51, {0, 3}}, wait{1, {}}, sound{22, {1930, 0}};
+	PT_CHECK(MovePictures::leadOf(std::vector<Step>{opening, load, wait, opening, load, wait, sound}) == 2 * MovePictures::kLead);
+	PT_CHECK(MovePictures::leadOf(std::vector<Step>{opening, load, wait, sound, opening}) == MovePictures::kLead);
 	// The shadows go and come back with them, for a move of theirs.
 	for (const bool none : {false, true}) {
 		MovePictures s(script, {}, {.noShadows = none});

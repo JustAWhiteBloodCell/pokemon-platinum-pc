@@ -61,7 +61,7 @@ void playUsed(std::deque<Beat> &beats, Beat used, const std::vector<formats::mov
 			waited += std::max(cryOver, s.frame + waited) - (s.frame + waited);
 			continue;
 		}
-		const std::uint32_t at = used.out + kAnimationLead - s.early + s.frame + waited;
+		const std::uint32_t at = used.out + leadOf(s) + s.frame + waited;
 		if (first) {
 			Beat shown = used;
 			shown.frames = shown.out = at;
@@ -173,7 +173,7 @@ void playLeaving(const StageTeller &teller, const sim::battle::Action &action, c
 		beats.push_back(beat);
 	};
 	for (const formats::move_animation::Sound &s : sounds) {
-		at(kAnimationLead - s.early + s.frame, beatOf(s, 0, battler));
+		at(leadOf(s) + s.frame, beatOf(s, 0, battler));
 	}
 	const std::uint32_t last = now;
 	const bool animated = !sounds.empty();

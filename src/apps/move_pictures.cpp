@@ -374,7 +374,13 @@ std::vector<formats::move_animation::PictureWait> MovePictures::waitsOf(const st
 	return out;
 }
 
-std::uint32_t MovePictures::leadOf(std::span<const Step> script) { return hasTask(script, kOpening) ? kLead : kShortLead; }
+std::uint32_t MovePictures::leadOf(std::span<const Step> script) {
+	const auto opens = [](const Step &s) { return s.command == kTask && !s.operands.empty() && s.operands[0] == kOpening; };
+	constexpr std::array<std::uint32_t, 7> kOfOpening{kTaskWait, kLoad, 56, 57, 58, 59, kPutAway};
+	const auto first = std::ranges::find_if_not(script, [&](const Step &s) { return opens(s) || std::ranges::contains(kOfOpening, s.command); });
+	const auto openings = static_cast<std::uint32_t>(std::count_if(script.begin(), first, opens));
+	return openings != 0 ? kLead * openings : hasTask(script, kOpening) ? kLead : kShortLead;
+}
 
 bool MovePictures::showsStage() const { return frames_ >= kBoxesGoAfter && (!ended_ || sinceEnd_ < kBoxesBackAfter); }
 bool MovePictures::hidesHpBoxes() const { return !use_.keepsHpBoxes && showsStage(); }
