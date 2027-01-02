@@ -100,7 +100,9 @@ std::set<std::string> refusals(const sim::battle::Battler &b, const sim::battle:
 			out.insert(std::format("move {} (effect {}) in {} battle", m, data.moves[m].effect, battle));
 		}
 	}
-	if (!holdPlayed(b.item, data) || (!holdInert(b.item, data) && b.ability == kKlutz)) {
+	// Klutz keeps any item from acting, but for Natural Gift's berry, which is not measured (battle-moves.md, Natural Gift).
+	const bool gift = std::ranges::any_of(b.moves, [&](std::uint16_t m) { return m < data.moves.size() && data.moves[m].effect == raw(Effect::NaturalGift); });
+	if (!holdPlayed(b.item, data) || (gift && b.ability == kKlutz)) {
 		out.insert(std::format("item {}", b.item));
 	}
 	if (!abilityPlayed(b, doubles)) {
@@ -530,7 +532,7 @@ std::set<std::string> aiRefusals(std::uint16_t trainer, bool partner, const sim:
 		plain.status = 0;
 		plain.moves = {kTackle, 0, 0, 0};
 		plain.pp = {kTacklePp, 0, 0, 0};
-		sim::battle::noteSpeeds(s);  // the speeds stored as the battle opens, as begin() does (Gyro Ball)
+		sim::battle::noteSpeeds(s, data.holds);  // the speeds stored as the battle opens, as begin() does (Gyro Ball)
 		if (auto r = sim::battle::chooseEnemy(s, data); !r) {
 			std::string why = r.error().message;
 			constexpr std::string_view kPrefix = "battle: ";
