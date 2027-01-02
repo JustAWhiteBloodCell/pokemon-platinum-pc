@@ -115,6 +115,22 @@ void repel() {
 	s.repel = 2;
 	PT_CHECK(!wild::repelStep(s) && s.repel == 1 && wild::repelStep(s) && s.repel == 0 && !wild::repelStep(s));
 	PT_CHECK(wild::load(wild::save(walker(1))) == walker(1));
+	// One with battlers of another version is refused, its checksum right.
+	{
+		constexpr std::size_t kBattlersVersion = 8;  // after the magic and the version
+		auto older = wild::save(walker(1));
+		older.resize(older.size() - 4);
+		--older[kBattlersVersion];
+		std::uint32_t sum = 2166136261u;  // FNV-1a
+		for (std::uint8_t b : older) {
+			sum = (sum ^ b) * 16777619u;
+		}
+		for (int i = 0; i < 4; ++i) {
+			older.push_back(static_cast<std::uint8_t>(sum >> (8 * i)));
+		}
+		auto read = wild::load(older);
+		PT_CHECK(!read && read.error().message.contains("version"));
+	}
 	wild::State kept = walker(seedWhere(true));
 	kept.repel = 1;
 	PT_CHECK(wild::load(wild::save(kept)) == kept);

@@ -752,10 +752,13 @@ struct Turn {
 	std::vector<Fallen> fallen{};
 };
 
+// Goes up with every change to the bytes of the state or of a battler; what keeps a battler elsewhere keeps it too.
+inline constexpr std::uint32_t kStateVersion = 75;
+
 // One battler as bytes, as the battle state keeps it, for a party kept beside a battle; no version or checksum of its
 // own. loadBattler reads at `at` and moves it past.
 inline constexpr std::size_t kBattlerBytes =
-	2 + 2 + 1 + 10 + 4 + 8 + 4 + 4 + 8 + 4 + 4 + 2 + 1 + 1 + 4 + 4 + 4 + 4 + 4 + 4 + 6 + 4 + 22 + 1 + 1 + 1 + 1 + 2;
+	2 + 2 + 1 + 10 + 4 + 8 + 4 + 4 + 8 + 4 + 4 + 2 + 1 + 1 + 4 + 4 + 4 + 4 + 4 + 2 + 6 + 4 + 22 + 1 + 1 + 1 + 1 + 2;
 
 void saveBattler(std::vector<std::uint8_t> &out, const Battler &battler);
 

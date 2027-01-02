@@ -18,7 +18,7 @@ std::unexpected<Error> fail(std::string message) {
 }  // namespace
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 43;
+constexpr std::uint32_t kVersion = 44;
 constexpr unsigned kShiftBit = 1, kOfferedBit = 2;  // the save's style byte
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
@@ -338,6 +338,7 @@ Result<void> loadCast(Reader &r, std::optional<fishing::Cast> &cast) {
 std::vector<std::uint8_t> save(const State &s) {
 	std::vector<std::uint8_t> out(kMagic.begin(), kMagic.end());
 	put(out, kVersion, 4);
+	put(out, battle::kStateVersion, 4);  // the party's battlers go by it
 	put(out, s.field.state, 4);
 	put(out, s.steps, 1);
 	put(out, s.repel, 1);
@@ -448,7 +449,7 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	if (sum.get(4) != checksum(bytes.first(bytes.size() - 4))) {
 		return fail("the wild state is damaged");
 	}
-	if (r.get(4) != kVersion) {
+	if (r.get(4) != kVersion || r.get(4) != battle::kStateVersion) {
 		return fail("a wild state of another version");
 	}
 	State s;

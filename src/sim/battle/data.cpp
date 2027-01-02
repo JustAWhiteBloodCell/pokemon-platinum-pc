@@ -105,7 +105,11 @@ std::optional<std::uint8_t> lockedSlot(const Battler &b, const Data &data) {
 // Whether the battler is between the turns of a two-turn move with `effect`.
 static bool between(const Battler &b, const Data &data, Effect effect) {
 	const auto slot = lockedSlot(b, data);
-	return slot && (b.condition & kBideTurns) == 0 && data.moves[moveIn(b, *slot)].effect == effect;
+	if (!slot || (b.condition & kBideTurns) != 0) {
+		return false;
+	}
+	const std::uint16_t move = moveIn(b, *slot);
+	return move < data.moves.size() && data.moves[move].effect == effect;
 }
 
 bool airborne(const Battler &b, const Data &data) {

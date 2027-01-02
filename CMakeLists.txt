@@ -450,7 +450,7 @@ target_link_libraries(field_own_movement_test PRIVATE pt_sim)
 target_compile_definitions(field_own_movement_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME field_own_movement COMMAND field_own_movement_test)
 # The battle engine, by module (docs/design/battle-engine.md; docs/re/battle.md).
-add_library(pt_battle STATIC src/sim/battle/state.cpp src/sim/battle/data.cpp src/sim/battle/damage.cpp
+add_library(pt_battle STATIC src/sim/battle/state.cpp src/sim/battle/state_battler.cpp src/sim/battle/data.cpp src/sim/battle/damage.cpp
 	src/sim/battle/play_on.cpp
 	src/sim/battle/party.cpp src/sim/battle/effects.cpp src/sim/battle/effects_status.cpp
 	src/sim/battle/effects_field.cpp src/sim/battle/effects_hit.cpp src/sim/battle/effects_touch.cpp src/sim/battle/effects_told.cpp src/sim/battle/effects_power.cpp

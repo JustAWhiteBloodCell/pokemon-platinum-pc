@@ -12,6 +12,7 @@
 #include "battle_fixture.h"
 #include "rom/rom.h"
 #include "rom_fixture.h"
+#include "sim/battle/play_on.h"
 #include "sim/battle/turn.h"
 #include "sim/rng.h"
 
@@ -132,10 +133,32 @@ void foesHpSeen() {
 	PT_CHECK(again && again->foeHpSeen == full && step(*again, {.enemySlot = 0, .switchTo = newcomer}, d) && *again == s);
 }
 
+// A called move the data does not have, in a state that loads: no reading past the table; the turn is refused and
+// changes nothing, or with playing on the battler struggles.
+void calledPastTheTable() {
+	for (const bool playsOn : {false, true}) {
+		Data d = data();
+		if (playsOn) {
+			playOnIn(d, {});
+		}
+		BattleState s = wild(9);
+		s.battlers[0].called = static_cast<std::uint16_t>(d.moves.size());
+		s.battlers[0].condition |= kChargeLock;
+		auto back = load(save(s));
+		PT_CHECK(back && *back == s);
+		PT_CHECK(!airborne(s.battlers[0], d) && !underground(s.battlers[0], d) && !vanished(s.battlers[0], d));
+		const auto slot = lockedSlot(s.battlers[0], d);
+		PT_CHECK(slot && aimed(s, 0, {.slot = *slot, .target = 1}, d).has_value() == playsOn);
+		PT_CHECK(step(s, {.player = {Choice{.slot = *slot, .target = 1}}, .enemySlot = 0}, d).has_value() == playsOn);
+		PT_CHECK(playsOn || (back && s == *back));
+	}
+}
+
 }  // namespace
 
 int main() {
 	saveAndLoad();
+	calledPastTheTable();
 	foesHpSeen();
 	return test::finish("battle_state_test");
 }
