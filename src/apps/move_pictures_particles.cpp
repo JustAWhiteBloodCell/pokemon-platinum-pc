@@ -20,13 +20,15 @@ constexpr std::uint32_t kDiceTimes = 0x5EEDF715, kDicePlus = 0x1B0CB173;  // par
 constexpr int kOldest = 255, kOldestShare = 0xFFFF;	 // an age of 255, and in 256ths
 // Steps from a script's command until the game's screen shows an emitter's first particles, less the first one's.
 constexpr int kShownAfter = 2;
-constexpr std::int32_t kAirless = 384, kAirOne = 512;  // the speed x (384 + air) / 512
+constexpr std::int32_t kAirless = 384, kAirBits = 9;  // the speed x (384 + air) / 512
 constexpr std::uint8_t kAlphaMost = 31;
 constexpr double kTurn = 65536.0;
 constexpr double kUnitsADot = 4096.0 / 24;	 // as the game projects them (particles.md, Cameras)
 
 Fx times(Fx a, Fx b) { return static_cast<Fx>((std::int64_t{a} * b) >> 12); }
 Fx share(Fx value, std::int32_t of, std::int32_t whole) { return static_cast<Fx>(std::int64_t{value} * of / whole); }
+// A step of the air's, rounded down.
+Fx slowed(Fx speed, std::uint8_t air) { return static_cast<Fx>((std::int64_t{speed} * (kAirless + air)) >> kAirBits); }
 Vector sum(const Vector &a, const Vector &b) { return {a[0] + b[0], a[1] + b[1], a[2] + b[2]}; }
 Vector scaled(const Vector &v, Fx by) { return {times(v[0], by), times(v[1], by), times(v[2], by)}; }
 
@@ -265,7 +267,7 @@ void ParticlePlay::stepParticle(Emitter &e, Particle &p) {
 	}
 	p.angle = static_cast<std::uint16_t>(p.angle + p.turn);
 	for (std::size_t k = 0; k < p.speed.size(); ++k) {
-		p.speed[k] = share(p.speed[k], kAirless + is.air, kAirOne) + push[k];
+		p.speed[k] = slowed(p.speed[k], is.air) + push[k];
 		p.at[k] += p.speed[k];
 	}
 	if (is.floor && p.at[1] + p.home[1] < is.floor->y) {
@@ -341,6 +343,7 @@ void ParticlePlay::step() {
 		// Those just born with them: one of a single step is seen at its parent only.
 		for (Child &c : e.children) {
 			for (std::size_t k = 0; k < c.at.size(); ++k) {
+				c.speed[k] = slowed(c.speed[k], e.is->air);
 				c.at[k] += c.speed[k] + (e.is->child->pushed && e.is->pull ? e.is->pull->push[k] : 0);
 			}
 			c.angle = static_cast<std::uint16_t>(c.angle + c.turn);

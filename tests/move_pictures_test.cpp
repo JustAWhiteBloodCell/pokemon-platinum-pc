@@ -580,6 +580,38 @@ void childFades() {
 	}
 }
 
+// The air slows a child too (particles.md, A particle's step): with an air of 0 to three quarters a step, so that it gets no
+// further than three of its first steps. They start at up to 24 dots a step.
+void childSlows() {
+	particles::Effect effect = dot();
+	particles::Emitter &e = effect.emitters[0];
+	e.emits = e.life = 1;
+	e.parentsHidden = e.endsItself = true;
+	e.air = 0;
+	particles::ChildBlock child;
+	child.life = 20;
+	child.count = 40;
+	child.every = 200;	// forty children at once
+	child.size = 127;  // twice the parent's, eight dots across
+	child.randomSpeed = 4096;
+	e.child = child;
+	apps::ParticlePlay play(effect);
+	play.start(0, {});
+	for (int k = 0; k < 16; ++k) {
+		play.step();
+	}
+	formats::Image out = solidBlack();
+	apps::drawParticles(out, play);
+	int lit = 0, furthest = 0;
+	for (std::uint32_t n = 0; n < out.width * out.height; ++n) {
+		if (out.rgba[std::size_t{n} * 4] > 0) {
+			++lit;
+			furthest = std::max(furthest, std::abs(static_cast<int>(n % out.width) - static_cast<int>(out.width / 2)));
+		}
+	}
+	PT_CHECK(lit > 0 && furthest > 36 && furthest <= 80);
+}
+
 void notWhole() {
 	PT_CHECK(!MovePictures::whole(std::vector<Step>{{47, {0, 0, 0}}, {4, {}}}));	 // no place
 	PT_CHECK(!MovePictures::whole(std::vector<Step>{{45, {58, 3, 0, 0, 0}}, {4, {}}}));
@@ -725,6 +757,7 @@ int main() {
 	childOfOneStep(false);
 	childOfOneStep(true);
 	childFades();
+	childSlows();
 	overEachOther();
 	colourLoops();
 	notWhole();
