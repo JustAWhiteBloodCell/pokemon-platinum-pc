@@ -595,6 +595,12 @@ void switchesByChoice() {
 		PT_CHECK(std::ranges::count_if(chased->actions, [](const Action &a) { return a.battler % 2 == 1; }) == 2);
 		PT_CHECK(hunted.battlers[0].hp < fresh.hp && hunted.battlers[1].pp[0] == 19);
 	}
+	BattleState dozing = s;  // one asleep does not chase, and keeps its PP
+	dozing.battlers[1].moves = {kChase, 0, 0, 0};
+	dozing.battlers[1].pp = {20, 0, 0, 0};
+	dozing.battlers[1].status = 3;
+	const auto slept = step(dozing, in(0), chasing);
+	PT_CHECK(slept && dozing.battlers[1].pp[0] == 20 && !slept->leftWith[0]);
 	const auto refused = [&](auto change, TurnInput input) {
 		BattleState t = s;
 		change(t, input);

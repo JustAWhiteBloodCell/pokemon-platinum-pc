@@ -437,8 +437,22 @@ The engine (`TurnInput::swaps`, `comeIn`; `Choice::switchTo` in `sim::wild::choo
 **Pursuit at a switch.** As a battler goes out, each foe that chose Pursuit and has yet to act strikes it, whomever it had
 aimed at, battler 1 before battler 3 though slower: its PP, a critical-hit and a random-factor draw, double power, no accuracy draw.
 Then the newcomer comes in, with the one closing pass of any switch. At its own place in the turn that foe has
-only the pass of a battler that does not move. Of two that go out in one turn, only the first is struck. One knocked out as it leaves is
+only the pass of a battler that does not move. A foe asleep or frozen does not chase; one
+paralysed, confused, burned or poisoned does, and Pressure on the one leaving costs 2 PP, as in a [single battle](battle-moves.md#pursuit).
+Of two that go out in one turn, only the first is struck. One knocked out as it leaves is
 replaced by the member chosen, with no other draw.
+
+`confirmed` for who chases and for Pressure: `battle_doubles.py`'s `pair-swap-chase` cases, foe 1's Pursuit as battler 0 leaves in the first
+turn, and in the second from behind a substitute: 36 cases, 111 of 112 turns the same. The other is a third turn of one case, where the
+recorder's edits have left a battler with more HP than its maximum. That the substitute takes the hit is `likely`: the records do not hold
+the HP of the one that left.
+
+| Engine changed | Turns the same, of 112 |
+|---|---|
+| a sleeping or frozen foe chases | 99 |
+| one with any status does not | 99 |
+| a confused one does not | 107 |
+| no more PP at Pressure | 107 |
 
 **Kept in.** Beside a foe's Shadow Tag or Arena Trap the member's screen says that the Pokémon can't be switched out, and stays;
 Magnet Pull lets one go that is not a Steel type. Seen by the pictures of `pair-trap-23`, `-71` (either foe) and `-42`, a

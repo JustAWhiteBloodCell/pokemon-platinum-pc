@@ -428,7 +428,7 @@ Result<void> pursueLeaver(BattleState &state, std::uint8_t leaver, const std::ar
 	for (std::uint8_t foe = (leaver + 1u) % kSides; foe < state.count; foe = static_cast<std::uint8_t>(foe + kSides)) {
 		const std::uint16_t move = turn.pending[foe];
 		if (move == 0 || move >= data.moves.size() || data.moves[move].effect != Effect::Pursuit || !standing(state, foe) ||
-		    !standing(state, leaver)) {
+		    !standing(state, leaver) || dozes(state.battlers[foe])) {
 			continue;
 		}
 		const BattleState before = state;

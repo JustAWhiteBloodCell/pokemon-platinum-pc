@@ -441,7 +441,7 @@ void gamesTurns() {
 			if (passes && k == 0) {
 				input.player[0].passTo = input.player[1].passTo = 2;
 			}
-			const bool laid = r.name.contains("rocks") || r.name.contains("layer");  // in the first turn, and the switch in the second
+			const bool laid = r.name.contains("rocks") || r.name.contains("layer") || r.name.contains("wall");  // in the first turn, the switch in the second
 			if (k == (laid ? 1u : 0u) && r.name.starts_with("pair-swap-")) {
 				// The third member, and the fourth in the `both` cases, as they came in: whole, their stages neutral;
 				// they do not act in the turn.

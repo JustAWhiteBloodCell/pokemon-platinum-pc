@@ -1645,6 +1645,20 @@ for i, (name, swaps, edits, turn) in enumerate((
 	CASES.update({f"pair-swap-{name}{k}": Case((0xC5000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 3 + turn,
 	                                           {**LONG, **edits}, pair=True, three=True, swaps=swaps, swap_turn=turn)
 	              for k in range(4)})
+# Pursuit at it by foe 1 asleep, paralysed or confused, or at Pressure; and by foe 3 asleep beside foe 1 awake.
+for i, (name, edits) in enumerate((
+		("asleep", {(1, STATUS): (3).to_bytes(4, "little")}), ("lame", {(1, STATUS): (0x40).to_bytes(4, "little")}),
+		("dazed", {(1, CONDITION): (4).to_bytes(4, "little")}), ("pressure", {(0, ABILITY): bytes([46])}),
+		("one-asleep", {**moves(3, PURSUIT, PURSUIT), (3, STATUS): (3).to_bytes(4, "little")}))):
+	CASES.update({f"pair-swap-chase-{name}{k}": Case((0xC7000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 3,
+	                                            {**LONG, **PLAIN, **moves(1, PURSUIT, PURSUIT), **edits}, pair=True, three=True, swaps=(0,)) for k in range(4)})
+# The same by one frozen, burned or poisoned, and, in the second turn, at a battler behind the Substitute (164) of the first.
+for i, (name, edits, turn) in enumerate((
+		("frozen", {(1, STATUS): (0x20).to_bytes(4, "little")}, 0), ("burned", {(1, STATUS): (0x10).to_bytes(4, "little")}, 0),
+		("poisoned", {(1, STATUS): POISONED.to_bytes(4, "little")}, 0), ("wall", moves(0, 164, 164), 1))):
+	CASES.update({f"pair-swap-chaser-{name}{k}": Case((0xC7800000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 3 + turn,
+	                                             {**LONG, **PLAIN, **moves(1, PURSUIT, PURSUIT), **edits}, pair=True, three=True, swaps=(0,), swap_turn=turn)
+	              for k in range(4)})
 # A switch the game refuses: a foe's Shadow Tag (23), Arena Trap (71) or Magnet Pull (42), for the pictures alone.
 CASES.update({f"pair-trap-{ability}-{foe}": Case(0xC6000000 + ability, 1, {**PLAIN, **LONG, (foe, ABILITY): bytes([ability])},
                                                  pair=True, three=True, swaps=(0,)) for ability in (23, 71, 42) for foe in (1, 3)})

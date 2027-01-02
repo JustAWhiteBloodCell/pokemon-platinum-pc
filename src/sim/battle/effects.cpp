@@ -90,12 +90,13 @@ Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std
 	return single ? knockedOut(state, target, data, turn) : Result<void>{};
 }
 
-// Whether `who`'s move from `slot` is Pursuit at the other, which leaves the single battle now; it is played then. Asleep
-// or frozen it does not chase, and its move comes at its place (battle-moves.md, Pursuit).
+bool dozes(const Battler &battler) { return (battler.status & (kSleepTurns | kFreezeBit)) != 0; }
+
+// Whether `who`'s move from `slot` is Pursuit at the other, which leaves the single battle now; it is played then.
 Result<bool> chases(BattleState &state, std::uint8_t who, std::uint8_t slot, const Data &data, Turn &turn) {
 	const Battler &self = state.battlers[who];
 	if (slot >= self.moves.size() || self.moves[slot] >= data.moves.size() ||
-	    data.moves[self.moves[slot]].effect != Effect::Pursuit || (self.status & (kSleepTurns | kFreezeBit)) != 0) {
+	    data.moves[self.moves[slot]].effect != Effect::Pursuit || dozes(self)) {
 		return false;
 	}
 	const BattleState before = state;
