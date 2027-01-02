@@ -343,8 +343,7 @@ void aquaRing() {
 }
 
 // Perish Song's count at the turn's end (battle-moves.md, Perish Song): 1 off above 0; at 0 the battler faints and
-// a single battle's fight ends, whoever comes in next. Both at 0 together, and a trainer's Pokémon with a member
-// left, are refused.
+// a single battle's fight ends, whoever comes in next; both at 0 fall together.
 void perishFaint() {
 	Data d = data();
 	const auto marked = [](std::array<std::uint8_t, 4> counts, bool player, bool foe) {
@@ -362,7 +361,16 @@ void perishFaint() {
 	t = step(s, {.enemySlot = 0}, d);
 	PT_CHECK(t && s.over && s.battlers[0].hp == 0 && s.battlers[1].hp > 0 && s.perish[1] == 0);
 	BattleState both = marked({0, 0, 0, 0}, true, true);
-	PT_CHECK(!step(both, {.enemySlot = 0}, d));
+	BattleState behind = both;  // and with a member left on each side
+	behind.kind = Kind::Trainer;
+	behind.reserve[0] = behind.playerBench[0] = behind.battlers[1];
+	behind.reserve[0].moveEffects = behind.playerBench[0].moveEffects = 0;
+	behind.reserves = behind.playerReserves = 1;
+	behind.battlers[1].condition |= kHeld;  // or it is switched out
+	for (BattleState *down : {&both, &behind}) {
+		t = step(*down, {.enemySlot = 0}, d);
+		PT_CHECK(t && down->over && down->battlers[0].hp == 0 && down->battlers[1].hp == 0);
+	}
 	BattleState kept = marked({0, 0, 0, 0}, true, false);
 	kept.playerReserves = 1;
 	t = step(kept, {.enemySlot = 0}, d);
@@ -373,8 +381,17 @@ void perishFaint() {
 	PT_CHECK(t && foe.over && foe.battlers[1].hp == 0);
 	BattleState reserved = marked({0, 0, 0, 0}, false, true);
 	reserved.kind = Kind::Trainer;
+	reserved.reserve[0] = reserved.battlers[1];
+	reserved.reserve[0].species = 390;
+	reserved.reserve[0].moveEffects = 0;
+	reserved.reserveMember[0] = 1;
 	reserved.reserves = 1;
-	PT_CHECK(!step(reserved, {.enemySlot = 0}, d));
+	BattleState out = reserved;  // its trainer switches it out, but for one that is held
+	t = step(out, {}, d);
+	PT_CHECK(t && !out.over && out.battlers[1].species == 390 && out.enemyMember == 1);
+	reserved.battlers[1].condition |= kHeld;
+	t = step(reserved, {.enemySlot = 0}, d);
+	PT_CHECK(t && reserved.over && reserved.battlers[1].hp == 0);
 }
 
 // Torment (battle-moves.md, Torment): the mark after the accuracy draw, a second fails, and the move used last is

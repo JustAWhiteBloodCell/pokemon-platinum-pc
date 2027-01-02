@@ -242,9 +242,7 @@ Result<void> drowsyStep(BattleState &state, const Data &data, Turn &turn) {
 // Perish Song's count at the turn's end, in the turn's order, with no draw (battle-moves.md, Perish Song): 1 off
 // while above 0; at 0 the mark goes and the battler faints, the experience as after a hit. In a single battle a
 // faint ends the battle, unless the player has a member left, which is then waited for. Both battlers at 0 together in
-// a wild battle both faint, one after the other, and the battle ends with no replacement and no experience for the
-// fallen fighter. Both at 0 in a trainer battle or with the player's last member, and a trainer's Pokémon with a
-// member left, are refused.
+// a single battle both faint, one after the other, with no experience for the fallen fighter.
 Result<void> perishStep(BattleState &state, const Data &data, Turn &turn, const std::array<std::uint8_t, 4> &order) {
 	const auto due = [&](std::uint8_t b) {
 		return b < state.perish.size() && (state.battlers[b].moveEffects & kPerishing) != 0 &&
@@ -253,13 +251,6 @@ Result<void> perishStep(BattleState &state, const Data &data, Turn &turn, const 
 	const std::size_t last = std::min<std::size_t>(state.count, order.size());
 	const auto fainting = std::count_if(order.begin(), order.begin() + static_cast<std::ptrdiff_t>(last), due);
 	const bool together = state.count == kSides && fainting > 1;
-	if (together && (state.kind != Kind::Wild || state.playerReserves == 0)) {
-		if (auto r = unmeasured(data,
-		    "battle: both battlers fainting from Perish Song in a trainer battle or with the player's last "
-		    "member is not measured"); !r) {
-			return r;
-		}
-	}
 	for (std::size_t i = 0; i < last; ++i) {
 		const std::uint8_t b = order[i];
 		if (b >= state.perish.size() || (state.battlers[b].moveEffects & kPerishing) == 0 ||
@@ -276,12 +267,6 @@ Result<void> perishStep(BattleState &state, const Data &data, Turn &turn, const 
 		if (state.perish[b] != 0) {
 			--state.perish[b];
 			continue;
-		}
-		if (state.count == kSides && b == 1 && state.reserves > 0) {
-			if (auto r = unmeasured(data,
-			    "battle: a trainer's Pokémon fainting from Perish Song with a member left is not measured"); !r) {
-				return r;
-			}
 		}
 		if (auto r = knockedOut(state, b, data, turn); !r) {
 			return r;

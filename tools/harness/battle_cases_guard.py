@@ -1,6 +1,6 @@
 """battle_turns.py's cases of the moves and the trainer AI's choices that Battleground, Stark Mountain and Route 224 still met unplayed:
 Blaze Kick, Triple Kick, and a choice beside Nasty Plot, Destiny Bond, Thief, Encore, Roost, Magnet Rise, Toxic, Super Fang, Eruption,
-Present and Haze (battle-moves-4.md)."""
+Present and Haze (battle-moves-4.md); and Perish Song to its end against a trainer (battle-moves.md)."""
 import sys
 from pathlib import Path
 
@@ -71,3 +71,19 @@ chooses("blaze-ai", 0xD5D00000, {"plain": ((TACKLE, BLAZE), SPLASH, 200, 200, ty
 	"water": ((TACKLE, BLAZE), SPLASH, 200, 200, typed(0, WATER))}, seeds=6)
 chooses("triple-ai", 0xD5E00000, {"plain": ((TACKLE, TRIPLE), SPLASH, 200, 200, typed(0, NORMAL)), "low": ((SPLASH, TRIPLE), SPLASH, 200, 12, typed(0, NORMAL)),
 	"rock": ((EMBER, TRIPLE), SPLASH, 200, 200, typed(0, ROCK)), "ghost": ((EMBER, TRIPLE), SPLASH, 200, 200, typed(0, GHOST))}, seeds=6)
+
+# Perish Song (195) by the player, to its end, in a single trainer battle: the trainer with a member or two left, which it switches to, or held
+# there (Mean Look's bit, or Ingrain's) so that its own falls; both falling, with a member left on neither side, on one or on both.
+SONG, SOUNDPROOF, CONDITION_WORD, EFFECT_WORD = 195, 43, 0x70, 0x80
+SONG_ONE, SONG_TWO = ((16, (TACKLE,)),), ((129, (SPLASH,)), (4, (EMBER,)))
+SONG_MINE = ((387, (TACKLE,)),)
+SONG_HELD, SONG_SOUND = {(1, CONDITION_WORD): u32(0x04000000)}, {(0, ABILITY): bytes([SOUNDPROOF])}
+SONG_ENDS = {"out-one": (SONG_SOUND, {"reserves": SONG_ONE, "switch": "enemy"}), "out-two": (SONG_SOUND, {"reserves": SONG_TWO, "switch": "enemy"}),
+	"held": ({**SONG_SOUND, **SONG_HELD}, {"reserves": SONG_TWO, "switch": "enemy"}),
+	"rooted": ({**SONG_SOUND, (1, EFFECT_WORD): u32(0x400)}, {"reserves": SONG_ONE, "switch": "enemy"}),
+	"mine": ({(1, ABILITY): bytes([SOUNDPROOF])}, {"mine": SONG_MINE, "switch": "faint", "send_after": 1000}),
+	"both-none": ({}, {"closing": True}), "both-mine": ({}, {"mine": SONG_MINE, "closing": True}),
+	"both-foe": (SONG_HELD, {"reserves": SONG_ONE, "closing": True}),
+	"both-next": (SONG_HELD, {"reserves": SONG_ONE, "mine": SONG_MINE, "switch": "faint", "send_after": 1000})}
+CASES.update({f"song-{name}-{k}": Case(TRAINER, seed(0xD6000000, i, k), None if name.startswith("out") else 0, 6, {**LONG, **foe(TACKLE), **player_move(SONG, 5), **edits}, flags=1,
+	player_hp=(200, 200), **more) for i, (name, (edits, more)) in enumerate(SONG_ENDS.items()) for k in range(4)})

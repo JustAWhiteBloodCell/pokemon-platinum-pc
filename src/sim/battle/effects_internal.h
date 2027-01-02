@@ -271,9 +271,9 @@ Result<void> playUTurn(Context &c);
 Result<void> playThief(Context &c);
 Result<void> playTeleport(Context &c);
 Result<void> play(Context &c, const Move &m);
-// A move another move called (Metronome, Copycat, Assist, Mirror Move), played as `play` does; one that starts a lock
-// on the user's later turns (Bide, a recharge, Rollout, Uproar, Petal Dance, a charge) is refused, as the game keeps
-// the called move there and the engine's lock reads the user's slot (battle-moves.md, Metronome).
+// A move another move called (Metronome, Copycat, Assist, Mirror Move), played as `play` does. One that holds its user
+// for later turns (Bide, a recharge, Rollout, Uproar, Petal Dance, a charge) goes on there from Battler::called
+// (battle-moves.md, Metronome).
 Result<void> playCalled(Context &called, const Move &m, std::uint16_t caller);
 bool fits(const Family &f, const Move &m);
 Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, const Data &data, Turn &turn);

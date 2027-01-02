@@ -1341,16 +1341,26 @@ on the game's faint and experience steps (the explainer's `~/pt-explainer/out/pe
 - the experience step runs once each, and for the first finds no living member to pay;
 - the records are taken between the two faints, so they show the second battler standing.
 
+**To its end against a trainer**, `confirmed` by `battle_turns.py`'s song- cases, the player's Perish Song on turn 1: 35 cases, 164 of
+164 turns the same.
+
+| Cases | What happens |
+|---|---|
+| song-out | with its own count at 0 the trainer switches out instead of moving, with no draw, to the one its pick after a faint gives (battle.md, The trainer's next Pokémon) |
+| song-held, song-rooted | held by Mean Look's bit, or rooted by Ingrain, it stays and falls at the turn's end; the next comes in as after any faint |
+| song-mine | the player's alone falls, and the next is sent in |
+| song-both | both fall at that turn's end, with a member left on neither side, on one or on both: battle.md, A faint at the turn's end |
+
+| Engine changed | Turns the same |
+|---|---|
+| it stays in at 0 | 24 of 32 |
+| its first member comes in, not the pick | 32 of 36 |
+| a rooted one switches out | 140 of 152 |
+| a held one switches out | 132 of 152 |
+
 **Not measured:**
-- both at 0 together in a trainer battle or with the player's last member (O238; a wild battle's is in
-  battle-moves-2.md, Perish Song: both faint); refused;
-- the player's lone faint with a member left: it waits for it, as after a poison faint (battle.md, A faint at the
-  turn's end; `likely`, no case);
-- a faint from the count with a member left on the trainer's side: the perish-reserve cases show the trainer switching
-  out first, which play refuses;
-- the trainer AI's switch from Perish Song about to end (battle.md, The enemy's switch; refused);
-- as these come up in nearly every trainer battle with the move, pt_story counts a trainer's Perish Song as refused up
-  front until they play;
+- the trainer AI's switch from Perish Song about to end in a multi battle (refused);
+- the player's last member falling together with a wild Pokémon (`likely`: as in a trainer battle);
 - a trainer's member left as it ends in a double battle ([the rest](battle-doubles.md#moves-that-play-as-in-a-single-battle) plays);
 - the user's Mold Breaker beside Soundproof (refused);
 - where among the turn's end steps the count falls (nothing draws or faints there).

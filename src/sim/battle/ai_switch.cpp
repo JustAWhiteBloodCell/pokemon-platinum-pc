@@ -238,9 +238,13 @@ Result<Decision> resistTest(BattleState &state, const Battler &target, std::span
 	return Decision{};
 }
 
-// Test 2, the switch from Perish Song about to end (battle.md, The enemy's switch), is not measured.
+// Test 2's case, Perish Song about to end (battle.md, The trainer's switch-out test): at battler 1 it is a switch, and
+// in a multi battle it is not measured.
+bool perishing(const BattleState &state, std::uint8_t battler) {
+	return (state.battlers[battler].moveEffects & kPerishing) != 0 && state.perish[battler] == 0;
+}
 Result<void> notPerishing(const BattleState &state, std::uint8_t battler) {
-	if ((state.battlers[battler].moveEffects & kPerishing) != 0 && state.perish[battler] == 0) {
+	if (perishing(state, battler)) {
 		return fail("battle: the trainer AI's switch with Perish Song about to end is not measured");
 	}
 	return {};
@@ -250,15 +254,17 @@ Result<void> notPerishing(const BattleState &state, std::uint8_t battler) {
 // tests in the game's order, with their draws. The reserve it switches to, if it does.
 Result<Decision> switchTest(BattleState &state, const Data &data) {
 	const Battler &self = state.battlers[1], &target = state.battlers[0];
-	if (state.reserves == 0 || (self.condition & kTrapTurns) != 0) {
+	const bool held = (self.condition & (kTrapTurns | kHeld)) != 0 || (self.moveEffects & kRooted) != 0;
+	if (state.reserves == 0 || held) {
 		return Decision{};  // held: no switch, and not the test's first step (battle-moves.md, Wrap and Bind)
 	}
 	const std::span<const Battler> reserves(state.reserve.data(), state.reserves);
 	if (auto r = switchMeasured(self, target, reserves, data); !r) {
 		return std::unexpected(r.error());
 	}
-	if (auto r = notPerishing(state, 1); !r) {
-		return std::unexpected(r.error());
+	if (perishing(state, 1)) {
+		auto next = nextMember(reserves, self, target, data);
+		return next ? Result<Decision>{Decision{*next}} : std::unexpected(next.error());
 	}
 	const std::array<const Battler *, 1> only{&target};
 	const auto none = touchesNone(self, only, state.gravity != 0, data);

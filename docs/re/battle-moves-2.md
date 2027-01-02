@@ -433,8 +433,7 @@ so the replay compares that HP and the battle's end. With the double faint refus
 `tests/wild_test.cpp` shows the win: no wait, the fighter's experience unchanged; with the member left waited for, it
 fails.
 
-**Not measured, refused by the engine:** both at 0 together in a trainer battle or with the player's last member
-(O238).
+In a trainer battle: [battle-moves.md](battle-moves.md#perish-song).
 
 ## Flower Gift
 

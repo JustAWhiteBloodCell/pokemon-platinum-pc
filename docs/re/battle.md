@@ -13,10 +13,10 @@ holds up.
 | 922 | the 927 trainers | uses only played moves | `battle_turn_test` |
 | 892 | single battles | nothing refused up front (moves, held items, abilities) | `battle_turn_test` |
 | 146 | the 146 hold effects the ROM's items have | the engine plays what the item does in a battle, or it does nothing there (battle-moves.md, Items that act in a turn) | `battle_turn_test` |
-| 909 | the 927 trainers | nothing refused up front, with the trainer's items and its AI under its flags too | `pt_story`'s last lines |
-| 529 | the 530 trainers the story meets | the same | `pt_story` |
-| 118 | the story's 124 places | no trainer, wild Pokémon or script command its zones reach that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md); last counted 2027-01-02 (114 earlier that day, 110 the day before, 108 on 2026-12-23); the 6 left come after the League: five Frontier buildings and Route 224 | `pt_story` |
-| 105 | the story's 124 places | as for 118, without the refusals met only in the zones' scripts; last moved 2026-12-14 (66af9df5), when the first measure was 99, so it is older than the 118 | `pt_story` |
+| 915 | the 927 trainers | nothing refused up front, with the trainer's items and its AI under its flags too | `pt_story`'s last lines |
+| 530 | the 530 trainers the story meets | the same | `pt_story` |
+| 119 | the story's 124 places | no trainer, wild Pokémon or script command its zones reach that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md); last counted 2027-01-02 (118 and 114 earlier that day, 110 the day before, 108 on 2026-12-23); the 5 left are the Frontier's buildings | `pt_story` |
+| 105 | the story's 124 places | as for 119, without the refusals met only in the zones' scripts; last moved 2026-12-14 (66af9df5), when the first measure was 99, so it is older than the 119 | `pt_story` |
 
 The AI is counted against a plain target (story-order.md), and a partner's or companion's ability guess, whose targets
 are foes with two abilities, for each of its moves.
@@ -2278,9 +2278,9 @@ by the tieswitch cases below: kept over the action, the choices part).
 1. Nothing is tested while no member could come in (not out, not fainted): `confirmed`, a lead with Peck drew twice
    before each choice with one reserve, and nothing with none. A state that keeps the Pokémon from switching (the
    battler's word +0x70 bits 0x2000, 0x4000, 0x8000, 0x04000000, or +0x80 bit 0x0400; the explainer's reading) ends
-   it: `confirmed` for 0x2000, nothing drew. So do the opponent's Shadow Tag (23) or Arena Trap (71), and Magnet Pull
+   it: `confirmed` for 0x2000, 0x04000000 and 0x0400, nothing drew. So do the opponent's Shadow Tag (23) or Arena Trap (71), and Magnet Pull
    (42) against a Steel type.
-2. Perish Song about to end: switch, no draw.
+2. Perish Song about to end: switch, no draw, to the one picked as after a faint. `confirmed`: battle-moves.md, Perish Song.
 3. Against Wonder Guard (25), when no move is super effective: switch to a reserve with one, no draw.
 4. Test c: when every damaging move has no effect on the opponent and there are two or more, a reserve's move that is
    super effective draws % 3 (0 or 1 switches to it), and then one that is neutral draws % 2 (0 switches). A single
@@ -2335,8 +2335,8 @@ the lead's entry, ability included, so earlier records' Gastlys did not have Lev
 
 **In the engine.** `battle::step` plays the chain for a trainer before its move choice, and a switch out it decides,
 with `BattleState` holding the reserves (battlers with their HP and PP, and their places in the trainer's party) and
-the last move; `battle::chooseEnemy` alone refuses a switch. Tests 2, 3 and 6 cannot apply: sleep and Wonder Guard's
-battles are not played, and a switch from Perish Song about to end is refused. After a faint, `battle::sendInNext`
+the last move; `battle::chooseEnemy` alone refuses a switch. Tests 3 and 6 cannot apply: sleep and Wonder Guard's
+battles are not played, and in a multi battle a switch from Perish Song about to end is refused. After a faint, `battle::sendInNext`
 picks the next one with `battle::nextMember` from the reserves, with the player's Pokémon as the experience left it
 (The trainer's next Pokémon). It refuses what is not measured:
 
