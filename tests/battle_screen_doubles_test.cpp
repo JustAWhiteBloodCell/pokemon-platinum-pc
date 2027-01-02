@@ -73,7 +73,9 @@ void doubles() {
 
 	// A turn: Growl from 2 at both under one line, Tackle from 0 at 1 that makes it faint, battler 0's gain.
 	sim::battle::Turn turn;
-	turn.actions = {{2, 1, 1, 45, false, true, 0}, {2, 1, 3, 45, false, true, 0}, {0, 0, 1, 33, false, true, 15}};
+	turn.actions = {{.battler = 2, .slot = 1, .target = 1, .move = 45, .hit = true},
+					{.battler = 2, .slot = 1, .target = 3, .move = 45, .hit = true},
+					{.battler = 0, .target = 1, .move = 33, .hit = true, .damage = 15}};
 	turn.gains.push_back({0, {.experience = 30, .levels = 1, .learnt = {}}});
 	sim::battle::BattleState after = state;
 	after.battlers[1].hp = 0;
@@ -122,7 +124,7 @@ void doubles() {
 	waiting.replacing = 0;
 	waiting.reserves = 1;
 	sim::battle::Turn felled;
-	felled.actions = {{1, 0, 0, 33, false, true, state.battlers[0].hp}};
+	felled.actions = {{.battler = 1, .target = 0, .move = 33, .hit = true, .damage = state.battlers[0].hp}};
 	apps::DoubleScreen w = apps::openDouble(state, d);
 	w.party = {state.battlers[0], state.battlers[2], state.battlers[0], state.battlers[0]};
 	w.party[0].hp = 0;
