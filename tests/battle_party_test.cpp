@@ -333,15 +333,20 @@ void gamesLosses() {
 	// A double battle against one trainer pays twice, and an Amulet Coin held on the player's side twice that.
 	constexpr std::uint16_t kCoin = 223, kPotion = 17;
 	BattleState s;
-	PT_CHECK(prizeTimes(s, false, *d) == 1);
 	s.battlers[1].item = s.battlers[2].item = kCoin;
-	PT_CHECK(prizeTimes(s, false, *d) == 1);  // the foe's; and battler 2 is in no single battle
+	PT_CHECK(!holdsCoin(s, *d));  // the foe's; and battler 2 is in no single battle
 	s.battlers[0].item = kCoin;
-	PT_CHECK(prizeTimes(s, false, *d) == 2);
+	PT_CHECK(holdsCoin(s, *d));
+	s.battlers[0].item = kPotion;
 	s.count = kDoubleCount;
-	PT_CHECK(prizeTimes(s, false, *d) == 4 && prizeTimes(s, true, *d) == 2);
-	s.battlers[0].item = s.battlers[2].item = kPotion;
-	PT_CHECK(prizeTimes(s, false, *d) == 2 && prizeTimes(s, true, *d) == 1);
+	PT_CHECK(holdsCoin(s, *d));
+	s.battlers[2].item = kPotion;
+	PT_CHECK(!holdsCoin(s, *d));
+	PT_CHECK(prizeTimes(s, false) == 2 && prizeTimes(s, true) == 1);
+	s.coined = true;
+	PT_CHECK(prizeTimes(s, false) == 4 && prizeTimes(s, true) == 2);
+	s.count = kSides;
+	PT_CHECK(prizeTimes(s, false) == 2);
 }
 
 void wildBuild() {

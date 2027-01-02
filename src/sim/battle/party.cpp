@@ -221,13 +221,15 @@ Result<std::uint32_t> prize(std::uint16_t trainer, const Data &data) {
 	return std::uint32_t{data.prizeRates[cls]} * 4 * data.parties[trainer].back().level;
 }
 
-std::uint32_t prizeTimes(const BattleState &state, bool twoTrainers, const Data &data) {
+bool holdsCoin(const BattleState &state, const Data &data) {
 	const auto coined = [&](const Battler &b) {
 		return b.item < data.holds.size() && data.holds[b.item][0] == raw(HoldEffect::AmuletCoin);
 	};
-	const bool two = state.count == kDoubleCount;
-	const bool coin = coined(state.battlers[0]) || (two && coined(state.battlers[2]));
-	return (coin ? 2u : 1u) * (two && !twoTrainers ? 2u : 1u);
+	return coined(state.battlers[0]) || (state.count == kDoubleCount && coined(state.battlers[2]));
+}
+
+std::uint32_t prizeTimes(const BattleState &state, bool twoTrainers) {
+	return (state.coined ? 2u : 1u) * (state.count == kDoubleCount && !twoTrainers ? 2u : 1u);
 }
 
 std::uint32_t moneyLost(std::span<const Battler> party, std::uint8_t badges, std::uint32_t money, const Data &data) {

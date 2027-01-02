@@ -156,6 +156,7 @@ Result<void> knockedOut(BattleState &s, std::uint8_t target, const Data &data, T
 	if (foe.hp != 0) {
 		return {};
 	}
+	s.coined = s.coined || (target % kSides == 1 && holdsCoin(s, data));
 	if (target % 2 == 0 && !(s.multi && target == 2)) {
 		// The foe measured is a fixed one: battler 1, or in a double battle battler 3 when its level is higher;
 		// one already fallen counts too (battle.md, Friendship).

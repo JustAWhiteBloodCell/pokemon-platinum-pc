@@ -404,7 +404,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 				return std::unexpected(paid.error());
 			}
 			constexpr std::uint32_t moneyLimit = 999999;
-			turn->prize = *paid * battle::prizeTimes(b, false, world.battle);
+			turn->prize = *paid * battle::prizeTimes(b, false);
 			next.money = std::min(moneyLimit, next.money + turn->prize);
 		}
 		if (!next.keptParty) {  // not seen in a Frontier facility's battle
@@ -707,7 +707,7 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 			if (!paid) {
 				return std::unexpected(paid.error());
 			}
-			const std::uint32_t pays = *paid * battle::prizeTimes(d, next.secondTrainer != 0, world.battle);
+			const std::uint32_t pays = *paid * battle::prizeTimes(d, next.secondTrainer != 0);
 			turn->prize += pays;
 			next.money = std::min(moneyLimit, next.money + pays);
 		}

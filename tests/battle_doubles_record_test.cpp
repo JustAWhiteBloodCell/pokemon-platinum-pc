@@ -288,6 +288,7 @@ void gamesTurns() {
 			}
 			BattleState s{.kind = kind, .count = 4};
 			s.trapper = carried.trapper;
+			s.coined = carried.coined;
 			s.stored = carried.stored;
 			s.struckBy = carried.struckBy;
 			s.aimedLast = carried.aimedLast;
@@ -553,7 +554,7 @@ void gamesTurns() {
 				// A win pays both foes' prizes (battle-doubles.md, Multi battles), or the one trainer's twice (battle.md, Prize money).
 				constexpr std::uint16_t kOne = 368;
 				auto one = prize(two ? foes[0] : kOne, *d), other = two ? prize(foes[1], *d) : Result<std::uint32_t>{0u};
-				const std::uint32_t pays = one && other ? (*one + *other) * prizeTimes(s, two, *d) : 0;
+				const std::uint32_t pays = one && other ? (*one + *other) * prizeTimes(s, two) : 0;
 				if (r.money[1] - r.money[0] != pays) {
 					ok = false;
 					why += std::format(" prize {} for {};", pays, r.money[1] - r.money[0]);

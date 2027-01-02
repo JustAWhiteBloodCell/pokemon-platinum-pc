@@ -2431,9 +2431,11 @@ Which level it is when the trainer has more than one Pokémon is open (Not known
 | held by both | 1,728 | `confirmed` |
 | its holder has Klutz | 1,728 | `confirmed` |
 | knocked off before the first foe falls, in the turn that wins or three before | 864: one held as the battle or the turn began does not count | `confirmed` |
+| knocked off after the first foe has fallen, before the other falls | 1,728: a coin held as any foe falls counts to the end | `confirmed`, 6 cases |
+| held in a multi battle by the player's battler, by the partner's or by both | 1,760 and not 880, so x 2 | `confirmed` |
 
-By `battle_doubles.py`'s `taken-won-coin-` cases. The engine reads the items as the battle is won; a coin lost after a foe fell, and a
-partner's in a multi battle, which counts in the engine, are a `guess`.
+By `battle_doubles.py`'s `taken-won-coin-` and `multi-won-coin-` cases. The engine reads
+the items as each foe falls and keeps the mark (`BattleState::coined`); in a single battle the same is `likely`.
 
 ## Losing
 

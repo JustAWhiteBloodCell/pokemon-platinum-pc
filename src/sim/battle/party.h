@@ -18,9 +18,11 @@ namespace pt::sim::battle {
 // A beaten trainer's prize (battle.md, Prize money): its class's rate × 4 × the level of the last member of its party
 // as the trainer data gives it.
 [[nodiscard]] Result<std::uint32_t> prize(std::uint16_t trainer, const Data &data);
-// What `state`'s battle pays times its prize: twice with an Amulet Coin held on the player's side as it is won, whatever keeps
-// the item from acting, and twice again in a double battle against one trainer.
-[[nodiscard]] std::uint32_t prizeTimes(const BattleState &state, bool twoTrainers, const Data &data);
+// Whether a battler on the player's side, a partner's too, holds an Amulet Coin, whatever keeps the item from acting.
+[[nodiscard]] bool holdsCoin(const BattleState &state, const Data &data);
+// What `state`'s battle pays times its prize: twice where a foe fell beside a coin, and twice again in a double battle against
+// one trainer.
+[[nodiscard]] std::uint32_t prizeTimes(const BattleState &state, bool twoTrainers);
 
 // A wild Pokémon as the game builds it after the encounter's slot draw, from the field's generator (battle.md, "The
 // wild Pokémon"): its nature, a personality value drawn again until it has that nature, its IVs, then one more draw;
