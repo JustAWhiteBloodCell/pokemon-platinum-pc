@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <initializer_list>
 #include <memory>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -392,6 +393,60 @@ void nudges() {
 	}
 }
 
+// Dig's first turn: eight dots lower every ten passes from pass 12 on, and its strike's way up, every two.
+void sinks() {
+	PT_CHECK(!MovePictures::whole(std::vector<Step>{{45, {67, 5, 2, 0, 0, 8, 0}}, {4, {}}}));
+	for (const auto &[words, gap, rises] : {std::tuple{std::vector<std::int32_t>{67, 5, 2, 0, 0, 8, 10}, 10, false}, {{67, 5, 2, 0, 0, -8, 2}, 2, true}}) {
+		MovePictures p(std::vector<Step>{{45, words}, {1, {}}, {4, {}}}, {}, {});
+		std::vector<std::int32_t> at;
+		for (int n = 0; n < 10 * gap + 6; ++n) {
+			pass(p);
+			at.push_back(rises ? p.risen(0).value_or(-1) : p.sunk(0));
+			PT_CHECK(p.sunk(1) == 0 && !p.risen(1) && p.risen(0).has_value() == (rises && at.back() >= 0));
+		}
+		const auto from = std::ranges::find(at, 8), then = std::ranges::find(at, 16);
+		PT_CHECK(then - from == gap && at.back() == (rises ? -1 : 0));
+	}
+}
+
+// Brave Bird's: the double's light goes out by two a pass, and comes back.
+void fades() {
+	const std::vector<Step> script{{82, {2, 0, 4}}, {45, {38, 6, 1, 16, 0, 0, 16, 8}}, {45, {40, 2, 2, 1}}, {1, {}}, {81, {0, 0}}, {81, {4, 0}},
+								   {81, {0, 1}},	{81, {4, 1}}, {45, {38, 6, 1, 0, 16, 16, 0, 8}}, {83, {0}}, {4, {}}};
+	PT_CHECK(MovePictures::whole(script) && !MovePictures::whole(std::vector<Step>{{45, {38, 6, 1, 16, 0, 0, 16, 7}}, {4, {}}}));
+	for (const auto kind : {apps::DoubleKind::FadesOut, apps::DoubleKind::FadesIn}) {
+		const bool in = kind == apps::DoubleKind::FadesIn;
+		for (std::int32_t k = 0; k <= apps::doublePasses(kind); ++k) {
+			const auto shown = apps::doublesAt(kind, 0, k);
+			const int own = std::clamp(in ? 2 * k : 14 - 2 * k, 0, 16);
+			PT_CHECK(shown.doubles.size() == 1 && shown.doubles[0].own == own && shown.doubles[0].under == 16 - own && !shown.hidden);
+		}
+	}
+	auto p = started(script, {});
+	pass(p);
+	PT_CHECK(!p.doubles().empty() && passesLeft(p) > 0 && p.hidden(0) == true);
+	// Thunder's white: the sky it shows takes it, and the battle's background does not.
+	apps::MoveUse sky;
+	sky.backgrounds[19] = {std::make_shared<const formats::Image>(), std::make_shared<const formats::Image>()};
+	for (const bool shows : {true, false}) {
+		std::vector<Step> white{{16, {19, 131073}}, {20, {}}, {45, {33, 5, 2, -4, 0, 12, 32767}}, {1, {}}, {0, {30}}, {4, {}}};
+		white.erase(white.begin(), white.begin() + (shows ? 0 : 2));
+		auto lit = started(white, sky);
+		int most = 0;
+		for (int n = 0; n < 50; ++n) {
+			pass(lit);
+			most = std::max<int>(most, lit.backdrop().colour == 0x7FFF ? lit.backdrop().strength : 0);
+		}
+		PT_CHECK(most == (shows ? 12 : 0));
+	}
+	// Its shake of six words: nothing moves.
+	auto thunder = started({{45, {68, 6, 3, 0, 1, 1, 0, 1}}, {0, {5}}, {4, {}}}, {});
+	for (int n = 0; n < 6; ++n) {
+		pass(thunder);
+		PT_CHECK(thunder.background().at() == (std::array<std::int32_t, 2>{}));
+	}
+}
+
 void notWhole() {
 	for (const Step &known : {Step{45, {4, 6, 65535, 68265, 10, 1, 0, 64}}, Step{45, {4, 4, 65535, 68265, 10, 1}}, Step{45, {5, 4, 70, 120, 10, 5}},
 							  Step{45, {14, 0}}, Step{45, {15, 0}}}) {
@@ -423,6 +478,8 @@ int main() {
 	magnitude();
 	speeds();
 	nudges();
+	sinks();
+	fades();
 	notWhole();
 	return test::finish("move_pictures_copies_test");
 }

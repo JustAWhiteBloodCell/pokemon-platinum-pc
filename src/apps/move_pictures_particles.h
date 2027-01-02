@@ -21,10 +21,11 @@ struct ParticleDice {
 };
 
 // Where particles are seen from (docs/re/particles.md, Cameras): in front of the screen's middle, turned to a point of the
-// screen, or from the side and above.
+// screen, from the side and above, or from below.
 struct ParticleEye {
 	std::array<formats::particles::Fx, 2> looksAt{};
 	bool aslant = false;
+	bool fromBelow = false;	 // the flat view of a contest and of Bubble
 };
 
 // What a script gives an emitter in place of its file's own.

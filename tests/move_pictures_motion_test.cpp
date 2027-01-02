@@ -225,6 +225,20 @@ void slant() {
 	}
 }
 
+// Bubble's view from below: its two starts, and a dot one unit along each axis from the first.
+void fromBelow() {
+	struct Seen {
+		apps::ParticlePlay::Vector place;
+		double x, y;
+	};
+	constexpr std::array<Seen, 5> kSeen{{{{-5760, -4352, 0}, 97, 121}, {{9488, -1984, 0}, 180, 88}, {{-1664, -4352, 0}, 119, 114},
+										 {{-5760, -256, 0}, 97, 106}, {{-5760, -4352, 4096}, 88, 104}}};
+	for (const Seen &seen : kSeen) {
+		const auto at = drawnAt(stillDot(), {.eye = {.fromBelow = true}}, seen.place);
+		PT_CHECK(std::abs(at[0] - seen.x) <= 1.5 && std::abs(at[1] - seen.y) <= 1.5);
+	}
+}
+
 // The eye of 62 and of 16: the view and the projection the game had in memory in 16, by the player and by a foe, put places
 // here on the screen.
 void depth() {
@@ -649,6 +663,7 @@ int main() {
 	quakes();
 	travels();
 	slant();
+	fromBelow();
 	depth();
 	flatPieces();
 	shine();

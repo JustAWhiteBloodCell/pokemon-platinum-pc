@@ -125,13 +125,15 @@ public:
 	[[nodiscard]] std::uint8_t flash() const { return flat_.flash(); }  // white over all but those, of 16
 	[[nodiscard]] std::optional<Shine> shine() const { return shineAt(shinePass_); }	// over the user
 	[[nodiscard]] MoveTurn turned(std::size_t battler) const { return turned_[battler]; }
+	[[nodiscard]] std::int32_t sunk(std::size_t battler) const { return sunk_[battler]; }  // dots it is in the ground
+	[[nodiscard]] std::optional<std::int32_t> risen(std::size_t battler) const { return risen_[battler]; }	// or out of it
 	[[nodiscard]] std::int32_t ground() const { return ground_; }  // dots the background and the platforms are right of their places
 	[[nodiscard]] bool grey() const { return grey_; }			   // those two without their colours
 	[[nodiscard]] std::int32_t shut() const { return shut_; }	   // dots from each side closed over those
-	// A change's fade; else a 33's, which a background of the move's own does not take.
+	// A change's fade; else a 33's: the battle's background and the move's own have one each.
 	[[nodiscard]] MoveTint backdrop() const {
 		const MoveTint fade = background_.tint();
-		return fade.strength != 0 || background_.picture() != nullptr ? fade : backdrop_;
+		return fade.strength != 0 ? fade : background_.picture() != nullptr ? ownBackdrop_ : backdrop_;
 	}
 	[[nodiscard]] const WaterPlay &water() const { return water_; }
 	[[nodiscard]] const BackgroundPlay &background() const { return background_; }
@@ -140,6 +142,7 @@ public:
 private:
 	// Passes before a shake or a battler's tint shows (move-pictures.md, When each shows).
 	static constexpr std::int32_t kSlowLead = 3;
+	static constexpr std::int32_t kOwnLead = 2;	 // and the colour of the move's own background
 	static constexpr std::int32_t kTickFrames = 2;		// of the script
 	static constexpr std::int32_t kDotBits = 12, kDotParts = 1 << kDotBits;	 // of a dot, or of a 256th of a size
 	static constexpr std::int32_t kFullStretch = 256;  // a battler's own width or height
@@ -167,6 +170,7 @@ private:
 		std::int32_t gap = 0, from = 0, to = 0, hold = 0, times = 1;
 		std::uint16_t colour = 0;
 		bool returns = false;  // back to `from` after the hold
+		bool overOwn = false;  // the move's own background's, not the battle's
 		std::int32_t at = 0, waits = 0, frames = 0;
 		bool back = false, over = false;
 	};
@@ -199,6 +203,12 @@ private:
 		std::uint32_t who = 0;
 		std::int32_t x = 0, done = 0;
 	};
+	struct Sinking {  // task 67
+		std::size_t battler = 0;
+		std::int32_t gap = 1;  // passes a step
+		bool rises = false;
+		std::int32_t done = 0;
+	};
 	struct Quaking {
 		std::int32_t done = 0;
 	};
@@ -230,7 +240,7 @@ private:
 	struct GroundShake {};	// BackgroundPlay's
 	struct Wave {};			// its too
 	struct Shining {};		// shinePass_ counts it
-	using Task = std::variant<Shake, Slide, Stretch, Fade, Tilting, Flailing, Growing, Shutting, Startled, Blinking, Nudging,
+	using Task = std::variant<Shake, Slide, Stretch, Fade, Tilting, Flailing, Growing, Shutting, Startled, Blinking, Nudging, Sinking,
 							  Quaking, Ringing, Circling, Darkening, Posing, Throwing, Travel, GroundShake, Wave, Shining>;
 
 	[[nodiscard]] bool showsStage() const;	// from just after its first command to just after its end
@@ -255,6 +265,7 @@ private:
 	bool pass(Startled &task);
 	bool pass(Blinking &task);
 	bool pass(Nudging &task);
+	bool pass(Sinking &task);
 	bool pass(Quaking &task);
 	bool pass(Ringing &task);
 	bool pass(Circling &task);
@@ -293,6 +304,8 @@ private:
 	std::array<std::array<std::int32_t, 2>, kBattlers> slid_{}, shaken_{}, ringed_{}, ringNext_{};	// a ring's place is seen a pass later
 	std::array<MoveTurn, kBattlers> turned_{};
 	std::array<std::int32_t, kBattlers> tilted_{};  // dots down
+	std::array<std::int32_t, kBattlers> sunk_{};
+	std::array<std::optional<std::int32_t>, kBattlers> risen_{};
 	struct Hide {  // nothing the script waits for
 		std::uint32_t who = 0;
 		bool hidden = false;
@@ -314,7 +327,7 @@ private:
 	}();
 	std::array<bool, kBattlers> aboutMiddle_{};	 // that is stretched so
 	std::array<MoveTint, kBattlers> tints_{};
-	MoveTint backdrop_{};
+	MoveTint backdrop_{}, ownBackdrop_{};
 	std::array<std::int32_t, kWords> words_{};
 	BackgroundPlay background_;
 	DoublePlay doubles_;

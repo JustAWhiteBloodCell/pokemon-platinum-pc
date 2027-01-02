@@ -162,7 +162,9 @@ FlatUser bubblesUserAt(std::int32_t pass) {
 
 // Grudge: six flames go round the user on a wavy ring, and stand as they fade.
 std::vector<FlatShown> flamesAt(const FlatAim &aim, std::int32_t pass) {
-	constexpr std::int32_t kFlames = 6, kAround = 96, kFirst = 9, kStands = 47, kWaves = 5, kLower = 8;	 // steps of 96 a turn
+	constexpr std::int32_t kFlames = 6, kAround = 96, kFirst = 9, kStands = 47, kWaves = 5;	 // steps of 96 a turn
+	const std::int32_t lower = aim.foe ? 22 : 8, way = aim.foe ? -1 : 1;
+	const auto dots = [](double of) { return static_cast<std::int32_t>(std::floor(of + 1e-9)); };	 // down to a whole one
 	constexpr double kWide = 50, kHigh = 10;
 	constexpr std::array<FlatLight, 10> kLights{{{2, 13}, {4, 12}, {5, 10}, {7, 9}, {8, 7}, {10, 6}, {11, 4}, {13, 3}, {14, 1}, {16, 0}}};
 	constexpr std::array<FlatLight, 10> kFades{{{14, 1}, {13, 3}, {11, 4}, {10, 6}, {8, 7}, {7, 9}, {5, 10}, {4, 12}, {2, 13}, {1, 15}}};
@@ -173,8 +175,8 @@ std::vector<FlatShown> flamesAt(const FlatAim &aim, std::int32_t pass) {
 		const std::int32_t step = (kFirst + n * kAround / kFlames + std::min(pass, kStands)) % kAround;
 		const double angle = 2 * std::numbers::pi * step / kAround;
 		out.push_back({.time = 2 * pass,
-					   .at = {aim.user[0] + static_cast<std::int32_t>(std::lround(kWide * std::cos(angle))),
-							  aim.user[1] + kLower + static_cast<std::int32_t>(std::lround(kHigh * std::cos(kWaves * angle)))},
+					   .at = {aim.user[0] + dots(way * kWide * std::cos(angle)),
+							  aim.user[1] + lower + dots(kHigh * std::cos(kWaves * angle))},
 					   .behind = step > kAround / 2, .light = now});
 	}
 	return out;

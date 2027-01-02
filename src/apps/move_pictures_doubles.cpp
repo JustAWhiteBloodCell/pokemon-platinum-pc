@@ -233,6 +233,14 @@ DoublesShown dwindlesAt(std::uint8_t battler, std::int32_t pass) {
 	return shown;
 }
 
+// Brave Bird's: a double in the user's place, whose light goes in eighths; the script hides the user under it, and has it
+// back before the double goes.
+constexpr std::int32_t kFadeSteps = 8, kOutOver = 9, kInOver = 11;
+DoublesShown fadesAt(std::uint8_t battler, std::int32_t gone) {
+	const auto under = static_cast<std::uint8_t>(kFullLight * std::clamp(gone, 0, kFadeSteps) / kFadeSteps);
+	return {.moved = {}, .hidden = false, .doubles = {{.battler = battler, .own = static_cast<std::uint8_t>(kFullLight - under), .under = under}}};
+}
+
 }  // namespace
 
 std::int32_t doublePasses(DoubleKind kind) {
@@ -248,6 +256,8 @@ std::int32_t doublePasses(DoubleKind kind) {
 	case DoubleKind::Lands: return kLandsOver;
 	case DoubleKind::Lunges: return kLungeOver;
 	case DoubleKind::Dwindles: return kDwindleOver;
+	case DoubleKind::FadesOut: return kOutOver;
+	case DoubleKind::FadesIn: return kInOver;
 	}
 	return 0;
 }
@@ -268,6 +278,8 @@ DoublesShown doublesAt(DoubleKind kind, std::uint8_t battler, std::int32_t pass)
 	case DoubleKind::Lands: return landsAt(battler, pass);
 	case DoubleKind::Lunges: return lungesAt(battler, pass);
 	case DoubleKind::Dwindles: return dwindlesAt(battler, pass);
+	case DoubleKind::FadesOut: return fadesAt(battler, pass + 1);
+	case DoubleKind::FadesIn: return fadesAt(battler, kFadeSteps - pass);
 	}
 	return {};
 }

@@ -100,6 +100,16 @@ bool MovePictures::pass(Nudging &t) {
 	return t.done >= kPasses;
 }
 
+// Eight dots a step, ten steps: more than a Pokémon's frame has over its feet.
+bool MovePictures::pass(Sinking &t) {
+	constexpr std::int32_t kFirst = 2, kSteps = 10, kDots = 8;
+	const std::int32_t step = std::clamp((++t.done - kFirst) / t.gap, 0, kSteps);
+	const bool over = t.done > kFirst + kSteps * t.gap;
+	sunk_[t.battler] = over || t.rises ? 0 : kDots * step;
+	risen_[t.battler] = over || !t.rises ? std::nullopt : std::optional(kDots * step);
+	return over;
+}
+
 bool MovePictures::pass(Ringing &t) {
 	const bool over = ++t.done > t.turns * t.passes;
 	for (std::size_t b = 0; b < kBattlers; ++b) {
@@ -237,7 +247,7 @@ bool MovePictures::pass(Fade &t) {
 	const auto show = [&] {
 		const MoveTint now{t.colour, static_cast<std::uint8_t>(std::clamp<std::int32_t>(t.at, 0, kWholeTint))};
 		if (t.who == 0 && !t.returns) {
-			backdrop_ = now;
+			(t.overOwn ? ownBackdrop_ : backdrop_) = now;
 		}
 		for (std::size_t b = 0; b < kBattlers; ++b) {
 			if ((t.who >> b & 1) != 0) {

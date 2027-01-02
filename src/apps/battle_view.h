@@ -38,6 +38,8 @@ struct PokemonShown {
 	// Clockwise, of a turn's 65536, about a point `turnAbout` right of its frame's middle and `turnLower` under it; its
 	// shadow stays.
 	std::int32_t turn = 0, turnAbout = 0, turnLower = 0;
+	std::int32_t sunk = 0;	// dots it is in the ground: lower, and not seen below its feet's place
+	std::optional<std::int32_t> risen{};  // or dots it is out of it, from none of it seen; in place once it is out
 };
 // A picture over the Pokémon and under the HP boxes: a trainer, a ball.
 struct StagePicture {

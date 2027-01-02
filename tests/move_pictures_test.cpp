@@ -417,7 +417,8 @@ void waysAndKinds() {
 		PT_CHECK(leftAfter(2, direction, {}) == right && leftAfter(2, direction, {.attacker = 1, .target = 0}) == left);
 	}
 	PT_CHECK(leftAfter(2, 26, {.attacker = 1, .target = 0}) < foes);
-	for (const std::int32_t direction : {3, 4, 22, 24, 25, 27, -1, 4096}) {
+	PT_CHECK(leftAfter(2, 24, {}) != still && leftAfter(2, 24, {.attacker = 1, .target = 0}) < foes);
+	for (const std::int32_t direction : {3, 4, 22, 25, 27, -1, 4096}) {
 		PT_CHECK(!MovePictures::whole(std::vector<Step>{{46, {0, 0, 17}}, {55, {6, 0, 2, 6, direction, 0, 0}}, {4, {}}}));
 	}
 	PT_CHECK(leftAfter(2, 1, {.attacker = 0, .target = 0}) == still);  // a move at its own user: no way at all

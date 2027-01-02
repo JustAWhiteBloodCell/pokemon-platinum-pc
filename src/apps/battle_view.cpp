@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <span>
 #include <utility>
@@ -179,6 +180,7 @@ struct Placed {
 	bool mirrored = false;
 	std::uint16_t grey = 0;	 // StageDouble's
 	std::span<const std::int8_t> rows{};  // and its
+	std::int64_t seen = std::numeric_limits<std::int64_t>::max();  // rows from the top; those under them are not drawn
 };
 
 // `from` mixed toward `to`, `amount` of kMixParts, in the DS's five bits a channel.
@@ -232,7 +234,7 @@ void paste(render::Picture &out, const Placed &p, const render::Picture *below =
 	const std::int64_t full = kFullPokemonSize, wide = p.size[0], high = p.size[1];
 	const std::int64_t left = p.left + width / 2 - width / 2 * wide / full, top = p.top + p.foot - p.foot * high / full;
 	const Color tint = colorOf(p.tint.color);
-	const std::int64_t shownWide = width * wide / full, shownHigh = height * high / full;
+	const std::int64_t shownWide = width * wide / full, shownHigh = std::min(height * high / full, p.seen);
 	// The scaled picture's dot (x, y) at the screen's (sx, sy).
 	const auto show = [&](std::int64_t x, std::int64_t y, std::int64_t sx, std::int64_t sy) {
 		sx += std::cmp_less(y, p.rows.size()) ? p.rows[static_cast<std::size_t>(y)] : 0;
@@ -465,12 +467,25 @@ Placed platform(const formats::Image &p, std::size_t side, const BattleStage &st
 	return out;
 }
 
+// Dots a Pokémon is in the ground, under 0 for the step past its place as it comes out.
+std::int64_t sunkOf(const assets::PokemonSprite &s, const PokemonShown &shown) {
+	constexpr std::int64_t kStep = 8;  // once it is further out, it is in its place
+	const std::int64_t sunk = shown.risen ? std::int64_t{s.picture.height} - s.height - *shown.risen : shown.sunk;
+	return sunk <= -kStep ? 0 : sunk;
+}
+
 Placed sprite(const assets::PokemonSprite &s, std::array<std::int32_t, 2> at, const PokemonShown &shown = {}, std::int64_t slide = 0) {
 	// Its feet are the last row with a dot, so its height above the frame's bottom.
 	const std::int64_t foot = shown.aboutMiddle ? std::int64_t{s.picture.height / 2} : std::int64_t{s.picture.height} - s.height;
-	return {&s.picture, at[0] + slide + shown.right, at[1] + shown.down + std::int64_t{s.height} - s.rise, shown.tint, kMixParts,
+	const std::int64_t rows = std::int64_t{s.picture.height} - s.height;  // down to its feet
+	const std::int64_t sunk = sunkOf(s, shown);
+	Placed out{&s.picture, at[0] + slide + shown.right, at[1] + shown.down + sunk + std::int64_t{s.height} - s.rise, shown.tint, kMixParts,
 			{shown.size * shown.wide / kFullPokemonSize, shown.size * shown.high / kFullPokemonSize}, foot, shown.turn,
 			{std::int64_t{s.picture.width / 2} + shown.turnAbout, std::int64_t{s.picture.height / 2} + shown.turnLower}, true};
+	if (sunk != 0) {
+		out.seen = rows - sunk;
+	}
+	return out;
 }
 
 // A move's doubles of the Pokémon at their places, its flat pictures, and the one that is covered.
@@ -547,7 +562,7 @@ render::Picture battlePicture(const BattleArt &art) {
 			continue;
 		}
 		const std::int64_t slide = side == 1 ? -stage.slide : 0;  // the player's comes out of its ball
-		if (!stage.noShadows) {
+		if (!stage.noShadows && sunkOf(art.sprites[side], stage.pokemon[side]) == 0) {
 			placed.push_back(shadow(art.sprites[side], kSpriteAt[side], stage.pokemon[side], slide));
 		}
 		placed.push_back(sprite(art.sprites[side], kSpriteAt[side], stage.pokemon[side], slide));
@@ -571,7 +586,7 @@ render::Picture doubleBattlePicture(const DoubleArt &art) {
 	placeDoubles(placed, stage, art.sprites, kDoubleSpriteAt, true);
 	constexpr std::array<std::size_t, 4> kOrder{3, 1, 0, 2};
 	for (const std::size_t b : kOrder) {
-		if (!stage.pokemon[b].hidden && !stage.noShadows) {
+		if (!stage.pokemon[b].hidden && !stage.noShadows && sunkOf(art.sprites[b], stage.pokemon[b]) == 0) {
 			placed.push_back(shadow(art.sprites[b], {kDoubleSpriteAt[b][0], kDoubleSpriteAt[b][1] + kDoubleShadowLower}, stage.pokemon[b]));
 		}
 	}

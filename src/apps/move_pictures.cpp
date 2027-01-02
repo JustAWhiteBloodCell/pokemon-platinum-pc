@@ -33,7 +33,7 @@ constexpr std::size_t kCounted = 2;	 // a task's words come after its kind and t
 
 enum TaskKind : std::int32_t {
 	kPeck = 4, kStrain = 5, kNudge = 51, kSqueeze = 53, kSpreads = 7, kAfterImages = 8, kDrill = 9, kCircle = 10, kSwells = 11, kCall = 13, kBend = 14, kVanish = 15, kLooms = 17, kDarken = 18, kSplash = 19, kDwindle = 22, kFadesAway = 23, kQuake = 24, kTilt = 25, kFlail = 27, kMagnitude = 28, kGrowUser = 31, kMemento = 32, kBackground = 33,
-	kThrow = 30, kTint = 34, kGrowDouble = 35, kShake = 36, kSlant = 37, kHide = 40, kShut = 41, kStretch = 42, kStartle = 43, kWater = 44, kMud = 45, kSway = 47, kCharge = 48, kWaveOfUser = 49, kBlink = 50, kPush = 52, kSlide = 57, kMimic = 58, kLunge = 59, kRing = 60, kDriveOff = 61, kPutBack = 62,
+	kThrow = 30, kTint = 34, kFade = 38, kSink = 67, kGrowDouble = 35, kShake = 36, kSlant = 37, kHide = 40, kShut = 41, kStretch = 42, kStartle = 43, kWater = 44, kMud = 45, kSway = 47, kCharge = 48, kWaveOfUser = 49, kBlink = 50, kPush = 52, kSlide = 57, kMimic = 58, kLunge = 59, kRing = 60, kDriveOff = 61, kPutBack = 62,
 	kTintCopy = 63, kLine = 65, kArc = 66, kShakeGround = 68, kWave = 76, kGrey = 74, kCopy = 75, kShine = 83, kOpening = 78,
 };
 // How many words each has at least, and which of them are calculated with.
@@ -48,7 +48,7 @@ constexpr std::array<std::size_t, 1> kWaveNumbers{2};
 constexpr std::array<std::size_t, 3> kShortTintNumbers{3, 4, 6};	 // without a hold
 constexpr std::array<std::size_t, 4> kTintNumbers{3, 4, 6, 7}, kShakeNumbers{2, 3, 4, 5}, kPathNumbers{3, 4, 6, 7};
 // The first of a kind that is no longer than the command is taken.
-constexpr std::array<KnownTask, 56> kTasks{{{kQuake, 2, {}},
+constexpr std::array<KnownTask, 58> kTasks{{{kQuake, 2, {}},
 										   {kPeck, 5, {}},
 										   {kDrill, 2, {}},
 										   {kCall, 2, {}},
@@ -62,6 +62,8 @@ constexpr std::array<KnownTask, 56> kTasks{{{kQuake, 2, {}},
 										   {kStrain, 2, {}},
 										   {kSqueeze, 7, {}},
 										   {kNudge, 5, {}},
+										   {kFade, 8, {}},
+										   {kSink, 7, {}},
 										   {kBend, 2, {}},
 										   {kVanish, 2, {}},
 										   {kMagnitude, 3, {}},
@@ -138,6 +140,9 @@ bool hasTask(std::span<const Step> script, std::int32_t kind) {
 bool knownDouble(std::span<const Step> script, const Step &step) {
 	const std::vector<std::int32_t> &o = step.operands;
 	using Words = std::vector<std::int32_t>;
+	if (step.command == kShowDouble && hasTask(script, kFade)) {
+		return o == Words{0, 0} || o == Words{0, 1} || o == Words{4, 0} || o == Words{4, 1};
+	}
 	if (step.command == kShowDouble && (o == Words{0, 0} || o == Words{1, 0})) {
 		return hasTask(script, kCopy);
 	}
@@ -208,10 +213,17 @@ bool knownPath(std::span<const std::int32_t> o) {
 // Peck's 4, and Skull Bash's two, which begin alike.
 constexpr std::array<std::int32_t, 5> kPeckWords{kPeck, 3, 65535, 63714, 2};
 constexpr std::array<std::int32_t, 4> kButtWords{65535, 68265, 10, 1};
+// 38's two: the user fades out, and back in. 67's: into the ground, and out of it.
+constexpr std::array<std::int32_t, 8> kFadesOut{kFade, 6, 1, 16, 0, 0, 16, 8}, kFadesIn{kFade, 6, 1, 0, 16, 16, 0, 8};
+constexpr std::array<std::int32_t, 7> kSinks{kSink, 5, 2, 0, 0, 8, 10}, kRises{kSink, 5, 2, 0, 0, -8, 2};
+// 68 with six words, Thunder's: nothing of it is seen over the move's own background.
+constexpr std::array<std::int32_t, 8> kShakesUnseen{kShakeGround, 6, 3, 0, 1, 1, 0, 1};
 bool knownPeck(std::span<const std::int32_t> o) {
 	const std::size_t whole = kCounted + kButtWords.size();
 	return std::ranges::equal(o, kPeckWords) || (o.size() >= whole && std::ranges::equal(o.subspan(kCounted, kButtWords.size()), kButtWords));
 }
+
+constexpr std::int32_t kOwnBackground = 2;	 // 33's word for the background the move shows
 
 // Whether a task's words are ones its kind was seen with, past their count and their size.
 bool knownWords(std::span<const std::int32_t> o) {
@@ -220,7 +232,10 @@ bool knownWords(std::span<const std::int32_t> o) {
 	case kStretch: return knownStretch(o);
 	case kHide: return o[3] == 0 || o[3] == 1;
 	// Across, down, 0 or 1 (the same to see), how many times, 0 for the background.
-	case kShakeGround: return o.size() == 7 && (o[4] == 0 || o[4] == 1) && o[5] >= 1 && o[5] <= kMostNumber && o[6] == 0;
+	case kBackground: return o[2] == 0 || o[2] == kOwnBackground;
+	case kShakeGround: return std::ranges::equal(o, kShakesUnseen) || (o.size() == 7 && (o[4] == 0 || o[4] == 1) && o[5] >= 1 && o[5] <= kMostNumber && o[6] == 0);
+	case kFade: return std::ranges::equal(o, kFadesOut) || std::ranges::equal(o, kFadesIn);
+	case kSink: return std::ranges::equal(o, kSinks) || std::ranges::equal(o, kRises);
 	case kRing: return o[3] >= 1 && o[3] <= kMostNumber && o[4] >= 1 && o[4] <= kMostNumber;
 	case kFlail: return (o.size() == 3 && o[2] == 0) || std::ranges::equal(o, kFlailsHit);
 	case kCircle: return o[2] >= 1 && o[2] <= kMostNumber && o[3] >= 1 && o[3] <= kMostNumber;
@@ -578,7 +593,7 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 							  .colour = static_cast<std::uint16_t>(o[5]), .returns = true, .waits = kSlowLead});
 		break;
 	case kBackground:
-		tasks_.push_back(Fade{.gap = o[3], .from = o[4], .to = o[5], .colour = static_cast<std::uint16_t>(o[6]), .at = o[4]});
+		tasks_.push_back(Fade{.gap = o[3], .from = o[4], .to = o[5], .colour = static_cast<std::uint16_t>(o[6]), .overOwn = o[2] == kOwnBackground, .at = o[4], .waits = o[2] == kOwnBackground ? kOwnLead : 0});
 		break;
 	case kFlail: {
 		const bool hit = o.size() > 3;	// the target is, and goes to the side
@@ -652,7 +667,12 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 	case kFadesAway: doubles_.start(DoubleKind::FadesAway, use_.attacker); break;
 	case kQuake: tasks_.push_back(Quaking{}); break;
 	case kRing: tasks_.push_back(Ringing{.who = who(2), .turns = o[3], .passes = o[4]}); break;
+	case kFade: doubles_.start(o[3] == 0 ? DoubleKind::FadesIn : DoubleKind::FadesOut, use_.attacker); break;
+	case kSink: tasks_.push_back(Sinking{.battler = use_.attacker % kBattlers, .gap = o[6], .rises = o[5] < 0}); break;
 	case kShakeGround:
+		if (std::ranges::equal(o, kShakesUnseen)) {
+			break;
+		}
 		background_.shake({o[2], o[3]}, o[5]);
 		tasks_.push_back(GroundShake{});
 		break;

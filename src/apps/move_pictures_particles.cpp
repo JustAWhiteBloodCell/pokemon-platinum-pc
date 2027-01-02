@@ -503,15 +503,22 @@ constexpr Fx kEyeAway = 4 * kOne, kNearest = kOne;	// what is nearer to it is no
 struct Axes {
 	Vector right{kOne, 0, 0}, up{0, kOne, 0}, back{0, 0, kOne};
 	bool aslant = false, deep = false;
+	bool ownLine = false;  // the eye stands on the line back from the screen's middle, and not in front of it
 };
 
 Axes axesOf(const ParticleEye &eye, bool deep) {
-	Axes out{.aslant = eye.aslant, .deep = deep};
+	Axes out{.aslant = eye.aslant, .deep = deep, .ownLine = eye.aslant};
 	if (eye.aslant) {
 		constexpr Fx kSlant = 2896, kHalf = kOne / 2;  // the sine of 45 degrees, and its square
 		out.right = {kSlant, 0, -kSlant};
 		out.up = {kHalf, kSlant, kHalf};
 		out.back = {kHalf, -kSlant, kHalf};
+	} else if (eye.fromBelow) {
+		constexpr Vector kFrom{3638, -12696, 9696};	 // toward the middle
+		out.back = unit(kFrom);
+		out.right = unit(cross({0, kOne, 0}, out.back));
+		out.up = cross(out.back, out.right);
+		out.ownLine = true;
 	} else if (eye.looksAt != std::array<Fx, 2>{}) {
 		out.back = unit({-eye.looksAt[0], -eye.looksAt[1], kEyeAway});
 		out.right = unit(cross({0, kOne, 0}, out.back));
@@ -528,13 +535,13 @@ Vector seenWay(const Vector &v, const Axes &axes) {
 	return {along(axes.right), along(axes.up), along(axes.back)};
 }
 
-// A place from the eye; the aslant one stands on the line back from the screen's middle.
+// A place from the eye.
 Vector seenPlace(Vector v, const Axes &axes) {
-	if (!axes.aslant) {
+	if (!axes.ownLine) {
 		v[2] -= kEyeAway;
 	}
 	Vector out = seenWay(v, axes);
-	out[2] -= axes.aslant ? kEyeAway : 0;
+	out[2] -= axes.ownLine ? kEyeAway : 0;
 	return out;
 }
 

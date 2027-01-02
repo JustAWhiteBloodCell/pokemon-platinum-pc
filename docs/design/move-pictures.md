@@ -17,7 +17,7 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 
 | | |
 |---|---|
-| Drawn whole | 436 of the game's 467 moves; 366 of the 378 the story's trainers know, 4,560 of their 4,592 uses |
+| Drawn whole | 440 of the game's 467 moves; 370 of the 378 the story's trainers know, 4,583 of their 4,592 uses |
 | State | None in a save or in the battle's state: the screen makes the player as the move starts and drops it after its end |
 | Random numbers | The player's own, from a fixed start; never the battle's |
 | Battle scene OFF | No pictures, as no sounds |
@@ -32,7 +32,8 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 51, 46, 50, 53 | Loads a file into a slot, starts an emitter of it, waits for all, frees the slot |
 | 48 SLOT, six emitters, 18 | One of the six by the user, where the file has it ([below](#an-emitter-for-each-user)). 72 before it goes on, so 49, for a move at the user's own partner, is not reached |
 | 46's places | 0, 3, 4, 19 and 20; 17 with its START 0 to 34 but 12, 13 and 29, its DIRECTION 0 to 2, 5 to 21 and 26, and BITS 16 and 4096 ([particles.md](../re/particles.md#places-and-ways)). DIRECTION 6 at the user's own partner has no known record and goes along the file's axis |
-| 45 33 | The background and the platforms toward a colour |
+| 45 33 0 | The background and the platforms toward a colour |
+| 45 33 2 | The same of the background the move shows (Thunder's white sky: `confirmed` by the game's pictures) |
 | 45 34, with a hold or without | A Pokémon toward a colour and back |
 | 45 42 | A Pokémon's width and height out and back ([below](#how-a-pokémon-stretches)) |
 | 45 36 | A Pokémon shakes |
@@ -44,7 +45,9 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 45 41 | The sides close over the background ([below](#the-closing-sides)) |
 | 45 24 | The earthquake ([below](#the-earthquake)) |
 | 45 60 WHO TURNS PASSES | A Pokémon goes round a ring ([below](#rings-and-the-grounds-shake)) |
-| 45 68 X Y GAP TIMES 0 | The background shakes ([below](#rings-and-the-grounds-shake)); 87's, with six operands, is not drawn |
+| 45 68 X Y GAP TIMES 0 | The background shakes ([below](#rings-and-the-grounds-shake)); 87's, with six operands, shows nothing over its sky (`confirmed`: the sky goes its even 2 dots every 4 frames through it) |
+| 45 67 2 0 0 8 10, 45 67 2 0 0 -8 2 | Dig: the user goes into the ground, and comes out ([below](#dig)) |
+| 45 38 1 16 0 0 16 8, 45 38 1 0 16 16 0 8 | The user fades out, and in ([below](#growing-and-looming-doubles)) |
 | 12, 16, 18, 19, 20, 67 | A background of the move's own ([below](#a-moves-own-background)); MODE 0 is not drawn |
 | 45 76 N | The move's background waves ([below](#a-moves-own-background)) |
 | 45 83 2 3 0 | A shine slides over the user ([below](#the-shine)) |
@@ -88,6 +91,7 @@ Frames from the script's tick that starts it. `confirmed` on the moves named, a 
 | Shake of N times | 8 | 8 N + 8 | Tackle, Scratch, Ember |
 | A Pokémon's colour to S and back, with no hold | 8, S for 6 frames | 4 S + 12 | Ember, 123 |
 | The background's colour, N steps | not measured; drawn from 2 | 2 N + 2 | Leer, 84 |
+| The colour of the move's own background | 6 to 9 | 2 passes more than the other | Thunder |
 | Emitter | 6 | when its last particle is gone, 6 frames before the screen shows it so | Tackle, Ember, 84 |
 | The script's end | | once its last sound is over, at most 90 frames (`likely`); the hit 13 frames later after Tackle, 11 after Ember; the engine waits 12 | Leer: its sound starts at 60 and lasts 60, its end is at 122 |
 | The first command, after the move's line is out | 10 for each opening (45 78) a script begins with: 20 in the 25 moves that load two sets of pictures, and in others after a branch (19 to 22 in 91, 92, 245 and 307); 30 for the three of 463 (`guess`). 2 without, in 43 scripts: 0 to 3 in the game, by what they load (74, 101, 222, 262) | | |
@@ -230,7 +234,7 @@ after 16 or 18, as seen (`confirmed` beside the game in 38, 56 by both sides and
 |---|---|
 | Edges | The picture goes round |
 | Clear dots | Black, under the fade |
-| 45 33 while it is there | It keeps its colours (`confirmed`: Outrage, Mist Ball and Aura Sphere) |
+| 45 33 0 while it is there | It keeps its colours (`confirmed`: Outrage, Mist Ball and Aura Sphere) |
 | Scroll | The speed is added each pass to the dot at the screen's top left, until the picture changes back |
 | A file that does not read | The move keeps its sounds |
 | Cost | Each screen is read as its move starts: 1.0 ms on average, 6.3 at most (one core, -O2), 512 KB at most, held until the move ends. A move with a foe's own screen reads both |
@@ -245,6 +249,16 @@ script with another background and with N of 50, 100 and 130: every row of 172 f
 | First seen | 4 passes after the command |
 | Over | N - 2 passes later, and the script goes on then |
 | 19 | Waits for eleven passes after a 16: until just before the picture changes |
+
+## Dig
+
+| | Goes in | Comes out |
+|---|---|---|
+| Words | 67 2 0 0 8 10 | 67 2 0 0 -8 2 |
+| Rule | 8 dots lower at pass 12 and every 10 passes after it, ten times; what is under the place of its feet is not seen | None of it is seen at pass 2; 8 dots more every 2 passes, and a step past its place before it is in it: 22 passes for the player's Turtwig with 72 rows, 18 for a foe's Starly with 60 |
+| Over | Pass 103; the script has hidden the user before | Pass 23, a Starly's 19 |
+| Shadow | None while it is in the ground (`confirmed` for the strike of a foe) | The same, until it is in its place |
+| Confidence | `confirmed`: the sprite's place and window by frame, by the player | `confirmed`: the same, by both sides |
 
 ## Rings and the ground's shake
 
@@ -340,6 +354,7 @@ Passes after the start, by the game's objects and blending registers (`confirmed
 | 35 | Extrasensory, Disable | 326 the user, 50 the target | A double, OWN 8, UNDER 8, its feet in place: grows from pass 3 to 12 to half as large again (326) or a fifth (50), stands for 2, and back |
 | 17 | Night Shade | The user | A double 1.4 as large about its middle from pass 1: OWN 4 and 2 more a pass to 16, UNDER 27 and 2 less a pass to 15, where more than 16 counts as 16; from pass 43 a twentieth smaller each pass, gone at 51. The script goes on after 54 |
 | 18 | Night Shade | The target | Black, a sixteenth more each pass from pass 2 to 16, from pass 19 a sixteenth less; it stands 4, 1, -4, -1 dots right over again |
+| 38 | Brave Bird, Sky Attack's strike | The user | A double, OWN 16 to 0 and UNDER 0 to 16, 2 a pass; the script hides the user under it on the second pass and goes on after 9. Back the same way, the user shown again after 9 (the game's registers by frame; 413 by the player) |
 | 32 | Memento | The user | A double: OWN 16 to 8, UNDER 0 to 8 by pass 10; from 13 to 20 an eighth higher each pass, its feet in place; from 20 to 23 narrower, 198, 140, 82 and 25 of 256. From 13, to a pass, its colours are half black (pictures: 0.74 of the light where it covers the user) |
 | 32 | The same | The target | Half black, OWN 8, UNDER 8, from pass 27 twice as high and a fifth as wide, 8 dots down a pass for seven; from 35 to 42 to its own shape, its frame's bottom in place; fades from 43 to 50. The script goes on after 52 |
 | 22 | Minimize | The user | Out of sight from pass 3 to 72. Three doubles in its place, OWN 12, UNDER 6, shrink into its feet in 5 passes by 49 of 256 each: at 6, 11 and 17, and all whole again at 23; the same 21 and 42 passes later. From 66 to 71 all grow back, solid |
@@ -473,8 +488,8 @@ by frame, from the command on, with one move of each kind by both sides; `move_p
 |---|---|
 | First seen | 4 frames after the command, and then every pass of two frames |
 | The places | From (64, 112) for the player's Pokémon and (192, 48) for the foe's, whatever its height. In a double battle as far from each one's place (`guess`) |
-| A foe's | The same about the other Pokémon; kinds 4, 7, 10 and 23 have other offsets, and 4, 19 and 26 a sequence of their own. 19, 20 and 21 have places on the screen, the same for both sides. Baton Pass's, Grudge's and Fissure's were not seen (`guess`) |
-| The sequence's count | One a pass for 19, 22, 23 and 13's second, two for the others |
+| A foe's | The same about the other Pokémon; kinds 4, 7, 10 and 23 have other offsets, and 4, 19 and 26 a sequence of their own. 19, 20 and 21 have places on the screen, the same for both sides. Grudge's ring is 14 dots lower and goes round the other way, its far half the same. Fissure's was not seen (`guess`) |
+| The sequence's count | One a pass for 19, 22, 23, 27 and 13's second, two for the others |
 | Light | Of its own and of what it lies over, sixteenths, added: both whole for 7 and 9 |
 | Cost | Read as the move starts: 0.4 ms at most (one core, -O2), 704 KB at most (Taunt), held until the move ends |
 
@@ -533,8 +548,9 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | Roar, Whirlwind by both sides | The cry's wait, the stretch, the ring, the way off | Where the bolts start: random |
 | A foe's Shadow Punch | The lunge, its grey doubles, the dark; the fist, a see-through grey box with a dark outline, flat at the top and the sides, and its trail; the burst | |
 | Surf, Muddy Water by both sides | The wave, the water's edge, way and light, the target's tint | The splashes: random |
-| Assist, Helping Hand, String Shot, Follow Me, Torment, Spit Up by both sides | The places, steps, beats, light and ends, the user's stretch | Which way Spit Up's blobs fly: random |
-| Baton Pass, Grudge, Fissure, ExtremeSpeed by the player | The ball and the user's way into it; the ring of flames; the crack; the pushes | The sparks, the dust: random |
+| Assist, Helping Hand, String Shot, Follow Me, Torment, Spit Up, Baton Pass, Grudge by both sides | The places, steps, beats, light and ends, the user's stretch, its way into the ball | Which way Spit Up's blobs fly: random |
+| Thunder by the player; Brave Bird, Bubble and Dig's strike by both sides | The sky, its white and its scroll; the fading, the red; the bubbles' start and way; the way out of the ground | The sparks, bubbles and dust: random |
+| Fissure, ExtremeSpeed by the player | The crack; the pushes | The sparks, the dust: random |
 | Meditate, Teleport, Strength, Minimize, Skull Bash's first turn | The poses, sizes, tints and doubles | Where Strength's bursts are: random |
 | Mud Bomb, Egg Bomb, Pin Missile, Present's harm, Crush Grip | The thing thrown, step by step, and the shake | The parts of the burst: random |
 | Spikes, Toxic Spikes, Stealth Rock | The arc to the foe's side, the pile, its colours | Which of the places each lands on: random |

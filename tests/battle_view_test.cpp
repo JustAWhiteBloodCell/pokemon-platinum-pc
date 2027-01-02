@@ -67,6 +67,31 @@ void layout() {
 	PT_CHECK(at(light, 162, 30)[0] == (25 << 3 | 25 >> 2) && at(light, 152, 30)[0] == 200 && at(light, 163, 30)[0] == 9);
 	doubled.stage.doubles = {{.battler = 1, .own = 16, .under = 16}};
 	PT_CHECK(at(apps::battlePicture(doubled), 152, 30)[0] == 255);
+	// One that sinks is lower, and nothing of it is under the place of its feet.
+	apps::BattleArt sinks = art;
+	constexpr std::uint32_t kWide = 80, kToFeet = 60;
+	formats::Image &tall = sinks.sprites[1].picture;
+	for (std::uint32_t k = 0; k < kWide * kWide; ++k) {
+		tall.rgba[std::size_t{k} * 4] = 200;
+		tall.rgba[std::size_t{k} * 4 + 3] = k / kWide < kToFeet ? 255 : 0;
+	}
+	sinks.stage.pokemon[1].sunk = 8;
+	const render::Picture low = apps::battlePicture(sinks);
+	PT_CHECK(at(low, 162, 37)[0] == 9 && at(low, 162, 38)[0] == 200 && at(low, 162, 89)[0] == 200 && at(low, 162, 90)[0] == 9);
+	sinks.stage.pokemon[1].sunk = 80;
+	PT_CHECK(at(apps::battlePicture(sinks), 162, 89)[0] == 9);
+	// One that comes out: nothing of its 60 rows at first, all of them in place after them.
+	sinks.stage.pokemon[1].sunk = 0;
+	const auto topOf = [&](std::int32_t risen) {
+		sinks.stage.pokemon[1].risen = risen;
+		const render::Picture out = apps::battlePicture(sinks);
+		std::uint32_t y = 0;
+		while (y < 130 && at(out, 162, y)[0] != 200) {
+			++y;
+		}
+		return y;
+	};
+	PT_CHECK(topOf(0) == 130 && topOf(8) == 82 && topOf(56) == 34 && topOf(64) == 26 && topOf(72) == 30 && topOf(80) == 30);
 	// A flat picture is drawn about its middle, mirrored and with the light under it.
 	apps::BattleArt flat = art;
 	const auto dots = std::make_shared<const formats::Image>(formats::Image{2, 2, {80, 0, 0, 255, 0, 80, 0, 255, 80, 0, 0, 255, 0, 80, 0, 255}});
@@ -114,6 +139,11 @@ void layout() {
 	PT_CHECK(apps::battlePicture(shaded).rgba != apps::battlePicture(art).rgba);
 	shaded.stage.noShadows = true;
 	PT_CHECK(apps::battlePicture(shaded).rgba == apps::battlePicture(art).rgba);
+	// Nor has one in the ground.
+	shaded.stage.noShadows = false;
+	apps::BattleArt plainer = art;
+	shaded.stage.pokemon[0].sunk = shaded.stage.pokemon[1].sunk = plainer.stage.pokemon[0].sunk = plainer.stage.pokemon[1].sunk = 8;
+	PT_CHECK(apps::battlePicture(shaded).rgba == apps::battlePicture(plainer).rgba);
 	// Water over the ground: a Pokémon stands in it, and a clear dot of it changes nothing.
 	apps::BattleArt washed = art;
 	// Two rows of it, from the screen's sixth on.

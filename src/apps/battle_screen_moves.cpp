@@ -218,6 +218,8 @@ void stageMove(BattleStage &stage, const std::optional<MovePictures> &moving) {
 		stage.pokemon[b].turn = moving->turned(b).angle;
 		stage.pokemon[b].turnAbout = moving->turned(b).about;
 		stage.pokemon[b].turnLower = moving->turned(b).lower;
+		stage.pokemon[b].sunk = moving->sunk(b);
+		stage.pokemon[b].risen = moving->risen(b);
 		if (const auto hidden = moving->hidden(b)) {
 			stage.pokemon[b].hidden = *hidden;
 		}

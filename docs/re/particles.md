@@ -167,7 +167,7 @@ START, DIRECTION, BITS and camera. WHO 0 or 2 has the attacker first and the tar
 |---|---|---|
 | 0 | From the front: x right, y up | `confirmed` |
 | 1 | From 45 degrees to the side and 45 above, without perspective: (x - z) x 0.707 right and y x 0.707 + (x + z) / 2 up, from a point 5.3 dots right of the screen's middle and 5.7 under it. Only 109, 139 and 169 | `confirmed`: a still dot of 109 at ten places, x, y and z each alone and together, each within a dot |
-| 4 | A contest's part of four scripts: flat, from (3638, -12696, 9696) toward the middle | `confirmed` in a battle with move 16's word changed |
+| 4 | Bubble, and a contest's part of three other scripts: flat, from (3638, -12696, 9696) toward the middle | `confirmed` in a battle with move 16's word changed |
 | 8 | Turned to the user's side ([the eye](#the-eye)) | `confirmed` |
 
 | Place | Where | Confidence |
@@ -198,7 +198,8 @@ every START, and for 1, 6, 28, 31, 32, 33 and 34 in a double one; 12, 13, 29, 35
 | 6, 7 | The records of DIRECTION 6 | `confirmed` but for the records named above |
 | 8, 10, 12, 14, 16, 18, 20, each with the next | Tables 0, 1, 3, 5, 2, 6 and 7 of the ways; 1 is table 4. But 10 and 11 have only x from table 1, and y from table 0 | `confirmed` |
 | 26 | By the first Pokémon's side: (3776, 2112, 0) from the player's, (-6000, -2200, 0) from the foe's, each within 4 | `confirmed` |
-| 3, 22, 24, 25 | Each another way, not understood; 22 and 24 are used with a contest's camera | `guess` |
+| 24 | By the first Pokémon's side: (2864, 3752, 0) from the player's, (-2945, 1454, 0) from the foe's, each within 4 (Bubble) | `confirmed` in a single battle |
+| 3, 22, 25 | Each another way, not understood; 22 is used with a contest's camera | `guess` |
 | 23, 27 to 30 | None of its own: toward the viewer | `confirmed` in a single battle |
 
 Each was written into move 40's script in memory, by the player and the foe in a single battle (1 to 30), and by battlers 0 to 3

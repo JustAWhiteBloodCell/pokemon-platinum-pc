@@ -148,8 +148,13 @@ void rounds() {
 
 	const auto near = [&](std::int32_t pass, std::size_t n, Dots at, bool behind) {
 		const auto shown = all(FlatKind::Flames, pass);
-		return shown.size() == 6 && std::abs(shown[n].at[0] - at[0]) <= 1 && std::abs(shown[n].at[1] - at[1]) <= 1 && shown[n].behind == behind;
+		return shown.size() == 6 && shown[n].at == at && shown[n].behind == behind;
 	};
+	const auto foes = apps::flatsAt(FlatKind::Flames, kFoes, 0);  // the other way round, lower under its middle
+	constexpr std::array<Dots, 6> kFoesFlames{{{150, 60}, {195, 66}, {236, 76}, {233, 79}, {188, 73}, {147, 63}}};
+	for (std::size_t n = 0; n < kFoesFlames.size(); ++n) {
+		PT_CHECK(foes.size() == kFoesFlames.size() && foes[n].at == kFoesFlames[n] && foes[n].behind == (n >= 3));
+	}
 	PT_CHECK(near(0, 0, {105, 110}, false) && near(0, 1, {60, 116}, false) && near(0, 2, {19, 126}, false) && near(0, 3, {22, 129}, true) && near(0, 5, {108, 113}, true));
 	PT_CHECK(near(10, 0, {80, 129}, false) && near(47, 0, {20, 128}, true) && near(51, 0, {20, 128}, true) && near(51, 5, {20, 128}, false));
 	PT_CHECK(all(FlatKind::Flames, 0)[2].light == (FlatLight{2, 13}) && all(FlatKind::Flames, 30)[2].light == (FlatLight{16, 0}) && all(FlatKind::Flames, 49)[2].light == (FlatLight{1, 15}));

@@ -153,7 +153,7 @@ std::optional<std::array<std::int32_t, 2>> farthest(const rom::Image &image, con
 			out = std::abs(at[0]) > std::abs(out[0]) ? at : out;
 			if (folder != nullptr && (frame - *began) % 2 == 0) {
 				PT_CHECK(play->scene(renderer).has_value());
-				keep(folder, name, frame - *began, play->drawn());
+				keep(folder, moving->use().away ? name + "s" : name, frame - *began, play->drawn());
 			}
 		} else if (seen) {
 			break;

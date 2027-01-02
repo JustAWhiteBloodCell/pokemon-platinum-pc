@@ -56,7 +56,7 @@ const KindStart *kindStart(std::int32_t start) {
 	return found != kKindStarts.end() ? &*found : nullptr;
 }
 // DIRECTION, the axis its speed goes along: two values each for a table of MoveTables::ways, and some of their own.
-enum Direction : std::int32_t { kFilesOwn = 0, kBetweenSides = 5, kAcrossTo = 6, kLowBetweenSides = 26 };
+enum Direction : std::int32_t { kFilesOwn = 0, kBetweenSides = 5, kAcrossTo = 6, kUpBetweenSides = 24, kLowBetweenSides = 26 };
 struct WayOf {
 	std::int32_t direction;
 	std::size_t table;
@@ -72,10 +72,10 @@ const WayOf *wayOf(std::int32_t direction) {
 }
 bool isAcross(std::int32_t direction) { return direction == kAcrossTo || direction == kAcrossTo + 1; }
 bool knownDirection(std::int32_t d) {
-	return d == kFilesOwn || d == kBetweenSides || isAcross(d) || d == kLowBetweenSides || wayOf(d) != nullptr;
+	return d == kFilesOwn || d == kBetweenSides || isAcross(d) || d == kUpBetweenSides || d == kLowBetweenSides || wayOf(d) != nullptr;
 }
 // DIRECTION 26's, from the player's side and from the foe's.
-constexpr std::array<Vector, 2> kLowWays{{{3776, 2112, 0}, {-6000, -2200, 0}}};
+constexpr std::array<Vector, 2> kLowWays{{{3776, 2112, 0}, {-6000, -2200, 0}}}, kUpWays{{{2864, 3752, 0}, {-2945, 1454, 0}}};	// and 24's
 
 // The way of a direction from one battler to another; zeros for none.
 Vector wayFrom(const MoveTables &tables, std::int32_t direction, std::uint8_t from, std::size_t fromRow,
@@ -83,6 +83,9 @@ Vector wayFrom(const MoveTables &tables, std::int32_t direction, std::uint8_t fr
 	const std::size_t side = foes(from) ? 1 : 0;
 	if (direction == kBetweenSides) {
 		return tables.ways[kFromTo][side][1 - side];
+	}
+	if (direction == kUpBetweenSides) {
+		return kUpWays[side];
 	}
 	if (direction == kLowBetweenSides) {
 		return kLowWays[side];
@@ -104,7 +107,7 @@ Vector wayFrom(const MoveTables &tables, std::int32_t direction, std::uint8_t fr
 
 // The last word of a place's block: how its slot's particles are seen. 4 is a contest's, and seen as from the front.
 constexpr std::size_t kView = 6;
-constexpr std::int32_t kAslant = 1, kToUsersSide = 8;
+constexpr std::int32_t kAslant = 1, kFromBelow = 4, kToUsersSide = 8;
 constexpr std::array<std::array<std::int32_t, 2>, 2> kUsersSides{{{-6936, -4832}, {9080, 5536}}};
 
 // BITS of a place's block: each has a block of its own after the others, lowest first, with the point it sets.
@@ -201,6 +204,7 @@ void MovePictures::startEmitter(std::size_t at) {
 		const std::uint8_t from = turned ? use_.target : use_.attacker, to = turned ? use_.attacker : use_.target;
 		const std::int32_t start = block[3];
 		aim.eye.aslant = block[kView] == kAslant;
+		aim.eye.fromBelow = block[kView] == kFromBelow;
 		if (block[kView] == kToUsersSide) {
 			aim.eye.looksAt = kUsersSides[foes(use_.attacker) ? 1 : 0];
 		}
