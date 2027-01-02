@@ -120,7 +120,7 @@ constexpr std::string_view kFormat = "format battle_turns 4", kFormatThree = "fo
                            kFormatTwo = "format battle_turns 2";
 std::map<std::string, std::size_t> lineWords(std::size_t battlerWords) {
 	return {{"battler", 2 + battlerWords}, {"member", 1 + battlerWords}, {"turn", 3 + 2 * battlerWords}, {"items", 6},
-	        {"compared", 3}, {"held", 3}, {"claw", 3}, {"hazards", 4}};
+	        {"compared", 3}, {"held", 3}, {"claw", 3}, {"hazards", 4}, {"spikes", 3}};
 }
 
 std::vector<Recorded> readTurns(const char *path) {
@@ -206,6 +206,10 @@ std::vector<Recorded> readTurns(const char *path) {
 			in >> side >> rocks >> layers;
 			out.back().start.rocks[side & 1] = rocks != 0;
 			out.back().start.toxicSpikes[side & 1] = static_cast<std::uint8_t>(layers);
+		} else if (word == "spikes" && !out.empty()) {
+			unsigned side = 0, layers = 0;  // Spikes' there as well
+			in >> side >> layers;
+			out.back().start.spikes[side & 1] = static_cast<std::uint8_t>(layers);
 		} else if (word == "substitute" && !out.empty()) {
 			// the HP of a substitute that stands as the case begins (battle_cases_walls.py)
 			in >> out.back().start.substitute[0] >> out.back().start.substitute[1];

@@ -75,6 +75,10 @@ void hazards() {
 	PT_CHECK((linesOf(beats) == Lines{63, 1079, 1238}));
 	const auto drain = std::ranges::find(beats, Beat::Kind::Drain, &Beat::kind);
 	PT_CHECK(drain != beats.end() && drain->hp == kHp - 3 && std::next(drain)->entry == 1079);
+	all.pricked = 2;  // Spikes, before the rocks
+	const auto both = told(0, all);
+	PT_CHECK((linesOf(both) == Lines{63, 429, 1079, 1238}) && std::ranges::find(both, Beat::Kind::Drain, &Beat::kind)->hp == kHp - 2);
+	all.pricked = 0;
 	all.spikes = SpikesMet::BadlyPoisoned;
 	PT_CHECK(linesOf(told(0, all)).front() == 79 && linesOf(told(1, all)) == (Lines{81, 1081, 1240}));
 	all.spikes = SpikesMet::TakenUp;

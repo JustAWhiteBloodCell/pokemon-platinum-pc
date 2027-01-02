@@ -212,7 +212,9 @@ std::uint32_t sportsOn(std::span<const Battler> battlers) {
 
 Move hidden(const Move &move, const Battler &user) {
 	Move used = move;
+	const bool normal = user.ability == Ability::Normalize;  // whatever its move, Hidden Power too (battle.md, Normalize)
 	if (used.effect != Effect::HiddenPower) {
+		used.type = normal ? raw(Type::Normal) : used.type;
 		return used;
 	}
 	std::uint32_t low = 0, second = 0;
@@ -223,7 +225,7 @@ Move hidden(const Move &move, const Battler &user) {
 	}
 	used.power = static_cast<std::uint8_t>(kHiddenLeast + second * kHiddenSpan / kHiddenTop);
 	std::uint32_t type = 1 + low * kHiddenTypes / kHiddenTop;
-	used.type = static_cast<std::uint8_t>(type >= kHiddenSkipped ? type + 1 : type);
+	used.type = normal ? raw(Type::Normal) : static_cast<std::uint8_t>(type >= kHiddenSkipped ? type + 1 : type);
 	return used;
 }
 
@@ -407,6 +409,13 @@ std::uint64_t filtered(std::uint64_t x, const Battler &attacker, const Battler &
 	return std::max<std::uint64_t>(1, x * kFilterNumerator / kFilterDenominator);
 }
 
+// Tinted Lens: a hit the chart makes weak does twice the damage, a quarter's too (battle.md, Abilities).
+constexpr std::uint64_t kTintedFactor = 2;
+std::uint64_t tinted(std::uint64_t x, const Battler &attacker, const Battler &defender, const Move &move, const TypeTable &types) {
+	const bool weak = (effectFlags(move.type, defender.types, types, isIdentified(defender)) & weakFlag) != 0;
+	return attacker.ability == Ability::TintedLens && weak ? x * kTintedFactor : x;
+}
+
 // The damage after the type chart's factors against each of the defender's types; at least 1 unless immune.
 std::uint64_t typeFactored(std::uint64_t x, std::uint8_t type, const Battler &defender, const TypeTable &types) {
 	bool immune = false;
@@ -527,7 +536,7 @@ Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, c
 		x = attacker.ability == Ability::Adaptability ? x * kAdaptabilityFactor : x * kBoostTenths / kFactorUnit;
 	}
 	x = typeFactored(x, move.type, defender, types);
-	x = filtered(x, attacker, defender, move, types);
+	x = tinted(filtered(x, attacker, defender, move, types), attacker, defender, move, types);
 	if (holds.user.effect == HoldEffect::ExpertBelt && superEffective(move, defender, types)) {
 		x = x * (kPercent + holds.user.parameter) / kPercent;  // after Filter (battle-moves.md, Held items)
 	}

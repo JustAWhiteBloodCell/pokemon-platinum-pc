@@ -382,19 +382,28 @@ bool actsForMove(const PlayerActs &instead, std::uint8_t battler) {
 }
 
 Result<void> landOn(BattleState &state, std::uint8_t battler, const Data &data, bool mayFall) {
-	auto rocked = rocksIn(state, battler, data);  // battle-moves.md, Stealth Rock
+	Battler &b = state.battlers[battler];
+	if (auto r = spikesIn(state, battler); !r && !past(data, r.error())) {
+		return r;
+	}
+	auto pricked = prickedIn(state, battler);  // battle-moves-4.md, Spikes
+	if (pricked && *pricked != 0 && *pricked == b.hp && !mayFall) {
+		pricked = fail(std::format("battle: battler {} fainting to Spikes is not measured", battler));
+	}
+	if (!pricked && !past(data, pricked.error())) {
+		return std::unexpected(pricked.error());
+	}
+	b.hp = static_cast<std::uint16_t>(b.hp - pricked.value_or(0));
+	state.arrivals[battler].pricked = pricked.value_or(0);
+	auto rocked = rocksIn(state, battler, data);  // battle-moves-3.md, Stealth Rock
 	if (rocked && *rocked != 0 && *rocked == state.battlers[battler].hp && !mayFall) {
 		rocked = fail(std::format("battle: battler {} fainting to Stealth Rock is not measured", battler));
 	}
 	if (!rocked && !past(data, rocked.error())) {
 		return std::unexpected(rocked.error());
 	}
-	Battler &b = state.battlers[battler];
 	b.hp = static_cast<std::uint16_t>(b.hp - rocked.value_or(0));
 	state.arrivals[battler].rocks = rocked.value_or(0);
-	if (auto r = spikesIn(state, battler); !r && !past(data, r.error())) {
-		return r;
-	}
 	return {};
 }
 

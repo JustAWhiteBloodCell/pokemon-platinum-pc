@@ -46,6 +46,7 @@ const Family kTailwindFamily{.handler = playTailwind, .userSide = true};
 const Family kWeatherFamily{.handler = playWeather, .field = true};
 const Family kStealthRockFamily{.handler = playStealthRock, .foeSide = true};
 const Family kToxicSpikesFamily{.handler = playToxicSpikes, .foeSide = true};
+const Family kSpikesFamily{.handler = playSpikes, .foeSide = true};
 const Family kScreenFamily{.handler = playScreen, .userSide = true};
 const Family kMorningSunFamily{.handler = playMorningSun, .user = true};
 const Family kRefreshFamily{.handler = playRefresh, .user = true};
@@ -125,7 +126,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 223> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 224> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::Trick, &kTrickFamily},  // battle-moves-2.md, Trick and Switcheroo
 	{Effect::Thief, &kThiefFamily},  // battle-moves-2.md, Thief and Covet
@@ -236,6 +237,7 @@ const std::array<std::pair<Effect, const Family *>, 223> kFamilies{{
 	{Effect::RainDance, &kWeatherFamily},
 	{Effect::Hail, &kWeatherFamily},
 	{Effect::StealthRock, &kStealthRockFamily},
+	{Effect::Spikes, &kSpikesFamily},            // battle-moves-4.md, Spikes
 	{Effect::ToxicSpikes, &kToxicSpikesFamily},  // battle-moves.md, Toxic Spikes
 	{Effect::FocusEnergy, &kFocusFamily},
 	{Effect::Poison, &kStatusFamily},

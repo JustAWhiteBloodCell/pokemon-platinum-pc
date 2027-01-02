@@ -1214,6 +1214,15 @@ CASES.update({
 	                             **BIG})
 	   for k in range(6)},
 })
+# Spikes (191, effect 112) the same way.
+SPIKES = 191
+CASES.update({
+	**{f"spikes-foes{k}": Case((0xF2800000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                           {**PLAYER, **moves(1, SPIKES, 33), **moves(3, 33, SPIKES), **BIG_FOES, (k % 2 * 2, HP): u16(8 + 8 * (k % 3))}, three=True)
+	   for k in range(6)},
+	**{f"spikes-player{k}": Case((0xF2C00000 + 0x30516A1 * k) & 0xFFFFFFFF, 8, {**moves(0, SPIKES, 33), **moves(2, 33, SPIKES), **PLAIN_FOES, **BIG})
+	   for k in range(4)},
+})
 # Sunny Day (241, effect 137), every battler at 999 HP so it runs out and comes again in eight turns: beside
 # Water Gun, Sandstorm (one weather in place of the other), Ember, and Morning Sun at 300 HP (the heal) for
 # the player battlers against Tackle and Growl or Leer; and for the foes beside Ember and Water Gun, and Growl

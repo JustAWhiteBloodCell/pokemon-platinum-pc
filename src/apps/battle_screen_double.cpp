@@ -204,7 +204,7 @@ private:
 	void tellIn(std::uint8_t b, const BattleText &text, const Pacing &pacing) {
 		Battler &in = screen_.shown.battlers[b];
 		tellComing(tellerOf(screen_, text, pacing), b, foesBySpeed(before_, b), before_, in.hp);
-		in.hp = static_cast<std::uint16_t>(in.hp - lostToRocks(before_, b, in));
+		in.hp = static_cast<std::uint16_t>(in.hp - lostToHazards(before_, b, in));
 	}
 	void comesIn(std::uint8_t battler, const Battler &in) {
 		screen_.beats.push_back({.kind = Beat::Kind::Enter, .side = battler, .number = static_cast<std::uint32_t>(screen_.entering.size())});

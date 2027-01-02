@@ -233,7 +233,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .targetTurnsIn = lasting.targetTurnsIn, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded,
 	          .misted = lasting.misted, .winds = lasting.winds, .weather = lasting.weather,
 	          .acting = lasting.acting, .targetRocks = lasting.targetRocks,
-	          .targetSpikes = lasting.targetSpikes, .targetEncored = lasting.targetEncored,
+	          .targetSpikes = lasting.targetSpikes, .targetPlainSpikes = lasting.targetPlainSpikes, .targetEncored = lasting.targetEncored,
 	          .targetDisabled = lasting.targetDisabled,
 	          .targetTaunted = lasting.targetTaunted, .targetLast = lasting.targetLast,
 	          .selfUsed = lasting.selfUsed, .selfProtects = lasting.selfProtects,

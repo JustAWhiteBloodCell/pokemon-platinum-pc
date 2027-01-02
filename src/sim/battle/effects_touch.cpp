@@ -204,12 +204,26 @@ void passedBack(BattleState &s, std::uint8_t toucher, std::uint8_t target) {
 	showAbility(s, toucher);
 }
 
+// Color Change (battle.md, Color Change): a holder still standing after a hit that dealt damage is of the move's type, both
+// its types, unless it was of it already. No draw; Struggle and a move with no power in its record leave it.
+void recoloured(Context &c, std::uint8_t target, const Action &a) {
+	Battler &holder = c.state.battlers[target];
+	const std::uint8_t type = hidden(c.move, c.state.battlers[c.who]).type;
+	if (holder.ability != raw(Ability::ColorChange) || holder.hp == 0 || !a.hit || a.damage == 0 || c.data.moves[c.id].power == 0 ||
+	    c.id == raw(MoveId::Struggle) || std::ranges::contains(holder.types, type)) {
+		return;
+	}
+	holder.types = {type, type};
+	showAbility(c.state, target);
+}
+
 }  // namespace
 
 // After a hit that touched its target: the holder's ability by kTouches, one draw % kTouchRoll below
 // kTouchOdds, or Rough Skin's loss with none (battle.md, Abilities). Only a toucher still standing after a
-// hit that dealt damage.
+// hit that dealt damage. Color Change acts here too, for a hit that did not touch.
 Result<void> touched(Context &c, std::uint8_t target, const Action &a) {
+	recoloured(c, target, a);
 	const Touch *t = touchOf(c.state.battlers[target]);
 	const bool landed = (c.move.flags & kContact) != 0 && a.hit && a.damage > 0;
 	if (t == nullptr || !landed || c.state.battlers[c.who].hp == 0) {

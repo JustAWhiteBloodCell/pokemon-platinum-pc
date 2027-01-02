@@ -2795,8 +2795,8 @@ Huge Power dealt the game's damage, not the engine's).
 
 | How the engine takes it | Abilities |
 |---|---|
-| Refused always (`kUnplayedAbilities` in data.cpp) | Color Change, Wonder Guard, Forecast, Download, Iron Fist, Poison Heal, Tinted Lens, Slow Start and Bad Dreams |
-| Played below | Adaptability, Marvel Scale, Dry Skin, Filter and Solid Rock, Rough Skin, Speed Boost, Anger Point, Scrappy, Forewarn; Huge Power with Pure Power; Poison Point and Aftermath (effects_touch.cpp) and Tangled Feet (damage.cpp) |
+| Refused always (`kUnplayedAbilities` in data.cpp) | Wonder Guard, Forecast, Download, Iron Fist, Poison Heal, Slow Start and Bad Dreams |
+| Played below | Adaptability, Marvel Scale, Dry Skin, Filter and Solid Rock, Tinted Lens, Color Change, Normalize, Rough Skin, Speed Boost, Anger Point, Scrappy, Forewarn; Huge Power with Pure Power; Poison Point and Aftermath (effects_touch.cpp) and Tangled Feet (damage.cpp) |
 | Played in their own sections | Skill Link (Multi-hit moves), Compound Eyes and Truant (below); Early Bird (Sleep); Lightning Rod (battle-doubles.md, Lightning Rod) |
 | Refused only where they act | Plus, Minus and Storm Drain in a double battle; Gluttony and Unburden with a held item; Aftermath as its battler faints from Counter, Metal Burst, Bide or U-turn; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch |
 | Played or refused where they act, by the code that reads them | the rest, among them the pinch abilities, Levitate, Synchronize and the weather abilities |
@@ -2924,6 +2924,39 @@ Mold Breaker ignores them. No draw (`~/pt-explainer/out/story-batch2-c.txt`).
 - `confirmed` for Filter by `battle_turns.py`'s filter cases, the wild Starly with it against the player's ThunderShock
   and Tackle: 8 cases, 32 of 32 turns the same; without the factor, 16 of 20.
 - **Not measured:** Solid Rock (played as Filter).
+
+### Tinted Lens
+
+**Tinted Lens** (110). A hit of its holder's that the type chart makes weak, a half or a quarter, does twice the damage, after Filter's
+and Solid Rock's share. No draw. A fixed damage stays as it is, and the trainer's AI estimates its own hits with it.
+
+`confirmed`: `battle_turns.py`'s tinted cases, a holder on either side with Tackle, Water Gun, Ember, Fury Attack and Sonic Boom at a half, a
+quarter, evenly and at twice, and a trainer's holder choosing under flags 0x01 and 0x07: 140 of 140 turns the same. Without it, 67 of 90;
+with every hit doubled, 66 of 85.
+
+### Color Change
+
+**Color Change** (16). A holder that stands after a hit that dealt damage takes the move's type for both its types, and its line names it.
+
+| Rule | Value |
+|---|---|
+| Draw | none; the ability's pass |
+| The move's type | Hidden Power's own; Normal under its user's Normalize |
+| Leaves it as it is | a move of a type it has already, Struggle, a hit a substitute takes, its own hit in confusion |
+| A move of several strikes | the first strike changes it, so the next meet the new type |
+
+`confirmed`: `battle_turns.py`'s colour cases, a holder on either side met with Water Gun, Ember, Tackle, Double Slap, Sonic Boom, Hidden Power,
+Growl and Struggle, behind a substitute, confused, and a trainer's choice at one: 176 of 176 turns the same. Of 167 of these, those without
+Struggle, the holder keeping its types leaves 36 of 76, one type alone changed 36 of 76, and a change to a type it has 158 of 164.
+
+### Normalize
+
+**Normalize** (96). Every move of its holder's is a Normal move, Hidden Power too (Struggle has no type): for the chart, the same-type boost and
+what the ability of its target does with a type. No draw.
+
+`confirmed`: `battle_turns.py`'s normalize cases, a holder's Water Gun at Fire, Ghost, Rock and Grass types, by a Normal and a Water user, its Hidden
+Power at a Rock type, its Thunder Wave at a Ground and a Ghost type, and a wild holder's Ember: 54 of 54 turns the same. With the moves
+keeping their types, 3 of 29.
 
 ### Rough Skin and Speed Boost
 

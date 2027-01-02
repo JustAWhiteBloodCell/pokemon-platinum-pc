@@ -43,6 +43,7 @@ constexpr std::array kBegun{
 	Begun{Effect::Mist, 271, About::OwnSide},
 	Begun{Effect::Tailwind, 1230, About::OwnSide},
 	Begun{Effect::LuckyChant, 1241, About::OwnSide},
+	Begun{Effect::Spikes, 427, About::OtherSide},
 	Begun{Effect::ToxicSpikes, 1063, About::OtherSide},
 	Begun{Effect::StealthRock, 1077, About::OtherSide},
 	Begun{Effect::Splash, 795, About::Nobody},

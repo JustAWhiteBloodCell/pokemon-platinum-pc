@@ -198,6 +198,7 @@ Result<void> playChatter(Context &c);
 Result<void> playWeather(Context &c);
 Result<void> playStealthRock(Context &c);
 Result<void> playToxicSpikes(Context &c);
+Result<void> playSpikes(Context &c);
 Result<void> playTailwind(Context &c);
 Result<void> playChant(Context &c);
 Result<void> playScreen(Context &c);

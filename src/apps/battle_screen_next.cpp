@@ -257,7 +257,7 @@ void playComers(DoubleScreen &screen, const BattleState &after, const BattleText
 		const std::size_t place = b / 2u, name = battlerName(in, text).size();
 		screen.beats.push_back({.kind = Beat::Kind::Enter, .side = b, .number = static_cast<std::uint32_t>(screen.entering.size())});
 		screen.entering.push_back(in);
-		screen.entering.back().hp = static_cast<std::uint16_t>(in.hp + lostToRocks(after, b, in));
+		screen.entering.back().hp = static_cast<std::uint16_t>(in.hp + lostToHazards(after, b, in));
 		if (!foe) {
 			sendOwn(screen, b, in, last ? kOutLettersToTurn : kOutLettersToOpen + kOutOpenToNext, text, pacing);
 			continue;
@@ -279,7 +279,7 @@ void playComers(DoubleScreen &screen, const BattleState &after, const BattleText
 	teller.who = [&after](std::uint8_t b) -> const Battler & { return after.battlers[b & 3]; };
 	for (const std::uint8_t b : screen.comers) {
 		const Battler &in = after.battlers[b];
-		tellComing(teller, b, foesBySpeed(after, b), after, static_cast<std::uint16_t>(in.hp + lostToRocks(after, b, in)));
+		tellComing(teller, b, foesBySpeed(after, b), after, static_cast<std::uint16_t>(in.hp + lostToHazards(after, b, in)));
 	}
 	screen.comers.clear();
 }

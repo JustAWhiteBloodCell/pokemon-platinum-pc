@@ -43,6 +43,8 @@ import battle_cases_ai  # noqa: E402
 import battle_cases_acts  # noqa: E402
 import battle_cases_hazards  # noqa: E402
 import battle_cases_held  # noqa: E402
+import battle_cases_isles  # noqa: E402
+import battle_cases_stark  # noqa: E402
 import battle_cases_barred  # noqa: E402
 import battle_cases_late  # noqa: E402
 import battle_cases_loud  # noqa: E402
@@ -54,7 +56,7 @@ import battle_cases_taken  # noqa: E402
 import battle_cases_turns  # noqa: E402
 
 CASES: dict[str, Case] = {}
-for table in (battle_cases_acts, battle_cases_moves, battle_cases_abilities, battle_cases_ai, battle_cases_barred, battle_cases_hazards, battle_cases_held, battle_cases_holds, battle_cases_immune, battle_cases_late, battle_cases_loud, battle_cases_taken, battle_cases_turns, battle_cases_walks,
+for table in (battle_cases_acts, battle_cases_moves, battle_cases_abilities, battle_cases_ai, battle_cases_barred, battle_cases_hazards, battle_cases_held, battle_cases_holds, battle_cases_immune, battle_cases_isles, battle_cases_late, battle_cases_loud, battle_cases_stark, battle_cases_taken, battle_cases_turns, battle_cases_walks,
               battle_cases_walls):
 	if twice := CASES.keys() & table.CASES.keys():
 		sys.exit(f"battle_turns: a case name in two tables: {sorted(twice)}")
@@ -76,6 +78,7 @@ FREE_ASKED = 1500   # frames after a trainer's faint until the question to switc
 # Each side's word, 4 bytes, and the layers' word, 8 (battle-moves-3.md, Stealth Rock; Toxic Spikes).
 SIDE_WORDS, LAYER_WORDS = BATTLERS - 0x2D40 + 0x1BC, BATTLERS - 0x2D40 + 0x1C8
 ROCKS_LIE, SPIKES_LIE, LAYERS_SHIFT = 0x80, 0x400, 2
+PLAIN_SPIKES_LIE = 0x4   # Spikes, whose layers are the word's low two bits
 TRAINER_ITEMS = 0x39C   # in the AI's work area: the trainer's four bag items (u16), the first trainer's
 TRAINER_SIZE = 0x3CD    # and its party's size as the battle began, which opens the later slots
 FLAGS_STORED = 0x0221FCDA             # the instruction after the trainer choice stores its flags word
@@ -160,24 +163,30 @@ def party_copies(n: Nds) -> list[int]:
 	return found
 
 
-def set_hp(n: Nds, hp: int, max_hp: int) -> None:
-	"""Party member 0's HP and maximum HP, in its battler and in every copy of its entry (the bag reads a copy)."""
+def set_hp(n: Nds, hp: int, max_hp: int, status: int | None = None) -> None:
+	"""Party member 0's HP, maximum HP and status if given, in its battler and in every copy of its entry (the bag reads a copy)."""
+	if status is not None:
+		n.w32(BATTLERS + STATUS, status)
 	n.write(BATTLERS + HP, u16(hp))
 	n.write(BATTLERS + MAX_HP, u16(max_hp))
 	for at in party_copies(n):
 		pid = n.u32(at)
 		values = crypt(list(struct.unpack_from("<50H", n.read(at + 0x88, 100))), pid)
 		values[3], values[4] = hp, max_hp   # +6 and +8 of the battle values (saves.md, Party entry)
+		if status is not None:
+			values[0], values[1] = status & 0xFFFF, status >> 16
 		n.write(at + 0x88, struct.pack("<50H", *crypt(values, pid)))
 
 
-def set_trainer_hp(n: Nds, parties: tuple | list = TRAINER_PARTIES) -> None:
-	"""The trainer's first entry takes its battler's HP and maximum HP: an item's heal reads the entry."""
+def set_trainer_hp(n: Nds, parties: tuple | list = TRAINER_PARTIES, status: bool = False) -> None:
+	"""The trainer's first entry takes its battler's HP and maximum HP, and its `status`: an item's heal reads the entry."""
 	hp, max_hp = n.u16(BATTLERS + BATTLER_SIZE + HP), n.u16(BATTLERS + BATTLER_SIZE + MAX_HP)
 	for at in parties:
 		pid = n.u32(at)
 		values = crypt(list(struct.unpack_from("<50H", n.read(at + 0x88, 100))), pid)
 		values[3], values[4] = hp, max_hp
+		if status:
+			values[0] = n.u16(BATTLERS + BATTLER_SIZE + STATUS)
 		n.write(at + 0x88, struct.pack("<50H", *crypt(values, pid)))
 
 
@@ -218,7 +227,9 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	if case.foe_hp:
 		n.write(BATTLERS + BATTLER_SIZE + HP, u16(case.foe_hp[0]))
 		n.write(BATTLERS + BATTLER_SIZE + MAX_HP, u16(case.foe_hp[1]))
-		set_trainer_hp(n, trainer_parties(n) if case.state in PAIRS else TRAINER_PARTIES)
+		if len(case.foe_hp) > 2:
+			n.w32(BATTLERS + BATTLER_SIZE + STATUS, case.foe_hp[2])
+		set_trainer_hp(n, trainer_parties(n) if case.state in PAIRS else TRAINER_PARTIES, len(case.foe_hp) > 2)
 	member = fighter(n, 1 if case.switch == "enemy" else 0)   # member 1 is a copy of member 0 as the battle began
 	# What the trainer's reserves are copies of, where `member` is the player's.
 	other = fighter(n, 1) if case.reserves and case.switch != "enemy" else ""
@@ -267,10 +278,13 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		n.w32(BATTLE_RNG, case.seed)
 	lines = [f"battler {i} {fighter(n, i)}" for i in (0, 1)]
 	lines.append(f"terrain {n.u32(TERRAIN)}")
-	for side, rocks, layers in case.hazards:
-		n.w32(SIDE_WORDS + 4 * side, n.u32(SIDE_WORDS + 4 * side) | ROCKS_LIE * rocks | SPIKES_LIE * (layers > 0))
-		n.w32(LAYER_WORDS + 8 * side, n.u32(LAYER_WORDS + 8 * side) | layers << LAYERS_SHIFT)
+	for side, rocks, layers, *plain in case.hazards:
+		spikes = plain[0] if plain else 0
+		n.w32(SIDE_WORDS + 4 * side, n.u32(SIDE_WORDS + 4 * side) | ROCKS_LIE * rocks | SPIKES_LIE * (layers > 0) | PLAIN_SPIKES_LIE * (spikes > 0))
+		n.w32(LAYER_WORDS + 8 * side, n.u32(LAYER_WORDS + 8 * side) | layers << LAYERS_SHIFT | spikes)
 		lines.append(f"hazards {side} {int(rocks)} {layers}")
+		if spikes:
+			lines.append(f"spikes {side} {spikes}")
 	if case.compared:
 		lines.append("compared " + " ".join(str(n.u32(COMPARED + 4 * i)) for i in (0, 1)))
 	if any(offset == SUBSTITUTE_HP for _, offset in case.edits):
@@ -364,7 +378,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	baton_pp = n.read(BATTLERS + 0x2C, 1)[0]
 	# No party screen comes after a U-turn that ends a wild battle (battle-moves.md, U-turn).
 	asked_now = lambda: state["in_choice"] or (case.unasked and not turns and state["first"] is None and not state.get("began"))
-	passed = lambda: case.switch == "baton" and n.read(BATTLERS + 0x2C, 1)[0] != baton_pp \
+	passed = lambda: case.switch in ("baton", "wish") and n.read(BATTLERS + 0x2C, 1)[0] != baton_pp \
 		and (hp(1) > 0 or bool(case.reserves))   # noqa: E731
 
 	watched = [None]   # the PP both sides had as a heal case's move began: the first to change moved first
@@ -490,6 +504,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				continue
 			if case.switch in ("baton", "free") and case.reserves and hp(0) > 0:
 				continue   # the trainer's next comes in by itself
+			if case.switch == "wish" and hp(1) > 0 and (not switched or hp(0) > 0):
+				continue   # the player's user falls and its next comes in within the turn
 			both_down = both_down and (hp(0) == 0 or hp(1) == 0)
 			if ended is None and (case.then is None or (case.switch == "faint" and not switched)) and not both_down and (hp(0) == 0 or hp(1) == 0):
 				ended = n.frame
@@ -497,7 +513,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				             for i in (0, 1))
 			if case.switch == "turn1" and not switched and state["in_choice"]:
 				break
-		quiet = 1800 if case.switch != "enemy" and case.send_after <= 1000 and not case.reserves else 4000
+		quiet = 1800 if case.switch not in ("enemy", "wish") and case.send_after <= 1000 and not case.reserves else 4000
 		if (not case.run and case.then is None and state["first"] is not None and hp(0) > 0 and hp(1) > 0
 		        and n.frame - state["drawn"] >= quiet):
 			# A move ended the battle with no faint (Roar at a wild Pokemon): nothing draws again; it is

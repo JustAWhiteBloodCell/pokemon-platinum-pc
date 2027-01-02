@@ -108,6 +108,7 @@ databases and notes stay in `~/pt-explainer/`, outside every checkout; it commit
 | [battle-moves.md](battle-moves.md) | Battles: move effects |
 | [battle-moves-2.md](battle-moves-2.md) | Battles: move effects, continued |
 | [battle-moves-3.md](battle-moves-3.md) | Battles: move effects, part 3 |
+| [battle-moves-4.md](battle-moves-4.md) | Battles: move effects, part 4 |
 | [battle-doubles.md](battle-doubles.md) | Battles: double and multi battles |
 | [boxes.md](boxes.md) | The PC's boxes |
 | [contest.md](contest.md) | The contest's stage and results |

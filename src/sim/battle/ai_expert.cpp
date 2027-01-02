@@ -650,15 +650,15 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 		if (c.targetTurnsIn > kRoarSettledTurns) {
 			c.chance(s, kRoarOdds, kRoarFavour);
 			c.chance(s, kRockOdds, kRoarFavour);
-		} else if (raised || c.targetRocks) {
+		} else if (raised || c.targetRocks || c.targetSpikes != 0 || c.targetPlainSpikes != 0) {
 			c.chance(s, kRockOdds, kRoarFavour);
 		} else {
 			c.score[s] += kRoarDisfavour;
 		}
 	}
-	// Stealth Rock and Toxic Spikes: a draw for +1, and on a pass a second for +1 when the AI knows Roar or
+	// Stealth Rock, Spikes and Toxic Spikes: a draw for +1, and on a pass a second for +1 when the AI knows Roar or
 	// Whirlwind (battle-moves.md, Stealth Rock; Toxic Spikes).
-	if ((m.effect == Effect::StealthRock || m.effect == Effect::ToxicSpikes) && c.chance(s, kRockOdds, 1) &&
+	if ((m.effect == Effect::StealthRock || m.effect == Effect::Spikes || m.effect == Effect::ToxicSpikes) && c.chance(s, kRockOdds, 1) &&
 	    std::ranges::any_of(self.moves,
 	                        [](std::uint16_t k) { return k == MoveId::Roar || k == MoveId::Whirlwind; })) {
 		c.chance(s, kRoarOdds, 1);

@@ -256,7 +256,7 @@ void gamesTurns() {
 			}
 		}
 		// The cases recorded from STATE3, with a third member (battle_doubles.py, `three`).
-		const bool three = r.name.starts_with("replace") || r.name.starts_with("rocks-foes") ||
+		const bool three = r.name.starts_with("replace") || r.name.starts_with("rocks-foes") || r.name.starts_with("spikes-foes") ||
 		                   r.name.starts_with("roar-three") || r.name.starts_with("fell-") ||
 		                   (pair && !r.name.starts_with("pair-items-down"));
 		const bool spent = r.name.starts_with("multi-lose") || out || wild;
@@ -324,6 +324,7 @@ void gamesTurns() {
 			s.weatherLeft = carried.weatherLeft;
 			s.rocks = carried.rocks;
 			s.toxicSpikes = carried.toxicSpikes;
+			s.spikes = carried.spikes;
 			s.locked = carried.locked;
 			s.lockedBy = carried.lockedBy;
 			s.foreseen = carried.foreseen;
@@ -501,10 +502,10 @@ void gamesTurns() {
 			while (ok && s.replacing != 4 && !unrecorded) {
 				++replacements;
 				reserves -= 1;
-				// The harness's third member comes in at full HP (battle_doubles.py): before Stealth Rock, it
+				// The harness's third member comes in at full HP (battle_doubles.py): before what lies there, it
 				// had all.
 				Battler member = want.battlers[s.replacing];
-				if (s.rocks[s.replacing % kSides]) {
+				if (s.rocks[s.replacing % kSides] || s.spikes[s.replacing % kSides] != 0) {
 					member.hp = member.maxHp;
 				}
 				if (auto in = replace(s, s.replacing, member, *d); !in) {

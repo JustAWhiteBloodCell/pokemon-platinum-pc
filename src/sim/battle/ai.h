@@ -59,6 +59,7 @@ struct Lasting {
 	bool targetRocks = false;
 	// Toxic Spikes' layers on the target's side (battle-moves.md, Toxic Spikes)
 	std::uint8_t targetSpikes = 0;
+	std::uint8_t targetPlainSpikes = 0;  // Spikes' (battle-moves-4.md, Spikes)
 	bool taunted = false;  // self is taunted: its moves of power 0 are barred (battle-moves.md, Taunt)
 	std::uint16_t disabled = 0;  // the move Disable bars for self, 0 for none (battle-moves.md, Disable)
 	bool targetEncored = false;  // Encore's count on the target is not 0 (battle-moves.md, Encore)

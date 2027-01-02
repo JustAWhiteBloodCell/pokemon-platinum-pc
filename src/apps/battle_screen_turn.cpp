@@ -510,12 +510,12 @@ public:
 			}
 		}
 	}
-	// The trainer's member that falls to the rocks as it is sent in after a faint; the next has the row of balls and the
+	// The trainer's member that falls to Spikes or the rocks as it is sent in after a faint; the next has the row of balls and the
 	// question.
 	void fell(const sim::battle::Turn::Fallen &fallen) {
 		push(1, fallen.as);
 		screen_.shown.battlers[1] = fallen.as;
-		screen_.shown.arrivals[1] = {.species = fallen.as.species, .rocks = fallen.as.hp};
+		screen_.shown.arrivals[1] = {.species = fallen.as.species, .rocks = static_cast<std::uint16_t>(fallen.as.hp - fallen.pricked), .pricked = fallen.pricked};
 		in_[1] = fallen.member;
 		const auto &names = screen_.trainerNames;
 		if (!names[1].empty()) {  // a Frontier's trainer has no name in the bank
@@ -596,7 +596,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 			  std::optional<sim::wild::Outcome> outcome, const sim::battle::Data &data, const BattleText &text,
 			  const Pacing &pacing, const MoveSounds *sounds) {
 	screen.shown.arrivals = after ? after->arrivals : decltype(after->arrivals){};
-	std::array<std::uint16_t, 2> hp{screen.coming ? static_cast<std::uint16_t>(screen.coming->hp - lostToRocks(screen.shown, 0, *screen.coming))
+	std::array<std::uint16_t, 2> hp{screen.coming ? static_cast<std::uint16_t>(screen.coming->hp - lostToHazards(screen.shown, 0, *screen.coming))
 												  : screen.shown.battlers[0].hp, screen.shown.battlers[1].hp};
 	if (turn.thrown) {
 		playThrow(screen, *turn.thrown, text, pacing);
@@ -650,7 +650,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 	Newcomers newcomers(screen, turn, after, hp, teller);
 	if (turn.enemySwitched) {
 		tellComing(teller, 1, std::array<std::uint8_t, 1>{0}, screen.shown, hp[1]);
-		hp[1] = static_cast<std::uint16_t>(hp[1] - lostToRocks(screen.shown, 1, screen.shown.battlers[1]));
+		hp[1] = static_cast<std::uint16_t>(hp[1] - lostToHazards(screen.shown, 1, screen.shown.battlers[1]));
 		if (hp[1] == 0) {
 			tellFall(teller, 1);
 			gain();

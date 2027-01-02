@@ -3,7 +3,6 @@
 // Bird, Close Combat, Double Hit, Foresight, Mean Look, Future Sight and Imprison. The other moves are in
 // battle_effects_moves_test.cpp; one executable.
 
-#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -791,6 +790,7 @@ int main() {
 	haltsKept();
 	outcomesKept();
 	walkRules();
+	islandRules();
 	lastMoveEnds();
 	thickFat();
 	chlorophyll();

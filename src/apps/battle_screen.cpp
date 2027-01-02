@@ -594,7 +594,7 @@ void playNextFoe(BattleScreen &screen, const BattleText &text, const Pacing &pac
 		return;
 	}
 	Battler &foe = screen.entering[1].empty() ? screen.shown.battlers[1] : screen.entering[1].back();
-	const auto came = static_cast<std::uint16_t>(foe.hp + lostToRocks(screen.shown, 1, foe));
+	const auto came = static_cast<std::uint16_t>(foe.hp + lostToHazards(screen.shown, 1, foe));
 	foe.hp = came;  // drawn so until the rocks' line
 	const auto &names = screen.trainerNames;
 	const std::uint32_t toMenu = kNextLettersToOpen + kNextOpenToMenu + entranceWait(pacing, foe.species, 1);

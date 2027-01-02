@@ -126,7 +126,8 @@ enum class SpikesMet : std::uint8_t { None, Poisoned, BadlyPoisoned, TakenUp, Ke
 struct Arrival {
 	std::uint16_t species = 0;             // who; 0 for nobody since the last turn began
 	std::uint16_t rocks = 0;               // HP lost to Stealth Rock
-	SpikesMet spikes = SpikesMet::None;
+	std::uint16_t pricked = 0;             // HP lost to Spikes, before the rocks
+	SpikesMet spikes = SpikesMet::None;    // Toxic Spikes
 	std::uint8_t traced = 0;               // the ability Trace took, 0 for none
 	std::uint8_t tracedFrom = kNoBattler;
 	std::uint8_t ability = 0;              // the ability a message names, 0 for none
@@ -274,6 +275,7 @@ struct BattleState {
 	std::array<bool, 2> rocks{};  // by side: Stealth Rock's rocks lie there (battle-moves.md, Stealth Rock)
 	// by side: Toxic Spikes' layers there (battle-moves.md, Toxic Spikes)
 	std::array<std::uint8_t, 2> toxicSpikes{};
+	std::array<std::uint8_t, 2> spikes{};  // by side: Spikes' layers there (battle-moves-4.md, Spikes)
 	// by battler: the held item it used up, which Recycle gives back; 0 for none (battle-moves.md, Recycle)
 	std::array<std::uint16_t, 4> usedItem{};
 	// By side, a bit for each place of its party: its item was knocked off, so it takes none by Trick, and has its own again after the
@@ -741,11 +743,12 @@ struct Turn {
 	};
 	std::vector<EndStep> ends{};
 
-	// The trainer's members sent in after the turn's faint that fell to the rocks at once, in order (battle-moves-3.md,
+	// The trainer's members sent in after the turn's faint that fell to Spikes or the rocks at once, in order (battle-moves-3.md,
 	// Onto what lies on a side).
 	struct Fallen {
 		std::uint8_t member = 0;    // by party place
 		Battler as{};               // as it came in, with the HP it then lost
+		std::uint16_t pricked = 0;  // how much of that to Spikes
 		std::size_t gains = 0;      // where its experience begins in `gains`
 		bool operator==(const Fallen &) const = default;
 	};
@@ -753,7 +756,7 @@ struct Turn {
 };
 
 // Goes up with every change to the bytes of the state or of a battler; what keeps a battler elsewhere keeps it too.
-inline constexpr std::uint32_t kStateVersion = 75;
+inline constexpr std::uint32_t kStateVersion = 76;
 
 // One battler as bytes, as the battle state keeps it, for a party kept beside a battle; no version or checksum of its
 // own. loadBattler reads at `at` and moves it past.

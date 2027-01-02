@@ -479,10 +479,11 @@ The AI (`likely` where marked):
 | 0 | a member to come in | no term | `confirmed`, the roar-ai cases below |
 | 5 | | adds the status moves' draw | |
 | 2 | a target in for more than 3 turns | a draw at 64 and then one at 128, each for +2 | `confirmed`, the roar-flag2 cases below |
-| 2 | else, a target with Attack, Defence, Sp. Atk, Sp. Def or evasion at +3 or more, or rocks on its side | one draw at 128 for +2 | `confirmed`, the roar-flag2 cases below |
+| 2 | else, a target with Attack, Defence, Sp. Atk, Sp. Def or evasion at +3 or more, or rocks, Spikes or Toxic Spikes on its side | one draw at 128 for +2 | `confirmed`, the roar-flag2 cases below |
 | 2 | else | -3 with no draw | `confirmed`, the roar-flag2 cases below |
 
-Spikes and Toxic Spikes, which the explainer also names for flag 2, are not played. For flag 2's turns, a member that
+Spikes or Toxic Spikes on the target's side count as rocks do there: `confirmed` by the roar-laid cases, 60 of 60 turns the same, and
+20 of 30 without. For flag 2's turns, a member that
 comes in during a turn counts its turns from the next turn, as one sent in after a faint: `confirmed` by the
 roar-flag2 cases below (d812bad0, which played it). Flags 1, 3 and 7 add nothing (`likely`; the `likely` covers this
 sentence alone: d812bad0 added the sentence before it, with its own evidence).
@@ -770,23 +771,26 @@ With bad poison at one layer, 20 of 29 turns are the same. With the draw above i
 
 ### Onto what lies on a side
 
-Who comes in onto Stealth Rock or Toxic Spikes in a single battle meets them before the ability pass, by whatever way it came:
+Who comes in onto Stealth Rock, Toxic Spikes or [Spikes](battle-moves-4.md#spikes) in a single battle meets them before the ability pass, by whatever way it came:
 
 | Way in | Cases (`hazard-`) | Turns the same |
 |---|---|---|
-| The player's switch by choice | `switch` | 96 of 96 |
-| The player's member after a faint | `faint` | 24 of 24 |
-| The trainer's next after a faint | `next` | 24 of 24 |
-| The player's free switch before the trainer's next | `free` | 24 of 24 |
-| The trainer's switch out | `out` | 24 of 24 |
-| Baton Pass, on each side | `baton` | 16 of 16 |
-| U-turn, on each side | `uturn` | 16 of 16 |
-| Roar, on each side | `roar` | 16 of 16 |
+| The player's switch by choice | `switch` | 150 of 150 |
+| The player's member after a faint | `faint` | 36 of 36 |
+| The trainer's next after a faint | `next` | 36 of 36 |
+| The player's free switch before the trainer's next | `free` | 30 of 30 |
+| The trainer's switch out | `out` | 36 of 36 |
+| Baton Pass, on each side | `baton` | 26 of 26 |
+| U-turn, on each side | `uturn` | 26 of 26 |
+| Roar, on each side | `roar` | 24 of 24 |
 
-`confirmed`: `battle_turns.py`'s 84 `hazard-` cases, with rocks, one layer, two layers, or rocks and two layers written on the side
+`confirmed`: `battle_turns.py`'s 126 `hazard-` cases, with rocks, one layer, two layers, rocks and two layers, one to three layers of Spikes, or all three written on the side
 before the first turn; two seeds a case. The newcomers of `switch` cover the five shares, Magic Guard, and at the layers a Steel, Flying and Poison
 type, Levitate, Immunity and Magic Guard.
 That the layers go as a Poison type comes in is `likely`: two runs of the screen show its line (1065), and no case sends another in after it.
+
+Without the loss to Spikes 274 of 307 turns of the 126 are the same, with an eighth whatever the layers 314 of 331, with a Flying type and
+Levitate hurt 344 of 350, and with Magic Guard hurt 358 of 360. The rows below were run on the 84 cases without Spikes.
 
 | Engine changed | Cases of the 84 that differ |
 |---|---|

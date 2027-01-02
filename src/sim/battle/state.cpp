@@ -48,7 +48,7 @@ constexpr std::size_t kSize = 1 + 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 
                               1 + 2 + 1 + 1 + 1 + 1 + 4 * 2 + 1 + 5 * (kBattlerBytes + 1) + 1 + 1 + 1 + 2 +
                               4 * 2 + 4 * 4 * 2 + 4 * 2 + 1 + 1 + 5 * (kBattlerBytes + 1) + 4 * 2 + 4 * 4 * 2 + 2 + 4 * 2 + 4 + 1 + 1 + 5 * (kBattlerBytes + 1) + 1 + 4 +
                               4 * 3 + 4 * 2 + 1 + 4 * 2 + 2 + 4 + 1 + 4 + 4 + 4 + 4 +
-                              4 * 2 * 2 + 2 + 4 * (3 * 2 + 4);  // the last the arrivals
+                              4 * 2 * 2 + 2 + 4 * (4 * 2 + 4) + 2;  // the arrivals, and Spikes
 
 }  // namespace
 
@@ -185,8 +185,8 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	for (bool side : s.rocks) {
 		put(out, side ? 1 : 0, 1);
 	}
-	for (std::uint8_t layers : s.toxicSpikes) {
-		put(out, layers, 1);
+	for (const auto &layers : {s.toxicSpikes, s.spikes}) {
+		out.insert(out.end(), layers.begin(), layers.end());
 	}
 	for (std::uint16_t item : s.usedItem) {
 		put(out, item, 2);
@@ -250,7 +250,7 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 		put(out, battler, 1);
 	}
 	for (const Arrival &a : s.arrivals) {
-		for (const std::uint16_t v : {a.species, a.rocks, a.told}) {
+		for (const std::uint16_t v : {a.species, a.rocks, a.pricked, a.told}) {
 			put(out, v, 2);
 		}
 		for (const std::uint8_t v : {std::to_underlying(a.spikes), a.traced, a.tracedFrom, a.ability}) {
@@ -490,6 +490,12 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 			return fail("the battle state has more Toxic Spikes layers than two");
 		}
 	}
+	for (std::uint8_t &layers : s.spikes) {
+		layers = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (layers > kSpikesMost) {
+			return fail("the battle state has more Spikes layers than three");
+		}
+	}
 	for (std::uint16_t &item : s.usedItem) {
 		item = static_cast<std::uint16_t>(get(bytes, at, 2));
 	}
@@ -573,7 +579,7 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 		battler = static_cast<std::uint8_t>(get(bytes, at, 1));
 	}
 	for (Arrival &a : s.arrivals) {
-		for (std::uint16_t *v : {&a.species, &a.rocks, &a.told}) {
+		for (std::uint16_t *v : {&a.species, &a.rocks, &a.pricked, &a.told}) {
 			*v = static_cast<std::uint16_t>(get(bytes, at, 2));
 		}
 		a.spikes = static_cast<SpikesMet>(get(bytes, at, 1));

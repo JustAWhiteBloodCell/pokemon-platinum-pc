@@ -380,10 +380,10 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			seen(next, b.battlers[1].species);
 			next.participants = static_cast<std::uint8_t>(1u << next.fighting);
 			stands = b.battlers[1].hp > 0;
-			if (!stands) {  // it fell to the rocks, and the next comes (battle-moves-3.md, Onto what lies on a side)
+			if (!stands) {  // it fell to Spikes or the rocks, and the next comes (battle-moves-3.md, Onto what lies on a side)
 				battle::Battler as = b.battlers[1];
-				as.hp = b.arrivals[1].rocks;
-				turn->fallen.push_back({.member = *member, .as = as, .gains = turn->gains.size()});
+				as.hp = static_cast<std::uint16_t>(b.arrivals[1].rocks + b.arrivals[1].pricked);
+				turn->fallen.push_back({.member = *member, .as = as, .pricked = b.arrivals[1].pricked, .gains = turn->gains.size()});
 				if (auto r = shareFoe(next, b, *turn, world); !r) {
 					return std::unexpected(r.error());
 				}

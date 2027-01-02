@@ -69,7 +69,7 @@ constexpr std::uint32_t kKnockOutFlags = aiFlag::kChantFlags | aiFlag::mask(aiFl
                                          aiFlag::mask(aiFlag::Bit::Flag4);
 constexpr std::uint16_t kGuillotine = 12;
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 111> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 112> kMeasuredFlags{{
 	{Effect::Substitute, kMagnitudeFlags},  // battle-moves-3.md, Substitute
 	{Effect::DreamEater, kMagnitudeFlags},  // battle-moves-2.md, Dream Eater
 	{Effect::HealBell, kMagnitudeFlags},  // battle-doubles.md, Heal Bell: no block under flags 0, 1, 2 and 7
@@ -184,6 +184,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 111> kMeasuredFlags{{
 	{Effect::RainDance, kSportFlags},  // battle-moves.md, Rain Dance and Hail
 	{Effect::Hail, kSportFlags},
 	{Effect::StealthRock, kSportFlags},  // battle-moves.md, Stealth Rock
+	{Effect::Spikes, kSportFlags},       // battle-moves-4.md, Spikes
 	{Effect::ToxicSpikes, kSportFlags},  // battle-moves.md, Toxic Spikes
 	// battle-moves.md, Roar and Whirlwind: flag 5's is the status moves' own
 	{Effect::Roar, kRingFlags | aiFlag::mask(aiFlag::Bit::Expert) | aiFlag::mask(aiFlag::Bit::Status)},
@@ -220,7 +221,7 @@ constexpr std::array kStatusMeasured{Effect::HealBlock, Effect::Trick, Effect::T
                                      Effect::WorrySeed, Effect::RolePlay, Effect::HelpingHand,
                                      Effect::Tailwind,
                                      Effect::Sandstorm, Effect::StealthRock, Effect::SunnyDay,
-                                     Effect::ToxicSpikes,
+                                     Effect::Spikes, Effect::ToxicSpikes,
                                      Effect::RainDance, Effect::Hail, Effect::Roar,
                                      Effect::BatonPass};
 

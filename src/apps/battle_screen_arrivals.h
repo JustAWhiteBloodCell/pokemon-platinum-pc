@@ -10,10 +10,10 @@
 
 namespace pt::apps::battle_parts {
 
-// The HP `in`, who has just come in at place `b`, lost to the rocks on its side.
-[[nodiscard]] std::uint16_t lostToRocks(const BattleState &state, std::uint8_t b, const Battler &in);
+// The HP `in`, who has just come in at place `b`, lost to Spikes and the rocks on its side.
+[[nodiscard]] std::uint16_t lostToHazards(const BattleState &state, std::uint8_t b, const Battler &in);
 
-// The lines of battler `b` as it comes in with `hp`: Toxic Spikes, Stealth Rock, whose loss is drained from that, then its
+// The lines of battler `b` as it comes in with `hp`: Toxic Spikes, Spikes and Stealth Rock, whose losses are drained from that, then its
 // ability; Intimidate at each of `foes` in turn.
 void tellComing(const StageTeller &teller, std::uint8_t b, std::span<const std::uint8_t> foes, const BattleState &state,
 				std::uint16_t hp);

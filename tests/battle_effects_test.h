@@ -74,4 +74,5 @@ void haltsKept();
 void keptOffAndKindled();
 void heldItems();
 void walkRules();
+void islandRules();
 void outcomesKept();

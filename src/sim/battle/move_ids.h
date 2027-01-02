@@ -21,6 +21,7 @@ enum class MoveId : std::uint16_t {
 	Encore = 227,
 	Struggle = 165,
 	LeechSeed = 73,
+	Spikes = 191,
 	ToxicSpikes = 390,
 	StealthRock = 446,
 	SeismicToss = 69,

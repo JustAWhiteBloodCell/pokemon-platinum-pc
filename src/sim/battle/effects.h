@@ -181,6 +181,8 @@ void swapIn(BattleState &state, std::uint8_t battler, std::size_t index, const D
 // maximum HP over the share for the chart's Rock score against it, at least 1; nothing with Magic Guard or at
 // a score of 0. A faint from it is refused.
 [[nodiscard]] Result<std::uint16_t> rocksIn(const BattleState &state, std::uint8_t battler, const Data &data);
+// The HP it loses to Spikes there (battle-moves-4.md, Spikes).
+[[nodiscard]] Result<std::uint16_t> prickedIn(const BattleState &state, std::uint8_t battler);
 
 // Toxic Spikes on the side of `battler`, just come in (battle-moves-3.md, Toxic Spikes), with no draw:
 // poisoned at one layer, badly at two; not for a Flying type, Levitate, one with a status, a Steel type,

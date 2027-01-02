@@ -37,7 +37,7 @@ constexpr std::array kAnnounced{
 	Announced{Ability::Drought, 698, Shows::Nothing, false, 1532, 13, 147},
 	Announced{Ability::SnowWarning, 701, Shows::Nothing, false, 2052, 41, 195},
 };
-constexpr std::uint16_t kTraced = 679, kStones = 1079, kKeepsPoisonOff = 650, kSpikesGone = 1065;  // kSpikesGone: the player's side, then the foes'
+constexpr std::uint16_t kTraced = 679, kPricked = 429, kStones = 1079, kKeepsPoisonOff = 650, kSpikesGone = 1065;  // kSpikesGone: the player's side, then the foes'
 // Who Roar drags out: its line, after the ball's sound (battle-view.md, What is said as one comes in).
 constexpr std::uint16_t kDragged = 603, kBallOpens = 1798;
 constexpr std::uint32_t kDraggedToSound = 67, kOpensToLine = 92;
@@ -71,8 +71,9 @@ void announce(const StageTeller &teller, std::uint8_t b, const Arrival &arrival)
 
 }  // namespace
 
-std::uint16_t lostToRocks(const BattleState &state, std::uint8_t b, const Battler &in) {
-	return arrivalOf(state, b, in).rocks;
+std::uint16_t lostToHazards(const BattleState &state, std::uint8_t b, const Battler &in) {
+	const Arrival met = arrivalOf(state, b, in);
+	return static_cast<std::uint16_t>(met.pricked + met.rocks);
 }
 
 // What Toxic Spikes did to battler `b`.
@@ -99,10 +100,12 @@ void tellComing(const StageTeller &teller, std::uint8_t b, std::span<const std::
 				std::uint16_t hp) {
 	const Arrival arrival = arrivalOf(state, b, teller.who(b));
 	tellSpikes(teller, b, arrival.spikes);
-	if (arrival.rocks != 0) {
-		hp = static_cast<std::uint16_t>(hp - std::min(hp, arrival.rocks));
-		teller.beats.push_back({.kind = Beat::Kind::Drain, .side = b, .hp = hp});
-		say(teller, {.entry = static_cast<std::uint16_t>(kStones + teller.form(b)), .side = b});
+	for (const auto &[lost, line] : {std::pair{arrival.pricked, kPricked}, std::pair{arrival.rocks, kStones}}) {
+		if (lost != 0) {
+			hp = static_cast<std::uint16_t>(hp - std::min(hp, lost));
+			teller.beats.push_back({.kind = Beat::Kind::Drain, .side = b, .hp = hp});
+			say(teller, {.entry = static_cast<std::uint16_t>(line + teller.form(b)), .side = b});
+		}
 	}
 	if (arrival.traced != 0 && arrival.tracedFrom < state.count) {
 		say(teller, {.entry = static_cast<std::uint16_t>(kTraced + pairForm(teller.form(b), teller.form(arrival.tracedFrom))), .side = b,
@@ -121,7 +124,7 @@ void tellBrought(const StageTeller &teller, std::uint8_t b, bool dragged, std::s
 		say(teller, {.entry = static_cast<std::uint16_t>(kDragged + teller.form(b)), .side = b});
 	}
 	tellComing(teller, b, foes, state, hp[b]);
-	hp[b] = static_cast<std::uint16_t>(hp[b] - std::min(hp[b], lostToRocks(state, b, teller.who(b))));
+	hp[b] = static_cast<std::uint16_t>(hp[b] - std::min(hp[b], lostToHazards(state, b, teller.who(b))));
 }
 
 void tellOpeners(const StageTeller &teller, const BattleState &state) {

@@ -611,7 +611,7 @@ Result<void> replaceFoes(BattleState &state, const Data &data) {
 			continue;
 		}
 		const std::uint8_t side = battler % kSides;
-		if (state.rocks[side] || state.toxicSpikes[side] != 0) {
+		if (state.rocks[side] || state.toxicSpikes[side] != 0 || state.spikes[side] != 0) {
 			if (auto r = unmeasured(data,
 			                         "battle: a multi battle's battler sent in onto hazards is not measured"); !r) {
 				return r;

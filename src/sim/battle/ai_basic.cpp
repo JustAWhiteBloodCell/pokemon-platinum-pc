@@ -226,6 +226,9 @@ const auto kUselessWhen = std::to_array<Useless>({
 	 [](const Scoring &c, const Move &) {
 		 return c.targetSpikes == kToxicSpikesMost || c.targetReserves == 0;
 	 }},
+	// Spikes the same way at three (battle-moves-4.md, Spikes).
+	{Effect::Spikes,
+	 [](const Scoring &c, const Move &) { return c.targetPlainSpikes == kSpikesMost || c.targetReserves == 0; }},
 	{Effect::HealBlock, [](const Scoring &c, const Move &) { return (c.target.moveEffects & kHealBlocked) != 0; }},
 	// battle-moves.md, Leech Seed
 	{Effect::LeechSeed, [](const Scoring &c, const Move &) { return seedless(c.target); }},

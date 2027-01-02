@@ -139,10 +139,10 @@ namespace {
 // nor refuses where it acts, so a battler with one refuses the battle. Those after act only in a double
 // battle (beside a partner) or with a held item, and are refused only then.
 constexpr std::array kUnplayedAbilities{
-	Ability::ColorChange, Ability::WonderGuard,
+	Ability::WonderGuard,
 	Ability::Forecast,
 	Ability::Download, Ability::IronFist, Ability::PoisonHeal,
-	Ability::TintedLens, Ability::SlowStart, Ability::BadDreams};
+	Ability::SlowStart, Ability::BadDreams};
 constexpr std::array kPartnerAbilities{Ability::Plus, Ability::Minus};
 
 }  // namespace

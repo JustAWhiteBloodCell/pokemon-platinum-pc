@@ -438,11 +438,11 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			const bool ends = battleEnds(state);
 			const std::uint8_t other = order[1];
 			const Battler &mover = state.battlers[other];
-			const bool layer = choice[other].slot < mover.moves.size() &&
-			                   data.moves[mover.moves[choice[other].slot]].effect == raw(Effect::ToxicSpikes);
-			if (i == 0 && turn.hurtItself[who] && layer) {
-				// Toxic Spikes goes on at the side of a target that is down, with a draw more as it takes (battle-moves-3.md).
-				if (state.toxicSpikes[(other + 1u) % kSides] < kToxicSpikesMost) {
+			const std::uint16_t laid = choice[other].slot < mover.moves.size() ? data.moves[mover.moves[choice[other].slot]].effect : std::uint16_t{0};
+			if (i == 0 && turn.hurtItself[who] && (laid == Effect::ToxicSpikes || laid == Effect::Spikes)) {
+				// A layer goes on at the side of a target that is down, with a draw more as it takes (battle-moves-3.md).
+				const bool plain = laid == Effect::Spikes;
+				if ((plain ? state.spikes : state.toxicSpikes)[(other + 1u) % kSides] < (plain ? kSpikesMost : kToxicSpikesMost)) {
 					state.rng.next();
 				}
 				if (auto r = acts(state, other, choice[other], data, speedOrder, turn); !r) {

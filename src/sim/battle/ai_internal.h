@@ -35,7 +35,7 @@ struct Scoring {
 	std::array<bool, 2> winds;
 	Weather weather, acting;  // as Lasting has them
 	bool targetRocks;
-	std::uint8_t targetSpikes;
+	std::uint8_t targetSpikes, targetPlainSpikes;
 	bool targetEncored;
 	bool targetDisabled;
 	bool targetTaunted;

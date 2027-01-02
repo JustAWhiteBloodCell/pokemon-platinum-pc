@@ -337,7 +337,7 @@ Result<void> lowerOwnSpeed(Context &c, std::uint8_t, Action &a) {
 	return {};
 }
 
-// Rapid Spin: after the hit, the user's bind and Leech Seed end, and its side's Toxic Spikes and Stealth Rock
+// Rapid Spin: after the hit, the user's bind and Leech Seed end, and its side's Spikes, Toxic Spikes and Stealth Rock
 // (battle-moves.md, Rapid Spin).
 Result<void> spinAfter(Context &c, std::uint8_t, Action &a) {
 	BattleState &s = c.state;
@@ -348,6 +348,9 @@ Result<void> spinAfter(Context &c, std::uint8_t, Action &a) {
 	}
 	if ((self.moveEffects & kSeeded) != 0) {
 		a.blown.push_back({raw(MoveId::LeechSeed)});
+	}
+	if (std::exchange(s.spikes[side], std::uint8_t{0}) != 0) {
+		a.blown.push_back({raw(MoveId::Spikes)});
 	}
 	if (std::exchange(s.toxicSpikes[side], std::uint8_t{0}) != 0) {
 		a.blown.push_back({raw(MoveId::ToxicSpikes)});

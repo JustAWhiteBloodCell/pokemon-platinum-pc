@@ -466,15 +466,16 @@ Result<void> playStealthRock(Context &c) {
 	return {};
 }
 
-// Toxic Spikes (battle-moves.md, Toxic Spikes): in a double battle the foe pick's draw, as Stealth Rock; a layer
-// on the foes' side, a pass if it takes and one at the end; it fails at two layers.
-Result<void> playToxicSpikes(Context &c) {
-	std::uint8_t &layers = c.state.toxicSpikes[(c.who + 1u) % kSides];
+namespace {
+
+// A layer on the foes' side: in a double battle the foe pick's draw, as Stealth Rock; a pass if it takes and one at the end; it
+// fails at `most` layers.
+Result<void> layOne(Context &c, std::uint8_t &layers, std::uint8_t most) {
 	if (c.state.count == kDoubleCount) {
 		c.state.rng.next();  // the foe it is aimed at, which changes nothing it does
 	}
 	Action a = actionOf(c, c.who);
-	a.hit = layers < kToxicSpikesMost;
+	a.hit = layers < most;
 	if (a.hit) {
 		++layers;
 		pass(c.state);
@@ -482,6 +483,18 @@ Result<void> playToxicSpikes(Context &c) {
 	c.turn.actions.push_back(a);
 	pass(c.state);
 	return {};
+}
+
+}  // namespace
+
+// battle-moves-3.md, Toxic Spikes
+Result<void> playToxicSpikes(Context &c) {
+	return layOne(c, c.state.toxicSpikes[(c.who + 1u) % kSides], kToxicSpikesMost);
+}
+
+// battle-moves-4.md, Spikes
+Result<void> playSpikes(Context &c) {
+	return layOne(c, c.state.spikes[(c.who + 1u) % kSides], kSpikesMost);
 }
 
 // Tailwind (battle-moves.md, Tailwind): no draw; three turn ends on the user's side, a pass if it takes and

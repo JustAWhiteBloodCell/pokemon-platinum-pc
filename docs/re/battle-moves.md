@@ -2056,10 +2056,10 @@ Leech Seed on it (`~/pt-explainer/out/story-batch6-tail.txt`). `confirmed` by `b
 player's Rapid Spin every turn against the wild Starly using Tackle, Wrap, or Leech Seed at a Normal player, six turns:
 12 cases, 72 of 72 turns the same; with nothing cleared, 36 of 44.
 
-It also clears Toxic Spikes, every layer, and Stealth Rock from its user's side. `confirmed`: the barred-spin cases, a faster wild
+It also clears Spikes and Toxic Spikes, every layer, and Stealth Rock from its user's side. `confirmed`: the barred-spin cases, a faster wild
 Starly laying them each turn: 4 cases, 12 of 12 turns the same; with the side not cleared all 4 differ; the game's message box says each. The lines: 459 for a hold, with who held it and by
-which move; 466 for Leech Seed, Toxic Spikes and Stealth Rock, each by its name. The order of several at once is a `guess`: hold,
-seed, Toxic Spikes, rocks.
+which move; 466 for Leech Seed, Spikes, Toxic Spikes and Stealth Rock, each by its name. The order of several at once is a `guess`: hold,
+seed, Spikes, Toxic Spikes, rocks.
 
 The trainer's AI scores it as plain damage; no case has a trainer use it.
 

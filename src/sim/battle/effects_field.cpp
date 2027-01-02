@@ -126,6 +126,30 @@ Result<std::uint16_t> rocksIn(const BattleState &state, std::uint8_t battler, co
 	return static_cast<std::uint16_t>(std::clamp(x.maxHp / share->second, 1, int{x.hp}));
 }
 
+namespace {
+
+// What Spikes takes of the maximum HP by its layers, 1 to 3 (battle-moves-4.md, Spikes).
+constexpr std::array<std::uint8_t, kSpikesMost> kSpikesShares{8, 6, 4};
+
+// Whether a battler that comes in is over what lies on the ground.
+bool offGround(const Battler &x) {
+	return std::ranges::contains(x.types, raw(Type::Flying)) || x.ability == Ability::Levitate;
+}
+
+}  // namespace
+
+Result<std::uint16_t> prickedIn(const BattleState &state, std::uint8_t battler) {
+	const Battler &x = state.battlers[battler];
+	const std::uint8_t layers = state.spikes[battler % kSides];
+	if (layers == 0 || x.hp == 0 || x.ability == Ability::MagicGuard) {
+		return 0;
+	}
+	if (state.gravity != 0) {
+		return fail("battle: Spikes under Gravity is not measured");
+	}
+	return offGround(x) ? std::uint16_t{0} : static_cast<std::uint16_t>(std::clamp(x.maxHp / kSpikesShares[layers - 1u], 1, int{x.hp}));
+}
+
 Result<void> spikesIn(BattleState &state, std::uint8_t battler) {
 	Battler &x = state.battlers[battler];
 	std::uint8_t &layers = state.toxicSpikes[battler % kSides];
@@ -138,10 +162,10 @@ Result<void> spikesIn(BattleState &state, std::uint8_t battler) {
 	if (state.gravity != 0) {
 		return fail("battle: Toxic Spikes under Gravity is not measured");
 	}
-	const auto typed = [&](Type t) { return std::ranges::contains(x.types, raw(t)); };
-	if (typed(Type::Flying) || x.ability == Ability::Levitate) {
-		return {};  // off the ground
+	if (offGround(x)) {
+		return {};
 	}
+	const auto typed = [&](Type t) { return std::ranges::contains(x.types, raw(t)); };
 	if (typed(Type::Poison)) {
 		layers = 0;
 		state.arrivals[battler].spikes = SpikesMet::TakenUp;
