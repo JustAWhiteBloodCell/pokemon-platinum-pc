@@ -3,6 +3,9 @@
 #include "apps/battle_screen.h"
 #include "apps/battle_screen_parts.h"
 
+#include <algorithm>
+#include <ranges>
+
 namespace pt::apps {
 
 using battle_parts::choose;
@@ -22,7 +25,32 @@ bool battle_parts::ask(DoubleScreen &screen, std::uint8_t from) {
 	return false;
 }
 
+namespace {
+
+// Whether the member at `place` can come in for the asked battler: able, not out, and not the first battler's pick.
+bool canCome(const DoubleScreen &screen, std::uint8_t place) {
+	const sim::battle::Choice &first = screen.chosen[0];
+	const bool taken = screen.asking == 2 && screen.shown.battlers[0].hp > 0 && (first.switchTo == place || first.passTo == place);
+	return !taken && place < std::min<std::size_t>(screen.party.size(), 6) && screen.party[place].hp > 0 && !screen.party[place].egg &&
+		   !std::ranges::contains(screen.out, place);
+}
+
+// Whether `made` is a move that sends its user out, with a member to ask for.
+bool asksWho(const DoubleScreen &screen, const sim::battle::Choice &made) {
+	const bool moves = !made.switchTo && !made.run && !made.use && !made.passTo && !screen.bars.none;
+	return moves && made.slot < 4 && screen.looks[screen.asking / 2u & 1u].sendsBack[made.slot] &&
+		   std::ranges::any_of(std::views::iota(std::uint8_t{0}, std::uint8_t{6}), [&](std::uint8_t k) { return canCome(screen, k); });
+}
+
+}  // namespace
+
 std::optional<std::array<sim::battle::Choice, 2>> battle_parts::choose(DoubleScreen &screen, const sim::battle::Choice &made) {
+	if (asksWho(screen, made)) {
+		screen.passing = made;
+		screen.menu = BattleMenu::Members;
+		screen.member = screen.out[screen.asking / 2u & 1u];
+		return std::nullopt;
+	}
 	screen.chosen[screen.asking / 2u & 1u] = made;
 	if (screen.asking == 0 && ask(screen, 2)) {
 		return std::nullopt;
@@ -114,6 +142,18 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleMembers(DoubleScreen
 	}
 	const bool able = cursor < count && screen.party[cursor].hp > 0 && !screen.party[cursor].egg &&
 					  std::ranges::find(screen.out, cursor) == screen.out.end();
+	if (screen.passing) {
+		if (confirm && canCome(screen, cursor)) {
+			sim::battle::Choice made = *std::exchange(screen.passing, std::nullopt);
+			made.passTo = cursor;
+			return choose(screen, made);
+		}
+		if (cancel) {
+			screen.passing.reset();
+			screen.menu = BattleMenu::Moves;
+		}
+		return std::nullopt;
+	}
 	if (!screen.switching) {
 		if (confirm && able) {
 			screen.sending = cursor;
@@ -121,9 +161,7 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleMembers(DoubleScreen
 		}
 		return std::nullopt;
 	}
-	// The first battler's pick is not the second's too.
-	const bool taken = screen.asking == 2 && screen.shown.battlers[0].hp > 0 && screen.chosen[0].switchTo == cursor;
-	if (confirm && able && !taken) {
+	if (confirm && canCome(screen, cursor)) {
 		if (screen.bars.frees != sim::battle::HoldEffect::ShedShell && sim::battle::mustStay(screen.shown, screen.asking)) {
 			screen.stays = true;
 			return std::nullopt;

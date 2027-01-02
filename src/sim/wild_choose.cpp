@@ -274,7 +274,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	if (newcomer) {
 		keep(next.party[next.fighting], b.battlers[0], knocked(b, next.fighting));
 	}
-	if (auto r = seatBench(next, b, world); !r) {
+	if (auto r = seatBench(next, b, world, std::array{next.fighting}); !r) {
 		return std::unexpected(r.error());
 	}
 	const std::optional<std::uint8_t> switched = newcomer ? std::optional{choice.member} : std::nullopt;
@@ -581,6 +581,30 @@ Result<void> swapMembers(State &next, battle::TurnInput &input, const World &wor
 	return {};
 }
 
+// Who stands in the player's places of a double battle after the moves that bring a member in; whoever left is back in its
+// party entry, as it left or as its Healing Wish felled it.
+void followDouble(State &next, const battle::BattleState &after, const battle::Turn &turn, const std::array<std::uint8_t, 2> &before,
+                  std::size_t players) {
+	const auto was = next.doublesMembers;
+	const std::array now{after.playerMember, after.partnerMember};
+	for (std::size_t k = 0; k < players; ++k) {
+		if (const auto &fell = turn.gaveItself[2 * k]; fell) {
+			giveBack(next.party[was[k]], *fell, knocked(after, was[k]));
+			next.party[was[k]].friendship = fell->friendship;
+		}
+		for (std::size_t i = 0; i < after.playerReserves; ++i) {
+			if (after.playerBenchMember[i] != was[k]) {
+				continue;
+			}
+			battle::Battler left = after.playerBench[i];
+			left.counters = was[k] == before[k] ? next.doubles->battlers[2 * k].counters : 0;  // which slots Mimic filled
+			giveBack(next.party[was[k]], left, knocked(after, was[k]));
+		}
+		next.doublesMembers[k] = now[k];
+		next.participants = static_cast<std::uint8_t>(next.participants | 1u << now[k]);
+	}
+}
+
 // The bag items that `input`'s choices use in a double battle, in the order chosen, out of the bag and on their members;
 // the battlers they are for change once the foes have chosen (battle-doubles.md, Items from the bag). The HP each gave.
 Result<std::array<std::optional<std::uint16_t>, 2>> useItems(State &next, battle::TurnInput &input, const World &world, std::size_t players) {
@@ -657,11 +681,15 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 	for (std::size_t m = 0; m < next.party.size(); ++m) {
 		input.benchHolders = static_cast<std::uint8_t>(input.benchHolders + (sharesFromBench(next, m, world.battle) ? 1 : 0));
 	}
+	if (auto seated = seatBench(next, d, world, std::span(next.doublesMembers).first(players)); !seated) {
+		return std::unexpected(seated.error());
+	}
 	auto turn = battle::step(d, input, world.battle);
 	if (!turn) {
 		return std::unexpected(turn.error());
 	}
 	turn->used = *healed;
+	followDouble(next, d, *turn, state.doublesMembers, players);
 	for (std::size_t k = 0; k < players; ++k) {
 		if (turn->leftWith[k]) {
 			next.party[state.doublesMembers[k]].hp = *turn->leftWith[k];
@@ -672,9 +700,9 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 	}
 	for (const battle::Turn::MemberGain &g : turn->gains) {
 		if (g.gain.levels > 0) {
-			next.levelled = static_cast<std::uint8_t>(next.levelled | 1u << next.doublesMembers[g.battler / 2]);
+			next.levelled = static_cast<std::uint8_t>(next.levelled | 1u << g.member);
 		}
-		asksFor(next, next.doublesMembers[g.battler / 2], g.gain);
+		asksFor(next, g.member, g.gain);
 	}
 	if (auto shared = shareWithBench(next, *turn, d.place, world.battle); !shared) {
 		return std::unexpected(shared.error());

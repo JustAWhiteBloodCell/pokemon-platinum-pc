@@ -72,18 +72,16 @@ void enter(DoubleScreen &screen, const Beat &beat, const sim::battle::Data &data
 	lookAt(screen, data);
 }
 
-// The members a turn's moves bring in (battle-view.md, Who comes in): one a side at most, as the turn names only the
-// last, after the last action that can have brought it.
-class DoubleNewcomers {
+class DoubleNewcomers {  // the members a turn's moves bring in (battle-view.md, Who comes in)
 public:
 	DoubleNewcomers(DoubleScreen &screen, const sim::battle::Turn &turn, const sim::battle::Data &data)
 		: screen_(screen), before_(screen.shown) {
 		screen_.entering.clear();
-		const std::array forced{turn.playerForcedIn, turn.forcedIn};
 		for (std::size_t i = 0; i < turn.actions.size(); ++i) {
 			const auto place = emptiedBy(data, turn.actions[i]);
-			if (place && forced[*place % 2u]) {
-				brought_[*place % 2u] = {.action = i, .battler = *place, .member = *forced[*place % 2u], .dragged = dragsOut(data, turn.actions[i])};
+			if (place && turn.actions[i].brought) {
+				brought_[*place] = {.action = i, .battler = *place, .member = *turn.actions[i].brought, .dragged = dragsOut(data, turn.actions[i]),
+									.wished = turn.gaveItself[*place].has_value()};
 			}
 		}
 	}
@@ -103,14 +101,20 @@ public:
 	}
 	// After action `i`: its newcomer takes its place in `shown`, for the lines after it, and in `hp`.
 	void afterAction(std::size_t i, std::array<std::uint16_t, 4> &hp, const StageTeller &teller) {
-		for (std::uint8_t side = 0; side < brought_.size(); ++side) {
-			const auto &b = brought_[side];
-			const auto in = b && b->action == i ? benched(before_, side, b->member) : std::nullopt;
-			if (in) {
-				comesIn(b->battler, *in);
-				hp[b->battler] = in->hp;
-				tellBrought(teller, b->battler, b->dragged, foesBySpeed(before_, b->battler), before_, hp);
+		for (const auto &b : brought_) {
+			const auto in = b && b->action == i ? joins(*b) : std::nullopt;
+			if (!in) {
+				continue;
 			}
+			if (b->wished) {  // Healing Wish's user falls before its next comes in
+				tellWished(teller, b->battler, hp);
+			}
+			comesIn(b->battler, *in);
+			hp[b->battler] = in->hp;
+			if (b->wished) {
+				tellWish(teller, b->battler, hp);
+			}
+			tellBrought(teller, b->battler, b->dragged, foesBySpeed(before_, b->battler), before_, hp);
 		}
 	}
 	// The turn's beats are made: a newcomer has its moves, PP and stats as the turn left them, and `shown` is again who
@@ -133,6 +137,11 @@ public:
 	}
 
 private:
+	// Who comes in as `b` says: of the player's party as the screen holds it, or of the bench.
+	std::optional<Battler> joins(const auto &b) const {
+		const bool own = (b.battler == 0 || (b.battler == 2 && !before_.multi)) && b.member < screen_.party.size();
+		return own ? std::optional(screen_.party[b.member]) : benched(before_, static_cast<std::uint8_t>(b.battler % 2), b.member);
+	}
 	// The member the player picked for battler `b`.
 	std::optional<Battler> chosen(std::uint8_t b) const {
 		const auto &member = screen_.chosen[b / 2u].switchTo;
@@ -214,11 +223,11 @@ private:
 	struct Brought {
 		std::size_t action = 0;
 		std::uint8_t battler = 0, member = 0;
-		bool dragged = false;
+		bool dragged = false, wished = false;
 	};
 	DoubleScreen &screen_;
 	BattleState before_;
-	std::array<std::optional<Brought>, 2> brought_;
+	std::array<std::optional<Brought>, 4> brought_;
 };
 
 }  // namespace
@@ -733,7 +742,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 			grew.number = ++level[b];
 			playLevel(screen.beats, grew, g.gain, k, pacing);
 			playLearnt(screen.beats, g.gain, level[b], b, battlerName(screen.shown.battlers[b], text).size(),
-					   screen.out[b / 2u], text, pacing);
+					   g.member, text, pacing);
 		}
 	}
 	if (turn.ran && !tellSlipped(tellerOf(screen, text, pacing), screen.bars)) {
@@ -786,15 +795,6 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 	} else {
 		screen.ending = true;
 	}
-}
-
-void playDoubleReplace(DoubleScreen &screen, const BattleState &after, const BattleText &text, const Pacing &pacing) {
-	screen.comers.push_back(screen.shown.replacing & 3);
-	screen.sending.reset();
-	const std::array<Battler, 4> drawn = screen.shown.battlers;
-	screen.shown = after;
-	screen.shown.battlers = drawn;
-	playComers(screen, after, text, pacing);  // with both down the members show again after these
 }
 
 }  // namespace pt::apps

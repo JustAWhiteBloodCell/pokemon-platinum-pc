@@ -756,6 +756,7 @@ int main() {
 	openingInADouble();
 	bagInADouble();
 	openingOfAPair();
+	passesInADouble();
 	opening();
 	moveSounds();
 	twoTurnMoves();

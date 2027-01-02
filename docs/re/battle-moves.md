@@ -1110,7 +1110,8 @@ Sketch refuse it.
 double battle: one draw for the player battler it weighs the members against (Baton Pass). `confirmed`:
 `battle_doubles.py`'s forest-uturn cases, Eterna Forest's foe 1 (trainer 201, three Pokémon) with U-turn alone or
 beside Tackle against the player's Tackle, four turns: 8 cases, 32 of 32 turns the same, with 7 switches. With no
-switch in a double battle, 24 of 32.
+switch in a double battle, 24 of 32. The player's, by either battler, brings the member picked with no draw more, and so does its
+Baton Pass: `battle_doubles.py`'s mine cases, 16 cases, 24 of 24 turns the same.
 
 **A knock-out.** `confirmed`: `battle_turns.py`'s uturnko cases, the player's at a wild foe of 1 HP and of 200, and at a
 trainer's with one more; the trainer's, with one or two behind it, at a player of 1 HP with a second member: 18 cases,
@@ -1123,7 +1124,7 @@ trainer's with one more; the trainer's, with one or two behind it, at a player o
 | The experience is the U-turn's user's, not the newcomer's |
 | A wild foe's faint ends the battle, and nobody goes back |
 
-**Not measured, refused by the engine:** U-turn in a double battle by a battler but the first foe,
+**Not measured, refused by the engine:** U-turn in a double battle by the second foe or a multi battle's partner,
 flag 2's block in a double battle, and flag 2 beside Psywave or Magnitude, or with a reserve's Gyro Ball (their
 estimates draw or read speeds not compared). In the cases, a trainer's Pokémon that comes back keeps the HP of its
 party entry: a case's edit to the battler's HP is not kept when it goes back.

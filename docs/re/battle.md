@@ -51,9 +51,6 @@ how often it is met.
 | the measured rules alone (`PT_PLAY_ON_STRICT=1`) | 2369 of the 2600 |
 | play, with the engine's own fallbacks ([battle-engine.md](../design/battle-engine.md), Playing on) | all 2600 |
 
-One of these in a double battle is seen by the player (from the engine's code, not run): Healing Wish spends its PP
-and does nothing. No trainer of battle kind 2 has the move ([battle-moves-4.md](battle-moves-4.md)).
-
 ## States
 
 ROM `CPUE` rev 0, DeSmuME `b549f71b`, JIT unless said, clock 2026-01-01 12:00:00. Two single battles, both reached

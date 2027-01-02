@@ -75,6 +75,7 @@ void trainersSwitchInADouble();
 void openingInADouble();
 void bagInADouble();
 void openingOfAPair();
+void passesInADouble();
 void opening();
 void moveSounds();
 void menu();

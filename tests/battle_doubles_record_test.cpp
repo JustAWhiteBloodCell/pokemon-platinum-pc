@@ -255,9 +255,11 @@ void gamesTurns() {
 				foeParties[f].assign(p->begin() + 1, p->end());
 			}
 		}
+		// The player's Healing Wish, Baton Pass and U-turn in the first turn, which the third member comes in by.
+		const bool passes = r.name.starts_with("mine-") || (r.name.starts_with("wish-") && !r.name.starts_with("wish-nobody"));
 		// The cases recorded from STATE3, with a third member (battle_doubles.py, `three`).
 		const bool three = r.name.starts_with("replace") || r.name.starts_with("rocks-foes") || r.name.starts_with("spikes-foes") ||
-		                   r.name.starts_with("roar-three") || r.name.starts_with("fell-") ||
+		                   r.name.starts_with("roar-three") || r.name.starts_with("fell-") || passes ||
 		                   (pair && !r.name.starts_with("pair-items-down"));
 		const bool spent = r.name.starts_with("multi-lose") || out || wild;
 		std::uint8_t reserves = (three || multi) && !spent ? 1 : 0;
@@ -273,6 +275,16 @@ void gamesTurns() {
 					third = r.turns[k].battlers[b];
 					third->hp = third->maxHp;
 				}
+			}
+		}
+		if (const std::uint8_t b = r.name.contains("second") ? 2 : 0; passes && !r.turns.empty()) {
+			const Battler &now = r.turns.front().battlers[b];
+			if (now.pp[0] == r.start[b].pp[0]) {  // the user's first move has spent its PP: another stands there
+				third = now;
+				third->hp = r.name.starts_with("wish-") ? 5 : third->maxHp;  // battle_doubles.py, HURT
+				third->status = 0;
+				third->stages.fill(kNeutralStage);
+				forgetEffects(*third);
 			}
 		}
 		// What the record does not hold, from the engine's last turn: the holds, Bide's stores, Lucky Chant,
@@ -426,6 +438,9 @@ void gamesTurns() {
 			const bool partnerCalls = partners < d->moves.size() && d->moves[partners].effect == Effect::Metronome;
 			TurnInput input{.player = {Choice{want.slots[0], want.targets[0]},
 			                           multi ? Choice{} : Choice{want.slots[2], want.targets[2]}}};
+			if (passes && k == 0) {
+				input.player[0].passTo = input.player[1].passTo = 2;
+			}
 			const bool laid = r.name.contains("rocks") || r.name.contains("layer");  // in the first turn, and the switch in the second
 			if (k == (laid ? 1u : 0u) && r.name.starts_with("pair-swap-")) {
 				// The third member, and the fourth in the `both` cases, as they came in: whole, their stages neutral;

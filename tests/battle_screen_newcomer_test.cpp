@@ -414,6 +414,8 @@ void inTheTurnOfADouble() {
 	turn.actions = {{.battler = 1, .target = 0, .move = kUTurn, .hit = true, .damage = 3},
 					{.battler = 0, .target = 1, .move = kTackle, .hit = true, .damage = 5},
 					{.battler = 3, .target = 2, .move = kRoar, .hit = true}};
+	turn.actions[0].brought = 1;
+	turn.actions[2].brought = 2;
 	turn.forcedIn = 1;
 	turn.playerForcedIn = 2;
 	auto after = before;

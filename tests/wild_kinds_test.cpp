@@ -57,6 +57,61 @@ void terrains() {
 	PT_CHECK(wild::terrainOf(w, 0x00, 4) == 104 && wild::terrainOf(w, 0x05, 22) == 122 && !wild::terrainOf(w, 0x05, 23));
 }
 
+// The player's Healing Wish and Baton Pass with the member picked (battle-moves-4.md, Healing Wish): in the battle and in the party.
+void passedIn() {
+	constexpr std::uint16_t kWish = 361, kPass = 226;
+	wild::World w = world();
+	w.battle.moves.resize(std::max<std::size_t>(w.battle.moves.size(), kWish + 1));
+	w.battle.moves[kWish] = {.effect = std::to_underlying(battle::Effect::HealingWish), .kind = 2, .pp = 10, .target = 0x10};
+	w.battle.moves[kPass] = {.effect = std::to_underlying(battle::Effect::BatonPass), .kind = 2, .pp = 40, .target = 0x10};
+	w.battle.trainers.resize(2);
+	w.battle.parties.resize(2);
+	w.battle.classGenders = {0, 0, 1};
+	w.battle.prizeRates = {0, 0, 25};
+	formats::trainer::Member m;
+	m.level = 3;
+	m.species = 2;
+	w.battle.trainers[1].trainerClass = 2;
+	w.battle.trainers[1].aiFlags = 1;
+	w.battle.parties[1] = {m, m};
+	wild::State start = walker(1);
+	start.party = {member(200, 60), member(200, 60), member(200, 60), member(200, 60)};
+	start.party[2].hp = 7;
+	start.party[2].status = battle::kBurned;
+	const auto gives = [](battle::Battler &b, std::uint16_t move) {
+		b.moves = {move, 0, 0, 0};
+		b.pp = {10, 0, 0, 0};
+		b.speed = 1;  // after the foes
+	};
+	wild::State one = start;
+	PT_CHECK(wild::beginTrainer(one, w, {.enemy1 = 1}) && one.battle);
+	if (one.battle) {
+		gives(one.battle->battlers[0], kWish);
+		const auto t = wild::choose(one, w, {.passTo = 2});
+		PT_CHECK(t && one.fighting == 2 && one.party[0].hp == 0 && one.battle);
+		PT_CHECK(one.battle && one.battle->battlers[0].hp == one.party[2].maxHp && one.battle->battlers[0].status == 0);
+	}
+	w.battle.trainers[1].battleKind = 2;
+	wild::State two = start;
+	PT_CHECK(wild::beginTrainer(two, w, {.enemy1 = 1}) && two.doubles);
+	if (!two.doubles) {
+		return;
+	}
+	gives(two.doubles->battlers[0], kWish);
+	gives(two.doubles->battlers[2], kPass);
+	two.doubles->battlers[0].speed = 3;
+	// Both pick the third: the first to act has it, and for the other the next able comes in, the fourth.
+	const auto t = wild::chooseDouble(two, w, {battle::Choice{.slot = 0, .target = 1, .passTo = 2}, battle::Choice{.slot = 0, .target = 1, .passTo = 2}});
+	PT_CHECK(t && two.doubles && two.party[0].hp == 0 && two.party[1].hp > 0);
+	PT_CHECK((two.doublesMembers == std::array<std::uint8_t, 2>{2, 3}) && (two.participants & 0b1100) == 0b1100);
+	if (two.doubles && two.doublesMembers[0] == 2) {
+		PT_CHECK(two.doubles->battlers[0].hp == two.party[2].maxHp && two.doubles->battlers[0].status == 0);
+	}
+	PT_CHECK(two.party[1].pp[0] == 9);  // what it spent, back in the party
+	const auto saved = wild::load(wild::save(two));
+	PT_CHECK(saved && *saved == two);
+}
+
 // A trainer of battle kind 2 with two Pokémon: a double battle (battle-doubles.md, Double battles), played to
 // its end.
 void doubles() {

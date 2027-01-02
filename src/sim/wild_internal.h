@@ -18,7 +18,7 @@ constexpr std::size_t partyLimit = 6;
 void setReserves(battle::BattleState &b, std::span<const battle::Battler> party);
 std::optional<std::uint8_t> lead(const State &state);
 Result<battle::Battler> fighterOf(const battle::Battler &member, const World &world);
-Result<void> seatBench(const State &state, battle::BattleState &b, const World &world);
+Result<void> seatBench(const State &state, battle::BattleState &b, const World &world, std::span<const std::uint8_t> out);
 // `back`: its item was knocked off, so the party's entry has it still (battle-moves-3.md, Knock Off).
 void keep(battle::Battler &entry, const battle::Battler &out, bool back);
 // Whether the item of the player's party member `member` was knocked off in the battle.

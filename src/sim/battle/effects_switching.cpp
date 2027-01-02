@@ -36,6 +36,12 @@ bool levelPasses(BattleState &s, const Battler &user, const Battler &foe) {
 	return (roll * (user.level + foe.level) >> kLevelShift) + 1 > foe.level / kLevelQuarter;
 }
 
+// Who came in for `battler` by the turn's action `acted`: the member of party place `place`.
+void cameIn(Context &c, std::uint8_t battler, std::size_t acted, std::uint8_t place) {
+	(battler % kSides == 1 ? c.turn.forcedIn : c.turn.playerForcedIn) = place;
+	c.turn.actions[acted].brought = place;
+}
+
 Result<void> roarOut(Context &c, Action &a, std::uint8_t target) {
 	BattleState &s = c.state;
 	const Battler &user = s.battlers[c.who], &foe = s.battlers[target];
@@ -56,6 +62,7 @@ Result<void> roarOut(Context &c, Action &a, std::uint8_t target) {
 		found = std::ranges::find(reserved, place);
 	}
 	a.hit = true;
+	const std::size_t acted = c.turn.actions.size();
 	c.turn.actions.push_back(a);
 	c.turn.driven[target] = c.turn.pending[target] != 0;  // it does not act
 	c.turn.pending[target] = 0;
@@ -64,7 +71,7 @@ Result<void> roarOut(Context &c, Action &a, std::uint8_t target) {
 		return r;
 	}
 	arrivalPass(s, c.data);  // the newcomer's: a pass, a draw for each battler
-	(target % kSides == 1 ? c.turn.forcedIn : c.turn.playerForcedIn) = bench.out;
+	cameIn(c, target, acted, bench.out);
 	pass(s);
 	return {};
 }
@@ -139,7 +146,15 @@ Result<std::size_t> passedTo(Context &c, const Bench &bench) {
 		return bench.count == 1 ? Result<std::size_t>{0} :
 		                          nextMember(members, s.battlers[c.who], s.battlers[opponent], c.data);
 	}
+	if (c.who == kSides && s.multi) {
+		return fail("battle: Baton Pass, U-turn or Healing Wish by the partner is not measured");
+	}
 	const auto places = std::span(bench.place).first(bench.count);
+	// The pick is made before the turn, and the other battler may have taken it since: then the first able to fight comes in.
+	if (const auto able = std::ranges::find_if(members, [](const Battler &b) { return b.hp != 0; });
+	    s.count == kDoubleCount && able != members.end() && (!c.choice.passTo || !std::ranges::contains(places, *c.choice.passTo))) {
+		return static_cast<std::size_t>(able - members.begin());
+	}
 	const auto at = c.choice.passTo ? std::ranges::find(places, *c.choice.passTo) : places.end();
 	if (at == places.end() || members[static_cast<std::size_t>(at - places.begin())].hp == 0) {
 		return fail("battle: the player's Baton Pass or U-turn needs a member able to fight chosen");
@@ -174,6 +189,7 @@ Result<void> playBatonPass(Context &c) {
 	}
 	const Battler leaving = s.battlers[side];
 	const std::uint8_t perish = s.perish[side];
+	const std::size_t acted = c.turn.actions.size();
 	c.turn.actions.push_back(a);
 	swapIn(s, side, *picked, c.data);
 	Battler &in = s.battlers[side];
@@ -188,7 +204,7 @@ Result<void> playBatonPass(Context &c) {
 		return r;
 	}
 	arrivalPass(s, c.data);  // the newcomer's
-	(side == 1 ? c.turn.forcedIn : c.turn.playerForcedIn) = bench.out;
+	cameIn(c, side, acted, bench.out);
 	pass(s);
 	return {};
 }
@@ -197,8 +213,8 @@ Result<void> playBatonPass(Context &c) {
 // Otherwise the user falls, and the member its trainer picks as Baton Pass's comes in with no status and its HP whole.
 Result<void> playHealingWish(Context &c) {
 	BattleState &s = c.state;
-	if (s.count == kDoubleCount) {
-		return fail("battle: Healing Wish in a double battle is not measured");
+	if (s.count == kDoubleCount && c.who % kSides == 1) {
+		return fail("battle: a foe's Healing Wish in a double battle is not measured");
 	}
 	Bench bench = benchOf(s, c.who);
 	Action a = actionOf(c, c.who);
@@ -214,6 +230,7 @@ Result<void> playHealingWish(Context &c) {
 	}
 	Battler &self = s.battlers[c.who];
 	self.hp = 0;
+	const std::size_t acted = c.turn.actions.size();
 	c.turn.actions.push_back(a);
 	if (auto r = knockedOut(s, c.who, c.data, c.turn); !r) {
 		return r;
@@ -243,7 +260,7 @@ Result<void> playHealingWish(Context &c) {
 		self.hp = self.maxHp;
 	}
 	arrivalPass(s, c.data);  // the newcomer's
-	(c.who == 1 ? c.turn.forcedIn : c.turn.playerForcedIn) = bench.out;
+	cameIn(c, c.who, acted, bench.out);
 	pass(s);
 	return {};
 }
@@ -324,15 +341,16 @@ Result<void> playUTurn(Context &c) {
 		pass(s);
 		return {};
 	}
-	if (s.count == kDoubleCount && c.who != 1) {
-		return fail("battle: U-turn in a double battle by a battler but the first foe is not measured");
+	if (c.who == kSecondFoe) {
+		return fail("battle: U-turn by the second foe is not measured");
 	}
+	const std::size_t acted = c.turn.actions.size() - 1;
 	auto picked = passedTo(c, bench);
 	if (!picked) {
 		return std::unexpected(picked.error());
 	}
 	swapIn(s, c.who, *picked, c.data);
-	(c.who == 1 ? c.turn.forcedIn : c.turn.playerForcedIn) = bench.out;
+	cameIn(c, c.who, acted, bench.out);
 	if (auto r = landOn(s, c.who, c.data); !r) {
 		return r;
 	}

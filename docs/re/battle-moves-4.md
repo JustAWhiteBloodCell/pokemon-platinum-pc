@@ -67,7 +67,7 @@ The AI:
 | Effect | the user falls; its side sends its next in the same turn, as Baton Pass does: the player picks, the trainer's AI by its own rule |
 | The newcomer | meets what lies on its side first; if it still stands its status goes and its HP is whole |
 | The experience for a foe that falls by it | given as the foe falls, before the next comes in |
-| Refused | a double battle |
+| Refused | in a double battle, a foe's and a multi battle's partner's; no trainer of battle kind 2 has the move |
 
 The AI:
 
@@ -101,6 +101,10 @@ or anything else is the other's too was not run (`guess`: its own).
 | no member ever stronger | hwstrong- | 92 of 115 |
 | the boost by the member's own types | hwgrid- | 357 of 369 |
 | no boost for a member | hwgrid- | 379 of 385 |
+
+**In a double battle** the player's plays the same, the newcomer in the place of the one that fell. `confirmed`: `battle_doubles.py`'s wish
+cases, either battler with a hurt third member behind it, onto Stealth Rock, and with nobody behind: 22 cases, 62 of 62 turns the same.
+With the newcomer not healed 44 of 62, and with a draw of the move's own 33 of 62.
 
 ## Gastro Acid
 

@@ -508,6 +508,7 @@ struct Action {
 	enum class Bides : std::uint8_t { No, Stores, Frees };
 	Bides bides = Bides::No;
 	bool uproars = false;
+	std::optional<std::uint8_t> brought{};   // the party place of who came in by it: Roar, Baton Pass, U-turn, Healing Wish
 	std::uint8_t snatchedFrom = kNoBattler;  // whose move `battler` took with its Snatch (battle-moves-4.md, Snatch)
 	std::uint16_t emptied = 0;   // the move that lost its PP to the fallen target's Grudge
 	std::optional<std::uint8_t> recoloured{};  // the type the target took from it with Color Change
@@ -661,7 +662,7 @@ struct Turn {
 	struct MemberGain {
 		std::uint8_t battler = 0;  // 0 or 2, in a double battle; kNoBattler for a member on the bench
 		Gain gain;
-		std::uint8_t member = 0;  // of the party, in a single battle or on the bench
+		std::uint8_t member = 0;  // of the party: the one out at that time, in a double battle
 	};
 	std::vector<MemberGain> gains{};
 	std::uint8_t benchHolders = 0;  // the input's
@@ -681,8 +682,8 @@ struct Turn {
 	std::vector<std::uint8_t> switchOrder;  // a double battle's battlers that went out by choice, the player's too, in order
 	// The trainer's member Roar or Baton Pass brought in, by party place.
 	std::optional<std::uint8_t> forcedIn{};
-	// By side: Healing Wish's user as it fell, with its friendship after that; who came in for it is `forcedIn` or `playerForcedIn` (battle-moves-4.md, Healing Wish).
-	std::array<std::optional<Battler>, 2> gaveItself{};
+	// By battler: Healing Wish's user as it fell, with its friendship after that; who came in for it is `forcedIn` or `playerForcedIn` (battle-moves-4.md, Healing Wish).
+	std::array<std::optional<Battler>, 4> gaveItself{};
 	std::size_t wishGains = 0;  // how many of `gains` came as the foe's user fell
 	// The player's member Roar or Baton Pass brought in, by party place.
 	std::optional<std::uint8_t> playerForcedIn{};

@@ -61,12 +61,15 @@ Result<battle::Battler> joining(const State &state, const battle::BattleState &b
 
 // A single battle's view of the player's party before each turn: the members able to come in, as the battle
 // holds them, for Roar's switch (battle-moves.md, Roar and Whirlwind).
-Result<void> seatBench(const State &state, battle::BattleState &b, const World &world) {
+Result<void> seatBench(const State &state, battle::BattleState &b, const World &world, std::span<const std::uint8_t> out) {
 	b.playerReserves = 0;
-	b.playerMember = state.fighting;
+	b.playerMember = out.front();
+	if (out.size() > 1) {
+		b.partnerMember = out.back();
+	}
 	b.playerParty = static_cast<std::uint8_t>(state.party.size());
 	for (std::size_t i = 0; i < state.party.size() && b.playerReserves < b.playerBench.size(); ++i) {
-		if (i == state.fighting || !battle::able(state.party[i])) {
+		if (std::ranges::contains(out, i) || !battle::able(state.party[i])) {
 			continue;
 		}
 		auto member = joining(state, b, i, world);

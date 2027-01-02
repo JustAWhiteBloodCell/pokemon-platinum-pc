@@ -373,24 +373,26 @@ question before that list after a faint, and its other way, fleeing; and the lin
 that took part get (`Turn::gains`), which the battle gives them all the same.
 
 **Baton Pass** ([battle-moves.md](../re/battle-moves.md), Baton Pass). The battle needs the member to pass to with the
-move (`wild::Choice::passTo`), where the DS asks after the move. So choosing a move whose effect is Baton Pass's
-(`FighterLooks::batonPass`), while a member who can fight is not out, opens the members first; the one confirmed is
-the move's `passTo`, and Cancel goes back to the moves. With no one to pass to the move is chosen at once, and fails in
-the battle. The member who comes in takes the moves' menu; its coming in is not drawn (O164), nor is one Roar or
-Whirlwind forces in: the one driven off, or Baton Pass's user, stays hidden (an Away beat after the pictures) until then. `battle_screen_test` checks the menu on synthetic data (`batonPassPicks`), and plays Route 201's
-grass battle with a lead whose only move is Baton Pass: the members open, the second member comes in, the moves'
-menu is its own, and it wins (`batonPassBattle`).
+move (`wild::Choice::passTo`), where the DS asks after the move. So choosing a move whose effect is Baton Pass's,
+U-turn's or Healing Wish's (`FighterLooks::sendsBack`), while a member who can fight is not out, opens the members
+first; the one confirmed is the move's `passTo`, and Cancel goes back to the moves. With no one to pass to the move is
+chosen at once, and fails in the battle. In a double battle each battler asks so, after its target, and the second
+cannot pick the first's; a pick that is on the field when the move comes, as the other's Baton Pass may bring it,
+gives way to the first member able to fight. The member who comes in takes the moves' menu; its coming in is not drawn
+(O164), nor is one Roar or Whirlwind forces in: the one driven off, or Baton Pass's user, stays hidden (an Away beat
+after the pictures) until then. `battle_screen_test` checks the menu on synthetic data (`batonPassPicks`), and plays
+Route 201's grass battle with a lead whose only move is Baton Pass: the members open, the second member comes in, the
+moves' menu is its own, and it wins (`batonPassBattle`).
 
 **Who comes in.** The turn is over in the game's state before its first beat plays, so the state after it can already
 hold another Pokémon on either side: the trainer's next one after a faint, one the trainer switches to, or one that
-Roar, Whirlwind, Baton Pass or U-turn brings. The screen keeps the one before it, with its name, level and HP, until the
-newcomer's Enter beat, which takes no frame: before the turn's moves for the trainer's switch, after the move that
+Roar, Whirlwind, Baton Pass or U-turn brings. The screen keeps the one before it, with its name, level and HP, until
+the newcomer's Enter beat, which takes no frame: before the turn's moves for the trainer's switch, after the move that
 brought it for the forced ones, and after the turn's lines for the next one after a faint, before SHIFT's question. A
-hit after that beat drains the newcomer's bar from its own HP. When the turn's beats leave a side at another HP than the
-battle has, as Future Sight's landing does, a last Enter beat puts the battle's in. In a double battle a U-turn, Baton
-Pass, Roar or Whirlwind brings its newcomer the same way, at the place of the battler the move sent back; the turn names
-only the last such member of a side, and one before it shows at the turn's end, as a trainer's next one after a faint
-does. How the game draws a newcomer that comes in during a turn is not measured (O41). Tested in
+hit after that beat drains the newcomer's bar from its own HP. When the turn's beats leave a side at another HP than
+the battle has, as Future Sight's landing does, a last Enter beat puts the battle's in. In a double battle a U-turn,
+Baton Pass, Roar or Whirlwind brings its newcomer the same way, at the place of the battler the move sent back
+(`Action::brought`). How the game draws a newcomer that comes in during a turn is not measured (O41). Tested in
 `battle_screen_newcomer_test.cpp` on synthetic turns, and in play with trainer 247's two Pokémon: at every menu both
 sides show the battle's name, level and HP, and "fainted" is said once for each.
 

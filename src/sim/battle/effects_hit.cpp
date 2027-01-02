@@ -191,7 +191,7 @@ Result<void> giveExperience(BattleState &s, const Battler &foe, const Data &data
 		if (!gained) {
 			return std::unexpected(gained.error());
 		}
-		turn.gains.push_back({.battler = b, .gain = std::move(*gained)});
+		turn.gains.push_back({.battler = b, .gain = std::move(*gained), .member = b == 0 ? s.playerMember : s.partnerMember});
 	}
 	return {};
 }

@@ -111,6 +111,8 @@ class Case(NamedTuple):
 	settle: int = WAIT   # frames with no draw, with a player battler down, until its member is picked
 	swap_turn: int = 0   # the turn of `swaps`, counted from 0
 	third: int = 0   # with `three`: the third member's ability, written into its party entry
+	third_hp: int = 0   # with `three`: the third member's HP
+	passes: bool = False   # with `three`: the third member is picked as the first turn plays out, for a player's Baton Pass or U-turn
 	items: tuple = ()   # from STATEI: these player battlers use a Potion in the first turn, as pairs (battler, member's place)
 	ball: int = 0   # with `wild`: this ball is thrown in the second turn, once one of the two is down (battle_turns.py, BALL_AT)
 
@@ -1223,6 +1225,27 @@ CASES.update({
 	**{f"spikes-player{k}": Case((0xF2C00000 + 0x30516A1 * k) & 0xFFFFFFFF, 8, {**moves(0, SPIKES, 33), **moves(2, 33, SPIKES), **PLAIN_FOES, **BIG})
 	   for k in range(4)},
 })
+# Healing Wish (361, effect 220): a player's battler with a hurt third member behind it, with nobody, and onto
+# Stealth Rock.
+WISH, HURT = 361, 5
+WISHED = 4000   # frames with no draw until the members surely show after it
+CASES.update({
+	**{f"wish-first{k}": Case((0xF3000000 + 0x2F4051F * k) & 0xFFFFFFFF, 3, {**PLAIN, **BIG_FOES, **moves(0, WISH)}, three=True, third_hp=HURT, settle=WISHED, idle=3 * WISHED)
+	   for k in range(6)},
+	**{f"wish-second{k}": Case((0xF3100000 + 0x2F4051F * k) & 0xFFFFFFFF, 3, {**PLAIN, **BIG_FOES, **moves(2, WISH)}, three=True, third_hp=HURT, settle=WISHED, idle=3 * WISHED)
+	   for k in range(6)},
+	**{f"wish-rocks{k}": Case((0xF3200000 + 0x2F4051F * k) & 0xFFFFFFFF, 3,
+	                          {**PLAIN, **BIG_FOES, **moves(0, WISH), **moves(3, STEALTH_ROCK, 33), (0, 0x06): u16(1)}, three=True, third_hp=HURT, settle=WISHED, idle=3 * WISHED)
+	   for k in range(6)},
+	**{f"wish-nobody{k}": Case((0xF3300000 + 0x2F4051F * k) & 0xFFFFFFFF, 2, {**PLAIN, **BIG, **moves(0, WISH)}) for k in range(4)},
+})
+# Baton Pass and U-turn by a player's battler, its partner hitting before or after it; the stages at +2 pass or not.
+# The third member has battler 2's moves, so a second turn there would ask again: one turn.
+PASSED = {(0, 0x19): bytes([8]), (2, 0x19): bytes([8])}   # Attack +2
+for i, (name, edits) in enumerate((
+		("baton-first", moves(0, 226)), ("baton-second", moves(2, 226)), ("uturn-first", moves(0, 369)), ("uturn-second", moves(2, 369)))):
+	CASES.update({f"mine-{name}{k}": Case((0xF3800000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 1 if "second" in name else 2, {**PLAIN, **BIG_FOES, **PASSED, **edits},
+	                                      three=True, passes=True, settle=WISHED, idle=3 * WISHED) for k in range(4)})
 # Snatch (289, effect 195): who takes what, by a foe or a player's battler, from the other side and from its partner, with two that wait,
 # with Pressure, and a move for the whole side. HALF leaves Recover something to do.
 SNATCH, DANCE, RECOVER, REFLECT, HALF = 289, 14, 105, 115, {(i, HP): u16(400) for i in range(4)}
@@ -2260,6 +2283,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		party_match(n, 2, slot=2, whole=case.whole_hp)
 		if case.third:
 			party_ability(n, 2, case.third)
+		if case.third_hp:
+			party_hp(n, 2, case.third_hp)
 	if len(case.swaps) == 2 or case.fourth:
 		# and a fourth, its copy; the word before the entries counts them
 		n.write(PLAYER_PARTY + 3 * 0xEC, n.read(PLAYER_PARTY + 2 * 0xEC, 0xEC))
@@ -2419,6 +2444,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		down = any(n.u16(BATTLERS + BATTLER_SIZE * b + HP) == 0 for b in (0, 2))
 		if case.multi:
 			down = n.u16(BATTLERS + HP) == 0 and not case.reserve_down   # only battler 0 is the player's to replace
+		if case.passes and st["acted"]:
+			down = True
 		if (case.three or case.multi) and down and not replaced:
 			# No A while the turn plays out: on the party screen it picks the fainted member.
 			if n.frame - st["drawn"] < case.settle:

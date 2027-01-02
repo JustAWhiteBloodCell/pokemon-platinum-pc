@@ -683,4 +683,52 @@ void openingOfAPair() {
 	PT_CHECK(!apps::stepDoubleScreen(t, confirm, d, pacing) && t.beats.size() == 1);
 }
 
+// A move that sends its user out asks who comes in, for each battler; the first's pick is not the second's; B goes back to the moves.
+void passesInADouble() {
+	const apps::Pacing pacing;
+	sim::battle::Data d = data();
+	d.moves[1] = {.effect = std::to_underlying(sim::battle::Effect::HealingWish), .kind = 2, .pp = 10, .target = 0x10};
+	const sim::battle::BattleState single = battle(sim::battle::Kind::Trainer);
+	sim::battle::BattleState state;
+	state.kind = sim::battle::Kind::Trainer;
+	state.count = 4;
+	state.battlers = {single.battlers[0], single.battlers[1], single.battlers[0], single.battlers[1]};
+	for (const std::size_t b : {0u, 2u}) {
+		state.battlers[b].moves = {1, 0, 0, 0};
+		state.battlers[b].pp = {10, 0, 0, 0};
+	}
+	const auto open = [&](std::size_t members) {
+		apps::DoubleScreen s = apps::openDouble(state, d);
+		s.party.assign(members, single.battlers[0]);
+		s.out = {0, 1};
+		for (auto &looks : s.looks) {
+			looks.sendsBack[0] = true;
+		}
+		return s;
+	};
+	const auto step = [&](apps::DoubleScreen &s, std::initializer_list<Action> keys) { return apps::stepDoubleScreen(s, press(keys), d, pacing); };
+	const auto toMembers = [&](apps::DoubleScreen &s) {
+		for (int i = 0; i < 4 && s.menu != apps::BattleMenu::Members; ++i) {
+			(void)step(s, {i == 0 ? Action::Start : Action::Confirm});
+		}
+		return s.menu == apps::BattleMenu::Members && s.passing.has_value();
+	};
+	apps::DoubleScreen s = open(4);
+	PT_CHECK(toMembers(s) && s.member == 0);
+	PT_CHECK(!step(s, {Action::Confirm}) && s.menu == apps::BattleMenu::Members);  // itself
+	PT_CHECK(!step(s, {Action::Cancel}) && s.menu == apps::BattleMenu::Moves && !s.passing);
+	PT_CHECK(toMembers(s));
+	PT_CHECK(!step(s, {Action::Down}) && !step(s, {Action::Confirm}) && s.asking == 2 && s.chosen[0].passTo == 2);
+	PT_CHECK(toMembers(s) && s.member == 1);
+	(void)step(s, {Action::Left});
+	(void)step(s, {Action::Down});
+	PT_CHECK(s.member == 2 && !step(s, {Action::Confirm}) && s.menu == apps::BattleMenu::Members);  // the first's pick
+	(void)step(s, {Action::Right});
+	const auto both = step(s, {Action::Confirm});
+	PT_CHECK(both && (*both)[0].passTo == 2 && (*both)[1].passTo == 3 && !s.passing);
+	// With nobody left to come in, the move at once.
+	apps::DoubleScreen two = open(2);
+	PT_CHECK(!toMembers(two));
+}
+
 }  // namespace pt::battle_screen_test

@@ -286,4 +286,13 @@ void playComers(DoubleScreen &screen, const BattleState &after, const BattleText
 
 }  // namespace battle_parts
 
+void playDoubleReplace(DoubleScreen &screen, const sim::battle::BattleState &after, const BattleText &text, const Pacing &pacing) {
+	screen.comers.push_back(screen.shown.replacing & 3);
+	screen.sending.reset();
+	const std::array<sim::battle::Battler, 4> drawn = screen.shown.battlers;
+	screen.shown = after;
+	screen.shown.battlers = drawn;
+	battle_parts::playComers(screen, after, text, pacing);  // with both down the members show again after these
+}
+
 }  // namespace pt::apps

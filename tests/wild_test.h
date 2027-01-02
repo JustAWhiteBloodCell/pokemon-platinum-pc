@@ -41,6 +41,7 @@ void itemPockets();
 void playTime();
 void terrains();
 void doubles();
+void passedIn();
 void multis();
 void wildPair();
 void scripted();

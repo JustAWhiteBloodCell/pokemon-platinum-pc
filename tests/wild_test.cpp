@@ -782,6 +782,7 @@ int main() {
 	itemPockets();
 	moveSurvey();
 	doubles();
+	passedIn();
 	multis();
 	wildPair();
 	scripted();
