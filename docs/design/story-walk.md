@@ -395,11 +395,11 @@ gate gives on average for the same steps. The two should be about equal.
 A step that starts a script ends a way. If no way leads to the goal, the walk goes into the nearest script, as a player
 walks into a scene, and searches again: first one it has entered least often from its tile, then the nearest. The
 nearest alone went to and fro at Eterna Forest's entrance, where the companion joins and leaves. Before a script, and
-before a way round through other zones, it clears a rock or a tree away, if a member knows Rock Smash or Cut. Before a
-way round it also goes past a trainer who looks across the way. Each zone it sees behind an edge or a warp is
-remembered, so that it finds its way back from where a lost battle wakes it. A zone may have two parts that only a
-house or a cave joins, and the search knows it as one place. So on its way to a zone the walk leaves each zone at most
-3 times by one door or edge, and then looks for another way out.
+before a way round through other zones, it clears a rock or a tree away, if a member knows Rock Smash or Cut. A wild
+battle on the way to the rock is no try. Before a way round it also goes past a trainer who looks across the way. Each
+zone it sees behind an edge or a warp is remembered, so that it finds its way back from where a lost battle wakes it. A
+zone may have two parts that only a house or a cave joins, and the search knows it as one place. So on its way to a
+zone the walk leaves each zone at most 3 times by one door or edge, and then looks for another way out.
 
 A push moves the boulder and not the player, so the search does not find it: the list names each one.
 
@@ -417,11 +417,11 @@ only move that touches a Ghost are kept for one: seed 5 lost to the same Pokémo
 a player sees: the foe's level, HP bar, types and that it floats, not its stats, and no turn is tried on a copy first.
 If no move does anything to a foe, it aims at the other one, or a member that can comes in. Each choice against a
 trainer and in a double battle is in the log. Under a third of the party's HP a wild battle is run from, also one with
-two wild Pokémon beside a companion, and the walk goes to the nurse. In the Distortion World, at Sendoff Spring and in
-the League's rooms it goes on, as no way leads to a nurse; so it does where the list says `onward`. After a loss it
-trains two levels, to 100 at most, in the grass named last and heals. Both times it walks back to the zone it was in
-and plays the goal again. A new move takes the place of the weakest if it is better; moves the way needs (Cut, Rock
-Smash and so on) are kept.
+two wild Pokémon beside a companion, and the walk goes to the nurse; where a run is barred, as under Mean Look, it
+fights on. In the Distortion World, at Sendoff Spring and in the League's rooms it goes on, as no way leads to a nurse;
+so it does where the list says `onward`. After a loss it trains two levels, to 100 at most, in the grass named last and
+heals. Both times it walks back to the zone it was in and plays the goal again. A new move takes the place of the
+weakest if it is better; moves the way needs (Cut, Rock Smash and so on) are kept.
 
 `--training 1` tries before each goal whether a battle lost on its way could be made good. It puts the player where that
 loss would wake them, by the game's own rule, and goes to that grass, to the nurse, and back to the zone or to the

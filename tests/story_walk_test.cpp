@@ -574,6 +574,57 @@ void runsFromTwo(const rom::Image &image) {
 	PT_CHECK(walk->game().wild().last == sim::wild::Outcome::Ran && walk->passedOver().empty());
 }
 
+// A weak party that a wild Pokémon holds cannot run, and fights on instead of asking for ever.
+void fightsWhereItCannotRun(const rom::Image &image) {
+	constexpr std::uint16_t kRoute201 = 342;
+	constexpr int kMostFrames = 6000, kThere = 32;  // frames one way before it turns
+	sim::battle::Battler lead;
+	lead.species = 387;
+	lead.level = 6;
+	lead.attack = lead.defence = lead.spAttack = lead.spDefence = 13;
+	lead.speed = 40;
+	lead.maxHp = 23;
+	lead.hp = 5;
+	lead.moves = {33, 110, 0, 0};
+	lead.pp = {35, 40, 0, 0};
+	apps::PlayOptions options;
+	options.rules = PT_SOURCE_DIR "/scripts/field";
+	options.zone = kRoute201;
+	options.at = std::array<std::int32_t, 2>{116, 854};
+	options.party = {lead};
+	const auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		return;
+	}
+	for (int k = 0; k < kMostFrames && !(*game)->battle(); ++k) {
+		PT_CHECK((*game)->step({.dx = static_cast<std::int8_t>(k / kThere % 2 == 0 ? 1 : -1)}, false, false).has_value());
+	}
+	PT_CHECK((*game)->battle().has_value());
+	if (!(*game)->battle()) {
+		return;
+	}
+	// The same state, the lead under Mean Look.
+	sim::wild::State held = (*game)->wild();
+	const auto before = sim::wild::save(held);
+	held.battle->battlers[0].condition |= sim::battle::kHeld;
+	const auto after = sim::wild::save(held);
+	auto bytes = (*game)->save();
+	const auto at = std::ranges::search(bytes, before);
+	PT_CHECK(!at.empty() && before.size() == after.size());
+	if (at.empty() || before.size() != after.size()) {
+		return;
+	}
+	std::ranges::copy(after, at.begin());
+	PT_CHECK((*game)->load(bytes).has_value());
+	const auto walk = walkFrom(image, **game);
+	if (!walk) {
+		return;
+	}
+	PT_CHECK(walk->step(sim::Facing::Right).has_value());
+	PT_CHECK(!walk->game().battle() && walk->tally().ran == 0 && walk->passedOver().empty());
+}
+
 // A push of a bag in the Veilstone Gym ends with the bag at rest and the player where it stood.
 void waitsForTheBag(const rom::Image &image) {
 	constexpr std::uint16_t kGym = 133;
@@ -655,6 +706,7 @@ void playsFirstStretch(const char *rom) {
 	wakesAtHome(*image);
 	hatchesOnTheWay(*image);
 	runsFromTwo(*image);
+	fightsWhereItCannotRun(*image);
 	cutsBeforeItGoesRound(*image);
 	ridesBackDown(*image);
 	pushesBothWays(*image);

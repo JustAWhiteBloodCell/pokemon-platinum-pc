@@ -316,8 +316,18 @@ StoryWalk::Ended StoryWalk::settle() {
 		}
 	}
 	const script::ScriptState &s = game_->scripts();
-	return std::unexpected(Error{std::format("script {} still runs after {} frames, screen {}", s.number, kSettleFrames,
-											 s.screen ? static_cast<int>(*s.screen) : -1)});
+	std::string battle;
+	if (game_->battle()) {
+		battle = std::format(", a battle in turn {}", game_->battle()->turns);
+		for (const auto &b : game_->battle()->battlers) {
+			battle += std::format(", species {} level {} HP {}/{} moves", b.species, b.level, b.hp, b.maxHp);
+			for (std::size_t slot = 0; slot < b.moves.size(); ++slot) {
+				battle += std::format(" {}:{}", b.moves[slot], b.pp[slot]);
+			}
+		}
+	}
+	return std::unexpected(Error{std::format("script {} still runs after {} frames, screen {}{}", s.number, kSettleFrames,
+											 s.screen ? static_cast<int>(*s.screen) : -1, battle)});
 }
 
 Result<bool> StoryWalk::tap() {

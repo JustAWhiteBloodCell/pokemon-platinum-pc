@@ -289,10 +289,10 @@ StoryWalk::Ended StoryWalk::tryAnother(const Found &found, const std::string &wh
 	const std::uint16_t zone = game_->state().zone;
 	for (const auto &[person, way] : found.barriers) {
 		if (int &tries = hit_[{zone, person}]; tries < kClearTries) {
-			++tries;
-			if (const auto went = follow(way); !went || *went != WalkEnd::Done) {
-				return went;
+			if (const auto went = follow(way); !went || *went != WalkEnd::Done || !followed_) {
+				return went;  // a wild battle on the way is no try: the next search comes back to it
 			}
+			++tries;
 			const auto started = tap();
 			return started ? settle() : std::unexpected(started.error());
 		}

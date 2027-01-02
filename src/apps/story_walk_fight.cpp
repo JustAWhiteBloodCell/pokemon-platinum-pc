@@ -183,15 +183,18 @@ Result<void> StoryWalk::fight() {
 	std::string why = "no choice";
 	for (std::size_t k = 0; k < choices.size(); ++k) {
 		const std::string told = wild.trainer != 0 ? toldTurn(choices[k]) : std::string();
+		const std::uint32_t turnsBefore = wild.battle->turns;
 		auto turn = game_->choose(choices[k]);
-		if (turn) {
+		// Held by Mean Look or a trapping ability, a run takes no turn, and the same choice would be asked for ever.
+		const bool barred = choices[k].kind == sim::wild::Choice::Kind::Run && wild.battle && wild.battle->turns == turnsBefore;
+		if (turn && !barred) {
 			if (!told.empty()) {
 				say(told);
 			}
 			return {};
 		}
 		if (k == 0) {
-			why = turn.error().message;
+			why = turn ? "the run is barred" : turn.error().message;
 		}
 	}
 	note("battle left: " + why);
