@@ -84,6 +84,7 @@ constexpr std::array kOrders{
 	Order{"medicine", 1, 1, [](StoryWalk &w, const Numbers &n) { w.setMedicine(word(n[0])); return StoryWalk::Ended(WalkEnd::Done); }, true},
 	Order{"mend", 0, 0, [](StoryWalk &w, const Numbers &) { return w.mend(); }},
 	Order{"catch", 2, 5, caught},
+	Order{"onward", 0, 0, [](StoryWalk &w, const Numbers &) { w.setOnward(true); return StoryWalk::Ended(WalkEnd::Done); }},
 	Order{"ride", 0, 0, [](StoryWalk &w, const Numbers &) { return w.ride(); }},
 	Order{"nurse", 4, 4, [](StoryWalk &w, const Numbers &n) { w.setNurse(spot(n)); return StoryWalk::Ended(WalkEnd::Done); }, true},
 	Order{"grass", 4, 4, [](StoryWalk &w, const Numbers &n) { w.setGrass(spot(n)); return StoryWalk::Ended(WalkEnd::Done); }, true},
@@ -172,6 +173,7 @@ Result<void> play(StoryWalk &walk, const StoryGoal &goal) {
 	bool lost = false;
 	const std::uint16_t begun = walk.game().state().zone;
 	std::optional<std::uint16_t> back;
+	walk.setOnward(false);
 	while (tries < kGoalTries && trips < kNurseTrips) {
 		WalkEnd end = WalkEnd::Done;
 		std::uint16_t zone = begun;
@@ -186,7 +188,7 @@ Result<void> play(StoryWalk &walk, const StoryGoal &goal) {
 			if (end != WalkEnd::Done) {
 				break;
 			}
-			if (order.again && !lost) {
+			if (order.when == (lost ? StoryWhen::First : StoryWhen::Again)) {
 				continue;
 			}
 			zone = walk.game().state().zone;
@@ -214,8 +216,10 @@ Result<void> play(StoryWalk &walk, const StoryGoal &goal) {
 		}
 		++tries;
 		lost = lost || end == WalkEnd::Lost;
-		// The League is taken from its first room again.
-		back = end == WalkEnd::Lost && !StoryWalk::inLeague(zone) ? std::optional(zone) : std::nullopt;
+		walk.setOnward(false);
+		// The League is taken from its first room again, and a place the goal only leads out of is left.
+		const bool left = std::ranges::contains(goal.orders, StoryWhen::First, &StoryWord::when);
+		back = end == WalkEnd::Lost && !StoryWalk::inLeague(zone) && !left ? std::optional(zone) : std::nullopt;
 		if (end == WalkEnd::Lost && walk.hasGrass() && !walk.game().wild().party.empty()) {
 			const auto level = byte(walk.game().wild().party.front().level + kLevelsAfterLoss);
 			if (const auto trained = walk.train(level); !trained) {
@@ -277,17 +281,18 @@ Result<std::vector<StoryGoal>> readStoryGoals(std::string_view text) {
 				if (!numbers) {
 					return refuse(std::format("{} takes {} numbers", words[k], kConditions.at(*kind).numbers));
 				}
-				goal.until.push_back({*kind, std::move(*numbers), false});
+				goal.until.push_back({*kind, std::move(*numbers)});
 				k = last;
 			}
 			goals.push_back(std::move(goal));
 			continue;
 		}
-		const bool again = words[0] == "again";
-		if (again) {
+		const StoryWhen when = words[0] == "again" ? StoryWhen::Again : words[0] == "first" ? StoryWhen::First : StoryWhen::Always;
+		if (when != StoryWhen::Always) {
+			const std::string_view word = words[0];
 			words.erase(words.begin());
 			if (words.empty()) {
-				return refuse("again wants an order");
+				return refuse(std::format("{} wants an order", word));
 			}
 		}
 		const auto kind = kindOf(kOrders, words[0]);
@@ -303,7 +308,7 @@ Result<std::vector<StoryGoal>> readStoryGoals(std::string_view text) {
 		if (!numbers || !wayRight(order.name, *numbers)) {
 			return refuse(std::format("{} takes {} to {} numbers, a way as u, d, l or r", order.name, order.least, order.most));
 		}
-		goals.back().orders.push_back({*kind, std::move(*numbers), again});
+		goals.back().orders.push_back({*kind, std::move(*numbers), when});
 	}
 	if (goals.empty()) {
 		return std::unexpected(Error{"goal list: no goal"});

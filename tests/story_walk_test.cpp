@@ -43,9 +43,12 @@ void reads() {
 	PT_CHECK(first.until[0].numbers == std::vector<std::int32_t>{16});
 	PT_CHECK((first.orders[0].numbers == std::vector<std::int32_t>{4, 5, 0}));
 	PT_CHECK(goals->back().until.empty() && goals->back().orders.size() == 1);
-	PT_CHECK(!goals->back().orders[0].again);
+	PT_CHECK(goals->back().orders[0].when == apps::StoryWhen::Always);
 	const auto back = apps::readStoryGoals("stretch\ngoal\n\tagain to 7\n\tto 8");
-	PT_CHECK(back && back->front().orders[0].again && !back->front().orders[1].again);
+	PT_CHECK(back && back->front().orders[0].when == apps::StoryWhen::Again && back->front().orders[1].when == apps::StoryWhen::Always);
+	const auto out = apps::readStoryGoals("stretch\ngoal\n\tfirst to 7\n\tonward");
+	PT_CHECK(out && out->front().orders[0].when == apps::StoryWhen::First && out->front().orders[1].when == apps::StoryWhen::Always);
+	PT_CHECK(!apps::readStoryGoals("stretch\ngoal\n\tfirst"));
 	PT_CHECK(!apps::readStoryGoals("stretch\ngoal\n\tagain"));
 	PT_CHECK(!apps::readStoryGoals("stretch\ngoal\n\tagain again to 7"));
 }
@@ -263,6 +266,28 @@ void mends(const rom::Image &image) {
 	walk->setMedicine(kPotion);
 	PT_CHECK(walk->mend().has_value() && held() == kHeld - kUsed && walk->game().wild().party.front().hp == kMaxHp);
 	PT_CHECK(walk->mend().has_value() && held() == kHeld - kUsed);
+}
+
+// Weak, the walk asks for the nurse, but not where the list says that no way leads to one.
+void goesOnWeak(const rom::Image &image) {
+	constexpr std::uint16_t kHp = 10, kMaxHp = 65;
+	apps::PlayOptions options;
+	options.rules = PT_SOURCE_DIR "/scripts/field";
+	options.zone = 342;  // Route 201
+	options.at = std::array<std::int32_t, 2>{116, 854};
+	options.party = {{.species = 387, .level = 20, .hp = kHp, .maxHp = kMaxHp, .moves = {33, 0, 0, 0}, .pp = {35, 0, 0, 0}}};
+	const auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	const auto walk = game ? walkFrom(image, **game) : nullptr;
+	if (!walk) {
+		return;
+	}
+	walk->setNurse({options.zone, 116, 854, sim::Facing::Up});
+	PT_CHECK(walk->wait(1) == apps::WalkEnd::Weak);
+	walk->setOnward(true);
+	PT_CHECK(walk->wait(1) == apps::WalkEnd::Done);
+	walk->setOnward(false);
+	PT_CHECK(walk->wait(1) == apps::WalkEnd::Weak);
 }
 
 // Between a tree to the north and the way round to the south, both on the way to Hearthome City's gate, the walk cuts the
@@ -563,6 +588,7 @@ void playsFirstStretch(const char *rom) {
 	trainsToTheTop(*image);
 	buysAndCatches(*image);
 	mends(*image);
+	goesOnWeak(*image);
 	waitsForTheBag(*image);
 	apps::StoryWalkOptions options;
 	options.rules = PT_SOURCE_DIR "/scripts/field";

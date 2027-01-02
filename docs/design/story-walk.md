@@ -77,7 +77,10 @@ the next goal, on the way to Hearthome City. Seeds 1, 3 and 5 stopped in Pastori
 signboard, and play took the closed board for one on the screen, so the clerk's message stayed after the mart. Seeds 2
 and 4 came weak to Route 213's east side and knew no way to their nurse, who is behind the hotel. The second is the
 list's fault; the first is play's, mended in dbaa8987. Play passed over three rules, one each on seeds 2, 3 and 4: a
-faint from Bide in a double battle, Skull Bash called by Metronome, and Beat Up in a double battle.
+faint from Bide in a double battle, Skull Bash called by Metronome, and Beat Up in a double battle. Tried again from
+the saves before their stops, all five went on to the Hall of Fame after more repairs of the list: the way back to
+Cyrus after a loss to him, the way out of Sendoff Spring after one there, two rocks in Victory Road, and `onward` where
+no way leads back to a nurse.
 
 The parts, each seed's own:
 
@@ -267,23 +270,24 @@ Seed 5 seven before its repair, six of them to the Champion, and none after it. 
 its hall. For the League the walk buys up to 30 Hyper Potions before the rival and before each try, and uses them
 between the rooms and in the battles: seed 3, in a trial without them, lost in the third room.
 
-**What the list tells the walk.** It finds its way through a zone itself. The list adds what a player reads off the town
-map or a sign: that a town has a Pokémon Center, which route joins two towns, that the Cycling Road's guards let no one
-through on foot, and that the guards' house at its south end joins the road's two parts. For Route 213 it adds that the
-hotel's front building joins its two parts, that a house leads from it to Pastoria City, and where its grass is. For
-Route 210 it adds the way round by Route 212, and names the steps past the plank and up to the last trainer. For Route
-218 it names where to Surf from, and for Canalave City's gym the order of the lifts. It names the long way from Canalave
-City back east, by Eterna City, Hearthome City, Solaceon Town and Veilstone City: Route 207's slope takes the Bicycle at
-full speed, which the walk does not do. Route 212 was not tried again after one trial that did not get through; it was
-on the Bicycle, before 8d51be98. For Mt. Coronet it names each push of a boulder. Over the ice of Snowpoint City's gym
-it names the presses that were measured in the game ([ice and snow](../re/ice-and-snow.md#gym-walk)), since the search
-does not count which snowballs are broken. In Team Galactic's headquarters it names the stairs, the pads and where the
-key lies: some floors have parts that no way on that floor joins, and the search knows a floor as one place. For the
-climb of Mt. Coronet it names the cliffs, the pool to Surf over, the doors and two boulders. Through the Distortion
-World it names every step, as `pt_walk_distortion` finds them: the walls, lifts and boulders there are no ways the
-search knows. It names Sendoff Spring's lake and cliff, the visit to the professor that opens the road to Sunyshore
-City, and, for the gym there, the buttons that turn its walkways. In Victory Road it names the way in stages, as one
-search does not see the whole floor, with seven pushes, two cliffs, a lake and a waterfall.
+**What the list tells the walk.** It finds its way through a zone itself. The list adds what a player reads off the
+town map or a sign: that a town has a Pokémon Center, which route joins two towns, that the Cycling Road's guards let
+no one through on foot, and that the guards' house at its south end joins the road's two parts. For Route 213 it adds
+that the hotel's front building joins its two parts, that a house leads from it to Pastoria City, and where its grass
+is. For Route 210 it adds the way round by Route 212, and names the steps past the plank and up to the last trainer.
+For Route 218 it names where to Surf from, and for Canalave City's gym the order of the lifts. It names the long way
+from Canalave City back east, by Eterna City, Hearthome City, Solaceon Town and Veilstone City: Route 207's slope takes
+the Bicycle at full speed, which the walk does not do. Route 212 was not tried again after one trial that did not get
+through; it was on the Bicycle, before 8d51be98. For Mt. Coronet it names each push of a boulder. Over the ice of
+Snowpoint City's gym it names the presses that were measured in the game ([ice and
+snow](../re/ice-and-snow.md#gym-walk)), since the search does not count which snowballs are broken. In Team Galactic's
+headquarters it names the stairs, the pads and where the key lies: some floors have parts that no way on that floor
+joins, and the search knows a floor as one place. For the climb of Mt. Coronet it names the cliffs, the pool to Surf
+over, the doors and two boulders. Through the Distortion World it names every step, as `pt_walk_distortion` finds them:
+the walls, lifts and boulders there are no ways the search knows. It names Sendoff Spring's lake and cliff, the visit
+to the professor that opens the road to Sunyshore City, and, for the gym there, the buttons that turn its walkways. In
+Victory Road it names the way in stages, as one search does not see the whole floor, with seven pushes, two rocks to
+break, two cliffs, a lake and a waterfall.
 
 **What these runs lack against the game.** A wild battle beside a companion, as in Eterna Forest, was a single battle in
 stretch 10; the game has two wild Pokémon there and the companion beside the player. The engine has it since d6fb6d08.
@@ -341,7 +345,7 @@ message's keys), a wandering person's first wait, the walked steps' variable and
 
 `pt_play --new-game --state FILE --picture OUT.ppm` draws a state that `--keep` left.
 
-`--keep` leaves three files a goal:
+`--keep` leaves three files a goal, and `stopped.*` where the walk stops:
 
 - `.state`: the whole game, but a later engine with another state format cannot read it;
 - `.sav`: the game's own battery save, whose format stays, so `--save FILE.sav --goal K` goes on from it on any engine,
@@ -378,19 +382,20 @@ On the Bicycle the walk goes from tile to tile without letting the pad go. Cycli
 ## Battles
 
 The move with the highest power × accuracy × same-type bonus × type chart × the user's attack, from the first able
-member. Against a wild foe 20 or more levels below, it is the move with the most PP left among those it does not resist,
-then among those that do something: always the strongest left seed 1's leader with no PP for the one move that could
-touch a Ghost. Against a trainer's, as six may come in a row, it is the one that needs the fewest turns, by the species'
-base defence and the foe's HP bar, then the one with the most PP left: seed 3 lost to Cyrus at level 83 with Cut, and to
-the Champion with no Earthquake left for the one Pokémon that nothing else touches. The last 5 PP of the only move that
-touches a Ghost are kept for one: seed 5 lost to the same Pokémon with no Leaf Storm left. It uses what a player sees:
-the foe's level, HP bar, types and that it floats, not its stats, and no turn is tried on a copy first. If no move does
-anything to a foe, it aims at the other one, or a member that can comes in. Each choice against a trainer and in a
-double battle is in the log. Under a third of the party's HP a wild battle is run from, also one with two wild Pokémon
-beside a companion, and the walk goes to the nurse. In the Distortion World, at Sendoff Spring and in the League's rooms
-it goes on, as no way leads to a nurse. After a loss it trains two levels, to 100 at most, in the grass named last and
-heals. Both times it walks back to the zone it was in and plays the goal again. A new move takes the place of the
-weakest if it is better; moves the way needs (Cut, Rock Smash and so on) are kept.
+member. Against a wild foe 20 or more levels below, it is the move with the most PP left among those it does not
+resist, then among those that do something: always the strongest left seed 1's leader with no PP for the one move that
+could touch a Ghost. Against a trainer's, as six may come in a row, it is the one that needs the fewest turns, by the
+species' base defence and the foe's HP bar, then the one with the most PP left: seed 3 lost to Cyrus at level 83 with
+Cut, and to the Champion with no Earthquake left for the one Pokémon that nothing else touches. The last 5 PP of the
+only move that touches a Ghost are kept for one: seed 5 lost to the same Pokémon with no Leaf Storm left. It uses what
+a player sees: the foe's level, HP bar, types and that it floats, not its stats, and no turn is tried on a copy first.
+If no move does anything to a foe, it aims at the other one, or a member that can comes in. Each choice against a
+trainer and in a double battle is in the log. Under a third of the party's HP a wild battle is run from, also one with
+two wild Pokémon beside a companion, and the walk goes to the nurse. In the Distortion World, at Sendoff Spring and in
+the League's rooms it goes on, as no way leads to a nurse; so it does where the list says `onward`. After a loss it
+trains two levels, to 100 at most, in the grass named last and heals. Both times it walks back to the zone it was in
+and plays the goal again. A new move takes the place of the weakest if it is better; moves the way needs (Cut, Rock
+Smash and so on) are kept.
 
 `--training 1` tries before each goal whether a battle lost on its way could be made good. It puts the player where that
 loss would wake them, by the game's own rule, and goes to that grass, to the nurse, and back to the zone or to the
@@ -408,9 +413,11 @@ goal's first one. Then the game and the ways known are put back. What it cannot 
 | `at X Z [WAY]` | goes to the tile, then a step `u`, `d`, `l` or `r` |
 | `go WAY STEPS [WAY STEPS ...]` | that many steps each way, with A before a person or a boulder and no search: for the Distortion World's walls, lifts and boulders |
 | `again ORDER` | the order, but only once a battle of this goal was lost: the way back to where the goal began |
+| `first ORDER` | the order, but only until a battle of this goal is lost: the way out of a place the loss takes the player from |
 | `press`, `talk PERSON`, `wait FRAMES` | A; to a person and A; stands |
 | `heal`, `train LEVEL` | to the nurse; in the grass until the leader has the level |
 | `nurse ZONE X Z WAY`, `grass ZONE X Z WAY` | where these are from now on |
+| `onward` | no trip to the nurse for the rest of this goal, or until a battle is lost: no way leads back to one |
 | `untrained` | no training after a lost battle from now on: no way leads back to the grass |
 | `teach ITEM MEMBER SLOT` | a TM or HM from the bag |
 | `buy ITEM COUNT` | the next mart sells the walk the item, until the bag has so many or the money ends; `at` and `press` go to the clerk |

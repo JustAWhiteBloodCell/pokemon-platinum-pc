@@ -368,10 +368,14 @@ goal var 0x407C 6
 	to 336
 	talk 5
 goal  # Route 210 lies up a slope from Route 215: round by Route 212, Hearthome City and Solaceon Town
+	nurse 134 8 6 u  # Pastoria City's is behind the hotel
+	grass 380 729 667 u
 	to 373
 	to 376
 	at 8 11 d
 	to 374
+	nurse 123 8 6 u
+	grass 373 652 820 u
 	to 120
 	heal
 	to 120
@@ -863,6 +867,7 @@ goal var 0x4098 3  # in one: no way back to a nurse, and a lost battle starts fr
 	push 210 213 36 17 l  # the boulder in the gap
 	push 210 213 35 17 l
 	heal
+	onward
 	to 354
 	to 207
 	at 6 5 r  # Surf over the pool
@@ -924,6 +929,7 @@ goal var 0x4055 7  # the boulders of 579 into the holes of 580
 	go r 13 d 1 r 1 d 1 r 1 d 6  # to zone 580 at 29 41
 goal var 0x4055 10  # Cyrus
 	again heal
+	again onward
 	again to 354
 	again to 207
 	again at 6 5 r  # Surf over the pool
@@ -963,12 +969,13 @@ goal var 0x4055 10  # Cyrus
 	again go u 9 l 3 u 7 r 7 d 1 r 8 d 2 r 2 d 2 l 2 u 7 l 2 u 2 r 4  # to zone 576 at 18 10
 	again go d 14 r 7 u 14 r 8 d 7 r 3 d 2 r 4 d 1 r 3 u 2  # to zone 579 at 39 9
 	again go d 2 l 2 u 4 l 4 d 5 r 2 d 5 r 3 d 5 l 2 d 4  # to zone 580 at 31 29
-	again go d 4 l 2 d 11  # to zone 581 at 11 54
+	again go d 4 l 3 u 2 l 12 d 10 r 15  # to the lift; the straight way down is shut until Cyrus is beaten
 	go d 5  # to zone 581 at 11 54
 	go u 8  # to zone 581 at 11 44
 	go u 1  # to zone 581 at 15 36
 goal var 0x4055 14  # Giratina, won, caught or run from
 	again heal
+	again onward
 	again to 354
 	again to 207
 	again at 6 5 r  # Surf over the pool
@@ -1031,14 +1038,14 @@ goal zone 267  # the way out stands in its place
 	press
 
 stretch  # Route 222, Sunyshore City and its gym
-goal zone 341  # out of Sendoff Spring, over its lake
+goal  # out of Sendoff Spring, over its lake; a battle lost there leads out of it too
 	way 341 380 736 707 l  # its path comes out on Route 214
-	at 32 18 d
-	press
-	go d 12 l 2 d 6
-	at 32 40 d  # down the cliff
-	press
-	to 341
+	first at 32 18 d
+	first press
+	first go d 12 l 2 d 6
+	first at 32 40 d  # down the cliff
+	first press
+	first to 341
 goal
 	nurse 134 8 6 u
 	heal
@@ -1166,12 +1173,17 @@ goal  # Victory Road, by its two lower floors
 	go d 2 l 2 d 2  # a push moves the boulder, the next step the player
 	at 5 31
 	go d 2
+	at 5 35 u  # rocks named, as the search sees no way behind one
+	press
 	at 5 34
 	go u 2
+	at 9 35 d
+	press
 	at 22 37
 	go r 2
 	at 22 26
 	to 244
+	onward
 	at 22 48 d  # down a cliff
 	press
 	at 17 53
@@ -1193,6 +1205,7 @@ goal  # Victory Road, by its two lower floors
 	to 172
 stretch  # the Pokémon League: the rival, the Elite Four, the Champion, the Hall of Fame
 goal
+	onward
 	at 847 572 u  # over the pool and up its waterfall
 	press
 	at 847 570 u

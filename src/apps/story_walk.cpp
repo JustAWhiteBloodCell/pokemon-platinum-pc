@@ -26,7 +26,7 @@ constexpr int kUp = 2;                        // but up for the last of them: so
 constexpr int kSettleFrames = 60000;          // a scene's most
 constexpr int kStill = 4;                     // frames with nothing going on that end a scene
 constexpr int kTalkTries = 40;                // the person may walk off
-constexpr int kTrainSteps = 6000, kDrySteps = 400;  // steps in the grass in all, and without one battle
+constexpr int kTrainSteps = 30000, kDrySteps = 400;  // steps in the grass in all, and without one battle
 constexpr int kTrainingTries = 5;  // of the way to the grass, which a lost battle or a scene can break off
 constexpr std::uint32_t kWeakPart = 3;        // weak() with less than 1 of this many parts of the HP
 constexpr std::uint32_t kChanceSeed = 1;
@@ -304,7 +304,7 @@ StoryWalk::Ended StoryWalk::settle() {
 			const std::uint16_t zone = game_->state().zone;
 			const bool inside = zone >= sim::distortion::kFirstZone && zone <= sim::distortion::kLastZone;
 			const bool cutOff = inside || inLeague(zone) || zone == kSendoffSpring;
-			return weak() && !healing_ && nurse_ && !cutOff ? WalkEnd::Weak : WalkEnd::Done;
+			return weak() && !healing_ && !onward_ && nurse_ && !cutOff ? WalkEnd::Weak : WalkEnd::Done;
 		}
 		const bool running = busy();
 		still = running ? 0 : still;

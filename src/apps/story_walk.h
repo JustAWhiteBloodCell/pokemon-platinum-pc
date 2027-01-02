@@ -105,6 +105,7 @@ public:
 	// The medicine the walk uses from now on: on its leader by mend(), until whole or none is left, and when the
 	// leader is weak in a trainer's battle.
 	void setMedicine(std::uint16_t item) { medicine_ = item; }
+	void setOnward(bool onward) { onward_ = onward; }  // true: no trip to the nurse, however weak the party
 	[[nodiscard]] Ended mend();
 	void setNurse(const WalkSpot &nurse) { nurse_ = nurse; }
 	void setGrass(const WalkSpot &grass) { grass_ = grass; }
@@ -220,6 +221,7 @@ private:
 	std::map<std::pair<std::uint16_t, std::uint16_t>, WalkSpot> exits_;  // setWay()'s, by the zones from and to
 	std::map<std::pair<std::uint16_t, std::uint16_t>, std::vector<WalkSpot>> pushes_;  // setPush()'s, the same
 	std::optional<std::array<std::uint16_t, 2>> wish_;  // an item and how many the bag is to have
+	bool onward_ = false;
 	std::uint16_t medicine_ = 0;            // none until setMedicine
 	std::uint16_t ball_ = 0;                // thrown at a wild one of prey_
 	std::vector<std::uint16_t> prey_;

@@ -4,7 +4,7 @@
 // usage: pt_walk_story ROM --seed N [--goals FILE] [--rules DIR] [--starter 0-2] [--until STRETCH] [--keep DIR]
 //                      [--from FILE --goal K] [--training 1]
 //   --goals  the list (default tools/story/goals.txt)
-//   --keep   write the state after each goal there: a state of the player's game, never for the repository
+//   --keep   write the state after each goal and at a stop there: a state of the player's game, never for the repository
 //   --from   go on from a kept state, before goal K; the report says so
 //   --training  1: after each goal try the way from the nurse to the grass, put the game back, and end at 1 if one failed
 // Ends at 0 when the list, or stretch STRETCH, is played to its end, else at 1.
@@ -99,6 +99,11 @@ int main(int argc, char **argv) {
 		};
 	}
 	const apps::StoryRunEnd end = apps::runStory(walk, *goals, run);
+	if (!end.stopped.empty() && !keep.empty()) {
+		if (const auto kept = walk.keep(keep + "/stopped.state"); !kept) {
+			std::printf("the stop's state is not kept: %s\n", kept.error().message.c_str());
+		}
+	}
 	const apps::WalkTally &t = walk.tally();
 	const auto &s = walk.game().state();
 	std::printf("seed %u%s: %zu of %zu goals, stretch %u played, zone %u at %d,%d, step %llu\n", options.seed,
@@ -116,7 +121,13 @@ int main(int argc, char **argv) {
 		std::printf("  zone %u: %s\n", p.zone, p.what.c_str());
 	}
 	if (!end.stopped.empty()) {
-		std::printf("STOPPED %s\n", end.stopped.c_str());
+		std::printf("  people there, as id:look at x,z:");
+		for (const auto &p : s.people) {
+			if (!p.hidden) {
+				std::printf(" %u:%u at %d,%d", p.id, p.look, p.x, p.z);
+			}
+		}
+		std::printf("\nSTOPPED %s\n", end.stopped.c_str());
 		return 1;
 	}
 	return trains ? 0 : 1;

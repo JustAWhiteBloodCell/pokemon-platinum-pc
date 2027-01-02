@@ -12,7 +12,7 @@
 //   --most   places tried before it gives up (default 60000)
 //   --seen   list the places of each milestone's search as it is left, and of the last at the end
 //   --route  the directions pressed from the start to the last place, a line a milestone: u, d, l and r, each with how
-//            many times in a row; A is pressed after each
+//            many times in a row; A is pressed after each. Also as each milestone is reached, for one it cannot leave
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -310,6 +310,9 @@ int main(int argc, char **argv) {
 				std::printf("pt_walk_distortion: after %zu places:\n", tried);
 				say("on to", p);
 				milestones.push_back({p, {g.save(), here.ways + name}});
+				if (tellRoute) {
+					std::printf("way there: %s\n", shortened(here.ways + name).c_str());
+				}
 				queue = {{g.save(), ""}};
 				seen = {p};
 				break;  // the other directions lead on from the place before, whose way is behind this milestone
