@@ -17,7 +17,7 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 
 | | |
 |---|---|
-| Drawn whole | 426 of the game's 467 moves; 356 of the 378 the story's trainers know, 4,502 of their 4,592 uses |
+| Drawn whole | 436 of the game's 467 moves; 366 of the 378 the story's trainers know, 4,560 of their 4,592 uses |
 | State | None in a save or in the battle's state: the screen makes the player as the move starts and drops it after its end |
 | Random numbers | The player's own, from a fixed start; never the battle's |
 | Battle scene OFF | No pictures, as no sounds |
@@ -56,7 +56,8 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 45 74 1 1, 45 74 1 0 | The background and the platforms go grey at once, and back. The grey is that of [Double Team's pairs](#double-teams-pairs), whole |
 | 45 17, 45 18, 45 35 | A double looms, the target darkens, a double grows ([below](#growing-and-looming-doubles)) |
 | 45 10, 45 30 | Both go round each other; the throw ([below](#submissions-and-vital-throws-ways)) |
-| 45 4, 5, 9, 13, 14, 15, 19, 47, 48 | Pecks, splashes, charges ([below](#poses)) |
+| 45 51 3 1 DOTS WHO | A Pokémon is DOTS to the side at once, at pass 4, and stays there; the script goes on after 6 (`confirmed`: ExtremeSpeed by the player) |
+| 45 4, 5, 9, 13, 14, 15, 19, 47, 48, 53 | Pecks, splashes, charges ([below](#poses)) |
 | 45 22 1 0 | Minimize's doubles ([below](#growing-and-looming-doubles)) |
 | 45 32 | Memento's doubles ([below](#growing-and-looming-doubles)) |
 | 45 59 WHO 0 | Shadow Punch's lunge ([below](#growing-and-looming-doubles)) |
@@ -66,7 +67,7 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 45 58 | Mimic's: nothing to see. A copy of the target shrinks to a fifth and sinks behind it (`confirmed`: the game's objects, and its pictures without it) |
 | 17 0 or 1, SPEED | The scroll of the move's background, right or down, is SPEED from the next pass on (`likely`: 69 beside the game) |
 | 82 WHO 0 4, 83 0, 81 4 0 | Make a double of the user (WHO 2) or the target (3), free it, hide it (`likely`); the task draws it, so nothing by themselves. Other operands are not drawn |
-| 73 to 77, 78, 80 | Flat pictures: loaded, shown, freed ([below](#flat-pictures)); eleven of 78's kinds. 79 loads one for a task, and only 45 49's is drawn. Not drawn: 78's other kinds and 72 |
+| 73 to 77, 78, 80 | Flat pictures: loaded, shown, freed ([below](#flat-pictures)); nineteen of 78's kinds. 79 loads one for a task, and only 45 49's is drawn. Not drawn: 78's other kinds and 72 |
 | 45 78, 56 to 60 | The opening's copies of the Pokémon: nothing to see |
 
 A branch on the battle (71) takes its first way, which is the player's Leer's; the foe's is not measured. 13 takes its second way for a two-turn move's strike, for Bide's and for Present's heal, and 64 goes by the side ([move-animations.md](../re/move-animations.md)).
@@ -404,7 +405,8 @@ start. A foe's goes the other way to the side (`guess`).
 |---|---|---|---|
 | 4 | Peck | The target | Turns by 910 of 65,536 at pass 3 and as much more at 4, back at 6 and 7, about the corner of its frame, 40 left of its middle and 40 under it |
 | 4, its longer form | Skull Bash | The user | Turns by 273 more a pass from 3 to 12, a pass held, and back to 23, about a point 64 under its middle; the strike does it again |
-| 5 | Strength | The user | Smaller by 3 in a hundred a pass from 3 to 12, 9 dots lower; 2 dots right every other two passes, and from 11 on; red by a sixteenth more a pass to 10 from 14, a pass held, and back, three times 23 passes apart; from 83 to 87 it swells to 1.2, 6 dots higher |
+| 5 | Strength | The user | Smaller by 3 in a hundred a pass from 3 to 12, its feet in place; 2 dots right every other two passes, and from 11 on; red by a sixteenth more a pass to 10 from 14, a pass held, and back, three times 23 passes apart; from 83 to 87 it swells to 1.2, 6 dots higher |
+| 53 | Spit Up | The user | As Strength, with no red, and it swells from 30 to 34; its own size from 36. The dots to the right are to the right for a foe too |
 | 9 | Drill Peck | The user | 11 dots back at 3, 4 and 5; from 7 to 14 turns by 455 a pass about the same corner; to its place at 19 and 20; upright by 910 a pass from 55 |
 | 13 | Growth, 353 | The user | White by a sixteenth more a pass, from 3 to 8, and back from 11; the size a pass later, 262, 268, 274, 281, 287, 293 of 256; twice, 16 passes each |
 | 14 | Meditate | The user | Its feet in place: from 4 to 11 half as wide again and half as high, from 14 to 21 through its own size to half as wide and half as high again, back from 24 to 31 |
@@ -442,11 +444,12 @@ frame, 106 by both sides). Files 58, 59 and 289 of `battle/graphic/pl_batt_bg.na
 
 Claws, eyes, a bone: cells of `wazaeffect/effectclact/` (tiles `wechar`, colours `wepltt`, cells `wecell`, sequences
 `wecellanm`), over the particles and under the HP boxes. `78 SLOT KIND TILES COLOURS CELLS SEQUENCES` and five or more
-words: 73 to 77 before it only load the same files. 31 moves have them. `confirmed` for these eleven kinds: the game's objects
+words: 73 to 77 before it only load the same files. 31 moves have them. `confirmed` for these nineteen kinds: the game's objects
 by frame, from the command on, with one move of each kind by both sides; `move_pictures_flat_test` holds the numbers.
 
 | Kind | Moves | What, in passes from the first picture | Script goes on after |
 |---|---|---|---|
+| 1 | String Shot | A band of threads 32 dots under the target's middle, in three places 4 dots apart that flicker from 8 on; from 44 all three stay, draw in to 0.6 of their width in 10 from 46, light out from 100 | 119 |
 | 4 | Metronome | A hand grows out of the user in 8, wags by 10 degrees a pass up to 40 three times in 30, and goes back in 8 | 60 |
 | 6 | Bonemerang | A bone from pass 8: ten steps over an arc to the target, ten back under another | 42 |
 | 7 | Glare, Scary Face | Eyes by the user, from half their size to 1.2 in 32; their light goes in 8. The user grows half as high again in 12, and back in 12 after one, about its picture's middle | 45 |
@@ -454,17 +457,24 @@ by frame, from the command on, with one move of each kind by both sides; `move_p
 | 9 | Lock-On | A sight from corner to corner of the target in 43, where it closes and blinks twice | 86 |
 | 10 | Taunt's second | A mark beside the target, 8 on one side and after 5 more 8 on the other, 1 to 1.4 of its size | 34 |
 | 11 | Mean Look | An eye over the target throbs four times, each smaller, in 51, then opens and fades from 112. From 82 on all but the eye goes to white in 8 and back in 8 | 124 |
+| 12 | Torment | Six bubbles about the user from 0, 19, 38, 49, 60 and 71; each opens in 6 and is seen 3 later; all burst from 82 on. At each of the six the user is flat, high and itself again in 8, its feet in place | 93 |
+| 13 | Baton Pass | A ball opens at the user's middle in 9; from 35 the user goes into it, an eighth smaller and a dot higher a pass, and is gone at 42. The ball shuts from 43 and leaves by 14 dots a pass from 88 | 100 |
+| 15 | Grudge | Six flames on a ring of 96 passes, 50 wide, with five waves 10 high; behind the user on its far half; light in 9, out from 40; they stand from 47 | 55 (`guess`) |
 | 18 | Fake Out | Two hands over the target: light in 8, a clap from 16 to 21, as the sequence has it, light out from 47 | 58 |
 | 19 | Taunt | A hand at (128, 80) whoever attacks; light in 14, out from 44 | 62 |
+| 20 | Helping Hand | Two hands: light in 13; they clap at 20, 27 and 34, each time from another place; they part from 36, light out from 40 | 59 |
+| 21 | Assist | Twelve paws, one after another from 3 to 20, each with a beat of 8; from 33 they go to the corners and the edges in 10 to 17 | 55 |
 | 22 | Metal Claw, Dragon Claw, Crush Claw | Two cuts over the target, the second 10 later; each is one picture twice, 32 dots apart | 41 |
 | 23 | Ingrain | Four roots about the user, begun at 3, 6, 11 and 18; light out from 108 | 125 |
+| 27 | Fissure | A crack behind the target, 16 dots over its middle, as the sequence has it, a count a pass | 117 (`guess`) |
+| 26 | Follow Me | A finger under the user's middle goes 41 dots right, and left, in 41, behind it from 10 to 30, and wags by 20 degrees about its foot | 75 |
 
 | | |
 |---|---|
 | First seen | 4 frames after the command, and then every pass of two frames |
 | The places | From (64, 112) for the player's Pokémon and (192, 48) for the foe's, whatever its height. In a double battle as far from each one's place (`guess`) |
-| A foe's | The same about the other Pokémon; kinds 4, 7, 10 and 23 have other offsets, and 4 and 19 a sequence of their own |
-| The sequence's count | One a pass for 19, 22 and 23, two for the others |
+| A foe's | The same about the other Pokémon; kinds 4, 7, 10 and 23 have other offsets, and 4, 19 and 26 a sequence of their own. 19, 20 and 21 have places on the screen, the same for both sides. Baton Pass's, Grudge's and Fissure's were not seen (`guess`) |
+| The sequence's count | One a pass for 19, 22, 23 and 13's second, two for the others |
 | Light | Of its own and of what it lies over, sixteenths, added: both whole for 7 and 9 |
 | Cost | Read as the move starts: 0.4 ms at most (one core, -O2), 704 KB at most (Taunt), held until the move ends |
 
@@ -521,8 +531,10 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | Supersonic, Metal Sound, Bullet Seed | The way, the rings and their growth, and the end of the whole trail at once | Which way the seeds bounce: random |
 | Charm | The tilt and the sway | Where the hearts rise: random; the first looks larger |
 | Roar, Whirlwind by both sides | The cry's wait, the stretch, the ring, the way off | Where the bolts start: random |
-| A foe's Shadow Punch | The lunge, its grey doubles, the dark | |
+| A foe's Shadow Punch | The lunge, its grey doubles, the dark; the fist, a see-through grey box with a dark outline, flat at the top and the sides, and its trail; the burst | |
 | Surf, Muddy Water by both sides | The wave, the water's edge, way and light, the target's tint | The splashes: random |
+| Assist, Helping Hand, String Shot, Follow Me, Torment, Spit Up by both sides | The places, steps, beats, light and ends, the user's stretch | Which way Spit Up's blobs fly: random |
+| Baton Pass, Grudge, Fissure, ExtremeSpeed by the player | The ball and the user's way into it; the ring of flames; the crack; the pushes | The sparks, the dust: random |
 | Meditate, Teleport, Strength, Minimize, Skull Bash's first turn | The poses, sizes, tints and doubles | Where Strength's bursts are: random |
 | Mud Bomb, Egg Bomb, Pin Missile, Present's harm, Crush Grip | The thing thrown, step by step, and the shake | The parts of the burst: random |
 | Spikes, Toxic Spikes, Stealth Rock | The arc to the foe's side, the pile, its colours | Which of the places each lands on: random |

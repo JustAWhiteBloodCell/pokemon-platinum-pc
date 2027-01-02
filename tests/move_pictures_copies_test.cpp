@@ -205,8 +205,10 @@ void poses() {
 	PT_CHECK(angles(PoseKind::Butts, {2, 3, 12, 13, 14, 22, 23}) == (std::vector<std::int32_t>{0, 272, 2729, 2729, 2456, 272, 0}) && poseAt(PoseKind::Butts, 9).lower == 64);
 	const auto red = [](std::int32_t pass) { return int{poseAt(PoseKind::Strains, pass).strength}; };
 	PT_CHECK(red(13) == 0 && red(14) == 1 && red(23) == 10 && red(24) == 10 && red(25) == 9 && red(34) == 0 && red(37) == 1 && red(83) == 0 && red(105) == 0);
-	PT_CHECK(poseAt(PoseKind::Strains, 3).at == (std::array{2, 1}) && poseAt(PoseKind::Strains, 5).at[0] == 0 && poseAt(PoseKind::Strains, 50).wide == 179);
+	PT_CHECK(poseAt(PoseKind::Strains, 3).at == (std::array{2, 0}) && poseAt(PoseKind::Strains, 3).onFoot && poseAt(PoseKind::Strains, 5).at[0] == 0 && poseAt(PoseKind::Strains, 50).wide == 179);
 	PT_CHECK(poseAt(PoseKind::Strains, 87).wide == 307 && poseAt(PoseKind::Strains, 89).wide == 256);
+	const auto squeezed = [](std::int32_t pass) { return poseAt(PoseKind::Squeezes, pass).wide; };
+	PT_CHECK(squeezed(2) == 256 && squeezed(3) == 248 && squeezed(12) == 179 && squeezed(29) == 179 && squeezed(30) == 204 && squeezed(35) == 307 && squeezed(36) == 256);
 
 	for (const std::int32_t from : {0, 22, 44}) {
 		PT_CHECK(poseAt(PoseKind::Splashes, from + 4) == (Pose{.at = {0, 4}, .wide = 266, .high = 245}));
@@ -369,6 +371,27 @@ void speeds() {
 	PT_CHECK(steps == (std::vector<std::int32_t>{22, -6}));
 }
 
+// ExtremeSpeed's push: the target is eight dots to its side at pass 4 and stays there, and two more add to it.
+void nudges() {
+	const std::vector<Step> script{{45, {51, 3, 1, 8, 264}}, {1, {}}, {45, {51, 3, 1, 8, 264}}, {1, {}}, {4, {}}};
+	PT_CHECK(MovePictures::whole(script) && !MovePictures::whole(std::vector<Step>{{45, {51, 3, 2, 8, 264}}, {4, {}}}));
+	for (const std::uint8_t user : {std::uint8_t{0}, std::uint8_t{1}}) {
+		apps::MoveUse use;
+		use.attacker = user;
+		use.target = static_cast<std::uint8_t>(1 - user);
+		MovePictures p(script, {}, use);
+		const int way = user == 0 ? -1 : 1;	 // toward the user
+		std::vector<std::int32_t> at;
+		for (int n = 0; n < 40; ++n) {
+			pass(p);
+			at.push_back(p.moved(use.target)[0] * way);
+			PT_CHECK(p.moved(user)[0] == 0);
+		}
+		const auto first = std::ranges::find(at, 8), second = std::ranges::find(at, 16);
+		PT_CHECK(at.front() == 0 && second - first == 6 && at.back() == 16);
+	}
+}
+
 void notWhole() {
 	for (const Step &known : {Step{45, {4, 6, 65535, 68265, 10, 1, 0, 64}}, Step{45, {4, 4, 65535, 68265, 10, 1}}, Step{45, {5, 4, 70, 120, 10, 5}},
 							  Step{45, {14, 0}}, Step{45, {15, 0}}}) {
@@ -399,6 +422,7 @@ int main() {
 	water();
 	magnitude();
 	speeds();
+	nudges();
 	notWhole();
 	return test::finish("move_pictures_copies_test");
 }

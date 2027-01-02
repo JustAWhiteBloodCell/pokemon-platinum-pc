@@ -32,7 +32,7 @@ constexpr std::array<std::uint32_t, 22> kPlayed{kTurnSpeed, kSetWord, kClearWord
 constexpr std::size_t kCounted = 2;	 // a task's words come after its kind and their count
 
 enum TaskKind : std::int32_t {
-	kPeck = 4, kStrain = 5, kSpreads = 7, kAfterImages = 8, kDrill = 9, kCircle = 10, kSwells = 11, kCall = 13, kBend = 14, kVanish = 15, kLooms = 17, kDarken = 18, kSplash = 19, kDwindle = 22, kFadesAway = 23, kQuake = 24, kTilt = 25, kFlail = 27, kMagnitude = 28, kGrowUser = 31, kMemento = 32, kBackground = 33,
+	kPeck = 4, kStrain = 5, kNudge = 51, kSqueeze = 53, kSpreads = 7, kAfterImages = 8, kDrill = 9, kCircle = 10, kSwells = 11, kCall = 13, kBend = 14, kVanish = 15, kLooms = 17, kDarken = 18, kSplash = 19, kDwindle = 22, kFadesAway = 23, kQuake = 24, kTilt = 25, kFlail = 27, kMagnitude = 28, kGrowUser = 31, kMemento = 32, kBackground = 33,
 	kThrow = 30, kTint = 34, kGrowDouble = 35, kShake = 36, kSlant = 37, kHide = 40, kShut = 41, kStretch = 42, kStartle = 43, kWater = 44, kMud = 45, kSway = 47, kCharge = 48, kWaveOfUser = 49, kBlink = 50, kPush = 52, kSlide = 57, kMimic = 58, kLunge = 59, kRing = 60, kDriveOff = 61, kPutBack = 62,
 	kTintCopy = 63, kLine = 65, kArc = 66, kShakeGround = 68, kWave = 76, kGrey = 74, kCopy = 75, kShine = 83, kOpening = 78,
 };
@@ -48,7 +48,7 @@ constexpr std::array<std::size_t, 1> kWaveNumbers{2};
 constexpr std::array<std::size_t, 3> kShortTintNumbers{3, 4, 6};	 // without a hold
 constexpr std::array<std::size_t, 4> kTintNumbers{3, 4, 6, 7}, kShakeNumbers{2, 3, 4, 5}, kPathNumbers{3, 4, 6, 7};
 // The first of a kind that is no longer than the command is taken.
-constexpr std::array<KnownTask, 54> kTasks{{{kQuake, 2, {}},
+constexpr std::array<KnownTask, 56> kTasks{{{kQuake, 2, {}},
 										   {kPeck, 5, {}},
 										   {kDrill, 2, {}},
 										   {kCall, 2, {}},
@@ -60,6 +60,8 @@ constexpr std::array<KnownTask, 54> kTasks{{{kQuake, 2, {}},
 										   {kLunge, 3, {}},
 										   {kDwindle, 3, {}},
 										   {kStrain, 2, {}},
+										   {kSqueeze, 7, {}},
+										   {kNudge, 5, {}},
 										   {kBend, 2, {}},
 										   {kVanish, 2, {}},
 										   {kMagnitude, 3, {}},
@@ -246,6 +248,8 @@ bool knownWords(std::span<const std::int32_t> o) {
 	case kDriveOff: return o.size() == 4 && o[3] >= 1 && o[3] <= kMostNumber;
 	case kPeck: return knownPeck(o);
 	case kStrain: return std::ranges::equal(o, std::array<std::int32_t, 6>{kStrain, 4, 70, 120, 10, 5});
+	case kNudge: return o[2] == 1;
+	case kSqueeze: return std::ranges::equal(o, std::array<std::int32_t, 7>{kSqueeze, 5, 70, 120, 10, 5, 15});
 	case kGrey: return o[2] == 0 || o[2] == 1;
 	case kCopy: return o.size() == 7 && (o[2] == 0 || o[2] == 1) && o[6] >= 0 && o[6] <= 3;
 	case kBlink: return o[2] >= 1 && o[2] <= kMostNumber && o[3] == 0;
@@ -417,6 +421,9 @@ void MovePictures::tick() {
 	doubles_.pass();
 	copies_.pass();
 	flat_.pass();
+	if (flat_.user().gone) {
+		hidden_[use_.attacker % kBattlers] = true;
+	}
 	water_.pass();
 	if (ended_) {
 		return;
@@ -550,6 +557,7 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 	case kPush:
 		tasks_.push_back(Slide{.passes = std::max(o[2], 1), .who = who(4), .x = o[3], .from = slid_, .bySide = true});
 		break;
+	case kNudge: tasks_.push_back(Nudging{.who = who(4), .x = o[3]}); break;
 	case kDriveOff: {
 		constexpr std::int32_t kPastTheEdge = 144;
 		tasks_.push_back(Slide{.passes = o[3], .who = who(2), .x = -kPastTheEdge, .from = slid_, .bySide = true, .inParts = true});
@@ -586,6 +594,7 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 		}
 		break;
 	case kStrain: pose(PoseKind::Strains, use_.attacker); break;
+	case kSqueeze: pose(PoseKind::Squeezes, use_.attacker); break;
 	case kBend: pose(PoseKind::Bends, use_.attacker); break;
 	case kVanish: pose(PoseKind::Vanishes, use_.attacker); break;
 	case kDrill: pose(PoseKind::Drills, use_.attacker); break;

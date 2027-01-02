@@ -5,6 +5,8 @@
 #include <cstdlib>
 #include <numbers>
 
+#include "apps/move_pictures_flat_signs.h"
+
 namespace pt::apps {
 
 namespace {
@@ -205,15 +207,15 @@ std::vector<FlatShown> claps(const FlatAim &aim, std::int32_t pass) {
 }
 
 // The user grows half as high again as the eyes open, and shrinks back; the steps are rounded as task 42's.
-std::uint32_t eyesUser(std::int32_t pass) {
+FlatUser eyesUser(std::int32_t pass) {
 	constexpr std::int32_t kGrows = 12, kHeld = 1, kHalf = kFullSize / 2, kParts = 4096;
 	constexpr std::int32_t kStep = (kHalf * kParts + kGrows / 2) / kGrows;
 	const std::int32_t step = pass + 1, back = step - kGrows - kHeld;
 	if (step <= 0 || back > kGrows) {
-		return kFullSize;
+		return {};
 	}
 	const std::int32_t parts = back <= 0 ? kFullSize * kParts + kStep * std::min(step, kGrows) : (kFullSize + kHalf) * kParts - kStep * back;
-	return static_cast<std::uint32_t>(parts / kParts);
+	return {.high = static_cast<std::uint32_t>(parts / kParts)};
 }
 
 // As the eye has closed and looks again, all else goes to white and back.
@@ -249,9 +251,9 @@ struct Handler {
 	std::int32_t over, waits;  // passes from the first picture to the last one's end; and from the command to the script's going on
 	std::vector<FlatShown> (*shown)(const FlatAim &, std::int32_t);
 	std::uint8_t (*flash)(std::int32_t) = nullptr;
-	std::uint32_t (*userHeight)(std::int32_t) = nullptr;
+	FlatUser (*user)(std::int32_t) = nullptr;
 };
-constexpr std::array<Handler, 12> kHandlers{{{FlatKind::Grows, kGrowOver, 60, grows},
+constexpr std::array<Handler, 20> kHandlers{{{FlatKind::Grows, kGrowOver, 60, grows},
 											 {FlatKind::Returns, kReturnOver, 42, returns},
 											 {FlatKind::Eyes, kEyesOver, 45, eyes, nullptr, eyesUser},
 											 {FlatKind::Searches, kSearchOver, 108, searches},
@@ -262,6 +264,14 @@ constexpr std::array<Handler, 12> kHandlers{{{FlatKind::Grows, kGrowOver, 60, gr
 											 {FlatKind::Beckons, kBeckonOver, 62, beckons},
 											 {FlatKind::Claws, kClawsOver, 41, claws},
 											 {FlatKind::Roots, kRootsOver, 125, roots},
+											 {FlatKind::Paws, kPawsOver, 55, pawsAt},
+											 {FlatKind::Hands, kHandsOver, 59, handsAt},
+											 {FlatKind::Ball, kBallOver, 100, ballAt, nullptr, ballsUserAt},
+											 {FlatKind::String, kStringOver, 119, stringAt},
+											 {FlatKind::Points, kPointsOver, 75, pointsAt},
+											 {FlatKind::Bubbles, kBubblesOver, 93, bubblesAt, nullptr, bubblesUserAt},
+											 {FlatKind::Flames, kFlamesOver, 55, flamesAt},
+											 {FlatKind::Crack, kCrackOver, 117, crackAt},
 											 {FlatKind::Wave, kWaveOver, 33, waves}}};
 const Handler &handlerOf(FlatKind kind) { return *std::ranges::find(kHandlers, kind, &Handler::kind); }
 
@@ -284,9 +294,9 @@ std::uint8_t flashAt(FlatKind kind, std::int32_t pass) {
 	return handler.flash != nullptr ? handler.flash(pass) : std::uint8_t{0};
 }
 
-std::uint32_t userHeightAt(FlatKind kind, std::int32_t pass) {
+FlatUser userAt(FlatKind kind, std::int32_t pass) {
 	const Handler &handler = handlerOf(kind);
-	return handler.userHeight != nullptr ? handler.userHeight(pass) : kFullSize;
+	return handler.user != nullptr ? handler.user(pass) : FlatUser{};
 }
 
 std::optional<std::size_t> cellAt(const formats::g2d::Animations &animations, std::size_t sequence, std::int32_t time) {

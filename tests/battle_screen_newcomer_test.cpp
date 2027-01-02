@@ -304,6 +304,10 @@ void roared() {
 	PT_CHECK(!apps::battle_parts::goneBy(d, turn.actions[0]));
 	apps::battle_parts::playDrivenOff(beats, d, turn.actions[1]);
 	PT_CHECK(beats.size() == 2 && beats.back().kind == Beat::Kind::Away && beats.back().side == 1 && beats.back().number != 0);
+	// Baton Pass's its user.
+	d.moves[kRoar].effect = std::to_underlying(sim::battle::Effect::BatonPass);
+	PT_CHECK(apps::battle_parts::goneBy(d, turn.actions[1]) == std::uint8_t{0});
+	d.moves[kRoar].effect = std::to_underlying(sim::battle::Effect::Roar);
 
 	apps::BattleScreen mine = opened(trainers());
 	turn.actions = {{.battler = 0, .move = kTackle, .hit = true, .damage = 4}, {.battler = 1, .target = 0, .move = kRoar, .hit = true}};

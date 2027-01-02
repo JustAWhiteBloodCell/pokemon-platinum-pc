@@ -39,7 +39,7 @@ std::vector<PokemonDouble> MovePictures::doubles() const {
 
 std::array<std::int32_t, 2> MovePictures::moved(std::size_t battler) const {
 	const auto of = [&](std::size_t axis) { return slid_[battler][axis] + shaken_[battler][axis] + ringed_[battler][axis] + doubles_.moved(battler)[axis]; };
-	return {of(0), of(1) + tilted_[battler]};
+	return {of(0), of(1) + tilted_[battler] - (battler == use_.attacker ? flat_.user().up : 0)};
 }
 
 bool MovePictures::pass(Tilting &t) {
@@ -90,6 +90,16 @@ bool MovePictures::pass(Blinking &t) {
 	return over;
 }
 
+// To the side at once, and it stays there.
+bool MovePictures::pass(Nudging &t) {
+	constexpr std::int32_t kMoves = 4, kPasses = 6;
+	++t.done;
+	for (std::uint8_t b = 0; t.done == kMoves && b < kBattlers; ++b) {
+		slid_[b][0] += (t.who >> b & 1) == 0 ? 0 : foes(b) ? -t.x : t.x;
+	}
+	return t.done >= kPasses;
+}
+
 bool MovePictures::pass(Ringing &t) {
 	const bool over = ++t.done > t.turns * t.passes;
 	for (std::size_t b = 0; b < kBattlers; ++b) {
@@ -121,10 +131,10 @@ bool MovePictures::pass(Darkening &t) {
 bool MovePictures::pass(Posing &t) {
 	const bool over = ++t.done >= posePasses(t.kind);
 	const Pose now = over ? Pose{} : poseAt(t.kind, t.done);
-	const std::int32_t way = foes(use_.attacker) ? -1 : 1;
+	const std::int32_t way = foes(use_.attacker) && !now.onFoot ? -1 : 1;
 	shaken_[t.battler] = {now.at[0] * way, now.at[1]};
 	stretched_[t.battler] = {now.wide, now.high};
-	aboutMiddle_[t.battler] = !over;
+	aboutMiddle_[t.battler] = !over && !now.onFoot;
 	turned_[t.battler] = {now.angle * way, now.about * way, now.lower};
 	if (poseTints(t.kind)) {
 		tints_[t.battler] = {now.colour, now.strength};

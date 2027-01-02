@@ -27,7 +27,8 @@ struct FlatArt {
 };
 
 enum class FlatKind : std::uint8_t {
-	Grows = 4, Returns = 6, Eyes = 7, Searches = 8, Aims = 9, Swells = 10, Stares = 11, Claps = 18, Beckons = 19, Claws = 22, Roots = 23,
+	String = 1, Grows = 4, Returns = 6, Eyes = 7, Searches = 8, Aims = 9, Swells = 10, Stares = 11, Bubbles = 12, Ball = 13, Flames = 15, Claps = 18, Beckons = 19,
+	Hands = 20, Paws = 21, Claws = 22, Roots = 23, Points = 26, Crack = 27,
 	Wave = 255	// task 49's, with the picture of a 79
 };
 [[nodiscard]] std::optional<FlatKind> flatKindOf(std::int32_t number);	// a 78's; none: not drawn
@@ -57,8 +58,15 @@ struct FlatShown {
 [[nodiscard]] std::vector<FlatShown> flatsAt(FlatKind kind, const FlatAim &aim, std::int32_t pass);
 // How white all but the flat pictures is at a pass, of 16.
 [[nodiscard]] std::uint8_t flashAt(FlatKind kind, std::int32_t pass);
-// How high the kind makes its user at a pass, of 256, about the middle of its picture.
-[[nodiscard]] std::uint32_t userHeightAt(FlatKind kind, std::int32_t pass);
+// What the kind makes of its user at a pass.
+struct FlatUser {
+	std::uint32_t wide = 256, high = 256;  // of 256, about the middle of its picture
+	bool onFoot = false;				   // or about its foot
+	std::int32_t up = 0;				   // dots
+	bool gone = false;					   // it stays so after the kind
+	bool operator==(const FlatUser &) const = default;
+};
+[[nodiscard]] FlatUser userAt(FlatKind kind, std::int32_t pass);
 // The cell a sequence shows at a time; none past the last, or where it has no frames.
 [[nodiscard]] std::optional<std::size_t> cellAt(const formats::g2d::Animations &animations, std::size_t sequence, std::int32_t time);
 
@@ -74,7 +82,7 @@ public:
 		FlatShown shown;
 	};
 	[[nodiscard]] std::vector<Picture> pictures() const;
-	[[nodiscard]] std::uint32_t userHeight() const { return kind_ ? userHeightAt(*kind_, pass_ - kLead) : 256; }
+	[[nodiscard]] FlatUser user() const { return kind_ ? userAt(*kind_, pass_ - kLead) : FlatUser{}; }
 	[[nodiscard]] std::uint8_t flash() const { return kind_ ? flashAt(*kind_, pass_ - kLead) : std::uint8_t{0}; }
 
 private:

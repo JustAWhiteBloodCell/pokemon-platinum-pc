@@ -121,31 +121,37 @@ Pose vanishesAt(std::int32_t pass) {
 	return out;
 }
 
-// Strength: smaller, and red three times over; then it swells.
-Pose strainsAt(std::int32_t pass) {
-	constexpr std::int32_t kFirst = 3, kShakes = 2, kShakesOver = 11, kDots = 2, kSwells = 83, kSwollen = 88;
+// Smaller, trembling; from `swells` on it swells, and is as it was but for the tremble's last dots.
+Pose squeezedAt(std::int32_t pass, std::int32_t swells) {
+	constexpr std::int32_t kFirst = 3, kShakes = 2, kShakesOver = 11, kDots = 2;
 	constexpr std::array<std::uint32_t, 11> kSizes{256, 248, 240, 232, 225, 217, 209, 202, 194, 186, 179};
-	constexpr std::array<std::int32_t, 11> kDown{0, 1, 2, 3, 4, 5, 6, 6, 7, 8, 9};
 	constexpr std::array<std::uint32_t, 5> kSwell{204, 230, 255, 281, 307};
-	constexpr std::array<std::int32_t, 5> kSwellDown{6, 3, 0, -3, -6};
-	constexpr std::int32_t kReddens = 14, kAround = 23, kTimes = 3, kMost = 10, kHeld = 11;
-	constexpr std::uint16_t kRed = 0x001F;
+	if (pass > swells + static_cast<std::int32_t>(kSwell.size())) {
+		return {.at = {kDots, 0}, .onFoot = true};
+	}
 	const auto step = static_cast<std::size_t>(std::clamp(pass - kFirst + 1, 0, static_cast<std::int32_t>(kSizes.size()) - 1));
-	Pose out{.at = {0, kDown[step]}, .wide = kSizes[step], .high = kSizes[step], .colour = kRed};
-	if (pass >= kSwells) {
-		const auto swell = std::min(static_cast<std::size_t>(pass - kSwells), kSwell.size() - 1);
-		out.at[1] = kSwellDown[swell];
-		out.wide = out.high = kSwell[swell];
-	}
-	if (pass > kSwollen) {
-		return {.at = {kDots, 0}, .colour = kRed};
-	}
-	out.at[0] = pass >= kFirst && (pass >= kShakesOver || (pass - kFirst) / kShakes % 2 == 0) ? kDots : 0;
+	const std::uint32_t size = pass >= swells ? kSwell[std::min(static_cast<std::size_t>(pass - swells), kSwell.size() - 1)] : kSizes[step];
+	const bool right = pass >= kFirst && (pass >= kShakesOver || (pass - kFirst) / kShakes % 2 == 0);
+	return {.at = {right ? kDots : 0, 0}, .wide = size, .high = size, .onFoot = true};
+}
+
+// Strength: the same, and red three times over before it swells.
+Pose strainsAt(std::int32_t pass) {
+	constexpr std::int32_t kSwells = 83, kReddens = 14, kAround = 23, kTimes = 3, kMost = 10, kHeld = 11;
+	constexpr std::uint16_t kRed = 0x001F;
+	Pose out = squeezedAt(pass, kSwells);
+	out.colour = kRed;
 	if (const std::int32_t since = pass - kReddens; since >= 0 && since < kTimes * kAround) {
 		const std::int32_t at = since % kAround;
 		out.strength = static_cast<std::uint8_t>(at < kHeld ? std::min(at + 1, kMost) : std::max(kMost - 1 - (at - kHeld), 0));
 	}
 	return out;
+}
+
+// Spit Up.
+Pose squeezesAt(std::int32_t pass) {
+	constexpr std::int32_t kSwells = 30;
+	return squeezedAt(pass, kSwells);
 }
 
 // Skull Bash: its head goes down about its foot by fifteen degrees, a pass held, and up.
@@ -169,6 +175,7 @@ Pose poseAt(PoseKind kind, std::int32_t pass) {
 	case PoseKind::Bends: return bendsAt(pass);
 	case PoseKind::Vanishes: return vanishesAt(pass);
 	case PoseKind::Strains: return strainsAt(pass);
+	case PoseKind::Squeezes: return squeezesAt(pass);
 	case PoseKind::Butts: return buttsAt(pass);
 	}
 	return {};
@@ -188,6 +195,7 @@ std::int32_t posePasses(PoseKind kind) {
 	case PoseKind::Bends: return 33;
 	case PoseKind::Vanishes: return kVanished;
 	case PoseKind::Strains: return 90;
+	case PoseKind::Squeezes: return 37;
 	case PoseKind::Butts: return 25;
 	}
 	return 0;

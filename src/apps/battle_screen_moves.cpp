@@ -266,8 +266,9 @@ std::optional<std::uint8_t> goneBy(const sim::battle::Data &data, const sim::bat
 	if (dragsOut(data, action)) {
 		return action.target & kPlaces;
 	}
-	const bool teleports = action.move < data.moves.size() && data.moves[action.move].effect == raw(sim::battle::Effect::Teleport);
-	return teleports ? std::optional(static_cast<std::uint8_t>(action.battler & kPlaces)) : std::nullopt;
+	const std::uint16_t effect = action.move < data.moves.size() ? data.moves[action.move].effect : std::uint16_t{0};
+	const bool leaves = effect == raw(sim::battle::Effect::Teleport) || effect == raw(sim::battle::Effect::BatonPass);
+	return leaves ? std::optional(static_cast<std::uint8_t>(action.battler & kPlaces)) : std::nullopt;
 }
 
 }  // namespace pt::apps::battle_parts

@@ -107,10 +107,14 @@ public:
 	// How wide and how high it is drawn, of 256, its feet staying where they are.
 	[[nodiscard]] std::pair<std::uint32_t, std::uint32_t> stretched(std::size_t battler) const {
 		const auto [wide, high] = stretched_[battler];
-		return {wide, battler == use_.attacker ? high * flat_.userHeight() / kFullStretch : high};
+		const FlatUser user = battler == use_.attacker ? flat_.user() : FlatUser{};
+		return {wide * user.wide / kFullStretch, high * user.high / kFullStretch};
 	}
 	// Whether its picture's middle stays where it is, and not its feet.
-	[[nodiscard]] bool stretchedAboutMiddle(std::size_t battler) const { return aboutMiddle_[battler] || (battler == use_.attacker && flat_.userHeight() != kFullStretch); }
+	[[nodiscard]] bool stretchedAboutMiddle(std::size_t battler) const {
+		const FlatUser user = battler == use_.attacker ? flat_.user() : FlatUser{};
+		return aboutMiddle_[battler] || (user != FlatUser{} && !user.onFoot);
+	}
 	[[nodiscard]] MoveTint tint(std::size_t battler) const { return tints_[battler]; }
 	// Whether the script has it hidden or shown; none: it has not touched that.
 	[[nodiscard]] std::optional<bool> hidden(std::size_t battler) const {
@@ -191,6 +195,10 @@ private:
 		std::size_t battler = 0;
 		std::int32_t times = 1, done = 0;
 	};
+	struct Nudging {  // task 51
+		std::uint32_t who = 0;
+		std::int32_t x = 0, done = 0;
+	};
 	struct Quaking {
 		std::int32_t done = 0;
 	};
@@ -222,7 +230,7 @@ private:
 	struct GroundShake {};	// BackgroundPlay's
 	struct Wave {};			// its too
 	struct Shining {};		// shinePass_ counts it
-	using Task = std::variant<Shake, Slide, Stretch, Fade, Tilting, Flailing, Growing, Shutting, Startled, Blinking,
+	using Task = std::variant<Shake, Slide, Stretch, Fade, Tilting, Flailing, Growing, Shutting, Startled, Blinking, Nudging,
 							  Quaking, Ringing, Circling, Darkening, Posing, Throwing, Travel, GroundShake, Wave, Shining>;
 
 	[[nodiscard]] bool showsStage() const;	// from just after its first command to just after its end
@@ -246,6 +254,7 @@ private:
 	bool pass(Shutting &task);
 	bool pass(Startled &task);
 	bool pass(Blinking &task);
+	bool pass(Nudging &task);
 	bool pass(Quaking &task);
 	bool pass(Ringing &task);
 	bool pass(Circling &task);

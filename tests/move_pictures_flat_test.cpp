@@ -1,4 +1,5 @@
 // The flat pictures of docs/design/move-pictures.md, against places, sizes and light read from the game's objects by frame.
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdlib>
@@ -55,9 +56,9 @@ void sizes() {
 	constexpr std::array<std::uint32_t, 27> kHigh{256, 266, 277, 288, 298, 309, 320, 330, 341, 352, 362, 373, 384, 384,
 												  373, 362, 351, 341, 330, 319, 309, 298, 287, 277, 266, 255, 256};
 	for (std::int32_t pass = 0; pass < static_cast<std::int32_t>(kHigh.size()); ++pass) {
-		PT_CHECK(apps::userHeightAt(FlatKind::Eyes, pass - 1) == kHigh[static_cast<std::size_t>(pass)]);
+		PT_CHECK(apps::userAt(FlatKind::Eyes, pass - 1).high == kHigh[static_cast<std::size_t>(pass)]);
 	}
-	PT_CHECK(apps::userHeightAt(FlatKind::Eyes, -2) == 256 && apps::userHeightAt(FlatKind::Stares, 12) == 256);
+	PT_CHECK(apps::userAt(FlatKind::Eyes, -2) == apps::FlatUser{} && apps::userAt(FlatKind::Stares, 12) == apps::FlatUser{});
 	PT_CHECK(apps::flashAt(FlatKind::Stares, 81) == 0 && apps::flashAt(FlatKind::Stares, 82) == 2 && apps::flashAt(FlatKind::Stares, 89) == 16);
 	PT_CHECK(apps::flashAt(FlatKind::Stares, 96) == 2 && apps::flashAt(FlatKind::Stares, 97) == 0 && apps::flashAt(FlatKind::Eyes, 90) == 0);
 	PT_CHECK(at(FlatKind::Swells, kPlayers, 0) == (Dots{216, 54}) && at(FlatKind::Swells, kPlayers, 13) == (Dots{168, 46}));
@@ -90,6 +91,71 @@ void several() {
 	PT_CHECK(one(FlatKind::Beckons, kPlayers, 44).light == (FlatLight{14, 1}) && one(FlatKind::Beckons, kPlayers, 59).light == (FlatLight{0, 15}));
 }
 
+// Assist, Helping Hand, Baton Pass, String Shot and Follow Me.
+void signs() {
+	const auto all = [](FlatKind kind, std::int32_t pass) { return apps::flatsAt(kind, kPlayers, pass); };
+	const auto has = [](const std::vector<FlatShown> &in, Dots at) { return std::ranges::contains(in, at, &FlatShown::at); };
+	PT_CHECK(all(FlatKind::Paws, 2).empty() && all(FlatKind::Paws, 3).size() == 1 && one(FlatKind::Paws, kPlayers, 5).size == 308 && all(FlatKind::Paws, 20).size() == 12);
+	PT_CHECK(all(FlatKind::Paws, 32) == apps::flatsAt(FlatKind::Paws, kFoes, 32) && has(all(FlatKind::Paws, 32), {48, 63}) && has(all(FlatKind::Paws, 32), {197, 111}));
+	PT_CHECK(has(all(FlatKind::Paws, 33), {39, 65}) && has(all(FlatKind::Paws, 33), {65, 71}) && has(all(FlatKind::Paws, 34), {173, 97}) && has(all(FlatKind::Paws, 42), {221, 152}));
+	PT_CHECK(has(all(FlatKind::Paws, 49), {0, 0}) && all(FlatKind::Paws, 50).empty());
+
+	const auto hands = [&](std::int32_t pass) {
+		const auto shown = all(FlatKind::Hands, pass);
+		return shown.size() == 2 ? std::array{shown[0].at, shown[1].at} : std::array<Dots, 2>{};
+	};
+	using Two = std::array<Dots, 2>;
+	PT_CHECK(hands(0) == (Two{{{80, 50}, {180, 100}}}) && hands(16) == (Two{{{88, 56}, {171, 96}}}) && hands(20) == (Two{{{120, 80}, {135, 80}}}) && hands(21) == Two{});
+	PT_CHECK(hands(23) == (Two{{{168, 56}, {91, 96}}}) && hands(27) == (Two{{{120, 80}, {135, 80}}}) && hands(28) == Two{} && hands(34) == (Two{{{120, 80}, {135, 80}}}));
+	PT_CHECK(hands(37) == (Two{{{109, 80}, {146, 80}}}) && hands(55) == (Two{{{87, 80}, {168, 80}}}) && all(FlatKind::Hands, 56).empty());
+	PT_CHECK(all(FlatKind::Hands, 0)[0].light == (FlatLight{2, 13}) && all(FlatKind::Hands, 39)[1].light == (FlatLight{15, 0}) && all(FlatKind::Hands, 40)[1].light == (FlatLight{14, 1}));
+	PT_CHECK(all(FlatKind::Hands, 6)[0].time == 0 && all(FlatKind::Hands, 7)[0].time == 22 && all(FlatKind::Hands, 0)[0].mirrored && !all(FlatKind::Hands, 22)[0].mirrored);
+
+	PT_CHECK(one(FlatKind::Ball, kPlayers, 3).time == 6 && one(FlatKind::Ball, kPlayers, 43).sequence == 1 && one(FlatKind::Ball, kPlayers, 49).time == 6);
+	PT_CHECK(at(FlatKind::Ball, kPlayers, 87) == (Dots{64, 112}) && at(FlatKind::Ball, kPlayers, 88) == (Dots{64, 98}) && at(FlatKind::Ball, kPlayers, 95) == (Dots{64, 0}));
+	PT_CHECK(apps::userAt(FlatKind::Ball, 34) == apps::FlatUser{} && apps::userAt(FlatKind::Ball, 35) == (apps::FlatUser{.wide = 224, .high = 224, .up = 1}));
+	PT_CHECK(!apps::userAt(FlatKind::Ball, 41).gone && apps::userAt(FlatKind::Ball, 42).gone);
+
+	constexpr Dots kLow{64, 144}, kMid{64, 140}, kHigh{64, 136};
+	const auto seen = [&](std::int32_t pass) {
+		const auto shown = apps::flatsAt(FlatKind::String, kFoes, pass);
+		return std::array{has(shown, kLow), has(shown, kMid), has(shown, kHigh)};
+	};
+	using Three = std::array<bool, 3>;
+	PT_CHECK(seen(7) == Three{} && seen(8) == (Three{true, false, false}) && seen(10) == Three{} && seen(12) == (Three{true, true, false}) && seen(14) == (Three{false, true, false}));
+	PT_CHECK(seen(19) == (Three{false, false, true}) && seen(20) == (Three{true, true, true}) && seen(25) == (Three{true, false, true}) && seen(35) == Three{} && seen(44) == (Three{true, true, true}));
+	PT_CHECK(all(FlatKind::String, 45)[0].size == 256 && all(FlatKind::String, 46)[0].size == 246 && all(FlatKind::String, 60)[2].size == 152 && all(FlatKind::String, 60)[2].high == 256);
+	PT_CHECK(all(FlatKind::String, 99)[0].light == (FlatLight{15, 0}) && all(FlatKind::String, 100)[0].light == (FlatLight{14, 1}) && all(FlatKind::String, 114)[0].light == (FlatLight{0, 15}));
+
+	PT_CHECK(at(FlatKind::Points, kPlayers, 0) == (Dots{69, 124}) && at(FlatKind::Points, kPlayers, 9) == (Dots{105, 124}) && at(FlatKind::Points, kPlayers, 15) == (Dots{88, 124}));
+	PT_CHECK(at(FlatKind::Points, kPlayers, 20) == (Dots{64, 124}) && at(FlatKind::Points, kPlayers, 30) == (Dots{23, 124}) && at(FlatKind::Points, kPlayers, 41) == (Dots{64, 124}));
+	PT_CHECK(!one(FlatKind::Points, kPlayers, 9).behind && one(FlatKind::Points, kFoes, 10).behind && one(FlatKind::Points, kFoes, 30).behind && !one(FlatKind::Points, kPlayers, 31).behind);
+	PT_CHECK(at(FlatKind::Points, kPlayers, 46) == (Dots{69, 128}) && one(FlatKind::Points, kPlayers, 46).turn == 3641 && at(FlatKind::Points, kPlayers, 51) == (Dots{58, 122}));
+	PT_CHECK(at(FlatKind::Points, kFoes, 4) == (Dots{216, 60}) && one(FlatKind::Points, kFoes, 4).sequence == 1 && one(FlatKind::Points, kFoes, 71).turn == 0);
+}
+
+// Torment, Grudge and Fissure.
+void rounds() {
+	const auto all = [](FlatKind kind, std::int32_t pass) { return apps::flatsAt(kind, kPlayers, pass); };
+	PT_CHECK(one(FlatKind::Bubbles, kPlayers, 0).at == (Dots{112, 120}) && one(FlatKind::Bubbles, kFoes, 0).at == (Dots{240, 70}) && one(FlatKind::Bubbles, kPlayers, 0).time == 55);
+	const auto later = all(FlatKind::Bubbles, 75);
+	PT_CHECK(later.size() == 6 && later[1].at == (Dots{16, 120}) && later[2].at == (Dots{105, 97}) && later[5].at == (Dots{40, 79}) && later[2].mirrored && !later[5].mirrored);
+	PT_CHECK(one(FlatKind::Bubbles, kPlayers, 9).sequence == 1 && one(FlatKind::Bubbles, kPlayers, 11).time == 4 && later[5].time == 63 && later[0].sequence == 1);
+	PT_CHECK(all(FlatKind::Bubbles, 82)[0].sequence == 0 && all(FlatKind::Bubbles, 82)[5].time == 55 && all(FlatKind::Bubbles, 88).empty());
+
+	const auto user = [](std::int32_t pass) { return apps::userAt(FlatKind::Bubbles, pass); };
+	PT_CHECK(user(-1) == apps::FlatUser{} && user(1) == (apps::FlatUser{.wide = 243, .high = 230, .onFoot = true}) && user(24).high == 384 && user(8) == apps::FlatUser{} && user(82) == apps::FlatUser{});
+
+	const auto near = [&](std::int32_t pass, std::size_t n, Dots at, bool behind) {
+		const auto shown = all(FlatKind::Flames, pass);
+		return shown.size() == 6 && std::abs(shown[n].at[0] - at[0]) <= 1 && std::abs(shown[n].at[1] - at[1]) <= 1 && shown[n].behind == behind;
+	};
+	PT_CHECK(near(0, 0, {105, 110}, false) && near(0, 1, {60, 116}, false) && near(0, 2, {19, 126}, false) && near(0, 3, {22, 129}, true) && near(0, 5, {108, 113}, true));
+	PT_CHECK(near(10, 0, {80, 129}, false) && near(47, 0, {20, 128}, true) && near(51, 0, {20, 128}, true) && near(51, 5, {20, 128}, false));
+	PT_CHECK(all(FlatKind::Flames, 0)[2].light == (FlatLight{2, 13}) && all(FlatKind::Flames, 30)[2].light == (FlatLight{16, 0}) && all(FlatKind::Flames, 49)[2].light == (FlatLight{1, 15}));
+	PT_CHECK(at(FlatKind::Crack, kPlayers, 20) == (Dots{192, 32}) && one(FlatKind::Crack, kPlayers, 20).behind && all(FlatKind::Crack, 114).empty());
+}
+
 std::shared_ptr<const apps::FlatArt> art() {
 	apps::FlatArt out;
 	for (int n = 0; n < 2; ++n) {
@@ -118,7 +184,7 @@ void plays() {
 	const std::vector<std::int32_t> words{0, 9, 1, 2, 3, 4, 1, 1, 0, 0, 0};
 	const std::vector<Step> script{{73, {0, 1, 1, 1, 1, 1, 0, 0}}, {74, {0, 1}}, {78, words}, {1, {}}, {80, {0}}, {4, {}}};
 	PT_CHECK(MovePictures::whole(script) && MovePictures::flatsOf(script) == (std::vector<apps::FlatFiles>{{1, 2, 3, 4}}));
-	for (const auto &[n, bad] : {std::pair{0, 1}, std::pair{1, 1}, std::pair{1, -9}, std::pair{2, -1}, std::pair{5, 65536}}) {
+	for (const auto &[n, bad] : {std::pair{0, 1}, std::pair{1, 2}, std::pair{1, -9}, std::pair{2, -1}, std::pair{5, 65536}}) {
 		auto other = script;
 		other[2].operands[static_cast<std::size_t>(n)] = bad;
 		PT_CHECK(!MovePictures::whole(other) && MovePictures::flatsOf(other).empty());
@@ -164,6 +230,8 @@ int main() {
 	wags();
 	claps();
 	several();
+	signs();
+	rounds();
 	sequences();
 	plays();
 	return test::finish("move_pictures_flat_test");
