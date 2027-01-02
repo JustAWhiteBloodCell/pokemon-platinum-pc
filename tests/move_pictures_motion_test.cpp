@@ -559,6 +559,21 @@ void ringsAndShakes() {
 	}
 	PT_CHECK(apps::ringAt(1, {.passes = 10}) == (std::array{9, 4}) && apps::ringAt(6, {.passes = 10}) == (std::array{-10, 11}));
 
+	// Eruption's, four runs of four with a pass of rest between.
+	const std::vector<Step> runs{{45, {68, 5, 0, 5, 0, 4, 3}}, {1, {}}, {4, {}}};
+	PT_CHECK(MovePictures::whole(runs) && MovePictures::whole(std::vector<Step>{{45, {56, 2, 0, 0}}, {4, {}}}));
+	PT_CHECK(!MovePictures::whole(std::vector<Step>{{45, {56, 2, 1, 0}}, {4, {}}}));
+	MovePictures again(runs, {}, {});
+	again.frame();
+	again.frame();
+	again.frame();
+	for (int pass = 0; pass < 67; ++pass) {
+		again.frame();
+		again.frame();
+		const int part = pass % 17;
+		PT_CHECK(!again.ended() && again.background().at() == (std::array{0, part == 16 ? 0 : part % 4 < 2 ? 5 : -5}));
+	}
+
 	MovePictures p({{45, {68, 5, 8, 5, 0, 2, 0}}, {1, {}}, {4, {}}}, {}, {});
 	p.frame();
 	p.frame();

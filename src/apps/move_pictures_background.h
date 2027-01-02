@@ -37,8 +37,8 @@ public:
 	void speed(std::size_t way, std::int32_t dots) { speed_[way % speed_.size()] = dots; }	// from the next pass on
 	void leave(bool white);	 // back to the battle's own
 
-	// Right and down for two passes and as far the other way for two, `times` over.
-	void shake(std::array<std::int32_t, 2> by, std::int32_t times);
+	// Right and down for two passes and as far the other way for two, `times` over; all of it `again` times, a pass of rest before each.
+	void shake(std::array<std::int32_t, 2> by, std::int32_t times, std::int32_t again = 0);
 	// Each row goes its own way to the side, as water does; over so many passes, less two, after a lead.
 	void wave(std::int32_t passes);
 	void pass();
@@ -66,7 +66,7 @@ private:
 	std::int32_t done_ = kPasses;
 	std::array<std::int32_t, 2> by_{};
 	static constexpr std::int32_t kShakeLead = 2;  // passes until it is seen
-	std::int32_t times_ = 0, shaken_ = 1;
+	std::int32_t times_ = 0, shaken_ = 1, again_ = 0;
 	static constexpr std::int32_t kWaveLead = 4, kWaveLess = 2;
 	std::int32_t wavePasses_ = 0, waved_ = 0;
 };

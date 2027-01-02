@@ -17,7 +17,7 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 
 | | |
 |---|---|
-| Drawn whole | 446 of the game's 467 moves; 375 of the 378 the story's trainers know, 4,589 of their 4,592 uses |
+| Drawn whole | 448 of the game's 467 moves; 377 of the 378 the story's trainers know, 4,591 of their 4,592 uses |
 | State | None in a save or in the battle's state: the screen makes the player as the move starts and drops it after its end |
 | Random numbers | The player's own, from a fixed start; never the battle's |
 | Battle scene OFF | No pictures, as no sounds |
@@ -45,7 +45,8 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 45 41 | The sides close over the background ([below](#the-closing-sides)) |
 | 45 24 | The earthquake ([below](#the-earthquake)) |
 | 45 60 WHO TURNS PASSES | A Pokémon goes round a ring ([below](#rings-and-the-grounds-shake)) |
-| 45 68 X Y GAP TIMES 0 | The background shakes ([below](#rings-and-the-grounds-shake)); 87's, with six operands, shows nothing over its sky (`confirmed`: the sky goes its even 2 dots every 4 frames through it) |
+| 45 56 0 0 | Nothing to see: no sprite value changes, one pass (Superpower only; `likely`) |
+| 45 68 X Y GAP TIMES MORE | The background shakes; MORE 0, or Eruption's 3 ([below](#rings-and-the-grounds-shake)); 87's, with six operands, shows nothing over its sky (`confirmed`: the sky goes its even 2 dots every 4 frames through it) |
 | 45 67 2 0 0 8 10, 45 67 2 0 0 -8 2 | Dig: the user goes into the ground, and comes out ([below](#dig)) |
 | 45 38 1 16 0 0 16 8, 45 38 1 0 16 16 0 8 | The user fades out, and in ([below](#growing-and-looming-doubles)) |
 | 12, 16, 18, 19, 20, 67 | A background of the move's own ([below](#a-moves-own-background)); MODE 0 is not drawn |
@@ -271,6 +272,7 @@ script with another background and with N of 50, 100 and 130: every row of 172 f
 | Rule | Pass k of a turn of N: 16 sin right, 8 - 4 cos down, each rounded down, the angle in 4096 steps of a turn | The background X and Y one way for two passes, the other way for two, TIMES over |
 | First seen | 6 frames after the command | 6 frames after the command |
 | Over | After TURNS turns, back in place | After 4 TIMES passes, back in place; the script goes on two passes later |
+| MORE | | So many runs more, each after one pass of rest (`confirmed`: 284, both sides, 33 pictures) |
 | By a foe | The same way round | The same |
 | Seen in | 37 with N 12, all twelve places, and 38 with N 10 (`confirmed`) | 38, 80, 140, 153 and 414 (`confirmed`) |
 
@@ -577,6 +579,7 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | Surf, Muddy Water by both sides | The wave, the water's edge, way and light, the target's tint | The splashes: random |
 | Assist, Helping Hand, String Shot, Follow Me, Torment, Spit Up, Baton Pass, Grudge by both sides | The places, steps, beats, light and ends, the user's stretch, its way into the ball | Which way Spit Up's blobs fly: random |
 | The first turns of Fly, Dive, Bounce, Shadow Force, SolarBeam, Razor Wind and Sky Attack, by the player | The bubble and its way, the white and the grey, the flicker frame by frame, the wind, the dark and the glow | The drops and lights: random |
+| Superpower and Eruption by both sides; Octazooka, Crabhammer and Power Whip by the player | The backgrounds, the rocks, the shake by frame; how far the smoke and the drops go | The particles: random |
 | Psywave, Trick, Spite and Acid Armor by the player; Kinesis by both sides | The rings' wave; the cups; the copy's light and waves; the melting; the spoons | Acid Armor's drops: random |
 | Thunder by the player; Brave Bird, Bubble and Dig's strike by both sides; Dig's first turn by the player | The sky, its white and its scroll; the fading, the red; the bubbles' start and way; the way into the ground and out of it | The sparks, bubbles and dust: random |
 | Fissure, ExtremeSpeed by the player | The crack; the pushes | The sparks, the dust: random |

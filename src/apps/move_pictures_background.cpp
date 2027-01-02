@@ -69,9 +69,10 @@ void BackgroundPlay::show(Picture picture, std::array<std::int32_t, 2> speed, bo
 
 void BackgroundPlay::leave(bool white) { start(nullptr, white); }
 
-void BackgroundPlay::shake(std::array<std::int32_t, 2> by, std::int32_t times) {
+void BackgroundPlay::shake(std::array<std::int32_t, 2> by, std::int32_t times, std::int32_t again) {
 	by_ = by;
 	times_ = times;
+	again_ = again;
 	shaken_ = -kShakeLead;
 }
 
@@ -99,6 +100,10 @@ std::array<std::int32_t, 2> BackgroundPlay::at() const {
 
 void BackgroundPlay::pass() {
 	shaken_ += shakes() ? 1 : 0;
+	if (!shakes() && again_ > 0) {
+		--again_;
+		shaken_ = 0;
+	}
 	waved_ += waves() ? 1 : 0;
 	if (busy() && ++done_ == kSwap) {
 		picture_ = std::exchange(next_, nullptr);
