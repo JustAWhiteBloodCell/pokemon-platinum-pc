@@ -51,9 +51,8 @@ how often it is met.
 | the measured rules alone (`PT_PLAY_ON_STRICT=1`) | 2369 of the 2600 |
 | play, with the engine's own fallbacks ([battle-engine.md](../design/battle-engine.md), Playing on) | all 2600 |
 
-Two of these in a double battle are seen by the player (from the engine's code, not run): Healing Wish spends its PP
-and does nothing, and a move Snatch should take is lost, its PP spent and nobody given its effect. No trainer of
-battle kind 2 has either move ([battle-moves-4.md](battle-moves-4.md)).
+One of these in a double battle is seen by the player (from the engine's code, not run): Healing Wish spends its PP
+and does nothing. No trainer of battle kind 2 has the move ([battle-moves-4.md](battle-moves-4.md)).
 
 ## States
 

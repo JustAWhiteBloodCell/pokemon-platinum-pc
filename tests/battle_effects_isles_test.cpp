@@ -204,6 +204,29 @@ void snatches() {
 	late.battlers[1].moves[0] = kTold;
 	const auto both = go(late, d);
 	PT_CHECK(both && both->actions.size() == 2 && both->actions[0].hit && !both->actions[1].hit);
+
+	// In a double battle: from the user's partner too, and the second that waits takes it from the first that took it.
+	const auto four = [&](std::array<std::uint16_t, 4> moves) {
+		BattleState all = two(kSplash);
+		all.count = 4;
+		all.battlers[2] = all.battlers[0];
+		all.battlers[3] = all.battlers[1];
+		for (std::size_t b = 0; b < 4; ++b) {
+			all.battlers[b].moves[0] = moves[b];
+			all.battlers[b].speed = static_cast<std::uint16_t>(100 - 10 * b);
+		}
+		const auto played = step(all, {.player = {Choice{0, 0}, Choice{0, 2}}}, d);
+		PT_CHECK(played.has_value());
+		std::array<int, 4> raised{};
+		for (std::size_t b = 0; b < 4; ++b) {
+			raised[b] = all.battlers[b].stages[Attack] - kNeutralStage;
+		}
+		return raised;
+	};
+	PT_CHECK((four({kTold, kSplash, kCharm, kSplash}) == std::array{2, 0, 0, 0}));
+	PT_CHECK((four({kTold, kSplash, kSplash, kCharm}) == std::array{2, 0, 0, 0}));
+	PT_CHECK((four({kTold, kTold, kSplash, kCharm}) == std::array{0, 2, 0, 0}));
+	PT_CHECK((four({kTold, kSplash, kCharm, kCharm}) == std::array{2, 0, 0, 2}));
 }
 
 // The move that fells a battler with a grudge has no PP left; Struggle has none to lose, and the grudge ends as its holder acts.

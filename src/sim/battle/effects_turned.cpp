@@ -59,9 +59,6 @@ std::optional<std::uint8_t> snatcherOf(const Context &c) {
 // The move of `c.who` played as `by`'s own, with no pass of Snatch's.
 Result<void> playSnatched(Context &c, std::uint8_t by) {
 	c.turn.snatching[by] = false;
-	if (c.state.count == kDoubleCount) {
-		return std::unexpected(Error{"battle: a move Snatch takes in a double battle is not measured"});
-	}
 	Battler &taker = c.state.battlers[by];
 	if (c.state.battlers[c.who].ability == Ability::Pressure) {  // its Snatch costs one more
 		const auto slot = static_cast<std::size_t>(std::ranges::find(taker.moves, raw(MoveId::Snatch)) - taker.moves.begin());

@@ -1223,6 +1223,19 @@ CASES.update({
 	**{f"spikes-player{k}": Case((0xF2C00000 + 0x30516A1 * k) & 0xFFFFFFFF, 8, {**moves(0, SPIKES, 33), **moves(2, 33, SPIKES), **PLAIN_FOES, **BIG})
 	   for k in range(4)},
 })
+# Snatch (289, effect 195): who takes what, by a foe or a player's battler, from the other side and from its partner, with two that wait,
+# with Pressure, and a move for the whole side. HALF leaves Recover something to do.
+SNATCH, DANCE, RECOVER, REFLECT, HALF = 289, 14, 105, 115, {(i, HP): u16(400) for i in range(4)}
+for i, (name, edits) in enumerate((
+		("foe", {**moves(1, SNATCH), **moves(3, 33), **moves(0, DANCE), **moves(2, RECOVER)}),
+		("foes", {**moves(1, SNATCH), **moves(3, SNATCH), **moves(0, DANCE), **moves(2, RECOVER)}),
+		("foes-slow", {**moves(1, SNATCH), **moves(3, SNATCH), **moves(0, DANCE), **moves(2, RECOVER), (1, 0x06): u16(1)}),
+		("partner", {**moves(1, SNATCH), **moves(3, DANCE), **moves(0, 33), **moves(2, 33)}),
+		("mine", {**moves(0, SNATCH), **moves(2, 33), **moves(1, DANCE), **moves(3, RECOVER)}),
+		("mine-partner", {**moves(0, SNATCH), **moves(2, RECOVER), **moves(1, 33), **moves(3, 33)}),
+		("side", {**moves(1, SNATCH), **moves(3, 33), **moves(0, REFLECT), **moves(2, 33)}),
+		("pressed", {**moves(1, SNATCH), **moves(3, 33), **moves(0, DANCE), **moves(2, RECOVER), (0, ABILITY): bytes([46]), (2, ABILITY): bytes([65])}))):
+	CASES.update({f"snatch-{name}{k}": Case((0xF4000000 + 0x2F4051F * k + 0x51F2B3 * i) & 0xFFFFFFFF, 2, {**BIG, **HALF, **edits}) for k in range(4)})
 # Sunny Day (241, effect 137), every battler at 999 HP so it runs out and comes again in eight turns: beside
 # Water Gun, Sandstorm (one weather in place of the other), Ember, and Morning Sun at 300 HP (the heal) for
 # the player battlers against Tackle and Growl or Leer; and for the foes beside Ember and Water Gun, and Growl

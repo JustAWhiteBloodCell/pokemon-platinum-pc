@@ -145,7 +145,7 @@ Pass and a switch; and a trainer's choice of it under flags 0x01 and 0x07 at fou
 | Takes | the next move this turn with bit 0x08 of its flags: the moves a battler uses on itself or its side |
 | The move taken | played as the snatcher's own; the one that used it spends the PP; no pass more than the move's own |
 | A mover with Pressure | costs the snatcher one more PP of Snatch, and only when it takes a move |
-| Refused | a move taken in a double battle |
+| In a double battle | the same, from the other side's battlers and from its user's partner; a move taken can be taken from the taker by another that waits |
 
 The AI has no term under flag 0. Flag 2, in order:
 
@@ -160,8 +160,11 @@ The AI has no term under flag 0. Flag 2, in order:
 
 `confirmed`: `battle_turns.py`'s snatch cases: a wild Pokémon's Snatch before 23 moves the player uses on itself and three it does not, the player's
 before the same and before another Snatch, with Pressure on either side, and a trainer's choice of it under flags 0x01 and 0x07: 336 of 336
-turns the same, and two with Conversion refused, which the engine does not play. That a Snatch takes one move and no more is `likely`: only a
-double battle can show it.
+turns the same, and two with Conversion refused, which the engine does not play. It takes one move and no more.
+
+`confirmed` in a double battle: `battle_doubles.py`'s snatch cases: one or both foes before the player's Swords Dance and Recover, the foes'
+order turned, a move of the partner's on either side, Reflect, and movers with Pressure: 32 cases, 64 of 64 turns the same.
+With a partner's move never taken 32 of 64, and with a taken move never taken again 48 of 64.
 
 | Engine changed | Turns the same |
 |---|---|
