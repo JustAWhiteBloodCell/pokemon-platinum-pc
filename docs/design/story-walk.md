@@ -82,6 +82,14 @@ the saves before their stops, all five went on to the Hall of Fame after more re
 Cyrus after a loss to him, the way out of Sendoff Spring after one there, two rocks in Victory Road, and `onward` where
 no way leads back to a nurse.
 
+**All five again, with no repair: 2 of 5.** 2027-01-02, on f8de4306 with its list. Seeds 4 and 5 played the whole story
+in one run, from the new game to the Hall of Fame, through 62 places: seed 4 lost 26 of its 2224 battles and seed 5 27
+of 3235. Seeds 1 and 2 stopped at Spear Pillar, at goal 115 of 141: the two at the top let no one by who has only one
+Pokémon able to battle, and the rest of the party had fainted. Seed 3 stopped at goal 91: after a loss at Lake Verity
+it did not find its way back from the grass to the nurse in Jubilife City. Nothing in the engine stopped a seed. Play
+passed over five rules: the three above, Assist in a single battle (seeds 1 and 5), and a move of effect 117 at a
+hidden Pokémon (seed 5).
+
 The parts, each seed's own:
 
 | Stretches | Reached | Places entered | Played | Clean |
