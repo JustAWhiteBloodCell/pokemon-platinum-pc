@@ -607,7 +607,8 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | Harden by both sides, Iron Defense | The shine, its stripes and its end, all on one frame | The sparks: random |
 | Sing, Flash Cannon, Swords Dance | The rings, the notes' lean, the swords, the glow | Which note comes first and where the streaks start: random |
 | Agility | The background, its lines | The particles: random; its after-images are the same task's |
-| Foresight, Scary Face, Glare, Mean Look, Lock-On, Bonemerang, by both sides; Taunt and Ingrain by the player, a foe's Dragon Claw and Ingrain | The flat pictures, their places, sizes and light, each on its frame; the user's stretch; the flash | Bonemerang by the player was set side by side at another step; the particles: random. Metronome's hand is checked by its numbers alone (O340) |
+| Foresight, Scary Face, Glare, Mean Look, Lock-On, Bonemerang, by both sides; Taunt and Ingrain by the player, a foe's Dragon Claw and Ingrain | The flat pictures, their places, sizes and light, each on its frame; the user's stretch; the flash | Bonemerang by the player was set side by side at another step; the particles: random |
+| Metronome by both sides | The hand, its place, its swing of 20 frames and its end | The same to 6 frames, the recording's step |
 | Megahorn, Peck, Drill Peck, Splash, Growth, DragonBreath | The poses, the charge, the background, the white, all on one frame | The particles: random |
 | Memento, Night Shade, Growth, Seismic Toss | The start within three frames, the doubles and their light, the white, the shadows | The places of Seismic Toss's sparks: random |
 | Toxic by both sides | The copies over the bubbles, their purple, all on one frame | The bubbles: random |

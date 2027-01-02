@@ -5,7 +5,10 @@
 #include <tuple>
 #include <utility>
 
+#include "apps/battle_screen_begins.h"
+#include "apps/battle_screen_halts.h"
 #include "apps/battle_screen_parts.h"
+#include "apps/battle_screen_stages.h"
 #include "formats/move_animation.h"
 #include "formats/particles.h"
 #include "formats/sound.h"
@@ -212,6 +215,26 @@ void stepPictures(std::optional<Beat> &asked, std::optional<MovePictures> &movin
 			moving.reset();
 		}
 	}
+}
+
+void tellBefore(const StageTeller &teller, const sim::battle::Turn &turn, std::size_t i, std::span<std::uint16_t> hp,
+				const sim::battle::Data &data, const MoveSounds *sounds) {
+	tellHalts(teller, turn, i, hp);
+	sim::battle::Action caller = turn.actions[i];
+	const bool told = i > 0 && turn.actions[i - 1].battler == caller.battler && turn.actions[i - 1].calledBy != 0;  // one action a target or a strike
+	if (caller.calledBy == 0 || told) {
+		return;
+	}
+	// The line stays this long where there is no animation, as Mirror Move's is none; the pictures' end holds its own part.
+	constexpr std::uint32_t kHold = 40;
+	caller.move = std::exchange(caller.calledBy, std::uint16_t{0});
+	const auto pictures = picturesFor(sounds, teller.pacing, data, caller);
+	const std::uint32_t hold = !teller.scene() ? teller.pacing.statusNoScene : pictures ? kHold - kAfterPictures : kHold;
+	const std::uint8_t by = caller.battler;
+	const Battler &who = teller.who(by);
+	const Beat says = usedLine(caller, teller.form(by));
+	playUsed(teller.beats, line(teller.text, teller.pacing, says.bank, says.entry, by, hold, battlerName(who, teller.text).size()),
+			 soundsFor(sounds, teller.pacing, data, caller), crierOf(who, teller.pacing), by, pictures);
 }
 
 void stageMove(BattleStage &stage, const std::optional<MovePictures> &moving) {

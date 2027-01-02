@@ -1110,8 +1110,24 @@ puts it into a turn's beats; nothing of it is in the battle's state but the cond
 | A hit on it | The move plays at it and it blinks; no HP bar | `confirmed` |
 | It breaks | Script 26, sound 1984: it fades over 20 frames; the owner slides in at 72 | `confirmed`, both sides |
 
-In a double battle the doll comes the same way and stands in its battler's place (`confirmed` for battlers 0 and 3).
+In a double battle the doll comes the same way, stands in its battler's place, and its owner's move has the same frames
+(`confirmed` for battlers 0 and 3).
 
 Guesses: with the battle scene OFF the doll is there
 or gone at the turn's end, with no slides; the doll does not come back after the first turn of Fly and its like; of a move that
 hits more than once, each strike that plays its animation has its own slides.
+
+## A move that calls another
+
+Metronome, Copycat and Mirror Move by the player, Metronome by a wild Starly, Assist by battler 0 of a double battle (a scratch harness script, 2027-01-02: a picture every sixth
+frame and the script commands by frame). `tellBefore` in `src/apps/battle_screen_moves.cpp` tells the caller
+(`Action::calledBy`) before the called move's first action.
+
+| What | In the game | |
+|---|---|---|
+| Order | The caller's line, its animation, the called move's line, its animation | `confirmed`, either side |
+| From the caller's last command to the next line | 12 to 17 frames | `confirmed` for Metronome, by both sides, Copycat and Assist |
+| Mirror Move, whose script is empty | Its line stays about 40 frames after its last letter | `confirmed` |
+| A later turn of a called move that holds its user | The caller is not told again | `guess` |
+
+With the battle scene OFF both lines are told and no animation is played (`guess`).

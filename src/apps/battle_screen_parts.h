@@ -528,6 +528,11 @@ struct StageTeller;
 void playLeaving(const StageTeller &teller, const sim::battle::Action &action, const TwoTurnShown &shown, const Beat &said,
 				 const MoveSoundList &sounds, const std::optional<Beat> &pictures);
 
+// What is told before action `i` of a turn: what halted others, and the move that called this one with its own animation
+// (battle-view.md, A move that calls another).
+void tellBefore(const StageTeller &teller, const sim::battle::Turn &turn, std::size_t i, std::span<std::uint16_t> hp,
+				const sim::battle::Data &data, const MoveSounds *sounds);
+
 // After playUsed of a two-turn move's strike: the user is back at its last sound.
 void playBack(std::deque<Beat> &beats, bool sounded, std::uint8_t battler);
 

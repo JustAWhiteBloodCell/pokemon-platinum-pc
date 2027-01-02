@@ -640,7 +640,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		if (action.foreseen) {
 			break;  // the last, told at the turn's end
 		}
-		tellHalts(teller, turn, i, hp);
+		tellBefore(teller, turn, i, hp, data, sounds);
 		const std::uint8_t self = action.battler & 3, other = action.target & 3;
 		const TwoTurnShown *twoTurn = twoTurnShown(data, action.move);
 		const MoveSoundList &heard = soundsFor(sounds, pacing, data, action);

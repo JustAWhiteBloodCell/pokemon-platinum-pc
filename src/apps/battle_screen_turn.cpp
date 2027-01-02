@@ -661,7 +661,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		if (const auto *done = std::exchange(last, &action)) {
 			newcomers.afterAction(data, *done);
 		}
-		tellHalts(teller, turn, static_cast<std::size_t>(&action - turn.actions.data()), hp);
+		tellBefore(teller, turn, static_cast<std::size_t>(&action - turn.actions.data()), hp, data, sounds);
 		const std::uint8_t self = action.battler & 1, other = self ^ 1;
 		const std::uint16_t form = formOf(self, screen.shown);
 		const MoveSoundList &heard = soundsFor(sounds, pacing, data, action);

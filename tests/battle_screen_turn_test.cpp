@@ -137,6 +137,45 @@ void berry() {
 	PT_CHECK(e.beats.size() == 10 && e.beats[7].hp == 15 && e.beats[9].entry == 900);
 }
 
+// A move that calls another (battle-view.md): the caller's line and animation, once, and then the called move's.
+void callers() {
+	using Kind = Beat::Kind;
+	constexpr std::uint16_t kMetronome = 118, kCalled = 33, kUses = 3;
+	const auto d = data();
+	apps::MoveSounds sounds;
+	for (auto &row : sounds) {
+		row.resize(kMetronome + 1);
+	}
+	const auto told = [&](std::uint8_t user, std::uint16_t caller, int actions, const apps::Pacing &pacing) {
+		apps::BattleScreen s = apps::openBattle(battle(sim::battle::Kind::Wild), d, text(), pacing);
+		s.beats.clear();
+		sim::battle::Turn turn;
+		for (int n = 0; n < actions; ++n) {
+			turn.actions.push_back({.battler = user, .target = static_cast<std::uint8_t>(user ^ 1), .move = kCalled, .calledBy = caller, .hit = true, .damage = 1});
+		}
+		apps::playTurn(s, turn, battle(sim::battle::Kind::Wild), std::nullopt, d, text(), pacing, &sounds);
+		std::vector<std::pair<Kind, std::uint32_t>> out;
+		for (const Beat &b : s.beats) {
+			if (b.kind == Kind::Pictures || b.kind == Kind::PicturesEnd || (b.kind == Kind::Line && b.entry / kUses == kMetronome) ||
+				(b.kind == Kind::Line && b.entry / kUses == kCalled)) {
+				out.emplace_back(b.kind, b.kind == Kind::Line ? b.entry / kUses : b.number);
+			}
+		}
+		return out;
+	};
+	using Seen = std::vector<std::pair<Kind, std::uint32_t>>;
+	const Seen called{{Kind::Line, kCalled}, {Kind::Pictures, kCalled}, {Kind::PicturesEnd, 0}};
+	Seen both{{Kind::Line, kMetronome}, {Kind::Pictures, kMetronome}, {Kind::PicturesEnd, 0}};
+	both.insert(both.end(), called.begin(), called.end());
+	for (const std::uint8_t user : {std::uint8_t{0}, std::uint8_t{1}}) {
+		PT_CHECK(told(user, 0, 1, {}) == called && told(user, kMetronome, 1, {}) == both);
+		PT_CHECK(std::ranges::count(told(user, kMetronome, 2, {}), std::pair{Kind::Line, std::uint32_t{kMetronome}}) == 1);
+		apps::Pacing off;
+		off.move = off.moveNoScene;
+		PT_CHECK(told(user, kMetronome, 1, off) == (Seen{{Kind::Line, kMetronome}, {Kind::Line, kCalled}}));
+	}
+}
+
 void throwing() {
 	// Two shakes and out: the game's frames from the throw's sound (battle-view.md, Catching).
 	const Thrown two = playThrown({.ball = 4, .shakes = 2, .caught = false});

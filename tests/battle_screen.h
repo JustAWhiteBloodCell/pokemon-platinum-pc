@@ -82,6 +82,7 @@ void menu();
 void turn();
 void berry();
 void throwing();
+void callers();
 void switching();
 void batonPassPicks();
 void question();

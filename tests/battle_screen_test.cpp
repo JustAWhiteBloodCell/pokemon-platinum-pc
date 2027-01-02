@@ -772,6 +772,7 @@ int main() {
 	fainting();
 	berry();
 	throwing();
+	callers();
 	switching();
 	batonPassPicks();
 	question();
