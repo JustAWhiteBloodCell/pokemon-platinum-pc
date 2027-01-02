@@ -152,6 +152,40 @@ std::uint16_t plainEstimate(const Scoring &c, Battler user, const Move &m) {
 		.value_or(0);
 }
 
+// A move of `b` that the AI does not choose from, for flag 7's strongest: one of its partner's, or its own without PP.
+Result<void> countMove(Scoring &c, const Battler &b, std::uint32_t speed, std::size_t s) {
+	const std::uint16_t id = b.moves[s];
+	auto m = id == 0 ? Result<const Move *>(nullptr) : moveOf(c.data, id);
+	if (!m) {
+		return std::unexpected(m.error());
+	}
+	if (*m == nullptr) {
+		return {};
+	}
+	if ((*m)->effect == Effect::Psywave) {
+		if (auto r = unmeasured(c.data, "battle: the trainer AI beside a partner's Psywave is not measured"); !r) {
+			return r;
+		}
+	}
+	if ((*m)->effect == Effect::LevelDamage && id != MoveId::SeismicToss && id != MoveId::NightShade) {
+		if (auto r = unmeasured(c.data,
+		    std::format("battle: the trainer AI beside move {} of effect 87 is not measured", id)); !r) {
+			return r;
+		}
+	}
+	if ((*m)->effect == Effect::LevelDamage || ((*m)->power > 0 && (*m)->kind != MoveKind::Status)) {
+		// Natural Gift at its berry's power and type, as for the AI's own moves (battle-moves.md, Natural Gift).
+		const Move used = sported(charged(hidden(gifted(**m, b, c.data.gifts), b), b), c.sports);
+		auto d = aiEstimate(b, grounded(c.target, used, c.gravity), used, c.data, speed, c.targetSpeed, c.targetScreens,
+		                    c.acting, c.targetPartner != nullptr);
+		if (!d && !past(c.data, d.error())) {
+			return std::unexpected(d.error());
+		}
+		c.strongest = std::max(c.strongest, d.value_or(plainEstimate(c, b, used)));
+	}
+	return {};
+}
+
 // The damage estimates of the moves, the best of them, and flag 7's strongest, which beats the partner's moves too
 // (battle.md, Flag 7 and Quick Attack).
 Result<void> estimateAll(Scoring &c, const Battler *partner) {
@@ -174,35 +208,17 @@ Result<void> estimateAll(Scoring &c, const Battler *partner) {
 		}
 	}
 	c.strongest = c.best;
-	for (std::size_t s = 0; partner != nullptr && s < partner->moves.size(); ++s) {
-		const std::uint16_t id = partner->moves[s];
-		auto m = id == 0 ? Result<const Move *>(nullptr) : moveOf(c.data, id);
-		if (!m) {
-			return std::unexpected(m.error());
-		}
-		if (*m == nullptr) {
+	for (std::size_t s = 0; c.targetPartner != nullptr && s < c.self.moves.size(); ++s) {
+		if (c.self.pp[s] != 0) {
 			continue;
 		}
-		if ((*m)->effect == Effect::Psywave) {
-			if (auto r = unmeasured(c.data, "battle: the trainer AI beside a partner's Psywave is not measured"); !r) {
-				return r;
-			}
+		if (auto r = countMove(c, c.self, c.selfSpeed, s); !r) {  // without PP (battle-doubles.md, Flag 7 and Quick Attack)
+			return r;
 		}
-		if ((*m)->effect == Effect::LevelDamage && id != MoveId::SeismicToss && id != MoveId::NightShade) {
-			if (auto r = unmeasured(c.data,
-			    std::format("battle: the trainer AI beside move {} of effect 87 is not measured", id)); !r) {
-				return r;
-			}
-		}
-		if ((*m)->effect == Effect::LevelDamage || ((*m)->power > 0 && (*m)->kind != MoveKind::Status)) {
-			// Natural Gift at its berry's power and type, as for the AI's own moves (battle-moves.md, Natural Gift).
-			const Move used = sported(charged(hidden(gifted(**m, *partner, c.data.gifts), *partner), *partner), c.sports);
-			auto d = aiEstimate(*partner, grounded(c.target, used, c.gravity), used, c.data, c.partnerSpeed, c.targetSpeed, c.targetScreens,
-			                    c.acting, c.targetPartner != nullptr);
-			if (!d && !past(c.data, d.error())) {
-				return std::unexpected(d.error());
-			}
-			c.strongest = std::max(c.strongest, d.value_or(plainEstimate(c, *partner, used)));
+	}
+	for (std::size_t s = 0; partner != nullptr && s < partner->moves.size(); ++s) {
+		if (auto r = countMove(c, *partner, c.partnerSpeed, s); !r) {
+			return r;
 		}
 	}
 	return {};

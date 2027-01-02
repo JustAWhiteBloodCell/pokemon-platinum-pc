@@ -627,19 +627,24 @@ void multis() {
 	PT_CHECK(partnerFell);
 
 	// Foe 1's Tackle beside a fallen ally: with the ally's stronger Tackle there is no strongest-move draw (one per
-	// target), with a weaker one there is.
-	std::array<std::uint32_t, 2> after{};
-	for (std::size_t k = 0; k < 2; ++k) {
+	// target), with a weaker one there is, and none with a stronger move of its own without PP.
+	Data strong = d;
+	strong.moves[1] = strong.moves[33];
+	strong.moves[1].power = 200;
+	std::array<std::uint32_t, 3> after{};
+	for (std::size_t k = 0; k < after.size(); ++k) {
 		BattleState t = multi(0x77);
 		t.battlers[3].hp = 0;
 		t.battlers[3].attack = k == 0 ? 200 : 1;
-		PT_CHECK(chooseEnemy(t, 1, d).has_value());
+		t.battlers[1].moves[1] = k == 2;
+		t.battlers[1].pp[1] = 0;
+		PT_CHECK(chooseEnemy(t, 1, strong).has_value());
 		after[k] = t.rng.state;
 	}
 	sim::Lcg probe{after[0]};
 	probe.next();
 	probe.next();
-	PT_CHECK(probe.state == after[1]);
+	PT_CHECK(probe.state == after[1] && after[2] == after[0]);
 
 	// A foe's replacement (battle-doubles.md, Multi battles: a foe's replacement): the last foe falls with a member
 	// left, which comes in at the turn's end; the battle goes on until both foes' parties are spent.

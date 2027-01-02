@@ -281,6 +281,10 @@ super-effective chance.
   choices; and `battle_turns.py`'s quick-ko cases, the trainer's Mega Punch (80) and Quick Attack both knocking the
   player out at 1 HP: Quick Attack chosen 4 times of 4, as only the +6 predicts.
 - That a partner's stronger move takes the bonus away is `likely` (not set up).
+- A move of its own without PP counts too, though the AI cannot choose it: Magnemite with Knock Off twice and a Thunder
+  Shock at 0 PP makes no bonus draw, nor does Ralts beside it. `confirmed` by the `taken-won-coin-lost` cases, 3 of 3
+  turns the same; with that move not counted, 1 of 3. Whether it counts for flag 1's "less than the best" in a single
+  battle is not measured.
 
 **Flag 7 and resisted moves.** Before the strongest-move step, flag 7 reads the move's effectiveness on the target as
 40 × the chart's factors.
