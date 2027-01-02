@@ -383,6 +383,12 @@ own rules. The walk then follows the way found and searches again when a battle 
 states are thrown away. It draws from a generator of its own, put back before each step it tries, never from the real
 game's to come. So a way is picked by the ground alone, and the walk meets what its seed gives.
 
+The search tries the places nearest the aim first: by the steps to a place and the tiles from there to go. The aim is
+the tile asked for, or for a zone the tiles an earlier search of the run saw a step lead over from; with none known it
+goes outward from the player. A step that bumps ends there, and while the zone's steps have done no more than walk a
+tile, none is tried toward a place found before. The place it began on is tried, as it may be a warp's tile. A run that
+goes on from a kept state knows no such tiles at first, so it may pick another way of the same length.
+
 The report counts the steps on tiles that meet wild Pokémon, the battles they began, and how many the engine's encounter
 gate gives on average for the same steps. The two should be about equal.
 

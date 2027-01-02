@@ -213,6 +213,9 @@ private:
 	WalkTally tally_;
 	std::set<PassedOver> passedOver_;
 	std::map<std::uint16_t, std::set<std::uint16_t>> ways_;  // by zone, the zones it leads to, as seen or crossed
+	// By the zones from and to, the tiles a search saw a step lead over from: where a later one looks first.
+	std::map<std::pair<std::uint16_t, std::uint16_t>, std::set<std::array<std::int32_t, 2>>> edges_;
+	bool plain_ = true;  // search()'s: no step of it did more than walk a tile
 	std::map<std::pair<std::uint16_t, std::uint16_t>, int> tried_;  // by zone and script, in this order
 	std::map<std::pair<std::uint16_t, std::uint16_t>, int> hit_;    // by zone and barrier, the same
 	bool followed_ = false;  // the last way was walked to its end

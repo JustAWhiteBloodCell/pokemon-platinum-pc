@@ -1,8 +1,11 @@
 // The walk's ways (docs/design/story-walk.md, Ways): the scout tries each direction from each tile it can stand on, by
 // play's own rules, and the walk follows what it found.
 #include <algorithm>
-#include <deque>
+#include <functional>
 #include <format>
+#include <limits>
+#include <queue>
+#include <tuple>
 #include <vector>
 
 #include "apps/story_walk.h"
@@ -17,6 +20,8 @@ constexpr std::array kWays{Facing::Up, Facing::Down, Facing::Left, Facing::Right
 constexpr int kMostLeaves = 3;  // of a zone by one door or edge, on the way to one zone
 constexpr int kOneEdge = 16;    // tiles: ways out this near each other, in one line, are one
 constexpr int kScoutHold = 16, kScoutFrames = 240;  // frames a direction is held, and a step may take with its warp
+// Motions that end on the tile ahead or the same one: no ice, ledge, slope, push tile or boulder.
+constexpr std::array kPlain{sim::Motion::Stand, sim::Motion::Turn, sim::Motion::Walk, sim::Motion::Run};
 constexpr int kScoutTold = 1200;  // frames for the message of a member hurt by poison
 constexpr std::uint32_t kScoutSeed = 0x5C007;
 // Scripts from here on are common ones (game-scripts.md); trainers on the way start one of them each time.
@@ -107,6 +112,10 @@ StoryWalk::ScoutEnd StoryWalk::scoutStep(Facing way) {
 		if (!g.scripts().contexts.empty()) {
 			return ScoutEnd::Script;
 		}
+		if (s.motion == sim::Motion::Bump) {
+			return ScoutEnd::Stands;  // it ends where it began
+		}
+		plain_ = plain_ && std::ranges::contains(kPlain, s.motion);
 		if (!held && s.motion == sim::Motion::Stand && !s.doorExit && !s.passage && !s.liftRide && s.scripted.empty()) {
 			return ScoutEnd::Stands;
 		}
@@ -127,12 +136,36 @@ rom::Result<StoryWalk::Found> StoryWalk::search(const Aim &aim) {
 	struct From {
 		Place before;
 		Facing way;
+		int steps = 0;
+	};
+	// Places to try next, the nearest to the aim by steps so far and tiles to go first, the earliest found of those alike.
+	struct Next {
+		int whole = 0, left = 0;
+		std::size_t found = 0;
+		Place at;
+		bool operator>(const Next &o) const { return std::tie(whole, left, found) > std::tie(o.whole, o.left, o.found); }
 	};
 	const std::uint16_t zone = game_->state().zone;
 	const Place start = placeOf(*game_);
+	plain_ = true;
 	std::map<Place, std::optional<From>> from{{start, std::nullopt}};
 	std::map<Place, std::vector<std::uint8_t>> states{{start, game_->save()}};
-	std::deque<Place> open{start};
+	// The tiles the aim is taken from, where they are known; with none, all places are alike and the search goes outward.
+	std::vector<std::array<std::int32_t, 2>> toward;
+	if (aim.tile) {
+		toward.push_back(*aim.tile);
+	} else if (const auto known = aim.zone ? edges_.find({zone, *aim.zone}) : edges_.end(); known != edges_.end()) {
+		toward.assign(known->second.begin(), known->second.end());
+	}
+	const auto tilesLeft = [&](const Place &at) {
+		int least = toward.empty() ? 0 : std::numeric_limits<int>::max();
+		for (const auto &[x, z] : toward) {
+			least = std::min(least, std::abs(x - at.x) + std::abs(z - at.z));
+		}
+		return least;
+	};
+	std::priority_queue<Next, std::vector<Next>, std::greater<>> open;
+	open.push({0, 0, 0, start});
 	const auto movesTo = [&](Place at) {
 		std::vector<Move> moves;
 		for (auto f = from.at(at); f; f = from.at(f->before)) {
@@ -148,11 +181,19 @@ rom::Result<StoryWalk::Found> StoryWalk::search(const Aim &aim) {
 		return found;
 	}
 	while (!open.empty() && from.size() < options_.places) {
-		const Place at = open.front();
-		open.pop_front();
+		const Place at = open.top().at;
+		open.pop();
+		const int steps = from.at(at) ? from.at(at)->steps + 1 : 1;
 		const std::vector<std::uint8_t> state = std::move(states.at(at));
 		states.erase(at);
 		for (const Facing way : kWays) {
+			// Where steps only walk, one toward a place found before leads there. Not so the first place: no step led onto it
+			// yet, and it may be a warp's tile or a trigger's.
+			const sim::FieldInput ahead = pad(way);
+			const Place next{at.x + ahead.dx, at.z + ahead.dz, at.y, at.onBridge};
+			if (plain_ && next != start && from.contains(next)) {
+				continue;
+			}
 			if (auto loaded = scout_->load(state); !loaded) {
 				return std::unexpected(rom::Error{"the scout: " + loaded.error().message});
 			}
@@ -165,6 +206,7 @@ rom::Result<StoryWalk::Found> StoryWalk::search(const Aim &aim) {
 			const std::uint16_t now = scout_->state().zone;
 			const Place to = placeOf(*scout_);
 			if (now != zone) {
+				edges_[{zone, now}].insert({at.x, at.z});
 				ways_[zone].insert(now);
 				if (aim.zone == now && !leftOften(zone, at, way)) {
 					found.goal = Way{movesTo(at), way, 0};
@@ -185,13 +227,14 @@ rom::Result<StoryWalk::Found> StoryWalk::search(const Aim &aim) {
 			if (from.contains(to)) {
 				continue;
 			}
-			from.emplace(to, From{at, way});
+			from.emplace(to, From{at, way, steps});
 			if (aimed) {
 				found.goal = Way{movesTo(to), std::nullopt, 0};
 				return found;
 			}
 			states.emplace(to, scout_->save());
-			open.push_back(to);
+			const int left = tilesLeft(to);
+			open.push({steps + left, left, from.size(), to});
 		}
 	}
 	for (const sim::Person &person : game_->state().people) {
