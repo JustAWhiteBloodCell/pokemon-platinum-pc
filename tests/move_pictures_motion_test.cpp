@@ -185,9 +185,12 @@ std::array<double, 2> middleOf(const apps::ParticlePlay &play) {
 }
 
 // Where the one dot of a still effect is drawn: its middle, in dots.
-std::array<double, 2> drawnAt(const formats::particles::Emitter &e, const apps::ParticleAim &aim, apps::ParticlePlay::Vector place) {
+std::array<double, 2> drawnAt(const formats::particles::Emitter &e, const apps::ParticleAim &aim, apps::ParticlePlay::Vector place, bool deep = false) {
 	const formats::particles::Effect effect{{e}, {{{1, 1, {255, 255, 255, 255}}, {}}}};
 	apps::ParticlePlay play(effect);
+	if (deep) {
+		play.deepen();
+	}
 	play.start(0, place, aim);
 	for (int k = 0; k < 4; ++k) {
 		play.step();
@@ -217,9 +220,97 @@ void slant() {
 										 {{0, 8000, 0}, 106, 104}, {{0, 0, 8000}, 72.5, 114}, {{0, 0, 16000}, 40, 90},
 										 {{8000, 4000, 6000}, 114, 80}}};
 	for (const Seen &seen : kSeen) {
-		const auto at = drawnAt(stillDot(), {.aslant = true}, {-6568 + seen.off[0], -4000 + seen.off[1], 64 + seen.off[2]});
+		const auto at = drawnAt(stillDot(), {.eye = {.aslant = true}}, {-6568 + seen.off[0], -4000 + seen.off[1], 64 + seen.off[2]});
 		PT_CHECK(std::abs(at[0] - seen.x) <= 1 && std::abs(at[1] - seen.y) <= 1);
 	}
+}
+
+// The eye of 62 and of 16: the view and the projection the game had in memory in 16, by the player and by a foe, put places
+// here on the screen.
+void depth() {
+	using Matrix = std::array<std::array<std::int32_t, 3>, 4>;	// x, y and z of a place in each row, then the eye's
+	constexpr Matrix kFront{{{4096, 0, 0}, {0, 4096, 0}, {0, 0, 4096}, {0, 0, -16384}}};
+	constexpr Matrix kPlayers{{{3772, -419, 1541}, {0, 3953, 1074}, {-1597, -989, 3640}, {6388, 3956, -14560}}};
+	constexpr Matrix kFoes{{{3582, -563, -1904}, {0, 3928, -1161}, {1985, 1015, 3436}, {-7940, -4060, -13744}}};
+	struct Eye {
+		std::array<std::int32_t, 2> looksAt;
+		Matrix view;
+	};
+	const std::array<Eye, 3> eyes{{{{0, 0}, kFront}, {{-6936, -4832}, kPlayers}, {{9080, 5536}, kFoes}}};
+	for (const Eye &eye : eyes) {
+		for (const apps::ParticlePlay::Vector &place : {apps::ParticlePlay::Vector{0, 0, 0}, {3000, 1000, 2000}, {2000, -3000, -5248}}) {
+			std::array<double, 3> at{};
+			for (std::size_t axis = 0; axis < at.size(); ++axis) {
+				at[axis] = eye.view[3][axis];
+				for (std::size_t k = 0; k < place.size(); ++k) {
+					at[axis] += place[k] * eye.view[k][axis] / 4096.0;
+				}
+			}
+			const auto seen = drawnAt(stillDot(), {.eye = {.looksAt = eye.looksAt}}, place, true);
+			PT_CHECK(std::abs(seen[0] - (128 - 96 * at[0] / at[2])) <= 1 && std::abs(seen[1] - (96 + 96 * at[1] / at[2])) <= 1);
+		}
+	}
+	// One unit from the eye and nearer there is nothing, but in the flat view there is.
+	PT_CHECK(std::isnan(drawnAt(stillDot(), {}, {0, 0, 12500}, true)[0]) && !std::isnan(drawnAt(stillDot(), {}, {0, 0, 12500})[0]));
+	PT_CHECK(MovePictures::whole(std::vector<Step>{{62, {0, 0}}, {4, {}}}) && !MovePictures::whole(std::vector<Step>{{62, {0, 1}}, {4, {}}}) &&
+			 !MovePictures::whole(std::vector<Step>{{62, {0}}, {4, {}}}));
+}
+
+// A piece that lies flat (239's rings): level with the eye it is a line, above it an ellipse, and turned a quarter about y an
+// upright one is a line too.
+void flatPieces() {
+	const auto reach = [](const formats::particles::Emitter &e, apps::ParticlePlay::Vector place, bool deep) {
+		const formats::particles::Effect effect{{e}, {{{1, 1, {255, 255, 255, 255}}, {}}}};
+		apps::ParticlePlay play(effect);
+		if (deep) {
+			play.deepen();
+		}
+		play.start(0, place, {});
+		for (int k = 0; k < 4; ++k) {
+			play.step();
+		}
+		formats::Image out{256, 192, std::vector<std::uint8_t>(std::size_t{256} * 192 * 4)};
+		apps::drawParticles(out, play);
+		std::array<int, 4> reached{256, -1, 192, -1};
+		for (int k = 0; k < 256 * 192; ++k) {
+			if (out.rgba[static_cast<std::size_t>(4 * k + 3)] != 0) {
+				reached = {std::min(reached[0], k % 256), std::max(reached[1], k % 256), std::min(reached[2], k / 256), std::max(reached[3], k / 256)};
+			}
+		}
+		return std::array{reached[1] - reached[0] + 1, reached[3] - reached[2] + 1};
+	};
+	formats::particles::Emitter e = stillDot();
+	e.size = 4096;	// 24 dots each way at the screen
+	e.facing = formats::particles::Facing::Flat;
+	PT_CHECK(reach(e, {0, 0, 0}, false) == (std::array{48, 48}));
+	e.flatInXZ = true;
+	PT_CHECK(reach(e, {0, 0, 0}, true)[1] <= 1);
+	// Its near side is 3 units from the eye and its far one 5, 32 and 19.2 dots from the middle: 96 over each.
+	const auto above = reach(e, {0, 4096, 0}, true);
+	PT_CHECK(std::abs(above[0] - 63) <= 1 && std::abs(above[1] - 13) <= 1);
+	PT_CHECK(reach(e, {0, 0, 12000}, true)[1] <= 0);  // a side of it is behind the eye
+	e.flatInXZ = false;
+	e.firstAngle = 16384;
+	PT_CHECK(reach(e, {0, 0, 0}, false)[0] <= 1);
+}
+
+// 83: the layer's place and the blending registers by pass, as 106, 231, 232 and 334 had them.
+void shine() {
+	using apps::Shine;
+	using apps::shineAt;
+	PT_CHECK(!shineAt(0) && !shineAt(2) && shineAt(3) == (Shine{-12, 12, 4}) && shineAt(25) == (Shine{-144, 12, 4}));
+	PT_CHECK(shineAt(26) == (Shine{-150, 11, 5}) && shineAt(36) == (Shine{-210, 1, 15}) && !shineAt(37) && !shineAt(38));
+	const std::vector<Step> script{{45, {83, 2, 3, 0}}, {1, {}}, {4, {}}};
+	PT_CHECK(MovePictures::whole(script) && MovePictures::shines(script) && !MovePictures::shines(std::vector<Step>{{1, {}}, {4, {}}}));
+	MovePictures p(script, {}, {});
+	p.frame();
+	for (int pass = 1; pass <= 38; ++pass) {
+		PT_CHECK(!p.ended());
+		p.frame();
+		p.frame();
+		PT_CHECK(p.shine() == shineAt(pass));
+	}
+	PT_CHECK(p.ended() && !p.shine());
 }
 
 // One that stays with its emitter is drawn where the path's next step has put it; any other where it was born.
@@ -417,6 +508,28 @@ void backgrounds() {
 	}
 	const auto reached = fast.background().at();
 	PT_CHECK(reached[0] > 0 && reached[0] % 1024 == 0 && reached[1] == -reached[0]);
+	// 19 waits for eleven passes, and 76 bends the rows from four passes on, for 2 less than it says: the game's own list
+	// of rows, read at the first pass and the eleventh.
+	MovePictures water = play(0, {{16, {50, kScrolls}}, {19, {}}, {45, {76, 1, 50}}, {20, {}}, {1, {}}, {4, {}}});
+	PT_CHECK(MovePictures::whole(std::vector<Step>{{19, {}}, {45, {76, 1, 50}}, {4, {}}}));
+	PT_CHECK(!MovePictures::whole(std::vector<Step>{{45, {76, 1, 5000}}, {4, {}}}));
+	const auto rows = [&](std::array<std::size_t, 5> of) {
+		std::array<std::int32_t, 5> out{};
+		std::ranges::transform(of, out.begin(), [&](std::size_t row) { return water.background().bentAt(row); });
+		return out;
+	};
+	constexpr std::array<std::size_t, 5> kRows{1, 10, 27, 91, 160};
+	water.frame();
+	for (int pass = 1; pass <= 64; ++pass) {
+		water.frame();
+		water.frame();
+		PT_CHECK(pass != 14 || rows(kRows) == (std::array{0, 0, 0, 0, 0}));
+		PT_CHECK(pass != 15 || rows(kRows) == (std::array{0, 4, 13, 32, 11}));
+		PT_CHECK(pass != 25 || rows(kRows) == (std::array{10, 15, 23, 30, 0}));
+		PT_CHECK(pass != 62 || rows(kRows)[1] != 0);
+		PT_CHECK(pass < 63 || rows(kRows) == (std::array{0, 0, 0, 0, 0}));
+		PT_CHECK(water.ended() == (pass >= 63));
+	}
 	// A tint of the ground (33) leaves it as it is.
 	MovePictures tinted = play(0, {{16, {50, kStill}}, {20, {}}, {45, {33, 5, 0, 1, 0, 12, 0}}, {0, {40}}, {4, {}}});
 	for (int k = 0; k < 50 * kTick; ++k) {
@@ -445,6 +558,9 @@ int main() {
 	quakes();
 	travels();
 	slant();
+	depth();
+	flatPieces();
+	shine();
 	movedMiddle();
 	carried();
 	backgrounds();

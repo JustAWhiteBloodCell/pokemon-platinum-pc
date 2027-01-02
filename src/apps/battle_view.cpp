@@ -175,6 +175,7 @@ struct Placed {
 	std::array<std::int64_t, 2> about{};
 	bool inLayer = false;	 // on the layer of BattleStage::over, not under it
 	std::optional<std::array<std::uint8_t, 2>> added{};	 // a double's own light and that under it, instead of `opacity`
+	const StageCover *cover = nullptr;
 };
 
 // `from` mixed toward `to`, `amount` of kMixParts, in the DS's five bits a channel.
@@ -230,6 +231,15 @@ void paste(render::Picture &out, const Placed &p) {
 		if (p.tint.amount != 0) {
 			color = mixed(color, tint, p.tint.amount);
 		}
+		if (p.cover != nullptr) {
+			const formats::Image &over = *p.cover->picture;
+			const std::int64_t column = (sx + p.cover->left) % std::int64_t{over.width};
+			const auto x0 = static_cast<std::size_t>(column < 0 ? column + over.width : column);
+			const std::uint8_t *dot = &over.rgba[(static_cast<std::size_t>(sy % over.height) * over.width + x0) * render::kRgbaBytes];
+			if (dot[render::kAlpha] != 0) {
+				color = added({dot[0], dot[1], dot[2]}, color, {p.cover->own, p.cover->under});
+			}
+		}
 		if (p.added) {
 			color = added(color, {to[0], to[1], to[2]}, *p.added);
 		}
@@ -277,8 +287,9 @@ void fillInstead(render::Picture &out, const BattleStage &stage) {
 	};
 	for (std::size_t y = 0; y < assets::kBattleHeight; ++y) {
 		const std::size_t row = round(static_cast<std::int64_t>(y) + stage.insteadAt[1], picture.height) * picture.width;
+		const std::int64_t left = std::int64_t{stage.insteadAt[0]} + stage.insteadBent[y];
 		for (std::size_t x = 0; x < assets::kBattleWidth; ++x) {
-			const std::uint8_t *p = &picture.rgba[(row + round(static_cast<std::int64_t>(x) + stage.insteadAt[0], picture.width)) * render::kRgbaBytes];
+			const std::uint8_t *p = &picture.rgba[(row + round(static_cast<std::int64_t>(x) + left, picture.width)) * render::kRgbaBytes];
 			const Color dot = p[render::kAlpha] != 0 ? Color{p[0], p[1], p[2]} : Color{};
 			std::uint8_t *to = &out.rgba[(y * assets::kBattleWidth + x) * render::kRgbaBytes];
 			std::ranges::copy(stage.backdrop.amount != 0 ? mixed(dot, tint, stage.backdrop.amount) : dot, to);
@@ -376,7 +387,7 @@ Placed sprite(const assets::PokemonSprite &s, std::array<std::int32_t, 2> at, co
 			{std::int64_t{s.picture.width / 2} + shown.turnAbout, std::int64_t{s.picture.height / 2} + kTurnsAboutLower}, true};
 }
 
-// A move's doubles of the Pokémon at their places.
+// A move's doubles of the Pokémon at their places, and the one that is covered.
 std::vector<Placed> doublesOf(const BattleStage &stage, std::span<const assets::PokemonSprite> sprites, std::span<const std::array<std::int32_t, 2>> at) {
 	std::vector<Placed> out;
 	for (const StageDouble &d : stage.doubles) {
@@ -384,6 +395,11 @@ std::vector<Placed> doublesOf(const BattleStage &stage, std::span<const assets::
 			out.push_back(sprite(sprites[d.battler], at[d.battler], {.wide = d.wide, .high = d.high, .aboutMiddle = true, .right = d.right, .down = d.down}));
 			out.back().added = {d.own, d.under};
 		}
+	}
+	if (const auto &c = stage.cover; c && c->battler < sprites.size() && !stage.pokemon[c->battler].hidden && c->picture && c->picture->width != 0 &&
+									 c->picture->height != 0) {
+		out.push_back(sprite(sprites[c->battler], at[c->battler], stage.pokemon[c->battler]));
+		out.back().cover = &*c;
 	}
 	return out;
 }

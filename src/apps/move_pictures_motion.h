@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 // The motions of a move's script that are a rule of the pass alone (docs/design/move-pictures.md): the path of an
@@ -43,6 +44,16 @@ struct Quake {
 };
 inline constexpr std::int32_t kQuakePasses = 160;
 [[nodiscard]] Quake quakeAt(std::int32_t pass);
+
+// The shine that slides over the user (83) at a pass after the command: the dot of its picture at the screen's left edge,
+// and its light and the Pokémon's own, of 16. None while it is not seen.
+struct Shine {
+	std::int32_t left = 0;
+	std::uint8_t own = 0, under = 0;
+	bool operator==(const Shine &) const = default;
+};
+inline constexpr std::int32_t kShinePasses = 38;  // until the script goes on
+[[nodiscard]] std::optional<Shine> shineAt(std::int32_t pass);
 
 // Frames a script waits at a 66 from its cry's start, by the frames its wave lasts and its mode (move-pictures.md,
 // Cries); `frames` 0 for a length not known: as most do.

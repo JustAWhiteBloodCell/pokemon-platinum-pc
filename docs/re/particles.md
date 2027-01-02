@@ -134,6 +134,21 @@ dot. They are all but one: a file of `frontier_particle.narc` has kind 2, 2 bits
 | The place of a battler: the table at 0x0223A260, 8 battlers by 12 kinds by 2 columns of x, y, z. A move's emitters use kind 0 of the second column: (-10240, -6400, 64) for the player's and (10240, 3072, -5248) for the foe's in a single battle | `confirmed` | the emitters' places in memory, in Tackle, Scratch, Ember, Growl and Leer |
 | In a double battle (-15360, -6272, 64), (13568, 2944, -5248), (-7552, -6912, -1024) and (6912, 4096, -7344) for battlers 0 to 3 | `confirmed` | the emitters' places in memory for 0, 1 and 2, pictures of Tackle and Ember on 3 |
 
+### The eye
+
+`confirmed` from the view and the projection the game had in memory in move 16, by both sides, with the words of its
+script changed; `move_pictures_motion_test` holds the numbers.
+
+| | |
+|---|---|
+| The eye | 4 units (16384) in front of the screen's middle |
+| Flat, as every slot starts | 24 dots a unit, at any depth |
+| In depth, after 62 SLOT 0 | 96 dots a unit, divided by the units from the eye: the same at the screen. Nothing nearer than one unit |
+| Camera 8 | The eye turns to (-6936, -4832, 0) for a move by the player, (9080, 5536, 0) for a foe's. Only 16; a double battle not measured |
+
+A flat piece is a square in the plane of x and y, or of x and z, turned about y or the diagonal the way the clock goes
+(`confirmed` by the pictures of 47 and 239; about y `likely`). Only 14, 18, 47, 239 and 430 have them.
+
 ### Places and ways
 
 Two tables of overlay 12, read at run time by `apps::readMoveTables`. Rows 0 and 1 are a single battle's player and
@@ -152,7 +167,8 @@ START, DIRECTION, BITS and camera. WHO 0 or 2 has the attacker first and the tar
 |---|---|---|
 | 0 | From the front: x right, y up | `confirmed` |
 | 1 | From 45 degrees to the side and 45 above, without perspective: (x - z) x 0.707 right and y x 0.707 + (x + z) / 2 up, from a point 5.3 dots right of the screen's middle and 5.7 under it. Only 109, 139 and 169 | `confirmed`: a still dot of 109 at ten places, x, y and z each alone and together, each within a dot |
-| 4, 8 | Used by a contest's part of four scripts, and by move 16: not measured | `guess` |
+| 4 | A contest's part of four scripts: flat, from (3638, -12696, 9696) toward the middle | `confirmed` in a battle with move 16's word changed |
+| 8 | Turned to the user's side ([the eye](#the-eye)) | `confirmed` |
 
 | Place | Where | Confidence |
 |---|---|---|
@@ -234,7 +250,7 @@ One every 2 frames (`confirmed`: Ember's particles in memory). The rest is `like
 
 | Drawing | |
 |---|---|
-| Size | A square of twice the size; 172 units are a dot |
+| Size | A square of twice the size; 24 dots are a unit of 4096 (`confirmed`, [the eye](#the-eye)) |
 | Along its way | Its height lies along its speed on the screen, and its angle is not used |
 | Colour | The particle's x the emitter's tint x the picture's; no light; blended by the picture's alpha x its own |
 | Order | The newest first within an emitter, the last emitter started first |

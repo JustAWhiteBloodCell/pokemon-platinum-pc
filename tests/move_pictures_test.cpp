@@ -319,8 +319,8 @@ void tables() {
 // An emitter at another kind of place, whose particle goes the way from the attacker to the target, or back.
 void waysAndKinds() {
 	auto made = std::make_shared<apps::MoveTables>();
-	made->places[0][1] = {-172 * 64, 0, 0};	 // 64 dots left of the middle
-	made->places[1][1] = {172 * 64, 0, 0};
+	made->places[0][1] = {-4096 * 64 / 24, 0, 0};	 // 64 dots left of the middle
+	made->places[1][1] = {4096 * 64 / 24, 0, 0};
 	for (auto &table : made->ways) {
 		table[0][1] = {8 * particles::kOne, 0, 0};
 		table[1][0] = {-8 * particles::kOne, 0, 0};

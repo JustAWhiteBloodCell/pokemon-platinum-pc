@@ -52,6 +52,14 @@ struct StageDouble {
 	std::uint8_t own = kMixParts, under = 0;  // of kMixParts: its own light and that under it, added
 };
 
+// A picture seen only where a Pokémon is, over it, round at its edges.
+struct StageCover {
+	std::uint8_t battler = 0;
+	std::shared_ptr<const formats::Image> picture;
+	std::int32_t left = 0;	// its dot at the screen's left edge
+	std::uint8_t own = 0, under = kMixParts;  // of kMixParts: its light and the Pokémon's, added
+};
+
 struct BattleStage {
 	std::int32_t slide = 0;  // dots the platforms and the foe have to go: the foe's side to the right, the player's left
 	std::int32_t drift = 0;  // dots the background is right of its place
@@ -64,10 +72,12 @@ struct BattleStage {
 	std::array<std::optional<std::int32_t>, 4> hpBoxes{0, 0, 0, 0};  // dots each is outside its place; none: not there
 	std::vector<StagePicture> pictures;
 	std::vector<StageDouble> doubles;
+	std::optional<StageCover> cover{};	// with the doubles, over what the stage draws
 	Tint backdrop{};  // over the background and the platforms, as a move's animation has it
 	// A move's own background in the place of the battle's and its platforms, round at its edges; may be none.
 	std::shared_ptr<const formats::Image> instead{};
 	std::array<std::int32_t, 2> insteadAt{};  // its dot at the screen's top left
+	std::array<std::int8_t, assets::kBattleHeight> insteadBent{};  // dots each row is taken further right from
 	// Draws on a layer over the picture and under the HP boxes, where the Pokémon and their shadows are solid and all else is empty; may be none.
 	std::function<void(formats::Image &)> over;
 };

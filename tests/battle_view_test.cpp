@@ -67,6 +67,16 @@ void layout() {
 	PT_CHECK(at(light, 162, 30)[0] == (25 << 3 | 25 >> 2) && at(light, 152, 30)[0] == 200 && at(light, 163, 30)[0] == 9);
 	doubled.stage.doubles = {{.battler = 1, .own = 16, .under = 16}};
 	PT_CHECK(at(apps::battlePicture(doubled), 152, 30)[0] == 255);
+	// A cover is seen only where the Pokémon is, and its clear dots show the Pokémon as it is.
+	apps::BattleArt covered = art;
+	covered.stage.cover = apps::StageCover{.battler = 1, .picture = std::make_shared<const formats::Image>(formats::Image{2, 1, {248, 0, 0, 255, 0, 0, 0, 0}}),
+										   .left = -1, .own = 12, .under = 4};
+	const render::Picture shone = apps::battlePicture(covered), bare = apps::battlePicture(art);
+	std::array<int, 2> changed{};
+	for (std::size_t k = 0; k < shone.rgba.size(); k += 4) {
+		changed[k / 4 % 2] += std::ranges::equal(std::span(shone.rgba).subspan(k, 4), std::span(bare.rgba).subspan(k, 4)) ? 0 : 1;
+	}
+	PT_CHECK(changed[0] == 0 && changed[1] > 0);
 	// A shaken ground goes down with its platforms, and the row it leaves is black.
 	apps::BattleArt shaken = art;
 	shaken.stage.groundDown = 5;
@@ -81,6 +91,9 @@ void layout() {
 	const auto redAt = [&](std::size_t x, std::size_t y) { return instead.rgba[(y * 256 + x) * 4]; };
 	PT_CHECK(redAt(0, 0) == 0 && redAt(1, 0) == 10 && redAt(2, 0) == 0);
 	PT_CHECK(redAt(65, 120) == 10 && redAt(191, 100) == 10);	 // where the platforms are
+	own.stage.insteadBent[1] = -1;	// one row alone
+	const render::Picture bent = apps::battlePicture(own);
+	PT_CHECK(at(bent, 1, 0)[0] == 10 && at(bent, 1, 1)[0] == 0 && at(bent, 2, 1)[0] == 10 && at(bent, 1, 2)[0] == 10);
 	const render::Picture withBox = apps::battlePicture(art);
 	PT_CHECK(at(withBox, 0, 144) == (std::array<std::uint8_t, 4>{255, 0, 0, 255}) && at(withBox, 255, 191)[0] == 255);
 	PT_CHECK(at(withBox, 5, 149) == (std::array<std::uint8_t, 4>{0, 0, 70, 255}) && at(withBox, 0, 143)[0] == 9);

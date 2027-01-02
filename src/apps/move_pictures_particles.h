@@ -20,12 +20,19 @@ struct ParticleDice {
 	std::int32_t either(std::int32_t most);     // -most to most
 };
 
+// Where particles are seen from (docs/re/particles.md, Cameras): in front of the screen's middle, turned to a point of the
+// screen, or from the side and above.
+struct ParticleEye {
+	std::array<formats::particles::Fx, 2> looksAt{};
+	bool aslant = false;
+};
+
 // What a script gives an emitter in place of its file's own.
 struct ParticleAim {
 	using Vector = formats::particles::Vector;
 	std::optional<Vector> way{};			   // of the speed along the axis, as long as it is
 	std::optional<Vector> magnet{}, gather{};  // of those blocks' points, from the emitter's place; nothing without them
-	bool aslant = false;					   // seen from the side and from above, not from the front
+	ParticleEye eye{};
 };
 
 class ParticlePlay {
@@ -55,7 +62,7 @@ public:
 		EmitterPath path{};  // its place from now on, a step each
 		std::int32_t walked = 0;  // steps along it; under 0 until the first is shown
 		std::optional<Vector> way{}, magnet{}, gather{};  // ParticleAim's
-		bool aslant = false;
+		ParticleEye eye{};
 		std::uint32_t count = 0, waits = 0;
 		Fx rest = 0;     // of a particle, kept for the next burst
 		std::deque<Particle> particles;  // the newest first
@@ -70,6 +77,9 @@ public:
 	// Sends the emitter along a path, if it still plays.
 	void follow(std::uint32_t id, EmitterPath path);
 	void step();
+	// Its particles are larger the nearer they are, from now on; flat before.
+	void deepen() { deep_ = true; }
+	[[nodiscard]] bool deep() const { return deep_; }
 	// Steps the game's particles are ahead of what its screen shows, and so of these.
 	static constexpr int kShownLate = 3;
 	// Whether an emitter still plays in the game: a script's command 50 waits for none. What is to be seen of it lasts
@@ -91,6 +101,7 @@ private:
 	ParticleDice dice_;
 	std::deque<Emitter> emitters_;
 	std::uint32_t ids_ = 0;
+	bool deep_ = false;
 };
 
 // Draws what plays now over `out`, 256 x 192, the middle of which is the effects' origin.

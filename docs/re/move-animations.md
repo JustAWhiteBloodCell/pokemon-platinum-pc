@@ -93,6 +93,7 @@ scripts changed in memory (a player's Turtwig and a wild Starly, 2027-01-01), bu
 |---|---|
 | 16 N MODE | Shows background N. MODE 1 stands still (21 uses), 0x20001 scrolls (39), 0 is used once and not measured |
 | 18 N MODE | Goes back to the battle's own; MODE 1 or 0x40001 |
+| 19 | Waits for the first eleven passes of it, until just before the swap |
 | 20 | Waits for the change: 20 passes of two frames |
 | 12 SLOT VALUE | Writes one of ten words. A 45 writes its own operands over them and zeroes the rest |
 | 67 | Sets the ten words to 0. With it taken out, 126's change to its background and 56's back go through white, and 126's background scrolls by a word an earlier task left |
@@ -106,6 +107,9 @@ scripts changed in memory (a player's Turtwig and a wild Starly, 2027-01-01), bu
 | 7 | Not 0: a foe's has the second screen |
 
 The platforms are gone while it is there.
+
+**62 SLOT FLAT** sets how a slot's particles are seen: 0 in depth, 1 flat as they start (`confirmed`: one byte a slot, and
+the projection). What that is: [particles.md](particles.md#the-eye).
 
 The words of 81 to 83 (`likely`, from what the moves give them): 82 WHO 0 4 makes a sprite of a Pokémon in place 4, 83 0
 frees it, 81 PLACE SHOWN hides or shows it. What is seen: [move-pictures.md](../design/move-pictures.md#doubles-of-a-pokémon).

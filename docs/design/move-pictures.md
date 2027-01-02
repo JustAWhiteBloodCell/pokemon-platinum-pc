@@ -12,12 +12,12 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 
 | | |
 |---|---|
-| Drawn whole | 357 of the game's 467 moves; 294 of the 378 the story's trainers know, 3,745 of their 4,592 uses |
+| Drawn whole | 365 of the game's 467 moves; 302 of the 378 the story's trainers know, 3,887 of their 4,592 uses |
 | State | None in a save or in the battle's state: the screen makes the player as the move starts and drops it after its end |
 | Random numbers | The player's own, from a fixed start; never the battle's |
 | Battle scene OFF | No pictures, as no sounds |
 | A file that does not read | The move keeps its sounds |
-| Cost | Made as the battle screen is, 45 ms for the waits of all sounds. A frame that draws: 0.26 ms on average and 7 ms at most (move 435, large turned squares), and 0.24 to 0.37 ms for the layer, an effect held only while its move plays (one core, -O2) |
+| Cost | Made as the battle screen is, 44 to 60 ms for the waits of all sounds. A frame that draws: 0.27 ms on average and 7 ms at most (move 435, large turned squares), and 0.24 to 0.37 ms for the layer, an effect held only while its move plays (one core, -O2) |
 
 ## Commands
 
@@ -37,7 +37,10 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 45 24 | The earthquake ([below](#the-earthquake)) |
 | 45 60 WHO TURNS PASSES | A Pokémon goes round a ring ([below](#rings-and-the-grounds-shake)) |
 | 45 68 X Y GAP TIMES 0 | The background shakes ([below](#rings-and-the-grounds-shake)); 87's, with six operands, is not drawn |
-| 12, 16, 18, 20, 67 | A background of the move's own ([below](#a-moves-own-background)); MODE 0 is not drawn |
+| 12, 16, 18, 19, 20, 67 | A background of the move's own ([below](#a-moves-own-background)); MODE 0 is not drawn |
+| 45 76 N | The move's background waves ([below](#a-moves-own-background)) |
+| 45 83 2 3 0 | A shine slides over the user ([below](#the-shine)) |
+| 62 SLOT 0 | The slot's particles are seen in depth, the near ones larger ([particles.md](../re/particles.md#the-eye)) |
 | 45 40 WHO, 1 or 0 | Hides a Pokémon or shows it again, first seen 4 frames after the command as a slide is (Aqua Jet, beside the game), and the script goes on (`confirmed`: Toxic, Substitute, Dig and Fly, bit 0 of the sprite's word +0x54 in the game). Dive's and Bounce's strikes start with their user hidden. A copy of it (58) stays seen, as in Toxic, which is not drawn yet |
 | 45 8, 45 11, 45 23 | Doubles of a Pokémon ([below](#doubles-of-a-pokémon)) |
 | 82 WHO 0 4, 83 0, 81 4 0 | Make a double of the user (WHO 2) or the target (3), free it, hide it (`likely`); the task draws it, so nothing by themselves. Other operands are not drawn |
@@ -166,6 +169,17 @@ after 16 or 18, as seen (`confirmed` beside the game in 38, 56 by both sides and
 | A file that does not read | The move keeps its sounds |
 | Cost | Each screen is read as its move starts: 1.0 ms on average, 6.3 at most (one core, -O2), 512 KB at most, held until the move ends. A move with a foe's own screen reads both |
 
+**The wave (76).** Each row of the background is taken from further right, by a list that turns. `confirmed` in 250's
+script with another background and with N of 50, 100 and 130: every row of 172 frames, and the pictures to the dot.
+
+| | |
+|---|---|
+| The list | 192 rows; row r holds 32 sin(r degrees) dots, rounded down, for the first 161, and 0 for the rest. The angle is 182 r of 65,536, its sine read from 4096 steps of a turn |
+| By pass | It turns by two rows a pass; a row of the screen takes the entry of the row above it |
+| First seen | 4 passes after the command |
+| Over | N - 2 passes later, and the script goes on then |
+| 19 | Waits for eleven passes after a 16: until just before the picture changes |
+
 ## Rings and the ground's shake
 
 | | Ring (60) | Shake (68) |
@@ -204,6 +218,18 @@ its own and UNDER sixteenths of what it lies over, added, each channel up to its
 | 8 | 6, its first after-image 10 | 32 |
 | 23 | 2 | 168 (`likely`: the double was gone a pass later) |
 | 11 | 6 | 30 |
+
+## The shine
+
+Task 83, in 106, 231, 232 and 334 (`confirmed` by the game's blending and window registers and the layer's place by
+frame, 106 by both sides). Files 58, 59 and 289 of `battle/graphic/pl_batt_bg.narc`: grey with light stripes.
+
+| | |
+|---|---|
+| Where | Over the user's own dots only; no particle is seen there |
+| Light | 12 sixteenths of the stripes' and 4 of the Pokémon's; from step 25 on 1 less and 1 more a step |
+| Way | 6 dots to the right a step, one step a pass; the picture goes round at 256 dots, though it has 512 |
+| First seen, over | 3 passes after the command; the 37th. The script goes on after 38 |
 
 ## Cries
 
@@ -272,6 +298,10 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | Thrash by both sides, Petal Dance | The user's ring | The particles: random |
 | Explosion, Barrage, Dragon Rush, Wood Hammer, Hammer Arm, Psycho Boost, Tail Whip | The ground's shake where there is one, the steps | The particles: random |
 | Quick Attack, Faint Attack and Psychic by both sides, Aerial Ace, Confusion, Rolling Kick, Future Sight | The doubles, their places, light and sizes, and the other layers, all on one frame | The particles: random |
+| Whirlpool by both sides, Water Pulse | The fades, the wave, the ring, the tints, all on one frame | The bubbles: random |
+| Gust, Twister, Rock Tomb | Where the clouds, the stones and the tornado are, their sizes and steps | The particles: random. Twister's rings are two of 31 levels lighter than the game's |
+| Harden by both sides, Iron Defense | The shine, its stripes and its end, all on one frame | The sparks: random |
+| Sing, Flash Cannon, Swords Dance | The rings, the notes' lean, the swords, the glow | Which note comes first and where the streaks start: random |
 | Agility | The background, its lines | The particles: random; its after-images are the same task's |
 | A foe's Howl, Mud Sport, Gravity and Aromatherapy | All of it on the foe's side: the stretch, the bolts, the mud's way up, the whirl, the petals | Which place each starts at: random |
 | A wild Pokémon's Poison Sting | The needle's start and way | The bubbles |

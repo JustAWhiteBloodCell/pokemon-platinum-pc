@@ -52,6 +52,16 @@ Tilt tiltAt(std::int32_t pass) {
 	return {at / kHalf % 2 == 0 ? steps : -steps, std::max(steps - 1, 0)};
 }
 
+std::optional<Shine> shineAt(std::int32_t pass) {
+	constexpr std::int32_t kFirst = 3, kAPass = 6, kWhole = 16, kOwn = 12, kFadesFrom = 25;	 // passes, dots, and of 16
+	const std::int32_t step = pass - 1;
+	const std::int32_t own = kOwn - std::max(step - kFadesFrom + 1, 0);
+	if (pass < kFirst || own <= 0) {
+		return std::nullopt;
+	}
+	return Shine{-kAPass * step, static_cast<std::uint8_t>(own), static_cast<std::uint8_t>(kWhole - own)};
+}
+
 std::array<std::int32_t, 2> ringAt(std::int32_t pass, const Ring &ring) {
 	constexpr std::int32_t kTurn = 65535, kShareOfTurn = 4, kSines = 4096;
 	if (pass <= 0) {

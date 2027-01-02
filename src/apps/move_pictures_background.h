@@ -23,6 +23,8 @@ struct MoveBackground {
 	std::array<std::uint16_t, 2> screens{};	 // the second one for a foe's move that asks for it
 };
 inline constexpr std::size_t kMoveBackgrounds = 58;
+// The stripes of task 83, of the same archive.
+inline constexpr MoveBackground kShineFiles{58, 289, {59, 59}};
 using MoveBackgrounds = std::array<MoveBackground, kMoveBackgrounds>;
 // From overlay 12's bytes, as the ROM stores them.
 [[nodiscard]] rom::Result<MoveBackgrounds> readMoveBackgrounds(rom::Bytes overlay);
@@ -36,17 +38,25 @@ public:
 
 	// Right and down for two passes and as far the other way for two, `times` over.
 	void shake(std::array<std::int32_t, 2> by, std::int32_t times);
+	// Each row goes its own way to the side, as water does; over so many passes, less two, after a lead.
+	void wave(std::int32_t passes);
 	void pass();
 	[[nodiscard]] bool busy() const { return done_ < kPasses; }
+	// Until the pass before the swap.
+	[[nodiscard]] bool leadsToSwap() const { return done_ < kSwap - 1; }
 	[[nodiscard]] const Picture &picture() const { return picture_; }  // none: the battle's own
 	// Until two passes after it is seen back at rest.
 	[[nodiscard]] bool shakes() const { return shaken_ <= kPassesAShake * times_; }
 	// The dot at the screen's top left, of its picture or of the battle's background.
 	[[nodiscard]] std::array<std::int32_t, 2> at() const;
+	// Until the wave is over.
+	[[nodiscard]] bool waves() const { return waved_ < wavePasses_; }
+	// How much further right the picture's dots of a screen row are taken from.
+	[[nodiscard]] std::int32_t bentAt(std::size_t row) const;
 	[[nodiscard]] MoveTint tint() const;
 
 private:
-	static constexpr std::int32_t kPasses = 20, kPassesAShake = 4;
+	static constexpr std::int32_t kPasses = 20, kSwap = 12, kPassesAShake = 4;
 	void start(Picture next, bool white);
 
 	Picture picture_{}, next_{};
@@ -56,6 +66,8 @@ private:
 	std::array<std::int32_t, 2> by_{};
 	static constexpr std::int32_t kShakeLead = 2;  // passes until it is seen
 	std::int32_t times_ = 0, shaken_ = 1;
+	static constexpr std::int32_t kWaveLead = 4, kWaveLess = 2;
+	std::int32_t wavePasses_ = 0, waved_ = 0;
 };
 
 }  // namespace pt::apps

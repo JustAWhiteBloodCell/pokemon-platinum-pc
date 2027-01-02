@@ -23,7 +23,7 @@ constexpr int kShownAfter = 2;
 constexpr std::int32_t kAirless = 384, kAirOne = 512;  // the speed x (384 + air) / 512
 constexpr std::uint8_t kAlphaMost = 31;
 constexpr double kTurn = 65536.0;
-constexpr double kUnitsADot = 172.0;
+constexpr double kUnitsADot = 4096.0 / 24;	 // as the game projects them (particles.md, Cameras)
 
 Fx times(Fx a, Fx b) { return static_cast<Fx>((std::int64_t{a} * b) >> 12); }
 Fx share(Fx value, std::int32_t of, std::int32_t whole) { return static_cast<Fx>(std::int64_t{value} * of / whole); }
@@ -116,7 +116,7 @@ std::uint32_t ParticlePlay::start(std::size_t n, Vector place, const ParticleAim
 	started.way = aim.way;
 	started.magnet = aim.magnet;
 	started.gather = aim.gather;
-	started.aslant = aim.aslant;
+	started.eye = aim.eye;
 	started.waits = static_cast<std::uint16_t>(e.wait + kShownAfter);
 	emitters_.push_front(std::move(started));
 	return id;
@@ -360,6 +360,12 @@ void ParticlePlay::step() {
 
 namespace {
 
+// A piece that lies in space: its middle and its half sides across and down, each right and down in dots and its depth
+// against the screen's. A point of it is drawn at its right and down over its depth.
+struct Lying {
+	std::array<double, 3> middle, across, down;
+};
+
 // One square of an effect on the screen: its middle, its half sizes along its own two sides, and how it is coloured.
 struct Square {
 	double x, y, halfWidth, halfHeight, angle;
@@ -367,6 +373,7 @@ struct Square {
 	particles::Repeats repeats;
 	std::uint16_t colour;
 	std::uint8_t alpha;	 // 0-31
+	std::optional<Lying> lies{};  // from the screen's middle at x and y; its sides and angle are not used then
 };
 
 // A picture's column or row at `at`, 0 to 1 across its square, repeated `times` and mirrored every second time.
@@ -386,6 +393,21 @@ std::uint32_t dotAt(double at, std::uint8_t repeats, bool mirror, bool repeatsPa
 	return std::min(size - 1, static_cast<std::uint32_t>(rest * size));
 }
 
+// The least and the most right, and the least and the most down, of a piece's corners; none if one is too near the eye.
+std::optional<std::array<double, 4>> reachOf(const Lying &l) {
+	constexpr double kNear = 0.25;	// of the screen's depth: a unit from the eye
+	std::array<double, 4> out{1e9, -1e9, 1e9, -1e9};
+	for (int corner = 0; corner < 4; ++corner) {
+		const int u = (corner & 1) != 0 ? 1 : -1, v = (corner & 2) != 0 ? 1 : -1;
+		const auto at = [&](std::size_t k) { return l.middle[k] + u * l.across[k] + v * l.down[k]; };
+		if (at(2) < kNear) {
+			return std::nullopt;
+		}
+		out = {std::min(out[0], at(0) / at(2)), std::max(out[1], at(0) / at(2)), std::min(out[2], at(1) / at(2)), std::max(out[3], at(1) / at(2))};
+	}
+	return out;
+}
+
 void drawSquare(formats::Image &out, const Square &s) {
 	if (s.alpha == 0 || s.halfWidth <= 0 || s.halfHeight <= 0) {
 		return;
@@ -393,9 +415,13 @@ void drawSquare(formats::Image &out, const Square &s) {
 	const double c = std::cos(s.angle), n = std::sin(s.angle);
 	const double reachX = std::abs(s.halfWidth * c) + std::abs(s.halfHeight * n);
 	const double reachY = std::abs(s.halfWidth * n) + std::abs(s.halfHeight * c);
+	const auto reach = s.lies ? reachOf(*s.lies) : std::optional(std::array{-reachX, reachX, -reachY, reachY});
+	if (!reach) {
+		return;
+	}
 	const auto edge = [](double v, std::uint32_t most) { return static_cast<std::uint32_t>(std::clamp(v, 0.0, static_cast<double>(most))); };
-	const std::uint32_t left = edge(std::floor(s.x - reachX), out.width), right = edge(std::ceil(s.x + reachX), out.width);
-	const std::uint32_t top = edge(std::floor(s.y - reachY), out.height), bottom = edge(std::ceil(s.y + reachY), out.height);
+	const std::uint32_t left = edge(std::floor(s.x + (*reach)[0]), out.width), right = edge(std::ceil(s.x + (*reach)[1]), out.width);
+	const std::uint32_t top = edge(std::floor(s.y + (*reach)[2]), out.height), bottom = edge(std::ceil(s.y + (*reach)[3]), out.height);
 	const formats::Image &picture = s.picture->image;
 	const particles::Repeats &past = s.picture->repeats;
 	const auto columnAt = [&](double u) {
@@ -421,6 +447,24 @@ void drawSquare(formats::Image &out, const Square &s) {
 		}
 		to[3] = static_cast<std::uint8_t>(std::max<int>(to[3], alpha));
 	};
+	if (s.lies) {
+		const auto &[middle, across, down] = *s.lies;
+		for (std::uint32_t y = top; y < bottom; ++y) {
+			for (std::uint32_t x = left; x < right; ++x) {
+				// How far across and down the piece is the point seen here: middle + u across + v down, over its depth.
+				const double dx = x + 0.5 - s.x, dy = y + 0.5 - s.y;
+				const double ax = across[0] - dx * across[2], ay = across[1] - dy * across[2];
+				const double bx = down[0] - dx * down[2], by = down[1] - dy * down[2];
+				const double mx = dx * middle[2] - middle[0], my = dy * middle[2] - middle[1];
+				const double whole = ax * by - ay * bx;
+				const double u = (mx * by - my * bx) / whole, v = (ax * my - ay * mx) / whole;
+				if (whole != 0 && std::abs(u) < 1 && std::abs(v) < 1) {
+					blend(x, y, columnAt(u), rowAt(v));
+				}
+			}
+		}
+		return;
+	}
 	if (s.angle == 0) {
 		// Most of the large ones: each column of the screen is one of the picture's.
 		std::vector<std::uint32_t> columns;
@@ -454,15 +498,44 @@ void drawSquare(formats::Image &out, const Square &s) {
 
 double dots(Fx units) { return units / kUnitsADot; }
 
-// A place or a way as the screen shows it: right, up and towards the viewer. Aslant is from 45 degrees to the side and
-// 45 above, without perspective (particles.md, Places and ways).
-Vector seen(const Vector &v, bool aslant) {
-	if (!aslant) {
-		return v;
+// An eye's own right, up and way back from the screen, and how far back it stands.
+constexpr Fx kEyeAway = 4 * kOne, kNearest = kOne;	// what is nearer to it is not seen in depth
+struct Axes {
+	Vector right{kOne, 0, 0}, up{0, kOne, 0}, back{0, 0, kOne};
+	bool aslant = false, deep = false;
+};
+
+Axes axesOf(const ParticleEye &eye, bool deep) {
+	Axes out{.aslant = eye.aslant, .deep = deep};
+	if (eye.aslant) {
+		constexpr Fx kSlant = 2896, kHalf = kOne / 2;  // the sine of 45 degrees, and its square
+		out.right = {kSlant, 0, -kSlant};
+		out.up = {kHalf, kSlant, kHalf};
+		out.back = {kHalf, -kSlant, kHalf};
+	} else if (eye.looksAt != std::array<Fx, 2>{}) {
+		out.back = unit({-eye.looksAt[0], -eye.looksAt[1], kEyeAway});
+		out.right = unit(cross({0, kOne, 0}, out.back));
+		out.up = cross(out.back, out.right);
 	}
-	constexpr Fx kSlant = 2896;	 // the sine of 45 degrees
-	const Fx along = times(v[0] + v[2], kSlant);
-	return {times(v[0] - v[2], kSlant), times(v[1] + along, kSlant), times(along - v[1], kSlant)};
+	return out;
+}
+
+// A way as the eye has it: right, up and towards it.
+Vector seenWay(const Vector &v, const Axes &axes) {
+	const auto along = [&](const Vector &axis) {
+		return static_cast<Fx>((std::int64_t{v[0]} * axis[0] + std::int64_t{v[1]} * axis[1] + std::int64_t{v[2]} * axis[2]) / kOne);
+	};
+	return {along(axes.right), along(axes.up), along(axes.back)};
+}
+
+// A place from the eye; the aslant one stands on the line back from the screen's middle.
+Vector seenPlace(Vector v, const Axes &axes) {
+	if (!axes.aslant) {
+		v[2] -= kEyeAway;
+	}
+	Vector out = seenWay(v, axes);
+	out[2] -= axes.aslant ? kEyeAway : 0;
+	return out;
 }
 
 struct Body {
@@ -470,21 +543,60 @@ struct Body {
 	Fx size, scale;
 	std::uint16_t angle, colour;
 	std::uint8_t alpha, picture;
-	bool aslant;
 };
 
-void drawBody(formats::Image &out, const particles::Effect &effect, const particles::Emitter &e, const Body &b,
+// A side of a flat piece, turned with it: about y, or about the diagonal.
+std::array<double, 3> turnedSide(const std::array<double, 3> &side, double angle, bool diagonal) {
+	const double c = std::cos(angle), n = std::sin(angle);
+	if (!diagonal) {
+		return {side[0] * c + side[2] * n, side[1], side[2] * c - side[0] * n};
+	}
+	const double along = (side[0] + side[1] + side[2]) / 3 * (1 - c), part = n / std::numbers::sqrt3;
+	return {side[0] * c + (side[2] - side[1]) * part + along, side[1] * c + (side[0] - side[2]) * part + along,
+			side[2] * c + (side[1] - side[0]) * part + along};
+}
+
+// `place` is its middle from the eye, its half sides are in units.
+Lying lyingOf(const Vector &place, double halfWidth, double halfHeight, double angle, const particles::Emitter &e, const Axes &axes) {
+	const auto seen = [&](const std::array<double, 3> &v) {
+		const auto along = [&](const Vector &axis) { return (v[0] * axis[0] + v[1] * axis[1] + v[2] * axis[2]) / kOne; };
+		return std::array{along(axes.right) / kUnitsADot, -along(axes.up) / kUnitsADot, axes.deep ? -along(axes.back) / kEyeAway : 0};
+	};
+	const auto flat = e.flatInXZ ? std::array<double, 3>{0, 0, halfHeight} : std::array<double, 3>{0, -halfHeight, 0};
+	const std::array<double, 3> across = seen(turnedSide({halfWidth, 0, 0}, angle, e.flatTurnsDiagonal));
+	const std::array<double, 3> down = seen(turnedSide(flat, angle, e.flatTurnsDiagonal));
+	Lying out{.middle = {dots(place[0]), -dots(place[1]), axes.deep ? -static_cast<double>(place[2]) / kEyeAway : 1},
+			  .across = across, .down = down};
+	for (std::size_t k = 0; k < out.middle.size(); ++k) {
+		out.middle[k] += (across[k] * e.middle[0] - down[k] * e.middle[1]) / kOne;
+	}
+	return out;
+}
+
+void drawBody(formats::Image &out, const particles::Effect &effect, const particles::Emitter &e, const Body &b, const Axes &axes,
 			  particles::Facing facing, const particles::Repeats &repeats, std::uint8_t sizeActsOn) {
 	const Fx full = times(b.size, b.scale);
-	const Vector place = seen(sum(b.at, b.home), b.aslant);
+	const Vector place = seenPlace(sum(b.at, b.home), axes);
+	if (axes.deep && place[2] > -kNearest) {
+		return;
+	}
+	const double grows = axes.deep ? -static_cast<double>(kEyeAway) / place[2] : 1;
 	constexpr double kAslantRight = 5.3, kAslantDown = 5.7;	 // dots the slant view is off the screen's middle
-	Square s{.x = out.width / 2.0 + dots(place[0]) + (b.aslant ? kAslantRight : 0),
-			 .y = out.height / 2.0 - dots(place[1]) + (b.aslant ? kAslantDown : 0),
-			 .halfWidth = dots(times(sizeActsOn == 2 ? b.size : full, e.widthRatio)),
-			 .halfHeight = dots(sizeActsOn == 1 ? b.size : full), .angle = 0, .picture = &effect.pictures[b.picture],
+	Square s{.x = out.width / 2.0 + dots(place[0]) * grows + (axes.aslant ? kAslantRight : 0),
+			 .y = out.height / 2.0 - dots(place[1]) * grows + (axes.aslant ? kAslantDown : 0),
+			 .halfWidth = dots(times(sizeActsOn == 2 ? b.size : full, e.widthRatio)) * grows,
+			 .halfHeight = dots(sizeActsOn == 1 ? b.size : full) * grows, .angle = 0, .picture = &effect.pictures[b.picture],
 			 .repeats = repeats, .colour = b.colour, .alpha = b.alpha};
+	if (facing == particles::Facing::Flat) {
+		s.lies = lyingOf(place, times(sizeActsOn == 2 ? b.size : full, e.widthRatio), sizeActsOn == 1 ? b.size : full,
+						 -b.angle * 2 * std::numbers::pi / kTurn, e, axes);
+		s.x = out.width / 2.0 + (axes.aslant ? kAslantRight : 0);
+		s.y = out.height / 2.0 + (axes.aslant ? kAslantDown : 0);
+		drawSquare(out, s);
+		return;
+	}
 	if (facing == particles::Facing::AlongWay) {
-		const Vector way = unit(seen(b.speed, b.aslant));
+		const Vector way = unit(seenWay(b.speed, axes));
 		if (way[0] == 0 && way[1] == 0) {
 			return;	 // it flies at the viewer
 		}
@@ -500,13 +612,14 @@ void drawBody(formats::Image &out, const particles::Effect &effect, const partic
 	drawSquare(out, s);
 }
 
-void drawEmitter(formats::Image &out, const particles::Effect &effect, const ParticlePlay::Emitter &e) {
+void drawEmitter(formats::Image &out, const particles::Effect &effect, const ParticlePlay::Emitter &e, bool deep) {
 	const particles::Emitter &is = *e.is;
+	const Axes axes = axesOf(e.eye, deep);
 	const auto parents = [&] {
 		for (const ParticlePlay::Particle &p : e.particles) {
 			drawBody(out, effect, is, {p.at, p.home, p.speed, p.size, p.scale, p.angle, p.colour,
-									   static_cast<std::uint8_t>(p.alpha * (p.blockAlpha + 1) / 32), p.picture, e.aslant},
-					 is.facing, is.repeats, is.sizeActsOn);
+									   static_cast<std::uint8_t>(p.alpha * (p.blockAlpha + 1) / 32), p.picture},
+					 axes, is.facing, is.repeats, is.sizeActsOn);
 		}
 	};
 	const auto children = [&] {
@@ -517,8 +630,8 @@ void drawEmitter(formats::Image &out, const particles::Effect &effect, const Par
 			const int left = kOldest - std::min(kOldest, 256 * std::max(c.age - 1, 0) / life);
 			const Fx scale = child.resized ? child.endSize + (kOne - child.endSize) * left / kOldest : kOne;
 			const int alpha = child.fades ? c.alpha * (kAlphaMost * left / kOldest + 1) / (kAlphaMost + 1) : c.alpha;
-			drawBody(out, effect, is, {c.at, c.home, c.speed, c.size, scale, c.angle, c.colour, static_cast<std::uint8_t>(alpha), child.texture, e.aslant},
-					 child.facing, child.repeats, 0);
+			drawBody(out, effect, is, {c.at, c.home, c.speed, c.size, scale, c.angle, c.colour, static_cast<std::uint8_t>(alpha), child.texture},
+					 axes, child.facing, child.repeats, 0);
 		}
 	};
 	if (is.childrenFirst) {
@@ -536,7 +649,7 @@ void drawEmitter(formats::Image &out, const particles::Effect &effect, const Par
 
 void drawParticles(formats::Image &out, const ParticlePlay &play) {
 	for (const ParticlePlay::Emitter &e : play.emitters()) {
-		drawEmitter(out, play.effect(), e);
+		drawEmitter(out, play.effect(), e, play.deep());
 	}
 }
 

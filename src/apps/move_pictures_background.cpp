@@ -1,6 +1,8 @@
 #include "apps/move_pictures_background.h"
 
 #include <algorithm>
+#include <cmath>
+#include <numbers>
 #include <utility>
 
 #include "rom/rom.h"
@@ -16,8 +18,23 @@ constexpr std::int32_t kAround = 1 << 16;	 // dots, more than a screen's and a m
 
 // The passes of a change as they are seen: the fade begins after the third, is full at the eleventh, and goes back after
 // the swap.
-constexpr std::int32_t kFadeAfter = 3, kSwap = 12, kStep = 2, kFull = 16;
+constexpr std::int32_t kFadeAfter = 3, kStep = 2, kFull = 16;
 constexpr std::uint16_t kWhite = 0x7FFF, kBlack = 0;
+
+// The wave: a list of a screen's rows, filled as far as the battle's picture reached with a sine of a degree a row. The
+// list turns by two rows a pass, and a row takes the entry of the one above it.
+constexpr std::int32_t kListRows = 192, kFilledRows = 161, kRowsAPass = 2, kWaveDots = 32, kDegree = 182;
+
+std::array<std::int8_t, kListRows> waveList() {
+	constexpr std::int32_t kSineStep = 16, kSines = 4096, kSineParts = 4096;
+	std::array<std::int8_t, kListRows> out{};
+	for (std::size_t row = 0; row < out.size(); ++row) {
+		const std::int32_t step = static_cast<std::int32_t>(row) * kDegree / kSineStep;
+		const auto sine = std::lround(std::sin(step * 2 * std::numbers::pi / kSines) * kSineParts);
+		out[row] = static_cast<std::int8_t>(std::floor(static_cast<double>(kWaveDots * sine) / kSineParts));
+	}
+	return out;
+}
 
 }  // namespace
 
@@ -58,6 +75,20 @@ void BackgroundPlay::shake(std::array<std::int32_t, 2> by, std::int32_t times) {
 	shaken_ = -kShakeLead;
 }
 
+void BackgroundPlay::wave(std::int32_t passes) {
+	wavePasses_ = passes - kWaveLess;
+	waved_ = -kWaveLead;
+}
+
+std::int32_t BackgroundPlay::bentAt(std::size_t row) const {
+	static const std::array<std::int8_t, kListRows> kList = waveList();
+	if (waved_ < 0 || waved_ >= wavePasses_ || row >= kFilledRows) {
+		return 0;
+	}
+	const std::int32_t entry = static_cast<std::int32_t>(row) + kListRows - 1 + waved_ * kRowsAPass;
+	return kList[static_cast<std::size_t>(entry % kListRows)];
+}
+
 std::array<std::int32_t, 2> BackgroundPlay::at() const {
 	if (shaken_ < 0 || shaken_ >= kPassesAShake * times_) {
 		return at_;
@@ -68,6 +99,7 @@ std::array<std::int32_t, 2> BackgroundPlay::at() const {
 
 void BackgroundPlay::pass() {
 	shaken_ += shakes() ? 1 : 0;
+	waved_ += waves() ? 1 : 0;
 	if (busy() && ++done_ == kSwap) {
 		picture_ = std::exchange(next_, nullptr);
 		speed_ = nextSpeed_;

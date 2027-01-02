@@ -12,20 +12,21 @@ using Vector = ParticlePlay::Vector;
 
 // The commands played here (move-animations.md, Commands; move-pictures.md, What a script draws).
 enum Command : std::uint32_t {
-	kWait = 0, kTaskWait = 1, kEnd = 4, kTask = 45, kEmitter = 46, kKeptEmitter = 47, kParticleWait = 50, kLoad = 51, kFree = 53, kBlock = 55,
+	kWait = 0, kTaskWait = 1, kEnd = 4, kTask = 45, kEmitter = 46, kKeptEmitter = 47, kParticleWait = 50, kLoad = 51, kFree = 53, kBlock = 55, kDepth = 62,
 	kShowDouble = 81, kMakeDouble = 82, kFreeDouble = 83,
-	kSetWord = 12, kShowBackground = 16, kLeaveBackground = 18, kBackgroundWait = 20, kClearWords = 67,
+	kSetWord = 12, kShowBackground = 16, kLeaveBackground = 18, kSwapWait = 19, kBackgroundWait = 20, kClearWords = 67,
 	kPlay = 5, kPlayPanned = 22, kPlaySwept = 24, kPlayAgain = 25, kPlayLater = 26, kCry = 65, kCryWait = 66,
 };
+constexpr std::array<std::uint32_t, 4> kHolding{kTaskWait, kSwapWait, kBackgroundWait, kParticleWait};
 // Played by the sounds' reader, or with nothing to see: the opening's copies of the Pokémon among them.
 constexpr std::array<std::uint32_t, 22> kPassed{2, 3, 5, 10, 11, 13, 15, 22, 24, 25, 26, 44, 56, 57, 58, 59, 60, 64, 71, kShowDouble, kMakeDouble, kFreeDouble};
-constexpr std::array<std::uint32_t, 16> kPlayed{kSetWord, kClearWords, kShowBackground, kLeaveBackground, kBackgroundWait, kWait,
+constexpr std::array<std::uint32_t, 18> kPlayed{kSetWord, kClearWords, kShowBackground, kLeaveBackground, kSwapWait, kBackgroundWait, kWait,
 												kTaskWait, kEnd, kTask, kEmitter, kKeptEmitter,
-												kParticleWait, kLoad, kFree, kCry, kCryWait};
+												kParticleWait, kLoad, kFree, kDepth, kCry, kCryWait};
 
 enum TaskKind : std::int32_t {
 	kAfterImages = 8, kSwells = 11, kFadesAway = 23, kQuake = 24, kTilt = 25, kBackground = 33, kTint = 34, kShake = 36, kHide = 40, kStretch = 42, kPush = 52, kSlide = 57, kRing = 60,
-	kLine = 65, kArc = 66, kShakeGround = 68, kOpening = 78,
+	kLine = 65, kArc = 66, kShakeGround = 68, kWave = 76, kShine = 83, kOpening = 78,
 };
 // How many words each has at least, and which of them are calculated with.
 struct KnownTask {
@@ -35,15 +36,18 @@ struct KnownTask {
 };
 constexpr std::array<std::size_t, 3> kBackgroundNumbers{3, 4, 5}, kSlideNumbers{2, 3, 4};
 constexpr std::array<std::size_t, 2> kPushNumbers{2, 3}, kGroundNumbers{2, 3};
+constexpr std::array<std::size_t, 1> kWaveNumbers{2};
 constexpr std::array<std::size_t, 3> kShortTintNumbers{3, 4, 6};	 // without a hold
 constexpr std::array<std::size_t, 4> kTintNumbers{3, 4, 6, 7}, kShakeNumbers{2, 3, 4, 5}, kPathNumbers{3, 4, 6, 7};
 // The first of a kind that is no longer than the command is taken.
-constexpr std::array<KnownTask, 18> kTasks{{{kQuake, 2, {}},
+constexpr std::array<KnownTask, 20> kTasks{{{kQuake, 2, {}},
 										   {kAfterImages, 2, {}},
 										   {kSwells, 2, {}},
 										   {kFadesAway, 2, {}},
 										   {kRing, 5, {}},
 										   {kShakeGround, 7, kGroundNumbers},
+										   {kWave, 3, kWaveNumbers},
+										   {kShine, 4, {}},
 										   {kHide, 4, {}},
 										   {kTilt, 2, {}},
 										   {kLine, 8, kPathNumbers},
@@ -100,6 +104,9 @@ bool knownDouble(const Step &step) {
 		   : step.command == kMakeDouble ? o.size() == 3 && (o[0] == 2 || o[0] == 3) && o[1] == 0 && o[2] == 4
 										 : o == std::vector<std::int32_t>{0};
 }
+
+// 62 SLOT 0: the moves give no other word.
+bool knownDepth(const Step &step) { return step.operands.size() == 2 && step.operands[1] == 0; }
 
 // 42's words: who, 100, the width's share, 100, the height's share, 100, times | hold << 16, passes out | back << 16.
 constexpr std::uint32_t kFixedBattlers = 0x800;	 // in a task's WHO
@@ -229,9 +236,10 @@ Vector wayFrom(const MoveTables &tables, std::int32_t direction, std::uint8_t fr
 	return out;
 }
 
-// The last word of a place's block: how its slot's particles are seen. The others are a contest's, and seen as from the front.
+// The last word of a place's block: how its slot's particles are seen. 4 is a contest's, and seen as from the front.
 constexpr std::size_t kView = 6;
-constexpr std::int32_t kAslant = 1;
+constexpr std::int32_t kAslant = 1, kToUsersSide = 8;
+constexpr std::array<std::array<std::int32_t, 2>, 2> kUsersSides{{{-6936, -4832}, {9080, 5536}}};
 
 // BITS of a place's block: each has a block of its own after the others, lowest first, with the point it sets.
 constexpr std::int32_t kSetsMagnet = 16, kSetsGather = 4096;
@@ -313,6 +321,10 @@ std::vector<std::int32_t> MovePictures::backgroundsOf(std::span<const Step> scri
 	return out;
 }
 
+bool MovePictures::shines(std::span<const Step> script) {
+	return std::ranges::any_of(script, [](const Step &s) { return s.command == kTask && !s.operands.empty() && s.operands[0] == kShine; });
+}
+
 bool MovePictures::whole(std::span<const Step> script) {
 	for (std::size_t n = 0; n < script.size(); ++n) {
 		const Step &step = script[n];
@@ -331,7 +343,7 @@ bool MovePictures::whole(std::span<const Step> script) {
 		if ((step.command == kSetWord || step.command == kShowBackground || step.command == kLeaveBackground) && !knownBackground(step)) {
 			return false;
 		}
-		if (!std::ranges::contains(kPlayed, step.command) || (step.command == kTask && !knownTask(step)) ||
+		if (!std::ranges::contains(kPlayed, step.command) || (step.command == kDepth && !knownDepth(step)) || (step.command == kTask && !knownTask(step)) ||
 			((step.command == kEmitter || step.command == kKeptEmitter) && !knownEmitter(script, n))) {
 			return false;
 		}
@@ -355,7 +367,7 @@ std::vector<formats::move_animation::PictureWait> MovePictures::waitsOf(const st
 		}
 		play.frame();
 		const bool waits = play.at_ < script.size() && play.waits_ == 0 &&
-						   (script[play.at_].command == kTaskWait || script[play.at_].command == kBackgroundWait || script[play.at_].command == kParticleWait);
+						   std::ranges::contains(kHolding, script[play.at_].command);
 		if (waits && !play.ended_) {
 			++held[play.at_];
 		}
@@ -435,6 +447,11 @@ void MovePictures::run() {
 				freed_.push_back({std::move(freed.mapped())});
 			}
 			break;
+		case kDepth:
+			if (const auto slot = slots_.find(step.operands[0]); slot != slots_.end()) {
+				slot->second.deepen();
+			}
+			break;
 		case kEmitter:
 		case kKeptEmitter: startEmitter(at_); break;
 		case kTask: startTask(step.operands); break;
@@ -473,6 +490,9 @@ void MovePictures::startSound(const Step &step) {
 bool MovePictures::held(const Step &step) {
 	if (step.command == kBackgroundWait) {
 		return background_.busy();
+	}
+	if (step.command == kSwapWait) {
+		return background_.leadsToSwap();
 	}
 	if (step.command == kTaskWait) {
 		return !tasks_.empty() || doubles_.busy();
@@ -562,6 +582,14 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 		background_.shake({o[2], o[3]}, o[5]);
 		tasks_.push_back(GroundShake{});
 		break;
+	case kShine:
+		shinePass_ = 0;
+		tasks_.push_back(Shining{});
+		break;
+	case kWave:
+		background_.wave(o[2]);
+		tasks_.push_back(Wave{});
+		break;
 	case kLine:
 	case kArc: startPath(o); break;
 	default: break;	 // the opening: nothing to see
@@ -614,7 +642,10 @@ void MovePictures::startEmitter(std::size_t at) {
 		const bool turned = (block[2] & 1) != 0;  // from the target to the attacker
 		const std::uint8_t from = turned ? use_.target : use_.attacker, to = turned ? use_.attacker : use_.target;
 		const std::int32_t start = block[3];
-		aim.aslant = block[kView] == kAslant;
+		aim.eye.aslant = block[kView] == kAslant;
+		if (block[kView] == kToUsersSide) {
+			aim.eye.looksAt = kUsersSides[foes(use_.attacker) ? 1 : 0];
+		}
 		if (start == kAtFrom || start == kAtFromToo || start == kFromPlus) {
 			place = placeOf(from);
 		} else if (start == kAtTo || start == kToPlus) {
