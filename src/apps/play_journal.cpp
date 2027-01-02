@@ -150,8 +150,10 @@ void Game::closeGoodsShop() {
 }
 
 bool Game::dropPicture(script::ScriptState &scripts) {
-	// A board and a Battle Frontier scene keep their text by themselves.
-	if (scripts.windowOpen || scripts.board || scripts.frontier || !scripts.message) {
+	// A board that is up, or on its way, and a Battle Frontier scene keep their text by themselves. A closed board stays
+	// built after its script, and holds nothing.
+	const bool boardShows = scripts.board && (scripts.board->up || scripts.board->request != script::boardRequest::kNone);
+	if (scripts.windowOpen || boardShows || scripts.frontier || !scripts.message) {
 		return false;
 	}
 	scripts.message.reset();

@@ -1,6 +1,6 @@
 // What is left of the clerk's message once their script is over (script-commands/000-099.md, Command 53): with PT_ROM, a
 // mart's clerk talked to until the shop opens, and that script then ended in a zone whose level script waits and before
-// a trainer who looks at the player; after a shop, and as after a 53 with none. What a save made there holds.
+// a trainer who looks at the player; after a shop, and as after a 53 with none, also where a signboard was read before. What a save made there holds.
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -62,11 +62,16 @@ std::optional<script::ScriptState> atTheOpenMart(const rom::Image &image, apps::
 }
 
 // The clerk's script ends where `options` puts the player; then the field starts script `number` by itself.
-void goesOn(const rom::Image &image, apps::PlayOptions options, const script::ScriptState &open, bool shop, std::uint16_t number) {
+void goesOn(const rom::Image &image, apps::PlayOptions options, const script::ScriptState &open, bool shop, std::uint16_t number,
+			bool signRead = false) {
 	options.scripts.contexts = open.contexts;
 	options.scripts.message = open.message;
 	options.scripts.windowOpen = open.windowOpen;
 	options.scripts.shop = shop ? open.shop : std::nullopt;
+	if (signRead) {
+		// 56's close leaves the board built (script-commands/000-099.md, Signboards).
+		options.scripts.board = script::Board{0, 1, script::boardRequest::kNone, 0, false};
+	}
 	auto made = apps::Game::create(image, options);
 	PT_CHECK(made.has_value());
 	if (!made) {
@@ -124,6 +129,7 @@ void all(const char *rom) {
 		seen.zone = kRoute218;
 		seen.at = std::array<std::int32_t, 2>{80, 755};
 		goesOn(*image, seen, *open, shop, sim::kSightScript);
+		goesOn(*image, seen, *open, shop, sim::kSightScript, true);
 	}
 	// A state kept by a play that left the box there: a step frees it.
 	apps::PlayOptions stuck = options;
