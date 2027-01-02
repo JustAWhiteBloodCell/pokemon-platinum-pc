@@ -301,6 +301,7 @@ void roared() {
 	std::deque<Beat> beats{{.kind = Beat::Kind::PicturesEnd}};
 	apps::battle_parts::playDrivenOff(beats, d, turn.actions[0]);
 	PT_CHECK(beats.size() == 1);
+	PT_CHECK(!apps::battle_parts::goneBy(d, turn.actions[0]));
 	apps::battle_parts::playDrivenOff(beats, d, turn.actions[1]);
 	PT_CHECK(beats.size() == 2 && beats.back().kind == Beat::Kind::Away && beats.back().side == 1 && beats.back().number != 0);
 

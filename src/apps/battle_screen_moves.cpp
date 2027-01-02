@@ -261,4 +261,13 @@ void stageMove(BattleStage &stage, const std::optional<MovePictures> &moving) {
 	stage.over = [&moving](formats::Image &out) { moving->draw(out); };
 }
 
+std::optional<std::uint8_t> goneBy(const sim::battle::Data &data, const sim::battle::Action &action) {
+	constexpr std::uint8_t kPlaces = 3;
+	if (dragsOut(data, action)) {
+		return action.target & kPlaces;
+	}
+	const bool teleports = action.move < data.moves.size() && data.moves[action.move].effect == raw(sim::battle::Effect::Teleport);
+	return teleports ? std::optional(static_cast<std::uint8_t>(action.battler & kPlaces)) : std::nullopt;
+}
+
 }  // namespace pt::apps::battle_parts

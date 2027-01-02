@@ -452,6 +452,8 @@ std::optional<Battler> benched(const BattleState &state, std::uint8_t side, std:
 std::optional<std::uint8_t> emptiedBy(const sim::battle::Data &data, const sim::battle::Action &action);
 // Whether it was dragged out: by Roar or Whirlwind.
 bool dragsOut(const sim::battle::Data &data, const sim::battle::Action &action);
+// The battler whose sprite a move's pictures leave away: Roar's target, Teleport's user.
+std::optional<std::uint8_t> goneBy(const sim::battle::Data &data, const sim::battle::Action &action);
 
 // Whether `a` and `b` are the same Pokémon.
 inline bool sameOne(const Battler &a, const Battler &b) {

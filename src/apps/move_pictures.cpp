@@ -32,7 +32,7 @@ constexpr std::array<std::uint32_t, 22> kPlayed{kTurnSpeed, kSetWord, kClearWord
 constexpr std::size_t kCounted = 2;	 // a task's words come after its kind and their count
 
 enum TaskKind : std::int32_t {
-	kPeck = 4, kSpreads = 7, kAfterImages = 8, kDrill = 9, kCircle = 10, kSwells = 11, kCall = 13, kLooms = 17, kDarken = 18, kSplash = 19, kFadesAway = 23, kQuake = 24, kTilt = 25, kFlail = 27, kMagnitude = 28, kGrowUser = 31, kMemento = 32, kBackground = 33,
+	kPeck = 4, kStrain = 5, kSpreads = 7, kAfterImages = 8, kDrill = 9, kCircle = 10, kSwells = 11, kCall = 13, kBend = 14, kVanish = 15, kLooms = 17, kDarken = 18, kSplash = 19, kDwindle = 22, kFadesAway = 23, kQuake = 24, kTilt = 25, kFlail = 27, kMagnitude = 28, kGrowUser = 31, kMemento = 32, kBackground = 33,
 	kThrow = 30, kTint = 34, kGrowDouble = 35, kShake = 36, kSlant = 37, kHide = 40, kShut = 41, kStretch = 42, kStartle = 43, kWater = 44, kMud = 45, kSway = 47, kCharge = 48, kWaveOfUser = 49, kBlink = 50, kPush = 52, kSlide = 57, kMimic = 58, kLunge = 59, kRing = 60, kDriveOff = 61, kPutBack = 62,
 	kTintCopy = 63, kLine = 65, kArc = 66, kShakeGround = 68, kWave = 76, kGrey = 74, kCopy = 75, kShine = 83, kOpening = 78,
 };
@@ -48,7 +48,7 @@ constexpr std::array<std::size_t, 1> kWaveNumbers{2};
 constexpr std::array<std::size_t, 3> kShortTintNumbers{3, 4, 6};	 // without a hold
 constexpr std::array<std::size_t, 4> kTintNumbers{3, 4, 6, 7}, kShakeNumbers{2, 3, 4, 5}, kPathNumbers{3, 4, 6, 7};
 // The first of a kind that is no longer than the command is taken.
-constexpr std::array<KnownTask, 50> kTasks{{{kQuake, 2, {}},
+constexpr std::array<KnownTask, 54> kTasks{{{kQuake, 2, {}},
 										   {kPeck, 5, {}},
 										   {kDrill, 2, {}},
 										   {kCall, 2, {}},
@@ -58,6 +58,10 @@ constexpr std::array<KnownTask, 50> kTasks{{{kQuake, 2, {}},
 										   {kCharge, 2, {}},
 										   {kMimic, 2, {}},
 										   {kLunge, 3, {}},
+										   {kDwindle, 3, {}},
+										   {kStrain, 2, {}},
+										   {kBend, 2, {}},
+										   {kVanish, 2, {}},
 										   {kMagnitude, 3, {}},
 										   {kWaveOfUser, 3, {}},
 										   {kWater, 10, {}},
@@ -199,6 +203,14 @@ bool knownPath(std::span<const std::int32_t> o) {
 	return way && stops && part.first >= 0 && part.first <= part.last && part.last <= part.passes;
 }
 
+// Peck's 4, and Skull Bash's two, which begin alike.
+constexpr std::array<std::int32_t, 5> kPeckWords{kPeck, 3, 65535, 63714, 2};
+constexpr std::array<std::int32_t, 4> kButtWords{65535, 68265, 10, 1};
+bool knownPeck(std::span<const std::int32_t> o) {
+	const std::size_t whole = kCounted + kButtWords.size();
+	return std::ranges::equal(o, kPeckWords) || (o.size() >= whole && std::ranges::equal(o.subspan(kCounted, kButtWords.size()), kButtWords));
+}
+
 // Whether a task's words are ones its kind was seen with, past their count and their size.
 bool knownWords(std::span<const std::int32_t> o) {
 	const auto light = [](std::int32_t n) { return n >= 0 && n <= 16; };
@@ -219,17 +231,21 @@ bool knownWords(std::span<const std::int32_t> o) {
 	case kDrill:
 	case kCall:
 	case kSplash:
+	case kBend:
+	case kVanish:
 	case kMemento:
 	case kSway:
 	case kCharge:
 	case kMimic: return o.size() == 2;
+	case kDwindle:
 	case kLunge: return o.size() == 3 && o[2] == 0;
 	case kMagnitude: return o.size() == 3 && o[2] == 1;
 	case kWaveOfUser: return o.size() == 3 && (o[2] == 0 || o[2] == 1);
 	case kWater: return std::ranges::equal(o, std::array<std::int32_t, 10>{kWater, 8, 48, 0, 256, -6, 6, 1, 20, 45});
 	case kMud: return std::ranges::equal(o, std::array<std::int32_t, 10>{kMud, 8, 49, 0, 256, -6, 6, 1, 16, 45});
 	case kDriveOff: return o.size() == 4 && o[3] >= 1 && o[3] <= kMostNumber;
-	case kPeck: return std::ranges::equal(o, std::array<std::int32_t, 5>{kPeck, 3, 65535, 63714, 2});	// 130's is another
+	case kPeck: return knownPeck(o);
+	case kStrain: return std::ranges::equal(o, std::array<std::int32_t, 6>{kStrain, 4, 70, 120, 10, 5});
 	case kGrey: return o[2] == 0 || o[2] == 1;
 	case kCopy: return o.size() == 7 && (o[2] == 0 || o[2] == 1) && o[6] >= 0 && o[6] <= 3;
 	case kBlink: return o[2] >= 1 && o[2] <= kMostNumber && o[3] == 0;
@@ -556,7 +572,16 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 		break;
 	}
 	case kCircle: tasks_.push_back(Circling{.who = who(4), .turns = o[2], .passes = o[3]}); break;
-	case kPeck: pose(PoseKind::Pecked, use_.target); break;
+	case kPeck:
+		if (std::ranges::equal(o, kPeckWords)) {
+			pose(PoseKind::Pecked, use_.target);
+		} else {
+			pose(PoseKind::Butts, use_.attacker);
+		}
+		break;
+	case kStrain: pose(PoseKind::Strains, use_.attacker); break;
+	case kBend: pose(PoseKind::Bends, use_.attacker); break;
+	case kVanish: pose(PoseKind::Vanishes, use_.attacker); break;
 	case kDrill: pose(PoseKind::Drills, use_.attacker); break;
 	case kCall: pose(PoseKind::Calls, use_.attacker); break;
 	case kSplash: pose(PoseKind::Splashes, use_.attacker); break;
@@ -572,6 +597,7 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 		break;
 	case kWater: startWater(WaterKind::Surf, o[2]); break;
 	case kMud: startWater(WaterKind::Mud, o[2]); break;
+	case kDwindle: doubles_.start(DoubleKind::Dwindles, use_.attacker); break;
 	case kLunge: doubles_.start(DoubleKind::Lunges, use_.attacker); break;
 	case kLooms: doubles_.start(DoubleKind::Looms, use_.attacker); break;
 	case kDarken: tasks_.push_back(Darkening{.battler = use_.target % kBattlers}); break;

@@ -27,7 +27,7 @@ struct PokemonDouble {
 	bool operator==(const PokemonDouble &) const = default;
 };
 
-enum class DoubleKind : std::uint8_t { AfterImages, FadesAway, Swells, Spreads, GrowsByHalf, GrowsByFifth, Looms, Leaves, Lands, Lunges };
+enum class DoubleKind : std::uint8_t { AfterImages, FadesAway, Swells, Spreads, GrowsByHalf, GrowsByFifth, Looms, Leaves, Lands, Lunges, Dwindles };
 
 struct DoublesShown {
 	std::array<std::int32_t, 2> moved{};  // the Pokémon itself

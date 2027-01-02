@@ -191,11 +191,22 @@ void poses() {
 
 	std::vector<int> whites, sizes;
 	for (std::int32_t pass = 2; pass < 35; ++pass) {
-		whites.push_back(poseAt(PoseKind::Calls, pass).white);
+		whites.push_back(poseAt(PoseKind::Calls, pass).strength);
 		sizes.push_back(static_cast<int>(poseAt(PoseKind::Calls, pass).high));
 	}
 	PT_CHECK(whites == (std::vector<int>{0, 1, 2, 3, 4, 5, 6, 6, 6, 5, 4, 3, 2, 1, 0, 0, 0, 1, 2, 3, 4, 5, 6, 6, 6, 5, 4, 3, 2, 1, 0, 0, 0}));
 	PT_CHECK(sizes[1] == 256 && sizes[2] == 262 && sizes[7] == 293 && sizes[9] == 293 && sizes[10] == 287 && sizes[15] == 256 && sizes[18] == 262);
+
+	PT_CHECK(poseAt(PoseKind::Bends, 3) == Pose{} && poseAt(PoseKind::Bends, 4) == (Pose{.at = {0, 2}, .wide = 272, .high = 240}));
+	PT_CHECK(poseAt(PoseKind::Bends, 11) == (Pose{.at = {0, 16}, .wide = 384, .high = 128}) && poseAt(PoseKind::Bends, 17) == Pose{});
+	PT_CHECK(poseAt(PoseKind::Bends, 21) == (Pose{.at = {0, -16}, .wide = 128, .high = 384}) && poseAt(PoseKind::Bends, 31) == Pose{});
+	PT_CHECK(poseAt(PoseKind::Vanishes, 3) == Pose{} && poseAt(PoseKind::Vanishes, 13) == (Pose{.at = {0, -25}, .wide = 24, .high = 459}));
+	PT_CHECK(poseAt(PoseKind::Vanishes, 22).at[1] == -120 && poseAt(PoseKind::Vanishes, 27) == (Pose{.at = {0, -160}, .wide = 25, .high = 0}));
+	PT_CHECK(angles(PoseKind::Butts, {2, 3, 12, 13, 14, 22, 23}) == (std::vector<std::int32_t>{0, 272, 2729, 2729, 2456, 272, 0}) && poseAt(PoseKind::Butts, 9).lower == 64);
+	const auto red = [](std::int32_t pass) { return int{poseAt(PoseKind::Strains, pass).strength}; };
+	PT_CHECK(red(13) == 0 && red(14) == 1 && red(23) == 10 && red(24) == 10 && red(25) == 9 && red(34) == 0 && red(37) == 1 && red(83) == 0 && red(105) == 0);
+	PT_CHECK(poseAt(PoseKind::Strains, 3).at == (std::array{2, 1}) && poseAt(PoseKind::Strains, 5).at[0] == 0 && poseAt(PoseKind::Strains, 50).wide == 179);
+	PT_CHECK(poseAt(PoseKind::Strains, 87).wide == 307 && poseAt(PoseKind::Strains, 89).wide == 256);
 
 	for (const std::int32_t from : {0, 22, 44}) {
 		PT_CHECK(poseAt(PoseKind::Splashes, from + 4) == (Pose{.at = {0, 4}, .wide = 266, .high = 245}));
@@ -281,6 +292,25 @@ void magnitude() {
 	}
 }
 
+// 22: three doubles shrink in turn, three times, and grow back; the user is out of sight.
+void dwindles() {
+	const auto sizes = [](std::int32_t pass) {
+		std::vector<std::uint32_t> out;
+		for (const apps::PokemonDouble &d : apps::doublesAt(apps::DoubleKind::Dwindles, 0, pass).doubles) {
+			out.push_back(d.high);
+		}
+		return out;
+	};
+	using Sizes = std::vector<std::uint32_t>;
+	PT_CHECK(sizes(2).empty() && sizes(3) == (Sizes{256, 256, 256}) && sizes(6) == (Sizes{256, 256, 207}) && sizes(12) == (Sizes{256, 158, 11}));
+	PT_CHECK(sizes(21) == (Sizes{11, 11, 11}) && sizes(23) == (Sizes{256, 256, 256}) && sizes(27) == (Sizes{256, 256, 207}) && sizes(42) == (Sizes{11, 11, 11}));
+	PT_CHECK(sizes(65) == (Sizes{11, 11, 11}) && sizes(67) == (Sizes{60, 60, 60}) && sizes(71) == (Sizes{256, 256, 256}) && sizes(73).empty());
+	const auto shown = apps::doublesAt(apps::DoubleKind::Dwindles, 0, 10);
+	PT_CHECK(shown.hidden && shown.doubles[0].own == 12 && shown.doubles[0].under == 6 && shown.doubles[0].fromFoot);
+	PT_CHECK(apps::doublesAt(apps::DoubleKind::Dwindles, 0, 68).doubles[0].own == 16);
+	PT_CHECK(MovePictures::whole(std::vector<Step>{{45, {22, 1, 0}}, {1, {}}, {4, {}}}) && !MovePictures::whole(std::vector<Step>{{45, {22, 1, 1}}, {4, {}}}));
+}
+
 // 59: the user darts out and back, two grey doubles behind it.
 void lunges() {
 	const auto at = [](std::uint8_t battler, std::int32_t pass) {
@@ -340,9 +370,13 @@ void speeds() {
 }
 
 void notWhole() {
+	for (const Step &known : {Step{45, {4, 6, 65535, 68265, 10, 1, 0, 64}}, Step{45, {4, 4, 65535, 68265, 10, 1}}, Step{45, {5, 4, 70, 120, 10, 5}},
+							  Step{45, {14, 0}}, Step{45, {15, 0}}}) {
+		PT_CHECK(MovePictures::whole(std::vector<Step>{known, {4, {}}}));
+	}
 	for (const Step &wrong :
 		 {Step{81, {0, 0}}, Step{82, {2, 1, 1}}, Step{83, {1}}, Step{31, {1, 0}}, Step{32, {0}}, Step{17, {2, 1}}, Step{17, {1, 5000}}, Step{17, {1}},
-		  Step{82, {2, 1, 2}}, Step{82, {3, 1, 3}}, Step{45, {4, 6, 65535, 68265, 10, 1, 0, 64}}, Step{45, {4, 3, 65535, 63714, 3}},
+		  Step{82, {2, 1, 2}}, Step{82, {3, 1, 3}}, Step{45, {4, 6, 65535, 68265, 9, 1, 0, 64}}, Step{45, {5, 4, 70, 120, 9, 5}}, Step{45, {14, 1, 0}}, Step{45, {4, 3, 65535, 63714, 3}},
 		  Step{45, {75, 5, 0, 30, 3, 0}}, Step{45, {75, 5, 2, 30, 3, 0, 0}}, Step{45, {75, 5, 0, 30, 3, 0, 4}}, Step{45, {74, 1, 2}}, Step{45, {74, 1}},
 		  Step{45, {63, 6, 2, 0, 1, 0, 10, 31764}}, Step{45, {63, 6, 8, 0, 1, 0, 17, 31764}}, Step{45, {63, 6, 8, 0, 1, -1, 10, 31764}},
 		  Step{45, {35, 8, 0, 8, 10, 20, 10, 1, 0x90009, 0}}, Step{45, {10, 3, 0, 10, 2}}, Step{45, {10, 3, 7, 0, 2}}, Step{45, {10, 3, 2000, 10, 2}}}) {
@@ -361,6 +395,7 @@ int main() {
 	poses();
 	memento();
 	lunges();
+	dwindles();
 	water();
 	magnitude();
 	speeds();

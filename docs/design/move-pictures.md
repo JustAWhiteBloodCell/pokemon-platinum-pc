@@ -17,7 +17,7 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 
 | | |
 |---|---|
-| Drawn whole | 421 of the game's 467 moves; 351 of the 378 the story's trainers know, 4,488 of their 4,592 uses |
+| Drawn whole | 426 of the game's 467 moves; 356 of the 378 the story's trainers know, 4,502 of their 4,592 uses |
 | State | None in a save or in the battle's state: the screen makes the player as the move starts and drops it after its end |
 | Random numbers | The player's own, from a fixed start; never the battle's |
 | Battle scene OFF | No pictures, as no sounds |
@@ -56,7 +56,8 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 45 74 1 1, 45 74 1 0 | The background and the platforms go grey at once, and back. The grey is that of [Double Team's pairs](#double-teams-pairs), whole |
 | 45 17, 45 18, 45 35 | A double looms, the target darkens, a double grows ([below](#growing-and-looming-doubles)) |
 | 45 10, 45 30 | Both go round each other; the throw ([below](#submissions-and-vital-throws-ways)) |
-| 45 4, 9, 13, 19, 47, 48 | Pecks, splashes, charges ([below](#poses)); 130's longer 4 is not drawn |
+| 45 4, 5, 9, 13, 14, 15, 19, 47, 48 | Pecks, splashes, charges ([below](#poses)) |
+| 45 22 1 0 | Minimize's doubles ([below](#growing-and-looming-doubles)) |
 | 45 32 | Memento's doubles ([below](#growing-and-looming-doubles)) |
 | 45 59 WHO 0 | Shadow Punch's lunge ([below](#growing-and-looming-doubles)) |
 | 45 61, 45 62 | The target is driven off, and put back ([below](#driven-off)) |
@@ -340,6 +341,7 @@ Passes after the start, by the game's objects and blending registers (`confirmed
 | 18 | Night Shade | The target | Black, a sixteenth more each pass from pass 2 to 16, from pass 19 a sixteenth less; it stands 4, 1, -4, -1 dots right over again |
 | 32 | Memento | The user | A double: OWN 16 to 8, UNDER 0 to 8 by pass 10; from 13 to 20 an eighth higher each pass, its feet in place; from 20 to 23 narrower, 198, 140, 82 and 25 of 256. From 13, to a pass, its colours are half black (pictures: 0.74 of the light where it covers the user) |
 | 32 | The same | The target | Half black, OWN 8, UNDER 8, from pass 27 twice as high and a fifth as wide, 8 dots down a pass for seven; from 35 to 42 to its own shape, its frame's bottom in place; fades from 43 to 50. The script goes on after 52 |
+| 22 | Minimize | The user | Out of sight from pass 3 to 72. Three doubles in its place, OWN 12, UNDER 6, shrink into its feet in 5 passes by 49 of 256 each: at 6, 11 and 17, and all whole again at 23; the same 21 and 42 passes later. From 66 to 71 all grow back, solid |
 | 59 | Shadow Punch | The user | 48 dots right in 3 passes from pass 3 and back in 3 from 13, a foe's to the right too. Two grey doubles behind it, OWN 8, UNDER 8: one 8 dots a pass out and back, one 6 out and back in 9 |
 
 ## Driven off
@@ -401,8 +403,12 @@ start. A foe's goes the other way to the side (`guess`).
 | Task | Move | Who | What |
 |---|---|---|---|
 | 4 | Peck | The target | Turns by 910 of 65,536 at pass 3 and as much more at 4, back at 6 and 7, about the corner of its frame, 40 left of its middle and 40 under it |
+| 4, its longer form | Skull Bash | The user | Turns by 273 more a pass from 3 to 12, a pass held, and back to 23, about a point 64 under its middle; the strike does it again |
+| 5 | Strength | The user | Smaller by 3 in a hundred a pass from 3 to 12, 9 dots lower; 2 dots right every other two passes, and from 11 on; red by a sixteenth more a pass to 10 from 14, a pass held, and back, three times 23 passes apart; from 83 to 87 it swells to 1.2, 6 dots higher |
 | 9 | Drill Peck | The user | 11 dots back at 3, 4 and 5; from 7 to 14 turns by 455 a pass about the same corner; to its place at 19 and 20; upright by 910 a pass from 55 |
 | 13 | Growth, 353 | The user | White by a sixteenth more a pass, from 3 to 8, and back from 11; the size a pass later, 262, 268, 274, 281, 287, 293 of 256; twice, 16 passes each |
+| 14 | Meditate | The user | Its feet in place: from 4 to 11 half as wide again and half as high, from 14 to 21 through its own size to half as wide and half as high again, back from 24 to 31 |
+| 15 | Teleport | The user | From 4 to 13 a tenth as wide and 1.8 as high; 19 dots up a pass from 16 to 20; from 23 to 27 down to no height; then out of sight, and an Away beat keeps it so |
 | 19 | Splash | The user | Three times, 22 passes each: flat from pass 4, 204 high and 306 wide at the most; from 11 up, 307 high; from 18 back. Five steps each, its middle 21 dots lower and then 6 higher |
 | 47 | Megahorn | The user | 4 right, 0, 4 left, 0, four times from pass 4 |
 | 48 | Megahorn | The user | 40 dots forward and 7 up in four from pass 2, and back from 16 |
@@ -517,6 +523,7 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | Roar, Whirlwind by both sides | The cry's wait, the stretch, the ring, the way off | Where the bolts start: random |
 | A foe's Shadow Punch | The lunge, its grey doubles, the dark | |
 | Surf, Muddy Water by both sides | The wave, the water's edge, way and light, the target's tint | The splashes: random |
+| Meditate, Teleport, Strength, Minimize, Skull Bash's first turn | The poses, sizes, tints and doubles | Where Strength's bursts are: random |
 | Mud Bomb, Egg Bomb, Pin Missile, Present's harm, Crush Grip | The thing thrown, step by step, and the shake | The parts of the burst: random |
 | Spikes, Toxic Spikes, Stealth Rock | The arc to the foe's side, the pile, its colours | Which of the places each lands on: random |
 | Shadow Ball, Worry Seed, 384, 385, 412, 430 | The ways, sizes, colours and steps | Which way the small ones start: random |

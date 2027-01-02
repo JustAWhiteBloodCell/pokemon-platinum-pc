@@ -192,8 +192,8 @@ void playBack(std::deque<Beat> &beats, bool sounded, std::uint8_t battler) {
 
 void playDrivenOff(std::deque<Beat> &beats, const sim::battle::Data &data, const sim::battle::Action &action) {
 	const bool drawn = !beats.empty() && beats.back().kind == Beat::Kind::PicturesEnd;
-	if (drawn && landed(action) && dragsOut(data, action)) {
-		beats.push_back(awayBeat(action.target & 3, true));
+	if (const auto gone = goneBy(data, action); drawn && landed(action) && gone) {
+		beats.push_back(awayBeat(*gone, true));
 	}
 }
 

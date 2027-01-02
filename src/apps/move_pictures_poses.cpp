@@ -41,7 +41,7 @@ Pose callsAt(std::int32_t pass) {
 	};
 	// The size is a pass behind the white.
 	const std::uint32_t size = kSizes[static_cast<std::size_t>(steps(pass - kWhite - 1))];
-	return {.wide = size, .high = size, .white = static_cast<std::uint8_t>(steps(pass - kWhite))};
+	return {.wide = size, .high = size, .strength = static_cast<std::uint8_t>(steps(pass - kWhite))};
 }
 
 // Flat and wide, up and narrow, and back, three times: five steps each, and two passes held after each.
@@ -90,6 +90,71 @@ Pose chargedAt(std::int32_t pass) {
 	return out;
 }
 
+// Meditate: flat and wide, high and narrow, and back; its feet stay.
+Pose bendsAt(std::int32_t pass) {
+	constexpr std::int32_t kFirst = 4, kUp = 14, kBack = 24, kSteps = 8, kSlow = 16, kFast = 32, kPerDot = 8;
+	const std::int32_t by = kSlow * std::clamp(pass - kFirst + 1, 0, kSteps) - kFast * std::clamp(pass - kUp + 1, 0, kSteps) +
+							kSlow * std::clamp(pass - kBack + 1, 0, kSteps);
+	return {.at = {0, by / kPerDot}, .wide = static_cast<std::uint32_t>(kFull + by), .high = static_cast<std::uint32_t>(kFull - by)};
+}
+
+// Teleport: thin and high, up, and to a line at the top; after its last pass it is gone.
+constexpr std::int32_t kVanished = 29;
+Pose vanishesAt(std::int32_t pass) {
+	struct Step {
+		std::int32_t first;
+		std::uint32_t wide, high;
+		std::int32_t down;
+	};
+	constexpr std::array<Step, 20> kSteps{{{4, 232, 276, -2}, {5, 209, 296, -5}, {6, 186, 317, -7}, {7, 163, 337, -10}, {8, 140, 357, -12},
+										   {9, 117, 378, -15}, {10, 94, 398, -18}, {11, 71, 419, -20}, {12, 48, 439, -23}, {13, 24, 459, -25},
+										   {16, 24, 459, -44}, {17, 24, 459, -63}, {18, 24, 459, -82}, {19, 24, 459, -101}, {20, 24, 459, -120},
+										   {23, 25, 368, -114}, {24, 25, 276, -126}, {25, 25, 184, -137}, {26, 25, 92, -148}, {27, 25, 0, -160}}};
+	Pose out;
+	for (const Step &s : kSteps) {
+		if (pass >= s.first) {
+			out.at[1] = s.down;
+			out.wide = s.wide;
+			out.high = s.high;
+		}
+	}
+	return out;
+}
+
+// Strength: smaller, and red three times over; then it swells.
+Pose strainsAt(std::int32_t pass) {
+	constexpr std::int32_t kFirst = 3, kShakes = 2, kShakesOver = 11, kDots = 2, kSwells = 83, kSwollen = 88;
+	constexpr std::array<std::uint32_t, 11> kSizes{256, 248, 240, 232, 225, 217, 209, 202, 194, 186, 179};
+	constexpr std::array<std::int32_t, 11> kDown{0, 1, 2, 3, 4, 5, 6, 6, 7, 8, 9};
+	constexpr std::array<std::uint32_t, 5> kSwell{204, 230, 255, 281, 307};
+	constexpr std::array<std::int32_t, 5> kSwellDown{6, 3, 0, -3, -6};
+	constexpr std::int32_t kReddens = 14, kAround = 23, kTimes = 3, kMost = 10, kHeld = 11;
+	constexpr std::uint16_t kRed = 0x001F;
+	const auto step = static_cast<std::size_t>(std::clamp(pass - kFirst + 1, 0, static_cast<std::int32_t>(kSizes.size()) - 1));
+	Pose out{.at = {0, kDown[step]}, .wide = kSizes[step], .high = kSizes[step], .colour = kRed};
+	if (pass >= kSwells) {
+		const auto swell = std::min(static_cast<std::size_t>(pass - kSwells), kSwell.size() - 1);
+		out.at[1] = kSwellDown[swell];
+		out.wide = out.high = kSwell[swell];
+	}
+	if (pass > kSwollen) {
+		return {.at = {kDots, 0}, .colour = kRed};
+	}
+	out.at[0] = pass >= kFirst && (pass >= kShakesOver || (pass - kFirst) / kShakes % 2 == 0) ? kDots : 0;
+	if (const std::int32_t since = pass - kReddens; since >= 0 && since < kTimes * kAround) {
+		const std::int32_t at = since % kAround;
+		out.strength = static_cast<std::uint8_t>(at < kHeld ? std::min(at + 1, kMost) : std::max(kMost - 1 - (at - kHeld), 0));
+	}
+	return out;
+}
+
+// Skull Bash: its head goes down about its foot by fifteen degrees, a pass held, and up.
+Pose buttsAt(std::int32_t pass) {
+	constexpr std::int32_t kFirst = 3, kSteps = 10, kStep = 273, kLast = 23, kFoot = 64;
+	const std::int32_t step = pass < kFirst || pass >= kLast ? 0 : std::min({pass - kFirst + 1, kSteps, kLast - pass});
+	return step == 0 ? Pose{} : Pose{.angle = kStep * step - 1, .lower = kFoot};
+}
+
 }  // namespace
 
 Pose poseAt(PoseKind kind, std::int32_t pass) {
@@ -101,9 +166,15 @@ Pose poseAt(PoseKind kind, std::int32_t pass) {
 	case PoseKind::Sways: return swaysAt(pass);
 	case PoseKind::Charges: return chargesAt(pass);
 	case PoseKind::Charged: return chargedAt(pass);
+	case PoseKind::Bends: return bendsAt(pass);
+	case PoseKind::Vanishes: return vanishesAt(pass);
+	case PoseKind::Strains: return strainsAt(pass);
+	case PoseKind::Butts: return buttsAt(pass);
 	}
 	return {};
 }
+
+bool poseTints(PoseKind kind) { return kind == PoseKind::Calls || kind == PoseKind::Strains; }
 
 std::int32_t posePasses(PoseKind kind) {
 	switch (kind) {
@@ -114,6 +185,10 @@ std::int32_t posePasses(PoseKind kind) {
 	case PoseKind::Sways: return 20;
 	case PoseKind::Charges:
 	case PoseKind::Charged: return 30;
+	case PoseKind::Bends: return 33;
+	case PoseKind::Vanishes: return kVanished;
+	case PoseKind::Strains: return 90;
+	case PoseKind::Butts: return 25;
 	}
 	return 0;
 }

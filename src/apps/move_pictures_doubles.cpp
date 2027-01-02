@@ -205,6 +205,34 @@ DoublesShown lungesAt(std::uint8_t battler, std::int32_t pass) {
 	return shown;
 }
 
+// Minimize: three in the user's place, the first over the others, shrink into its feet one after another, three times;
+// then all grow back, solid.
+constexpr std::int32_t kDwindleOver = 72;
+DoublesShown dwindlesAt(std::uint8_t battler, std::int32_t pass) {
+	constexpr std::int32_t kSeen = 3, kFirst = 6, kAround = 21, kTimes = 3, kSteps = 5, kSmaller = 49, kRegrows = 66;
+	constexpr std::int32_t kWhole = 17;	 // passes of a time until all have their size again
+	constexpr std::array<std::int32_t, 3> kStarts{0, 5, 11};
+	constexpr std::uint8_t kOwn = 12, kUnder = 6;
+	if (pass < kSeen || pass > kDwindleOver) {
+		return {};
+	}
+	DoublesShown shown{.moved = {}, .hidden = true, .doubles = {}};
+	const std::int32_t since = pass - kFirst, time = std::min(since / kAround, kTimes - 1), at = since - time * kAround;
+	const bool grows = pass >= kRegrows;
+	for (std::size_t k = kStarts.size(); k-- > 0;) {
+		std::int32_t steps = std::clamp(at - kStarts[k] + 1, 0, kSteps);
+		if (grows) {
+			steps = std::max(kSteps - (pass - kRegrows), 0);
+		} else if (time < kTimes - 1 && at >= kWhole) {
+			steps = 0;
+		}
+		const auto size = static_cast<std::uint32_t>(kFullSize - kSmaller * steps);
+		shown.doubles.push_back({.battler = battler, .wide = size, .high = size, .own = grows ? kFullLight : kOwn,
+								 .under = grows ? std::uint8_t{0} : kUnder, .fromFoot = true});
+	}
+	return shown;
+}
+
 }  // namespace
 
 std::int32_t doublePasses(DoubleKind kind) {
@@ -219,6 +247,7 @@ std::int32_t doublePasses(DoubleKind kind) {
 	case DoubleKind::Leaves: return kLandsFrom - 1;
 	case DoubleKind::Lands: return kLandsOver;
 	case DoubleKind::Lunges: return kLungeOver;
+	case DoubleKind::Dwindles: return kDwindleOver;
 	}
 	return 0;
 }
@@ -238,6 +267,7 @@ DoublesShown doublesAt(DoubleKind kind, std::uint8_t battler, std::int32_t pass)
 	case DoubleKind::Leaves: return leavesAt(battler, pass);
 	case DoubleKind::Lands: return landsAt(battler, pass);
 	case DoubleKind::Lunges: return lungesAt(battler, pass);
+	case DoubleKind::Dwindles: return dwindlesAt(battler, pass);
 	}
 	return {};
 }
