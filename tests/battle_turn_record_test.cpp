@@ -401,6 +401,12 @@ void gamesTurns() {
 			if (faller && s.battlers[1].hp > 0) {
 				PT_CHECK(sendIn(s, r.mine.empty() ? *r.member : incoming, *d).has_value());
 				++sentIn;
+				if (r.mine.size() == 2 && s.playerReserves == 2) {  // seated anew, as sim::wild does
+					s.playerMember = s.playerBenchMember[0];
+					s.playerBench[0] = s.playerBench[1];
+					s.playerBenchMember[0] = s.playerBenchMember[1];
+					s.playerReserves = 1;
+				}
 			}
 			// The player's that came in fell to the rocks, and the one after it is sent in.
 			const bool came = r.action == "turn1" || r.action == "faint";

@@ -79,7 +79,8 @@ void calledHolds() {
 	PT_CHECK(!heldByCalled(s.battlers[0]));
 }
 
-// Assist takes the one move a member on the bench knows; with a member that fell and was replaced it is refused.
+// Assist takes the one move a member on the bench knows; or one that fell; with a member not known it is
+// refused.
 void assistsFromBench() {
 	Data d = plain();
 	d.moves[kCaller] = mv(Effect::Assist, 2, 0, raw(Type::Normal), 100);
@@ -95,6 +96,26 @@ void assistsFromBench() {
 	PT_CHECK(turn && !turn->actions.empty() && turn->actions[0].move == kHit);
 	fallen.playerParty = 3;
 	PT_CHECK(!step(fallen, {}, d));
+	// The fallen one's moves, before those of the bench by its place.
+	fallen.playerBench[0].moves = {kCaller, 0, 0, 0};
+	d.uncallable = {kCaller};
+	fallen.fallen[0][2] = {kHit, 0, 0, 0};
+	const auto lent = step(fallen, {}, d);
+	PT_CHECK(lent && !lent->actions.empty() && lent->actions[0].move == kHit);
+	// A trainer's that fell is kept as the next comes in, but for one with a move of Mimic's.
+	for (const bool mimicked : {false, true}) {
+		BattleState theirs = two(kHit);
+		theirs.kind = Kind::Trainer;
+		theirs.reserve[0] = theirs.battlers[1];
+		theirs.reserveMember[0] = 1;
+		theirs.reserves = 1;
+		theirs.enemyParty = 2;
+		theirs.battlers[1].hp = 0;
+		theirs.battlers[1].moves = {kHit, 0, 0, 0};
+		theirs.battlers[1].counters = mimicked ? kMimickedFirst : 0;
+		theirs.over = true;
+		PT_CHECK(sendInNext(theirs, d) && theirs.fallen[1][0][0] == (mimicked ? 0 : kHit) && theirs.fallen[1][1][0] == 0);
+	}
 	const auto fails = go(alone, d);
 	PT_CHECK(fails && !fails->actions.empty() && !fails->actions[0].hit);
 }

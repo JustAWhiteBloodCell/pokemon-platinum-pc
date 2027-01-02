@@ -144,6 +144,8 @@ struct Bench {
 Bench benchOf(BattleState &s, std::uint8_t battler);
 // Whether the battler's partner is of the same trainer, in one party; and that partner's place in it.
 bool sharesParty(const BattleState &s, std::uint8_t battler);
+// Which of BattleState::fallen is the battler's party.
+std::uint8_t fallenParty(const BattleState &s, std::uint8_t battler);
 std::uint8_t placeBeside(BattleState &s, std::uint8_t battler);
 
 // `battler` goes out for its side's reserve `index` (the trainer's, or the player's bench): the one going out

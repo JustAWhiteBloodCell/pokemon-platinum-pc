@@ -348,6 +348,13 @@ Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t p
 
 // `newcomer` out on `side`: stages neutral, and nothing of the one before it kept.
 void enter(BattleState &state, const Battler &newcomer, std::uint8_t side, const Data &data) {
+	// One that fell lends its moves to Assist yet (battle-moves-2.md, Assist). What Mimic replaced is not kept, and neither
+	// is the place of each of two battlers that share a party.
+	const Battler &gone = state.battlers[side];
+	const std::uint8_t place = benchOf(state, side).out;
+	if (gone.hp == 0 && (gone.counters & kMimicked) == 0 && !sharesParty(state, side) && place < kPartyPlaces) {
+		state.fallen[side][place] = gone.moves;
+	}
 	state.battlers[side] = newcomer;
 	state.battlers[side].stages.fill(kNeutralStage);
 	unlock(state, side);

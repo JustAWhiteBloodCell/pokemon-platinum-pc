@@ -111,6 +111,7 @@ enum class Kind : std::uint8_t { Wild = 0, Trainer = 1 };
 inline constexpr std::uint8_t kNoBattler = 4;  // in a field that names a battler: none
 inline constexpr std::uint8_t kFormMost = 31;  // a form is 5 bits (saves.md, Party entry)
 inline constexpr std::uint8_t kDoubleCount = 4;  // the battlers of a double battle
+inline constexpr std::size_t kPartyPlaces = 6;    // the places of a party
 inline constexpr std::uint8_t kSides = 2;  // the player's side (even battlers) and the foes' (odd)
 // The Great Marsh's catch and flee bytes: their start and their most (battle.md, The Great Marsh's battle).
 inline constexpr std::uint8_t kMarshStart = 6, kMarshMost = 12;
@@ -178,6 +179,9 @@ struct BattleState {
 	std::uint8_t playerMember = 0;                    // the place of the one out: battler 0's
 	std::uint8_t partnerMember = 0;                   // in a double battle, battler 2's place
 	std::uint8_t playerParty = 0;                     // the party size, fainted members too
+	// The moves of the members that fell and are no longer out, by party (fallenParty) and place, 0s at the others: Assist
+	// reads them (battle-moves-2.md, Assist).
+	std::array<std::array<std::array<std::uint16_t, 4>, kPartyPlaces>, kDoubleCount> fallen{};
 	// In a single battle, the foe's HP as anyone last came in, on either side: the line that calls the player's fighter
 	// back goes by it (battle-view.md, The player's switch).
 	std::uint16_t foeHpSeen = 0;
@@ -765,7 +769,7 @@ struct Turn {
 };
 
 // Goes up with every change to the bytes of the state or of a battler; what keeps a battler elsewhere keeps it too.
-inline constexpr std::uint32_t kStateVersion = 76;
+inline constexpr std::uint32_t kStateVersion = 77;
 
 // One battler as bytes, as the battle state keeps it, for a party kept beside a battle; no version or checksum of its
 // own. loadBattler reads at `at` and moves it past.

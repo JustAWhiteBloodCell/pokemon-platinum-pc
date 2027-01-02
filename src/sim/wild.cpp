@@ -68,6 +68,13 @@ Result<void> seatBench(const State &state, battle::BattleState &b, const World &
 		b.partnerMember = out.back();
 	}
 	b.playerParty = static_cast<std::uint8_t>(state.party.size());
+	auto &fallen = b.fallen[0];  // battler 0's party
+	fallen = {};
+	for (std::size_t i = 0; i < state.party.size() && i < fallen.size(); ++i) {
+		if (!std::ranges::contains(out, i) && state.party[i].hp == 0 && !state.party[i].egg) {
+			fallen[i] = state.party[i].moves;
+		}
+	}
 	for (std::size_t i = 0; i < state.party.size() && b.playerReserves < b.playerBench.size(); ++i) {
 		if (std::ranges::contains(out, i) || !battle::able(state.party[i])) {
 			continue;

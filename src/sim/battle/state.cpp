@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <ranges>
 
 #include "sim/battle/state_bytes.h"
 
@@ -48,7 +49,8 @@ constexpr std::size_t kSize = 1 + 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 
                               1 + 2 + 1 + 1 + 1 + 1 + 4 * 2 + 1 + 5 * (kBattlerBytes + 1) + 1 + 1 + 1 + 2 +
                               4 * 2 + 4 * 4 * 2 + 4 * 2 + 1 + 1 + 5 * (kBattlerBytes + 1) + 4 * 2 + 4 * 4 * 2 + 2 + 4 * 2 + 4 + 1 + 1 + 5 * (kBattlerBytes + 1) + 1 + 4 +
                               4 * 3 + 4 * 2 + 1 + 4 * 2 + 2 + 4 + 1 + 4 + 4 + 4 + 4 +
-                              4 * 2 * 2 + 2 + 4 * (4 * 2 + 4) + 2;  // the arrivals, and Spikes
+                              4 * 2 * 2 + 2 + 4 * (4 * 2 + 4) + 2 +  // the arrivals, and Spikes
+                              kDoubleCount * kPartyPlaces * 4 * 2;  // the fallen members' moves
 
 }  // namespace
 
@@ -87,6 +89,9 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	put(out, s.playerMember, 1);
 	put(out, s.partnerMember, 1);
 	put(out, s.playerParty, 1);
+	for (const std::uint16_t move : s.fallen | std::views::join | std::views::join) {
+		put(out, move, 2);
+	}
 	put(out, s.lastMove, 2);
 	put(out, s.lastMoveUnknown ? 1 : 0, 1);
 	put(out, s.foeHpSeen, 2);
@@ -299,6 +304,9 @@ Result<void> loadSingle(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 	s.playerMember = static_cast<std::uint8_t>(get(bytes, at, 1));
 	s.partnerMember = static_cast<std::uint8_t>(get(bytes, at, 1));
 	s.playerParty = static_cast<std::uint8_t>(get(bytes, at, 1));
+	for (std::uint16_t &move : s.fallen | std::views::join | std::views::join) {
+		move = static_cast<std::uint16_t>(get(bytes, at, 2));
+	}
 	s.lastMove = static_cast<std::uint16_t>(get(bytes, at, 2));
 	unknown = static_cast<std::uint32_t>(get(bytes, at, 1));
 	s.foeHpSeen = static_cast<std::uint16_t>(get(bytes, at, 2));

@@ -90,8 +90,8 @@ void copycat() {
 }
 
 // Assist (battle-moves-2.md, Assist): one draw picks a move of the partner's, which plays as if chosen; with
-// none to pick it fails with no draw; a member in reserve lends its moves too, and a side whose fallen member was replaced
-// is refused.
+// none to pick it fails with no draw; a member in reserve lends its moves too, and so does one that fell; a party with a
+// member the battle does not know is refused.
 void assist() {
 	Data d = data();
 	constexpr std::uint16_t kAssistMove = 75;  // not the ROM's number
@@ -123,7 +123,14 @@ void assist() {
 	auto lent = step(reserve, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
 	PT_CHECK(lent && !lent->actions.empty() && lent->actions.front().move == 45);
 	fallen.playerParty = 4;
-	PT_CHECK(!step(fallen, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+	BattleState unknown = fallen;
+	PT_CHECK(!step(unknown, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+	fallen.playerBench[0].moves = {kAssistMove, 0, 0, 0};
+	fallen.fallen[0][3] = {45, 0, 0, 0};
+	const auto kept = load(save(fallen));
+	PT_CHECK(kept && kept->fallen == fallen.fallen);
+	lent = step(fallen, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(lent && !lent->actions.empty() && lent->actions.front().move == 45);
 }
 
 // Mirror Move (battle-moves.md, Mirror Move): with no move aimed at the user it fails; after a foe's move

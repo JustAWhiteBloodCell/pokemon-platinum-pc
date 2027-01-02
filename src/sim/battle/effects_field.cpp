@@ -441,6 +441,10 @@ bool sharesParty(const BattleState &s, std::uint8_t battler) {
 	return s.count == kDoubleCount && !(battler % kSides == 0 ? s.multi : twoFoes(s));
 }
 
+std::uint8_t fallenParty(const BattleState &s, std::uint8_t battler) {
+	return sharesParty(s, battler) ? static_cast<std::uint8_t>(battler % kSides) : battler;
+}
+
 std::uint8_t placeBeside(BattleState &s, std::uint8_t battler) {
 	const std::uint8_t own = benchOf(s, battler).out, other = benchOf(s, battler ^ kSides).out;
 	// The second battler's place is not kept where it is the one it began at.

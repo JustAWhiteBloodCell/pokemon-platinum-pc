@@ -954,8 +954,9 @@ the Frontier and link battles, where the foes' side steals.
 
 The AI has no term for it under any flag.
 
-The engine reads the partner, where one trainer has both battlers, and the members in reserve, by their places in the party. It
-does not keep a member that fell and was replaced, so a party with one is refused, and so is Gravity.
+The engine reads the partner, where one trainer has both battlers, the members in reserve and those that fell
+(`BattleState::fallen`), by their places in the party. Refused: Gravity; a party with an egg, or with a foe that fell with a move Mimic
+changed or beside another of the same party.
 
 `confirmed`: `battle_doubles.py`'s assist cases in trainer 368's double, where each side's party is the two out: Assist
 beside Tackle for player battler 0 beside the second Turtwig's own moves, for Magnemite beside Ralts's own, and for
@@ -975,12 +976,17 @@ turns played and the same, not picks.
 | without the drawn foe | 61 |
 | with the pick % (count + 1) | 66 |
 
-Assist plays in double battles only, so it is not counted among the moves the engine plays: a single battle's party,
-with members in reserve, is not in the battle state yet.
+A member that fell lends its moves too: the assist-fell cases, where the first of three falls on turn 1, the trainer's or the
+player's, and who comes in next has only Assist. 24 cases, 96 of 96 turns the same.
+
+| Engine changed | Turns the same |
+|---|---|
+| the fallen member left out | 44 of 66 |
+| its moves listed after the others' | 27 of 51 |
 
 **Not measured:** a partner with a move on Metronome's list, or with none to pick (the failure); a partner whose moves
 Mimic changed, where the engine reads the changed ones; the guess that 0x02256044 and 0x02256078 bar more moves
-(Gravity's and Heal Block's); a side with a member in reserve, a single battle and a multi battle (refused).
+(Gravity's and Heal Block's); a multi battle; an egg's moves.
 
 ## Flag 2's raises
 

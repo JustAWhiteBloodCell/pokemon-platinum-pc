@@ -356,6 +356,9 @@ void turnsAndReturn() {
 	bench.party[2].hp = 0;
 	PT_CHECK(wild::arrive(bench, sharing, 0, grass, {12}));
 	const std::uint32_t shared = 50u * bench.battle->battlers[1].level / 7 / 2;
+	wild::State seated = bench;  // and the fallen one's moves are kept for Assist
+	seated.battle->battlers[1].hp = seated.battle->battlers[1].maxHp = 999;
+	PT_CHECK(wild::choose(seated, sharing, {.slot = 0}) && seated.battle && seated.battle->fallen[0][2] == bench.party[2].moves);
 	fight(bench, sharing);
 	PT_CHECK(bench.last == wild::Outcome::Won && bench.party[0].experience == shared);
 	PT_CHECK(bench.party[1].experience == shared && bench.party[2].experience == 0);

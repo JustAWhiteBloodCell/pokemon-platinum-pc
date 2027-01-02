@@ -57,8 +57,8 @@ Result<void> playCopycat(Context &c) {
 
 // Assist (battle-moves-2.md, Assist): the moves of the user's party but itself, a fainted member's too, in the party's
 // order, one entry a move slot, without 0 and Metronome's list; with none it fails, else one draw picks one, % the
-// count, and it is played as if chosen, a foe drawn as Metronome's is. The battle does not keep a member that fell and was
-// replaced, so a party with one is refused.
+// count, and it is played as if chosen, a foe drawn as Metronome's is. A party with a member the battle knows nothing of,
+// as an egg, is refused.
 Result<void> playAssist(Context &c) {
 	BattleState &s = c.state;
 	const Bench bench = benchOf(s, c.who);
@@ -66,15 +66,21 @@ Result<void> playAssist(Context &c) {
 	if (s.gravity != 0) {
 		return fail("battle: Assist under Gravity is not measured");
 	}
-	if (bench.party > bench.count + (beside ? kSides : 1)) {
-		return fail("battle: Assist with a fallen party member is not measured");
-	}
 	std::vector<std::pair<std::uint8_t, std::array<std::uint16_t, 4>>> others;
 	if (beside) {
 		others.emplace_back(placeBeside(s, c.who), s.battlers[c.who ^ kSides].moves);
 	}
 	for (std::size_t i = 0; i < bench.count; ++i) {
 		others.emplace_back(bench.place[i], bench.member[i].moves);
+	}
+	const auto &fallen = s.fallen[fallenParty(s, c.who)];
+	for (std::size_t place = 0; place < fallen.size(); ++place) {
+		if (fallen[place][0] != 0) {
+			others.emplace_back(static_cast<std::uint8_t>(place), fallen[place]);
+		}
+	}
+	if (bench.party > others.size() + 1) {
+		return fail("battle: Assist with a party member the battle does not know is not measured");
 	}
 	std::ranges::sort(others, {}, [](const auto &member) { return member.first; });
 	std::vector<std::uint16_t> candidates;

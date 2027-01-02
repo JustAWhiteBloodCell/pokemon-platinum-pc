@@ -37,6 +37,11 @@ add("assist-one-bare", 0x77210000, {"mine": (ASSIST, TACKLE, {})}, state=TRAINER
 add("assist-alone", 0x77220000, {"mine": (ASSIST, TACKLE, {}), "wild": (SPLASH, ASSIST, {})}, turns=3)
 CASES.update({f"assist-one-foe-{k}": Case(TRAINER, seed(0x77230000, 0, k), 0, 3, {**LONG, **foe(ASSIST), **player_move(TACKLE)}, switch="enemy",
 	reserves=((16, (TACKLE, GROWL)), (19, (10, 52, 43))), flags=0) for k in range(6)})
+# The same with a member of the user's party fallen and replaced: its moves are not the others'.
+CASES.update({f"assist-fell-foe-{k}": Case(TRAINER, seed(0x77240000, 0, k), 0, 4, {**LONG, **FAST, (1, 0x0C): u16(TACKLE) + u16(GROWL), (1, 0x2C): bytes([35, 40]),
+	**player_move(TACKLE), (1, HP): u16(1)}, switch="enemy", player_hp=(200, 200), reserves=((16, (ASSIST,)), (19, (ASSIST, 43))), flags=0) for k in range(12)})
+CASES.update({f"assist-fell-mine-{k}": Case(TRAINER, seed(0x77250000, 0, k), None, 4, {**LONG, **SLOW, (0, 0x0C): u16(GROWL) + u16(10), (0, 0x2C): bytes([40, 35]),
+	**foe(TACKLE), (0, HP): u16(1)}, switch="faint", send_after=1000, mine=((387, (ASSIST,)), (390, (52, 43))), flags=0) for k in range(12)})
 
 # Roar by both, so that the faster one's comes before its target has moved.
 ROAR = 46
