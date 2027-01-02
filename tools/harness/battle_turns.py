@@ -528,6 +528,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			held = n.u32(BATTLERS + CONDITION) & HELD and case.edits.get((0, HELD_ITEM)) != u16(SMOKE_BALL)
 			turns.append(f"turn {state['rng']:08x} {-1 if held else 2} {state['lines']}")
 			break
+		if case.switch == "turn1" and ended is not None and hp(0) > 0 and hp(1) > 0:
+			ended = None   # one felled as it left (Pursuit): the member chosen came in, and the turn goes on
 		waited = n.frame - ended if ended is not None else 0
 		if case.closing and ended is not None and (hp(0) > 0 or hp(1) == 0):
 			# The foe fell, alone or with the player's last: the record is the last frame before the battle's memory is

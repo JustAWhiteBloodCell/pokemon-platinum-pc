@@ -7,6 +7,8 @@
 #include "sim/battle/play_on.h"
 #include "sim/battle/turn.h"
 
+#include <functional>
+
 using namespace pt;
 using namespace pt::test::battle;
 
@@ -392,6 +394,48 @@ void substituteChoice() {
 	PT_CHECK(chosen(Bit::Expert, 200, 0) > chosen(Bit::Expert, 90, 0));
 }
 
+namespace {
+
+// Pursuit at a switch in a single battle (battle-moves.md, Pursuit), `start`'s trainer switching out on most seeds: asleep it
+// does not chase; one it fells gives its experience before the next is in, and waits no more.
+void chasesOut(const Data &plain, const std::function<BattleState(std::uint32_t)> &start) {
+	constexpr std::uint16_t kChase = 90;
+	constexpr std::uint32_t kSeeds = 32;
+	Data d = plain;
+	d.moves[kChase] = mv(Effect::Pursuit, 0, 40, raw(Type::Dark), 100);
+	for (const bool asleep : {false, true}) {
+		int chased = 0, kept = 0;
+		for (std::uint32_t seed = 0; seed < kSeeds; ++seed) {
+			BattleState s = start(seed);
+			s.reserves = 1;
+			s.battlers[0].moves = {kChase, 0, 0, 0};
+			s.battlers[0].pp = {20, 0, 0, 0};
+			s.battlers[0].status = asleep ? 3 : 0;
+			s.battlers[1].hp = 1;
+			int shared = 0;
+			const auto turn = step(s, {.foeFell = [&](BattleState &now, Turn &) -> Result<void> {
+				shared += now.battlers[1].hp == 0 && now.battlers[1].moves[0] == 10 ? 1 : 0;
+				return {};
+			}}, d);
+			PT_CHECK(turn.has_value());
+			if (!turn || !turn->enemySwitched) {
+				continue;
+			}
+			PT_CHECK(s.battlers[1].hp == 50 && !s.over && s.battlers[0].pp[0] == (asleep ? 20 : 19));
+			if (asleep) {
+				++kept;
+				PT_CHECK(s.reserves == 1 && s.reserve[0].hp == 1 && shared == 0);
+			} else {
+				++chased;
+				PT_CHECK(s.reserves == 0 && shared == 1 && turn->actions.size() == 1 && turn->actions[0].damage == 1);
+			}
+		}
+		PT_CHECK(asleep ? kept > 0 : chased > 0);
+	}
+}
+
+}  // namespace
+
 // A turn in which neither side uses a move (battle.md, Both sides' actions), and test c, which brings the trainer's second in:
 // two Normal moves that do nothing to a Ghost, and a Fire move behind them.
 void bothSidesAct() {
@@ -425,6 +469,7 @@ void bothSidesAct() {
 		out += turn && turn->enemySwitched && s.battlers[1].hp == 50;
 	}
 	PT_CHECK(out > kSeeds / 2 && out < kSeeds);  // two draws of 1 in 2
+	chasesOut(d, start);
 	BattleState s = start(0);
 	s.trainerItems = {kXAttack, 0, 0, 0};
 	s.battlers[0].hp = 10;

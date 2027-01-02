@@ -62,6 +62,13 @@ void seen(State &next, std::uint16_t species) {
 	}
 }
 
+// The trainer's `member` came in: a new foe to see, and only who stands now shares in it.
+void meet(State &next, const battle::BattleState &b, std::uint8_t member) {
+	next.enemyMember = member;
+	seen(next, b.battlers[1].species);
+	next.participants = static_cast<std::uint8_t>(1u << next.fighting);
+}
+
 // Who stands for each side after what the turn brought: the player's switch, whoever Roar or Baton Pass sent in, and the
 // trainer's own switch. The foe `felled` by a move had no part of a member that came in after it (battle-moves.md,
 // U-turn).
@@ -89,9 +96,7 @@ void follow(State &next, const battle::BattleState &b, const battle::Turn &turn,
 	}
 	// The trainer's own switch, or one Roar forced (battle-moves.md, Roar and Whirlwind): a new foe to see and to share.
 	if (const auto in = turn.enemySwitched ? turn.enemySwitched : turn.forcedIn; in) {
-		next.enemyMember = *in;
-		seen(next, b.battlers[1].species);
-		next.participants = static_cast<std::uint8_t>(1u << next.fighting);
+		meet(next, b, *in);
 	}
 }
 
@@ -318,6 +323,9 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	}
 	if (shared) {
 		next = *shared;
+		if (turn->enemySwitched && next.enemyMember != *turn->enemySwitched) {
+			meet(next, b, *turn->enemySwitched);  // it came in for one felled as it left
+		}
 	} else {
 		if (wished && turn->gaveItself[1]) {
 			next = *wished;
@@ -328,7 +336,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		next.party[state.fighting].hp = *turn->leftWith[0];
 	}
 	if (const auto after = turn->faintFriendship[0]; after) {
-		next.party[next.fighting].friendship = *after;
+		next.party[turn->leftWith[0] == 0 ? state.fighting : next.fighting].friendship = *after;
 	}
 	if (heal && *heal == 0) {
 		turn->healed = healedNow;

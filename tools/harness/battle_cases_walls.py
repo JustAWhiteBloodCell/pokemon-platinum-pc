@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from battle_case import (Case, CONDITION, FEMALE_FOE, HELD_ITEM, HP, LONG, MALE, player_move, SPEED, STATUS, SUBSTITUTE_HP, TRAINER,  # noqa: E402
+from battle_case import (ABILITY, Case, CONDITION, FEMALE_FOE, HELD_ITEM, HP, LONG, MALE, MAX_HP, player_move, SPEED, STATUS, SUBSTITUTE_HP, TRAINER, TWO,  # noqa: E402
                          TYPES, u16, u32, WILD)
 
 CASES: dict[str, Case] = {}
@@ -105,7 +105,7 @@ CASES.update({f"subai-{order}-{move}-{k}": Case(
 	for k in range(3)})
 
 # What was left of it: a Ghost's Curse, Bide let go, Last Resort, and Spit Up after Stockpile, by the wild Pokémon at the player's.
-CURSE, BIDE, STOCKPILE, SPIT_UP, LAST_RESORT, GHOST = 174, 117, 254, 255, 387, 7
+CURSE, BIDE, STOCKPILE, SPIT_UP, LAST_RESORT, PURSUIT, PRESSURE, GHOST = 174, 117, 254, 255, 387, 228, 46, 7
 def last(name: str, base: int, i: int, edits: dict, state: str = WILD, seeds: int = 4, turns: int = 4, **more) -> dict:
 	return {f"walllast-{name}-{k}": Case(state, (base + 0x3D4C5B7 * k + 0x51F2B3 * i) & 0xFFFFFFFF, None, turns, {**LONG, **edits}, **more) for k in range(seeds)}
 def behind(battler: int, hp: int) -> dict:
@@ -118,3 +118,16 @@ for i, (wall, hp) in enumerate(WALLS.items()):
 	CASES.update(last(f"spit-{wall}", 0xD7200000, i, {**player_move(SPLASH), **wild(STOCKPILE, SPIT_UP), **behind(0, hp)}, turns=6))
 	CASES.update(last(f"resort-{wall}", 0xD7300000, i, {**player_move(SPLASH), **wild(TACKLE, LAST_RESORT), **behind(0, hp)}, turns=6))
 CASES.update(last("bide-ghost", 0xD7180000, 0, {**player_move(BIDE, 10), **wild(TACKLE), (1, TYPES): bytes([GHOST, GHOST])}))
+# Pursuit at the player's switch: at one behind a substitute, with Pressure, or that it fells, and by one with each status and confused.
+CHASED = {"wall": behind(0, 60), "breaks": behind(0, 1), "pressure": {(0, ABILITY): bytes([PRESSURE])}, "felled": {(0, HP): u16(1)},
+	"paralysed": {(1, STATUS): u32(0x40)}, "burned": {(1, STATUS): u32(0x10)}, "poisoned": {(1, STATUS): u32(8)}, "asleep": {(1, STATUS): u32(3)}, "frozen": {(1, STATUS): u32(0x20)},
+	"confused": {(1, CONDITION): u32(4)}, "own": behind(1, 60)}
+for i, (name, edits) in enumerate(CHASED.items()):
+	CASES.update(last(f"pursuit-{name}", 0xD7400000, i, {**wild(PURSUIT), (0, MAX_HP): u16(200), (0, HP): u16(200), **edits}, state=TWO, switch="turn1", turns=3, settle=1500, seeds=6 if name in ("paralysed", "confused") else 3))
+# The player's Pursuit at the trainer's switch, which a Perish Song at its end makes sure of.
+CHASES = {"plain": {}, "wall": behind(1, 60), "breaks": behind(1, 1), "pressure": {(1, ABILITY): bytes([PRESSURE])}, "felled": {(1, HP): u16(1)},
+	"paralysed": {(0, STATUS): u32(0x40)}, "confused": {(0, CONDITION): u32(4)}}
+for i, (name, edits) in enumerate(CHASES.items()):
+	for count, reserves in ((1, ((390, (TACKLE,)),)), (2, ((129, (SPLASH,)), (4, (52,))))):
+		CASES.update(last(f"chase-{name}{count}", 0xD7500000 + 0x80000 * count, i, {**player_move(PURSUIT, 20), **wild(TACKLE), (1, 0x80): u32(0x20), **edits}, state=TRAINER,
+			switch="enemy", reserves=reserves, flags=1, player_hp=(200, 200), turns=3, seeds=3))

@@ -91,6 +91,21 @@ void passedIn() {
 		PT_CHECK(t && one.fighting == 2 && one.party[0].hp == 0 && one.battle);
 		PT_CHECK(one.battle && one.battle->battlers[0].hp == one.party[2].maxHp && one.battle->battlers[0].status == 0);
 	}
+	// A foe that Pursuit fells as it leaves gives its experience, and who came in for it is the next to share
+	// (battle-moves.md, Pursuit). Perish Song makes it leave.
+	constexpr std::uint16_t kChase = 228;
+	w.battle.moves[kChase] = {.effect = battle::raw(battle::Effect::Pursuit), .power = 40, .accuracy = 100, .pp = 20};
+	wild::State chase = start;
+	PT_CHECK(wild::beginTrainer(chase, w, {.enemy1 = 1}) && chase.battle);
+	if (chase.battle) {
+		gives(chase.battle->battlers[0], kChase);
+		chase.battle->battlers[1].hp = 1;
+		chase.battle->battlers[1].moveEffects |= battle::kPerishing;
+		const std::uint32_t before = chase.party[0].experience;
+		const auto t = wild::choose(chase, w, {});
+		PT_CHECK(t && t->enemySwitched == 1 && chase.enemyMember == 1 && chase.participants == 1 && chase.party[0].experience > before);
+		PT_CHECK(chase.battle && chase.battle->reserves == 0 && chase.battle->battlers[1].hp > 0);
+	}
 	w.battle.trainers[1].battleKind = 2;
 	wild::State two = start;
 	PT_CHECK(wild::beginTrainer(two, w, {.enemy1 = 1}) && two.doubles);

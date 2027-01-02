@@ -383,4 +383,26 @@ Result<void> playTeleport(Context &c) {
 	return {};
 }
 
+void leaveReserve(BattleState &state, std::size_t at) {
+	for (std::size_t i = at; i + 1 < state.reserves; ++i) {
+		state.reserve[i] = state.reserve[i + 1];
+		state.reserveMember[i] = state.reserveMember[i + 1];
+	}
+	state.reserves -= 1;
+	state.reserve[state.reserves] = {};
+	state.reserveMember[state.reserves] = 0;
+}
+
+void dropFallen(BattleState &state) {
+	for (std::size_t i = 0; i < state.reserves; ++i) {
+		if (state.reserve[i].hp == 0) {
+			if (state.reserveMember[i] < kPartyPlaces) {
+				state.fallen[1][state.reserveMember[i]] = state.reserve[i].moves;
+			}
+			leaveReserve(state, i);
+			return;
+		}
+	}
+}
+
 }  // namespace pt::sim::battle

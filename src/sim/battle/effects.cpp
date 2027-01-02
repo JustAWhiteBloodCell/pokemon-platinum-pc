@@ -47,14 +47,7 @@ Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std
 	if (id >= data.moves.size() || self.pp[spent] == 0) {
 		return fail(std::format("battle: Pursuit from slot {} with no move or PP", slot));
 	}
-	if (self.status != 0 || self.condition != 0 || foe.ability == Ability::Pressure) {
-		return fail("battle: Pursuit at a switch from a battler with a status or condition, or at Pressure, is not "
-		            "measured");
-	}
-	if (behindSubstitute(state, who, target)) {
-		return fail("battle: Pursuit at a switch from behind a substitute is not measured");
-	}
-	self.pp[spent] -= 1;
+	self.pp[spent] = static_cast<std::uint8_t>(self.pp[spent] - std::min<int>(self.pp[spent], foe.ability == Ability::Pressure ? 2 : 1));
 	Move m = data.moves[id];
 	m.power = static_cast<std::uint8_t>(std::min<unsigned>(m.power * kPursuitFactor, UINT8_MAX));
 	const std::array<std::uint8_t, 4> order{0, 1, 2, 3};
@@ -79,20 +72,43 @@ Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std
 	if (!d) {
 		return std::unexpected(d.error());
 	}
-	a.damage = taken(c, target, *d);
-	const bool single = state.count == 2;
-	if (a.damage == foe.hp && (single || target % kSides != 0)) {
-		return fail("battle: a knock-out by Pursuit at a switch is not measured");
+	const bool single = state.count == kSides, walled = struckSubstitute(c, target, a, *d);
+	a.damage = walled ? std::uint16_t{0} : taken(c, target, *d);
+	if (!single && a.damage == foe.hp && target % kSides != 0) {
+		return fail("battle: a knock-out by Pursuit at a switch in a double battle is not measured");
 	}
-	strike(c, target, a.damage);
 	if (single) {
-		pass(state);
+		pass(state);  // one felled here still has its part in it
+	}
+	if (!walled) {
+		strike(c, target, a.damage);
 	}
 	if (target % kSides == 0) {
 		turn.leftWith[target / kSides] = foe.hp;
 	}
 	turn.actions.push_back(a);
-	return {};
+	return single ? knockedOut(state, target, data, turn) : Result<void>{};
+}
+
+// Whether `who`'s move from `slot` is Pursuit at the other, which leaves the single battle now; it is played then. Asleep
+// or frozen it does not chase, and its move comes at its place (battle-moves.md, Pursuit).
+Result<bool> chases(BattleState &state, std::uint8_t who, std::uint8_t slot, const Data &data, Turn &turn) {
+	const Battler &self = state.battlers[who];
+	if (slot >= self.moves.size() || self.moves[slot] >= data.moves.size() ||
+	    data.moves[self.moves[slot]].effect != Effect::Pursuit || (self.status & (kSleepTurns | kFreezeBit)) != 0) {
+		return false;
+	}
+	const BattleState before = state;
+	const Turn turnBefore = turn;
+	if (auto r = pursue(state, who, slot, static_cast<std::uint8_t>(1 - who), data, turn); !r) {
+		if (!past(data, r.error())) {
+			return std::unexpected(r.error());
+		}
+		state = before;  // a move like any other, at the newcomer
+		turn = turnBefore;
+		return false;
+	}
+	return true;
 }
 
 std::uint16_t heldHeal(BattleState &state, std::uint8_t who, const Data &data) {

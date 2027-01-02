@@ -280,21 +280,11 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 	state.lastMoveUnknown = false;
 	BattleState next = state;
 	openAction(next, data.holds);
-	bool pursued = !flees(next, 1) && enemySlot < next.battlers[1].moves.size() &&
-				   next.battlers[1].moves[enemySlot] < data.moves.size() &&
-				   data.moves[next.battlers[1].moves[enemySlot]].effect == Effect::Pursuit;
-	if (pursued) {
-		const BattleState before = next;
-		const Turn turnBefore = turn;
-		if (auto r = pursue(next, 1, enemySlot, 0, data, turn); !r) {
-			if (!past(data, r.error())) {
-				return std::unexpected(r.error());
-			}
-			next = before;  // a move like any other, at the newcomer
-			turn = turnBefore;
-			pursued = false;
-		}
+	const auto chased = flees(next, 1) ? Result<bool>{false} : chases(next, 1, enemySlot, data, turn);
+	if (!chased) {
+		return std::unexpected(chased.error());
 	}
+	const bool pursued = *chased;
 	next.battlers[0] = newcomer;
 	next.battlers[0].stages.fill(kNeutralStage);
 	unlock(next, 0);
@@ -331,7 +321,20 @@ Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t p
 	BattleState next = state;
 	openAction(next, data.holds);
 	const std::uint8_t member = next.reserveMember[index];
+	const auto pursued = chases(next, 0, playerSlot, data, turn);
+	if (!pursued) {
+		return std::unexpected(pursued.error());
+	}
+	const bool felled = !standing(next, 1);
+	if (felled) {  // its experience comes before the newcomer (battle-moves.md, Pursuit)
+		if (auto r = giveGains(next, turn); !r) {
+			return std::unexpected(r.error());
+		}
+	}
 	swapIn(next, 1, index, data);
+	if (felled) {
+		dropFallen(next);
+	}
 	turn.enemySwitched = member;
 	if (auto r = landOn(next, 1, data, true); !r) {
 		return std::unexpected(r.error());
@@ -339,7 +342,13 @@ Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t p
 	if (standing(next, 1)) {
 		arrivalPass(next, data);
 	}
-	if (auto r = standing(next, 1) ? alone(next, 0, playerSlot, data, turn) : fellComingIn(next, 1, playerSlot, data, turn); !r) {
+	const auto rest = [&]() -> Result<void> {
+		if (!standing(next, 1)) {
+			return fellComingIn(next, 1, *pursued ? std::nullopt : std::optional{playerSlot}, data, turn);
+		}
+		return *pursued ? closeTurn(next, data, turn) : alone(next, 0, playerSlot, data, turn);
+	};
+	if (auto r = rest(); !r) {
 		return std::unexpected(r.error());
 	}
 	state = std::move(next);
@@ -643,13 +652,7 @@ Result<std::uint8_t> sendInNext(BattleState &state, const Data &data) {
 	if (auto r = sendIn(next, state.reserve[at], data, 1); !r) {
 		return std::unexpected(r.error());
 	}
-	for (std::size_t i = at; i + 1 < next.reserves; ++i) {
-		next.reserve[i] = next.reserve[i + 1];
-		next.reserveMember[i] = next.reserveMember[i + 1];
-	}
-	next.reserves -= 1;
-	next.reserve[next.reserves] = {};
-	next.reserveMember[next.reserves] = 0;
+	leaveReserve(next, at);
 	next.enemyMember = member;
 	state = std::move(next);
 	return member;

@@ -401,6 +401,28 @@ The enemy does not act again that turn. `confirmed`: `battle_turns.py`'s pursuit
 Starly, the trainer's Pokémon's beside Tackle, and the Starly's Pursuit at the player's switch on the first turn: 18
 cases, 120 of 120 turns the same.
 
+| At a switch in a single battle | Rule |
+|---|---|
+| The player's Pursuit as the trainer switches | the same |
+| A pursuer asleep or frozen | does not chase: its move comes at its place, at the newcomer, and its turn of sleep is counted there |
+| One paralysed, confused, burned or poisoned | chases, with no draw for full paralysis or for hitting itself |
+| Pressure on the one leaving | costs 2 PP |
+| One leaving from behind a substitute | the substitute takes the hit (`likely`: the records do not hold the HP of the one that left) |
+| One felled as it leaves | the pass is drawn all the same, as with both standing; the member chosen comes in, and the turn closes |
+| A trainer's Pokémon felled so | gives its experience at once, before the next is in; who came in is the next to share (`likely`: no case has a second member of the player's) |
+
+`confirmed`, but for what the table calls `likely`: `battle_turns.py`'s `walllast-pursuit` cases, the wild Starly's at the player's
+switch on the first turn, 39 cases, 117 of 117 turns the same; and its `walllast-chase` cases, the player's as a Perish Song at its
+end brings the trainer's next in, with one reserve and with two, 42 cases, 126 of 126. A case stops at its first difference:
+
+| Engine changed | The foe's: same, of 117 | The player's: same, of 126 |
+|---|---|---|
+| a sleeper chases | 99 | not recorded |
+| one paralysed, burned or poisoned does not | 81 | 108 |
+| a confused one does not | 99 | 108 |
+| no more PP at Pressure | 108 | 108 |
+| no pass after one is felled | 108 | 108 |
+
 **AI flag 2:**
 
 1. When its battler came in this turn, or at a Ghost or Psychic target: a draw, below 128 nothing, else +1.
@@ -415,8 +437,9 @@ as a Grass, Ghost and Psychic type: 36 cases, 174 of 174 turns the same.
 | without the arrival test | 261 of 267, with the combat cases |
 | without flag 2's terms | 225 of 243 |
 
-**Not measured, refused by the engine:** a pursuer with a status or condition, Pressure on the battler leaving, a
-knock-out by Pursuit at a switch in a single battle, the player's Pursuit at the trainer's switch there, the trainer's AI with effect 128 under
+The friendship a member of the player's loses when felled so is `likely` a faint's; not recorded.
+
+**Not measured, refused by the engine:** a trainer's Pokémon felled by Pursuit at a switch in a double battle, the trainer's AI with effect 128 under
 flags 3, 4, 6 and from 8, and under flag 2 at a target that knows U-turn (the record of seen moves is not kept).
 
 ## Future Sight

@@ -140,7 +140,7 @@ A case stops at its first difference:
 `confirmed`: the `wallai` and `wallown` cases, Tackle beside a move of each of 55 effects at a substitute, and beside Swords Dance,
 Recover, Light Screen, Growl and Protect behind its own, under flags 0x07: 338 of 338 turns played are the same.
 
-**Not measured, refused by the engine:** Pursuit at a switch from behind one. **Not measured:** a double battle's; Trick, Magic Coat and Snatch beside one; flags past 2.
+**Not measured:** a double battle's; Trick, Magic Coat and Snatch beside one; flags past 2.
 
 ## Refresh
 

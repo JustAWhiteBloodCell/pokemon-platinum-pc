@@ -221,6 +221,13 @@ void noteSpeeds(BattleState &state, HoldTable holds = {});
 // random factor with no accuracy draw, at double power, and a pass. The pursuer does not act again that turn.
 [[nodiscard]] Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std::uint8_t target,
                                   const Data &data, Turn &turn);
+// The same in a single battle, where `who`'s move from `slot` may be another: whether it was Pursuit and played.
+[[nodiscard]] Result<bool> chases(BattleState &state, std::uint8_t who, std::uint8_t slot, const Data &data, Turn &turn);
+
+// The trainer's reserve at `at` no longer waits.
+void leaveReserve(BattleState &state, std::size_t at);
+// One that Pursuit felled as it left is no reserve; its moves stay Assist's (battle-moves-2.md, Assist).
+void dropFallen(BattleState &state);
 
 // Future Sight's step at a turn's end (battle-moves.md, Future Sight): the countdowns fall, and one at 0
 // lands.
