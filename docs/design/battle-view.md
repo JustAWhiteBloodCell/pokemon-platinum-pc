@@ -949,7 +949,8 @@ and Effect Spore's sleep and paralysis. In a double battle the same lines and ti
 |---|---|
 | Nobody, one form | rain 799, sand 804, sun 807, hail 810, Gravity 997, Haze 817, Perish Song 822, Mud Sport 587, Water Sport 588, Pain Split 820, Heal Bell 821, Aromatherapy 592, Splash 795 |
 | The user's side, + 1 for the foes' | Light Screen 190 and Reflect 194 (in a double battle 192 and 196), with the move; Safeguard 198, Mist 271, Tailwind 1230, Lucky Chant 1241 |
-| The other side, the player's first | Toxic Spikes 1063, Stealth Rock 1077 |
+| The other side, the player's first | Spikes 427, Toxic Spikes 1063, Stealth Rock 1077 |
+| The user, three forms, and the target, three forms | Snatch 577 and Grudge 565; Gastro Acid 1012 |
 | The user, three forms | Protect and Detect 282, Endure 442, Magic Coat 571, Focus Energy 276, Substitute 348, Belly Drum 449, Destiny Bond 388, Ingrain 536, Aqua Ring 1027, Magnet Rise 1033, Charge 487, Stockpile 317 with its count, Power Swap 1015, Guard Swap 1018, Mimic 836 and Sketch 385 with the move, a heal 184 |
 | The target, three forms | Leech Seed 290, Disable 366 with the move, Encore 372, Torment 494, Taunt 500, Embargo 1135, Heal Block 1051 (`likely`), Mean Look 408, Worry Seed 1021 with the ability |
 | The user, then the target, seven forms | A Ghost's Curse 417, Yawn 545, Foresight and Miracle Eye 432, Lock-On 378, Psych Up 452 |
@@ -960,6 +961,9 @@ stages. After a hit's effectiveness line: 82 with the target drained, 279 with t
 the miss. The user's fall, by either or by Self-Destruct, Explosion and Memento, comes last, after the target's. A one-hit knock-out says 775. A move of several strikes plays its animation, the hit's sound and the bar once
 for each strike, with 774 after a critical one, and at the end says 46 with how many. A miss of a move at both foes says 24, about
 the target, and a healing move at full HP 187.
+
+The lines of Spikes, Healing Wish, Gastro Acid, Snatch, Grudge, Psycho Shift and Color Change are read from the bank and not yet compared with the game's
+screen: `likely`.
 
 Evidence: `tools/harness/view_battle_halts.py`, a single trainer battle, `uses-`, `hurt-`, `ghost-` and `drawn-` cases for
 both sides, one run each: `likely`. Read from the bank, not seen: Aromatherapy, Sketch, Toxic Spikes' and Stealth Rock's forms but
@@ -986,7 +990,9 @@ which says nothing here. 148, a second line for a screen's end in the bank, came
 | What | On the screen |
 |---|---|
 | Toxic Spikes | the poison's animation, then 63, or 79 for bad poison; 1065 or 1066, by the side, as a Poison type takes them up; 650 as Immunity, or Leaf Guard in sun, keeps the poison off; nothing with Magic Guard |
+| Spikes | the bar falls, then 429 |
 | Stealth Rock | the bar falls, then 1079 |
+| Healing Wish's newcomer | after all of these 1005, and the bar fills |
 | Trace | 679, the holder then whose ability, seven forms; then the copied ability's own line |
 | Pressure, Mold Breaker | 1238, 1087 |
 | Anticipation, Forewarn, Frisk | 1106, 1109 with a foe's move, 1118 with a foe's item; nothing where no foe has a strong move or an item |
@@ -1006,6 +1012,9 @@ the lines and their order are `confirmed` and the frames `likely`; in a double b
 
 | Move | What is said |
 |---|---|
+| Snatch taking a move | the move's own line by its first user, then 580 with the snatcher and whose move it was, seven forms, and the animation by the snatcher (`likely`) |
+| A faint with Grudge | 568 with the move that lost its PP, after the faint (`likely`) |
+| Color Change | 641 with the type, after the hit (`likely`) |
 | Magnitude | its own line, 126 frames, 448 with the number, 90 to the animation |
 | Bide | on its later turns 332 in place of the move's line, with the same animation, then 335 with the second one |
 | Uproar | 308 after its first hit; at each turn's end 311, and at the last 314; 305 as it wakes one; 323 or 326 as it keeps one awake (battle-moves-3.md, Uproar) |

@@ -72,6 +72,10 @@ void follow(State &next, const battle::BattleState &b, const battle::Turn &turn,
 		next.participants = static_cast<std::uint8_t>(next.participants | 1u << *switched);
 	}
 	if (turn.playerForcedIn) {
+		if (const auto &fell = turn.gaveItself[0]; fell) {
+			keep(next.party[next.fighting], *fell, knocked(b, next.fighting));  // Healing Wish's user
+			next.party[next.fighting].friendship = fell->friendship;
+		}
 		// Roar or Baton Pass sent the player's member out: it keeps what it had, back on the bench.
 		for (std::size_t i = 0; i < b.playerReserves; ++i) {
 			if (b.playerBenchMember[i] == next.fighting) {
@@ -276,8 +280,11 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	const std::optional<std::uint8_t> switched = newcomer ? std::optional{choice.member} : std::nullopt;
 	// Set once a foe that fell at the turn's end has given its experience, before the steps after it.
 	std::optional<State> shared;
+	// The same once a foe has fallen by its own Healing Wish; who came in for it may fall too (battle-moves-4.md, Healing Wish).
+	std::optional<State> wished;
 	const auto foeFell = [&](battle::BattleState &now, battle::Turn &soFar) -> Result<void> {
-		State risen = next;
+		const bool wishing = soFar.gaveItself[1] && !soFar.forcedIn;
+		State risen = soFar.gaveItself[1] && !wishing && wished ? *wished : next;
 		// With no step of the turn's end yet the foe fell to a move, U-turn's among them: then who came in has no part.
 		follow(risen, now, soFar, switched, soFar.ends.empty());
 		battle::Battler &entry = risen.party[risen.fighting];
@@ -288,7 +295,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		if (soFar.gain) {
 			rise(now.battlers[0], entry, *soFar.gain);
 		}
-		shared = std::move(risen);
+		(wishing ? wished : shared) = std::move(risen);
 		return {};
 	};
 	auto turn = battle::step(
@@ -312,6 +319,9 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	if (shared) {
 		next = *shared;
 	} else {
+		if (wished && turn->gaveItself[1]) {
+			next = *wished;
+		}
 		follow(next, b, *turn, switched, b.battlers[1].hp == 0);
 	}
 	if (switched && turn->leftWith[0]) {

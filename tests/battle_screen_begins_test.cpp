@@ -1,6 +1,8 @@
 // What a move begins, costs and gives, on the battle screens (docs/design/battle-view.md, What a move begins).
 
+#include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -88,6 +90,31 @@ void fallsInOrder() {
 	}
 }
 
+// A turn of one action between the player's Pokémon and a trainer's: the lines of bank 368 it has.
+Lines ofTurn(const Action &action) {
+	const auto state = battle(sim::battle::Kind::Trainer);
+	apps::BattleScreen s = apps::openBattle(state, data(), text(), {});
+	s.beats.clear();
+	sim::battle::Turn turn;
+	turn.actions.push_back(action);
+	apps::playTurn(s, turn, state, std::nullopt, data(), text(), {});
+	Lines out;
+	for (const Beat &b : s.beats) {
+		if (b.kind == Beat::Kind::Line && b.bank == 368) {
+			out.push_back(b.entry);
+		}
+	}
+	return out;
+}
+
+// What a move takes of another's: a move by Snatch, after the line of whose it was, the PP by a grudge, and a holder's types.
+void takes() {
+	PT_CHECK(std::ranges::contains(ofTurn({.battler = 0, .target = 1, .move = 45, .hit = true, .snatchedFrom = 1}), 582));
+	PT_CHECK(std::ranges::contains(ofTurn({.battler = 1, .target = 0, .move = 33, .hit = true, .damage = 5, .emptied = 33}), 570));
+	const Told coloured = told(Effect::PlainDamage, 1, {.damage = 5, .recoloured = std::uint8_t{11}});
+	PT_CHECK(coloured.lines == Lines{641} && coloured.beats[0].type == 12 && coloured.beats[0].side == 0);
+}
+
 void begins() {
 	struct Row {
 		Effect effect;
@@ -96,7 +123,8 @@ void begins() {
 	const std::vector<Row> rows{
 		{Effect::RainDance, 799, 799}, {Effect::Reflect, 194, 195}, {Effect::Safeguard, 198, 199}, {Effect::StealthRock, 1078, 1077},
 		{Effect::Protect, 282, 283}, {Effect::Taunt, 501, 500}, {Effect::LeechSeed, 291, 290}, {Effect::Yawn, 546, 548},
-		{Effect::LockOn, 379, 381}, {Effect::FutureSight, 472, 473},
+		{Effect::LockOn, 379, 381}, {Effect::FutureSight, 472, 473}, {Effect::Spikes, 428, 427}, {Effect::Grudge, 565, 566},
+		{Effect::Snatch, 577, 578}, {Effect::GastroAcid, 1013, 1012},
 	};
 	for (const Row &row : rows) {
 		PT_CHECK(told(row.effect, 0).lines == Lines{row.byPlayer} && told(row.effect, 1).lines == Lines{row.byWild});
@@ -262,6 +290,7 @@ void begun() {
 	tricks();
 	fallsInOrder();
 	begins();
+	takes();
 	holds();
 	presents();
 	costs();

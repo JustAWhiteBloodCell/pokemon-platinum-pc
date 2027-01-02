@@ -162,7 +162,7 @@ Result<void> playable(const Battler &b, const Data &data, bool doubles) {
 	}
 	if ((b.moveEffects & ~(kImprisoning | kImprisonSeen | kMagnetRisen | kMudSport | kWaterSport | kAquaRing |
 	                       kRooted | kMinimized | kCharged | kSeeded | kSeeder | kInAir | kUnderground | kUnderwater |
-	                       kVanished | kDrowsy | kEmbargoed | kHealBlocked | kTypeChanged | kPerishing | kMiracleEyed)) != 0) {
+	                       kVanished | kDrowsy | kEmbargoed | kHealBlocked | kTypeChanged | kPerishing | kMiracleEyed | kAbilityOut | kGrudging)) != 0) {
 		return fail(std::format("battle: move effects {:#x} of species {} are not played", b.moveEffects, b.species));
 	}
 	if ((b.counters & ~(kRiseTurns | kMimicked | kEmbargoTurns | kHealBlockTurns | kAgainTimes | kAimed)) != 0) {

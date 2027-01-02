@@ -105,6 +105,9 @@ bool readBattler(std::istringstream &in, Battler &b, std::size_t words) {
 			b.effort[i] = std::uint8_t(v[33 + i]);
 		b.trainerId = v[39];
 		b.moveEffects = v[40];
+		if ((b.moveEffects & kAbilityOut) != 0 && b.ability != Ability::Multitype) {
+			b.ability = 0;  // the battler keeps its own there, which nothing reads (battle-moves-4.md, Gastro Acid)
+		}
 	}
 	if (words == kCountedWords) {
 		b.counters = v[41] & (kRiseTurns | kMimicked | kEmbargoTurns | kHealBlockTurns | kAgainTimes | kAimed);
@@ -327,7 +330,7 @@ void gamesTurns() {
 				heal = amounts.at(std::stoi(r.action.substr(4)));
 			}
 			// A baton case picks the second member on the party screen after the player's Baton Pass.
-			const auto passTo = r.action == "baton" ? std::optional<std::uint8_t>{1} : std::nullopt;
+			const auto passTo = r.action == "baton" || r.action == "wish" ? std::optional<std::uint8_t>{1} : std::nullopt;
 			const std::array<std::array<std::uint8_t, 4>, 2> ppBefore{s.battlers[0].pp, s.battlers[1].pp};
 			// Uproar's later turns spend no PP either (battle-moves.md, Uproar).
 			constexpr std::uint32_t kLocked = kRampageTurns | kUproarTurns;

@@ -106,6 +106,11 @@ enum class Effect : std::uint16_t {
 	RainDance = 136,    // rain for five turn ends: Water hits harder and Fire ones softer
 	Hail = 164,         // hail for five turn ends: a sixteenth of the maximum HP lost at each but by Ice
 	BeatUp = 154,       // a strike for the user and each other member standing with no status
+	Snatch = 195,       // the next move a battler uses on itself this turn is the user's
+	Grudge = 194,       // the move that fells the user loses its PP
+	PsychoShift = 234,  // the user's status goes to the target
+	GastroAcid = 239,   // the target has no ability while it is out
+	HealingWish = 220,  // the user falls, and who comes in for it is whole
 	Spikes = 112,       // layers on the foes' side, at most three: who comes in on the ground there loses HP
 	ToxicSpikes = 249,  // poison layers on the foes' side, at most two: a newcomer there is poisoned
 	StealthRock = 266,  // rocks on the foes' side: each battler coming in there loses HP by its Rock weakness
@@ -466,6 +471,8 @@ inline constexpr std::uint32_t kEmbargoed = 0x04000000;
 // Heal Block's bit in the move-effect word, and the moves it bars (battle-moves-2.md, Heal Block).
 inline constexpr std::uint32_t kHealBlocked = 0x02000000;
 inline constexpr std::array<std::uint16_t, 14> kHealBarred{105, 135, 156, 208, 234, 235, 236, 256, 273, 303, 355, 361, 456, 461};
+// Gastro Acid's mark on its target, and Grudge's on its user until it acts again (battle-moves-4.md, Gastro Acid; Grudge).
+inline constexpr std::uint32_t kAbilityOut = 0x00200000, kGrudging = 0x4000;
 // Camouflage's bit in the move-effect word, set with the user's new types; read by nothing known (battle-moves.md).
 inline constexpr std::uint32_t kTypeChanged = 0x10000000;
 // Miracle Eye's mark in the move-effect word (battle-moves-2.md, Miracle Eye).
@@ -661,7 +668,7 @@ inline constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 6> kFlailBand
 	{{1, 200}, {5, 150}, {12, 100}, {21, 80}, {42, 40}, {64, 20}}};
 // The move flags of the moves a protection stops and of those Magic Coat bounces; Protect's 16-bit draw's top for each
 // use in a row, stopping at the last (battle-moves.md, Protect and Detect; battle-moves-2.md, Magic Coat).
-inline constexpr std::uint8_t kProtectable = 0x02, kBounceable = 0x04;
+inline constexpr std::uint8_t kProtectable = 0x02, kBounceable = 0x04, kSnatchable = 0x08;  // Snatch takes the last (battle-moves-4.md)
 inline constexpr std::array<std::uint16_t, 4> kProtectOdds{0xFFFF, 0x7FFF, 0x3FFF, 0x1FFF};
 // Static and Cute Charm (battle.md, Abilities): the move flag of a move that touches its target, and the draw
 // % kTouchRoll below kTouchOdds that paralyses or infatuates the toucher.

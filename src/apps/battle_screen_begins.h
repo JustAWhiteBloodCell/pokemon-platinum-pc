@@ -29,7 +29,10 @@ void tellBegun(const StageTeller &teller, const sim::battle::Action &action, con
 // The line that begins `action`, by its user's `form`: that it uses its move, or what Bide does on a later turn.
 [[nodiscard]] Beat usedLine(const sim::battle::Action &action, std::uint16_t form);
 
-// Whether Magnitude's number is told, and its line: after the move's own and before its animation.
+// Who is said to use `action`'s move: its user, or whose move Snatch took.
+[[nodiscard]] std::uint8_t beginner(const sim::battle::Action &action);
+
+// Whether Magnitude's number or who snatched the move is told, and its line: after the move's own and before its animation.
 [[nodiscard]] bool numbered(const sim::battle::Action &action, const sim::battle::Data &data);
 void tellNumber(const StageTeller &teller, const sim::battle::Action &action);
 

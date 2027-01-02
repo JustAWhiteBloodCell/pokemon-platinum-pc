@@ -25,7 +25,7 @@ struct Scoring {
 	std::uint32_t turn;
 	const Data &data;
 	bool chanting, targetLocked, foreseeing, settled;
-	std::uint32_t targetTurnsIn;
+	std::uint32_t targetTurnsIn, selfTurnsIn;
 	std::uint32_t sports;
 	std::array<bool, 2> screened;
 	Screens targetScreens;
@@ -50,6 +50,7 @@ struct Scoring {
 	std::size_t usedMoves;
 	std::uint8_t selfReserves, targetReserves;
 	std::span<const Battler> selfBench;
+	bool selfFallen;
 	std::uint32_t selfSpeed, targetSpeed, partnerSpeed;
 	std::array<const Move *, 4> moves{};
 	std::array<Move, 4> own{};  // each slot's move as the AI reads it: Hidden Power's type and power (battle.md)
@@ -131,6 +132,10 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m);
 Result<void> scoreMoveBlocks(Scoring &c, std::size_t s, const Move &m);
 // Flag 2's order test: whether the target moves first (battle-moves.md, Payback).
 bool targetFirst(Scoring &c, std::uint8_t first);
+// Psycho Shift with no status of its own, or at a target that has one or cannot take it, its ability aside.
+bool shiftWasted(const Scoring &c);
+Result<void> scoreUTurn(Scoring &c, std::size_t s, const Move &m);
+Result<void> scoreHealingWish(Scoring &c, std::size_t s);
 std::uint32_t matchupEstimate(const Battler &attacker, const Battler &defender, const Move &move,
                               const TypeTable &types);
 std::optional<std::size_t> bestMatchup(std::span<const Battler> party, const std::vector<std::size_t> &left,

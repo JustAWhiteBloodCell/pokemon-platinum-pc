@@ -69,10 +69,15 @@ constexpr std::uint32_t kKnockOutFlags = aiFlag::kChantFlags | aiFlag::mask(aiFl
                                          aiFlag::mask(aiFlag::Bit::Flag4);
 constexpr std::uint16_t kGuillotine = 12;
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 112> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 117> kMeasuredFlags{{
 	{Effect::Substitute, kMagnitudeFlags},  // battle-moves-3.md, Substitute
 	{Effect::DreamEater, kMagnitudeFlags},  // battle-moves-2.md, Dream Eater
 	{Effect::HealBell, kMagnitudeFlags},  // battle-doubles.md, Heal Bell: no block under flags 0, 1, 2 and 7
+	{Effect::GastroAcid, kChantExpertFlags},   // battle-moves-4.md, Gastro Acid
+	{Effect::Snatch, kChantExpertFlags},       // battle-moves-4.md, Snatch
+	{Effect::Grudge, kChantExpertFlags},       // battle-moves-4.md, Grudge
+	{Effect::PsychoShift, kBasicFlags},        // battle-moves-4.md, Psycho Shift
+	{Effect::HealingWish, kChantExpertFlags},  // battle-moves-4.md, Healing Wish
 	{Effect::UTurn, kChantExpertFlags},  // battle-moves.md, U-turn
 	{Effect::Rest, kChantExpertFlags},   // battle-moves.md, Rest
 	{Effect::Endure, kChantExpertFlags},  // battle-moves.md, Endure
@@ -221,7 +226,8 @@ constexpr std::array kStatusMeasured{Effect::HealBlock, Effect::Trick, Effect::T
                                      Effect::WorrySeed, Effect::RolePlay, Effect::HelpingHand,
                                      Effect::Tailwind,
                                      Effect::Sandstorm, Effect::StealthRock, Effect::SunnyDay,
-                                     Effect::Spikes, Effect::ToxicSpikes,
+                                     Effect::Spikes, Effect::ToxicSpikes, Effect::HealingWish,
+                                     Effect::GastroAcid, Effect::Snatch, Effect::Grudge, Effect::PsychoShift,
                                      Effect::RainDance, Effect::Hail, Effect::Roar,
                                      Effect::BatonPass};
 

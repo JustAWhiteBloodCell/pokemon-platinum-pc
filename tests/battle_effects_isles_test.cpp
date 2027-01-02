@@ -1,4 +1,5 @@
-// What the islands past the League meet (docs/re/battle-moves-4.md, Spikes; battle.md, Abilities): Spikes, Color Change, Tinted Lens.
+// What the islands past the League meet (docs/re/battle-moves-4.md, Spikes to Psycho Shift; battle.md, Abilities): Spikes, Healing Wish,
+// Gastro Acid, Snatch, Grudge, Psycho Shift, Color Change and Tinted Lens.
 
 #include "battle_effects_test.h"
 #include "battle_fixture.h"
@@ -17,6 +18,7 @@ using namespace pt::test::battle;
 namespace {
 
 constexpr std::uint16_t kSplash = 150, kHit = 33, kSpikes = raw(MoveId::Spikes), kStruggle = raw(MoveId::Struggle);
+constexpr std::uint16_t kTold = 200, kCharm = 201;  // what each test gives a move of its own
 constexpr std::uint16_t kFull = 240;  // whole eighths, sixths and quarters
 
 Data plain() {
@@ -132,9 +134,123 @@ void seesThroughTint() {
 	PT_CHECK(dealt(Ability::TintedLens, Type::Normal) == dealt(Ability{}, Type::Normal));
 }
 
+// A copy of `b` behind the battler of `side`.
+void behind(BattleState &s, int side, Battler b) {
+	(side == 1 ? s.reserve : s.playerBench)[0] = b;
+	(side == 1 ? s.reserveMember : s.playerBenchMember)[0] = 1;
+	(side == 1 ? s.reserves : s.playerReserves) = 1;
+	(side == 1 ? s.enemyParty : s.playerParty) = 2;
+}
+
+// The user falls and is out of the party, its member comes in whole with no status; with nobody behind it the move fails.
+void wishesHealing() {
+	Data d = plain();
+	d.moves[kTold] = mv(Effect::HealingWish, 2, 0, raw(Type::Psychic), 0);
+	d.moves[kTold].target = raw(Target::User);
+	for (const int side : {0, 1}) {
+		BattleState s = two(kSplash);
+		s.battlers[static_cast<std::size_t>(side)].moves[0] = kTold;
+		BattleState alone = s;
+		Battler next = s.battlers[0];
+		next.species = 16;
+		next.hp = 3;
+		next.status = kBurned;
+		behind(s, side, next);
+		int falls = 0;
+		const auto t = step(s, {.player = {Choice{.slot = 0, .passTo = 1}}, .enemySlot = 0, .foeFell = [&](BattleState &now, Turn &) -> Result<void> {
+			PT_CHECK(now.battlers[1].hp == 0);
+			++falls;
+			return {};
+		}}, d);
+		const Battler &in = s.battlers[static_cast<std::size_t>(side)];
+		PT_CHECK(t && in.species == 16 && in.hp == kFull && in.status == 0 && !s.over && falls == side);
+		PT_CHECK(t && t->gaveItself[static_cast<std::size_t>(side)] && t->gaveItself[static_cast<std::size_t>(side)]->hp == 0);
+		PT_CHECK((side == 1 ? s.reserves : s.playerReserves) == 0 && (side == 1 ? t->forcedIn : t->playerForcedIn) == 1);
+		PT_CHECK(go(alone, d).has_value() && alone.battlers[static_cast<std::size_t>(side)].hp == kFull);
+	}
+}
+
+// Thick Fat halves a Fire move no more once Gastro Acid landed; a second use fails, as one at Multitype does.
+void putsOutAbilities() {
+	Data d = plain();
+	d.moves[kTold] = mv(Effect::GastroAcid, 2, 0, raw(Type::Poison), 100);
+	BattleState s = two(kTold);
+	s.battlers[1].ability = raw(Ability::ThickFat);
+	BattleState other = s;
+	PT_CHECK(go(s, d).has_value() && s.battlers[1].ability == 0 && (s.battlers[1].moveEffects & kAbilityOut) != 0);
+	PT_CHECK(s.ownAbility[1] == raw(Ability::ThickFat) && load(save(s)) == s);
+	const auto again = go(s, d);
+	PT_CHECK(again && !again->actions.front().hit);
+	other.battlers[1].ability = raw(Ability::Multitype);
+	PT_CHECK(go(other, d).has_value() && other.battlers[1].ability == raw(Ability::Multitype) && (other.battlers[1].moveEffects & kAbilityOut) == 0);
+}
+
+// Snatch takes the other's raise and no second one; a move aimed at the foe is left.
+void snatches() {
+	Data d = plain();
+	d.moves[kTold] = mv(Effect::Snatch, 2, 0, raw(Type::Dark), 0, 4);
+	d.moves[kTold].target = raw(Target::Varies);
+	d.moves[kCharm] = mv(Effect::SharplyRaiseAttack, 2, 0, raw(Type::Normal), 0);
+	d.moves[kCharm].target = raw(Target::User);
+	d.moves[kCharm].flags = kSnatchable;
+	BattleState s = two(kTold);
+	s.battlers[1].moves[0] = kCharm;
+	const auto t = go(s, d);
+	PT_CHECK(t && s.battlers[0].stages[Attack] == kNeutralStage + 2 && s.battlers[1].stages[Attack] == kNeutralStage);
+	PT_CHECK(t && t->actions.back().snatchedFrom == 1 && t->actions.back().battler == 0 && !t->snatching[0]);
+	BattleState plainly = two(kTold);
+	PT_CHECK(go(plainly, d).has_value() && plainly.battlers[0].stages[Attack] == kNeutralStage);
+	BattleState late = two(kTold);
+	late.battlers[1].moves[0] = kTold;
+	const auto both = go(late, d);
+	PT_CHECK(both && both->actions.size() == 2 && both->actions[0].hit && !both->actions[1].hit);
+}
+
+// The move that fells a battler with a grudge has no PP left; Struggle has none to lose, and the grudge ends as its holder acts.
+void bearsGrudges() {
+	Data d = plain();
+	d.moves[kStruggle] = d.moves[kHit];
+	d.moves[kTold] = mv(Effect::Grudge, 2, 0, raw(Type::Ghost), 0);
+	d.moves[kTold].target = raw(Target::User);
+	BattleState s = two(kTold);
+	PT_CHECK(go(s, d).has_value() && (s.battlers[0].moveEffects & kGrudging) != 0);
+	s.battlers[0].moves[0] = kSplash;
+	BattleState felled = s;
+	PT_CHECK(go(s, d).has_value() && (s.battlers[0].moveEffects & kGrudging) == 0);
+	felled.battlers[0].hp = 1;
+	felled.battlers[0].speed = 1;
+	felled.battlers[1].moves[0] = kHit;
+	const auto t = go(felled, d);
+	PT_CHECK(t && felled.battlers[0].hp == 0 && felled.battlers[1].pp[0] == 0 && t->actions.back().emptied == kHit);
+}
+
+// The status goes over, and Synchronize sends it back; a Fire type does not take a burn, which the user keeps; with none it fails.
+void shiftsStatus() {
+	Data d = plain();
+	d.moves[kTold] = mv(Effect::PsychoShift, 2, 0, raw(Type::Psychic), 100);
+	const auto after = [&](std::uint32_t own, Type foe, bool goes, std::uint8_t ability = 0) {
+		BattleState s = two(kTold);
+		s.battlers[0].status = own;
+		s.battlers[1].types = {raw(foe), raw(foe)};
+		s.battlers[1].ability = ability;
+		const auto t = go(s, d);
+		PT_CHECK(t && t->actions.front().hit == goes);
+		return std::array{s.battlers[0].status, s.battlers[1].status};
+	};
+	PT_CHECK((after(kParalysed, Type::Normal, true) == std::array{std::uint32_t{0}, kParalysed}));
+	PT_CHECK((after(kBurned, Type::Fire, false) == std::array{kBurned, std::uint32_t{0}}));
+	PT_CHECK((after(kParalysed, Type::Normal, true, raw(Ability::Synchronize)) == std::array{kParalysed, kParalysed}));
+	PT_CHECK((after(0, Type::Normal, false) == std::array{std::uint32_t{0}, std::uint32_t{0}}));
+}
+
 }  // namespace
 
 void islandRules() {
+	wishesHealing();
+	putsOutAbilities();
+	snatches();
+	bearsGrudges();
+	shiftsStatus();
 	laysThree();
 	pricksNewcomers();
 	changesColour();

@@ -1,6 +1,7 @@
 // What the battle says as a Pokémon comes in.
 
 #include "apps/battle_screen_arrivals.h"
+#include "apps/battle_screen_halts.h"
 #include "apps/battle_screen_statuses.h"
 
 #include <algorithm>
@@ -37,7 +38,7 @@ constexpr std::array kAnnounced{
 	Announced{Ability::Drought, 698, Shows::Nothing, false, 1532, 13, 147},
 	Announced{Ability::SnowWarning, 701, Shows::Nothing, false, 2052, 41, 195},
 };
-constexpr std::uint16_t kTraced = 679, kPricked = 429, kStones = 1079, kKeepsPoisonOff = 650, kSpikesGone = 1065;  // kSpikesGone: the player's side, then the foes'
+constexpr std::uint16_t kWishCame = 1005, kTraced = 679, kPricked = 429, kStones = 1079, kKeepsPoisonOff = 650, kSpikesGone = 1065;  // kSpikesGone: the player's side, then the foes'
 // Who Roar drags out: its line, after the ball's sound (battle-view.md, What is said as one comes in).
 constexpr std::uint16_t kDragged = 603, kBallOpens = 1798;
 constexpr std::uint32_t kDraggedToSound = 67, kOpensToLine = 92;
@@ -113,6 +114,36 @@ void tellComing(const StageTeller &teller, std::uint8_t b, std::span<const std::
 	}
 	announce(teller, b, arrival);
 	tellIntimidate(teller, b, foes, state);
+}
+
+bool dragsOut(const sim::battle::Data &data, const sim::battle::Action &action) {
+	return action.move < data.moves.size() && data.moves[action.move].effect == raw(sim::battle::Effect::Roar);
+}
+
+std::optional<std::uint8_t> emptiedBy(const sim::battle::Data &data, const sim::battle::Action &action) {
+	using sim::battle::Effect;
+	if (!action.hit || action.move >= data.moves.size()) {
+		return std::nullopt;
+	}
+	switch (static_cast<Effect>(data.moves[action.move].effect)) {
+	case Effect::BatonPass:
+	case Effect::HealingWish:
+	case Effect::UTurn: return static_cast<std::uint8_t>(action.battler & 3);
+	case Effect::Roar: return static_cast<std::uint8_t>(action.target & 3);
+	default: return std::nullopt;
+	}
+}
+
+void tellWished(const StageTeller &teller, std::uint8_t b, std::span<std::uint16_t> hp) {
+	hp[b] = 0;
+	teller.beats.push_back({.kind = Beat::Kind::Drain, .side = b});
+	tellFall(teller, b);
+}
+
+void tellWish(const StageTeller &teller, std::uint8_t b, std::span<std::uint16_t> hp) {
+	say(teller, {.entry = kWishCame});
+	hp[b] = teller.who(b).maxHp;
+	teller.beats.push_back({.kind = Beat::Kind::Drain, .side = b, .hp = hp[b]});
 }
 
 void tellBrought(const StageTeller &teller, std::uint8_t b, bool dragged, std::span<const std::uint8_t> foes, const BattleState &state,

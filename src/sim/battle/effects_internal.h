@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 
 #include "sim/battle/ai.h"
 #include "sim/battle/effects.h"
@@ -70,6 +71,7 @@ Outcome keptOff(const Battler &user, const Battler &target, const Move &move, co
                 Weather weather);
 // Whether a status can take hold of `b`: not by its type, its ability (unless `pastAbility`) or Leaf Guard in sun.
 bool reaches(std::uint32_t status, const Battler &b, Weather weather, bool pastAbility);
+void passBack(std::uint32_t status, Battler &user, const Battler &target, Weather weather);
 void synchronized(Battler &user, const Battler &target, const Move &move, Weather weather);
 bool traceable(const BattleState &state, std::uint8_t battler);
 std::uint16_t taken(Context &c, std::uint8_t target, std::uint32_t amount);
@@ -256,6 +258,15 @@ Result<void> roarOut(Context &c, Action &a, std::uint8_t target);
 Result<void> playRoar(Context &c);
 Result<std::size_t> passedTo(Context &c, const Bench &bench);
 Result<void> playBatonPass(Context &c);
+Result<void> playHealingWish(Context &c);
+Result<void> playGastroAcid(Context &c);
+Result<void> playSnatch(Context &c);
+Result<void> playGrudge(Context &c);
+Result<void> playPsychoShift(Context &c);
+bool grudges(const Context &c, std::uint8_t target);
+void emptied(Context &c, bool grudged);
+std::optional<std::uint8_t> snatcherOf(const Context &c);
+Result<void> playSnatched(Context &c, std::uint8_t by);
 Result<void> playUTurn(Context &c);
 Result<void> playThief(Context &c);
 Result<void> playTeleport(Context &c);

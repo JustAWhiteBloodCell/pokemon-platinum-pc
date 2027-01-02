@@ -9,8 +9,8 @@ You can start a new game or continue your save, walk the overworld, talk to peop
 trainer battles, catch Pokémon, shop, trade in the game, use field moves and save. The table says how far each part is.
 Last updated 2027-01-02.
 
-**Overall: 111 of 124 places in story order (90%) have no trainer, wild Pokémon or script command that play refuses**
-(`pt_story`; [story](docs/re/battle.md#coverage)). This does not mean that 90% can be played through: an automatic
+**Overall: 114 of 124 places in story order (92%) have no trainer, wild Pokémon or script command that play refuses**
+(`pt_story`; [story](docs/re/battle.md#coverage)). This does not mean that 92% can be played through: an automatic
 [story walk](docs/design/story-walk.md) has played the story without help from a new game to the Hall of Fame, on 5 of
 5 seeds, through 63 of the 124; a lost battle is tried again after training. It was played in pieces: each of the five
 stopped two to five times, the walk or its list was repaired, and it went on from there. In one run from a new game
@@ -45,7 +45,7 @@ Most of the others were found by reading the code and wait for a test.
 |---|---|---|---|
 | 🟡 | Overworld | 23 of 23 [movement kinds](docs/re/movement-kinds.md) | Walking, running, the Bicycle, the rods, watering berries, ice with its snowballs, deep snow, push tiles, side walls, warps, doors with their walk out, lifts, step triggers and egg cycles with the game's timings; each place's own camera and weather, light by the time of day, moving water, lamps and screens, footprints, dust and splashes, the heal at a Pokémon Center, swarms, roaming Pokémon, the Poké Radar, the sign with its name, reflections and outlines ([view](docs/design/overworld-view.md), [play](docs/design/play.md), [bike](docs/re/field-movement.md), [ice](docs/re/ice-and-snow.md), [reflection](docs/design/field-moves.md)) |
 | 🟡 | People and scripts | 688 of 720 commands; 3,493 of 4,079 scripts run to their end | Scripts and level scripts run as the game runs them; text waits for A or B; people walk and look round by themselves; trainers see the player, show the "!" and walk up, hidden ones pop out ([game-scripts](docs/re/game-scripts.md)) |
-| 🟡 | Battles | 888 of 927 trainers | The trainers' side matches the game turn by turn, singles and multi; the player's choices have gaps; the way in, the opening, a next Pokémon and a thrown ball are drawn ([battle](docs/re/battle.md#coverage)) |
+| 🟡 | Battles | 896 of 927 trainers | The trainers' side matches the game turn by turn, singles and multi; the player's choices have gaps; the way in, the opening, a next Pokémon and a thrown ball are drawn ([battle](docs/re/battle.md#coverage)) |
 | 🟡 | Move animations | 426 of 467 moves | Tackle, Ember, Earthquake and others show their particles, paths, shakes, colours and backgrounds; five timed against the game; the rest only sound ([move pictures](docs/design/move-pictures.md)) |
 | ✅ | Trades | 4 of 4 trades | In-game trades: pick, swap, save and the demo, its backdrops as the game draws them, with a lit ball ([trade](docs/design/trade.md)) |
 | 🟡 | Menus | 23 of 23 screens scripts open | Field, list and choice menus; party with SWITCH and ITEM, bag, mart, save, naming and Town Map screens; berries, vitamins and PP items; scratch cards, the Spear Pillar scene, hatching, tutors, letters, Hall of Fame, Ball Capsules, credits ([field menus](docs/design/field-menus.md)) |

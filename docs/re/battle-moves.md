@@ -1134,7 +1134,8 @@ party entry: a case's edit to the battler's HP is not kept when it goes back.
 3. When a move of the target's (any of its four, a status move too) is super effective on the AI's battler by type:
    one draw, -2 at a low byte of 64 or more.
 4. Unless a member able to come in has a best estimate at the target above the battler's own (each its strongest
-   damaging move, estimated as in the AI's damage estimate): one draw, and at 64 or more -2 and nothing more.
+   damaging move, estimated as in the AI's damage estimate, a member's with the lead's types for the same-type boost:
+   [Healing Wish](battle-moves-4.md#healing-wish)): one draw, and at 64 or more -2 and nothing more.
 5. The target's HP above 70%: a draw for +1 at 64 or more, then one for +1 at 128 or more. Above 30%: one draw for +1
    at 128 or more. At 30% or less: a draw at 128 or more leads to a second, +1 at 128 or more.
 6. The order test of [Payback](#payback): the AI first, or the tie's draw even, +1; else one draw for +1 at 128 or

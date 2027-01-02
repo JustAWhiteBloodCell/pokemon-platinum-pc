@@ -230,7 +230,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 	Scoring c{.rng = rng, .self = self, .target = target, .partner = partner, .targetPartner = targetPartner,
 	          .fallenPartner = lasting.fallenPartner, .turn = turn,
 	          .data = data, .chanting = lasting.chanting, .targetLocked = lasting.targetLocked,
-	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .targetTurnsIn = lasting.targetTurnsIn, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded,
+	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .targetTurnsIn = lasting.targetTurnsIn, .selfTurnsIn = lasting.selfTurnsIn, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded,
 	          .misted = lasting.misted, .winds = lasting.winds, .weather = lasting.weather,
 	          .acting = lasting.acting, .targetRocks = lasting.targetRocks,
 	          .targetSpikes = lasting.targetSpikes, .targetPlainSpikes = lasting.targetPlainSpikes, .targetEncored = lasting.targetEncored,
@@ -241,7 +241,8 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 	          .targetShown = lasting.targetShown, .targetPartnerShown = lasting.targetPartnerShown,
 	          .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
 	          .usedItem = lasting.usedItem, .usedMoves = lasting.usedMoves,
-	          .selfReserves = lasting.selfReserves, .targetReserves = lasting.targetReserves, .selfBench = lasting.selfBench, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
+	          .selfReserves = lasting.selfReserves, .targetReserves = lasting.targetReserves, .selfBench = lasting.selfBench, .selfFallen = lasting.selfFallen,
+	          .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
 	          .partnerSpeed = lasting.partnerSpeed};
 	// Flag 2 compares speeds; with Chlorophyll in sun or Swift Swim in rain that is not measured (battle-moves.md,
 	// Sunny Day; Rain Dance and Hail).

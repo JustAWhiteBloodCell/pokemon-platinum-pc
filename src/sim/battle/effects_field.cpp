@@ -317,7 +317,7 @@ void giveAbility(BattleState &state, std::uint8_t battler, std::uint8_t ability)
 	if (own == 0) {
 		own = has;
 	}
-	has = ability;
+	has = (state.battlers[battler].moveEffects & kAbilityOut) != 0 ? std::uint8_t{0} : ability;  // battle-moves-4.md, Gastro Acid
 }
 
 Copied tracePass(BattleState &state) {

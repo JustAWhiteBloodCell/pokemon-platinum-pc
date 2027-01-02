@@ -23,6 +23,16 @@ bool swapGains(const Scoring &c, std::array<Stage, 2> stages) {
 	return std::ranges::any_of(stages, [&](Stage k) { return c.target.stages[k] > c.self.stages[k]; });
 }
 
+// Healing Wish (battle-moves-4.md, Healing Wish): -20, and -10 more with nobody it would heal: no member to come in, or none of
+// them with a status and no other member below its whole HP, a fallen one among these.
+constexpr int kWishChange = -20;
+int wishChange(const Scoring &c) {
+	const bool heals = !c.selfBench.empty() && (c.selfFallen || std::ranges::any_of(c.selfBench, [](const Battler &b) {
+		return b.status != 0 || b.hp != b.maxHp;
+	}));
+	return kWishChange + (heals ? 0 : score::kUseless);
+}
+
 constexpr std::uint32_t kSubstituteLowHp = 25;
 const auto kUselessWhen = std::to_array<Useless>({
 	// Substitute with one up, or too little HP for it (battle-moves-3.md, Substitute).
@@ -229,6 +239,8 @@ const auto kUselessWhen = std::to_array<Useless>({
 	// Spikes the same way at three (battle-moves-4.md, Spikes).
 	{Effect::Spikes,
 	 [](const Scoring &c, const Move &) { return c.targetPlainSpikes == kSpikesMost || c.targetReserves == 0; }},
+	{Effect::GastroAcid, [](const Scoring &c, const Move &) { return (c.target.moveEffects & kAbilityOut) != 0; }},
+	{Effect::PsychoShift, [](const Scoring &c, const Move &) { return shiftWasted(c); }},
 	{Effect::HealBlock, [](const Scoring &c, const Move &) { return (c.target.moveEffects & kHealBlocked) != 0; }},
 	// battle-moves.md, Leech Seed
 	{Effect::LeechSeed, [](const Scoring &c, const Move &) { return seedless(c.target); }},
@@ -287,6 +299,10 @@ Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 		c.score[s] += score::kUseless;
 		return {};
 	}
+	if (m.effect == Effect::HealingWish) {
+		c.score[s] += wishChange(c);
+		return {};
+	}
 	for (const Useless &u : kUselessWhen) {
 		if (m.effect == u.effect && u.test(c, m)) {
 			c.score[s] += u.change;
@@ -317,6 +333,19 @@ Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 		}
 	}
 	return {};
+}
+
+// battle-moves-4.md, Psycho Shift
+bool shiftWasted(const Scoring &c) {
+	const auto typed = [&](Type t) { return std::ranges::contains(c.target.types, raw(t)); };
+	const std::uint32_t own = c.self.status;
+	if (own == 0 || c.target.status != 0 || c.targetGuarded) {
+		return true;
+	}
+	if ((own & (kPoisoned | kBadlyPoisoned)) != 0) {
+		return c.self.ability == Ability::PoisonHeal || typed(Type::Poison) || typed(Type::Steel);
+	}
+	return (own & kBurned) != 0 && typed(Type::Fire);
 }
 
 }  // namespace pt::sim::battle

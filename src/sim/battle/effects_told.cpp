@@ -84,6 +84,17 @@ void noteOutcomes(const Context &c, const std::array<Battler, 4> &before, std::s
 		if (a.battler == c.who) {
 			a.outcome = outcomeOf(c, a);
 		}
+		if (a.target >= c.state.count || a.target == a.battler || a.damage == 0) {
+			continue;
+		}
+		const Battler &was = before[a.target], &now = c.state.battlers[a.target], &self = c.state.battlers[c.who];
+		if (now.types != was.types && now.ability == Ability::ColorChange && now.hp != 0) {
+			a.recoloured = now.types[0];
+		}
+		const bool grudged = now.hp == 0 && was.hp != 0 && (was.moveEffects & kGrudging) != 0 && c.id != raw(MoveId::Struggle);
+		if (grudged && a.target % kSides != c.who % kSides && self.hp != 0 && c.choice.slot < self.moves.size()) {
+			a.emptied = self.moves[c.choice.slot];
+		}
 	}
 	for (std::uint8_t b = 0; b < c.state.count; ++b) {
 		// The last action that can have brought it: one at the battler, or for the user its last.

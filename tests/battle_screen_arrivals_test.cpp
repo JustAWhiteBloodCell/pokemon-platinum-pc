@@ -130,9 +130,29 @@ void brought() {
 	}
 }
 
+// Who Healing Wish brings in has its bar filled before what lies on its side is told.
+void wished() {
+	auto state = battle(sim::battle::Kind::Trainer);
+	state.arrivals[1] = {.species = state.battlers[1].species, .rocks = 3};
+	const auto words = text();
+	const apps::Pacing pacing;
+	apps::BattleScreen s = apps::openBattle(state, data(), words, {});
+	s.beats.clear();
+	std::array<std::uint16_t, 2> hp{kHp, 4};
+	const auto teller = apps::battle_parts::tellerOf(s, words, pacing);
+	apps::battle_parts::tellWished(teller, 1, hp);
+	PT_CHECK(hp[1] == 0);
+	apps::battle_parts::tellWish(teller, 1, hp);
+	PT_CHECK(hp[1] == state.battlers[1].maxHp);
+	apps::battle_parts::tellBrought(teller, 1, false, std::array<std::uint8_t, 1>{0}, state, hp);
+	const auto lines = linesOf({s.beats.begin(), s.beats.end()});
+	PT_CHECK(lines.size() == 3 && lines[1] == 1005 && lines[2] == 1081 && hp[1] == state.battlers[1].maxHp - 3);
+}
+
 }  // namespace
 
 void arrivals() {
+	wished();
 	brought();
 	abilities();
 	hazards();

@@ -508,6 +508,9 @@ struct Action {
 	enum class Bides : std::uint8_t { No, Stores, Frees };
 	Bides bides = Bides::No;
 	bool uproars = false;
+	std::uint8_t snatchedFrom = kNoBattler;  // whose move `battler` took with its Snatch (battle-moves-4.md, Snatch)
+	std::uint16_t emptied = 0;   // the move that lost its PP to the fallen target's Grudge
+	std::optional<std::uint8_t> recoloured{};  // the type the target took from it with Color Change
 	bool foreseen = false;       // Future Sight or Doom Desire landing at the turn's end, as EndStep::Kind::Foreseen says when
 	bool operator==(const Action &) const = default;
 };
@@ -628,6 +631,8 @@ struct Turn {
 	std::array<bool, 4> shielded{};
 	// By battler: Magic Coat took this turn and has bounced nothing yet (battle-moves-2.md, Magic Coat).
 	std::array<bool, 4> coated{};
+	// By battler: Snatch took this turn and has taken nothing yet.
+	std::array<bool, 4> snatching{};
 	// By battler: a partner's Helping Hand took on it this turn (battle-moves.md, Helping Hand).
 	std::array<bool, 4> helped{};
 	// by battler: Endure took this turn, so a hit leaves it 1 HP (battle-moves.md, Endure)
@@ -676,6 +681,9 @@ struct Turn {
 	std::vector<std::uint8_t> switchOrder;  // a double battle's battlers that went out by choice, the player's too, in order
 	// The trainer's member Roar or Baton Pass brought in, by party place.
 	std::optional<std::uint8_t> forcedIn{};
+	// By side: Healing Wish's user as it fell, with its friendship after that; who came in for it is `forcedIn` or `playerForcedIn` (battle-moves-4.md, Healing Wish).
+	std::array<std::optional<Battler>, 2> gaveItself{};
+	std::size_t wishGains = 0;  // how many of `gains` came as the foe's user fell
 	// The player's member Roar or Baton Pass brought in, by party place.
 	std::optional<std::uint8_t> playerForcedIn{};
 	std::uint32_t prize = 0;      // set by sim::wild when the player beats a trainer (battle.md, Prize money)

@@ -143,6 +143,7 @@ struct Beat {
 	std::uint8_t otherAbility = 0;           // Line: when not 0, buffer 3 holds this ability's name
 	std::uint16_t otherMove = 0;             // Line: when not 0, buffer 2 holds this move's name
 	std::uint8_t flavour = 0;                // Line: when not 0, buffer 2 holds the word for this berry's taste, from 1
+	std::uint8_t type = 0;                   // Line: when not 0, buffer 2 holds the name of the type before this number
 	std::uint32_t cured = 0;                 // Line: when not 0, the word for these status bits, or kCuredConfusion or
 	                                         // kCuredLove, in the buffer after those before
 	std::array<std::uint16_t, 6> stats{};    // Stats: as sim::battle::Gain has them

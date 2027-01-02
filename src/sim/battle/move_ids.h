@@ -29,6 +29,7 @@ enum class MoveId : std::uint16_t {
 	FutureSight = 248,
 	HelpingHand = 270,
 	SleepTalk = 214,
+	Snatch = 289,
 	Acupressure = 367,
 	Tailwind = 366,
 	Reflect = 115,

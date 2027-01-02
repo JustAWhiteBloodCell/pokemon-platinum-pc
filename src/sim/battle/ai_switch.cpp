@@ -391,7 +391,7 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .targetSpeed = state.compared[target], .partnerSpeed = state.compared[self ^ 2u],
 	        .fallenPartner = state.count == 4 && !standing(state, self ^ 2u) ? &state.battlers[self ^ 2u] : nullptr,
 	        .settled = state.arrived[self] != state.turns,
-	        .targetTurnsIn = state.turns - state.arrived[target],
+	        .targetTurnsIn = state.turns - state.arrived[target], .selfTurnsIn = state.turns - state.arrived[self],
 	        .sports = sportsOn(std::span(state.battlers).first(state.count)),
 	        .screened = {state.screens[self % kSides][kReflect] != 0, state.screens[self % kSides][kLightScreen] != 0},
 	        .targetScreens = screensAt(state, target), .gravity = state.gravity != 0,
@@ -412,7 +412,8 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .selfReserves = reservesOf(state, self),
 	        .targetReserves = reservesOf(state, target),
 	        .selfBench = self == 1 && state.count == 2 ? std::span<const Battler>(state.reserve.data(), state.reserves)
-	                                                   : std::span<const Battler>{}};
+	                                                   : std::span<const Battler>{},
+	        .selfFallen = self == 1 && state.count == 2 && state.enemyParty > state.reserves + 1};
 }
 
 // Every flag's rule is what battle_ai.py showed for moves of effects 0, 18 and 19; other effects are refused. When the

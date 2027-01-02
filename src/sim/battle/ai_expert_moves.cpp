@@ -76,6 +76,65 @@ Result<void> scoreWorrySeed(Scoring &c, std::size_t s) {
 	return {};
 }
 
+// Flag 2's Gastro Acid (battle-moves-4.md, Gastro Acid): a draw for +1 and, past it at a target's HP of 70% or less, one for -1, then
+// -1 at 50% or less and -1 at 30% or less.
+constexpr std::uint8_t kAcidOdds = 64, kAcidHurtOdds = 128;
+constexpr std::uint32_t kAcidHurt = 70, kAcidHalf = 50, kAcidLow = 30;
+void scoreGastroAcid(Scoring &c, std::size_t s) {
+	const std::uint32_t theirs = hpPercent(c.target);
+	if (!c.chance(s, kAcidOdds, 1) || theirs > kAcidHurt) {
+		return;
+	}
+	c.chance(s, kAcidHurtOdds, -1);
+	c.score[s] -= (theirs <= kAcidHalf ? 1 : 0) + (theirs <= kAcidLow ? 1 : 0);
+}
+
+// Flag 2's Snatch (battle-moves-4.md, Snatch): on its battler's first turn a draw for +2; else a draw to go on, then by the order and
+// both HP, a target seen healing itself among these, and last a draw for -2.
+constexpr std::uint8_t kSnatchOdds = 150, kSnatchOnOdds = 30, kSnatchWholeOdds = 60, kSnatchLowOdds = 230, kSnatchLeaveOdds = 30;
+constexpr int kSnatchWorth = 2, kSnatchLeave = -2;
+constexpr std::uint32_t kSnatchOwnHp = 100, kSnatchTheirHp = 70, kSnatchLowHp = 25;
+void scoreSnatch(Scoring &c, std::size_t s) {
+	if (c.selfTurnsIn == 0) {
+		c.chance(s, kSnatchOdds, kSnatchWorth);
+		return;
+	}
+	if (!c.chance(s, kSnatchOnOdds, 0)) {
+		return;
+	}
+	const std::uint32_t theirs = hpPercent(c.target);
+	if (!targetFirst(c, 1)) {
+		if (hpPercent(c.self) == kSnatchOwnHp && theirs >= kSnatchTheirHp && !c.chance(s, kSnatchWholeOdds, 0)) {
+			return;
+		}
+	} else if (theirs <= kSnatchLowHp) {
+		const bool heals = std::ranges::any_of(c.targetSeen, [&](std::uint16_t id) {
+			return id != 0 && id < c.data.moves.size() &&
+			       (c.data.moves[id].effect == Effect::Recover || c.data.moves[id].effect == Effect::DefenseCurl);
+		});
+		if (heals) {
+			c.chance(s, kSnatchOdds, kSnatchWorth);
+			return;
+		}
+		if (c.chance(s, kSnatchLowOdds, 1)) {
+			return;
+		}
+	}
+	c.chance(s, kSnatchLeaveOdds, kSnatchLeave);
+}
+
+// Flag 2's Psycho Shift (battle-moves-4.md, Psycho Shift): -10 again with no status of its own; else a draw, and past it +1 at a
+// target's HP of 30% or more.
+constexpr std::uint8_t kShiftOdds = 128;
+constexpr std::uint32_t kShiftHp = 30;
+void scorePsychoShift(Scoring &c, std::size_t s) {
+	if (c.self.status == 0) {
+		c.score[s] += score::kUseless;
+	} else if (c.chance(s, kShiftOdds, 0) && hpPercent(c.target) >= kShiftHp) {
+		c.score[s] += 1;
+	}
+}
+
 // Flag 2's Flail and Reversal (battle-moves.md, Flail and Reversal), by its own HP's whole percent: with the target
 // first, above 60% -1, above 40% nothing, else a draw for +1; else above 33% -1, above 20% nothing, else that draw,
 // with +1 before it below 8%.
@@ -304,6 +363,15 @@ Result<void> scoreMoveBlocks(Scoring &c, std::size_t s, const Move &m) {
 	}
 	if (m.effect == Effect::Foresight) {
 		scoreForesight(c, s);
+	}
+	if (m.effect == Effect::GastroAcid) {
+		scoreGastroAcid(c, s);
+	}
+	if (m.effect == Effect::Snatch) {
+		scoreSnatch(c, s);
+	}
+	if (m.effect == Effect::PsychoShift) {
+		scorePsychoShift(c, s);
 	}
 	if (m.effect == Effect::WorrySeed) {
 		return scoreWorrySeed(c, s);

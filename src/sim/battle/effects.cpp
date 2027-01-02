@@ -218,7 +218,7 @@ Result<unsigned> pressured(const BattleState &state, std::uint8_t who, const Mov
 	if (t == Target::AllOthers || t == Target::Field) {
 		return others;
 	}
-	if (t == Target::User || t == Target::UserSide || t == Target::Ally || t == Target::UserOrAlly) {
+	if (t == Target::User || t == Target::UserSide || t == Target::Ally || t == Target::UserOrAlly || m.effect == Effect::Snatch) {
 		return 0u;
 	}
 	if (t == Target::Varies) {

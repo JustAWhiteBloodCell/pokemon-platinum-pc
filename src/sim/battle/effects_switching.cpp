@@ -180,12 +180,70 @@ Result<void> playBatonPass(Context &c) {
 	in.stages = leaving.stages;
 	in.condition = leaving.condition & kPassedCondition;
 	in.moveEffects = leaving.moveEffects & kPassedMoveEffects;
+	if ((in.moveEffects & kAbilityOut) != 0 && in.ability != Ability::Multitype) {
+		giveAbility(s, side, 0);  // battle-moves-4.md, Gastro Acid
+	}
 	s.perish[side] = perish;  // with its mark, Perish Song's count (battle-moves.md, Perish Song)
 	if (auto r = landOn(s, side, c.data); !r) {
 		return r;
 	}
 	arrivalPass(s, c.data);  // the newcomer's
 	(side == 1 ? c.turn.forcedIn : c.turn.playerForcedIn) = bench.out;
+	pass(s);
+	return {};
+}
+
+// Healing Wish (battle-moves-4.md, Healing Wish): no draw of its own. It fails with no member on the user's side to come in.
+// Otherwise the user falls, and the member its trainer picks as Baton Pass's comes in with no status and its HP whole.
+Result<void> playHealingWish(Context &c) {
+	BattleState &s = c.state;
+	if (s.count == kDoubleCount) {
+		return fail("battle: Healing Wish in a double battle is not measured");
+	}
+	Bench bench = benchOf(s, c.who);
+	Action a = actionOf(c, c.who);
+	a.hit = std::ranges::any_of(std::span(bench.member).first(bench.count), [](const Battler &b) { return b.hp != 0; });
+	if (!a.hit) {
+		c.turn.actions.push_back(a);
+		pass(s);
+		return {};
+	}
+	auto picked = passedTo(c, bench);
+	if (!picked) {
+		return std::unexpected(picked.error());
+	}
+	Battler &self = s.battlers[c.who];
+	self.hp = 0;
+	c.turn.actions.push_back(a);
+	if (auto r = knockedOut(s, c.who, c.data, c.turn); !r) {
+		return r;
+	}
+	self.friendship = std::exchange(c.turn.faintFriendship[c.who], std::nullopt).value_or(self.friendship);
+	c.turn.gaveItself[c.who] = self;
+	if (c.who == 1 && c.turn.foeFell) {
+		if (auto r = c.turn.foeFell(s, c.turn); !r) {  // its experience, before the next comes in
+			return r;
+		}
+	}
+	c.turn.wishGains = c.turn.gains.size();
+	swapIn(s, c.who, *picked, c.data);
+	// The one that fell is no member to come in again.
+	const auto members = std::span(bench.member).first(bench.count);
+	const auto fell = static_cast<std::size_t>(std::ranges::find(members, std::uint16_t{0}, &Battler::hp) - members.begin());
+	for (std::size_t i = fell; i + 1 < bench.count; ++i) {
+		bench.member[i] = bench.member[i + 1];
+		bench.place[i] = bench.place[i + 1];
+	}
+	bench.count -= 1;
+	if (auto r = landOn(s, c.who, c.data, true); !r) {
+		return r;
+	}
+	if (self.hp != 0) {  // after what lies on its side, which may fell it
+		self.status = 0;
+		self.hp = self.maxHp;
+	}
+	arrivalPass(s, c.data);  // the newcomer's
+	(c.who == 1 ? c.turn.forcedIn : c.turn.playerForcedIn) = bench.out;
 	pass(s);
 	return {};
 }

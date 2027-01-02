@@ -55,6 +55,8 @@ constexpr std::array kBegun{
 	Begun{Effect::Protect, 282},
 	Begun{Effect::Endure, 442},
 	Begun{Effect::MagicCoat, 571},
+	Begun{Effect::Grudge, 565},
+	Begun{Effect::Snatch, 577},
 	Begun{Effect::FocusEnergy, 276},
 	Begun{Effect::Substitute, 348},
 	Begun{Effect::BellyDrum, 449},
@@ -81,6 +83,7 @@ constexpr std::array kBegun{
 	Begun{Effect::Taunt, 500, About::Target},
 	Begun{Effect::Embargo, 1135, About::Target},
 	Begun{Effect::HealBlock, 1051, About::Target},
+	Begun{Effect::GastroAcid, 1012, About::Target},
 	Begun{Effect::MeanLook, 408, About::Target},
 	Begun{Effect::WorrySeed, 1021, About::Target, Names::Ability},
 	Begun{Effect::MiracleEye, 432, About::UserAndTarget},
@@ -112,6 +115,7 @@ constexpr std::uint16_t kUproars = 308, kDestined = 478, kStoring = 332, kUnleas
 // Future Sight's landing: its line, then from the letters being out its two sounds and the hit.
 constexpr std::uint16_t kTookForeseen = 475, kForeseenFirst = 1948, kForeseenSecond = 1903;
 constexpr std::uint32_t kForeseenSounds = 69, kForeseenBetween = 22, kForeseenToHit = 67;
+constexpr std::uint16_t kSnatched = 580, kEmptied = 568, kRecoloured = 641;
 constexpr std::uint16_t kStrikes = 46;   // buffer 0 holds how many
 constexpr std::uint32_t kPlain = 100;  // percent
 
@@ -272,6 +276,10 @@ void tellBegun(const StageTeller &teller, const sim::battle::Action &action, con
 		tellAbout(teller, action, kDrained, About::Target);
 	}
 	const std::uint16_t drains = data.moves[action.move].effect;
+	if (action.recoloured) {
+		const auto type = static_cast<std::uint8_t>(*action.recoloured + 1u);
+		say(teller, {.entry = static_cast<std::uint16_t>(kRecoloured + teller.form(action.target)), .side = action.target, .ability = raw(sim::battle::Ability::ColorChange), .type = type});
+	}
 	if (action.damage != 0 && action.drained == 0 && action.recoiled == 0 && (drains == Effect::Drain || drains == Effect::DreamEater) &&
 		(teller.who(self).moveEffects & sim::battle::kHealBlocked) != 0) {
 		say(teller, {.entry = static_cast<std::uint16_t>(kKeptFromHealing + teller.form(self)), .side = self, .move = kHealBlock});
@@ -332,11 +340,20 @@ Beat usedLine(const sim::battle::Action &action, std::uint16_t form) {
 	return {.bank = kBattleBank, .entry = static_cast<std::uint16_t>((action.bides == Bides::Stores ? kStoring : kUnleashed) + form)};
 }
 
+static bool snatched(const sim::battle::Action &action) { return action.snatchedFrom != sim::battle::kNoBattler; }
+
+std::uint8_t beginner(const sim::battle::Action &action) { return snatched(action) ? action.snatchedFrom : action.battler; }
+
 bool numbered(const sim::battle::Action &action, const sim::battle::Data &data) {
-	return action.move < data.moves.size() && data.moves[action.move].effect == raw(Effect::Magnitude) && action.told != 0;
+	return snatched(action) || (action.move < data.moves.size() && data.moves[action.move].effect == raw(Effect::Magnitude) && action.told != 0);
 }
 
 void tellNumber(const StageTeller &teller, const sim::battle::Action &action) {
+	if (snatched(action)) {
+		const std::uint8_t by = action.battler, from = action.snatchedFrom;
+		say(teller, {.entry = static_cast<std::uint16_t>(kSnatched + pairForm(teller.form(by), teller.form(from))), .side = by, .other = from});
+		return;
+	}
 	say(teller, {.entry = kMagnitude, .side = action.battler, .number = action.told, .moveFirst = true});
 }
 
@@ -382,6 +399,9 @@ void tellFalls(const StageTeller &teller, const sim::battle::Action &action, std
 	}
 	if (down) {
 		tellFall(teller, action.target);
+	}
+	if (action.emptied != 0) {
+		say(teller, {.entry = static_cast<std::uint16_t>(kEmptied + teller.form(self)), .side = self, .move = action.emptied});
 	}
 	if (cost) {
 		tellFall(teller, self);

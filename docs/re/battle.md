@@ -10,13 +10,13 @@ holds up.
 
 | Count | Of | Measure | Source |
 |---|---|---|---|
-| 910 | the 927 trainers | uses only played moves | `battle_turn_test` |
-| 879 | single battles | nothing refused up front (moves, held items, abilities) | `battle_turn_test` |
+| 920 | the 927 trainers | uses only played moves | `battle_turn_test` |
+| 890 | single battles | nothing refused up front (moves, held items, abilities) | `battle_turn_test` |
 | 146 | the 146 hold effects the ROM's items have | the engine plays what the item does in a battle, or it does nothing there (battle-moves.md, Items that act in a turn) | `battle_turn_test` |
-| 888 | the 927 trainers | nothing refused up front, with the trainer's items and its AI under its flags too | `pt_story`'s last lines |
-| 515 | the 530 trainers the story meets | the same | `pt_story` |
-| 111 | the story's 124 places | no trainer, wild Pokémon or script command its zones reach that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md); last counted 2027-01-02 (110 the day before, 108 on 2026-12-23); the 13 left come after the League | `pt_story` |
-| 105 | the story's 124 places | as for 111, without the refusals met only in the zones' scripts; last moved 2026-12-14 (66af9df5), when the first measure was 99, so it is older than the 111 | `pt_story` |
+| 896 | the 927 trainers | nothing refused up front, with the trainer's items and its AI under its flags too | `pt_story`'s last lines |
+| 519 | the 530 trainers the story meets | the same | `pt_story` |
+| 114 | the story's 124 places | no trainer, wild Pokémon or script command its zones reach that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md); last counted 2027-01-02 (110 the day before, 108 on 2026-12-23); the 10 left come after the League | `pt_story` |
+| 105 | the story's 124 places | as for 114, without the refusals met only in the zones' scripts; last moved 2026-12-14 (66af9df5), when the first measure was 99, so it is older than the 114 | `pt_story` |
 
 The AI is counted against a plain target (story-order.md), and a partner's or companion's ability guess, whose targets
 are foes with two abilities, for each of its moves.
@@ -50,6 +50,10 @@ how often it is met.
 |---|---|
 | the measured rules alone (`PT_PLAY_ON_STRICT=1`) | 2369 of the 2600 |
 | play, with the engine's own fallbacks ([battle-engine.md](../design/battle-engine.md), Playing on) | all 2600 |
+
+Two of these in a double battle are seen by the player (from the engine's code, not run): Healing Wish spends its PP
+and does nothing, and a move Snatch should take is lost, its PP spent and nobody given its effect. No trainer of
+battle kind 2 has either move ([battle-moves-4.md](battle-moves-4.md)).
 
 ## States
 

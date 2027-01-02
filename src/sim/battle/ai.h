@@ -39,7 +39,7 @@ struct Lasting {
 	const Battler *fallenPartner = nullptr;
 	bool settled = false;  // self came in before this turn: Fake Out fails (battle-moves-2.md, Fake Out)
 	// The turns since the target came in: flag 2's Roar reads it (battle-moves.md, Roar and Whirlwind).
-	std::uint32_t targetTurnsIn = 0;
+	std::uint32_t targetTurnsIn = 0, selfTurnsIn = 0;
 	// The Sports' marks some battler carries: Electric or Fire estimates are halved (battle-moves.md, Mud
 	// Sport; Water Sport).
 	std::uint32_t sports = 0;
@@ -83,6 +83,8 @@ struct Lasting {
 	// Self's members able to come in, in a single battle: flag 2's U-turn compares their estimates (battle-moves.md,
 	// U-turn).
 	std::span<const Battler> selfBench;
+	// Whether a member of self's party has fallen (battle-moves-4.md, Healing Wish).
+	bool selfFallen = false;
 };
 // Whether flag 0's guess of a two-ability target's ability is walked for a move of `effect` (battle.md, The AI's
 // ability guess); the AI refuses the guess for any other.

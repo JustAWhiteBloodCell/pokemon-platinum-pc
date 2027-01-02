@@ -20,7 +20,7 @@ std::unexpected<Error> fail(std::string message) {
 // One of flag 0's loads of the target's ability, and the abilities its script tests next (battle.md, The AI's
 // ability guess).
 struct AbilityLoad {
-	std::array<Ability, 6> tested{};
+	std::array<Ability, 7> tested{};
 	std::size_t count = 0;
 	bool scored = true;  // an ability tested ends flag 0 at -10; false: what it does is not measured
 };
@@ -41,6 +41,19 @@ constexpr AbilityLoad kDampLoad{{Ability::Damp}, 1};  // Self-Destruct's (battle
 // Worry Seed's (battle-moves-2.md, Worry Seed).
 constexpr AbilityLoad kWorryLoad{
 	{Ability::Truant, Ability::Insomnia, Ability::VitalSpirit, Ability::Multitype}, 4};
+// Gastro Acid's, and Psycho Shift's by the status it would give (battle-moves-4.md, Gastro Acid; Psycho Shift).
+constexpr AbilityLoad kAcidLoad{
+	{Ability::Stench, Ability::RunAway, Ability::Pickup, Ability::Truant, Ability::SlowStart, Ability::HoneyGather, Ability::Multitype}, 7};
+constexpr AbilityLoad kShiftPoisonLoad{{Ability::Immunity, Ability::PoisonHeal, Ability::MagicGuard}, 3};
+constexpr AbilityLoad kShiftBurnLoad{{Ability::MagicGuard, Ability::WaterVeil}, 2};
+constexpr AbilityLoad kShiftParalysisLoad{{Ability::Limber}, 1};
+const AbilityLoad *shiftLoad(const Scoring &c) {
+	if (shiftWasted(c)) {
+		return nullptr;
+	}
+	const std::uint32_t own = c.self.status;
+	return (own & (kPoisoned | kBadlyPoisoned)) != 0 ? &kShiftPoisonLoad : (own & kBurned) != 0 ? &kShiftBurnLoad : (own & kParalysed) != 0 ? &kShiftParalysisLoad : nullptr;
+}
 // Magnitude's: a Mold Breaker test on the load before, then Levitate's load (battle-moves.md, Magnitude).
 constexpr AbilityLoad kMagnitudeLoad{{Ability::MoldBreaker, Ability::Levitate}, 2, false};
 // Sleep's, paralysis's, Thunder Wave's second and Accuracy down's first (battle.md, The AI's ability guess).
@@ -239,6 +252,14 @@ std::vector<const AbilityLoad *> partLoads(const Scoring &c, std::size_t s, cons
 		}
 	} else if (m.effect == Effect::WorrySeed) {
 		loads.push_back(&kWorryLoad);
+	} else if (m.effect == Effect::GastroAcid) {
+		if ((c.target.moveEffects & kAbilityOut) == 0) {
+			loads.push_back(&kAcidLoad);
+		}
+	} else if (m.effect == Effect::PsychoShift) {
+		if (const auto *load = shiftLoad(c); load != nullptr) {
+			loads.push_back(load);
+		}
 	} else if (m.effect == Effect::Tickle || m.effect == Effect::Memento) {
 		// Clear Body's load, unless the user has Mold Breaker (battle-moves.md, Tickle; Memento).
 		if (!breaker) {

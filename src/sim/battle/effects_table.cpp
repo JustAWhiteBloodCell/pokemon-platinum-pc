@@ -98,6 +98,11 @@ const Family kRoarFamily{.handler = playRoar, .chosen = true, .aimed = true};
 const Family kTrickFamily{.handler = playTrick, .chosen = true, .aimed = true};
 const Family kThiefFamily{.handler = playThief, .chosen = true, .aimed = true};
 const Family kBatonFamily{.handler = playBatonPass, .user = true};
+const Family kGastroAcidFamily{.handler = playGastroAcid, .chosen = true, .aimed = true};
+const Family kSnatchFamily{.handler = playSnatch, .varies = true};
+const Family kGrudgeFamily{.handler = playGrudge, .user = true};
+const Family kPsychoShiftFamily{.handler = playPsychoShift, .chosen = true, .aimed = true};
+const Family kHealingWishFamily{.handler = playHealingWish, .user = true};
 const Family kForesightFamily{.handler = playForesight, .chosen = true};
 const Family kMagicCoatFamily{.handler = playMagicCoat, .varies = true};
 const Family kMiracleEyeFamily{.handler = playMiracleEye, .chosen = true};
@@ -126,7 +131,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 224> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 229> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::Trick, &kTrickFamily},  // battle-moves-2.md, Trick and Switcheroo
 	{Effect::Thief, &kThiefFamily},  // battle-moves-2.md, Thief and Covet
@@ -237,6 +242,11 @@ const std::array<std::pair<Effect, const Family *>, 224> kFamilies{{
 	{Effect::RainDance, &kWeatherFamily},
 	{Effect::Hail, &kWeatherFamily},
 	{Effect::StealthRock, &kStealthRockFamily},
+	{Effect::GastroAcid, &kGastroAcidFamily},    // battle-moves-4.md, Gastro Acid
+	{Effect::Snatch, &kSnatchFamily},            // battle-moves-4.md, Snatch
+	{Effect::Grudge, &kGrudgeFamily},            // battle-moves-4.md, Grudge
+	{Effect::PsychoShift, &kPsychoShiftFamily},  // battle-moves-4.md, Psycho Shift
+	{Effect::HealingWish, &kHealingWishFamily},  // battle-moves-4.md, Healing Wish
 	{Effect::Spikes, &kSpikesFamily},            // battle-moves-4.md, Spikes
 	{Effect::ToxicSpikes, &kToxicSpikesFamily},  // battle-moves.md, Toxic Spikes
 	{Effect::FocusEnergy, &kFocusFamily},
@@ -446,6 +456,9 @@ Result<void> play(Context &c, const Move &m) {
 			return fail("battle: a move Magic Coat bounces is not measured");
 		}
 	}
+	if (const auto by = snatcherOf(c); by) {
+		return playSnatched(c, *by);
+	}
 	// Miracle Eye's mark lets a Psychic move reach a Dark type: not measured (battle-moves-2.md, Miracle Eye).
 	for (std::uint8_t b = 0; b < c.state.count; ++b) {
 		const Battler &x = c.state.battlers[b];
@@ -538,6 +551,7 @@ bool loafs(const BattleState &s, std::uint8_t who) {
 Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, const Data &data, Turn &turn) {
 	const Move &m = data.moves[id];
 	Battler &self = s.battlers[who];
+	self.moveEffects &= ~kGrudging;
 	self.condition &= ~kDestinyBond;  // the bond ends as its holder acts, before any check (battle-moves.md, Destiny Bond)
 	const auto told = [&](Halt::Kind kind, std::uint16_t hp = 0, std::uint8_t other = kNoBattler) {
 		turn.halts.push_back({.kind = kind, .battler = who, .before = turn.actions.size(), .move = id, .hp = hp, .other = other});

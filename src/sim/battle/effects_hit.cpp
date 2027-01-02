@@ -222,10 +222,12 @@ Result<void> fainted(Context &c, std::uint8_t target) {
 	Battler &foe = c.state.battlers[target], &self = c.state.battlers[c.who];
 	const bool stood = self.hp > 0;
 	const bool bonded = foe.hp == 0 && (foe.condition & kDestinyBond) != 0 && target % 2 != c.who % 2 && stood;
+	const bool grudged = stood && grudges(c, target);
 	burst(c, target);
 	if (auto r = knockedOut(c.state, target, c.data, c.turn); !r) {
 		return r;
 	}
+	emptied(c, grudged);
 	if (bonded) {
 		c.turn.bonded[c.who] = true;
 		self.hp = 0;

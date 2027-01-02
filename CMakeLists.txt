@@ -460,6 +460,8 @@ add_library(pt_battle STATIC src/sim/battle/state.cpp src/sim/battle/state_battl
 	src/sim/battle/ai_measured.cpp src/sim/battle/ai_basic.cpp src/sim/battle/ai_guess.cpp
     src/sim/battle/ai_expert.cpp src/sim/battle/ai_expert_turns.cpp
 	src/sim/battle/ai_expert_moves.cpp
+	src/sim/battle/ai_expert_bench.cpp
+	src/sim/battle/effects_turned.cpp
 	src/sim/battle/ai_doubles.cpp src/sim/battle/ai_score.cpp src/sim/battle/turn.cpp
 	src/sim/battle/turn_end.cpp src/sim/battle/cures.cpp src/sim/battle/held_items.cpp src/sim/battle/held_acts.cpp src/sim/battle/turn_other.cpp src/sim/battle/balls.cpp)
 target_link_libraries(pt_battle PUBLIC pt_battledata pt_species pt_dex pt_fs)
