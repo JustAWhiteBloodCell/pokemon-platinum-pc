@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "apps/move_pictures_background.h"
+#include "apps/move_pictures_doubles.h"
 #include "apps/move_pictures_motion.h"
 #include "apps/move_pictures_particles.h"
 #include "formats/move_animation.h"
@@ -58,6 +59,8 @@ struct MoveUse {
 	bool away = false;		   // the attacker is not seen as it starts: it strikes back from where it went
 };
 
+[[nodiscard]] constexpr bool foes(std::uint8_t battler) { return battler % 2 == 1; }
+
 class MovePictures {
 public:
 	static constexpr std::size_t kBattlers = 4, kWords = 10;  // those a script keeps for its tasks
@@ -88,7 +91,8 @@ public:
 	[[nodiscard]] std::pair<std::uint32_t, std::uint32_t> stretched(std::size_t battler) const { return stretched_[battler]; }
 	[[nodiscard]] MoveTint tint(std::size_t battler) const { return tints_[battler]; }
 	// Whether the script has it hidden or shown; none: it has not touched that.
-	[[nodiscard]] std::optional<bool> hidden(std::size_t battler) const { return hidden_[battler]; }
+	[[nodiscard]] std::optional<bool> hidden(std::size_t battler) const { return doubles_.hides(battler) ? true : hidden_[battler]; }
+	[[nodiscard]] const std::vector<PokemonDouble> &doubles() const { return doubles_.doubles(); }
 	[[nodiscard]] MoveTurn turned(std::size_t battler) const { return turned_[battler]; }
 	[[nodiscard]] std::int32_t ground() const { return ground_; }  // dots the background and the platforms are right of their places
 	// A change's fade; else a 33's, which a background of the move's own does not take.
@@ -102,6 +106,7 @@ public:
 private:
 	// Passes before a shake or a battler's tint shows (move-pictures.md, When each shows).
 	static constexpr std::int32_t kSlowLead = 3;
+	static constexpr std::int32_t kTickFrames = 2;		// of the script
 	static constexpr std::int32_t kFullStretch = 256;  // a battler's own width or height
 	struct Shake {
 		std::int32_t x = 0, y = 0, gap = 0, times = 0;
@@ -211,6 +216,7 @@ private:
 	MoveTint backdrop_{};
 	std::array<std::int32_t, kWords> words_{};
 	BackgroundPlay background_;
+	DoublePlay doubles_;
 };
 
 }  // namespace pt::apps

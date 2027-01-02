@@ -107,8 +107,10 @@ scripts changed in memory (a player's Turtwig and a wild Starly, 2027-01-01), bu
 
 The platforms are gone while it is there.
 
-### Time and sound
+The words of 81 to 83 (`likely`, from what the moves give them): 82 WHO 0 4 makes a sprite of a Pokémon in place 4, 83 0
+frees it, 81 PLACE SHOWN hides or shows it. What is seen: [move-pictures.md](../design/move-pictures.md#doubles-of-a-pokémon).
 
+### Time and sound
 A script runs once every 2 frames.
 
 | Command | What it does |

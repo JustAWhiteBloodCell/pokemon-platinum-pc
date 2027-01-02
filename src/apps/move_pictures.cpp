@@ -13,17 +13,18 @@ using Vector = ParticlePlay::Vector;
 // The commands played here (move-animations.md, Commands; move-pictures.md, What a script draws).
 enum Command : std::uint32_t {
 	kWait = 0, kTaskWait = 1, kEnd = 4, kTask = 45, kEmitter = 46, kKeptEmitter = 47, kParticleWait = 50, kLoad = 51, kFree = 53, kBlock = 55,
+	kShowDouble = 81, kMakeDouble = 82, kFreeDouble = 83,
 	kSetWord = 12, kShowBackground = 16, kLeaveBackground = 18, kBackgroundWait = 20, kClearWords = 67,
 	kPlay = 5, kPlayPanned = 22, kPlaySwept = 24, kPlayAgain = 25, kPlayLater = 26, kCry = 65, kCryWait = 66,
 };
 // Played by the sounds' reader, or with nothing to see: the opening's copies of the Pokémon among them.
-constexpr std::array<std::uint32_t, 19> kPassed{2, 3, 5, 10, 11, 13, 15, 22, 24, 25, 26, 44, 56, 57, 58, 59, 60, 64, 71};
+constexpr std::array<std::uint32_t, 22> kPassed{2, 3, 5, 10, 11, 13, 15, 22, 24, 25, 26, 44, 56, 57, 58, 59, 60, 64, 71, kShowDouble, kMakeDouble, kFreeDouble};
 constexpr std::array<std::uint32_t, 16> kPlayed{kSetWord, kClearWords, kShowBackground, kLeaveBackground, kBackgroundWait, kWait,
 												kTaskWait, kEnd, kTask, kEmitter, kKeptEmitter,
 												kParticleWait, kLoad, kFree, kCry, kCryWait};
 
 enum TaskKind : std::int32_t {
-	kQuake = 24, kTilt = 25, kBackground = 33, kTint = 34, kShake = 36, kHide = 40, kStretch = 42, kPush = 52, kSlide = 57, kRing = 60,
+	kAfterImages = 8, kSwells = 11, kFadesAway = 23, kQuake = 24, kTilt = 25, kBackground = 33, kTint = 34, kShake = 36, kHide = 40, kStretch = 42, kPush = 52, kSlide = 57, kRing = 60,
 	kLine = 65, kArc = 66, kShakeGround = 68, kOpening = 78,
 };
 // How many words each has at least, and which of them are calculated with.
@@ -37,7 +38,10 @@ constexpr std::array<std::size_t, 2> kPushNumbers{2, 3}, kGroundNumbers{2, 3};
 constexpr std::array<std::size_t, 3> kShortTintNumbers{3, 4, 6};	 // without a hold
 constexpr std::array<std::size_t, 4> kTintNumbers{3, 4, 6, 7}, kShakeNumbers{2, 3, 4, 5}, kPathNumbers{3, 4, 6, 7};
 // The first of a kind that is no longer than the command is taken.
-constexpr std::array<KnownTask, 15> kTasks{{{kQuake, 2, {}},
+constexpr std::array<KnownTask, 18> kTasks{{{kQuake, 2, {}},
+										   {kAfterImages, 2, {}},
+										   {kSwells, 2, {}},
+										   {kFadesAway, 2, {}},
 										   {kRing, 5, {}},
 										   {kShakeGround, 7, kGroundNumbers},
 										   {kHide, 4, {}},
@@ -67,9 +71,6 @@ constexpr std::size_t kPlaceBlock = 7, kOffsetBlock = 5;  // with their counts
 constexpr std::uint32_t kBoxesGoAfter = 2, kBoxesBackAfter = 8;
 
 constexpr std::uint32_t kLongestEnd = 90;  // frames the last command waits for a sound (move-animations.md, Flow)
-constexpr std::uint8_t kWholeTint = 16;
-constexpr std::int32_t kTickFrames = 2;	 // of the script
-constexpr std::int32_t kPeakPasses = 2;	 // a tint keeps its strongest this long past its hold
 
 // A battler's place in the effects' units, by battler: a single battle's two, a double battle's four.
 constexpr std::array<Vector, 2> kSinglePlaces{{{-10240, -6400, 64}, {10240, 3072, -5248}}};
@@ -92,7 +93,13 @@ bool knownBackground(const Step &step) {
 		   (o[1] == kBackgroundStill || o[1] == (step.command == kShowBackground ? kBackgroundScrolls : kBackgroundStops));
 }
 
-bool foes(std::uint8_t battler) { return battler % 2 == 1; }
+// 81 to 83 with what the moves of these tasks give them: 82's Pokémon is the user (2) or the target (3).
+bool knownDouble(const Step &step) {
+	const std::vector<std::int32_t> &o = step.operands;
+	return step.command == kShowDouble	 ? o == std::vector<std::int32_t>{4, 0}
+		   : step.command == kMakeDouble ? o.size() == 3 && (o[0] == 2 || o[0] == 3) && o[1] == 0 && o[2] == 4
+										 : o == std::vector<std::int32_t>{0};
+}
 
 // 42's words: who, 100, the width's share, 100, the height's share, 100, times | hold << 16, passes out | back << 16.
 constexpr std::uint32_t kFixedBattlers = 0x800;	 // in a task's WHO
@@ -309,6 +316,9 @@ std::vector<std::int32_t> MovePictures::backgroundsOf(std::span<const Step> scri
 bool MovePictures::whole(std::span<const Step> script) {
 	for (std::size_t n = 0; n < script.size(); ++n) {
 		const Step &step = script[n];
+		if (step.command >= kShowDouble && step.command <= kFreeDouble && !knownDouble(step)) {
+			return false;
+		}
 		if (step.command == kBlock || std::ranges::contains(kPassed, step.command)) {
 			continue;
 		}
@@ -393,6 +403,7 @@ void MovePictures::tick() {
 		return --h.waits < 0;
 	});
 	ringed_ = ringNext_;
+	doubles_.pass();
 	if (ended_) {
 		return;
 	}
@@ -464,7 +475,7 @@ bool MovePictures::held(const Step &step) {
 		return background_.busy();
 	}
 	if (step.command == kTaskWait) {
-		return !tasks_.empty();
+		return !tasks_.empty() || doubles_.busy();
 	}
 	if (step.command == kCryWait) {
 		return cryTicks_ > 0;
@@ -476,7 +487,7 @@ bool MovePictures::held(const Step &step) {
 		}
 	}
 	if (step.command == kParticleWait || step.command == kEnd) {
-		return std::ranges::any_of(slots_, [](const auto &s) { return s.second.plays(); }) || (step.command == kEnd && !tasks_.empty());
+		return std::ranges::any_of(slots_, [](const auto &s) { return s.second.plays(); }) || (step.command == kEnd && (!tasks_.empty() || doubles_.busy()));
 	}
 	return false;
 }
@@ -542,6 +553,9 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 	case kHide:
 		hides_.push_back({.who = who(2), .hidden = o[3] == 1});
 		break;
+	case kAfterImages: doubles_.start(DoubleKind::AfterImages, use_.attacker); break;
+	case kSwells: doubles_.start(DoubleKind::Swells, use_.target); break;
+	case kFadesAway: doubles_.start(DoubleKind::FadesAway, use_.attacker); break;
 	case kQuake: tasks_.push_back(Quaking{}); break;
 	case kRing: tasks_.push_back(Ringing{.who = who(2), .turns = o[3], .passes = o[4]}); break;
 	case kShakeGround:
@@ -571,142 +585,6 @@ void MovePictures::startPath(std::span<const std::int32_t> o) {
 			slot->second.follow(kept->second.id, emitterPath(shape));
 		}
 	}
-}
-
-bool MovePictures::pass(Tilting &t) {
-	constexpr std::int32_t kAbout = 16;	 // dots from its middle, away from the side it leans to
-	const Tilt now = tiltAt(++t.done);
-	const std::int32_t steps = now.steps * t.side;
-	turned_[t.battler] = {steps * kTiltStep, steps == 0 ? 0 : steps > 0 ? -kAbout : kAbout};
-	tilted_[t.battler] = now.down;
-	return t.done > kTiltPasses;
-}
-
-bool MovePictures::pass(Ringing &t) {
-	const bool over = ++t.done > t.turns * t.passes;
-	for (std::size_t b = 0; b < kBattlers; ++b) {
-		ringNext_[b] = (t.who >> b & 1) == 0 ? ringNext_[b] : over ? std::array{0, 0} : ringAt(t.done, t.passes);
-	}
-	return over;
-}
-
-bool MovePictures::pass(Quaking &t) {
-	const Quake now = quakeAt(++t.done);
-	constexpr std::uint16_t kWhite = 0x7FFF, kBlack = 0;
-	shaken_.fill({now.pokemon, 0});
-	ground_ = now.ground;
-	backdrop_ = {now.white ? kWhite : kBlack, now.strength};
-	return t.done >= kQuakePasses;
-}
-
-bool MovePictures::pass(Shake &t) {
-	if (t.waits > 0) {
-		--t.waits;
-		return false;
-	}
-	// Out, back, out the other way, back.
-	constexpr std::array<std::int32_t, 4> kWays{1, 0, -1, 0};
-	const std::int32_t way = kWays[static_cast<std::size_t>(t.part % 4)];
-	const bool over = t.part >= 4 * t.times;
-	for (std::size_t b = 0; b < kBattlers; ++b) {
-		shaken_[b] = (t.who >> b & 1) == 0 ? shaken_[b] : over ? std::array{0, 0} : std::array{t.x * way, t.y * way};
-	}
-	++t.part;
-	t.waits = std::max(t.gap - 1, 0);
-	return over;
-}
-
-bool MovePictures::pass(Slide &t) {
-	if (++t.done > t.passes) {
-		return true;
-	}
-	for (std::size_t b = 0; b < kBattlers; ++b) {
-		if ((t.who >> b & 1) != 0) {
-			const std::int32_t x = t.bySide && foes(static_cast<std::uint8_t>(b)) ? -t.x : t.x;
-			slid_[b] = {t.from[b][0] + x * t.done / t.passes, t.from[b][1] + t.y * t.done / t.passes};
-		}
-	}
-	return false;
-}
-
-bool MovePictures::pass(Stretch &t) {
-	++t.done;
-	// Out, a pass and the hold, back, a pass, then its own size again.
-	const std::int32_t turned = t.done - t.out - 1 - t.hold;
-	const bool over = turned >= t.back + 2;
-	if (!over && ((t.done > t.out && turned < 1) || turned > t.back)) {
-		return false;
-	}
-	constexpr std::int32_t kParts = 4096;  // a pass's change is rounded to the nearest of them
-	const auto partsOf = [](std::int32_t change, std::int32_t passes) {
-		return (change * kParts * 2 + (change < 0 ? -passes : passes)) / (2 * passes);
-	};
-	const auto at = [&](std::size_t axis) {
-		const std::int32_t change = t.to[axis] - kFullStretch;
-		const std::int32_t parts = turned < 1 ? kFullStretch * kParts + partsOf(change, t.out) * t.done
-											  : t.to[axis] * kParts + partsOf(-change, t.back) * turned;
-		return parts;
-	};
-	std::int32_t wide = at(0), high = at(1);
-	if (turned < 1) {
-		// The first pass gives the height the width's change; the height's own starts from there.
-		high += partsOf(t.to[0] - kFullStretch, t.out) - partsOf(t.to[1] - kFullStretch, t.out);
-	}
-	if (over) {
-		wide = high = kFullStretch * kParts;
-	}
-	const auto shown = [](std::int32_t parts) { return static_cast<std::uint32_t>(std::max(parts, 0) / kParts); };
-	for (std::size_t b = 0; b < kBattlers; ++b) {
-		if ((t.who >> b & 1) != 0) {
-			stretched_[b] = {shown(wide), shown(high)};
-		}
-	}
-	return over;
-}
-
-bool MovePictures::pass(Fade &t) {
-	if (t.waits > 0) {
-		--t.waits;
-		return false;
-	}
-	const auto show = [&] {
-		const MoveTint now{t.colour, static_cast<std::uint8_t>(std::clamp<std::int32_t>(t.at, 0, kWholeTint))};
-		if (t.who == 0 && !t.returns) {
-			backdrop_ = now;
-		}
-		for (std::size_t b = 0; b < kBattlers; ++b) {
-			if ((t.who >> b & 1) != 0) {
-				tints_[b] = now;
-			}
-		}
-	};
-	if (t.over) {
-		return true;  // one pass after the last change
-	}
-	const std::int32_t goal = t.back ? t.from : t.to;
-	std::int32_t change = 1;
-	if (t.who == 0) {
-		// The background's goes by frames: one step every gap + 1, or larger ones for a gap under 0.
-		const std::int32_t every = std::max(t.gap, 0) + 1;
-		t.frames += kTickFrames;
-		change = t.frames / every * (t.gap < 0 ? 1 - t.gap : 1);
-		t.frames %= every;
-	} else {
-		t.waits = t.gap;
-	}
-	t.at += std::clamp(goal - t.at, -change, change);
-	show();
-	if (t.at != goal) {
-		return false;
-	}
-	if (t.returns && !t.back) {
-		t.back = true;
-		t.waits += t.hold + kPeakPasses;
-		return false;
-	}
-	t.back = false;
-	t.over = --t.times <= 0;
-	return false;
 }
 
 Vector MovePictures::placeOf(std::uint8_t battler) const {
@@ -778,7 +656,7 @@ void MovePictures::startEmitter(std::size_t at) {
 }
 
 std::array<std::int32_t, 2> MovePictures::moved(std::size_t battler) const {
-	const auto of = [&](std::size_t axis) { return slid_[battler][axis] + shaken_[battler][axis] + ringed_[battler][axis]; };
+	const auto of = [&](std::size_t axis) { return slid_[battler][axis] + shaken_[battler][axis] + ringed_[battler][axis] + doubles_.moved(battler)[axis]; };
 	return {of(0), of(1) + tilted_[battler]};
 }
 

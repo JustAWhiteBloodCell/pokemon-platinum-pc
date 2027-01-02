@@ -52,16 +52,16 @@ Tilt tiltAt(std::int32_t pass) {
 	return {at / kHalf % 2 == 0 ? steps : -steps, std::max(steps - 1, 0)};
 }
 
-std::array<std::int32_t, 2> ringAt(std::int32_t pass, std::int32_t passes) {
-	constexpr std::int32_t kWide = 16, kHigh = 4, kDown = 8, kTurn = 65536, kShareOfTurn = 4, kSines = 4096;
+std::array<std::int32_t, 2> ringAt(std::int32_t pass, const Ring &ring) {
+	constexpr std::int32_t kTurn = 65535, kShareOfTurn = 4, kSines = 4096;
 	if (pass <= 0) {
 		return {};
 	}
 	// A pass turns by a whole part of a turn, and the sines are read from 4096 steps of one.
-	const std::int32_t step = (kTurn / passes * pass % kTurn) >> kShareOfTurn;
+	const std::int32_t step = (kTurn / ring.passes * pass % (kTurn + 1)) >> kShareOfTurn;
 	const double angle = step * 2 * std::numbers::pi / kSines;
 	const auto parts = [](double sine) { return static_cast<std::int64_t>(std::lround(sine * kParts)); };
-	return {floorParts(kWide * parts(std::sin(angle))), floorParts(std::int64_t{kDown} * kParts - kHigh * parts(std::cos(angle)))};
+	return {floorParts(ring.wide * parts(std::sin(angle))), floorParts(std::int64_t{ring.down} * kParts - ring.high * parts(std::cos(angle)))};
 }
 
 Quake quakeAt(std::int32_t pass) {

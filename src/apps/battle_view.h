@@ -44,6 +44,14 @@ struct StagePicture {
 	std::uint8_t opacity = kMixParts;
 	Tint tint{};
 };
+// A double of a battler's Pokémon, over the Pokémon and the move's layer and under the HP boxes.
+struct StageDouble {
+	std::size_t battler = 0;
+	std::int32_t right = 0, down = 0;		 // dots off its place
+	std::uint32_t wide = kFullPokemonSize, high = kFullPokemonSize;	 // about its picture's middle
+	std::uint8_t own = kMixParts, under = 0;  // of kMixParts: its own light and that under it, added
+};
+
 struct BattleStage {
 	std::int32_t slide = 0;  // dots the platforms and the foe have to go: the foe's side to the right, the player's left
 	std::int32_t drift = 0;  // dots the background is right of its place
@@ -55,6 +63,7 @@ struct BattleStage {
 	std::array<PokemonShown, 4> pokemon{};
 	std::array<std::optional<std::int32_t>, 4> hpBoxes{0, 0, 0, 0};  // dots each is outside its place; none: not there
 	std::vector<StagePicture> pictures;
+	std::vector<StageDouble> doubles;
 	Tint backdrop{};  // over the background and the platforms, as a move's animation has it
 	// A move's own background in the place of the battle's and its platforms, round at its edges; may be none.
 	std::shared_ptr<const formats::Image> instead{};

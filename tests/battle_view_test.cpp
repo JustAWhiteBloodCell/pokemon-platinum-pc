@@ -60,6 +60,13 @@ void layout() {
 	art.message.rgba[(5 * 256 + 5) * 4 + 2] = 70;
 	art.message.rgba[(5 * 256 + 5) * 4 + 3] = 255;
 	art.messageFill = 0x001F;
+	// A double adds its light to what it lies over, each channel up to the DS's most; a battler that is not there has none.
+	apps::BattleArt doubled = art;
+	doubled.stage.doubles = {{.battler = 1, .right = 10, .own = 16, .under = 5}, {.battler = 2, .own = 16, .under = 16}};
+	const render::Picture light = apps::battlePicture(doubled);
+	PT_CHECK(at(light, 162, 30)[0] == (25 << 3 | 25 >> 2) && at(light, 152, 30)[0] == 200 && at(light, 163, 30)[0] == 9);
+	doubled.stage.doubles = {{.battler = 1, .own = 16, .under = 16}};
+	PT_CHECK(at(apps::battlePicture(doubled), 152, 30)[0] == 255);
 	// A shaken ground goes down with its platforms, and the row it leaves is black.
 	apps::BattleArt shaken = art;
 	shaken.stage.groundDown = 5;

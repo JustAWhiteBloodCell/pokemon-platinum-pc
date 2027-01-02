@@ -12,7 +12,7 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 
 | | |
 |---|---|
-| Drawn whole | 349 of the game's 467 moves; 287 of the 378 the story's trainers know, 3,407 of their 4,592 uses |
+| Drawn whole | 357 of the game's 467 moves; 294 of the 378 the story's trainers know, 3,745 of their 4,592 uses |
 | State | None in a save or in the battle's state: the screen makes the player as the move starts and drops it after its end |
 | Random numbers | The player's own, from a fixed start; never the battle's |
 | Battle scene OFF | No pictures, as no sounds |
@@ -39,6 +39,8 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 45 68 X Y GAP TIMES 0 | The background shakes ([below](#rings-and-the-grounds-shake)); 87's, with six operands, is not drawn |
 | 12, 16, 18, 20, 67 | A background of the move's own ([below](#a-moves-own-background)); MODE 0 is not drawn |
 | 45 40 WHO, 1 or 0 | Hides a Pokémon or shows it again, first seen 4 frames after the command as a slide is (Aqua Jet, beside the game), and the script goes on (`confirmed`: Toxic, Substitute, Dig and Fly, bit 0 of the sprite's word +0x54 in the game). Dive's and Bounce's strikes start with their user hidden. A copy of it (58) stays seen, as in Toxic, which is not drawn yet |
+| 45 8, 45 11, 45 23 | Doubles of a Pokémon ([below](#doubles-of-a-pokémon)) |
+| 82 WHO 0 4, 83 0, 81 4 0 | Make a double of the user (WHO 2) or the target (3), free it, hide it (`likely`); the task draws it, so nothing by themselves. Other operands are not drawn |
 | 45 78, 56 to 60 | The opening's copies of the Pokémon: nothing to see |
 
 A branch on the battle (71) takes its first way, which is the player's Leer's; the foe's is not measured. 13 takes its second way for a two-turn move's strike, for Bide's and for Present's heal, and 64 goes by the side ([move-animations.md](../re/move-animations.md)).
@@ -176,6 +178,33 @@ after 16 or 18, as seen (`confirmed` beside the game in 38, 56 by both sides and
 
 The shake adds to a scroll. With the battle's own background the platforms go with it, and the rows it leaves are black.
 
+## Doubles of a Pokémon
+
+Read from the game's sprite table and blending registers by frame, both sides, in 94, 97, 98, 185 and 332 (`confirmed`).
+A double is over the Pokémon and the particles and under the HP boxes, without a shadow. Its light: OWN sixteenths of
+its own and UNDER sixteenths of what it lies over, added, each channel up to its most.
+
+| Task | Who | What is seen |
+|---|---|---|
+| 8 | The user | Goes round a ring once in 10 passes, two after-images behind it by 2 and by 4 passes. OWN 16, UNDER 5 |
+| 23 | The user | Only its double: twice round a ring of 16 passes, fading out; away for 17 passes; back in its place, fading in over 32 passes; then the Pokémon again |
+| 11 | The target | A light double over it grows, wavers and shrinks in 13 passes. OWN 16, UNDER 15 |
+
+| Rule | Value at pass k |
+|---|---|
+| Ring of N passes | 32 sin right, 8 - 8 cos down, each rounded down; the angle (65,535 / N, whole) k. A foe's sine is turned first, then rounded |
+| 23's fade out, k from 0 to 32 | OWN 15 - k / 2, UNDER (k + 1) / 2 |
+| 23's fade in, k from 0 to 31 | OWN (k + 1) / 2, UNDER 15 - k / 2 |
+| 11's height, of its own | 1 + k / 14 to pass 7, the same at 8, 1/8 less each pass to 12, 1 at 13 |
+| 11's width | As the height with 1/5 for 1/2, and 1/10 more in odd passes, 1/10 less in even ones |
+| 11's place | 2 right, 0, 2 left, 0, over again |
+
+| Task | First seen, frames after the command | Lets the script go |
+|---|---|---|
+| 8 | 6, its first after-image 10 | 32 |
+| 23 | 2 | 168 (`likely`: the double was gone a pass later) |
+| 11 | 6 | 30 |
+
 ## Cries
 
 A script that plays its user's cry (65) and waits for it (66: Growl) waits by the species. `confirmed` by one harness
@@ -242,6 +271,8 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | Double-Edge | The same, and the user's ring | Its background leaves 2 frames late |
 | Thrash by both sides, Petal Dance | The user's ring | The particles: random |
 | Explosion, Barrage, Dragon Rush, Wood Hammer, Hammer Arm, Psycho Boost, Tail Whip | The ground's shake where there is one, the steps | The particles: random |
+| Quick Attack, Faint Attack and Psychic by both sides, Aerial Ace, Confusion, Rolling Kick, Future Sight | The doubles, their places, light and sizes, and the other layers, all on one frame | The particles: random |
+| Agility | The background, its lines | The particles: random; its after-images are the same task's |
 | A foe's Howl, Mud Sport, Gravity and Aromatherapy | All of it on the foe's side: the stretch, the bolts, the mud's way up, the whirl, the petals | Which place each starts at: random |
 | A wild Pokémon's Poison Sting | The needle's start and way | The bubbles |
 | A wild Starly's Tackle | The lunge, down and to the left, and the burst | The sparks |

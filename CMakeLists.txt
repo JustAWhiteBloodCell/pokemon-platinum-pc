@@ -202,6 +202,7 @@ target_link_libraries(particles_test PRIVATE pt_formats pt_fs)
 add_test(NAME particles COMMAND particles_test)
 # The pictures of the move animations (docs/design/move-pictures.md).
 add_library(pt_move_pictures STATIC src/apps/move_pictures.cpp src/apps/move_pictures_background.cpp
+	src/apps/move_pictures_doubles.cpp src/apps/move_pictures_tasks.cpp
 	src/apps/move_pictures_motion.cpp src/apps/move_pictures_particles.cpp src/apps/move_pictures_tables.cpp)
 target_link_libraries(pt_move_pictures PUBLIC pt_battledata pt_formats)
 add_executable(move_pictures_test tests/move_pictures_test.cpp)

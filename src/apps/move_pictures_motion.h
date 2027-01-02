@@ -27,8 +27,12 @@ struct Tilt {
 };
 [[nodiscard]] Tilt tiltAt(std::int32_t pass);
 
-// Where a Pokémon on a ring is `pass` passes on, dots right and down of its place, a turn taking `passes`.
-[[nodiscard]] std::array<std::int32_t, 2> ringAt(std::int32_t pass, std::int32_t passes);
+// Where a Pokémon on a ring is `pass` passes on, dots right and down of its place: a turn goes `wide` to each side, the
+// other way under 0, and `high` up and down about `down` under the place.
+struct Ring {
+	std::int32_t passes = 1, wide = 16, high = 4, down = 8;
+};
+[[nodiscard]] std::array<std::int32_t, 2> ringAt(std::int32_t pass, const Ring &ring);
 
 // The earthquake at a pass after the start: dots right of their places, and the background's colour.
 struct Quake {

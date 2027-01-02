@@ -174,6 +174,7 @@ struct Placed {
 	std::int32_t turn = 0;	// PokemonShown's, about `about` from the top left
 	std::array<std::int64_t, 2> about{};
 	bool inLayer = false;	 // on the layer of BattleStage::over, not under it
+	std::optional<std::array<std::uint8_t, 2>> added{};	 // a double's own light and that under it, instead of `opacity`
 };
 
 // `from` mixed toward `to`, `amount` of kMixParts, in the DS's five bits a channel.
@@ -182,6 +183,17 @@ Color mixed(Color from, Color to, std::uint8_t amount) {
 	for (std::size_t k = 0; k < out.size(); ++k) {
 		const int a = from[k] >> 3, b = to[k] >> 3;
 		const int five = (a * (kMixParts - amount) + b * amount) / kMixParts;
+		out[k] = static_cast<std::uint8_t>(five << 3 | five >> 2);
+	}
+	return out;
+}
+
+// `own` and `under` sixteenths of two colours, added, in the DS's five bits a channel.
+Color added(Color top, Color bottom, std::array<std::uint8_t, 2> parts) {
+	constexpr int kMost = 31;
+	Color out{};
+	for (std::size_t k = 0; k < out.size(); ++k) {
+		const int five = std::min(((top[k] >> 3) * parts[0] + (bottom[k] >> 3) * parts[1]) / kMixParts, kMost);
 		out[k] = static_cast<std::uint8_t>(five << 3 | five >> 2);
 	}
 	return out;
@@ -217,6 +229,9 @@ void paste(render::Picture &out, const Placed &p) {
 		Color color{from[0], from[1], from[2]};
 		if (p.tint.amount != 0) {
 			color = mixed(color, tint, p.tint.amount);
+		}
+		if (p.added) {
+			color = added(color, {to[0], to[1], to[2]}, *p.added);
 		}
 		if (p.opacity < kMixParts) {
 			color = mixed({to[0], to[1], to[2]}, color, p.opacity);
@@ -274,8 +289,8 @@ void fillInstead(render::Picture &out, const BattleStage &stage) {
 
 // The background, then each picture in order, what the stage draws over them, the HP boxes, then the message box with its
 // clear pixels in `messageFill`.
-render::Picture compose(const formats::Image &background, std::span<const Placed> pictures, std::span<const Placed> hpBoxes,
-						const render::Picture &box, std::uint16_t messageFill, const BattleStage &stage) {
+render::Picture compose(const formats::Image &background, std::span<const Placed> pictures, std::span<const Placed> doubles,
+						std::span<const Placed> hpBoxes, const render::Picture &box, std::uint16_t messageFill, const BattleStage &stage) {
 	render::Picture out{{assets::kBattleWidth, assets::kBattleHeight},
 						std::vector<std::uint8_t>(std::size_t{assets::kBattleWidth} * assets::kBattleHeight * render::kRgbaBytes)};
 	if (stage.instead && stage.instead->width != 0 && stage.instead->height != 0) {
@@ -323,6 +338,9 @@ render::Picture compose(const formats::Image &background, std::span<const Placed
 			}
 		}
 	}
+	for (const Placed &p : doubles) {
+		paste(out, p);
+	}
 	for (const Placed &p : hpBoxes) {
 		paste(out, p);
 	}
@@ -356,6 +374,18 @@ Placed sprite(const assets::PokemonSprite &s, std::array<std::int32_t, 2> at, co
 	return {&s.picture, at[0] + slide + shown.right, at[1] + shown.down + std::int64_t{s.height} - s.rise, shown.tint, kMixParts,
 			{shown.size * shown.wide / kFullPokemonSize, shown.size * shown.high / kFullPokemonSize}, foot, shown.turn,
 			{std::int64_t{s.picture.width / 2} + shown.turnAbout, std::int64_t{s.picture.height / 2} + kTurnsAboutLower}, true};
+}
+
+// A move's doubles of the Pokémon at their places.
+std::vector<Placed> doublesOf(const BattleStage &stage, std::span<const assets::PokemonSprite> sprites, std::span<const std::array<std::int32_t, 2>> at) {
+	std::vector<Placed> out;
+	for (const StageDouble &d : stage.doubles) {
+		if (d.battler < sprites.size()) {
+			out.push_back(sprite(sprites[d.battler], at[d.battler], {.wide = d.wide, .high = d.high, .aboutMiddle = true, .right = d.right, .down = d.down}));
+			out.back().added = {d.own, d.under};
+		}
+	}
+	return out;
 }
 
 // Its shadow, from the sprite's place without its height and rise.
@@ -395,7 +425,7 @@ render::Picture battlePicture(const BattleArt &art) {
 			hpBoxes.push_back({&art.hpBoxes[side], kHpBoxAt[side][0] + (side == 0 ? *off : -*off), kHpBoxAt[side][1]});
 		}
 	}
-	return compose(art.background, placed, hpBoxes, art.message, art.messageFill, stage);
+	return compose(art.background, placed, doublesOf(stage, art.sprites, kSpriteAt), hpBoxes, art.message, art.messageFill, stage);
 }
 
 render::Picture doubleBattlePicture(const DoubleArt &art) {
@@ -422,7 +452,7 @@ render::Picture doubleBattlePicture(const DoubleArt &art) {
 			hpBoxes.push_back({&art.hpBoxes[b], kDoubleHpBoxAt[b][0] + (b % 2 == 0 ? *off : -*off), kDoubleHpBoxAt[b][1]});
 		}
 	}
-	return compose(art.background, placed, hpBoxes, art.message, art.messageFill, stage);
+	return compose(art.background, placed, doublesOf(stage, art.sprites, kDoubleSpriteAt), hpBoxes, art.message, art.messageFill, stage);
 }
 
 }  // namespace pt::apps

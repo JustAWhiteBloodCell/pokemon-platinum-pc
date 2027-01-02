@@ -254,6 +254,72 @@ void movedMiddle() {
 	PT_CHECK(std::abs(turned[0] - 124) < 0.6 && std::abs(turned[1] - 96) < 0.6);
 }
 
+// The doubles of 98, 185 and 94 as the game's sprites had them, by either side.
+void doubles() {
+	using At = std::array<std::int32_t, 2>;
+	using apps::DoubleKind;
+	constexpr std::array<At, 10> kRound{{{18, 1}, {30, 5}, {30, 10}, {18, 14}, {0, 16}, {-19, 14}, {-31, 10}, {-31, 5}, {-19, 1}, {-1, 0}}};
+	constexpr std::array<At, 10> kFoesRound{{{-19, 1}, {-31, 5}, {-31, 10}, {-19, 14}, {-1, 16}, {18, 14}, {30, 10}, {30, 5}, {18, 1}, {0, 0}}};
+	for (const std::uint8_t user : {std::uint8_t{0}, std::uint8_t{1}}) {
+		const std::vector<Step> script{{82, {2, 0, 4}}, {45, {8, 0}}, {1, {}}, {83, {0}}, {4, {}}};
+		PT_CHECK(MovePictures::whole(script));
+		MovePictures p(script, {}, {.attacker = user, .target = static_cast<std::uint8_t>(1 - user)});
+		for (int frame = 0; frame < 5; ++frame) {
+			p.frame();	 // two passes with nothing to see
+		}
+		const auto placeAt = [&](std::size_t k) { return k < 1 || k > 10 ? At{} : user == 0 ? kRound[k - 1] : kFoesRound[k - 1]; };
+		for (std::size_t pass = 1; pass <= 14; ++pass) {
+			PT_CHECK(!p.ended());
+			p.frame();
+			p.frame();
+			PT_CHECK(p.moved(user) == placeAt(pass) && p.moved(1 - user) == At{});
+			std::vector<apps::PokemonDouble> seen;
+			for (const std::size_t behind : {2u, 4u}) {
+				if (pass > behind && pass <= behind + 10) {
+					seen.push_back({.battler = user, .at = placeAt(pass - behind), .under = 5});
+				}
+			}
+			PT_CHECK(p.doubles() == seen);
+		}
+		PT_CHECK(p.ended());
+		p.frame();
+		p.frame();
+		PT_CHECK(p.doubles().empty());
+	}
+
+	// 185's: a turn in sixteen passes; away after the 32nd, back from the 50th at the same place.
+	constexpr std::array<At, 9> kFades{{{0, 0}, {12, 0}, {22, 2}, {29, 4}, {32, 7}, {29, 11}, {22, 13}, {12, 15}, {0, 16}}};
+	for (std::size_t k = 0; k < kFades.size(); ++k) {
+		PT_CHECK(apps::doublesAt(DoubleKind::FadesAway, 0, static_cast<std::int32_t>(k)).doubles.at(0).at == kFades[k]);
+	}
+	PT_CHECK(apps::doublesAt(DoubleKind::FadesAway, 1, 1).doubles.at(0).at == (At{-13, 0}));
+	const auto light = [](std::int32_t pass) {
+		const apps::DoublesShown now = apps::doublesAt(DoubleKind::FadesAway, 0, pass);
+		PT_CHECK(now.hidden);
+		return now.doubles.empty() ? std::array{-1, -1} : std::array<int, 2>{now.doubles[0].own, now.doubles[0].under};
+	};
+	PT_CHECK(light(0) == (std::array{15, 0}) && light(1) == (std::array{15, 1}) && light(2) == (std::array{14, 1}));
+	PT_CHECK(light(31) == (std::array{0, 16}) && light(32) == (std::array{0, 16}) && light(33)[0] == -1 && light(49)[0] == -1);
+	PT_CHECK(light(50) == (std::array{0, 15}) && light(51) == (std::array{1, 15}) && light(81) == (std::array{16, 0}));
+	PT_CHECK(apps::doublesAt(DoubleKind::FadesAway, 0, 60).doubles.at(0).at == (At{-1, 0}));
+	PT_CHECK(!apps::doublesAt(DoubleKind::FadesAway, 0, apps::doublePasses(DoubleKind::FadesAway) + 1).hidden);
+
+	// 94's: the sizes the game's sprites had, in the hardware's steps (256 over the size), within two.
+	constexpr std::array<At, 13> kSizes{{{227, 239}, {268, 224}, {216, 211}, {252, 199}, {206, 188}, {239, 179}, {197, 171}, {233, 171},
+										 {205, 186}, {256, 204}, {223, 227}, {284, 256}, {232, 256}}};
+	for (std::size_t k = 0; k < kSizes.size(); ++k) {
+		const apps::PokemonDouble d = apps::doublesAt(DoubleKind::Swells, 1, static_cast<std::int32_t>(k) + 2).doubles.at(0);
+		constexpr std::array<std::int32_t, 4> kSways{2, 0, -2, 0};
+		PT_CHECK(d.battler == 1 && d.at == (At{kSways[k % 4], 0}) && d.own == 16 && d.under == 15);
+		PT_CHECK(std::abs(65536 / static_cast<std::int32_t>(d.wide) - kSizes[k][0]) <= 2 && std::abs(65536 / static_cast<std::int32_t>(d.high) - kSizes[k][1]) <= 2);
+	}
+	PT_CHECK(apps::doublesAt(DoubleKind::Swells, 1, 1).doubles.empty() && apps::doublesAt(DoubleKind::Swells, 1, 15).doubles.empty());
+
+	for (const Step &wrong : {Step{81, {0, 0}}, Step{82, {1, 1, 0}}, Step{82, {2, 0}}, Step{83, {1}}, Step{83, {}}}) {
+		PT_CHECK(!MovePictures::whole(std::vector<Step>{wrong, {4, {}}}));
+	}
+}
+
 // The places of 37's user, seen in the game, either side's; 80's turn takes ten passes. And 68's shakes.
 void ringsAndShakes() {
 	constexpr std::array<std::array<std::int32_t, 2>, 12> kSeen{{{7, 4}, {13, 5}, {16, 7}, {13, 9}, {8, 11}, {0, 12}, {-8, 11},
@@ -273,7 +339,7 @@ void ringsAndShakes() {
 		p.frame();
 		PT_CHECK(p.moved(user) == (std::array{0, 0}) && p.ended());	 // it had let the script go a pass before
 	}
-	PT_CHECK(apps::ringAt(1, 10) == (std::array{9, 4}) && apps::ringAt(6, 10) == (std::array{-10, 11}));
+	PT_CHECK(apps::ringAt(1, {.passes = 10}) == (std::array{9, 4}) && apps::ringAt(6, {.passes = 10}) == (std::array{-10, 11}));
 
 	MovePictures p({{45, {68, 5, 8, 5, 0, 2, 0}}, {1, {}}, {4, {}}}, {}, {});
 	p.frame();
@@ -383,5 +449,6 @@ int main() {
 	carried();
 	backgrounds();
 	ringsAndShakes();
+	doubles();
 	return test::finish("move_pictures_motion_test");
 }

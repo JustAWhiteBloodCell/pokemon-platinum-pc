@@ -180,6 +180,9 @@ void stageMove(BattleStage &stage, const std::optional<MovePictures> &moving) {
 			stage.pokemon[b].tint = tintOf(moving->tint(b));
 		}
 	}
+	for (const PokemonDouble &d : moving->doubles()) {
+		stage.doubles.push_back({d.battler, d.at[0], d.at[1], d.wide, d.high, d.own, d.under});
+	}
 	if (moving->hidesHpBoxes()) {
 		stage.hpBoxes.fill(std::nullopt);
 	}
