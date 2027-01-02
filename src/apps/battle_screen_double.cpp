@@ -639,7 +639,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 			playLeaving(teller, action, *twoTurn,
 						doubleLine(screen, text, pacing, kBattleBank, static_cast<std::uint16_t>(twoTurn->line + form(self)),
 								   self, pacing.hold),
-						heard);
+						heard, picturesFor(sounds, pacing, data, action));
 			lastUser = self;
 			eat(self);
 			continue;

@@ -136,6 +136,9 @@ void twoTurnMoves() {
 		apps::playTurn(s, turn, up, std::nullopt, d, text(), pacing, &sounds);
 		PT_CHECK(asks(s.beats, kLeaving) && !asks(s.beats, kStriking) && count(s.beats, Kind::Line) == 1);
 		PT_CHECK(s.beats.back().kind == Kind::Line && s.beats.back().entry == kFlewUp + user);
+		// Its pictures first, and the line once they are over.
+		PT_CHECK(s.beats.front().kind == Kind::Pictures && s.beats.front().entry == 0 && s.beats[s.beats.size() - 3].kind == Kind::PicturesEnd &&
+				 s.beats[s.beats.size() - 2].kind == Kind::Away);
 		(void)runBeats(s, pacing);
 		PT_CHECK(s.away[user] && !s.away[foe]);
 		s.menu = apps::BattleMenu::None;

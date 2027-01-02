@@ -362,8 +362,8 @@ bool MovePictures::whole(std::span<const Step> script) {
 
 MovePictures::MovePictures(std::vector<Step> script, Files files, MoveUse use)
 	: script_(std::move(script)), files_(std::move(files)), use_(use) {
-	if (use_.away) {
-		hidden_[use_.attacker % kBattlers] = true;
+	if (use_.away || use_.goes) {
+		hidden_[use_.attacker % kBattlers] = use_.away;
 	}
 }
 

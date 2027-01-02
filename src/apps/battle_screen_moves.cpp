@@ -132,7 +132,7 @@ std::optional<MovePictures> readPictures(const Beat &asked, bool doubles, const 
 	const std::uint8_t target = own ? asked.side : across ? static_cast<std::uint8_t>(asked.side ^ 1u) : asked.other;
 	const bool keeps = asked.number >= data.moves.size() || (data.moves[asked.number].flags & formats::move::kKeepsHpBoxes) != 0;
 	const TwoTurnShown *twoTurn = twoTurnShown(data, static_cast<std::uint16_t>(asked.number));
-	const bool back = second && twoTurn != nullptr && twoTurn->gone.has_value();  // it strikes from where it went
+	const bool goes = twoTurn != nullptr && twoTurn->gone.has_value(), back = second && goes;  // it strikes from where it went
 	const bool noShadows = asked.number < data.moves.size() && (data.moves[asked.number].flags & formats::move::kNoShadows) != 0;
 	const std::uint32_t lead = MovePictures::leadOf(read->script);
 	return std::optional<MovePictures>(std::in_place, std::move(read->script), std::move(read->files),
@@ -141,7 +141,7 @@ std::optional<MovePictures> readPictures(const Beat &asked, bool doubles, const 
 											   .cryFrames = crier.frames, .tables = pacing.moveTables,
 											   .sounds = pacing.soundFrames, .noShadows = noShadows, .keepsHpBoxes = keeps,
 											   .backgrounds = std::move(*backgrounds), .shine = std::move(shine),
-											   .flats = std::move(*flats), .middles = flatMiddles(doubles), .told = asked.stat, .away = back});
+											   .flats = std::move(*flats), .middles = flatMiddles(doubles), .told = asked.stat, .away = back, .goes = goes && !second});
 }
 
 Tint tintOf(MoveTint tint) { return {tint.colour, tint.strength}; }

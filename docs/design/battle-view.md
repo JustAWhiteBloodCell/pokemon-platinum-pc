@@ -552,7 +552,8 @@ which its animation's script does not show; the engine plays it once.
 
 In the engine an action of these moves that aims at its own user is the first turn. An Away beat hides or shows a
 battler's sprite, and each turn's beats end with the sprites as the battle's state has them, so a user brought back
-without its strike is shown again. The pictures of a first turn are not drawn (O41). `battle_screen_test` checks Fly on
+without its strike is shown again. The pictures of a first turn start with its sounds, and its
+line waits for their end; the script alone hides the user, and the Away beat holds it so after them. `battle_screen_test` checks Fly on
 both sides and in a double battle (`twoTurnMoves`).
 
 **A move that does nothing.** A move that misses, or that the target's type is immune to, plays no animation and no

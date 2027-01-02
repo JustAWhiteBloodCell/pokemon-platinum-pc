@@ -549,7 +549,7 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | A foe's Shadow Punch | The lunge, its grey doubles, the dark; the fist, a see-through grey box with a dark outline, flat at the top and the sides, and its trail; the burst | |
 | Surf, Muddy Water by both sides | The wave, the water's edge, way and light, the target's tint | The splashes: random |
 | Assist, Helping Hand, String Shot, Follow Me, Torment, Spit Up, Baton Pass, Grudge by both sides | The places, steps, beats, light and ends, the user's stretch, its way into the ball | Which way Spit Up's blobs fly: random |
-| Thunder by the player; Brave Bird, Bubble and Dig's strike by both sides | The sky, its white and its scroll; the fading, the red; the bubbles' start and way; the way out of the ground | The sparks, bubbles and dust: random |
+| Thunder by the player; Brave Bird, Bubble and Dig's strike by both sides; Dig's first turn by the player | The sky, its white and its scroll; the fading, the red; the bubbles' start and way; the way into the ground and out of it | The sparks, bubbles and dust: random |
 | Fissure, ExtremeSpeed by the player | The crack; the pushes | The sparks, the dust: random |
 | Meditate, Teleport, Strength, Minimize, Skull Bash's first turn | The poses, sizes, tints and doubles | Where Strength's bursts are: random |
 | Mud Bomb, Egg Bomb, Pin Missile, Present's harm, Crush Grip | The thing thrown, step by step, and the shake | The parts of the burst: random |

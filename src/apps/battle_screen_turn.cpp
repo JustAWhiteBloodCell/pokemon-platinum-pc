@@ -161,7 +161,7 @@ std::optional<Beat> picturesFor(const MoveSounds *sounds, const Pacing &pacing, 
 }
 
 void playLeaving(const StageTeller &teller, const sim::battle::Action &action, const TwoTurnShown &shown, const Beat &said,
-				 const MoveSoundList &sounds) {
+				 const MoveSoundList &sounds, const std::optional<Beat> &pictures) {
 	std::deque<Beat> &beats = teller.beats;
 	const std::uint8_t battler = action.battler;
 	std::uint32_t now = 0;
@@ -172,15 +172,21 @@ void playLeaving(const StageTeller &teller, const sim::battle::Action &action, c
 		}
 		beats.push_back(beat);
 	};
+	const bool animated = !sounds.empty(), drawn = animated && pictures;
+	if (drawn) {
+		beats.push_back(*pictures);
+	}
 	for (const formats::move_animation::Sound &s : sounds) {
 		at(leadOf(s) + s.frame, beatOf(s, 0, battler));
 	}
 	const std::uint32_t last = now;
-	const bool animated = !sounds.empty();
-	if (shown.gone) {
-		at(animated ? last + *shown.gone : last, awayBeat(battler, true));
+	if (drawn) {
+		at(last + shown.lineAt, {.kind = Beat::Kind::PicturesEnd, .frames = kLongestPictures});
 	}
-	at(animated ? last + shown.lineAt : last, said);
+	if (shown.gone) {  // the pictures hide the user themselves: an Away beat before their end would take it out of them
+		at(animated && !drawn ? last + *shown.gone : now, awayBeat(battler, true));
+	}
+	at(animated && !drawn ? last + shown.lineAt : now, said);
 	bool waits = false;
 	tellStages(teller, action, waits, {});  // Skull Bash's rise
 }
@@ -664,7 +670,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		if (leaves(data, action)) {
 			playLeaving(teller, action, *twoTurn,
 						line(screen, text, pacing, kBattleBank, static_cast<std::uint16_t>(twoTurn->line + form), self, pacing.hold),
-						heard);
+						heard, pictures);
 			eat(self);
 			continue;
 		}

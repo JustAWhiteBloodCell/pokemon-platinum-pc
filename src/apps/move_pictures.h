@@ -66,6 +66,7 @@ struct MoveUse {
 	std::array<std::array<std::int32_t, 2>, 4> middles{};		   // of the battlers' pictures on the screen, for those
 	std::uint8_t told = 0;	   // Magnitude's number
 	bool away = false;		   // the attacker is not seen as it starts: it strikes back from where it went
+	bool goes = false;		   // or it goes there: the script alone says when it is out of sight
 };
 
 [[nodiscard]] constexpr bool foes(std::uint8_t battler) { return battler % 2 == 1; }

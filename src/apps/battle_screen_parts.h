@@ -514,10 +514,11 @@ void stepPictures(std::optional<Beat> &asked, std::optional<MovePictures> &movin
 // Puts what they do now on the stage, which must not outlive them.
 void stageMove(BattleStage &stage, const std::optional<MovePictures> &moving);
 
-// A two-turn move's first turn: its animation with no line, the user gone from the screen, then the line `said`.
+// A two-turn move's first turn: its animation with no line, the user gone from the screen, then the line `said`, which waits
+// for the animation's `pictures`, if any.
 struct StageTeller;
 void playLeaving(const StageTeller &teller, const sim::battle::Action &action, const TwoTurnShown &shown, const Beat &said,
-				 const MoveSoundList &sounds);
+				 const MoveSoundList &sounds, const std::optional<Beat> &pictures);
 
 // After playUsed of a two-turn move's strike: the user is back at its last sound.
 void playBack(std::deque<Beat> &beats, bool sounded, std::uint8_t battler);
