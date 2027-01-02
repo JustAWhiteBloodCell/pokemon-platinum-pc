@@ -145,6 +145,19 @@ void soundsHold() {
 // The boxes go 2 frames into the lead and are back 8 after the end; a move that keeps them never loses them.
 void hpBoxes() {
 	const std::vector<Step> script{{0, {1}}, {4, {}}};
+	PT_CHECK(MovePictures::leadOf(script) == MovePictures::kShortLead && MovePictures::leadOf(std::vector<Step>{{45, {78, 1, 0}}}) == MovePictures::kLead);
+	// The shadows go and come back with them, for a move of theirs.
+	for (const bool none : {false, true}) {
+		MovePictures s(script, {}, {.noShadows = none});
+		PT_CHECK(!s.hidesShadows());
+		s.frame();
+		s.frame();
+		PT_CHECK(s.hidesShadows() == none && !s.hidesHpBoxes());
+		for (int frame = 0; frame < 300; ++frame) {
+			s.frame();
+		}
+		PT_CHECK(s.ended() && !s.hidesShadows());
+	}
 	MovePictures p(script, {}, {.lead = 10, .keepsHpBoxes = false});
 	p.frame();
 	PT_CHECK(!p.hidesHpBoxes());

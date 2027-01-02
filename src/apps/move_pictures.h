@@ -57,6 +57,7 @@ struct MoveUse {
 	double cryFrames = 0;      // the attacker's cry's length, or 0 (cryHold)
 	std::shared_ptr<const MoveTables> tables{};  // none: every place is the battler's own, and no emitter turns
 	SoundFrames sounds{};      // the script ends once its own are over
+	bool noShadows = false;	   // the Pokémon's are gone while it plays (the same flags)
 	bool keepsHpBoxes = true;  // or they are gone while it plays (the move's flags, formats::move)
 	std::map<std::int32_t, std::array<BackgroundPlay::Picture, 2>> backgrounds{};  // the script's, by number, and a foe's own
 	BackgroundPlay::Picture shine{};  // the stripes of task 83, for a script with it
@@ -69,6 +70,9 @@ struct MoveUse {
 
 class MovePictures {
 public:
+	// Frames from a move's line being out to its script's time 0: the opening's, or where a script has no opening.
+	static constexpr std::uint32_t kLead = 10, kShortLead = 2;
+	[[nodiscard]] static std::uint32_t leadOf(std::span<const formats::move_animation::Step> script);
 	static constexpr std::size_t kBattlers = 4, kWords = 10;  // those a script keeps for its tasks
 	using Files = std::map<std::uint32_t, std::shared_ptr<const formats::particles::Effect>>;
 
@@ -95,6 +99,7 @@ public:
 	[[nodiscard]] bool ended() const { return ended_; }
 	[[nodiscard]] std::uint32_t sinceEnd() const { return sinceEnd_; }  // frames
 	[[nodiscard]] bool hidesHpBoxes() const;
+	[[nodiscard]] bool hidesShadows() const;
 	[[nodiscard]] const MoveUse &use() const { return use_; }
 	[[nodiscard]] std::array<std::int32_t, 2> moved(std::size_t battler) const;  // dots right and down of its place
 	// How wide and how high it is drawn, of 256, its feet staying where they are.
@@ -215,6 +220,7 @@ private:
 	using Task = std::variant<Shake, Slide, Stretch, Fade, Tilting, Flailing, Growing, Shutting, Startled, Blinking,
 							  Quaking, Ringing, Circling, Darkening, Posing, Throwing, Travel, GroundShake, Wave, Shining>;
 
+	[[nodiscard]] bool showsStage() const;	// from just after its first command to just after its end
 	void tick();
 	void run();  // the script's commands up to the next wait
 	bool held(const formats::move_animation::Step &step);  // whether the script waits at it

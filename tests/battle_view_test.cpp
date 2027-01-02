@@ -106,6 +106,14 @@ void layout() {
 		}
 	}
 	PT_CHECK(seen);
+	// A Pokémon's shadow, and none where the stage has none.
+	apps::BattleArt shaded = art;
+	for (assets::PokemonSprite &s : shaded.sprites) {
+		s.shadow = {assets::kShadowWidth, assets::kShadowHeight, std::vector<std::uint8_t>(assets::kShadowWidth * assets::kShadowHeight * 4, 255)};
+	}
+	PT_CHECK(apps::battlePicture(shaded).rgba != apps::battlePicture(art).rgba);
+	shaded.stage.noShadows = true;
+	PT_CHECK(apps::battlePicture(shaded).rgba == apps::battlePicture(art).rgba);
 	// The background in grey, and no Pokémon with it.
 	apps::BattleArt dull = art;
 	for (std::size_t k = 0; k < dull.background.rgba.size(); k += 4) {

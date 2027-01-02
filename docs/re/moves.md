@@ -37,7 +37,7 @@ The game keeps a table of archive paths in the ARM9 code at 0x02100498, indexed 
 | 0x07 | 1 | Chance of the added effect, in percent | at most 100 |
 | 0x08 | 2 | Target kind | 0 or one bit, up to bit 10 |
 | 0x0A | 1 | Priority, signed | -7 to 5 |
-| 0x0B | 1 | Flags (contact, protectable, and so on). Bit 0x40: the HP boxes stay while the move's animation plays | 119 of moves 1-467 have bit 0x40 |
+| 0x0B | 1 | Flags (contact, protectable, and so on). Bit 0x40: the HP boxes stay while the move's animation plays. Bit 0x80: no Pokémon has its shadow then | 119 of moves 1-467 have bit 0x40, 53 have 0x80 |
 | 0x0C | 1 | Contest effect | below 24 |
 | 0x0D | 1 | Contest kind | 0-4 |
 | 0x0E | 2 | Unused | zero |
@@ -49,6 +49,9 @@ the checker tests it.
 and Tackle, which has it set, loses them. As the ROM has it, Leer, 84, 97 and 123 lose them and 10, 33,
 39, 45, 52, 77 and 106 keep them. They go 2 frames after the script's first command and are back 8 after its end
 (Tackle turned, 84 and 123). Turned in memory the bit changes nothing: the game reads the file again (`likely`).
+
+**Bit 0x80.** `confirmed`: of 28 moves used by the player, the target's shadow is gone in the four that have it (63, 69, 224 and
+464) and stays in the others. It goes and comes back with the HP boxes (224, 464). A back sprite has none to see.
 
 Reader: `formats::move::readMove` (`src/formats/move.h`).
 

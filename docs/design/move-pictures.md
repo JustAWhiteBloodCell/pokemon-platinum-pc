@@ -83,7 +83,10 @@ Frames from the script's tick that starts it. `confirmed` on the moves named, a 
 | The background's colour, N steps | not measured; drawn from 2 | 2 N + 2 | Leer, 84 |
 | Emitter | 6 | when its last particle is gone, 6 frames before the screen shows it so | Tackle, Ember, 84 |
 | The script's end | | once its last sound is over, at most 90 frames (`likely`); the hit 13 frames later after Tackle, 11 after Ember; the engine waits 12 | Leer: its sound starts at 60 and lasts 60, its end is at 122 |
+| The first command, after the move's line is out | 10 with an opening (45 78), 2 without, in 43 scripts: 0 to 3 in the game, by what they load (74, 101, 222, 262) | | |
 | The HP boxes | gone 2 after the script's first command, 10 before its first picture | back 8 after its end | Leer, 84, 97, 123; Tackle with the bit turned |
+
+**The shadows** go and come back with the HP boxes in the 53 moves with bit 0x80 ([moves.md](../re/moves.md)).
 
 **The HP boxes** go only for a move without bit 0x40 in its flags: 348 of the 467 ([moves.md](../re/moves.md)). The
 engine hides them for the moves drawn whole.
@@ -330,8 +333,8 @@ Passes after the start, by the game's objects and blending registers (`confirmed
 | 35 | Extrasensory, Disable | 326 the user, 50 the target | A double, OWN 8, UNDER 8, its feet in place: grows from pass 3 to 12 to half as large again (326) or a fifth (50), stands for 2, and back |
 | 17 | Night Shade | The user | A double 1.4 as large about its middle from pass 1: OWN 4 and 2 more a pass to 16, UNDER 27 and 2 less a pass to 15, where more than 16 counts as 16; from pass 43 a twentieth smaller each pass, gone at 51. The script goes on after 54 |
 | 18 | Night Shade | The target | Black, a sixteenth more each pass from pass 2 to 16, from pass 19 a sixteenth less; it stands 4, 1, -4, -1 dots right over again |
-| 32 | Memento | The user | A double: OWN 16 to 8, UNDER 0 to 8 by pass 10; from 13 to 20 an eighth higher each pass, its feet in place; from 20 to 23 narrower, 198, 140, 82 and 25 of 256 |
-| 32 | The same | The target | OWN 8, UNDER 8, from pass 27 twice as high and a fifth as wide, 8 dots down a pass for seven; from 35 to 42 to its own shape, its frame's bottom in place; fades from 43 to 50. The script goes on after 52 |
+| 32 | Memento | The user | A double: OWN 16 to 8, UNDER 0 to 8 by pass 10; from 13 to 20 an eighth higher each pass, its feet in place; from 20 to 23 narrower, 198, 140, 82 and 25 of 256. From 13, to a pass, its colours are half black (pictures: 0.74 of the light where it covers the user) |
+| 32 | The same | The target | Half black, OWN 8, UNDER 8, from pass 27 twice as high and a fifth as wide, 8 dots down a pass for seven; from 35 to 42 to its own shape, its frame's bottom in place; fades from 43 to 50. The script goes on after 52 |
 
 ## Poses
 
@@ -476,6 +479,7 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | Agility | The background, its lines | The particles: random; its after-images are the same task's |
 | Foresight, Scary Face, Glare, Mean Look, Lock-On, Bonemerang, by both sides; Taunt and Ingrain by the player, a foe's Dragon Claw and Ingrain | The flat pictures, their places, sizes and light, each on its frame; the user's stretch; the flash | Bonemerang by the player was set side by side at another step; the particles: random. Metronome's hand is checked by its numbers alone (O340) |
 | Megahorn, Peck, Drill Peck, Splash, Growth, DragonBreath | The poses, the charge, the background, the white, all on one frame | The particles: random |
+| Memento, Night Shade, Growth, Seismic Toss | The start within three frames, the doubles and their light, the white, the shadows | The places of Seismic Toss's sparks: random |
 | Toxic by both sides | The copies over the bubbles, their purple, all on one frame | The bubbles: random |
 | Extrasensory by both sides | The ring, the slant, the growing double, the dark | The slant's rows within two dots |
 | Night Shade | The dark, the looming double and its shrinking, the black target | |

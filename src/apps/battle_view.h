@@ -93,6 +93,7 @@ struct BattleStage {
 	std::optional<StageCover> cover{};	// with the doubles, over what the stage draws
 	Tint backdrop{};  // over the background and the platforms, as a move's animation has it
 	bool grey = false;	// those two without their colours
+	bool noShadows = false;
 	std::int32_t shut = 0;	// dots from each side that are black before the backdrop's tint, under the Pokémon
 	// A move's own background in the place of the battle's and its platforms, round at its edges; may be none.
 	std::shared_ptr<const formats::Image> instead{};

@@ -19,6 +19,8 @@ inline constexpr std::uint8_t typeCount = 18;
 
 // A bit of `flags`: the HP boxes stay while the move's animation plays; without it they are gone (docs/re/moves.md).
 inline constexpr std::uint8_t kKeepsHpBoxes = 0x40;
+// Another: no Pokémon has its shadow while it plays.
+inline constexpr std::uint8_t kNoShadows = 0x80;
 
 struct Move {
 	std::uint16_t effect = 0;  // a script number of the effect archive (battle-scripts.md)
@@ -31,7 +33,7 @@ struct Move {
 	std::uint8_t effectChance = 0;  // up to 100
 	std::uint16_t target = 0;       // 0 or one bit
 	std::int8_t priority = 0;
-	std::uint8_t flags = 0;  // kKeepsHpBoxes among them
+	std::uint8_t flags = 0;  // kKeepsHpBoxes and kNoShadows among them
 	std::uint8_t contestEffect = 0;
 	std::uint8_t contestKind = 0;
 };

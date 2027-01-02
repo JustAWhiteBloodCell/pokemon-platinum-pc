@@ -689,6 +689,13 @@ Result<MoveSounds> readMoveSounds(const fs::Tree &tree) {
 					waits = MovePictures::waitsOf(whole->script, whole->files);
 				}
 				auto sounds = script ? formats::move_animation::soundsOf(*script, foe, form, waits) : std::unexpected(script.error());
+				const auto steps = script && !whole ? formats::move_animation::stepsOf(*script, form, foe) : std::unexpected(Error{});
+				const std::uint32_t lead = whole ? MovePictures::leadOf(whole->script) : steps ? MovePictures::leadOf(*steps) : MovePictures::kLead;
+				if (sounds) {
+					for (formats::move_animation::Sound &s : *sounds) {
+						s.early = MovePictures::kLead - lead;
+					}
+				}
 				out[(form == Form::Second ? kSecondForm : 0) + (foe ? 1 : 0)].push_back(
 					sounds ? std::move(*sounds) : std::vector<formats::move_animation::Sound>{});
 				ours = std::move(whole);

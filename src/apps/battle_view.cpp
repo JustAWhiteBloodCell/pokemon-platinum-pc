@@ -500,7 +500,9 @@ render::Picture battlePicture(const BattleArt &art) {
 			continue;
 		}
 		const std::int64_t slide = side == 1 ? -stage.slide : 0;  // the player's comes out of its ball
-		placed.push_back(shadow(art.sprites[side], kSpriteAt[side], stage.pokemon[side], slide));
+		if (!stage.noShadows) {
+			placed.push_back(shadow(art.sprites[side], kSpriteAt[side], stage.pokemon[side], slide));
+		}
 		placed.push_back(sprite(art.sprites[side], kSpriteAt[side], stage.pokemon[side], slide));
 	}
 	placePictures(placed, stage);
@@ -521,7 +523,7 @@ render::Picture doubleBattlePicture(const DoubleArt &art) {
 	}
 	constexpr std::array<std::size_t, 4> kOrder{3, 1, 0, 2};
 	for (const std::size_t b : kOrder) {
-		if (!stage.pokemon[b].hidden) {
+		if (!stage.pokemon[b].hidden && !stage.noShadows) {
 			placed.push_back(shadow(art.sprites[b], {kDoubleSpriteAt[b][0], kDoubleSpriteAt[b][1] + kDoubleShadowLower}, stage.pokemon[b]));
 		}
 	}

@@ -148,6 +148,7 @@ DoublesShown loomsAt(std::uint8_t battler, std::int32_t pass) {
 
 // A double half fades out, is drawn out upwards to twice its height and then to a line, and is gone.
 constexpr std::int32_t kLeaveFirst = 2, kHalfLight = 8, kDrawnFrom = 10, kLineSteps = 4, kLandsFrom = 27;
+constexpr MoveTint kHalfDark{0, 8};	 // black, of 16
 DoublesShown leavesAt(std::uint8_t battler, std::int32_t pass) {
 	constexpr std::int32_t kHighSteps = 8, kLineStep = 231, kQuarters = 4;
 	const std::int32_t step = pass - kLeaveFirst, drawn = step - kDrawnFrom;
@@ -162,7 +163,8 @@ DoublesShown leavesAt(std::uint8_t battler, std::int32_t pass) {
 						 .high = static_cast<std::uint32_t>(kFullSize + kFullSize * up / kHighSteps),
 						 .own = static_cast<std::uint8_t>(kFullLight - faded),
 						 .under = static_cast<std::uint8_t>(faded),
-						 .fromFoot = true}}};
+						 .fromFoot = true,
+						 .tint = up > 0 ? kHalfDark : MoveTint{}}}};
 }
 // On the other: it drops as a line twice as high, takes its own shape, its frame's bottom where it is, and fades out.
 constexpr std::int32_t kDrops = 8, kShapes = 8, kLandsOver = 25;
@@ -180,7 +182,8 @@ DoublesShown landsAt(std::uint8_t battler, std::int32_t pass) {
 						 .wide = static_cast<std::uint32_t>(wide),
 						 .high = static_cast<std::uint32_t>(kFullSize + kFullSize * taller / kShapes),
 						 .own = static_cast<std::uint8_t>(kHalfLight - faded),
-						 .under = static_cast<std::uint8_t>(kHalfLight + faded)}}};
+						 .under = static_cast<std::uint8_t>(kHalfLight + faded),
+						 .tint = kHalfDark}}};
 }
 
 }  // namespace
@@ -231,7 +234,7 @@ void DoublePlay::start(DoubleKind kind, std::uint8_t battler, std::uint8_t to) {
 std::vector<PokemonDouble> DoublePlay::doubles() const {
 	std::vector<PokemonDouble> out = now_.doubles;
 	for (PokemonDouble &d : out) {
-		d.tint = tint_;
+		d.tint = tint_.strength != 0 ? tint_ : d.tint;
 	}
 	return out;
 }

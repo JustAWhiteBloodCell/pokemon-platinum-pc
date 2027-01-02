@@ -133,11 +133,13 @@ std::optional<MovePictures> readPictures(const Beat &asked, bool doubles, const 
 	const bool keeps = asked.number >= data.moves.size() || (data.moves[asked.number].flags & formats::move::kKeepsHpBoxes) != 0;
 	const TwoTurnShown *twoTurn = twoTurnShown(data, static_cast<std::uint16_t>(asked.number));
 	const bool back = second && twoTurn != nullptr && twoTurn->gone.has_value();  // it strikes from where it went
+	const bool noShadows = asked.number < data.moves.size() && (data.moves[asked.number].flags & formats::move::kNoShadows) != 0;
+	const std::uint32_t lead = MovePictures::leadOf(read->script);
 	return std::optional<MovePictures>(std::in_place, std::move(read->script), std::move(read->files),
 									   MoveUse{.attacker = battler(asked.side), .target = battler(target),
-											   .doubles = doubles, .lead = kAnimationLead,
+											   .doubles = doubles, .lead = lead,
 											   .cryFrames = crier.frames, .tables = pacing.moveTables,
-											   .sounds = pacing.soundFrames, .keepsHpBoxes = keeps,
+											   .sounds = pacing.soundFrames, .noShadows = noShadows, .keepsHpBoxes = keeps,
 											   .backgrounds = std::move(*backgrounds), .shine = std::move(shine),
 											   .flats = std::move(*flats), .middles = flatMiddles(doubles), .away = back});
 }
@@ -237,6 +239,7 @@ void stageMove(BattleStage &stage, const std::optional<MovePictures> &moving) {
 	if (const auto shine = moving->shine(); shine && moving->use().shine) {
 		stage.cover = StageCover{moving->use().attacker, moving->use().shine, shine->left, shine->own, shine->under};
 	}
+	stage.noShadows = moving->hidesShadows();
 	if (moving->hidesHpBoxes()) {
 		stage.hpBoxes.fill(std::nullopt);
 	}

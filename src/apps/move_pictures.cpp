@@ -90,7 +90,7 @@ constexpr std::array<KnownTask, 43> kTasks{{{kQuake, 2, {}},
 										   {kSlide, 6, kSlideNumbers},
 										   {kOpening, 2, {}}}};
 
-// The HP boxes go this many frames after the first command, the lead's among them, and are back this many after the end.
+// The HP boxes and the shadows go this many frames after the first command, the lead's among them, and are back this many after the end.
 constexpr std::uint32_t kBoxesGoAfter = 2, kBoxesBackAfter = 8;
 
 constexpr std::uint32_t kLongestEnd = 90;  // frames the last command waits for a sound (move-animations.md, Flow)
@@ -332,9 +332,11 @@ std::vector<formats::move_animation::PictureWait> MovePictures::waitsOf(const st
 	return out;
 }
 
-bool MovePictures::hidesHpBoxes() const {
-	return !use_.keepsHpBoxes && frames_ >= kBoxesGoAfter && (!ended_ || sinceEnd_ < kBoxesBackAfter);
-}
+std::uint32_t MovePictures::leadOf(std::span<const Step> script) { return hasTask(script, kOpening) ? kLead : kShortLead; }
+
+bool MovePictures::showsStage() const { return frames_ >= kBoxesGoAfter && (!ended_ || sinceEnd_ < kBoxesBackAfter); }
+bool MovePictures::hidesHpBoxes() const { return !use_.keepsHpBoxes && showsStage(); }
+bool MovePictures::hidesShadows() const { return use_.noShadows && showsStage(); }
 
 void MovePictures::frame() {
 	if (frames_++ < use_.lead) {

@@ -233,6 +233,7 @@ void memento() {
 	using apps::DoubleKind;
 	const auto one = [](DoubleKind kind, std::int32_t pass) { return apps::doublesAt(kind, 1, pass).doubles.at(0); };
 	PT_CHECK(one(DoubleKind::Leaves, 2).own == 16 && one(DoubleKind::Leaves, 10).own == 8 && one(DoubleKind::Leaves, 10).under == 8 && one(DoubleKind::Leaves, 12).high == 256);
+	PT_CHECK(one(DoubleKind::Leaves, 12).tint.strength == 0 && one(DoubleKind::Leaves, 13).tint.strength == 8 && one(DoubleKind::Lands, 0).tint.strength == 8);
 	PT_CHECK(one(DoubleKind::Leaves, 13).high == 288 && one(DoubleKind::Leaves, 20).high == 512 && one(DoubleKind::Leaves, 19).wide == 256);
 	PT_CHECK(one(DoubleKind::Leaves, 20).wide == 198 && one(DoubleKind::Leaves, 21).wide == 140 && one(DoubleKind::Leaves, 22).wide == 82 && one(DoubleKind::Leaves, 23).wide == 25);
 	PT_CHECK(apps::doublesAt(DoubleKind::Leaves, 1, 24).doubles.empty());

@@ -99,8 +99,8 @@ bool MovePictures::pass(Ringing &t) {
 }
 
 bool MovePictures::pass(Circling &t) {
-	constexpr std::int32_t kLead = 2, kWide = 32, kHigh = 8, kDown = 8;
-	const std::int32_t step = ++t.done - kLead;
+	constexpr std::int32_t kFirst = 2, kWide = 32, kHigh = 8, kDown = 8;
+	const std::int32_t step = ++t.done - kFirst;
 	const bool over = step > t.turns * t.passes;
 	for (std::size_t b = 0; b < kBattlers; ++b) {
 		if ((t.who >> b & 1) != 0) {  // the player's to the left first, a foe to the right

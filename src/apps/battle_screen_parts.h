@@ -118,8 +118,8 @@ constexpr std::array<std::pair<std::uint32_t, std::uint16_t>, 5> kDropSounds{
 constexpr std::uint32_t kThrowAfterLine = 8, kCaughtLineAfter = 54, kBreakToLine = 21, kBreakLeast = 72;
 
 // A move's animation (play-audio.md, Move sounds): frames from its line's letters being out to its script's time 0,
-// as Tackle's and Growl's opening commands wait.
-constexpr std::uint32_t kAnimationLead = 10;
+// as Tackle's and Growl's opening commands wait; a sound of a script without them is `early` by the difference.
+constexpr std::uint32_t kAnimationLead = MovePictures::kLead;
 // The frames a move's line stays after its last sound, at least: between the game's last sound and the hit there are 25
 // to 85 (a guess for the moves not run).
 constexpr std::uint32_t kAfterLastSound = 25;
