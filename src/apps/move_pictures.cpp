@@ -509,7 +509,7 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 	constexpr std::size_t kCounted = 2;	 // its words come after its kind and their count, and the rest are 0
 	words_ = {};
 	for (std::size_t k = 0; k < kWords && kCounted + k < o.size(); ++k) {
-		words_[k] = o[kCounted + k];
+		words_[k] = std::clamp(o[kCounted + k], -kMostNumber, kMostNumber);	 // as 12's are
 	}
 	const auto who = [&](std::size_t n) { return whoOf(static_cast<std::uint32_t>(o[n])); };
 	switch (o[0]) {

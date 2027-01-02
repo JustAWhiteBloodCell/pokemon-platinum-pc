@@ -12,6 +12,7 @@ namespace {
 // Five words a background: tiles, colours and three screens, the third one never seen used.
 constexpr rom::CodeTable kList{12, 0x18D08};
 constexpr std::size_t kWord = 4, kWords = 5;
+constexpr std::int32_t kAround = 1 << 16;	 // dots, more than a screen's and a multiple of every one's
 
 // The passes of a change as they are seen: the fade begins after the third, is full at the eleventh, and goes back after
 // the swap.
@@ -73,7 +74,7 @@ void BackgroundPlay::pass() {
 		at_ = {};
 	}
 	for (std::size_t k = 0; picture_ && k < at_.size(); ++k) {
-		at_[k] += speed_[k];
+		at_[k] = (at_[k] + speed_[k]) % kAround;
 	}
 }
 

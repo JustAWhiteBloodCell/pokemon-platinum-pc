@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <string_view>
 #include <vector>
@@ -340,6 +341,16 @@ void backgrounds() {
 	}
 	PT_CHECK(still.background().picture() == plain && still.background().at() == (std::array{0, 0}));
 	PT_CHECK(still.backdrop().colour == kWhite && still.backdrop().strength != 0);
+	// A task's words are kept within 12's limit, so none runs over as a speed.
+	constexpr std::int32_t kLeast = std::numeric_limits<std::int32_t>::min(), kMost = std::numeric_limits<std::int32_t>::max();
+	const std::vector<Step> huge{{45, {78, 7, kLeast, kMost, 0, 0, 0, 0, 1}}, {16, {50, kScrolls}}, {20, {}}, {0, {10}}, {4, {}}};
+	PT_CHECK(MovePictures::whole(huge));
+	MovePictures fast = play(1, huge);
+	for (int k = 0; k < 14 * kTick; ++k) {
+		fast.frame();
+	}
+	const auto reached = fast.background().at();
+	PT_CHECK(reached[0] > 0 && reached[0] % 1024 == 0 && reached[1] == -reached[0]);
 	// A tint of the ground (33) leaves it as it is.
 	MovePictures tinted = play(0, {{16, {50, kStill}}, {20, {}}, {45, {33, 5, 0, 1, 0, 12, 0}}, {0, {40}}, {4, {}}});
 	for (int k = 0; k < 50 * kTick; ++k) {
