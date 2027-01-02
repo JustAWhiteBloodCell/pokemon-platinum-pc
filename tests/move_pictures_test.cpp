@@ -700,6 +700,9 @@ void playersRom() {
 		if (!steps || !MovePictures::whole(*steps)) {
 			continue;
 		}
+		if (const auto beside = formats::move_animation::stepsOf(*script, formats::move_animation::Form::First, false, true); !beside || !MovePictures::whole(*beside)) {
+			std::printf("move_pictures_test: move %zu at the user's partner is not drawn whole\n", move);
+		}
 		++whole;
 		MovePictures::Files files;
 		for (const std::uint32_t n : MovePictures::filesOf(*steps)) {

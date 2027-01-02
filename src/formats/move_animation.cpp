@@ -46,6 +46,7 @@ struct Walk {
 	Bytes script;
 	std::size_t words = 0;
 	bool foe = false;  // the attacker is on the foe's side
+	bool atPartner = false;	 // and its target is beside it
 	Form form = Form::First;
 	std::span<const PictureWait> waits{};
 	std::size_t at = 0;  // in words
@@ -183,6 +184,11 @@ Result<bool> advance(Walk &w, std::uint32_t command, std::size_t operands) {
 		const bool theirs = (*w.word(a) == kOfAttacker) == w.foe;  // the target is on the other side
 		return jump(theirs ? a + 2 : a + 1);
 	}
+	case kIfSame:
+		if (w.atPartner) {
+			return jump(a);
+		}
+		break;
 	case kByForm:
 		return jump(w.form == Form::Second ? a + 1 : a);
 	default:
@@ -252,8 +258,8 @@ Result<std::vector<Sound>> soundsOf(Bytes script, bool foe, Form form, std::span
 	return out;
 }
 
-Result<std::vector<Step>> stepsOf(Bytes script, Form form, bool foe) {
-	Walk w{.script = script, .words = script.size() / kWord, .foe = foe, .form = form};
+Result<std::vector<Step>> stepsOf(Bytes script, Form form, bool foe, bool atPartner) {
+	Walk w{.script = script, .words = script.size() / kWord, .foe = foe, .atPartner = atPartner, .form = form};
 	std::vector<Step> out;
 	const auto whole = follow(w, [&](std::uint32_t command, std::size_t operands) {
 		Step step{command, {}, static_cast<std::uint16_t>(w.at)};

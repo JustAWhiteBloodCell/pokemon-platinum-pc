@@ -70,7 +70,8 @@ struct Step {
 	std::uint16_t word = 0;  // where in the script it is
 	bool operator==(const Step &) const = default;
 };
-// The commands of a script in the order they come, for an attacker on the foe's side or the player's. An error as soundsOf's.
-[[nodiscard]] Result<std::vector<Step>> stepsOf(Bytes script, Form form = Form::First, bool foe = false);
+// The commands of a script in the order they come, for an attacker on the foe's side or the player's, at its own partner or
+// not (72). An error as soundsOf's.
+[[nodiscard]] Result<std::vector<Step>> stepsOf(Bytes script, Form form = Form::First, bool foe = false, bool atPartner = false);
 
 }  // namespace pt::formats::move_animation

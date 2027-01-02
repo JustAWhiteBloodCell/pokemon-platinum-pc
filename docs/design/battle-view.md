@@ -1108,8 +1108,10 @@ puts it into a turn's beats; nothing of it is in the battle's state but the cond
 | A slide | Scripts 16 (out) and 15 (in) of `we_sub.narc`, sound 1983: 144 dots to its own side in ten passes of two frames | `confirmed` |
 | A move of its owner | The doll out at 0; the owner in at 33; the move at 65; 4 after the move's last command the owner out, and the doll in 33 later | `confirmed`, both sides |
 | A hit on it | The move plays at it and it blinks; no HP bar | `confirmed` |
-| It breaks | Script 26, sound 1984: it fades over 20 frames; the owner slides in at 72 | `confirmed` for a foe's |
+| It breaks | Script 26, sound 1984: it fades over 20 frames; the owner slides in at 72 | `confirmed`, both sides |
 
-Guesses: the player's doll breaks the same way; in a double battle all is as in a single one; with the battle scene OFF the doll is there
+In a double battle the doll comes the same way and stands in its battler's place (`confirmed` for battlers 0 and 3).
+
+Guesses: with the battle scene OFF the doll is there
 or gone at the turn's end, with no slides; the doll does not come back after the first turn of Fly and its like; of a move that
 hits more than once, each strike that plays its animation has its own slides.

@@ -305,6 +305,11 @@ void animationSounds() {
 		}
 	}
 	PT_CHECK(!anim::stepsOf(words({64, 0, 2, 100, 4}), anim::Form::First, true));  // a way outside
+	// 72 goes its way at the user's own partner alone.
+	const auto partner = words({72, 3, 1, 4, 20, 4});
+	const auto across = anim::stepsOf(partner), beside = anim::stepsOf(partner, anim::Form::First, false, true);
+	PT_CHECK(across && across->size() == 3 && (*across)[1].command == 1 && beside && beside->size() == 3 && (*beside)[1].command == 20);
+	PT_CHECK(!anim::stepsOf(words({72, 9, 4}), anim::Form::First, false, true) && anim::stepsOf(words({72, 9, 4})));
 	PT_CHECK(!anim::soundsOf(words({22, 1833}), false));          // operands past the end
 	PT_CHECK(!anim::soundsOf(words({6, 4}), false));              // a command no script may reach
 	PT_CHECK(!anim::soundsOf(words({15, 100}), false));           // a jump outside

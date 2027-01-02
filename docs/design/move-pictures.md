@@ -79,7 +79,7 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 45 77 | In the battle's own scripts: a battler slides out to its side, or in ([the same](battle-view.md#a-substitutes-doll)) |
 | 45 78, 56 to 60 | The opening's copies of the Pokémon: nothing to see |
 
-A branch on the battle (71) takes its first way, which is the player's Leer's; the foe's is not measured. 13 takes its second way for a two-turn move's strike, for Bide's and for Present's heal, and 64 goes by the side ([move-animations.md](../re/move-animations.md)).
+A branch on the battle (71) takes its first way, which is the player's Leer's; the foe's is not measured. 13 takes its second way for a two-turn move's strike, for Bide's and for Present's heal, 64 goes by the side, and 72 takes its way at the user's own partner, but for 55, 63, 324, 341 and 451, where that way is not drawn and the one at a foe is taken; the sounds are always the latter's ([move-animations.md](../re/move-animations.md)).
 
 **The target.** For a move at its user, at the user's side or at the field the script's target is the user itself (`confirmed` by
 the player and by a foe in a single battle, in Howl, 273, 312, 300 and 356: an emitter put at the target's place stood at the user's).
@@ -518,7 +518,7 @@ by frame, from the command on, with one move of each kind by both sides; `move_p
 | | |
 |---|---|
 | First seen | 4 frames after the command, and then every pass of two frames |
-| The places | From (64, 112) for the player's Pokémon and (192, 48) for the foe's, whatever its height. In a double battle as far from each one's place (`guess`) |
+| The places | From (64, 112) for the player's Pokémon and (192, 48) for the foe's, whatever its height. In a double battle as far from each one's place (`confirmed` for Scary Face by battlers 0 and 2; a `guess` for the rest) |
 | A foe's | The same about the other Pokémon; kinds 4, 7, 10 and 23 have other offsets, and 4, 19 and 26 a sequence of their own. 19, 20 and 21 have places on the screen, the same for both sides. Grudge's ring is 14 dots lower and goes round the other way, its far half the same. Fissure's was not seen (`guess`) |
 | The sequence's count | One a pass for 19, 22, 23, 27 and 13's second, two for the others |
 | Light | Of its own and of what it lies over, sixteenths, added: both whole for 7 and 9 |
@@ -625,6 +625,8 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | A wild Pokémon's Poison Sting | The needle's start and way | The bubbles |
 | A wild Starly's Tackle | The lunge, down and to the left, and the burst | The sparks |
 | In a double battle, Tackle by battler 2 and Ember by battler 0, both on battler 3 | The lunge, the burst, the flame and the red | The sparks; the foes are of other species |
+| In a double battle, Surf and Earthquake by battlers 0 and 1 | The wave, the splash at the one struck first, the tint of all but the user, the shake, the dirt | The drops and the dirt: random |
+| In a double battle, Scary Face by 0 and 2, Swagger and Shadow Ball by 1, Bite by 2 and 3, Swift, Swords Dance and Thunderbolt by 2, Rock Slide by 0 | All on one frame but Thunderbolt and Swift, within 7 frames | The particles: random. Swagger's, Shadow Ball's and 3's Bite's target was the other of the player's two |
 | In a double battle, Poison Sting by battler 2 on battler 3 | The needle's way over the target, the burst and the purple | Where the bubbles rise: random |
 
 A slide by a foe goes the other way on both axes: Tackle's is (-14, 8), by battler 1 in a single battle and by 3 in a
@@ -632,7 +634,7 @@ double one (`confirmed`, `move_pictures_battle_test` checks it).
 
 Fly, Mega Kick and Earth Power gave the rules above and were not set side by side with ours.
 
-Not compared: any other move, and the other battlers of a double battle as targets.
+Not compared: any other move.
 
 ## Sounds
 

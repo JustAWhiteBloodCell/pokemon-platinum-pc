@@ -21,8 +21,9 @@ constexpr const char *kSoundArchive = "data/sound/pl_sound_data.sdat";
 
 }  // namespace
 
-std::optional<WholeScript> readWhole(rom::Bytes script, formats::move_animation::Form form, bool foe, const fs::Archive &effects) {
-	auto steps = formats::move_animation::stepsOf(script, form, foe);
+std::optional<WholeScript> readWhole(rom::Bytes script, formats::move_animation::Form form, bool foe, const fs::Archive &effects,
+									 bool atPartner) {
+	auto steps = formats::move_animation::stepsOf(script, form, foe, atPartner);
 	if (!steps || !MovePictures::whole(*steps)) {
 		return std::nullopt;
 	}
@@ -112,7 +113,12 @@ std::optional<MovePictures> readPictures(const Beat &asked, bool doubles, const 
 		return std::nullopt;
 	}
 	const bool second = asked.entry != 0;
-	auto read = readWhole(*script, second ? Form::Second : Form::First, asked.side % 2 == 1, *effects);
+	const Form form = second ? Form::Second : Form::First;
+	const bool foe = asked.side % 2 == 1, atPartner = !scene && doubles && asked.other == (asked.side ^ 2u);
+	auto read = readWhole(*script, form, foe, *effects, atPartner);
+	if (!read && atPartner) {
+		read = readWhole(*script, form, foe, *effects);	 // its way at a foe is drawn
+	}
 	const auto battler = [](std::uint8_t b) { return static_cast<std::uint8_t>(b % MovePictures::kBattlers); };
 	auto backgrounds = read ? readBackgrounds(read->script, tree, pacing) : std::nullopt;
 	auto flats = read ? readFlats(read->script, tree) : std::nullopt;
