@@ -78,6 +78,21 @@ Other moves hold a 13 too (Razor Wind, Bide, Skull Bash, Curse, Present, Future 
 chooses their form is not measured. The engine takes A, but B for Razor Wind and Skull Bash, whose first turn it does
 not play.
 
+### Flat pictures
+
+31 moves show cells of `wazaeffect/effectclact/`. `confirmed` by the game's objects by frame in ten kinds of 78, and by the
+pictures of the members each names.
+
+| Command | What it does |
+|---|---|
+| 73 SLOT N ... | Makes room: N is how many pictures the 78 shows at once (`likely`) |
+| 74, 75, 76, 77 SLOT MEMBER | Load a member of `wechar`, `wepltt` (a third word, always 1), `wecell` and `wecellanm` |
+| 78 SLOT KIND and four members, the first two again, 0, 0, N, N words | Shows them, moved by KIND: 25 kinds are used, each by one to three moves |
+| 80 SLOT | Frees them |
+| 72, 79 | Not measured |
+
+What each kind shows: [move-pictures.md](../design/move-pictures.md#flat-pictures).
+
 ### Backgrounds
 
 54 moves put a picture of their own in the battle background's place. All `confirmed` in Platinum US 1.0 by playing

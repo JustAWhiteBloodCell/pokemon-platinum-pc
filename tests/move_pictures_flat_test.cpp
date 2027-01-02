@@ -1,0 +1,149 @@
+// The flat pictures of docs/design/move-pictures.md, against places, sizes and light read from the game's objects by frame.
+#include <array>
+#include <cstdint>
+#include <cstdlib>
+#include <memory>
+#include <vector>
+
+#include "apps/move_pictures.h"
+#include "rom_fixture.h"
+
+using namespace pt;
+using apps::FlatAim;
+using apps::FlatKind;
+using apps::FlatLight;
+using apps::FlatShown;
+using apps::MovePictures;
+using formats::move_animation::Step;
+
+namespace {
+
+using Dots = std::array<std::int32_t, 2>;
+constexpr FlatAim kPlayers{{64, 112}, {192, 48}, false}, kFoes{{192, 48}, {64, 112}, true};
+
+FlatShown one(FlatKind kind, const FlatAim &aim, std::int32_t pass) {
+	const auto shown = apps::flatsAt(kind, aim, pass);
+	return shown.size() == 1 ? shown.front() : FlatShown{.at = {-1, -1}};
+}
+Dots at(FlatKind kind, const FlatAim &aim, std::int32_t pass) { return one(kind, aim, pass).at; }
+
+void walks() {
+	PT_CHECK(at(FlatKind::Searches, kPlayers, 4) == (Dots{192, 48}) && at(FlatKind::Searches, kPlayers, 5) == (Dots{197, 53}));
+	PT_CHECK(at(FlatKind::Searches, kFoes, 12) == (Dots{104, 152}) && at(FlatKind::Searches, kFoes, 26) == (Dots{104, 72}));
+	PT_CHECK(at(FlatKind::Searches, kFoes, 40) == (Dots{24, 152}) && at(FlatKind::Searches, kFoes, 82) == (Dots{64, 112}));
+	PT_CHECK(one(FlatKind::Searches, kFoes, 83).light == (FlatLight{15, 1}) && one(FlatKind::Searches, kFoes, 98).light == (FlatLight{0, 16}));
+	PT_CHECK(at(FlatKind::Aims, kFoes, 0) == (Dots{24, 72}) && at(FlatKind::Aims, kFoes, 21) == (Dots{104, 152}));
+	PT_CHECK(at(FlatKind::Aims, kFoes, 28) == (Dots{104, 72}) && at(FlatKind::Aims, kFoes, 35) == (Dots{24, 152}) && at(FlatKind::Aims, kFoes, 42) == (Dots{64, 112}));
+	PT_CHECK(apps::flatsAt(FlatKind::Aims, kFoes, 63).empty() && !apps::flatsAt(FlatKind::Aims, kFoes, 68).empty());
+	// Bonemerang, each way by both sides.
+	PT_CHECK(apps::flatsAt(FlatKind::Returns, kPlayers, 7).empty() && at(FlatKind::Returns, kPlayers, 8) == (Dots{76, 105}));
+	PT_CHECK(at(FlatKind::Returns, kPlayers, 13) == (Dots{140, 59}) && at(FlatKind::Returns, kFoes, 9) == (Dots{166, 61}));
+	PT_CHECK(at(FlatKind::Returns, kFoes, 17) == (Dots{64, 119}) && at(FlatKind::Returns, kFoes, 28) == (Dots{192, 70}) && apps::flatsAt(FlatKind::Returns, kFoes, 29).empty());
+}
+
+void sizes() {
+	// Of 256, from the inverse the game gives its objects: 492 and 213.
+	const auto near = [](std::uint32_t size, int inverse) { return std::abs(static_cast<int>(size) - 65536 / inverse) <= 2; };
+	PT_CHECK(near(one(FlatKind::Eyes, kFoes, 0).size, 492) && near(one(FlatKind::Eyes, kFoes, 15).size, 302) && near(one(FlatKind::Eyes, kFoes, 40).size, 213));
+	PT_CHECK(at(FlatKind::Eyes, kFoes, 31) == (Dots{160, 78}) && at(FlatKind::Eyes, kPlayers, 31) == (Dots{96, 96}));
+	PT_CHECK(one(FlatKind::Eyes, kFoes, 31).light == (FlatLight{16, 16}) && one(FlatKind::Eyes, kFoes, 35).light == (FlatLight{8, 15}));
+	PT_CHECK(one(FlatKind::Eyes, kFoes, 39).light == (FlatLight{0, 16}));
+	PT_CHECK(near(one(FlatKind::Stares, kFoes, 0).size, 186) && near(one(FlatKind::Stares, kFoes, 20).size, 170) && near(one(FlatKind::Stares, kFoes, 22).size, 428));
+	PT_CHECK(near(one(FlatKind::Stares, kFoes, 34).size, 642) && near(one(FlatKind::Stares, kFoes, 43).size, 1285) && one(FlatKind::Stares, kFoes, 51).size == 256);
+	PT_CHECK(one(FlatKind::Stares, kFoes, 51).light == (FlatLight{4, 12}) && one(FlatKind::Stares, kFoes, 119).light == (FlatLight{0, 16}));
+	// The user's height, as its record in memory has it.
+	constexpr std::array<std::uint32_t, 27> kHigh{256, 266, 277, 288, 298, 309, 320, 330, 341, 352, 362, 373, 384, 384,
+												  373, 362, 351, 341, 330, 319, 309, 298, 287, 277, 266, 255, 256};
+	for (std::int32_t pass = 0; pass < static_cast<std::int32_t>(kHigh.size()); ++pass) {
+		PT_CHECK(apps::userHeightAt(FlatKind::Eyes, pass - 1) == kHigh[static_cast<std::size_t>(pass)]);
+	}
+	PT_CHECK(apps::userHeightAt(FlatKind::Eyes, -2) == 256 && apps::userHeightAt(FlatKind::Stares, 12) == 256);
+	PT_CHECK(apps::flashAt(FlatKind::Stares, 81) == 0 && apps::flashAt(FlatKind::Stares, 82) == 2 && apps::flashAt(FlatKind::Stares, 89) == 16);
+	PT_CHECK(apps::flashAt(FlatKind::Stares, 96) == 2 && apps::flashAt(FlatKind::Stares, 97) == 0 && apps::flashAt(FlatKind::Eyes, 90) == 0);
+	PT_CHECK(at(FlatKind::Swells, kPlayers, 0) == (Dots{216, 54}) && at(FlatKind::Swells, kPlayers, 13) == (Dots{168, 46}));
+	PT_CHECK(at(FlatKind::Swells, kFoes, 0) == (Dots{40, 104}) && at(FlatKind::Swells, kFoes, 13) == (Dots{88, 96}) && one(FlatKind::Swells, kFoes, 10).size == 0);
+}
+
+void wags() {
+	PT_CHECK(at(FlatKind::Grows, kPlayers, 0) == (Dots{94, 121}) && at(FlatKind::Grows, kPlayers, 3) == (Dots{98, 117}) && at(FlatKind::Grows, kPlayers, 7) == (Dots{104, 112}));
+	PT_CHECK(at(FlatKind::Grows, kFoes, 0) == (Dots{161, 57}) && at(FlatKind::Grows, kFoes, 9) == (Dots{154, 46}) && at(FlatKind::Grows, kFoes, 12) == (Dots{162, 43}));
+	PT_CHECK(one(FlatKind::Grows, kFoes, 0).size == 53 && one(FlatKind::Grows, kFoes, 7).size == 256 && one(FlatKind::Grows, kFoes, 46).size == 24);
+	PT_CHECK(one(FlatKind::Grows, kFoes, 12).turn == 7280 && one(FlatKind::Grows, kPlayers, 13).turn == -7280 && one(FlatKind::Grows, kFoes, 18).turn == 0);
+}
+
+void several() {
+	const auto first = apps::flatsAt(FlatKind::Claws, kFoes, 9), both = apps::flatsAt(FlatKind::Claws, kFoes, 10);
+	PT_CHECK(first.size() == 2 && first[0].mirrored && first[0].at == (Dots{32, 112}) && first[1].at == (Dots{32, 144}));
+	PT_CHECK(both.size() == 4 && !both[2].mirrored && both[2].at == (Dots{96, 112}) && both[2].time == 1 && both[0].time == 11);
+	const auto roots = apps::flatsAt(FlatKind::Roots, kFoes, 109);
+	PT_CHECK(roots.size() == 4 && roots[0].at == (Dots{152, 88}) && roots[1].at == (Dots{224, 84}) && roots[2].at == (Dots{232, 88}) && roots[3].at == (Dots{160, 84}));
+	PT_CHECK(roots[0].light == (FlatLight{13, 2}) && apps::flatsAt(FlatKind::Roots, kFoes, 107)[0].light == FlatLight{});
+	PT_CHECK(one(FlatKind::Beckons, kFoes, 0).light == (FlatLight{2, 13}) && one(FlatKind::Beckons, kFoes, 13).light == (FlatLight{15, 0}));
+	PT_CHECK(one(FlatKind::Beckons, kPlayers, 44).light == (FlatLight{14, 1}) && one(FlatKind::Beckons, kPlayers, 59).light == (FlatLight{0, 15}));
+}
+
+std::shared_ptr<const apps::FlatArt> art() {
+	apps::FlatArt out;
+	for (int n = 0; n < 2; ++n) {
+		out.cells.push_back(std::make_shared<const formats::Image>(formats::Image{1, 1, {255, 0, 0, 255}}));
+	}
+	formats::g2d::Sequence held, round, empty;
+	held.mode = 1;
+	round.mode = 2;
+	for (const std::uint16_t cell : std::array<std::uint16_t, 3>{0, 1, 9}) {
+		held.frames.push_back({.element = {.cell = cell}, .duration = 2});
+		round.frames.push_back({.element = {.cell = cell}, .duration = 1});
+	}
+	out.animations.sequences = {held, round, empty};
+	return std::make_shared<const apps::FlatArt>(std::move(out));
+}
+
+void sequences() {
+	const auto of = art();
+	const auto cell = [&](std::size_t sequence, std::int32_t time) { return apps::cellAt(of->animations, sequence, time); };
+	PT_CHECK(cell(0, 0) == 0u && cell(0, 1) == 0u && cell(0, 2) == 1u && cell(0, 5) == 9u && cell(0, 500) == 9u);
+	PT_CHECK(cell(1, 2) == 9u && cell(1, 3) == 0u && !cell(2, 0) && !cell(3, 0) && !cell(0, -1));
+}
+
+// A script waits for its 78, whether or not its files are at hand, and a cell that is not there is not drawn.
+void plays() {
+	const std::vector<std::int32_t> words{0, 9, 1, 2, 3, 4, 1, 1, 0, 0, 0};
+	const std::vector<Step> script{{73, {0, 1, 1, 1, 1, 1, 0, 0}}, {74, {0, 1}}, {78, words}, {1, {}}, {80, {0}}, {4, {}}};
+	PT_CHECK(MovePictures::whole(script) && MovePictures::flatsOf(script) == (std::vector<apps::FlatFiles>{{1, 2, 3, 4}}));
+	for (const auto &[n, bad] : {std::pair{0, 1}, std::pair{1, 1}, std::pair{1, -9}, std::pair{2, -1}, std::pair{5, 65536}}) {
+		auto other = script;
+		other[2].operands[static_cast<std::size_t>(n)] = bad;
+		PT_CHECK(!MovePictures::whole(other) && MovePictures::flatsOf(other).empty());
+	}
+	auto brief = script;
+	brief[2].operands.resize(5);
+	PT_CHECK(!MovePictures::whole(brief));
+	for (const bool there : {false, true}) {
+		apps::MoveUse use;
+		use.middles = {{{64, 112}, {192, 48}}};
+		if (there) {
+			use.flats[{1, 2, 3, 4}] = art();
+		}
+		MovePictures p(script, {}, use);
+		std::vector<std::size_t> seen;
+		int frames = 0;
+		for (; !p.ended() && frames < 400; ++frames) {
+			p.frame();
+			seen.push_back(p.flats().size());
+		}
+		PT_CHECK(frames / 2 >= apps::flatPasses(FlatKind::Aims) && frames / 2 <= apps::flatPasses(FlatKind::Aims) + 1);
+		PT_CHECK(seen[3] == 0 && seen[6] == (there ? 1u : 0u) && seen[134] == 0 && seen.back() == 0);
+	}
+}
+
+}  // namespace
+
+int main() {
+	walks();
+	sizes();
+	wags();
+	several();
+	sequences();
+	plays();
+	return test::finish("move_pictures_flat_test");
+}

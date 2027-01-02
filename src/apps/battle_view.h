@@ -52,6 +52,16 @@ struct StageDouble {
 	std::uint8_t own = kMixParts, under = 0;  // of kMixParts: its own light and that under it, added
 };
 
+// A move's flat picture, over its layer and under the HP boxes.
+struct StageFlat {
+	std::shared_ptr<const formats::Image> picture;
+	std::array<std::int32_t, 2> at{};  // its middle
+	std::uint32_t size = 256;		   // of 256, about its middle, as the turn is
+	std::int32_t turn = 0;			   // of 65,536, clockwise
+	bool mirrored = false;
+	std::uint8_t own = kMixParts, under = 0;  // of kMixParts: its light and that of what it lies over, added
+};
+
 // A picture seen only where a Pokémon is, over it, round at its edges.
 struct StageCover {
 	std::uint8_t battler = 0;
@@ -72,6 +82,8 @@ struct BattleStage {
 	std::array<std::optional<std::int32_t>, 4> hpBoxes{0, 0, 0, 0};  // dots each is outside its place; none: not there
 	std::vector<StagePicture> pictures;
 	std::vector<StageDouble> doubles;
+	std::vector<StageFlat> flats;
+	std::uint8_t flash = 0;	 // of kMixParts: how white all under the doubles and the flat pictures is
 	std::optional<StageCover> cover{};	// with the doubles, over what the stage draws
 	Tint backdrop{};  // over the background and the platforms, as a move's animation has it
 	// A move's own background in the place of the battle's and its platforms, round at its edges; may be none.
@@ -133,6 +145,8 @@ inline constexpr std::array<std::array<std::int32_t, 2>, 2> kPlatformAt{{{64, 13
 // rise: the player's at (24, 73), the other side's at (152, 11) (battle-view.md, Placement).
 // The player's sprite then bobs 0-2 rows lower in the game; it is drawn at the top of its bob (O41).
 inline constexpr std::array<std::array<std::int32_t, 2>, 2> kSpriteAt{{{24, 73}, {152, 11}}};
+// The middles a move's flat pictures go by (move-pictures.md, Flat pictures).
+[[nodiscard]] std::array<std::array<std::int32_t, 2>, 4> flatMiddles(bool doubles);
 
 // The background, the platforms, the other side's shadow and Pokémon, then the player's Pokémon, the stage's pictures,
 // the HP boxes, then the message box, each placed as above and as the stage has it.

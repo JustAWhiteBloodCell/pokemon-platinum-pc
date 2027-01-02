@@ -281,6 +281,30 @@ Result<formats::Image> moveBackground(const fs::Tree &tree, std::uint16_t tiles,
 	return convert::screenImage(*entries, *sheet, *palette);
 }
 
+Result<MoveCells> moveCells(const fs::Tree &tree, std::uint16_t tiles, std::uint16_t colours, std::uint16_t cells, std::uint16_t sequences) {
+	constexpr std::uint32_t kHalf = 64;	 // the widest cell drawn reaches so far from its middle
+	constexpr std::size_t kMostCells = 64;
+	const auto sheet = read2d<formats::g2d::Tiles>(tree, "wazaeffect/effectclact/wechar.narc", tiles, formats::g2d::readTiles);
+	const auto palette = read2d<formats::g2d::Palettes>(tree, "wazaeffect/effectclact/wepltt.narc", colours, formats::g2d::readPalettes);
+	const auto shapes = read2d<formats::g2d::Cells>(tree, "wazaeffect/effectclact/wecell.narc", cells, formats::g2d::readCells);
+	auto animations = read2d<formats::g2d::Animations>(tree, "wazaeffect/effectclact/wecellanm.narc", sequences, formats::g2d::readAnimations);
+	if (!sheet || !palette || !shapes || !animations) {
+		return std::unexpected(!sheet ? sheet.error() : !palette ? palette.error() : !shapes ? shapes.error() : animations.error());
+	}
+	if (shapes->cells.size() > kMostCells) {
+		return fail<MoveCells>("too many cells in a move's picture");
+	}
+	MoveCells out{{}, std::move(*animations)};
+	for (std::size_t n = 0; n < shapes->cells.size(); ++n) {
+		auto image = convert::cellImage(*shapes, n, *sheet, *palette, {.half = kHalf});
+		if (!image) {
+			return std::unexpected(image.error());
+		}
+		out.cells.push_back(std::move(*image));
+	}
+	return out;
+}
+
 namespace {
 
 // Spinda's four spots (docs/design/battle-view.md, Colours): ARM9 has a pointer to each one's pixels, pairs of x and y

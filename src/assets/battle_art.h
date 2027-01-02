@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <vector>
 
 #include "formats/g2d.h"
 #include "formats/model_texture.h"
@@ -27,6 +28,15 @@ inline constexpr std::uint16_t kBattleBackgrounds = 0xAC - 3;  // the tiles memb
 // screen's entries name the palette row the game puts the colours in; the member holds that row alone.
 [[nodiscard]] rom::Result<formats::Image> moveBackground(const fs::Tree &tree, std::uint16_t tiles, std::uint16_t screen,
 														 std::uint16_t colours);
+
+// A move's flat pictures, members of wazaeffect/effectclact's four archives: each cell in a square with its (0, 0) at the
+// middle, and the sequences that show them.
+struct MoveCells {
+	std::vector<formats::Image> cells;
+	formats::g2d::Animations animations;
+};
+[[nodiscard]] rom::Result<MoveCells> moveCells(const fs::Tree &tree, std::uint16_t tiles, std::uint16_t colours, std::uint16_t cells,
+											   std::uint16_t sequences);
 
 // The platforms under the Pokémon, two sprites from battle/graphic/pl_batt_obj.narc picked by the battle's platform
 // kind (0-23) and side (0 the player's, 1 the other side's) through tables in overlay 16 (battle-view.md): tiles from

@@ -67,6 +67,17 @@ void layout() {
 	PT_CHECK(at(light, 162, 30)[0] == (25 << 3 | 25 >> 2) && at(light, 152, 30)[0] == 200 && at(light, 163, 30)[0] == 9);
 	doubled.stage.doubles = {{.battler = 1, .own = 16, .under = 16}};
 	PT_CHECK(at(apps::battlePicture(doubled), 152, 30)[0] == 255);
+	// A flat picture is drawn about its middle, mirrored and with the light under it.
+	apps::BattleArt flat = art;
+	const auto dots = std::make_shared<const formats::Image>(formats::Image{2, 2, {80, 0, 0, 255, 0, 80, 0, 255, 80, 0, 0, 255, 0, 80, 0, 255}});
+	flat.stage.flats = {{.picture = dots, .at = {100, 20}}, {.picture = dots, .at = {110, 20}, .mirrored = true}, {.picture = dots, .at = {120, 20}, .size = 512}};
+	const render::Picture laid = apps::battlePicture(flat);
+	PT_CHECK(at(laid, 99, 19)[0] == 80 && at(laid, 100, 20)[1] == 80 && at(laid, 109, 19)[1] == 80 && at(laid, 110, 19)[0] == 80);
+	PT_CHECK(at(laid, 118, 18)[0] == 80 && at(laid, 121, 21)[1] == 80 && at(laid, 122, 20)[1] != 80);
+	flat.stage.flash = 16;
+	const render::Picture white = apps::battlePicture(flat);
+	PT_CHECK(at(white, 99, 19)[0] == 80 && at(white, 90, 19)[2] == 255 && at(white, 90, 19)[0] == 255);
+	PT_CHECK(apps::flatMiddles(false)[1] == (std::array<std::int32_t, 2>{192, 48}));
 	// A cover is seen only where the Pokémon is, and its clear dots show the Pokémon as it is.
 	apps::BattleArt covered = art;
 	covered.stage.cover = apps::StageCover{.battler = 1, .picture = std::make_shared<const formats::Image>(formats::Image{2, 1, {248, 0, 0, 255, 0, 0, 0, 0}}),

@@ -1,6 +1,7 @@
 #include "apps/move_pictures.h"
 
 #include <algorithm>
+#include <limits>
 #include <utility>
 
 namespace pt::apps {
@@ -12,17 +13,18 @@ using Vector = ParticlePlay::Vector;
 
 // The commands played here (move-animations.md, Commands; move-pictures.md, What a script draws).
 enum Command : std::uint32_t {
-	kWait = 0, kTaskWait = 1, kEnd = 4, kTask = 45, kEmitter = 46, kKeptEmitter = 47, kParticleWait = 50, kLoad = 51, kFree = 53, kBlock = 55, kDepth = 62,
+	kWait = 0, kTaskWait = 1, kEnd = 4, kTask = 45, kEmitter = 46, kKeptEmitter = 47, kParticleWait = 50, kLoad = 51, kFree = 53, kBlock = 55, kDepth = 62, kShowFlat = 78, kFreeFlat = 80,
 	kShowDouble = 81, kMakeDouble = 82, kFreeDouble = 83,
 	kSetWord = 12, kShowBackground = 16, kLeaveBackground = 18, kSwapWait = 19, kBackgroundWait = 20, kClearWords = 67,
 	kPlay = 5, kPlayPanned = 22, kPlaySwept = 24, kPlayAgain = 25, kPlayLater = 26, kCry = 65, kCryWait = 66,
 };
 constexpr std::array<std::uint32_t, 4> kHolding{kTaskWait, kSwapWait, kBackgroundWait, kParticleWait};
 // Played by the sounds' reader, or with nothing to see: the opening's copies of the Pokémon among them.
-constexpr std::array<std::uint32_t, 22> kPassed{2, 3, 5, 10, 11, 13, 15, 22, 24, 25, 26, 44, 56, 57, 58, 59, 60, 64, 71, kShowDouble, kMakeDouble, kFreeDouble};
-constexpr std::array<std::uint32_t, 18> kPlayed{kSetWord, kClearWords, kShowBackground, kLeaveBackground, kSwapWait, kBackgroundWait, kWait,
+constexpr std::array<std::uint32_t, 27> kPassed{2, 3, 5, 10, 11, 13, 15, 22, 24, 25, 26, 44, 56, 57, 58, 59, 60, 64, 71, kShowDouble, kMakeDouble, kFreeDouble,
+												73, 74, 75, 76, 77};  // the last five load what a 78 names again
+constexpr std::array<std::uint32_t, 20> kPlayed{kSetWord, kClearWords, kShowBackground, kLeaveBackground, kSwapWait, kBackgroundWait, kWait,
 												kTaskWait, kEnd, kTask, kEmitter, kKeptEmitter,
-												kParticleWait, kLoad, kFree, kDepth, kCry, kCryWait};
+												kParticleWait, kLoad, kFree, kDepth, kCry, kCryWait, kShowFlat, kFreeFlat};
 
 enum TaskKind : std::int32_t {
 	kAfterImages = 8, kSwells = 11, kFadesAway = 23, kQuake = 24, kTilt = 25, kBackground = 33, kTint = 34, kShake = 36, kHide = 40, kStretch = 42, kPush = 52, kSlide = 57, kRing = 60,
@@ -103,6 +105,18 @@ bool knownDouble(const Step &step) {
 	return step.command == kShowDouble	 ? o == std::vector<std::int32_t>{4, 0}
 		   : step.command == kMakeDouble ? o.size() == 3 && (o[0] == 2 || o[0] == 3) && o[1] == 0 && o[2] == 4
 										 : o == std::vector<std::int32_t>{0};
+}
+
+// 78's words: the slot, the kind, its files; then the tiles and the colours again, two zeros and the kind's own.
+constexpr std::size_t kFlatWords = 6;
+bool knownFlat(const Step &step) {
+	const std::vector<std::int32_t> &o = step.operands;
+	return o.size() >= kFlatWords && o[0] == 0 && flatKindOf(o[1]) &&
+		   std::ranges::all_of(std::span(o).subspan(2, 4), [](std::int32_t n) { return n >= 0 && n <= std::numeric_limits<std::uint16_t>::max(); });
+}
+FlatFiles flatFiles(std::span<const std::int32_t> o) {
+	const auto at = [&](std::size_t n) { return static_cast<std::uint16_t>(o[n]); };
+	return {at(2), at(3), at(4), at(5)};
 }
 
 // 62 SLOT 0: the moves give no other word.
@@ -321,6 +335,16 @@ std::vector<std::int32_t> MovePictures::backgroundsOf(std::span<const Step> scri
 	return out;
 }
 
+std::vector<FlatFiles> MovePictures::flatsOf(std::span<const Step> script) {
+	std::vector<FlatFiles> out;
+	for (const Step &step : script) {
+		if (step.command == kShowFlat && knownFlat(step)) {
+			out.push_back(flatFiles(step.operands));
+		}
+	}
+	return out;
+}
+
 bool MovePictures::shines(std::span<const Step> script) {
 	return std::ranges::any_of(script, [](const Step &s) { return s.command == kTask && !s.operands.empty() && s.operands[0] == kShine; });
 }
@@ -343,7 +367,7 @@ bool MovePictures::whole(std::span<const Step> script) {
 		if ((step.command == kSetWord || step.command == kShowBackground || step.command == kLeaveBackground) && !knownBackground(step)) {
 			return false;
 		}
-		if (!std::ranges::contains(kPlayed, step.command) || (step.command == kDepth && !knownDepth(step)) || (step.command == kTask && !knownTask(step)) ||
+		if (!std::ranges::contains(kPlayed, step.command) || (step.command == kShowFlat && !knownFlat(step)) || (step.command == kDepth && !knownDepth(step)) || (step.command == kTask && !knownTask(step)) ||
 			((step.command == kEmitter || step.command == kKeptEmitter) && !knownEmitter(script, n))) {
 			return false;
 		}
@@ -416,6 +440,7 @@ void MovePictures::tick() {
 	});
 	ringed_ = ringNext_;
 	doubles_.pass();
+	flat_.pass();
 	if (ended_) {
 		return;
 	}
@@ -455,6 +480,8 @@ void MovePictures::run() {
 		case kEmitter:
 		case kKeptEmitter: startEmitter(at_); break;
 		case kTask: startTask(step.operands); break;
+		case kShowFlat: startFlat(step.operands); break;
+		case kFreeFlat: flat_.stop(); break;
 		case kClearWords: words_ = {}; break;
 		case kSetWord: words_[static_cast<std::size_t>(step.operands[0])] = step.operands[1]; break;
 		case kShowBackground: showBackground(step.operands); break;
@@ -495,7 +522,7 @@ bool MovePictures::held(const Step &step) {
 		return background_.leadsToSwap();
 	}
 	if (step.command == kTaskWait) {
-		return !tasks_.empty() || doubles_.busy();
+		return !tasks_.empty() || doubles_.busy() || flat_.busy();
 	}
 	if (step.command == kCryWait) {
 		return cryTicks_ > 0;
@@ -507,7 +534,7 @@ bool MovePictures::held(const Step &step) {
 		}
 	}
 	if (step.command == kParticleWait || step.command == kEnd) {
-		return std::ranges::any_of(slots_, [](const auto &s) { return s.second.plays(); }) || (step.command == kEnd && (!tasks_.empty() || doubles_.busy()));
+		return std::ranges::any_of(slots_, [](const auto &s) { return s.second.plays(); }) || (step.command == kEnd && (!tasks_.empty() || doubles_.busy() || flat_.busy()));
 	}
 	return false;
 }
@@ -594,6 +621,12 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 	case kArc: startPath(o); break;
 	default: break;	 // the opening: nothing to see
 	}
+}
+
+void MovePictures::startFlat(std::span<const std::int32_t> o) {
+	const auto art = use_.flats.find(flatFiles(o));
+	flat_.start(*flatKindOf(o[1]), {use_.middles[use_.attacker % kBattlers], use_.middles[use_.target % kBattlers], foes(use_.attacker)},	// whole() saw it
+				art != use_.flats.end() ? art->second : nullptr);
 }
 
 // From the user's place to the target's in whole dots; a foe's user has what is added to the end the other way.

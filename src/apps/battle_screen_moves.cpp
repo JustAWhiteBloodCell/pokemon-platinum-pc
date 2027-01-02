@@ -67,6 +67,23 @@ std::optional<decltype(MoveUse::backgrounds)> readBackgrounds(std::span<const fo
 	return out;
 }
 
+// The flat pictures of a script, or none if one can't be read.
+std::optional<decltype(MoveUse::flats)> readFlats(std::span<const formats::move_animation::Step> script, const fs::Tree &tree) {
+	decltype(MoveUse::flats) out;
+	for (const FlatFiles &files : MovePictures::flatsOf(script)) {
+		auto read = assets::moveCells(tree, files.tiles, files.colours, files.cells, files.sequences);
+		if (!read) {
+			return std::nullopt;
+		}
+		FlatArt art{{}, std::move(read->animations)};
+		for (formats::Image &cell : read->cells) {
+			art.cells.push_back(std::make_shared<const formats::Image>(std::move(cell)));
+		}
+		out[files] = std::make_shared<const FlatArt>(std::move(art));
+	}
+	return out;
+}
+
 // The stripes of task 83, or none if they can't be read: the left half of their picture, at which the game goes round.
 BackgroundPlay::Picture readShine(const fs::Tree &tree) {
 	constexpr std::uint32_t kAcross = 256;
@@ -97,7 +114,8 @@ std::optional<MovePictures> readPictures(const Beat &asked, bool doubles, const 
 	auto read = readWhole(*script, second ? Form::Second : Form::First, asked.side % 2 == 1, *effects);
 	const auto battler = [](std::uint8_t b) { return static_cast<std::uint8_t>(b % MovePictures::kBattlers); };
 	auto backgrounds = read ? readBackgrounds(read->script, tree, pacing) : std::nullopt;
-	if (!read || !backgrounds) {
+	auto flats = read ? readFlats(read->script, tree) : std::nullopt;
+	if (!read || !backgrounds || !flats) {
 		return std::nullopt;
 	}
 	auto shine = MovePictures::shines(read->script) ? readShine(tree) : nullptr;
@@ -120,7 +138,8 @@ std::optional<MovePictures> readPictures(const Beat &asked, bool doubles, const 
 											   .doubles = doubles, .lead = kAnimationLead,
 											   .cryFrames = crier.frames, .tables = pacing.moveTables,
 											   .sounds = pacing.soundFrames, .keepsHpBoxes = keeps,
-											   .backgrounds = std::move(*backgrounds), .shine = std::move(shine), .away = back});
+											   .backgrounds = std::move(*backgrounds), .shine = std::move(shine),
+											   .flats = std::move(*flats), .middles = flatMiddles(doubles), .away = back});
 }
 
 Tint tintOf(MoveTint tint) { return {tint.colour, tint.strength}; }
@@ -191,6 +210,7 @@ void stageMove(BattleStage &stage, const std::optional<MovePictures> &moving) {
 		stage.pokemon[b].right = right;
 		stage.pokemon[b].down = down;
 		std::tie(stage.pokemon[b].wide, stage.pokemon[b].high) = moving->stretched(b);
+		stage.pokemon[b].aboutMiddle = moving->stretchedAboutMiddle(b);
 		stage.pokemon[b].turn = moving->turned(b).angle;
 		stage.pokemon[b].turnAbout = moving->turned(b).about;
 		if (const auto hidden = moving->hidden(b)) {
@@ -203,6 +223,10 @@ void stageMove(BattleStage &stage, const std::optional<MovePictures> &moving) {
 	for (const PokemonDouble &d : moving->doubles()) {
 		stage.doubles.push_back({d.battler, d.at[0], d.at[1], d.wide, d.high, d.own, d.under});
 	}
+	for (const FlatPlay::Picture &f : moving->flats()) {
+		stage.flats.push_back({f.cell, f.shown.at, f.shown.size, f.shown.turn, f.shown.mirrored, f.shown.light.own, f.shown.light.under});
+	}
+	stage.flash = moving->flash();
 	if (const auto shine = moving->shine(); shine && moving->use().shine) {
 		stage.cover = StageCover{moving->use().attacker, moving->use().shine, shine->left, shine->own, shine->under};
 	}

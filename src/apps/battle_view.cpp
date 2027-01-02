@@ -176,6 +176,7 @@ struct Placed {
 	bool inLayer = false;	 // on the layer of BattleStage::over, not under it
 	std::optional<std::array<std::uint8_t, 2>> added{};	 // a double's own light and that under it, instead of `opacity`
 	const StageCover *cover = nullptr;
+	bool mirrored = false;
 };
 
 // `from` mixed toward `to`, `amount` of kMixParts, in the DS's five bits a channel.
@@ -221,7 +222,7 @@ void paste(render::Picture &out, const Placed &p) {
 	const std::int64_t shownWide = width * wide / full, shownHigh = height * high / full;
 	// The scaled picture's dot (x, y) at the screen's (sx, sy).
 	const auto show = [&](std::int64_t x, std::int64_t y, std::int64_t sx, std::int64_t sy) {
-		const std::int64_t fromX = x * full / wide, fromY = y * full / high;
+		const std::int64_t straight = x * full / wide, fromX = p.mirrored ? width - 1 - straight : straight, fromY = y * full / high;
 		const std::uint8_t *from = &picture.rgba[static_cast<std::size_t>(fromY * width + fromX) * render::kRgbaBytes];
 		if (from[render::kAlpha] == 0 || sx < 0 || sy < 0 || sx >= assets::kBattleWidth || sy >= assets::kBattleHeight) {
 			return;
@@ -349,6 +350,12 @@ render::Picture compose(const formats::Image &background, std::span<const Placed
 			}
 		}
 	}
+	if (stage.flash != 0) {
+		const Color white = colorOf(kWhite);
+		for (std::size_t k = 0; k < out.rgba.size(); k += render::kRgbaBytes) {
+			std::ranges::copy(mixed({out.rgba[k], out.rgba[k + 1], out.rgba[k + 2]}, white, stage.flash), &out.rgba[k]);
+		}
+	}
 	for (const Placed &p : doubles) {
 		paste(out, p);
 	}
@@ -387,13 +394,23 @@ Placed sprite(const assets::PokemonSprite &s, std::array<std::int32_t, 2> at, co
 			{std::int64_t{s.picture.width / 2} + shown.turnAbout, std::int64_t{s.picture.height / 2} + kTurnsAboutLower}, true};
 }
 
-// A move's doubles of the Pokémon at their places, and the one that is covered.
+// A move's doubles of the Pokémon at their places, its flat pictures, and the one that is covered.
 std::vector<Placed> doublesOf(const BattleStage &stage, std::span<const assets::PokemonSprite> sprites, std::span<const std::array<std::int32_t, 2>> at) {
 	std::vector<Placed> out;
 	for (const StageDouble &d : stage.doubles) {
 		if (d.battler < sprites.size()) {
 			out.push_back(sprite(sprites[d.battler], at[d.battler], {.wide = d.wide, .high = d.high, .aboutMiddle = true, .right = d.right, .down = d.down}));
 			out.back().added = {d.own, d.under};
+		}
+	}
+	for (const StageFlat &f : stage.flats) {
+		if (f.picture) {
+			const std::int64_t halfWide = f.picture->width / 2, halfHigh = f.picture->height / 2;
+			out.push_back({f.picture.get(), f.at[0] - halfWide, f.at[1] - halfHigh, {}, kMixParts, {f.size, f.size}, halfHigh, f.turn, {halfWide, halfHigh}});
+			out.back().mirrored = f.mirrored;
+			if (f.own != kMixParts || f.under != 0) {
+				out.back().added = {f.own, f.under};
+			}
 		}
 	}
 	if (const auto &c = stage.cover; c && c->battler < sprites.size() && !stage.pokemon[c->battler].hidden && c->picture && c->picture->width != 0 &&
@@ -419,6 +436,17 @@ void placePictures(std::vector<Placed> &placed, const BattleStage &stage) {
 }
 
 }  // namespace
+
+std::array<std::array<std::int32_t, 2>, 4> flatMiddles(bool doubles) {
+	constexpr std::array<std::array<std::int32_t, 2>, 2> kSingle{{{64, 112}, {192, 48}}};
+	std::array<std::array<std::int32_t, 2>, 4> out{};
+	for (std::size_t b = 0; b < out.size(); ++b) {
+		// In a double battle as far from the sprite's place as in a single one, which is not measured.
+		const auto &own = kSingle[b % 2], &at = kSpriteAt[b % 2];
+		out[b] = doubles ? std::array{kDoubleSpriteAt[b][0] + own[0] - at[0], kDoubleSpriteAt[b][1] + own[1] - at[1]} : own;
+	}
+	return out;
+}
 
 render::Picture battlePicture(const BattleArt &art) {
 	const BattleStage &stage = art.stage;

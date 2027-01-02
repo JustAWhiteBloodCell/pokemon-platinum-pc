@@ -8,11 +8,12 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 |---|---|
 | The script, the shakes, slides and colours | `src/apps/move_pictures.*` (`MovePictures`) |
 | The particles and their drawing | `src/apps/move_pictures_particles.*` (`ParticlePlay`, `drawParticles`) |
+| The flat pictures | `src/apps/move_pictures_flat.*` (`FlatPlay`) |
 | In a battle | `src/apps/battle_screen_moves.cpp`: the beats Pictures and PicturesEnd start them and wait for their end |
 
 | | |
 |---|---|
-| Drawn whole | 365 of the game's 467 moves; 302 of the 378 the story's trainers know, 3,887 of their 4,592 uses |
+| Drawn whole | 377 of the game's 467 moves; 313 of the 378 the story's trainers know, 4,036 of their 4,592 uses |
 | State | None in a save or in the battle's state: the screen makes the player as the move starts and drops it after its end |
 | Random numbers | The player's own, from a fixed start; never the battle's |
 | Battle scene OFF | No pictures, as no sounds |
@@ -44,6 +45,7 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 45 40 WHO, 1 or 0 | Hides a Pokémon or shows it again, first seen 4 frames after the command as a slide is (Aqua Jet, beside the game), and the script goes on (`confirmed`: Toxic, Substitute, Dig and Fly, bit 0 of the sprite's word +0x54 in the game). Dive's and Bounce's strikes start with their user hidden. A copy of it (58) stays seen, as in Toxic, which is not drawn yet |
 | 45 8, 45 11, 45 23 | Doubles of a Pokémon ([below](#doubles-of-a-pokémon)) |
 | 82 WHO 0 4, 83 0, 81 4 0 | Make a double of the user (WHO 2) or the target (3), free it, hide it (`likely`); the task draws it, so nothing by themselves. Other operands are not drawn |
+| 73 to 77, 78, 80 | Flat pictures: loaded, shown, freed ([below](#flat-pictures)); ten of 78's kinds. Not drawn: its other kinds, 72 and 79 |
 | 45 78, 56 to 60 | The opening's copies of the Pokémon: nothing to see |
 
 A branch on the battle (71) takes its first way, which is the player's Leer's; the foe's is not measured. 13 takes its second way for a two-turn move's strike, for Bide's and for Present's heal, and 64 goes by the side ([move-animations.md](../re/move-animations.md)).
@@ -231,6 +233,35 @@ frame, 106 by both sides). Files 58, 59 and 289 of `battle/graphic/pl_batt_bg.na
 | Way | 6 dots to the right a step, one step a pass; the picture goes round at 256 dots, though it has 512 |
 | First seen, over | 3 passes after the command; the 37th. The script goes on after 38 |
 
+## Flat pictures
+
+Claws, eyes, a bone: cells of `wazaeffect/effectclact/` (tiles `wechar`, colours `wepltt`, cells `wecell`, sequences
+`wecellanm`), over the particles and under the HP boxes. `78 SLOT KIND TILES COLOURS CELLS SEQUENCES` and five or more
+words: 73 to 77 before it only load the same files. 31 moves have them. `confirmed` for these ten kinds: the game's objects
+by frame, from the command on, with one move of each kind by both sides; `move_pictures_flat_test` holds the numbers.
+
+| Kind | Moves | What, in passes from the first picture | Script goes on after |
+|---|---|---|---|
+| 4 | Metronome | A hand grows out of the user in 8, wags by 10 degrees a pass up to 40 three times in 30, and goes back in 8 | 60 |
+| 6 | Bonemerang | A bone from pass 8: ten steps over an arc to the target, ten back under another | 42 |
+| 7 | Glare, Scary Face | Eyes by the user, from half their size to 1.2 in 32; their light goes in 8. The user grows half as high again in 12, and back in 12 after one, about its picture's middle | 45 |
+| 8 | Foresight | A glass over the target, by its corners in 83, then it fades in 16 | 108 |
+| 9 | Lock-On | A sight from corner to corner of the target in 43, where it closes and blinks twice | 86 |
+| 10 | Taunt's second | A mark beside the target, 8 on one side and after 5 more 8 on the other, 1 to 1.4 of its size | 34 |
+| 11 | Mean Look | An eye over the target throbs four times, each smaller, in 51, then opens and fades from 112. From 82 on all but the eye goes to white in 8 and back in 8 | 124 |
+| 19 | Taunt | A hand at (128, 80) whoever attacks; light in 14, out from 44 | 62 |
+| 22 | Metal Claw, Dragon Claw, Crush Claw | Two cuts over the target, the second 10 later; each is one picture twice, 32 dots apart | 41 |
+| 23 | Ingrain | Four roots about the user, begun at 3, 6, 11 and 18; light out from 108 | 125 |
+
+| | |
+|---|---|
+| First seen | 4 frames after the command, and then every pass of two frames |
+| The places | From (64, 112) for the player's Pokémon and (192, 48) for the foe's, whatever its height. In a double battle as far from each one's place (`guess`) |
+| A foe's | The same about the other Pokémon; kinds 4, 7, 10 and 23 have other offsets, and 4 and 19 a sequence of their own |
+| The sequence's count | One a pass for 19, 22 and 23, two for the others |
+| Light | Of its own and of what it lies over, sixteenths, added: both whole for 7 and 9 |
+| Cost | Read as the move starts: 0.4 ms at most (one core, -O2), 704 KB at most (Taunt), held until the move ends |
+
 ## Cries
 
 A script that plays its user's cry (65) and waits for it (66: Growl) waits by the species. `confirmed` by one harness
@@ -303,6 +334,7 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | Harden by both sides, Iron Defense | The shine, its stripes and its end, all on one frame | The sparks: random |
 | Sing, Flash Cannon, Swords Dance | The rings, the notes' lean, the swords, the glow | Which note comes first and where the streaks start: random |
 | Agility | The background, its lines | The particles: random; its after-images are the same task's |
+| Foresight, Scary Face, Glare, Mean Look, Lock-On, Bonemerang, by both sides; Taunt and Ingrain by the player, a foe's Dragon Claw and Ingrain | The flat pictures, their places, sizes and light, each on its frame; the user's stretch; the flash | Bonemerang by the player was set side by side at another step; the particles: random. Metronome's hand is checked by its numbers alone (O340) |
 | A foe's Howl, Mud Sport, Gravity and Aromatherapy | All of it on the foe's side: the stretch, the bolts, the mud's way up, the whirl, the petals | Which place each starts at: random |
 | A wild Pokémon's Poison Sting | The needle's start and way | The bubbles |
 | A wild Starly's Tackle | The lunge, down and to the left, and the burst | The sparks |

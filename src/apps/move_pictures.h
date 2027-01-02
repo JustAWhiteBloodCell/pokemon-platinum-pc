@@ -13,6 +13,7 @@
 
 #include "apps/move_pictures_background.h"
 #include "apps/move_pictures_doubles.h"
+#include "apps/move_pictures_flat.h"
 #include "apps/move_pictures_motion.h"
 #include "apps/move_pictures_particles.h"
 #include "formats/move_animation.h"
@@ -57,6 +58,8 @@ struct MoveUse {
 	bool keepsHpBoxes = true;  // or they are gone while it plays (the move's flags, formats::move)
 	std::map<std::int32_t, std::array<BackgroundPlay::Picture, 2>> backgrounds{};  // the script's, by number, and a foe's own
 	BackgroundPlay::Picture shine{};  // the stripes of task 83, for a script with it
+	std::map<FlatFiles, std::shared_ptr<const FlatArt>> flats{};  // the script's flat pictures
+	std::array<std::array<std::int32_t, 2>, 4> middles{};		   // of the battlers' pictures on the screen, for those
 	bool away = false;		   // the attacker is not seen as it starts: it strikes back from where it went
 };
 
@@ -71,6 +74,8 @@ public:
 	[[nodiscard]] static std::vector<std::uint32_t> filesOf(std::span<const formats::move_animation::Step> script);
 	// The numbers of the backgrounds it shows (MoveTables::backgrounds).
 	[[nodiscard]] static std::vector<std::int32_t> backgroundsOf(std::span<const formats::move_animation::Step> script);
+	// The files of the flat pictures it shows (MoveUse::flats).
+	[[nodiscard]] static std::vector<FlatFiles> flatsOf(std::span<const formats::move_animation::Step> script);
 	// Whether it has task 83, which needs MoveUse::shine.
 	[[nodiscard]] static bool shines(std::span<const formats::move_animation::Step> script);
 	// Whether every command of the script is played here; any other move keeps its sounds only.
@@ -91,11 +96,18 @@ public:
 	[[nodiscard]] const MoveUse &use() const { return use_; }
 	[[nodiscard]] std::array<std::int32_t, 2> moved(std::size_t battler) const;  // dots right and down of its place
 	// How wide and how high it is drawn, of 256, its feet staying where they are.
-	[[nodiscard]] std::pair<std::uint32_t, std::uint32_t> stretched(std::size_t battler) const { return stretched_[battler]; }
+	[[nodiscard]] std::pair<std::uint32_t, std::uint32_t> stretched(std::size_t battler) const {
+		const auto [wide, high] = stretched_[battler];
+		return {wide, battler == use_.attacker ? high * flat_.userHeight() / kFullStretch : high};
+	}
+	// Whether its picture's middle stays where it is, and not its feet.
+	[[nodiscard]] bool stretchedAboutMiddle(std::size_t battler) const { return battler == use_.attacker && flat_.userHeight() != kFullStretch; }
 	[[nodiscard]] MoveTint tint(std::size_t battler) const { return tints_[battler]; }
 	// Whether the script has it hidden or shown; none: it has not touched that.
 	[[nodiscard]] std::optional<bool> hidden(std::size_t battler) const { return doubles_.hides(battler) ? true : hidden_[battler]; }
 	[[nodiscard]] const std::vector<PokemonDouble> &doubles() const { return doubles_.doubles(); }
+	[[nodiscard]] std::vector<FlatPlay::Picture> flats() const { return flat_.pictures(); }	 // over the particles
+	[[nodiscard]] std::uint8_t flash() const { return flat_.flash(); }  // white over all but those, of 16
 	[[nodiscard]] std::optional<Shine> shine() const { return shineAt(shinePass_); }	// over the user
 	[[nodiscard]] MoveTurn turned(std::size_t battler) const { return turned_[battler]; }
 	[[nodiscard]] std::int32_t ground() const { return ground_; }  // dots the background and the platforms are right of their places
@@ -177,6 +189,7 @@ private:
 	bool pass(GroundShake &) const { return !background_.shakes(); }
 	bool pass(Wave &) const { return !background_.waves(); }
 	bool pass(Shining &) { return ++shinePass_ >= kShinePasses; }
+	void startFlat(std::span<const std::int32_t> operands);
 	void startPath(std::span<const std::int32_t> operands);
 	[[nodiscard]] std::uint32_t whoOf(std::uint32_t word) const;  // a bit for each battler
 	[[nodiscard]] ParticlePlay::Vector placeOf(std::uint8_t battler) const;
@@ -225,6 +238,7 @@ private:
 	std::array<std::int32_t, kWords> words_{};
 	BackgroundPlay background_;
 	DoublePlay doubles_;
+	FlatPlay flat_;
 	std::int32_t shinePass_ = 0;
 };
 
