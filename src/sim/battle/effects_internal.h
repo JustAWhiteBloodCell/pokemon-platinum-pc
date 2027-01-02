@@ -78,7 +78,7 @@ std::uint16_t taken(Context &c, std::uint8_t target, std::uint32_t amount);
 std::array<std::uint8_t, 2> foesOf(std::uint8_t b);
 std::uint8_t aimAt(BattleState &s, std::uint8_t who, std::uint8_t chosen);
 bool shielded(const Context &c, std::uint8_t target, const Move &m);
-Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m);
+Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m, bool again = false);
 Result<bool> criticalHit(BattleState &s, std::uint8_t who, std::uint8_t target, const Move &move, const Data &data,
                          std::uint8_t reached = 0);
 std::uint8_t randomFactor(BattleState &s);

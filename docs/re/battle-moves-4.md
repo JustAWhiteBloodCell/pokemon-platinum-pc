@@ -228,3 +228,83 @@ an ability that keeps it off, with Synchronize, under Safeguard and behind a sub
 | it passes Safeguard | 222 of 225 |
 | the ability that kept it off not known after | 221 of 225 |
 | without flag 0's term | 165 of 186 |
+
+## Blaze Kick
+
+**Effect 200** (Blaze Kick 299, Fire, physical, accuracy 90): a hit with its critical stage one higher, then the burn chance of its table's
+byte, as Cross Poison's poison. Source: `~/pt-explainer/out/frontier-moves-1.txt`. `confirmed`: `battle_turns.py`'s blaze cases, by either
+side, at Fire, Grass and Normal types and at a substitute, and the trainer's choices below: 192 of 192 turns the same.
+
+The AI, flag 2: nothing at a target it hurts half or less; a draw at 128 for +1 at one it hurts double; at any other two such draws, the
+second only if the first passes.
+
+Without the higher critical stage 174 of 182; without flag 2's term 144 of 156.
+
+## Triple Kick
+
+**Effect 104** (Triple Kick 167, Fighting, physical, power 10, accuracy 90). Source: `~/pt-explainer/out/frontier-moves-2.txt`.
+
+| Rule | Value |
+|---|---|
+| Strikes | three, with no draw for their number, at power 10, 20 and 30 |
+| Each strike's draws | the critical hit, the random factor, the accuracy |
+| A miss at the first | the move misses |
+| A miss at a later one | ends the move; what the strikes before it took stays |
+| No Guard | makes the first strike sure, not the later ones |
+| Passes | one after each strike but at a fallen target, a later one that misses too, and one at the end |
+| A type it cannot touch | the first strike's draws and no more, as for a multi-hit move |
+
+The AI has no term of its own for it, and estimates it as one strike of power 10.
+
+`confirmed`: `battle_turns.py`'s triple cases, by either side, at Rock and Ghost types, a substitute, Protect, Static, a lowered accuracy, No
+Guard and a target it fells, and the trainer's choices: 274 of 274 turns the same.
+
+| Engine changed | Turns the same |
+|---|---|
+| every strike at power 10 | 81 of 141 |
+| No Guard for every strike | 262 of 266 |
+| one accuracy draw | 70 of 131 |
+
+## What the trainers past the League choose
+
+The trainer AI's terms for moves whose play is on other pages, past those its flags have for every move. Source:
+`~/pt-explainer/out/ai-effects-after-league.txt`; Haze's were found by the runs. "Draw N, +k" is a draw that adds k at N or more; "the AI
+first" is the order test of [Payback](battle-moves.md#payback), with its draw at equal speeds, which then never puts the target first.
+
+| Move (effect) | Flag 0 | Flag 2 |
+|---|---|---|
+| Tail Glow, Nasty Plot (53) | as any raise | as Growth, with Special Attack |
+| Destiny Bond (98) | none | -1; then, the AI first: at 70% of its HP or less draw 128, +1; at 50% or less again; at 30% or less draw 100, +2. That it is bonded changes nothing |
+| Encore (90) | -8 at a target encored | the AI first and the target's last move on the list below: draw 30, +3; else -2. At a target under Disable the draw, whatever the order (`likely`) |
+| Roost (214) | -8 at full HP | as Recover |
+| Recover, Roost at a target seen using Snatch | | before the last draw one more, which ends the block below 100 (`likely`: no case reached it) |
+| Magnet Rise (252) | as under flag 0 alone | below 50% of its HP nothing; +1 at a target seen using Earthquake, Fissure or Earth Power (`likely`: the runs show only that this keeps no draw back); then +1 at a Ground type, else draw 128, +1 |
+| Toxic, Leech Seed (33, 84) | their own | after their own terms: knowing Protect, Detect, Endure or a move of effect 14, draw 60, +2 |
+| Eruption, Water Spout (190) | none, not even at a type it cannot touch | -1 at a target it hurts half or less, or whose HP is 50% or less, or 70% or less with the target first. No estimate under flag 1 |
+| Super Fang (40) | -10 at a type it cannot touch | -1 at a target's HP of 50% or less. Nothing under flag 1 |
+| Present (122) | -10 at a type it cannot touch | none. Nothing under flag 1 |
+| Thief, Covet (105) | none | -2; at a target whose item the AI has seen and wants, draw 50, +1 |
+| Haze (25) | -10 when no stage of its own is below 0 and none of the target's above | with a stage of its own at +3 or more, or one of the target's at -3 or less: draw 50, -3. Then, with a stage of its own at -3 or less, or one of the target's at +3 or more: draw 50, +3; else draw 50, -1 |
+
+Encore's list, by effect: 8, 10 to 13, 25, 28, 30, 33, 35, 37, 40, 49, 50, 54, 66, 67, 84, 85, 90, 93, 94, 102, 106, 107, 111, 113 to 116, 118,
+120, 124, 136, 137, 142, 143, 148, 158, 160 to 162, 164, 165, 167, 172, 174, 177, 178, 181, 184, 188, 191 to 194, 199, 201, 210, 212, 213, 215,
+216, 220, 222, 223, 225, 226, 233, 234, 236, 238 to 240, 243, 244, 247, 250 to 252, 259 (`likely`; Swords Dance, Splash and Tackle run).
+
+`confirmed`, but where a row says else, by `battle_turns.py`, a trainer's choice under flags 0x07 beside one other damaging move:
+
+| Cases | Setup | Turns the same | Without the flag 2 term |
+|---|---|---|---|
+| plot-ai | four shares of its HP; Special Attack at +3, +6 | 140 of 140 | 20 of 53 |
+| bond-ai | four shares, first and second | 160 of 160 | 18 of 58 |
+| encore-ai | after Swords Dance, Splash, Recover and Tackle, first and second | 160 of 160 | 25 of 65 |
+| roost-ai | three shares, first and second, and Roost before | 192 of 192 | 126 of 144 |
+| rise-ai | two shares, a Ground type, Earthquake seen | 96 of 96 | 32 of 48 |
+| stall-ai | beside Protect, with a damaging move or none, at two shares of either's HP | 144 of 144 | 0 of 48 |
+| spout-ai | three shares of the target's HP, first and second, a Water type | 128 of 128 | 74 of 93 |
+| haze-ai, haze-far | stages from -3 to +3 on either side | 192 of 192 | 0 of 120; with +2 for +3 81 of 96, with -2 for -3 82 of 96 |
+| thief-ai | no item, a Choice Scarf or a berry not seen | 72 of 72 | 15 of 37 |
+| fang-ai | two shares of the target's HP, a Ghost type | 104 of 104 | 87 of 92 without flag 0's |
+| present-ai | a Ghost type, low HP | 80 of 80 | 64 of 69 without flag 0's |
+
+**Refused:** Thief under flag 2 at a target that holds an item it wants, but a berry: with Leftovers that had healed it, the game drew once
+more. What makes the AI see an item is not kept. Super Fang and Present at Wonder Guard.

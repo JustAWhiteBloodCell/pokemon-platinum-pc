@@ -358,7 +358,7 @@ The trainer's AI under flag 2 (`~/pt-explainer/out/places-near-batch1.txt` §4, 
 | A pass for its message and one at its end | `confirmed` |
 
 Evidence: `battle_turns.py`'s haze cases, the player's Haze against the wild Starly using Growl and Sand Attack, and
-the trainer's Pokémon's beside Tackle: 12 cases, 96 of 96 turns the same.
+the trainer's Pokémon's beside Tackle: 12 cases, 96 of 96 turns the same. The AI: [flag 2's choice](battle-moves-4.md#what-the-trainers-past-the-league-choose).
 
 ## Jump Kick
 
@@ -785,7 +785,7 @@ target gets flag 0's -10 for a move that cannot touch. This is the explainer's r
 in the cases agree with it.
 
 **Not measured, refused by the engine:** Magnet Rise by a battler rooted by Ingrain (the explainer says it fails), and
-the trainer's AI with effect 252 under flags past 0, 1, 5 and 7. A switch or a faint clears both words (`guess`: no
+the trainer's AI with effect 252 under flags past 0, 1, 2 ([flag 2's choice](battle-moves-4.md#what-the-trainers-past-the-league-choose)), 5 and 7. A switch or a faint clears both words (`guess`: no
 case switched). Gravity and Iron Ball are not played.
 
 ## Gyro Ball
@@ -865,8 +865,7 @@ as `battle_cases_moves.py` names what each case plays; the others stay `likely`.
   ended, and the replay leaves it out there.
 - The player's fall comes after the holder's message and HP drain, past the recorder's usual 300 frames: these cases
   run 900.
-- The trainer's AI turned from Destiny Bond while its bond held, by a rule not read; the engine refuses that choice
-  (5 turns).
+- That its bond holds changes nothing in the trainer AI's choice ([flag 2's choice](battle-moves-4.md#what-the-trainers-past-the-league-choose)).
 
 In a double battle: [battle-doubles.md](battle-doubles.md#moves-that-play-as-in-a-single-battle).
 
@@ -1483,7 +1482,7 @@ turns the same.
 | At full HP | fails |
 | After a heal | its Flying type is gone for the rest of the turn: the other type stands alone |
 | A battler of Flying alone, after a heal | has no type, so a Ghost move touches it |
-| The trainer's AI, flags 0x01 and 0x03 | scores it as Recover's, lower at full HP |
+| The trainer's AI | scores it as Recover's, lower at full HP; under flag 2 too ([flag 2's choice](battle-moves-4.md#what-the-trainers-past-the-league-choose)) |
 
 `confirmed`: `battle_turns.py`'s roost cases, the player's Roost at 100 of 200 HP, Flying alone or Fire and Flying,
 before the wild Starly's Earthquake and Lick, and the trainer's at 100 of 200 HP beside Tackle: 23 cases, 121 of 121
@@ -2146,7 +2145,7 @@ HP and the player's at 100% or 40%: 20 cases, 60 of 60 turns the same; without f
 
 **Not measured:**
 - Safeguard, Leaf Guard, Magic Guard and Poison Heal (refused);
-- flag 2 beside a move of effect 14 or Protect (refused: Protect under flag 2 is refused, so the +2 draw is not seen).
+- flag 2 beside a move of effect 14, by itself (beside Protect: [flag 2's choice](battle-moves-4.md#what-the-trainers-past-the-league-choose)).
 
 ## Sucker Punch
 
@@ -2857,7 +2856,7 @@ at 100% or 70%, the trainer's Pokémon at 100%, 50% or 35%, and the wild Starly'
 | Then | a plain hit: a critical-hit draw and the damage draws |
 | Draws of their own | none (`~/pt-explainer/out/frontier-moves-2.txt`, point 2) |
 | Flag 2's block | 0x1914, reads the effectiveness, the order and the target's HP with no draw (`~/pt-explainer/out/frontier-refusals-batch3.txt`) |
-| Trainer AI | the engine refuses it with either, since its estimate's power is not walked |
+| Trainer AI | no estimate under flag 1; [flag 2's choice](battle-moves-4.md#what-the-trainers-past-the-league-choose) |
 
 `confirmed`: `battle_turns.py`'s spout cases, the player's Water Spout at a wild Pokemon at 200, 120 and 3 of 200 HP:
 7 cases, 25 of 25 turns the same; at the move's full power, 11 of 16.
@@ -3011,7 +3010,7 @@ So a count of 3 holds it for the rest of the turn of the use and the next three.
 | the AI asked under Encore | 26 (and 9 refused) |
 | without flag 0's -8 | 3 |
 
-**Not measured:** an Encore on a move with no PP left or a barred effect; a switch; flag 2's block (refused).
+**Not measured:** an Encore on a move with no PP left or a barred effect; a switch. The AI: [flag 2's choice](battle-moves-4.md#what-the-trainers-past-the-league-choose).
 
 ## Stockpile, Spit Up and Swallow
 
@@ -3414,8 +3413,8 @@ first draw.
 | `battle_doubles.py`'s softboiled | Soft-Boiled beside Tackle and Tackle beside Soft-Boiled for the player battlers against Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle, six turns from 500 of 999 HP | 72 of 72 turns the same; with a third healed, 60 of them are the same |
 | `battle_turns.py`'s heal-ai (flag 2) | a trainer's Pokémon with Soft-Boiled and Tackle under flags 0x07, at full HP, at 85% and 50% faster than the player, and at 50%, 65%, 75% and 95% slower | 38 cases, 152 of 152 turns the same; as the explainer read it (-8 when slower, the HP test the other way, the draw out of 100), 6 of 44 |
 
-At equal speeds the order test draws once and reads the AI first ([below](#the-order-test-at-equal-speeds)). Refused, as not
-measured: a target seen using an effect-195 move.
+At equal speeds the order test draws once and reads the AI first ([below](#the-order-test-at-equal-speeds)). A target
+seen using an effect-195 move: [flag 2's choice](battle-moves-4.md#what-the-trainers-past-the-league-choose).
 
 **Not measured:** Heal Block.
 

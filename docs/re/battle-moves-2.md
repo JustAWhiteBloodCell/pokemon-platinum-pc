@@ -219,7 +219,9 @@ HP: 14 cases, 70 of 70 turns the same.
 | with no heal band | 32 of 43 |
 | with the 40 and 80 bands swapped | 7 of 21 |
 
-**Not measured, refused by the engine:** the trainer AI with it; a target under Heal Block (Heal
+The AI: [flag 2's choice](battle-moves-4.md#what-the-trainers-past-the-league-choose).
+
+**Not measured, refused by the engine:** the trainer AI with it at Wonder Guard; a target under Heal Block (Heal
 Block is not played).
 
 ## Conversion 2
@@ -902,8 +904,8 @@ one accuracy draw, no critical-hit or damage draws, and a pass after a hit
 (`~/pt-explainer/out/draws-208-215-sunyshore-tower.txt`).
 
 Flag 0 scores it with Bide's block, 0x450: the immune test, then the target's ability loaded for Wonder Guard
-(`~/pt-explainer/out/ai-flag2-part1.txt`, point 3). The engine refuses it at a type it cannot touch or at Wonder
-Guard, and under any flag past 0 and 2.
+(`~/pt-explainer/out/ai-flag2-part1.txt`, point 3). At a type it cannot touch: -10
+([the cases](battle-moves-4.md#what-the-trainers-past-the-league-choose)). The engine refuses it at Wonder Guard.
 
 `confirmed`: `battle_turns.py`'s fang cases, the player's Super Fang at a wild Pokemon at 200, 51 and 1 HP, and a
 trainer's Pokemon with Super Fang and Tackle under flags 0x01 against the player at 200 or 3 HP: 150 of 150 turns the
@@ -929,14 +931,14 @@ Then the user takes its target's held item, with these exceptions:
 | Foes' side in a story battle | never takes: the steal command refuses a side-1 attacker unless the battle type has 0x04 or 0x80 | `likely`, explainer: `~/pt-explainer/out/thief-covet-105.txt` |
 | Player's side | when the user holds an item, or the target holds none, Mail, or the Griseous Orb, or has Sticky Hold or Multitype | the explainer's reading |
 
-The AI scores it as a hit under flags 0, 1 and 7; flag 2 has a block of its own (a draw at 50 for +1, or -2), refused.
+The AI scores it as a hit under flags 0, 1 and 7; flag 2 has a block of its own ([flag 2's choice](battle-moves-4.md#what-the-trainers-past-the-league-choose)).
 
 `confirmed` for the foes' side and the player's taking nothing: `battle_turns.py`'s thief cases, the wild Starly's
 Covet beside Tackle and the trainer's Thief beside Tackle under flag 0x01, the player holding Soothe Bell (at battler
 +0x78) or nothing, and the player's Thief at the Starly, holding Soothe Bell: 20 cases, 80 of 80 turns the same. The
 singles record does not carry held items, so that nothing moved is the explainer's reading, not compared.
 
-**Not measured:** the player's side at a target with an item, where it would take it (refused); flag 2 (refused);
+**Not measured:** the player's side at a target with an item, where it would take it (refused); flag 2 at an item the AI wants (refused);
 the Frontier and link battles, where the foes' side steals.
 
 ## Assist

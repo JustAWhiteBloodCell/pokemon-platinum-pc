@@ -245,6 +245,7 @@ std::uint32_t strikes(Context &c) {
 
 // A multi-hit move (battle.md, Multi-hit moves): the count from one or two draws, then for each strike a critical
 // and random factor, the accuracy draw at the first, and a pass after each strike while the target stands.
+constexpr std::uint32_t kTripleKicks = 3;
 Result<void> playMultiHit(Context &c) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who];
@@ -252,7 +253,9 @@ Result<void> playMultiHit(Context &c) {
 	Battler &foe = s.battlers[target];
 	Action a = actionOf(c, target);
 	const bool untouchedFoe = unhurt(c.move, foe, c.data.types);
-	const std::uint32_t count = strikes(c);
+	const bool kicks = c.move.effect == Effect::TripleKick;  // battle-moves-4.md, Triple Kick
+	const std::uint32_t count = kicks ? kTripleKicks : strikes(c);
+	Move move = c.move;
 	for (std::uint32_t i = 0; i < count && foe.hp > 0; ++i) {
 		auto drawn = s.criticals ? criticalHit(s, c.who, target, c.move, c.data) : Result<bool>(false);
 		if (!drawn) {
@@ -260,10 +263,15 @@ Result<void> playMultiHit(Context &c) {
 		}
 		const bool critical = *drawn;
 		const std::uint8_t random = randomFactor(s);
-		if (i == 0) {
-			auto hit = aimHits(c, target, c.move);
+		if (i == 0 || kicks) {
+			move.power = static_cast<std::uint8_t>(c.move.power * (i + 1));
+			auto hit = aimHits(c, target, c.move, i != 0);  // No Guard is for the first alone
 			if (!hit) {
 				return std::unexpected(hit.error());
+			}
+			if (!*hit && i != 0) {
+				pass(s);
+				break;
 			}
 			a.hit = *hit;
 			// At a type it cannot touch the first strike's draws are made, and nothing more (battle.md, A type
@@ -273,7 +281,7 @@ Result<void> playMultiHit(Context &c) {
 			}
 		}
 		const Battler hit = braced(s, c.who, target);
-		auto d = damage(striking(s, c.who), hit, c.move, c.data.types, critical, random, false,
+		auto d = damage(striking(s, c.who), hit, move, c.data.types, critical, random, false,
 		                screenedAt(c.state, target, c.move), weatherAt(c.state), gendersOf(self, hit, c.data),
 		                holdsOf(self, hit, c.data.holds));
 		if (!d) {

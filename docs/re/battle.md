@@ -10,13 +10,13 @@ holds up.
 
 | Count | Of | Measure | Source |
 |---|---|---|---|
-| 920 | the 927 trainers | uses only played moves | `battle_turn_test` |
-| 890 | single battles | nothing refused up front (moves, held items, abilities) | `battle_turn_test` |
+| 922 | the 927 trainers | uses only played moves | `battle_turn_test` |
+| 892 | single battles | nothing refused up front (moves, held items, abilities) | `battle_turn_test` |
 | 146 | the 146 hold effects the ROM's items have | the engine plays what the item does in a battle, or it does nothing there (battle-moves.md, Items that act in a turn) | `battle_turn_test` |
-| 896 | the 927 trainers | nothing refused up front, with the trainer's items and its AI under its flags too | `pt_story`'s last lines |
-| 519 | the 530 trainers the story meets | the same | `pt_story` |
-| 114 | the story's 124 places | no trainer, wild Pokémon or script command its zones reach that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md); last counted 2027-01-02 (110 the day before, 108 on 2026-12-23); the 10 left come after the League | `pt_story` |
-| 105 | the story's 124 places | as for 114, without the refusals met only in the zones' scripts; last moved 2026-12-14 (66af9df5), when the first measure was 99, so it is older than the 114 | `pt_story` |
+| 909 | the 927 trainers | nothing refused up front, with the trainer's items and its AI under its flags too | `pt_story`'s last lines |
+| 529 | the 530 trainers the story meets | the same | `pt_story` |
+| 118 | the story's 124 places | no trainer, wild Pokémon or script command its zones reach that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md); last counted 2027-01-02 (114 earlier that day, 110 the day before, 108 on 2026-12-23); the 6 left come after the League: five Frontier buildings and Route 224 | `pt_story` |
+| 105 | the story's 124 places | as for 118, without the refusals met only in the zones' scripts; last moved 2026-12-14 (66af9df5), when the first measure was 99, so it is older than the 118 | `pt_story` |
 
 The AI is counted against a plain target (story-order.md), and a partner's or companion's ability guess, whose targets
 are foes with two abilities, for each of its moves.

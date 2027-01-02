@@ -470,7 +470,7 @@ foreach(module state damage party effects ai turn)
 	target_link_libraries(battle_${module}_test PRIVATE pt_battle pt_fs)
 	add_test(NAME battle_${module} COMMAND battle_${module}_test)
 endforeach()
-target_sources(battle_effects_test PRIVATE tests/battle_effects_moves_test.cpp tests/battle_effects_ends_test.cpp tests/battle_effects_cures_test.cpp tests/battle_effects_halts_test.cpp tests/battle_effects_kept_test.cpp tests/battle_effects_held_test.cpp tests/battle_effects_walks_test.cpp tests/battle_effects_isles_test.cpp
+target_sources(battle_effects_test PRIVATE tests/battle_effects_moves_test.cpp tests/battle_effects_ends_test.cpp tests/battle_effects_cures_test.cpp tests/battle_effects_halts_test.cpp tests/battle_effects_kept_test.cpp tests/battle_effects_held_test.cpp tests/battle_effects_walks_test.cpp tests/battle_effects_isles_test.cpp tests/battle_effects_guard_test.cpp
 	tests/battle_effects_chances_test.cpp)
 target_sources(battle_turn_test PRIVATE tests/battle_turn_actions_test.cpp tests/battle_turn_record_test.cpp)
 # A double battle against a trainer (docs/re/battle-doubles.md, Double battles).

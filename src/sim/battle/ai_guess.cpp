@@ -75,7 +75,7 @@ constexpr std::array<std::pair<Effect, std::size_t>, 4> kClearBodyDrops{{{Effect
 // The effects whose own part loads an ability at a place that is not measured.
 constexpr std::array kGuessRefused{Effect::OneHitKnockOut, Effect::LockOn};
 // Those whose own part is Wonder Guard's test, past the immune one.
-constexpr std::array kWonderGuardPart{Effect::Bide, Effect::SuperFang, Effect::Punishment, Effect::Psywave,
+constexpr std::array kWonderGuardPart{Effect::Bide, Effect::SuperFang, Effect::Present, Effect::Punishment, Effect::Psywave,
                                       Effect::WeightPower, Effect::Return, Effect::Frustration, Effect::LevelDamage, Effect::Superpower,
                                       Effect::GyroBall, Effect::Recharge, Effect::Flail, Effect::Endeavor,
                                       Effect::HiddenPower, Effect::Counter, Effect::MirrorCoat, Effect::MetalBurst};

@@ -342,20 +342,18 @@ void choices() {
 	s.battlers[1].moves = {kFakeOut, kSafeguard, 33, 0};
 	s.battlers[1].pp = {10, 25, 35, 0};
 	PT_CHECK(chooseEnemy(s, recoil).has_value());
-	// Growth, Harden, Agility and Swords Dance under flag 2 (battle-moves-2.md, Flag 2's raises); Tail Glow stays
-	// refused.
+	// Growth, Harden, Agility and Swords Dance under flag 2 (battle-moves-2.md, Flag 2's raises); Tail Glow
+	// (battle-moves-4.md).
 	constexpr std::uint16_t kGrowth = 74, kHarden = 106, kAgility = 97, kSwordsDance = 14, kTailGlow = 294;
 	recoil.moves[kGrowth] = mv(Effect::RaiseSpAttack, 2, 0, 0, 0);
 	recoil.moves[kHarden] = mv(Effect::RaiseDefence, 2, 0, 0, 0);
 	recoil.moves[kAgility] = mv(Effect::SharplyRaiseSpeed, 2, 0, 0, 0);
 	recoil.moves[kSwordsDance] = mv(Effect::SharplyRaiseAttack, 2, 0, 0, 0);
 	recoil.moves[kTailGlow] = mv(Effect::SharplyRaiseSpAttack, 2, 0, 0, 0);
-	for (const std::uint16_t raise : {kGrowth, kHarden, kAgility, kSwordsDance}) {
+	for (const std::uint16_t raise : {kGrowth, kHarden, kAgility, kSwordsDance, kTailGlow}) {
 		s.battlers[1].moves = {raise, 33, 0, 0};
 		PT_CHECK(chooseEnemy(s, recoil).has_value());
 	}
-	s.battlers[1].moves = {kTailGlow, 33, 0, 0};
-	PT_CHECK(!chooseEnemy(s, recoil).has_value());
 	// Payback under flag 2 (battle-moves.md, Payback), at equal speeds too.
 	constexpr std::uint16_t kPayback = 371;
 	recoil.moves[kPayback] = mv(Effect::Payback, 0, 50, 0, 100);

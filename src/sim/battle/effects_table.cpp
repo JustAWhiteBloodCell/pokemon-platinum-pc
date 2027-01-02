@@ -131,7 +131,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 229> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 231> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::Trick, &kTrickFamily},  // battle-moves-2.md, Trick and Switcheroo
 	{Effect::Thief, &kThiefFamily},  // battle-moves-2.md, Thief and Covet
@@ -171,6 +171,7 @@ const std::array<std::pair<Effect, const Family *>, 229> kFamilies{{
 	{Effect::ThunderFang, &kDamageFamily},
 	{Effect::PoisonFang, &kDamageFamily},
 	{Effect::CrossPoison, &kDamageFamily},
+	{Effect::BlazeKick, &kDamageFamily},
 	{Effect::Trap, &kDamageFamily},
 	{Effect::Whirlpool, &kDamageFamily},  // battle-moves.md, Whirlpool
 	{Effect::WringOut, &kDamageFamily},  // battle-moves.md, Wring Out
@@ -187,6 +188,7 @@ const std::array<std::pair<Effect, const Family *>, 229> kFamilies{{
 	{Effect::LowerSpDefenceChance, &kDamageFamily},
 	{Effect::LowerAccuracyChance, &kDamageFamily},
 	{Effect::MultiHit, &kMultiHitFamily},
+	{Effect::TripleKick, &kMultiHitFamily},
 	{Effect::BeatUp, &kBeatUpFamily},  // battle-moves.md, Beat Up
 	{Effect::DoubleHit, &kMultiHitFamily},
 	{Effect::LevelDamage, &kFixedFamily},

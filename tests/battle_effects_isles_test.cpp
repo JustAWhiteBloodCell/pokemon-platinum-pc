@@ -279,4 +279,5 @@ void islandRules() {
 	changesColour();
 	normalizes();
 	seesThroughTint();
+	guardRules();  // the places past the League
 }

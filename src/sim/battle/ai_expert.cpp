@@ -133,7 +133,7 @@ constexpr std::uint32_t kBeamLowHp = 38;
 // the odds of each draw.
 constexpr int kHealFull = -3, kHealSlower = -8, kHealWorth = 2;
 constexpr std::uint32_t kHealLowHp = 70, kFullPercent = 100;
-constexpr std::uint8_t kHealOnOdds = 30, kHealWorthOdds = 20;
+constexpr std::uint8_t kHealOnOdds = 30, kHealWorthOdds = 20, kHealSnatchOdds = 100;
 constexpr std::uint8_t kHealSeenEffect = 195;
 // Flag 2's Refresh (battle-moves.md, Refresh): the change at a target below half its HP.
 constexpr std::uint32_t kRefreshTargetHp = 50;
@@ -164,6 +164,7 @@ constexpr std::uint16_t kUTurnMove = 369;
 constexpr std::uint32_t kDrainHp = 50;
 constexpr std::uint8_t kDrainOdds = 50;
 constexpr int kDrainLow = -3;
+constexpr std::uint8_t kStallOdds = 60;
 constexpr std::array<std::uint16_t, 2> kStallEffects{14, raw(Effect::Protect)};
 constexpr int kRefreshChange = -1;  // the effect whose seen use skips the middle draw (not read further)
 constexpr int kBeamChange = 2, kBeamLow = -1;
@@ -424,25 +425,22 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	}
 	// Recover, Soft-Boiled and Milk Drink (battle-moves.md, Recover): -3 at full HP; -8 when the target moves
 	// first; else, at 70% or more, a draw that gives -3 and ends at 30 or more; then a draw that ends below 100,
-	// and one that gives +2 at 20 or more. A target seen using an effect-195 move skips the middle draw: refused.
+	// and one that gives +2 at 20 or more. The middle draw is made only at a target seen using Snatch. Roost: the same.
 	// Morning Sun, Synthesis and Moonlight: the same, after -2 in rain, sand or hail (battle-moves.md, Morning Sun).
 	// Swallow: the same, the count not read (battle-moves.md, Stockpile, Spit Up and Swallow).
 	if (m.effect == Effect::MorningSun &&
 	    (c.weather == Weather::Rain || c.weather == Weather::Sand || c.weather == Weather::Hail)) {
 		c.score[s] += kDisfavour;
 	}
-	if (m.effect == Effect::Recover || m.effect == Effect::MorningSun || m.effect == Effect::Swallow) {
+	if (m.effect == Effect::Recover || m.effect == Effect::MorningSun || m.effect == Effect::Swallow || m.effect == Effect::Roost) {
 		const bool snatcher = std::ranges::any_of(c.targetSeen, [&](std::uint16_t id) {
 			return id != 0 && id < c.data.moves.size() && c.data.moves[id].effect == kHealSeenEffect;
 		});
 		if (own == kFullPercent) {
 			c.score[s] += kHealFull;
-		} else if (snatcher) {
-			return fail("battle: trainer AI flag 2 with Recover at a target seen using an effect-195 "
-			            "move is not measured");
 		} else if (!targetFirst(c, 1)) {
 			c.score[s] += kHealSlower;
-		} else if (own < kHealLowHp || !c.chance(s, kHealOnOdds, kHealFull)) {
+		} else if ((own < kHealLowHp || !c.chance(s, kHealOnOdds, kHealFull)) && (!snatcher || c.chance(s, kHealSnatchOdds, 0))) {
 			c.chance(s, kHealWorthOdds, kHealWorth);
 		}
 	}
@@ -538,7 +536,7 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 		}
 	}
 	// Toxic and Leech Seed: with a damaging move of its own, a draw for -3 at its own HP at half or less and another
-	// at the target's. Knowing a stalling move, a draw for +2 (refused).
+	// at the target's. Then, knowing a stalling move, a draw for +2.
 	if (m.effect == Effect::Toxic || m.effect == Effect::LeechSeed) {
 		const bool damaging = std::ranges::any_of(self.moves, [&](std::uint16_t id) {
 			return id != 0 && id < c.data.moves.size() && aiDamaging(c.data.moves[id]);
@@ -555,7 +553,7 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 			    return id != 0 && id < c.data.moves.size() &&
 			           std::ranges::find(kStallEffects, c.data.moves[id].effect) != kStallEffects.end();
 		    })) {
-			return fail("battle: trainer AI flag 2 with Toxic or Leech Seed beside a stalling move is not measured");
+			c.chance(s, kStallOdds, kFavour);
 		}
 	}
 	if (auto r = scoreExpertTurns(c, s, m); !r) {

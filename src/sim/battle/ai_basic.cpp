@@ -42,6 +42,8 @@ const auto kUselessWhen = std::to_array<Useless>({
 	// Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::HiddenPower, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
+	{Effect::SuperFang, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
+	{Effect::Present, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::Encore, [](const Scoring &c, const Move &) { return c.targetEncored; }, score::kEncored},
 	{Effect::Disable, [](const Scoring &c, const Move &) { return c.targetDisabled; }, score::kDisabled},
 	// Helping Hand with no partner standing (battle-moves.md, Helping Hand; `guess`).

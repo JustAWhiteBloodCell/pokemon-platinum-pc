@@ -173,6 +173,8 @@ enum class Effect : std::uint16_t {
 	PoisonFang = 202,  // a damaging hit with a chance to poison badly
 	TriAttack = 36,     // a damaging hit with a chance to burn, freeze or paralyse, picked by a draw
 	CrossPoison = 209,  // Cross Poison, Poison Tail: a critical hit one stage likelier and a chance to poison
+	BlazeKick = 200,    // the same with a burn
+	TripleKick = 104,   // three strikes, each with its own accuracy draw and 10 more power than the last
 	Bounce = 263,      // a turn in the air, then a hit with a chance to paralyse
 	Dig = 256,         // a turn underground, then a hit
 	UTurn = 228,       // a hit, then the user goes back for a member of its side

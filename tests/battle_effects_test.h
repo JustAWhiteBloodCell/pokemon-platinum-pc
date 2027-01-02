@@ -75,4 +75,5 @@ void keptOffAndKindled();
 void heldItems();
 void walkRules();
 void islandRules();
+void guardRules();  // battle_effects_guard_test.cpp
 void outcomesKept();

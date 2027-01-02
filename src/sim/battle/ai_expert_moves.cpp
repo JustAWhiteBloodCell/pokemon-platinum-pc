@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <span>
 
 namespace pt::sim::battle {
 namespace {
@@ -14,7 +15,7 @@ namespace {
 // using a move with a high critical-hit chance; else one draw, +1 below 64. Each path ends the block.
 constexpr std::uint32_t kChantLowHp = 70;
 constexpr std::uint8_t kChantOdds = 64;
-constexpr std::array<std::uint16_t, 3> kHighCriticalEffects{raw(Effect::HighCritical), 200,  // 200: Blaze Kick's
+constexpr std::array<std::uint16_t, 3> kHighCriticalEffects{raw(Effect::HighCritical), raw(Effect::BlazeKick),
                                                             raw(Effect::CrossPoison)};
 void scoreLuckyChant(Scoring &c, std::size_t s) {
 	const bool seenCritical = std::ranges::any_of(c.targetSeen, [&](std::uint16_t id) {
@@ -318,6 +319,90 @@ void scoreHealBlock(Scoring &c, std::size_t s) {
 
 constexpr int kTrickIdle = 3;
 
+// battle-moves-4.md, What the trainers past the League choose.
+// Destiny Bond: -1; then with the AI first a draw for a rise at each of three shares of its own HP.
+struct BondStep {
+	std::uint32_t hp;
+	std::uint8_t odds;
+	int change;
+};
+constexpr std::array<BondStep, 3> kBondSteps{{{70, 128, 1}, {50, 128, 1}, {30, 100, 2}}};
+void scoreDestinyBond(Scoring &c, std::size_t s) {
+	c.score[s] -= 1;
+	if (targetFirst(c, 1)) {
+		return;
+	}
+	for (const BondStep &step : kBondSteps) {
+		if (hpPercent(c.self) > step.hp) {
+			return;
+		}
+		c.chance(s, step.odds, step.change);
+	}
+}
+
+// Encore: with the AI first, a draw for +3 at a target whose last move is worth holding it to, else -2; a target under
+// Disable has the draw in any order.
+constexpr std::uint8_t kEncoreOdds = 30;
+constexpr int kEncoreFavour = 3, kEncoreIdle = -2;
+constexpr std::array<std::uint16_t, 81> kEncoreWorth{
+	8,   10,  11,  12,  13,  25,  28,  30,  33,  35,  37,  40,  49,  50,  54,  66,  67,  84,  85,  90,  93,
+	94,  102, 106, 107, 111, 113, 114, 115, 116, 118, 120, 124, 136, 137, 142, 143, 148, 158, 160, 161, 162,
+	164, 165, 167, 172, 174, 177, 178, 181, 184, 188, 191, 192, 193, 194, 199, 201, 210, 212, 213, 215, 216,
+	220, 222, 223, 225, 226, 233, 234, 236, 238, 239, 240, 243, 244, 247, 250, 251, 252, 259};
+void scoreEncore(Scoring &c, std::size_t s) {
+	const bool worth = !c.targetDisabled && !targetFirst(c, 1) && c.targetLast < c.data.moves.size() &&
+	                   std::ranges::contains(kEncoreWorth, c.data.moves[c.targetLast].effect);
+	if (c.targetDisabled || worth) {
+		c.chance(s, kEncoreOdds, kEncoreFavour);
+	} else {
+		c.score[s] += kEncoreIdle;
+	}
+}
+
+// Magnet Rise: at half its HP or more, +1 at a target that uses or is of Ground, else a draw for it.
+constexpr std::uint32_t kRiseHp = 50;
+constexpr std::uint8_t kRiseOdds = 128;
+constexpr std::array<std::uint16_t, 3> kGroundMoves{89, 90, 414};  // Earthquake, Fissure, Earth Power
+void scoreMagnetRise(Scoring &c, std::size_t s) {
+	if (hpPercent(c.self) < kRiseHp) {
+		return;
+	}
+	const bool seen = std::ranges::any_of(c.targetSeen, [](std::uint16_t id) { return std::ranges::contains(kGroundMoves, id); });
+	c.score[s] += seen ? 1 : 0;
+	if (std::ranges::contains(c.target.types, raw(Type::Ground))) {
+		c.score[s] += 1;
+	} else {
+		c.chance(s, kRiseOdds, 1);
+	}
+}
+
+// Eruption and Water Spout: -1 at a target they hurt half or less, and at one with little HP by who moves first.
+constexpr std::uint32_t kSpoutSlowHp = 70, kSpoutFastHp = 50;
+void scoreSpout(Scoring &c, std::size_t s, const Move &m) {
+	if (boostedScore(c, m) <= kHalfScore || hpPercent(c.target) <= (targetFirst(c, 1) ? kSpoutSlowHp : kSpoutFastHp)) {
+		c.score[s] -= 1;
+	}
+}
+
+// Haze: a draw for -3 when it would undo much for the AI, then one for +3 when it would undo much against it, else for -1.
+constexpr std::uint8_t kHazeHigh = 9, kHazeLow = 3, kHazeOdds = 50;
+constexpr int kHazeSwing = 3;
+void scoreHaze(Scoring &c, std::size_t s) {
+	const auto any = [](const Battler &b, auto test) { return std::ranges::any_of(std::span(b.stages).subspan(Attack), test); };
+	const auto high = [](std::uint8_t k) { return k >= kHazeHigh; };
+	const auto low = [](std::uint8_t k) { return k <= kHazeLow; };
+	if (any(c.self, high) || any(c.target, low)) {
+		c.chance(s, kHazeOdds, -kHazeSwing);
+	}
+	if (any(c.self, low) || any(c.target, high)) {
+		c.chance(s, kHazeOdds, kHazeSwing);
+	} else {
+		c.chance(s, kHazeOdds, -1);
+	}
+}
+
+constexpr int kThiefIdle = -2;
+
 }  // namespace
 
 Result<void> scoreMoveBlocks(Scoring &c, std::size_t s, const Move &m) {
@@ -372,6 +457,24 @@ Result<void> scoreMoveBlocks(Scoring &c, std::size_t s, const Move &m) {
 	}
 	if (m.effect == Effect::PsychoShift) {
 		scorePsychoShift(c, s);
+	}
+	if (m.effect == Effect::DestinyBond) {
+		scoreDestinyBond(c, s);
+	}
+	if (m.effect == Effect::Encore) {
+		scoreEncore(c, s);
+	}
+	if (m.effect == Effect::MagnetRise) {
+		scoreMagnetRise(c, s);
+	}
+	if (m.effect == Effect::Spout) {
+		scoreSpout(c, s, m);
+	}
+	if (m.effect == Effect::Haze) {
+		scoreHaze(c, s);
+	}
+	if (m.effect == Effect::Thief) {
+		c.score[s] += kThiefIdle;
 	}
 	if (m.effect == Effect::WorrySeed) {
 		return scoreWorrySeed(c, s);

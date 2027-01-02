@@ -165,7 +165,7 @@ Result<void> underGravity(const BattleState &state, std::uint8_t who, std::uint1
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		any = any || (b != who && aloft(b));
 	}
-	const bool strikes = m.effect == Effect::DoubleHit || m.effect == Effect::MultiHit;
+	const bool strikes = m.effect == Effect::DoubleHit || m.effect == Effect::MultiHit || m.effect == Effect::TripleKick;
 	if (m.type == Type::Ground && strikes && any) {
 		return fail("battle: a Ground move of several strikes at a battler Gravity brings down is not measured");
 	}

@@ -41,6 +41,7 @@ import battle_cases_moves  # noqa: E402
 import battle_cases_abilities  # noqa: E402
 import battle_cases_ai  # noqa: E402
 import battle_cases_acts  # noqa: E402
+import battle_cases_guard  # noqa: E402
 import battle_cases_hazards  # noqa: E402
 import battle_cases_held  # noqa: E402
 import battle_cases_isles  # noqa: E402
@@ -56,7 +57,7 @@ import battle_cases_taken  # noqa: E402
 import battle_cases_turns  # noqa: E402
 
 CASES: dict[str, Case] = {}
-for table in (battle_cases_acts, battle_cases_moves, battle_cases_abilities, battle_cases_ai, battle_cases_barred, battle_cases_hazards, battle_cases_held, battle_cases_holds, battle_cases_immune, battle_cases_isles, battle_cases_late, battle_cases_loud, battle_cases_stark, battle_cases_taken, battle_cases_turns, battle_cases_walks,
+for table in (battle_cases_acts, battle_cases_moves, battle_cases_abilities, battle_cases_ai, battle_cases_barred, battle_cases_guard, battle_cases_hazards, battle_cases_held, battle_cases_holds, battle_cases_immune, battle_cases_isles, battle_cases_late, battle_cases_loud, battle_cases_stark, battle_cases_taken, battle_cases_turns, battle_cases_walks,
               battle_cases_walls):
 	if twice := CASES.keys() & table.CASES.keys():
 		sys.exit(f"battle_turns: a case name in two tables: {sorted(twice)}")

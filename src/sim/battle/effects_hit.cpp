@@ -86,7 +86,7 @@ bool sureInWeather(const BattleState &s, const Move &m) {
 }
 
 // The accuracy draw; a target hidden away, a protection, then Soundproof, makes the move miss after it.
-Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m) {
+Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m, bool again) {
 	BattleState &s = c.state;
 	const std::uint8_t who = c.who;
 	const auto draw = static_cast<std::uint16_t>(s.rng.next());
@@ -103,7 +103,7 @@ Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m) {
 		aimed.accuracy = kThunderSunAccuracy;
 	}
 	Result<bool> hit = true;
-	if (!unguarded(c, target)) {
+	if (again || !unguarded(c, target)) {
 		Holds holds = holdsOf(s.battlers[who], s.battlers[target], c.data.holds);
 		if (holds.user.effect == HoldEffect::ZoomLens && c.turn.pending[target] != 0) {
 			holds.user = {};  // it helps only once the target has moved
@@ -132,6 +132,7 @@ Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m) {
 // the target's side ignores (battle.md, Critical hits; battle-moves-2.md, Focus Energy; Slash; Lucky Chant). A
 // move of effect 43 adds its stage again at each target after the first (`reached`). Super Luck adds
 // one; Battle Armor and Shell Armor on the target stop the hit after its draw, and Mold Breaker reads past them.
+constexpr std::array kLikelier{Effect::CrossPoison, Effect::BlazeKick, Effect::SkyAttack};
 Result<bool> criticalHit(BattleState &s, std::uint8_t who, std::uint8_t target, const Move &move, const Data &data,
                          std::uint8_t reached) {
 	const auto by = static_cast<Ability>(s.battlers[who].ability), at = static_cast<Ability>(s.battlers[target].ability);
@@ -139,7 +140,7 @@ Result<bool> criticalHit(BattleState &s, std::uint8_t who, std::uint8_t target, 
 	const bool focused = (s.battlers[who].condition & kFocused) != 0;
 	const std::size_t stage = (focused ? kFocusedCriticalStages : 0u) + (by == Ability::SuperLuck ? kLuckyCriticalStages : 0u) +
 	                          (move.effect == Effect::HighCritical ? kHighCriticalStages * (reached + 1u) : 0u) +
-	                          (move.effect == Effect::CrossPoison || move.effect == Effect::SkyAttack ? kHighCriticalStages : 0u) +
+	                          (std::ranges::contains(kLikelier, static_cast<Effect>(move.effect)) ? kHighCriticalStages : 0u) +
 	                          heldCriticalStages(heldBy(s.battlers[who], data.holds), s.battlers[who].species);
 	const std::uint32_t odds = kCriticalOdds[std::min(stage, kCriticalOdds.size() - 1)];
 	return s.rng.next() % odds == 0 && s.chant[target % 2] == 0 && !armoured;
@@ -269,7 +270,7 @@ bool guarded(const BattleState &s, std::uint8_t target) {
 constexpr std::array kStatusChances{Effect::ParalysisChance, Effect::ConfusionChance, Effect::PoisonChance,
                                     Effect::BurnChance,      Effect::BurnAndThaw,     Effect::FreezeChance,
                                     Effect::IceFang,         Effect::FireFang,        Effect::ThunderFang,
-                                    Effect::PoisonFang,      Effect::CrossPoison,     Effect::FlareBlitz};
+                                    Effect::PoisonFang,      Effect::CrossPoison,     Effect::FlareBlitz, Effect::BlazeKick};
 
 Result<void> drainAfter(Context &c, std::uint8_t target, Action &a) {
 	Battler &self = c.state.battlers[c.who];
@@ -445,7 +446,7 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 	} else if (e == Effect::ConfusionChance) {
 		r = take(chanceToConfuse(s.rng, self, foe, m), a.confusedTarget);
 	} else if (e == Effect::PoisonChance || e == Effect::BurnChance || e == Effect::BurnAndThaw ||
-	           e == Effect::FireFang || e == Effect::PoisonFang || e == Effect::CrossPoison || e == Effect::FlareBlitz) {
+	           e == Effect::FireFang || e == Effect::PoisonFang || e == Effect::CrossPoison || e == Effect::BlazeKick || e == Effect::FlareBlitz) {
 		Lcg peek = s.rng;
 		if ((foe.status & kFreezeBit) != 0 && chancePasses(peek, self, m)) {
 			return fail("battle: a burn chance passed on a frozen target is not measured: which comes first, the burn "

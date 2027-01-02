@@ -45,7 +45,7 @@ bool foresees(const Move &m) {
 // The trainer AI's damaging moves: a multi-hit move counts as one strike, and level damage as the level (battle.md,
 // The enemy's choice: multi-hit and level damage).
 bool aiDamaging(const Move &m) {
-	return damaging(m) || (foresees(m) && m.power > 0) || m.effect == Effect::Feint || ((m.effect == Effect::MultiHit || m.effect == Effect::DoubleHit) && m.kind != MoveKind::Status && m.power > 1) || m.effect == Effect::LevelDamage ||
+	return damaging(m) || (foresees(m) && m.power > 0) || m.effect == Effect::Feint || ((m.effect == Effect::MultiHit || m.effect == Effect::DoubleHit || m.effect == Effect::TripleKick) && m.kind != MoveKind::Status && m.power > 1) || m.effect == Effect::LevelDamage ||
 	       m.effect == Effect::SonicBoom || m.effect == Effect::DragonRage || m.effect == Effect::Counter ||
 	       m.effect == Effect::MirrorCoat || m.effect == Effect::MetalBurst || m.effect == Effect::Psywave;
 }
@@ -104,7 +104,7 @@ constexpr std::array kUnestimated{Effect::SuckerPunch, Effect::Recharge, Effect:
                                   Effect::RazorWind, Effect::SkullBash, Effect::SkyAttack,
                                   Effect::Counter, Effect::MirrorCoat, Effect::Punishment, Effect::HeadSmash,
                                   Effect::OneHitKnockOut, Effect::MetalBurst, Effect::DreamEater,
-                                  Effect::Superpower};
+                                  Effect::Superpower, Effect::Spout};
 bool unestimated(const Move &m) {
 	return std::ranges::find(kUnestimated, static_cast<Effect>(m.effect)) != kUnestimated.end();
 }

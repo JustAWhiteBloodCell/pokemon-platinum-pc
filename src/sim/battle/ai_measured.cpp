@@ -33,15 +33,12 @@ std::uint32_t aiSpeed(const Battler &b, bool wind) {
 
 // The effects the AI is measured with only under flags 0, 1, 5 and 7 (battle.md: Lucky Chant; Lock-On; Brave Bird;
 // Double Hit; Magnet Rise; Gyro Ball; battle-moves.md, Flail and Reversal).
-constexpr std::array kChantFlagsOnly{Effect::LockOn,
-                                     Effect::Haze,
-                                     Effect::MagnetRise, Effect::VitalThrow};
+constexpr std::array kChantFlagsOnly{Effect::LockOn, Effect::VitalThrow};
 // The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
 // flag 3 draws for them (battle.md: Minimize; Wake-Up Slap; Feint; battle-moves.md, Rest; Attract; Destiny Bond).
-constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond,
-                                     Effect::Roost, Effect::Acupressure,
-                                     Effect::Charge, Effect::Encore,
-                                     Effect::Thief,
+constexpr std::array kBasicFlagsOnly{Effect::Attract,
+                                     Effect::Acupressure,
+                                     Effect::Charge,
                                      Effect::Assist,
                                      Effect::Return,
                                      Effect::KnockOff,
@@ -67,9 +64,21 @@ constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit
 // The one-hit knock-outs are measured under flags 0, 1, 2, 4, 5 and 7 (battle-moves.md, Horn Drill).
 constexpr std::uint32_t kKnockOutFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert) |
                                          aiFlag::mask(aiFlag::Bit::Flag4);
+// Flags 0, 1 and 2.
+constexpr std::uint32_t kAttackExpertFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
+                                             aiFlag::mask(aiFlag::Bit::Expert);
 constexpr std::uint16_t kGuillotine = 12;
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 117> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 125> kMeasuredFlags{{
+	// battle-moves-4.md, What the trainers past the League choose
+	{Effect::DestinyBond, kMagnitudeFlags},
+	{Effect::Encore, kMagnitudeFlags},
+	{Effect::Thief, kMagnitudeFlags},
+	{Effect::Roost, kMagnitudeFlags},
+	{Effect::MagnetRise, kChantExpertFlags},
+	{Effect::Spout, kAttackExpertFlags},
+	{Effect::Present, kAttackExpertFlags},
+	{Effect::SuperFang, kAttackExpertFlags},
 	{Effect::Substitute, kMagnitudeFlags},  // battle-moves-3.md, Substitute
 	{Effect::DreamEater, kMagnitudeFlags},  // battle-moves-2.md, Dream Eater
 	{Effect::HealBell, kMagnitudeFlags},  // battle-doubles.md, Heal Bell: no block under flags 0, 1, 2 and 7
@@ -205,7 +214,7 @@ constexpr std::array kGuardUnmeasured{Effect::PutToSleep, Effect::Paralyse, Effe
                                       Effect::Yawn};
 // The status moves the AI is measured with (battle.md, The enemy's choice).
 constexpr std::array kStatusMeasured{Effect::HealBlock, Effect::Trick, Effect::TeeterDance, Effect::Substitute, Effect::HealBell, Effect::Attract, Effect::DestinyBond, Effect::Confuse, Effect::Swagger, Effect::PutToSleep, Effect::Paralyse,
-                                     Effect::Bide, Effect::SuperFang, Effect::Wish, Effect::LuckyChant, Effect::LockOn, Effect::Teleport,
+                                     Effect::Bide, Effect::SuperFang, Effect::Present, Effect::Wish, Effect::LuckyChant, Effect::LockOn, Effect::Teleport,
                                      Effect::Embargo, Effect::Foresight, Effect::MeanLook, Effect::Haze,
                                      Effect::Imprison, Effect::MiracleEye, Effect::Conversion2,
                                      Effect::MagnetRise, Effect::FocusEnergy, Effect::Poison,
@@ -323,11 +332,6 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	    typeScore(m.type, target.types, data.types, kNeutralScore) == kFourTimesScore) {
 		return fail("battle: the trainer AI with Reversal or Detect at a target 4 times weak to it is not measured");
 	}
-	// The estimate's power for Eruption and Water Spout, and flag 2's block for them, are not walked
-	// (battle-moves.md, Eruption and Water Spout).
-	if (e == Effect::Spout) {
-		return fail("battle: the trainer AI with Eruption or Water Spout is not measured");
-	}
 	// Flag 0 tests the immunity for Horn Drill and Fissure only: Guillotine's at a type it cannot touch is not
 	// measured (battle-moves.md, Horn Drill).
 	if (e == Effect::OneHitKnockOut && id == kGuillotine && untouched(m, target, data.types)) {
@@ -347,14 +351,20 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	if (e == Effect::SonicBoom && id != MoveId::SonicBoom) {
 		return fail(std::format("battle: the trainer AI with move {} of effect 130 is not measured", id));
 	}
-	// The game's AI turns from Destiny Bond while its bond holds, by a rule not yet read (battle-moves.md, Destiny Bond).
-	if (e == Effect::DestinyBond && (self.condition & kDestinyBond) != 0) {
-		return fail("battle: the trainer AI with Destiny Bond while bonded is not measured");
+	// Flag 2's Thief draws at a target whose item the AI has seen and wants; what it has seen is not kept, and a
+	// berry is gone once it shows (battle-moves-4.md, What the trainers past the League choose).
+	constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 9> kWantedHolds{
+		{{1, 1}, {6, 6}, {12, 12}, {19, 35}, {48, 48}, {69, 69}, {71, 71}, {91, 91}, {109, 109}}};
+	const std::uint8_t hold = target.item < data.holds.size() ? data.holds[target.item][0] : std::uint8_t{0};
+	const bool berry = target.item >= kFirstBerry && target.item <= kLastBerry;
+	if (e == Effect::Thief && aiFlag::has(flags, aiFlag::Bit::Expert) && !berry &&
+	    std::ranges::any_of(kWantedHolds, [&](const auto &run) { return hold >= run.first && hold <= run.second; })) {
+		return fail("battle: trainer AI flag 2 with Thief at an item it may have seen is not measured");
 	}
 	if (e == Effect::MultiHit && self.ability == Ability::SkillLink) {
 		return fail("battle: the trainer AI with Skill Link and a multi-hit move is not measured");
 	}
-	if ((e == Effect::MultiHit || e == Effect::DoubleHit || fixedAmount(m)) && target.ability == Ability::WonderGuard) {
+	if ((e == Effect::MultiHit || e == Effect::DoubleHit || e == Effect::TripleKick || fixedAmount(m)) && target.ability == Ability::WonderGuard) {
 		return fail("battle: the trainer AI with a multi-hit or level-damage move at Wonder Guard is not measured");
 	}
 	// Counter and Mirror Coat: flag 0's immunity and Wonder Guard tests (battle-moves.md, Counter and Mirror
@@ -370,13 +380,8 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	if (e == Effect::MetalBurst && (slow(self) || slow(target))) {
 		return fail("battle: the trainer AI with Metal Burst beside hold effect 107 is not measured");
 	}
-	// Super Fang has Bide's flag 0 block and a flag 2 block; its other flags are not read (battle-moves-2.md, Super
-	// Fang).
-	constexpr std::uint32_t kFangFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Expert);
-	if (e == Effect::SuperFang && ((flags & ~kFangFlags) != 0 ||
-	                               untouched(m, target, data.types) || target.ability == Ability::WonderGuard)) {
-		return fail("battle: the trainer AI with Super Fang under flags past 0 and 2, or at a type it cannot touch or "
-		            "Wonder Guard, is not measured");
+	if ((e == Effect::SuperFang || e == Effect::Present) && target.ability == Ability::WonderGuard) {
+		return fail("battle: the trainer AI with Super Fang or Present at Wonder Guard is not measured");
 	}
 	// Punishment: Super Fang's flag 0 block, no estimate under flag 1, a flag 2 block of its own, and flag 5's draw as
 	// for a status move (battle-moves.md, Punishment).
@@ -411,7 +416,7 @@ Result<void> measuredStatMove(const Battler &self, const Battler &target, const 
 	constexpr std::array kExpertRaises{Effect::DefenseCurl, Effect::RaiseAttack, Effect::SharplyRaiseAttack,
 	                                   Effect::RaiseSpAttack, Effect::RaiseDefence, Effect::SharplyRaiseDefence,
 	                                   Effect::SharplyRaiseSpeed, Effect::RaiseEvasion, Effect::Minimize,
-	                                   Effect::DragonDance, Effect::CalmMind, Effect::SharplyRaiseSpDefence,
+	                                   Effect::DragonDance, Effect::CalmMind, Effect::SharplyRaiseSpDefence, Effect::SharplyRaiseSpAttack,
 	                                   Effect::CosmicPower};
 	if (change->self && expert && !std::ranges::any_of(kExpertRaises, [&](Effect x) { return e == x; })) {
 		return fail(std::format("battle: trainer AI flag 2 with a move of effect {} is not measured", e));  // O90

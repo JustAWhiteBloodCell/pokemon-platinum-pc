@@ -226,7 +226,7 @@ bool lowersByChance(const Move &m) {
 constexpr std::array kDamagingEffects{
     Effect::PlainDamage, Effect::PriorityDamage, Effect::ParalysisChance, Effect::ConfusionChance, Effect::Drain,
     Effect::FlinchChance, Effect::Recoil,       Effect::RecoilThird, Effect::FlareBlitz, Effect::HeadSmash, Effect::Surf,     Effect::LowerOwnDefences, Effect::Superpower, Effect::Facade, Effect::HammerArm, Effect::NeverMiss,
-    Effect::VitalThrow, Effect::FireFang, Effect::ThunderFang, Effect::PoisonFang, Effect::CrossPoison, Effect::TriAttack, Effect::OneHitKnockOut,
+    Effect::VitalThrow, Effect::FireFang, Effect::ThunderFang, Effect::PoisonFang, Effect::CrossPoison, Effect::BlazeKick, Effect::TriAttack, Effect::OneHitKnockOut,
     Effect::PoisonChance, Effect::BurnChance,   Effect::BurnAndThaw,     Effect::Stomp,           Effect::Trap,
     Effect::Twister,      Effect::IceFang,        Effect::CrashOnMiss,     Effect::Pursuit,         Effect::GyroBall,
     Effect::FakeOut,      Effect::RaiseAllChance, Effect::WakeUpSlap,   Effect::WeightPower, Effect::RaiseAttackChance, Effect::HighCritical,

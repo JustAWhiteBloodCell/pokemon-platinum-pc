@@ -25,7 +25,8 @@ struct Raise {
 	std::uint8_t middleOdds;
 };
 constexpr std::array kRaises{Raise{Effect::RaiseAttack, Attack, 40}, Raise{Effect::SharplyRaiseAttack, Attack, 40},
-                             Raise{Effect::RaiseSpAttack, SpAttack, 70}};
+                             Raise{Effect::RaiseSpAttack, SpAttack, 70},
+                             Raise{Effect::SharplyRaiseSpAttack, SpAttack, 70}};
 constexpr std::uint8_t kRaiseHighStage = 9, kRaiseHighOdds = 100, kRaiseFullOdds = 128;
 constexpr int kRaiseHigh = -1, kRaiseFull = 2, kRaiseLow = -2;
 constexpr std::uint32_t kRaiseFullHp = 100, kRaiseHealthyHp = 70, kRaiseWeakHp = 40;
@@ -444,7 +445,7 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 			c.chance(s, kDanceLowOdds, -1);
 		}
 	}
-	if (m.effect == Effect::CrossPoison) {
+	if (m.effect == Effect::CrossPoison || m.effect == Effect::BlazeKick) {
 		const std::uint32_t effect = typeScore(m.type, target.types, c.data.types, kNeutralScore);
 		if (effect >= kDoubleScore) {
 			c.chance(s, kCrossOdds, 1);
