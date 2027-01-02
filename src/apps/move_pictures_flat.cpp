@@ -195,6 +195,15 @@ std::vector<FlatShown> roots(const FlatAim &aim, std::int32_t pass) {
 	return out;
 }
 
+// Fake Out: two hands over the target come to light, clap as their sequence has it, and go.
+constexpr std::int32_t kClapFades = 47, kClapOver = 55;
+std::vector<FlatShown> claps(const FlatAim &aim, std::int32_t pass) {
+	constexpr std::int32_t kStep = 2;
+	const std::int32_t gone = std::max(pass - kClapFades + 1, 0);
+	const std::int32_t own = std::min(kStep * pass, kFullLight) - kStep * gone;
+	return {{.time = 2 * std::max(pass - 1, 0), .at = aim.target, .light = light(own, kFullLight - own)}};
+}
+
 // The user grows half as high again as the eyes open, and shrinks back; the steps are rounded as task 42's.
 std::uint32_t eyesUser(std::int32_t pass) {
 	constexpr std::int32_t kGrows = 12, kHeld = 1, kHalf = kFullSize / 2, kParts = 4096;
@@ -221,13 +230,14 @@ struct Handler {
 	std::uint8_t (*flash)(std::int32_t) = nullptr;
 	std::uint32_t (*userHeight)(std::int32_t) = nullptr;
 };
-constexpr std::array<Handler, 10> kHandlers{{{FlatKind::Grows, kGrowOver, 60, grows},
+constexpr std::array<Handler, 11> kHandlers{{{FlatKind::Grows, kGrowOver, 60, grows},
 											 {FlatKind::Returns, kReturnOver, 42, returns},
 											 {FlatKind::Eyes, kEyesOver, 45, eyes, nullptr, eyesUser},
 											 {FlatKind::Searches, kSearchOver, 108, searches},
 											 {FlatKind::Aims, kAimOver, 86, aims},
 											 {FlatKind::Swells, kSwellOver, 34, swells},
 											 {FlatKind::Stares, kStareOver, 124, stares, stareFlash},
+											 {FlatKind::Claps, kClapOver, 58, claps},
 											 {FlatKind::Beckons, kBeckonOver, 62, beckons},
 											 {FlatKind::Claws, kClawsOver, 41, claws},
 											 {FlatKind::Roots, kRootsOver, 125, roots}}};

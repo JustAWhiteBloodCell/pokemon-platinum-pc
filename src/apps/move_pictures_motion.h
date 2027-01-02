@@ -20,6 +20,31 @@ struct PathShape {
 };
 [[nodiscard]] EmitterPath emitterPath(const PathShape &shape);
 
+// Flail's user, turned at a pass after the start, of a turn's 65,536; and how far to the right the one it hits is.
+inline constexpr std::int32_t kFlailPasses = 34, kFlailedPasses = 24;
+[[nodiscard]] std::int32_t flailAt(std::int32_t pass);
+[[nodiscard]] std::int32_t flailedAt(std::int32_t pass);
+// How large task 31 makes its user, of 256, its feet where they are.
+inline constexpr std::int32_t kGrownPasses = 42;  // the script waits on after its own size is back
+[[nodiscard]] std::uint32_t grownAt(std::int32_t pass);
+
+// Fake Out's black sides that close over the background, and how white both are, of 16: once all is white, they are gone.
+struct Shutter {
+	std::int32_t dots = 0;	// from each side
+	std::uint8_t white = 0;
+	bool operator==(const Shutter &) const = default;
+};
+inline constexpr std::int32_t kShutterPasses = 29;
+[[nodiscard]] Shutter shutterAt(std::int32_t pass);
+// And its target, of 256 with its feet where they are: tall and thin, and back.
+struct Startle {
+	std::uint32_t wide = 256, high = 256;
+	std::int32_t right = 0;
+	bool operator==(const Startle &) const = default;
+};
+inline constexpr std::int32_t kStartlePasses = 11;
+[[nodiscard]] Startle startleAt(std::int32_t pass);
+
 // How a Pokémon is turned at a pass after the start: `steps` of kTiltStep, clockwise above 0.
 inline constexpr std::int32_t kTiltStep = 910;	// of a turn's 65536: 5 degrees
 inline constexpr std::int32_t kTiltPasses = 33;

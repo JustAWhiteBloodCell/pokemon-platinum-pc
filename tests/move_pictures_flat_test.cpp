@@ -64,6 +64,14 @@ void sizes() {
 	PT_CHECK(at(FlatKind::Swells, kFoes, 0) == (Dots{40, 104}) && at(FlatKind::Swells, kFoes, 13) == (Dots{88, 96}) && one(FlatKind::Swells, kFoes, 10).size == 0);
 }
 
+// Fake Out's hands: their light; the sequence has the clap.
+void claps() {
+	PT_CHECK(one(FlatKind::Claps, kPlayers, 1).light == (FlatLight{2, 14}) && one(FlatKind::Claps, kPlayers, 8).light == (FlatLight{16, 0}));
+	PT_CHECK(at(FlatKind::Claps, kPlayers, 15) == (Dots{192, 48}) && one(FlatKind::Claps, kPlayers, 16).time == 30);
+	PT_CHECK(one(FlatKind::Claps, kFoes, 47).light == (FlatLight{14, 2}) && one(FlatKind::Claps, kFoes, 54).light == (FlatLight{0, 16}));
+	PT_CHECK(at(FlatKind::Claps, kFoes, 20) == (Dots{64, 112}));
+}
+
 void wags() {
 	PT_CHECK(at(FlatKind::Grows, kPlayers, 0) == (Dots{94, 121}) && at(FlatKind::Grows, kPlayers, 3) == (Dots{98, 117}) && at(FlatKind::Grows, kPlayers, 7) == (Dots{104, 112}));
 	PT_CHECK(at(FlatKind::Grows, kFoes, 0) == (Dots{161, 57}) && at(FlatKind::Grows, kFoes, 9) == (Dots{154, 46}) && at(FlatKind::Grows, kFoes, 12) == (Dots{162, 43}));
@@ -142,6 +150,7 @@ int main() {
 	walks();
 	sizes();
 	wags();
+	claps();
 	several();
 	sequences();
 	plays();

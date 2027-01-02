@@ -13,21 +13,24 @@ using Vector = ParticlePlay::Vector;
 
 // The commands played here (move-animations.md, Commands; move-pictures.md, What a script draws).
 enum Command : std::uint32_t {
-	kWait = 0, kTaskWait = 1, kEnd = 4, kTask = 45, kEmitter = 46, kKeptEmitter = 47, kParticleWait = 50, kLoad = 51, kFree = 53, kBlock = 55, kDepth = 62, kShowFlat = 78, kFreeFlat = 80,
+	kWait = 0, kTaskWait = 1, kEnd = 4, kTask = 45, kEmitter = 46, kKeptEmitter = 47, kEmitterOfUser = 48, kParticleWait = 50,
+	kLoad = 51, kFree = 53, kBlock = 55, kDepth = 62, kShowFlat = 78, kFreeFlat = 80,
 	kShowDouble = 81, kMakeDouble = 82, kFreeDouble = 83,
 	kSetWord = 12, kShowBackground = 16, kLeaveBackground = 18, kSwapWait = 19, kBackgroundWait = 20, kClearWords = 67,
 	kPlay = 5, kPlayPanned = 22, kPlaySwept = 24, kPlayAgain = 25, kPlayLater = 26, kCry = 65, kCryWait = 66,
 };
+constexpr std::array<std::uint32_t, 3> kEmitters{kEmitter, kKeptEmitter, kEmitterOfUser};
 constexpr std::array<std::uint32_t, 4> kHolding{kTaskWait, kSwapWait, kBackgroundWait, kParticleWait};
 // Played by the sounds' reader, or with nothing to see: the opening's copies of the Pokémon among them.
-constexpr std::array<std::uint32_t, 27> kPassed{2, 3, 5, 10, 11, 13, 15, 22, 24, 25, 26, 44, 56, 57, 58, 59, 60, 64, 71, kShowDouble, kMakeDouble, kFreeDouble,
+constexpr std::array<std::uint32_t, 28> kPassed{2, 3, 5, 10, 11, 13, 15, 22, 24, 25, 26, 44, 56, 57, 58, 59, 60, 64, 71, 72, kShowDouble, kMakeDouble, kFreeDouble,
 												73, 74, 75, 76, 77};  // the last five load what a 78 names again
-constexpr std::array<std::uint32_t, 20> kPlayed{kSetWord, kClearWords, kShowBackground, kLeaveBackground, kSwapWait, kBackgroundWait, kWait,
-												kTaskWait, kEnd, kTask, kEmitter, kKeptEmitter,
+constexpr std::array<std::uint32_t, 21> kPlayed{kSetWord, kClearWords, kShowBackground, kLeaveBackground, kSwapWait, kBackgroundWait, kWait,
+												kTaskWait, kEnd, kTask, kEmitter, kKeptEmitter, kEmitterOfUser,
 												kParticleWait, kLoad, kFree, kDepth, kCry, kCryWait, kShowFlat, kFreeFlat};
 
 enum TaskKind : std::int32_t {
-	kAfterImages = 8, kSwells = 11, kFadesAway = 23, kQuake = 24, kTilt = 25, kBackground = 33, kTint = 34, kShake = 36, kHide = 40, kStretch = 42, kPush = 52, kSlide = 57, kRing = 60,
+	kSpreads = 7, kAfterImages = 8, kSwells = 11, kFadesAway = 23, kQuake = 24, kTilt = 25, kFlail = 27, kGrowUser = 31, kBackground = 33,
+	kTint = 34, kShake = 36, kHide = 40, kShut = 41, kStretch = 42, kStartle = 43, kBlink = 50, kPush = 52, kSlide = 57, kRing = 60,
 	kLine = 65, kArc = 66, kShakeGround = 68, kWave = 76, kShine = 83, kOpening = 78,
 };
 // How many words each has at least, and which of them are calculated with.
@@ -42,7 +45,13 @@ constexpr std::array<std::size_t, 1> kWaveNumbers{2};
 constexpr std::array<std::size_t, 3> kShortTintNumbers{3, 4, 6};	 // without a hold
 constexpr std::array<std::size_t, 4> kTintNumbers{3, 4, 6, 7}, kShakeNumbers{2, 3, 4, 5}, kPathNumbers{3, 4, 6, 7};
 // The first of a kind that is no longer than the command is taken.
-constexpr std::array<KnownTask, 20> kTasks{{{kQuake, 2, {}},
+constexpr std::array<KnownTask, 26> kTasks{{{kQuake, 2, {}},
+										   {kShut, 2, {}},
+										   {kStartle, 2, {}},
+										   {kSpreads, 2, {}},
+										   {kFlail, 2, {}},
+										   {kGrowUser, 2, {}},
+										   {kBlink, 4, {}},
 										   {kAfterImages, 2, {}},
 										   {kSwells, 2, {}},
 										   {kFadesAway, 2, {}},
@@ -70,7 +79,7 @@ constexpr std::int32_t kMostNumber = 1024, kMostOffset = 0x8000;
 bool within(std::int32_t number, std::int32_t most) { return number >= -most && number <= most; }
 
 // Where an emitter stands (46's place).
-enum Place : std::int32_t { kOfFile = 0, kAttacker = 3, kTarget = 4, kByBlock = 17, kAttackersSide = 19, kTargetsSide = 20 };
+enum Place : std::int32_t { kOfFile = 0, kAttacker = 3, kTarget = 4, kByBlock = 17, kOfFilesUser = 18, kAttackersSide = 19, kTargetsSide = 20 };
 constexpr std::size_t kPlaceBlock = 7, kOffsetBlock = 5;  // with their counts
 
 // The HP boxes go this many frames after the first command, the lead's among them, and are back this many after the end.
@@ -122,6 +131,9 @@ FlatFiles flatFiles(std::span<const std::int32_t> o) {
 // 62 SLOT 0: the moves give no other word.
 bool knownDepth(const Step &step) { return step.operands.size() == 2 && step.operands[1] == 0; }
 
+// 27 with more than a 0: the target goes to the side and back, as Flail alone has it.
+constexpr std::array<std::int32_t, 7> kFlailsHit{kFlail, 5, 1, 2, 0, 0, 5};
+
 // 42's words: who, 100, the width's share, 100, the height's share, 100, times | hold << 16, passes out | back << 16.
 constexpr std::uint32_t kFixedBattlers = 0x800;	 // in a task's WHO
 constexpr std::int32_t kWholeShare = 100, kLowHalf = 0xFFFF, kHalfBits = 16;
@@ -165,6 +177,8 @@ bool knownWords(std::span<const std::int32_t> o) {
 	// Across, down, 0 or 1 (the same to see), how many times, 0 for the background.
 	case kShakeGround: return o.size() == 7 && (o[4] == 0 || o[4] == 1) && o[5] >= 1 && o[5] <= kMostNumber && o[6] == 0;
 	case kRing: return o[3] >= 1 && o[3] <= kMostNumber && o[4] >= 1 && o[4] <= kMostNumber;
+	case kFlail: return (o.size() == 3 && o[2] == 0) || std::ranges::equal(o, kFlailsHit);
+	case kBlink: return o[2] >= 1 && o[2] <= kMostNumber && o[3] == 0;
 	case kTilt: return o.size() == 2 || (o.size() == 3 && o[2] == 1);
 	case kLine:
 	case kArc: return knownPath(o);
@@ -262,11 +276,17 @@ constexpr std::size_t kPointBlock = 6;	// with its count: what, 0, and of what t
 enum Point : std::int32_t { kFirst = 1, kFrom = 2, kTo = 3, kShareOfTo = 4 };
 
 // 46 and 47: the file's slot, the number a task calls the emitter by (a plain one's is 0), the emitter and its place.
+// 48's emitters for its user's battler: three for each side.
+std::size_t emitterOfUser(std::uint8_t user) { return (foes(user) ? 3u : 0u) + user / 2u % 2u; }
+constexpr std::size_t kUsersWords = 8;  // 48: the slot, the six, the place
 struct EmitterWords {
 	std::int32_t slot = 0, kept = 0, number = 0, place = 0;
 };
-std::optional<EmitterWords> emitterWords(const Step &step) {
+std::optional<EmitterWords> emitterWords(const Step &step, std::uint8_t user = 0) {
 	const std::vector<std::int32_t> &o = step.operands;
+	if (step.command == kEmitterOfUser) {
+		return o.size() == kUsersWords ? std::optional(EmitterWords{o[0], 0, o[1 + emitterOfUser(user)], o[kUsersWords - 1]}) : std::nullopt;
+	}
 	if (o.size() < (step.command == kKeptEmitter ? 4u : 3u)) {
 		return std::nullopt;
 	}
@@ -282,6 +302,10 @@ bool knownEmitter(std::span<const Step> script, std::size_t at) {
 		return false;
 	}
 	const std::int32_t place = words->place;
+	if (script[at].command == kEmitterOfUser) {
+		const auto slotAndSix = std::span(script[at].operands).first(kUsersWords - 1);
+		return place == kOfFilesUser && std::ranges::all_of(slotAndSix, [](std::int32_t n) { return n >= 0; });
+	}
 	if (place != kByBlock) {
 		return place == kOfFile || place == kAttacker || place == kTarget || place == kAttackersSide || place == kTargetsSide;
 	}
@@ -368,7 +392,7 @@ bool MovePictures::whole(std::span<const Step> script) {
 			return false;
 		}
 		if (!std::ranges::contains(kPlayed, step.command) || (step.command == kShowFlat && !knownFlat(step)) || (step.command == kDepth && !knownDepth(step)) || (step.command == kTask && !knownTask(step)) ||
-			((step.command == kEmitter || step.command == kKeptEmitter) && !knownEmitter(script, n))) {
+			(std::ranges::contains(kEmitters, step.command) && !knownEmitter(script, n))) {
 			return false;
 		}
 	}
@@ -478,7 +502,8 @@ void MovePictures::run() {
 			}
 			break;
 		case kEmitter:
-		case kKeptEmitter: startEmitter(at_); break;
+		case kKeptEmitter:
+		case kEmitterOfUser: startEmitter(at_); break;
 		case kTask: startTask(step.operands); break;
 		case kShowFlat: startFlat(step.operands); break;
 		case kFreeFlat: flat_.stop(); break;
@@ -592,6 +617,16 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 	case kBackground:
 		tasks_.push_back(Fade{.gap = o[3], .from = o[4], .to = o[5], .colour = static_cast<std::uint16_t>(o[6]), .at = o[4]});
 		break;
+	case kFlail: {
+		const bool hit = o.size() > 3;	// the target is, and goes to the side
+		tasks_.push_back(Flailing{.battler = (hit ? use_.target : use_.attacker) % kBattlers, .hit = hit});
+		break;
+	}
+	case kGrowUser: tasks_.push_back(Growing{.battler = use_.attacker % kBattlers}); break;
+	case kShut: tasks_.push_back(Shutting{}); break;
+	case kStartle: tasks_.push_back(Startled{.battler = use_.target % kBattlers}); break;
+	case kBlink: tasks_.push_back(Blinking{.battler = use_.attacker % kBattlers, .times = o[2]}); break;
+	case kSpreads: doubles_.start(DoubleKind::Spreads, use_.attacker); break;
 	case kTilt: {
 		const bool other = o.size() > 2;  // the target
 		tasks_.push_back(Tilting{.battler = (other ? use_.target : use_.attacker) % kBattlers, .side = foes(use_.attacker) ? -1 : 1});
@@ -657,7 +692,7 @@ std::size_t MovePictures::rowOf(std::uint8_t battler) const {
 }
 
 void MovePictures::startEmitter(std::size_t at) {
-	const EmitterWords words = *emitterWords(script_[at]);	// whole() saw it
+	const EmitterWords words = *emitterWords(script_[at], use_.attacker);	// whole() saw it
 	const auto slot = slots_.find(words.slot);
 	if (slot == slots_.end() || words.number < 0) {
 		return;

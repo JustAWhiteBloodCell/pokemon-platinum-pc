@@ -27,7 +27,7 @@ struct FlatArt {
 };
 
 enum class FlatKind : std::uint8_t {
-	Grows = 4, Returns = 6, Eyes = 7, Searches = 8, Aims = 9, Swells = 10, Stares = 11, Beckons = 19, Claws = 22, Roots = 23
+	Grows = 4, Returns = 6, Eyes = 7, Searches = 8, Aims = 9, Swells = 10, Stares = 11, Claps = 18, Beckons = 19, Claws = 22, Roots = 23
 };
 [[nodiscard]] std::optional<FlatKind> flatKindOf(std::int32_t number);	// none: not drawn
 [[nodiscard]] std::int32_t flatPasses(FlatKind kind);					// the script waits for them

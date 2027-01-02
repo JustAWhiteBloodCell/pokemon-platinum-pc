@@ -78,6 +78,34 @@ void layout() {
 	const render::Picture white = apps::battlePicture(flat);
 	PT_CHECK(at(white, 99, 19)[0] == 80 && at(white, 90, 19)[2] == 255 && at(white, 90, 19)[0] == 255);
 	PT_CHECK(apps::flatMiddles(false)[1] == (std::array<std::int32_t, 2>{192, 48}));
+	// Two lights over each other: the top one alone is added to what is under both.
+	apps::BattleArt both = art;
+	both.stage.flats = {{.picture = dots, .at = {100, 20}, .own = 8, .under = 0}, {.picture = dots, .at = {100, 20}, .own = 8, .under = 16}};
+	apps::BattleArt top = art;
+	top.stage.flats = {both.stage.flats[1]};
+	PT_CHECK(apps::battlePicture(both).rgba == apps::battlePicture(top).rgba);
+	// The sides close over the background and not over the Pokémon.
+	apps::BattleArt closing = art;
+	closing.stage.shut = 128;
+	closing.stage.backdrop = {0x7FFF, 8};
+	const render::Picture shut = apps::battlePicture(closing);
+	PT_CHECK(at(shut, 5, 5)[0] == 123 && at(shut, 250, 5)[0] == 123 && at(shut, 5, 5)[2] == 123);
+	closing.stage.shut = 20;
+	const render::Picture ajar = apps::battlePicture(closing);
+	PT_CHECK(at(ajar, 19, 5)[0] == 123 && at(ajar, 236, 5)[1] == 123 && at(ajar, 20, 5)[0] != 123);
+	// A double in grey: as bright as its colour, and no colour.
+	apps::BattleArt grey = art;
+	grey.stage.doubles = {{.battler = 1, .grey = 128}};
+	const render::Picture greyed = apps::battlePicture(grey);
+	const render::Picture plain = apps::battlePicture(art);
+	bool seen = false;
+	for (std::size_t k = 0; k + 3 < plain.rgba.size(); k += 4) {
+		if (greyed.rgba[k] != plain.rgba[k] || greyed.rgba[k + 1] != plain.rgba[k + 1]) {
+			seen = true;
+			PT_CHECK(greyed.rgba[k] == greyed.rgba[k + 1] && greyed.rgba[k] == greyed.rgba[k + 2] && greyed.rgba[k] < 132);
+		}
+	}
+	PT_CHECK(seen);
 	// A cover is seen only where the Pokémon is, and its clear dots show the Pokémon as it is.
 	apps::BattleArt covered = art;
 	covered.stage.cover = apps::StageCover{.battler = 1, .picture = std::make_shared<const formats::Image>(formats::Image{2, 1, {248, 0, 0, 255, 0, 0, 0, 0}}),

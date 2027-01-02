@@ -34,8 +34,9 @@ struct PokemonShown {
 	Tint tint{};
 	bool aboutMiddle = false;  // or its picture's middle, as it goes into a ball
 	std::int32_t right = 0, down = 0;  // dots it is off its place, its shadow with it to the side alone
-	// Clockwise, of a turn's 65536, about a point under it that is `turnAbout` right of its middle; its shadow stays.
-	std::int32_t turn = 0, turnAbout = 0;
+	// Clockwise, of a turn's 65536, about a point `turnAbout` right of its frame's middle and `turnLower` under it; its
+	// shadow stays.
+	std::int32_t turn = 0, turnAbout = 0, turnLower = 0;
 };
 // A picture over the Pokémon and under the HP boxes: a trainer, a ball.
 struct StagePicture {
@@ -50,6 +51,7 @@ struct StageDouble {
 	std::int32_t right = 0, down = 0;		 // dots off its place
 	std::uint32_t wide = kFullPokemonSize, high = kFullPokemonSize;	 // about its picture's middle
 	std::uint8_t own = kMixParts, under = 0;  // of kMixParts: its own light and that under it, added
+	std::uint16_t grey = 0;  // not in its colours: how bright a grey of 256, or 0
 };
 
 // A move's flat picture, over its layer and under the HP boxes.
@@ -86,6 +88,7 @@ struct BattleStage {
 	std::uint8_t flash = 0;	 // of kMixParts: how white all under the doubles and the flat pictures is
 	std::optional<StageCover> cover{};	// with the doubles, over what the stage draws
 	Tint backdrop{};  // over the background and the platforms, as a move's animation has it
+	std::int32_t shut = 0;	// dots from each side that are black before the backdrop's tint, under the Pokémon
 	// A move's own background in the place of the battle's and its platforms, round at its edges; may be none.
 	std::shared_ptr<const formats::Image> instead{};
 	std::array<std::int32_t, 2> insteadAt{};  // its dot at the screen's top left

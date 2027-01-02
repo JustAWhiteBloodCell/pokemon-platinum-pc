@@ -15,10 +15,11 @@ struct PokemonDouble {
 	std::array<std::int32_t, 2> at{};		// dots right and down of the Pokémon's place
 	std::uint32_t wide = 256, high = 256;	// of 256, about its picture's middle
 	std::uint8_t own = 16, under = 0;		// sixteenths of its own light and of what it lies over, added
+	std::uint16_t grey = 0;					// a grey as bright as this of 256, or 0: its own colours
 	bool operator==(const PokemonDouble &) const = default;
 };
 
-enum class DoubleKind : std::uint8_t { AfterImages, FadesAway, Swells };
+enum class DoubleKind : std::uint8_t { AfterImages, FadesAway, Swells, Spreads };
 
 struct DoublesShown {
 	std::array<std::int32_t, 2> moved{};  // the Pokémon itself

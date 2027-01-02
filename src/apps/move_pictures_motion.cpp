@@ -41,6 +41,58 @@ EmitterPath emitterPath(const PathShape &shape) {
 	return out;
 }
 
+std::int32_t flailAt(std::int32_t pass) {
+	struct Lean {
+		std::int32_t degrees, passes;  // from one side to the other, and then one held
+	};
+	constexpr std::array<Lean, 4> kLeans{{{20, 3}, {15, 3}, {10, 2}, {5, 2}}};
+	constexpr std::int32_t kTurn = 65536, kDegrees = 360;
+	std::int32_t step = pass;
+	for (const Lean &lean : kLeans) {
+		for (const std::int32_t way : {1, -1}) {
+			if (step >= 1 && step <= lean.passes + 1) {
+				const std::int32_t gone = std::min(step, lean.passes);
+				return way * lean.degrees * kTurn * (2 * gone - lean.passes) / (kDegrees * lean.passes);
+			}
+			step -= lean.passes + 1;
+		}
+	}
+	return 0;
+}
+
+std::int32_t flailedAt(std::int32_t pass) {
+	constexpr std::int32_t kFirst = 2, kHeld = 2, kTimes = 5, kDots = 2;
+	const std::int32_t step = pass - kFirst;
+	return step >= 0 && step < 2 * kHeld * kTimes && step / kHeld % 2 == 0 ? kDots : 0;
+}
+
+std::uint32_t grownAt(std::int32_t pass) {
+	constexpr std::int32_t kOwn = 256, kAPass = 16, kSteps = 8, kHeld = 6;
+	const std::int32_t back = std::max(pass - kSteps - kHeld, 0);
+	return static_cast<std::uint32_t>(kOwn + kAPass * std::clamp(std::min(pass, kSteps) - back, 0, kSteps));
+}
+
+Shutter shutterAt(std::int32_t pass) {
+	constexpr std::int32_t kBefore = 10, kAPass = 16, kHalf = 128, kWhite = 16, kWhiter = 2, kOpens = 21;	// passes, dots
+	const std::int32_t closes = kAPass * std::max(pass - kBefore, 0);
+	const std::int32_t white = std::clamp(kWhiter * (pass - kBefore - 1), 0, kWhite) - kWhiter * std::max(pass - kOpens, 0);
+	return {closes > kHalf ? 0 : closes, static_cast<std::uint8_t>(std::max(white, 0))};
+}
+
+Startle startleAt(std::int32_t pass) {
+	constexpr std::int32_t kOwn = 256, kOut = 4, kHeld = 1, kBack = 3, kThin = 30, kTall = 200, kWhole = 100;  // passes; hundredths
+	constexpr std::array<std::int32_t, 4> kSways{2, 0, -2, 0};
+	const std::int32_t step = pass - 2;	 // the first two show nothing
+	if (step < 1 || step > kOut + kHeld + kBack) {
+		return {};
+	}
+	const std::int32_t out = std::min(step, kOut), back = std::max(step - kOut - kHeld, 0);
+	const auto of = [&](std::int32_t share) { return kOwn * share * (out * kBack - back * kOut) / (kWhole * kOut * kBack); };
+	const auto thinner = (kOwn * kThin * (out * kBack - back * kOut) + kWhole * kOut * kBack - 1) / (kWhole * kOut * kBack);	// rounded up
+	const std::int32_t right = kSways[static_cast<std::size_t>(step - 1) % kSways.size()];
+	return {static_cast<std::uint32_t>(kOwn - thinner), static_cast<std::uint32_t>(kOwn + of(kTall)), right};
+}
+
 Tilt tiltAt(std::int32_t pass) {
 	constexpr std::int32_t kFirst = 3, kHalf = 8, kTimes = 2;  // passes to one side and back
 	constexpr std::array<std::int32_t, kHalf> kSteps{1, 2, 3, 3, 2, 1, 0, 0};

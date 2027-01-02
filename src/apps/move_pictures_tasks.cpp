@@ -13,12 +13,51 @@ constexpr std::int32_t kPeakPasses = 2;	 // a tint keeps its strongest this long
 }  // namespace
 
 bool MovePictures::pass(Tilting &t) {
-	constexpr std::int32_t kAbout = 16;	 // dots from its middle, away from the side it leans to
+	constexpr std::int32_t kAbout = 16, kLower = 51;  // dots from its middle, away from the side it leans to, and down
 	const Tilt now = tiltAt(++t.done);
 	const std::int32_t steps = now.steps * t.side;
-	turned_[t.battler] = {steps * kTiltStep, steps == 0 ? 0 : steps > 0 ? -kAbout : kAbout};
+	turned_[t.battler] = {steps * kTiltStep, steps == 0 ? 0 : steps > 0 ? -kAbout : kAbout, steps == 0 ? 0 : kLower};
 	tilted_[t.battler] = now.down;
 	return t.done > kTiltPasses;
+}
+
+bool MovePictures::pass(Flailing &t) {
+	++t.done;
+	if (t.hit) {
+		shaken_[t.battler] = {flailedAt(t.done), 0};
+		return t.done >= kFlailedPasses;
+	}
+	constexpr std::int32_t kLower = 100;  // dots under its middle
+	const std::int32_t angle = flailAt(t.done);	 // a foe the same way
+	turned_[t.battler] = {angle, 0, angle == 0 ? 0 : kLower};
+	return t.done >= kFlailPasses;
+}
+
+bool MovePictures::pass(Growing &t) {
+	const std::uint32_t size = grownAt(++t.done);
+	stretched_[t.battler] = {size, size};
+	return t.done >= kGrownPasses;
+}
+
+bool MovePictures::pass(Shutting &t) {
+	constexpr std::uint16_t kWhite = 0x7FFF;
+	const Shutter now = shutterAt(++t.done);
+	shut_ = now.dots;
+	backdrop_ = {kWhite, now.white};
+	return t.done >= kShutterPasses;
+}
+
+bool MovePictures::pass(Startled &t) {
+	const Startle now = startleAt(++t.done);
+	stretched_[t.battler] = {now.wide, now.high};
+	shaken_[t.battler] = {now.right, 0};
+	return t.done >= kStartlePasses;
+}
+
+bool MovePictures::pass(Blinking &t) {
+	const bool over = ++t.done > 2 * t.times;  // hidden at the even passes, the first a pass late
+	hidden_[t.battler] = t.done % 2 == 0;
+	return over;
 }
 
 bool MovePictures::pass(Ringing &t) {

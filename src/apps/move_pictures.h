@@ -25,7 +25,7 @@ namespace pt::apps {
 
 // How far a battler is turned, clockwise, of a turn's 65536, and the point it turns about, dots right of its middle.
 struct MoveTurn {
-	std::int32_t angle = 0, about = 0;
+	std::int32_t angle = 0, about = 0, lower = 0;
 	bool operator==(const MoveTurn &) const = default;
 };
 
@@ -111,6 +111,7 @@ public:
 	[[nodiscard]] std::optional<Shine> shine() const { return shineAt(shinePass_); }	// over the user
 	[[nodiscard]] MoveTurn turned(std::size_t battler) const { return turned_[battler]; }
 	[[nodiscard]] std::int32_t ground() const { return ground_; }  // dots the background and the platforms are right of their places
+	[[nodiscard]] std::int32_t shut() const { return shut_; }	   // dots from each side closed over those
 	// A change's fade; else a 33's, which a background of the move's own does not take.
 	[[nodiscard]] MoveTint backdrop() const {
 		const MoveTint fade = background_.tint();
@@ -155,6 +156,26 @@ private:
 		std::int32_t side = 1;  // -1 to the left first
 		std::int32_t done = 0;
 	};
+	struct Flailing {  // task 27
+		std::size_t battler = 0;
+		bool hit = false;  // goes to the side and back, and does not turn
+		std::int32_t done = 0;
+	};
+	struct Growing {  // task 31
+		std::size_t battler = 0;
+		std::int32_t done = 0;
+	};
+	struct Shutting {  // task 41
+		std::int32_t done = 0;
+	};
+	struct Startled {  // task 43
+		std::size_t battler = 0;
+		std::int32_t done = 0;
+	};
+	struct Blinking {  // task 50
+		std::size_t battler = 0;
+		std::int32_t times = 1, done = 0;
+	};
 	struct Quaking {
 		std::int32_t done = 0;
 	};
@@ -169,7 +190,8 @@ private:
 	struct GroundShake {};	// BackgroundPlay's
 	struct Wave {};			// its too
 	struct Shining {};		// shinePass_ counts it
-	using Task = std::variant<Shake, Slide, Stretch, Fade, Tilting, Quaking, Ringing, Travel, GroundShake, Wave, Shining>;
+	using Task = std::variant<Shake, Slide, Stretch, Fade, Tilting, Flailing, Growing, Shutting, Startled, Blinking,
+							  Quaking, Ringing, Travel, GroundShake, Wave, Shining>;
 
 	void tick();
 	void run();  // the script's commands up to the next wait
@@ -183,6 +205,11 @@ private:
 	bool pass(Stretch &task);
 	bool pass(Fade &task);
 	bool pass(Tilting &task);
+	bool pass(Flailing &task);
+	bool pass(Growing &task);
+	bool pass(Shutting &task);
+	bool pass(Startled &task);
+	bool pass(Blinking &task);
 	bool pass(Quaking &task);
 	bool pass(Ringing &task);
 	static bool pass(Travel &task) { return --task.passes < 0; }
@@ -222,7 +249,7 @@ private:
 	};
 	std::vector<Hide> hides_;  // asked for and not yet seen
 	std::array<std::optional<bool>, kBattlers> hidden_{};
-	std::int32_t ground_ = 0;
+	std::int32_t ground_ = 0, shut_ = 0;
 	struct Kept {
 		std::int32_t slot = 0;
 		std::uint32_t id = 0;

@@ -177,6 +177,7 @@ struct Placed {
 	std::optional<std::array<std::uint8_t, 2>> added{};	 // a double's own light and that under it, instead of `opacity`
 	const StageCover *cover = nullptr;
 	bool mirrored = false;
+	std::uint16_t grey = 0;	 // StageDouble's
 };
 
 // `from` mixed toward `to`, `amount` of kMixParts, in the DS's five bits a channel.
@@ -188,6 +189,15 @@ Color mixed(Color from, Color to, std::uint8_t amount) {
 		out[k] = static_cast<std::uint8_t>(five << 3 | five >> 2);
 	}
 	return out;
+}
+
+// A colour's light as a grey, `parts` of 256 of it, in the DS's five bits a channel.
+Color greyed(Color from, std::uint16_t parts) {
+	constexpr std::array<int, 3> kLight{76, 151, 29};  // of 256
+	const int light = (kLight[0] * (from[0] >> 3) + kLight[1] * (from[1] >> 3) + kLight[2] * (from[2] >> 3)) >> 8;
+	const int five = std::min(light * parts >> 8, 31);
+	const auto out = static_cast<std::uint8_t>(five << 3 | five >> 2);
+	return {out, out, out};
 }
 
 // `own` and `under` sixteenths of two colours, added, in the DS's five bits a channel.
@@ -208,7 +218,8 @@ Color colorOf(std::uint16_t c) {
 
 constexpr std::uint16_t kWhite = 0x7FFF, kBlack = 0;
 
-void paste(render::Picture &out, const Placed &p) {
+// `below`: what `added` is added to, if not what is there already.
+void paste(render::Picture &out, const Placed &p, const render::Picture *below = nullptr) {
 	const formats::Image &picture = *p.picture;
 	if (picture.rgba.size() != std::size_t{picture.width} * picture.height * render::kRgbaBytes || p.size[0] == 0 || p.size[1] == 0 ||
 		p.opacity == 0) {
@@ -229,6 +240,9 @@ void paste(render::Picture &out, const Placed &p) {
 		}
 		std::uint8_t *to = &out.rgba[static_cast<std::size_t>(sy * assets::kBattleWidth + sx) * render::kRgbaBytes];
 		Color color{from[0], from[1], from[2]};
+		if (p.grey != 0) {
+			color = greyed(color, p.grey);
+		}
 		if (p.tint.amount != 0) {
 			color = mixed(color, tint, p.tint.amount);
 		}
@@ -242,7 +256,8 @@ void paste(render::Picture &out, const Placed &p) {
 			}
 		}
 		if (p.added) {
-			color = added(color, {to[0], to[1], to[2]}, *p.added);
+			const std::uint8_t *with = below != nullptr ? &below->rgba[static_cast<std::size_t>(to - out.rgba.data())] : to;
+			color = added(color, {with[0], with[1], with[2]}, *p.added);
 		}
 		if (p.opacity < kMixParts) {
 			color = mixed({to[0], to[1], to[2]}, color, p.opacity);
@@ -299,6 +314,17 @@ void fillInstead(render::Picture &out, const BattleStage &stage) {
 	}
 }
 
+void shutSides(render::Picture &out, const BattleStage &stage) {
+	const Color dark = mixed(colorOf(kBlack), colorOf(stage.backdrop.color), stage.backdrop.amount);
+	const auto side = static_cast<std::size_t>(std::min<std::int32_t>(stage.shut, assets::kBattleWidth / 2));
+	for (std::size_t k = 0; k < out.rgba.size(); k += render::kRgbaBytes) {
+		const std::size_t x = k / render::kRgbaBytes % assets::kBattleWidth;
+		if (x < side || x >= assets::kBattleWidth - side) {
+			std::ranges::copy(dark, &out.rgba[k]);
+		}
+	}
+}
+
 // The background, then each picture in order, what the stage draws over them, the HP boxes, then the message box with its
 // clear pixels in `messageFill`.
 render::Picture compose(const formats::Image &background, std::span<const Placed> pictures, std::span<const Placed> doubles,
@@ -330,7 +356,12 @@ render::Picture compose(const formats::Image &background, std::span<const Placed
 			}
 		}
 	}
+	bool shut = stage.shut <= 0;
 	for (const Placed &p : pictures) {
+		if (p.inLayer && !shut) {
+			shutSides(out, stage);
+			shut = true;
+		}
 		paste(out, p);
 	}
 	if (stage.over) {
@@ -356,8 +387,11 @@ render::Picture compose(const formats::Image &background, std::span<const Placed
 			std::ranges::copy(mixed({out.rgba[k], out.rgba[k + 1], out.rgba[k + 2]}, white, stage.flash), &out.rgba[k]);
 		}
 	}
+	// Of doubles over each other the DS adds the top one alone to what is under them all.
+	const bool several = std::ranges::count_if(doubles, [](const Placed &p) { return p.added.has_value(); }) > 1;
+	const render::Picture below = several ? out : render::Picture{};
 	for (const Placed &p : doubles) {
-		paste(out, p);
+		paste(out, p, several ? &below : nullptr);
 	}
 	for (const Placed &p : hpBoxes) {
 		paste(out, p);
@@ -383,15 +417,12 @@ Placed platform(const formats::Image &p, std::size_t side, const BattleStage &st
 			stage.backdrop.amount != 0 ? stage.backdrop : Tint{kWhite, stage.white}, stage.instead ? std::uint8_t{0} : kMixParts};
 }
 
-// A turned Pokémon turns about a point this far under its frame's middle (move-pictures.md, How a Pokémon tilts).
-constexpr std::int64_t kTurnsAboutLower = 51;
-
 Placed sprite(const assets::PokemonSprite &s, std::array<std::int32_t, 2> at, const PokemonShown &shown = {}, std::int64_t slide = 0) {
 	// Its feet are the last row with a dot, so its height above the frame's bottom.
 	const std::int64_t foot = shown.aboutMiddle ? std::int64_t{s.picture.height / 2} : std::int64_t{s.picture.height} - s.height;
 	return {&s.picture, at[0] + slide + shown.right, at[1] + shown.down + std::int64_t{s.height} - s.rise, shown.tint, kMixParts,
 			{shown.size * shown.wide / kFullPokemonSize, shown.size * shown.high / kFullPokemonSize}, foot, shown.turn,
-			{std::int64_t{s.picture.width / 2} + shown.turnAbout, std::int64_t{s.picture.height / 2} + kTurnsAboutLower}, true};
+			{std::int64_t{s.picture.width / 2} + shown.turnAbout, std::int64_t{s.picture.height / 2} + shown.turnLower}, true};
 }
 
 // A move's doubles of the Pokémon at their places, its flat pictures, and the one that is covered.
@@ -401,6 +432,7 @@ std::vector<Placed> doublesOf(const BattleStage &stage, std::span<const assets::
 		if (d.battler < sprites.size()) {
 			out.push_back(sprite(sprites[d.battler], at[d.battler], {.wide = d.wide, .high = d.high, .aboutMiddle = true, .right = d.right, .down = d.down}));
 			out.back().added = {d.own, d.under};
+			out.back().grey = d.grey;
 		}
 	}
 	for (const StageFlat &f : stage.flats) {

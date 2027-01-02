@@ -13,7 +13,7 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 
 | | |
 |---|---|
-| Drawn whole | 377 of the game's 467 moves; 313 of the 378 the story's trainers know, 4,036 of their 4,592 uses |
+| Drawn whole | 394 of the game's 467 moves; 326 of the 378 the story's trainers know, 4,202 of their 4,592 uses |
 | State | None in a save or in the battle's state: the screen makes the player as the move starts and drops it after its end |
 | Random numbers | The player's own, from a fixed start; never the battle's |
 | Battle scene OFF | No pictures, as no sounds |
@@ -26,6 +26,7 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 |---|---|
 | 47 | 46 with a number a task calls the emitter by; a plain 46's is 0 (`likely`) |
 | 51, 46, 50, 53 | Loads a file into a slot, starts an emitter of it, waits for all, frees the slot |
+| 48 SLOT, six emitters, 18 | One of the six by the user, where the file has it ([below](#an-emitter-for-each-user)). 72 before it goes on, so 49, for a move at the user's own partner, is not reached |
 | 46's places | 0, 3, 4, 19 and 20; 17 with its START 0 to 27 but 12 and 13, and 34, its DIRECTION 0 to 2, 5 to 21 and 26, and BITS 16 and 4096 ([particles.md](../re/particles.md#places-and-ways)). DIRECTION 6 at the user's own partner has no known record and goes along the file's axis |
 | 45 33 | The background and the platforms toward a colour |
 | 45 34, with a hold or without | A Pokémon toward a colour and back |
@@ -35,6 +36,8 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 45 52 | A Pokémon goes sideways: dots and steps, the other way for one of the foe's side whoever attacks (`confirmed`: Rage 24 in 3 steps, Screech 8 in 8, by both sides) |
 | 45 65, 45 66 | An emitter goes from one Pokémon to another, straight or in an arc ([below](#how-an-emitter-travels)); 149's longer 65 is not drawn |
 | 45 25 | A Pokémon tilts: the user, or with a 1 the target ([below](#how-a-pokémon-tilts)) |
+| 45 27 0, 45 31, 45 43, 45 50 N 0 | A Pokémon sways, swells, is startled, blinks ([below](#swaying-swelling-and-blinking)) |
+| 45 41 | The sides close over the background ([below](#the-closing-sides)) |
 | 45 24 | The earthquake ([below](#the-earthquake)) |
 | 45 60 WHO TURNS PASSES | A Pokémon goes round a ring ([below](#rings-and-the-grounds-shake)) |
 | 45 68 X Y GAP TIMES 0 | The background shakes ([below](#rings-and-the-grounds-shake)); 87's, with six operands, is not drawn |
@@ -43,9 +46,9 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 45 83 2 3 0 | A shine slides over the user ([below](#the-shine)) |
 | 62 SLOT 0 | The slot's particles are seen in depth, the near ones larger ([particles.md](../re/particles.md#the-eye)) |
 | 45 40 WHO, 1 or 0 | Hides a Pokémon or shows it again, first seen 4 frames after the command as a slide is (Aqua Jet, beside the game), and the script goes on (`confirmed`: Toxic, Substitute, Dig and Fly, bit 0 of the sprite's word +0x54 in the game). Dive's and Bounce's strikes start with their user hidden. A copy of it (58) stays seen, as in Toxic, which is not drawn yet |
-| 45 8, 45 11, 45 23 | Doubles of a Pokémon ([below](#doubles-of-a-pokémon)) |
+| 45 7, 45 8, 45 11, 45 23 | Doubles of a Pokémon ([below](#doubles-of-a-pokémon)) |
 | 82 WHO 0 4, 83 0, 81 4 0 | Make a double of the user (WHO 2) or the target (3), free it, hide it (`likely`); the task draws it, so nothing by themselves. Other operands are not drawn |
-| 73 to 77, 78, 80 | Flat pictures: loaded, shown, freed ([below](#flat-pictures)); ten of 78's kinds. Not drawn: its other kinds, 72 and 79 |
+| 73 to 77, 78, 80 | Flat pictures: loaded, shown, freed ([below](#flat-pictures)); eleven of 78's kinds. Not drawn: its other kinds, 72 and 79 |
 | 45 78, 56 to 60 | The opening's copies of the Pokémon: nothing to see |
 
 A branch on the battle (71) takes its first way, which is the player's Leer's; the foe's is not measured. 13 takes its second way for a two-turn move's strike, for Bide's and for Present's heal, and 64 goes by the side ([move-animations.md](../re/move-animations.md)).
@@ -136,6 +139,45 @@ than that turn gives. Its shadow stays.
 `confirmed`: the angle, the dots and the 16 by the Pokémon's record in main memory, each frame, in 204 and 321 by the
 player and by a foe; the point by pictures of a Turtwig and a Starly turned by 10 and 15 degrees.
 
+## Swaying, swelling and blinking
+
+Passes after the start. `confirmed` by the Pokémon's record in main memory, each frame: 27, 31 and 43 by both sides, 50
+by the player.
+
+| Task | Move | Who | What |
+|---|---|---|---|
+| 27 0 | Flail, 165, 218, 313, 343 | The user | Turns about a point 100 dots under its middle from one side to the other and back, a pass held at each end: 20 degrees to each side in 3 passes, 15 in 3, 10 in 2, 5 in 2. The script goes on after 34. A foe turns the same way |
+| 27 1 2 0 0 5 | Flail | The target | 2 dots right for 2 passes and back for 2, five times, from pass 2 |
+| 31 | Swagger | The user | A sixteenth larger each pass to half as large again at 8, back from 15 to 22, its feet where they are. The script goes on after 42 |
+| 43 | Fake Out | The target | From pass 3, in four to 0.7 of its width and three times its height, one held, back in three, its feet where they are; 2 dots right, 0, 2 left, 0 over again |
+| 50 N 0 | Double Team, 245, 467 | The user | Out of sight every other pass, N times |
+
+The point of 27 is the record's own word, and a turned copy of the game's picture about it covers the game's next ones
+(0.93 of the dots, the best of the points tried).
+
+## The closing sides
+
+Task 41 (Fake Out only), by pass after the start; read from the game's pictures every fourth frame, both sides (`likely`).
+
+| Passes | What |
+|---|---|
+| 11 to 18 | Black from both sides over the background and the platforms, 16 dots more each pass, until they meet; not over the Pokémon |
+| 12 to 19 | All of that goes to white, 2 of 16 a pass |
+| 19 | The sides are gone; 22 to 29 the white goes as it came |
+
+Before the sides move, the game shows a black line one dot wide at the right edge; the engine does not.
+
+## An emitter for each user
+
+Commands 48 and 49, in 55, 63, 324, 341 and 451. `confirmed` for 48 by the emitter that
+starts, in 55, 63, 324 and 451 by both sides of a single battle and in 55 and 63 by all four of a double one.
+
+| User | 0 | 2 | 1 | 3 |
+|---|---|---|---|---|
+| Which of the six | First | Second | Fourth | Fifth |
+
+The third and the sixth were never seen.
+
 ## The earthquake
 
 Task 24 (Earthquake only), by pass after the start:
@@ -204,6 +246,7 @@ its own and UNDER sixteenths of what it lies over, added, each channel up to its
 |---|---|---|
 | 8 | The user | Goes round a ring once in 10 passes, two after-images behind it by 2 and by 4 passes. OWN 16, UNDER 5 |
 | 23 | The user | Only its double: twice round a ring of 16 passes, fading out; away for 17 passes; back in its place, fading in over 32 passes; then the Pokémon again |
+| 7 | The user | Two pairs of doubles go 32 dots out to both sides and back ([below](#double-teams-pairs)). OWN 8, UNDER 6 |
 | 11 | The target | A light double over it grows, wavers and shrinks in 13 passes. OWN 16, UNDER 15 |
 
 | Rule | Value at pass k |
@@ -221,6 +264,24 @@ its own and UNDER sixteenths of what it lies over, added, each channel up to its
 | 23 | 2 | 168 (`likely`: the double was gone a pass later) |
 | 11 | 6 | 30 |
 
+Of doubles over each other, the DS adds the top one alone to the picture under them all.
+
+### Double Team's pairs
+
+By the game's objects by frame (`confirmed`, by the player). A way of the pairs ends with a pass held.
+
+| Way | 1, out | 2, 3 | 4, 5 | 6, 7 | 8, 9 |
+|---|---|---|---|---|---|
+| Passes of the fast pair | 7 | 6 | 5 | 4 | 3 |
+| Of the slow pair | 10 | 9 | 8 | 7 | 6 |
+
+Way 9 ends out, and there they fade: OWN one less and UNDER one more a pass.
+
+| Rule | Value (`confirmed` by the game's objects and their palettes, both sides) |
+|---|---|
+| Colour | A grey: (76 red + 151 green + 29 blue) / 256, then 128 of 256 of it for the dark pair and 196 for the light one, each rounded down |
+| Which is dark | The player's fast pair, a foe's slow one; the dark pair is on top |
+
 ## The shine
 
 Task 83, in 106, 231, 232 and 334 (`confirmed` by the game's blending and window registers and the layer's place by
@@ -237,7 +298,7 @@ frame, 106 by both sides). Files 58, 59 and 289 of `battle/graphic/pl_batt_bg.na
 
 Claws, eyes, a bone: cells of `wazaeffect/effectclact/` (tiles `wechar`, colours `wepltt`, cells `wecell`, sequences
 `wecellanm`), over the particles and under the HP boxes. `78 SLOT KIND TILES COLOURS CELLS SEQUENCES` and five or more
-words: 73 to 77 before it only load the same files. 31 moves have them. `confirmed` for these ten kinds: the game's objects
+words: 73 to 77 before it only load the same files. 31 moves have them. `confirmed` for these eleven kinds: the game's objects
 by frame, from the command on, with one move of each kind by both sides; `move_pictures_flat_test` holds the numbers.
 
 | Kind | Moves | What, in passes from the first picture | Script goes on after |
@@ -249,6 +310,7 @@ by frame, from the command on, with one move of each kind by both sides; `move_p
 | 9 | Lock-On | A sight from corner to corner of the target in 43, where it closes and blinks twice | 86 |
 | 10 | Taunt's second | A mark beside the target, 8 on one side and after 5 more 8 on the other, 1 to 1.4 of its size | 34 |
 | 11 | Mean Look | An eye over the target throbs four times, each smaller, in 51, then opens and fades from 112. From 82 on all but the eye goes to white in 8 and back in 8 | 124 |
+| 18 | Fake Out | Two hands over the target: light in 8, a clap from 16 to 21, as the sequence has it, light out from 47 | 58 |
 | 19 | Taunt | A hand at (128, 80) whoever attacks; light in 14, out from 44 | 62 |
 | 22 | Metal Claw, Dragon Claw, Crush Claw | Two cuts over the target, the second 10 later; each is one picture twice, 32 dots apart | 41 |
 | 23 | Ingrain | Four roots about the user, begun at 3, 6, 11 and 18; light out from 108 | 125 |
@@ -335,6 +397,11 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | Sing, Flash Cannon, Swords Dance | The rings, the notes' lean, the swords, the glow | Which note comes first and where the streaks start: random |
 | Agility | The background, its lines | The particles: random; its after-images are the same task's |
 | Foresight, Scary Face, Glare, Mean Look, Lock-On, Bonemerang, by both sides; Taunt and Ingrain by the player, a foe's Dragon Claw and Ingrain | The flat pictures, their places, sizes and light, each on its frame; the user's stretch; the flash | Bonemerang by the player was set side by side at another step; the particles: random. Metronome's hand is checked by its numbers alone (O340) |
+| Fake Out by both sides | The hands, the closing sides, the white, the startle, the spark, all on one frame | The spark's turn. The black line before the sides move |
+| Swagger by both sides | The swelling, the marks, the red | |
+| Flail by both sides | The swaying, its point and its steps, the target's shake | The bubbles and which way the sparks fly: random. |
+| Double Team by both sides | The pairs' places, steps and greys, the blinking | |
+| Water Gun and Hyper Beam by both sides, Signal Beam, Charge Beam, Mud Shot | The stream or the beam, its way, width and steps, the tints, the background, Charge Beam's dots | The colours along Hyper Beam, the bolts and the drops: random |
 | A foe's Howl, Mud Sport, Gravity and Aromatherapy | All of it on the foe's side: the stretch, the bolts, the mud's way up, the whirl, the petals | Which place each starts at: random |
 | A wild Pokémon's Poison Sting | The needle's start and way | The bubbles |
 | A wild Starly's Tackle | The lunge, down and to the left, and the burst | The sparks |
@@ -344,7 +411,7 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 A slide by a foe goes the other way on both axes: Tackle's is (-14, 8), by battler 1 in a single battle and by 3 in a
 double one (`confirmed`, `move_pictures_battle_test` checks it).
 
-Hyper Beam, Fly, Mega Kick and Earth Power gave the rules above and were not set side by side with ours.
+Fly, Mega Kick and Earth Power gave the rules above and were not set side by side with ours.
 
 Not compared: any other move, and the other battlers of a double battle as targets.
 

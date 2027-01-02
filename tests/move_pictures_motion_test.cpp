@@ -73,8 +73,8 @@ void tilts() {
 		PT_CHECK(p.ended() && p.turned(battler) == apps::MoveTurn{} && p.moved(battler)[1] == 0);
 		return out;
 	};
-	PT_CHECK(turned(0, false, 0) == (apps::MoveTurn{2730, -16}) && turned(1, false, 1) == (apps::MoveTurn{-2730, 16}));
-	PT_CHECK(turned(0, true, 1) == (apps::MoveTurn{2730, -16}) && turned(1, true, 0) == (apps::MoveTurn{-2730, 16}));
+	PT_CHECK(turned(0, false, 0) == (apps::MoveTurn{2730, -16, 51}) && turned(1, false, 1) == (apps::MoveTurn{-2730, 16, 51}));
+	PT_CHECK(turned(0, true, 1) == (apps::MoveTurn{2730, -16, 51}) && turned(1, true, 0) == (apps::MoveTurn{-2730, 16, 51}));
 }
 
 void quakes() {
@@ -346,6 +346,97 @@ void movedMiddle() {
 }
 
 // The doubles of 98, 185 and 94 as the game's sprites had them, by either side.
+// Double Team's pairs, by the game's objects; the user is seen every other pass.
+void spreads() {
+	const auto pairs = [](std::int32_t pass) {
+		const auto shown = apps::doublesAt(apps::DoubleKind::Spreads, 0, pass).doubles;
+		PT_CHECK(shown.size() == 4 && shown[0].at[0] == -shown[1].at[0] && shown[2].at[0] == -shown[3].at[0]);
+		return std::array{shown.at(3).at[0], shown.at(1).at[0]};  // the fast pair's, the slow one's
+	};
+	using Two = std::array<std::int32_t, 2>;
+	constexpr std::array<Two, 11> kOut{{{4, 3}, {9, 6}, {13, 9}, {18, 12}, {22, 16}, {27, 19}, {32, 22}, {32, 25}, {32, 28}, {32, 32}, {32, 32}}};
+	for (std::size_t k = 0; k < kOut.size(); ++k) {
+		PT_CHECK(pairs(static_cast<std::int32_t>(k) + 1) == kOut[k]);
+	}
+	PT_CHECK(pairs(17) == (Two{0, 11}) && pairs(20) == (Two{0, 0}) && pairs(22) == (Two{5, 3}) && pairs(73) == (Two{10, 5}) && pairs(78) == (Two{32, 32}));
+	// The dark pair is on top: a foe's is the slow one.
+	const auto foes = apps::doublesAt(apps::DoubleKind::Spreads, 1, 2).doubles, players = apps::doublesAt(apps::DoubleKind::Spreads, 0, 2).doubles;
+	PT_CHECK(foes.at(3).at[0] == 6 && foes.at(3).grey == 128 && foes.at(1).at[0] == 9 && foes.at(1).grey == 196);
+	PT_CHECK(players.at(3).at[0] == 9 && players.at(3).grey == 128 && players.at(0).grey == 196);
+	const auto light = [](std::int32_t pass) {
+		const apps::PokemonDouble now = apps::doublesAt(apps::DoubleKind::Spreads, 0, pass).doubles.at(0);
+		return std::pair<int, int>{now.own, now.under};
+	};
+	PT_CHECK(light(78) == std::pair(8, 6) && light(79) == std::pair(7, 7) && light(83) == std::pair(3, 11) && light(86) == std::pair(0, 14));
+	PT_CHECK(apps::doublesAt(apps::DoubleKind::Spreads, 0, 90).doubles.empty());
+
+	const std::vector<Step> script{{45, {7, 1, 0}}, {45, {50, 2, 50, 0}}, {1, {}}, {4, {}}};
+	PT_CHECK(MovePictures::whole(script) && !MovePictures::whole(std::vector<Step>{{45, {50, 2, 0, 0}}, {4, {}}}));
+	MovePictures p(script, {}, {});
+	std::vector<bool> hidden;
+	for (int frame = 0; frame < 300 && !p.ended(); ++frame) {
+		p.frame();
+		hidden.push_back(p.hidden(0).value_or(false));
+	}
+	const auto first = static_cast<std::size_t>(std::ranges::find(hidden, true) - hidden.begin());
+	for (std::size_t k = first; k < hidden.size(); ++k) {
+		PT_CHECK(hidden[k] == ((k - first) / 2 % 2 == 0 && k - first < 200));
+	}
+	PT_CHECK(hidden.size() >= first + 198 && p.hidden(0) == false);
+}
+
+// Fake Out's sides and its white, and the one it startles.
+void fakesOut() {
+	PT_CHECK(apps::shutterAt(0) == apps::Shutter{} && apps::shutterAt(11) == (apps::Shutter{16, 0}) && apps::shutterAt(14) == (apps::Shutter{64, 6}));
+	PT_CHECK(apps::shutterAt(18) == (apps::Shutter{128, 14}) && apps::shutterAt(19) == (apps::Shutter{0, 16}) && apps::shutterAt(21) == (apps::Shutter{0, 16}));
+	PT_CHECK(apps::shutterAt(23) == (apps::Shutter{0, 12}) && apps::shutterAt(29) == apps::Shutter{} && apps::shutterAt(60) == apps::Shutter{});
+	constexpr std::array<apps::Startle, 10> kStartled{{{}, {}, {236, 384, 2}, {217, 512, 0}, {198, 640, -2}, {179, 768, 0}, {179, 768, 2}, {204, 597, 0}, {230, 426, -2}, {256, 256, 0}}};
+	for (std::size_t k = 0; k < kStartled.size(); ++k) {
+		PT_CHECK(apps::startleAt(static_cast<std::int32_t>(k) + 1) == kStartled[k]);
+	}
+	const std::vector<Step> fake{{45, {41, 0}}, {45, {43, 0}}, {1, {}}, {4, {}}};
+	PT_CHECK(MovePictures::whole(fake));
+	MovePictures f(fake, {}, {});
+	std::int32_t shut = 0;
+	std::uint32_t tall = 0;
+	for (int frame = 0; frame < 200 && !f.ended(); ++frame) {
+		f.frame();
+		shut = std::max(shut, f.shut());
+		tall = std::max(tall, f.stretched(1).second);
+	}
+	PT_CHECK(f.ended() && shut == 128 && tall == 768 && f.shut() == 0 && f.backdrop().strength == 0 && f.stretched(1).second == 256);
+}
+
+// Flail's user and the one it hits, and Swagger's user, by their records in the game's memory.
+void flailsAndGrows() {
+	constexpr std::array<std::int32_t, 29> kTurns{-1213, 1213, 3640, 3640, 1213,  -1213, -3640, -3640, -910, 910, 2730, 2730, 910,	-910, -2730,
+												  -2730, 0,	   1820, 1820, 0,	  -1820, -1820, 0,	   910,	 910, 0,	-910, -910, 0};
+	for (std::size_t k = 0; k < kTurns.size(); ++k) {
+		PT_CHECK(std::abs(apps::flailAt(static_cast<std::int32_t>(k) + 1) - kTurns[k]) <= 1);
+	}
+	PT_CHECK(apps::flailAt(0) == 0 && apps::flailedAt(1) == 0 && apps::flailedAt(2) == 2 && apps::flailedAt(4) == 0 && apps::flailedAt(18) == 2);
+	PT_CHECK(apps::flailedAt(20) == 0 && apps::flailedAt(22) == 0);
+	PT_CHECK(apps::grownAt(0) == 256 && apps::grownAt(1) == 272 && apps::grownAt(8) == 384 && apps::grownAt(14) == 384 && apps::grownAt(15) == 368);
+	PT_CHECK(apps::grownAt(21) == 272 && apps::grownAt(22) == 256 && apps::grownAt(40) == 256);
+
+	const std::vector<Step> script{{45, {27, 1, 0}}, {1, {}}, {45, {27, 5, 1, 2, 0, 0, 5}}, {1, {}}, {45, {31, 0}}, {1, {}}, {4, {}}};
+	PT_CHECK(MovePictures::whole(script) && !MovePictures::whole(std::vector<Step>{{45, {27, 5, 1, 2, 0, 0, 6}}, {4, {}}}));
+	for (const std::uint8_t user : {std::uint8_t{0}, std::uint8_t{1}}) {
+		MovePictures p(script, {}, {.attacker = user, .target = static_cast<std::uint8_t>(1 - user)});
+		std::int32_t most = 0, side = 0, first = 0;
+		std::uint32_t size = 0;
+		for (int frame = 0; frame < 300 && !p.ended(); ++frame) {
+			p.frame();
+			most = std::max(most, p.turned(user).angle);
+			first = first != 0 ? first : p.turned(user).angle;
+			side = std::max(side, p.moved(1 - user)[0]);
+			size = std::max(size, p.stretched(user).second);
+			PT_CHECK(p.turned(1 - user) == apps::MoveTurn{} && p.moved(user)[0] == 0);
+		}
+		PT_CHECK(first < 0 && most == 3640 && side == 2 && size == 384 && p.turned(user).angle == 0 && p.stretched(user).first == 256);
+	}
+}
+
 void doubles() {
 	using At = std::array<std::int32_t, 2>;
 	using apps::DoubleKind;
@@ -566,5 +657,8 @@ int main() {
 	backgrounds();
 	ringsAndShakes();
 	doubles();
+	spreads();
+	flailsAndGrows();
+	fakesOut();
 	return test::finish("move_pictures_motion_test");
 }

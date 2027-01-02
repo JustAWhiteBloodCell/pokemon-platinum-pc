@@ -279,6 +279,28 @@ void emitters() {
 	PT_CHECK(wrong.ended());
 }
 
+// 48 has an emitter for each battler that can use the move: here only one of the six is in the file.
+void emitterOfUser() {
+	const MovePictures::Files files{{63, std::make_shared<particles::Effect>(dot())}};
+	constexpr std::array<std::size_t, 4> kOf{0, 3, 1, 4};
+	for (std::uint8_t user = 0; user < 4; ++user) {
+		for (std::size_t n = 0; n < 6; ++n) {
+			std::vector<std::int32_t> words{0, 9, 9, 9, 9, 9, 9, 18};
+			words[1 + n] = 0;
+			const std::vector<Step> script{{51, {0, 63}}, {72, {41}}, {48, words}, {50, {}}, {4, {}}};
+			PT_CHECK(MovePictures::whole(script));
+			MovePictures p(script, files, {.attacker = user, .target = static_cast<std::uint8_t>(user ^ 1u), .doubles = true});
+			frames(p, 4 * kTick);
+			formats::Image out = solidBlack();
+			p.draw(out);
+			PT_CHECK((out.rgba != solidBlack().rgba) == (n == kOf[user]));
+		}
+	}
+	PT_CHECK(!MovePictures::whole(std::vector<Step>{{48, {0, 1, 2, 3, 4, 5, 6, 3}}, {4, {}}}));
+	PT_CHECK(!MovePictures::whole(std::vector<Step>{{48, {0, 1, 2, -3, 4, 5, 6, 18}}, {4, {}}}));
+	PT_CHECK(!MovePictures::whole(std::vector<Step>{{48, {0, 1, 2, 18}}, {4, {}}}));
+}
+
 // The tables' layout, on an overlay made here: each word says where it was written.
 void tables() {
 	constexpr std::size_t kPlaces = 0x1A640, kWays = 0x19A8C, kLast = 0x19F9C, kAcross = 0x1935C;
@@ -656,6 +678,7 @@ int main() {
 	shortTint();
 	shakesAndTints();
 	emitters();
+	emitterOfUser();
 	tables();
 	waysAndKinds();
 	points();

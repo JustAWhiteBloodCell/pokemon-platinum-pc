@@ -49,6 +49,52 @@ DoublesShown fadesAwayAt(std::uint8_t battler, std::int32_t pass) {
 	return out;
 }
 
+// Two pairs of doubles go out to both sides and back, a pass held at each end, one pair faster than the other and both
+// faster each time; out for the last time, they fade.
+constexpr std::int32_t kSpreadTo = 32;  // dots
+struct Leg {
+	std::int32_t fast, slow;  // passes from one end to the other
+};
+constexpr std::array<Leg, 9> kLegs{{{7, 10}, {6, 9}, {6, 9}, {5, 8}, {5, 8}, {4, 7}, {4, 7}, {3, 6}, {3, 6}}};
+constexpr std::int32_t kSpreadGone = 10;  // passes of the fade, with the last one's light at none
+constexpr std::int32_t kSpreadsOver = [] {
+	std::int32_t out = kSpreadGone;
+	for (const Leg &leg : kLegs) {
+		out += leg.slow + 1;
+	}
+	return out;
+}();
+constexpr std::uint8_t kSpreadOwn = 8, kSpreadUnder = 6;
+constexpr std::uint16_t kLightGrey = 196, kDarkGrey = 128;	// of 256
+DoublesShown spreadsAt(std::uint8_t battler, std::int32_t pass) {
+	std::int32_t step = pass;
+	if (step < 1 || step > kSpreadsOver) {
+		return {};
+	}
+	std::array<std::int32_t, 2> out{kSpreadTo, kSpreadTo};
+	for (std::size_t n = 0; n < kLegs.size() && step >= 0; ++n) {
+		const auto to = [&](std::int32_t passes) {
+			const std::int32_t gone = kSpreadTo * std::min(step, passes) / passes;
+			return n % 2 == 0 ? gone : kSpreadTo - gone;
+		};
+		out = {to(kLegs[n].fast), to(kLegs[n].slow)};
+		step -= kLegs[n].slow + 1;
+	}
+	const auto faded = static_cast<std::uint8_t>(std::max(step + 1, 0));
+	// The dark pair is the later and so the one on top: the player's fast one, a foe's slow one.
+	const bool fastOnTop = battler % 2 == 0;
+	const std::int32_t light = out[fastOnTop ? 1 : 0], dark = out[fastOnTop ? 0 : 1];
+	DoublesShown shown;
+	for (const auto &[right, grey] : {std::pair{-light, kLightGrey}, {light, kLightGrey}, {-dark, kDarkGrey}, {dark, kDarkGrey}}) {
+		shown.doubles.push_back({.battler = battler,
+								 .at = {right, 0},
+								 .own = static_cast<std::uint8_t>(kSpreadOwn - std::min(faded, kSpreadOwn)),
+								 .under = static_cast<std::uint8_t>(kSpreadUnder + faded),
+								 .grey = grey});
+	}
+	return shown;
+}
+
 // A light double over the Pokémon: grows, and wavers in its width and to the sides, then shrinks faster.
 constexpr std::int32_t kGrows = 7, kShrinks = 4, kSwellFirst = 2, kSwells = 13;
 constexpr std::uint8_t kSwellUnder = 15;
@@ -77,6 +123,7 @@ std::int32_t doublePasses(DoubleKind kind) {
 	case DoubleKind::AfterImages: return kTurnLead + kImageTurn + kAfterImages * kBehind;
 	case DoubleKind::FadesAway: return kFadesOver;
 	case DoubleKind::Swells: return kSwellFirst + kSwells - 1;
+	case DoubleKind::Spreads: return kSpreadsOver;
 	}
 	return 0;
 }
@@ -89,6 +136,7 @@ DoublesShown doublesAt(DoubleKind kind, std::uint8_t battler, std::int32_t pass)
 	case DoubleKind::AfterImages: return afterImagesAt(battler, pass);
 	case DoubleKind::FadesAway: return fadesAwayAt(battler, pass);
 	case DoubleKind::Swells: return swellsAt(battler, pass);
+	case DoubleKind::Spreads: return spreadsAt(battler, pass);
 	}
 	return {};
 }
