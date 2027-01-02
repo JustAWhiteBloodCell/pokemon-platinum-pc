@@ -54,20 +54,20 @@ struct PictureWait {
 [[nodiscard]] std::span<const PictureWait> pictureWaitsOf(std::size_t move);
 
 // The sounds of a script played for an attacker on the foe's side (`foe`) or the player's, in the order they
-// come. Where the script branches on the battle, the first way is taken (move-animations.md, Flow). An error for
+// come. Where the script branches on the battle, the first way is taken, but 64's by the side (move-animations.md, Flow). An error for
 // a command outside the table, operands or a jump outside the script, or a script that runs 65,536 commands.
 [[nodiscard]] Result<std::vector<Sound>> soundsOf(Bytes script, bool foe, Form form = Form::First,
 												  std::span<const PictureWait> waits = {});
 
-// A command as the script comes to it, for the pictures: loops played out, and the first way taken at a branch on the
-// battle. An argument block (55) is a step of its own after the command that reads it, its count the first operand.
+// A command as the script comes to it, for the pictures: loops played out, and the ways taken as soundsOf
+// has them. An argument block (55) is a step of its own after the command that reads it, its count the first operand.
 struct Step {
 	std::uint32_t command = 0;
 	std::vector<std::int32_t> operands;
 	std::uint16_t word = 0;  // where in the script it is
 	bool operator==(const Step &) const = default;
 };
-// The commands of a script in the order they come. An error as soundsOf's.
-[[nodiscard]] Result<std::vector<Step>> stepsOf(Bytes script, Form form = Form::First);
+// The commands of a script in the order they come, for an attacker on the foe's side or the player's. An error as soundsOf's.
+[[nodiscard]] Result<std::vector<Step>> stepsOf(Bytes script, Form form = Form::First, bool foe = false);
 
 }  // namespace pt::formats::move_animation

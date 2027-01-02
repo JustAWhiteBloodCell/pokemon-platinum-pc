@@ -12,12 +12,12 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 
 | | |
 |---|---|
-| Drawn whole | 279 of the game's 467 moves; 232 of the 378 the story's trainers know, 2,955 of their 4,592 uses |
+| Drawn whole | 303 of the game's 467 moves; 253 of the 378 the story's trainers know, 3,143 of their 4,592 uses |
 | State | None in a save or in the battle's state: the screen makes the player as the move starts and drops it after its end |
 | Random numbers | The player's own, from a fixed start; never the battle's |
 | Battle scene OFF | No pictures, as no sounds |
 | A file that does not read | The move keeps its sounds |
-| Cost | Made as the battle screen is, 25 ms for the waits of all sounds. A frame that draws: 0.23 ms on average and 7 ms at most (move 435, large turned squares), and 0.24 to 0.37 ms for the layer, an effect held only while its move plays (one core, -O2) |
+| Cost | Made as the battle screen is, 37 ms for the waits of all sounds. A frame that draws: 0.23 ms on average and 7 ms at most (move 435, large turned squares), and 0.24 to 0.37 ms for the layer, an effect held only while its move plays (one core, -O2) |
 
 ## Commands
 
@@ -35,13 +35,16 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 45 65, 45 66 | An emitter goes from one Pokémon to another, straight or in an arc ([below](#how-an-emitter-travels)); 149's longer 65 is not drawn |
 | 45 25 | A Pokémon tilts: the user, or with a 1 the target ([below](#how-a-pokémon-tilts)) |
 | 45 24 | The earthquake ([below](#the-earthquake)) |
+| 45 40 WHO, 1 or 0 | Hides a Pokémon or shows it again, first seen 4 frames after the command as a slide is (Aqua Jet, beside the game), and the script goes on (`confirmed`: Toxic, Substitute, Dig and Fly, bit 0 of the sprite's word +0x54 in the game). Dive's and Bounce's strikes start with their user hidden. A copy of it (58) stays seen, as in Toxic, which is not drawn yet |
 | 45 78, 56 to 60 | The opening's copies of the Pokémon: nothing to see |
 
-A branch on the battle (71) takes its first way, which is the player's Leer's; the foe's is not measured. So does 13: Present always shows its harm, also where it heals.
+A branch on the battle (71) takes its first way, which is the player's Leer's; the foe's is not measured. 13 takes its second way for a two-turn move's strike, for Bide's and for Present's heal, and 64 goes by the side ([move-animations.md](../re/move-animations.md)).
 
 **The target.** For a move at its user, at the user's side or at the field the script's target is the user itself (`confirmed` by
 the player and by a foe in a single battle, in Howl, 273, 312, 300 and 356: an emitter put at the target's place stood at the user's).
 For Spikes, Toxic Spikes and Stealth Rock it is a foe (`confirmed` by the player in a single battle); in a double battle the engine takes the one across from the user (`guess`).
+
+**0x800 in a task's WHO** names battlers by side, whoever attacks: 2 and 4 the player's first and second, 8 and 16 the foe's (`confirmed` for the foe's by the player's Destiny Bond in a single battle; which of two is which is a `guess`).
 
 ## When each shows
 
@@ -190,6 +193,12 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | Charm | The tilt and the sway | Where the hearts rise: random; the first looks larger |
 | Mud Bomb, Egg Bomb, Pin Missile, Present's harm, Crush Grip | The thing thrown, step by step, and the shake | The parts of the burst: random |
 | Spikes, Toxic Spikes, Stealth Rock | The arc to the foe's side, the pile, its colours | Which of the places each lands on: random |
+| Shadow Ball, Worry Seed, 384, 385, 412, 430 | The ways, sizes, colours and steps | Which way the small ones start: random |
+| Destiny Bond, Detect, Captivate | The dark, both Pokémon's colours, the light and the shakes | Where the hearts rise: random |
+| 205, 230, 257, 321, 30, 32, 49, 369 | The ways, tints, rings, stretch and both hidings of 369 | The sparks and petals: random |
+| Aqua Jet | The user's dip and its leaving, the three columns | The height of the columns: random |
+| Bounce's and Dive's strikes | The user unseen, the drop, and the frame it is back on | Where the splashes go: random |
+| The player's Earthquake | The dark, the flashes, both shakes | Where the dust is; the foe is of another species |
 | A foe's Earthquake | The dark, the flashes, both shakes, all on one frame | Where the dust is: random; the foe is of another species |
 | Confuse Ray, Poison Gas, Spider Web | The bent way up to the target, its colours and steps, the web | Which way the gas and the drops spread: random |
 | Night Slash | The streaks across the whole screen, the flash, the red | At which heights the streaks are: random |

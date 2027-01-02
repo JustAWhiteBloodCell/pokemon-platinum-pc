@@ -293,6 +293,18 @@ void animationSounds() {
 		auto first = anim::soundsOf(byForm, foe), strike = anim::soundsOf(byForm, foe, anim::Form::Second);
 		PT_CHECK(first && first->empty() && strike && strike->size() == 1);
 	}
+	// 64 asks for the side of the attacker (0) or the target: its first way for the player's, its second for the foe's.
+	for (const int who : {0, 1}) {
+		const Blob bySide = words({64, who, 2, 4, 5, 7, 4, 5, 8, 4});
+		for (const bool foe : {false, true}) {
+			auto heard = anim::soundsOf(bySide, foe);
+			auto stepped = anim::stepsOf(bySide, anim::Form::First, foe);
+			const std::int32_t number = foe == (who == 0) ? 8 : 7;
+			PT_CHECK(heard && heard->size() == 1 && (*heard)[0].number == number);
+			PT_CHECK(stepped && stepped->size() == 3 && (*stepped)[1].operands.front() == number);
+		}
+	}
+	PT_CHECK(!anim::stepsOf(words({64, 0, 2, 100, 4}), anim::Form::First, true));  // a way outside
 	PT_CHECK(!anim::soundsOf(words({22, 1833}), false));          // operands past the end
 	PT_CHECK(!anim::soundsOf(words({6, 4}), false));              // a command no script may reach
 	PT_CHECK(!anim::soundsOf(words({15, 100}), false));           // a jump outside

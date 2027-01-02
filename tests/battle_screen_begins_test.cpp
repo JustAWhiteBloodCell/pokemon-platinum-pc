@@ -160,6 +160,24 @@ void inTurns() {
 	PT_CHECK(lines(lands).front().second == 476 && lines(lands).size() == 3 && lines(lands).back().second == 311);
 }
 
+// Present's heal plays the script's second form; its harm, a miss and a substitute's hit the first.
+void presents() {
+	auto d = data();
+	d.moves[kMove].effect = static_cast<std::uint16_t>(std::to_underlying(Effect::Present));
+	apps::MoveSounds sounds;
+	sounds.fill(std::vector<std::vector<formats::move_animation::Sound>>(kMove + 1));
+	const auto second = [&](const Action &action) {
+		const auto beat = apps::battle_parts::picturesFor(&sounds, {}, d, action);
+		return beat && beat->entry == 1;
+	};
+	const Action heals{.battler = 0, .target = 1, .move = kMove, .hit = true};
+	Action harms = heals, misses = heals, blocked = heals;
+	harms.damage = 3;
+	misses.hit = false;
+	blocked.decoy = Action::Decoy::Hit;
+	PT_CHECK(second(heals) && !second(harms) && !second(misses) && !second(blocked));
+}
+
 void holds() {
 	PT_CHECK(told(Effect::Trap, 0, {.holds = true}, kWrap).lines == Lines{251});
 	PT_CHECK(told(Effect::Trap, 1, {.holds = true}, kWrap).lines == Lines{249});
@@ -245,6 +263,7 @@ void begun() {
 	fallsInOrder();
 	begins();
 	holds();
+	presents();
 	costs();
 	decoys();
 	touches();

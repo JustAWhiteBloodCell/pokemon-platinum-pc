@@ -21,8 +21,8 @@ constexpr const char *kSoundArchive = "data/sound/pl_sound_data.sdat";
 
 }  // namespace
 
-std::optional<WholeScript> readWhole(rom::Bytes script, formats::move_animation::Form form, const fs::Archive &effects) {
-	auto steps = formats::move_animation::stepsOf(script, form);
+std::optional<WholeScript> readWhole(rom::Bytes script, formats::move_animation::Form form, bool foe, const fs::Archive &effects) {
+	auto steps = formats::move_animation::stepsOf(script, form, foe);
 	if (!steps || !MovePictures::whole(*steps)) {
 		return std::nullopt;
 	}
@@ -53,7 +53,8 @@ std::optional<MovePictures> readPictures(const Beat &asked, bool doubles, const 
 	if (!script || !effects) {
 		return std::nullopt;
 	}
-	auto read = readWhole(*script, asked.entry != 0 ? Form::Second : Form::First, *effects);
+	const bool second = asked.entry != 0;
+	auto read = readWhole(*script, second ? Form::Second : Form::First, asked.side % 2 == 1, *effects);
 	const auto battler = [](std::uint8_t b) { return static_cast<std::uint8_t>(b % MovePictures::kBattlers); };
 	if (!read) {
 		return std::nullopt;
@@ -67,11 +68,13 @@ std::optional<MovePictures> readPictures(const Beat &asked, bool doubles, const 
 	const bool across = at == static_cast<std::uint16_t>(Target::FoeSide) && asked.other % 2 == asked.side % 2;
 	const std::uint8_t target = own ? asked.side : across ? static_cast<std::uint8_t>(asked.side ^ 1u) : asked.other;
 	const bool keeps = asked.number >= data.moves.size() || (data.moves[asked.number].flags & formats::move::kKeepsHpBoxes) != 0;
+	const TwoTurnShown *twoTurn = twoTurnShown(data, static_cast<std::uint16_t>(asked.number));
+	const bool back = second && twoTurn != nullptr && twoTurn->gone.has_value();  // it strikes from where it went
 	return std::optional<MovePictures>(std::in_place, std::move(read->script), std::move(read->files),
 									   MoveUse{.attacker = battler(asked.side), .target = battler(target),
 											   .doubles = doubles, .lead = kAnimationLead,
 											   .cryFrames = crier.frames, .tables = pacing.moveTables,
-											   .sounds = pacing.soundFrames, .keepsHpBoxes = keeps});
+											   .sounds = pacing.soundFrames, .keepsHpBoxes = keeps, .away = back});
 }
 
 Tint tintOf(MoveTint tint) { return {tint.colour, tint.strength}; }
@@ -144,6 +147,9 @@ void stageMove(BattleStage &stage, const std::optional<MovePictures> &moving) {
 		std::tie(stage.pokemon[b].wide, stage.pokemon[b].high) = moving->stretched(b);
 		stage.pokemon[b].turn = moving->turned(b).angle;
 		stage.pokemon[b].turnAbout = moving->turned(b).about;
+		if (const auto hidden = moving->hidden(b)) {
+			stage.pokemon[b].hidden = *hidden;
+		}
 		if (moving->tint(b).strength != 0) {
 			stage.pokemon[b].tint = tintOf(moving->tint(b));
 		}

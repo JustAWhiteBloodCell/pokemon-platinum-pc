@@ -20,6 +20,7 @@ enum Command : std::uint32_t {
 	kCryWait = 66, kSwitch = 70, kIfTrue = 71, kIfSame = 72, kLongList = 78, kOtherTaskWait = 20, kPictureEnd = 53,
 };
 constexpr std::uint32_t kCommandCount = 85;
+constexpr std::uint32_t kOfAttacker = 0;  // 64's first word: whose side it asks for, the target's if not
 constexpr std::uint8_t kNotReached = 0xFF;  // a command that does not move on, which no script may reach
 // Operand words after each command word (move-animations.md, Commands); 45 and 78 add a count of their own.
 constexpr std::array<std::uint8_t, kCommandCount> kOperands{
@@ -44,6 +45,8 @@ constexpr std::array<Held, 6> kHeld{
 struct Walk {
 	Bytes script;
 	std::size_t words = 0;
+	bool foe = false;  // the attacker is on the foe's side
+	Form form = Form::First;
 	std::span<const PictureWait> waits{};
 	std::size_t at = 0;  // in words
 	std::uint32_t frame = 0;
@@ -124,7 +127,7 @@ void hear(const Walk &w, std::uint32_t command, bool foe, std::vector<Sound> &ou
 }
 
 // Moves w.at past the command, following the flow commands; false at the script's end; an error for a bad target.
-Result<bool> advance(Walk &w, std::uint32_t command, std::size_t operands, Form form) {
+Result<bool> advance(Walk &w, std::uint32_t command, std::size_t operands) {
 	const std::size_t a = w.at + 1, after = a + operands;
 	const auto jump = [&](std::size_t i) -> Result<bool> {
 		const auto to = w.target(i);
@@ -175,10 +178,13 @@ Result<bool> advance(Walk &w, std::uint32_t command, std::size_t operands, Form 
 		return true;
 	case kJump:
 	case kSwitch:
-	case kIfKind:
-		return jump(a + (command == kIfKind ? 1 : 0));
+		return jump(a);
+	case kIfKind: {
+		const bool theirs = (*w.word(a) == kOfAttacker) == w.foe;  // the target is on the other side
+		return jump(theirs ? a + 2 : a + 1);
+	}
 	case kByForm:
-		return jump(form == Form::Second ? a + 1 : a);
+		return jump(w.form == Form::Second ? a + 1 : a);
 	default:
 		break;
 	}
@@ -196,7 +202,7 @@ std::span<const PictureWait> pictureWaitsOf(std::size_t move) {
 namespace {
 
 // Goes through a script from its first word to its end, `each` taking the command at w.at and its operand count.
-Result<void> follow(Walk &w, Form form, auto &&each) {
+Result<void> follow(Walk &w, auto &&each) {
 	if (w.script.size() % kWord != 0) {
 		return std::unexpected(Error{"move animation: " + std::to_string(w.script.size()) + " bytes, not whole words"});
 	}
@@ -222,7 +228,7 @@ Result<void> follow(Walk &w, Form form, auto &&each) {
 			return std::unexpected(at(w, "operands past the script's end"));
 		}
 		each(*command, *operands);
-		auto more = advance(w, *command, *operands, form);
+		auto more = advance(w, *command, *operands);
 		if (!more) {
 			return std::unexpected(more.error());
 		}
@@ -236,9 +242,9 @@ Result<void> follow(Walk &w, Form form, auto &&each) {
 }  // namespace
 
 Result<std::vector<Sound>> soundsOf(Bytes script, bool foe, Form form, std::span<const PictureWait> waits) {
-	Walk w{script, script.size() / kWord, waits};
+	Walk w{.script = script, .words = script.size() / kWord, .foe = foe, .form = form, .waits = waits};
 	std::vector<Sound> out;
-	const auto whole = follow(w, form, [&](std::uint32_t command, std::size_t) { hear(w, command, foe, out); });
+	const auto whole = follow(w, [&](std::uint32_t command, std::size_t) { hear(w, command, foe, out); });
 	if (!whole) {
 		return std::unexpected(whole.error());
 	}
@@ -246,10 +252,10 @@ Result<std::vector<Sound>> soundsOf(Bytes script, bool foe, Form form, std::span
 	return out;
 }
 
-Result<std::vector<Step>> stepsOf(Bytes script, Form form) {
-	Walk w{script, script.size() / kWord};
+Result<std::vector<Step>> stepsOf(Bytes script, Form form, bool foe) {
+	Walk w{.script = script, .words = script.size() / kWord, .foe = foe, .form = form};
 	std::vector<Step> out;
-	const auto whole = follow(w, form, [&](std::uint32_t command, std::size_t operands) {
+	const auto whole = follow(w, [&](std::uint32_t command, std::size_t operands) {
 		Step step{command, {}, static_cast<std::uint16_t>(w.at)};
 		for (std::size_t k = 1; k <= operands; ++k) {
 			step.operands.push_back(w.signedWord(w.at + k));

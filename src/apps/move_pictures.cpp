@@ -19,12 +19,12 @@ enum Command : std::uint32_t {
 	kPlay = 5, kPlayPanned = 22, kPlaySwept = 24, kPlayAgain = 25, kPlayLater = 26, kCry = 65, kCryWait = 66,
 };
 // Played by the sounds' reader, or with nothing to see: the opening's copies of the Pokémon among them.
-constexpr std::array<std::uint32_t, 18> kPassed{2, 3, 5, 10, 11, 13, 15, 22, 24, 25, 26, 44, 56, 57, 58, 59, 60, 71};
+constexpr std::array<std::uint32_t, 19> kPassed{2, 3, 5, 10, 11, 13, 15, 22, 24, 25, 26, 44, 56, 57, 58, 59, 60, 64, 71};
 constexpr std::array<std::uint32_t, 11> kPlayed{kWait, kTaskWait, kEnd, kTask, kEmitter, kKeptEmitter,
 													 kParticleWait, kLoad, kFree, kCry, kCryWait};
 
 enum TaskKind : std::int32_t {
-	kQuake = 24, kTilt = 25, kBackground = 33, kTint = 34, kShake = 36, kStretch = 42, kPush = 52, kSlide = 57,
+	kQuake = 24, kTilt = 25, kBackground = 33, kTint = 34, kShake = 36, kHide = 40, kStretch = 42, kPush = 52, kSlide = 57,
 	kLine = 65, kArc = 66, kOpening = 78,
 };
 // How many words each has at least, and which of them are calculated with.
@@ -38,7 +38,8 @@ constexpr std::array<std::size_t, 2> kPushNumbers{2, 3};
 constexpr std::array<std::size_t, 3> kShortTintNumbers{3, 4, 6};	 // without a hold
 constexpr std::array<std::size_t, 4> kTintNumbers{3, 4, 6, 7}, kShakeNumbers{2, 3, 4, 5}, kPathNumbers{3, 4, 6, 7};
 // The first of a kind that is no longer than the command is taken.
-constexpr std::array<KnownTask, 12> kTasks{{{kQuake, 2, {}},
+constexpr std::array<KnownTask, 13> kTasks{{{kQuake, 2, {}},
+										   {kHide, 4, {}},
 										   {kTilt, 2, {}},
 										   {kLine, 8, kPathNumbers},
 										   {kArc, 8, kPathNumbers},
@@ -90,6 +91,7 @@ constexpr std::array<Vector, 4> kDoublePlaces{
 bool foes(std::uint8_t battler) { return battler % 2 == 1; }
 
 // 42's words: who, 100, the width's share, 100, the height's share, 100, times | hold << 16, passes out | back << 16.
+constexpr std::uint32_t kFixedBattlers = 0x800;	 // in a task's WHO
 constexpr std::int32_t kWholeShare = 100, kLowHalf = 0xFFFF, kHalfBits = 16;
 constexpr std::size_t kTintHold = 7;  // the tint's word that its short form is without
 
@@ -127,6 +129,7 @@ bool knownPath(std::span<const std::int32_t> o) {
 bool knownWords(std::span<const std::int32_t> o) {
 	switch (o[0]) {
 	case kStretch: return knownStretch(o);
+	case kHide: return o[3] == 0 || o[3] == 1;
 	case kTilt: return o.size() == 2 || (o.size() == 3 && o[2] == 1);
 	case kLine:
 	case kArc: return knownPath(o);
@@ -368,7 +371,11 @@ bool MovePictures::whole(std::span<const Step> script) {
 }
 
 MovePictures::MovePictures(std::vector<Step> script, Files files, MoveUse use)
-	: script_(std::move(script)), files_(std::move(files)), use_(use) {}
+	: script_(std::move(script)), files_(std::move(files)), use_(use) {
+	if (use_.away) {
+		hidden_[use_.attacker % kBattlers] = true;
+	}
+}
 
 std::vector<formats::move_animation::PictureWait> MovePictures::waitsOf(const std::vector<Step> &script, const Files &files) {
 	MovePictures play(script, files, {});
@@ -420,6 +427,12 @@ void MovePictures::tick() {
 		--f.steps;
 	}
 	std::erase_if(freed_, [](const Freed &f) { return f.steps <= 0; });
+	std::erase_if(hides_, [&](Hide &h) {
+		for (std::size_t b = 0; h.waits == 0 && b < kBattlers; ++b) {
+			hidden_[b] = (h.who >> b & 1) != 0 ? h.hidden : hidden_[b];
+		}
+		return --h.waits < 0;
+	});
 	if (ended_) {
 		return;
 	}
@@ -502,8 +515,10 @@ bool MovePictures::held(const Step &step) {
 
 std::uint32_t MovePictures::whoOf(std::uint32_t word) const {
 	const auto bit = [](std::uint8_t b) { return 1u << b; };
-	const std::uint32_t there = use_.doubles ? 0xF : 0x3;
-	const std::uint32_t attacker = bit(use_.attacker), target = bit(use_.target);
+	const std::uint32_t there = use_.doubles ? 0xF : 0x3, attacker = bit(use_.attacker), target = bit(use_.target);
+	if ((word & kFixedBattlers) != 0) {	 // the sides' first and second, whoever attacks
+		return ((word & 2) >> 1 | (word & 4) | (word & 8) >> 2 | (word & 16) >> 1) & there;
+	}
 	std::uint32_t out = 0;
 	out |= (word & 2) != 0 ? attacker : 0;
 	out |= (word & 4) != 0 ? bit(use_.attacker ^ 2) : 0;
@@ -543,6 +558,9 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 		tasks_.push_back(Tilting{.battler = (other ? use_.target : use_.attacker) % kBattlers, .side = foes(use_.attacker) ? -1 : 1});
 		break;
 	}
+	case kHide:
+		hides_.push_back({.who = who(2), .hidden = o[3] == 1});
+		break;
 	case kQuake: tasks_.push_back(Quaking{}); break;
 	case kLine:
 	case kArc: startPath(o); break;
@@ -597,9 +615,7 @@ bool MovePictures::pass(Shake &t) {
 	const std::int32_t way = kWays[static_cast<std::size_t>(t.part % 4)];
 	const bool over = t.part >= 4 * t.times;
 	for (std::size_t b = 0; b < kBattlers; ++b) {
-		if ((t.who >> b & 1) != 0) {
-			shaken_[b] = over ? std::array{0, 0} : std::array{t.x * way, t.y * way};
-		}
+		shaken_[b] = (t.who >> b & 1) == 0 ? shaken_[b] : over ? std::array{0, 0} : std::array{t.x * way, t.y * way};
 	}
 	++t.part;
 	t.waits = std::max(t.gap - 1, 0);

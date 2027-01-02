@@ -63,6 +63,7 @@ struct MoveUse {
 	std::shared_ptr<const MoveTables> tables{};  // none: every place is the battler's own, and no emitter turns
 	SoundFrames sounds{};      // the script ends once its own are over
 	bool keepsHpBoxes = true;  // or they are gone while it plays (the move's flags, formats::move)
+	bool away = false;		   // the attacker is not seen as it starts: it strikes back from where it went
 };
 
 class MovePictures {
@@ -92,6 +93,8 @@ public:
 	// How wide and how high it is drawn, of 256, its feet staying where they are.
 	[[nodiscard]] std::pair<std::uint32_t, std::uint32_t> stretched(std::size_t battler) const { return stretched_[battler]; }
 	[[nodiscard]] MoveTint tint(std::size_t battler) const { return tints_[battler]; }
+	// Whether the script has it hidden or shown; none: it has not touched that.
+	[[nodiscard]] std::optional<bool> hidden(std::size_t battler) const { return hidden_[battler]; }
 	[[nodiscard]] MoveTurn turned(std::size_t battler) const { return turned_[battler]; }
 	[[nodiscard]] std::int32_t ground() const { return ground_; }  // dots the background and the platforms are right of their places
 	[[nodiscard]] MoveTint backdrop() const { return backdrop_; }
@@ -178,6 +181,13 @@ private:
 	std::array<std::array<std::int32_t, 2>, kBattlers> slid_{}, shaken_{};
 	std::array<MoveTurn, kBattlers> turned_{};
 	std::array<std::int32_t, kBattlers> tilted_{};  // dots down
+	struct Hide {  // nothing the script waits for
+		std::uint32_t who = 0;
+		bool hidden = false;
+		std::int32_t waits = 1;
+	};
+	std::vector<Hide> hides_;  // asked for and not yet seen
+	std::array<std::optional<bool>, kBattlers> hidden_{};
 	std::int32_t ground_ = 0;
 	struct Kept {
 		std::int32_t slot = 0;

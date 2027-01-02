@@ -82,6 +82,31 @@ void slides() {
 	PT_CHECK(foe.moved(1) == (std::array{-14, 8}));
 }
 
+// 40 hides a battler and shows it again; one that strikes from where it went is not seen until then.
+void hides() {
+	const std::vector<Step> script{{45, {40, 2, 2, 1}}, {0, {1}}, {45, {40, 2, 2, 0}}, {4, {}}};
+	PT_CHECK(MovePictures::whole(script));
+	PT_CHECK(!MovePictures::whole(std::vector<Step>{{45, {40, 2, 2, 2}}, {4, {}}}));
+	MovePictures p(script, {}, {});
+	PT_CHECK(!p.hidden(0));
+	frames(p, 2 * kTick);
+	PT_CHECK(!p.hidden(0));	 // seen two passes after the command
+	frames(p, kTick);
+	PT_CHECK(p.hidden(0) == true && !p.hidden(1));
+	while (!p.ended()) {
+		p.frame();
+	}
+	PT_CHECK(p.hidden(0) == true);	// and so past the script's end
+	frames(p, 2 * kTick);
+	PT_CHECK(p.hidden(0) == false && !p.hidden(1));
+	// With 0x800 a WHO names the sides' own battlers, whoever attacks: here the foe's first and second.
+	MovePictures named({{45, {40, 2, 0x808, 1}}, {45, {40, 2, 0x810, 1}}, {4, {}}}, {}, {.attacker = 1, .target = 0, .doubles = true});
+	frames(named, 3 * kTick);
+	PT_CHECK(named.hidden(1) == true && named.hidden(3) == true && !named.hidden(0) && !named.hidden(2));
+	const MovePictures back(script, {}, {.attacker = 1, .target = 0, .away = true});
+	PT_CHECK(back.hidden(1) == true && !back.hidden(0));
+}
+
 // A cry's waits by its length: most species' first is cut off, a short one's is not, the second plays out (the ten species
 // measured are in move-pictures.md, Cries).
 void cries() {
@@ -566,6 +591,9 @@ void playersRom() {
 		const auto script = scripts->member(move);
 		const auto steps = script ? formats::move_animation::stepsOf(*script) : std::unexpected(script.error());
 		PT_CHECK(steps.has_value());
+		const auto foes = script ? formats::move_animation::stepsOf(*script, formats::move_animation::Form::First, true)
+								 : std::unexpected(script.error());
+		PT_CHECK(foes.has_value() && steps && MovePictures::whole(*foes) == MovePictures::whole(*steps));
 		if (!steps || !MovePictures::whole(*steps)) {
 			continue;
 		}
@@ -612,6 +640,7 @@ void playersRom() {
 
 int main() {
 	slides();
+	hides();
 	pushes();
 	stretches();
 	shortTint();

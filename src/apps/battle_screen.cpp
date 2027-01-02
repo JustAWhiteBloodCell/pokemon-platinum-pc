@@ -673,23 +673,26 @@ Result<MoveSounds> readMoveSounds(const fs::Tree &tree) {
 	}
 	// How long a move drawn whole holds its sounds back, by form; any other's as measured, or not at all (O267).
 	using Waits = std::vector<formats::move_animation::PictureWait>;
-	std::array<std::vector<Waits>, kSecondForm> waits;
+	using formats::move_animation::Form;
 	MoveSounds out;
-	for (std::size_t side = 0; side < out.size(); ++side) {
-		using formats::move_animation::Form;
-		const Form form = side < kSecondForm ? Form::First : Form::Second;
-		for (std::size_t move = 0; move < scripts->size(); ++move) {
-			auto script = scripts->member(move);
-			if (side % kSecondForm == 0) {
-				const auto whole = script ? battle_parts::readWhole(*script, form, *effects) : std::nullopt;
-				const auto measured = formats::move_animation::pictureWaitsOf(move);
-				waits[side / kSecondForm].push_back(whole ? MovePictures::waitsOf(whole->script, whole->files)
-														  : Waits(measured.begin(), measured.end()));
+	for (std::size_t move = 0; move < scripts->size(); ++move) {
+		auto script = scripts->member(move);
+		const auto measured = formats::move_animation::pictureWaitsOf(move);
+		for (const Form form : {Form::First, Form::Second}) {
+			std::optional<battle_parts::WholeScript> ours;
+			Waits waits;
+			for (const bool foe : {false, true}) {
+				auto whole = script ? battle_parts::readWhole(*script, form, foe, *effects) : std::nullopt;
+				if (!whole) {
+					waits.assign(measured.begin(), measured.end());
+				} else if (!ours || ours->script != whole->script) {  // most play the same for both sides
+					waits = MovePictures::waitsOf(whole->script, whole->files);
+				}
+				auto sounds = script ? formats::move_animation::soundsOf(*script, foe, form, waits) : std::unexpected(script.error());
+				out[(form == Form::Second ? kSecondForm : 0) + (foe ? 1 : 0)].push_back(
+					sounds ? std::move(*sounds) : std::vector<formats::move_animation::Sound>{});
+				ours = std::move(whole);
 			}
-			auto sounds = script ? formats::move_animation::soundsOf(*script, side % kSecondForm == 1, form,
-																	 waits[side / kSecondForm][move])
-								 : std::unexpected(script.error());
-			out[side].push_back(sounds ? std::move(*sounds) : std::vector<formats::move_animation::Sound>{});
 		}
 	}
 	return out;

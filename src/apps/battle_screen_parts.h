@@ -504,7 +504,7 @@ struct WholeScript {
 	std::vector<formats::move_animation::Step> script;
 	MovePictures::Files files;
 };
-std::optional<WholeScript> readWhole(rom::Bytes script, formats::move_animation::Form form, const fs::Archive &effects);
+std::optional<WholeScript> readWhole(rom::Bytes script, formats::move_animation::Form form, bool foe, const fs::Archive &effects);
 // Starts the pictures the step asked for and steps those that play by one frame.
 void stepPictures(std::optional<Beat> &asked, std::optional<MovePictures> &moving, bool doubles, const fs::Tree &tree,
 				  const sim::battle::Data &data, std::span<const Battler> battlers, const Pacing &pacing);

@@ -128,10 +128,16 @@ bool leaves(const sim::battle::Data &data, const sim::battle::Action &action) {
 	return shown != nullptr && shown->line != 0 && action.target == action.battler;
 }
 
+// Present's heal: a hit with no harm and no substitute in its way (battle-moves-2.md, Present).
+static bool gives(const sim::battle::Data &data, const sim::battle::Action &action) {
+	return action.move < data.moves.size() && data.moves[action.move].effect == raw(Effect::Present) && action.hit &&
+		   action.outcome == sim::battle::Outcome::Lands && action.damage == 0 && action.decoy == sim::battle::Decoy::None;
+}
+
 // Whether the action plays its animation's second form.
 static bool strikes(const sim::battle::Data &data, const sim::battle::Action &action) {
 	return (twoTurnShown(data, action.move) != nullptr && !leaves(data, action)) ||
-		   action.bides == sim::battle::Action::Bides::Frees;
+		   action.bides == sim::battle::Action::Bides::Frees || gives(data, action);
 }
 
 static bool animated(const MoveSounds *sounds, const Pacing &pacing, const sim::battle::Action &action) {
