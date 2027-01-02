@@ -100,6 +100,13 @@ void picksMoves(const apps::StoryWalk &walk) {
 	PT_CHECK(best(kLickitung, kLow) == kCutSlot && best(kLickitung, kNear) == kLeafStormSlot);
 	foe.hp = foe.maxHp = 90;
 	PT_CHECK(best(kLickitung, kLow, true) == kEarthquakeSlot);  // a trainer's: one turn, as Leaf Storm, with more PP
+	user.moves[kEarthquakeSlot] = kCut;
+	PT_CHECK(best(kLickitung, kLow, true) != kLeafStormSlot);  // now the one move for a Ghost, with its last 5 PP
+	PT_CHECK(best(kDrifblim, kLow, true) == kLeafStormSlot);
+	user.pp[kLeafStormSlot] = 6;
+	PT_CHECK(best(kLickitung, kLow, true) == kLeafStormSlot);
+	user.pp[kLeafStormSlot] = 5;
+	user.moves[kEarthquakeSlot] = kEarthquake;
 	foe.hp = 20;
 	PT_CHECK(best(kLickitung, kLow, true) == kCutSlot);  // one turn with any: the strong moves are kept
 	foe.hp = 0;

@@ -130,6 +130,7 @@ public:
 	// How good the move in a slot is against this foe, the most the best; 0 for one that does nothing, less for none.
 	// `trainers`: the foe is a trainer's.
 	double score(const sim::battle::Battler &user, const sim::battle::Battler &foe, std::size_t slot, bool trainers) const;
+	[[nodiscard]] bool onlyForGhosts(const sim::battle::Battler &user, std::size_t slot) const;
 	bool touches(const sim::battle::Battler &user, const sim::battle::Battler &foe) const;  // with a move, by its type
 	// Under a third of the party's HP is left.
 	bool weak() const;

@@ -3,6 +3,7 @@
 #include <cmath>
 #include <format>
 #include <limits>
+#include <utility>
 
 #include "apps/story_walk.h"
 #include "sim/battle/damage.h"
@@ -27,6 +28,9 @@ constexpr double kLeastRoll = 0.85;  // of the damage's draw (battle.md, Damage)
 constexpr std::size_t kBaseDefence = 2, kBaseSpDefence = 5;  // in SpeciesRecord::baseStats
 constexpr int kFarAbove = 20;  // levels over the foe at which any move the foe does not resist will do
 constexpr double kNotResisted = 100;  // more than any move's PP
+
+constexpr std::uint8_t kKeptPp = 5;  // of the one move that touches a Ghost, kept for a Ghost
+constexpr double kKeptWorth = 0.01;
 
 double powerOf(const formats::move::Move &move) { return move.power == 1 ? kUnknownPower : move.power; }
 double sureOf(const formats::move::Move &move) { return move.accuracy == 0 ? 1.0 : move.accuracy / 100.0; }
@@ -66,13 +70,25 @@ double StoryWalk::score(const sim::battle::Battler &user, const sim::battle::Bat
 		const auto &base = data.species.at(foe.species).baseStats;
 		const double defence = 2.0 * base.at(m.kind == 1 ? kBaseSpDefence : kBaseDefence) * foe.level / 100 + 5;
 		const double aTurn = ((2.0 * user.level / 5 + 2) * strength / defence / 50 + 2) * kLeastRoll;
-		return kTurnWorth / std::max(1.0, std::ceil(foe.hp / aTurn)) + user.pp.at(slot);
+		const double worth = kTurnWorth / std::max(1.0, std::ceil(foe.hp / aTurn)) + user.pp.at(slot);
+		return user.pp.at(slot) <= kKeptPp && onlyForGhosts(user, slot) ? worth * kKeptWorth : worth;
 	}
 	if (strength <= 0 || user.level < foe.level + kFarAbove) {
 		return strength;
 	}
 	// The strong move, with its few PP, is kept for a foe that needs it.
 	return user.pp.at(slot) + (against >= kPlainScore ? kNotResisted : 0);
+}
+
+// Whether of the user's moves only this one touches a Ghost.
+bool StoryWalk::onlyForGhosts(const sim::battle::Battler &user, std::size_t slot) const {
+	const auto &data = game_->battleData();
+	constexpr std::array kGhost{std::to_underlying(sim::battle::Type::Ghost), std::to_underlying(sim::battle::Type::Ghost)};
+	const auto touchesGhosts = [&](std::uint16_t move) {
+		return move != 0 && data.moves.at(move).power != 0 &&
+			   sim::battle::typeScore(data.moves.at(move).type, kGhost, data.types, kPlainScore) != 0;
+	};
+	return touchesGhosts(user.moves.at(slot)) && std::ranges::count_if(user.moves, touchesGhosts) == 1;
 }
 
 bool StoryWalk::touches(const sim::battle::Battler &user, const sim::battle::Battler &foe) const {

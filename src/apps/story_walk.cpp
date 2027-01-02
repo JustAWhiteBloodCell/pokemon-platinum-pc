@@ -483,7 +483,10 @@ Result<void> StoryWalk::shop() {
 	} else if (const auto held = sim::bag::count(game_->wild().bag, game_->itemPockets(), (*wish)[0]); !held) {
 		done = std::unexpected(held.error());
 	} else if (*held < (*wish)[1]) {
-		if (const auto sold = game_->buy((*wish)[0], static_cast<std::uint16_t>((*wish)[1] - *held)); !sold) {
+		// As many as the money is enough for.
+		const std::uint32_t price = std::max<std::uint32_t>(game_->prices()[(*wish)[0]], 1);
+		const auto most = std::min<std::uint32_t>((*wish)[1] - *held, game_->wild().money / price);
+		if (const auto sold = most != 0 ? game_->buy((*wish)[0], static_cast<std::uint16_t>(most)) : Result<bool>(false); !sold) {
 			done = std::unexpected(sold.error());
 		}
 	}

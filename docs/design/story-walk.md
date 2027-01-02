@@ -355,8 +355,9 @@ member. Against a wild foe 20 or more levels below, it is the move with the most
 then among those that do something: always the strongest left seed 1's leader with no PP for the one move that could
 touch a Ghost. Against a trainer's, as six may come in a row, it is the one that needs the fewest turns, by the species'
 base defence and the foe's HP bar, then the one with the most PP left: seed 3 lost to Cyrus at level 83 with Cut, and to
-the Champion with no Earthquake left for the one Pokémon that nothing else touches. It uses what a player sees: the
-foe's level, HP bar, types and that it floats, not its stats, and no turn is tried on a copy first. If no move does
+the Champion with no Earthquake left for the one Pokémon that nothing else touches. The last 5 PP of the only move that
+touches a Ghost are kept for one: seed 5 lost to the same Pokémon with no Leaf Storm left. It uses what a player sees:
+the foe's level, HP bar, types and that it floats, not its stats, and no turn is tried on a copy first. If no move does
 anything to a foe, it aims at the other one, or a member that can comes in. Each choice against a trainer and in a
 double battle is in the log. Under a third of the party's HP a wild battle is run from, also one with two wild Pokémon
 beside a companion, and the walk goes to the nurse. In the Distortion World, at Sendoff Spring and in the League's rooms
@@ -385,7 +386,7 @@ goal's first one. Then the game and the ways known are put back. What it cannot 
 | `nurse ZONE X Z WAY`, `grass ZONE X Z WAY` | where these are from now on |
 | `untrained` | no training after a lost battle from now on: no way leads back to the grass |
 | `teach ITEM MEMBER SLOT` | a TM or HM from the bag |
-| `buy ITEM COUNT` | the next mart sells the walk the item, until the bag has so many; `at` and `press` go to the clerk |
+| `buy ITEM COUNT` | the next mart sells the walk the item, until the bag has so many or the money ends; `at` and `press` go to the clerk |
 | `medicine ITEM`, `mend` | from now on the walk uses this item on its leader when it has under half of its HP in a trainer's battle; uses it on its leader now, until it is whole or none is left |
 | `catch BALL SPECIES...` | in the grass until the party has one of the species; the ball is thrown at the first met |
 | `ride` | gets on the Bicycle |
