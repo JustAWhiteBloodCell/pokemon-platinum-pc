@@ -7,7 +7,7 @@ second, whichever side it is on; the first turn's one line of its own, with no "
 Two-turn moves). Then a Tackle that misses: its line, the miss's, and no sequence. The other battler uses Splash; its
 sequence and lines are left out.
 Interpreter, about 1 min for the state and 1 min a move and side.
-usage: run.sh tools/harness/audio_two_turns.py ROM [MOVE...]   (default: 19 76 91 143 291 340 467)"""
+usage: run.sh tools/harness/audio_two_turns.py ROM [MOVE...]   (default: 13 19 76 91 130 143 291 340 467)"""
 import struct
 import sys
 from pathlib import Path
@@ -21,13 +21,16 @@ from nds import Nds  # noqa: E402
 from ndsfs import Narc, Rom  # noqa: E402
 
 FETCH = 0x0200B1EC  # reads a message: the entry in r1
-# Lines of bank 368 by move, the player's form; the wild foe's is the next. Sky Attack's too.
-LEAVING = {19: 223, 76: 214, 91: 226, 143: 220, 291: 229, 340: 232, 467: 1082}
+# Lines of bank 368 by move, the player's form; the wild foe's is the next.
+LEAVING = {13: 211, 19: 223, 76: 214, 91: 226, 130: 217, 143: 220, 291: 229, 340: 232, 467: 1082}
+# Skull Bash's sound comes twice though the script has it once, and then its Defence rises.
+MORE = {130: [1927, 2059]}
 TACKLE, MISSED = 33, 12
-DEFAULT = (19, 76, 91, 143, 291, 340, 467)
+DEFAULT = (13, 19, 76, 91, 130, 143, 291, 340, 467)
 SPLASH, BY_TURN = 150, 13
 SPLASHES = 1826  # the one sequence its script plays
 MOVES, STAGES, TYPES, PP, HP = 0x0C, 0x18, 0x24, 0x2C, 0x4C
+DEFENCE = 2
 WATER = 11  # a type every move here hits
 
 
@@ -69,7 +72,8 @@ def heard(nds: Nds, state: str, move: int, user: int, count: int, stages: int = 
 		b = BATTLERS + BATTLER_SIZE * who
 		nds.write(b + MOVES, struct.pack("<4H", move if who == user else SPLASH, 0, 0, 0))
 		nds.write(b + PP, bytes([10, 0, 0, 0]))
-		nds.write(b + STAGES, bytes([stages if who == user else 6] * 8))   # 12: the user does not miss; 0: it may
+		# Defence at 0, which Skull Bash's charge raises.
+		nds.write(b + STAGES, bytes([stages if who == user and k != DEFENCE else 6 for k in range(8)]))  # 12: the user does not miss; 0: it may
 		nds.write(b + TYPES, bytes([WATER, WATER]))
 	for k in range(3000):
 		for who in (0, 1):
@@ -93,14 +97,19 @@ def main() -> int:
 	for move in [int(m, 0) for m in sys.argv[2:]] or DEFAULT:
 		data = archive.member(move)
 		away, strike = ways(list(struct.unpack(f"<{len(data) // 4}I", data)))
+		more = MORE.get(move, [])
 		for user in (0, 1):
-			got, read = heard(nds, state, move, user, len(away) + len(strike))
+			got, read = heard(nds, state, move, user, len(away) + len(more) + len(strike))
 			lines = [e for _, e in read if e in (LEAVING.get(move, 0) + user, 3 * move + user)]
-			ok = [s for _, s in got] == away + strike and (move not in LEAVING or lines == [LEAVING[move] + user, 3 * move + user])
+			ok = [s for _, s in got] == away + more + strike and (move not in LEAVING or lines == [LEAVING[move] + user, 3 * move + user])
 			failed += not ok
-			between = got[len(away)][0] - got[len(away) - 1][0] if ok and away and strike else 0
+			between = got[len(away) + len(more)][0] - got[len(away) + len(more) - 1][0] if ok and away and strike else 0
+			# the frames from its last sound as it goes away to its line, and the lines read after that one before the strike
+			left = [f for f, e in read if e == LEAVING.get(move, 0) + user]
+			to_line = left[0] - got[len(away) - 1][0] if ok and away and left else 0
+			after = sorted({e for f, e in read if left and left[0] < f < [g for g, x in read if x == 3 * move + user][0]}) if ok else []
 			print(f"{'ok  ' if ok else 'FAIL'} move {move} by {('the player', 'the foe')[user]}: {len(away)} sounds as it goes away, "
-			      f"{len(strike)} as it strikes, {between} frames between" + ("" if ok else f"\n  script {away} {strike}\n  game   {got}\n  lines  {lines}"), flush=True)
+			      f"{len(strike)} as it strikes, {between} frames between, {to_line} to its line, then {after}" + ("" if ok else f"\n  script {away} {strike}\n  game   {got}\n  lines  {lines}"), flush=True)
 	if not sys.argv[2:]:
 		got, read = heard(nds, state, TACKLE, 0, 0, stages=0)
 		used = [f for f, e in read if e == 3 * TACKLE]

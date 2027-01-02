@@ -139,7 +139,7 @@ Result<bool> criticalHit(BattleState &s, std::uint8_t who, std::uint8_t target, 
 	const bool focused = (s.battlers[who].condition & kFocused) != 0;
 	const std::size_t stage = (focused ? kFocusedCriticalStages : 0u) + (by == Ability::SuperLuck ? kLuckyCriticalStages : 0u) +
 	                          (move.effect == Effect::HighCritical ? kHighCriticalStages * (reached + 1u) : 0u) +
-	                          (move.effect == Effect::CrossPoison ? kHighCriticalStages : 0u) +
+	                          (move.effect == Effect::CrossPoison || move.effect == Effect::SkyAttack ? kHighCriticalStages : 0u) +
 	                          heldCriticalStages(heldBy(s.battlers[who], data.holds), s.battlers[who].species);
 	const std::uint32_t odds = kCriticalOdds[std::min(stage, kCriticalOdds.size() - 1)];
 	return s.rng.next() % odds == 0 && s.chant[target % 2] == 0 && !armoured;
@@ -151,8 +151,6 @@ std::uint8_t randomFactor(BattleState &s) {
 
 // A foe's experience, shared between the player's standing battlers (battle-doubles.md, Double battles:
 // experience).
-
-
 Result<void> knockedOut(BattleState &s, std::uint8_t target, const Data &data, Turn &turn) {
 	Battler &foe = s.battlers[target];
 	if (foe.hp != 0) {
@@ -172,7 +170,6 @@ Result<void> knockedOut(BattleState &s, std::uint8_t target, const Data &data, T
 	// A single battle's experience is given as the battle ends.
 	return target % 2 == 1 && s.count == 4 ? giveExperience(s, foe, data, turn) : Result<void>{};
 }
-
 
 Result<void> giveExperience(BattleState &s, const Battler &foe, const Data &data, Turn &turn) {
 	// In a multi battle battler 2 is the partner's, which gains nothing (battle-doubles.md, Multi battles).
@@ -492,7 +489,8 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 		return r;
 	}
 	if (e == Effect::FlinchChance || e == Effect::Stomp || e == Effect::Twister || e == Effect::IceFang ||
-	    e == Effect::FireFang || e == Effect::ThunderFang || e == Effect::FakeOut || e == Effect::Snore) {
+	    e == Effect::FireFang || e == Effect::ThunderFang || e == Effect::FakeOut || e == Effect::Snore ||
+	    e == Effect::SkyAttack) {
 		const bool flinched = chanceToFlinch(s.rng, self, foe, m) && !walled;
 		c.turn.flinched[target] = c.turn.flinched[target] || flinched;
 	}

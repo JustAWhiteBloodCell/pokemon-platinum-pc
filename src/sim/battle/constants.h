@@ -29,6 +29,7 @@ enum class Effect : std::uint16_t {
 	RaiseSpAttack = 13,
 	RaiseEvasion = 16,
 	NeverMiss = 17,  // Swift
+	SkyAttack = 75,  // charges a turn, then strikes: a critical hit one stage likelier, and a chance to flinch
 	VitalThrow = 78,  // a hit that never misses, at its move's priority of -1
 	LowerAttack = 18,
 	LowerDefence = 19,
@@ -58,6 +59,7 @@ enum class Effect : std::uint16_t {
 	HarshlyLowerSpDefence = 62,
 	LightScreen = 35,  // special damage at the user's side cut for five turns
 	Reflect = 65,      // physical damage at the user's side cut for five turns
+	RazorWind = 39,     // charges a turn, then strikes both foes, a critical hit one stage likelier
 	HighCritical = 43,  // Slash, Razor Leaf: a critical hit one stage likelier
 	Poison = 66,  // Poison Powder
 	Mimic = 82,  // the target's last used move in place of Mimic for the battle
@@ -114,6 +116,7 @@ enum class Effect : std::uint16_t {
 	RaiseDefenceChance = 138,  // Steel Wing: a chance to raise the user's defence by one
 	Twister = 146,
 	Gust = 149,  // plain damage; double at a target in the air (Bounce)
+	SkullBash = 145,  // charges a turn, with a stage of Defence, then strikes
 	Stomp = 150,
 	Teleport = 153,
 	Roar = 28,  // and Whirlwind
@@ -610,7 +613,7 @@ inline constexpr unsigned kPursuitFactor = 2;  // Pursuit's power at a battler s
 // Lasting effects' turns (battle-moves.md, Lucky Chant; Lock-On).
 inline constexpr std::uint8_t kChantTurns = 5, kLockTurns = 2;
 // Reflect's and Light Screen's places in BattleState::screens, and their turns (battle-moves.md, Reflect and
-// Light Screen). Light Clay (item 269) adds 3 turns; the engine refuses it.
+// Light Screen). Light Clay adds 3 turns (held_items.cpp).
 enum Screen : std::uint8_t { kReflect = 0, kLightScreen = 1 };
 inline constexpr std::uint8_t kScreenTurns = 5;
 // The most turns an item adds to a screen or a weather (battle-moves.md, Held items).

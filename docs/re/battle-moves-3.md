@@ -1395,6 +1395,31 @@ halved after the 2, all 9 too.
 Protect (the game reads the moves it has seen the target use, which the engine does not keep). Cloud Nine and the
 Power Herb's use are not measured (`likely`, from the explainer).
 
+## Razor Wind, Skull Bash and Sky Attack
+
+They charge as SolarBeam does (two passes, the charge-lock bit, the PP spent), in every weather, and strike the turn after with
+no PP:
+
+| Move | Effect | The charge | The strike |
+|---|---|---|---|
+| Razor Wind (13) | 39 | plain | critical stage +1 |
+| Skull Bash (130) | 145 | raises the user's Defence a stage, with one draw more | a plain hit |
+| Sky Attack (143) | 75 | plain | critical stage +1, and a flinch at the move's chance (30) |
+
+A Power Herb lets each strike on the turn it is chosen; Skull Bash's Defence rises then too, without the draw.
+
+The trainer's AI estimates them at 0. Under flag 2 Razor Wind and Skull Bash are scored as SolarBeam, without the sun.
+
+`confirmed`: `battle_turns.py`'s winds cases, each move by the player's side first and second, by a wild foe, with a Power Herb,
+and beside Tackle for the trainer under flags 0x01 and 0x07: 84 cases, 432 of 432 turns the same. A case stops at its first
+turn that differs:
+
+| Engine changed | Cases that differ, of 84 |
+|---|---|
+| no draw with Skull Bash's rise | 28 |
+| no rise | 28 |
+| each strike a plain hit | 30 |
+
 `confirmed`: `battle_turns.py`'s solar cases, the player's SolarBeam at the wild Starly, the Starly's beside Tackle,
 and the trainer's beside Tackle under flags 0x01, 0x03 and 0x07: 24 cases, 144 of 144 turns the same; and solar2, the
 player's at a Starly that knows Sunny Day alone: 4 cases, 16 of 16.

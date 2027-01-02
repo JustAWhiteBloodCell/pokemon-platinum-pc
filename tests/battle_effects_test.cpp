@@ -790,6 +790,7 @@ int main() {
 	keptInBattle();
 	haltsKept();
 	outcomesKept();
+	walkRules();
 	lastMoveEnds();
 	thickFat();
 	chlorophyll();

@@ -176,7 +176,24 @@ static void menuLines() {
 	PT_CHECK(s.beats.size() == 2 && s.beats[0] == barred);
 }
 
+// Skull Bash's charge: its line, with no "used" line, then its Defence's rise.
+void chargeRises() {
+	constexpr std::uint16_t kCharges = 217;
+	auto d = data();
+	d.moves[kGrowl].effect = raw(sim::battle::Effect::SkullBash);
+	sim::battle::Turn turn;
+	turn.actions = {{.battler = 0, .target = 0, .move = kGrowl, .hit = true}};
+	turn.actions[0].stages = {{Kind::Moved, 0, sim::battle::Defence, 1}};
+	const std::vector<Heard> lines{{kCharges, 0}, {kRise, 0}, {750, 0}};
+	const auto state = battle(sim::battle::Kind::Wild);
+	apps::BattleScreen s = apps::openBattle(state, d, text(), {});
+	s.beats.clear();
+	apps::playTurn(s, turn, state, std::nullopt, d, text(), {});
+	PT_CHECK(heard(s.beats) == lines);
+}
+
 void stages() {
+	chargeRises();
 	menuLines();
 	singles();
 	twoTargets();

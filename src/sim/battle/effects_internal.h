@@ -207,7 +207,9 @@ bool hiddenAway(const Battler &b, const Data &data);
 // Whether the move takes its user away for a turn before it strikes (kTwoTurnStrikes).
 bool hides(const Move &m);
 Result<void> playBounce(Context &c);
-Result<void> playSolarBeam(Context &c);
+// Whether `m` charges a turn in sight of all, as SolarBeam.
+bool chargesInSight(const Move &m);
+Result<void> playCharging(Context &c);
 Result<void> playLastResort(Context &c);
 Result<void> playRoost(Context &c);
 Result<void> playAcupressure(Context &c);

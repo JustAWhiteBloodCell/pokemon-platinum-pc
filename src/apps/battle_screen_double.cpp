@@ -637,10 +637,10 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		const TwoTurnShown *twoTurn = twoTurnShown(data, action.move);
 		const MoveSoundList &heard = soundsFor(sounds, pacing, data, action);
 		if (leaves(data, action)) {
-			playLeaving(screen.beats, *twoTurn,
+			playLeaving(teller, action, *twoTurn,
 						doubleLine(screen, text, pacing, kBattleBank, static_cast<std::uint16_t>(twoTurn->line + form(self)),
 								   self, pacing.hold),
-						heard, self);
+						heard);
 			lastUser = self;
 			eat(self);
 			continue;

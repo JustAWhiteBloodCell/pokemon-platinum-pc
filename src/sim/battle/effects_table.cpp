@@ -62,7 +62,7 @@ const Family kProtectFamily{.handler = playProtect, .user = true};
 const Family kRoostFamily{.handler = playRoost, .user = true};
 const Family kRestFamily{.handler = playRest, .user = true};
 const Family kBounceFamily{.handler = playBounce, .chosen = true, .aimed = true};
-const Family kSolarBeamFamily{.handler = playSolarBeam, .chosen = true, .aimed = true};
+const Family kChargingFamily{.handler = playCharging, .chosen = true, .bothFoes = true, .aimed = true};
 const Family kLastResortFamily{.handler = playLastResort, .chosen = true, .aimed = true};
 const Family kUTurnFamily{.handler = playUTurn, .chosen = true, .aimed = true};
 const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
@@ -125,7 +125,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 220> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 223> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::Trick, &kTrickFamily},  // battle-moves-2.md, Trick and Switcheroo
 	{Effect::Thief, &kThiefFamily},  // battle-moves-2.md, Thief and Covet
@@ -168,7 +168,10 @@ const std::array<std::pair<Effect, const Family *>, 220> kFamilies{{
 	{Effect::Trap, &kDamageFamily},
 	{Effect::Whirlpool, &kDamageFamily},  // battle-moves.md, Whirlpool
 	{Effect::WringOut, &kDamageFamily},  // battle-moves.md, Wring Out
-	{Effect::SolarBeam, &kSolarBeamFamily},  // battle-moves.md, SolarBeam
+	{Effect::SolarBeam, &kChargingFamily},  // battle-moves-3.md, SolarBeam
+	{Effect::RazorWind, &kChargingFamily},  // battle-moves-3.md, Razor Wind, Skull Bash and Sky Attack
+	{Effect::SkullBash, &kChargingFamily},
+	{Effect::SkyAttack, &kChargingFamily},
 	{Effect::LastResort, &kLastResortFamily},  // battle-moves.md, Last Resort
 	{Effect::SpAttackFall, &kDamageFamily},  // battle-moves.md, Leaf Storm
 	{Effect::LowerAttackChance, &kDamageFamily},
@@ -412,7 +415,8 @@ Result<void> play(Context &c, const Move &m) {
 		foeAloft = foeAloft || (reaches(b) && hiddenAway(c.state.battlers[b], c.data));
 	}
 	const bool tests = family == &kDamageFamily || family == &kBounceFamily || family == &kStatFamily ||
-	                   family == &kMultiHitFamily ||  // their handlers ask `aloft`
+	                   family == &kMultiHitFamily || family == &kRolloutFamily || family == &kUTurnFamily ||
+	                   family == &kChargingFamily ||  // their handlers ask `aloft`
 	                   (family == &kForeseeFamily && c.state.count == kSides);  // its landing asks `hiddenAway`
 	if (foeAloft && !tests && std::ranges::contains(kAtFoes, static_cast<Target>(m.target))) {
 		// Another status move misses as it would fail, and so do these; the rest are not measured (battle-moves-2.md, What
@@ -576,11 +580,10 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 			return false;
 		}
 	}
-	if (turn.flinched[who]) {
-		// Burn, poison and paralysis play no part before the flinch (battle.md, Flinching).
-		if ((self.status & kSleepTurns) != 0 || confused) {
-			return fail(std::format("battle: a flinch of battler {} asleep or confused is not measured",
-			                        who));
+	// Burn, poison and paralysis play no part before the flinch, nor confusion; sleep does (battle.md, Flinching).
+	const auto flinches = [&] {
+		if (!turn.flinched[who]) {
+			return false;
 		}
 		told(Halt::Kind::Flinches);
 		self.condition &= ~(kBideLock | kBideTurns);  // a flinch ends Bide (battle-moves.md, Bide)
@@ -588,6 +591,9 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 		if (self.ability == raw(Ability::Steadfast) && self.stages[Speed] < kMaxStage) {
 			++self.stages[Speed];
 		}
+		return true;
+	};
+	if ((self.status & kSleepTurns) == 0 && flinches()) {
 		return false;
 	}
 	// Snore is used through sleep (battle-moves.md, Snore).
@@ -601,6 +607,9 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 			turn.slept[who] = true;
 			return false;
 		}
+	}
+	if (flinches()) {
+		return false;
 	}
 	// Disable's bar, then Taunt's: after a flinch and sleep, before confusion (battle.md: Disable; Taunt).
 	if (s.disabled[who] != 0 && s.disabled[who] == id) {

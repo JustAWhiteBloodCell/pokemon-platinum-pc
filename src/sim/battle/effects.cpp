@@ -310,6 +310,10 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	if (state.encored[who] != 0 && !struggling) {
 		choice.slot = state.encoreSlot[who];  // Encore, even one that landed this turn, holds the slot (battle.md)
 	}
+	const bool called = heldByCalled(self);
+	if (!called) {
+		self.called = 0;
+	}
 	const std::uint16_t id = moveIn(self, choice.slot);
 	if (auto p = struggling ? moveOf(data, id).transform([](const Move *) {}) : played(id, data); !p) {
 		return p;
@@ -367,10 +371,10 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	const bool biding = m.effect == Effect::Bide && (self.condition & kBideTurns) != 0;
 	// No PP as Bounce comes down, or Dig or Dive comes up (battle-moves.md, Bounce; Dig).
 	const bool comingBack = hides(m) && hiddenAway(self, data);
-	const bool landing = comingBack || (m.effect == Effect::SolarBeam && (self.condition & kChargeLock) != 0);
+	const bool landing = comingBack || (chargesInSight(m) && (self.condition & kChargeLock) != 0);
 	// A wild foe's Teleport ends the battle with its PP shown unspent (battle.md, Teleport).
 	const bool fleeing = m.effect == Effect::Teleport && state.kind == Kind::Wild && who == 1;
-	if (!biding && !rolling && !struggling && !landing && !fleeing) {  // Struggle spends no PP (battle-moves.md, Struggle)
+	if (!biding && !rolling && !struggling && !landing && !fleeing && !called) {  // Struggle spends no PP (battle-moves.md, Struggle)
 		if (self.pp[spent] == 0) {
 			if (state.count != kDoubleCount) {
 				return fail(std::format("battle: move {} chosen from slot {} while slot {} holds it without PP is not "

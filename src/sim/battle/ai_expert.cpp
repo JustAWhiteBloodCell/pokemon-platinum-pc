@@ -569,16 +569,16 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	if (m.effect == Effect::Refresh && theirs < kRefreshTargetHp) {
 		c.score[s] += kRefreshChange;
 	}
-	// SolarBeam (battle-moves.md, SolarBeam), first match: -2 at a target it does not hurt fully; +2 in sun;
+	// SolarBeam, Razor Wind and Skull Bash (battle-moves-3.md, SolarBeam), first match: -2 at a target it does not hurt fully; +2 in sun for SolarBeam;
 	// +2 holding a Power Herb; -2 at a target seen using Protect (refused); -1 at 38% of its own HP or less. No
 	// draw.
-	if (m.effect == Effect::SolarBeam) {
+	if (m.effect == Effect::SolarBeam || m.effect == Effect::RazorWind || m.effect == Effect::SkullBash) {
 		const bool guarding = std::ranges::any_of(c.targetSeen, [&](std::uint16_t id) {
 			return id != 0 && id < c.data.moves.size() && c.data.moves[id].effect == raw(Effect::Protect);
 		});
 		if (boostedScore(c, m) <= kHalfScore) {
 			c.score[s] -= kBeamChange;
-		} else if (c.weather == Weather::Sun || self.item == kPowerHerb) {
+		} else if ((m.effect == Effect::SolarBeam && c.weather == Weather::Sun) || self.item == kPowerHerb) {
 			c.score[s] += kBeamChange;
 		} else if (guarding) {
 			return fail("battle: trainer AI flag 2 with SolarBeam at a target seen using Protect is not "

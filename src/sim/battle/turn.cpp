@@ -195,13 +195,13 @@ Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice 
 		return moveOf(data, raw(MoveId::Struggle));
 	}
 	const bool biding = lockedSlot(self, data) == c.slot;  // Bide's later turns or a recharge: PP not needed
-	if (c.slot >= self.moves.size() || self.moves[c.slot] == 0 || (self.pp[c.slot] == 0 && !biding)) {
+	if (c.slot >= self.moves.size() || moveIn(self, c.slot) == 0 || (self.pp[c.slot] == 0 && !biding)) {
 		return fail(std::format("battle: battler {} has no usable move in slot {}", b, c.slot));
 	}
-	if (auto p = played(self.moves[c.slot], data); !p && !past(data, p.error())) {
+	if (auto p = played(moveIn(self, c.slot), data); !p && !past(data, p.error())) {
 		return std::unexpected(p.error());
 	}
-	const Move &move = data.moves[self.moves[c.slot]];
+	const Move &move = data.moves[moveIn(self, c.slot)];
 	if (const auto bar = moveBars(s, b, data).of[c.slot]; bar && *bar != MoveBar::Spent) {
 		constexpr std::array kBars{"Disable", "Torment", "Taunt", "Imprison", "Heal Block", "a Choice item"};
 		return fail(std::format("battle: battler {}'s move in slot {} is barred by {}", b, c.slot, kBars[std::to_underlying(*bar)]));

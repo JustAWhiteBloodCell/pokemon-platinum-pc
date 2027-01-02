@@ -779,6 +779,9 @@ Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
 }
 
 void stepEnds(BattleState &state, Turn &turn) {
+	for (Battler &b : state.battlers) {
+		b.called = heldByCalled(b) ? b.called : std::uint16_t{0};
+	}
 	turn.foeFell = {};
 	for (std::size_t b = 0; b < state.battlers.size(); ++b) {
 		if (const auto kept = std::exchange(state.roosted[b], std::nullopt)) {

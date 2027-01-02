@@ -1,0 +1,103 @@
+// The rules the story walks met: two-turn moves that hide nobody, a called move that holds its user,
+// a flinch asleep or confused (docs/re/battle-moves.md).
+
+#include "battle_effects_test.h"
+#include "battle_fixture.h"
+#include "rom_fixture.h"
+#include "sim/battle/turn.h"
+
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <optional>
+
+using namespace pt;
+using namespace pt::test::battle;
+
+namespace {
+
+constexpr std::uint16_t kSplash = 150, kHit = 33, kCharge = 13, kCaller = 118;
+
+Data plain() {
+	Data d = data();
+	d.moves[kSplash] = mv(Effect::Splash, 2, 0, raw(Type::Normal), 0);
+	d.moves[kSplash].target = raw(Target::User);
+	return d;
+}
+
+// Two with 200 HP, the player's with `move`, the faster, and the wild one doing nothing.
+BattleState two(std::uint16_t move) {
+	BattleState s = wild(3);
+	for (Battler &b : s.battlers) {
+		b.hp = b.maxHp = 200;
+		b.moves = {kSplash, 0, 0, 0};
+		b.pp = {20, 0, 0, 0};
+		b.ability = 0;
+		b.types = {raw(Type::Normal), raw(Type::Normal)};
+	}
+	s.battlers[0].moves[0] = move;
+	s.battlers[0].speed = 100;
+	s.battlers[1].speed = 10;
+	return s;
+}
+
+// A turn's step, with what refused it printed.
+Result<Turn> go(BattleState &s, const Data &d, std::optional<std::uint8_t> theirs = {}) {
+	auto t = step(s, {.enemySlot = theirs}, d);
+	if (!t) {
+		std::printf("battle_effects_walks_test: %s\n", t.error().message.c_str());
+	}
+	return t;
+}
+
+// A turn to charge, one to strike: the PP goes once, and Skull Bash raises Defence with its charge.
+void charges() {
+	for (const Effect e : {Effect::RazorWind, Effect::SkullBash, Effect::SkyAttack}) {
+		Data d = plain();
+		d.moves[kCharge] = mv(e, 0, 80, raw(Type::Normal), 100);
+		BattleState s = two(kCharge);
+		PT_CHECK(go(s, d).has_value() && s.battlers[1].hp == 200 && s.battlers[0].pp[0] == 19);
+		PT_CHECK((s.battlers[0].condition & kChargeLock) != 0 && s.battlers[0].stages[Defence] == (e == Effect::SkullBash ? 7 : 6));
+		PT_CHECK(go(s, d).has_value() && s.battlers[1].hp < 200 && s.battlers[0].pp[0] == 19);
+		PT_CHECK((s.battlers[0].condition & kChargeLock) == 0 && s.battlers[0].stages[Defence] == (e == Effect::SkullBash ? 7 : 6));
+	}
+}
+
+// Copycat calls a move that charges: the next turn strikes with it, though the user does not know it, and no PP goes.
+void calledHolds() {
+	Data d = plain();
+	d.moves[kCharge] = mv(Effect::RazorWind, 0, 80, raw(Type::Normal), 100);
+	d.moves[kCaller] = mv(Effect::Copycat, 2, 0, raw(Type::Normal), 100);
+	d.moves[kCaller].target = raw(Target::Varies);
+	BattleState s = two(kCaller);
+	s.battleLast = kCharge;
+	PT_CHECK(go(s, d).has_value() && heldByCalled(s.battlers[0]) && s.battlers[0].called == kCharge && s.battlers[1].hp == 200);
+	PT_CHECK(lockedSlot(s.battlers[0], d) == 0);
+	const auto turn = go(s, d);
+	PT_CHECK(turn && !turn->actions.empty() && turn->actions[0].move == kCharge && s.battlers[1].hp < 200 && s.battlers[0].pp[0] == 19);
+	PT_CHECK(!heldByCalled(s.battlers[0]));
+}
+
+// A flinch comes before the confusion, whose turns stay, and after the sleep, whose turns go.
+void flinchesDazed() {
+	constexpr std::uint32_t kDazedTurns = 3;
+	Data d = plain();
+	d.moves[kCharge] = mv(Effect::FakeOut, 0, 40, raw(Type::Normal), 100, 1);
+	d.moves[kCharge].effectChance = 100;
+	BattleState s = two(kCharge);
+	s.battlers[1].condition |= kDazedTurns;
+	BattleState asleep = two(kCharge);
+	asleep.battlers[1].status = 2;
+	const auto turn = go(s, d);
+	PT_CHECK(turn && turn->flinched[1] && (s.battlers[1].condition & kConfusionTurns) == kDazedTurns);
+	const auto slept = go(asleep, d);
+	PT_CHECK(slept && slept->slept[1] && (asleep.battlers[1].status & kSleepTurns) == 1);
+}
+
+}  // namespace
+
+void walkRules() {
+	charges();
+	calledHolds();
+	flinchesDazed();
+}

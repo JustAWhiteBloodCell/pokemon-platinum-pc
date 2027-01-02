@@ -762,11 +762,13 @@ no full-paralysis draw, and a burned or poisoned one loses its move as any other
 cases (battle.md, Thunder Fang and Fire Fang) flinch 2 paralysed and 5 burned battlers, 286 of 286 turns the same;
 with a full-paralysis draw made for the flinched, tfang has 136 of 138.
 
-**Not measured, refused by the engine:**
+**A flinched battler asleep or confused.** The sleep check comes first: the sleeper's counter falls, and one still asleep does not
+move for its sleep; one that wakes then flinches. The flinch comes before confusion: no confusion draw, and its counter
+stays. `confirmed`: `battle_turns.py`'s flinch-dazed cases, Fake Out and Headbutt by either side at a battler asleep or confused,
+32 cases, 96 of 96 turns the same; with the flinch before the sleep check 20 cases differ, after the confusion check 15.
 
-- a flinch on a battler asleep or confused (which check comes first is not measured);
-- an effect-31 move on a target its type cannot touch in a double battle (played in a single battle: A type it cannot
-  touch).
+**Not measured, refused by the engine:** an effect-31 move on a target its type cannot touch in a double battle (played in a
+single battle: A type it cannot touch).
 
 **Stomp** (effect 150) plays as effect 31 with Stomp's chance of 30. Its doubled power against a target that used
 Minimize (the target's word +0x80 bit 0x100, as the explainer reads it) cannot come up: the engine plays no Minimize.

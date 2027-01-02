@@ -535,7 +535,7 @@ partner's, with the cry and the animation. The player's own two take the same or
 
 `battle_screen_doubles_test.cpp` checks the order, the empty places and the rows.
 
-**Two-turn moves** (Fly, Dig, Dive, Bounce, Shadow Force, SolarBeam). The turn the user goes away or charges has no
+**Two-turn moves** (Fly, Dig, Dive, Bounce, Shadow Force, SolarBeam, Razor Wind, Skull Bash, Sky Attack). The turn the user goes away or charges has no
 "used" line: its animation plays, then one line of its own shows, bank 368's 223 (Fly), 226 (Dig), 229 (Dive), 232
 (Bounce), 1082 (Shadow Force) or 214 (SolarBeam), + 1 for a wild user, + 2 for a trainer's (`likely`). The user's
 sprite is gone from that animation until the strike's, its HP box stays, and the strike has its "used" line as any
@@ -544,6 +544,11 @@ The sprites are `likely`: pictures every 20 frames of one run each, the player's
 Dive and Shadow Force. The frames from the first turn's last sound to its line are 100, 150, 132, 66, 68 and 180 in
 that order; the sprite goes 0, 62, 54, 14 and 54 frames after that sound, within 20, and is back within 60 frames of
 the strike's last sound, before the hit; the engine shows it at that sound.
+
+The same is `confirmed` by that tool for Razor Wind (line 211, 174 frames after the sound), Sky Attack (220, 118) and Skull Bash
+(217, 154). Skull Bash's line is followed by its Defence's rise, whose sound the player's has 104 frames after the line and a wild
+foe's 144; the engine times it as any rise (Stat changes). The game plays Skull Bash's sound again 72 frames after the first,
+which its animation's script does not show; the engine plays it once.
 
 In the engine an action of these moves that aims at its own user is the first turn. An Away beat hides or shows a
 battler's sprite, and each turn's beats end with the sprites as the battle's state has them, so a user brought back
@@ -1039,7 +1044,7 @@ in the running game but where the last column says so. "Known" is what the engin
 | A miss, no effect by type, a critical hit, not very and super effective | 12, 27, 774, 779, 780 | yes | yes |
 | A faint, experience, a level, a move learnt | 30, 1 and 2, 3, 4 | yes | yes |
 | The first turn of Fly, Dig, Dive, Bounce, Shadow Force, SolarBeam | 223, 226, 229, 232, 1082, 214 | yes | yes |
-| The same of Razor Wind, Skull Bash, Sky Attack | 211, 217, 220 | no | yes |
+| The same of Razor Wind, Skull Bash, Sky Attack | 211, 217, 220 | yes | yes |
 | The turn's end: weather goes on or stops, sand and hail hurt | 801, 805, 808, 811; 803, 806, 809, 812; 285 | yes | yes |
 | The turn's end: poison, a burn, a curse, Leech Seed, a hold and its end, Perish Song's count | 73, 95, 424, 296, 262, 265, 439 | yes | yes |
 | The turn's end: Aqua Ring, Ingrain, Wish, Dry Skin | 1030, 539, 533, 635, 1090 | yes | yes |

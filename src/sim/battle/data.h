@@ -154,6 +154,8 @@ void comeBack(Battler &battler);
 // Whether `battler` has no usable move, so that it struggles (battle-moves.md, Struggle).
 [[nodiscard]] bool struggles(const Battler &battler);
 // The move of a choice's slot: Struggle for `kStruggleSlot`.
+// Whether a move that another move called holds the battler, which then uses it whatever it knows.
+[[nodiscard]] bool heldByCalled(const Battler &battler);
 [[nodiscard]] std::uint16_t moveIn(const Battler &battler, std::uint8_t slot);
 
 // `item`'s hold effect; None for no item or one the data does not have.

@@ -91,9 +91,6 @@ namespace {
 
 using sim::battle::Effect;
 
-// Effects the engine plays as one turn's plain damage: only their strike is shown.
-constexpr std::uint16_t kRazorWind = 39, kSkyAttack = 75, kSkullBash = 145;
-
 constexpr std::array kTwoTurnsShown{
 	TwoTurnShown{raw(Effect::Fly), 223, 100, 0},
 	TwoTurnShown{raw(Effect::Dig), 226, 150, 62},
@@ -101,9 +98,9 @@ constexpr std::array kTwoTurnsShown{
 	TwoTurnShown{raw(Effect::Bounce), 232, 66, 14},
 	TwoTurnShown{raw(Effect::ShadowForce), 1082, 68, 54},
 	TwoTurnShown{raw(Effect::SolarBeam), 214, 180},
-	TwoTurnShown{kRazorWind},
-	TwoTurnShown{kSkyAttack},
-	TwoTurnShown{kSkullBash},
+	TwoTurnShown{raw(Effect::RazorWind), 211, 174},
+	TwoTurnShown{raw(Effect::SkyAttack), 220, 118},
+	TwoTurnShown{raw(Effect::SkullBash), 217, 154},
 };
 
 Beat awayBeat(std::uint8_t battler, bool gone) {
@@ -162,8 +159,10 @@ std::optional<Beat> picturesFor(const MoveSounds *sounds, const Pacing &pacing, 
 	return beat;
 }
 
-void playLeaving(std::deque<Beat> &beats, const TwoTurnShown &shown, const Beat &said, const MoveSoundList &sounds,
-				 std::uint8_t battler) {
+void playLeaving(const StageTeller &teller, const sim::battle::Action &action, const TwoTurnShown &shown, const Beat &said,
+				 const MoveSoundList &sounds) {
+	std::deque<Beat> &beats = teller.beats;
+	const std::uint8_t battler = action.battler;
 	std::uint32_t now = 0;
 	const auto at = [&](std::uint32_t frame, const Beat &beat) {
 		if (frame > now) {
@@ -181,6 +180,8 @@ void playLeaving(std::deque<Beat> &beats, const TwoTurnShown &shown, const Beat 
 		at(animated ? last + *shown.gone : last, awayBeat(battler, true));
 	}
 	at(animated ? last + shown.lineAt : last, said);
+	bool waits = false;
+	tellStages(teller, action, waits, {});  // Skull Bash's rise
 }
 
 void playBack(std::deque<Beat> &beats, bool sounded, std::uint8_t battler) {
@@ -663,9 +664,9 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		const std::optional<Beat> pictures = picturesFor(sounds, pacing, data, action);
 		const TwoTurnShown *twoTurn = twoTurnShown(data, action.move);
 		if (leaves(data, action)) {
-			playLeaving(screen.beats, *twoTurn,
+			playLeaving(teller, action, *twoTurn,
 						line(screen, text, pacing, kBattleBank, static_cast<std::uint16_t>(twoTurn->line + form), self, pacing.hold),
-						heard, self);
+						heard);
 			eat(self);
 			continue;
 		}

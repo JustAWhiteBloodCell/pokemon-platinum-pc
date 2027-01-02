@@ -746,11 +746,16 @@ The trainer AI: flag 0 loads the target's ability once, and flags 1, 2, 3 and 7 
 The foe's recorded target is not compared on a Metronome turn, since the AI records the user's chosen target, not the
 called move's.
 
-A called move that locks the user's later turns (Petal Dance, Rollout, Uproar, Bide, a recharge, a charge) is refused,
-for Metronome, Copycat, Assist and Mirror Move alike: the game goes on with the called move, which is not in the user's
-slots (in sg-metronome-player-1, Thrash went on without PP, where the engine chose Metronome again).
+**A called move that holds its user** (Petal Dance, Rollout, Uproar, Bide, a recharge, a charge) goes on in the turns after: the
+user is not asked, uses the called move and not Metronome, and spends no PP. The choice ends as the move's own rules end it.
+The engine keeps the move in `Battler::called` and gives Metronome, Copycat, Assist and Mirror Move the one rule.
 
-**Not measured:** a called move that locks the user's later turns (refused); the extra refusals the explainer reads
+`confirmed` for Metronome: `battle_turns.py`'s called cases, from seeds whose draw calls Razor Wind, Skull Bash, Sky Attack, SolarBeam,
+Fly, Dig, Rollout, Thrash, Petal Dance, Uproar, Hyper Beam, Bide, Bounce or Shadow Force, four turns each: 29 cases, 115 of 115
+turns the same, and one refused, which called a move not played. With the move not kept, 26 of the cases differ. For the
+other three it is `likely`.
+
+**Not measured:** the extra refusals the explainer reads
 under Heal Block (105 and thirteen others), which the engine does not bar for a called move; the 0xFFFE gap mark's place in the list, read but not seen to matter.
 
 ## Magnet Rise

@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 72;
+constexpr std::uint32_t kVersion = 73;
 // The byte for who fights beside whom: BattleState::multi, BattleState::twoTrainers, else 0.
 constexpr std::uint8_t kMultiKind = 1, kTwoTrainersKind = 2;
 
@@ -93,11 +93,9 @@ void saveBattler(std::vector<std::uint8_t> &out, const Battler &b) {
 	put(out, b.item, 2);
 	put(out, b.ability, 1);
 	put(out, b.kindled ? 1 : 0, 1);
-	put(out, b.status, 4);
-	put(out, b.condition, 4);
-	put(out, b.moveEffects, 4);
-	put(out, b.counters, 4);
-	put(out, b.experience, 4);
+	for (std::uint32_t word : {b.status, b.condition, b.moveEffects, b.counters, std::uint32_t{b.called}, b.experience}) {
+		put(out, word, 4);
+	}
 	out.insert(out.end(), b.effort.begin(), b.effort.end());
 	put(out, b.trainerId, 4);
 	for (std::uint16_t ch : b.nickname) {
@@ -146,10 +144,10 @@ Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at
 	b.ability = byte();
 	const std::uint8_t kindled = byte();
 	b.kindled = kindled == 1;
-	b.status = static_cast<std::uint32_t>(get(bytes, at, 4));
-	b.condition = static_cast<std::uint32_t>(get(bytes, at, 4));
-	b.moveEffects = static_cast<std::uint32_t>(get(bytes, at, 4));
-	b.counters = static_cast<std::uint32_t>(get(bytes, at, 4));
+	for (std::uint32_t *word : {&b.status, &b.condition, &b.moveEffects, &b.counters}) {
+		*word = static_cast<std::uint32_t>(get(bytes, at, 4));
+	}
+	b.called = static_cast<std::uint16_t>(get(bytes, at, 4));
 	b.experience = static_cast<std::uint32_t>(get(bytes, at, 4));
 	std::ranges::generate(b.effort, byte);
 	b.trainerId = static_cast<std::uint32_t>(get(bytes, at, 4));

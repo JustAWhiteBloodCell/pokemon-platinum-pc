@@ -352,6 +352,11 @@ Encore, Yawn, Super Fang, Guillotine and Counter at the player up in Fly. With a
 accuracy 0, 234 of 240. The engine gives every other status move at a chosen target the same rule in a single battle
 (`likely`).
 
+Rollout and Ice Ball, SolarBeam's strike, U-turn, Pursuit, Fury Cutter, Payback, Knock Off, Brick Break and Giga Drain follow it
+too. Rollout's miss ends its chain. `confirmed`: `battle_turns.py`'s hidden-from and hidden-roll cases, each from a faster and a
+slower user at a wild Starly with Dig, and Rollout at Shadow Force, Fly and by the foe at Dig: 56 cases, 296 of 296 turns the
+same; with a miss that keeps the chain, 24 cases differ.
+
 **Future Sight** can be used at a hidden battler as at any other: it aims at the slot. Landing while the battler there
 is away, it makes its accuracy draw and misses; the countdown and the slot are free again.
 
@@ -368,7 +373,8 @@ is away, it makes its accuracy draw and misses; the countdown and the slot are f
 | An item, a run or a switch | a turn as ever: the foe's strike comes after it, on the Pokémon sent in after a switch | `confirmed`: `battle_turns.py`'s vanish cases, 35 of 35 turns the same, 12 of them runs, of which 3 got away |
 
 **Not measured, refused by the engine:** Self-Destruct (its two runs drew less than the engine's rule), Memento and
-moves of other handlers at a hidden battler, all of these in a double battle, and No Guard on either side.
+moves of other handlers at a hidden battler, all of these but the plain hits, Rollout, U-turn and the charged strikes in a double
+battle, and No Guard on either side.
 
 ## Dream Eater
 

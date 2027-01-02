@@ -101,6 +101,7 @@ bool seedless(const Battler &b) {
 // battle-moves-2.md, Flare Blitz and Head Smash; Superpower).
 constexpr std::array kUnestimated{Effect::SuckerPunch, Effect::Recharge, Effect::Flail, Effect::Magnitude,
                                   Effect::Selfdestruct, Effect::SpitUp, Effect::WringOut, Effect::SolarBeam,
+                                  Effect::RazorWind, Effect::SkullBash, Effect::SkyAttack,
                                   Effect::Counter, Effect::MirrorCoat, Effect::Punishment, Effect::HeadSmash,
                                   Effect::OneHitKnockOut, Effect::MetalBurst, Effect::DreamEater,
                                   Effect::Superpower};

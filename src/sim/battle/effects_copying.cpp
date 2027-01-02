@@ -18,19 +18,13 @@ std::unexpected<Error> fail(std::string message) {
 
 }  // namespace
 
+// The called move plays as if chosen; one that holds its user goes on with no call and no PP (battle-moves.md, Metronome).
 Result<void> playCalled(Context &called, const Move &m) {
-	constexpr std::uint32_t kLocks = kBideTurns | kBideLock | kRecharging | kUproarTurns | kRampageTurns;
-	const auto locked = [&] {
-		return (called.state.battlers[called.who].condition & kLocks) != 0 || called.state.rolls[called.who] != 0;
-	};
-	const bool before = locked();
 	if (auto p = play(called, m); !p) {
 		return p;
 	}
-	if (!before && locked()) {
-		return fail(std::format("battle: move {}, called by another move, locks the user's next turns: not measured",
-		                        called.id));
-	}
+	called.state.battlers[called.who].called = called.id;
+	called.state.aimedAt[called.who] = called.choice.target;
 	return {};
 }
 

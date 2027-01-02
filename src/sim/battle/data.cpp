@@ -37,10 +37,6 @@ bool struggles(const Battler &b) {
 	return true;
 }
 
-std::uint16_t moveIn(const Battler &b, std::uint8_t slot) {
-	return slot == kStruggleSlot ? raw(MoveId::Struggle) : b.moves[slot];
-}
-
 Result<const Move *> moveOf(const Data &data, std::uint16_t id) {
 	if (id == 0 || id >= data.moves.size()) {
 		return fail(std::format("battle: no move {}", id));
@@ -57,7 +53,7 @@ struct Lock {
 	std::uint32_t mark = 0;
 };
 constexpr std::uint32_t kHidingMarks = kInAir | kUnderground | kUnderwater | kVanished;
-constexpr std::array<Lock, 11> kLocks{{
+constexpr std::array<Lock, 14> kLocks{{
 	{kBideTurns, Effect::Bide},
 	{kRecharging, Effect::Recharge},
 	{kRollLock, Effect::Rollout},
@@ -69,9 +65,29 @@ constexpr std::array<Lock, 11> kLocks{{
 	{kChargeLock, Effect::Dive, kUnderwater},
 	{kChargeLock, Effect::ShadowForce, kVanished},
 	{kChargeLock, Effect::SolarBeam},
+	{kChargeLock, Effect::RazorWind},
+	{kChargeLock, Effect::SkullBash},
+	{kChargeLock, Effect::SkyAttack},
 }};
 
+bool heldByCalled(const Battler &b) {
+	return b.called != 0 && std::ranges::any_of(kLocks, [&](const Lock &row) { return (b.condition & row.bits) != 0; });
+}
+
+std::uint16_t moveIn(const Battler &b, std::uint8_t slot) {
+	return slot == kStruggleSlot ? raw(MoveId::Struggle) : heldByCalled(b) ? b.called : b.moves[slot];
+}
+
+// The moves that call another: the slot of one stands for the move it called.
+constexpr std::array kCallers{Effect::Metronome, Effect::Copycat, Effect::Assist, Effect::MirrorMove};
+
 std::optional<std::uint8_t> lockedSlot(const Battler &b, const Data &data) {
+	if (heldByCalled(b)) {
+		const auto at = std::ranges::find_if(b.moves, [&](std::uint16_t id) {
+			return id < data.moves.size() && std::ranges::contains(kCallers, static_cast<Effect>(data.moves[id].effect));
+		});
+		return static_cast<std::uint8_t>(at == b.moves.end() ? 0 : at - b.moves.begin());
+	}
 	const std::uint32_t marked = b.moveEffects & kHidingMarks;
 	for (const auto &[bits, effect, mark] : kLocks) {
 		if ((b.condition & bits) == 0 || (bits == kChargeLock && marked != 0 && (marked & mark) == 0)) {
@@ -89,7 +105,7 @@ std::optional<std::uint8_t> lockedSlot(const Battler &b, const Data &data) {
 // Whether the battler is between the turns of a two-turn move with `effect`.
 static bool between(const Battler &b, const Data &data, Effect effect) {
 	const auto slot = lockedSlot(b, data);
-	return slot && (b.condition & kBideTurns) == 0 && data.moves[b.moves[*slot]].effect == effect;
+	return slot && (b.condition & kBideTurns) == 0 && data.moves[moveIn(b, *slot)].effect == effect;
 }
 
 bool airborne(const Battler &b, const Data &data) {
@@ -217,7 +233,7 @@ constexpr std::array kDamagingEffects{
     Effect::Payback, Effect::Assurance, Effect::BrickBreak, Effect::Bounce, Effect::Dig, Effect::Dive, Effect::Fly, Effect::ShadowForce, Effect::DreamEater, Effect::FuryCutter, Effect::BugBite,
     Effect::KnockOff, Effect::UTurn, Effect::BeatUp,
     Effect::Chatter, Effect::Uproar, Effect::Rampage, Effect::Brine, Effect::Spout, Effect::Punishment, Effect::RaiseDefenceChance,
-    Effect::Whirlpool, Effect::SpAttackFall, Effect::WringOut, Effect::SolarBeam, Effect::LastResort,
+    Effect::Whirlpool, Effect::SpAttackFall, Effect::WringOut, Effect::SolarBeam, Effect::RazorWind, Effect::SkullBash, Effect::SkyAttack, Effect::LastResort,
     Effect::RaiseSpAttackChance, Effect::NaturalGift,
 };
 

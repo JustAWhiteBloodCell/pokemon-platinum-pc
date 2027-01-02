@@ -19,12 +19,12 @@ std::unexpected<Error> fail(std::string message) {
 	return std::unexpected(Error{std::move(message)});
 }
 
-}  // namespace
-
 // A Smoke Ball gets its holder out of a battle with a wild Pokémon, from what holds it too (battle-moves.md, Held items).
 bool slips(const Battler &b, const Data &data) {
 	return heldBy(b, data.holds).effect == HoldEffect::SmokeBall;
 }
+
+}  // namespace
 
 // Whether battler 0 gets away from battler 1: with no draw by its ability or its speed, else by one (battle.md, Running).
 // Of two wild Pokémon only battler 1's speed counts (battle-doubles.md, Two wild Pokémon beside a companion).

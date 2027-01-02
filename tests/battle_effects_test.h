@@ -73,4 +73,5 @@ void keptInBattle();
 void haltsKept();
 void keptOffAndKindled();
 void heldItems();
+void walkRules();
 void outcomesKept();

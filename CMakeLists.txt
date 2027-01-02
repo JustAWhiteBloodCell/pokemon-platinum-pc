@@ -450,7 +450,7 @@ add_library(pt_battle STATIC src/sim/battle/state.cpp src/sim/battle/data.cpp sr
 	src/sim/battle/party.cpp src/sim/battle/effects.cpp src/sim/battle/effects_status.cpp
 	src/sim/battle/effects_field.cpp src/sim/battle/effects_hit.cpp src/sim/battle/effects_touch.cpp src/sim/battle/effects_told.cpp src/sim/battle/effects_power.cpp
 	src/sim/battle/effects_damage.cpp src/sim/battle/effects_conditions.cpp src/sim/battle/ai_items.cpp src/sim/battle/effects_copying.cpp
-	src/sim/battle/effects_other.cpp src/sim/battle/effects_switching.cpp src/sim/battle/effects_table.cpp
+	src/sim/battle/effects_other.cpp src/sim/battle/effects_charge.cpp src/sim/battle/effects_switching.cpp src/sim/battle/effects_table.cpp
 	src/sim/battle/ai.cpp src/sim/battle/ai_estimate.cpp src/sim/battle/ai_switch.cpp
 	src/sim/battle/ai_measured.cpp src/sim/battle/ai_basic.cpp src/sim/battle/ai_guess.cpp
     src/sim/battle/ai_expert.cpp src/sim/battle/ai_expert_turns.cpp
@@ -463,7 +463,7 @@ foreach(module state damage party effects ai turn)
 	target_link_libraries(battle_${module}_test PRIVATE pt_battle pt_fs)
 	add_test(NAME battle_${module} COMMAND battle_${module}_test)
 endforeach()
-target_sources(battle_effects_test PRIVATE tests/battle_effects_moves_test.cpp tests/battle_effects_ends_test.cpp tests/battle_effects_cures_test.cpp tests/battle_effects_halts_test.cpp tests/battle_effects_kept_test.cpp tests/battle_effects_held_test.cpp
+target_sources(battle_effects_test PRIVATE tests/battle_effects_moves_test.cpp tests/battle_effects_ends_test.cpp tests/battle_effects_cures_test.cpp tests/battle_effects_halts_test.cpp tests/battle_effects_kept_test.cpp tests/battle_effects_held_test.cpp tests/battle_effects_walks_test.cpp
 	tests/battle_effects_chances_test.cpp)
 target_sources(battle_turn_test PRIVATE tests/battle_turn_actions_test.cpp tests/battle_turn_record_test.cpp)
 # A double battle against a trainer (docs/re/battle-doubles.md, Double battles).
