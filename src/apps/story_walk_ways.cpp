@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "apps/story_walk.h"
+#include "sim/field_poison.h"
 
 namespace pt::apps {
 namespace {
@@ -16,6 +17,7 @@ constexpr std::array kWays{Facing::Up, Facing::Down, Facing::Left, Facing::Right
 constexpr int kMostLeaves = 3;  // of a zone by one door or edge, on the way to one zone
 constexpr int kOneEdge = 16;    // tiles: ways out this near each other, in one line, are one
 constexpr int kScoutHold = 16, kScoutFrames = 240;  // frames a direction is held, and a step may take with its warp
+constexpr int kScoutTold = 1200;  // frames for the message of a member hurt by poison
 constexpr std::uint32_t kScoutSeed = 0x5C007;
 // Scripts from here on are common ones (game-scripts.md); trainers on the way start one of them each time.
 constexpr std::uint16_t kFirstCommonScript = 2000;
@@ -92,6 +94,15 @@ StoryWalk::ScoutEnd StoryWalk::scoutStep(Facing way) {
 		moving = moving || (s.motion != sim::Motion::Stand && s.motion != sim::Motion::Turn);
 		if (s.zone != zone) {
 			return ScoutEnd::Stands;
+		}
+		if (g.scripts().number == sim::poison::kScript && !g.scripts().contexts.empty()) {
+			// A member at its last HP from poison stops the step wherever it is: no end of the way.
+			for (int told = 0; told < kScoutTold && !(g.scripts().contexts.empty() && !g.box().shown); ++told) {
+				if (!g.step({}, told % 2 == 0, false)) {
+					return ScoutEnd::Nowhere;
+				}
+			}
+			return g.scripts().contexts.empty() && g.state().zone == zone ? ScoutEnd::Stands : ScoutEnd::Nowhere;
 		}
 		if (!g.scripts().contexts.empty()) {
 			return ScoutEnd::Script;

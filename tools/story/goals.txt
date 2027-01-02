@@ -1043,7 +1043,7 @@ goal zone 267  # the way out stands in its place
 stretch  # Route 222, Sunyshore City and its gym
 goal  # out of Sendoff Spring, over its lake; a battle lost there leads out of it too
 	way 341 380 736 707 l  # its path comes out on Route 214
-	nurse 134 8 6 u
+	first onward  # the next goal heals; after a loss the nurse is the last one's
 	first at 32 18 d
 	first press
 	first go d 12 l 2 d 6
@@ -1057,8 +1057,10 @@ goal var 0x4112 1  # the professor in Sandgem Town: the road to Sunyshore opens
 	to 418
 	to 422
 goal  # back by Eterna City, as Route 207's slope wants the Bicycle from above
+	nurse 6 8 6 u  # from Cycling Road no way leads on to the last one
 	to 418
 	to 343
+	heal
 	to 3
 	to 346
 	to 347

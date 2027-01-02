@@ -296,6 +296,32 @@ void givesAnEdgeUp(const rom::Image &image) {
 	}
 }
 
+// A member whom poison brings to its last HP stops a step with a message. The search sees past it, as the walk goes on.
+void seesPastPoison(const rom::Image &image) {
+	constexpr std::uint16_t kRoute201 = 342, kSandgem = 418;
+	constexpr std::uint32_t kPoisoned = 8;
+	apps::PlayOptions options;
+	options.rules = PT_SOURCE_DIR "/scripts/field";
+	options.zone = kRoute201;
+	options.at = std::array<std::int32_t, 2>{116, 854};
+	options.party = {{.species = 387, .level = 90, .hp = 300, .maxHp = 300, .moves = {33, 0, 0, 0}, .pp = {35, 0, 0, 0}}};
+	options.party.push_back(options.party.front());
+	options.party[1].hp = 2;
+	options.party[1].status = kPoisoned;
+	const auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	int asScene = 0;
+	apps::StoryWalkOptions heard;
+	heard.say = [&](const std::string &line) { asScene += line.contains("into script 2003") ? 1 : 0; };
+	const auto walk = game ? walkFrom(image, **game, heard) : nullptr;
+	if (!walk) {
+		return;
+	}
+	walk->setWay(kRoute201, kSandgem);
+	PT_CHECK(walk->toZone(kSandgem) == apps::WalkEnd::Done && walk->game().state().zone == kSandgem);
+	PT_CHECK(asScene == 0 && walk->game().wild().party[1].status == 0);
+}
+
 // The fainted are revived while the bag has one to use, and no other.
 void revives(const rom::Image &image) {
 	constexpr std::uint16_t kRevive = 28, kHeld = 1, kMaxHp = 65;
@@ -639,6 +665,7 @@ void playsFirstStretch(const char *rom) {
 	mends(*image);
 	goesOnWeak(*image);
 	revives(*image);
+	seesPastPoison(*image);
 	givesAnEdgeUp(*image);
 	waitsForTheBag(*image);
 	apps::StoryWalkOptions options;

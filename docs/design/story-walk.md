@@ -98,7 +98,10 @@ and seed 5 23 of 2332. Seeds 1 and 2 stopped at goal 121 of 141, after a loss at
 whom no way leads to from the grass where the walk trains, a fault of the last repair. Seed 3 stopped at goal 91 again,
 after a loss at Lake Verity: its search took the message of a Pokémon at its last HP from poison for a scene at every
 tile, and saw no way past it. So two stops are the list's fault and one the walk's, none the engine's. Of battle rules
-play passed over one, Assist with a fallen party member (seed 1).
+play passed over one, Assist with a fallen party member (seed 1). Tried again from the saves before their stops, all
+three went on to the Hall of Fame, seed 2 after one more repair of the list: it heals in Jubilife City on its way back
+from Sandgem Town. From the state kept before seed 3's stop, the program of the run stops at the same tile again, and
+the one whose search sees past the poison goes on.
 
 The parts, each seed's own:
 
