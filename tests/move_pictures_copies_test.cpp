@@ -229,6 +229,73 @@ void poses() {
 }
 
 // 32's double of the user, and the target's after it: sizes and places of the game's objects.
+// 44 and 45: the water comes to its full light and goes at its time; a foe's comes down.
+void water() {
+	using apps::WaterKind;
+	const auto at = [](WaterKind kind, bool foe, std::int32_t pass) { return apps::waterAt(kind, foe, pass).value_or(apps::WaterShown{{}, 0, 0}); };
+	PT_CHECK(!apps::waterAt(WaterKind::Surf, false, -1));
+	PT_CHECK(at(WaterKind::Surf, false, 0) == (apps::WaterShown{{-6, -166}, 2, 16}) && at(WaterKind::Surf, true, 0) == (apps::WaterShown{{6, 166}, 2, 16}));
+	PT_CHECK(at(WaterKind::Surf, false, 9).under == 11 && at(WaterKind::Surf, false, 30) == (apps::WaterShown{{-186, 14}, 16, 7}));
+	PT_CHECK(at(WaterKind::Surf, false, 32) == (apps::WaterShown{{-198, 26}, 16, 11}) && at(WaterKind::Surf, false, 41).own == 2 && !apps::waterAt(WaterKind::Surf, false, 42));
+	PT_CHECK(at(WaterKind::Mud, false, 1) == (apps::WaterShown{{-12, -160}, 4, 12}) && at(WaterKind::Mud, true, 13).under == 4 && at(WaterKind::Mud, true, 14).own == 14);
+	PT_CHECK(at(WaterKind::Mud, true, 20).own == 2 && !apps::waterAt(WaterKind::Mud, true, 21));
+
+	const std::vector<Step> script{{79, {0, 0, 0, 0, 0, 0, 0, 0}}, {79, {0, 1, 0, 0, 0, 0, 0, 0}}, {45, {49, 1, 0}}, {1, {}}, {80, {0}}, {45, {44, 8, 48, 0, 256, -6, 6, 1, 20, 45}}, {1, {}}, {4, {}}};
+	PT_CHECK(MovePictures::whole(script) && MovePictures::backgroundsOf(script) == std::vector<std::int32_t>{48} && MovePictures::flatsOf(script).size() == 2);
+	PT_CHECK(!MovePictures::whole(std::vector<Step>{script[2], {4, {}}}) && !MovePictures::whole(std::vector<Step>{script[0], {4, {}}}));
+	PT_CHECK(!MovePictures::whole(std::vector<Step>{{45, {44, 8, 57, 0, 256, -6, 6, 1, 20, 45}}, {4, {}}}));
+	const auto picture = std::make_shared<const formats::Image>(formats::Image{1, 1, {1, 2, 3, 255}});
+	apps::MoveUse use{.attacker = 0, .target = 1};
+	use.backgrounds[48] = {picture, picture};
+	MovePictures p(script, {}, use);
+	int seen = 0;
+	while (!p.ended()) {
+		p.frame();
+		seen += p.water().shown() && p.water().picture() ? 1 : 0;
+	}
+	PT_CHECK(seen == 2 * 42);
+	MovePictures none(script, {}, {});	// without its picture the script goes on
+	for (int frame = 0; frame < 300; ++frame) {
+		none.frame();
+	}
+	PT_CHECK(none.ended());
+}
+
+// 28: the Pokémon go as far as the number says and the ground the other way.
+void magnitude() {
+	const std::vector<Step> script{{45, {28, 1, 1}}, {1, {}}, {4, {}}};
+	PT_CHECK(MovePictures::whole(script));
+	for (const auto &[number, across, down] : {std::array{9, 7, 5}, {6, 4, 2}, {4, 2, 0}}) {
+		MovePictures p(script, {}, {.told = static_cast<std::uint8_t>(number)});
+		std::array<std::int32_t, 2> most{};
+		std::int32_t pokemon = 0;
+		while (!p.ended()) {
+			p.frame();
+			pokemon = std::max(pokemon, p.moved(1)[0]);
+			PT_CHECK(p.moved(0) == p.moved(1));
+			for (const std::size_t k : {0u, 1u}) {
+				most[k] = std::max(most[k], p.background().at()[k]);
+			}
+		}
+		PT_CHECK(pokemon == across && most == (std::array{across, down}));
+	}
+}
+
+// 59: the user darts out and back, two grey doubles behind it.
+void lunges() {
+	const auto at = [](std::uint8_t battler, std::int32_t pass) {
+		const apps::DoublesShown now = apps::doublesAt(apps::DoubleKind::Lunges, battler, pass);
+		return now.doubles.size() == 2 ? std::array{now.moved[0], now.doubles[0].at[0], now.doubles[1].at[0]} : std::array{-1, -1, -1};
+	};
+	using Three = std::array<std::int32_t, 3>;
+	PT_CHECK(at(0, 2) == (Three{-1, -1, -1}) && at(0, 3) == (Three{0, 0, 0}) && at(0, 4) == (Three{16, 6, 8}) && at(0, 6) == (Three{48, 18, 24}));
+	PT_CHECK(at(0, 13) == (Three{48, 48, 48}) && at(0, 14) == (Three{32, 42, 40}) && at(0, 16) == (Three{0, 32, 24}) && at(0, 22) == (Three{0, 0, 0}));
+	PT_CHECK(at(0, 24) == (Three{-1, -1, -1}) && at(1, 5) == at(0, 5));
+	const auto one = apps::doublesAt(apps::DoubleKind::Lunges, 0, 5).doubles.at(0);
+	PT_CHECK(one.behind && one.grey == 196 && one.own == 8 && one.under == 8);
+	PT_CHECK(MovePictures::whole(std::vector<Step>{{45, {59, 1, 0}}, {4, {}}}) && !MovePictures::whole(std::vector<Step>{{45, {59, 1, 1}}, {4, {}}}));
+}
+
 void memento() {
 	using apps::DoubleKind;
 	const auto one = [](DoubleKind kind, std::int32_t pass) { return apps::doublesAt(kind, 1, pass).doubles.at(0); };
@@ -293,6 +360,9 @@ int main() {
 	circles();
 	poses();
 	memento();
+	lunges();
+	water();
+	magnitude();
 	speeds();
 	notWhole();
 	return test::finish("move_pictures_copies_test");

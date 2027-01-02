@@ -6,6 +6,7 @@
 #include <string>
 #include <utility>
 
+#include "apps/battle_screen_parts.h"
 #include "battle_screen.h"
 #include "rom_fixture.h"
 #include "sim/battle/constants.h"
@@ -292,8 +293,16 @@ void roared() {
 	auto after = with(trainers(), 1, second(), 1);
 	after.battlers[0].hp = 20;
 	apps::playTurn(s, turn, after, std::nullopt, d, text(), pacing);
+	s.away[1] = true;  // driven off
 	(void)runBeats(s, pacing);
-	PT_CHECK(shows(s, 1, kSecondFoe, 9, 29) && shows(s, 0, 387, 6, 20));
+	PT_CHECK(!s.away[1] && shows(s, 1, kSecondFoe, 9, 29) && shows(s, 0, 387, 6, 20));
+
+	// Its animation leaves the target out of sight.
+	std::deque<Beat> beats{{.kind = Beat::Kind::PicturesEnd}};
+	apps::battle_parts::playDrivenOff(beats, d, turn.actions[0]);
+	PT_CHECK(beats.size() == 1);
+	apps::battle_parts::playDrivenOff(beats, d, turn.actions[1]);
+	PT_CHECK(beats.size() == 2 && beats.back().kind == Beat::Kind::Away && beats.back().side == 1 && beats.back().number != 0);
 
 	apps::BattleScreen mine = opened(trainers());
 	turn.actions = {{.battler = 0, .move = kTackle, .hit = true, .damage = 4}, {.battler = 1, .target = 0, .move = kRoar, .hit = true}};

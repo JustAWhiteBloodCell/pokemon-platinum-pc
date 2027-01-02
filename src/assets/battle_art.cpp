@@ -282,11 +282,11 @@ Result<formats::Image> moveBackground(const fs::Tree &tree, std::uint16_t tiles,
 }
 
 Result<MoveCells> moveCells(const fs::Tree &tree, std::uint16_t tiles, std::uint16_t colours, std::uint16_t cells, std::uint16_t sequences) {
-	constexpr std::uint32_t kHalf = 64;	 // the widest cell drawn reaches so far from its middle
+	constexpr std::uint32_t kHalf = 64, kWide = 128;  // how far a cell reaches from its middle; the waves alone need more
 	constexpr std::size_t kMostCells = 64;
 	const auto sheet = read2d<formats::g2d::Tiles>(tree, "wazaeffect/effectclact/wechar.narc", tiles, formats::g2d::readTiles);
 	const auto palette = read2d<formats::g2d::Palettes>(tree, "wazaeffect/effectclact/wepltt.narc", colours, formats::g2d::readPalettes);
-	const auto shapes = read2d<formats::g2d::Cells>(tree, "wazaeffect/effectclact/wecell.narc", cells, formats::g2d::readCells);
+	auto shapes = read2d<formats::g2d::Cells>(tree, "wazaeffect/effectclact/wecell.narc", cells, formats::g2d::readCells);
 	auto animations = read2d<formats::g2d::Animations>(tree, "wazaeffect/effectclact/wecellanm.narc", sequences, formats::g2d::readAnimations);
 	if (!sheet || !palette || !shapes || !animations) {
 		return std::unexpected(!sheet ? sheet.error() : !palette ? palette.error() : !shapes ? shapes.error() : animations.error());
@@ -296,7 +296,14 @@ Result<MoveCells> moveCells(const fs::Tree &tree, std::uint16_t tiles, std::uint
 	}
 	MoveCells out{{}, std::move(*animations)};
 	for (std::size_t n = 0; n < shapes->cells.size(); ++n) {
-		auto image = convert::cellImage(*shapes, n, *sheet, *palette, {.half = kHalf});
+		std::uint32_t half = kHalf;
+		for (formats::g2d::Oam &o : shapes->cells[n].oam) {
+			o.palette = 0;	// the game draws with the file's one row, whichever the cell names: the waves' name the tenth
+			if (std::min(o.x, o.y) < -static_cast<std::int32_t>(kHalf) || std::max(o.x + static_cast<std::int32_t>(o.width()), o.y + static_cast<std::int32_t>(o.height())) > static_cast<std::int32_t>(kHalf)) {
+				half = kWide;
+			}
+		}
+		auto image = convert::cellImage(*shapes, n, *sheet, *palette, {.half = half});
 		if (!image) {
 			return std::unexpected(image.error());
 		}

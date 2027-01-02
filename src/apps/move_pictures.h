@@ -16,6 +16,7 @@
 #include "apps/move_pictures_poses.h"
 #include "apps/move_pictures_doubles.h"
 #include "apps/move_pictures_flat.h"
+#include "apps/move_pictures_water.h"
 #include "apps/move_pictures_motion.h"
 #include "apps/move_pictures_particles.h"
 #include "formats/move_animation.h"
@@ -63,6 +64,7 @@ struct MoveUse {
 	BackgroundPlay::Picture shine{};  // the stripes of task 83, for a script with it
 	std::map<FlatFiles, std::shared_ptr<const FlatArt>> flats{};  // the script's flat pictures
 	std::array<std::array<std::int32_t, 2>, 4> middles{};		   // of the battlers' pictures on the screen, for those
+	std::uint8_t told = 0;	   // Magnitude's number
 	bool away = false;		   // the attacker is not seen as it starts: it strikes back from where it went
 };
 
@@ -127,6 +129,7 @@ public:
 		const MoveTint fade = background_.tint();
 		return fade.strength != 0 || background_.picture() != nullptr ? fade : backdrop_;
 	}
+	[[nodiscard]] const WaterPlay &water() const { return water_; }
 	[[nodiscard]] const BackgroundPlay &background() const { return background_; }
 	void draw(formats::Image &out) const;  // the particles, on a layer with the Pokémon solid (BattleStage::over)
 
@@ -134,6 +137,7 @@ private:
 	// Passes before a shake or a battler's tint shows (move-pictures.md, When each shows).
 	static constexpr std::int32_t kSlowLead = 3;
 	static constexpr std::int32_t kTickFrames = 2;		// of the script
+	static constexpr std::int32_t kDotBits = 12, kDotParts = 1 << kDotBits;	 // of a dot, or of a 256th of a size
 	static constexpr std::int32_t kFullStretch = 256;  // a battler's own width or height
 	struct Shake {
 		std::int32_t x = 0, y = 0, gap = 0, times = 0;
@@ -146,6 +150,7 @@ private:
 		std::int32_t x = 0, y = 0;
 		std::array<std::array<std::int32_t, 2>, kBattlers> from{};
 		bool bySide = false;  // a foe's Pokémon goes the other way, whoever attacks
+		bool inParts = false;  // a pass's way is cut to parts of a dot first, and its place down to a whole one
 	};
 	struct Stretch {
 		std::uint32_t who = 0;
@@ -225,7 +230,7 @@ private:
 	void run();  // the script's commands up to the next wait
 	bool held(const formats::move_animation::Step &step);  // whether the script waits at it
 	void startSound(const formats::move_animation::Step &step);
-	[[nodiscard]] bool tasksBusy() const { return !tasks_.empty() || doubles_.busy() || copies_.busy() || flat_.busy(); }
+	[[nodiscard]] bool tasksBusy() const { return !tasks_.empty() || doubles_.busy() || copies_.busy() || flat_.busy() || water_.busy(); }
 	[[nodiscard]] std::int32_t scrollsBack() const;	 // -1 for a foe's background that turns its way
 	void pose(PoseKind kind, std::uint8_t battler) { tasks_.push_back(Posing{.kind = kind, .battler = battler % kBattlers}); }
 	void startTask(std::span<const std::int32_t> operands);
@@ -251,7 +256,9 @@ private:
 	bool pass(GroundShake &) const { return !background_.shakes(); }
 	bool pass(Wave &) const { return !background_.waves(); }
 	bool pass(Shining &) { return ++shinePass_ >= kShinePasses; }
-	void startFlat(std::span<const std::int32_t> operands);
+	void startFlat(FlatKind kind, std::span<const std::int32_t> operands);
+	void startWater(WaterKind kind, std::int32_t background);
+	void startMagnitude();
 	void startPath(std::span<const std::int32_t> operands);
 	[[nodiscard]] std::uint32_t whoOf(std::uint32_t word) const;  // a bit for each battler
 	[[nodiscard]] ParticlePlay::Vector placeOf(std::uint8_t battler) const;
@@ -304,6 +311,7 @@ private:
 	DoublePlay doubles_;
 	CopyPlay copies_;
 	FlatPlay flat_;
+	WaterPlay water_;
 	std::int32_t shinePass_ = 0;
 };
 

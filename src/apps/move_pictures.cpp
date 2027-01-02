@@ -15,7 +15,7 @@ using Vector = ParticlePlay::Vector;
 // The commands played here (move-animations.md, Commands; move-pictures.md, What a script draws).
 enum Command : std::uint32_t {
 	kWait = 0, kTaskWait = 1, kEnd = 4, kTurnSpeed = 17, kTask = 45, kParticleWait = 50,
-	kLoad = 51, kFree = 53, kDepth = 62, kShowFlat = 78, kFreeFlat = 80, kPutAway = 60,
+	kLoad = 51, kFree = 53, kDepth = 62, kShowFlat = 78, kHoldFlat = 79, kFreeFlat = 80, kPutAway = 60,
 	kKeepShown = 31, kLetGo = 32,
 	kShowDouble = 81, kMakeDouble = 82, kFreeDouble = 83,
 	kSetWord = 12, kShowBackground = 16, kLeaveBackground = 18, kSwapWait = 19, kBackgroundWait = 20, kClearWords = 67,
@@ -29,9 +29,11 @@ constexpr std::array<std::uint32_t, 22> kPlayed{kTurnSpeed, kSetWord, kClearWord
 												kTaskWait, kEnd, kTask, kEmitter, kKeptEmitter, kEmitterOfUser,
 												kParticleWait, kLoad, kFree, kDepth, kCry, kCryWait, kShowFlat, kFreeFlat};
 
+constexpr std::size_t kCounted = 2;	 // a task's words come after its kind and their count
+
 enum TaskKind : std::int32_t {
-	kPeck = 4, kSpreads = 7, kAfterImages = 8, kDrill = 9, kCircle = 10, kSwells = 11, kCall = 13, kLooms = 17, kDarken = 18, kSplash = 19, kFadesAway = 23, kQuake = 24, kTilt = 25, kFlail = 27, kGrowUser = 31, kMemento = 32, kBackground = 33,
-	kThrow = 30, kTint = 34, kGrowDouble = 35, kShake = 36, kSlant = 37, kHide = 40, kShut = 41, kStretch = 42, kStartle = 43, kSway = 47, kCharge = 48, kBlink = 50, kPush = 52, kSlide = 57, kMimic = 58, kRing = 60,
+	kPeck = 4, kSpreads = 7, kAfterImages = 8, kDrill = 9, kCircle = 10, kSwells = 11, kCall = 13, kLooms = 17, kDarken = 18, kSplash = 19, kFadesAway = 23, kQuake = 24, kTilt = 25, kFlail = 27, kMagnitude = 28, kGrowUser = 31, kMemento = 32, kBackground = 33,
+	kThrow = 30, kTint = 34, kGrowDouble = 35, kShake = 36, kSlant = 37, kHide = 40, kShut = 41, kStretch = 42, kStartle = 43, kWater = 44, kMud = 45, kSway = 47, kCharge = 48, kWaveOfUser = 49, kBlink = 50, kPush = 52, kSlide = 57, kMimic = 58, kLunge = 59, kRing = 60, kDriveOff = 61, kPutBack = 62,
 	kTintCopy = 63, kLine = 65, kArc = 66, kShakeGround = 68, kWave = 76, kGrey = 74, kCopy = 75, kShine = 83, kOpening = 78,
 };
 // How many words each has at least, and which of them are calculated with.
@@ -46,7 +48,7 @@ constexpr std::array<std::size_t, 1> kWaveNumbers{2};
 constexpr std::array<std::size_t, 3> kShortTintNumbers{3, 4, 6};	 // without a hold
 constexpr std::array<std::size_t, 4> kTintNumbers{3, 4, 6, 7}, kShakeNumbers{2, 3, 4, 5}, kPathNumbers{3, 4, 6, 7};
 // The first of a kind that is no longer than the command is taken.
-constexpr std::array<KnownTask, 43> kTasks{{{kQuake, 2, {}},
+constexpr std::array<KnownTask, 50> kTasks{{{kQuake, 2, {}},
 										   {kPeck, 5, {}},
 										   {kDrill, 2, {}},
 										   {kCall, 2, {}},
@@ -55,6 +57,13 @@ constexpr std::array<KnownTask, 43> kTasks{{{kQuake, 2, {}},
 										   {kSway, 2, {}},
 										   {kCharge, 2, {}},
 										   {kMimic, 2, {}},
+										   {kLunge, 3, {}},
+										   {kMagnitude, 3, {}},
+										   {kWaveOfUser, 3, {}},
+										   {kWater, 10, {}},
+										   {kMud, 10, {}},
+										   {kDriveOff, 4, {}},
+										   {kPutBack, 3, {}},
 										   {kCircle, 5, {}},
 										   {kLooms, 2, {}},
 										   {kDarken, 2, {}},
@@ -141,7 +150,8 @@ bool knownDouble(std::span<const Step> script, const Step &step) {
 constexpr std::size_t kFlatWords = 6;
 bool knownFlat(const Step &step) {
 	const std::vector<std::int32_t> &o = step.operands;
-	return o.size() >= kFlatWords && o[0] == 0 && flatKindOf(o[1]) &&
+	const bool held = step.command == kHoldFlat;  // task 49's, twice, and one is seen
+	return o.size() >= kFlatWords && o[0] == 0 && (held ? o[1] == 0 || o[1] == 1 : flatKindOf(o[1]).has_value()) &&
 		   std::ranges::all_of(std::span(o).subspan(2, 4), [](std::int32_t n) { return n >= 0 && n <= std::numeric_limits<std::uint16_t>::max(); });
 }
 FlatFiles flatFiles(std::span<const std::int32_t> o) {
@@ -213,6 +223,12 @@ bool knownWords(std::span<const std::int32_t> o) {
 	case kSway:
 	case kCharge:
 	case kMimic: return o.size() == 2;
+	case kLunge: return o.size() == 3 && o[2] == 0;
+	case kMagnitude: return o.size() == 3 && o[2] == 1;
+	case kWaveOfUser: return o.size() == 3 && (o[2] == 0 || o[2] == 1);
+	case kWater: return std::ranges::equal(o, std::array<std::int32_t, 10>{kWater, 8, 48, 0, 256, -6, 6, 1, 20, 45});
+	case kMud: return std::ranges::equal(o, std::array<std::int32_t, 10>{kMud, 8, 49, 0, 256, -6, 6, 1, 16, 45});
+	case kDriveOff: return o.size() == 4 && o[3] >= 1 && o[3] <= kMostNumber;
 	case kPeck: return std::ranges::equal(o, std::array<std::int32_t, 5>{kPeck, 3, 65535, 63714, 2});	// 130's is another
 	case kGrey: return o[2] == 0 || o[2] == 1;
 	case kCopy: return o.size() == 7 && (o[2] == 0 || o[2] == 1) && o[6] >= 0 && o[6] <= 3;
@@ -249,8 +265,12 @@ std::vector<std::uint32_t> MovePictures::filesOf(std::span<const Step> script) {
 std::vector<std::int32_t> MovePictures::backgroundsOf(std::span<const Step> script) {
 	std::vector<std::int32_t> out;
 	for (const Step &step : script) {
-		if (step.command == kShowBackground && !step.operands.empty() && !std::ranges::contains(out, step.operands[0])) {
-			out.push_back(step.operands[0]);
+		const std::vector<std::int32_t> &o = step.operands;
+		const bool water = step.command == kTask && o.size() > kCounted && (o[0] == kWater || o[0] == kMud);
+		if (water || (step.command == kShowBackground && !o.empty())) {
+			if (const std::int32_t number = o[water ? kCounted : 0]; !std::ranges::contains(out, number)) {
+				out.push_back(number);
+			}
 		}
 	}
 	return out;
@@ -259,7 +279,7 @@ std::vector<std::int32_t> MovePictures::backgroundsOf(std::span<const Step> scri
 std::vector<FlatFiles> MovePictures::flatsOf(std::span<const Step> script) {
 	std::vector<FlatFiles> out;
 	for (const Step &step : script) {
-		if (step.command == kShowFlat && knownFlat(step)) {
+		if ((step.command == kShowFlat || step.command == kHoldFlat) && knownFlat(step)) {
 			out.push_back(flatFiles(step.operands));
 		}
 	}
@@ -279,7 +299,13 @@ bool MovePictures::whole(std::span<const Step> script) {
 		if ((step.command == kKeepShown || step.command == kLetGo) && !hasTask(script, kSlant)) {
 			return false;
 		}
-		if (step.command == kBlock || std::ranges::contains(kPassed, step.command)) {
+		if (step.command == kHoldFlat && (!hasTask(script, kWaveOfUser) || !knownFlat(step))) {
+			return false;
+		}
+		if (step.command == kTask && !step.operands.empty() && step.operands[0] == kWaveOfUser && !std::ranges::contains(script, kHoldFlat, &Step::command)) {
+			return false;
+		}
+		if (step.command == kHoldFlat || step.command == kBlock || std::ranges::contains(kPassed, step.command)) {
 			continue;
 		}
 		if (step.command == kCry && step.operands.empty()) {
@@ -369,6 +395,7 @@ void MovePictures::tick() {
 	doubles_.pass();
 	copies_.pass();
 	flat_.pass();
+	water_.pass();
 	if (ended_) {
 		return;
 	}
@@ -409,7 +436,7 @@ void MovePictures::run() {
 		case kKeptEmitter:
 		case kEmitterOfUser: startEmitter(at_); break;
 		case kTask: startTask(step.operands); break;
-		case kShowFlat: startFlat(step.operands); break;
+		case kShowFlat: startFlat(*flatKindOf(step.operands[1]), step.operands); break;  // whole() saw it
 		case kFreeFlat: flat_.stop(); break;
 		case kTurnSpeed: background_.speed(static_cast<std::size_t>(step.operands[0]), step.operands[1] * scrollsBack()); break;
 		case kShowDouble:
@@ -486,7 +513,6 @@ void MovePictures::showBackground(std::span<const std::int32_t> o) {
 }
 
 void MovePictures::startTask(std::span<const std::int32_t> o) {
-	constexpr std::size_t kCounted = 2;	 // its words come after its kind and their count, and the rest are 0
 	words_ = {};
 	for (std::size_t k = 0; k < kWords && kCounted + k < o.size(); ++k) {
 		words_[k] = std::clamp(o[kCounted + k], -kMostNumber, kMostNumber);	 // as 12's are
@@ -501,6 +527,16 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 	}
 	case kPush:
 		tasks_.push_back(Slide{.passes = std::max(o[2], 1), .who = who(4), .x = o[3], .from = slid_, .bySide = true});
+		break;
+	case kDriveOff: {
+		constexpr std::int32_t kPastTheEdge = 144;
+		tasks_.push_back(Slide{.passes = o[3], .who = who(2), .x = -kPastTheEdge, .from = slid_, .bySide = true, .inParts = true});
+		break;
+	}
+	case kPutBack:
+		for (std::size_t b = 0; b < kBattlers; ++b) {
+			slid_[b] = (who(2) >> b & 1) != 0 ? std::array{0, 0} : slid_[b];
+		}
 		break;
 	case kStretch:
 		tasks_.push_back(Stretch{.who = who(2),
@@ -530,6 +566,13 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 		pose(PoseKind::Charged, use_.target);
 		break;
 	case kMemento: doubles_.start(DoubleKind::Leaves, use_.attacker, use_.target); break;
+	case kMagnitude: startMagnitude(); break;
+	case kWaveOfUser:  // whole() saw a 79
+		startFlat(FlatKind::Wave, std::ranges::find(script_, kHoldFlat, &Step::command)->operands);
+		break;
+	case kWater: startWater(WaterKind::Surf, o[2]); break;
+	case kMud: startWater(WaterKind::Mud, o[2]); break;
+	case kLunge: doubles_.start(DoubleKind::Lunges, use_.attacker); break;
 	case kLooms: doubles_.start(DoubleKind::Looms, use_.attacker); break;
 	case kDarken: tasks_.push_back(Darkening{.battler = use_.target % kBattlers}); break;
 	case kThrow: tasks_.push_back(Throwing{}); break;
@@ -586,9 +629,24 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 	}
 }
 
-void MovePictures::startFlat(std::span<const std::int32_t> o) {
+void MovePictures::startWater(WaterKind kind, std::int32_t background) {
+	const auto found = use_.backgrounds.find(background);
+	const bool foe = foes(use_.attacker);
+	water_.start(kind, foe, found != use_.backgrounds.end() ? found->second[foe ? 1 : 0] : nullptr);
+}
+
+// As far as its number less two, all the Pokémon one way and the ground the other, and that up and down too from 5 on.
+void MovePictures::startMagnitude() {
+	constexpr std::int32_t kLess = 2, kTimes = 10, kGap = 1;
+	const std::int32_t across = std::max(use_.told - kLess, 0), down = std::max(across - kLess, 0);
+	tasks_.push_back(Shake{.x = across, .gap = kGap, .times = kTimes, .who = use_.doubles ? 0xFu : 0x3u});
+	background_.shake({across, down}, kTimes);
+	tasks_.push_back(GroundShake{});
+}
+
+void MovePictures::startFlat(FlatKind kind, std::span<const std::int32_t> o) {
 	const auto art = use_.flats.find(flatFiles(o));
-	flat_.start(*flatKindOf(o[1]), {use_.middles[use_.attacker % kBattlers], use_.middles[use_.target % kBattlers], foes(use_.attacker)},	// whole() saw it
+	flat_.start(kind, {use_.middles[use_.attacker % kBattlers], use_.middles[use_.target % kBattlers], foes(use_.attacker)},
 				art != use_.flats.end() ? art->second : nullptr);
 }
 

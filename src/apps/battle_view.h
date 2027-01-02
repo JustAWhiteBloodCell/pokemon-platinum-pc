@@ -54,17 +54,26 @@ struct StageDouble {
 	std::uint8_t own = kMixParts, under = 0;  // of kMixParts: its own light and that under it, added
 	std::uint16_t grey = 0;  // not in its colours: how bright a grey of 256, or 0
 	bool fromFoot = false;	 // another size from its feet, not about its middle
+	bool behind = false;	 // the Pokémon
 	Tint tint{};
 	std::span<const std::int8_t> rows{};  // dots to the right of each row of its frame, if any
+};
+
+// A move's water, over the ground and under the Pokémon.
+struct StageWater {
+	std::shared_ptr<const formats::Image> picture;	// none: no water
+	std::array<std::int32_t, 2> at{};  // its dot at the screen's top left; it goes round to the sides alone
+	std::uint8_t own = 0, under = kMixParts;
 };
 
 // A move's flat picture, over its layer and under the HP boxes.
 struct StageFlat {
 	std::shared_ptr<const formats::Image> picture;
 	std::array<std::int32_t, 2> at{};  // its middle
-	std::uint32_t size = 256;		   // of 256, about its middle, as the turn is
+	std::array<std::uint32_t, 2> size{256, 256};  // across and down, of 256, about its middle, as the turn is
 	std::int32_t turn = 0;			   // of 65,536, clockwise
 	bool mirrored = false;
+	bool behind = false;  // the Pokémon
 	std::uint8_t own = kMixParts, under = 0;  // of kMixParts: its light and that of what it lies over, added
 };
 
@@ -94,6 +103,7 @@ struct BattleStage {
 	Tint backdrop{};  // over the background and the platforms, as a move's animation has it
 	bool grey = false;	// those two without their colours
 	bool noShadows = false;
+	StageWater water{};
 	std::int32_t shut = 0;	// dots from each side that are black before the backdrop's tint, under the Pokémon
 	// A move's own background in the place of the battle's and its platforms, round at its edges; may be none.
 	std::shared_ptr<const formats::Image> instead{};

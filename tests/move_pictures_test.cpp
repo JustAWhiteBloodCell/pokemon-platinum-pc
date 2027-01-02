@@ -63,6 +63,26 @@ void pushes() {
 	PT_CHECK(pushed(kOfAttacker, 0, 1) == 0);
 }
 
+// A Pokémon driven off: 144 dots away from the middle, a pass's way cut short; then back in its place.
+void drivenOff() {
+	const std::vector<Step> script{{45, {61, 2, 8, 20}}, {1, {}}, {45, {62, 1, 8}}, {1, {}}, {4, {}}};
+	PT_CHECK(MovePictures::whole(script) && !MovePictures::whole(std::vector<Step>{{45, {61, 2, 8, 0}}, {4, {}}}));
+	for (const std::uint8_t target : {std::uint8_t{1}, std::uint8_t{0}}) {
+		MovePictures p(script, {}, {.attacker = static_cast<std::uint8_t>(1 - target), .target = target});
+		std::vector<std::int32_t> seen;
+		while (!p.ended()) {
+			p.frame();
+			if (const std::int32_t x = std::abs(p.moved(target)[0]); seen.empty() || seen.back() != x) {
+				seen.push_back(x);
+			}
+			PT_CHECK(p.moved(target)[0] * (target == 1 ? 1 : -1) >= 0 && p.moved(1 - target) == (std::array{0, 0}));
+		}
+		// Rounded down, so a dot more to the left.
+		const std::int32_t more = target == 1 ? 0 : 1;
+		PT_CHECK(seen.size() == 22 && seen[1] == 7 + more && seen[5] == 35 + more && seen[6] == 43 + more && seen[20] == 143 + more && seen.back() == 0);
+	}
+}
+
 void slides() {
 	// As Tackle: 4 passes by (14, -8), a wait, and back.
 	const std::vector<Step> script{{45, {57, 4, 4, 14, -8, 258}}, {1, {}}, {45, {57, 4, 4, -14, 8, 258}}, {1, {}}, {4, {}}};
@@ -113,6 +133,7 @@ void cries() {
 	constexpr double kShort = 14.6, kLong = 63.2;
 	PT_CHECK(apps::cryHold(kShort, 9) == 18 && apps::cryHold(kShort, 10) == 20);
 	PT_CHECK(apps::cryHold(kLong, 9) == 28 && apps::cryHold(kLong, 10) == 70 && apps::cryHold(0, 10) == 28);
+	PT_CHECK(apps::cryHold(kLong, 7) == 24 && apps::cryHold(31.5, 7) == 24);
 	const std::vector<Step> script{{65, {9, 0, 100}}, {66, {0}}, {65, {10, 0, 100}}, {0, {5}}, {66, {0}}, {4, {}}};
 	PT_CHECK(MovePictures::whole(script));
 	MovePictures p(script, {}, {.cryFrames = kLong});
@@ -685,6 +706,7 @@ void playersRom() {
 
 int main() {
 	slides();
+	drivenOff();
 	hides();
 	pushes();
 	stretches();

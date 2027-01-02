@@ -27,9 +27,10 @@ struct FlatArt {
 };
 
 enum class FlatKind : std::uint8_t {
-	Grows = 4, Returns = 6, Eyes = 7, Searches = 8, Aims = 9, Swells = 10, Stares = 11, Claps = 18, Beckons = 19, Claws = 22, Roots = 23
+	Grows = 4, Returns = 6, Eyes = 7, Searches = 8, Aims = 9, Swells = 10, Stares = 11, Claps = 18, Beckons = 19, Claws = 22, Roots = 23,
+	Wave = 255	// task 49's, with the picture of a 79
 };
-[[nodiscard]] std::optional<FlatKind> flatKindOf(std::int32_t number);	// none: not drawn
+[[nodiscard]] std::optional<FlatKind> flatKindOf(std::int32_t number);	// a 78's; none: not drawn
 [[nodiscard]] std::int32_t flatPasses(FlatKind kind);					// the script waits for them
 
 struct FlatAim {
@@ -45,6 +46,8 @@ struct FlatShown {
 	std::int32_t time = 0;	// into the sequence, in its own counts
 	std::array<std::int32_t, 2> at{};
 	std::uint32_t size = 256;  // of 256, about `at`
+	std::uint32_t high = 0;	   // another height, or 0: as its size
+	bool behind = false;	   // the Pokémon
 	std::int32_t turn = 0;	   // of 65,536, clockwise
 	bool mirrored = false;
 	FlatLight light{};

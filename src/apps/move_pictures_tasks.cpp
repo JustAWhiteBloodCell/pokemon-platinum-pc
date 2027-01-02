@@ -176,7 +176,8 @@ bool MovePictures::pass(Slide &t) {
 	for (std::size_t b = 0; b < kBattlers; ++b) {
 		if ((t.who >> b & 1) != 0) {
 			const std::int32_t x = t.bySide && foes(static_cast<std::uint8_t>(b)) ? -t.x : t.x;
-			slid_[b] = {t.from[b][0] + x * t.done / t.passes, t.from[b][1] + t.y * t.done / t.passes};
+			const std::int32_t across = t.inParts ? (x * kDotParts / t.passes * t.done) >> kDotBits : x * t.done / t.passes;
+			slid_[b] = {t.from[b][0] + across, t.from[b][1] + t.y * t.done / t.passes};
 		}
 	}
 	return false;
@@ -184,20 +185,19 @@ bool MovePictures::pass(Slide &t) {
 
 bool MovePictures::pass(Stretch &t) {
 	++t.done;
-	// Out, a pass and the hold, back, a pass, then its own size again.
+	// Out, a pass and the hold, back, a pass, then its own size again. A pass's change is rounded to the nearest part.
 	const std::int32_t turned = t.done - t.out - 1 - t.hold;
 	const bool over = turned >= t.back + 2;
 	if (!over && ((t.done > t.out && turned < 1) || turned > t.back)) {
 		return false;
 	}
-	constexpr std::int32_t kParts = 4096;  // a pass's change is rounded to the nearest of them
 	const auto partsOf = [](std::int32_t change, std::int32_t passes) {
-		return (change * kParts * 2 + (change < 0 ? -passes : passes)) / (2 * passes);
+		return (change * kDotParts * 2 + (change < 0 ? -passes : passes)) / (2 * passes);
 	};
 	const auto at = [&](std::size_t axis) {
 		const std::int32_t change = t.to[axis] - kFullStretch;
-		const std::int32_t parts = turned < 1 ? kFullStretch * kParts + partsOf(change, t.out) * t.done
-											  : t.to[axis] * kParts + partsOf(-change, t.back) * turned;
+		const std::int32_t parts = turned < 1 ? kFullStretch * kDotParts + partsOf(change, t.out) * t.done
+											  : t.to[axis] * kDotParts + partsOf(-change, t.back) * turned;
 		return parts;
 	};
 	std::int32_t wide = at(0), high = at(1);
@@ -206,9 +206,9 @@ bool MovePictures::pass(Stretch &t) {
 		high += partsOf(t.to[0] - kFullStretch, t.out) - partsOf(t.to[1] - kFullStretch, t.out);
 	}
 	if (over) {
-		wide = high = kFullStretch * kParts;
+		wide = high = kFullStretch * kDotParts;
 	}
-	const auto shown = [](std::int32_t parts) { return static_cast<std::uint32_t>(std::max(parts, 0) / kParts); };
+	const auto shown = [](std::int32_t parts) { return static_cast<std::uint32_t>(std::max(parts, 0) / kDotParts); };
 	for (std::size_t b = 0; b < kBattlers; ++b) {
 		if ((t.who >> b & 1) != 0) {
 			stretched_[b] = {shown(wide), shown(high)};

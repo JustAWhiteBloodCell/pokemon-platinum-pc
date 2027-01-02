@@ -91,7 +91,8 @@ pictures of the members each names.
 | 74, 75, 76, 77 SLOT MEMBER | Load a member of `wechar`, `wepltt` (a third word, always 1), `wecell` and `wecellanm` |
 | 78 SLOT KIND and four members, the first two again, 0, 0, N, N words | Shows them, moved by KIND: 25 kinds are used, each by one to three moves |
 | 80 SLOT | Frees them |
-| 72, 79 | Not measured |
+| 79 SLOT N and the words of 78 | The same pictures, held for a task: Surf's two for task 49: the player's and a foe's (`confirmed`: the game's objects) |
+| 72 | Not measured |
 
 What each kind shows: [move-pictures.md](../design/move-pictures.md#flat-pictures).
 

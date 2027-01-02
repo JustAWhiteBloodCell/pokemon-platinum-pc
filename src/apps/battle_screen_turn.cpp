@@ -156,6 +156,7 @@ std::optional<Beat> picturesFor(const MoveSounds *sounds, const Pacing &pacing, 
 	Beat beat{.kind = Beat::Kind::Pictures, .side = action.battler, .number = action.move};
 	beat.entry = strikes(data, action) ? 1 : 0;
 	beat.other = action.target;
+	beat.stat = static_cast<std::uint8_t>(action.told);
 	return beat;
 }
 
@@ -187,6 +188,13 @@ void playLeaving(const StageTeller &teller, const sim::battle::Action &action, c
 void playBack(std::deque<Beat> &beats, bool sounded, std::uint8_t battler) {
 	const bool drawn = !beats.empty() && beats.back().kind == Beat::Kind::PicturesEnd;
 	beats.insert(beats.end() - (sounded ? drawn ? 2 : 1 : 0), awayBeat(battler, false));  // before the wait after the last sound
+}
+
+void playDrivenOff(std::deque<Beat> &beats, const sim::battle::Data &data, const sim::battle::Action &action) {
+	const bool drawn = !beats.empty() && beats.back().kind == Beat::Kind::PicturesEnd;
+	if (drawn && landed(action) && dragsOut(data, action)) {
+		beats.push_back(awayBeat(action.target & 3, true));
+	}
 }
 
 void settleAway(std::deque<Beat> &beats, std::span<const bool> away, const BattleState &after,
@@ -682,6 +690,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 							   lands && !waits ? usedHold(pacing, data, action.move) : pacing.statusNoScene);
 		playUsed(screen.beats, used, lands && !waits ? heard : MoveSoundList{}, crierOf(screen.shown.battlers[self], pacing), self,
 				 lands && !waits ? pictures : std::nullopt);
+		playDrivenOff(screen.beats, data, action);
 		if (twoTurn != nullptr) {
 			playBack(screen.beats, lands && !heard.empty(), self);
 		}

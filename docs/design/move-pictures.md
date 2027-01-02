@@ -10,13 +10,14 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | The particles and their drawing | `src/apps/move_pictures_particles.*` (`ParticlePlay`, `drawParticles`) |
 | Which emitters are drawn, and where they start | `src/apps/move_pictures_emitters.*` |
 | The flat pictures | `src/apps/move_pictures_flat.*` (`FlatPlay`) |
+| The water of Surf and Muddy Water | `src/apps/move_pictures_water.*` (`WaterPlay`) |
 | Where a Pokémon is posed by the pass alone | `src/apps/move_pictures_poses.*` (`poseAt`) |
 | The Pokémon's doubles; its copies in front | `src/apps/move_pictures_doubles.*` (`DoublePlay`), `src/apps/move_pictures_copies.*` (`CopyPlay`) |
 | In a battle | `src/apps/battle_screen_moves.cpp`: the beats Pictures and PicturesEnd start them and wait for their end |
 
 | | |
 |---|---|
-| Drawn whole | 415 of the game's 467 moves; 345 of the 378 the story's trainers know, 4,450 of their 4,592 uses |
+| Drawn whole | 421 of the game's 467 moves; 351 of the 378 the story's trainers know, 4,488 of their 4,592 uses |
 | State | None in a save or in the battle's state: the screen makes the player as the move starts and drops it after its end |
 | Random numbers | The player's own, from a fixed start; never the battle's |
 | Battle scene OFF | No pictures, as no sounds |
@@ -57,10 +58,14 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 45 10, 45 30 | Both go round each other; the throw ([below](#submissions-and-vital-throws-ways)) |
 | 45 4, 9, 13, 19, 47, 48 | Pecks, splashes, charges ([below](#poses)); 130's longer 4 is not drawn |
 | 45 32 | Memento's doubles ([below](#growing-and-looming-doubles)) |
+| 45 59 WHO 0 | Shadow Punch's lunge ([below](#growing-and-looming-doubles)) |
+| 45 61, 45 62 | The target is driven off, and put back ([below](#driven-off)) |
+| 45 28 1 1 | Magnitude's shake, by its number ([below](#magnitude)) |
+| 45 49, 45 44, 45 45 | Surf's and Muddy Water's wave and water ([below](#the-water)) |
 | 45 58 | Mimic's: nothing to see. A copy of the target shrinks to a fifth and sinks behind it (`confirmed`: the game's objects, and its pictures without it) |
 | 17 0 or 1, SPEED | The scroll of the move's background, right or down, is SPEED from the next pass on (`likely`: 69 beside the game) |
 | 82 WHO 0 4, 83 0, 81 4 0 | Make a double of the user (WHO 2) or the target (3), free it, hide it (`likely`); the task draws it, so nothing by themselves. Other operands are not drawn |
-| 73 to 77, 78, 80 | Flat pictures: loaded, shown, freed ([below](#flat-pictures)); eleven of 78's kinds. Not drawn: its other kinds, 72 and 79 |
+| 73 to 77, 78, 80 | Flat pictures: loaded, shown, freed ([below](#flat-pictures)); eleven of 78's kinds. 79 loads one for a task, and only 45 49's is drawn. Not drawn: 78's other kinds and 72 |
 | 45 78, 56 to 60 | The opening's copies of the Pokémon: nothing to see |
 
 A branch on the battle (71) takes its first way, which is the player's Leer's; the foe's is not measured. 13 takes its second way for a two-turn move's strike, for Bide's and for Present's heal, and 64 goes by the side ([move-animations.md](../re/move-animations.md)).
@@ -335,6 +340,58 @@ Passes after the start, by the game's objects and blending registers (`confirmed
 | 18 | Night Shade | The target | Black, a sixteenth more each pass from pass 2 to 16, from pass 19 a sixteenth less; it stands 4, 1, -4, -1 dots right over again |
 | 32 | Memento | The user | A double: OWN 16 to 8, UNDER 0 to 8 by pass 10; from 13 to 20 an eighth higher each pass, its feet in place; from 20 to 23 narrower, 198, 140, 82 and 25 of 256. From 13, to a pass, its colours are half black (pictures: 0.74 of the light where it covers the user) |
 | 32 | The same | The target | Half black, OWN 8, UNDER 8, from pass 27 twice as high and a fifth as wide, 8 dots down a pass for seven; from 35 to 42 to its own shape, its frame's bottom in place; fades from 43 to 50. The script goes on after 52 |
+| 59 | Shadow Punch | The user | 48 dots right in 3 passes from pass 3 and back in 3 from 13, a foe's to the right too. Two grey doubles behind it, OWN 8, UNDER 8: one 8 dots a pass out and back, one 6 out and back in 9 |
+
+## Driven off
+
+Task 61 in Roar and Whirlwind, by the Pokémon's record in main memory, each frame, both sides (`confirmed`).
+
+| | |
+|---|---|
+| The way | 144 dots off its own side in 20 passes: a foe's target to the left, the player's to the right; each place rounded down to a dot |
+| After it | 62 puts the sprite back. Of a Roar that lands the screen then hides the target until the newcomer's Enter beat |
+
+## Magnitude
+
+Ten seeds of the battle's random numbers, by both Pokémon's records each frame and by the ground's place in the pictures
+of three of them (`confirmed` by the player).
+
+| What | Value, N the number the battle tells, 4 to 10 |
+|---|---|
+| Both Pokémon | N - 2 dots to one side, 0, N - 2 to the other, 0, a pass each, ten times |
+| The ground and the platforms | The other way by as much, and N - 4 up and down with it, 0 at the least |
+
+Seen for N from 4 to 9. In a double battle all four shake (`guess`).
+
+## The water
+
+Surf (57) and Muddy Water (330), by the game's objects and blending registers by frame, both sides (`confirmed`); the
+layer's place by fitting its picture to the recorded ones. Passes from the first one seen.
+
+| The wave, task 49 | Value |
+|---|---|
+| Picture | The cell of the script's first 79, and for a foe's the second one's |
+| Its foot, from the user | 12 right and 32 down, behind the Pokémon; a foe's 48 left and 40 down, before them |
+| Rises | To pass 12: 256 to 153 of 256 wide, 12 to 384 high. It stands to 17 |
+| Falls | To pass 29: 385 wide, 24 high |
+| Light | OWN one more a pass to 12, and back from 17; UNDER 31 - OWN |
+
+| The water, tasks 44 and 45 | The player's | A foe's |
+|---|---|---|
+| Picture | Background 48 or 49 (Muddy Water), screen 0 | Screen 1 |
+| Where | Over the ground and the platforms, under the Pokémon; it goes round to the sides, and above and below it is nothing | The same |
+| Its dot at the top left, pass k | -6 (k + 1), 6 (k + 1) - 172 | 6 (k + 1), 172 - 6 (k + 1) |
+| Starts to go | Pass 31 | Pass 14 |
+
+| Light, by 2 a pass | OWN | UNDER |
+|---|---|---|
+| Surf | 0 to 20 | 31 to 7 |
+| Muddy Water | 0 to 16 | 16 to 4 |
+
+More than 16 counts as 16. The move's background, 512 by 256 dots (512 KB), is read as the move starts and held until
+it ends. A frame with the water takes 0.6 ms more, one with the wave 1.0 ms (one core, -O2).
+
+The player's wave was up to two passes ahead of the game's as it falls.
 
 ## Poses
 
@@ -413,6 +470,7 @@ run of Growl with the player's species rewritten, ten species:
 | Cry | Waits, from its start |
 |---|---|
 | The first, mode 9 | The cry's wave, and about 3 frames more, in steps of 2; at most 28 |
+| Roar's first, mode 7 | 24: twice its cut-off of 11 and a pass (`confirmed`: Roar with 387 and with 396) |
 | The second, mode 10 | The wave at that mode's lower pitch, and about 3 frames more, in steps of 2 |
 
 | Species | 387 | 396 | 25 | 74 | 129 | 143 | 265 | 403 | 54 | 399 |
@@ -456,6 +514,9 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | Acid, Leech Seed, Seed Bomb | The arc and its steps, the trail's shape, the burst | Which place the burst's parts start at: random |
 | Supersonic, Metal Sound, Bullet Seed | The way, the rings and their growth, and the end of the whole trail at once | Which way the seeds bounce: random |
 | Charm | The tilt and the sway | Where the hearts rise: random; the first looks larger |
+| Roar, Whirlwind by both sides | The cry's wait, the stretch, the ring, the way off | Where the bolts start: random |
+| A foe's Shadow Punch | The lunge, its grey doubles, the dark | |
+| Surf, Muddy Water by both sides | The wave, the water's edge, way and light, the target's tint | The splashes: random |
 | Mud Bomb, Egg Bomb, Pin Missile, Present's harm, Crush Grip | The thing thrown, step by step, and the shake | The parts of the burst: random |
 | Spikes, Toxic Spikes, Stealth Rock | The arc to the foe's side, the pile, its colours | Which of the places each lands on: random |
 | Shadow Ball, Worry Seed, 384, 385, 412, 430 | The ways, sizes, colours and steps | Which way the small ones start: random |

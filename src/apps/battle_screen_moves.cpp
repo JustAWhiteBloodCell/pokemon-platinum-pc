@@ -141,7 +141,7 @@ std::optional<MovePictures> readPictures(const Beat &asked, bool doubles, const 
 											   .cryFrames = crier.frames, .tables = pacing.moveTables,
 											   .sounds = pacing.soundFrames, .noShadows = noShadows, .keepsHpBoxes = keeps,
 											   .backgrounds = std::move(*backgrounds), .shine = std::move(shine),
-											   .flats = std::move(*flats), .middles = flatMiddles(doubles), .away = back});
+											   .flats = std::move(*flats), .middles = flatMiddles(doubles), .told = asked.stat, .away = back});
 }
 
 Tint tintOf(MoveTint tint) { return {tint.colour, tint.strength}; }
@@ -229,15 +229,18 @@ void stageMove(BattleStage &stage, const std::optional<MovePictures> &moving) {
 		if (d.battler < gone.size() && gone[d.battler]) {
 			continue;  // no Pokémon of its own there
 		}
-		stage.doubles.push_back({d.battler, d.at[0], d.at[1], d.wide, d.high, d.own, d.under, d.grey, d.fromFoot, tintOf(d.tint),
+		stage.doubles.push_back({d.battler, d.at[0], d.at[1], d.wide, d.high, d.own, d.under, d.grey, d.fromFoot, d.behind, tintOf(d.tint),
 								 d.rows != nullptr ? std::span<const std::int8_t>(*d.rows) : std::span<const std::int8_t>{}});
 	}
 	for (const FlatPlay::Picture &f : moving->flats()) {
-		stage.flats.push_back({f.cell, f.shown.at, f.shown.size, f.shown.turn, f.shown.mirrored, f.shown.light.own, f.shown.light.under});
+		stage.flats.push_back({f.cell, f.shown.at, {f.shown.size, f.shown.high != 0 ? f.shown.high : f.shown.size}, f.shown.turn, f.shown.mirrored, f.shown.behind, f.shown.light.own, f.shown.light.under});
 	}
 	stage.flash = moving->flash();
 	if (const auto shine = moving->shine(); shine && moving->use().shine) {
 		stage.cover = StageCover{moving->use().attacker, moving->use().shine, shine->left, shine->own, shine->under};
+	}
+	if (const auto water = moving->water().shown(); water && moving->water().picture()) {
+		stage.water = {moving->water().picture(), water->at, water->own, water->under};
 	}
 	stage.noShadows = moving->hidesShadows();
 	if (moving->hidesHpBoxes()) {

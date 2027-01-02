@@ -117,7 +117,7 @@ struct Beat {
 	// ends it. NextFoe, no frame: the foe's place is empty for BattleScreen::nextFoe (number 0), or its clock starts (1);
 	// in a double battle also a switch's clock, DoubleScreen::switchedFoes' (kSwitchBegins), and its end (kSwitchEnds).
 	// Pictures, no frame: move `number`'s animation by battler `side` on `other` starts, its second form with `entry` 1;
-	// PicturesEnd: lasts until it is over.
+	// `stat` is Magnitude's number. PicturesEnd: lasts until it is over.
 	// OwnSwitch, no frame: BattleScreen::own's part `number` starts. Of a double battle's two of each, battler `side`'s.
 	enum class Kind : std::uint8_t {
 		Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry, Stop, Victory, Opening, Throw, Trainer, Away, Learn, Enter,

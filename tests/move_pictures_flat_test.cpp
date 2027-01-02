@@ -146,7 +146,19 @@ void plays() {
 
 }  // namespace
 
+// Task 49's wave: behind the player's Pokémon, before a foe's; no 78 has it.
+void wave() {
+	using apps::FlatKind;
+	const auto at = [](bool foe, std::int32_t pass) { return apps::flatsAt(FlatKind::Wave, {.user = {64, 112}, .target = {192, 48}, .foe = foe}, pass).at(0); };
+	PT_CHECK(!apps::flatKindOf(static_cast<std::int32_t>(FlatKind::Wave)));
+	PT_CHECK(at(false, 0).size == 256 && at(false, 0).high == 12 && at(false, 0).light == (apps::FlatLight{1, 16}) && at(false, 0).behind);
+	PT_CHECK(at(false, 12).size == 153 && at(false, 12).high == 384 && at(false, 12) == at(false, 16) && at(false, 16).light == (apps::FlatLight{12, 16}));
+	PT_CHECK(at(false, 29).size == 385 && at(false, 29).high == 24 && at(false, 29).light.own == 0 && apps::flatsAt(FlatKind::Wave, {}, 31).empty());
+	PT_CHECK(!at(true, 3).behind && at(false, 12).at == (std::array<std::int32_t, 2>{76, 108}) && at(true, 12).at == (std::array<std::int32_t, 2>{16, 116}) && at(true, 0).sequence == 1);
+}
+
 int main() {
+	wave();
 	walks();
 	sizes();
 	wags();

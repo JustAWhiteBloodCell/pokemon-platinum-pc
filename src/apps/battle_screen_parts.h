@@ -519,6 +519,9 @@ void playLeaving(const StageTeller &teller, const sim::battle::Action &action, c
 // After playUsed of a two-turn move's strike: the user is back at its last sound.
 void playBack(std::deque<Beat> &beats, bool sounded, std::uint8_t battler);
 
+// After playUsed of a move that sends its target back: it does not come into view again once its animation is over.
+void playDrivenOff(std::deque<Beat> &beats, const sim::battle::Data &data, const sim::battle::Action &action);
+
 // Ends a turn's beats with every battler shown or gone as `after` has it; `away` is as the beats begin.
 void settleAway(std::deque<Beat> &beats, std::span<const bool> away, const BattleState &after, const sim::battle::Data &data);
 

@@ -186,6 +186,25 @@ DoublesShown landsAt(std::uint8_t battler, std::int32_t pass) {
 						 .tint = kHalfDark}}};
 }
 
+// The user darts to the right, a foe too, two grey doubles behind it at speeds of their own; then back the same way.
+constexpr std::int32_t kLungeFirst = 3, kLungeBack = 13, kLungeOver = 24;
+DoublesShown lungesAt(std::uint8_t battler, std::int32_t pass) {
+	constexpr std::int32_t kFar = 48, kOwnPasses = 3, kFastPasses = 6, kSlowOut = 8, kSlowBack = 9;
+	const std::int32_t out = pass - kLungeFirst, back = std::max(pass - kLungeBack, 0);
+	if (out < 0 || pass >= kLungeOver) {
+		return {};
+	}
+	const auto at = [&](std::int32_t there, std::int32_t again) {
+		return back == 0 ? kFar * std::min(out, there) / there : kFar * std::max(again - back, 0) / again;
+	};
+	DoublesShown shown{.moved = {at(kOwnPasses, kOwnPasses), 0}, .hidden = false, .doubles = {}};
+	// The fast one is over the other.
+	for (const std::int32_t right : {at(kSlowOut, kSlowBack), at(kFastPasses, kFastPasses)}) {
+		shown.doubles.push_back({.battler = battler, .at = {right, 0}, .own = kHalfLight, .under = kHalfLight, .grey = kLightGrey, .behind = true});
+	}
+	return shown;
+}
+
 }  // namespace
 
 std::int32_t doublePasses(DoubleKind kind) {
@@ -199,6 +218,7 @@ std::int32_t doublePasses(DoubleKind kind) {
 	case DoubleKind::Looms: return kLoomOver;
 	case DoubleKind::Leaves: return kLandsFrom - 1;
 	case DoubleKind::Lands: return kLandsOver;
+	case DoubleKind::Lunges: return kLungeOver;
 	}
 	return 0;
 }
@@ -217,6 +237,7 @@ DoublesShown doublesAt(DoubleKind kind, std::uint8_t battler, std::int32_t pass)
 	case DoubleKind::Looms: return loomsAt(battler, pass);
 	case DoubleKind::Leaves: return leavesAt(battler, pass);
 	case DoubleKind::Lands: return landsAt(battler, pass);
+	case DoubleKind::Lunges: return lungesAt(battler, pass);
 	}
 	return {};
 }

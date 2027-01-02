@@ -2,8 +2,6 @@
 
 #include "apps/battle_screen.h"
 
-#include "apps/menu_draw.h"
-
 #include <algorithm>
 #include <ranges>
 #include <string>
@@ -13,7 +11,7 @@
 #include <vector>
 
 #include "sim/options.h"
-
+#include "apps/menu_draw.h"
 #include "apps/battle_screen_parts.h"
 #include "apps/battle_screen_arrivals.h"
 #include "apps/battle_screen_aids.h"
@@ -69,6 +67,7 @@ void enter(DoubleScreen &screen, const Beat &beat, const sim::battle::Data &data
 	}
 	const Battler &in = screen.entering[beat.number];
 	screen.shown.battlers[beat.side & 3] = in;
+	screen.away[beat.side & 3] = false;
 	screen.drainHp[beat.side & 3] = std::uint32_t{in.hp} * 256;
 	lookAt(screen, data);
 }
@@ -664,10 +663,11 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 			waits = tellsFirst(std::span(turn.actions).subspan(i));
 			const bool number = numbered(action, data);
 			const Beat says = usedLine(action, form(self));
-			const Beat used = doubleLine(screen, text, pacing, says.bank, says.entry, self,
-										 lands && !waits && !number ? usedHold(pacing, data, action.move) : pacing.statusNoScene);
-			playUsed(screen.beats, used, lands && !waits && !number ? heard : MoveSoundList{}, crierOf(screen.shown.battlers[self], pacing), self,
-					 lands && !waits && !number ? picturesFor(sounds, pacing, data, action) : std::nullopt);
+			const bool shows = lands && !waits && !number;
+			const Beat used = doubleLine(screen, text, pacing, says.bank, says.entry, self, shows ? usedHold(pacing, data, action.move) : pacing.statusNoScene);
+			playUsed(screen.beats, used, shows ? heard : MoveSoundList{}, crierOf(screen.shown.battlers[self], pacing), self,
+					 shows ? picturesFor(sounds, pacing, data, action) : std::nullopt);
+			playDrivenOff(screen.beats, data, action);
 			if (twoTurn != nullptr) {
 				playBack(screen.beats, lands && !heard.empty(), self);
 			}

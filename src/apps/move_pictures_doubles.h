@@ -21,12 +21,13 @@ struct PokemonDouble {
 	std::uint8_t own = 16, under = 0;		// sixteenths of its own light and of what it lies over, added
 	std::uint16_t grey = 0;					// a grey as bright as this of 256, or 0: its own colours
 	bool fromFoot = false;					// another size from its feet, not about its middle
+	bool behind = false;					// every Pokémon
 	MoveTint tint{};
 	const SlantRows *rows = nullptr;  // that it is slanted by
 	bool operator==(const PokemonDouble &) const = default;
 };
 
-enum class DoubleKind : std::uint8_t { AfterImages, FadesAway, Swells, Spreads, GrowsByHalf, GrowsByFifth, Looms, Leaves, Lands };
+enum class DoubleKind : std::uint8_t { AfterImages, FadesAway, Swells, Spreads, GrowsByHalf, GrowsByFifth, Looms, Leaves, Lands, Lunges };
 
 struct DoublesShown {
 	std::array<std::int32_t, 2> moved{};  // the Pokémon itself

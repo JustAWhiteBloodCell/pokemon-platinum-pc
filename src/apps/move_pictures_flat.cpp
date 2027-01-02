@@ -223,6 +223,27 @@ std::uint8_t stareFlash(std::int32_t pass) {
 	return static_cast<std::uint8_t>(kStep * std::max(kOut - std::abs(step - kOut), 0));
 }
 
+// The wave by its user: narrower and higher, stands, and goes wide and flat; behind the player's, before a foe's.
+constexpr std::int32_t kWaveOver = 31;
+std::vector<FlatShown> waves(const FlatAim &aim, std::int32_t pass) {
+	constexpr std::int32_t kSteps = 12, kFalls = 17, kHoldOwn = 12, kBoth = 31;
+	constexpr std::array<std::int32_t, 2> kNarrow{256, 153}, kHigh{12, 384}, kWide{153, 385}, kFlat{384, 24};	// from and to, of 256
+	constexpr std::array<std::int32_t, 2> kOfPlayer{12, 32}, kOfFoe{-48, 40};  // from the user to its foot
+	constexpr std::int32_t kFoot = 24;	// under its middle
+	const std::int32_t rise = std::min(pass, kSteps), fall = std::clamp(pass - kFalls, 0, kSteps);
+	const auto between = [](const std::array<std::int32_t, 2> &ends, std::int32_t step) { return (ends[0] * (kSteps - step) + ends[1] * step) / kSteps; };
+	const bool falls = pass >= kFalls;
+	const std::int32_t own = falls ? std::max(kHoldOwn - 1 - (pass - kFalls), 0) : std::min(pass + 1, kHoldOwn);
+	const std::array<std::int32_t, 2> &from = aim.foe ? kOfFoe : kOfPlayer;
+	const std::int32_t high = falls ? between(kFlat, fall) : between(kHigh, rise);
+	return {{.sequence = aim.foe ? std::size_t{1} : std::size_t{0},
+			 .at = {aim.user[0] + from[0], aim.user[1] + from[1] - kFoot * high / static_cast<std::int32_t>(kFullSize)},
+			 .size = static_cast<std::uint32_t>(falls ? between(kWide, fall) : between(kNarrow, rise)),
+			 .high = static_cast<std::uint32_t>(high),
+			 .behind = !aim.foe,
+			 .light = light(own, std::min(kBoth - own, kFullLight))}};
+}
+
 struct Handler {
 	FlatKind kind;
 	std::int32_t over, waits;  // passes from the first picture to the last one's end; and from the command to the script's going on
@@ -230,7 +251,7 @@ struct Handler {
 	std::uint8_t (*flash)(std::int32_t) = nullptr;
 	std::uint32_t (*userHeight)(std::int32_t) = nullptr;
 };
-constexpr std::array<Handler, 11> kHandlers{{{FlatKind::Grows, kGrowOver, 60, grows},
+constexpr std::array<Handler, 12> kHandlers{{{FlatKind::Grows, kGrowOver, 60, grows},
 											 {FlatKind::Returns, kReturnOver, 42, returns},
 											 {FlatKind::Eyes, kEyesOver, 45, eyes, nullptr, eyesUser},
 											 {FlatKind::Searches, kSearchOver, 108, searches},
@@ -240,14 +261,15 @@ constexpr std::array<Handler, 11> kHandlers{{{FlatKind::Grows, kGrowOver, 60, gr
 											 {FlatKind::Claps, kClapOver, 58, claps},
 											 {FlatKind::Beckons, kBeckonOver, 62, beckons},
 											 {FlatKind::Claws, kClawsOver, 41, claws},
-											 {FlatKind::Roots, kRootsOver, 125, roots}}};
+											 {FlatKind::Roots, kRootsOver, 125, roots},
+											 {FlatKind::Wave, kWaveOver, 33, waves}}};
 const Handler &handlerOf(FlatKind kind) { return *std::ranges::find(kHandlers, kind, &Handler::kind); }
 
 }  // namespace
 
 std::optional<FlatKind> flatKindOf(std::int32_t number) {
 	const auto found = std::ranges::find_if(kHandlers, [&](const Handler &h) { return static_cast<std::int32_t>(h.kind) == number; });
-	return found != kHandlers.end() ? std::optional(found->kind) : std::nullopt;
+	return found != kHandlers.end() && found->kind != FlatKind::Wave ? std::optional(found->kind) : std::nullopt;
 }
 
 std::int32_t flatPasses(FlatKind kind) { return handlerOf(kind).waits; }

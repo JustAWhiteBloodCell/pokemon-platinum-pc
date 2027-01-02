@@ -377,7 +377,7 @@ move (`wild::Choice::passTo`), where the DS asks after the move. So choosing a m
 (`FighterLooks::batonPass`), while a member who can fight is not out, opens the members first; the one confirmed is
 the move's `passTo`, and Cancel goes back to the moves. With no one to pass to the move is chosen at once, and fails in
 the battle. The member who comes in takes the moves' menu; its coming in is not drawn (O164), nor is one Roar or
-Whirlwind forces in. `battle_screen_test` checks the menu on synthetic data (`batonPassPicks`), and plays Route 201's
+Whirlwind forces in: the one driven off stays hidden (an Away beat after the pictures) until then. `battle_screen_test` checks the menu on synthetic data (`batonPassPicks`), and plays Route 201's
 grass battle with a lead whose only move is Baton Pass: the members open, the second member comes in, the moves'
 menu is its own, and it wins (`batonPassBattle`).
 

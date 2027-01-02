@@ -175,7 +175,7 @@ Quake quakeAt(std::int32_t pass) {
 	return out;
 }
 
-// Past the wave's end by kCryOver, the first mode's cut off.
+// Past the wave's end by kCryOver, the first mode's cut off; a mode's own cut counts in ticks here (Roar's first).
 std::uint32_t cryHold(double frames, std::uint8_t mode) {
 	constexpr std::uint32_t kCryHold = 28, kTickFrames = 2;	 // of most species, for a length not known
 	constexpr double kCryOver = 3.0;
@@ -186,10 +186,10 @@ std::uint32_t cryHold(double frames, std::uint8_t mode) {
 	const CryMode plays = mode < kCryModes.size() ? kCryModes[mode] : CryMode{};
 	constexpr double kOctave = 768;	 // of a mode's pitch
 	frames *= std::exp2(-plays.pitch / kOctave);
+	auto hold = kTickFrames * static_cast<std::uint32_t>(std::ceil((frames + kCryOver) / kTickFrames));
 	if (plays.cutOff != 0) {
-		frames = std::min(frames, static_cast<double>(plays.cutOff));
+		hold = std::min(hold, kTickFrames * (plays.cutOff + 1u));
 	}
-	const auto hold = kTickFrames * static_cast<std::uint32_t>(std::ceil((frames + kCryOver) / kTickFrames));
 	return mode == kFirstCryMode ? std::min(hold, kCryHold) : hold;
 }
 

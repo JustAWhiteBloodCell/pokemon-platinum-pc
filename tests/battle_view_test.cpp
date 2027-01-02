@@ -70,7 +70,7 @@ void layout() {
 	// A flat picture is drawn about its middle, mirrored and with the light under it.
 	apps::BattleArt flat = art;
 	const auto dots = std::make_shared<const formats::Image>(formats::Image{2, 2, {80, 0, 0, 255, 0, 80, 0, 255, 80, 0, 0, 255, 0, 80, 0, 255}});
-	flat.stage.flats = {{.picture = dots, .at = {100, 20}}, {.picture = dots, .at = {110, 20}, .mirrored = true}, {.picture = dots, .at = {120, 20}, .size = 512}};
+	flat.stage.flats = {{.picture = dots, .at = {100, 20}}, {.picture = dots, .at = {110, 20}, .mirrored = true}, {.picture = dots, .at = {120, 20}, .size = {512, 512}}};
 	const render::Picture laid = apps::battlePicture(flat);
 	PT_CHECK(at(laid, 99, 19)[0] == 80 && at(laid, 100, 20)[1] == 80 && at(laid, 109, 19)[1] == 80 && at(laid, 110, 19)[0] == 80);
 	PT_CHECK(at(laid, 118, 18)[0] == 80 && at(laid, 121, 21)[1] == 80 && at(laid, 122, 20)[1] != 80);
@@ -114,6 +114,27 @@ void layout() {
 	PT_CHECK(apps::battlePicture(shaded).rgba != apps::battlePicture(art).rgba);
 	shaded.stage.noShadows = true;
 	PT_CHECK(apps::battlePicture(shaded).rgba == apps::battlePicture(art).rgba);
+	// Water over the ground: a Pokémon stands in it, and a clear dot of it changes nothing.
+	apps::BattleArt washed = art;
+	// Two rows of it, from the screen's sixth on.
+	washed.stage.water = {std::make_shared<const formats::Image>(formats::Image{1, 2, {0, 0, 255, 255, 0, 0, 255, 255}}), {3, -5}, 16, 0};
+	const render::Picture wet = apps::battlePicture(washed);
+	PT_CHECK(at(wet, 0, 5)[2] == 255 && at(wet, 255, 6)[2] == 255 && at(wet, 0, 5)[0] == 0 && at(wet, 0, 4)[2] == 9 && at(wet, 0, 7)[2] == 9);
+	const auto dry = apps::battlePicture(art).rgba;
+	washed.stage.water.at = {0, -30};
+	PT_CHECK(at(apps::battlePicture(washed), 152, 30)[0] == 200);  // a Pokémon's dot is over it
+	washed.stage.water.picture = std::make_shared<const formats::Image>(formats::Image{1, 1, {0, 0, 255, 0}});
+	PT_CHECK(apps::battlePicture(washed).rgba == dry);
+	// A double behind the Pokémon: none of it is seen where that stands.
+	apps::BattleArt hind = art;
+	hind.stage.doubles = {{.battler = 1, .own = 8, .under = 8, .behind = true}};
+	PT_CHECK(apps::battlePicture(hind).rgba == apps::battlePicture(art).rgba);
+	hind.stage.doubles[0].right = 20;
+	const auto beside = apps::battlePicture(hind).rgba;
+	PT_CHECK(beside != apps::battlePicture(art).rgba);
+	hind.stage.doubles[0].right = 0;
+	hind.stage.doubles[0].behind = false;
+	PT_CHECK(apps::battlePicture(hind).rgba != apps::battlePicture(art).rgba);
 	// The background in grey, and no Pokémon with it.
 	apps::BattleArt dull = art;
 	for (std::size_t k = 0; k < dull.background.rgba.size(); k += 4) {
