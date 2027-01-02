@@ -90,6 +90,7 @@ Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m) {
 	BattleState &s = c.state;
 	const std::uint8_t who = c.who;
 	const auto draw = static_cast<std::uint16_t>(s.rng.next());
+	c.turn.aimed[who] = true;
 	if (aloft(c, target, m)) {
 		if (unguarded(c, target)) {
 			return fail("battle: No Guard at a hidden battler is not measured");
@@ -139,7 +140,7 @@ Result<bool> criticalHit(BattleState &s, std::uint8_t who, std::uint8_t target, 
 	const std::size_t stage = (focused ? kFocusedCriticalStages : 0u) + (by == Ability::SuperLuck ? kLuckyCriticalStages : 0u) +
 	                          (move.effect == Effect::HighCritical ? kHighCriticalStages * (reached + 1u) : 0u) +
 	                          (move.effect == Effect::CrossPoison ? kHighCriticalStages : 0u) +
-	                          heldCriticalStages(heldBy(s.battlers[who], data.holds));
+	                          heldCriticalStages(heldBy(s.battlers[who], data.holds), s.battlers[who].species);
 	const std::uint32_t odds = kCriticalOdds[std::min(stage, kCriticalOdds.size() - 1)];
 	return s.rng.next() % odds == 0 && s.chant[target % 2] == 0 && !armoured;
 }
@@ -275,14 +276,16 @@ Result<void> drainAfter(Context &c, std::uint8_t target, Action &a) {
 	if (a.damage == 0) {
 		return {};
 	}
+	const Hold hold = heldBy(self, c.data.holds);
 	if (c.state.battlers[target].ability == Ability::LiquidOoze) {
 		// It hurts the user by as much as it would have fed it (battle.md, Liquid Ooze).
 		a.oozed = self.ability != Ability::MagicGuard;
-		a.recoiled = !a.oozed ? std::uint16_t{0} : std::min(std::max<std::uint16_t>(1, a.damage / kDrainShare), self.hp);
+		const std::uint32_t half = rootedHeal(hold, std::max<std::uint32_t>(1, a.damage / kDrainShare));
+		a.recoiled = !a.oozed ? std::uint16_t{0} : static_cast<std::uint16_t>(std::min<std::uint32_t>(half, self.hp));
 		self.hp = static_cast<std::uint16_t>(self.hp - a.recoiled);
 		return {};
 	}
-	a.drained = drained(self, a.damage);
+	a.drained = drained(self, hold, a.damage);
 	self.hp = static_cast<std::uint16_t>(self.hp + a.drained);
 	return {};
 }
@@ -453,7 +456,7 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 		}
 	} else if (e == Effect::Trap || e == Effect::Whirlpool) {
 		if (!walled && (foe.condition & kTrapTurns) == 0) {
-			hold(s.rng, foe);
+			hold(s.rng, foe, heldBy(self, c.data.holds).effect == HoldEffect::GripClaw);
 			if ((foe.condition & kTrapTurns) != 0) {
 				s.trapper[target] = c.who;
 				s.trapMove[target] = c.id;
@@ -684,6 +687,7 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 	}
 	// Spit Up has no random factor and so no draw for it (battle-moves.md, Stockpile, Spit Up and Swallow).
 	const std::uint8_t random = m.effect == Effect::SpitUp ? kRandomTop : randomFactor(s);
+	c.turn.aimed[c.who] = true;
 	if (aloft(c, target, m)) {
 		if (unguarded(c, target)) {
 			return fail("battle: No Guard at a battler in the air or underground is not measured");

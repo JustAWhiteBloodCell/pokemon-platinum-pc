@@ -613,6 +613,8 @@ inline constexpr std::uint8_t kChantTurns = 5, kLockTurns = 2;
 // Light Screen). Light Clay (item 269) adds 3 turns; the engine refuses it.
 enum Screen : std::uint8_t { kReflect = 0, kLightScreen = 1 };
 inline constexpr std::uint8_t kScreenTurns = 5;
+// The most turns an item adds to a screen or a weather (battle-moves.md, Held items).
+inline constexpr std::uint8_t kLongerTurns = 3;
 inline constexpr std::uint8_t kSafeguardTurns = 5;  // battle-moves.md, Safeguard
 // Wish: its turn ends to the heal, and the heal's share of the maximum HP (battle-moves.md, Wish).
 inline constexpr std::uint8_t kWishTurns = 2;
@@ -703,8 +705,11 @@ inline constexpr std::array<std::uint16_t, 5> kUnmimicable{118, 165, 166, 102, 4
 inline constexpr std::array<std::uint16_t, 3> kUnsketchable{165, 166, 448};
 // Mimic's copy: at most this PP; the copied slot's bit, kMimickedFirst << slot, in the counter word (battle-moves.md, Mimic).
 inline constexpr std::uint8_t kMimicPp = 5;
+// The times in a row a Metronome's holder has used its move, up to ten, and the mark a Micle Berry leaves for the next one
+// (battle-moves.md, Held items).
+inline constexpr std::uint32_t kAgain = 0x800000, kAgainTimes = 0x7800000, kAgainMost = 10;
+inline constexpr std::uint32_t kAimed = 0x8000000;
 inline constexpr std::uint32_t kMimickedFirst = 0x04, kMimicked = 0x3C;
-inline constexpr std::uint16_t kLightClay = 269;
 // The held items' hold effects the engine plays (battle-moves.md, Held items): none, a flat heal (Oran
 // Berry's 10) and a share of the maximum HP in percent (Sitrus Berry's 25), each at half the maximum HP or
 // less, once.
@@ -721,6 +726,9 @@ enum class HoldEffect : std::uint8_t {
 	PowerBand, PowerAnklet, PowerWeight, ChoiceSpecs = 125, PlateFire, PlateWater, PlateElectric, PlateGrass, PlateIce, PlateFighting,
 	PlatePoison, PlateGround, PlateFlying, PlatePsychic, PlateBug, PlateRock, PlateGhost, PlateDragon, PlateDark, PlateSteel = 141,
 	BrightPowder = 48, WhiteHerb = 49,
+	GriseousOrb = 2, AdamantOrb, LustrousOrb, Enigma = 43, Micle, Custap, Jaboca, Rowap, MentalHerb = 54, AmuletCoin = 58, SoulDew = 60, DeepSeaTooth,
+	DeepSeaScale, SmokeBall, LightBall = 71, LuckyPunch = 89, MetalPowder, ThickClub, Stick, LightClay = 97, PowerHerb = 99, QuickPowder = 102,
+	Metronome = 105, DestinyKnot = 108, IcyRock = 110, SmoothRock, HeatRock, DampRock, GripClaw, ShedShell = 123, BigRoot,
 	CleanseTag = 59, DragonScale = 70, UpGrade = 87, Protector = 142, Electirizer, Magmarizer, DubiousDisc, ReaperCloth,
 };
 inline constexpr std::uint32_t kHealPercent = 100, kBerryShare = 2;

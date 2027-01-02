@@ -31,6 +31,14 @@ Result<void> orbs(BattleState &state, std::uint8_t who, const Data &data, Turn &
 [[nodiscard]] bool hangsOn(Context &c, std::uint8_t target, bool banded);
 // After a hit of Knock Off, Bug Bite or Pluck: the target's item, lost, and what its berry gives the user.
 Result<void> takeItem(Context &c, std::uint8_t target, Action &a);
+// Custap Berry is eaten as it puts its holder first.
+void spendCustap(BattleState &state, std::uint8_t who, const Data &data);
+// Power Herb: whether the user's two-turn move strikes at once; the herb is then used up.
+[[nodiscard]] bool chargesAtOnce(Context &c);
+// Destiny Knot: who made its holder `target` fall in love falls in love with it.
+void returnsLove(Context &c, std::uint8_t target);
+// A Metronome's count as its holder uses `id` after `previous`.
+void countAgain(Battler &b, Hold hold, std::uint16_t id, std::uint16_t previous);
 // King's Rock's flinch after a hit, by its draw.
 void kingsRock(Context &c, std::uint8_t target, const Action &a);
 

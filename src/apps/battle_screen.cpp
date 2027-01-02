@@ -329,7 +329,7 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 			return stepItemMember(screen, pressed, count);
 		}
 		if (input::has(pressed, Action::Confirm) && cursor < count && cursor != screen.fighting && screen.party[cursor].hp > 0) {
-			if (!screen.asking && !screen.passing && !screen.mustSwitch && sim::battle::mustStay(screen.shown, 0)) {
+			if (!screen.asking && !screen.passing && !screen.mustSwitch && screen.bars.frees != sim::battle::HoldEffect::ShedShell && sim::battle::mustStay(screen.shown, 0)) {
 				screen.stays = true;
 				return std::nullopt;
 			}
@@ -436,7 +436,7 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 						return std::nullopt;
 					}
 					screen.menu = BattleMenu::None;
-					if (const auto barred = barredFromRunning(screen.shown, pacing)) {
+					if (const auto barred = barredFromRunning(screen.shown, screen.bars, pacing)) {
 						screen.beats.push_back(*barred);
 						return std::nullopt;
 					}

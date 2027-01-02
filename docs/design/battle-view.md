@@ -697,6 +697,12 @@ line before it: the sounds of a berry eaten (above), then by what the item did:
 | What | Line of bank 368 | From the animation's start |
 |---|---|---|
 | Quick Claw | none | the move's own line at 190 |
+| Custap Berry | 1254 | 184 |
+| Power Herb | 1251, after the line of the move's first turn; then the strike | 184; no animation for a user that is away |
+| Micle; Mental Herb | 1157; 893 | 184 |
+| Jaboca, Rowap | 1160, by the two sides (`pairForm`): the hurt one, the holder in buffer 1, the item in 2 | the bar at 186, the line 6 after it |
+| Destiny Knot | 1150, by the two sides: the holder, the item in buffer 1, the other in 2 | 184 |
+| a run by Run Away; by a Smoke Ball | 783, the ability in buffer 1; 782, the item. Run Away comes first | no animation |
 | a Focus item holds | 912, the item in buffer 1, after every strike | 184 |
 | a berry weakens the hit | 1131, the item and the move in buffers 0 and 1, before the bar moves | 184 |
 | Leftovers, Black Sludge, Shell Bell heal | 908 | the bar at 186, the line 6 after it |

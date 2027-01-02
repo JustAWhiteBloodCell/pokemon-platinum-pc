@@ -358,7 +358,7 @@ Result<void> playChatter(Context &c) {
 }
 
 // Sandstorm, Sunny Day, Rain Dance and Hail (battle-moves.md, Sandstorm; Sunny Day; Rain Dance and Hail): no
-// draw; five turn ends of the move's weather in place of any other, a pass if it takes and one at the end; it
+// draw; five turn ends, or eight by its rock, of the move's weather in place of any other, a pass if it takes and one at the end; it
 // fails while that weather is up, Cloud Nine or not.
 Result<void> playWeather(Context &c) {
 	BattleState &s = c.state;
@@ -367,7 +367,7 @@ Result<void> playWeather(Context &c) {
 	a.hit = s.weather != set;
 	if (a.hit) {
 		s.weather = set;
-		s.weatherLeft = kWeatherTurns;
+		s.weatherLeft = weatherTurns(heldBy(s.battlers[c.who], c.data.holds), set);
 		pass(s);
 	}
 	c.turn.actions.push_back(a);
@@ -508,17 +508,14 @@ Result<void> playChant(Context &c) {
 }
 
 // Reflect and Light Screen: no draw, a pass if it takes and one at the end, as Lucky Chant; it fails while the side has
-// it (battle-moves.md, Reflect and Light Screen). Light Clay's longer screen is refused.
+// it (battle-moves.md, Reflect and Light Screen).
 Result<void> playScreen(Context &c) {
-	if (c.state.battlers[c.who].item == kLightClay) {
-		return fail("battle: a screen with Light Clay is not measured");
-	}
 	const Screen screen = c.move.effect == Effect::Reflect ? kReflect : kLightScreen;
 	std::uint8_t &left = c.state.screens[c.who % kSides][screen];
 	Action a = actionOf(c, c.who);
 	a.hit = left == 0;
 	if (a.hit) {
-		left = kScreenTurns;
+		left = screenTurns(heldBy(c.state.battlers[c.who], c.data.holds));
 		pass(c.state);
 	}
 	c.turn.actions.push_back(a);

@@ -75,7 +75,7 @@ void saveAndLoad() {
 	chanted.chant[1] = 6;
 	PT_CHECK(!load(save(chanted)));
 	BattleState screened = s;
-	screened.screens[0][kLightScreen] = kScreenTurns + 1;
+	screened.screens[0][kLightScreen] = kScreenTurns + kLongerTurns + 1;
 	PT_CHECK(!load(save(screened)));
 	BattleState spiked = s;
 	spiked.toxicSpikes[0] = kToxicSpikesMost + 1;

@@ -70,11 +70,13 @@ inline void itemPick(BattleState &state) {
 Turn::Throw shaken(BattleState &state, const BallThrown &ball);
 Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, const Data &data, Turn &turn,
                    const PlayerActs &instead = {}, const TrainerSwaps &trainerSwaps = {});
-bool getsAway(BattleState &state);
+// Whether battler `b` must stay in, and no Shed Shell lets it go.
+bool staysIn(const BattleState &state, std::uint8_t b, const Data &data);
+bool getsAway(BattleState &state, const Data &data);
 void comeIn(BattleState &state, std::uint8_t battler, const Battler &member, const Data &data);
 // The member that takes `battler`'s place in this turn, or none.
 const Battler *swapOf(const std::array<std::optional<Battler>, 2> &swaps, std::uint8_t battler);
-Result<void> admittedRun(const BattleState &state);
+Result<void> admittedRun(const BattleState &state, const Data &data);
 Result<std::optional<BallThrown>> admittedItems(const BattleState &state, const TurnInput &input, const Data &data);
 Result<void> admittedSwaps(const BattleState &state, const TurnInput &input, const Data &data);
 Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input, const Data &data);

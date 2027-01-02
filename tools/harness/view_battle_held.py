@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from battle_case import CONDITION, FEMALE_FOE, MALE, u32  # noqa: E402
 from battle_doubles import ABILITY, HP, ITEM, MAX_HP, SPEED, TYPES, u16  # noqa: E402
 from battle_force import BATTLE_RNG, BATTLER_SIZE, BATTLERS, STATES  # noqa: E402
 from view_battle_barred import FIGHT, FIRST_MOVE, SECOND_MOVE, SEED  # noqa: E402
@@ -20,6 +21,7 @@ from view_battle_unsaid import TACKLE, touch, turn, WILD, WILD_MENU  # noqa: E40
 CLAW, STATUS, PP, SECOND = 0x3CC, 0x6C, 0x2C, 0x0E   # the claw draws' place is from the first battler's start
 WATER_GUN, GROWL, MUD_SLAP, CLOSE_COMBAT = 55, 45, 189, 370
 FIRE, POISON = 10, 3
+RUNS, RUN_BUTTON = -1, (128, 178)   # the bottom screen's Run
 CHOICE_BAND, ASKED = 220, 200   # the frames to watch after the second pick
 LOW, HALF = {(0, HP): u16(50)}, {(0, HP): u16(100)}
 # Per case: the player's move, the foe's, the items, what else is written.
@@ -49,6 +51,17 @@ CASES = {"claw": (TACKLE, SPLASH, (217, 0), {(0, CLAW): u16(0), (0, SPEED): u16(
          "taken-cheri": (450, SPLASH, (0, 149), {(0, STATUS): bytes([0x40, 0, 0, 0])}), "taken-rawst": (450, SPLASH, (0, 152), {(0, STATUS): bytes([0x10, 0, 0, 0])}), "taken-liechi": (450, SPLASH, (0, 201), {}), "taken-leppa": (450, SPLASH, (0, 154), {(0, PP): bytes([1])}),
          "taken-lansat": (450, SPLASH, (0, 206), {}), "taken-mago": (450, SPLASH, (0, 161), LOW), "taken-fell": (450, SPLASH, (0, 158), {**LOW, (1, HP): u16(5)}),
          "taken-knock-fell": (282, SPLASH, (0, 234), {(1, HP): u16(2)}), "taken-bite-sticky": (450, SPLASH, (0, 158), {(1, ABILITY): bytes([60])})}
+LOVE = {**MALE, **FEMALE_FOE}
+CASES.update({
+	"custap": (TACKLE, SPLASH, (210, 0), {**LOW, (0, SPEED): u16(5)}), "custap-faster": (TACKLE, SPLASH, (210, 0), LOW), "micle": (SPLASH, SPLASH, (209, 0), LOW),
+	"enigma": (SPLASH, WATER_GUN, (208, 0), {(0, TYPES): bytes([FIRE] * 2)}), "jaboca": (SPLASH, TACKLE, (211, 0), {}), "jaboca-foe": (TACKLE, SPLASH, (0, 211), {}),
+	"rowap": (SPLASH, WATER_GUN, (212, 0), {}), "jaboca-falls": (SPLASH, TACKLE, (211, 0), {(1, HP): u16(9)}), "jaboca-last": (SPLASH, TACKLE, (211, 0), {(0, HP): u16(2)}),
+	"love-herb": (SPLASH, 213, (219, 0), LOVE), "love-herb-foe": (213, SPLASH, (0, 219), LOVE), "knot": (SPLASH, 213, (280, 0), LOVE),
+	"knot-foe": (213, SPLASH, (0, 280), LOVE), "power-dig": (91, SPLASH, (271, 0), {}), "power-solar": (76, SPLASH, (271, 0), {}),
+	"power-fly-foe": (SPLASH, 19, (0, 271), {}), "tail": (TACKLE, TACKLE, (279, 0), {}),
+	"run-ball": (RUNS, SPLASH, (228, 0), {(0, SPEED): u16(5)}), "run-ball-faster": (RUNS, SPLASH, (228, 0), {}), "run-ball-held": (RUNS, SPLASH, (228, 0), {(0, CONDITION): u32(0x4000000)}),
+	"run-away": (RUNS, SPLASH, (0, 0), {(0, SPEED): u16(5), (0, ABILITY): bytes([50])}), "run-away-ball": (RUNS, SPLASH, (228, 0), {(0, SPEED): u16(5), (0, ABILITY): bytes([50])}),
+	"run": (RUNS, SPLASH, (0, 0), {})})
 
 
 def tell(name: str, start: int) -> None:
@@ -56,6 +69,16 @@ def tell(name: str, start: int) -> None:
 	for f, kind, what in log:
 		if f >= start:
 			print(f - start, kind, *([what[1]] if kind == "line" else [what]))
+
+
+def run_away(n, extra: dict) -> int:
+	"""The player runs; returns the frame of the press."""
+	for (b, offset), data in extra.items():
+		n.write(BATTLERS + BATTLER_SIZE * b + offset, data)
+	n.w32(BATTLE_RNG, SEED)
+	start = n.frame
+	touch(n, RUN_BUTTON, 400)
+	return start
 
 
 def play(n, name: str) -> None:
@@ -66,7 +89,7 @@ def play(n, name: str) -> None:
 	          **{(b, ABILITY): bytes([0]) for b in (0, 1)}, **{(b, TYPES): bytes(2) for b in (0, 1)},
 	          **{(b, ITEM): u16(item) for b, item in enumerate(items)}, **extra}
 	log.clear()
-	tell(name, turn(n, mine, theirs, values))
+	tell(name, run_away(n, values) if mine == RUNS else turn(n, mine, theirs, values))
 	if name.startswith("lock-"):
 		n.run(MENU_SETTLES)
 		n.write(BATTLERS + SECOND, u16(SPLASH))

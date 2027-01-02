@@ -79,6 +79,7 @@ Result<void> changeStats(Context &c, const StatChange change) {
 		bool misted = false;
 		bool gated = false;  // the move's own test at the foe failed (Captivate), or a substitute stands before it
 		if (!change.self && aloft(c, targets[i], c.move)) {
+			c.turn.aimed[c.who] = true;
 			if (unguarded(c, targets[i])) {
 				return fail("battle: No Guard at a battler in the air or underground is not measured");
 			}

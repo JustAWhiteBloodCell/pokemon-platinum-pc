@@ -31,9 +31,9 @@ std::optional<std::array<sim::battle::Choice, 2>> battle_parts::choose(DoubleScr
 	return screen.chosen;
 }
 
-std::optional<Beat> battle_parts::barredFromRunning(const BattleState &state, const Pacing &pacing) {
+std::optional<Beat> battle_parts::barredFromRunning(const BattleState &state, const sim::battle::MoveBars &bars, const Pacing &pacing) {
 	const auto barred = sim::battle::runBarred(state);
-	if (!barred) {
+	if (!barred || bars.frees == sim::battle::HoldEffect::SmokeBall) {
 		return std::nullopt;
 	}
 	Beat said{.kind = Beat::Kind::Line, .bank = kBattleBank, .entry = kCantEscape, .frames = pacing.hold * 2};
@@ -124,7 +124,7 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleMembers(DoubleScreen
 	// The first battler's pick is not the second's too.
 	const bool taken = screen.asking == 2 && screen.shown.battlers[0].hp > 0 && screen.chosen[0].switchTo == cursor;
 	if (confirm && able && !taken) {
-		if (sim::battle::mustStay(screen.shown, screen.asking)) {
+		if (screen.bars.frees != sim::battle::HoldEffect::ShedShell && sim::battle::mustStay(screen.shown, screen.asking)) {
 			screen.stays = true;
 			return std::nullopt;
 		}

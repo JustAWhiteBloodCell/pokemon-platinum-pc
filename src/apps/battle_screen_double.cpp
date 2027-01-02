@@ -460,7 +460,7 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 				screen.switching = true;
 			} else if (confirm && screen.command == 3) {
 				const bool wild = screen.shown.kind == sim::battle::Kind::Wild;
-				const auto barred = wild ? barredFromRunning(screen.shown, pacing) : std::nullopt;
+				const auto barred = wild ? barredFromRunning(screen.shown, screen.bars, pacing) : std::nullopt;
 				if (wild && !barred) {
 					return choose(screen, {.run = true});
 				}
@@ -736,7 +736,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 					   screen.out[b / 2u], text, pacing);
 		}
 	}
-	if (turn.ran) {
+	if (turn.ran && !tellSlipped(tellerOf(screen, text, pacing), screen.bars)) {
 		screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank, kGotAway, 0, pacing.hold));
 	}
 	if (won && screen.shown.kind == sim::battle::Kind::Trainer) {

@@ -334,12 +334,11 @@ void catchFromGrass(const rom::Image &image, const fs::Tree &tree, const render:
 	std::printf("battle_screen_test: caught species %u with a ball from the battle's bag\n", foe);
 }
 
-// A script's request for trainer 687's double battle against two Turtwig: the field waits, the screen asks battler 0
-// then 2, Fight, Tackle and the first foe the grid offers, and the grid is drawn as its picture. The first Turtwig
-// holds a Metronome, which the engine does not play: the turn is refused with the reason, nothing changes, and the
-// screen asks again.
+// A script's request for trainer 687's double battle against a Darkrai and a Turtwig: the field waits, the screen asks
+// battler 0 then 2, Fight, Tackle and the first foe the grid offers, and the grid is drawn as its picture. The engine
+// does not play Bad Dreams, Darkrai's ability: the turn is refused with the reason, nothing changes, and the screen
+// asks again.
 void doubleFromScript(const rom::Image &image, const fs::Tree &tree, const render::Device &device) {
-	constexpr std::uint16_t kUnplayed = 277;
 	apps::PlayOptions options;
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
 	options.zone = 342;
@@ -347,9 +346,9 @@ void doubleFromScript(const rom::Image &image, const fs::Tree &tree, const rende
 	options.facing = sim::Facing::Right;
 	const sim::battle::Battler turtwig{.species = 387, .level = 6, .attack = 14, .defence = 13, .speed = 9, .spAttack = 11,
 									   .spDefence = 13, .hp = 23, .maxHp = 23, .moves = {33, 0, 0, 0}, .pp = {35, 0, 0, 0}};
-	sim::battle::Battler holding = turtwig;
-	holding.item = kUnplayed;
-	options.party = {holding, turtwig};
+	sim::battle::Battler unplayed = turtwig;
+	unplayed.species = 491;
+	options.party = {unplayed, turtwig};
 	options.scripts.battle = script::BattleRequest{.enemy1 = 687};
 	auto made = apps::Game::create(image, options);
 	auto play = apps::BattlePlay::create(image, tree);
@@ -378,7 +377,7 @@ void doubleFromScript(const rom::Image &image, const fs::Tree &tree, const rende
 		auto stepped = play->step(g, menu ? press({Action::Confirm}) : input::Actions{});
 		refused = stepped ? "" : stepped.error().message;
 	}
-	PT_CHECK(drawnRight && askedSecond && refused.find("held items are not played") != std::string::npos);
+	PT_CHECK(drawnRight && askedSecond && refused.find("is not played") != std::string::npos);
 	PT_CHECK(g.save() == before && play->doubleScreen() && play->doubleScreen()->menu == apps::BattleMenu::Commands &&
 			 play->doubleScreen()->asking == 0);
 	PT_CHECK(!g.replaceDouble(1) && g.save() == before);  // no battler waits for a member

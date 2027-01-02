@@ -437,7 +437,7 @@ void toxic() {
 void heldItems() {
 	Data d = data();
 	constexpr std::uint16_t kShare = 1, kFlat = 2, kOther = 3, kInert = 4;  // not the ROM's numbers
-	constexpr std::uint8_t kSitrusShare = 25, kOranHeal = 10, kUnplayed = 0x69;  // Metronome's
+	constexpr std::uint8_t kSitrusShare = 25, kOranHeal = 10, kUnplayed = 0xFF;  // no item of the game has it
 	d.holds = {{0, 0}, {raw(HoldEffect::HealShare), kSitrusShare}, {raw(HoldEffect::HealFlat), kOranHeal},
 	           {kUnplayed, 0}, {raw(HoldEffect::None), 0}};
 	BattleState s = four(20, 10, 19, 9, 0xBE11);

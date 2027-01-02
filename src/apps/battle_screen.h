@@ -131,7 +131,7 @@ struct Beat {
 	std::uint32_t frames = 0;           // Line and Wait: how long
 	std::uint32_t out = 0;              // Line: when its letters are out; from then Confirm or Cancel ends it
 	std::uint32_t number = 0;           // Level: the new maximum HP, 0 to leave both; Line: what buffer 1 holds; Exp: the player's total it fills to; Sound, Foe
-	std::uint16_t item = 0;             // Line: when not 0, buffer 1 holds this item's name in place of `number`; with `other`, 2 and 1
+	std::uint16_t item = 0;             // Line: when not 0, buffer 1 holds this item's name in place of `number`; with `other`, 2 and 1, or with `moveFirst` 1 and 2
 	std::int8_t pan = 0;                // Sound: the game's pan, -127 (left) to 127; 0 plays it unpanned
 	formats::move_animation::Sweep sweep{};  // Sound: how the pan moves
 	std::uint16_t page = 0;                  // Line: the message's page

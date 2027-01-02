@@ -165,7 +165,7 @@ Result<void> playable(const Battler &b, const Data &data, bool doubles) {
 	                       kVanished | kDrowsy | kEmbargoed | kHealBlocked | kTypeChanged | kPerishing | kMiracleEyed)) != 0) {
 		return fail(std::format("battle: move effects {:#x} of species {} are not played", b.moveEffects, b.species));
 	}
-	if ((b.counters & ~(kRiseTurns | kMimicked | kEmbargoTurns | kHealBlockTurns)) != 0) {
+	if ((b.counters & ~(kRiseTurns | kMimicked | kEmbargoTurns | kHealBlockTurns | kAgainTimes | kAimed)) != 0) {
 		return fail(std::format("battle: counters {:#x} of species {} are not played", b.counters, b.species));
 	}
 	return {};
@@ -254,13 +254,19 @@ std::uint8_t allowed(const BattleState &s, std::uint8_t b, const Choice &c, cons
 // fainted battlers draws, the later first on an odd draw. `priority` empty: by speed alone. Battlers past the
 // battle's count keep their places. Items and switches come before moves, and a pair with two different acts is not
 // compared (battle-doubles.md, The foes' bag items). Of two at one priority, one whose Quick Claw acts goes first,
-// in every sort until the next opening draws (battle-moves.md, Held items).
+// in every sort until the next opening draws; then one with Stall goes after the others, and a Lagging Tail holder after
+// both (battle-moves.md, Held items).
 std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int, 4> &priority,
                                         const std::array<Act, 4> &acts, HoldTable holds) {
 	noteSpeeds(state, holds);
 	std::array<std::uint8_t, 4> order = kInOrder;
 	std::ranges::stable_partition(order, [&](std::uint8_t b) { return acts[b] != Act::Move; });
-	const auto clawed = [&](std::uint8_t b) { return goesFirst(heldBy(state.battlers[b], holds), state.claw[b]); };
+	const auto clawed = [&](std::uint8_t b) { return goesFirst(state.battlers[b], heldBy(state.battlers[b], holds), state.claw[b]); };
+	enum class Lag : std::uint8_t { None, Stall, Tail };
+	const auto lag = [&](std::uint8_t b) {
+		const Battler &self = state.battlers[b];
+		return heldBy(self, holds).effect == HoldEffect::LaggingTail ? Lag::Tail : self.ability == Ability::Stall ? Lag::Stall : Lag::None;
+	};
 	for (std::size_t i = 0; i < state.count; ++i) {
 		for (std::size_t j = i + 1; j < state.count; ++j) {
 			const std::uint8_t a = order[i], c = order[j];
@@ -280,6 +286,14 @@ std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int
 			} else if (clawed(c) != clawed(a)) {
 				if (clawed(c)) {
 					std::swap(order[i], order[j]);  // with no draw at a tie
+				}
+			} else if (lag(c) != lag(a)) {
+				if (lag(a) > lag(c)) {
+					std::swap(order[i], order[j]);
+				}
+			} else if (sc != sa && lag(a) != Lag::None) {
+				if (sc < sa) {
+					std::swap(order[i], order[j]);  // of two that lag, the slower first
 				}
 			} else if (sc > sa || (sc == sa && (state.rng.next() & 1) != 0)) {
 				std::swap(order[i], order[j]);
@@ -321,7 +335,7 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 	const auto order = sortForTurn(state, priority, kinds, data.holds);
 	std::array<bool, 4> clawed{};
 	for (std::uint8_t b = 0; b < state.count; ++b) {
-		clawed[b] = kinds[b] == Act::Move && goesFirst(heldBy(state.battlers[b], data.holds), state.claw[b]);
+		clawed[b] = kinds[b] == Act::Move && goesFirst(state.battlers[b], heldBy(state.battlers[b], data.holds), state.claw[b]);
 	}
 	opening(state);
 	// The battlers with an action as the turn's moves start, and those still to act (battle-moves.md, Protect
@@ -402,7 +416,9 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			state.battlers[who].condition &= ~kRaging;
 		}
 		if (clawed[who]) {
-			tellHeld(turn, {.kind = HeldNote::Kind::GoesFirst, .battler = who, .item = state.battlers[who].item});
+			const bool eaten = heldBy(state.battlers[who], data.holds).effect == HoldEffect::Custap;
+			tellHeld(turn, {.kind = eaten ? HeldNote::Kind::Hastens : HeldNote::Kind::GoesFirst, .battler = who, .item = state.battlers[who].item});
+			spendCustap(state, who, data);
 		}
 		const std::size_t from = turn.actions.size();
 		if (auto r = acts(state, who, choice[who], data, speedOrder, turn); !r) {
@@ -501,7 +517,7 @@ Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input,
 		}
 		value = *v;
 	}
-	if (input.switchTo && mustStay(state, 0)) {
+	if (input.switchTo && staysIn(state, 0, data)) {
 		return fail("battle: this battler can't be switched out");
 	}
 	if (input.switchTo && input.switchTo->hp == 0) {
@@ -628,7 +644,7 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 		return std::unexpected(ball.error());
 	}
 	const PlayerActs instead{.swaps = input.swaps, .uses = input.uses, .run = input.run, .ball = *ball};
-	if (auto r = input.run ? admittedRun(state) : Result<void>{}; !r) {
+	if (auto r = input.run ? admittedRun(state, data) : Result<void>{}; !r) {
 		return std::unexpected(r.error());
 	}
 	if (auto r = admittedSwaps(state, input, data); !r) {

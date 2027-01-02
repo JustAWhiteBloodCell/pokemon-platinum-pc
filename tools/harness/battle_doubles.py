@@ -1407,6 +1407,20 @@ CASES.update({f"taken-won-{name}{k}": Case((0x8D800000 + 0x2F4051F * k + 0x10000
 	**{(i, 0x06): u16(200) for i in (1, 3)}, **{(i, 0x02): u16(300) for i in (0, 2)},
 	(1, HP): u16(1), (3, HP): u16(1)})
 	for name, move, item in (("knock", 282, 234), ("bite", 450, 149)) for k in range(4)})
+# The prize with an Amulet Coin (223) or a Luck Incense (319) held by one of the player's battlers, and with none.
+CASES.update({f"taken-won-coin-{name}{k}": Case((0x8DA00000 + 0x2F4051F * k + 0x10000 * i) & 0xFFFFFFFF, 2, {
+	**PLAIN, **SOLID, **{(b, ITEM): u16(item) for b, item in held.items()}, **{(b, 0x02): u16(300) for b in (0, 2)},
+	(1, HP): u16(1), (3, HP): u16(1)})
+	for i, (name, held) in enumerate({"none": {0: 0}, "first": {0: 223}, "second": {2: 223}, "both": {0: 223, 2: 319}}.items()) for k in range(1)})
+# The coin knocked off in the turn that wins, by a foe that is the faster.
+CASES.update({f"taken-won-coin-lost{k}": Case((0x8DB00000 + 0x2F4051F * k) & 0xFFFFFFFF, 2, {
+	**PLAIN, **SOLID, (0, ITEM): u16(223), **{(b, 0x02): u16(300) for b in (0, 2)}, **{(b, 0x06): u16(900) for b in (1, 3)},
+	**{(b, 0x0C): u16(282) * 2 for b in (1, 3)}, (1, HP): u16(1), (3, HP): u16(1)}) for k in range(3)})
+# The coin of one with Klutz; and one foe felled first, the other striking at the coin's holder or its partner until it falls.
+CASES["taken-won-coin-klutz"] = CASES["taken-won-coin-first0"]._replace(seed=0x8DC00000, edits={**CASES["taken-won-coin-first0"].edits, (0, ABILITY): bytes([103])})
+CASES.update({f"taken-won-coin-later{k}": Case((0x8DD00000 + 0x2F4051F * k) & 0xFFFFFFFF, 6, {
+	**PLAIN, **SOLID, (0, ITEM): u16(223), **{(b, 0x02): u16(60) for b in (0, 2)}, (1, 0x06): u16(900), (1, 0x0C): u16(282) * 2, (1, HP): u16(12), (3, HP): u16(1)})
+	for k in range(6)})
 # Bug Bite (450) and Pluck (365), effect 224, and Knock Off (282, effect 188), with no item held anywhere:
 # beside Tackle for the player battlers against Tackle and Growl or Leer, and for the foes, every battler at 999
 # HP.

@@ -21,11 +21,16 @@ std::unexpected<Error> fail(std::string message) {
 
 }  // namespace
 
+// A Smoke Ball gets its holder out of a battle with a wild Pokémon, from what holds it too (battle-moves.md, Held items).
+bool slips(const Battler &b, const Data &data) {
+	return heldBy(b, data.holds).effect == HoldEffect::SmokeBall;
+}
+
 // Whether battler 0 gets away from battler 1: with no draw by its ability or its speed, else by one (battle.md, Running).
 // Of two wild Pokémon only battler 1's speed counts (battle-doubles.md, Two wild Pokémon beside a companion).
-bool getsAway(BattleState &state) {
+bool getsAway(BattleState &state, const Data &data) {
 	const Battler &self = state.battlers[0], &foe = state.battlers[1];
-	if (self.ability == Ability::RunAway || self.speed >= foe.speed) {
+	if (self.ability == Ability::RunAway || slips(self, data) || self.speed >= foe.speed) {
 		return true;
 	}
 	const std::uint32_t odds = (self.speed * 128u / foe.speed + 30u * state.escapes) & 0xFF;
@@ -35,14 +40,14 @@ bool getsAway(BattleState &state) {
 
 // The player's run, after the enemy's choice (battle.md, Running).
 Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, Turn turn) {
-	if (runBarred(state)) {
+	if (!slips(state.battlers[0], data) && runBarred(state)) {
 		// it cannot escape and is asked again: no turn, the enemy's choice drawn (battle-moves.md, Mean Look)
 		return turn;
 	}
 	BattleState next = state;
 	openAction(next, data.holds);
-	if (getsAway(next)) {
-		next.over = next.ran = true;
+	if (getsAway(next, data)) {
+		next.over = next.ran = turn.ran = true;
 		state = std::move(next);
 		return turn;
 	}
@@ -429,7 +434,7 @@ Result<bool> playInstead(BattleState &state, std::uint8_t who, const PlayerActs 
 		return true;
 	}
 	if (who == 0 && instead.run) {
-		if (getsAway(state)) {
+		if (getsAway(state, data)) {
 			state.over = state.ran = turn.ran = true;
 			return false;
 		}
@@ -504,6 +509,10 @@ bool heldFast(const Battler &self) {
 
 }  // namespace
 
+bool staysIn(const BattleState &state, std::uint8_t b, const Data &data) {
+	return heldBy(state.battlers[b], data.holds).effect != HoldEffect::ShedShell && mustStay(state, b);
+}
+
 bool mustStay(const BattleState &state, std::uint8_t b) {
 	return heldFast(state.battlers[b]) || trapperOf(state, b);
 }
@@ -518,11 +527,11 @@ std::optional<Barred> runBarred(const BattleState &state) {
 }
 
 // A run in a double battle (battle-doubles.md, Two wild Pokémon beside a companion).
-Result<void> admittedRun(const BattleState &state) {
+Result<void> admittedRun(const BattleState &state, const Data &data) {
 	if (state.kind != Kind::Wild || !standing(state, 0)) {
 		return fail("battle: running is from wild Pokémon, by a battler that stands");
 	}
-	return runBarred(state) ? fail("battle: running while rooted, held, bound or beside a trapping ability") : Result<void>{};
+	return !slips(state.battlers[0], data) && runBarred(state) ? fail("battle: running while rooted, held, bound or beside a trapping ability") : Result<void>{};
 }
 
 // Whether the double battle's player battlers that `input` switches can leave (battle-doubles.md, A switch by choice).
@@ -539,7 +548,7 @@ Result<void> admittedSwaps(const BattleState &state, const TurnInput &input, con
 		if (lockedSlot(out, data)) {
 			return fail("battle: a switch while a move holds the player's battler");
 		}
-		if (mustStay(state, b)) {
+		if (staysIn(state, b, data)) {
 			return fail("battle: this battler can't be switched out");
 		}
 	}

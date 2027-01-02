@@ -169,7 +169,7 @@ std::uint32_t turnSpeed(const BattleState &state, std::uint8_t battler, HoldTabl
 	const Weather w = weatherAt(state);
 	const bool sped = (b.ability == Ability::Chlorophyll && w == Weather::Sun) ||
 	                  (b.ability == Ability::SwiftSwim && w == Weather::Rain);
-	const std::uint32_t speed = heldSpeed(heldBy(b, holds), sped ? orderSpeed(b) * kChlorophyllFactor : orderSpeed(b));
+	const std::uint32_t speed = heldSpeed(heldBy(b, holds), b.species, sped ? orderSpeed(b) * kChlorophyllFactor : orderSpeed(b));
 	return state.tailwind[battler % kSides] != 0 ? speed * kTailwindFactor : speed;
 }
 
@@ -219,6 +219,7 @@ MoveBars moveBars(const BattleState &state, std::uint8_t battler, const Data &da
 	MoveBars out;
 	out.none = true;
 	out.only = only;
+	out.frees = heldBy(self, data.holds).effect;
 	out.heldTarget = state.aimedAt[battler];
 	out.held = state.encored[battler] != 0 ? std::optional(state.encoreSlot[battler]) : std::nullopt;
 	for (std::size_t slot = 0; slot < self.moves.size(); ++slot) {

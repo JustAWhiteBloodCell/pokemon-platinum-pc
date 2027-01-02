@@ -12,7 +12,7 @@ holds up.
 |---|---|---|---|
 | 906 | the 927 trainers | uses only played moves | `battle_turn_test` |
 | 875 | single battles | nothing refused up front (moves, held items, abilities) | `battle_turn_test` |
-| 114 | the 146 hold effects the ROM's items have | the engine plays what the item does in a battle, or it does nothing there (battle-moves.md, Items that act in a turn) | `battle_turn_test` |
+| 146 | the 146 hold effects the ROM's items have | the engine plays what the item does in a battle, or it does nothing there (battle-moves.md, Items that act in a turn) | `battle_turn_test` |
 | 884 | the 927 trainers | nothing refused up front, with the trainer's items and its AI under its flags too | `pt_story`'s last lines |
 | 514 | the 530 trainers the story meets | the same | `pt_story` |
 | 110 | the story's 124 places | no trainer, wild Pokémon or script command its zones reach that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md); last counted 2027-01-01 (108 on 2026-12-23); the 14 left come after the League | `pt_story` |
@@ -2418,8 +2418,20 @@ Beating a trainer pays the class's prize rate × 4 × a level (`confirmed` for t
 | the rates of classes 63, 95 and 96 written as 30, 40 and 50 in RAM | 600, so the rival is class 63 |
 | the beaten battler's level (+0x34) written as 10 | still 500: the level is not the battler's |
 
-Which level it is when the trainer has more than one Pokémon, and what else multiplies the prize, are open (Not
-known, below).
+Which level it is when the trainer has more than one Pokémon is open (Not known, below).
+
+**What multiplies it.**
+
+| Case | Paid | |
+|---|---|---|
+| a double battle against one trainer (class 82, rate 18, level 6) | 864, so x 2 | `confirmed` |
+| an Amulet Coin or a Luck Incense held by either of the player's battlers | 1,728, so x 2 more | `confirmed` |
+| held by both | 1,728 | `confirmed` |
+| its holder has Klutz | 1,728 | `confirmed` |
+| knocked off before the first foe falls, in the turn that wins or three before | 864: one held as the battle or the turn began does not count | `confirmed` |
+
+By `battle_doubles.py`'s `taken-won-coin-` cases. The engine reads the items as the battle is won; a coin lost after a foe fell, and a
+partner's in a multi battle, which counts in the engine, are a `guess`.
 
 ## Losing
 
@@ -2779,7 +2791,7 @@ Huge Power dealt the game's damage, not the engine's).
 
 | How the engine takes it | Abilities |
 |---|---|
-| Refused always (`kUnplayedAbilities` in data.cpp) | Color Change, Wonder Guard, Forecast, Download, Iron Fist, Poison Heal, Stall, Tinted Lens, Slow Start and Bad Dreams |
+| Refused always (`kUnplayedAbilities` in data.cpp) | Color Change, Wonder Guard, Forecast, Download, Iron Fist, Poison Heal, Tinted Lens, Slow Start and Bad Dreams |
 | Played below | Adaptability, Marvel Scale, Dry Skin, Filter and Solid Rock, Rough Skin, Speed Boost, Anger Point, Scrappy, Forewarn; Huge Power with Pure Power; Poison Point and Aftermath (effects_touch.cpp) and Tangled Feet (damage.cpp) |
 | Played in their own sections | Skill Link (Multi-hit moves), Compound Eyes and Truant (below); Early Bird (Sleep); Lightning Rod (battle-doubles.md, Lightning Rod) |
 | Refused only where they act | Plus, Minus and Storm Drain in a double battle; Gluttony and Unburden with a held item; Aftermath as its battler faints from Counter, Metal Burst, Bide or U-turn; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch |
@@ -3855,9 +3867,8 @@ and Fake Out after the first turn. What the game stores there is `confirmed` by 
 - The next-Pokémon estimate with weather, screens, the abilities that change it, and held items.
 - The "will you switch?" question when the trainer's next Pokémon comes in: the explainer reads it as coming only in
   the Shift style (bit 6 of the options word clear), and `battle-jit.dst` gave none (`guess`; its options not read).
-- The prize's level for a party of more than one: the explainer reads the trainer data's last member (`guess`). An
-  item held by the player's Pokémon that doubles it (hold effect 0x3A), a second doubling in double battles, and
-  money stopping at 999,999, as the engine does (`guess`).
+- The prize's level for a party of more than one: the explainer reads the trainer data's last member (`guess`); money
+  stopping at 999,999, as the engine does (`guess`).
 - The white-out's field script: for respawn id 1 the game runs 0x7E4 (`confirmed`: from `whiteout-home.dst`, its 26
   commands match ours in order, `tools/harness/script_home.py`), and for id 2 the nurse's 0x7E5 (`confirmed`,
   `tools/harness/script_center.py`). That every id other than 1 runs 0x7E5 is the explainer's reading (`likely`):

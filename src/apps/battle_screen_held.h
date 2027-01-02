@@ -4,6 +4,7 @@
 // screens, and by nothing else.
 
 #include "apps/battle_screen_stages.h"
+#include "sim/battle/turn.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -17,6 +18,9 @@ void tellHeld(const StageTeller &teller, const sim::battle::HeldNote &note, std:
 
 // The target's item that Knock Off knocked off or Bug Bite or Pluck ate, or that its Sticky Hold kept.
 void tellTaken(const StageTeller &teller, const sim::battle::Action &action, bool knocked);
+
+// The line of a run that an ability or an item made sure of, if `bars`, battler 0's, or its ability has one.
+bool tellSlipped(const StageTeller &teller, const sim::battle::MoveBars &bars);
 
 // Whether an item of this kind acts within a hit, so that the hit tells of it and not what comes before the action.
 [[nodiscard]] bool asItStrikes(sim::battle::HeldNote::Kind kind);

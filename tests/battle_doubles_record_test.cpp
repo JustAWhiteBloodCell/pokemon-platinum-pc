@@ -543,12 +543,14 @@ void gamesTurns() {
 						why += std::format(" battler {} left {} HP for {};", b, s.battlers[b].hp, *r.left[b]);
 					}
 			}
-			if (two && !wild && s.over && !beaten && r.money.size() == 2) {
-				// A win pays both foes' prizes (battle-doubles.md, Multi battles).
-				auto one = prize(foes[0], *d), other = prize(foes[1], *d);
-				if (!one || !other || r.money[1] - r.money[0] != *one + *other) {
+			if (!wild && s.over && !beaten && r.money.size() == 2) {
+				// A win pays both foes' prizes (battle-doubles.md, Multi battles), or the one trainer's twice (battle.md, Prize money).
+				constexpr std::uint16_t kOne = 368;
+				auto one = prize(two ? foes[0] : kOne, *d), other = two ? prize(foes[1], *d) : Result<std::uint32_t>{0u};
+				const std::uint32_t pays = one && other ? (*one + *other) * prizeTimes(s, two, *d) : 0;
+				if (r.money[1] - r.money[0] != pays) {
 					ok = false;
-					why += std::format(" prize {} for {};", one && other ? *one + *other : 0, r.money[1] - r.money[0]);
+					why += std::format(" prize {} for {};", pays, r.money[1] - r.money[0]);
 				}
 			}
 			if (multi && was[2] > 0 && !t->switchedIn[2]) {

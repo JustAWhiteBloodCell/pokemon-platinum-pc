@@ -19,6 +19,9 @@ using formats::move::TypeTable;
 
 namespace {
 
+// What a Micle Berry makes of the next move's accuracy (battle-moves.md, Held items).
+constexpr std::uint32_t kAimedPercent = 120;
+
 // The accuracy ratio by combined stage, in hundredths (battle.md, Accuracy and evasion).
 constexpr std::array<std::uint16_t, kStageCount> kAccuracyRatio{33, 36, 43, 50, 60, 75, 100, 133, 166, 200, 233, 266, 300};
 
@@ -136,6 +139,9 @@ Result<bool> hits(const Battler &attacker, const Battler &defender, const Move &
 	// BrightPowder in the target's hands, then the user's Wide Lens (battle-moves.md, Held items).
 	if (holds.target.effect == HoldEffect::BrightPowder) {
 		chance = chance * (kPercent - holds.target.parameter) / kPercent;
+	}
+	if ((attacker.counters & kAimed) != 0) {
+		chance = chance * kAimedPercent / kPercent;
 	}
 	if (holds.user.effect == HoldEffect::WideLens || holds.user.effect == HoldEffect::ZoomLens) {
 		chance = chance * (kPercent + holds.user.parameter) / kPercent;
@@ -275,7 +281,7 @@ std::uint64_t techniquePower(const Battler &attacker, const Move &move, Hold hol
 	if (attacker.ability == Ability::Technician && power <= kTechnicianTop && move.type != Type::Typeless) {
 		power = power * kTechnicianPercent / kPercent;
 	}
-	return boostedPower(hold, move.type, move.kind, power);
+	return boostedPower(hold, attacker.species, move.type, move.kind, power);
 }
 
 // `power` after a pinch ability's boost.
@@ -445,7 +451,7 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 		a = std::max(a, kNeutralStage);
 		d = std::min(d, kNeutralStage);
 	}
-	const std::uint64_t attack = staged(choiceStat(holds.user, physical, physical ? boostedAttack(attacker) : attacker.spAttack), a);
+	const std::uint64_t attack = staged(heldAttack(holds.user, attacker.species, physical, physical ? boostedAttack(attacker) : attacker.spAttack), a);
 	// Marvel Scale: a holder with a status takes physical hits on its Defence x 1.5, before the stage; Mold Breaker
 	// ignores it (battle.md, Abilities).
 	const bool marvel = physical && defender.ability == Ability::MarvelScale && defender.status != 0 &&
@@ -456,8 +462,9 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 	const std::uint32_t rawDefence = !physical ? defender.spDefence
 	                                 : marvel  ? (defender.defence * kMarvelScalePercent / kPercent) & UINT16_MAX
 	                                           : defender.defence;
+	const std::uint32_t held = heldDefence(holds.target, defender.species, physical, rawDefence);
 	const std::uint64_t defence =
-		staged(move.effect == Effect::Selfdestruct ? rawDefence / kExplosionShare : rawDefence, d);
+		staged(move.effect == Effect::Selfdestruct ? held / kExplosionShare : held, d);
 	if (defence == 0) {
 		return fail("battle: a defence of 0");
 	}
@@ -499,7 +506,8 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 	if (critical) {
 		x *= attacker.ability == Ability::Sniper ? kSniperFactor : kCriticalFactor;  // battle.md, Sniper
 	}
-	// Life Orb, after a critical hit and before the random factor (battle-moves.md, Held items)
+	// Metronome and Life Orb, after a critical hit and before the random factor (battle-moves.md, Held items)
+	x = againDamage(attacker, holds.user, x);
 	return holds.user.effect == HoldEffect::LifeOrb ? x * (kPercent + holds.user.parameter) / kPercent : x;
 }
 

@@ -288,6 +288,10 @@ void laterBuffers(MessageBuffers &buffers, const Beat &line, const BattleText &t
 		buffers[next++] = name(line.other);
 		if (line.item != 0) {
 			buffers[next++] = itemName(text, line.item);
+			if (line.moveFirst) {
+				std::swap(buffers[1], buffers[2]);
+				return;
+			}
 		}
 	}
 	if (line.otherAbility != 0) {
@@ -753,7 +757,9 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		const bool foeFled = turn.foeFled || (turn.marsh && turn.marsh->fled);
 		const bool ballsOut = turn.marsh && turn.marsh->ballsOut;
 		const std::uint16_t words = foeFled ? kFoeFled : ballsOut ? kNoBallsLeft : kGotAway;
-		screen.beats.push_back(line(screen, text, pacing, kBattleBank, words, foeFled ? 1 : 0, pacing.hold));
+		if (!turn.ran || !tellSlipped(tellerOf(screen, text, pacing), screen.bars)) {
+			screen.beats.push_back(line(screen, text, pacing, kBattleBank, words, foeFled ? 1 : 0, pacing.hold));
+		}
 	}
 	// PP and stages as the turn left them; HP is drawn as the beats drain it.
 	newcomers.finish(screen.coming.has_value());

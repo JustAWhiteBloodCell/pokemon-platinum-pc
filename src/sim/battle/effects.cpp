@@ -1,4 +1,5 @@
 #include "sim/battle/effects_internal.h"
+#include "sim/battle/held_acts.h"
 #include "sim/battle/play_on.h"
 
 #include <algorithm>
@@ -389,6 +390,8 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	noteUsed(state.usedMoves[who], id, m);
 	const std::uint16_t previous = state.used[who];
 	state.used[who] = id;
+	const std::uint32_t times = self.counters & kAgainTimes;
+	countAgain(self, heldBy(self, data.holds), id, previous);
 	const Move used = sported(charged(reckless(hidden(m, self), self), self),
 	                          sportsOn(std::span(state.battlers).first(state.count)));
 	if (auto r = drawnToRod(state, who, used, speedOrder, choice); !r) {
@@ -400,6 +403,7 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	const std::size_t before = turn.actions.size();
 	const std::array<Battler, 4> unmoved = state.battlers;
 	turn.missed = {};
+	turn.aimed[who] = false;
 	Result<void> r;
 	if (!struggling && noFoeLeft(state, who, m, choice.target)) {
 		state.rng.next();
@@ -409,6 +413,12 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	}
 	noteOutcomes(c, unmoved, std::span(turn.actions).subspan(std::min(before, turn.actions.size())));
 	noteMirrored(state, turn, before, data);
+	if (id == previous && std::ranges::contains(turn.missed, true)) {
+		self.counters = (self.counters & ~kAgainTimes) | times;  // a miss does not count for a Metronome
+	}
+	if (turn.aimed[who]) {
+		state.battlers[who].counters &= ~kAimed;  // a Micle Berry helped this move
+	}
 	noteAimed(state, who, used, id, std::span(turn.actions).subspan(std::min(before, turn.actions.size())), data);
 	if (!struggling) {
 		state.chosen[who] = choiceItem(heldBy(self, data.holds).effect) ? id : std::uint16_t{0};

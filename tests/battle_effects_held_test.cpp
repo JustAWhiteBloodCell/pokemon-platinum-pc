@@ -6,6 +6,7 @@
 #include "sim/battle/damage.h"
 #include "sim/battle/held_acts.h"
 #include "sim/battle/turn.h"
+#include "sim/battle/turn_internal.h"
 
 #include <algorithm>
 #include <array>
@@ -49,17 +50,41 @@ BattleState still(std::uint32_t seed = 3) {
 	return s;
 }
 
+// The items of one or two species, for those and for another; an orb by the move's type too.
+void species() {
+	constexpr std::uint16_t kPikachu = 25, kFarfetchd = 83, kMarowak = 105, kChansey = 113, kDitto = 132, kClamperl = 366, kLatios = 381,
+	                        kDialga = 483;
+	constexpr auto fire = raw(Type::Fire), dragon = raw(Type::Dragon), special = raw(MoveKind::Special);
+	PT_CHECK(boostedPower({LightBall, 0}, kPikachu, fire, special, 41) == 82 && boostedPower({LightBall, 0}, kDitto, fire, special, 41) == 41);
+	PT_CHECK(boostedPower({AdamantOrb, 20}, kDialga, dragon, special, 41) == 49 && boostedPower({AdamantOrb, 20}, kDialga, fire, special, 41) == 41);
+	PT_CHECK(boostedPower({AdamantOrb, 20}, kDitto, dragon, special, 41) == 41);
+	PT_CHECK(heldAttack({ThickClub, 0}, kMarowak, true, 33) == 66 && heldAttack({ThickClub, 0}, kMarowak, false, 33) == 33);
+	PT_CHECK(heldAttack({DeepSeaTooth, 0}, kClamperl, false, 33) == 66 && heldAttack({SoulDew, 0}, kLatios, false, 33) == 49);
+	PT_CHECK(heldDefence({SoulDew, 0}, kLatios, false, 33) == 49 && heldDefence({SoulDew, 0}, kLatios, true, 33) == 33);
+	PT_CHECK(heldDefence({DeepSeaScale, 0}, kClamperl, false, 33) == 66 && heldDefence({MetalPowder, 0}, kDitto, true, 33) == 66);
+	PT_CHECK(heldDefence({MetalPowder, 0}, kPikachu, true, 33) == 33 && heldSpeed({QuickPowder, 0}, kDitto, 15) == 30);
+	PT_CHECK(heldCriticalStages({LuckyPunch, 0}, kChansey) == 2 && heldCriticalStages({Stick, 0}, kFarfetchd) == 2);
+	PT_CHECK(heldCriticalStages({LuckyPunch, 0}, kFarfetchd) == 0 && heldCriticalStages({ScopeLens, 0}, kDitto) == 1);
+}
+
+// What lasts longer or heals more: a rock for its own weather alone.
+void longer() {
+	PT_CHECK(screenTurns({LightClay, 3}) == 8 && screenTurns({HeatRock, 3}) == 5 && screenTurns({LightClay, 200}) == 8);
+	PT_CHECK(weatherTurns({HeatRock, 3}, Weather::Sun) == 8 && weatherTurns({HeatRock, 3}, Weather::Rain) == 5);
+	PT_CHECK(rootedHeal({BigRoot, 30}, 7) == 9 && rootedHeal({}, 7) == 7);
+}
+
 void powers() {
 	const Hold charcoal{BoostFire, 20};
-	PT_CHECK(boostedPower(charcoal, raw(Type::Fire), raw(MoveKind::Special), 41) == 49);
-	PT_CHECK(boostedPower(charcoal, raw(Type::Water), raw(MoveKind::Special), 41) == 41);
-	PT_CHECK(boostedPower({MuscleBand, 10}, raw(Type::Fire), raw(MoveKind::Physical), 41) == 45);
-	PT_CHECK(boostedPower({MuscleBand, 10}, raw(Type::Fire), raw(MoveKind::Special), 41) == 41);
-	PT_CHECK(boostedPower({WiseGlasses, 10}, raw(Type::Fire), raw(MoveKind::Special), 41) == 45);
-	PT_CHECK(choiceStat({ChoiceBand, 0}, true, 33) == 49 && choiceStat({ChoiceBand, 0}, false, 33) == 33);
-	PT_CHECK(choiceStat({ChoiceSpecs, 0}, false, 33) == 49);
-	PT_CHECK(heldSpeed({ChoiceScarf, 0}, 15) == 22 && heldSpeed({MachoBrace, 0}, 15) == 7 && heldSpeed(charcoal, 15) == 15);
-	PT_CHECK(goesFirst({QuickClaw, 20}, 65530) && !goesFirst({QuickClaw, 20}, 65531) && !goesFirst(charcoal, 0));
+	PT_CHECK(boostedPower(charcoal, 0, raw(Type::Fire), raw(MoveKind::Special), 41) == 49);
+	PT_CHECK(boostedPower(charcoal, 0, raw(Type::Water), raw(MoveKind::Special), 41) == 41);
+	PT_CHECK(boostedPower({MuscleBand, 10}, 0, raw(Type::Fire), raw(MoveKind::Physical), 41) == 45);
+	PT_CHECK(boostedPower({MuscleBand, 10}, 0, raw(Type::Fire), raw(MoveKind::Special), 41) == 41);
+	PT_CHECK(boostedPower({WiseGlasses, 10}, 0, raw(Type::Fire), raw(MoveKind::Special), 41) == 45);
+	PT_CHECK(heldAttack({ChoiceBand, 0}, 0, true, 33) == 49 && heldAttack({ChoiceBand, 0}, 0, false, 33) == 33);
+	PT_CHECK(heldAttack({ChoiceSpecs, 0}, 0, false, 33) == 49);
+	PT_CHECK(heldSpeed({ChoiceScarf, 0}, 0, 15) == 22 && heldSpeed({MachoBrace, 0}, 0, 15) == 7 && heldSpeed(charcoal, 0, 15) == 15);
+	PT_CHECK(goesFirst({}, {QuickClaw, 20}, 65530) && !goesFirst({}, {QuickClaw, 20}, 65531) && !goesFirst({}, charcoal, 0));
 	// Klutz and Embargo leave the item without effect.
 	const Data d = held(charcoal);
 	BattleState s = still();
@@ -192,6 +217,111 @@ void hitsWith() {
 	PT_CHECK(!struck(d, still()).turn.flinched[1]);
 	d.moves[kHit].flags |= 0x20;
 	PT_CHECK(struck(d, still()).turn.flinched[1]);
+}
+
+// The berries of a battler that is hurt: Enigma Berry heals a quarter after a super effective hit, and Jaboca and Rowap Berry cost
+// the user an eighth after a hit of their sort, as the holder falls too.
+void struckBerries() {
+	struct Row {
+		Hold hold;
+		MoveKind kind;
+		std::uint8_t type;      // the move's: the fixture's chart has Normal alone super effective at the holder
+		std::uint16_t theirs;   // the holder's HP before the hit
+		std::uint16_t mine;     // the user's HP after it
+		std::uint8_t ability;
+		bool eaten;
+	};
+	constexpr auto water = raw(Type::Water), normal = raw(Type::Normal);
+	for (const Row &row : {Row{{Enigma, 4}, MoveKind::Physical, normal, 150, 200, 0, true}, Row{{Enigma, 4}, MoveKind::Physical, water, 150, 200, 0, false},
+	                       Row{{Enigma, 4}, MoveKind::Physical, normal, 1, 200, 0, false}, Row{{Jaboca, 8}, MoveKind::Physical, normal, 200, 175, 0, true},
+	                       Row{{Jaboca, 8}, MoveKind::Physical, normal, 1, 175, 0, true}, Row{{Jaboca, 8}, MoveKind::Special, normal, 200, 200, 0, false},
+	                       Row{{Rowap, 8}, MoveKind::Special, normal, 200, 175, 0, true}, Row{{Rowap, 8}, MoveKind::Physical, normal, 200, 200, 0, false},
+	                       Row{{Jaboca, 8}, MoveKind::Physical, normal, 200, 200, raw(Ability::MagicGuard), false}}) {
+		Data d = held({}, row.hold);
+		d.moves[kHit].type = row.type;
+		d.moves[kHit].kind = raw(row.kind);
+		BattleState s = still();
+		s.battlers[0].ability = row.ability;
+		s.battlers[0].spAttack = 60;
+		s.battlers[1].types = {raw(Type::Bug), raw(Type::Bug)};
+		s.battlers[1].hp = row.theirs;
+		const Struck hit = struck(d, s);
+		const std::uint32_t left = row.theirs - std::min<std::uint32_t>(row.theirs, hit.turn.actions.front().damage);
+		const std::uint32_t healed = row.eaten && row.hold.effect == Enigma ? 50 : 0;
+		if (hit.state.battlers[0].hp != row.mine || hit.state.battlers[1].hp != left + healed) {
+			std::printf("battle_effects_held_test: hold %d: %d and %d for %d and %d\n", static_cast<int>(row.hold.effect), hit.state.battlers[0].hp,
+			            hit.state.battlers[1].hp, row.mine, static_cast<int>(left + healed));
+		}
+		PT_CHECK(hit.state.battlers[0].hp == row.mine && (hit.state.battlers[1].item == 0) == row.eaten && hit.state.battlers[1].hp == left + healed);
+	}
+}
+
+// Who moves first: a Lagging Tail holder last, unless both hold one; a Custap Berry its holder once, at a quarter of its HP or at half
+// with Gluttony.
+void ordered() {
+	struct Row {
+		Hold mine, theirs;
+		std::uint16_t speed, hp;
+		std::uint8_t ability, first;
+		bool eaten;
+	};
+	constexpr auto gluttony = raw(Ability::Gluttony);
+	for (const Row &row : {Row{{LaggingTail, 0}, {}, 200, 200, 0, 1, false}, Row{{LaggingTail, 0}, {}, 200, 200, kKlutz, 0, false},
+	                       Row{{LaggingTail, 0}, {LaggingTail, 0}, 200, 200, 0, 1, false}, Row{{LaggingTail, 0}, {LaggingTail, 0}, 5, 200, 0, 0, false},
+	                       Row{{}, {}, 200, 200, raw(Ability::Stall), 1, false}, Row{{}, {LaggingTail, 0}, 5, 200, raw(Ability::Stall), 0, false},
+	                       Row{{Custap, 4}, {}, 5, 50, 0, 0, true}, Row{{Custap, 4}, {}, 5, 51, 0, 1, false},
+	                       Row{{Custap, 4}, {}, 5, 100, gluttony, 0, true}, Row{{Custap, 4}, {}, 5, 101, gluttony, 1, false}}) {
+		const Data d = held(row.mine, row.theirs);
+		BattleState s = still();
+		s.battlers[0].speed = row.speed;
+		s.battlers[1].speed = 50;
+		s.battlers[0].hp = row.hp;
+		s.battlers[0].ability = row.ability;
+		const auto t = step(s, {}, d);
+		PT_CHECK(t && !t->actions.empty() && t->actions.front().battler == row.first && (s.battlers[0].item == 0) == row.eaten);
+	}
+}
+
+// A Metronome gives a tenth more for each use in a row, up to twice the damage; another move starts again.
+void usedAgain() {
+	const Hold metronome{Metronome, 10};
+	Battler b;
+	for (const std::uint64_t damage : {100u, 110u, 120u}) {
+		PT_CHECK(againDamage(b, metronome, 100) == damage);
+		countAgain(b, metronome, kHit, kHit);
+	}
+	for (int i = 0; i < 20; ++i) {
+		countAgain(b, metronome, kHit, kHit);
+	}
+	PT_CHECK(againDamage(b, metronome, 100) == 200 && againDamage(b, {}, 100) == 100);
+	countAgain(b, metronome, kHit, kSplash);
+	PT_CHECK(againDamage(b, metronome, 100) == 100 && (b.counters & kAgainTimes) == 0);
+}
+
+// Micle Berry marks its holder's next move, and a Mental Herb ends an infatuation.
+void readied() {
+	Data d = held({Micle, 4});
+	BattleState s = still();
+	s.battlers[0].hp = 50;
+	PT_CHECK(step(s, {}, d).has_value() && s.battlers[0].item == 0 && (s.battlers[0].counters & kAimed) != 0);
+	PT_CHECK(step(s, {}, d).has_value() && (s.battlers[0].counters & kAimed) != 0);  // Splash has no accuracy to test
+	s.battlers[0].moves[0] = kHit;
+	PT_CHECK(step(s, {}, d).has_value() && (s.battlers[0].counters & kAimed) == 0);
+	d = held({MentalHerb, 0});
+	s = still();
+	s.battlers[0].condition = kInfatuatedBy << 1;
+	PT_CHECK(step(s, {}, d).has_value() && s.battlers[0].item == 0 && (s.battlers[0].condition & kInfatuation) == 0);
+}
+
+// What lets its holder leave: a Smoke Ball by a run, a Shed Shell by a switch.
+void leaves() {
+	BattleState s = still();
+	s.battlers[0].condition = kHeld;
+	PT_CHECK(!staysIn(s, 0, held({ShedShell, 0})) && staysIn(s, 0, held({SmokeBall, 0})) && moveBars(s, 0, held({ShedShell, 0})).frees == ShedShell);
+	s.battlers[0].speed = 5;
+	s.battlers[1].speed = 50;
+	BattleState out = s;
+	PT_CHECK(getsAway(out, held({SmokeBall, 0})) && !admittedRun(s, held({ShedShell, 0})) && admittedRun(s, held({SmokeBall, 0})));
 }
 
 void firstByClaw() {
@@ -332,10 +462,17 @@ void orbFells() {
 void heldItems() {
 	choiceLock();
 	powers();
+	species();
+	longer();
 	turnsEnd();
 	berries();
 	hitsWith();
 	firstByClaw();
+	struckBerries();
+	ordered();
+	usedAgain();
+	readied();
+	leaves();
 	knockedOff();
 	bitten();
 	orbFells();

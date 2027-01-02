@@ -46,6 +46,7 @@ struct MoveBars {
 	std::optional<std::uint8_t> held;            // the slot Fight plays at once: Encore's, or of a move under way
 	std::uint16_t only = 0;                      // the move its Choice item holds it to, or 0
 	std::uint8_t heldTarget = 0;                 // whom its last use was aimed at
+	HoldEffect frees = HoldEffect::None;         // what it holds: a Shed Shell lets it switch and a Smoke Ball run, from mustStay and runBarred
 };
 [[nodiscard]] MoveBars moveBars(const BattleState &state, std::uint8_t battler, const Data &data);
 

@@ -74,6 +74,14 @@ void kinds() {
 		Row{{.kind = Kind::Pumps}, {597}},
 		Row{{.kind = Kind::Refills, .what = kTackle}, {902}},
 		Row{{.kind = Kind::Feeds, .hp = 11}, {899}, {}, {11}},
+		Row{{.kind = Kind::Hastens, .battler = 1}, {1255}},
+		Row{{.kind = Kind::Charges}, {1251}},
+		Row{{.kind = Kind::Aims}, {1157}},
+		Row{{.kind = Kind::Frees, .battler = 1}, {894}},
+		Row{{.kind = Kind::Stings, .hp = 4, .other = 1}, {1161}, {}, {4}},
+		Row{{.kind = Kind::Stings, .battler = 1, .hp = 4, .other = 0}, {1163}, {}, {4}},
+		Row{{.kind = Kind::Endears, .other = 1}, {1151}},
+		Row{{.kind = Kind::Endears, .battler = 1, .other = 0}, {1153}},
 		Row{{.kind = Kind::Feeds, .hp = 11, .what = 3}, {899, 594}, {}, {11}},
 		Row{{.kind = Kind::Feeds, .hp = 11, .what = 3, .amount = 1}, {899, 594, 156}, {2001, 2001, 2001, 2001}, {11}},
 	};
@@ -91,6 +99,29 @@ void kinds() {
 	PT_CHECK((told({.kind = Kind::Hurts, .hp = 0}).lines == Numbers{1132, kFell}));
 }
 
+// A run that Run Away or a Smoke Ball made sure of names it, the ability before the item.
+void slips() {
+	struct Row {
+		std::uint8_t ability;
+		sim::battle::HoldEffect frees;
+		std::uint16_t line;
+	};
+	constexpr auto away = std::to_underlying(sim::battle::Ability::RunAway);
+	using enum sim::battle::HoldEffect;
+	for (const Row &row : {Row{0, None, 781}, Row{0, SmokeBall, 782}, Row{away, None, 783}, Row{away, SmokeBall, 783}, Row{0, ShedShell, 781}}) {
+		auto state = battle(sim::battle::Kind::Wild);
+		state.battlers[0].ability = row.ability;
+		state.battlers[0].item = kItem;
+		apps::BattleScreen s = apps::openBattle(state, data(), text(), {});
+		s.beats.clear();
+		s.bars.frees = row.frees;
+		sim::battle::Turn turn;
+		turn.ran = true;
+		apps::playTurn(s, turn, std::nullopt, sim::wild::Outcome::Ran, data(), text(), {});
+		PT_CHECK(shownOf(s.beats).lines == Numbers{row.line});
+	}
+}
+
 // What fills the lines' places.
 void names() {
 	const auto lineOf = [](const HeldNote &note) {
@@ -106,9 +137,18 @@ void names() {
 	const Beat refills = lineOf({.kind = Kind::Refills, .what = kTackle});
 	PT_CHECK(refills.item == kItem && refills.otherMove == kTackle && !refills.moveFirst);
 	PT_CHECK(lineOf({.kind = Kind::Raises, .what = sim::battle::Speed, .amount = 1}).stat == sim::battle::Speed);
+	PT_CHECK(told({.kind = Kind::Charges, .what = 1}).sounds.empty());  // its user is away
 	// An item and a move with no battler: the item is first.
 	auto words = text();
 	words.items.resize(2);
+	// Two battlers and an item: the other's name and the item, the item first for who falls in love.
+	const std::vector<std::uint16_t> other{9};
+	for (const bool love : {false, true}) {
+		const Beat both = lineOf({.kind = love ? Kind::Endears : Kind::Stings, .hp = 4, .other = 1});
+		apps::MessageBuffers named;
+		apps::battle_parts::laterBuffers(named, both, words, [&](std::uint8_t b) { return b == 1 ? other : std::vector<std::uint16_t>{}; });
+		PT_CHECK(named[love ? 2 : 1] == other && named[love ? 1 : 2] == apps::battle_parts::itemName(words, kItem));
+	}
 	words.movesInLines.resize(kTackle + 1u);
 	apps::MessageBuffers buffers;
 	buffers[0] = {7};
@@ -177,6 +217,7 @@ void takenLines() {
 
 void heldLines() {
 	kinds();
+	slips();
 	names();
 	inATurn();
 	takenLines();

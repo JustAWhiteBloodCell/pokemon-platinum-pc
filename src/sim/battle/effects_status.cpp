@@ -151,12 +151,12 @@ Result<void> playHealBlock(Context &c) {
 	return {};
 }
 
-std::uint16_t drained(const Battler &user, std::uint16_t dealt) {
+std::uint16_t drained(const Battler &user, Hold hold, std::uint16_t dealt) {
 	if ((user.moveEffects & kHealBlocked) != 0) {
 		return 0;  // battle-moves-2.md, Heal Block
 	}
-	const std::uint16_t half = std::max<std::uint16_t>(1, dealt / kDrainShare);
-	return std::min<std::uint16_t>(half, user.maxHp - user.hp);
+	const std::uint32_t half = rootedHeal(hold, std::max<std::uint32_t>(1, dealt / kDrainShare));
+	return static_cast<std::uint16_t>(std::min<std::uint32_t>(half, user.maxHp - user.hp));
 }
 
 Result<bool> hurtsItself(Lcg &rng, Battler &b, const formats::move::TypeTable &types) {
@@ -286,11 +286,12 @@ Result<std::uint16_t> squeeze(Battler &b) {
 	return static_cast<std::uint16_t>(std::max(1, b.maxHp / kTrapShare));
 }
 
-void hold(Lcg &rng, Battler &target) {
+void hold(Lcg &rng, Battler &target, bool longest) {
 	if (target.hp == 0 || (target.condition & kTrapTurns) != 0) {
 		return;
 	}
-	const std::uint32_t turns = rng.next() % kLengthSpan + kHoldShortest;  // the confusion and sleep length's draw
+	const std::uint32_t drawn = rng.next() % kLengthSpan;  // the confusion and sleep length's draw
+	const std::uint32_t turns = (longest ? kLengthSpan - 1 : drawn) + kHoldShortest;
 	target.condition |= turns << kTrapShift;
 }
 

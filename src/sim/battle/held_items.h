@@ -27,16 +27,27 @@ struct Holds {
 };
 [[nodiscard]] Holds holdsOf(const Battler &user, const Battler &target, HoldTable holds);
 
-// The move's power after the user's type booster, Muscle Band or Wise Glasses.
-[[nodiscard]] std::uint64_t boostedPower(Hold hold, std::uint8_t type, std::uint8_t kind, std::uint64_t power);
-// The user's Attack or Sp. Atk, whichever `physical` names, after a Choice item.
-[[nodiscard]] std::uint32_t choiceStat(Hold hold, bool physical, std::uint32_t stat);
+// The power of a move of `type` and `kind` after the user's type booster, Muscle Band, Wise Glasses or an item of its species.
+[[nodiscard]] std::uint64_t boostedPower(Hold hold, std::uint16_t species, std::uint8_t type, std::uint8_t kind, std::uint64_t power);
+// The user's Attack or Sp. Atk, whichever `physical` names, after a Choice item or one of its species.
+[[nodiscard]] std::uint32_t heldAttack(Hold hold, std::uint16_t species, bool physical, std::uint32_t stat);
+// The target's Defence or Sp. Def, whichever `physical` names, after an item of its species.
+[[nodiscard]] std::uint32_t heldDefence(Hold hold, std::uint16_t species, bool physical, std::uint32_t stat);
 // The stages the user's item adds to its chance of a critical hit.
-[[nodiscard]] std::size_t heldCriticalStages(Hold hold);
+[[nodiscard]] std::size_t heldCriticalStages(Hold hold, std::uint16_t species);
 // `speed`, in the order of a turn, after the holder's item.
-[[nodiscard]] std::uint32_t heldSpeed(Hold hold, std::uint32_t speed);
-// Whether a Quick Claw puts its holder first at the value `draw`.
-[[nodiscard]] bool goesFirst(Hold hold, std::uint16_t draw);
+[[nodiscard]] std::uint32_t heldSpeed(Hold hold, std::uint16_t species, std::uint32_t speed);
+// What a move or roots give their holder of `amount`, after a Big Root.
+[[nodiscard]] std::uint32_t rootedHeal(Hold hold, std::uint32_t amount);
+// The turns a screen or `set` weather lasts at its user's item.
+[[nodiscard]] std::uint8_t screenTurns(Hold hold);
+[[nodiscard]] std::uint8_t weatherTurns(Hold hold, Weather set);
+// Whether `b`'s item puts it first at the value `draw`: a Quick Claw by it, a Custap Berry low on HP.
+[[nodiscard]] bool goesFirst(const Battler &b, Hold hold, std::uint16_t draw);
+// The damage of a move used again and again with a Metronome.
+[[nodiscard]] std::uint64_t againDamage(const Battler &b, Hold hold, std::uint64_t damage);
+// The HP a berry waits for: a share of the most, or half with Gluttony.
+[[nodiscard]] std::uint32_t pinchLine(const Battler &b, Hold hold);
 // Whether one of the parts here plays the effect.
 [[nodiscard]] bool heldActs(HoldEffect effect);
 // Whether the item holds its user to the first move it used.

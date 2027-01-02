@@ -424,7 +424,7 @@ Dance or Hail beside Growl, with Ralts on Tackle and Growl. 48 cases: 384 of 384
 
 With the partner fallen: the fallen cases (Sandstorm).
 
-**Not measured:** the abilities above; Cloud Nine and Air Lock; Damp Rock and Icy Rock; Drizzle's and Snow
+**Not measured:** the abilities above; Cloud Nine and Air Lock; Drizzle's and Snow
 Warning's permanent weather (Hail does not fail on permanent hail); Thunder, Blizzard,
 Weather Ball and Solar Beam, which the engine does not play.
 
@@ -1696,7 +1696,7 @@ Wonder Guard, and the trainer's AI with them at such a target.
 The minimum of 1 and the release on a newcomer are `likely` (synthetic tests only); the explainer reads Grip Claw
 making the hold last its longest, and Rapid Spin ending it.
 
-**Not measured, refused by the engine:** a faint from a hold, Magic Guard (98) on the held battler, Grip Claw, and a
+**Not measured, refused by the engine:** a faint from a hold, Magic Guard (98) on the held battler, and a
 run, switch, ball or item in a turn with a battler held, as with any condition.
 
 ## Flag 2's simple blocks

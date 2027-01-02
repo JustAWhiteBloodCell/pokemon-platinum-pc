@@ -315,11 +315,12 @@ Result<void> sapped(BattleState &state, std::uint8_t b, const Data &data, Turn &
 	}
 	x.hp = static_cast<std::uint16_t>(x.hp - loss);
 	turn.sapped[b] = loss;
+	const std::uint32_t fed = rootedHeal(heldBy(gainer, data.holds), loss);
 	const bool blocked = (gainer.moveEffects & kHealBlocked) != 0;  // battle-moves-2.md, Heal Block
 	if (!oozes) {
-		gainer.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(gainer.hp + (blocked ? 0u : loss), gainer.maxHp));
+		gainer.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(gainer.hp + (blocked ? 0u : fed), gainer.maxHp));
 	} else if (gainer.ability != Ability::MagicGuard) {  // battle.md, Liquid Ooze
-		gainer.hp = static_cast<std::uint16_t>(gainer.hp - std::min(gainer.hp, loss));
+		gainer.hp = static_cast<std::uint16_t>(gainer.hp - std::min<std::uint32_t>(gainer.hp, fed));
 	}
 	turn.ends.push_back({.kind = EndKind::Seed, .battler = b, .hp = x.hp, .gainer = seeder, .gainerHp = gainer.hp, .oozed = oozes});
 	if (auto r = knockedOut(state, b, data, turn); !r) {
@@ -395,7 +396,7 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 		// Ingrain's roots heal next, with no draw (battle-moves.md, Ingrain).
 		if ((x.moveEffects & kRooted) != 0 && x.hp > 0 && !blocked) {
 			const auto rooted =
-				std::min<std::uint16_t>(std::max<std::uint16_t>(x.maxHp / kIngrainShare, 1), x.maxHp - x.hp);
+				static_cast<std::uint16_t>(std::min<std::uint32_t>(rootedHeal(heldBy(x, data.holds), std::max<std::uint32_t>(x.maxHp / kIngrainShare, 1)), x.maxHp - x.hp));
 			turn.ringed[b] = static_cast<std::uint16_t>(turn.ringed[b] + rooted);
 			x.hp = static_cast<std::uint16_t>(x.hp + rooted);
 			if (rooted > 0) {

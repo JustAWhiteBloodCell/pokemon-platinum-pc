@@ -42,7 +42,7 @@ enum class Frost : std::uint8_t { None, Stays, Thaws, Melts };  // Melts: by suc
                                    const formats::move::TypeTable &types, Weather weather = Weather::None);
 
 // What a drain move's user regains for `dealt` HP of damage (battle.md, Drain).
-[[nodiscard]] std::uint16_t drained(const Battler &user, std::uint16_t dealt);
+[[nodiscard]] std::uint16_t drained(const Battler &user, Hold hold, std::uint16_t dealt);
 
 // A confused battler's turn as its move begins (battle.md, Confusion): the counter falls, and while it lasts a draw
 // decides whether it hurts itself instead of moving. True when it did. Refused: a battler that knocks itself out.
@@ -81,7 +81,7 @@ enum class Frost : std::uint8_t { None, Stays, Thaws, Melts };  // Melts: by suc
 [[nodiscard]] Result<std::uint16_t> squeeze(Battler &b);
 
 // Wrap's or Bind's hold after a hit on a standing target not already held: the length draw, r % 4 + 3.
-void hold(Lcg &rng, Battler &target);
+void hold(Lcg &rng, Battler &target, bool longest = false);
 
 // Whether the target's ability keeps a foe from lowering `stage` (battle.md, Stat-stage moves): Keen Eye its accuracy,
 // Hyper Cutter its attack, Clear Body and White Smoke each of them.

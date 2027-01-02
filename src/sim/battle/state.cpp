@@ -498,8 +498,8 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 	for (auto &side : s.screens) {
 		for (std::uint8_t &left : side) {
 			left = static_cast<std::uint8_t>(get(bytes, at, 1));
-			if (left > kScreenTurns) {
-				return fail("the battle state has a screen past 5 turns");
+			if (left > kScreenTurns + kLongerTurns) {
+				return fail("the battle state has a screen past 8 turns");
 			}
 		}
 	}
@@ -591,9 +591,9 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 	const auto weather = get(bytes, at, 1);
 	s.weatherLeft = static_cast<std::uint8_t>(get(bytes, at, 1));
 	if (weather > static_cast<std::uint8_t>(Weather::Hail) ||
-	    (s.weatherLeft > kWeatherTurns && s.weatherLeft != kWeatherEndless) ||
+	    (s.weatherLeft > kWeatherTurns + kLongerTurns && s.weatherLeft != kWeatherEndless) ||
 	    (weather == 0) != (s.weatherLeft == 0)) {
-		return fail("the battle state has an unknown weather, or a weather's count past 5 and not endless, "
+		return fail("the battle state has an unknown weather, or a weather's count past 8 and not endless, "
 		            "or without it");
 	}
 	s.weather = static_cast<Weather>(weather);

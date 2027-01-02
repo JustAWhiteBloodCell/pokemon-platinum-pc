@@ -513,7 +513,7 @@ struct Action {
 // Stage `what` by `amount`; Restores: White Herb; Pumps: it is out for critical hits; Refills: the move `what`'s PP.
 struct HeldNote {
 	enum class Kind : std::uint8_t {
-		GoesFirst, HangsOn, Weakens, Heals, Feeds, Hurts, Costs, Poisons, Burns, Raises, Restores, Pumps, Refills,
+		GoesFirst, HangsOn, Weakens, Heals, Feeds, Hurts, Costs, Poisons, Burns, Raises, Restores, Pumps, Refills, Hastens, Charges, Aims, Frees, Stings, Endears,
 	};
 	Kind kind = Kind::GoesFirst;
 	std::uint8_t battler = 0;
@@ -521,6 +521,7 @@ struct HeldNote {
 	std::uint16_t hp = 0;  // what it has after it, where it changed
 	std::uint16_t what = 0;
 	std::uint8_t amount = 0;
+	std::uint8_t other = kNoBattler;  // Stings: whose item it is; Endears: who falls in love
 	bool operator==(const HeldNote &) const = default;
 };
 
@@ -601,6 +602,7 @@ struct Turn {
 	// by battler: its action spent recharging (battle-moves.md, Recharge)
 	std::array<bool, 4> recharged{};
 	std::array<bool, 4> missed{};          // by battler: the accuracy of the move played last, or a hidden place, kept it off
+	std::array<bool, 4> aimed{};           // by battler: its move has had its accuracy tested
 	std::array<bool, 4> flinched{};        // by battler: a flinch chance passed against it (battle.md, Flinching)
 	std::array<std::uint16_t, 4> residual{};  // by battler: HP lost to poison or a burn at the turn's end
 	std::array<std::uint16_t, 4> squeezed{};  // by battler: HP lost to a trap at the turn's end
@@ -679,7 +681,7 @@ struct Turn {
 		bool operator==(const Throw &) const = default;
 	};
 	std::optional<Throw> thrown{};
-	bool ran = false;      // a double battle's: battler 0 got away, which ends it
+	bool ran = false;      // battler 0 got away by a run, which ends it
 	bool foeFled = false;  // a roamer left, which ends the battle as a run does (battle.md, A roamer's flight)
 	// A bag item used on a battler that is out, by the player or by its trainer, and what it changed (screens): in the order used.
 	struct Aid {

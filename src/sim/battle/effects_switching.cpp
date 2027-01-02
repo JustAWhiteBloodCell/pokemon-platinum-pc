@@ -223,7 +223,7 @@ Result<void> playTrick(Context &c) {
 	const auto knocked = [&](std::uint8_t b) { return (s.knocked[b % kSides] >> benchOf(s, b).out & 1) != 0; };
 	a.hit = *hit && !behindSubstitute(s, c.who, target) && !fixed && !knocked(c.who) && c.who % kSides == 0 && (self.item != 0 || foe.item != 0);
 	// Refused now, as the battle would be at the next turn.
-	const auto acts = [](const Battler &b) { return b.ability == Ability::Gluttony || b.ability == Ability::Unburden; };
+	const auto acts = [](const Battler &b) { return b.ability == Ability::Unburden; };
 	if (a.hit && (acts(self) || acts(foe))) {
 		return fail("battle: Trick with an ability that acts by the held item is not measured");
 	}

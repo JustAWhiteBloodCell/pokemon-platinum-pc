@@ -1203,8 +1203,7 @@ flags 0x01 and 0x03: 35 cases, 232 of 232 turns the same.
 - The engine keeps the move-effect word's bit 0x40 set between the turns, as Dig keeps 0x80: the explainer's reading.
   Format 2's bounce records do not hold the word, so 0x40 is `likely` (Dig's 0x80 is `confirmed`, see Dig).
 - The trainer's AI under flags 0x01 and 0x03 scores it as a damaging move, and is not asked while the lock holds.
-- Power Herb, which the explainer reads as striking on the first turn, is a held item the engine does not play, so a
-  holder is refused.
+- Holding a Power Herb it strikes on the first turn (Held items).
 
 In a double battle (battle-doubles.md, Bounce and Dig) the second turn strikes the target chosen on the first, a
 stat-lowering move misses a battler up, and full paralysis brings it down.
@@ -1246,7 +1245,7 @@ Helping Hand reaching it too (`likely`).
 
 Flag 2 scores Dig and Bounce with one block (`~/pt-explainer/out/dig-256.txt`, 4), in this order:
 
-1. Holding a Power Herb: +2 and nothing more (refused: the engine plays no held items in a turn).
+1. Holding a Power Herb: +2 and nothing more (refused: not measured).
 2. At a target seen using Protect (battle.md, The AI's seen moves): -1 and nothing more.
 3. When the move hurts the target half or less (or not at all): +1 and nothing more.
 4. At a target badly poisoned, cursed or seeded: a draw, +1 at 80 or more.
@@ -1588,7 +1587,7 @@ speeds, at a plain player or a Fighting one, and with Rough Skin, three turns: 3
 | Side word | ctx+0x1BC + 4 x side: 0x01 Reflect, 0x02 Light Screen |
 | Turns | five, in the side record (ctx+0x1C4 + 8 x side, bits 2-4 and 7-9) |
 | Fails | while the bit is set |
-| Light Clay (item 269, hold effect 0x61, parameter 3) | makes eight turns; the engine refuses it |
+| Light Clay (item 269, hold effect 0x61, parameter 3) | makes eight turns (Held items) |
 | Passes (the engine) | one when it takes and one at the end, as Lucky Chant |
 
 **The damage.** In the damage routine (0x0225A280), the defender's side word cuts a physical move by Reflect and a
@@ -1630,7 +1629,7 @@ up, cut and run out, with critical hits among them:
 
 The replay carries the screens' turns from the engine's last turn, as the record does not hold them.
 
-**Not measured:** Light Clay; Jump Kick's crash and Future Sight at a side with a screen, which the engine refuses; a
+**Not measured:** Jump Kick's crash and Future Sight at a side with a screen, which the engine refuses; a
 move at the user's own ally meeting its side's screen.
 
 ## Morning Sun
@@ -1868,6 +1867,26 @@ p is the item's parameter. A division drops its remainder.
 | 14-18 | Figy to Iapapa | max / p HP at half HP or less; a holder whose nature lowers the berry's stat is confused, its length by one draw |
 | 10 | Leppa | 10 PP for the first move with none |
 | 49 | White Herb | every lowered stage is 0 again |
+| 2, 3, 4 | Griseous, Adamant, Lustrous Orb | for Giratina, Dialga and Palkia: the power of a move of their two types x (100 + p) / 100 |
+| 71, 91 | Light Ball; Thick Club | Pikachu's power x 2; Cubone's and Marowak's Attack x 2 |
+| 60, 61, 62 | Soul Dew; DeepSeaTooth; DeepSeaScale | Latias's and Latios's Sp. Atk and Sp. Def x 150 / 100; Clamperl's Sp. Atk, Sp. Def x 2 |
+| 90, 102 | Metal Powder, Quick Powder | Ditto's Defence, Speed x 2 |
+| 89, 92 | Lucky Punch, Stick | Chansey's, Farfetch'd's critical stages + 2 |
+| 97, 110-113 | Light Clay, the weather rocks | the holder's screens, or the rock's own weather, last 8 turn ends, not 5 |
+| 114 | Grip Claw | the holder's hold lasts the longest it can; the length is drawn all the same |
+| 124 | Big Root | what Absorb's kind, Leech Seed, Ingrain and Aqua Ring (`likely`, not run) give x (100 + p) / 100; Liquid Ooze takes as much more |
+| 43 | Enigma | max / p HP after a super-effective hit that leaves the holder standing |
+| 46, 47 | Jaboca, Rowap | whoever lands a physical (46) or special (47) hit loses a p-th of its maximum HP, as the holder falls too; not with Magic Guard; once a move |
+| 44 | Micle | at max / p HP, the accuracy of the holder's next move x 120 / 100 (battler +0x8C bit 27); a move whose accuracy is not tested leaves the mark |
+| 45 | Custap | at max / p HP the holder goes first in its priority, and the berry goes, also if it was the faster |
+| 54 | Mental Herb | ends an infatuation after the move that gave it |
+| 108 | Destiny Knot | who makes the holder fall in love falls in love with it, by Attract's rules |
+| 99 | Power Herb | a move of two turns strikes on its first; then gone. Not used for SolarBeam in sun |
+| 105 | Metronome | the damage x (10 + n) / 10, n up to 10 (the cap `likely`) the uses in a row after the first (battler +0x8C bits 23-26); a miss leaves n, another move makes it 0 |
+| 107 | Lagging Tail, Full Incense | the holder goes last in its priority (below) |
+| 63 | Smoke Ball | a run always succeeds, from a trap too |
+| 123 | Shed Shell | the holder can switch out though trapped; it cannot run |
+| 58 | Amulet Coin, Luck Incense | a won battle pays twice ([battle.md](battle.md#prize-money)) |
 | 53, 59, 64, 70, 87, 142-146 | Soothe Bell, Cleanse Tag, Everstone, the evolution items | nothing in a battle (`likely`) |
 
 - **Felled by its Life Orb.** In a single battle the holder's fall leaves out the move's last pass and the faint's own draw. If it
@@ -1877,6 +1896,9 @@ p is the item's parameter. A division drops its remainder.
 - **Quick Claw.** Each turn's opening draws one value a battler (ctx + 0x3CC + 4 x battler; the engine's `BattleState::claw`).
   The holder goes first when the value % (100 / p) is 0. The order of the moves reads the values of the turn before, as the new ones
   come after it; every later sort of the turn reads the new ones. Where one of two goes first by its claw, a tie makes no draw.
+- **Last in the order.** After priority and the two that go first, a Lagging Tail holder goes after the others, and one with Stall before that holder but
+  after the rest. Of two holders, or of two with Stall, the slower goes first; at equal speeds the draw decides.
+- **Gluttony** makes every berry that waits for a quarter of the HP act at half.
 - **The Choice lock.** A holder that ends its move with the item has that move only, until it leaves or loses the item
   (`BattleState::chosen`): a miss counts, Metronome is the move and not what it called, and a turn it sleeps through does not
   count. Given the item after its move, it is free for the next. With no PP left for the move it struggles. The AI and a
@@ -1910,11 +1932,24 @@ lock in the menu: `view_battle_held.py`'s `lock-` cases.
 
 A case stops at its first turn that differs, so the later ones of it count too.
 
-Not played, and their holder's turns refused: Griseous, Adamant and Lustrous Orb (2, 3, 4), Enigma, Micle, Custap, Jaboca and Rowap
-Berry (43-47), Mental Herb (54), Amulet Coin (58), Soul Dew (60), DeepSeaTooth and DeepSeaScale (61, 62), Smoke Ball (63),
-Light Ball (71), Lucky Punch, Metal Powder, Thick Club and Stick (89-92), Light Clay (97), Power Herb (99), Quick Powder (102),
-Metronome (105), Lagging Tail (107), Destiny Knot (108), the weather rocks (110-113), Grip Claw (114), Shed Shell (123), Big
-Root (124). An Iron Ball does not ground its holder yet.
+The second half of the items (effects 2-4, 43-47, 54, 60-63, 71, 89-92, 97, 99, 102, 105, 107, 108, 110-114, 123 and 124), Stall and
+Gluttony: `confirmed` by `battle_cases_holds.py`, each in a wild battle: 413 cases, 1,557 of 1,560 turns the same. In the
+other 3 (`love-knot-`) neither side moves for love in one turn, which the recorder joins with the next. Cases that differ with
+one item made to do nothing: Griseous Orb 4, Adamant Orb 4, Lustrous Orb 4, Enigma 2, Micle 26, Custap 10, Jaboca 9 and Rowap 2, Mental Herb 4,
+Soul Dew 8, DeepSeaTooth 2, DeepSeaScale 2, Smoke Ball 3, Light Ball 4, Lucky Punch 5, Metal Powder 2, Thick Club 4, Stick 3, Light Clay 6,
+Power Herb 14, Quick Powder 4, Metronome 24, Lagging Tail 16, Destiny Knot 3, Icy Rock 2, Smooth Rock 2, Heat Rock 2, Damp Rock 4, Grip Claw 7,
+Big Root 10;
+Shed Shell 2, where the switch is refused. The Amulet Coin is in [battle.md](battle.md#prize-money).
+
+| Engine changed to | Cases that differ |
+|---|---|
+| a miss counts for a Metronome | 3 |
+| a Micle Berry's mark goes with any move | 4 |
+| no Stall | 6 |
+| of two that go last, the faster first | 6 |
+| no Gluttony | 4 |
+
+An Iron Ball does not ground its holder yet.
 
 ## Revenge and Avalanche
 

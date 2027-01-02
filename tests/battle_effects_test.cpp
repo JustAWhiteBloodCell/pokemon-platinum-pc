@@ -196,9 +196,9 @@ void drainHeal() {
 	Battler user;
 	user.hp = 50;
 	user.maxHp = 60;
-	PT_CHECK(drained(user, 9) == 4 && drained(user, 1) == 1 && drained(user, 0) == 1 && drained(user, 30) == 10);
+	PT_CHECK(drained(user, {}, 9) == 4 && drained(user, {}, 1) == 1 && drained(user, {}, 0) == 1 && drained(user, {}, 30) == 10);
 	user.hp = 60;
-	PT_CHECK(drained(user, 8) == 0);
+	PT_CHECK(drained(user, {}, 8) == 0);
 }
 
 // Sleep (battle.md, Sleep): a length of 2-5 drawn once, the counter falling with no draw before each move, a wake and

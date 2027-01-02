@@ -404,7 +404,7 @@ void healBlock() {
 	s.battlers[1].pp = {5, 0, 0, 0};
 	PT_CHECK(struggles(s.battlers[1]));  // nothing left but what it bars
 	s.battlers[1].hp = 1;
-	PT_CHECK(drained(s.battlers[1], 40) == 0);
+	PT_CHECK(drained(s.battlers[1], {}, 40) == 0);
 	Turn again;
 	PT_CHECK(act(s, 0, Choice{0, 1}, d, {0, 1, 2, 3}, again).has_value());
 	PT_CHECK(!again.actions.empty() && !again.actions.back().hit);

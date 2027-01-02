@@ -1,6 +1,7 @@
 // Move effects: the handlers of two-turn, healing, protecting and other moves (battle-moves.md).
 
 #include "sim/battle/effects_internal.h"
+#include "sim/battle/held_acts.h"
 
 #include <algorithm>
 #include <array>
@@ -53,7 +54,7 @@ Result<void> playBounce(Context &c) {
 	if (row == kTwoTurnStrikes.end()) {
 		return fail(std::format("battle: no two-turn strike for effect {}", c.move.effect));
 	}
-	if (!hiddenAway(self, c.data)) {
+	if (!hiddenAway(self, c.data) && !chargesAtOnce(c)) {
 		const auto knows = [&](Effect e) {
 			return std::ranges::any_of(self.moves, [&](std::uint16_t id) { return id < c.data.moves.size() && c.data.moves[id].effect == e; });
 		};
@@ -98,7 +99,7 @@ Result<void> playSolarBeam(Context &c) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who];
 	const bool charged = (self.condition & kChargeLock) != 0;
-	if (!charged && s.weather != Weather::Sun) {
+	if (!charged && s.weather != Weather::Sun && !chargesAtOnce(c)) {
 		self.condition |= kChargeLock;
 		c.turn.actions.push_back(actionOf(c, c.who));
 		pass(s);  // its charge, and the move's end
@@ -468,6 +469,7 @@ Result<void> playAttract(Context &c) {
 	}
 	if (a.hit) {
 		foe.condition |= kInfatuatedBy << c.who;
+		returnsLove(c, target);
 		a.inflicted = true;
 		pass(s);
 	}

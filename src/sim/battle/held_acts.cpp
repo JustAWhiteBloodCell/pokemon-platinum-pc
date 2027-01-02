@@ -86,7 +86,7 @@ std::optional<HeldNote> lowBerry(BattleState &state, std::uint8_t who, Hold hold
 		}
 		return feeds(state, who, *taste, hold.parameter);
 	}
-	if (hold.parameter == 0 || b.hp > b.maxHp / hold.parameter) {
+	if (hold.parameter == 0 || b.hp > pinchLine(b, hold)) {
 		return std::nullopt;
 	}
 	if (const auto *pinch = std::ranges::find(kPinchBerries, hold.effect, &Snack::effect); pinch != kPinchBerries.end()) {
@@ -102,14 +102,22 @@ std::optional<HeldNote> lowBerry(BattleState &state, std::uint8_t who, Hold hold
 		b.condition |= kFocused;
 		return HeldNote{.kind = NoteKind::Pumps, .battler = who, .item = b.item};
 	}
+	if (hold.effect == Micle) {
+		b.counters |= kAimed;
+		return HeldNote{.kind = NoteKind::Aims, .battler = who, .item = b.item};
+	}
 	return std::nullopt;
 }
 
-// White Herb's lift of every lowered stage, and Leppa Berry's PP for the first move without any.
+// White Herb's lift of every lowered stage, Mental Herb's end of an infatuation, and Leppa Berry's PP for the first move without any.
 std::optional<HeldNote> restores(Battler &b, std::uint8_t who, Hold hold, const Data &data) {
 	if (hold.effect == WhiteHerb && std::ranges::any_of(b.stages, [](std::uint8_t s) { return s < kNeutralStage; })) {
 		std::ranges::transform(b.stages, b.stages.begin(), [](std::uint8_t s) { return std::max(s, kNeutralStage); });
 		return HeldNote{.kind = NoteKind::Restores, .battler = who, .item = b.item};
+	}
+	if (hold.effect == MentalHerb && (b.condition & kInfatuation) != 0) {
+		b.condition &= ~kInfatuation;
+		return HeldNote{.kind = NoteKind::Frees, .battler = who, .item = b.item};
 	}
 	if (hold.effect != RestorePp) {
 		return std::nullopt;
@@ -186,6 +194,31 @@ Result<void> afterDamage(BattleState &state, std::uint8_t who, std::size_t from,
 	return {};
 }
 
+// The berries of a battler a move hurt: Enigma Berry after a super effective one, and Jaboca and Rowap Berry, which cost the
+// user a share of its HP after a physical or a special one.
+Result<void> struckBerry(BattleState &state, const Action &a, const Data &data, Turn &turn) {
+	Battler &b = state.battlers[a.target], &user = state.battlers[a.battler];
+	const Hold hold = heldBy(b, data.holds);
+	if (a.damage == 0 || a.decoy != Decoy::None || a.target == a.battler || hold.parameter == 0 || a.move >= data.moves.size()) {
+		return {};
+	}
+	const Move &move = data.moves[a.move];
+	if (hold.effect == Enigma && b.hp > 0 && b.hp < b.maxHp && superEffective(move, b, data.types)) {
+		healed(b, std::max<std::uint32_t>(std::uint32_t{b.maxHp} / hold.parameter, 1));
+		tellHeld(turn, {.kind = NoteKind::Feeds, .battler = a.target, .item = b.item, .hp = b.hp});
+		eaten(state, a.target);
+		return {};
+	}
+	const bool answers = (hold.effect == Jaboca && move.kind == MoveKind::Physical) || (hold.effect == Rowap && move.kind == MoveKind::Special);
+	if (!answers || user.hp == 0 || user.ability == Ability::MagicGuard) {
+		return {};
+	}
+	lose(user, hold.parameter);
+	tellHeld(turn, {.kind = NoteKind::Stings, .battler = a.battler, .item = b.item, .hp = user.hp, .other = a.target});
+	eaten(state, a.target);
+	return knockedOut(state, a.battler, data, turn);
+}
+
 }  // namespace
 
 void tellEnd(Turn &turn, const BattleState &state, const HeldNote &note) {
@@ -213,15 +246,23 @@ std::optional<HeldNote> heldCheck(BattleState &state, std::uint8_t who, const Da
 
 Result<void> afterMove(BattleState &state, std::uint8_t who, std::size_t from, const Data &data, Turn &turn) {
 	// The items act before the move's last pass: it is taken back, and made again after them. In a single battle the holder a
-	// Life Orb fells leaves neither that pass nor the faint's draw.
+	// Life Orb or a berry fells leaves neither that pass nor the faint's draw.
 	const bool early = heldBy(state.battlers[who], data.holds).effect == LifeOrb ||
-	                   std::ranges::any_of(std::span(state.battlers).first(state.count), [&](const Battler &b) { return drawsAsEaten(heldBy(b, data.holds)); });
+	                   std::ranges::any_of(std::span(state.battlers).first(state.count), [&](const Battler &b) {
+		                   const Hold hold = heldBy(b, data.holds);
+		                   return drawsAsEaten(hold) || hold.effect == Jaboca || hold.effect == Rowap;
+	                   });
 	if (early) {
 		unpass(state);
 	}
 	const bool acted = state.battlers[who].hp > 0;
 	if (auto r = afterDamage(state, who, from, data, turn); !r) {
 		return r;
+	}
+	for (std::size_t i = from, end = turn.actions.size(); i < end; ++i) {
+		if (auto r = struckBerry(state, turn.actions[i], data, turn); !r) {
+			return r;
+		}
 	}
 	std::array<bool, 4> checked{};
 	const auto check = [&](std::uint8_t b) {
@@ -283,6 +324,42 @@ Result<void> orbs(BattleState &state, std::uint8_t who, const Data &data, Turn &
 		tellEnd(turn, state, {.kind = toxic ? NoteKind::Poisons : NoteKind::Burns, .battler = who, .item = b.item, .hp = b.hp});
 	}
 	return {};
+}
+
+void spendCustap(BattleState &state, std::uint8_t who, const Data &data) {
+	if (heldBy(state.battlers[who], data.holds).effect == Custap) {
+		eaten(state, who);
+	}
+}
+
+bool chargesAtOnce(Context &c) {
+	const Battler &b = c.state.battlers[c.who];
+	if (heldBy(b, c.data.holds).effect != PowerHerb) {
+		return false;
+	}
+	c.turn.actions.push_back(actionOf(c, c.who));
+	tellHeld(c.turn, {.kind = NoteKind::Charges, .battler = c.who, .item = b.item, .what = static_cast<std::uint16_t>(hides(c.move) ? 1 : 0)});
+	eaten(c.state, c.who);
+	return true;
+}
+
+void returnsLove(Context &c, std::uint8_t target) {
+	Battler &self = c.state.battlers[c.who];
+	const Battler &holder = c.state.battlers[target];
+	if (heldBy(holder, c.data.holds).effect != DestinyKnot || (self.condition & kInfatuation) != 0 || self.ability == Ability::Oblivious ||
+	    !attracted(self, holder, c.data)) {
+		return;
+	}
+	self.condition |= kInfatuatedBy << target;
+	tellHeld(c.turn, {.kind = NoteKind::Endears, .battler = target, .item = holder.item, .other = c.who});
+}
+
+void countAgain(Battler &b, Hold hold, std::uint16_t id, std::uint16_t previous) {
+	const std::uint32_t times = (b.counters & kAgainTimes) / kAgain;
+	b.counters &= ~kAgainTimes;
+	if (hold.effect == Metronome && id == previous) {
+		b.counters |= std::min(times + 1, kAgainMost) * kAgain;
+	}
 }
 
 std::uint16_t resisted(Context &c, std::uint8_t target, const Move &struck, std::uint16_t damage) {

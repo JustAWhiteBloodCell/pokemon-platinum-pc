@@ -42,6 +42,12 @@ constexpr std::array kTold{
 	Told{Kind::Restores, 905, kToLine},
 	Told{Kind::Pumps, 597, kToLine},
 	Told{Kind::Refills, 902, kToLine},
+	Told{Kind::Hastens, 1254, kToLine, false, 0, 32},
+	Told{Kind::Charges, 1251, kToLine},
+	Told{Kind::Aims, 1157, kToLine},
+	Told{Kind::Frees, 893, kToLine},
+	Told{Kind::Stings, 1160, kToBar, true},
+	Told{Kind::Endears, 1150, kToLine},
 };
 constexpr std::uint16_t kDisliked = 594;  // after a berry's own line
 constexpr std::uint16_t kSharply = 3;  // from a line of Raises to that of two stages
@@ -75,13 +81,28 @@ void tellTaken(const StageTeller &teller, const sim::battle::Action &action, boo
 	}
 }
 
+bool tellSlipped(const StageTeller &teller, const sim::battle::MoveBars &bars) {
+	constexpr std::uint16_t kFledByItem = 782, kFledByAbility = 783;
+	const sim::battle::Battler &self = teller.who(0);
+	if (self.ability == sim::battle::Ability::RunAway) {
+		say(teller, {.entry = kFledByAbility, .ability = self.ability});
+		return true;
+	}
+	if (bars.frees == sim::battle::HoldEffect::SmokeBall) {
+		say(teller, {.entry = kFledByItem, .item = self.item});
+		return true;
+	}
+	return false;
+}
+
 void tellHeld(const StageTeller &teller, const HeldNote &note, std::span<std::uint16_t> hp) {
 	const auto told = std::ranges::find(kTold, note.kind, &Told::kind);
 	const std::uint8_t b = note.battler;
 	if (told == kTold.end() || b >= hp.size()) {
 		return;
 	}
-	if (told->until != 0 && teller.scene()) {
+	const bool hidden = note.kind == Kind::Charges && note.what != 0;  // no animation at one that is away
+	if (told->until != 0 && teller.scene() && !hidden) {
 		if (told->before != 0) {
 			teller.beats.push_back(wait(told->before));
 		}
@@ -104,8 +125,10 @@ void tellHeld(const StageTeller &teller, const HeldNote &note, std::span<std::ui
 	}
 	if (told->line != 0) {
 		const bool weakens = note.kind == Kind::Weakens, raises = note.kind == Kind::Raises;
-		const auto form = static_cast<std::uint16_t>(weakens ? 0 : teller.form(b) + (raises && note.amount > 1 ? kSharply : 0));
-		Beat said{.entry = static_cast<std::uint16_t>(told->line + form), .side = b, .item = note.item, .moveFirst = weakens};
+		const bool two = note.other != sim::battle::kNoBattler;
+		const auto form = static_cast<std::uint16_t>(weakens ? 0 : two ? pairForm(teller.form(b), teller.form(note.other)) :
+													 teller.form(b) + (raises && note.amount > 1 ? kSharply : 0));
+		Beat said{.entry = static_cast<std::uint16_t>(told->line + form), .side = b, .item = note.item, .other = note.other, .moveFirst = weakens || note.kind == Kind::Endears};
 		if (raises) {
 			said.stat = static_cast<std::uint8_t>(note.what);
 		} else if (weakens) {

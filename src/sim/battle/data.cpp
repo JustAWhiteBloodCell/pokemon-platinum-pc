@@ -122,10 +122,8 @@ constexpr std::array kUnplayedAbilities{
 	Ability::ColorChange, Ability::WonderGuard,
 	Ability::Forecast,
 	Ability::Download, Ability::IronFist, Ability::PoisonHeal,
-	Ability::Stall,
 	Ability::TintedLens, Ability::SlowStart, Ability::BadDreams};
 constexpr std::array kPartnerAbilities{Ability::Plus, Ability::Minus};
-constexpr std::array kHeldItemAbilities{Ability::Gluttony, Ability::Unburden};
 
 }  // namespace
 
@@ -142,7 +140,7 @@ bool abilityPlayed(const Battler &b, bool doubles) {
 	const auto a = static_cast<Ability>(b.ability);
 	return !std::ranges::contains(kUnplayedAbilities, a) &&
 	       !(doubles && std::ranges::contains(kPartnerAbilities, a)) &&
-	       !(b.item != 0 && std::ranges::contains(kHeldItemAbilities, a));
+	       !(b.item != 0 && a == Ability::Unburden);
 }
 
 bool lastResortReady(const Battler &b, std::size_t used) {

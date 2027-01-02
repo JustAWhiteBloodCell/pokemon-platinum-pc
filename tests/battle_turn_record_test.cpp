@@ -107,7 +107,7 @@ bool readBattler(std::istringstream &in, Battler &b, std::size_t words) {
 		b.moveEffects = v[40];
 	}
 	if (words == kCountedWords) {
-		b.counters = v[41] & (kRiseTurns | kMimicked | kEmbargoTurns | kHealBlockTurns);
+		b.counters = v[41] & (kRiseTurns | kMimicked | kEmbargoTurns | kHealBlockTurns | kAgainTimes | kAimed);
 	}
 	return true;
 }

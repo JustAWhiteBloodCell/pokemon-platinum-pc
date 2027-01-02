@@ -584,7 +584,7 @@ bool reopened(DoubleScreen &screen);
 std::optional<std::uint8_t> playedAtOnce(BattleScreen &screen, const Pacing &pacing);
 std::optional<std::uint8_t> playedAtOnce(DoubleScreen &screen, const Pacing &pacing);
 // The line for a run that is barred from wild Pokémon (battle.md, Kept in), or none; no turn is taken.
-std::optional<Beat> barredFromRunning(const BattleState &state, const Pacing &pacing);
+std::optional<Beat> barredFromRunning(const BattleState &state, const sim::battle::MoveBars &bars, const Pacing &pacing);
 // The asked battler's choice is `made`: the next battler is asked, or both choices are the turn's.
 std::optional<std::array<sim::battle::Choice, 2>> choose(DoubleScreen &screen, const sim::battle::Choice &made);
 
