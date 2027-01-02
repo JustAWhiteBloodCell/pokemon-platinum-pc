@@ -140,6 +140,7 @@ Copies of a Pokémon over the particles, by what was seen with each move (`likel
 | 81 COPY 0; 60 COPY | Puts it away |
 | 31 1 0, 32 0 | Around task 37 in Extrasensory alone: nothing seen by themselves |
 | 82 2 1 1, 83 1 | Around task 17 in Night Shade alone: the same |
+| 82 2 1 2, 82 3 1 3, 83 1 | Around task 32 in Memento alone: the same |
 
 What the tasks show: [move-pictures.md](../design/move-pictures.md#copies-in-front).
 

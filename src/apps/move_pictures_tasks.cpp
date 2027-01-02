@@ -118,6 +118,21 @@ bool MovePictures::pass(Darkening &t) {
 	return t.done >= kDarkenedPasses;
 }
 
+bool MovePictures::pass(Posing &t) {
+	constexpr std::uint16_t kWhite = 0x7FFF;
+	const bool over = ++t.done >= posePasses(t.kind);
+	const Pose now = over ? Pose{} : poseAt(t.kind, t.done);
+	const std::int32_t way = foes(use_.attacker) ? -1 : 1;
+	shaken_[t.battler] = {now.at[0] * way, now.at[1]};
+	stretched_[t.battler] = {now.wide, now.high};
+	aboutMiddle_[t.battler] = !over;
+	turned_[t.battler] = {now.angle * way, now.about * way, now.lower};
+	if (t.kind == PoseKind::Calls) {
+		tints_[t.battler] = {kWhite, now.white};
+	}
+	return over;
+}
+
 bool MovePictures::pass(Throwing &t) {
 	const Thrown now = thrownAt(++t.done);
 	const std::int32_t way = foes(use_.attacker) ? -1 : 1;

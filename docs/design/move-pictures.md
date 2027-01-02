@@ -10,12 +10,13 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | The particles and their drawing | `src/apps/move_pictures_particles.*` (`ParticlePlay`, `drawParticles`) |
 | Which emitters are drawn, and where they start | `src/apps/move_pictures_emitters.*` |
 | The flat pictures | `src/apps/move_pictures_flat.*` (`FlatPlay`) |
+| Where a Pokémon is posed by the pass alone | `src/apps/move_pictures_poses.*` (`poseAt`) |
 | The Pokémon's doubles; its copies in front | `src/apps/move_pictures_doubles.*` (`DoublePlay`), `src/apps/move_pictures_copies.*` (`CopyPlay`) |
 | In a battle | `src/apps/battle_screen_moves.cpp`: the beats Pictures and PicturesEnd start them and wait for their end |
 
 | | |
 |---|---|
-| Drawn whole | 406 of the game's 467 moves; 337 of the 378 the story's trainers know, 4,367 of their 4,592 uses |
+| Drawn whole | 415 of the game's 467 moves; 345 of the 378 the story's trainers know, 4,450 of their 4,592 uses |
 | State | None in a save or in the battle's state: the screen makes the player as the move starts and drops it after its end |
 | Random numbers | The player's own, from a fixed start; never the battle's |
 | Battle scene OFF | No pictures, as no sounds |
@@ -29,7 +30,7 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 47 | 46 with a number a task calls the emitter by; a plain 46's is 0 (`likely`) |
 | 51, 46, 50, 53 | Loads a file into a slot, starts an emitter of it, waits for all, frees the slot |
 | 48 SLOT, six emitters, 18 | One of the six by the user, where the file has it ([below](#an-emitter-for-each-user)). 72 before it goes on, so 49, for a move at the user's own partner, is not reached |
-| 46's places | 0, 3, 4, 19 and 20; 17 with its START 0 to 27 but 12 and 13, and 34, its DIRECTION 0 to 2, 5 to 21 and 26, and BITS 16 and 4096 ([particles.md](../re/particles.md#places-and-ways)). DIRECTION 6 at the user's own partner has no known record and goes along the file's axis |
+| 46's places | 0, 3, 4, 19 and 20; 17 with its START 0 to 34 but 12, 13 and 29, its DIRECTION 0 to 2, 5 to 21 and 26, and BITS 16 and 4096 ([particles.md](../re/particles.md#places-and-ways)). DIRECTION 6 at the user's own partner has no known record and goes along the file's axis |
 | 45 33 | The background and the platforms toward a colour |
 | 45 34, with a hold or without | A Pokémon toward a colour and back |
 | 45 42 | A Pokémon's width and height out and back ([below](#how-a-pokémon-stretches)) |
@@ -54,6 +55,9 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 45 74 1 1, 45 74 1 0 | The background and the platforms go grey at once, and back. The grey is that of [Double Team's pairs](#double-teams-pairs), whole |
 | 45 17, 45 18, 45 35 | A double looms, the target darkens, a double grows ([below](#growing-and-looming-doubles)) |
 | 45 10, 45 30 | Both go round each other; the throw ([below](#submissions-and-vital-throws-ways)) |
+| 45 4, 9, 13, 19, 47, 48 | Pecks, splashes, charges ([below](#poses)); 130's longer 4 is not drawn |
+| 45 32 | Memento's doubles ([below](#growing-and-looming-doubles)) |
+| 45 58 | Mimic's: nothing to see. A copy of the target shrinks to a fifth and sinks behind it (`confirmed`: the game's objects, and its pictures without it) |
 | 17 0 or 1, SPEED | The scroll of the move's background, right or down, is SPEED from the next pass on (`likely`: 69 beside the game) |
 | 82 WHO 0 4, 83 0, 81 4 0 | Make a double of the user (WHO 2) or the target (3), free it, hide it (`likely`); the task draws it, so nothing by themselves. Other operands are not drawn |
 | 73 to 77, 78, 80 | Flat pictures: loaded, shown, freed ([below](#flat-pictures)); eleven of 78's kinds. Not drawn: its other kinds, 72 and 79 |
@@ -326,6 +330,23 @@ Passes after the start, by the game's objects and blending registers (`confirmed
 | 35 | Extrasensory, Disable | 326 the user, 50 the target | A double, OWN 8, UNDER 8, its feet in place: grows from pass 3 to 12 to half as large again (326) or a fifth (50), stands for 2, and back |
 | 17 | Night Shade | The user | A double 1.4 as large about its middle from pass 1: OWN 4 and 2 more a pass to 16, UNDER 27 and 2 less a pass to 15, where more than 16 counts as 16; from pass 43 a twentieth smaller each pass, gone at 51. The script goes on after 54 |
 | 18 | Night Shade | The target | Black, a sixteenth more each pass from pass 2 to 16, from pass 19 a sixteenth less; it stands 4, 1, -4, -1 dots right over again |
+| 32 | Memento | The user | A double: OWN 16 to 8, UNDER 0 to 8 by pass 10; from 13 to 20 an eighth higher each pass, its feet in place; from 20 to 23 narrower, 198, 140, 82 and 25 of 256 |
+| 32 | The same | The target | OWN 8, UNDER 8, from pass 27 twice as high and a fifth as wide, 8 dots down a pass for seven; from 35 to 42 to its own shape, its frame's bottom in place; fades from 43 to 50. The script goes on after 52 |
+
+## Poses
+
+By the Pokémon's record in main memory, each frame, used by the player (`confirmed`; Splash by both sides). Passes after the
+start. A foe's goes the other way to the side (`guess`).
+
+| Task | Move | Who | What |
+|---|---|---|---|
+| 4 | Peck | The target | Turns by 910 of 65,536 at pass 3 and as much more at 4, back at 6 and 7, about the corner of its frame, 40 left of its middle and 40 under it |
+| 9 | Drill Peck | The user | 11 dots back at 3, 4 and 5; from 7 to 14 turns by 455 a pass about the same corner; to its place at 19 and 20; upright by 910 a pass from 55 |
+| 13 | Growth, 353 | The user | White by a sixteenth more a pass, from 3 to 8, and back from 11; the size a pass later, 262, 268, 274, 281, 287, 293 of 256; twice, 16 passes each |
+| 19 | Splash | The user | Three times, 22 passes each: flat from pass 4, 204 high and 306 wide at the most; from 11 up, 307 high; from 18 back. Five steps each, its middle 21 dots lower and then 6 higher |
+| 47 | Megahorn | The user | 4 right, 0, 4 left, 0, four times from pass 4 |
+| 48 | Megahorn | The user | 40 dots forward and 7 up in four from pass 2, and back from 16 |
+| 48 | Megahorn | The target | 40 away and 16 up in four from pass 4; 4 further and back every two passes, four times from 9; back from 26 |
 
 ## Submission's and Vital Throw's ways
 
@@ -454,6 +475,7 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | Sing, Flash Cannon, Swords Dance | The rings, the notes' lean, the swords, the glow | Which note comes first and where the streaks start: random |
 | Agility | The background, its lines | The particles: random; its after-images are the same task's |
 | Foresight, Scary Face, Glare, Mean Look, Lock-On, Bonemerang, by both sides; Taunt and Ingrain by the player, a foe's Dragon Claw and Ingrain | The flat pictures, their places, sizes and light, each on its frame; the user's stretch; the flash | Bonemerang by the player was set side by side at another step; the particles: random. Metronome's hand is checked by its numbers alone (O340) |
+| Megahorn, Peck, Drill Peck, Splash, Growth, DragonBreath | The poses, the charge, the background, the white, all on one frame | The particles: random |
 | Toxic by both sides | The copies over the bubbles, their purple, all on one frame | The bubbles: random |
 | Extrasensory by both sides | The ring, the slant, the growing double, the dark | The slant's rows within two dots |
 | Night Shade | The dark, the looming double and its shrinking, the black target | |

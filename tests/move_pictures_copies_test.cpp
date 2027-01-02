@@ -4,12 +4,14 @@
 #include <array>
 #include <cstdint>
 #include <cstdlib>
+#include <initializer_list>
 #include <memory>
 #include <utility>
 #include <vector>
 
 #include "apps/move_pictures.h"
 #include "apps/move_pictures_motion.h"
+#include "apps/move_pictures_poses.h"
 #include "rom_fixture.h"
 
 using namespace pt;
@@ -169,6 +171,87 @@ void circles() {
 	PT_CHECK(apps::thrownAt(71).target == 16 && apps::thrownAt(72).target == 32 && apps::thrownAt(82).target == 32 && apps::thrownAt(83).target == 28 && apps::thrownAt(90).target == 0);
 }
 
+// The poses, in values read from the game's memory pass by pass.
+void poses() {
+	using apps::Pose;
+	using apps::poseAt;
+	using apps::PoseKind;
+	const auto angles = [](PoseKind kind, std::initializer_list<std::int32_t> passes) {
+		std::vector<std::int32_t> out;
+		for (const std::int32_t pass : passes) {
+			out.push_back(poseAt(kind, pass).angle);
+		}
+		return out;
+	};
+	PT_CHECK(angles(PoseKind::Pecked, {2, 3, 4, 5, 6, 7}) == (std::vector<std::int32_t>{0, 910, 1820, 1820, 910, 0}));
+	PT_CHECK(poseAt(PoseKind::Pecked, 4).about == -40 && poseAt(PoseKind::Pecked, 4).lower == 40 && poseAt(PoseKind::Pecked, 7) == Pose{});
+	PT_CHECK(angles(PoseKind::Drills, {6, 7, 8, 14, 54, 55, 56, 57, 58}) == (std::vector<std::int32_t>{0, 455, 910, 3640, 3640, 2730, 1820, 910, 0}));
+	PT_CHECK(poseAt(PoseKind::Drills, 3).at[0] == -11 && poseAt(PoseKind::Drills, 5).at[0] == -33 && poseAt(PoseKind::Drills, 18).at[0] == -33);
+	PT_CHECK(poseAt(PoseKind::Drills, 19).at[0] == -17 && poseAt(PoseKind::Drills, 20).at[0] == 0);
+
+	std::vector<int> whites, sizes;
+	for (std::int32_t pass = 2; pass < 35; ++pass) {
+		whites.push_back(poseAt(PoseKind::Calls, pass).white);
+		sizes.push_back(static_cast<int>(poseAt(PoseKind::Calls, pass).high));
+	}
+	PT_CHECK(whites == (std::vector<int>{0, 1, 2, 3, 4, 5, 6, 6, 6, 5, 4, 3, 2, 1, 0, 0, 0, 1, 2, 3, 4, 5, 6, 6, 6, 5, 4, 3, 2, 1, 0, 0, 0}));
+	PT_CHECK(sizes[1] == 256 && sizes[2] == 262 && sizes[7] == 293 && sizes[9] == 293 && sizes[10] == 287 && sizes[15] == 256 && sizes[18] == 262);
+
+	for (const std::int32_t from : {0, 22, 44}) {
+		PT_CHECK(poseAt(PoseKind::Splashes, from + 4) == (Pose{.at = {0, 4}, .wide = 266, .high = 245}));
+		PT_CHECK(poseAt(PoseKind::Splashes, from + 10) == (Pose{.at = {0, 21}, .wide = 306, .high = 204}));
+		PT_CHECK(poseAt(PoseKind::Splashes, from + 15) == (Pose{.at = {0, -6}, .wide = 256, .high = 307}));
+		PT_CHECK(poseAt(PoseKind::Splashes, from + 18) == (Pose{.at = {0, -5}, .wide = 256, .high = 296}));
+		PT_CHECK(poseAt(PoseKind::Splashes, from + 22) == Pose{} && poseAt(PoseKind::Splashes, from + 25) == Pose{});
+	}
+	const auto at = [](PoseKind kind, std::int32_t pass) { return poseAt(kind, pass).at; };
+	PT_CHECK(at(PoseKind::Sways, 3) == At{} && at(PoseKind::Sways, 4) == (At{4, 0}) && at(PoseKind::Sways, 18) == (At{-4, 0}) && at(PoseKind::Sways, 20) == At{});
+	PT_CHECK(at(PoseKind::Charges, 2) == (At{10, -1}) && at(PoseKind::Charges, 5) == (At{40, -7}) && at(PoseKind::Charges, 16) == (At{30, -5}) && at(PoseKind::Charges, 19) == At{});
+	PT_CHECK(at(PoseKind::Charged, 4) == (At{10, -4}) && at(PoseKind::Charged, 8) == (At{40, -16}) && at(PoseKind::Charged, 9) == (At{44, -16}));
+	PT_CHECK(at(PoseKind::Charged, 11) == (At{40, -16}) && at(PoseKind::Charged, 26) == (At{30, -12}) && at(PoseKind::Charged, 29) == At{});
+
+	// A foe's goes the other way, and every one ends with nothing left of it.
+	for (const std::int32_t task : {9, 13, 19, 47, 48}) {
+		for (const std::uint8_t user : {std::uint8_t{0}, std::uint8_t{1}}) {
+			MovePictures p = started({{45, {task, 0}}, {1, {}}, {4, {}}}, {.attacker = user, .target = static_cast<std::uint8_t>(1 - user)});
+			std::int32_t side = 0;
+			while (!p.ended()) {
+				pass(p);
+				side = side == 0 ? p.moved(user)[0] : side;
+			}
+			PT_CHECK(task == 13 || task == 19 ? side == 0 : (side > 0) == ((task == 9) == (user == 1)));
+			for (const std::size_t b : {0u, 1u}) {
+				PT_CHECK(p.moved(b) == At{} && p.stretched(b) == (std::pair{256u, 256u}) && p.turned(b) == apps::MoveTurn{} && p.tint(b).strength == 0);
+				PT_CHECK(!p.stretchedAboutMiddle(b));
+			}
+		}
+	}
+}
+
+// 32's double of the user, and the target's after it: sizes and places of the game's objects.
+void memento() {
+	using apps::DoubleKind;
+	const auto one = [](DoubleKind kind, std::int32_t pass) { return apps::doublesAt(kind, 1, pass).doubles.at(0); };
+	PT_CHECK(one(DoubleKind::Leaves, 2).own == 16 && one(DoubleKind::Leaves, 10).own == 8 && one(DoubleKind::Leaves, 10).under == 8 && one(DoubleKind::Leaves, 12).high == 256);
+	PT_CHECK(one(DoubleKind::Leaves, 13).high == 288 && one(DoubleKind::Leaves, 20).high == 512 && one(DoubleKind::Leaves, 19).wide == 256);
+	PT_CHECK(one(DoubleKind::Leaves, 20).wide == 198 && one(DoubleKind::Leaves, 21).wide == 140 && one(DoubleKind::Leaves, 22).wide == 82 && one(DoubleKind::Leaves, 23).wide == 25);
+	PT_CHECK(apps::doublesAt(DoubleKind::Leaves, 1, 24).doubles.empty());
+	PT_CHECK(one(DoubleKind::Lands, 0).at == (At{0, -96}) && one(DoubleKind::Lands, 7).at == (At{0, -40}) && one(DoubleKind::Lands, 7).wide == 51 && one(DoubleKind::Lands, 7).high == 512);
+	PT_CHECK(one(DoubleKind::Lands, 8).wide == 76 && one(DoubleKind::Lands, 8).high == 480 && one(DoubleKind::Lands, 15).wide == 256 && one(DoubleKind::Lands, 15).at == At{});
+	PT_CHECK(one(DoubleKind::Lands, 16).own == 7 && one(DoubleKind::Lands, 16).under == 9 && one(DoubleKind::Lands, 23).own == 0);
+
+	MovePictures p = started({{82, {2, 1, 2}}, {82, {3, 1, 3}}, {45, {32, 0}}, {1, {}}, {83, {1}}, {4, {}}}, {.attacker = 1, .target = 0});
+	std::vector<int> whose;
+	while (!p.ended()) {
+		pass(p);
+		const int now = p.doubles().empty() ? -1 : p.doubles()[0].battler;
+		if (whose.empty() || whose.back() != now) {
+			whose.push_back(now);
+		}
+	}
+	PT_CHECK(whose == (std::vector<int>{1, -1, 0, -1}) || whose == (std::vector<int>{-1, 1, -1, 0, -1}));
+}
+
 // 17 changes how fast a background of the move's own scrolls.
 void speeds() {
 	constexpr std::int32_t kScrolls = 0x20001;
@@ -191,6 +274,7 @@ void speeds() {
 void notWhole() {
 	for (const Step &wrong :
 		 {Step{81, {0, 0}}, Step{82, {2, 1, 1}}, Step{83, {1}}, Step{31, {1, 0}}, Step{32, {0}}, Step{17, {2, 1}}, Step{17, {1, 5000}}, Step{17, {1}},
+		  Step{82, {2, 1, 2}}, Step{82, {3, 1, 3}}, Step{45, {4, 6, 65535, 68265, 10, 1, 0, 64}}, Step{45, {4, 3, 65535, 63714, 3}},
 		  Step{45, {75, 5, 0, 30, 3, 0}}, Step{45, {75, 5, 2, 30, 3, 0, 0}}, Step{45, {75, 5, 0, 30, 3, 0, 4}}, Step{45, {74, 1, 2}}, Step{45, {74, 1}},
 		  Step{45, {63, 6, 2, 0, 1, 0, 10, 31764}}, Step{45, {63, 6, 8, 0, 1, 0, 17, 31764}}, Step{45, {63, 6, 8, 0, 1, -1, 10, 31764}},
 		  Step{45, {35, 8, 0, 8, 10, 20, 10, 1, 0x90009, 0}}, Step{45, {10, 3, 0, 10, 2}}, Step{45, {10, 3, 7, 0, 2}}, Step{45, {10, 3, 2000, 10, 2}}}) {
@@ -206,6 +290,8 @@ int main() {
 	slants();
 	sizes();
 	circles();
+	poses();
+	memento();
 	speeds();
 	notWhole();
 	return test::finish("move_pictures_copies_test");

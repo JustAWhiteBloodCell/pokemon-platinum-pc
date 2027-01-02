@@ -37,6 +37,20 @@ struct KindStart {
 };
 constexpr std::array<KindStart, 10> kKindStarts{
 	{{6, 1}, {8, 11}, {10, 2}, {14, 3}, {16, 4}, {18, 5}, {20, 6}, {22, 7}, {24, 8}, {26, 9}}};
+// And some that are one point whoever uses the move, or one by the first Pokémon's side.
+struct FixedStart {
+	std::int32_t start;
+	std::array<Vector, 2> places;
+};
+constexpr std::array<FixedStart, 5> kFixedStarts{{{28, {{{11488, 0, 0}, {11488, 0, 0}}}},
+												  {30, {{{-11020, -3488, 0}, {10880, 7656, 0}}}},
+												  {31, {{{-5760, -4352, 0}, {9488, -1984, 0}}}},
+												  {32, {{{-4608, -4480, 0}, {7624, 2248, 0}}}},
+												  {33, {{{-5000, -6000, 0}, {-5000, -6000, 0}}}}}};
+const FixedStart *fixedStart(std::int32_t start) {
+	const auto found = std::ranges::find(kFixedStarts, start, &FixedStart::start);
+	return found != kFixedStarts.end() ? &*found : nullptr;
+}
 const KindStart *kindStart(std::int32_t start) {
 	const auto found = std::ranges::find_if(kKindStarts, [&](const KindStart &k) { return start - k.start == 0 || start - k.start == 1; });
 	return found != kKindStarts.end() ? &*found : nullptr;
@@ -149,7 +163,7 @@ bool knownEmitter(std::span<const Step> script, std::size_t at) {
 	}
 	const std::int32_t start = (*block)[3];
 	if (start > kToPlus || start < kStartOfFile) {
-		return start == kAtFromToo || kindStart(start) != nullptr;
+		return start == kAtFromToo || kindStart(start) != nullptr || fixedStart(start) != nullptr;
 	}
 	if (start < kAtOffset) {
 		return true;
@@ -194,6 +208,9 @@ void MovePictures::startEmitter(std::size_t at) {
 			place = placeOf(from);
 		} else if (start == kAtTo || start == kToPlus) {
 			place = placeOf(to);
+		}
+		if (const FixedStart *fixed = fixedStart(start)) {
+			place = fixed->places[foes(from) ? 1 : 0];
 		}
 		if (const KindStart *kind = kindStart(start)) {
 			const std::uint8_t there = start == kind->start ? from : to;

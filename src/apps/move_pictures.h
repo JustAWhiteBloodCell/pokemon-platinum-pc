@@ -13,6 +13,7 @@
 
 #include "apps/move_pictures_background.h"
 #include "apps/move_pictures_copies.h"
+#include "apps/move_pictures_poses.h"
 #include "apps/move_pictures_doubles.h"
 #include "apps/move_pictures_flat.h"
 #include "apps/move_pictures_motion.h"
@@ -102,7 +103,7 @@ public:
 		return {wide, battler == use_.attacker ? high * flat_.userHeight() / kFullStretch : high};
 	}
 	// Whether its picture's middle stays where it is, and not its feet.
-	[[nodiscard]] bool stretchedAboutMiddle(std::size_t battler) const { return battler == use_.attacker && flat_.userHeight() != kFullStretch; }
+	[[nodiscard]] bool stretchedAboutMiddle(std::size_t battler) const { return aboutMiddle_[battler] || (battler == use_.attacker && flat_.userHeight() != kFullStretch); }
 	[[nodiscard]] MoveTint tint(std::size_t battler) const { return tints_[battler]; }
 	// Whether the script has it hidden or shown; none: it has not touched that.
 	[[nodiscard]] std::optional<bool> hidden(std::size_t battler) const {
@@ -197,6 +198,11 @@ private:
 		std::size_t battler = 0;
 		std::int32_t done = 0;
 	};
+	struct Posing {
+		PoseKind kind = PoseKind::Pecked;
+		std::size_t battler = 0;
+		std::int32_t done = 0;
+	};
 	struct Throwing {  // task 30
 		std::int32_t done = 0;
 	};
@@ -207,7 +213,7 @@ private:
 	struct Wave {};			// its too
 	struct Shining {};		// shinePass_ counts it
 	using Task = std::variant<Shake, Slide, Stretch, Fade, Tilting, Flailing, Growing, Shutting, Startled, Blinking,
-							  Quaking, Ringing, Circling, Darkening, Throwing, Travel, GroundShake, Wave, Shining>;
+							  Quaking, Ringing, Circling, Darkening, Posing, Throwing, Travel, GroundShake, Wave, Shining>;
 
 	void tick();
 	void run();  // the script's commands up to the next wait
@@ -215,6 +221,7 @@ private:
 	void startSound(const formats::move_animation::Step &step);
 	[[nodiscard]] bool tasksBusy() const { return !tasks_.empty() || doubles_.busy() || copies_.busy() || flat_.busy(); }
 	[[nodiscard]] std::int32_t scrollsBack() const;	 // -1 for a foe's background that turns its way
+	void pose(PoseKind kind, std::uint8_t battler) { tasks_.push_back(Posing{.kind = kind, .battler = battler % kBattlers}); }
 	void startTask(std::span<const std::int32_t> operands);
 	void showBackground(std::span<const std::int32_t> operands);
 	void startEmitter(std::size_t at);
@@ -232,6 +239,7 @@ private:
 	bool pass(Ringing &task);
 	bool pass(Circling &task);
 	bool pass(Darkening &task);
+	bool pass(Posing &task);
 	bool pass(Throwing &task);
 	static bool pass(Travel &task) { return --task.passes < 0; }
 	bool pass(GroundShake &) const { return !background_.shakes(); }
@@ -282,6 +290,7 @@ private:
 		own.fill({kFullStretch, kFullStretch});
 		return own;
 	}();
+	std::array<bool, kBattlers> aboutMiddle_{};	 // that is stretched so
 	std::array<MoveTint, kBattlers> tints_{};
 	MoveTint backdrop_{};
 	std::array<std::int32_t, kWords> words_{};

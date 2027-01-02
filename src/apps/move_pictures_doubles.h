@@ -26,7 +26,7 @@ struct PokemonDouble {
 	bool operator==(const PokemonDouble &) const = default;
 };
 
-enum class DoubleKind : std::uint8_t { AfterImages, FadesAway, Swells, Spreads, GrowsByHalf, GrowsByFifth, Looms };
+enum class DoubleKind : std::uint8_t { AfterImages, FadesAway, Swells, Spreads, GrowsByHalf, GrowsByFifth, Looms, Leaves, Lands };
 
 struct DoublesShown {
 	std::array<std::int32_t, 2> moved{};  // the Pokémon itself
@@ -40,17 +40,18 @@ struct DoublesShown {
 // One at a time, as the game's moves have them.
 class DoublePlay {
 public:
-	void start(DoubleKind kind, std::uint8_t battler);
+	// Of one that leaves, `to` is the battler another lands on after it.
+	void start(DoubleKind kind, std::uint8_t battler, std::uint8_t to = 0);
 	void tint(MoveTint tint) { tint_ = tint; }	// of the doubles started last
 	void pass();
-	[[nodiscard]] bool busy() const { return pass_ < passes_; }	 // the script waits for it
+	[[nodiscard]] bool busy() const { return pass_ < passes_ || kind_ == DoubleKind::Leaves; }	 // the script waits for it
 	[[nodiscard]] std::vector<PokemonDouble> doubles() const;
 	[[nodiscard]] std::array<std::int32_t, 2> moved(std::size_t battler) const;
 	[[nodiscard]] bool hides(std::size_t battler) const { return now_.hidden && battler == battler_; }
 
 private:
 	DoubleKind kind_ = DoubleKind::AfterImages;
-	std::uint8_t battler_ = 0;
+	std::uint8_t battler_ = 0, to_ = 0;
 	std::int32_t pass_ = 0, passes_ = 0;
 	DoublesShown now_;
 	MoveTint tint_{};

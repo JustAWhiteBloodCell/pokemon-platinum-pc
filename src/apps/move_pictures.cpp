@@ -30,8 +30,8 @@ constexpr std::array<std::uint32_t, 22> kPlayed{kTurnSpeed, kSetWord, kClearWord
 												kParticleWait, kLoad, kFree, kDepth, kCry, kCryWait, kShowFlat, kFreeFlat};
 
 enum TaskKind : std::int32_t {
-	kSpreads = 7, kAfterImages = 8, kCircle = 10, kSwells = 11, kLooms = 17, kDarken = 18, kFadesAway = 23, kQuake = 24, kTilt = 25, kFlail = 27, kGrowUser = 31, kBackground = 33,
-	kThrow = 30, kTint = 34, kGrowDouble = 35, kShake = 36, kSlant = 37, kHide = 40, kShut = 41, kStretch = 42, kStartle = 43, kBlink = 50, kPush = 52, kSlide = 57, kRing = 60,
+	kPeck = 4, kSpreads = 7, kAfterImages = 8, kDrill = 9, kCircle = 10, kSwells = 11, kCall = 13, kLooms = 17, kDarken = 18, kSplash = 19, kFadesAway = 23, kQuake = 24, kTilt = 25, kFlail = 27, kGrowUser = 31, kMemento = 32, kBackground = 33,
+	kThrow = 30, kTint = 34, kGrowDouble = 35, kShake = 36, kSlant = 37, kHide = 40, kShut = 41, kStretch = 42, kStartle = 43, kSway = 47, kCharge = 48, kBlink = 50, kPush = 52, kSlide = 57, kMimic = 58, kRing = 60,
 	kTintCopy = 63, kLine = 65, kArc = 66, kShakeGround = 68, kWave = 76, kGrey = 74, kCopy = 75, kShine = 83, kOpening = 78,
 };
 // How many words each has at least, and which of them are calculated with.
@@ -46,7 +46,15 @@ constexpr std::array<std::size_t, 1> kWaveNumbers{2};
 constexpr std::array<std::size_t, 3> kShortTintNumbers{3, 4, 6};	 // without a hold
 constexpr std::array<std::size_t, 4> kTintNumbers{3, 4, 6, 7}, kShakeNumbers{2, 3, 4, 5}, kPathNumbers{3, 4, 6, 7};
 // The first of a kind that is no longer than the command is taken.
-constexpr std::array<KnownTask, 35> kTasks{{{kQuake, 2, {}},
+constexpr std::array<KnownTask, 43> kTasks{{{kQuake, 2, {}},
+										   {kPeck, 5, {}},
+										   {kDrill, 2, {}},
+										   {kCall, 2, {}},
+										   {kSplash, 2, {}},
+										   {kMemento, 2, {}},
+										   {kSway, 2, {}},
+										   {kCharge, 2, {}},
+										   {kMimic, 2, {}},
 										   {kCircle, 5, {}},
 										   {kLooms, 2, {}},
 										   {kDarken, 2, {}},
@@ -118,8 +126,11 @@ bool knownDouble(std::span<const Step> script, const Step &step) {
 	if (step.command == kShowDouble && (o == Words{0, 0} || o == Words{1, 0})) {
 		return hasTask(script, kCopy);
 	}
-	if ((step.command == kMakeDouble && o == Words{2, 1, 1}) || (step.command == kFreeDouble && o == Words{1})) {
+	if ((step.command == kMakeDouble && o == Words{2, 1, 1}) || (step.command == kFreeDouble && o == Words{1} && hasTask(script, kLooms))) {
 		return hasTask(script, kLooms);
+	}
+	if ((step.command == kMakeDouble && (o == Words{2, 1, 2} || o == Words{3, 1, 3})) || (step.command == kFreeDouble && o == Words{1})) {
+		return hasTask(script, kMemento);
 	}
 	return step.command == kShowDouble	 ? o == std::vector<std::int32_t>{4, 0}
 		   : step.command == kMakeDouble ? o.size() == 3 && (o[0] == 2 || o[0] == 3) && o[1] == 0 && o[2] == 4
@@ -195,6 +206,14 @@ bool knownWords(std::span<const std::int32_t> o) {
 	}
 	// A copy's (8, the target) goes from one strength to another; 2 is a 35's double, which has one.
 	case kTintCopy: return o[3] == 0 && o[4] == 1 && light(o[5]) && light(o[6]) && (o[2] == 8 || (o[2] == 2 && o[5] == o[6]));
+	case kDrill:
+	case kCall:
+	case kSplash:
+	case kMemento:
+	case kSway:
+	case kCharge:
+	case kMimic: return o.size() == 2;
+	case kPeck: return std::ranges::equal(o, std::array<std::int32_t, 5>{kPeck, 3, 65535, 63714, 2});	// 130's is another
 	case kGrey: return o[2] == 0 || o[2] == 1;
 	case kCopy: return o.size() == 7 && (o[2] == 0 || o[2] == 1) && o[6] >= 0 && o[6] <= 3;
 	case kBlink: return o[2] >= 1 && o[2] <= kMostNumber && o[3] == 0;
@@ -499,6 +518,16 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 		break;
 	}
 	case kCircle: tasks_.push_back(Circling{.who = who(4), .turns = o[2], .passes = o[3]}); break;
+	case kPeck: pose(PoseKind::Pecked, use_.target); break;
+	case kDrill: pose(PoseKind::Drills, use_.attacker); break;
+	case kCall: pose(PoseKind::Calls, use_.attacker); break;
+	case kSplash: pose(PoseKind::Splashes, use_.attacker); break;
+	case kSway: pose(PoseKind::Sways, use_.attacker); break;
+	case kCharge:
+		pose(PoseKind::Charges, use_.attacker);
+		pose(PoseKind::Charged, use_.target);
+		break;
+	case kMemento: doubles_.start(DoubleKind::Leaves, use_.attacker, use_.target); break;
 	case kLooms: doubles_.start(DoubleKind::Looms, use_.attacker); break;
 	case kDarken: tasks_.push_back(Darkening{.battler = use_.target % kBattlers}); break;
 	case kThrow: tasks_.push_back(Throwing{}); break;
@@ -551,7 +580,7 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 		break;
 	case kLine:
 	case kArc: startPath(o); break;
-	default: break;	 // the opening: nothing to see
+	default: break;	 // the opening and Mimic's copy: nothing to see
 	}
 }
 
