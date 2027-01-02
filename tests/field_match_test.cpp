@@ -28,8 +28,8 @@ namespace {
 constexpr std::uint32_t kHeldZ = 0xFFFF;     // the record's tile while the game loads a map
 constexpr std::uint32_t kDarkAfter = 20;    // the tile goes at most this long after a warp's change of zone
 constexpr std::uint32_t kUpdateBefore = 4;  // frames from the people's first update after a load to the tile's return
-// The frame up to which this record's generators are the same: the way north out of Twinleaf Town (O288).
-constexpr std::uint32_t kSameUpTo = 9023;
+// The frame up to which this record is the same: the end of Route 201's long scene (O289).
+constexpr std::uint32_t kSameUpTo = 19920;
 constexpr std::uint16_t kFriendshipCount = 0x404A;  // wild::State::friendshipSteps in the engine
 
 using Name = std::array<std::uint16_t, 8>;

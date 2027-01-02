@@ -293,10 +293,47 @@ void walksOutOfDoor(const rom::Image &image, const apps::PlayOptions &base) {
 	nextStepCounts(g, {.dz = 1});
 }
 
+// A step of the pad over a border, both ways: the zone changes on its second frame and the field then stands still
+// (field-movement.md, A step over a border; tools/harness/field_border.py).
+static void borderStepped(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kRoute = 342, kTown = 411, kStep = 16, kStandstill = 3;
+	constexpr std::int32_t kX = 112, kBorder = 864;  // the town's first row
+	for (const bool north : {true, false}) {
+		apps::PlayOptions options = base;
+		options.zone = north ? kTown : kRoute;
+		options.at = std::array<std::int32_t, 2>{kX, north ? kBorder : kBorder - 1};
+		const auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		if (!game) {
+			continue;
+		}
+		apps::Game &g = **game;
+		const sim::FieldState &s = g.state();
+		const sim::FieldInput on{.dz = static_cast<std::int8_t>(north ? -1 : 1)};
+		const std::int32_t from = s.z;
+		for (int k = 0; k < 40 && s.motion != sim::Motion::Walk; ++k) {
+			PT_CHECK(g.step(on).has_value());
+		}
+		PT_CHECK(s.frame == 0 && s.zone == options.zone);
+		PT_CHECK(g.step(on).has_value());
+		PT_CHECK(s.zone == (north ? kRoute : kTown) && s.z == from && s.frame == 1 && s.standstill == kStandstill);
+		const sim::FieldState entered = s;
+		int frames = 2;  // the step's two so far
+		for (int k = 0; k < kStandstill; ++k, ++frames) {
+			PT_CHECK(g.step({}).has_value() && s.frame == entered.frame && s.people == entered.people);
+		}
+		for (; frames < 40 && s.z == from; ++frames) {
+			PT_CHECK(g.step({}).has_value());
+		}
+		PT_CHECK(frames == kStep + kStandstill && s.motion == sim::Motion::Stand && s.zone != options.zone);
+	}
+}
+
 // The player walks from Route 201 into Twinleaf Town while a person walks too, by a script's lists and by the pad
 // (field-movement.md, A script's walk over a border; tools/harness/script_border.py).
 void borderWalked(const rom::Image &image, const apps::PlayOptions &base) {
 	constexpr std::uint16_t kRoute = 342, kTown = 411, kPlayer = 255, kDown = 13, kLeft = 14, kSteps = 12, kPlayerSteps = 6;
+	borderStepped(image, base);
 	constexpr std::uint16_t kBoth = 3, kRouteOnly = 2, kTownOnly = 4, kTownFlag = 372;
 	constexpr std::int32_t kX = 111, kZ = 861, kBorder = 864;
 	struct Case {

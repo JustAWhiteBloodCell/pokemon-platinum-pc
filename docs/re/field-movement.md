@@ -1428,7 +1428,7 @@ In the engine:
   waits on section 14's records, which play now gives from the save.
 - The rows wait while a warp passes (`!sim::passing(state)` in `Game::runScripts`, `src/apps/play_step.cpp`). The
   door's walk is modelled ([Out of a door](#out-of-a-door)).
-- Not made: the frames a border crossing adds to the step (O32), and the dark screen of a load that play does not
+- Not made: the dark screen of a load that play does not
   model ([Fades of a warp](#fades-of-a-warp), O25).
 
 ## A script's walk over a border
@@ -1459,7 +1459,28 @@ Surf, Rock Climb, Waterfall, or a person named by a variable. The place name sho
 
 In the engine: `Game::crossBorder` for a step a script makes, `sim::FieldWorld::enter` for the people, on a step from the
 pad too. The zone, the clear and the people change in one frame. The list of a person who goes ends at once, and no one
-takes it over. A step from the pad changes the zone at its end (O288).
+takes it over. Whether a script's walk makes the game stand still as the pad's step does was not measured; ours does not.
+
+## A step over a border
+
+`confirmed` by `tools/harness/field_border.py`: the player steps between Twinleaf Town (411) and Route 201 (342) with the
+pad. Frames count from the zone's change. On foot both ways, running and riding north, and with the pad let go at the
+change, the frames are the same:
+
+| Frame | What changes |
+|---|---|
+| -1 | the step begins; the old zone's people have their last update, draws too |
+| 0 | the zone's number and the player's location, which is the tile over the border |
+| 1 | variables 0x4000-0x401F are cleared and the type 2 level script runs |
+| 2 | the new zone's people are up, and those whose kind draws as it is placed have drawn |
+| 4 | the player moves on; frames 1 to 3 moved nothing, so the step takes 19 frames on foot, not 16 |
+| 5 | the new people's first update, with the first waits of those who wander |
+
+The 3 frames are 2 where the new zone has no entry script ([Level scripts](#level-scripts)). They look like the time the
+game needs for the work (`guess`): the Great Marsh's tram crosses two borders and loses none of them.
+
+In the engine: `Game::frame` calls `Game::crossBorder` on the step's second frame, and `FieldState::standstill` holds the
+whole field for the frames after it. A ledge, ice and a slope over a border go the same way; they were not measured.
 
 ## Listed people
 

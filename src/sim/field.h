@@ -425,8 +425,8 @@ struct FieldState {
 	std::optional<std::uint16_t> holeScript{};
 	// The lift of 603 and 604 under the player, as the script set it up and rode it (field-movement.md, Lifts).
 	std::optional<LiftRide> lift{};
-	// How the last step entered another zone, until `FieldWorld::place` changes the flags for it (`entered`).
-	Arrival arrived = Arrival::None;
+	Arrival arrived = Arrival::None;  // how the last step entered another zone, until `place` changes the flags for it
+	std::uint8_t standstill = 0;  // frames left in which a border just stepped over holds the whole field
 	// Where Dig leads: the tile a warp from an outdoor zone into another was taken from (field-movement.md, From the
 	// party menu). None until such a warp.
 	std::optional<Location> escape{};

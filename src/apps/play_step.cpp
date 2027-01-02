@@ -28,6 +28,7 @@
 #include "script/sail.h"
 #include "script/tram.h"
 #include "sim/eggs.h"
+#include "sim/field_parts.h"
 #include "sim/map_block.h"
 #include "sim/mart.h"
 #include "sim/medicine.h"
@@ -43,14 +44,13 @@ using rom::Result;
 using namespace parts;
 
 namespace {
-// The tile the player stands on, or the one a script's walk is taking them to.
-std::array<std::int32_t, 2> scriptTile(const sim::FieldState &state) {
-	constexpr std::array<std::array<std::int32_t, 2>, 4> kWays{{{0, -1}, {0, 1}, {-1, 0}, {1, 0}}};  // by sim::Facing
-	// Frame 0 of a list's walk is the end of the tile before.
-	const bool walks = state.motion == sim::Motion::Walk && state.frame > 0 &&
-					   std::ranges::contains(state.scripted, script::kPlayerObject, &sim::Scripted::object);
-	const auto way = walks ? kWays[static_cast<std::size_t>(sim::motionWay(state))] : std::array<std::int32_t, 2>{};
-	return {state.x + way[0], state.z + way[1]};
+// What a pad's step over a border costs the game: the whole field stands still, 1 frame more where the zone has an entry
+// script (field-movement.md, A step over a border).
+constexpr std::uint8_t kBorderFrames = 2, kEntryScriptFrames = 1;
+
+// The player's location as the game keeps it: the tile a step leads to, from the step's second frame.
+std::array<std::int32_t, 2> locationOf(const sim::FieldState &state) {
+	return state.frame > 0 ? sim::field_parts::playerTile(state) : std::array{state.x, state.z};
 }
 }  // namespace
 
@@ -59,6 +59,11 @@ std::array<std::int32_t, 2> scriptTile(const sim::FieldState &state) {
 rom::Result<void> Game::frame(const sim::FieldInput &input, bool confirm, bool held, Starts starts) {
 	if (!field_) {
 		return std::unexpected(Error{"no rules loaded"});
+	}
+	if (state_.standstill > 0) {
+		--state_.standstill;
+		heard_ = {};
+		return {};
 	}
 	const sim::FieldInput before = std::exchange(held_, input);
 	if (scripts_.legend) {
@@ -152,6 +157,19 @@ rom::Result<void> Game::frame(const sim::FieldInput &input, bool confirm, bool h
 	}
 	if (auto entered = enterFrom(state, *next, scripts); !entered) {
 		return entered;
+	}
+	// Or as a step of the pad over the border begins.
+	if (!*torn && !battling && next->zone == state.zone) {
+		if (auto crossed = crossBorder(*next, scripts, {next->x, next->z}); !crossed) {
+			return crossed;
+		}
+		if (next->zone != state.zone) {
+			const auto entry = world_->levelScript(next->zone, sim::LevelKind::Entry, scripts);
+			if (!entry) {
+				return std::unexpected(entry.error());
+			}
+			next->standstill = static_cast<std::uint8_t>(kBorderFrames + (*entry ? kEntryScriptFrames : 0));
+		}
 	}
 	// A filled hole's zone script (boulder-holes.md), with flag 0x9AD once all three holes are filled.
 	if (const auto hole = std::exchange(next->holeScript, std::nullopt)) {
@@ -458,7 +476,7 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 	if (auto asked = script::interview::step(scripts, told); !asked) {
 		refuse("command 165: " + asked.error().message);
 	}
-	const auto tileBefore = scriptTile(state);
+	const auto tileBefore = locationOf(state);
 	world_->follow(state, scripts);
 	const std::uint16_t zoneBefore = state.zone;
 	if (scripts.warpTo) {
@@ -730,7 +748,7 @@ rom::Result<void> Game::enterFrom(const sim::FieldState &state, sim::FieldState 
 
 rom::Result<void> Game::crossBorder(sim::FieldState &state, script::ScriptState &scripts,
 									 std::array<std::int32_t, 2> from) const {
-	const auto to = scriptTile(state);
+	const auto to = locationOf(state);
 	if (to == from) {
 		return {};
 	}

@@ -350,19 +350,16 @@ and what they did (24,256 frames, about 4 min); `tests/field_match_test.cpp` giv
   and nobody moves between. So the cut hides time and nothing else. Steps that end in a load or a warp's fade are left
   out of the comparison.
 
-2026-12-25, one state of the generator:
+2027-01-02, one state of the generator:
 
 | Compared | The same to | Then |
 |---|---|---|
-| Generator | frame 9023, the way north out of Twinleaf Town, 36 steps of the walk | The zone changes as the step over the border begins in the game, at its end in ours (O288) |
-| Flags, variables, money, party | frame 19,772, in Route 201's long scene | Our scene ends about 190 frames sooner: at five places ours takes an A press that the game does not take yet, each worth a round of the walk's 36-frame taps; between them the script's commands come within 3 frames of the game's (O289) |
-| Place | frame 19,772 | The same scene |
+| Generator, place, flags, variables, money, party | frame 19,920, at the end of Route 201's long scene | Our scene ends about 190 frames sooner: at five places ours takes an A press that the game does not take yet, each worth a round of the walk's 36-frame taps (O289) |
 
-To frame 9023 it is a match. After that the flags and the rest agree only because nothing on that stretch depends on a
-draw: it is no match past there. The people's draws are the only ones on the way; no wild Pokémon is met and no battle
-is fought before the end. Found by it and corrected: a message's last wait, B at a page's end (re/talking.md, The
-message's keys), a wandering person's first wait, the walked steps' variable and the step out of a door
-(re/field-movement.md, People who move by themselves; Friendship by walking).
+To there it is a match, the people's draws on both sides of a border too. No wild Pokémon is met and no battle is fought
+before the end. Found by it and corrected: a message's last wait, B at a page's end (re/talking.md, The message's keys),
+a wandering person's first wait, the walked steps' variable, the step out of a door and the step over a border
+(re/field-movement.md).
 
 `pt_play --new-game --state FILE --picture OUT.ppm` draws a state that `--keep` left.
 
