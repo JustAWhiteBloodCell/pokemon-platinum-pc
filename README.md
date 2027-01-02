@@ -14,8 +14,9 @@ Last updated 2027-01-01.
 [story walk](docs/design/story-walk.md) has played the story without help from a new game to the Hall of Fame, on 5 of
 5 seeds, through 63 of the 124; a lost battle is tried again after training. It was played in pieces: each of the five
 stopped two to five times, the walk or its list was repaired, and it went on from there. In one run from a new game
-with no repair 0 of 5 got there; all five stopped after 39 places, by faults of the walk. On all five a battle rule was
-replaced by a simpler one, most often for a move at a Pokémon behind a substitute; play has all of those rules now.
+with no repair 0 of 5 got there; all five stopped after 39 places, three by a fault of play, now mended, and two by one
+of the walk's list. On all five a battle rule was replaced by a simpler one, most often for a move at a Pokémon behind
+a substitute; play has all of those rules now.
 
 **Known problems, being fixed.** Where something is not made yet, play drops it, says so and goes on.
 

@@ -73,11 +73,11 @@ below.
 
 **All five from a new game on one program, with no repair: 0 of 5.** 2027-01-01, on 267819c8 with its list. Each seed
 met the first 64 goals, to the end of Team Galactic's visit at Valor Lakefront, and entered 39 places; each stopped at
-the next goal, on the way to Hearthome City. Seeds 1, 3 and 5 stopped in Pastoria City's mart: the clerk's script ended
-on the frame of the walk's next A, which began it again, without end. Seeds 2 and 4 came weak to Route 213's east side
-and knew no way to their nurse, who is behind the hotel. Both are faults of the walk and its list, not of the engine.
-Play passed over three rules, one each on seeds 2, 3 and 4: a faint from Bide in a double battle, Skull Bash called by
-Metronome, and Beat Up in a double battle.
+the next goal, on the way to Hearthome City. Seeds 1, 3 and 5 stopped in Pastoria City's mart: they had read a
+signboard, and play took the closed board for one on the screen, so the clerk's message stayed after the mart. Seeds 2
+and 4 came weak to Route 213's east side and knew no way to their nurse, who is behind the hotel. The second is the
+list's fault; the first is play's, mended in dbaa8987. Play passed over three rules, one each on seeds 2, 3 and 4: a
+faint from Bide in a double battle, Skull Bash called by Metronome, and Beat Up in a double battle.
 
 The parts, each seed's own:
 
