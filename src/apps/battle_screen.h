@@ -167,7 +167,7 @@ enum class BattleMenu : std::uint8_t { None, Commands, Moves, Members, Pockets, 
 struct FighterLooks {
 	std::array<std::uint8_t, 4> moveTypes{};
 	std::array<std::uint8_t, 4> maxPp{};
-	std::array<bool, 4> sendsBack{};  // Baton Pass or U-turn: the members open to pick who comes in
+	std::array<bool, 4> sendsBack{};  // Baton Pass, U-turn or Healing Wish: the members open to pick who comes in
 	std::optional<bool> female;
 	std::optional<formats::ExperienceTable> growth;
 	bool traded = false;  // its original trainer is not the player: the boosted experience line

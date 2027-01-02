@@ -96,7 +96,7 @@ FighterLooks fighterLooks(const Battler &battler, const sim::battle::Data &data,
 			looks.maxPp[k] = sim::battle::mostPp(data.moves[move].pp, battler.ppUps[k]);
 			const auto effect = static_cast<sim::battle::Effect>(data.moves[move].effect);
 			using sim::battle::Effect;
-			looks.sendsBack[k] = effect == Effect::BatonPass || effect == Effect::UTurn;
+			looks.sendsBack[k] = effect == Effect::BatonPass || effect == Effect::UTurn || effect == Effect::HealingWish;
 		}
 	}
 	looks.female = isFemale(battler, data);
@@ -250,7 +250,7 @@ sim::wild::Choice usedOn(BattleScreen &screen, std::uint8_t slot) {
 			.item = std::exchange(screen.itemUse, std::nullopt)->item};
 }
 
-// The move under the cursor is chosen. Baton Pass or U-turn with a member able to come in: the members open to pick it first
+// The move under the cursor is chosen. Baton Pass, U-turn or Healing Wish with a member able to come in: the members open to pick it first
 // (battle-moves.md, U-turn: the game asks after the hit; the pick makes no draw).
 std::optional<sim::wild::Choice> moveTaken(BattleScreen &screen) {
 	const auto benched = [&](std::size_t k) { return k != screen.fighting && screen.party[k].hp > 0; };

@@ -241,11 +241,13 @@ void batonPassPicks() {
 	}
 	const apps::FighterLooks looks = apps::fighterLooks(passer, d, false);
 	PT_CHECK(looks.sendsBack[3] && !looks.sendsBack[0]);
-	// U-turn too (battle-moves.md, U-turn).
-	if (d.moves.size() > 1) {
-		d.moves[1].effect = static_cast<std::uint16_t>(sim::battle::Effect::UTurn);
+	// U-turn and Healing Wish too (battle-moves.md, U-turn; battle-moves-4.md, Healing Wish).
+	for (const auto effect : {sim::battle::Effect::UTurn, sim::battle::Effect::HealingWish}) {
+		if (d.moves.size() > 1) {
+			d.moves[1].effect = static_cast<std::uint16_t>(effect);
+		}
+		PT_CHECK(apps::fighterLooks(passer, d, false).sendsBack[3]);
 	}
-	PT_CHECK(apps::fighterLooks(passer, d, false).sendsBack[3]);
 }
 
 // The members' menu, a switch's beats and the fighter drawn after it; and the menu that stays after a faint.
