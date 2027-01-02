@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -46,7 +47,8 @@ struct StagePicture {
 struct BattleStage {
 	std::int32_t slide = 0;  // dots the platforms and the foe have to go: the foe's side to the right, the player's left
 	std::int32_t drift = 0;  // dots the background is right of its place
-	std::int32_t ground = 0;  // and, besides, the background and the platforms, as an earthquake shakes them
+	// And, besides, the background and the platforms, as an earthquake shakes them; no rows of it come in at an edge.
+	std::int32_t ground = 0, groundDown = 0;
 	std::uint8_t white = 0;  // how white the background and the platforms are
 	std::uint8_t box = kMixParts;  // the message box's brightness, up from black
 	// By battler, two in a single battle and four in a double one.
@@ -54,6 +56,9 @@ struct BattleStage {
 	std::array<std::optional<std::int32_t>, 4> hpBoxes{0, 0, 0, 0};  // dots each is outside its place; none: not there
 	std::vector<StagePicture> pictures;
 	Tint backdrop{};  // over the background and the platforms, as a move's animation has it
+	// A move's own background in the place of the battle's and its platforms, round at its edges; may be none.
+	std::shared_ptr<const formats::Image> instead{};
+	std::array<std::int32_t, 2> insteadAt{};  // its dot at the screen's top left
 	// Draws on a layer over the picture and under the HP boxes, where the Pokémon and their shadows are solid and all else is empty; may be none.
 	std::function<void(formats::Image &)> over;
 };

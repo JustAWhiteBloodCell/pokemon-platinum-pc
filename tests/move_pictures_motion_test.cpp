@@ -253,6 +253,113 @@ void movedMiddle() {
 	PT_CHECK(std::abs(turned[0] - 124) < 0.6 && std::abs(turned[1] - 96) < 0.6);
 }
 
+// The places of 37's user, seen in the game, either side's; 80's turn takes ten passes. And 68's shakes.
+void ringsAndShakes() {
+	constexpr std::array<std::array<std::int32_t, 2>, 12> kSeen{{{7, 4}, {13, 5}, {16, 7}, {13, 9}, {8, 11}, {0, 12}, {-8, 11},
+																 {-14, 10}, {-16, 8}, {-14, 6}, {-9, 4}, {-1, 4}}};
+	for (const std::uint8_t user : {std::uint8_t{0}, std::uint8_t{1}}) {
+		MovePictures p({{45, {60, 3, 2, 1, 12}}, {1, {}}, {4, {}}}, {}, {.attacker = user, .target = static_cast<std::uint8_t>(1 - user)});
+		for (int frame = 0; frame < 5; ++frame) {
+			p.frame();	 // two passes with nothing to see
+		}
+		for (const auto &seen : kSeen) {
+			PT_CHECK(p.moved(user) == (std::array{0, 0}) || seen != kSeen[0]);
+			p.frame();
+			p.frame();
+			PT_CHECK(p.moved(user) == seen);
+		}
+		p.frame();
+		p.frame();
+		PT_CHECK(p.moved(user) == (std::array{0, 0}) && p.ended());	 // it had let the script go a pass before
+	}
+	PT_CHECK(apps::ringAt(1, 10) == (std::array{9, 4}) && apps::ringAt(6, 10) == (std::array{-10, 11}));
+
+	MovePictures p({{45, {68, 5, 8, 5, 0, 2, 0}}, {1, {}}, {4, {}}}, {}, {});
+	p.frame();
+	p.frame();
+	p.frame();
+	for (int pass = 0; pass < 8; ++pass) {
+		p.frame();
+		p.frame();
+		const std::int32_t way = pass % 4 < 2 ? 1 : -1;
+		PT_CHECK(!p.ended() && p.background().at() == (std::array{8 * way, 5 * way}));
+	}
+	p.frame();
+	p.frame();
+	PT_CHECK(!p.ended() && p.background().at() == (std::array{0, 0}));
+	p.frame();
+	p.frame();
+	PT_CHECK(p.ended());
+	for (const Step &wrong : {Step{45, {68, 5, 8, 5, 2, 2, 0}}, Step{45, {68, 5, 8, 5, 0, 0, 0}}, Step{45, {68, 5, 8, 5, 0, 2, 1}},
+							  Step{45, {60, 3, 2, 1, 0}}, Step{45, {60, 3, 2, 0, 12}}}) {
+		PT_CHECK(!MovePictures::whole(std::vector<Step>{wrong, {4, {}}}));
+	}
+}
+
+// 16 and 18: eight passes out, the swap, eight back, and 20 waits for twenty. The scroll begins with the swap and ends
+// with the next; the numbers are the game's palette and scroll by pass, in 59 (move-animations.md, Backgrounds).
+void backgrounds() {
+	const auto picture = [] { return std::make_shared<const formats::Image>(formats::Image{1, 1, {0, 0, 0, 255}}); };
+	const apps::BackgroundPlay::Picture plain = picture(), foes = picture();
+	constexpr std::int32_t kScrolls = 0x20001, kStops = 0x40001, kStill = 1;
+	constexpr std::uint16_t kWhite = 0x7FFF;
+	const std::vector<Step> script{{12, {0, -20}}, {12, {1, 8}}, {12, {6, 1}}, {12, {7, 1}}, {16, {50, kScrolls}}, {20, {}}, {0, {1}},
+								   {12, {4, 1}},   {18, {50, kStops}}, {20, {}}, {4, {}}};
+	PT_CHECK(MovePictures::whole(script) && MovePictures::backgroundsOf(script) == std::vector<std::int32_t>{50});
+	const auto play = [&](std::uint8_t attacker, std::vector<Step> steps) {
+		apps::MoveUse use{.attacker = attacker, .target = static_cast<std::uint8_t>(1 - attacker)};
+		use.backgrounds[50] = {plain, foes};
+		return MovePictures(std::move(steps), {}, std::move(use));
+	};
+	for (const std::uint8_t attacker : {std::uint8_t{0}, std::uint8_t{1}}) {
+		MovePictures p = play(attacker, script);
+		const std::int32_t way = attacker == 0 ? 1 : -1;
+		p.frame();	// the commands' own
+		for (int pass = 1; pass <= 20; ++pass) {
+			p.frame();
+			p.frame();
+			const int strength = pass <= 3 ? 0 : pass <= 11 ? 2 * (pass - 3) : 16 - 2 * (pass - 12);
+			PT_CHECK(p.backdrop().strength == strength && (strength == 0 || p.backdrop().colour == 0));
+			PT_CHECK(p.background().picture() == (pass < 12 ? nullptr : attacker == 0 ? plain : foes));
+			const std::int32_t moved = std::max(pass - 11, 0) * way;
+			PT_CHECK(p.background().at() == (std::array{-20 * moved, 8 * moved}));
+		}
+		bool white = false;
+		int frames = 0;
+		for (; !p.ended() && frames < 200; ++frames) {
+			p.frame();
+			white = white || p.backdrop() == apps::MoveTint{kWhite, 16};
+		}
+		PT_CHECK(p.ended() && white && p.background().picture() == nullptr && p.backdrop().strength == 0);
+	}
+
+	// A still one does not scroll; a task's words take the place of those set before it, here with the white one.
+	MovePictures still = play(0, {{12, {0, -20}}, {45, {36, 5, 1, 0, 1, 2, 264}}, {16, {50, kStill}}, {20, {}}, {4, {}}});
+	for (int k = 0; k < 15 * kTick; ++k) {
+		still.frame();
+	}
+	PT_CHECK(still.background().picture() == plain && still.background().at() == (std::array{0, 0}));
+	PT_CHECK(still.backdrop().colour == kWhite && still.backdrop().strength != 0);
+	// A tint of the ground (33) leaves it as it is.
+	MovePictures tinted = play(0, {{16, {50, kStill}}, {20, {}}, {45, {33, 5, 0, 1, 0, 12, 0}}, {0, {40}}, {4, {}}});
+	for (int k = 0; k < 50 * kTick; ++k) {
+		tinted.frame();
+	}
+	PT_CHECK(tinted.background().picture() == plain && tinted.backdrop().strength == 0);
+	// 67 clears them all: no white after the task's, and no scroll.
+	MovePictures cleared = play(0, {{12, {0, -20}}, {45, {36, 5, 1, 0, 1, 2, 264}}, {67, {}}, {16, {50, kScrolls}}, {20, {}}, {4, {}}});
+	for (int k = 0; k < 15 * kTick; ++k) {
+		cleared.frame();
+	}
+	PT_CHECK(cleared.background().picture() == plain && cleared.background().at() == (std::array{0, 0}));
+	PT_CHECK(cleared.backdrop().colour == 0 && cleared.backdrop().strength != 0);
+
+	for (const Step &wrong : {Step{16, {58, kStill}}, Step{16, {-1, kStill}}, Step{16, {5, 0}}, Step{16, {5, kStops}}, Step{18, {5, kScrolls}},
+							  Step{16, {5}}, Step{12, {10, 1}}, Step{12, {-1, 1}}, Step{12, {0, 5000}}}) {
+		PT_CHECK(!MovePictures::whole(std::vector<Step>{wrong, {4, {}}}));
+	}
+}
+
 }  // namespace
 
 int main() {
@@ -263,5 +370,7 @@ int main() {
 	slant();
 	movedMiddle();
 	carried();
+	backgrounds();
+	ringsAndShakes();
 	return test::finish("move_pictures_motion_test");
 }

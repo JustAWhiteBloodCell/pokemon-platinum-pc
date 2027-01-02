@@ -1,10 +1,7 @@
 #include "apps/move_pictures.h"
 
 #include <algorithm>
-#include <cmath>
 #include <utility>
-
-#include "apps/game_audio.h"
 
 namespace pt::apps {
 
@@ -16,16 +13,18 @@ using Vector = ParticlePlay::Vector;
 // The commands played here (move-animations.md, Commands; move-pictures.md, What a script draws).
 enum Command : std::uint32_t {
 	kWait = 0, kTaskWait = 1, kEnd = 4, kTask = 45, kEmitter = 46, kKeptEmitter = 47, kParticleWait = 50, kLoad = 51, kFree = 53, kBlock = 55,
+	kSetWord = 12, kShowBackground = 16, kLeaveBackground = 18, kBackgroundWait = 20, kClearWords = 67,
 	kPlay = 5, kPlayPanned = 22, kPlaySwept = 24, kPlayAgain = 25, kPlayLater = 26, kCry = 65, kCryWait = 66,
 };
 // Played by the sounds' reader, or with nothing to see: the opening's copies of the Pokémon among them.
 constexpr std::array<std::uint32_t, 19> kPassed{2, 3, 5, 10, 11, 13, 15, 22, 24, 25, 26, 44, 56, 57, 58, 59, 60, 64, 71};
-constexpr std::array<std::uint32_t, 11> kPlayed{kWait, kTaskWait, kEnd, kTask, kEmitter, kKeptEmitter,
-													 kParticleWait, kLoad, kFree, kCry, kCryWait};
+constexpr std::array<std::uint32_t, 16> kPlayed{kSetWord, kClearWords, kShowBackground, kLeaveBackground, kBackgroundWait, kWait,
+												kTaskWait, kEnd, kTask, kEmitter, kKeptEmitter,
+												kParticleWait, kLoad, kFree, kCry, kCryWait};
 
 enum TaskKind : std::int32_t {
-	kQuake = 24, kTilt = 25, kBackground = 33, kTint = 34, kShake = 36, kHide = 40, kStretch = 42, kPush = 52, kSlide = 57,
-	kLine = 65, kArc = 66, kOpening = 78,
+	kQuake = 24, kTilt = 25, kBackground = 33, kTint = 34, kShake = 36, kHide = 40, kStretch = 42, kPush = 52, kSlide = 57, kRing = 60,
+	kLine = 65, kArc = 66, kShakeGround = 68, kOpening = 78,
 };
 // How many words each has at least, and which of them are calculated with.
 struct KnownTask {
@@ -34,11 +33,13 @@ struct KnownTask {
 	std::span<const std::size_t> numbers;
 };
 constexpr std::array<std::size_t, 3> kBackgroundNumbers{3, 4, 5}, kSlideNumbers{2, 3, 4};
-constexpr std::array<std::size_t, 2> kPushNumbers{2, 3};
+constexpr std::array<std::size_t, 2> kPushNumbers{2, 3}, kGroundNumbers{2, 3};
 constexpr std::array<std::size_t, 3> kShortTintNumbers{3, 4, 6};	 // without a hold
 constexpr std::array<std::size_t, 4> kTintNumbers{3, 4, 6, 7}, kShakeNumbers{2, 3, 4, 5}, kPathNumbers{3, 4, 6, 7};
 // The first of a kind that is no longer than the command is taken.
-constexpr std::array<KnownTask, 13> kTasks{{{kQuake, 2, {}},
+constexpr std::array<KnownTask, 15> kTasks{{{kQuake, 2, {}},
+										   {kRing, 5, {}},
+										   {kShakeGround, 7, kGroundNumbers},
 										   {kHide, 4, {}},
 										   {kTilt, 2, {}},
 										   {kLine, 8, kPathNumbers},
@@ -65,28 +66,31 @@ constexpr std::size_t kPlaceBlock = 7, kOffsetBlock = 5;  // with their counts
 // The HP boxes go this many frames after the first command, the lead's among them, and are back this many after the end.
 constexpr std::uint32_t kBoxesGoAfter = 2, kBoxesBackAfter = 8;
 
-// A cry's wait (move-pictures.md, Cries): past the wave's end by this much, the first mode's cut off.
-constexpr std::uint32_t kCryHold = 28;	// of most species, for a length not known
-constexpr double kCryOver = 3.0;
 constexpr std::uint32_t kLongestEnd = 90;  // frames the last command waits for a sound (move-animations.md, Flow)
-constexpr std::uint8_t kFirstCryMode = 9;
 constexpr std::uint8_t kWholeTint = 16;
 constexpr std::int32_t kTickFrames = 2;	 // of the script
 constexpr std::int32_t kPeakPasses = 2;	 // a tint keeps its strongest this long past its hold
-
-// The tables of readMoveTables (docs/re/particles.md, Places and ways).
-constexpr rom::CodeTable kPlaces{12, 0x1A640}, kWays{12, 0x193CC}, kAcross{12, 0x1935C};
-// The records of kAcross that were seen used, each for the way from one row to another; the way back is the opposite.
-struct AcrossRecord {
-	std::size_t record, from, to;
-};
-constexpr std::array<AcrossRecord, 5> kAcrossRecords{{{0, 0, 1}, {2, 2, 3}, {3, 2, 5}, {5, 4, 3}, {6, 4, 5}}};
-constexpr std::size_t kAcrossCount = 7, kAcrossSize = 16;
 
 // A battler's place in the effects' units, by battler: a single battle's two, a double battle's four.
 constexpr std::array<Vector, 2> kSinglePlaces{{{-10240, -6400, 64}, {10240, 3072, -5248}}};
 constexpr std::array<Vector, 4> kDoublePlaces{
 	{{-15360, -6272, 64}, {13568, 2944, -5248}, {-7552, -6912, -1024}, {6912, 4096, -7344}}};
+
+// A move's own background (move-pictures.md): which of the ten words say how it goes, and 16's and 18's second operand.
+constexpr std::size_t kSpeedRight = 0, kSpeedDown = 1, kThroughWhite = 4, kFoeTurnsSpeed = 6, kFoeHasOwn = 7;
+constexpr std::int32_t kBackgroundStill = 1, kBackgroundScrolls = 0x20001, kBackgroundStops = 0x40001;
+
+bool knownBackground(const Step &step) {
+	const std::vector<std::int32_t> &o = step.operands;
+	if (o.size() < 2) {
+		return false;
+	}
+	if (step.command == kSetWord) {
+		return o[0] >= 0 && o[0] < static_cast<std::int32_t>(MovePictures::kWords) && within(o[1], kMostNumber);
+	}
+	return o[0] >= 0 && o[0] < static_cast<std::int32_t>(kMoveBackgrounds) &&
+		   (o[1] == kBackgroundStill || o[1] == (step.command == kShowBackground ? kBackgroundScrolls : kBackgroundStops));
+}
 
 bool foes(std::uint8_t battler) { return battler % 2 == 1; }
 
@@ -130,6 +134,9 @@ bool knownWords(std::span<const std::int32_t> o) {
 	switch (o[0]) {
 	case kStretch: return knownStretch(o);
 	case kHide: return o[3] == 0 || o[3] == 1;
+	// Across, down, 0 or 1 (the same to see), how many times, 0 for the background.
+	case kShakeGround: return o.size() == 7 && (o[4] == 0 || o[4] == 1) && o[5] >= 1 && o[5] <= kMostNumber && o[6] == 0;
+	case kRing: return o[3] >= 1 && o[3] <= kMostNumber && o[4] >= 1 && o[4] <= kMostNumber;
 	case kTilt: return o.size() == 2 || (o.size() == 3 && o[2] == 1);
 	case kLine:
 	case kArc: return knownPath(o);
@@ -279,72 +286,21 @@ bool knownEmitter(std::span<const Step> script, std::size_t at) {
 
 }  // namespace
 
-rom::Result<MoveTables> readMoveTables(rom::Bytes overlay) {
-	constexpr std::size_t kVector = 12, kColumns = 2;
-	const auto vectorAt = [&](std::size_t at) {
-		Vector out{};
-		for (std::size_t k = 0; k < out.size(); ++k) {
-			out[k] = static_cast<std::int32_t>(rom::le32(overlay, at + 4 * k));
-		}
-		return out;
-	};
-	constexpr std::size_t kTableSize = MoveTables::kRows * MoveTables::kRows * kVector;
-	constexpr std::size_t kPlacesSize = MoveTables::kRows * MoveTables::kKinds * kColumns * kVector;
-	if (!rom::fits(overlay, kPlaces.offset, kPlacesSize) ||
-		!rom::fits(overlay, kWays.offset, MoveTables::kWays * kTableSize) ||
-		!rom::fits(overlay, kAcross.offset, kAcrossCount * kAcrossSize)) {
-		return std::unexpected(rom::Error{"the move animations' tables lie outside overlay 12"});
-	}
-	MoveTables out;
-	for (std::size_t row = 0; row < MoveTables::kRows; ++row) {
-		for (std::size_t kind = 0; kind < MoveTables::kKinds; ++kind) {
-			// Two columns, by the camera; a battle's is the second.
-			out.places[row][kind] = vectorAt(kPlaces.offset + ((row * MoveTables::kKinds + kind) * kColumns + 1) * kVector);
-		}
-		for (std::size_t to = 0; to < MoveTables::kRows; ++to) {
-			for (std::size_t table = 0; table < MoveTables::kWays; ++table) {
-				Vector way = vectorAt(kWays.offset + table * kTableSize + (row * MoveTables::kRows + to) * kVector);
-				way[2] /= 2;  // as the game does with it
-				out.ways[table][row][to] = way;
-			}
-		}
-	}
-	for (const AcrossRecord &a : kAcrossRecords) {
-		const Vector way = vectorAt(kAcross.offset + a.record * kAcrossSize);
-		out.across[a.from][a.to] = way;
-		out.across[a.to][a.from] = {-way[0], -way[1], -way[2]};
-	}
-	return out;
-}
-
-rom::Result<MoveTables> readMoveTables(const rom::Image &image) {
-	const auto overlay = std::ranges::find(image.overlays(), kPlaces.overlay, &rom::Overlay::id);
-	if (overlay == image.overlays().end() || overlay->compressed) {
-		return std::unexpected(rom::Error{"overlay 12 with the move animations' tables is not there or compressed"});
-	}
-	const auto bytes = image.file(overlay->fileId);
-	return bytes ? readMoveTables(*bytes) : std::unexpected(bytes.error());
-}
-
-std::uint32_t cryHold(double frames, std::uint8_t mode) {
-	if (frames <= 0) {
-		return kCryHold;
-	}
-	const CryMode plays = mode < kCryModes.size() ? kCryModes[mode] : CryMode{};
-	constexpr double kOctave = 768;	 // of a mode's pitch
-	frames *= std::exp2(-plays.pitch / kOctave);
-	if (plays.cutOff != 0) {
-		frames = std::min(frames, static_cast<double>(plays.cutOff));
-	}
-	const auto hold = kTickFrames * static_cast<std::uint32_t>(std::ceil((frames + kCryOver) / kTickFrames));
-	return mode == kFirstCryMode ? std::min(hold, kCryHold) : hold;
-}
-
 std::vector<std::uint32_t> MovePictures::filesOf(std::span<const Step> script) {
 	std::vector<std::uint32_t> out;
 	for (const Step &step : script) {
 		if (step.command == kLoad && step.operands.size() == 2) {
 			out.push_back(static_cast<std::uint32_t>(step.operands[1]));
+		}
+	}
+	return out;
+}
+
+std::vector<std::int32_t> MovePictures::backgroundsOf(std::span<const Step> script) {
+	std::vector<std::int32_t> out;
+	for (const Step &step : script) {
+		if (step.command == kShowBackground && !step.operands.empty() && !std::ranges::contains(out, step.operands[0])) {
+			out.push_back(step.operands[0]);
 		}
 	}
 	return out;
@@ -360,6 +316,9 @@ bool MovePictures::whole(std::span<const Step> script) {
 			return false;
 		}
 		if (step.command == kWait && (step.operands.empty() || !within(step.operands[0], kMostNumber))) {
+			return false;
+		}
+		if ((step.command == kSetWord || step.command == kShowBackground || step.command == kLeaveBackground) && !knownBackground(step)) {
 			return false;
 		}
 		if (!std::ranges::contains(kPlayed, step.command) || (step.command == kTask && !knownTask(step)) ||
@@ -386,7 +345,7 @@ std::vector<formats::move_animation::PictureWait> MovePictures::waitsOf(const st
 		}
 		play.frame();
 		const bool waits = play.at_ < script.size() && play.waits_ == 0 &&
-						   (script[play.at_].command == kTaskWait || script[play.at_].command == kParticleWait);
+						   (script[play.at_].command == kTaskWait || script[play.at_].command == kBackgroundWait || script[play.at_].command == kParticleWait);
 		if (waits && !play.ended_) {
 			++held[play.at_];
 		}
@@ -433,9 +392,11 @@ void MovePictures::tick() {
 		}
 		return --h.waits < 0;
 	});
+	ringed_ = ringNext_;
 	if (ended_) {
 		return;
 	}
+	background_.pass();
 	std::erase_if(tasks_, [&](Task &task) { return std::visit([&](auto &t) { return pass(t); }, task); });
 	if (waits_ > 0) {
 		--waits_;
@@ -466,6 +427,10 @@ void MovePictures::run() {
 		case kEmitter:
 		case kKeptEmitter: startEmitter(at_); break;
 		case kTask: startTask(step.operands); break;
+		case kClearWords: words_ = {}; break;
+		case kSetWord: words_[static_cast<std::size_t>(step.operands[0])] = step.operands[1]; break;
+		case kShowBackground: showBackground(step.operands); break;
+		case kLeaveBackground: background_.leave(words_[kThroughWhite] != 0); break;
 		case kWait: waits_ = std::max(step.operands[0], 0) + 2; break;
 		case kCry: cryTicks_ = cryHold(use_.cryFrames, static_cast<std::uint8_t>(step.operands[0])) / kTickFrames; break;
 		default: startSound(step); break;
@@ -495,6 +460,9 @@ void MovePictures::startSound(const Step &step) {
 }
 
 bool MovePictures::held(const Step &step) {
+	if (step.command == kBackgroundWait) {
+		return background_.busy();
+	}
 	if (step.command == kTaskWait) {
 		return !tasks_.empty();
 	}
@@ -529,7 +497,20 @@ std::uint32_t MovePictures::whoOf(std::uint32_t word) const {
 	return out & there;
 }
 
+void MovePictures::showBackground(std::span<const std::int32_t> o) {
+	const bool foe = foes(use_.attacker);
+	const std::int32_t way = o[1] != kBackgroundScrolls ? 0 : foe && words_[kFoeTurnsSpeed] != 0 ? -1 : 1;
+	const auto found = use_.backgrounds.find(o[0]);
+	background_.show(found != use_.backgrounds.end() ? found->second[foe && words_[kFoeHasOwn] != 0 ? 1 : 0] : nullptr,
+					 {words_[kSpeedRight] * way, words_[kSpeedDown] * way}, words_[kThroughWhite] != 0);
+}
+
 void MovePictures::startTask(std::span<const std::int32_t> o) {
+	constexpr std::size_t kCounted = 2;	 // its words come after its kind and their count, and the rest are 0
+	words_ = {};
+	for (std::size_t k = 0; k < kWords && kCounted + k < o.size(); ++k) {
+		words_[k] = o[kCounted + k];
+	}
 	const auto who = [&](std::size_t n) { return whoOf(static_cast<std::uint32_t>(o[n])); };
 	switch (o[0]) {
 	case kShake: tasks_.push_back(Shake{.x = o[2], .y = o[3], .gap = o[4], .times = o[5], .who = who(6)}); break;
@@ -562,6 +543,11 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 		hides_.push_back({.who = who(2), .hidden = o[3] == 1});
 		break;
 	case kQuake: tasks_.push_back(Quaking{}); break;
+	case kRing: tasks_.push_back(Ringing{.who = who(2), .turns = o[3], .passes = o[4]}); break;
+	case kShakeGround:
+		background_.shake({o[2], o[3]}, o[5]);
+		tasks_.push_back(GroundShake{});
+		break;
 	case kLine:
 	case kArc: startPath(o); break;
 	default: break;	 // the opening: nothing to see
@@ -594,6 +580,14 @@ bool MovePictures::pass(Tilting &t) {
 	turned_[t.battler] = {steps * kTiltStep, steps == 0 ? 0 : steps > 0 ? -kAbout : kAbout};
 	tilted_[t.battler] = now.down;
 	return t.done > kTiltPasses;
+}
+
+bool MovePictures::pass(Ringing &t) {
+	const bool over = ++t.done > t.turns * t.passes;
+	for (std::size_t b = 0; b < kBattlers; ++b) {
+		ringNext_[b] = (t.who >> b & 1) == 0 ? ringNext_[b] : over ? std::array{0, 0} : ringAt(t.done, t.passes);
+	}
+	return over;
 }
 
 bool MovePictures::pass(Quaking &t) {
@@ -784,7 +778,8 @@ void MovePictures::startEmitter(std::size_t at) {
 }
 
 std::array<std::int32_t, 2> MovePictures::moved(std::size_t battler) const {
-	return {slid_[battler][0] + shaken_[battler][0], slid_[battler][1] + shaken_[battler][1] + tilted_[battler]};
+	const auto of = [&](std::size_t axis) { return slid_[battler][axis] + shaken_[battler][axis] + ringed_[battler][axis]; };
+	return {of(0), of(1) + tilted_[battler]};
 }
 
 void MovePictures::draw(formats::Image &out) const {

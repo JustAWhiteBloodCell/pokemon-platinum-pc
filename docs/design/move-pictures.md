@@ -12,12 +12,12 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 
 | | |
 |---|---|
-| Drawn whole | 303 of the game's 467 moves; 253 of the 378 the story's trainers know, 3,143 of their 4,592 uses |
+| Drawn whole | 349 of the game's 467 moves; 287 of the 378 the story's trainers know, 3,407 of their 4,592 uses |
 | State | None in a save or in the battle's state: the screen makes the player as the move starts and drops it after its end |
 | Random numbers | The player's own, from a fixed start; never the battle's |
 | Battle scene OFF | No pictures, as no sounds |
 | A file that does not read | The move keeps its sounds |
-| Cost | Made as the battle screen is, 37 ms for the waits of all sounds. A frame that draws: 0.23 ms on average and 7 ms at most (move 435, large turned squares), and 0.24 to 0.37 ms for the layer, an effect held only while its move plays (one core, -O2) |
+| Cost | Made as the battle screen is, 45 ms for the waits of all sounds. A frame that draws: 0.26 ms on average and 7 ms at most (move 435, large turned squares), and 0.24 to 0.37 ms for the layer, an effect held only while its move plays (one core, -O2) |
 
 ## Commands
 
@@ -35,6 +35,9 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 45 65, 45 66 | An emitter goes from one Pokémon to another, straight or in an arc ([below](#how-an-emitter-travels)); 149's longer 65 is not drawn |
 | 45 25 | A Pokémon tilts: the user, or with a 1 the target ([below](#how-a-pokémon-tilts)) |
 | 45 24 | The earthquake ([below](#the-earthquake)) |
+| 45 60 WHO TURNS PASSES | A Pokémon goes round a ring ([below](#rings-and-the-grounds-shake)) |
+| 45 68 X Y GAP TIMES 0 | The background shakes ([below](#rings-and-the-grounds-shake)); 87's, with six operands, is not drawn |
+| 12, 16, 18, 20, 67 | A background of the move's own ([below](#a-moves-own-background)); MODE 0 is not drawn |
 | 45 40 WHO, 1 or 0 | Hides a Pokémon or shows it again, first seen 4 frames after the command as a slide is (Aqua Jet, beside the game), and the script goes on (`confirmed`: Toxic, Substitute, Dig and Fly, bit 0 of the sprite's word +0x54 in the game). Dive's and Bounce's strikes start with their user hidden. A copy of it (58) stays seen, as in Toxic, which is not drawn yet |
 | 45 78, 56 to 60 | The opening's copies of the Pokémon: nothing to see |
 
@@ -140,6 +143,39 @@ Task 24 (Earthquake only), by pass after the start:
 `confirmed` by a foe's Earthquake: the Pokémon's record each frame, and pictures of the ground. That the player's goes the
 same way, and that all four shake in a double battle, is `likely`: the wild Starly flies, so the player's never hit.
 
+## A move's own background
+
+Which pictures, and the commands: [move-animations.md](../re/move-animations.md#backgrounds). By the pass of two frames
+after 16 or 18, as seen (`confirmed` beside the game in 38, 56 by both sides and 59):
+
+| Pass | Strength of the black or white, of 16 |
+|---|---|
+| 1 to 3 | 0 |
+| 4 to 11 | 2 more each pass, to 16 |
+| 12 | 16; the picture changes, and a new one takes its first step |
+| 13 to 20 | 2 less each pass, to 0 |
+
+| Case | What is drawn |
+|---|---|
+| Edges | The picture goes round |
+| Clear dots | Black, under the fade |
+| 45 33 while it is there | It keeps its colours (`confirmed`: Outrage, Mist Ball and Aura Sphere) |
+| Scroll | The speed is added each pass to the dot at the screen's top left, until the picture changes back |
+| A file that does not read | The move keeps its sounds |
+| Cost | Each screen is read as its move starts: 1.0 ms on average, 6.3 at most (one core, -O2), 512 KB at most, held until the move ends. A move with a foe's own screen reads both |
+
+## Rings and the ground's shake
+
+| | Ring (60) | Shake (68) |
+|---|---|---|
+| Rule | Pass k of a turn of N: 16 sin right, 8 - 4 cos down, each rounded down, the angle in 4096 steps of a turn | The background X and Y one way for two passes, the other way for two, TIMES over |
+| First seen | 6 frames after the command | 6 frames after the command |
+| Over | After TURNS turns, back in place | After 4 TIMES passes, back in place; the script goes on two passes later |
+| By a foe | The same way round | The same |
+| Seen in | 37 with N 12, all twelve places, and 38 with N 10 (`confirmed`) | 38, 80, 140, 153 and 414 (`confirmed`) |
+
+The shake adds to a scroll. With the battle's own background the platforms go with it, and the rows it leaves are black.
+
 ## Cries
 
 A script that plays its user's cry (65) and waits for it (66: Growl) waits by the species. `confirmed` by one harness
@@ -202,6 +238,10 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | A foe's Earthquake | The dark, the flashes, both shakes, all on one frame | Where the dust is: random; the foe is of another species |
 | Confuse Ray, Poison Gas, Spider Web | The bent way up to the target, its colours and steps, the web | Which way the gas and the drops spread: random |
 | Night Slash | The streaks across the whole screen, the flash, the red | At which heights the streaks are: random |
+| Hydro Pump by both sides, Blizzard, Close Combat, Giga Impact, Focus Blast, Fire Blast, Self-Destruct, Leaf Storm, Flare Blitz, Outrage, Mist Ball, Aura Sphere | The fades and their colour, the picture, its scroll and way, the steps | The particles: random |
+| Double-Edge | The same, and the user's ring | Its background leaves 2 frames late |
+| Thrash by both sides, Petal Dance | The user's ring | The particles: random |
+| Explosion, Barrage, Dragon Rush, Wood Hammer, Hammer Arm, Psycho Boost, Tail Whip | The ground's shake where there is one, the steps | The particles: random |
 | A foe's Howl, Mud Sport, Gravity and Aromatherapy | All of it on the foe's side: the stretch, the bolts, the mud's way up, the whirl, the petals | Which place each starts at: random |
 | A wild Pokémon's Poison Sting | The needle's start and way | The bubbles |
 | A wild Starly's Tackle | The lunge, down and to the left, and the burst | The sparks |
@@ -210,6 +250,8 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 
 A slide by a foe goes the other way on both axes: Tackle's is (-14, 8), by battler 1 in a single battle and by 3 in a
 double one (`confirmed`, `move_pictures_battle_test` checks it).
+
+Hyper Beam, Fly, Mega Kick and Earth Power gave the rules above and were not set side by side with ours.
 
 Not compared: any other move, and the other battlers of a double battle as targets.
 

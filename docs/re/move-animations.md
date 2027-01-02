@@ -78,6 +78,35 @@ Other moves hold a 13 too (Razor Wind, Bide, Skull Bash, Curse, Present, Future 
 chooses their form is not measured. The engine takes A, but B for Razor Wind and Skull Bash, whose first turn it does
 not play.
 
+### Backgrounds
+
+54 moves put a picture of their own in the battle background's place. All `confirmed` in Platinum US 1.0 by playing
+scripts changed in memory (a player's Turtwig and a wild Starly, 2027-01-01), but for what is named otherwise.
+
+| Table | Value |
+|---|---|
+| Where | Overlay 12 at 0x18D08, RAM 0x2238928 |
+| Rows | 58 of five 32-bit words: tiles, palette, and three screens, all members of `battle/graphic/pl_batt_bg.narc` |
+| Which screen | The first; the second for a move by the foe, if word 7 is set. The third was never seen used |
+
+| Command | What it does |
+|---|---|
+| 16 N MODE | Shows background N. MODE 1 stands still (21 uses), 0x20001 scrolls (39), 0 is used once and not measured |
+| 18 N MODE | Goes back to the battle's own; MODE 1 or 0x40001 |
+| 20 | Waits for the change: 20 passes of two frames |
+| 12 SLOT VALUE | Writes one of ten words. A 45 writes its own operands over them and zeroes the rest |
+| 67 | Sets the ten words to 0. With it taken out, 126's change to its background and 56's back go through white, and 126's background scrolls by a word an earlier task left |
+
+| Word | For a background |
+|---|---|
+| 0, 1 | Its speed to the right and down, dots a pass |
+| 4 | Not 0: the fade goes through white, else black |
+| 5 | Nothing seen |
+| 6 | Not 0: a foe's goes the other way on both axes |
+| 7 | Not 0: a foe's has the second screen |
+
+The platforms are gone while it is there.
+
 ### Time and sound
 
 A script runs once every 2 frames.

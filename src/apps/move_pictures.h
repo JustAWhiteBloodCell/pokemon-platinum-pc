@@ -11,6 +11,7 @@
 #include <variant>
 #include <vector>
 
+#include "apps/move_pictures_background.h"
 #include "apps/move_pictures_motion.h"
 #include "apps/move_pictures_particles.h"
 #include "formats/move_animation.h"
@@ -20,22 +21,11 @@
 // background and the particles, frame by frame. Drawing only: nothing of it is in a saved state.
 namespace pt::apps {
 
-// A 15-bit colour mixed in, `strength` of 16.
-struct MoveTint {
-	std::uint16_t colour = 0;
-	std::uint8_t strength = 0;
-	bool operator==(const MoveTint &) const = default;
-};
-
 // How far a battler is turned, clockwise, of a turn's 65536, and the point it turns about, dots right of its middle.
 struct MoveTurn {
 	std::int32_t angle = 0, about = 0;
 	bool operator==(const MoveTurn &) const = default;
 };
-
-// Frames a script waits at a 66 from its cry's start, by the frames its wave lasts and its mode (move-pictures.md,
-// Cries); `frames` 0 for a length not known: as most do.
-[[nodiscard]] std::uint32_t cryHold(double frames, std::uint8_t mode);
 
 // Frames each of the archive's sequences lasts, 0 for one not known, and infinity for one that does not end; may be none.
 using SoundFrames = std::function<double(std::uint16_t)>;
@@ -49,6 +39,7 @@ struct MoveTables {
 	using FromTo = std::array<std::array<Vector, kRows>, kRows>;
 	std::array<FromTo, kWays> ways{};  // in the ROM's order
 	FromTo across{};				   // DIRECTION 6's, which has lists of its own
+	MoveBackgrounds backgrounds{};
 };
 // From the overlay's bytes, as the ROM stores them, and from the ROM.
 [[nodiscard]] rom::Result<MoveTables> readMoveTables(rom::Bytes overlay);
@@ -63,16 +54,19 @@ struct MoveUse {
 	std::shared_ptr<const MoveTables> tables{};  // none: every place is the battler's own, and no emitter turns
 	SoundFrames sounds{};      // the script ends once its own are over
 	bool keepsHpBoxes = true;  // or they are gone while it plays (the move's flags, formats::move)
+	std::map<std::int32_t, std::array<BackgroundPlay::Picture, 2>> backgrounds{};  // the script's, by number, and a foe's own
 	bool away = false;		   // the attacker is not seen as it starts: it strikes back from where it went
 };
 
 class MovePictures {
 public:
-	static constexpr std::size_t kBattlers = 4;
+	static constexpr std::size_t kBattlers = 4, kWords = 10;  // those a script keeps for its tasks
 	using Files = std::map<std::uint32_t, std::shared_ptr<const formats::particles::Effect>>;
 
 	// The particle files a script loads, by member of formats::particles::kMoveArchive.
 	[[nodiscard]] static std::vector<std::uint32_t> filesOf(std::span<const formats::move_animation::Step> script);
+	// The numbers of the backgrounds it shows (MoveTables::backgrounds).
+	[[nodiscard]] static std::vector<std::int32_t> backgroundsOf(std::span<const formats::move_animation::Step> script);
 	// Whether every command of the script is played here; any other move keeps its sounds only.
 	[[nodiscard]] static bool whole(std::span<const formats::move_animation::Step> script);
 
@@ -97,7 +91,12 @@ public:
 	[[nodiscard]] std::optional<bool> hidden(std::size_t battler) const { return hidden_[battler]; }
 	[[nodiscard]] MoveTurn turned(std::size_t battler) const { return turned_[battler]; }
 	[[nodiscard]] std::int32_t ground() const { return ground_; }  // dots the background and the platforms are right of their places
-	[[nodiscard]] MoveTint backdrop() const { return backdrop_; }
+	// A change's fade; else a 33's, which a background of the move's own does not take.
+	[[nodiscard]] MoveTint backdrop() const {
+		const MoveTint fade = background_.tint();
+		return fade.strength != 0 || background_.picture() != nullptr ? fade : backdrop_;
+	}
+	[[nodiscard]] const BackgroundPlay &background() const { return background_; }
 	void draw(formats::Image &out) const;  // the particles, on a layer with the Pokémon solid (BattleStage::over)
 
 private:
@@ -138,16 +137,23 @@ private:
 	struct Quaking {
 		std::int32_t done = 0;
 	};
+	struct Ringing {
+		std::uint32_t who = 0;
+		std::int32_t turns = 1, passes = 1;  // of one turn
+		std::int32_t done = -1;
+	};
 	struct Travel {  // of an emitter, which has its path (ParticlePlay::follow)
 		std::int32_t passes = 0;
 	};
-	using Task = std::variant<Shake, Slide, Stretch, Fade, Tilting, Quaking, Travel>;
+	struct GroundShake {};	// BackgroundPlay's
+	using Task = std::variant<Shake, Slide, Stretch, Fade, Tilting, Quaking, Ringing, Travel, GroundShake>;
 
 	void tick();
 	void run();  // the script's commands up to the next wait
 	bool held(const formats::move_animation::Step &step);  // whether the script waits at it
 	void startSound(const formats::move_animation::Step &step);
 	void startTask(std::span<const std::int32_t> operands);
+	void showBackground(std::span<const std::int32_t> operands);
 	void startEmitter(std::size_t at);
 	bool pass(Shake &task);
 	bool pass(Slide &task);
@@ -155,7 +161,9 @@ private:
 	bool pass(Fade &task);
 	bool pass(Tilting &task);
 	bool pass(Quaking &task);
+	bool pass(Ringing &task);
 	static bool pass(Travel &task) { return --task.passes < 0; }
+	bool pass(GroundShake &) const { return !background_.shakes(); }
 	void startPath(std::span<const std::int32_t> operands);
 	[[nodiscard]] std::uint32_t whoOf(std::uint32_t word) const;  // a bit for each battler
 	[[nodiscard]] ParticlePlay::Vector placeOf(std::uint8_t battler) const;
@@ -178,7 +186,7 @@ private:
 		int steps = ParticlePlay::kShownLate;  // it is still seen
 	};
 	std::vector<Freed> freed_;
-	std::array<std::array<std::int32_t, 2>, kBattlers> slid_{}, shaken_{};
+	std::array<std::array<std::int32_t, 2>, kBattlers> slid_{}, shaken_{}, ringed_{}, ringNext_{};	// a ring's place is seen a pass later
 	std::array<MoveTurn, kBattlers> turned_{};
 	std::array<std::int32_t, kBattlers> tilted_{};  // dots down
 	struct Hide {  // nothing the script waits for
@@ -201,6 +209,8 @@ private:
 	}();
 	std::array<MoveTint, kBattlers> tints_{};
 	MoveTint backdrop_{};
+	std::array<std::int32_t, kWords> words_{};
+	BackgroundPlay background_;
 };
 
 }  // namespace pt::apps

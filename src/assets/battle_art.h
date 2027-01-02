@@ -23,6 +23,11 @@ inline constexpr std::uint16_t kBattleBackgrounds = 0xAC - 3;  // the tiles memb
 [[nodiscard]] rom::Result<formats::Image> battleBackground(const fs::Tree &tree, std::uint16_t background,
 														   std::uint8_t timeIndex = 0);
 
+// A move's own background, of the same archive's members: its screen whole, whatever its size, colour index 0 clear. The
+// screen's entries name the palette row the game puts the colours in; the member holds that row alone.
+[[nodiscard]] rom::Result<formats::Image> moveBackground(const fs::Tree &tree, std::uint16_t tiles, std::uint16_t screen,
+														 std::uint16_t colours);
+
 // The platforms under the Pokémon, two sprites from battle/graphic/pl_batt_obj.narc picked by the battle's platform
 // kind (0-23) and side (0 the player's, 1 the other side's) through tables in overlay 16 (battle-view.md): tiles from
 // the side's table, its cells member 0x80 (side 0) or 0x83 (side 1), cell 0, colours three a kind (day, evening,

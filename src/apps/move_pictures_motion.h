@@ -27,6 +27,9 @@ struct Tilt {
 };
 [[nodiscard]] Tilt tiltAt(std::int32_t pass);
 
+// Where a Pokémon on a ring is `pass` passes on, dots right and down of its place, a turn taking `passes`.
+[[nodiscard]] std::array<std::int32_t, 2> ringAt(std::int32_t pass, std::int32_t passes);
+
 // The earthquake at a pass after the start: dots right of their places, and the background's colour.
 struct Quake {
 	std::int32_t pokemon = 0, ground = 0;
@@ -36,5 +39,9 @@ struct Quake {
 };
 inline constexpr std::int32_t kQuakePasses = 160;
 [[nodiscard]] Quake quakeAt(std::int32_t pass);
+
+// Frames a script waits at a 66 from its cry's start, by the frames its wave lasts and its mode (move-pictures.md,
+// Cries); `frames` 0 for a length not known: as most do.
+[[nodiscard]] std::uint32_t cryHold(double frames, std::uint8_t mode);
 
 }  // namespace pt::apps

@@ -196,7 +196,8 @@ constexpr std::uint16_t kWhite = 0x7FFF, kBlack = 0;
 
 void paste(render::Picture &out, const Placed &p) {
 	const formats::Image &picture = *p.picture;
-	if (picture.rgba.size() != std::size_t{picture.width} * picture.height * render::kRgbaBytes || p.size[0] == 0 || p.size[1] == 0) {
+	if (picture.rgba.size() != std::size_t{picture.width} * picture.height * render::kRgbaBytes || p.size[0] == 0 || p.size[1] == 0 ||
+		p.opacity == 0) {
 		return;
 	}
 	const std::int64_t width = picture.width, height = picture.height;
@@ -251,20 +252,46 @@ void paste(render::Picture &out, const Placed &p) {
 	}
 }
 
+// A clear dot shows black, under the fade's colour.
+void fillInstead(render::Picture &out, const BattleStage &stage) {
+	const formats::Image &picture = *stage.instead;
+	const Color tint = colorOf(stage.backdrop.color);
+	const auto round = [](std::int64_t at, std::uint32_t size) {
+		const std::int64_t rest = at % std::int64_t{size};
+		return static_cast<std::size_t>(rest < 0 ? rest + size : rest);
+	};
+	for (std::size_t y = 0; y < assets::kBattleHeight; ++y) {
+		const std::size_t row = round(static_cast<std::int64_t>(y) + stage.insteadAt[1], picture.height) * picture.width;
+		for (std::size_t x = 0; x < assets::kBattleWidth; ++x) {
+			const std::uint8_t *p = &picture.rgba[(row + round(static_cast<std::int64_t>(x) + stage.insteadAt[0], picture.width)) * render::kRgbaBytes];
+			const Color dot = p[render::kAlpha] != 0 ? Color{p[0], p[1], p[2]} : Color{};
+			std::uint8_t *to = &out.rgba[(y * assets::kBattleWidth + x) * render::kRgbaBytes];
+			std::ranges::copy(stage.backdrop.amount != 0 ? mixed(dot, tint, stage.backdrop.amount) : dot, to);
+			to[render::kAlpha] = render::kOpaque;
+		}
+	}
+}
+
 // The background, then each picture in order, what the stage draws over them, the HP boxes, then the message box with its
 // clear pixels in `messageFill`.
 render::Picture compose(const formats::Image &background, std::span<const Placed> pictures, std::span<const Placed> hpBoxes,
 						const render::Picture &box, std::uint16_t messageFill, const BattleStage &stage) {
 	render::Picture out{{assets::kBattleWidth, assets::kBattleHeight},
 						std::vector<std::uint8_t>(std::size_t{assets::kBattleWidth} * assets::kBattleHeight * render::kRgbaBytes)};
-	if (background.width >= assets::kBattleWidth && background.height == assets::kBattleHeight) {
+	if (stage.instead && stage.instead->width != 0 && stage.instead->height != 0) {
+		fillInstead(out, stage);
+	} else if (background.width >= assets::kBattleWidth && background.height == assets::kBattleHeight) {
 		const Color white = colorOf(kWhite), backdrop = colorOf(stage.backdrop.color);
+		constexpr std::array<std::uint8_t, render::kRgbaBytes> kNoDot{0, 0, 0, render::kOpaque};
 		for (std::size_t y = 0; y < assets::kBattleHeight; ++y) {
+			const std::int64_t row = static_cast<std::int64_t>(y) - stage.groundDown;
+			const bool there = row >= 0 && row < assets::kBattleHeight;
 			for (std::size_t x = 0; x < assets::kBattleWidth; ++x) {
 				// The screen goes round at its width.
 				const std::int64_t from = (static_cast<std::int64_t>(x) - stage.drift - stage.ground) % std::int64_t{background.width};
 				const auto column = static_cast<std::size_t>(from < 0 ? from + background.width : from);
-				const std::uint8_t *p = &background.rgba[(y * background.width + column) * render::kRgbaBytes];
+				const std::uint8_t *p = there ? &background.rgba[(static_cast<std::size_t>(row) * background.width + column) * render::kRgbaBytes]
+											  : kNoDot.data();
 				std::uint8_t *to = &out.rgba[(y * assets::kBattleWidth + x) * render::kRgbaBytes];
 				std::copy(p, p + render::kRgbaBytes, to);
 				if (stage.white != 0) {
@@ -316,8 +343,8 @@ render::Picture compose(const formats::Image &background, std::span<const Placed
 
 Placed platform(const formats::Image &p, std::size_t side, const BattleStage &stage = {}) {
 	const std::int64_t slide = side == 0 ? stage.slide : -stage.slide;
-	return {&p, kPlatformAt[side][0] - std::int64_t{p.width / 2} + slide + stage.ground, kPlatformAt[side][1] - std::int64_t{p.height / 2},
-			stage.backdrop.amount != 0 ? stage.backdrop : Tint{kWhite, stage.white}};
+	return {&p, kPlatformAt[side][0] - std::int64_t{p.width / 2} + slide + stage.ground, kPlatformAt[side][1] - std::int64_t{p.height / 2} + stage.groundDown,
+			stage.backdrop.amount != 0 ? stage.backdrop : Tint{kWhite, stage.white}, stage.instead ? std::uint8_t{0} : kMixParts};
 }
 
 // A turned Pokémon turns about a point this far under its frame's middle (move-pictures.md, How a Pokémon tilts).

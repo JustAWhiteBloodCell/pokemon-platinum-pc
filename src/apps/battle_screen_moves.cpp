@@ -43,6 +43,30 @@ namespace {
 // Frames from a script's end to the hit, as Tackle and Scratch have them in the game.
 constexpr std::uint32_t kAfterPictures = 12;
 
+// The pictures of a script's own backgrounds, or none if one can't be read.
+std::optional<decltype(MoveUse::backgrounds)> readBackgrounds(std::span<const formats::move_animation::Step> script, const fs::Tree &tree,
+															 const Pacing &pacing) {
+	decltype(MoveUse::backgrounds) out;
+	for (const std::int32_t number : MovePictures::backgroundsOf(script)) {
+		if (!pacing.moveTables) {
+			return std::nullopt;
+		}
+		const MoveBackground &of = pacing.moveTables->backgrounds[static_cast<std::size_t>(number)];
+		for (std::size_t side = 0; side < of.screens.size(); ++side) {
+			if (side != 0 && of.screens[side] == of.screens[0]) {
+				out[number][side] = out[number][0];
+				continue;
+			}
+			auto picture = assets::moveBackground(tree, of.tiles, of.screens[side], of.colours);
+			if (!picture) {
+				return std::nullopt;
+			}
+			out[number][side] = std::make_shared<const formats::Image>(std::move(*picture));
+		}
+	}
+	return out;
+}
+
 // None for a move that is not drawn whole, or whose script can't be read: it keeps its sounds.
 std::optional<MovePictures> readPictures(const Beat &asked, bool doubles, const fs::Tree &tree, const sim::battle::Data &data,
 										 const Crier &crier, const Pacing &pacing) {
@@ -56,7 +80,8 @@ std::optional<MovePictures> readPictures(const Beat &asked, bool doubles, const 
 	const bool second = asked.entry != 0;
 	auto read = readWhole(*script, second ? Form::Second : Form::First, asked.side % 2 == 1, *effects);
 	const auto battler = [](std::uint8_t b) { return static_cast<std::uint8_t>(b % MovePictures::kBattlers); };
-	if (!read) {
+	auto backgrounds = read ? readBackgrounds(read->script, tree, pacing) : std::nullopt;
+	if (!read || !backgrounds) {
 		return std::nullopt;
 	}
 	// The script's target is the user itself for a move at the user, its side or the field (move-pictures.md, Commands).
@@ -74,7 +99,8 @@ std::optional<MovePictures> readPictures(const Beat &asked, bool doubles, const 
 									   MoveUse{.attacker = battler(asked.side), .target = battler(target),
 											   .doubles = doubles, .lead = kAnimationLead,
 											   .cryFrames = crier.frames, .tables = pacing.moveTables,
-											   .sounds = pacing.soundFrames, .keepsHpBoxes = keeps, .away = back});
+											   .sounds = pacing.soundFrames, .keepsHpBoxes = keeps,
+											   .backgrounds = std::move(*backgrounds), .away = back});
 }
 
 Tint tintOf(MoveTint tint) { return {tint.colour, tint.strength}; }
@@ -157,8 +183,13 @@ void stageMove(BattleStage &stage, const std::optional<MovePictures> &moving) {
 	if (moving->hidesHpBoxes()) {
 		stage.hpBoxes.fill(std::nullopt);
 	}
-	stage.ground = moving->ground();
+	const bool own = moving->background().picture() != nullptr;
+	const auto at = moving->background().at();
+	stage.ground = moving->ground() - (own ? 0 : at[0]);
+	stage.groundDown = own ? 0 : -at[1];
 	stage.backdrop = tintOf(moving->backdrop());
+	stage.instead = moving->background().picture();
+	stage.insteadAt = at;
 	stage.over = [&moving](formats::Image &out) { moving->draw(out); };
 }
 

@@ -268,6 +268,19 @@ Result<formats::Image> battleBackground(const fs::Tree &tree, std::uint16_t back
 	return out;
 }
 
+Result<formats::Image> moveBackground(const fs::Tree &tree, std::uint16_t tiles, std::uint16_t screen, std::uint16_t colours) {
+	auto sheet = read2d<formats::g2d::Tiles>(tree, kBackgrounds, tiles, formats::g2d::readTiles);
+	auto entries = read2d<formats::g2d::Screen>(tree, kBackgrounds, screen, formats::g2d::readScreen);
+	auto palette = read2d<formats::g2d::Palettes>(tree, kBackgrounds, colours, formats::g2d::readPalettes);
+	if (!sheet || !entries || !palette) {
+		return std::unexpected(!sheet ? sheet.error() : !entries ? entries.error() : palette.error());
+	}
+	for (formats::g2d::ScreenEntry &entry : entries->entries) {
+		entry.palette = 0;
+	}
+	return convert::screenImage(*entries, *sheet, *palette);
+}
+
 namespace {
 
 // Spinda's four spots (docs/design/battle-view.md, Colours): ARM9 has a pointer to each one's pixels, pairs of x and y

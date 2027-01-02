@@ -60,6 +60,20 @@ void layout() {
 	art.message.rgba[(5 * 256 + 5) * 4 + 2] = 70;
 	art.message.rgba[(5 * 256 + 5) * 4 + 3] = 255;
 	art.messageFill = 0x001F;
+	// A shaken ground goes down with its platforms, and the row it leaves is black.
+	apps::BattleArt shaken = art;
+	shaken.stage.groundDown = 5;
+	const render::Picture lower = apps::battlePicture(shaken);
+	PT_CHECK(at(lower, 0, 4)[0] == 0 && at(lower, 0, 5)[0] == 9 && at(lower, 192, 93)[1] == 50);
+	// A move's own background, round at its edges, in the place of the battle's and of the platforms; a clear dot is black.
+	apps::BattleArt own = art;
+	own.stage.instead = std::make_shared<const formats::Image>(
+		formats::Image{2, 1, {10, 20, 30, 255, 200, 200, 200, 0}});
+	own.stage.insteadAt = {-1, 5};
+	const render::Picture instead = apps::battlePicture(own);
+	const auto redAt = [&](std::size_t x, std::size_t y) { return instead.rgba[(y * 256 + x) * 4]; };
+	PT_CHECK(redAt(0, 0) == 0 && redAt(1, 0) == 10 && redAt(2, 0) == 0);
+	PT_CHECK(redAt(65, 120) == 10 && redAt(191, 100) == 10);	 // where the platforms are
 	const render::Picture withBox = apps::battlePicture(art);
 	PT_CHECK(at(withBox, 0, 144) == (std::array<std::uint8_t, 4>{255, 0, 0, 255}) && at(withBox, 255, 191)[0] == 255);
 	PT_CHECK(at(withBox, 5, 149) == (std::array<std::uint8_t, 4>{0, 0, 70, 255}) && at(withBox, 0, 143)[0] == 9);

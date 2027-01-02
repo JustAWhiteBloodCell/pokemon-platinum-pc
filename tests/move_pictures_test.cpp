@@ -296,12 +296,22 @@ void tables() {
 	put(kLast + (5 * 6 + 2) * kVector + 4, 1936);			 // DIRECTION 20's, from battler 3 to 0
 	put(kAcross + 3 * 16, 2688);							 // DIRECTION 6's, from battler 0 to 3
 	put(kAcross + 3 * 16 + 8, 1536);
+	constexpr std::size_t kBackgrounds = 0x18D08, kRow = 5 * 4;
+	put(kBackgrounds + 50 * kRow, 166);
+	put(kBackgrounds + 50 * kRow + 4, 337);
+	put(kBackgrounds + 50 * kRow + 8, 168);
+	put(kBackgrounds + 50 * kRow + 12, 167);
 	const auto read = apps::readMoveTables(overlay);
+	PT_CHECK(read && read->backgrounds[50].tiles == 166 && read->backgrounds[50].colours == 337);
+	PT_CHECK(read && read->backgrounds[50].screens == (std::array<std::uint16_t, 2>{168, 167}));
 	PT_CHECK(read && read->places[1][11] == (apps::MoveTables::Vector{0, 5432, 0}));
 	PT_CHECK(read && read->ways[4][0][1] == (apps::MoveTables::Vector{3776, 0, 1532}));
 	PT_CHECK(read && read->ways[7][5][2] == (apps::MoveTables::Vector{0, 1936, 0}));
 	PT_CHECK(read && read->across[2][5] == (apps::MoveTables::Vector{2688, 0, 1536}));	 // its depth whole
 	PT_CHECK(read && read->across[5][2] == (apps::MoveTables::Vector{-2688, 0, -1536}));
+	put(kBackgrounds + 50 * kRow, 0x10000);	 // a member past any archive
+	PT_CHECK(!apps::readMoveTables(overlay));
+	put(kBackgrounds + 50 * kRow, 166);
 	overlay.pop_back();
 	PT_CHECK(!apps::readMoveTables(overlay) && !apps::readMoveTables(rom::Bytes{}));
 }

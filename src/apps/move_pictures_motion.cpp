@@ -4,6 +4,8 @@
 #include <cmath>
 #include <numbers>
 
+#include "apps/game_audio.h"
+
 namespace pt::apps {
 
 namespace {
@@ -50,6 +52,18 @@ Tilt tiltAt(std::int32_t pass) {
 	return {at / kHalf % 2 == 0 ? steps : -steps, std::max(steps - 1, 0)};
 }
 
+std::array<std::int32_t, 2> ringAt(std::int32_t pass, std::int32_t passes) {
+	constexpr std::int32_t kWide = 16, kHigh = 4, kDown = 8, kTurn = 65536, kShareOfTurn = 4, kSines = 4096;
+	if (pass <= 0) {
+		return {};
+	}
+	// A pass turns by a whole part of a turn, and the sines are read from 4096 steps of one.
+	const std::int32_t step = (kTurn / passes * pass % kTurn) >> kShareOfTurn;
+	const double angle = step * 2 * std::numbers::pi / kSines;
+	const auto parts = [](double sine) { return static_cast<std::int64_t>(std::lround(sine * kParts)); };
+	return {floorParts(kWide * parts(std::sin(angle))), floorParts(std::int64_t{kDown} * kParts - kHigh * parts(std::cos(angle)))};
+}
+
 Quake quakeAt(std::int32_t pass) {
 	constexpr std::array<std::int32_t, 7> kDots{12, 10, 8, 6, 4, 2, 1};
 	constexpr std::array<std::int32_t, 4> kWays{1, 0, -1, 0};  // a pass each
@@ -73,6 +87,24 @@ Quake quakeAt(std::int32_t pass) {
 		out.white = at / kStage % 2 == 1;
 	}
 	return out;
+}
+
+// Past the wave's end by kCryOver, the first mode's cut off.
+std::uint32_t cryHold(double frames, std::uint8_t mode) {
+	constexpr std::uint32_t kCryHold = 28, kTickFrames = 2;	 // of most species, for a length not known
+	constexpr double kCryOver = 3.0;
+	constexpr std::uint8_t kFirstCryMode = 9;
+	if (frames <= 0) {
+		return kCryHold;
+	}
+	const CryMode plays = mode < kCryModes.size() ? kCryModes[mode] : CryMode{};
+	constexpr double kOctave = 768;	 // of a mode's pitch
+	frames *= std::exp2(-plays.pitch / kOctave);
+	if (plays.cutOff != 0) {
+		frames = std::min(frames, static_cast<double>(plays.cutOff));
+	}
+	const auto hold = kTickFrames * static_cast<std::uint32_t>(std::ceil((frames + kCryOver) / kTickFrames));
+	return mode == kFirstCryMode ? std::min(hold, kCryHold) : hold;
 }
 
 }  // namespace pt::apps
