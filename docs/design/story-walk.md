@@ -92,6 +92,14 @@ and 5), and a move of effect 117 at a hidden Pokémon (seed 5). Tried again from
 2 and 3 went on to the Hall of Fame after repairs: Revives from Snowpoint City's mart for Spear Pillar, `onward` from
 Victory Road's first lower floor on, and a count of how often the walk leaves a zone by one door or edge.
 
+**A third time, with no repair: 2 of 5.** 2027-01-02, on 8172ba98 with its list. Seeds 4 and 5 again played the whole
+story in one run, through 62 places, and play passed over nothing: both are clean. Seed 4 lost 27 of its 2169 battles
+and seed 5 23 of 2332. Seeds 1 and 2 stopped at goal 121 of 141, after a loss at Sendoff Spring: the list named a nurse
+whom no way leads to from the grass where the walk trains, a fault of the last repair. Seed 3 stopped at goal 91 again,
+after a loss at Lake Verity: its search took the message of a Pokémon at its last HP from poison for a scene at every
+tile, and saw no way past it. So two stops are the list's fault and one the walk's, none the engine's. Of battle rules
+play passed over one, Assist with a fallen party member (seed 1).
+
 The parts, each seed's own:
 
 | Stretches | Reached | Places entered | Played | Clean |
