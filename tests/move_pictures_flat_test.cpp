@@ -28,6 +28,33 @@ FlatShown one(FlatKind kind, const FlatAim &aim, std::int32_t pass) {
 }
 Dots at(FlatKind kind, const FlatAim &aim, std::int32_t pass) { return one(kind, aim, pass).at; }
 
+// Kinesis's spoon and its two white ones, and Trick's cups.
+void spoonsAndCups() {
+	const auto places = [](FlatKind kind, const FlatAim &aim, std::int32_t pass) {
+		std::vector<Dots> out;
+		for (const FlatShown &s : apps::flatsAt(kind, aim, pass)) {
+			out.push_back(s.at);
+		}
+		return out;
+	};
+	using Places = std::vector<Dots>;
+	PT_CHECK(places(FlatKind::Spoons, kPlayers, 0) == (Places{{32, 113}}) && places(FlatKind::Spoons, kFoes, 0) == (Places{{223, 49}}));
+	PT_CHECK(places(FlatKind::Spoons, kPlayers, 41) == (Places{{32, 113}, {69, 119}}) && places(FlatKind::Spoons, kFoes, 41) == (Places{{223, 49}, {186, 55}}));
+	PT_CHECK(places(FlatKind::Spoons, kPlayers, 52) == (Places{{79, 119}, {39, 116}, {96, 112}}) && places(FlatKind::Spoons, kFoes, 52) == (Places{{176, 55}, {216, 52}, {160, 48}}));
+	PT_CHECK(places(FlatKind::Spoons, kFoes, 71).size() == 3 && places(FlatKind::Spoons, kFoes, 72).size() == 2 && places(FlatKind::Spoons, kFoes, 80) == (Places{{191, 56}}));
+	PT_CHECK(one(FlatKind::Spoons, kFoes, 0).light == (FlatLight{1, 16}) && one(FlatKind::Spoons, kFoes, 15).light == (FlatLight{16, 15}) && one(FlatKind::Spoons, kFoes, 30).light == (FlatLight{16, 0}));
+	PT_CHECK(one(FlatKind::Spoons, kFoes, 175).light == (FlatLight{16, 0}) && one(FlatKind::Spoons, kFoes, 191).light == (FlatLight{15, 16}) && one(FlatKind::Spoons, kFoes, 206).light == (FlatLight{0, 16}));
+	PT_CHECK(one(FlatKind::Spoons, kFoes, 123).time == 43 && one(FlatKind::Spoons, kFoes, 124).time == 44);
+	PT_CHECK(apps::flatsAt(FlatKind::Cups, kPlayers, 46).empty() && places(FlatKind::Cups, kPlayers, 50) == (Places{{100, 106}, {180, 91}}));
+	PT_CHECK(places(FlatKind::Cups, kPlayers, 51) == (Places{{108, 91}, {172, 104}}) && places(FlatKind::Cups, kPlayers, 55) == (Places{{140, 58}, {140, 138}}));
+	PT_CHECK(places(FlatKind::Cups, kPlayers, 61) == (Places{{180, 90}, {100, 106}}) && places(FlatKind::Cups, kPlayers, 67) == (Places{{140, 138}, {140, 57}}));
+	PT_CHECK(places(FlatKind::Cups, kPlayers, 74) == (Places{{100, 106}, {180, 88}}) && places(FlatKind::Cups, kPlayers, 84) == (Places{{180, 86}, {100, 106}}));
+	PT_CHECK(places(FlatKind::Cups, kPlayers, 91) == (Places{{140, 56}, {140, 136}}) && places(FlatKind::Cups, kPlayers, 108) == (Places{{180, 85}, {100, 104}}));
+	PT_CHECK(apps::flatsAt(FlatKind::Cups, kPlayers, 109)[0].light == (FlatLight{14, 2}) && apps::flatsAt(FlatKind::Cups, kPlayers, 117)[1].light == (FlatLight{0, 16}));
+	PT_CHECK(apps::flatsAt(FlatKind::Cups, kPlayers, 47)[0].time == 1 && apps::flatsAt(FlatKind::Cups, kPlayers, 118).empty());
+	PT_CHECK(apps::userAt(FlatKind::Cups, 1).high == 246 && apps::userAt(FlatKind::Cups, 10).high == 179 && apps::userAt(FlatKind::Cups, 13).high == 307 && apps::userAt(FlatKind::Cups, 18) == apps::FlatUser{.onFoot = true});
+}
+
 void walks() {
 	PT_CHECK(at(FlatKind::Searches, kPlayers, 4) == (Dots{192, 48}) && at(FlatKind::Searches, kPlayers, 5) == (Dots{197, 53}));
 	PT_CHECK(at(FlatKind::Searches, kFoes, 12) == (Dots{104, 152}) && at(FlatKind::Searches, kFoes, 26) == (Dots{104, 72}));
@@ -189,7 +216,7 @@ void plays() {
 	const std::vector<std::int32_t> words{0, 9, 1, 2, 3, 4, 1, 1, 0, 0, 0};
 	const std::vector<Step> script{{73, {0, 1, 1, 1, 1, 1, 0, 0}}, {74, {0, 1}}, {78, words}, {1, {}}, {80, {0}}, {4, {}}};
 	PT_CHECK(MovePictures::whole(script) && MovePictures::flatsOf(script) == (std::vector<apps::FlatFiles>{{1, 2, 3, 4}}));
-	for (const auto &[n, bad] : {std::pair{0, 1}, std::pair{1, 2}, std::pair{1, -9}, std::pair{2, -1}, std::pair{5, 65536}}) {
+	for (const auto &[n, bad] : {std::pair{0, 1}, std::pair{1, 5}, std::pair{1, -9}, std::pair{2, -1}, std::pair{5, 65536}}) {
 		auto other = script;
 		other[2].operands[static_cast<std::size_t>(n)] = bad;
 		PT_CHECK(!MovePictures::whole(other) && MovePictures::flatsOf(other).empty());
@@ -231,6 +258,7 @@ void wave() {
 int main() {
 	wave();
 	walks();
+	spoonsAndCups();
 	sizes();
 	wags();
 	claps();

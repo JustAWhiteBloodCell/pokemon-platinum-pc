@@ -24,6 +24,13 @@ std::int32_t arcAt(const PathShape &shape, std::int32_t pass) {
 	return floorParts(std::int64_t{shape.height} * sine);
 }
 
+// Psywave's, in the places' own units: a turn in twenty passes, its sine read from 4096 steps of a turn.
+std::int32_t waveAt(std::int32_t pass) {
+	constexpr std::int32_t kTurn = 65536, kPassesATurn = 20, kAngleBits = 4, kSines = 4096;
+	const std::int32_t step = pass * kTurn / kPassesATurn >> kAngleBits;
+	return static_cast<std::int32_t>(std::lround(std::sin(step * 2 * std::numbers::pi / kSines) * kParts));
+}
+
 }  // namespace
 
 EmitterPath emitterPath(const PathShape &shape) {
@@ -35,8 +42,8 @@ EmitterPath emitterPath(const PathShape &shape) {
 	const std::array<std::int64_t, 2> step{share(0), share(1)};
 	EmitterPath out;
 	for (std::int32_t pass = shape.first; pass <= shape.last; ++pass) {
-		const auto at = [&](std::size_t axis) { return floorParts(std::int64_t{shape.from[axis]} * kParts + step[axis] * pass); };
-		out.push_back({at(0) * kUnitsADot, (at(1) + arcAt(shape, pass)) * kUnitsADot});
+		const auto at = [&](std::size_t axis) { return floorParts(std::int64_t{shape.from[axis]} * kParts + step[axis] * std::min(pass, shape.passes)); };
+		out.push_back({at(0) * kUnitsADot, (at(1) + arcAt(shape, pass)) * kUnitsADot + (shape.waves ? waveAt(pass) : 0)});
 	}
 	return out;
 }

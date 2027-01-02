@@ -17,7 +17,7 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 
 | | |
 |---|---|
-| Drawn whole | 440 of the game's 467 moves; 370 of the 378 the story's trainers know, 4,583 of their 4,592 uses |
+| Drawn whole | 446 of the game's 467 moves; 375 of the 378 the story's trainers know, 4,589 of their 4,592 uses |
 | State | None in a save or in the battle's state: the screen makes the player as the move starts and drops it after its end |
 | Random numbers | The player's own, from a fixed start; never the battle's |
 | Battle scene OFF | No pictures, as no sounds |
@@ -39,7 +39,7 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 45 36 | A Pokémon shakes |
 | 45 57 | A Pokémon slides |
 | 45 52 | A Pokémon goes sideways: dots and steps, the other way for one of the foe's side whoever attacks (`confirmed`: Rage 24 in 3 steps, Screech 8 in 8, by both sides) |
-| 45 65, 45 66 | An emitter goes from one Pokémon to another, straight or in an arc ([below](#how-an-emitter-travels)); 149's longer 65 is not drawn |
+| 45 65, 45 66 | An emitter goes from one Pokémon to another, straight or in an arc ([below](#how-an-emitter-travels)) |
 | 45 25 | A Pokémon tilts: the user, or with a 1 the target ([below](#how-a-pokémon-tilts)) |
 | 45 27 0, 45 31, 45 43, 45 50 N 0 | A Pokémon sways, swells, is startled, blinks ([below](#swaying-swelling-and-blinking)) |
 | 45 41 | The sides close over the background ([below](#the-closing-sides)) |
@@ -55,6 +55,8 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 45 40 WHO, 1 or 0 | Hides a Pokémon or shows it again, first seen 4 frames after the command as a slide is (Aqua Jet, beside the game), and the script goes on (`confirmed`: Toxic, Substitute, Dig and Fly, bit 0 of the sprite's word +0x54 in the game). Dive's and Bounce's strikes start with their user hidden. A copy of it (58) stays seen, as in Toxic, which is not drawn yet |
 | 45 7, 45 8, 45 11, 45 23 | Doubles of a Pokémon ([below](#doubles-of-a-pokémon)) |
 | 45 75 COPY, 63, 81 COPY 0, 60 COPY | A copy of a Pokémon over the particles, and its tint ([below](#copies-in-front)) |
+| 45 12, with 31 and 32 | The user melts away and is back ([below](#acid-armors-melting)) |
+| 45 20, with 31 and 32 | A see-through copy of the target, its rows going from side to side ([below](#spites-copy)) |
 | 45 37, with 31 and 32 | The target slants by rows ([below](#the-slant)) |
 | 45 74 1 1, 45 74 1 0 | The background and the platforms go grey at once, and back. The grey is that of [Double Team's pairs](#double-teams-pairs), whole |
 | 45 17, 45 18, 45 35 | A double looms, the target darkens, a double grows ([below](#growing-and-looming-doubles)) |
@@ -69,8 +71,9 @@ sounds only. The scripts are in [move-animations.md](../re/move-animations.md), 
 | 45 49, 45 44, 45 45 | Surf's and Muddy Water's wave and water ([below](#the-water)) |
 | 45 58 | Mimic's: nothing to see. A copy of the target shrinks to a fifth and sinks behind it (`confirmed`: the game's objects, and its pictures without it) |
 | 17 0 or 1, SPEED | The scroll of the move's background, right or down, is SPEED from the next pass on (`likely`: 69 beside the game) |
+| 82 1 1 0, 83 1 | Spite's, for its copy (45 20) |
 | 82 WHO 0 4, 83 0, 81 4 0 | Make a double of the user (WHO 2) or the target (3), free it, hide it (`likely`); the task draws it, so nothing by themselves. Other operands are not drawn |
-| 73 to 77, 78, 80 | Flat pictures: loaded, shown, freed ([below](#flat-pictures)); nineteen of 78's kinds. 79 loads one for a task, and only 45 49's is drawn. Not drawn: 78's other kinds and 72 |
+| 73 to 77, 78, 80 | Flat pictures: loaded, shown, freed ([below](#flat-pictures)); twenty-one of 78's kinds. 79 loads one for a task, and only 45 49's is drawn. Not drawn: 78's other kinds and 72 |
 | 45 78, 56 to 60 | The opening's copies of the Pokémon: nothing to see |
 
 A branch on the battle (71) takes its first way, which is the player's Leer's; the foe's is not measured. 13 takes its second way for a two-turn move's strike, for Bide's and for Present's heal, and 64 goes by the side ([move-animations.md](../re/move-animations.md)).
@@ -134,6 +137,7 @@ in dots. Each may have more:
 | Task | More words | They say |
 |---|---|---|
 | 66 | 1 | The way goes from the target to the user; else from the user to the target |
+| 65 | 0 0 1, with N 19 and 64 (Psywave only) | It waves about the line: 4096 of the places' units x sin(18 degrees x pass) up, by both sides the same way first, and goes on so at the end until its emitter is gone (`confirmed`: its place in memory at each of 36 passes, by the player and by a foe) |
 | 65 | 0, then the pass it stops before and the first, in the high half | The part of the way it does; a stop of 0 is all. Aqua Jet's three columns have one pass each, 2, 5 and 7 of 8, and stand still (`confirmed`, the emitters' places in memory) |
 
 | What | Rule |
@@ -345,6 +349,27 @@ Task 37 (Extrasensory only). The target is hidden and its copy is drawn with eac
 
 Every other two rows are a dot further right than the others.
 
+## Spite's copy
+
+Task 20 (Spite only), passes after the start. The target stays where it is, with its copy over it.
+
+| | |
+|---|---|
+| Light | OWN 0 and UNDER 15 from 2, one more and one less every 3 passes up to 7 and 8 at 23, and back from 60; over at 86 (`confirmed`: the blending register by frame) |
+| Rows | Row y of the screen goes 5 sin(5 degrees x (y + pass)) dots to the right, rounded (`likely`: fitted to 18 of the game's pictures, by the player) |
+
+## Acid Armor's melting
+
+Task 12 (Acid Armor only), passes after the start. The user is hidden from 5 to 71 and its copy is drawn.
+
+| | |
+|---|---|
+| Light | OWN 31 and UNDER 0 to 28, then 2 less and 2 more a pass, gone at 44; from 55 back in the same way, whole at 70 (`confirmed`: the blending register by frame). Over 16 counts as 16 |
+| Height | From 7 on lower, to 0.7 at 32, toward a row 53 dots under its middle |
+| Rows | From 8 on each row goes to the side by a curve that turns into a lean: its head 8 dots to the right, its feet 38 to the left |
+| Back | In its place, straight and whole |
+| Confidence | `likely`: height and rows read from 14 of the game's pictures, by the player, and drawn evenly between them. By a foe the same way round (`guess`) |
+
 ## Growing and looming doubles
 
 Passes after the start, by the game's objects and blending registers (`confirmed` by the player).
@@ -459,12 +484,14 @@ frame, 106 by both sides). Files 58, 59 and 289 of `battle/graphic/pl_batt_bg.na
 
 Claws, eyes, a bone: cells of `wazaeffect/effectclact/` (tiles `wechar`, colours `wepltt`, cells `wecell`, sequences
 `wecellanm`), over the particles and under the HP boxes. `78 SLOT KIND TILES COLOURS CELLS SEQUENCES` and five or more
-words: 73 to 77 before it only load the same files. 31 moves have them. `confirmed` for these nineteen kinds: the game's objects
+words: 73 to 77 before it only load the same files. 31 moves have them. `confirmed` for these twenty-one kinds, but for Trick by a foe (a `guess`: the cups stand by user and target; in a story battle a foe's always fails, so it is not seen): the game's objects
 by frame, from the command on, with one move of each kind by both sides; `move_pictures_flat_test` holds the numbers.
 
 | Kind | Moves | What, in passes from the first picture | Script goes on after |
 |---|---|---|---|
 | 1 | String Shot | A band of threads 32 dots under the target's middle, in three places 4 dots apart that flicker from 8 on; from 44 all three stay, draw in to 0.6 of their width in 10 from 46, light out from 100 | 119 |
+| 2 | Kinesis | A spoon 32 dots beside its user comes to light in 31, goes half round it (32 wide, 8 down) from 32 and back to its middle, there at 61, and bends from 124. Two white ones go the same way 9 and 17 passes later, each gone two passes after it is there. From 176 it fades in 31 | 211 |
+| 3 | Trick | The user goes down to 0.7 of its height in 8, up to 1.2 and back, by 18. Two cups, 36 right and 6 over the user's middle and 12 left and 43 under the target's, come down from 47 and change places five times, 10 steps and 2 held each: a straight way and half a sine of 40 dots, one over it and one under. They start from where the last turn ended, rounded down, and fade from 109 in 8 | 121 |
 | 4 | Metronome | A hand grows out of the user in 8, wags by 10 degrees a pass up to 40 three times in 30, and goes back in 8 | 60 |
 | 6 | Bonemerang | A bone from pass 8: ten steps over an arc to the target, ten back under another | 42 |
 | 7 | Glare, Scary Face | Eyes by the user, from half their size to 1.2 in 32; their light goes in 8. The user grows half as high again in 12, and back in 12 after one, about its picture's middle | 45 |
@@ -549,6 +576,8 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | A foe's Shadow Punch | The lunge, its grey doubles, the dark; the fist, a see-through grey box with a dark outline, flat at the top and the sides, and its trail; the burst | |
 | Surf, Muddy Water by both sides | The wave, the water's edge, way and light, the target's tint | The splashes: random |
 | Assist, Helping Hand, String Shot, Follow Me, Torment, Spit Up, Baton Pass, Grudge by both sides | The places, steps, beats, light and ends, the user's stretch, its way into the ball | Which way Spit Up's blobs fly: random |
+| The first turns of Fly, Dive, Bounce, Shadow Force, SolarBeam, Razor Wind and Sky Attack, by the player | The bubble and its way, the white and the grey, the flicker frame by frame, the wind, the dark and the glow | The drops and lights: random |
+| Psywave, Trick, Spite and Acid Armor by the player; Kinesis by both sides | The rings' wave; the cups; the copy's light and waves; the melting; the spoons | Acid Armor's drops: random |
 | Thunder by the player; Brave Bird, Bubble and Dig's strike by both sides; Dig's first turn by the player | The sky, its white and its scroll; the fading, the red; the bubbles' start and way; the way into the ground and out of it | The sparks, bubbles and dust: random |
 | Fissure, ExtremeSpeed by the player | The crack; the pushes | The sparks, the dust: random |
 | Meditate, Teleport, Strength, Minimize, Skull Bash's first turn | The poses, sizes, tints and doubles | Where Strength's bursts are: random |

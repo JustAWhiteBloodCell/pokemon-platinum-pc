@@ -11,12 +11,13 @@ namespace pt::apps {
 namespace {
 
 using Dots = std::array<std::int32_t, 2>;
-constexpr std::int32_t kFullSize = 256, kMostLight = 15;
+constexpr std::int32_t kFullSize = 256, kMostLight = 15, kFullLight = 16;
 
 FlatLight light(std::int32_t own) {
 	const std::int32_t of = std::clamp(own, 0, kMostLight);
 	return {static_cast<std::uint8_t>(of), static_cast<std::uint8_t>(kMostLight - of)};
 }
+FlatLight light(std::int32_t own, std::int32_t under) { return {static_cast<std::uint8_t>(own), static_cast<std::uint8_t>(under)}; }
 
 }  // namespace
 
@@ -186,6 +187,71 @@ std::vector<FlatShown> flamesAt(const FlatAim &aim, std::int32_t pass) {
 std::vector<FlatShown> crackAt(const FlatAim &aim, std::int32_t pass) {
 	constexpr std::int32_t kHigher = 16;
 	return {{.time = pass, .at = {aim.target[0], aim.target[1] - kHigher}, .behind = true}};
+}
+
+// Kinesis: a spoon comes to light beside its user, goes half round it and back to its middle, bends there and fades; two
+// white ones come after it.
+std::vector<FlatShown> spoonsAt(const FlatAim &aim, std::int32_t pass) {
+	// From the middle of the player's own, as the game had it in memory.
+	constexpr std::array<Dots, 30> kWay{{{-32, 1}, {-31, 2}, {-28, 3}, {-25, 4}, {-21, 5}, {-17, 6}, {-12, 7}, {-6, 7}, {-1, 7}, {5, 7},
+										 {10, 7}, {15, 7}, {20, 6}, {24, 5}, {27, 4}, {30, 3}, {31, 2}, {32, 1}, {31, 0}, {31, 0},
+										 {32, 0}, {31, 1}, {30, 2}, {27, 4}, {24, 5}, {20, 6}, {16, 6}, {11, 7}, {5, 7}, {0, 8}}};
+	constexpr std::int32_t kWhole = 32, kGoes = 32, kBends = 80, kFades = 175, kLights = 31, kLastSeen = kWay.size();
+	constexpr std::array<std::int32_t, 2> kAfter{9, 17};
+	const auto at = [&](std::int32_t step) {
+		const Dots from = kWay[static_cast<std::size_t>(std::clamp(step, 0, kLastSeen - 1))];
+		const std::int32_t turned = from[0] == kWhole ? -kWhole : -from[0] - 1;	 // a foe's is turned round before it is rounded down
+		return Dots{aim.user[0] + (aim.foe ? turned : from[0]), aim.user[1] + from[1]};
+	};
+	std::vector<FlatShown> out;
+	for (const std::int32_t later : kAfter) {
+		if (const std::int32_t step = pass - kGoes - later; step >= 0 && step <= kLastSeen) {
+			out.push_back({.at = at(step), .light = light(kFullLight, kFullLight)});
+		}
+	}
+	const std::int32_t own = std::min(pass + 1, kLights) - std::max(pass - kFades, 0);
+	out.push_back({.time = std::max(pass - kBends, 0), .at = at(pass - kGoes),
+				   .light = light(std::min(own, kFullLight), std::min(kLights - own, kFullLight))});
+	return out;
+}
+
+// Trick: two cups come down, change places five times, each half round the other, and fade. They start from where the one
+// before ended.
+std::vector<FlatShown> cupsAt(const FlatAim &aim, std::int32_t pass) {
+	constexpr std::int32_t kFirst = 47, kTurns = 5, kTurn = 12, kSteps = 10, kStarts = 50, kFades = 108, kHigh = 40, kParts = 4096, kFaded = 2;
+	constexpr Dots kByUser{36, -6}, kByTarget{-12, 43};
+	constexpr std::array<std::int32_t, kTurns> kAbove{0, 1, 0, 0, 0};	// which of the two goes over the other
+	if (pass < kFirst) {
+		return {};
+	}
+	std::array<Dots, 2> at{Dots{aim.user[0] + kByUser[0], aim.user[1] + kByUser[1]}, Dots{aim.target[0] + kByTarget[0], aim.target[1] + kByTarget[1]}};
+	for (std::int32_t turn = 0; turn < kTurns; ++turn) {
+		const std::int32_t step = std::clamp(pass - kStarts - turn * kTurn, 0, kSteps);
+		const std::array<Dots, 2> from = at;
+		for (std::size_t n = 0; n < at.size() && step > 0; ++n) {
+			const auto arc = std::lround(std::sin(static_cast<double>(step * 18 * 65535 / 360 >> 4) * 2 * std::numbers::pi / kParts) * kParts);
+			for (std::size_t k = 0; k < 2; ++k) {
+				const auto share = std::lround(static_cast<double>((from[n ^ 1][k] - from[n][k]) * kParts) / kSteps);
+				at[n][k] = static_cast<std::int32_t>((from[n][k] * kParts + share * step) >> 12);
+			}
+			const bool above = static_cast<std::int32_t>(n) == kAbove[static_cast<std::size_t>(turn)];
+			at[n][1] += static_cast<std::int32_t>((above ? -kHigh : kHigh) * arc >> 12);
+		}
+	}
+	const std::int32_t gone = std::min(kFaded * std::max(pass - kFades, 0), kFullLight);
+	std::vector<FlatShown> out;
+	for (const Dots &cup : at) {
+		out.push_back({.time = pass - kFirst + 1, .at = cup, .light = light(kFullLight - gone, gone)});
+	}
+	return out;
+}
+
+// Its user goes down on its feet, up, and back to its size.
+FlatUser cupsUserAt(std::int32_t pass) {
+	constexpr std::array<std::uint32_t, 18> kHigh{246, 236, 227, 217, 207, 198, 188, 179, 179, 179, 221, 264, 307, 307, 307, 290, 273, 256};
+	return pass < 1 || pass > static_cast<std::int32_t>(kHigh.size())
+			   ? FlatUser{}
+			   : FlatUser{.high = kHigh[static_cast<std::size_t>(pass - 1)], .onFoot = true};
 }
 
 }  // namespace pt::apps

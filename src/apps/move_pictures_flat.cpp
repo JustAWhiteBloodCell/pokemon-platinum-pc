@@ -253,7 +253,7 @@ struct Handler {
 	std::uint8_t (*flash)(std::int32_t) = nullptr;
 	FlatUser (*user)(std::int32_t) = nullptr;
 };
-constexpr std::array<Handler, 20> kHandlers{{{FlatKind::Grows, kGrowOver, 60, grows},
+constexpr std::array<Handler, 22> kHandlers{{{FlatKind::Grows, kGrowOver, 60, grows},
 											 {FlatKind::Returns, kReturnOver, 42, returns},
 											 {FlatKind::Eyes, kEyesOver, 45, eyes, nullptr, eyesUser},
 											 {FlatKind::Searches, kSearchOver, 108, searches},
@@ -272,6 +272,8 @@ constexpr std::array<Handler, 20> kHandlers{{{FlatKind::Grows, kGrowOver, 60, gr
 											 {FlatKind::Bubbles, kBubblesOver, 93, bubblesAt, nullptr, bubblesUserAt},
 											 {FlatKind::Flames, kFlamesOver, 55, flamesAt},
 											 {FlatKind::Crack, kCrackOver, 117, crackAt},
+											 {FlatKind::Spoons, kSpoonsOver, 211, spoonsAt},
+											 {FlatKind::Cups, kCupsOver, 121, cupsAt, nullptr, cupsUserAt},
 											 {FlatKind::Wave, kWaveOver, 33, waves}}};
 const Handler &handlerOf(FlatKind kind) { return *std::ranges::find(kHandlers, kind, &Handler::kind); }
 

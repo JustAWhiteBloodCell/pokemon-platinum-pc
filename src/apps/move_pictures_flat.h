@@ -27,7 +27,7 @@ struct FlatArt {
 };
 
 enum class FlatKind : std::uint8_t {
-	String = 1, Grows = 4, Returns = 6, Eyes = 7, Searches = 8, Aims = 9, Swells = 10, Stares = 11, Bubbles = 12, Ball = 13, Flames = 15, Claps = 18, Beckons = 19,
+	String = 1, Spoons = 2, Cups = 3, Grows = 4, Returns = 6, Eyes = 7, Searches = 8, Aims = 9, Swells = 10, Stares = 11, Bubbles = 12, Ball = 13, Flames = 15, Claps = 18, Beckons = 19,
 	Hands = 20, Paws = 21, Claws = 22, Roots = 23, Points = 26, Crack = 27,
 	Wave = 255	// task 49's, with the picture of a 79
 };

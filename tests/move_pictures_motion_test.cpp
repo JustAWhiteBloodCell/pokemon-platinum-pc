@@ -165,8 +165,30 @@ void travels() {
 	PT_CHECK(path({65, 6, 0, 0, 0, 0, 8, 64}) && path({65, 8, 0, 0, 0, 0, 8, 64, 0, 2 << 16 | 3}) && path({66, 7, 0, 0, 0, 0, 12, 32, 1}));
 	PT_CHECK(!path({65, 6, 0, 0, 0, 0, 0, 64}) && !path({65, 6, 0, 0, 0, 0, 1025, 64}) && !path({65, 6, 0, 0, 0, 5, 8, 64}));
 	PT_CHECK(!path({65, 8, 0, 0, 0, 0, 8, 64, 0, 3 << 16 | 2}) && !path({65, 8, 0, 0, 0, 0, 8, 64, 0, 9}) && !path({65, 8, 0, 0, 0, 0, 8, 64, 0, -1}));
-	PT_CHECK(!path({65, 9, 0, 0, 0, 0, 19, 64, 0, 0, 1}) && !path({66, 7, 0, 0, 0, 0, 12, 32, 2}) && !path({66, 6, 0, 2000, 0, 0, 12, 32}));
+	PT_CHECK(path({65, 9, 0, 0, 0, 0, 19, 64, 0, 0, 1}) && !path({65, 9, 0, 0, 0, 0, 20, 64, 0, 0, 1}) && !path({66, 7, 0, 0, 0, 0, 12, 32, 2}) && !path({66, 6, 0, 2000, 0, 0, 12, 32}));
 	PT_CHECK(!path({25, 1, 2}));
+}
+
+// Psywave's emitter, where the game's memory had it at passes of its way and after it, by the player and by a foe.
+void waves() {
+	constexpr std::array<std::size_t, 9> kPasses{0, 1, 2, 5, 10, 18, 19, 20, 35};
+	using Place = std::array<std::int32_t, 2>;
+	struct Seen {
+		apps::PathShape shape;
+		std::array<Place, 9> at;
+	};
+	constexpr std::array<Seen, 2> kSeen{{
+		{{{-59, -37}, {59, 17}, 19, 0, 0, 40, true},
+		 {{{-10148, -6364}, {-9116, -4759}, {-8084, -3099}, {-4816, 140}, {516, -1548}, {8944, -2}, {9976, 1485}, {9976, 2752}, {9976, -1344}}}},
+		{{{59, 17}, {-59, -37}, 19, 0, 0, 40, true},
+		 {{{10148, 2924}, {8944, 3669}, {7912, 4297}, {4644, 4440}, {-688, -2064}, {-9116, -8430}, {-10148, -7631}, {-10148, -6364}, {-10148, -10460}}}},
+	}};
+	for (const Seen &seen : kSeen) {
+		const auto path = apps::emitterPath(seen.shape);
+		for (std::size_t k = 0; k < kPasses.size(); ++k) {
+			PT_CHECK(path.at(kPasses[k]) == seen.at[k]);
+		}
+	}
 }
 
 // The middle of all that is drawn, in dots.
@@ -662,6 +684,7 @@ int main() {
 	tilts();
 	quakes();
 	travels();
+	waves();
 	slant();
 	fromBelow();
 	depth();

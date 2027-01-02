@@ -33,7 +33,7 @@ constexpr std::size_t kCounted = 2;	 // a task's words come after its kind and t
 
 enum TaskKind : std::int32_t {
 	kPeck = 4, kStrain = 5, kNudge = 51, kSqueeze = 53, kSpreads = 7, kAfterImages = 8, kDrill = 9, kCircle = 10, kSwells = 11, kCall = 13, kBend = 14, kVanish = 15, kLooms = 17, kDarken = 18, kSplash = 19, kDwindle = 22, kFadesAway = 23, kQuake = 24, kTilt = 25, kFlail = 27, kMagnitude = 28, kGrowUser = 31, kMemento = 32, kBackground = 33,
-	kThrow = 30, kTint = 34, kFade = 38, kSink = 67, kGrowDouble = 35, kShake = 36, kSlant = 37, kHide = 40, kShut = 41, kStretch = 42, kStartle = 43, kWater = 44, kMud = 45, kSway = 47, kCharge = 48, kWaveOfUser = 49, kBlink = 50, kPush = 52, kSlide = 57, kMimic = 58, kLunge = 59, kRing = 60, kDriveOff = 61, kPutBack = 62,
+	kThrow = 30, kTint = 34, kFade = 38, kSink = 67, kGrowDouble = 35, kShake = 36, kSlant = 37, kHaunt = 20, kMelt = 12, kHide = 40, kShut = 41, kStretch = 42, kStartle = 43, kWater = 44, kMud = 45, kSway = 47, kCharge = 48, kWaveOfUser = 49, kBlink = 50, kPush = 52, kSlide = 57, kMimic = 58, kLunge = 59, kRing = 60, kDriveOff = 61, kPutBack = 62,
 	kTintCopy = 63, kLine = 65, kArc = 66, kShakeGround = 68, kWave = 76, kGrey = 74, kCopy = 75, kShine = 83, kOpening = 78,
 };
 // How many words each has at least, and which of them are calculated with.
@@ -48,7 +48,7 @@ constexpr std::array<std::size_t, 1> kWaveNumbers{2};
 constexpr std::array<std::size_t, 3> kShortTintNumbers{3, 4, 6};	 // without a hold
 constexpr std::array<std::size_t, 4> kTintNumbers{3, 4, 6, 7}, kShakeNumbers{2, 3, 4, 5}, kPathNumbers{3, 4, 6, 7};
 // The first of a kind that is no longer than the command is taken.
-constexpr std::array<KnownTask, 58> kTasks{{{kQuake, 2, {}},
+constexpr std::array<KnownTask, 60> kTasks{{{kQuake, 2, {}},
 										   {kPeck, 5, {}},
 										   {kDrill, 2, {}},
 										   {kCall, 2, {}},
@@ -78,6 +78,8 @@ constexpr std::array<KnownTask, 58> kTasks{{{kQuake, 2, {}},
 										   {kThrow, 2, {}},
 										   {kGrowDouble, 10, {}},
 										   {kSlant, 2, {}},
+										   {kHaunt, 2, {}},
+										   {kMelt, 2, {}},
 										   {kTintCopy, 8, {}},
 										   {kGrey, 3, {}},
 										   {kCopy, 7, {}},
@@ -143,6 +145,9 @@ bool knownDouble(std::span<const Step> script, const Step &step) {
 	if (step.command == kShowDouble && hasTask(script, kFade)) {
 		return o == Words{0, 0} || o == Words{0, 1} || o == Words{4, 0} || o == Words{4, 1};
 	}
+	if ((step.command == kMakeDouble && o == Words{1, 1, 0}) || (step.command == kFreeDouble && o == Words{1} && hasTask(script, kHaunt))) {
+		return hasTask(script, kHaunt);
+	}
 	if (step.command == kShowDouble && (o == Words{0, 0} || o == Words{1, 0})) {
 		return hasTask(script, kCopy);
 	}
@@ -191,15 +196,23 @@ bool knownStretch(std::span<const std::int32_t> o) {
 // too and goes straight). Then 66 may have a 1, from the target to the user; and 65 a 0 and the passes of the way it does,
 // the one it stops before | the first << 16, a stop of 0 for all.
 constexpr std::size_t kPathWords = 8, kPathWay = 8, kPathPart = 9;
+constexpr std::array<std::int32_t, 11> kWaves{kLine, 9, 0, 0, 0, 0, 19, 64, 0, 0, 1};	// Psywave's
 PathShape pathPart(std::span<const std::int32_t> o) {
 	PathShape out{.passes = o[6], .height = o[0] == kArc ? o[7] : 0, .last = o[6]};
-	if (o[0] == kLine && o.size() > kPathPart) {
+	if (std::ranges::equal(o, kWaves)) {
+		constexpr std::int32_t kLongest = 256;	// more than its emitter lives
+		out.waves = true;
+		out.last = kLongest;
+	} else if (o[0] == kLine && o.size() > kPathPart) {
 		out.first = o[kPathPart] >> kHalfBits;
 		out.last = (o[kPathPart] & kLowHalf) != 0 ? (o[kPathPart] & kLowHalf) - 1 : o[6];
 	}
 	return out;
 }
 bool knownPath(std::span<const std::int32_t> o) {
+	if (std::ranges::equal(o, kWaves)) {
+		return true;
+	}
 	const std::size_t longest = o[0] == kArc ? kPathWay + 1 : kPathPart + 1;
 	if ((o.size() != kPathWords && o.size() != longest) || o[5] != 0 || o[6] < 1) {
 		return false;
@@ -331,7 +344,7 @@ bool MovePictures::whole(std::span<const Step> script) {
 		if (step.command >= kShowDouble && step.command <= kFreeDouble && !knownDouble(script, step)) {
 			return false;
 		}
-		if ((step.command == kKeepShown || step.command == kLetGo) && !hasTask(script, kSlant)) {
+		if ((step.command == kKeepShown || step.command == kLetGo) && !hasTask(script, kSlant) && !hasTask(script, kHaunt) && !hasTask(script, kMelt)) {
 			return false;
 		}
 		if (step.command == kHoldFlat && (!hasTask(script, kWaveOfUser) || !knownFlat(step))) {
@@ -634,6 +647,12 @@ void MovePictures::startTask(std::span<const std::int32_t> o) {
 	case kThrow: tasks_.push_back(Throwing{}); break;
 	case kGrowDouble: doubles_.start(o[2] == 0 ? DoubleKind::GrowsByHalf : DoubleKind::GrowsByFifth, o[2] == 0 ? use_.attacker : use_.target); break;
 	case kSlant: copies_.slant(use_.target); break;
+	case kMelt: copies_.melt(use_.attacker); break;
+	case kHaunt: {
+		constexpr std::int32_t kHalfFrame = 40;
+		copies_.haunt(use_.target, use_.middles[use_.target % kBattlers][1] - kHalfFrame);
+		break;
+	}
 	case kTintCopy:
 		if (o[2] == 2) {
 			doubles_.tint({static_cast<std::uint16_t>(o[7]), static_cast<std::uint8_t>(o[6])});
@@ -722,7 +741,8 @@ void MovePictures::startPath(std::span<const std::int32_t> o) {
 		shape.from[k] = from[k] / kUnitsADot;
 		shape.to[k] = to[k] / kUnitsADot + side * o[3 + k];
 	}
-	tasks_.push_back(Travel{.passes = shape.last - shape.first + (shape.last < shape.passes ? 1 : 0)});
+	const std::int32_t last = std::min(shape.last, shape.passes);
+	tasks_.push_back(Travel{.passes = last - shape.first + (last < shape.passes ? 1 : 0)});
 	if (const auto kept = kept_.find(o[2]); kept != kept_.end()) {
 		if (const auto slot = slots_.find(kept->second.slot); slot != slots_.end()) {
 			slot->second.follow(kept->second.id, emitterPath(shape));

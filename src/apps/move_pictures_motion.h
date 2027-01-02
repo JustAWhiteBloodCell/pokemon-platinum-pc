@@ -17,6 +17,7 @@ struct PathShape {
 	std::int32_t passes = 1;				   // from one end to the other, at least 1
 	std::int32_t height = 0;				   // of the arc over the line, dots; below it under 0
 	std::int32_t first = 0, last = 0;		   // the passes of it that are gone
+	bool waves = false;						   // up and down about the line, and on at its end (Psywave)
 };
 [[nodiscard]] EmitterPath emitterPath(const PathShape &shape);
 

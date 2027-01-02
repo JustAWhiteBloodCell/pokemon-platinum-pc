@@ -193,10 +193,10 @@ void laidMoves(const rom::Image &image, const fs::Tree &tree, render::Renderer &
 }
 
 // The moves of an environment variable, by one side's Pokémon, in a battle where those that need something work: both
-// have a Stockpile, an item used up and HP gone, and the foe is no type that a move of these does nothing to.
+// have a Stockpile, an item used up (or one held, to trade) and HP gone, and the foe is no type that a move of these does nothing to.
 void arranged(const rom::Image &image, const fs::Tree &tree, render::Renderer &renderer, const char *variable, std::uint8_t user,
 			  char prefix) {
-	constexpr std::uint16_t kSplash = 150, kWeedle = 13, kBerry = 155, kFast = 400;
+	constexpr std::uint16_t kSplash = 150, kWeedle = 13, kBerry = 155, kFast = 400, kTrick = 271, kSwitcheroo = 415, kSootheBell = 218;
 	constexpr std::uint32_t kSeeds = 6;	 // one that hits
 	const char *moves = std::getenv(variable);
 	std::istringstream in(moves != nullptr ? moves : "");
@@ -206,6 +206,9 @@ void arranged(const rom::Image &image, const fs::Tree &tree, render::Renderer &r
 			s.usedItem.fill(kBerry);
 			for (const std::size_t b : {0u, 1u}) {
 				s.battlers[b].hp = static_cast<std::uint16_t>(s.battlers[b].maxHp / 2);
+				if (move == kTrick || move == kSwitcheroo) {
+					s.battlers[b].item = kSootheBell;
+				}
 			}
 			s.battlers[1].moves = {user == 1 ? move : kSplash, 0, 0, 0};
 			s.battlers[1].pp = {5, 0, 0, 0};

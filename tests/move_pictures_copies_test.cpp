@@ -113,6 +113,56 @@ void slants() {
 	PT_CHECK(std::abs(right[58]) <= 2 && std::abs(left[58]) <= 2 && apps::slantAt(2) == nullptr && apps::slantAt(55) == nullptr);
 }
 
+// 20: Spite's see-through copy over the target, which stays; its light as the game's blending had it, by the pass.
+void haunts() {
+	constexpr std::int32_t kTop = 8;
+	const auto lights = [&](std::int32_t pass) {
+		const auto now = apps::hauntAt(pass, kTop);
+		return now ? std::array<int, 2>{now->own, now->under} : std::array<int, 2>{-1, -1};
+	};
+	using Lights = std::array<int, 2>;
+	PT_CHECK(lights(1) == (Lights{-1, -1}) && lights(2) == (Lights{0, 15}) && lights(5) == (Lights{1, 14}) && lights(23) == (Lights{7, 8}));
+	PT_CHECK(lights(59) == (Lights{7, 8}) && lights(63) == (Lights{6, 9}) && lights(81) == (Lights{0, 15}) && lights(86) == (Lights{-1, -1}));
+	const auto a = apps::hauntAt(31, kTop), later = apps::hauntAt(32, kTop), lower = apps::hauntAt(31, kTop + 1);
+	PT_CHECK(a && later && lower && later->rows == lower->rows && a->rows[43] == 4 && a->rows[69] == 0 && std::ranges::max(a->rows) == 5 && std::ranges::min(a->rows) == -5);
+	const std::vector<Step> script{{82, {1, 1, 0}}, {45, {20, 0}}, {31, {1, 0}}, {1, {}}, {32, {0}}, {83, {1}}, {4, {}}};
+	PT_CHECK(MovePictures::whole(script) && !MovePictures::whole(std::vector<Step>{{82, {1, 1, 0}}, {4, {}}}));
+	apps::MoveUse use{.attacker = 0, .target = 1};
+	use.middles[1] = {192, 48};
+	MovePictures p = started(script, use);
+	int seen = 0;
+	for (int k = 0; k < 120 && !p.ended(); ++k) {
+		const auto now = p.doubles();
+		PT_CHECK(!p.hidden(1).value_or(false) && now.size() <= 1 && (now.empty() || (now[0].battler == 1 && now[0].rows != nullptr)));
+		seen += now.empty() ? 0 : 1;
+		pass(p);
+	}
+	PT_CHECK(p.ended() && seen == 84 && !MovePictures::whole(std::vector<Step>{{31, {1, 0}}, {4, {}}}));
+}
+
+// 12: Acid Armor's user melts, goes and is back; its light as the game's blending had it, by the pass.
+void melts() {
+	const auto light = [](std::int32_t pass) {
+		const auto now = apps::meltAt(pass);
+		return now ? std::array<int, 2>{now->own, now->under} : std::array<int, 2>{-1, -1};
+	};
+	using Light = std::array<int, 2>;
+	PT_CHECK(light(4) == (Light{-1, -1}) && light(5) == (Light{16, 0}) && light(28) == (Light{16, 0}) && light(36) == (Light{15, 15}) && light(44) == (Light{0, 16}));
+	PT_CHECK(light(55) == (Light{1, 16}) && light(70) == (Light{16, 0}) && light(72) == (Light{-1, -1}));
+	const auto stands = apps::meltAt(6), melted = apps::meltAt(32), back = apps::meltAt(60);
+	PT_CHECK(stands && melted && back && stands->high == 256 && stands->rows == apps::SlantRows{} && back->high == 256 && back->rows == apps::SlantRows{});
+	PT_CHECK(melted->high == 179 && melted->down == 16 && melted->rows[12] == 7 && melted->rows[42] == -30 && melted->rows[60] == -38);
+	const std::vector<Step> script{{31, {0, 0}}, {45, {12, 0}}, {1, {}}, {32, {0}}, {4, {}}};
+	MovePictures p = started(script, {.attacker = 0, .target = 1});
+	int hidden = 0;
+	for (int k = 0; k < 120 && !p.ended(); ++k) {
+		PT_CHECK(p.hidden(0).value_or(false) == (p.doubles().size() == 1) && !p.hidden(1).value_or(false));
+		hidden += p.hidden(0).value_or(false) ? 1 : 0;
+		pass(p);
+	}
+	PT_CHECK(p.ended() && hidden == 67 && !p.hidden(0).value_or(false));
+}
+
 // 35, 17 and 18, seen by the pass.
 void sizes() {
 	const auto wide = [](apps::DoubleKind kind, std::int32_t pass) {
@@ -468,6 +518,8 @@ int main() {
 	copies();
 	greys();
 	slants();
+	haunts();
+	melts();
 	sizes();
 	circles();
 	poses();
