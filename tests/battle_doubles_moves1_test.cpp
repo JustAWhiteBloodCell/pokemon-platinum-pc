@@ -169,8 +169,10 @@ void metronome() {
 	s.battlers[1].moves = {96, 0, 0, 0};
 	auto t = step(s, {.player = {Choice{0, 3}, Choice{0, 3}}}, d);
 	std::uint16_t called = 0;
-	for (const Action &a : t ? t->actions : std::vector<Action>{})
+	for (const Action &a : t ? t->actions : std::vector<Action>{}) {
 		called = a.battler == 0 && a.move != kMetronome ? a.move : called;
+		PT_CHECK(a.calledBy == (a.battler == 0 && a.move != kMetronome ? kMetronome : 0));
+	}
 	PT_CHECK(t && called == kCallable);
 	PT_CHECK(t && s.battlers[3].hp == s.battlers[3].maxHp && s.battlers[1].hp < s.battlers[1].maxHp);
 }

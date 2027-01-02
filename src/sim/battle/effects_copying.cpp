@@ -20,9 +20,15 @@ std::unexpected<Error> fail(std::string message) {
 }  // namespace
 
 // The called move plays as if chosen; one that holds its user goes on with no call and no PP (battle-moves.md, Metronome).
-Result<void> playCalled(Context &called, const Move &m) {
+Result<void> playCalled(Context &called, const Move &m, std::uint16_t caller) {
+	const std::size_t before = called.turn.actions.size();
 	if (auto p = play(called, m); !p) {
 		return p;
+	}
+	for (Action &a : std::span(called.turn.actions).subspan(before)) {
+		if (a.battler == called.who) {  // not what another made of it, as by Snatch
+			a.calledBy = caller;
+		}
 	}
 	called.state.battlers[called.who].called = called.id;
 	called.state.aimedAt[called.who] = called.choice.target;
@@ -52,7 +58,7 @@ Result<void> playCopycat(Context &c) {
 	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target, c.choice.passTo},
 	                      .move = used, .data = c.data, .speedOrder = c.speedOrder, .turn = c.turn, .biding = false,
 	                      .id = copied};
-	return playCalled(calledContext, m);
+	return playCalled(calledContext, m, c.id);
 }
 
 // Assist (battle-moves-2.md, Assist): the moves of the user's party but itself, a fainted member's too, in the party's
@@ -106,7 +112,7 @@ Result<void> playAssist(Context &c) {
 	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target, c.choice.passTo},
 	                      .move = used, .data = c.data, .speedOrder = c.speedOrder, .turn = c.turn, .biding = false,
 	                      .id = called};
-	return playCalled(calledContext, m);
+	return playCalled(calledContext, m, c.id);
 }
 
 // Mirror Move (battle-moves.md, Mirror Move): the last move with the mirror flag aimed at the user. With
@@ -142,7 +148,7 @@ Result<void> playMirrorMove(Context &c) {
 	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target, c.choice.passTo},
 	                      .move = used, .data = c.data, .speedOrder = c.speedOrder, .turn = c.turn, .biding = false,
 	                      .id = called};
-	return playCalled(calledContext, m);
+	return playCalled(calledContext, m, c.id);
 }
 
 // Follow Me (battle-moves.md, Follow Me): no draw and no failure; the user's side takes it as its Follow Me

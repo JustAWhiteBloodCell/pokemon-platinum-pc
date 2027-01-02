@@ -467,6 +467,7 @@ struct Blow {
 struct Action {
 	std::uint8_t battler = 0, slot = 0, target = 1;
 	std::uint16_t move = 0;
+	std::uint16_t calledBy = 0;  // Metronome, Copycat, Assist or Mirror Move, which called the move this turn; else 0
 	bool critical = false, hit = false;
 	std::uint16_t damage = 0;
 	bool paralysedTarget = false;  // the move's chance kParalysed the target

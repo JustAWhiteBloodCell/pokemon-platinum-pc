@@ -156,7 +156,7 @@ void mirrorMove() {
 	PT_CHECK(s.mirrored[0] == 45);
 	auto second = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
 	PT_CHECK(second && !second->actions.empty() && second->actions.front().battler == 0 &&
-	         second->actions.front().move == 45);
+	         second->actions.front().move == 45 && second->actions.front().calledBy == kMirrorMove);
 	BattleState arrived = s;
 	arrived.arrived[0] = 1;
 	PT_CHECK(!step(arrived, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));

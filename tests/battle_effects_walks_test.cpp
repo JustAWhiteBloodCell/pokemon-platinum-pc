@@ -72,11 +72,13 @@ void calledHolds() {
 	d.moves[kCaller].target = raw(Target::Varies);
 	BattleState s = two(kCaller);
 	s.battleLast = kCharge;
-	PT_CHECK(go(s, d).has_value() && heldByCalled(s.battlers[0]) && s.battlers[0].called == kCharge && s.battlers[1].hp == 200);
+	const auto charging = go(s, d);
+	PT_CHECK(charging && !charging->actions.empty() && charging->actions[0].calledBy == kCaller);
+	PT_CHECK(heldByCalled(s.battlers[0]) && s.battlers[0].called == kCharge && s.battlers[1].hp == 200);
 	PT_CHECK(lockedSlot(s.battlers[0], d) == 0);
 	const auto turn = go(s, d);
 	PT_CHECK(turn && !turn->actions.empty() && turn->actions[0].move == kCharge && s.battlers[1].hp < 200 && s.battlers[0].pp[0] == 19);
-	PT_CHECK(!heldByCalled(s.battlers[0]));
+	PT_CHECK(!heldByCalled(s.battlers[0]) && turn && !turn->actions.empty() && turn->actions[0].calledBy == 0);  // not called again
 }
 
 // Assist takes the one move a member on the bench knows; or one that fell; with a member not known it is
@@ -93,7 +95,7 @@ void assistsFromBench() {
 	s.playerParty = 2;
 	BattleState fallen = s, alone = two(kCaller);
 	const auto turn = go(s, d);
-	PT_CHECK(turn && !turn->actions.empty() && turn->actions[0].move == kHit);
+	PT_CHECK(turn && !turn->actions.empty() && turn->actions[0].move == kHit && turn->actions[0].calledBy == kCaller);
 	fallen.playerParty = 3;
 	PT_CHECK(!step(fallen, {}, d));
 	// The fallen one's moves, before those of the bench by its place.
@@ -117,7 +119,7 @@ void assistsFromBench() {
 		PT_CHECK(sendInNext(theirs, d) && theirs.fallen[1][0][0] == (mimicked ? 0 : kHit) && theirs.fallen[1][1][0] == 0);
 	}
 	const auto fails = go(alone, d);
-	PT_CHECK(fails && !fails->actions.empty() && !fails->actions[0].hit);
+	PT_CHECK(fails && !fails->actions.empty() && !fails->actions[0].hit && fails->actions[0].calledBy == 0);
 }
 
 // Roar by the faster one: the newcomer does not act in the turn.

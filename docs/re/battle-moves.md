@@ -749,6 +749,7 @@ called move's.
 **A called move that holds its user** (Petal Dance, Rollout, Uproar, Bide, a recharge, a charge) goes on in the turns after: the
 user is not asked, uses the called move and not Metronome, and spends no PP. The choice ends as the move's own rules end it.
 The engine keeps the move in `Battler::called` and gives Metronome, Copycat, Assist and Mirror Move the one rule.
+`Action::calledBy` names the caller on each action its called move makes that turn, and is 0 in the turns after.
 
 `confirmed` for Metronome: `battle_turns.py`'s called cases, from seeds whose draw calls Razor Wind, Skull Bash, Sky Attack, SolarBeam,
 Fly, Dig, Rollout, Thrash, Petal Dance, Uproar, Hyper Beam, Bide, Bounce or Shadow Force, four turns each: 29 cases, 115 of 115
