@@ -107,7 +107,8 @@ sim::battle::Battler turtwig(std::uint16_t move, std::uint16_t speed) {
 std::optional<std::array<std::int32_t, 2>> farthest(const rom::Image &image, const fs::Tree &tree, render::Renderer &renderer,
 									 const script::BattleRequest &battle, std::vector<sim::battle::Battler> party,
 									 std::uint32_t seed, std::uint8_t battler, const std::string &name,
-									 const std::function<void(sim::battle::BattleState &)> &arrange = {}) {
+									 const std::function<void(sim::battle::BattleState &)> &arrange = {},
+									 std::optional<std::uint8_t> target = std::nullopt) {
 	apps::PlayOptions options;
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
 	options.zone = 342;
@@ -147,6 +148,7 @@ std::optional<std::array<std::int32_t, 2>> farthest(const rom::Image &image, con
 		if (moving != nullptr && moving->use().attacker == battler) {
 			began = began ? began : frame;
 			seen = true;
+			PT_CHECK(!target || moving->use().target == *target);
 			const auto at = moving->moved(battler);
 			out = std::abs(at[0]) > std::abs(out[0]) ? at : out;
 			if (folder != nullptr && (frame - *began) % 2 == 0) {
@@ -179,6 +181,15 @@ void foesMove(const rom::Image &image, const fs::Tree &tree, render::Renderer &r
 	PT_CHECK(stung.has_value());
 	PT_CHECK(farthest(image, tree, renderer, {.wildSpecies = kStarly, .wildLevel = 3}, {turtwig(kRage, kFast)}, 1, 0, "p99") ==
 			 (std::array{24, 0}));
+}
+
+// What is laid on the foes' side is drawn there, though the rules give the user as the target.
+void laidMoves(const rom::Image &image, const fs::Tree &tree, render::Renderer &renderer) {
+	constexpr std::uint16_t kSpikes = 191, kToxicSpikes = 390, kStealthRock = 446, kFast = 400;
+	for (const std::uint16_t move : {kSpikes, kToxicSpikes, kStealthRock}) {
+		PT_CHECK(farthest(image, tree, renderer, {.wildSpecies = kStarly, .wildLevel = 3}, {turtwig(move, kFast)}, 1, 0,
+						  std::format("l{}", move), {}, 1).has_value());
+	}
 }
 
 // The moves of an environment variable, by one side's Pokémon, in a battle where those that need something work: both
@@ -243,6 +254,7 @@ void drawnMoves(const rom::Image &image, const fs::Tree &tree, const render::Dev
 		arranged(image, tree, *renderer, "PT_ARRANGED", 0, 'a');
 		arranged(image, tree, *renderer, "PT_FOES", 1, 'e');
 		foesMove(image, tree, *renderer);
+		laidMoves(image, tree, *renderer);
 		doublesMove(image, tree, *renderer);
 	}
 }

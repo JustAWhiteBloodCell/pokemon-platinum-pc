@@ -102,13 +102,13 @@ bool knownStretch(std::span<const std::int32_t> o) {
 
 // 65's and 66's words: the kept emitter, dots right and up added to the end, 0, the passes, the arc's height (65 has one
 // too and goes straight). Then 66 may have a 1, from the target to the user; and 65 a 0 and the passes of the way it does,
-// the last | the first << 16, a last of 0 for all.
+// the one it stops before | the first << 16, a stop of 0 for all.
 constexpr std::size_t kPathWords = 8, kPathWay = 8, kPathPart = 9;
 PathShape pathPart(std::span<const std::int32_t> o) {
 	PathShape out{.passes = o[6], .height = o[0] == kArc ? o[7] : 0, .last = o[6]};
 	if (o[0] == kLine && o.size() > kPathPart) {
 		out.first = o[kPathPart] >> kHalfBits;
-		out.last = (o[kPathPart] & kLowHalf) != 0 ? o[kPathPart] & kLowHalf : o[6];
+		out.last = (o[kPathPart] & kLowHalf) != 0 ? (o[kPathPart] & kLowHalf) - 1 : o[6];
 	}
 	return out;
 }
@@ -117,11 +117,10 @@ bool knownPath(std::span<const std::int32_t> o) {
 	if ((o.size() != kPathWords && o.size() != longest) || o[5] != 0 || o[6] < 1) {
 		return false;
 	}
-	if (o.size() == longest && (o[kPathWay] < 0 || o[kPathWay] > (o[0] == kArc ? 1 : 0))) {
-		return false;
-	}
 	const PathShape part = pathPart(o);
-	return part.first >= 0 && part.first <= part.last && part.last <= part.passes;
+	const bool stops = o[0] == kArc || o.size() != longest || (o[kPathPart] & kLowHalf) <= o[6];
+	const bool way = o.size() != longest || o[kPathWay] == 0 || (o[kPathWay] == 1 && o[0] == kArc);
+	return way && stops && part.first >= 0 && part.first <= part.last && part.last <= part.passes;
 }
 
 // Whether a task's words are ones its kind was seen with, past their count and their size.
@@ -562,7 +561,7 @@ void MovePictures::startPath(std::span<const std::int32_t> o) {
 		shape.from[k] = from[k] / kUnitsADot;
 		shape.to[k] = to[k] / kUnitsADot + side * o[3 + k];
 	}
-	tasks_.push_back(Travel{.passes = shape.last - shape.first});
+	tasks_.push_back(Travel{.passes = shape.last - shape.first + (shape.last < shape.passes ? 1 : 0)});
 	if (const auto kept = kept_.find(o[2]); kept != kept_.end()) {
 		if (const auto slot = slots_.find(kept->second.slot); slot != slots_.end()) {
 			slot->second.follow(kept->second.id, emitterPath(shape));

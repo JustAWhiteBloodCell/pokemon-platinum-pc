@@ -63,9 +63,12 @@ std::optional<MovePictures> readPictures(const Beat &asked, bool doubles, const 
 	const std::uint16_t at = asked.number < data.moves.size() ? data.moves[asked.number].target : std::uint16_t{0};
 	const bool own = std::ranges::any_of(std::array{Target::User, Target::UserSide, Target::Field},
 										 [&](Target t) { return at == static_cast<std::uint16_t>(t); });
+	// What goes on the foes' side is theirs (Spikes), though the battle has its user as the target.
+	const bool across = at == static_cast<std::uint16_t>(Target::FoeSide) && asked.other % 2 == asked.side % 2;
+	const std::uint8_t target = own ? asked.side : across ? static_cast<std::uint8_t>(asked.side ^ 1u) : asked.other;
 	const bool keeps = asked.number >= data.moves.size() || (data.moves[asked.number].flags & formats::move::kKeepsHpBoxes) != 0;
 	return std::optional<MovePictures>(std::in_place, std::move(read->script), std::move(read->files),
-									   MoveUse{.attacker = battler(asked.side), .target = battler(own ? asked.side : asked.other),
+									   MoveUse{.attacker = battler(asked.side), .target = battler(target),
 											   .doubles = doubles, .lead = kAnimationLead,
 											   .cryFrames = crier.frames, .tables = pacing.moveTables,
 											   .sounds = pacing.soundFrames, .keepsHpBoxes = keeps});

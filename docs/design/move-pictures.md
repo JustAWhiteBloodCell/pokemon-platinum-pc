@@ -41,7 +41,7 @@ A branch on the battle (71) takes its first way, which is the player's Leer's; t
 
 **The target.** For a move at its user, at the user's side or at the field the script's target is the user itself (`confirmed` by
 the player and by a foe in a single battle, in Howl, 273, 312, 300 and 356: an emitter put at the target's place stood at the user's).
-For one at the foes' side it is not read; the engine takes the battle's target for it, as for every other.
+For Spikes, Toxic Spikes and Stealth Rock it is a foe (`confirmed` by the player in a single battle); in a double battle the engine takes the one across from the user (`guess`).
 
 ## When each shows
 
@@ -92,14 +92,14 @@ in dots. Each may have more:
 | Task | More words | They say |
 |---|---|---|
 | 66 | 1 | The way goes from the target to the user; else from the user to the target |
-| 65 | 0, then a last pass and a first, the first in the high half | The part of the way it does; a last of 0 is N |
+| 65 | 0, then the pass it stops before and the first, in the high half | The part of the way it does; a stop of 0 is all. Aqua Jet's three columns have one pass each, 2, 5 and 7 of 8, and stand still (`confirmed`, the emitters' places in memory) |
 
 | What | Rule |
 |---|---|
 | The ends | The two Pokémon's places ([particles.md](../re/particles.md#places-and-ways)) in whole dots, toward 0. For a foe's move what is added goes the other way, on both axes |
 | The line | A pass's share of the way is rounded to the nearest 4096th of a dot; the place is whole dots, down |
 | The arc, 66 only | Added up the screen: height x sin(pass x (12868 / N, whole) / 4096 radians), whole dots, down; the sine has 4096 steps a turn. A height under 0 goes under the line, and a foe's is not turned round |
-| The times | The start's tick puts it at the first place, each pass at the next, and it stays at the last. Its depth stays. A particle born at a pass is first shown a step after it |
+| The times | The start's tick puts it at the first place, each pass at the next, and it stays at the last. Its depth stays. A particle born at a pass is first shown a step after it. One that stays with its emitter, and the children it bears, are shown at the emitter's next place, as the task runs after the particles (`likely`: Egg Bomb, Pin Missile, Present, Crush Grip and Mud Bomb, each a step of 6 to 12 dots behind without it, lined up by the Pokémon's shakes) |
 | Its end | The emitter and all its particles go at once, when its first particle's life is over: also one that the file leaves without an end |
 
 `confirmed` by the emitter's place in main memory, each frame, for N of 8, 10, 12, 13, 15, 18 and 19, by the
@@ -188,6 +188,8 @@ Turtwig on Starly, in the game and in `move_pictures_battle_test`, every second 
 | Acid, Leech Seed, Seed Bomb | The arc and its steps, the trail's shape, the burst | Which place the burst's parts start at: random |
 | Supersonic, Metal Sound, Bullet Seed | The way, the rings and their growth, and the end of the whole trail at once | Which way the seeds bounce: random |
 | Charm | The tilt and the sway | Where the hearts rise: random; the first looks larger |
+| Mud Bomb, Egg Bomb, Pin Missile, Present's harm, Crush Grip | The thing thrown, step by step, and the shake | The parts of the burst: random |
+| Spikes, Toxic Spikes, Stealth Rock | The arc to the foe's side, the pile, its colours | Which of the places each lands on: random |
 | A foe's Earthquake | The dark, the flashes, both shakes, all on one frame | Where the dust is: random; the foe is of another species |
 | Confuse Ray, Poison Gas, Spider Web | The bent way up to the target, its colours and steps, the web | Which way the gas and the drops spread: random |
 | Night Slash | The streaks across the whole screen, the flash, the red | At which heights the streaks are: random |

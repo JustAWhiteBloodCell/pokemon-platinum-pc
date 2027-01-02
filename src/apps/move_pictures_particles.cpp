@@ -236,7 +236,7 @@ void ParticlePlay::stepParticle(Emitter &e, Particle &p) {
 		}
 	}
 	if (is.particlesStay) {
-		p.home = sum(e.place, is.offset);
+		p.home = sum(drawnPlace(e), is.offset);
 	}
 
 	Vector push{};
@@ -280,6 +280,15 @@ void ParticlePlay::stepParticle(Emitter &e, Particle &p) {
 		}
 	}
 	++p.age;
+}
+
+// Where it is once its path's task has run, after this step: the particles that stay with it are drawn there.
+ParticlePlay::Vector ParticlePlay::drawnPlace(const Emitter &e) {
+	if (e.path.empty() || e.walked < 0) {
+		return e.place;
+	}
+	const auto &[x, y] = e.path[std::min(static_cast<std::size_t>(e.walked), e.path.size() - 1)];
+	return {x, y, e.place[2]};
 }
 
 void ParticlePlay::bearChildren(Emitter &e, const Particle &p) {

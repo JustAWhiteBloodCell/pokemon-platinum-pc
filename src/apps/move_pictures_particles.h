@@ -83,6 +83,7 @@ public:
 private:
 	void bear(Emitter &e);
 	void stepParticle(Emitter &e, Particle &p);
+	static Vector drawnPlace(const Emitter &e);
 	void bearChildren(Emitter &e, const Particle &p);
 	[[nodiscard]] std::size_t alive() const;
 

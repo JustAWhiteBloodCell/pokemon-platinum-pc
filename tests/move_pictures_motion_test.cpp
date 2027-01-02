@@ -168,14 +168,8 @@ void travels() {
 	PT_CHECK(!path({25, 1, 2}));
 }
 
-// Where the one dot of a still effect is drawn: its middle, in dots.
-std::array<double, 2> drawnAt(const formats::particles::Emitter &e, const apps::ParticleAim &aim, apps::ParticlePlay::Vector place) {
-	const formats::particles::Effect effect{{e}, {{{1, 1, {255, 255, 255, 255}}, {}}}};
-	apps::ParticlePlay play(effect);
-	play.start(0, place, aim);
-	for (int k = 0; k < 4; ++k) {
-		play.step();
-	}
+// The middle of all that is drawn, in dots.
+std::array<double, 2> middleOf(const apps::ParticlePlay &play) {
 	formats::Image out{256, 192, std::vector<std::uint8_t>(std::size_t{256} * 192 * 4)};
 	apps::drawParticles(out, play);
 	double x = 0, y = 0, n = 0;
@@ -187,6 +181,17 @@ std::array<double, 2> drawnAt(const formats::particles::Emitter &e, const apps::
 		}
 	}
 	return {x / n, y / n};
+}
+
+// Where the one dot of a still effect is drawn: its middle, in dots.
+std::array<double, 2> drawnAt(const formats::particles::Emitter &e, const apps::ParticleAim &aim, apps::ParticlePlay::Vector place) {
+	const formats::particles::Effect effect{{e}, {{{1, 1, {255, 255, 255, 255}}, {}}}};
+	apps::ParticlePlay play(effect);
+	play.start(0, place, aim);
+	for (int k = 0; k < 4; ++k) {
+		play.step();
+	}
+	return middleOf(play);
 }
 
 formats::particles::Emitter stillDot() {
@@ -216,6 +221,27 @@ void slant() {
 	}
 }
 
+// One that stays with its emitter is drawn where the path's next step has put it; any other where it was born.
+void carried() {
+	constexpr int kSteps = 9, kShownAfter = 2, kADot = 172, kStepDots = 10;
+	for (const bool stays : {true, false}) {
+		formats::particles::Emitter e = stillDot();
+		e.particlesStay = stays;
+		const formats::particles::Effect effect{{e}, {{{1, 1, {255, 255, 255, 255}}, {}}}};
+		apps::ParticlePlay play(effect);
+		apps::EmitterPath path;
+		for (int k = 0; k < 2 * kSteps; ++k) {
+			path.push_back({k * kStepDots * kADot, 0});
+		}
+		play.follow(play.start(0, {0, 0, 0}, {}), path);
+		for (int k = 0; k < kSteps; ++k) {
+			play.step();
+		}
+		const double right = middleOf(play)[0] - 128;
+		PT_CHECK(std::abs(right - (stays ? kStepDots * (kSteps - kShownAfter - 1) : 0)) < 0.6);
+	}
+}
+
 // A square whose middle is moved down its own height, turned by a quarter: it goes to the side.
 void movedMiddle() {
 	formats::particles::Emitter e = stillDot();
@@ -236,5 +262,6 @@ int main() {
 	travels();
 	slant();
 	movedMiddle();
+	carried();
 	return test::finish("move_pictures_motion_test");
 }
